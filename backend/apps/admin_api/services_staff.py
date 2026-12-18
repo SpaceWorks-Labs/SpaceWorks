@@ -6,10 +6,11 @@ from django.db import transaction
 from django.utils.crypto import get_random_string
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from apps.core.lock_order import lock_makerspace
 from apps.accounts import rbac
 from apps.accounts.models import User
 from apps.makerspaces import limits
-from apps.makerspaces.models import Makerspace, MakerspaceMembership, MakerspaceRole
+from apps.makerspaces.models import MakerspaceMembership, MakerspaceRole
 
 
 def _is_superadmin_only_membership(membership):
@@ -46,7 +47,7 @@ def attach_staff_membership(
     role = roles[0]
     actor_is_superadmin = actor.is_superuser or actor.role == User.Role.SUPERADMIN
     with transaction.atomic():
-        makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        makerspace = lock_makerspace(makerspace.pk, role="write")
         existing_user = User.objects.select_for_update().filter(username=username).first()
         if any(item.slug != "member" for item in roles):
             raise ValidationError({"roles": gettext("Grant staff roles through the staff-roles API.")})

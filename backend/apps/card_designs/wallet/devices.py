@@ -6,6 +6,7 @@ None (Apple's servers, not an account); the audit names the pass and platform on
 identifier or the push token.
 """
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 
 from ..models import WalletDeviceRegistration
 from .credentials import digest
@@ -23,10 +24,10 @@ def register_device(row, device, push_token):
     from apps.tenant_migration.gate_runtime import tenant_write
     push = str(push_token or "")[:PUSH_TOKEN_MAX]
     with tenant_write(row.makerspace_id):
-        existing = WalletDeviceRegistration.objects.select_for_update().filter(
-            wallet_pass=row, device_digest=digest(device)).first()
-        if existing is None:
-            WalletDeviceRegistration.objects.create(wallet_pass=row, device_digest=digest(device), push_token=push)
+        lock_makerspaces((row.makerspace_id,), role="write", for_pii=True)
+        existing, created = WalletDeviceRegistration.objects.select_for_update().get_or_create(
+            wallet_pass=row, device_digest=digest(device), defaults={"push_token": push})
+        if created:
             _record(row, "wallet_pass.device_registered", created=True)
             return True
         if existing.push_token != push:
@@ -40,6 +41,7 @@ def unregister_device(row, device):
     """Stop updates for ``device`` on ``row``; audited only when a registration was removed."""
     from apps.tenant_migration.gate_runtime import tenant_write
     with tenant_write(row.makerspace_id):
+        lock_makerspaces((row.makerspace_id,), role="write", for_pii=True)
         deleted, _ = WalletDeviceRegistration.objects.filter(wallet_pass=row, device_digest=digest(device)).delete()
         if deleted:
             _record(row, "wallet_pass.device_unregistered")

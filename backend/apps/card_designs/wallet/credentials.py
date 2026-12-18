@@ -11,7 +11,7 @@ returns key material to the signing code only; nothing here is ever serialised t
 import hashlib
 import hmac
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from django.conf import settings
@@ -21,9 +21,9 @@ from django.conf import settings
 class AppleCredentials:
     pass_type_id: str
     team_id: str
-    cert_pem: bytes
-    key_pem: bytes
-    wwdr_pem: bytes
+    cert_pem: bytes = field(repr=False)
+    key_pem: bytes = field(repr=False)
+    wwdr_pem: bytes = field(repr=False)
     source: str
 
     def material(self):
@@ -38,7 +38,7 @@ class GoogleCredentials:
     issuer_id: str
     class_prefix: str
     client_email: str
-    private_key: str
+    private_key: str = field(repr=False)
     source: str
 
     @property
@@ -90,25 +90,34 @@ def _google_from_row(row, source):
 def _google(issuer_id, prefix, raw_account, source):
     try:
         data = json.loads(raw_account)
-        return GoogleCredentials(issuer_id, prefix, data["client_email"], data["private_key"], source)
-    except (ValueError, KeyError, TypeError):
+        client_email, private_key = data["client_email"], data["private_key"]
+        if not isinstance(client_email, str) or not isinstance(private_key, str) or not private_key:
+            return None
+        return GoogleCredentials(issuer_id, prefix, client_email, private_key, source)
+    except (ValueError, KeyError, TypeError, RecursionError):
         return None
 
 
 def _apple_from_files():
-    if not (getattr(settings, "WALLET_APPLE_PASS_TYPE_ID", "") and getattr(settings, "WALLET_APPLE_TEAM_ID", "")
-            and _file("WALLET_APPLE_CERT_FILE") and _file("WALLET_APPLE_KEY_FILE") and _file("WALLET_APPLE_WWDR_FILE")):
+    pass_type = getattr(settings, "WALLET_APPLE_PASS_TYPE_ID", "")
+    team = getattr(settings, "WALLET_APPLE_TEAM_ID", "")
+    try:
+        cert, key, wwdr = (_file(name) for name in (
+            "WALLET_APPLE_CERT_FILE", "WALLET_APPLE_KEY_FILE", "WALLET_APPLE_WWDR_FILE"))
+        if pass_type and team and cert and key and wwdr:
+            return AppleCredentials(pass_type, team, cert.read_bytes(), key.read_bytes(), wwdr.read_bytes(), "deployment")
+    except OSError:
         return None
-    return AppleCredentials(settings.WALLET_APPLE_PASS_TYPE_ID, settings.WALLET_APPLE_TEAM_ID,
-                            _file("WALLET_APPLE_CERT_FILE").read_bytes(), _file("WALLET_APPLE_KEY_FILE").read_bytes(),
-                            _file("WALLET_APPLE_WWDR_FILE").read_bytes(), "deployment")
 
 
 def _google_from_file():
-    if not (getattr(settings, "WALLET_GOOGLE_ISSUER_ID", "") and _file("WALLET_GOOGLE_SERVICE_ACCOUNT_FILE")):
+    issuer_id = getattr(settings, "WALLET_GOOGLE_ISSUER_ID", "")
+    try:
+        file = _file("WALLET_GOOGLE_SERVICE_ACCOUNT_FILE")
+        if issuer_id and file:
+            return _google(issuer_id, "spaceworks_card", file.read_text(encoding="utf-8"), "deployment")
+    except (OSError, UnicodeError):
         return None
-    return _google(settings.WALLET_GOOGLE_ISSUER_ID, "spaceworks_card",
-                   _file("WALLET_GOOGLE_SERVICE_ACCOUNT_FILE").read_text(), "deployment")
 
 
 def _platform_fallback(makerspace):

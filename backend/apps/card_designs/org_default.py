@@ -59,20 +59,50 @@ def organization_for(actor, organization_id):
     return org
 
 
+def require_default_surface(space):
+    from .switches import domain_on
+    if not domain_on(space, "member_cards"):
+        raise NotFound()
+
+
+def require_default_anchor(organization_id):
+    from apps.makerspaces.models import Makerspace
+    ids = owned_space_ids(organization_id)
+    anchor = Makerspace.objects.filter(pk=ids[0]).first() if ids else None
+    if anchor is None:
+        raise NotFound()
+    require_default_surface(anchor)
+
+
 def existing(organization_id):
     return CardDesign.objects.filter(organization_id=organization_id, domain="member_cards",
                                      event__isnull=True).first()
 
 
 @transaction.atomic
-def create(actor, organization, *, template=None, theme="light"):
+def create(actor, organization, *, template=None, theme="light", revalidate_access=False):
     """-> (design, created). Seeds from a shipped template; one default per organisation."""
     from .resolution import get_or_create
     ids = owned_space_ids(organization.pk)
     if not ids:
         raise ValidationError({"detail": gettext("This organisation owns no makerspace.")})
     from apps.makerspaces.models import Makerspace
-    anchor = Makerspace.objects.get(pk=ids[0])
+    if revalidate_access:
+        from apps.core.lock_order import lock_makerspace
+        from apps.organizations.models import Organization
+        # Owner-link changes take the space root before the organization lock.
+        anchor = lock_makerspace(ids[0], role="write")
+        organization = Organization.objects.select_for_update().filter(pk=organization.pk).first()
+        if organization is None:
+            raise NotFound()
+        current_ids = owned_space_ids(organization.pk)
+        if not current_ids or current_ids[0] != anchor.pk:
+            raise NotFound()
+        organization_for(actor, organization.pk)
+        require_default_surface(anchor)
+        ids = current_ids
+    else:
+        anchor = Makerspace.objects.get(pk=ids[0])
     row, created = get_or_create(anchor, "member_cards", actor=actor, template=template, theme=theme,
                                  organization=organization)
     if created:

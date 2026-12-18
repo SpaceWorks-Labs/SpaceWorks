@@ -8,6 +8,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.lock_order import lock_related_makerspaces
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.admin_api.serializers_inventory import (
@@ -45,6 +46,19 @@ class InventoryAssetListView(generics.ListAPIView):
     def get(self, request, product_pk, *args, **kwargs):
         return super().get(request, product_pk, *args, **kwargs)
 
+    def paginate_queryset(self, queryset):
+        page = super().paginate_queryset(queryset)
+        if page:
+            active = {}
+            for qr in QrCode.objects.filter(
+                makerspace_id=page[0].makerspace_id, target_type=QrCode.TargetType.ASSET,
+                target_id__in=[asset.pk for asset in page], status=QrCode.Status.ACTIVE,
+            ).order_by("pk"):
+                active.setdefault(qr.target_id, qr)
+            for asset in page:
+                asset._active_qr = active.get(asset.pk)
+        return page
+
     def get_queryset(self):
         product = get_object_or_404(
             rbac.scope_by_action_or_local_staff(
@@ -57,7 +71,9 @@ class InventoryAssetListView(generics.ListAPIView):
         require_module(product.makerspace_id, "public_inventory")
         require_module(product.makerspace_id, "asset_units")
         require_action(self.request.user, rbac.Action.VIEW_INVENTORY, product.makerspace_id)
-        assets = InventoryAsset.objects.select_related("product", "box", "makerspace").filter(product=product)
+        assets = InventoryAsset.objects.select_related("product", "box", "makerspace").filter(
+            product=product, makerspace_id=product.makerspace_id,
+        )
         if term := (self.request.query_params.get("q") or "").strip()[:100]:
             assets = assets.filter(Q(asset_tag__icontains=term) | Q(serial_number__icontains=term))
         return assets.order_by("asset_tag", "id")
@@ -99,9 +115,11 @@ class InventoryAssetDetailView(APIView):
         with transaction.atomic():
             require_module_locked(asset.makerspace_id, "asset_units")
             locked_asset = (
-                InventoryAsset.objects.select_for_update()
-                .select_related("product", "makerspace")
-                .get(pk=asset.pk)
+                lock_related_makerspaces(
+                    InventoryAsset.objects.select_related('product', 'makerspace')
+                    .filter(pk=asset.pk, makerspace_id=asset.makerspace_id), role="write",
+                    no_key=True,
+                ).select_for_update(of=('self', 'product')).get()
             )
             # Re-check under the row lock: the asset may have been issued/reserved
             # (or otherwise changed) between the initial read and acquiring the lock.

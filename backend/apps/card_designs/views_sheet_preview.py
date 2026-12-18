@@ -9,12 +9,13 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from apps.constants import PRIVATE_NO_STORE
 from apps.openapi_errors import errors
 
 from . import sheet_preview
 from .authority import space_for
 from .serializers_history import SheetPreviewRequestSerializer, SheetPreviewSerializer
-from .views_jobs import job_params, member_card_targets
+from .views_jobs import job_params, member_card_query
 
 TAGS = ["Card jobs"]
 DESCRIPTION = ("Renders at most one sheet (front and mirrored back) at screen resolution and says how many sheets "
@@ -35,5 +36,8 @@ class MemberCardSheetPreviewView(APIView):
         data = SheetPreviewRequestSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         values = data.validated_data
-        return Response(sheet_preview.preview(request.user, space, "member_card", member_card_targets(space, values, actor=request.user),
-                                              job_params(values), scope="member_cards"))
+        ids = member_card_query(space, values, actor=request.user)
+        response = Response(sheet_preview.preview(request.user, space, "member_card", ids,
+                                                   job_params(values), scope="member_cards"))
+        response["Cache-Control"] = PRIVATE_NO_STORE
+        return response

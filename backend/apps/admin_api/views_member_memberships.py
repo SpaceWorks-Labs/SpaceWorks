@@ -7,7 +7,8 @@ from apps.admin_api.member_request_filters import request_search as _request_sea
 from apps.admin_api.list_options import LIST_PARAMETERS, ORDER_PAGE_PARAMETERS, choice_filter, identity_filter, order_list
 from apps.admin_api.serializers_member_list import MembershipListResponseSerializer, MembershipRequestListResponseSerializer
 from rest_framework import status
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from django.utils.translation import gettext
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -16,7 +17,7 @@ from apps.accounts import rbac
 from apps.accounts.rbac_roles import additional_roles_prefetch
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.serializers_member_memberships import (AdminMembershipSerializer, ApproveRequestSerializer,
-    InvitationSerializer, MembershipRequestSerializer, RevokeSerializer)
+    InvitationSerializer, MembershipRequestSerializer, RevokeSerializer, roster_vouches)
 from apps.admin_api.serializers_payment_summary import scoped_payment_context
 from apps.admin_api.serializers_role_sets import (
     ROLE_SET_VALIDATION_ERROR, RoleSetInputSerializer, resolve_role_set,
@@ -42,6 +43,8 @@ class MembershipPagination(PageNumberPagination):
 
 
 def _makerspace(actor, makerspace_id, action=rbac.Action.MANAGE_MEMBERS):
+    if (makerspace_id := ascii_int(makerspace_id)) is None:
+        raise ValidationError({"makerspace_id": gettext("Enter a positive makerspace ID.")})
     queryset = rbac.scope_by_visibility_or_action(
         actor, action, servable_queryset(), field="id"
     )
@@ -91,8 +94,8 @@ def _more_roster_filters(queryset, params):
             try:
                 from datetime import date
                 queryset = queryset.filter(**{lookup: date.fromisoformat(params[key])})
-            except ValueError:
-                pass
+            except ValueError as exc:
+                raise ValidationError({key: gettext("Use an ISO 8601 date.")}) from exc
     return queryset
 
 
@@ -100,7 +103,7 @@ class AdminMembershipRosterView(APIView):
     permission_classes = [IsActiveStaff]
     pagination_class = MembershipPagination
 
-    @extend_schema(description="Requires manage_members in this makerspace; staff role administration and waiver publishing require manage_makerspace.", tags=["Admin memberships"], parameters=[*LIST_PARAMETERS, OpenApiParameter("makerspace_id", int, required=True), OpenApiParameter("status", str), OpenApiParameter("id", int, description="Select one membership within the authorized roster."),
+    @extend_schema(summary="List the membership roster", description="Requires manage_members in this makerspace; staff role administration and waiver publishing require manage_makerspace.", tags=["Admin memberships"], parameters=[*LIST_PARAMETERS, OpenApiParameter("makerspace_id", int, required=True), OpenApiParameter("status", str), OpenApiParameter("id", int, description="Select one membership within the authorized roster."),
         # Decision 242 (PE4): `q` also matches name and email; role, standing and join-date filters.
         OpenApiParameter("role", int), OpenApiParameter("standing", str), OpenApiParameter("joined_after", str), OpenApiParameter("joined_before", str),
         # Decision 248: plan id, and true/false flags for staff, verified, minor, volunteer; waiver_needed=true.
@@ -130,6 +133,7 @@ class AdminMembershipRosterView(APIView):
             # Resolved once for the whole roster. The waiver predicates take it as an
             # explicit argument precisely so a per-row lookup cannot become an N+1.
             "active_waiver": active,
+            "vouches_by_user": roster_vouches(request.user, makerspace.pk, [membership.user_id for membership in page]),
             **scoped_payment_context(
                 request.user,
                 rbac.Action.VIEW_FINANCE,
@@ -146,7 +150,7 @@ class AdminMembershipRequestListView(APIView):
     permission_classes = [IsActiveStaff]
     pagination_class = MembershipPagination
 
-    @extend_schema(description="Requires manage_members in this makerspace; staff role administration and waiver publishing require manage_makerspace.", tags=["Admin memberships"], parameters=[*ORDER_PAGE_PARAMETERS, OpenApiParameter("makerspace_id", int, required=True), OpenApiParameter("state", str),
+    @extend_schema(summary="List membership requests", description="Requires manage_members in this makerspace; staff role administration and waiver publishing require manage_makerspace.", tags=["Admin memberships"], parameters=[*ORDER_PAGE_PARAMETERS, OpenApiParameter("makerspace_id", int, required=True), OpenApiParameter("state", str),
         # DEEP-UX-3: one request by id (a stable detail link) and a search over the applicant or invited email.
         OpenApiParameter("id", int, description="Select one request within the authorized queue."), OpenApiParameter("q", str, description="Search the applicant's username, name or email, or the invited email.")], responses={200: MembershipRequestListResponseSerializer, **ERRORS})
     def get(self, request):
@@ -172,7 +176,7 @@ class AdminMembershipRequestListView(APIView):
 class AdminInvitationView(RecentReauthenticationMixin, APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(description="Requires manage_members in this makerspace; staff role administration and waiver publishing require manage_makerspace.", tags=["Admin memberships"], request=InvitationSerializer, responses={201: MembershipRequestSerializer, **ERRORS})
+    @extend_schema(summary="Invite a member", description="Requires manage_members in this makerspace; staff role administration and waiver publishing require manage_makerspace.", tags=["Admin memberships"], request=InvitationSerializer, responses={201: MembershipRequestSerializer, **ERRORS})
     def post(self, request, makerspace_id):
         makerspace = _makerspace(request.user, makerspace_id)
         serializer = InvitationSerializer(data=request.data)
@@ -184,7 +188,7 @@ class AdminInvitationView(RecentReauthenticationMixin, APIView):
 class AdminRequestApproveView(RecentReauthenticationMixin, APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(description="Requires manage_members. Returns an admission request when payment is due, otherwise the activated membership.", tags=["Admin memberships"], request=ApproveRequestSerializer, responses={200: PolymorphicProxySerializer(component_name="MembershipApprovalOutcome", serializers=[AdminMembershipSerializer, MembershipRequestSerializer], resource_type_field_name=None), **ERRORS})
+    @extend_schema(summary="Approve a membership request", description="Requires manage_members. Returns an admission request when payment is due, otherwise the activated membership.", tags=["Admin memberships"], request=ApproveRequestSerializer, responses={200: PolymorphicProxySerializer(component_name="MembershipApprovalOutcome", serializers=[AdminMembershipSerializer, MembershipRequestSerializer], resource_type_field_name=None), **ERRORS})
     def post(self, request, pk):
         item = get_object_or_404(rbac.scope_by_visibility_or_action(request.user, rbac.Action.MANAGE_MEMBERS, MembershipRequest.objects.select_related("makerspace")), pk=pk)
         require_request_in_scope(request.user, item, rbac.Action.MANAGE_MEMBERS)  # parity O-B1
@@ -215,7 +219,7 @@ class AdminRequestApproveView(RecentReauthenticationMixin, APIView):
 class AdminRequestRevokeView(RecentReauthenticationMixin, APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(description="Requires manage_members in this makerspace; staff role administration and waiver publishing require manage_makerspace.", tags=["Admin memberships"], request=RevokeSerializer, responses={200: MembershipRequestSerializer, **ERRORS})
+    @extend_schema(summary="Revoke a membership request", description="Requires manage_members in this makerspace; staff role administration and waiver publishing require manage_makerspace.", tags=["Admin memberships"], request=RevokeSerializer, responses={200: MembershipRequestSerializer, **ERRORS})
     def post(self, request, pk):
         item = get_object_or_404(rbac.scope_by_visibility_or_action(request.user, rbac.Action.MANAGE_MEMBERS, MembershipRequest.objects.select_related("makerspace")), pk=pk)
         require_request_in_scope(request.user, item, rbac.Action.MANAGE_MEMBERS)  # parity O-B1
@@ -228,7 +232,7 @@ class AdminRequestRevokeView(RecentReauthenticationMixin, APIView):
 class AdminMembershipRevokeM2View(RecentReauthenticationMixin, APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(description="Requires manage_members in this makerspace; staff role administration and waiver publishing require manage_makerspace.", tags=["Admin memberships"], request=RevokeSerializer, responses={200: AdminMembershipSerializer, **ERRORS})
+    @extend_schema(summary="Revoke a membership", description="Requires manage_members in this makerspace; staff role administration and waiver publishing require manage_makerspace.", tags=["Admin memberships"], request=RevokeSerializer, responses={200: AdminMembershipSerializer, **ERRORS})
     def post(self, request, pk):
         membership = get_object_or_404(rbac.scope_by_visibility_or_action(request.user, rbac.Action.MANAGE_MEMBERS, MakerspaceMembership.objects.select_related("makerspace")), pk=pk)
         require_member_in_scope(request.user, membership, rbac.Action.MANAGE_MEMBERS)  # parity O-B1
@@ -250,6 +254,7 @@ class AdminMembershipRoleM2View(RecentReauthenticationMixin, APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(
+        summary="Replace a member's roles",
         description="Requires manage_members; staff role changes require manage_makerspace. Replace the complete role set using exactly one of role_id or role_ids. Duplicate IDs are ignored; Space Manager and Member are exclusive. Unknown or foreign IDs return 404.",
         tags=["Admin memberships"], request=RoleSetInputSerializer,
         responses={200: AdminMembershipSerializer, **ERRORS, 400: ROLE_SET_VALIDATION_ERROR},
@@ -276,7 +281,7 @@ class AdminMembershipRoleM2View(RecentReauthenticationMixin, APIView):
 class AdminWaiverView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(description="Requires manage_members in this makerspace; staff role administration and waiver publishing require manage_makerspace.", tags=["Admin memberships"], responses={200: MemberWaiverResponseSerializer, **ERRORS})
+    @extend_schema(summary="Read the current waiver", description="Requires manage_members in this makerspace; staff role administration and waiver publishing require manage_makerspace.", tags=["Admin memberships"], responses={200: MemberWaiverResponseSerializer, **ERRORS})
     def get(self, request, makerspace_id):
         makerspace = _makerspace(request.user, makerspace_id)
         waiver = MakerspaceWaiver.objects.filter(makerspace=makerspace, is_active=True).first()
@@ -284,7 +289,7 @@ class AdminWaiverView(APIView):
             "has_waiver": True, "version": waiver.version, "body": waiver.body,
         })
 
-    @extend_schema(description="Requires manage_makerspace in this makerspace to publish or clear waiver text.", tags=["Admin memberships"], request=WaiverPublishSerializer, responses={200: MemberWaiverResponseSerializer, **ERRORS})
+    @extend_schema(summary="Publish or clear the waiver", description="Requires manage_makerspace in this makerspace to publish or clear waiver text.", tags=["Admin memberships"], request=WaiverPublishSerializer, responses={200: MemberWaiverResponseSerializer, **ERRORS})
     def put(self, request, makerspace_id):
         makerspace = _makerspace(request.user, makerspace_id, rbac.Action.MANAGE_MAKERSPACE)
         serializer = WaiverPublishSerializer(data=request.data); serializer.is_valid(raise_exception=True)

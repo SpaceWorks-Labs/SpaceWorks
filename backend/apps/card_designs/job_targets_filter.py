@@ -26,8 +26,8 @@ def narrow_cards(rows, actor, makerspace_id):
                                  rbac.Action.MANAGE_MEMBER_CARDS)
 
 
-def resolve(actor, space, raw_filter):
-    """-> card ids (live cards of the members the register filter selects, inside the actor's scope)."""
+def resolve_query(actor, space, raw_filter):
+    """Live card ids of the members the register filter selects, inside the actor's scope."""
     from apps.admin_api.member_register_filters import apply_member_filters
     from apps.makerspaces.models import MakerspaceMembership, MemberCard
     params = clean_filter(raw_filter)
@@ -36,6 +36,9 @@ def resolve(actor, space, raw_filter):
     # Same contract as the register and roster; unit scope is applied for THIS action (a card manager's own scope).
     members = apply_member_filters(members, params, space, actor=actor, action=rbac.Action.MANAGE_MEMBER_CARDS)
     members = members.filter(status=params.get("status", "active"))
-    return list(MemberCard.objects.filter(makerspace=space, revoked_at__isnull=True,
-                                          membership__in=members.values("pk"))
-                .order_by("card_number").values_list("pk", flat=True).distinct())
+    return (MemberCard.objects.filter(makerspace=space, revoked_at__isnull=True, membership__in=members.values("pk"))
+            .order_by("card_number").values_list("pk", flat=True).distinct())
+
+
+def resolve(actor, space, raw_filter):
+    return list(resolve_query(actor, space, raw_filter))

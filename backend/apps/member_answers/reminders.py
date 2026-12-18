@@ -14,9 +14,9 @@ from django.utils import timezone
 from apps.member_answers import completeness
 from apps.member_answers.models import MemberDetailsReminder
 from apps.operations.cloud_jobs.contracts import BudgetExpired, GuardLost
+from apps.makerspaces.constants import MEMBER_ANSWERS_FEATURE
 
 logger = logging.getLogger(__name__)
-FEATURE = "membership.member_answers"
 MAX_ROUNDS = 3
 SPACING = timedelta(days=7)
 CHUNK = 1000
@@ -32,6 +32,8 @@ def claim_round(space, membership, now):
     from apps.makerspaces.models import MakerspaceMembership
 
     with transaction.atomic():
+        from apps.core.lock_order import lock_makerspaces
+        lock_makerspaces((space.pk,), role="write", for_pii=True)
         if not MakerspaceMembership.objects.select_for_update(no_key=True).filter(
             pk=membership.pk, makerspace=space, status="active",
         ).exists():
@@ -63,12 +65,14 @@ def _recipients(space):
 
 def remind_space(space, now):
     """Send the due reminders of one space; returns how many members were reminded."""
-    sent, incomplete = 0, set()
-    ids = list(_recipients(space).values_list("pk", flat=True))
-    for start in range(0, len(ids), CHUNK):
-        rows = list(_recipients(space).filter(pk__in=ids[start:start + CHUNK]))
+    sent, cursor = 0, 0
+    recipients = _recipients(space)
+    reminders = MemberDetailsReminder.objects.filter(makerspace=space)
+    while rows := list(recipients.filter(pk__gt=cursor)[:CHUNK]):
+        cursor = rows[-1].pk
         bad = completeness.incomplete_ids(space, rows)
-        incomplete |= bad
+        complete = [membership.pk for membership in rows if membership.pk not in bad]
+        reminders.filter(membership_id__in=complete).delete()
         for membership in rows:
             if membership.pk in bad:
                 try:
@@ -82,8 +86,8 @@ def remind_space(space, now):
                     continue
                 if reminder is not None:
                     sent += 1
-    # Complete (or no longer reminded) members start from nothing next time a question is added.
-    MemberDetailsReminder.objects.filter(makerspace=space).exclude(membership_id__in=incomplete).delete()
+    # Members outside the reminder audience start a new cycle if they return to it.
+    reminders.exclude(membership_id__in=recipients.values("pk")).delete()
     return sent
 
 
@@ -93,7 +97,7 @@ def send_details_reminders(*, now=None):
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
     now = now or timezone.now()
     counts = {"notified": 0, "skipped": 0, "failed": 0}
-    for space in servable_queryset().filter(pk__in=live_space_ids(FEATURE)).order_by("pk"):
+    for space in servable_queryset().filter(pk__in=live_space_ids(MEMBER_ANSWERS_FEATURE)).order_by("pk"):
         with fanout_tenant_write(space.pk, operation="member_details_reminders", counts=counts) as go:
             if not go:
                 continue

@@ -77,11 +77,11 @@ def save(actor, row, data, *, scope, makerspace=None):
     """Apply `provider_url`, `secret`, `clear` and (space only) `use_platform_provider`; audit each change."""
     events = []
     with transaction.atomic():
-        # Write onto a FOR UPDATE re-read of this settings row, not the copy the view loaded before the lock.
-        # A first save passes an unsaved row (space_row/platform_row with create=True): nothing to re-read yet;
-        # the row's unique key (makerspace / platform pk=1) serialises two concurrent first saves.
-        if not row._state.adding:
-            row = type(row).objects.select_for_update().get(pk=row.pk)
+        rows = type(row).objects
+        if row._state.adding:
+            key = {"makerspace": makerspace} if makerspace is not None else {"pk": row.pk}
+            row, _ = rows.get_or_create(**key)
+        row = rows.select_for_update().get(pk=row.pk)
         if data.get("clear"):
             if row.complete:
                 events.append(("image_adapter.removed", None))
@@ -123,7 +123,11 @@ def test(actor, row, *, scope, makerspace=None):
         client.test_connection(_config(row, scope))
     except AdapterError as exc:
         outcome = exc.code
-    row.last_test_at, row.last_test_ok, row.last_test_error = timezone.now(), outcome == "ok", "" if outcome == "ok" else outcome
-    row.save(update_fields=["last_test_at", "last_test_ok", "last_test_error", "updated_at"])
-    _record(actor, row, scope, makerspace, "image_adapter.tested", {"outcome": outcome})
-    return {"ok": outcome == "ok", "error": "" if outcome == "ok" else outcome, "tested_at": row.last_test_at}
+    tested_at, ok = timezone.now(), outcome == "ok"
+    error = "" if ok else outcome
+    with transaction.atomic():
+        # Health calls can finish after credentials have changed. Only the saved generation may be updated.
+        recorded = type(row).objects.filter(pk=row.pk, updated_at=row.updated_at).update(
+            last_test_at=tested_at, last_test_ok=ok, last_test_error=error, updated_at=tested_at)
+        _record(actor, row, scope, makerspace, "image_adapter.tested", {"outcome": outcome, "current": bool(recorded)})
+    return {"ok": ok, "error": error, "tested_at": tested_at}

@@ -1,29 +1,29 @@
 """Private photo cutouts (314c), tied to source_key. Off retains jobs; opted-out photos are never sent."""
 import logging
 import uuid
-from io import BytesIO
+from datetime import timedelta
 
 from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework.exceptions import NotFound, ValidationError
 
+from apps.core.lock_order import lock_audited_rows, lock_makerspaces
 from apps.audit import services as audit
 
 from .holders import spec_for
-from .cutout_variants import photo_variant_bytes
+from .cutout_variants import input_mime, photo_variant_bytes
 from .image_adapter import client, provider
-from .image_adapter.contract import INPUT_TYPES
 from .image_adapter.errors import AdapterError
 from .models_cutout import CardPhotoCutout
 from .storage import delete_quietly, put_bytes, signed_url
 from .switches import cutout_on
 
 logger = logging.getLogger(__name__)
-LIMIT_KEY = "photo_cutout_jobs_monthly"  # decision 284: default none, refuses only a new job
+LIMIT_KEY = "photo_cutout_jobs_monthly"
 MAX_ATTEMPTS = 4
 BACKOFF_SECONDS = (30, 120, 600)
-STALE_AFTER_SECONDS = 15 * 60  # a running row nobody finished (worker died) is picked up again
+STALE_AFTER_SECONDS = 15 * 60
 
 
 def owner(kind, card):
@@ -90,7 +90,7 @@ def _audit(actor, action, row, kind, extra=None):
 @transaction.atomic
 def request(actor, kind, card, *, by_holder=False, consent=False):
     """Queue a background removal for the holder's current photo. Returns the (possibly already queued) row."""
-    from apps.managed_hosting.extra_quotas import check_extra_quota_locked
+    from apps.managed_hosting.extra_quotas import check_extra_quota
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     space = card.makerspace
     assert_write_allowed(space.pk)
@@ -105,12 +105,15 @@ def request(actor, kind, card, *, by_holder=False, consent=False):
         raise ValidationError({"consent": gettext("Agree to your photo being sent to the eraser service first.")})
     okind, ocard = own
     from .eraser_notice import NOTICE_VERSION, refuse_if_opted_out
-    refuse_if_opted_out(okind, ocard)  # decision 345(b): an opted-out member's photo is never sent, by anyone
-    type(ocard).objects.select_for_update().filter(pk=ocard.pk).first()  # L-M2: one request per card at a time
+    lock_makerspaces((space.pk, ocard.makerspace_id), role="write", serialize=True)
+    ocard = type(ocard).objects.select_for_update().filter(pk=ocard.pk).first()
+    if ocard is None or not _current_key(okind, ocard):
+        raise ValidationError({"detail": gettext("Add a photo first.")})
+    refuse_if_opted_out(okind, ocard)  # Check the choice under the same space lock as set_opt_out.
     existing = row_for(okind, ocard)
     if existing and existing.source_key == _current_key(okind, ocard) and existing.state in ("queued", "running"):
         return existing
-    check_extra_quota_locked(space, LIMIT_KEY)
+    check_extra_quota(space, LIMIT_KEY)
     if existing:
         purge_row(existing)
     row = CardPhotoCutout.objects.create(makerspace=ocard.makerspace, requested_by=actor, by_holder=by_holder,
@@ -121,11 +124,11 @@ def request(actor, kind, card, *, by_holder=False, consent=False):
     transaction.on_commit(lambda: dispatch_cutout(row.pk))
     return row
 
+
 def _claim(cutout_id):
     """Take a queued (or abandoned running) row for one attempt; None when there is nothing to do."""
-    from datetime import timedelta
     with transaction.atomic():
-        row = CardPhotoCutout.objects.select_for_update().filter(pk=cutout_id).first()
+        row = _locked_rows(cutout_id).first()
         if row is None or not cutout_on(row.makerspace, row.holder_kind):
             return None
         abandoned = row.state == "running" and row.updated_at < timezone.now() - timedelta(seconds=STALE_AFTER_SECONDS)
@@ -139,15 +142,20 @@ def _claim(cutout_id):
         return row
 
 
-def _live(cutout_id, *, locked=False):
-    rows = CardPhotoCutout.objects.select_for_update() if locked else CardPhotoCutout.objects
-    row = rows.filter(pk=cutout_id, state="running").first()
+def _locked_rows(cutout_id):
+    return lock_audited_rows(CardPhotoCutout.objects.filter(pk=cutout_id), role="write")
+
+
+def _live(cutout_id, *, locked=False, attempt=None):
+    rows = _locked_rows(cutout_id) if locked else CardPhotoCutout.objects.filter(pk=cutout_id)
+    rows = rows.filter(attempts=attempt) if attempt is not None else rows
+    row = rows.filter(state="running").first()
     return row if row and cutout_on(row.makerspace, row.holder_kind) else None
 
 
 @transaction.atomic
 def _fail(row, code, *, retryable=False):
-    row = _live(row.pk, locked=True)
+    row = _live(row.pk, locked=True, attempt=row.attempts)
     if row is None:
         return None
     if retryable and row.attempts < MAX_ATTEMPTS:
@@ -158,16 +166,6 @@ def _fail(row, code, *, retryable=False):
     _audit(row.requested_by, "card.photo_cutout_failed", row, row.holder_kind, {"error_code": code})
 
 
-def _mime(data):
-    from PIL import Image
-    try:
-        with Image.open(BytesIO(data)) as image:
-            mime = Image.MIME.get(image.format, "")
-    except Exception:
-        return ""
-    return mime if mime in INPUT_TYPES else ""
-
-
 def timed_out(cutout_id):
     """The attempt hit the task's soft time limit: requeue with backoff like a provider timeout, or give up."""
     row = _live(cutout_id)
@@ -175,7 +173,7 @@ def timed_out(cutout_id):
 
 
 def run(cutout_id):
-    """One attempt. -> seconds to wait before the next attempt, or None when finished (done or failed)."""
+    """Run one attempt and return the retry delay in seconds, if any."""
     from apps.makerspaces.limits_usage import add_storage, free_storage
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     pending = CardPhotoCutout.objects.filter(pk=cutout_id).first()
@@ -189,16 +187,19 @@ def run(cutout_id):
     assert_write_allowed(space.pk)
     data = spec_for(kind).photo_bytes(card) if row.source_key == _current_key(kind, card) else None
     config = provider.resolve(space)
-    if not data or config is None or not _mime(data):
+    mime = input_mime(data) if data else ""
+    if not data or config is None or not mime:
         return _fail(row, "photo_missing" if not data else ("not_configured" if config is None else "input_not_allowed"))
+    if _live(row.pk, attempt=row.attempts) is None:
+        return None
     try:
-        png, width, height = client.remove_background(config, data, _mime(data))
+        png, width, height = client.remove_background(config, data, mime)
     except AdapterError as exc:
         return _fail(row, exc.code, retryable=exc.retryable)
     key = f"card-cutouts/{space.pk}/{uuid.uuid4().hex}"
     charged = False  # M10: free only what was charged (a refusal at the cap charged nothing)
     try:
-        if _live(row.pk) is None:
+        if _live(row.pk, attempt=row.attempts) is None:
             return None
         add_storage(space, len(png))
         charged = True
@@ -210,7 +211,7 @@ def run(cutout_id):
         logger.warning("cutout_store_failed")
         return _fail(row, "storage_unavailable")
     with transaction.atomic():
-        fresh = _live(row.pk, locked=True)
+        fresh = _live(row.pk, locked=True, attempt=row.attempts)
         card = getattr(fresh, kind) if fresh else None
         if fresh is None or card is None or fresh.source_key != _current_key(kind, card):
             transaction.on_commit(lambda: (delete_quietly(key), free_storage(space, len(png))))
@@ -223,6 +224,7 @@ def run(cutout_id):
     return None
 
 
+@transaction.atomic
 def set_use(actor, kind, card, use):
     """"Use cut-out" or "Use original": which one the card's photo layer shows by default."""
     space = card.makerspace
@@ -231,12 +233,14 @@ def set_use(actor, kind, card, use):
     row = row_for(*own) if own else None
     if row is None or _state(row, *own) != "done":
         raise ValidationError({"detail": gettext("There is no cut-out ready to use.")})
+    lock_makerspaces((row.makerspace_id,), role="write")
     row.use_cutout = use == "cutout"
     row.save(update_fields=["use_cutout", "updated_at"])
     _audit(actor, "card.photo_cutout_choice", row, own[0], {"use": use})
     return row
 
 
+@transaction.atomic
 def discard(actor, kind, card):
     """Remove the cut-out (object and row); the original photo is untouched."""
     _require_on(card.makerspace, kind)
@@ -244,6 +248,7 @@ def discard(actor, kind, card):
     row = row_for(*own) if own else None
     if row is None:
         raise NotFound()
+    lock_makerspaces((row.makerspace_id,), role="write")
     _audit(actor, "card.photo_cutout_discarded", row, own[0])
     purge_row(row)
 
@@ -267,7 +272,6 @@ def release_deleted(instance, **_kwargs):
     key, size, space_id = instance.cutout_key, instance.size_bytes, instance.makerspace_id
     if not key:
         return
-
     def _release():
         from apps.makerspaces.models import Makerspace
         delete_quietly(key)
@@ -276,10 +280,8 @@ def release_deleted(instance, **_kwargs):
             free_storage(space, size)
     transaction.on_commit(_release)
 
-
 def resume_stuck(limit=50):
     """Sweep for broker loss: re-dispatch queued rows nobody is working and abandoned running ones."""
-    from datetime import timedelta
     from apps.makerspaces.scheduled_scope import live_space_ids
     from .switches import PHOTO_CUTOUT, live_holder_q
     from .tasks import dispatch_cutout

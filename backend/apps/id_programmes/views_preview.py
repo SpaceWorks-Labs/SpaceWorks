@@ -9,6 +9,7 @@ from apps.card_designs import sheet_preview
 from apps.card_designs.serializers_history import SheetPreviewRequestSerializer, SheetPreviewSerializer
 from apps.card_designs.views_jobs import job_params
 from apps.card_designs.views_sheet_preview import DESCRIPTION
+from apps.constants import PRIVATE_NO_STORE
 from apps.openapi_errors import errors
 
 from .access import MANAGE, programme_for
@@ -30,8 +31,10 @@ class ProgrammeSheetPreviewView(APIView):
         data.is_valid(raise_exception=True)
         values = data.validated_data
         rows = programme.cards.filter(status="approved")
-        if values.get("card_ids"):
+        if "card_ids" in values:
             rows = rows.filter(pk__in=values["card_ids"])
-        ids = list(rows.order_by("sequence", "pk").values_list("pk", flat=True))
-        return Response(sheet_preview.preview(request.user, programme.makerspace, "programme_card", ids,
-                                              job_params(values), scope="id_programme"))
+        ids = rows.order_by("sequence", "pk").values_list("pk", flat=True)
+        response = Response(sheet_preview.preview(request.user, programme.makerspace, "programme_card", ids,
+                                                   job_params(values), scope="id_programme"))
+        response["Cache-Control"] = PRIVATE_NO_STORE
+        return response

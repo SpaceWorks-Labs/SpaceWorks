@@ -11,6 +11,7 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 
 from . import batch_cards
@@ -28,8 +29,15 @@ DIRECT_RESULT_TYPES = {
 
 
 def _claim(job_id):
+    from rest_framework.exceptions import NotFound
+    from apps.core.lock_order import lock_audited_rows
+    from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
+
     with transaction.atomic():
-        job = CardJob.objects.select_for_update(skip_locked=True).filter(pk=job_id).first()
+        try:
+            job = lock_audited_rows(CardJob.objects.filter(pk=job_id), role="write", skip_locked=True).first()
+        except (NotFound, SourceMigrationGateClosed):
+            return None
         now = timezone.now()
         if job is None or job.finished or (job.lease_until and job.lease_until > now):
             return None
@@ -42,6 +50,7 @@ def _claim(job_id):
 
 @transaction.atomic
 def _finish(job, state, *, error="", result=None):
+    lock_makerspaces((job.makerspace_id,), role="write")
     values = {"state": state, "finished_at": timezone.now(), "lease_until": None,
               "error_code": error, "attempts": job.attempts}
     if result:
@@ -160,20 +169,30 @@ def run_chunk(job_id):
                 from .job_outputs import discard_parts
                 transaction.on_commit(lambda: discard_parts(job.pk), robust=True)
             return False
-        updated = CardJob.objects.filter(pk=job.pk, state=CardJob.State.RUNNING, lease_until=claimed_lease).update(
-            attempts=job.attempts, lease_until=None)
+        updated = _update_owned(job, claimed_lease, attempts=job.attempts, lease_until=None)
         return bool(updated)
+
+
+@transaction.atomic
+def _update_owned(job, lease, **changes):
+    lock_makerspaces((job.makerspace_id,), role="write")
+    return CardJob.objects.filter(
+        pk=job.pk, makerspace_id=job.makerspace_id, state=CardJob.State.RUNNING, lease_until=lease,
+    ).update(**changes)
 
 
 def _process_chunk(job, kind, batch, claimed_lease):
     previous_parts = tuple(job.parts)
     done, failed = _do_chunk(job, kind, batch)
     job.done, job.failed, job.attempts = job.done + done, job.failed + failed, 0
-    updated = CardJob.objects.filter(pk=job.pk, state=CardJob.State.RUNNING, lease_until=claimed_lease).update(
-        done=job.done, failed=job.failed, attempts=job.attempts, parts=job.parts, params=job.params)
-    if not updated and job.parts and job.parts[-1] not in previous_parts:
-        from .job_outputs import discard_part
-        discard_part(job.parts[-1])
+    updated = False
+    try:
+        updated = _update_owned(job, claimed_lease,
+            done=job.done, failed=job.failed, attempts=job.attempts, parts=job.parts, params=job.params)
+    finally:
+        if not updated and job.parts and job.parts[-1] not in previous_parts:
+            from .job_outputs import discard_part
+            discard_part(job.parts[-1])
     return bool(updated)
 
 
@@ -183,10 +202,8 @@ def _process_direct_chunk(job, kind, batch, claimed_lease):
     # upload and progress write so a takeover cannot reuse the same key.
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     assert_write_allowed(job.makerspace_id)
-    if job.kind == CardJob.Kind.WALLET_ISSUE:
-        # Wallet issuance locks the space before it can write the job.
-        from apps.makerspaces.models import Makerspace
-        Makerspace.objects.select_for_update(no_key=True).get(pk=job.makerspace_id)
+    # Wallet issuance also updates tenant-owned quota and needs the stronger lock.
+    lock_makerspaces((job.makerspace_id,), role="write", serialize=job.kind == CardJob.Kind.WALLET_ISSUE)
     owned = CardJob.objects.select_for_update().filter(
         pk=job.pk, state=CardJob.State.RUNNING, lease_until=claimed_lease)
     if not owned.exists():
@@ -212,26 +229,43 @@ def _complete_or_release(job, claimed_lease):
         return False
     owned = CardJob.objects.filter(pk=job.pk, state=CardJob.State.RUNNING, lease_until=claimed_lease)
     if job.done + job.failed < job.total:
-        return bool(owned.update(lease_until=None))
+        return bool(_update_owned(job, claimed_lease, lease_until=None))
     result = None
     if job.kind in DIRECT_RESULT_TYPES and job.parts:
         # A single built object (a cleaned photo, a pass) is the result as it is.
         result = (job.parts[0], 0, DIRECT_RESULT_TYPES[job.kind])
         with transaction.atomic():
+            lock_makerspaces((job.makerspace_id,), role="write")
             if not owned.update(parts=[]):
                 return False
             _finish(job, CardJob.State.SUCCEEDED, result=result)
         return False
     if job.parts:
-        from .job_outputs import assemble, discard_parts
+        from .job_outputs import assemble
         result = assemble(job)
     if job.kind in ("bulk_sheet", "bulk_per_person", "zip", "photo_cleanup") and not result:
         _finish(job, CardJob.State.FAILED, error="nothing_rendered")
-    elif result and job.params.get("receipts_on_success"):
-        _complete_event_output(job, result)
-    elif _finish(job, CardJob.State.SUCCEEDED, result=result) and job.parts:
-        transaction.on_commit(lambda: discard_parts(job.pk), robust=True)
+    elif result:
+        _publish_output(job, result)
+    else:
+        _finish(job, CardJob.State.SUCCEEDED)
     return False
+
+
+def _publish_output(job, result):
+    from .job_outputs import discard_part, discard_parts
+
+    published = False
+    try:
+        if job.params.get("receipts_on_success"):
+            published = _complete_event_output(job, result)
+        else:
+            published = _finish(job, CardJob.State.SUCCEEDED, result=result)
+        if published:
+            transaction.on_commit(lambda: discard_parts(job.pk), robust=True)
+    finally:
+        if not published:
+            discard_part(result[0])
 
 
 def _complete_event_output(job, result):
@@ -239,15 +273,16 @@ def _complete_event_output(job, result):
     from apps.events.id_cards import require_live_output
     from apps.events.models import Event
     from apps.events.services_write_boundary import write_boundary
-    from .job_outputs import discard_parts
-
     event = Event.objects.get(pk=job.scope_id, makerspace_id=job.makerspace_id)
     def revalidate(fresh):
         receipt_admission(fresh, actor=job.requested_by, method="bulk")
         require_live_output(fresh)
-    with write_boundary(event, actor=job.requested_by, command="badge_prints.record_receipts",
-                        revalidate=revalidate, prepare_private=False) as actor:
+    with write_boundary(event, lock_only_tenants=(),
+        pii_tenants=(event.makerspace_id,), write_tenants=(event.makerspace_id,),
+        actor=job.requested_by, command="badge_prints.record_receipts",
+        revalidate=revalidate, prepare_private=False) as actor:
         if _finish(job, CardJob.State.SUCCEEDED, result=result):
             fresh = Event.objects.select_related("makerspace").get(pk=event.pk)
             record_bulk(fresh, actor, job=job)
-            transaction.on_commit(lambda: discard_parts(job.pk), robust=True)
+            return True
+    return False

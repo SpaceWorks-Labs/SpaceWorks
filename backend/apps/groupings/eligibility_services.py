@@ -7,6 +7,7 @@ gate, validates the rule against the space, and records ids and the audience onl
 from django.db import transaction
 from django.utils.translation import gettext
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.core.ascii_int import ascii_int
 from apps.groupings import eligibility_schema as schema
@@ -49,12 +50,14 @@ def choices(space):
 
 
 def _item_key(area, item_key):
-    item_key = (item_key or "").strip()
+    if not isinstance(item_key, str) or len(item_key) > 64:
+        raise schema.EligibilityError(gettext("This area has no such item."), "item_key")
+    item_key = item_key.strip()
     if not item_key:
         return ""
     prefix = schema.ITEM_PREFIX.get(area)
     head, _, tail = item_key.partition(":")
-    pk = ascii_int(tail) if len(item_key) <= 64 else None
+    pk = ascii_int(tail)
     if prefix is None or head != prefix or pk is None or tail != tail.strip():
         raise schema.EligibilityError(gettext("This area has no such item."), "item_key")
     return f"{prefix}:{pk}"
@@ -62,12 +65,11 @@ def _item_key(area, item_key):
 
 @transaction.atomic
 def set_rule(actor, space, area, *, item_key="", rule=None):
-    from apps.makerspaces.models import Makerspace
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     if area not in schema.AREAS:
         raise schema.EligibilityError(gettext("Unknown area."), "area")
     assert_write_allowed(space.pk)
-    space = Makerspace.objects.select_for_update().get(pk=space.pk)
+    space = lock_makerspace(space.pk, role="write")
     key = _item_key(area, item_key)
     existing = EligibilityPolicy.objects.filter(makerspace=space, area=area, item_key=key).first()
     before = existing.rule.get("audience") if existing else None

@@ -80,8 +80,8 @@ def _signature(value, row):
 
 def _signature_row(value, row):
     slots = value.get("slots")
-    if (not isinstance(slots, list) or not 1 <= len(slots) <= 3 or len(set(slots)) != len(slots)
-            or any(type(slot) is not int or slot not in SLOTS for slot in slots)):
+    if (not isinstance(slots, list) or not 1 <= len(slots) <= 3
+            or any(type(slot) is not int or slot not in SLOTS for slot in slots) or len(set(slots)) != len(slots)):
         raise ValidationError({"layers": gettext("A signature row names one to three different signatories (1, 2 or 3).")})
     row["slots"] = sorted(slots)
     row["gap_mm"] = studio.num(value.get("gap_mm", 8), 4, 40, "gap_mm")

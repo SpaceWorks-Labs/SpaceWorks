@@ -16,6 +16,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
 
+from apps.core.lock_order import lock_audited_rows, lock_makerspaces
 from apps.audit import services as audit
 
 from .models import IdProgramme, IdProgrammeCard
@@ -66,6 +67,7 @@ def _send_invite(makerspace_id, programme_id, card_id):
     assert_write_allowed(makerspace_id)
 
     # Serialize quota admission and delivery for one programme. Only the worker can hold this lock during SMTP.
+    lock_makerspaces((makerspace_id,), role="write")
     programme = IdProgramme.objects.select_for_update(of=("self",), no_key=True).select_related(
         "makerspace", "organization").filter(pk=programme_id, makerspace_id=makerspace_id).first()
     if programme is None or not is_servable(programme.makerspace) or not programmes_on(programme.makerspace):
@@ -112,7 +114,8 @@ def _deliver_invite(programme, card):
 @transaction.atomic
 def accept(user, card_id, token):
     from apps.card_designs.switches import programmes_on
-    card = IdProgrammeCard.objects.select_for_update().filter(pk=card_id, user__isnull=True).first()
+    cards = IdProgrammeCard.objects.filter(pk=card_id, user__isnull=True, status__in=("pending", "approved"))
+    card = lock_audited_rows(cards, role="write").first()
     if (card is None or not card.invite_digest or not isinstance(token, str)
             or not hmac.compare_digest(card.invite_digest, _digest(token)) or not programmes_on(card.makerspace)):
         raise NotFound()

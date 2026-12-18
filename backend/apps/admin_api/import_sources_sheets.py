@@ -21,6 +21,9 @@ The fetch is a fail-safe outbound call:
 Nothing is stored: the bytes live for the request, like an uploaded file.
 """
 import csv
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as ResolverTimeout
+from contextlib import ExitStack, contextmanager
+from threading import BoundedSemaphore
 import hashlib
 import io
 import logging
@@ -86,7 +89,7 @@ def export_url(raw):
         raise SheetImportError("sheet_url_invalid")
     gids = parse_qs(parts.query).get("gid", []) + parse_qs(parts.fragment).get("gid", [])
     gid = gids[0] if gids else ""
-    if gid and not _GID.match(gid):
+    if gid and not _GID.fullmatch(gid):
         raise SheetImportError("sheet_url_invalid")
     published, sheet_id = match.groups()
     if published:  # File > Share > Publish to web
@@ -99,22 +102,39 @@ def _getaddrinfo(host):
     return socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
 
 
-def _public_address(host):
-    """Resolve `host`; every answer must be a public address. Returns the one to pin."""
+_DNS_WORKERS = 4
+_RESOLVER = ThreadPoolExecutor(max_workers=_DNS_WORKERS, thread_name_prefix="sheet-dns")
+_RESOLVER_SLOTS = BoundedSemaphore(_DNS_WORKERS)
+
+
+def _public_addresses(host):
+    """Validate all answers and return at most one address from each IP family."""
+    if not _RESOLVER_SLOTS.acquire(blocking=False):
+        raise _fail("sheet_unreachable", "dns_busy", host=host)
     try:
-        answers = _getaddrinfo(host)
-    except (OSError, UnicodeError):
+        lookup = _RESOLVER.submit(_getaddrinfo, host)
+    except RuntimeError:
+        _RESOLVER_SLOTS.release()
+        raise _fail("sheet_unreachable", "dns_failed", host=host) from None
+    lookup.add_done_callback(lambda _: _RESOLVER_SLOTS.release())
+    try:
+        answers = lookup.result(timeout=CONNECT_SECONDS)
+    except (OSError, UnicodeError, ResolverTimeout):
         raise _fail("sheet_unreachable", "dns_failed", host=host) from None
     addresses = []
     for family, _type, _proto, _name, sockaddr in answers:
         address = ip_address(str(sockaddr[0]).split("%", 1)[0])
         address = getattr(address, "ipv4_mapped", None) or address
-        if family not in (socket.AF_INET, socket.AF_INET6) or not address.is_global:
+        if (family not in (socket.AF_INET, socket.AF_INET6) or not address.is_global
+                or address.is_multicast or address.is_reserved):
             raise _fail("sheet_unreachable", "private_address", host=host)
         addresses.append(address)
     if not addresses:
         raise _fail("sheet_unreachable", "dns_empty", host=host)
-    return addresses[0]
+    first_by_family = {}
+    for address in addresses:
+        first_by_family.setdefault(address.version, address)
+    return [first_by_family[version] for version in sorted(first_by_family)]
 
 
 def _allowed(parts):
@@ -158,9 +178,38 @@ def _read(response, max_bytes, started):
 
 def _count_rows(content, max_rows):
     text = content.decode("utf-8-sig", errors="replace")
-    rows = sum(1 for row in csv.reader(io.StringIO(text, newline="")) if any(cell.strip() for cell in row))
+    from .bulk_import_parsers import InvalidDelimitedFile, csv_records
+
+    try:
+        reader = csv.reader(io.StringIO(text, newline=""), strict=True)
+        rows = sum(1 for row in csv_records(reader) if any(cell.strip() for cell in row))
+    except InvalidDelimitedFile:
+        raise _fail("sheet_too_large", "field") from None
     if rows - 1 > max_rows:  # the first row is the header
         raise _fail("sheet_too_large", "rows")
+
+
+@contextmanager
+def _pinned_stream(client, parts):
+    import httpx
+
+    headers = {"Host": parts.hostname, "Accept": "text/csv", "User-Agent": "SpaceWorks-Sheet-Import/1"}
+    addresses = _public_addresses(parts.hostname)
+    with ExitStack() as stack:
+        for index, address in enumerate(addresses):
+            netloc = f"[{address}]" if address.version == 6 else str(address)
+            pinned = parts._replace(netloc=netloc).geturl()
+            client.cookies.clear()
+            try:
+                response = stack.enter_context(client.stream(
+                    "GET", pinned, headers=headers, extensions={"sni_hostname": parts.hostname},
+                ))
+            except (httpx.ConnectError, httpx.ConnectTimeout):
+                if index == len(addresses) - 1:
+                    raise
+                continue
+            yield response
+            return
 
 
 def fetch_sheet(url, *, max_bytes, max_rows, transport=None):
@@ -171,14 +220,10 @@ def fetch_sheet(url, *, max_bytes, max_rows, transport=None):
     with httpx.Client(transport=transport, timeout=timeout, follow_redirects=False, trust_env=False) as client:
         for _hop in range(MAX_REDIRECTS + 1):
             parts = urlsplit(target)
-            address = _public_address(parts.hostname)
-            netloc = f"[{address}]" if address.version == 6 else str(address)
-            pinned = parts._replace(netloc=netloc).geturl()
-            client.cookies.clear()
-            headers = {"Host": parts.hostname, "Accept": "text/csv", "User-Agent": "SpaceWorks-Sheet-Import/1"}
+            if time.monotonic() - started > DEADLINE_SECONDS:
+                raise _fail("sheet_unreachable", "deadline")
             try:
-                with client.stream("GET", pinned, headers=headers,
-                                   extensions={"sni_hostname": parts.hostname}) as response:
+                with _pinned_stream(client, parts) as response:
                     if response.is_redirect:
                         target = urljoin(target, response.headers.get("location", ""))
                         landing = urlsplit(target)

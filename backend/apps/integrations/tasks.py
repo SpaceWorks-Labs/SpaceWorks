@@ -1,3 +1,4 @@
+from apps.integrations.reminder_routing import lock_notification_makerspaces
 from .notification_cutover import guarded
 import random
 
@@ -65,6 +66,8 @@ def _claim_log(log_id):
         from apps.encryption.write_fence import assert_mapped_write_allowed
 
         assert_mapped_write_allowed(candidate.makerspace_id)
+        if candidate.makerspace_id is not None:
+            lock_notification_makerspaces((candidate.makerspace_id,), role="write")
         log = EmailLog.objects.select_for_update().filter(pk=log_id).first()
         if (log is None or log.status in (EmailLog.Status.SENT, EmailLog.Status.SKIPPED)
                 or quota_refusal_is_terminal(log)):

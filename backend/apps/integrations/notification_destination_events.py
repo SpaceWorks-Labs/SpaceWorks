@@ -1,6 +1,8 @@
 """Destination-wide provider facts; account unlink remains account-local."""
 
 from django.db import transaction
+
+from apps.core.lock_order import lock_domain_parent
 from django.utils import timezone
 
 from apps.accounts import rbac
@@ -21,7 +23,8 @@ def apply_destination_event(configuration, event, *, identity_digest="", decisio
     if not (event.opt_out or event.inbound or event.opt_in):
         return
     with tenant_write(configuration.makerspace_id), transaction.atomic():
-        current = ChannelConfiguration.objects.select_for_update().get(pk=configuration.pk)
+        current = lock_domain_parent((configuration.makerspace_id,), ChannelConfiguration.objects.all(), role="write",
+                                     strength="key_share").get(pk=configuration.pk)
         if (current.generation != configuration.generation
                 or current.integration_identity != configuration.integration_identity):
             return
@@ -34,7 +37,7 @@ def apply_destination_event(configuration, event, *, identity_digest="", decisio
             identity_digest = next(iter(identities), "")
         if not identity_digest:
             return
-        endpoints = list(live_destination(current, identity_digest).select_for_update().order_by("pk"))
+        endpoints = list(live_destination(current, identity_digest).select_for_update(of=("self",)).order_by("pk"))
         from .notification_proofs import revoke
         if event.opt_out:
             for endpoint in endpoints:

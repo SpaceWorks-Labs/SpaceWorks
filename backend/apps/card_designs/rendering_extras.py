@@ -14,7 +14,7 @@ def barcode_payload(layer, context):
     if layer["source"] == "desk":
         return context.desk_qr or None
     value = str(context.values.get("number") or "").strip()
-    return value[:48] or None
+    return value or None
 
 
 SAMPLES = {"ean13": "590123412345", "upca": "03600029145"}

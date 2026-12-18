@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.views import APIView
 
+from apps.core.lock_order import lock_related_makerspaces
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.admin_api.serializers_inventory import (
@@ -103,6 +104,8 @@ class InventoryProductImageView(APIView):
             raise ValidationError({"object_key": gettext("Image object key is outside this makerspace.")})
         if not public_image_storage.is_safe_object_key(object_key):
             raise ValidationError({"object_key": gettext("Invalid image object key.")})
+        if object_key == product.image_key:
+            return Response(InventoryProductAdminSerializer(product).data)
         if object_key and public_image_storage.public_image_key_in_use(
             product.makerspace_id,
             object_key,
@@ -132,9 +135,10 @@ class InventoryProductImageView(APIView):
             raise ValidationError(
                 {"object_key": gettext("Uploaded file is not a valid image.")}
             )
-        product = InventoryProduct.objects.select_for_update().select_related(
-            "makerspace"
-        ).get(pk=product.pk)
+        product = lock_related_makerspaces(
+            InventoryProduct.objects.select_related('makerspace')
+            .filter(pk=product.pk), role="write",
+        ).select_for_update(of=('self',)).get()
         if object_key and public_image_storage.public_image_key_in_use(
             product.makerspace_id,
             object_key,
@@ -170,9 +174,10 @@ class InventoryProductImageView(APIView):
     @transaction.atomic
     def delete(self, request, pk, *args, **kwargs):
         product = self._product(request, pk)
-        product = InventoryProduct.objects.select_for_update().select_related(
-            "makerspace"
-        ).get(pk=product.pk)
+        product = lock_related_makerspaces(
+            InventoryProduct.objects.select_related('makerspace')
+            .filter(pk=product.pk), role="write",
+        ).select_for_update(of=('self',)).get()
         old_key = product.image_key
         if old_key:
             public_image_storage.release_public_image_on_commit(

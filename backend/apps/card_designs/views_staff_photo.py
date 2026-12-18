@@ -53,12 +53,12 @@ class _StaffCardPhotoView(APIView):
     def card_for(self, actor, pk):  # pragma: no cover - each subclass resolves its own kind
         raise NotImplementedError
 
-    def _presign(self, card, content_type, size=None):
+    def _presign(self, actor, card, content_type, size=None):
         if self.kind == "member_card":
             from apps.makerspaces.member_card_storage import presign_photo
             return presign_photo(card, content_type, **({"size": size} if size is not None else {}))
         from .photos import presign
-        return presign(card, content_type, **({"size": size} if size is not None else {}))
+        return presign(card, content_type, size=size, actor=actor)
 
     def _finalize(self, actor, card, values):
         consent = values["holder_consented"]
@@ -77,7 +77,9 @@ class _StaffCardPhotoView(APIView):
         data = StaffPhotoPresignSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         try:
-            return Response(self._presign(card, data.validated_data["content_type"], **({"size": data.validated_data.get("size")} if data.validated_data.get("size") is not None else {})), status=status.HTTP_201_CREATED)
+            upload = self._presign(request.user, card, data.validated_data["content_type"],
+                                   size=data.validated_data.get("size"))
+            return Response(upload, status=status.HTTP_201_CREATED)
         except StorageUnavailable:
             return storage_unavailable_response()
 

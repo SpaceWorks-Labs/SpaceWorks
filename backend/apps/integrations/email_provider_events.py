@@ -9,6 +9,7 @@ Callers hold ``tenant_write`` for the space.
 
 from django.utils import timezone
 
+from apps.integrations.reminder_routing import lock_notification_makerspaces
 from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.integrations.models_email import EmailLog
@@ -18,15 +19,18 @@ from apps.integrations.models_tracking import EmailProviderEvent
 
 def record_provider_event(space, *, event_id, reason, recipient_hash, logs=None):
     """Record one bounce/complaint; returns False when the event was already recorded."""
+    lock_notification_makerspaces((space.pk,), role="write")
+    scoped = rbac.scope_notification_policy(EmailLog.objects.all(), makerspace_id=space.pk)
+    ids = list(scoped.filter(pk__in=logs.values("pk")).order_by("pk")
+               .select_for_update().values_list("pk", flat=True)) if logs is not None else []
     _, fresh = EmailProviderEvent.objects.get_or_create(
         makerspace=space, event_id=event_id, defaults={"reason": reason},
     )
     if not fresh:
         return False
-    if logs is not None:
+    if ids:
         field = "complained_at" if reason == "complaint" else "bounced_at"
-        scoped = rbac.scope_notification_policy(EmailLog.objects.all(), makerspace_id=space.pk)
-        scoped.filter(pk__in=logs.values("pk"), **{field + "__isnull": True}).update(**{field: timezone.now()})
+        scoped.filter(pk__in=ids, **{field + "__isnull": True}).update(**{field: timezone.now()})
     audit.record(None, "email.provider_event_received", makerspace=space, meta={"reason": reason})
     rows = rbac.scope_notification_policy(EmailSuppression.objects.all(), makerspace_id=space.pk)
     row, created = rows.get_or_create(makerspace=space, address_hash=recipient_hash, defaults={"reason": reason})

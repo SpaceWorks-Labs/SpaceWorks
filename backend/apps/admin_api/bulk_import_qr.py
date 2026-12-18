@@ -8,19 +8,37 @@ active QR, an individual-tracked row (its labels belong on units), or a caller w
 that appears between preview and apply aborts the whole import.
 """
 from collections import defaultdict
+from itertools import islice
 
 from django.utils.translation import gettext
 
 from apps.accounts import rbac
 from apps.boxes.external_qr import holder_conflict_code
 from apps.boxes.models import QrCode
-from apps.boxes.qr_lookup import by_scanned_key, scanned_in_q
+from apps.boxes.qr_lookup import by_scanned_key, normalize_scanned, scanned_in_q
 from apps.inventory.models import InventoryProduct, TrackingMode
 
 FIELD = "qr_code"
 
 
-def check_rows(makerspace, mapped, errors, actor=None):
+def duplicate_rows(rows, mapping):
+    column = mapping.get(FIELD)
+    if not column:
+        return {}
+    positions = defaultdict(list)
+    for index, row in enumerate(rows, start=2):
+        if value := normalize_scanned(row.get(column)):
+            positions[value].append(index)
+    return {value: indices for value, indices in positions.items() if len(indices) > 1}
+
+
+def duplicate_message(others, *, sample_size=None):
+    rows = others if sample_size is None else islice(others, sample_size)
+    return gettext("Duplicate QR code in this file (also row {rows}).").format(
+        rows=", ".join(str(row) for row in rows))
+
+
+def check_rows(makerspace, mapped, errors, actor=None, *, duplicates=None, row_offset=0):
     """Mark rows whose `qr_code` cannot be linked. Mutates `mapped` and `errors`."""
     coded = [item for item in mapped if (item["data"] or {}).get(FIELD)]
     if not coded:
@@ -46,9 +64,10 @@ def check_rows(makerspace, mapped, errors, actor=None):
     # SpaceWorks payloads are deployment-unique; one from another space never re-links here.
     foreign = set(QrCode.objects.filter(payload__in=rows_by_value).exclude(
         makerspace=makerspace).values_list("payload", flat=True))
-    context = (foreign, rows_by_value, existing, holders, coded_products)
+    context = (foreign, duplicates if duplicates is not None else rows_by_value, existing, holders, coded_products)
     for item in coded:
-        message = _problem(item, context, may_link)
+        message = _problem(item, context, may_link, row_offset=row_offset,
+                           duplicate_sample_size=5 if duplicates is not None else None)
         if message:
             _flag(item, errors, message)
 
@@ -57,16 +76,16 @@ def has_blocking_errors(preview):
     return any(FIELD in entry["errors"] for entry in preview["errors"])
 
 
-def _problem(item, context, may_link):
+def _problem(item, context, may_link, *, row_offset=0, duplicate_sample_size=None):
     foreign, rows_by_value, existing, holders, coded_products = context
     data = item["data"]
     value = data[FIELD]
     if not may_link:
         return gettext("You need QR management permission to link QR codes.")
-    others = [row for row in rows_by_value[value] if row != item["row"]]
-    if others:
-        return gettext("Duplicate QR code in this file (also row {rows}).").format(
-            rows=", ".join(str(row) for row in others))
+    positions = rows_by_value.get(value, ())
+    if len(positions) > 1:
+        others = (row for row in positions if row != item["row"] + row_offset)
+        return duplicate_message(others, sample_size=duplicate_sample_size)
     if data.get("tracking_mode") == TrackingMode.INDIVIDUAL:
         return gettext("Individual-tracked items take QR codes per unit; link those from the scanner.")
     product = existing.get(data.get("name"))

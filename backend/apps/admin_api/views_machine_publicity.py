@@ -4,6 +4,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.lock_order import lock_makerspaces
 from apps.accounts import rbac
 from apps.accounts.rbac import Action
 from apps.admin_api.machine_access import refuse_if_retired, resolve_machine
@@ -61,6 +62,7 @@ class MachinePublicityView(APIView):
         serializer.is_valid(raise_exception=True)
         is_public = serializer.validated_data['is_public']
         with transaction.atomic():
+            lock_makerspaces((machine.makerspace_id,), role="write")
             machine = Machine.objects.select_for_update().get(pk=machine.pk)
             if machine.is_public != is_public:
                 previous = machine.is_public

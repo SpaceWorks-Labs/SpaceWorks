@@ -16,7 +16,10 @@ from .models import CardDesignApproval, CardDesignRevision
 
 def revisions(design):
     """Newest first, each marked published / submitted / approved where that applies."""
-    approvals = {row.revision: row.decision for row in CardDesignApproval.objects.filter(design=design)}
+    approvals = {}
+    decisions = CardDesignApproval.objects.filter(design=design).order_by("-created_at", "-pk")
+    for revision_number, decision in decisions.values_list("revision", "decision"):
+        approvals.setdefault(revision_number, decision)
     rows = CardDesignRevision.objects.filter(design=design).select_related("created_by").order_by("-revision")
     return rows, approvals
 
@@ -38,9 +41,10 @@ def revision(design, number):
 @transaction.atomic
 def restore(actor, design, number, *, expected_revision, acted_for=None):
     source = revision(design, number)
-    if number == design.revision:
-        return design
-    restored = designs.save(actor, design, source.document, expected_revision=expected_revision, acted_for=acted_for)
+    restored = designs.save(actor, design, source.document, expected_revision=expected_revision, acted_for=acted_for,
+                            force_revision=number != expected_revision)
+    if restored.revision == expected_revision:
+        return restored
     audit.record(actor, "card_design.restored", makerspace=restored.makerspace, target=restored,
                  meta={"design_id": restored.pk, "domain": restored.domain, "from_revision": number,
                        "revision": restored.revision, "event_id": restored.event_id,

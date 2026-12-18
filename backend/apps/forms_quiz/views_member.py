@@ -6,7 +6,7 @@ obey the test's `show_results` setting. A member only ever reads their own attem
 """
 from uuid import UUID
 
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Count, Exists, OuterRef, Q
 from django.http import Http404
 from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema, OpenApiParameter
@@ -23,7 +23,8 @@ from . import services_attempts as attempts
 from .models import Quiz, QuizAttempt
 from .serializers import (MemberQuizAttemptListSerializer, MemberQuizListSerializer, QuizAttemptMemberSerializer,
                           QuizAttemptSubmitSerializer, QuizMemberListItemSerializer, QuizMemberSerializer)
-from .views_staff import LIST_CAP, NO_STORE, TAG
+from .views_staff import LIST_CAP, TAG
+from apps.constants import PRIVATE_NO_STORE_HEADERS
 
 
 def _membership(request, makerspace_id):
@@ -64,8 +65,10 @@ class MemberQuizListView(APIView):
         if search:
             rows = rows.filter(title__icontains=search)
         count = rows.count()
+        rows = rows.annotate(member_attempt_count=Count("attempts", filter=Q(attempts__membership=membership,
+            attempts__makerspace_id=membership.makerspace_id)))
         data = QuizMemberListItemSerializer(rows[:LIST_CAP], many=True, context={"membership": membership}).data
-        return Response({"count": count, "truncated": count > len(data), "results": data}, headers=NO_STORE)
+        return Response({"count": count, "truncated": count > len(data), "results": data}, headers=PRIVATE_NO_STORE_HEADERS)
 
 
 class MemberQuizView(APIView):
@@ -76,7 +79,7 @@ class MemberQuizView(APIView):
     def get(self, request, makerspace_id, pk):
         membership = _membership(request, makerspace_id)
         return Response(QuizMemberSerializer(_quiz(membership, pk), context={"membership": membership}).data,
-                        headers=NO_STORE)
+                        headers=PRIVATE_NO_STORE_HEADERS)
 
 
 class MemberAttemptsView(APIView):
@@ -91,7 +94,7 @@ class MemberAttemptsView(APIView):
         archived = quiz.archived_at is not None
         return Response({"archived": archived, "attempts_left": 0 if archived else attempts.attempts_left(quiz, membership),
                          "results": QuizAttemptMemberSerializer(rows.order_by("-number"), many=True).data},
-                        headers=NO_STORE)
+                        headers=PRIVATE_NO_STORE_HEADERS)
 
     @extend_schema(tags=[TAG], summary="Submit an attempt", request=QuizAttemptSubmitSerializer,
                    parameters=[OpenApiParameter("Idempotency-Key", UUID, OpenApiParameter.HEADER,
@@ -118,4 +121,4 @@ class MemberAttemptsView(APIView):
             raise ValidationError({"detail": gettext("Enter a valid UUID.")}, code="invalid_idempotency_key") from None
         attempt = attempts.submit_attempt(request.user, quiz, data.validated_data["answers"],
                                         data.validated_data.get("revision"), operation_id=operation_id)
-        return Response(QuizAttemptMemberSerializer(attempt).data, status=201)
+        return Response(QuizAttemptMemberSerializer(attempt).data, status=201, headers=PRIVATE_NO_STORE_HEADERS)

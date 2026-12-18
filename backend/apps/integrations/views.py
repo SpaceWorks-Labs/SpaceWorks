@@ -2,7 +2,6 @@ from django.utils.translation import gettext
 from .notification_cutover import guarded, sending_allowed, CutoverClosed
 import logging
 
-from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
@@ -11,7 +10,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 from rest_framework.views import APIView
 
-from apps.accounts import rbac
+from .delivery_views import staff_space
 from apps.audit import services as audit
 from apps.accounts.models import User
 from apps.integrations.serializers import (
@@ -20,7 +19,6 @@ from apps.integrations.serializers import (
 )
 from apps.integrations.telegram import TelegramDeliveryError, send_message
 from .notification_telegram_callbacks import handle_start, webhook_secret_ok
-from apps.makerspaces.models import Makerspace
 from apps.makerspaces.guards import require_module
 from apps.openapi_errors import errors
 
@@ -107,19 +105,13 @@ class TelegramTestAlertView(APIView):
             raise CutoverClosed()
         serializer = TelegramTestAlertSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        makerspace = get_object_or_404(
-            Makerspace,
-            pk=serializer.validated_data["makerspace_id"],
-        )
-        require_module(makerspace, "telegram")
         from rest_framework.exceptions import PermissionDenied
 
-        # rbac.can checks membership/action only; gate access_status too so a
-        # suspended/restricted staffer with a live JWT can't still send alerts.
+        # A suspended or restricted staffer cannot send a test with a live JWT.
         if request.user.access_status != User.AccessStatus.ACTIVE:
             raise PermissionDenied()
-        if not rbac.can(request.user, rbac.Action.MANAGE_MAKERSPACE, makerspace.id):
-            raise PermissionDenied()
+        makerspace = staff_space(request.user, serializer.validated_data["makerspace_id"])
+        require_module(makerspace, "telegram")
         from apps.integrations.dispatch_channels import configuration_blocks, _channel_configured
         from apps.makerspaces import limits
         if configuration_blocks(makerspace, "telegram"):

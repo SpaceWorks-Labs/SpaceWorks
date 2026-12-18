@@ -8,6 +8,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.lock_order import lock_makerspaces
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.serializers_machine_types import MachineTypeAccessSerializer
@@ -20,7 +21,7 @@ from apps.machines.serializers import (
     MachineTypeSerializer,
     MachineTypeUpdateSerializer,
 )
-from apps.makerspaces.guards import require_module
+from apps.makerspaces.guards import require_module, require_module_locked
 
 
 class MachineTypeListCreateView(APIView):
@@ -88,22 +89,26 @@ class MachineTypeListCreateView(APIView):
             raise PermissionDenied()
         serializer = MachineTypeCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        slug = serializer.validated_data.get("slug")
-        if MachineType.objects.filter(makerspace_id=makerspace_id, slug=slug).exists():
-            raise ValidationError({"slug": gettext("A machine type with this slug already exists.")})
-        machine_type = MachineType.objects.create(
-            makerspace_id=makerspace_id,
-            is_builtin=False,
-            managing_action='',
-            **serializer.validated_data,
-        )
-        audit.record(
-            request.user,
-            'machine_type.created',
-            makerspace=machine_type.makerspace,
-            target=machine_type,
-            target_type='machine_type',
-        )
+        with transaction.atomic():
+            makerspace = require_module_locked(makerspace_id, "machines")
+            if not rbac.is_space_manager_identity(request.user, makerspace.pk):
+                raise PermissionDenied()
+            rows = MachineType.objects.filter(makerspace=makerspace)
+            if rows.filter(name__iexact=serializer.validated_data["name"]).exists():
+                raise ValidationError({"name": gettext("A machine type with this name already exists in this makerspace.")})
+            duplicate_slug = gettext("A machine type with this slug already exists.")
+            if rows.filter(slug=serializer.validated_data["slug"]).exists():
+                raise ValidationError({"slug": duplicate_slug})
+            try:
+                with transaction.atomic():
+                    machine_type = serializer.save(makerspace=makerspace, is_builtin=False, managing_action="")
+            except IntegrityError as exc:
+                if getattr(getattr(exc.__cause__, "diag", None), "constraint_name", None) != "uniq_lab_machinetype_slug":
+                    raise
+                raise ValidationError({"slug": duplicate_slug}) from exc
+            audit.record(
+                request.user, "machine_type.created", makerspace=makerspace, target=machine_type,
+            )
         return Response(
             MachineTypeSerializer(machine_type).data,
             status=status.HTTP_201_CREATED,
@@ -154,6 +159,7 @@ class MachineTypeDetailView(APIView):
             raise PermissionDenied()
         try:
             with transaction.atomic():
+                lock_makerspaces((makerspace_id,), role="write", serialize=True)
                 machine_type = get_object_or_404(
                     MachineType.objects.select_for_update(no_key=True).filter(
                         Q(makerspace_id=makerspace_id) | Q(makerspace__isnull=True)
@@ -178,6 +184,6 @@ class MachineTypeDetailView(APIView):
                 )
         except IntegrityError:
             raise ValidationError(
-                gettext('A machine type with this name or slug already exists in this makerspace.')
+                gettext('A machine type with this slug already exists.')
             )
         return Response(MachineTypeSerializer(machine_type).data)

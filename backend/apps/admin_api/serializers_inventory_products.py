@@ -193,6 +193,14 @@ class InventoryProductAdminCreateSerializer(InventoryProductAdminSerializer):
                         "code": "module_disabled",
                         "module": "asset_units",
                     }) from exc
+                from apps.inventory.tracking_conversion import MAX_CONVERSION_UNITS
+                if validated_data.get("total_quantity", 0) > MAX_CONVERSION_UNITS:
+                    raise serializers.ValidationError({
+                        "detail": gettext("An item can start with at most {limit} units.").format(
+                            limit=MAX_CONVERSION_UNITS,
+                        ),
+                        "code": "conversion_unit_limit",
+                    })
             if validated_data.get("kit_components"):
                 require_feature(makerspace, "loans.kit_checklist")
             if validated_data.get("is_consumable"):

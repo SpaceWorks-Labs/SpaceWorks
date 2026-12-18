@@ -7,6 +7,7 @@
 The shared secret is write-only (never returned). A space with none of its own uses the platform's unless it
 opted out. The contract a provider implements is in `docs/image-adapters/`.
 """
+from django.db import transaction
 from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework.response import Response
@@ -59,13 +60,22 @@ class SpaceImageAdapterView(APIView):
     def get(self, request, makerspace_id):
         return Response(provider.describe_space(_space(request.user, makerspace_id)))
 
+    @transaction.atomic
     def patch(self, request, makerspace_id):
-        from apps.tenant_migration.gate_runtime import assert_write_allowed
+        from apps.accounts.models import User
+        from apps.core.lock_order import lock_makerspace
+        from apps.makerspaces.settings_authority import assert_setting_write
+
         space = _space(request.user, makerspace_id)
-        assert_write_allowed(space.pk)
+        space = lock_makerspace(space.pk, role="write", no_key=True)
+        require_feature(space, PHOTO_CUTOUT)
+        actor = User.objects.filter(pk=request.user.pk, access_status=User.AccessStatus.ACTIVE,
+                                    retired_at__isnull=True).first()
+        require_action(actor, rbac.Action.MANAGE_MAKERSPACE, space.pk)
+        assert_setting_write(actor, space, "cards", PHOTO_CUTOUT)
         data = ImageAdapterInputSerializer(data=request.data)
         data.is_valid(raise_exception=True)
-        provider.save(request.user, provider.space_row(space, create=True), data.validated_data, scope="space",
+        provider.save(actor, provider.space_row(space, create=True), data.validated_data, scope="space",
                       makerspace=space)
         return Response(provider.describe_space(space))
 

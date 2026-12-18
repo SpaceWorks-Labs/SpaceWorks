@@ -62,6 +62,10 @@ def segment_members(space, segment, *, actor=None):
 @transaction.atomic
 def send_broadcast(space, *, actor, title, body, include_replay=False, **segment):
     from apps.makerspaces.guards import require_module_locked
+    from apps.makerspaces.servability import is_servable
+
+    if not is_servable(space):
+        raise PermissionDenied()
     space = require_module_locked(space, 'membership')
     space = require_module_locked(space, 'notifications')
     if not rbac.can(actor, rbac.Action.MANAGE_MEMBERS, space.pk):

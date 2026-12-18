@@ -60,12 +60,42 @@ def stored_answers(membership, *, request=None):
     return values
 
 
+def batch_stored_answers(space, question_keys):
+    """Use the same durable precedence as stored_answers, limited to the current questions."""
+    from apps.makerspaces.models import MembershipRequest
+
+    wanted = {member.pk: keys for member, keys in question_keys.items()}
+    values = {pk: {} for pk in wanted}
+    rows = MemberAnswer.objects.filter(
+        makerspace=space, membership_id__in=wanted, question_key__in=set().union(*wanted.values()),
+    )
+    for row in rows.iterator(chunk_size=100):
+        if row.question_key in wanted[row.membership_id] and (value := row.value):
+            values[row.membership_id][row.question_key] = json.loads(value)
+
+    fallback = {member.pk: member.user_id for member, keys in question_keys.items()
+                if keys - values[member.pk].keys()}
+    requests = (MembershipRequest.objects.filter(
+        makerspace=space, user_id__in=fallback.values(), state="active", admission_managed=True,
+    ).order_by("user_id", "-decided_at", "-pk").distinct("user_id"))
+    snapshots = {request.user_id: snapshot_answers(request) for request in requests}
+    for pk, user_id in fallback.items():
+        snapshot = snapshots.get(user_id, {})
+        for key in wanted[pk] - values[pk].keys():
+            if key in snapshot:
+                values[pk][key] = snapshot[key]
+    return values
+
+
 @transaction.atomic
 def record_answers(actor, membership, answers, *, source, request=None, via=None, labels=None):
     """Upsert `answers` ({key: value}) on the membership; returns the changed keys. `labels` maps key -> (label, type).
 
-    Each row is read FOR UPDATE inside the one transaction, so two concurrent writers of the same question serialise
-    on it (the unique constraint settles two concurrent first writes)."""
+    The membership row serializes concurrent first writes, before any answer row exists."""
+    from apps.core.lock_order import lock_makerspaces
+    from apps.makerspaces.models import MakerspaceMembership
+    lock_makerspaces((membership.makerspace_id,), role="write")
+    MakerspaceMembership.objects.select_for_update(no_key=True).get(pk=membership.pk)
     labels = labels or {}
     changed = []
     for key, value in answers.items():

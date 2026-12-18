@@ -1,3 +1,5 @@
+from collections import defaultdict
+
 from django.utils.translation import gettext
 from apps.admin_api.serializers_role_sets import MembershipRoleSetMixin
 from rest_framework import serializers
@@ -5,10 +7,24 @@ from drf_spectacular.utils import extend_schema_field, inline_serializer
 from apps.accounts import rbac
 
 from apps.admin_api.serializers_payment_summary import PaymentSummaryMixin
-from apps.makerspaces.models import MakerspaceMembership, MembershipRequest
+from apps.makerspaces.models import MakerspaceMembership, MembershipRequest, MembershipVouch
 from apps.makerspaces.waiver_state import active_waiver_for, current_acceptance
 from apps.makerspaces.serializers_admission import AdmissionPaymentSerializer, VouchSerializer
 from apps.makerspaces.membership_admission_forms import answers_for
+
+
+def _active_vouches(actor, makerspace_id, user_ids):
+    rows = rbac.scope_by_action(actor, rbac.Action.MANAGE_MEMBERS, MembershipVouch.objects.all())
+    return rows.filter(
+        makerspace_id=makerspace_id, request__user_id__in=user_ids, request__state="active",
+    ).select_related("voucher")
+
+
+def roster_vouches(actor, makerspace_id, user_ids):
+    by_user = defaultdict(list)
+    for row in _active_vouches(actor, makerspace_id, user_ids).select_related("request"):
+        by_user[row.request.user_id].append(row)
+    return by_user
 
 
 class RoleIdSerializer(serializers.Serializer):
@@ -61,12 +77,11 @@ class AdminMembershipSerializer(MembershipRoleSetMixin, PaymentSummaryMixin, ser
 
     @extend_schema_field(VouchSerializer(many=True))
     def get_vouches(self, obj):
-        from apps.makerspaces.models import MembershipVouch
-        actor = self.context.get("actor")
-        rows = rbac.scope_by_action(actor, rbac.Action.MANAGE_MEMBERS, MembershipVouch.objects.all())
-        return VouchSerializer(rows.filter(
-            makerspace=obj.makerspace, request__user=obj.user, request__state="active",
-        ).select_related("voucher"), many=True).data
+        if "vouches_by_user" in self.context:
+            rows = self.context["vouches_by_user"].get(obj.user_id, ())
+        else:
+            rows = _active_vouches(self.context.get("actor"), obj.makerspace_id, [obj.user_id])
+        return VouchSerializer(rows, many=True).data
 
     @extend_schema_field(inline_serializer("AdminMembershipUser", {
         "id": serializers.IntegerField(),

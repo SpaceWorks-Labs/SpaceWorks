@@ -15,6 +15,7 @@ from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
 from apps.audit.services import record
+from apps.core.lock_order import lock_makerspaces
 
 from . import grafana_bundle, grafana_client, provisioning
 from .catalogue.registry import VIEWS_VERSION
@@ -33,7 +34,7 @@ def _listed(row):
 
 
 def summary(scope, row=None):
-    row = row or _row(scope)
+    row = row or existing_row(scope)
     on = uses_grafana(row.provider)
     return {"provider": row.provider, "views_version": VIEWS_VERSION,
             "configured": bool(on and row.grafana_url and row.grafana_dashboards),
@@ -51,9 +52,12 @@ def _connection(scope, row):
 
 
 def describe(scope, actor):
-    row = _row(scope)
-    record(actor, "analytics.grafana_credentials_viewed", makerspace=scope.makerspace, target=row,
-           meta={"scope": scope.label, "token_set": bool(row.grafana_token)})
+    row = existing_row(scope)
+    with _gate(scope), transaction.atomic():
+        if not scope.platform:
+            lock_makerspaces((scope.makerspace.pk,), role="write")
+        record(actor, "analytics.grafana_credentials_viewed", makerspace=scope.makerspace, target=row if row.pk else None,
+               meta={"scope": scope.label, "token_set": bool(row.grafana_token)})
     return _connection(scope, row)
 
 
@@ -72,6 +76,9 @@ def update(scope, actor, data):
                 if url and not row.grafana_url and not scope.platform:  # a NEW connection (decision 284)
                     from apps.managed_hosting.extra_quotas import check_extra_quota
                     check_extra_quota(scope.makerspace, "analytics_connections")
+                if row.grafana_token:
+                    row.grafana_token, row.grafana_token_set_at = "", None
+                    changed.append("token_cleared_by_url_change")
                 row.grafana_url, changed = url, [*changed, "grafana_url"]
         if "org_id" in data and data["org_id"] != row.grafana_org_id:
             row.grafana_org_id, changed = data["org_id"], [*changed, "org_id"]
@@ -123,10 +130,13 @@ def revoke_token(scope, actor):
 
 
 def bundle(scope, actor, *, archive=False):
-    row = _row(scope)
+    row = existing_row(scope)
     body = grafana_bundle.build(scope, row)
-    record(actor, "analytics.grafana_bundle_downloaded", makerspace=scope.makerspace, target=row,
-           meta={"scope": scope.label, "areas": body["areas"], "archive": bool(archive)})
+    with _gate(scope), transaction.atomic():
+        if not scope.platform:
+            lock_makerspaces((scope.makerspace.pk,), role="write")
+        record(actor, "analytics.grafana_bundle_downloaded", makerspace=scope.makerspace, target=row if row.pk else None,
+               meta={"scope": scope.label, "areas": body["areas"], "archive": bool(archive)})
     return grafana_bundle.to_zip(body) if archive else body
 
 

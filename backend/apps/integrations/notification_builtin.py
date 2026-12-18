@@ -1,5 +1,8 @@
 """Reuse mail/inbox/push transports with an explicit personal audience."""
+from apps.core.lock_order import enter_pii_fence, lock_makerspaces
+
 from .notification_providers import ProviderResult
+from apps.integrations.constants import ENVELOPE_DELIVERY_MAX_ATTEMPTS
 
 
 def send_builtin(delivery, rendered):
@@ -89,16 +92,20 @@ def reserve_email_log(values, *, reason):
     from .models_email import EmailLog
     from .dispatch_outbox import _reserve_email, _create_email_log
     from .document_email_dispatch import reserve_document_log
+    from .reminder_routing import lock_delivery_envelopes
     if values["source_kind"] != "notification.envelope":
         return False, None
     with transaction.atomic():
         space = values["makerspace"]
-        if space is not None:
-            type(space).objects.select_for_update(no_key=True).get(pk=space.pk)
-        row = NotificationDelivery.objects.select_for_update(of=("self",)).get(
+        tenant_ids = (space.pk,) if space is not None else ()
+        enter_pii_fence(tenant_ids)
+        lock_makerspaces(tenant_ids, role="write", serialize=True, for_pii=True)
+        rows = NotificationDelivery.objects.filter(
             pk=values["source_metadata"]["delivery_id"], channel="email",
             envelope_id=values["source_id"], makerspace=values["makerspace"],
             envelope__recipient_id=values["recipient_id"])
+        lock_delivery_envelopes(rows)
+        row = rows.select_for_update(of=("self",)).get()
         from .notification_resolution import policy_rows
         existing = policy_rows(EmailLog, row.makerspace).filter(source_kind="notification.envelope",
             source_id=row.envelope_id, recipient_id=values["recipient_id"],
@@ -132,10 +139,14 @@ def claim_email_attempt(log):
     if log.source_kind != "notification.envelope":
         return True
     with transaction.atomic():
+        lock_makerspaces((log.makerspace_id,), role="write", pii_tenants=())
         from .notification_resolution import policy_rows
         current = policy_rows(EmailLog, log.makerspace).select_for_update().get(pk=log.pk,
             source_kind="notification.envelope", source_id=log.source_id, recipient_id=log.recipient_id,
             source_metadata__delivery_id=log.source_metadata["delivery_id"])
+        if current.status == "skipped" and current.error == "superseded_by_delivery":
+            from .delivery_lease import LeaseLost
+            raise LeaseLost(log.pk)
         acceptance = current.source_metadata.get("canonical_acceptance")
         if current.status == "sent" or acceptance == "accepted":
             return False
@@ -161,6 +172,7 @@ def settle_email_attempt(log, acceptance):
     if log.source_kind != "notification.envelope":
         return
     with transaction.atomic():
+        lock_makerspaces((log.makerspace_id,), role="write", pii_tenants=())
         from .notification_resolution import policy_rows
         current = policy_rows(EmailLog, log.makerspace).select_for_update().get(pk=log.pk,
             source_kind="notification.envelope", source_id=log.source_id, recipient_id=log.recipient_id,
@@ -169,7 +181,6 @@ def settle_email_attempt(log, acceptance):
         if current.source_metadata.get("canonical_acceptance") == "accepted":
             return
         current.source_metadata = {**current.source_metadata, "canonical_acceptance": acceptance}
-        from .notification_delivery import MAX_ATTEMPTS
-        current.email_retryable = acceptance == "rejected" and current.attempts + 1 < MAX_ATTEMPTS
+        current.email_retryable = acceptance == "rejected" and current.attempts + 1 < ENVELOPE_DELIVERY_MAX_ATTEMPTS
         current.save(update_fields=["source_metadata", "email_retryable", "updated_at"])
         log.source_metadata, log.email_retryable = current.source_metadata, current.email_retryable

@@ -32,7 +32,7 @@ class _RowSerializer(serializers.Serializer):
 
 class MemberActivityAreaSerializer(serializers.Serializer):
     area = serializers.ChoiceField(choices=["membership", "lending", "bookings", "machines", "events", "shop", "money", "safety", "people"])
-    count = serializers.IntegerField(help_text="Every row of this member in the area, whoever the viewer is.")
+    count = serializers.IntegerField(help_text="Activity count for the area, or grouping assignments for membership.")
     rows_visible = serializers.BooleanField(help_text="False: the viewer does not manage this area, counts only.")
     rows = _RowSerializer(many=True, allow_null=True)
     open = serializers.IntegerField(required=False)
@@ -46,7 +46,6 @@ class MemberActivityAreaSerializer(serializers.Serializer):
     paused = serializers.BooleanField(required=False, help_text="Membership area: a live membership pause (membership.freeze).")
     card = serializers.BooleanField(required=False, help_text="Membership area: a live ID card is issued.")
     groupings = serializers.IntegerField(required=False)
-    projects = serializers.IntegerField(required=False, help_text="Published projects (own or as teammate).")
     quizzes_passed = serializers.IntegerField(required=False, help_text="Distinct tests passed (membership.quizzes).")
     lost_found_claims = serializers.IntegerField(required=False, help_text="Pending lost-and-found claims (membership.lost_found).")
 
@@ -87,8 +86,8 @@ class MemberActivityView(APIView):
     @extend_schema(
         tags=["Admin members"], summary="One member's activity across every area (member 360)",
         # A26: also answers for an account-only borrower who has a loan request in this space.
-        description=("Any staff role holding an area action in the space (not handover-only desks). Counts and links for every area; rows only for areas the viewer "
-                     "manages (the Space Manager sees all). Decision 242(e)."),
+        description=("Staff with an area action can see counts for enabled areas. Rows require the area's own "
+                     "permission. Decision 242(e)."),
         responses={200: MemberActivitySerializer, 401: OpenApiResponse(ErrorSerializer),
                    403: OpenApiResponse(ErrorSerializer), 404: OpenApiResponse(ErrorSerializer)},
     )

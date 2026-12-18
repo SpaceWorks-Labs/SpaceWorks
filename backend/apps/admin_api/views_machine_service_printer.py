@@ -34,6 +34,7 @@ from apps.machines.service_consumable_pools import (
     set_pool_visibility,
 )
 from apps.makerspaces.guards import require_module
+from apps.makerspaces.member_unit_scope import require_user_in_scope
 from apps.makerspaces.models import Makerspace
 
 
@@ -108,7 +109,7 @@ def _scoped_types(actor, makerspace):
 class MachineServicePrinterPoolListCreateView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin machine service"], responses={200: PrinterPoolSerializer(many=True)})
+    @extend_schema(summary="List machine consumable pools", tags=["Admin machine service"], responses={200: PrinterPoolSerializer(many=True)})
     def get(self, request, makerspace_id):
         space = _space(request.user, makerspace_id)
         rows = scoped_pools(
@@ -119,7 +120,7 @@ class MachineServicePrinterPoolListCreateView(APIView):
         ).order_by("material", "color", "id")
         return Response(PrinterPoolSerializer(rows, many=True).data)
 
-    @extend_schema(tags=["Admin machine service"], request=PrinterPoolCreateSerializer,
+    @extend_schema(summary="Create a machine consumable pool", tags=["Admin machine service"], request=PrinterPoolCreateSerializer,
                    responses={201: PrinterPoolSerializer, 403: TYPE_POOL_FORBIDDEN,
                               409: OpenApiResponse(description="machine_retired: the pool is bound to a retired machine (1234).")})
     def post(self, request, makerspace_id):
@@ -157,11 +158,11 @@ class MachineServicePrinterPoolListCreateView(APIView):
 class MachineServicePrinterPoolDetailView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin machine service"], responses={200: PrinterPoolSerializer})
+    @extend_schema(summary="Read a machine consumable pool", tags=["Admin machine service"], responses={200: PrinterPoolSerializer})
     def get(self, request, pk):
         return Response(PrinterPoolSerializer(_pool(request.user, pk)).data)
 
-    @extend_schema(tags=["Admin machine service"], request=PrinterPoolVisibilitySerializer,
+    @extend_schema(summary="Change machine consumable pool visibility", tags=["Admin machine service"], request=PrinterPoolVisibilitySerializer,
                    responses={200: PrinterPoolSerializer, 403: TYPE_POOL_FORBIDDEN})
     def patch(self, request, pk):
         pool = _pool(request.user, pk, mutable=True)
@@ -174,7 +175,7 @@ class MachineServicePrinterPoolDetailView(APIView):
 class MachineServicePrinterPoolAdjustmentView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin machine service"], request=PrinterPoolCorrectionSerializer,
+    @extend_schema(summary="Adjust machine consumable stock", tags=["Admin machine service"], request=PrinterPoolCorrectionSerializer,
                    responses={200: PrinterPoolSerializer, 403: TYPE_POOL_FORBIDDEN, 400: OpenApiResponse(
                        ErrorSerializer, description="Invalid correction or consumable_pool_retired.",
                    )})
@@ -190,6 +191,7 @@ class MachineServiceTypedManualUsageView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(
+        summary="List typed manual machine usage",
         tags=["Admin machine service"],
         parameters=[
             OpenApiParameter("machine_type", str, OpenApiParameter.QUERY),
@@ -221,7 +223,7 @@ class MachineServiceTypedManualUsageView(APIView):
             rows = rows.filter(machine__machine_type__slug=machine_type)
         return Response(TypedManualUsageResponseSerializer(rows, many=True).data)
 
-    @extend_schema(tags=["Admin machine service"], request=TypedManualUsageSerializer,
+    @extend_schema(summary="Log typed manual machine usage", tags=["Admin machine service"], request=TypedManualUsageSerializer,
                    responses={201: TypedManualUsageResponseSerializer, 400: OpenApiResponse(
                        ErrorSerializer, description="Invalid usage or consumable_pool_retired.",
                    ), 409: OpenApiResponse(description="machine_retired: the machine is retired (1234).")})
@@ -238,6 +240,8 @@ class MachineServiceTypedManualUsageView(APIView):
             pk=data.pop("machine_id"),
         )
         refuse_if_retired(machine)  # 1136(a), 1190
+        if (member_id := data.get("member")) is not None:
+            require_user_in_scope(request.user, space.pk, member_id, "manage_machines")
         pool_id, request_id = data.pop("consumable_pool_id", None), data.pop("service_request_id", None)
         pool = get_object_or_404(
             scoped_pools(request.user, MachineConsumablePool.objects.filter(makerspace=space)),

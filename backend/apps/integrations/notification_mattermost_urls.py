@@ -9,7 +9,7 @@ class MattermostInstallationView(ChatInstallationView):
     channel = "mattermost"
     serializer_class = MattermostInstallationSerializer
 
-    @extend_schema(tags=["Chat notifications"], request=MattermostInstallationSerializer,
+    @extend_schema(tags=["Chat notifications"], summary="Save Mattermost installation credentials", request=MattermostInstallationSerializer,
         responses={200: InstallationStatusSerializer, **errors(400, 401, 403, 404, 429, 423, 503, e403=REAUTH_403)})
     def post(self, request, makerspace_id):
         return super().post(request, makerspace_id)

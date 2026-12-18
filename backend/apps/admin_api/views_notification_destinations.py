@@ -17,6 +17,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.lock_order import lock_makerspace
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.admin_api.serializers_notification_destinations import (
@@ -26,12 +27,12 @@ from apps.admin_api.serializers_notification_destinations import (
     save_destination,
 )
 from apps.audit import services as audit
+from apps.constants import PRIVATE_NO_STORE_HEADERS
 from apps.admin_api.notification_scope import ScopeTargetError, apply_scope, resolve_scope_ids
 from apps.integrations.models_destinations import NotificationDestination
 from apps.integrations.webhook_secrets import clear_previous, rotate_signing_secret
 from apps.integrations.notification_enums import ChatNotificationChannel
 from apps.makerspaces.servability import servable_queryset
-from apps.makerspaces.models import Makerspace
 from apps.openapi_errors import errors
 
 
@@ -57,7 +58,7 @@ def _destination_write(makerspace, scope):
     from apps.machines.models import Machine, MachineType
 
     with transaction.atomic():
-        makerspace = Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace.pk)
+        makerspace = lock_makerspace(makerspace.pk, role="write", no_key=True)
         try:
             if scope is not None:
                 resolve_scope_ids(MachineType, scope.get("machine_type_ids"), makerspace, allow_global=True)
@@ -77,6 +78,7 @@ class NotificationDestinationListView(APIView):
     http_method_names = ["get", "post", "head", "options"]
 
     @extend_schema(
+        summary="List notification destinations",
         responses={
             200: NotificationDestinationSerializer(many=True),
             **errors(401, 403, 404),
@@ -89,6 +91,7 @@ class NotificationDestinationListView(APIView):
         )
 
     @extend_schema(
+        summary="Create a notification destination",
         request=NotificationDestinationWriteSerializer,
         responses={
             201: NotificationDestinationSerializer,
@@ -114,7 +117,7 @@ class NotificationDestinationListView(APIView):
             if channel_key:
                 require_module(makerspace, channel_key)
             payload.validate_unique_label(makerspace, data)
-            if data["channel"] == ChatNotificationChannel.WEBHOOK and data.get("is_active", True):
+            if data["channel"] == ChatNotificationChannel.WEBHOOK:
                 # LM-3 (decision 284): the NUMBER of outbound webhook endpoints is a limit key; serialise
                 # concurrent creators on the makerspace row, then refuse with the typed 409.
                 from apps.managed_hosting.extra_quotas import check_extra_quota
@@ -150,7 +153,7 @@ class NotificationDestinationListView(APIView):
         body = NotificationDestinationSerializer(destination).data
         if generated:
             body = {**body, "signing_secret": generated}
-        return Response(body, status=status.HTTP_201_CREATED, headers={"Cache-Control": "no-store"})
+        return Response(body, status=status.HTTP_201_CREATED, headers=PRIVATE_NO_STORE_HEADERS)
 
 
 @extend_schema(tags=["Makerspaces"], summary="Update or delete a chat notification destination")
@@ -163,6 +166,7 @@ class NotificationDestinationDetailView(APIView):
         return makerspace, get_object_or_404(_queryset(makerspace), pk=destination_id)
 
     @extend_schema(
+        summary="Update a notification destination",
         request=NotificationDestinationUpdateSerializer,
         responses={
             200: NotificationDestinationSerializer,
@@ -183,9 +187,6 @@ class NotificationDestinationDetailView(APIView):
             payload.validate_unique_label(makerspace, data)
             was_active = destination.is_active
             is_active = data.get("is_active", was_active)
-            if destination.channel == ChatNotificationChannel.WEBHOOK and is_active and not was_active:
-                from apps.managed_hosting.extra_quotas import check_extra_quota
-                check_extra_quota(makerspace, "webhook_endpoints")
             destination.label = data["label"]
             if "telegram_chat_id" in data:
                 destination.telegram_chat_id = data["telegram_chat_id"].strip()
@@ -218,7 +219,7 @@ class NotificationDestinationDetailView(APIView):
         destination = _queryset(makerspace).get(pk=destination.pk)
         return Response(NotificationDestinationSerializer(destination).data)
 
-    @extend_schema(request=None,
+    @extend_schema(summary="Delete a notification destination", request=None,
         responses={
             204: OpenApiResponse(description="Destination removed."),
             **errors(401, 403, 404),
@@ -227,7 +228,10 @@ class NotificationDestinationDetailView(APIView):
     def delete(self, request, makerspace_id, destination_id, *args, **kwargs):
         makerspace, destination = self._destination(request, makerspace_id, destination_id)
         label, channel = destination.label, destination.channel
+        from apps.core.lock_order import lock_makerspaces
+
         with transaction.atomic():
+            lock_makerspaces((makerspace.pk,), role="write")
             # Delivery history survives: NotificationDeliveryLog.destination is SET_NULL
             # and the label snapshot keeps past failures attributable to this room.
             destination.delete()

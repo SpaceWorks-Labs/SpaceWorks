@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import serializers, status
 from rest_framework.exceptions import NotFound
@@ -76,7 +77,7 @@ class EmailLogListView(APIView):
             valid_statuses = {choice for choice, _ in EmailLog.Status.choices}
             if status_filter not in valid_statuses:
                 return Response(
-                    {"status": "Invalid status filter."},
+                    {"status": gettext("Unknown status.")},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             queryset = queryset.filter(status=status_filter)

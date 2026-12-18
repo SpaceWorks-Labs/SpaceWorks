@@ -70,6 +70,8 @@ def presets():
 
 def dimensions(stock, width=None, height=None, kind="card"):
     """The page size a stock prints at; a custom stock carries its own size (certificates may be A3-sized)."""
+    if not isinstance(stock, str):
+        raise ValidationError({"stock": gettext("Choose a named stock or custom.")})
     if kind == "certificate" and stock in STOCKS and stock not in CERTIFICATE_STOCKS:
         raise ValidationError({"stock": gettext("Certificates print on A5, A4 or Letter paper, or a custom size.")})
     if stock in STOCKS:

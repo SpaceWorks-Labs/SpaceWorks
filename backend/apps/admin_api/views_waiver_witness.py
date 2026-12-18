@@ -21,6 +21,7 @@ class AdminWitnessWaiverAcceptanceView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(
+        summary="Witness a member's waiver acceptance",
         tags=["Admin memberships"],
         request=WitnessWaiverRequestSerializer,
         responses={200: WitnessWaiverResponseSerializer, **ERRORS},

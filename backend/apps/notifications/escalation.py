@@ -5,6 +5,7 @@ opened it after 30 minutes, it is escalated ONCE: each recipient's browser notif
 is sent again (when they opted in), and the space's general chat rooms (rooms with no
 machine/category scope) get a short re-ping that names only the feature and event --
 no requester, no message text. Only events that wait on a staff decision escalate.
+The durable claim precedes provider calls so a process exit cannot cause a second room post.
 """
 
 from config.locale_resolution import override_for
@@ -33,13 +34,15 @@ ROOM_CHANNELS = ("telegram", "slack", "discord", "mattermost")
 
 def unseen_keys(space, now):
     from django.db.models import Count, Max, Q
+    from .models_browser_alerts import NotificationEscalation
     from .models_inbox import NotificationInboxRow
     rows = NotificationInboxRow.objects.filter(makerspace=space, audience="staff",
                                                created_at__lte=now - AFTER, created_at__gt=now - HORIZON)
     match = Q()
     for feature, event in ESCALATING:
         match |= Q(feature=feature, event=event)
-    groups = (rows.filter(match).values("event_key", "feature", "event")
+    escalated = NotificationEscalation.objects.filter(makerspace=space).values("event_key")
+    groups = (rows.filter(match).exclude(event_key__in=escalated).values("event_key", "feature", "event")
               .annotate(seen=Count("pk", filter=Q(read_at__isnull=False)), latest=Max("created_at"))
               .filter(seen=0).order_by("latest")[:50])
     return list(groups)
@@ -53,6 +56,7 @@ def _rooms(space):
 
 
 def escalate(space, group):
+    from apps.core.lock_order import lock_makerspaces
     from apps.integrations.dispatch_channels import sanitize_notification_error
     from apps.integrations.dispatch_destination import deliver_text_to_destination
     from apps.operations.cloud_jobs.contracts import BudgetExpired, GuardLost
@@ -61,6 +65,7 @@ def escalate(space, group):
     from .models_inbox import NotificationInboxRow
     try:
         with transaction.atomic():
+            lock_makerspaces((space.pk,), role="write")
             row = NotificationEscalation.objects.create(makerspace=space, event_key=group["event_key"],
                                                         feature=group["feature"], event=group["event"])
     except IntegrityError:
@@ -70,14 +75,16 @@ def escalate(space, group):
     with override_for(makerspace=space):  # rooms have no single recipient: the makerspace default language
         room_text = gettext("Still waiting for staff: a %(label)s notice has not been opened for 30 minutes. "
                             "Open the staff console to act on it.") % {"label": label}
+    aborted = None
     for room in _rooms(space):
         attempted += 1
         try:
             ok, error = deliver_text_to_destination(
                 space, room, text=room_text,
                 feature=group["feature"], event="escalation", reference=f"escalation-{row.pk}-{room.pk}")
-        except (BudgetExpired, GuardLost):
-            raise
+        except (BudgetExpired, GuardLost) as exc:
+            aborted = exc
+            break
         except Exception as exc:
             ok, error = False, sanitize_notification_error(exc)
         if ok:
@@ -85,10 +92,15 @@ def escalate(space, group):
         else:
             failures[error] = failures.get(error, 0) + 1
     with transaction.atomic():
+        lock_makerspaces((space.pk,), role="write")
         NotificationEscalation.objects.filter(pk=row.pk).update(rooms_posted=posted)
-        record(None, "notification.escalated", makerspace=space, target=row,
-               meta={"feature": group["feature"], "event": group["event"], "rooms": posted,
-                     "attempted": attempted, "failed": attempted - posted, "failure_codes": failures})
+        meta = {"feature": group["feature"], "event": group["event"], "rooms": posted,
+                "attempted": attempted, "failed": attempted - posted, "failure_codes": failures}
+        if aborted is not None:
+            meta["aborted"] = type(aborted).__name__
+        record(None, "notification.escalated", makerspace=space, target=row, meta=meta)
+    if aborted is not None:
+        raise aborted
     for pk in NotificationInboxRow.objects.filter(makerspace=space, event_key=group["event_key"]).values_list(
             "pk", flat=True)[:20]:
         enqueue(pk)

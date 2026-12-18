@@ -88,7 +88,7 @@ class TwilioWhatsAppWebhookView(APIView):
     parser_classes = [FormParser]
     throttle_classes = [CallbackThrottle]
 
-    @extend_schema(tags=["WhatsApp Twilio"], auth=[], request=TwilioCallbackSerializer,
+    @extend_schema(summary="Receive Twilio WhatsApp events", tags=["WhatsApp Twilio"], auth=[], request=TwilioCallbackSerializer,
         parameters=[OpenApiParameter("X-Twilio-Signature", str, location="header", required=True)],
         responses={200: OpenApiResponse(description="Empty TwiML response; no outbound reply."),
                    **errors(400, 403, 404, 415, 423, 429, 500, 503)},
@@ -133,7 +133,7 @@ class TwilioWhatsAppTemplateRefreshView(APIView):
     permission_classes = [IsAuthenticated]
     throttle_classes = [ApprovalThrottle]
 
-    @extend_schema(tags=["WhatsApp Twilio"], request=ApprovalRequestSerializer,
+    @extend_schema(summary="Refresh Twilio template approvals", tags=["WhatsApp Twilio"], request=ApprovalRequestSerializer,
         responses={200: ApprovalResultSerializer, **errors(400, 401, 403, 404, 423, 429, 503)},
         description="Space Manager only. Confirm each bound Content SID's WhatsApp approval with Twilio.")
     def post(self, request, makerspace_id):

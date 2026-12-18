@@ -10,6 +10,7 @@ from django.utils.translation import gettext
 import re
 
 from rest_framework.exceptions import ValidationError
+from apps.card_designs.constants import CARD_ANSWER_FIELD_PREFIX
 
 TAGS = (
     "name", "number", "plan", "valid_until", "member_since", "role", "title", "team", "track",
@@ -31,7 +32,6 @@ CERTIFICATE_TAGS = ("recipient", "event_date", "issue_date", "kind", "award", "p
                     "serial", "serial_short")
 _DOCUMENT_KIND = ContextVar("card_document_kind", default="card")
 SENSITIVE_TAGS = ("blood_group", "emergency_contact")
-ANSWER_PREFIX = "field:"
 _ANSWER_KEY = re.compile(r"^[a-z0-9_]{1,40}$")
 _TAG = re.compile(r"{{\s*([^{}]*?)\s*}}")
 
@@ -82,7 +82,7 @@ def valid_tag(tag):
         return True
     if tag in CERTIFICATE_TAGS:
         return _DOCUMENT_KIND.get() == "certificate"
-    return tag.startswith(ANSWER_PREFIX) and bool(_ANSWER_KEY.match(tag[len(ANSWER_PREFIX):]))
+    return tag.startswith(CARD_ANSWER_FIELD_PREFIX) and bool(_ANSWER_KEY.fullmatch(tag[len(CARD_ANSWER_FIELD_PREFIX):]))
 
 
 def tags_in(text):

@@ -12,6 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.ascii_int import ascii_int
+from apps.makerspaces.guards import require_module_locked
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.serializers_machine_service import MachineServiceRequestSerializer
@@ -122,10 +123,12 @@ def _no_shows(space, members):
 class JobSettingsView(APIView):
     permission_classes = [IsActiveStaff]
 
-    def resolve(self, request, makerspace_id, type_id):
+    def resolve(self, request, makerspace_id, type_id, *, write=False):
         from django.http import Http404
         from apps.machines.access import can_create_machine
         space = _visible_makerspace(request.user, makerspace_id, rbac.Action.MANAGE_MACHINES)
+        if write:
+            space = require_module_locked(space, "machine_service")
         machine_type = _machine_type(space, type_id)
         # Per-type settings follow TYPE authority: a laser-scoped manager never reads or
         # writes the printers' intake rules (machines audit 0.12.0).
@@ -147,13 +150,18 @@ class JobSettingsView(APIView):
     def put(self, request, makerspace_id, type_id):
         from apps.audit import services as audit
         from apps.makerspaces.settings_authority import assert_setting_write, record_change
-        space, machine_type, policy = self.resolve(request, makerspace_id, type_id)
+        space, machine_type, policy = self.resolve(request, makerspace_id, type_id, write=True)
         before = JobSettingsSerializer(policy).data
         payload = JobSettingsSerializer(policy, data=request.data, partial=True)
         payload.is_valid(raise_exception=True)
         changed = [key for key, value in payload.validated_data.items() if getattr(policy, key) != value]
         decisions = {key: assert_setting_write(request.user, space, "machines", SETTING_KEYS[key]) for key in changed}
-        policy = payload.save(makerspace=space, machine_type=machine_type)
+        for key in changed:
+            setattr(policy, key, payload.validated_data[key])
+        if policy.pk is None:
+            policy.save()
+        elif changed:
+            policy.save(update_fields=changed)
         after = JobSettingsSerializer(policy).data
         for key, decision in decisions.items():
             record_change(request.user, space, "machines", SETTING_KEYS[key], before.get(key), after.get(key), decision)

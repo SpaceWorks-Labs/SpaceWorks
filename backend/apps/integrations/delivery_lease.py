@@ -9,7 +9,10 @@ across the provider call.
 import uuid
 from functools import wraps
 
+from django.db import transaction
 from django.utils import timezone
+
+from apps.core.lock_order import lock_makerspace_rows, lock_makerspaces
 
 
 class LeaseLost(Exception):
@@ -25,8 +28,20 @@ def lease_save(log, update_fields) -> None:
     fields = [f for f in update_fields if f != "updated_at"]
     values = {f: getattr(log, f) for f in fields}
     now = timezone.now()
-    if type(log).objects.filter(pk=log.pk, lease_token=log.lease_token).update(updated_at=now, **values) == 0:
-        raise LeaseLost(log.pk)
+    with transaction.atomic():
+        from .broadcasts_registry import ADAPTERS
+
+        if (log.source_kind in ADAPTERS and values.get("status") == "skipped"
+                and values.get("error") == "delivery_source_no_longer_eligible"):
+            # A terminal refusal may retire a queued broadcast after archival.
+            lock_makerspace_rows((log.makerspace_id,), role="write", no_key=True,
+                                 pii_tenants=(), archived_cleanup=(log.makerspace_id,)).get()
+        else:
+            lock_makerspaces((log.makerspace_id,), role="write", pii_tenants=())
+        updated = type(log).objects.filter(pk=log.pk, makerspace_id=log.makerspace_id,
+                                           lease_token=log.lease_token).update(updated_at=now, **values)
+        if not updated:
+            raise LeaseLost(log.pk)
     log.updated_at = now
     _fire_save_side_effects(log)
 

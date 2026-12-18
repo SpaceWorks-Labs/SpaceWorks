@@ -6,6 +6,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from apps.constants import PRIVATE_NO_STORE
 from apps.openapi_errors import errors
 
 from . import sheet_preview
@@ -31,8 +32,10 @@ class StaffCardSheetPreviewView(APIView):
         values = data.validated_data
         # The same targets as the staff-card job: active cards of current staff, by card number.
         rows = StaffCard.objects.filter(makerspace=space, revoked_at__isnull=True, membership__isnull=False)
-        if values.get("card_ids"):
+        if "card_ids" in values:
             rows = rows.filter(pk__in=values["card_ids"])
-        targets = list(rows.order_by("card_number").values_list("pk", flat=True))
-        return Response(sheet_preview.preview(request.user, space, "staff_card", targets, job_params(values),
-                                              scope="staff_cards"))
+        targets = rows.order_by("card_number").values_list("pk", flat=True)
+        response = Response(sheet_preview.preview(request.user, space, "staff_card", targets, job_params(values),
+                                                   scope="staff_cards"))
+        response["Cache-Control"] = PRIVATE_NO_STORE
+        return response

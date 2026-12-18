@@ -15,6 +15,7 @@ from apps.machines import access, downtime
 from apps.machines.lockout import blocking_schedules
 from apps.machines.models import MachineDowntime
 from apps.machines.serializers_actions import EXPECTED_BACK_HELP, validate_expected_back_at
+from apps.makerspaces.constants import MACHINES_MAINTENANCE
 from apps.makerspaces.folded_capabilities import require_capability
 
 ERRORS = {code: ErrorSerializer for code in (400, 401, 403, 404)}
@@ -59,7 +60,7 @@ class LockoutSerializer(serializers.Serializer):
 
 def _machine(request, pk, *, manage=False):
     machine = resolve_machine(request.user, pk)
-    require_capability(machine.makerspace_id, downtime.FEATURE)
+    require_capability(machine.makerspace_id, MACHINES_MAINTENANCE)
     allowed = access.can_manage_machine(request.user, machine) if manage else access.can_operate_machine(
         request.user, machine)
     if not allowed:

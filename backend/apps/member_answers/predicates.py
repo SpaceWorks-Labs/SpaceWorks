@@ -9,7 +9,7 @@ from django.utils.translation import gettext
 
 from apps.groupings.smart_extra import Predicate, register
 from apps.groupings.smart_schema import SmartGroupError
-from apps.member_answers import completeness
+from apps.member_answers import completeness, store
 
 FIELD = "details"
 OPS = ("incomplete", "complete")
@@ -28,6 +28,8 @@ def _matches(leaf, membership, now):
 
 
 def _compile(leaf, space, base, now, cache):
+    if not store.feature_on(space):
+        return Q(pk__in=()) if leaf["op"] == "incomplete" else Q(pk__isnull=False)
     if "details" not in cache:
         rows = list(base[:completeness.MAX_CANDIDATES + 1])
         if len(rows) > completeness.MAX_CANDIDATES:

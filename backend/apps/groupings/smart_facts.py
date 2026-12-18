@@ -5,6 +5,7 @@ The two facts that live inside encrypted columns -- join-form answers and the bi
 `answer_and_age_facts` loads them for a given set of members in two queries; the compiler turns the matching ids into
 `pk__in`, the evaluator reads one member's. Sensitive answers are never loaded, so no condition can match on one.
 """
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta, timezone as dt_timezone
 
@@ -20,6 +21,7 @@ class Facts:
     answers: dict = field(default_factory=dict)   # question id -> str | list[str]
     age: int | None = None
     membership: object = None  # the member itself, for leaves another app registered (`smart_extra`)
+    private_facts: Callable[[], tuple[dict, int | None]] | None = None
 
 
 def day_bounds(day, space=None):

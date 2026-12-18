@@ -1,4 +1,7 @@
 """Deployment-keyed recipient hashes and the common suppression lookup."""
+from os import environ
+
+from django.conf import settings
 from django.db.models import Q
 from django.utils.crypto import salted_hmac
 
@@ -9,7 +12,11 @@ from .locks import advisory_lock
 def recipient_hash(kind, value):
     if kind not in {"phone", "alias"}:
         raise ValueError("Recipient hashes use provider identities only.")
-    return salted_hmac("spaceworks.messaging.suppression.v1", f"{kind}:{value}", algorithm="sha256").hexdigest()
+    # Existing hashes used SECRET_KEY. Pin that value in this separate deployment
+    # secret before rotating Django's key, and keep the hash key for the life of the ledger.
+    key = environ.get("MESSAGING_RECIPIENT_HASH_KEY") or settings.SECRET_KEY
+    return salted_hmac("spaceworks.messaging.suppression.v1", f"{kind}:{value}", secret=key,
+                       algorithm="sha256").hexdigest()
 
 
 def lock_suppression_key(channel, sender_key, phone_hash):

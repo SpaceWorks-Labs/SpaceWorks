@@ -7,6 +7,8 @@ many spaces have it on. The admin list carries no contact detail (no email, phon
 name), the same masking as the platform account lookup, and reading it is audited.
 """
 
+from collections import Counter
+
 from django.db.models import Q
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers
@@ -18,12 +20,14 @@ from apps.accounts.models import User
 from apps.admin_api.permissions import IsActiveSuperAdmin
 from apps.audit import services as audit
 from apps.hardware_requests.exceptions import ErrorSerializer
+from apps.makerspaces.module_aliases import canonical_module_keys
 from apps.makerspaces.module_registry_catalog import MODULES
+from apps.makerspaces.module_registry_helpers import module_available
 from apps.makerspaces.servability import servable_queryset
 from apps.operations.platform_scope import _platform_context_for_view
+from apps.constants import PRIVATE_NO_STORE_HEADERS
 
 ERRORS = {code: OpenApiResponse(ErrorSerializer) for code in (401, 403, 429)}
-NO_STORE = {"Cache-Control": "private, no-store"}
 
 
 class PlatformDefaultsThrottle(UserRateThrottle):
@@ -70,14 +74,17 @@ class _PlatformView(APIView):
 
 def module_defaults():
     spaces = list(servable_queryset().filter(archived_at__isnull=True).values_list("enabled_modules", flat=True))
+    counts = Counter(key for enabled in spaces for key in canonical_module_keys(enabled) if isinstance(key, str))
     rows = []
     for module in MODULES:
         if not module.frontend_exposed:
             continue
+        available = module_available(module.key)
         rows.append({
             "key": module.key, "label": module.label, "description": module.description, "group": module.group,
-            "always_on": module.is_core, "on_for_new_spaces": module.is_core or module.default_enabled,
-            "spaces_on": sum(1 for enabled in spaces if module.is_core or module.key in (enabled or [])),
+            "always_on": available and module.is_core,
+            "on_for_new_spaces": available and (module.is_core or module.default_enabled),
+            "spaces_on": (len(spaces) if module.is_core else counts[module.key]) if available else 0,
         })
     return {"spaces_total": len(spaces), "modules": rows}
 
@@ -96,7 +103,7 @@ class PlatformModuleDefaultsView(_PlatformView):
                                "the areas chosen at setup.",
                    responses={200: ModuleDefaultsSerializer, **ERRORS})
     def get(self, request):
-        return Response(module_defaults(), headers=NO_STORE)
+        return Response(module_defaults(), headers=PRIVATE_NO_STORE_HEADERS)
 
 
 class PlatformAdminListView(_PlatformView):
@@ -106,4 +113,4 @@ class PlatformAdminListView(_PlatformView):
     def get(self, request):
         rows = platform_admins()
         audit.record(request.user, "platform.admins_viewed", target_type="platform_admins", meta={"admins": len(rows)})
-        return Response({"admins": rows}, headers=NO_STORE)
+        return Response({"admins": rows}, headers=PRIVATE_NO_STORE_HEADERS)

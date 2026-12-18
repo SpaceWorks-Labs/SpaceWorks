@@ -100,9 +100,10 @@ class CardFontListView(APIView):
             offset = 0
         count, rows = fonts.search(request.query_params.get("q", ""), category=request.query_params.get("category", ""),
                                    script=request.query_params.get("script", ""), offset=offset)
+        states = font_fetch.states_for([row["family"] for row in rows])
         return Response({"count": count, "results": [{**row, "weights": list(row["weights"]),
                                                       "scripts": list(row["scripts"]),
-                                                      "state": font_fetch.state_of(row["family"])} for row in rows]})
+                                                      "state": states[row["family"]]} for row in rows]})
 
 
 class CardFontPrepareView(APIView):

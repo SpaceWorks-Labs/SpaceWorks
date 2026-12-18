@@ -13,11 +13,11 @@ from .layout import sides as document_sides
 
 @dataclass
 class RenderContext:
-    values: dict = field(default_factory=dict)
+    values: dict = field(default_factory=dict, repr=False)
     allow_sensitive: bool = False
-    desk_qr: str | None = None
-    verify_qr: str | None = None
-    checkin_qr: str | None = None  # E-B1: an event registration's live check-in code; never rotated by a print
+    desk_qr: str | None = field(default=None, repr=False)
+    verify_qr: str | None = field(default=None, repr=False)
+    checkin_qr: str | None = field(default=None, repr=False)  # E-B1: an event registration's live check-in code; never rotated by a print
     photo: bytes | None = field(default=None, repr=False)
     logos: dict = field(default_factory=dict, repr=False)
     assets: dict = field(default_factory=dict, repr=False)

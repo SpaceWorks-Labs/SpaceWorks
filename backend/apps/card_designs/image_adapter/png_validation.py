@@ -44,6 +44,7 @@ def _check_shape(image, source_size):
 
 def _encode(image):
     out = BytesIO()
+    image.info.clear()  # Pillow otherwise writes metadata such as the original ICC profile.
     image.save(out, format="PNG", optimize=True)
     data = out.getvalue()
     if len(data) > MAX_OUTPUT_BYTES:

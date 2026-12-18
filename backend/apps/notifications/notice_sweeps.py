@@ -10,6 +10,8 @@ import logging
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.lock_order import enter_pii_fence, lock_makerspace
+
 logger = logging.getLogger(__name__)
 
 
@@ -34,10 +36,18 @@ def run_notice_announcements(*, now=None):
             for notice_id in ids:
                 try:
                     with transaction.atomic():
-                        notice = SpaceNotice.objects.select_for_update().get(pk=notice_id)
+                        enter_pii_fence((space.pk,))
+                        live_space = lock_makerspace(space.pk, role="write", no_key=True)
+                        if not notices.board_on(live_space):
+                            break
+                        notice = SpaceNotice.objects.select_for_update().get(pk=notice_id, makerspace=live_space)
+                        actor = notice.updated_by or notice.created_by
                         if notice.announced_at is None:
-                            notices._announce_if_due(None, space, notice, now)
-                            counts["announced"] += int(notice.announced_at is not None)
+                            notices._announce_if_due(actor, live_space, notice, now)
+                            announced = notice.announced_at is not None
+                        else:
+                            announced = False
+                    counts["announced"] += int(announced)
                 except Exception:
                     counts["failed"] += 1
                     logger.exception("notice_announce_sweep_failed", extra={"notice_id": notice_id})

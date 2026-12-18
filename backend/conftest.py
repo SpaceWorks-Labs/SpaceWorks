@@ -5,6 +5,8 @@ automatically. They rebuild Django's migration state, which is slow and memory-h
 shared local runners may deselect them with `-m "not migration"` (decision 487). CI runs everything; the tag
 never skips a test on its own.
 """
+import json
+from inspect import getsource, unwrap
 from pathlib import Path
 
 import pytest
@@ -13,6 +15,77 @@ from tests.areas import AREAS, areas_for_test, owners_for_app
 
 _MIGRATION_SIGNATURES = ("MigrationExecutor", "executor.migrate(", 'call_command("migrate"', "call_command('migrate'")
 _seen: dict[str, bool] = {}
+
+
+def pytest_addoption(parser):
+    parser.addoption("--lock-order-report", default=None,
+                     help="Append lock-order violations (with call sites) to this JSONL file instead of failing.")
+    parser.addoption("--write-admission-report", default=None, metavar="JSONL",
+                     help="Append write-admission findings to this JSONL file instead of failing tests.")
+    parser.addoption("--write-admission-enforce", action="store_true",
+                     help="Fail on write-admission findings even when also writing a JSONL report.")
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "allow_lock_inversion(reason): deliberately acquire locks out of order")
+    config.addinivalue_line("markers", "allow_unadmitted_write(reason): deliberate test of unadmitted tenant writes")
+
+
+@pytest.fixture(autouse=True)
+def _observe_write_admission(request):
+    from tests.write_admission_tracker import WriteAdmissionTracker
+
+    exemption = request.node.get_closest_marker("allow_unadmitted_write")
+    if exemption is not None:
+        reason = exemption.kwargs.get("reason")
+        if exemption.args or not isinstance(reason, str) or not reason.strip():
+            pytest.fail("allow_unadmitted_write requires a reason describing the deliberate write", pytrace=False)
+    schema_test = (request.node.get_closest_marker("migration") is not None
+                   and _test_drives_migrations(request.node))
+    if exemption is not None or schema_test:
+        yield
+        return
+
+    with WriteAdmissionTracker().observe() as tracker:
+        yield
+    if not tracker.findings:
+        return
+
+    report = request.config.getoption("write_admission_report")
+    if report:
+        with open(report, "a", encoding="utf-8") as sink:
+            for finding in tracker.findings:
+                sink.write(json.dumps({"test": request.node.nodeid, **finding}) + "\n")
+    if not report or request.config.getoption("write_admission_enforce"):
+        findings = "\n".join(dict.fromkeys(json.dumps(finding) for finding in tracker.findings))
+        pytest.fail(f"PostgreSQL write admission findings:\n{findings}", pytrace=False)
+
+
+@pytest.fixture(autouse=True)
+def _enforce_lock_order(request):
+    from tests.lock_order_tracker import LockOrderTracker, observe_test_connections
+
+    exemption = request.node.get_closest_marker("allow_lock_inversion")
+    if exemption is not None:
+        reason = exemption.kwargs.get("reason")
+        if exemption.args or not isinstance(reason, str) or not reason.strip():
+            pytest.fail("allow_lock_inversion requires a reason describing the deliberate inversion", pytrace=False)
+        yield
+        return
+    tracker = LockOrderTracker(emulate_test_transactions=True)
+    with observe_test_connections(tracker):
+        yield
+    report = request.config.getoption("lock_order_report")
+    if tracker.errors and report:
+        # Triage mode: record both acquisition sites instead of failing.
+        with open(report, "a", encoding="utf-8") as sink:
+            for error, site, prior_site in zip(tracker.errors, tracker.sites, tracker.prior_sites):
+                sink.write(json.dumps({
+                    "test": request.node.nodeid, "error": error, "site": site, "prior_site": prior_site,
+                }) + "\n")
+        return
+    if tracker.errors:
+        pytest.fail("PostgreSQL lock hierarchy violated:\n" + "\n".join(dict.fromkeys(tracker.errors)), pytrace=False)
 
 
 def _drives_migrations(path: Path) -> bool:
@@ -24,6 +97,15 @@ def _drives_migrations(path: Path) -> bool:
             source = ""
         _seen[key] = any(signature in source for signature in _MIGRATION_SIGNATURES)
     return _seen[key]
+
+
+def _test_drives_migrations(item) -> bool:
+    """The collection marker can cover a file, but only test-local code exempts writes."""
+    try:
+        source = getsource(unwrap(item.obj))
+    except (AttributeError, OSError, TypeError):
+        return False
+    return any(signature in source for signature in ("MigrationExecutor(", *_MIGRATION_SIGNATURES[1:]))
 
 
 @pytest.hookimpl(tryfirst=True)

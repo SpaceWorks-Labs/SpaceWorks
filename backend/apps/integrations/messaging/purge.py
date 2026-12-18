@@ -1,14 +1,13 @@
 """Channel-only purge preserves shared phone/alias protection and the other rail."""
 from contextlib import contextmanager
 
-from django.apps import apps
 from django.db import connection, transaction
 
+from django.db.models import Q
+
 from apps.integrations.models import (
-    MakerspaceMessagingSettings, MessagingConsent, MessagingDelivery, MessagingSenderIdentity,
-    MessagingWebhookEvent, WhatsAppTemplateBinding,
+    MakerspaceMessagingSettings, MessagingConsent, MessagingDelivery, MessagingWebhookEvent, WhatsAppTemplateBinding,
 )
-from .locks import advisory_lock
 from apps.integrations.notification_cutover import guarded
 
 
@@ -30,11 +29,33 @@ def consent_purge():
 def purge_channel(makerspace, channel):
     if channel not in {"sms", "whatsapp"}:
         raise ValueError("Unsupported addressed channel.")
-    advisory_lock("messaging-settings")
-    from apps.integrations.notification_privacy import prepare_channel_purge
+    from apps.integrations.notification_privacy import lock_channel_purge_settings, prepare_channel_purge
+    from apps.integrations.reminder_routing import lock_delivery_envelopes, preserve_whatsapp_settlement
+    lock_channel_purge_settings(makerspace, channel)
     prepare_channel_purge(makerspace, channel)
     targets = channel_purge_targets(makerspace, channel)
+    values = ({"sms_account_sid": "", "sms_auth_token": "", "sms_from_number": "", "sms_sender_key": None}
+              if channel == "sms" else {"whatsapp_phone_number_id": "", "whatsapp_business_account_id": "",
+              "whatsapp_access_token": "", "whatsapp_app_secret": "", "whatsapp_webhook_verify_token": "", "whatsapp_sender_key": None})
+    MakerspaceMessagingSettings.objects.filter(makerspace=makerspace).update(**values)
     templates = targets.pop("template_bindings", None)
+    if templates is not None:
+        templates.delete()
+    deliveries = targets["canonical_deliveries"]
+    from apps.integrations.models_contract import NotificationDelivery
+    # Configuration deletion also clears endpoint FKs on retained legs.
+    affected = NotificationDelivery.objects.filter(makerspace=makerspace).filter(
+        Q(channel=channel) | Q(endpoint__configuration__in=targets["channel_configurations"]))
+    parent_ids = lock_delivery_envelopes(affected)
+    affected_ids = list(affected.filter(envelope_id__in=parent_ids).order_by("pk")
+                        .select_for_update(of=("self",)).values_list("pk", flat=True))
+    legacy = targets["messaging_deliveries"]
+    legacy_ids = list(legacy.order_by("pk").select_for_update(of=("self",)).values_list("pk", flat=True))
+    targets["messaging_deliveries"] = legacy.filter(pk__in=legacy_ids)
+    targets["canonical_deliveries"] = deliveries.filter(pk__in=affected_ids)
+    preserve_whatsapp_settlement(targets["canonical_deliveries"])
+    NotificationDelivery.objects.filter(pk__in=affected_ids,
+        endpoint__configuration__in=targets["channel_configurations"]).exclude(channel=channel).update(endpoint=None)
     counts = {}
     with consent_purge():
         counts["messaging_consents"] = targets.pop("messaging_consents").delete()[0]
@@ -42,12 +63,6 @@ def purge_channel(makerspace, channel):
         deleted, _ = rows.delete()
         if name in ("canonical_deliveries", "channel_configurations", "messaging_deliveries"):
             counts[name] = deleted
-    values = ({"sms_account_sid": "", "sms_auth_token": "", "sms_from_number": "", "sms_sender_key": None}
-              if channel == "sms" else {"whatsapp_phone_number_id": "", "whatsapp_business_account_id": "",
-              "whatsapp_access_token": "", "whatsapp_app_secret": "", "whatsapp_webhook_verify_token": "", "whatsapp_sender_key": None})
-    MakerspaceMessagingSettings.objects.filter(makerspace=makerspace).update(**values)
-    if templates is not None:
-        templates.delete()
     return counts
 
 
@@ -77,24 +92,34 @@ def whatsapp_delete(makerspace, cursor):
 
 
 @guarded(mutation=True)
+@transaction.atomic
 def purge_user(user, makerspace_id):
-    if apps.is_installed("apps.notifications"):
-        from apps.notifications.privacy import scrub_account as scrub_push
-        scrub_push(user, makerspace_id, purge=True)
     from apps.integrations.notification_privacy import scrub_account
-    scrub_account(user, makerspace_id)
+    scrub_account(user, makerspace_id, purge_push=True)
+    MessagingDelivery.objects.filter(user=user, makerspace_id=makerspace_id).delete()
     with consent_purge():
         MessagingConsent.objects.filter(user=user, makerspace_id=makerspace_id).delete()
-    MessagingDelivery.objects.filter(user=user, makerspace_id=makerspace_id).delete()
     from apps.integrations.models_endpoints import NotificationEndpoint, NotificationEndpointChallenge
     NotificationEndpointChallenge.objects.filter(user=user, makerspace_id=makerspace_id).delete()
     NotificationEndpoint.objects.filter(user=user, makerspace_id=makerspace_id).delete()
 
 
 @guarded(mutation=True)
+@transaction.atomic
 def archive_consents(user, spaces):
+    from apps.core.lock_order import enter_pii_fence, lock_makerspaces
     from apps.audit.services import record
+    from apps.integrations.models_contract import NotificationDelivery, NotificationEnvelope
     from .consent import live_consent
+    from ..reminder_routing import lock_delivery_envelopes
+    spaces = list(spaces)
+    space_ids = tuple(space.pk for space in spaces)
+    enter_pii_fence(space_ids)
+    lock_makerspaces(space_ids, role="lock_only", for_pii=True)
+    envelopes = NotificationEnvelope.objects.filter(recipient=user, makerspace_id__in=space_ids)
+    parent_ids = lock_delivery_envelopes(envelopes=envelopes)
+    list(NotificationDelivery.objects.filter(envelope_id__in=parent_ids, makerspace_id__in=space_ids)
+        .order_by("pk").select_for_update().values_list("pk", flat=True))
     for space in spaces:
         for channel in ("sms", "whatsapp"):
             if live_consent(space, user, channel):

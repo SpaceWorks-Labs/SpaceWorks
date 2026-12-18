@@ -23,9 +23,13 @@ def retry_delivery(actor, log, *, expected_generation=None):
         raise ValidationError({"makerspace": gettext("Use the platform email controls for platform mail.")})
     enqueue = _enqueue if isinstance(log, EmailLog) else _enqueue_notification
     with tenant_write(log.makerspace_id):
+        from .reminder_routing import lock_notification_makerspaces
         if isinstance(log, EmailLog):
             from apps.encryption.write_fence import assert_mapped_write_allowed
+            from .broadcasts_delivery import lock_broadcast_delivery
             assert_mapped_write_allowed(log.makerspace_id)
+            lock_broadcast_delivery(log)
+        lock_notification_makerspaces((log.makerspace_id,), role="write")
         locked = rbac.scope_by_action(
             actor, rbac.Action.MANAGE_MAKERSPACE, type(log).objects.all(),
         ).select_for_update().filter(pk=log.pk, makerspace_id=log.makerspace_id).first()

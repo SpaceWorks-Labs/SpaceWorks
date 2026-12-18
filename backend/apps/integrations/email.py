@@ -243,13 +243,15 @@ def send_makerspace_email(
     recipient_id=None,
     feature="",
 ):
+    """Return how many messages were accepted for delivery."""
     from apps.integrations.dispatch import dispatch_email
+    from apps.integrations.transient_mail import accepted
 
     recipients = [recipient for recipient in recipients if recipient]
     if not recipients:
         return 0
 
-    sent = 0
+    accepted_count = 0
     for recipient in recipients:
         log = dispatch_email(
             to_email=recipient,
@@ -265,5 +267,5 @@ def send_makerspace_email(
             recipient_id=recipient_id,
             feature=feature,
         )
-        sent += 1 if log.status == log.Status.SENT else 0
-    return sent
+        accepted_count += int(accepted(log))
+    return accepted_count

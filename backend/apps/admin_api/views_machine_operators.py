@@ -1,29 +1,45 @@
-from django.contrib.auth import get_user_model
-from django.shortcuts import get_object_or_404
+from django.http import Http404
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.models import User
 from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
-from apps.admin_api.machine_access import resolve_machine
+from apps.admin_api.machine_access import refuse_if_retired, resolve_machine
 from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.request_parsing import require_object
 from apps.machines import access, services
 from apps.machines.serializers import (
     AssignOperatorSerializer,
     MachineOperatorSerializer,
 )
 from apps.makerspaces.guards import require_module
+from apps.makerspaces.member_unit_scope import require_user_in_scope
 from apps.openapi_errors import errors
-
-User = get_user_model()
-
 
 def _resolved_machine(user, pk):
     machine = resolve_machine(user, pk)
     require_module(machine.makerspace_id, 'machines')
     return machine
+
+
+def _delegation_machine(actor, pk):
+    machine = _resolved_machine(actor, pk)
+    if not access.can_delegate_operators(actor, machine):
+        raise PermissionDenied()
+    return machine
+
+
+def _operator_target(actor, machine, user_id, target_level):
+    if not access.can_assign_operator(actor, machine, target_level):
+        raise PermissionDenied()
+    require_user_in_scope(actor, machine.makerspace_id, user_id, "manage_machines")
+    target = User.objects.filter(pk=user_id, makerspace_memberships__makerspace_id=machine.makerspace_id).first()
+    if not access.is_active_member(target, machine.makerspace_id):
+        raise Http404()
+    return target
 
 
 class MachineOperatorsView(RecentReauthenticationMixin, APIView):
@@ -53,11 +69,11 @@ class MachineOperatorsView(RecentReauthenticationMixin, APIView):
         },
     )
     def post(self, request, pk, *args, **kwargs):
-        machine = _resolved_machine(request.user, pk)
+        machine = _delegation_machine(request.user, pk)
         serializer = AssignOperatorSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        target = get_object_or_404(User, pk=data['user_id'])
+        target = _operator_target(request.user, machine, data['user_id'], data['access_level'])
         row = services.assign_operator(
             machine,
             request.user,
@@ -84,18 +100,14 @@ class MachineOperatorDetailView(RecentReauthenticationMixin, APIView):
         },
     )
     def patch(self, request, pk, user_pk, *args, **kwargs):
-        machine = _resolved_machine(request.user, pk)
-        target = get_object_or_404(User, pk=user_pk)
-        payload = request.data.copy()
+        machine = _delegation_machine(request.user, pk)
+        payload = require_object(request.data, "non_field_errors").copy()
         payload['user_id'] = user_pk
         serializer = AssignOperatorSerializer(data=payload)
         serializer.is_valid(raise_exception=True)
-        row = services.assign_operator(
-            machine,
-            request.user,
-            target,
-            serializer.validated_data['access_level'],
-        )
+        level = serializer.validated_data['access_level']
+        target = _operator_target(request.user, machine, user_pk, level)
+        row = services.assign_operator(machine, request.user, target, level)
         return Response(MachineOperatorSerializer(row).data)
 
     @extend_schema(
@@ -106,7 +118,10 @@ class MachineOperatorDetailView(RecentReauthenticationMixin, APIView):
         responses={204: None, **errors(401, 403, 404, 423, 503)},
     )
     def delete(self, request, pk, user_pk, *args, **kwargs):
-        machine = _resolved_machine(request.user, pk)
-        target = get_object_or_404(User, pk=user_pk)
-        services.remove_operator(machine, request.user, target)
+        machine = _delegation_machine(request.user, pk)
+        refuse_if_retired(machine)
+        require_user_in_scope(request.user, machine.makerspace_id, user_pk, "manage_machines")
+        operator = machine.operators.select_related("user").filter(user_id=user_pk).first()
+        if operator is not None:
+            services.remove_operator(machine, request.user, operator.user)
         return Response(status=status.HTTP_204_NO_CONTENT)

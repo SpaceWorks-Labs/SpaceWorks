@@ -43,7 +43,7 @@ def diff_schemas(old, new):
                 + [{"id": sid, "change": "removed"} for sid in old_s if sid not in new_s]
                 + [{"id": sid, "change": "changed"} for sid in new_s if sid in old_s and old_s[sid] != new_s[sid]])
     settings = [{"field": key, "from": (old or {}).get(key), "to": (new or {}).get(key)}
-                for key in ("quiz",) if (old or {}).get(key) != (new or {}).get(key)]
+                for key in ("form_id", "event_context", "quiz") if (old or {}).get(key) != (new or {}).get(key)]
     summary = {"added": len(added), "removed": len(removed), "moved": len(moved), "changed": len(changed),
                "sections": len(sections), "settings": len(settings)}
     return {"added": added, "removed": removed, "moved": moved, "changed": changed, "sections": sections,

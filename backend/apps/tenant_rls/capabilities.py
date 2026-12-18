@@ -13,9 +13,9 @@ from collections import Counter
 from threading import Lock
 
 from .context import Binding
+from apps.tenant_rls.constants import RLS_SAMPLE_EVERY
 
 logger = logging.getLogger(__name__)
-SAMPLE_EVERY = 500
 
 CAPABILITIES = {
     "public_directory": "The public list of makerspaces (every space's directory card).",
@@ -98,7 +98,7 @@ def _sampled(name, label):
     with _lock:
         _counts[(name, label)] += 1
         count = _counts[(name, label)]
-    return count == 1 or count % SAMPLE_EVERY == 0
+    return count == 1 or count % RLS_SAMPLE_EVERY == 0
 
 
 def record_use(name, *, label, actor_kind):

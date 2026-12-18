@@ -7,8 +7,9 @@ from django.utils import timezone
 from apps.integrations.push import send_device_push
 from apps.integrations.push_fcm import PushProviderError
 from apps.integrations.push_payload import push_data, short_body, short_title
-from .envelope_push_leases import MAX_ATTEMPTS, complete
+from .envelope_push_leases import complete
 from .member_push_policy import device_allowed, recipient_allowed
+from apps.integrations.constants import ENVELOPE_DELIVERY_MAX_ATTEMPTS
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +42,7 @@ def send_child(envelope, rendered, settings_row, device, inbox, target, token, e
         }
         ambiguous = not invalid and not known
         # A dead token is a terminal fact about this destination, never a transient one.
-        retry = known and not invalid and target.filter(attempts__lt=MAX_ATTEMPTS).exists()
+        retry = known and not invalid and target.filter(attempts__lt=ENVELOPE_DELIVERY_MAX_ATTEMPTS).exists()
         with transaction.atomic():
             changed = complete(target, token, status="held" if ambiguous else "failed",
                                retryable=retry, error="invalid_token" if invalid else

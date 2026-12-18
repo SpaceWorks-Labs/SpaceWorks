@@ -1,16 +1,19 @@
 from django.utils.translation import gettext
 import hashlib
 import hmac
+import logging
 
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
+from rest_framework.exceptions import APIException
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from apps.integrations.reminder_routing import lock_notification_makerspaces
 from apps.audit import services as audit
 from apps.openapi_errors import errors
 from apps.accounts.views_device import IsDeviceAccessToken
@@ -19,6 +22,9 @@ from apps.integrations.models_push import PushDevice
 from apps.integrations.serializers_push import PushDeviceRegistrationSerializer, PushDeviceSerializer
 from apps.makerspaces.guards import require_feature
 from apps.makerspaces.origin_scope import require_native_selected_makerspace
+from apps.tenant_migration.gate_errors import SourceMigrationGateClosed, SourceMigrationGateUnavailable
+
+logger = logging.getLogger(__name__)
 
 
 PUSH_PAYLOAD_V3 = (
@@ -47,7 +53,7 @@ class PushDeviceListCreateView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "push_device_registration"
 
-    @extend_schema(tags=["Native push"], request=PushDeviceRegistrationSerializer, description=PUSH_PAYLOAD_V3,
+    @extend_schema(tags=["Native push"], summary="Register a native push device", request=PushDeviceRegistrationSerializer, description=PUSH_PAYLOAD_V3,
         responses={200: PushDeviceSerializer, 201: PushDeviceSerializer, **errors(400, 401, 403, 404, 409, 429, 503)})
     def post(self, request):
         membership = require_native_selected_makerspace(request)
@@ -64,6 +70,7 @@ class PushDeviceListCreateView(APIView):
         try:
             fingerprint = _fingerprint(data["provider"], data["environment"], data["token"])
             with transaction.atomic():
+                lock_notification_makerspaces((membership.makerspace_id,), role="write")
                 device = PushDevice.objects.select_for_update().filter(
                     makerspace_id=membership.makerspace_id,
                     provider=data["provider"], environment=data["environment"],
@@ -99,7 +106,10 @@ class PushDeviceListCreateView(APIView):
                         'environment': device.environment,
                     },
                 )
-        except Exception:
+        except (APIException, SourceMigrationGateClosed, SourceMigrationGateUnavailable):
+            raise
+        except Exception as exc:
+            logger.warning("push_registration_failed", extra={"error_class": type(exc).__name__})
             return Response({"detail": gettext("Push registration is unavailable."), "code": "push_unavailable"}, status=503)
         return Response(PushDeviceSerializer(device).data,
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
@@ -108,19 +118,19 @@ class PushDeviceListCreateView(APIView):
 class PushDeviceDetailView(APIView):
     permission_classes = [IsDeviceAccessToken]
 
-    @extend_schema(tags=["Native push"], request=None,
+    @extend_schema(tags=["Native push"], summary="Unregister a native push device", request=None,
         responses={204: None, 401: OpenApiResponse(ErrorSerializer), 403: OpenApiResponse(ErrorSerializer), 404: OpenApiResponse(ErrorSerializer)})
     def delete(self, request, device_id):
         membership = require_native_selected_makerspace(request)
-        device = PushDevice.objects.filter(
-            pk=device_id, user=request.user,
-            makerspace_id=membership.makerspace_id,
-        ).first()
-        if device is None:
-            return Response(status=404)
-        if not device.active:
-            return Response(status=204)  # idempotent: keep the first invalidation stamp and audit entry
         with transaction.atomic():
+            lock_notification_makerspaces((membership.makerspace_id,), role="write")
+            device = PushDevice.objects.select_for_update().filter(
+                pk=device_id, user=request.user, makerspace_id=membership.makerspace_id,
+            ).first()
+            if device is None:
+                return Response(status=404)
+            if not device.active:
+                return Response(status=204)  # keep the first invalidation stamp and audit entry
             device.active = False
             device.invalidated_at = timezone.now()
             device.save(update_fields=["active", "invalidated_at", "updated_at"])

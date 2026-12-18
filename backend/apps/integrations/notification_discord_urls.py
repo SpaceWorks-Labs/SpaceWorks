@@ -9,7 +9,7 @@ class DiscordInstallationView(ChatInstallationView):
     channel = "discord"
     serializer_class = DiscordInstallationSerializer
 
-    @extend_schema(tags=["Chat notifications"], request=DiscordInstallationSerializer,
+    @extend_schema(tags=["Chat notifications"], summary="Save Discord installation credentials", request=DiscordInstallationSerializer,
         responses={200: InstallationStatusSerializer, **errors(400, 401, 403, 404, 429, 423, 503, e403=REAUTH_403)})
     def post(self, request, makerspace_id):
         return super().post(request, makerspace_id)

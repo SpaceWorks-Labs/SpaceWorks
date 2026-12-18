@@ -122,18 +122,22 @@ def _filter(rows, params, space):
     elif status_filter in ("review", "closed"):
         review = Q(ended_at__isnull=False) & (Q(flagged=True) | Q(member__isnull=True)) & ~Q(amendments__kind="confirm")
         rows = rows.filter(review) if status_filter == "review" else rows.filter(ended_at__isnull=False).exclude(review)
+    elif status_filter:
+        raise ValidationError({"status": gettext("Unknown session status.")})
     for key, field in (("machine", "machine_id"), ("machine_type", "machine_type_id"), ("member", "member_id")):
         if (value := ascii_int(params.get(key))) is not None:
             rows = rows.filter(**{field: value})
-    if params.get("source") in MachineSession.Source.values:
-        rows = rows.filter(source=params["source"])
-    try:
-        if params.get("since"):
-            rows = rows.filter(started_at__gte=local_day_bounds(space, date.fromisoformat(params["since"]))[0])
-        if params.get("until"):
-            rows = rows.filter(started_at__lt=local_day_bounds(space, date.fromisoformat(params["until"]))[1])
-    except ValueError:
-        raise ValidationError({"since": gettext("Use YYYY-MM-DD dates.")})
+    if source := params.get("source"):
+        if source not in MachineSession.Source.values:
+            raise ValidationError({"source": gettext("Unknown session source.")})
+        rows = rows.filter(source=source)
+    for key, lookup, index in (("since", "started_at__gte", 0), ("until", "started_at__lt", 1)):
+        if value := params.get(key):
+            try:
+                bound = local_day_bounds(space, date.fromisoformat(value))[index]
+            except (ValueError, OverflowError) as exc:
+                raise ValidationError({key: gettext("Use YYYY-MM-DD dates.")}) from exc
+            rows = rows.filter(**{lookup: bound})
     return rows.distinct()
 
 

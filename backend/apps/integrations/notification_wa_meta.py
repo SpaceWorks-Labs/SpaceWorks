@@ -2,9 +2,10 @@
 from django.utils import timezone
 from django.core.exceptions import ObjectDoesNotExist
 
+from .messaging.legacy_probe import WHATSAPP_PROBE_DEADLINE, ProbeDeadlineExpired, assert_before_cutoff
 from .notification_providers import register_provider
 from .notification_wa_meta_http import PHONE, credentials, failure, send_message
-from .notification_wa_meta_templates import bound_template, sync_templates, template_content
+from .notification_wa_meta_templates import bound_template, refresh_templates_for_send, sync_templates, template_content
 from .notification_wa_window import in_session_window
 from .notification_wa_meta_reference import client_reference
 
@@ -34,6 +35,9 @@ class MetaWhatsAppProvider:
 
     def send(self, delivery, rendered):
         self._delivery = delivery
+        envelope = delivery.envelope
+        cutoff = getattr(envelope, "routing_snapshot", {}).get(WHATSAPP_PROBE_DEADLINE)
+        assert_before_cutoff(cutoff)
         if not self._ready():
             return failure("not_configured")
         endpoint, config = delivery.endpoint, self.configuration
@@ -42,7 +46,6 @@ class MetaWhatsAppProvider:
                 or delivery.integration_identity != config.integration_identity
                 or not isinstance(endpoint.destination, str) or not PHONE.fullmatch(endpoint.destination)):
             return failure("invalid_endpoint")
-        envelope = delivery.envelope
         if envelope.recipient_id != endpoint.user_id or envelope.makerspace_id != config.makerspace_id:
             return failure("invalid_endpoint")
         from .notification_projection import whatsapp_template_context, whatsapp_text
@@ -51,29 +54,45 @@ class MetaWhatsAppProvider:
             return failure("template_required")
         return self._send(endpoint, envelope.event, envelope.audience, context,
                           whatsapp_text(envelope), reference=client_reference(config, delivery),
-                          locale=envelope.context.get("locale", "en"))
+                          locale=envelope.context.get("locale", "en"), cutoff=cutoff)
 
-    def _send(self, endpoint, event, audience, context, text, *, reference="", locale="en"):
+    def _send(self, endpoint, event, audience, context, text, *, reference="", locale="en", cutoff=None):
         if not self._live_target(endpoint):
             return failure("invalid_endpoint")
-        if in_session_window(endpoint):
-            if not isinstance(text, str) or not text or len(text) > 4096:
-                return failure("provider_error")
-            content = {"type": "text", "text": {"body": text, "preview_url": False}}
-        else:
-            approval = sync_templates(self.configuration)
-            if not approval.accepted:
-                return approval
-            # Approval I/O can take seconds: a withdrawal/rotation during it wins.
-            if not self._live_target(endpoint):
-                return failure("invalid_endpoint")
-            binding = bound_template(self.configuration, event, audience, locale)
-            content = template_content(binding, context)
-            if content is None:
-                return failure("template_required")
-        if reference:
-            content["biz_opaque_callback_data"] = reference
-        return send_message(self.configuration, endpoint.destination, content)
+        use_template = not in_session_window(endpoint)
+        rejected = None
+        for refresh in (False, True):
+            if use_template:
+                try:
+                    approval = refresh_templates_for_send(self.configuration, cutoff=cutoff, force=refresh)
+                except ProbeDeadlineExpired:
+                    if rejected is not None:
+                        return rejected
+                    raise
+                if not approval.accepted:
+                    return rejected if rejected is not None else approval
+                # Approval I/O can take seconds: a withdrawal/rotation during it wins.
+                if not self._live_target(endpoint):
+                    return rejected if rejected is not None else failure("invalid_endpoint")
+                binding = bound_template(self.configuration, event, audience, locale)
+                content = template_content(binding, context)
+                if content is None:
+                    return rejected if rejected is not None else failure("template_required")
+            else:
+                if not isinstance(text, str) or not text or len(text) > 4096:
+                    return failure("provider_error")
+                content = {"type": "text", "text": {"body": text, "preview_url": False}}
+            if reference:
+                content["biz_opaque_callback_data"] = reference
+            try:
+                result = send_message(self.configuration, endpoint.destination, content, cutoff=cutoff)
+            except ProbeDeadlineExpired:
+                if rejected is not None:
+                    return rejected
+                raise
+            if refresh or not use_template or result.error_code != "template_required" or result.ambiguous:
+                return result
+            rejected = result
 
     def _live_target(self, endpoint):
         from .security_purpose import owner_allowed

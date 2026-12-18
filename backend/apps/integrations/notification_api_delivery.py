@@ -29,7 +29,7 @@ from .notification_resolution import policy_rows
 class ContractDeliveryListView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=["Notification contract"], parameters=[OpenApiParameter("page", int)],
+    @extend_schema(tags=["Notification contract"], summary="List notification deliveries", parameters=[OpenApiParameter("page", int)],
                    description="Shows retry/held/dead reasons and attempt metadata. Terminal external failures queue redacted manager attention. Platform cadence defaults to a six-hour integration/kind cooldown and 24-hour escalation. Unknown provider outcomes remain held for manual reconciliation; listing never resends work.",
                    responses={200: DeliveryPageSerializer, **errors(400, 401, 403, 404)})
     def get(self, request, makerspace_id):
@@ -47,7 +47,7 @@ class ContractTestView(APIView):
     permission_classes = [IsAuthenticated]
     throttle_classes = [ProofThrottle]
 
-    @extend_schema(tags=["Notification contract"], request=ContractTestSerializer,
+    @extend_schema(tags=["Notification contract"], summary="Send a channel test", request=ContractTestSerializer,
                    responses={200: ProviderResultSerializer, **errors(400, 401, 403, 404, 429, 423, 503)})
     @guarded(mutation=True)
     def post(self, request, makerspace_id):
@@ -62,7 +62,7 @@ class ContractTestView(APIView):
                 get_object_or_404(policy_rows(NotificationEndpoint, space), pk=data["endpoint_id"],
                     user=request.user, channel="whatsapp", verification_state="verified", revoked_at=None)
             from .notification_diagnostics import queue
-            row, _ = queue(space, request.user, data["channel"],
+            row, envelope = queue(space, request.user, data["channel"],
                 feature=data.get("feature", "hardware_requests"), event=data.get("event", "accepted"))
             from .notification_delivery import send
             if row:
@@ -70,6 +70,9 @@ class ContractTestView(APIView):
                 row.refresh_from_db()
             result = ProviderResult(bool(row and row.state in {"accepted", "sent", "delivered", "read"}),
                 provider_id=row.provider_id if row else "", error_code=row.last_error if row else "not_configured")
+            with tenant_write(space.pk):
+                audit.record(request.user, "notification.channel_tested", makerspace=space, target=envelope,
+                             meta={"channel": data["channel"], "accepted": result.accepted})
             return Response(ProviderResultSerializer(asdict(result)).data)
         config = get_object_or_404(policy_rows(ChannelConfiguration, space), channel=data["channel"], enabled=True)
         if data.get("endpoint_id"):

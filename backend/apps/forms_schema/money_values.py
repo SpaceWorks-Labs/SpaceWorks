@@ -1,8 +1,7 @@
 """Integer minor-unit values; the core Payments registry owns currency support."""
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from .profile_fields import ProfileValueError
-
-MAX_MINOR = 9_007_199_254_740_991  # Exact across Python and JavaScript JSON clients.
+from apps.constants import MAX_SAFE_JSON_INTEGER
 
 
 def currency(value):
@@ -21,9 +20,9 @@ def money_schema(raw):
             or not isinstance(raw.get("currencies"), list) or not 1 <= len(raw["currencies"]) <= 100):
         raise ProfileValueError("Configure supported currencies and integer minor-unit bounds.")
     currencies = [currency(item) for item in raw["currencies"]]
-    low, high = raw.get("min_minor", 0), raw.get("max_minor", MAX_MINOR)
+    low, high = raw.get("min_minor", 0), raw.get("max_minor", MAX_SAFE_JSON_INTEGER)
     if (len(currencies) != len(set(currencies)) or type(low) is not int or type(high) is not int
-            or not 0 <= low <= high <= MAX_MINOR):
+            or not 0 <= low <= high <= MAX_SAFE_JSON_INTEGER):
         raise ProfileValueError("Use unique currencies and ordered nonnegative integer bounds.")
     return {"currencies": currencies, "min_minor": low, "max_minor": high}
 

@@ -19,6 +19,8 @@ from hashlib import sha256
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.lock_order import enter_pii_fence, lock_makerspaces
+
 logger = logging.getLogger(__name__)
 SOURCE = "integrations.invitation"
 EVENT = "invitation"
@@ -41,13 +43,16 @@ def dispatch_invite_chat(makerspace, *, feature, invite, email, label, link, inv
 
     ``invite_kind`` names the invitation model (``INVITE_MODELS``) when it differs from
     the notification feature it is sent under."""
-    from .models_contract import NotificationDelivery
+    from .models_contract import NotificationDelivery, NotificationEnvelope
     from .notification_outbox import emit
+    from .reminder_routing import lock_delivery_envelopes
     try:
         user = _account(email)
         if user is None:
             return None
         with transaction.atomic():
+            enter_pii_fence((makerspace.pk,))
+            lock_makerspaces((makerspace.pk,), role="write", for_pii=True)
             envelope = emit(
                 makerspace=makerspace, recipient=user, feature=feature, stream=feature, event=EVENT,
                 audience="member", dedup_key=f"invite:{invite_kind or feature}:{invite.pk}:{sha256(link.encode()).hexdigest()[:24]}",
@@ -55,6 +60,7 @@ def dispatch_invite_chat(makerspace, *, feature, invite, email, label, link, inv
                 context={"invite_feature": invite_kind or feature},
                 rendered=lambda: {"subject": label, "text": gettext("%(label)s. Accept it here: %(link)s") % {
                     "label": label, "link": link}, "html": "", "link": link})
+            lock_delivery_envelopes(envelopes=NotificationEnvelope.objects.filter(pk=envelope.pk, makerspace=makerspace))
             NotificationDelivery.objects.get_or_create(envelope=envelope, channel="email", defaults={
                 "makerspace": makerspace, "target_key": "email", "provider": "builtin",
                 "state": "skipped", "last_error": "sent_directly"})

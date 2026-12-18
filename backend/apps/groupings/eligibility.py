@@ -98,13 +98,17 @@ def _is_staff(actor, space):
 def _organisation_ok(actor, space, rule):
     from apps.organizations.audience import eligible_accounts
     from apps.organizations.models import OrganizationMakerspace
-    ids = rule.get("organisation_ids") or list(OrganizationMakerspace.objects.filter(
-        makerspace=space, relationship="owner").values_list("organization_id", flat=True))
-    return bool(ids) and _remember(("org", actor.pk, tuple(ids)),
-                                   lambda: eligible_accounts(ids).filter(pk=actor.pk).exists())
+    configured = tuple(rule.get("organisation_ids") or ())
+
+    def check_links():
+        links = OrganizationMakerspace.objects.filter(makerspace=space)
+        links = links.filter(organization_id__in=configured) if configured else links.filter(relationship="owner")
+        return eligible_accounts(links.values("organization_id")).filter(pk=actor.pk).exists()
+
+    return _remember(("org", actor.pk, space.pk, configured), check_links)
 
 
-def _certified(membership, space, rule):
+def _certified(membership, rule):
     from apps.machines.models_certifications import CertificationGrant
     now = timezone.now()
     held = CertificationGrant.objects.filter(
@@ -112,10 +116,17 @@ def _certified(membership, space, rule):
     return any(grant.is_active(now) for grant in held)
 
 
+def _facts(membership, now):
+    from apps.groupings import smart
+
+    return _remember(("facts", membership.pk), lambda: smart.facts_for(membership, now))
+
+
 def _match_facts(membership, space, node):
     from apps.groupings import smart
     now = timezone.now()
-    return smart._match(node, smart.facts_for(membership, now), space, now)
+    key = ("match", membership.pk, node["field"], tuple(node["value"]))
+    return _remember(key, lambda: smart._match(node, _facts(membership, now), space, now))
 
 
 def _audience(actor, space, rule):
@@ -145,14 +156,18 @@ def _audience(actor, space, rule):
         return None if _match_facts(membership, space, node) else "unit_required"
     if audience == "smart_group":
         from apps.groupings.models import SmartGroup
-        group = SmartGroup.objects.filter(pk=rule.get("smart_group_id"), makerspace=space,
-                                          archived_at__isnull=True).first()
+        group_id = rule.get("smart_group_id")
+        group = _remember(("group", space.pk, group_id), lambda: SmartGroup.objects.filter(
+            pk=group_id, makerspace=space, archived_at__isnull=True).first())
         if group is None:
             return "group_required"  # a deleted or archived group admits nobody: fail closed
         from apps.groupings.smart import evaluate as smart_evaluate
-        return None if smart_evaluate(group, membership) else "group_required"
+        now = timezone.now()
+        matches = _remember(("smart_group", membership.pk, group.pk),
+                            lambda: smart_evaluate(group, membership, now, facts=_facts(membership, now)))
+        return None if matches else "group_required"
     if audience == "certified_for":
-        return None if _certified(membership, space, rule) else "certification_required"
+        return None if _certified(membership, rule) else "certification_required"
     return "members_only"  # unreachable for a validated rule; unknown audience fails closed
 
 

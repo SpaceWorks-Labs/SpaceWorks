@@ -2,6 +2,7 @@
 
 from django.db import transaction
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.integrations.models_recipients import NotificationRecipient
 
@@ -33,9 +34,8 @@ def replace_recipient_rules(
     row — reusing it keeps the lock ordering consistent rather than introducing a second
     lock that could deadlock against the first.
     """
-    from apps.makerspaces.models import Makerspace
 
-    Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+    lock_makerspace(makerspace.pk, role="write")
 
     # Authorization, the delegate's reach and the resolved scope targets were all computed
     # in the view, BEFORE this lock. A space manager narrowing that role's machine scope

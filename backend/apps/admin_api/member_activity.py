@@ -12,6 +12,8 @@ import logging
 from django.db.models import Q, Sum
 
 from apps.accounts import rbac
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
+from apps.makerspaces.platform import feature_enabled, module_enabled
 
 logger = logging.getLogger(__name__)
 A = rbac.Action
@@ -34,17 +36,21 @@ def _can_any(actor, space, *actions):
 def lending(actor, space, user):
     from apps.hardware_requests.models import HardwareRequest
 
+    if not feature_enabled(space, "loans.enabled"):
+        return None
     base = HardwareRequest.objects.filter(makerspace=space, requester=user)
     rows = None
     if _can_any(actor, space, A.VIEW_INVENTORY, A.ACCEPT_REQUEST, A.ISSUE_REQUEST, A.RETURN_REQUEST):
         scoped = rbac.scope_by_makerspace(actor, base).order_by("-pk")[:ROWS]
         rows = [_row(r, f"Request #{r.pk}", r.status, r.created_at, "requests", id=r.pk, history="true") for r in scoped]
-    return _block("lending", base.count(), rows, open=base.filter(status__in=("issued", "partially_returned")).count())
+    return _block("lending", base.count(), rows, open=base.filter(status__in=ACTIVE_LOAN_STATUSES).count())
 
 
 def bookings(actor, space, user):
     from apps.bookings.models import Booking
 
+    if not module_enabled(space, "bookings"):
+        return None
     base = Booking.objects.filter(space__makerspace=space, member=user)
     rows = None
     if rbac.can(actor, A.MANAGE_BOOKINGS, space.pk):
@@ -58,8 +64,14 @@ def machines(actor, space, user):
     from apps.machines.access_scoping import scope_machines_for_actor
     from apps.machines.models import Machine, MachineServiceRequest, MachineSession
 
-    jobs = MachineServiceRequest.objects.filter(makerspace=space).filter(Q(requester=user) | Q(member=user))
-    sessions = MachineSession.objects.filter(makerspace=space, member=user)
+    if not module_enabled(space, "machines"):
+        return None
+    jobs = MachineServiceRequest.objects.none()
+    if module_enabled(space, "machine_service"):
+        jobs = MachineServiceRequest.objects.filter(makerspace=space).filter(Q(requester=user) | Q(member=user))
+    sessions = MachineSession.objects.none()
+    if feature_enabled(space, "machines.sessions"):
+        sessions = MachineSession.objects.filter(makerspace=space, member=user)
     rows = None
     if rbac.can(actor, A.MANAGE_MACHINES, space.pk):
         fleet = scope_machines_for_actor(actor, Machine.objects.filter(makerspace=space))
@@ -73,6 +85,8 @@ def machines(actor, space, user):
 def events(actor, space, user):
     from apps.events.models import EventRegistration
 
+    if not module_enabled(space, "events"):
+        return None
     base = EventRegistration.objects.filter(event__makerspace=space, member=user)
     rows = None
     if rbac.can(actor, A.MANAGE_EVENTS, space.pk):
@@ -85,6 +99,8 @@ def events(actor, space, user):
 def shop(actor, space, user):
     from apps.shop.models import ShopOrder
 
+    if not module_enabled(space, "shop"):
+        return None
     base = ShopOrder.objects.filter(makerspace=space, buyer=user)
     rows = None
     if rbac.can(actor, A.MANAGE_SHOP, space.pk):
@@ -98,13 +114,14 @@ def money(actor, space, user):
     from apps.payments.models import Payment
 
     base = Payment.objects.filter(makerspace=space, member=user)
-    pending = base.filter(status=Payment.Status.PENDING)
+    # The charge ledger is core and remains readable with the payment rail off.
+    if area_queue.owned_subject_types(actor, space.pk) == []:
+        return _block("money", base.count())
+    mine = area_queue.area_payments(actor, space.pk).filter(member=user)
+    pending = mine.filter(status=Payment.Status.PENDING).order_by()
     owed = {r["currency"]: str(r["total"]) for r in pending.values("currency").annotate(total=Sum("amount"))}
-    rows = None
-    if area_queue.owned_subject_types(actor, space.pk) != []:
-        mine = area_queue.area_payments(actor, space.pk).filter(member=user).order_by("-pk")[:ROWS]
-        rows = [_row(p, p.subject_label or p.get_subject_type_display(), p.status, p.created_at, "payments", payment=p.pk)
-                for p in mine]
+    rows = [_row(p, p.subject_label or p.get_subject_type_display(), p.status, p.created_at, "payments", payment=p.pk)
+            for p in mine.order_by("-pk")[:ROWS]]
     return _block("money", base.count(), rows, pending=pending.count(), owed=owed)
 
 
@@ -125,15 +142,20 @@ def people(actor, space, user):
     from apps.makerspaces.models import GuestPass, VolunteerHourEntry
     from apps.machines.models import MachineAccessGrant
 
-    passes = GuestPass.objects.filter(makerspace=space).filter(Q(sponsor=user) | Q(holder=user))
-    hours = VolunteerHourEntry.objects.filter(makerspace=space, member=user)
-    access = MachineAccessGrant.objects.filter(member=user, makerspace=space, revoked_at__isnull=True)  # decision 319
-    rows = None
-    if rbac.can(actor, A.MANAGE_MEMBERS, space.pk):
-        rows = [_row(p, f"Guest pass ({p.kind})", p.status, p.valid_from, "members", section="guests", pass_id=p.pk)
-                for p in passes.order_by("-pk")[:ROWS]]
-    return _block("people", passes.count() + hours.count(), rows, guest_passes=passes.count(),
-                  volunteer_entries=hours.count(), machine_access=access.count())
+    extra, rows = {}, None
+    if feature_enabled(space, "membership.guest_passes"):
+        passes = GuestPass.objects.filter(makerspace=space).filter(Q(sponsor=user) | Q(holder=user))
+        extra["guest_passes"] = passes.count()
+        if rbac.can(actor, A.MANAGE_MEMBERS, space.pk):
+            rows = [_row(p, f"Guest pass ({p.kind})", p.status, p.valid_from, "members", section="guests", pass_id=p.pk)
+                    for p in passes.order_by("-pk")[:ROWS]]
+    if feature_enabled(space, "membership.volunteer_credit"):
+        extra["volunteer_entries"] = VolunteerHourEntry.objects.filter(makerspace=space, member=user).count()
+    if module_enabled(space, "machines"):
+        extra["machine_access"] = MachineAccessGrant.objects.filter(
+            member=user, makerspace=space, revoked_at__isnull=True,
+        ).count()
+    return _block("people", sum(extra.values()), rows, **extra) if extra else None
 
 
 def membership(actor, space, user):

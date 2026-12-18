@@ -30,6 +30,22 @@ def _gzip(reader, *, expected=None):
         raise FormatError("invalid_gzip") from exc
 
 
+def _uf2(reader):
+    block_bytes = 512
+    if reader.size < block_bytes or reader.size % block_bytes:
+        return False
+    count = reader.size // block_bytes
+    number = 0
+    for chunk in reader.chunks():
+        for offset in range(0, len(chunk), block_bytes):
+            a, b, _, _, payload, index, total = struct.unpack_from("<7I", chunk, offset)
+            if (a != 0x0a324655 or b != 0x9e5d5157 or not 1 <= payload <= 476 or
+                    index != number or total != count or chunk[offset + 508:offset + 512] != b"\x30\x6f\xb1\x0a"):
+                return False
+            number += 1
+    return number == count
+
+
 def check_binary(reader, spec):
     p = reader.read(0, min(65536, reader.size))
     ext, sub, size = spec.extension, spec.subtype, reader.size
@@ -95,15 +111,7 @@ def check_binary(reader, spec):
     elif ext == "3dm":
         valid = p.startswith(b"3D Geometry File Format ") and size >= 32
     elif ext == "uf2":
-        valid = size % 512 == 0
-        count = size // 512
-        for number in range(count) if valid else ():
-            block = reader.read(number * 512, 512)
-            a, b, _, _, payload, index, total = struct.unpack_from("<7I", block)
-            if (a != 0x0a324655 or b != 0x9e5d5157 or not 1 <= payload <= 476 or
-                    index != number or total != count or block[508:] != b"\x30\x6f\xb1\x0a"):
-                valid = False
-                break
+        valid = _uf2(reader)
     elif ext == "elf":
         machine = {"arm": 40, "avr": 83, "xtensa": 94, "riscv": 243}[sub]
         valid = (len(p) >= 52 and p[:4] == b"\x7fELF" and p[4] in (1, 2) and

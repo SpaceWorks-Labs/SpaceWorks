@@ -26,6 +26,7 @@ from .serializers_openapi import (
 
 from . import invites, join
 from .serializers import JoinSerializer, PublicProgrammeSerializer
+from apps.constants import PRIVATE_NO_STORE
 
 TAGS = ["Public ID programmes"]
 
@@ -64,7 +65,9 @@ class PublicProgrammeDetailView(APIView):
                    responses={200: IdProgrammeDetailSerializer, **errors(404)})
     def get(self, request, slug, programme_slug):
         programme = join.programme_by_slug(slug, programme_slug)
-        return Response({**PublicProgrammeSerializer(programme).data, "state": _state(request.user, programme)})
+        response = Response({**PublicProgrammeSerializer(programme).data, "state": _state(request.user, programme)})
+        response["Cache-Control"] = PRIVATE_NO_STORE
+        return response
 
 
 class PublicProgrammeJoinView(APIView):
@@ -99,7 +102,7 @@ class PublicProgrammePrefillView(APIView):
         programme = join.programme_by_slug(slug, programme_slug)
         join.require_joiner(request.user)
         response = Response({"values": values_for(request.user, programme)})
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
 
@@ -131,7 +134,7 @@ class PublicProgrammeJoinPhotoView(APIView):
 
 
 class InviteAcceptSerializer(serializers.Serializer):
-    card = serializers.IntegerField(min_value=1)
+    card = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
     invite = serializers.CharField(max_length=64)
 
 

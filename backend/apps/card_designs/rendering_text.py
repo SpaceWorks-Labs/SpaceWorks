@@ -7,12 +7,29 @@ with an ellipsis, so one long name cannot stop a bulk job.
 import unicodedata
 from functools import lru_cache
 
+from .render_memo import memoized
+
 MIN_PT = 6.0
 
 
-@lru_cache(maxsize=256)
+class _FaceUnavailable(Exception):
+    pass
+
+
 def face(family, weight):
     """(registered reportlab name, covered code points) or None when the face is absent."""
+    def load():
+        try:
+            return _load_face(family, weight)
+        except _FaceUnavailable:
+            return None
+
+    # Absence should only last for this render. A worker can fetch the face before the next request.
+    return memoized("font_face", (family, weight), load)
+
+
+@lru_cache(maxsize=256)
+def _load_face(family, weight):
     from fontTools.ttLib import TTFont as Font
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
@@ -22,17 +39,20 @@ def face(family, weight):
         from .rendering_outline import codes, pseudo_name
         return pseudo_name(family, weight), codes(family, weight)
     from .font_store import local_path
-    path = local_path(family, weight)
+    try:
+        path = local_path(family, weight)
+    except OSError as exc:
+        raise _FaceUnavailable from exc
     if path is None:
-        return None
+        raise _FaceUnavailable
     name = f"Card-{family.replace(' ', '')}-{weight}"
     try:
         if name not in pdfmetrics.getRegisteredFontNames():
             pdfmetrics.registerFont(TTFont(name, str(path), shapable=True))
         with Font(str(path), lazy=True) as font:
             codes = frozenset((font.getBestCmap() or {}).keys())
-    except Exception:
-        return None
+    except Exception as exc:
+        raise _FaceUnavailable from exc
     return name, codes
 
 

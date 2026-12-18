@@ -13,6 +13,7 @@ Public API (also published for FEAT-RENEWAL eligibility and FEAT-MESSAGING remin
 Both paths go through the same leaf matchers (`smart_facts`), and the test suite checks they agree on every field.
 """
 from datetime import timezone as dt_timezone
+from functools import cache
 import logging
 
 from django.db.models import Exists, OuterRef, Q, Subquery
@@ -50,13 +51,16 @@ def facts_for(membership, now):
     term = _latest_term(membership.pk)
     grouping = {row.dimension_id: row.value.path for row in MembershipGroupingValue.objects.filter(
         membership=membership).select_related("value")}
-    answers, age = facts_mod.answer_and_age_facts(
-        membership.makerspace, [(membership.pk, membership.user_id)],
-        to_local(membership.makerspace, now).date()).get(membership.pk, ({}, None))
+    @cache
+    def private_facts():
+        return facts_mod.answer_and_age_facts(
+            membership.makerspace, [(membership.pk, membership.user_id)],
+            to_local(membership.makerspace, now).date()).get(membership.pk, ({}, None))
+
     return facts_mod.Facts(
         status=membership.status, plan_id=term.plan_id if term else None, ends_at=term.ends_at if term else None,
         created_at=membership.created_at, unit_path=unit.unit.path if unit else None, grouping=grouping,
-        answers=answers, age=age, membership=membership)
+        membership=membership, private_facts=private_facts)
 
 
 def _match(node, facts, space, now):
@@ -88,18 +92,19 @@ def _match(node, facts, space, now):
         return facts_mod.match_date(facts.created_at, op, node["value"], now, space)
     if field == "expires":
         return facts_mod.match_date(facts.ends_at, op, node["value"], now, space)
+    answers, age = facts.private_facts() if facts.private_facts else (facts.answers, facts.age)
     if field == "answer":
-        return facts_mod.match_answer(facts.answers, node)
-    return facts_mod.match_age(facts.age, node)
+        return facts_mod.match_answer(answers, node)
+    return facts_mod.match_age(age, node)
 
 
-def evaluate(smart_group, membership, now=None):
+def evaluate(smart_group, membership, now=None, *, facts=None):
     if membership.makerspace_id != smart_group.makerspace_id:
         return False
     now = now or timezone.now()
     space = membership.makerspace
     definition = _definition(smart_group, space)
-    return definition is not None and _match(definition, facts_for(membership, now), space, now)
+    return definition is not None and _match(definition, facts or facts_for(membership, now), space, now)
 
 
 # -- compilation to a queryset ----------------------------------------------------------------------------------------

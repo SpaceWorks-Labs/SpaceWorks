@@ -13,10 +13,40 @@ SVG_DTD = re.compile(
     br'"http://www\.w3\.org/(?:Graphics/SVG/1\.1/DTD/svg11(?:-basic|-tiny)?\.dtd|'
     br'TR/2001/REC-SVG-20010904/DTD/svg10\.dtd)"\s*>')
 ALLOWED_DTD = {"eagle": EAGLE_DTD, "svg": SVG_DTD}
+_SVG_BLOCKED_TAGS = {"script", "foreignobject", "style", "iframe", "object", "embed"}
+_SVG_BLOCKED_NAMESPACES = ("{http://www.w3.org/1999/xhtml}", "{http://www.w3.org/1998/math/mathml}")
+_SVG_SMIL_TAGS = {"set", "animate", "animatetransform", "animatemotion", "animatecolor"}
+# Every way CSS can load a resource without url(), plus url() itself and CSS escapes that could hide one.
+_SVG_BLOCKED_VALUES = ("javascript:", "url(", "\\", "image-set(", "@import")
+
+
+def _check_svg_element(element, local):
+    local_lower = local.lower()
+    if local_lower in _SVG_BLOCKED_TAGS or element.tag.lower().startswith(_SVG_BLOCKED_NAMESPACES):
+        raise FormatError("unsafe_svg")
+    attrs = {}
+    for key, value in element.attrib.items():
+        attr = key.rsplit("}", 1)[-1].lower()
+        attrs[attr] = value
+        normalized = re.sub(r"\s", "", value).lower()
+        # xml:base would turn a "#fragment" reference into an external one.
+        if (attr.startswith("on") or attr == "base" or any(token in normalized for token in _SVG_BLOCKED_VALUES) or
+                (attr in {"href", "src"} and not value.startswith("#"))):
+            raise FormatError("unsafe_svg")
+    if local_lower in _SVG_SMIL_TAGS and "attributename" in attrs:
+        target = attrs["attributename"].rsplit(":", 1)[-1].strip().lower()
+        if target.startswith("on") or target == "style":
+            raise FormatError("unsafe_svg")
+        if target in {"href", "src"}:
+            items = [attrs[k].strip() for k in ("to", "from", "by") if k in attrs]
+            if "values" in attrs:
+                items.extend(part.strip() for part in attrs["values"].split(";"))
+            if not items or any(not item.startswith("#") for item in items):
+                raise FormatError("unsafe_svg")
 
 
 def check_xml(reader, spec):
-    parser = XMLPullParser(events=("start", "end"))
+    parser = XMLPullParser(events=("start", "end", "pi"))
     decoder = codecs.getincrementaldecoder("utf-8")()
     root, previous, count, depth = None, b"", 0, 0
     expected = {"svg": "svg", "lightburn": "LightBurnProject", "xml": "amf",
@@ -40,6 +70,11 @@ def check_xml(reader, spec):
             previous = combined[-512:]
             parser.feed(decoder.decode(chunk))
             for event, element in parser.read_events():
+                if event == "pi":
+                    # <?xml-stylesheet?> loads external CSS before the first element is even seen.
+                    if spec.subtype == "svg" and (element.text or "").split(None, 1)[:1] == ["xml-stylesheet"]:
+                        raise FormatError("unsafe_svg")
+                    continue
                 if event == "end":
                     depth -= 1
                     element.clear()
@@ -52,15 +87,7 @@ def check_xml(reader, spec):
                 if root != expected:
                     raise FormatError("xml_subtype_mismatch")
                 if spec.subtype == "svg":
-                    if local.lower() in {"script", "foreignobject", "style", "iframe", "object", "embed"}:
-                        raise FormatError("unsafe_svg")
-                    for key, value in element.attrib.items():
-                        attr = key.rsplit("}", 1)[-1].lower()
-                        normalized = re.sub(r"\s", "", value).lower()
-                        if (attr.startswith("on") or "javascript:" in normalized or
-                                "url(" in normalized or "\\" in normalized or
-                                (attr in {"href", "src"} and not value.startswith("#"))):
-                            raise FormatError("unsafe_svg")
+                    _check_svg_element(element, local)
         allowed = ALLOWED_DTD.get(spec.subtype)
         if re.search(br"<!doctype", allowed.sub(b"", previous) if allowed else previous, re.I):
             raise FormatError("unsafe_xml")

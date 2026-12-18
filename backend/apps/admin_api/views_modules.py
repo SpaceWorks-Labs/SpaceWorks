@@ -196,10 +196,10 @@ class ModuleInstallView(APIView):
         try:
             added = _apply_module_change(install_module, makerspace, serializer.validated_data["key"], request.user)
         except ModuleInstallError as exc:
-            # 400 with the service's own message: it already explains *why* (unknown key,
-            # tombstoned app, required by another module), and rewording it here would
-            # give the operator less than the CLI does.
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except ValidationError as exc:
+            return Response({"detail": "; ".join(exc.messages), "code": "module_install_refused"},
+                            status=status.HTTP_400_BAD_REQUEST)
         return Response({"installed": added, "groups": _groups(request.user, makerspace)})
 
 
@@ -253,4 +253,7 @@ class ModuleUninstallView(APIView):
             removed = _apply_module_change(uninstall_module, makerspace, serializer.validated_data["key"], request.user)
         except ModuleInstallError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except ValidationError as exc:
+            return Response({"detail": "; ".join(exc.messages), "code": "module_uninstall_refused"},
+                            status=status.HTTP_400_BAD_REQUEST)
         return Response({"uninstalled": removed, "groups": _groups(request.user, makerspace)})

@@ -37,7 +37,7 @@ def validate_sections(raw, question_ids):
         sid = item["id"]
         if not isinstance(sid, str) or not _ID.fullmatch(sid) or sid in seen or sid in question_ids:
             _fail("Use unique stable section IDs.")
-        if item["before"] not in question_ids:
+        if not isinstance(item["before"], str) or item["before"] not in question_ids:
             _fail("A section must sit above an existing question.")
         seen.add(sid)
         entry = {"id": sid, "before": item["before"]}
@@ -69,8 +69,13 @@ def _image_url(value):
     from urllib.parse import urlsplit
     if not isinstance(value, str) or not 8 <= len(value) <= 2048:
         _fail("Use an https image link.")
-    parts = urlsplit(value)
-    if parts.scheme != "https" or not parts.hostname or parts.username or parts.password or any(c.isspace() for c in value):
+    try:
+        parts = urlsplit(value)
+        port = parts.port
+    except ValueError:
+        _fail("Use an https image link.")
+    if (parts.scheme != "https" or not parts.hostname or parts.username is not None or parts.password is not None
+            or "\\" in value or port == 0 or any(c.isspace() for c in value)):
         _fail("Use an https image link.")
     return value
 

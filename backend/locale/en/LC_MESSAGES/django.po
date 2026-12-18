@@ -17549,7 +17549,7 @@ msgid ""
 "Your makerspace request #{{ request.id }} was received.\n"
 "\n"
 "Status: {{ request.status }}\n"
-"Use your email or phone on the public request page to check status."
+"If you have a member account, sign in to check the status of your request."
 msgstr ""
 
 msgid "{{ makerspace.name }} request approved"
@@ -31285,4 +31285,167 @@ msgid ""
 msgstr ""
 
 msgid "If you changed it, there is nothing to do."
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"Your guest pass at {space} is ready. It is valid until {until:%Y-%m-%d "
+"%H:%M} ({tz})."
+msgstr ""
+
+#, python-brace-format
+msgid "Your guest pass at {space} ends within the hour."
+msgstr ""
+
+#, python-brace-format
+msgid "There is an update on the guest you brought to {space} (see My guests)."
+msgstr ""
+
+msgid "Guest pass ending"
+msgstr ""
+
+msgid "Update on your guest"
+msgstr ""
+
+msgid "This invitation was already used. Revoke the grant instead."
+msgstr ""
+
+msgid "Signing secret set"
+msgstr ""
+
+msgid "Requester account username."
+msgstr ""
+
+msgid "Printing"
+msgstr ""
+
+msgid "{makerspace.name}: an update about {feature}. Please check your account."
+msgstr ""
+
+msgid "{makerspace.name}: there is an update. Please check your account."
+msgstr ""
+
+msgid "{makerspace.name}: hardware requests accepted. Please check your account."
+msgstr ""
+
+msgid "{makerspace.name}: bookings confirmed. Please check your account."
+msgstr ""
+
+msgid "emails sent with the platform mail account this month"
+msgstr ""
+
+msgid "SMS sent with the platform SMS account this month"
+msgstr ""
+
+msgid "WhatsApp messages sent with the platform account this month"
+msgstr ""
+
+msgid ""
+"push deliveries (one per recipient or device) through the platform this month"
+msgstr ""
+
+msgid "new wallet passes signed with the platform certificates this month"
+msgstr ""
+
+msgid "online payments through the platform rail this month"
+msgstr ""
+
+msgid "money taken through the platform rail this month (per currency)"
+msgstr ""
+
+#, python-brace-format
+msgid "This space has used the {what} allowed by the platform ({limit})."
+msgstr ""
+
+msgid "events created this month"
+msgstr ""
+
+msgid "bookings created this month"
+msgstr ""
+
+msgid "paid transactions this month"
+msgstr ""
+
+msgid "money taken this month (per currency)"
+msgstr ""
+
+#, python-brace-format
+msgid "{label}: {percent} of the plan is used."
+msgstr ""
+
+#: apps/operations/admin.py:217
+msgid "Stocktake was not found."
+msgstr "Stocktake was not found."
+
+#: apps/operations/platform_problems.py:43
+msgid "This check could not be completed."
+msgstr "This check could not be completed."
+
+#: apps/operations/report_pdf.py:39
+#, python-brace-format
+msgid "Record {index}"
+msgstr "Record {index}"
+
+#: apps/operations/report_pdf.py:52
+#, python-brace-format
+msgid "Page {page}"
+msgstr "Page {page}"
+
+#: apps/operations/report_request_contract.py:29
+msgid "Choose a report window of at most 400 days."
+msgstr "Choose a report window of at most 400 days."
+
+#: apps/operations/report_request_contract.py:34
+msgid "Choose a report window of at most three years."
+msgstr "Choose a report window of at most three years."
+
+msgid "Container updated"
+msgstr ""
+
+msgid "Expired inventory import data removed"
+msgstr ""
+
+#, python-brace-format
+msgid "Job #{id}"
+msgstr ""
+
+#, python-brace-format
+msgid "Maintenance: {name}"
+msgstr ""
+
+#, python-brace-format
+msgid "Outage: {name}"
+msgstr ""
+
+#, python-brace-format
+msgid "Down: {name}"
+msgstr ""
+
+#, python-brace-format
+msgid "Loan #{id}"
+msgstr ""
+
+#, python-brace-format
+msgid "Due back: {label}"
+msgstr ""
+
+msgid "Asset is already in the destination container."
+msgstr ""
+
+msgid "Product is already in the destination container."
+msgstr ""
+
+msgid "Delete a saved view before adding another."
+msgstr ""
+
+msgid "A cell in this file is too long or malformed."
+msgstr ""
+
+msgid "Use a valid inventory image key from this makerspace."
+msgstr ""
+
+msgid "Image storage is temporarily unavailable."
+msgstr ""
+
+msgid "The image is missing or exceeds the allowed size."
 msgstr ""

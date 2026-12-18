@@ -4,9 +4,12 @@ import json
 import logging
 import socket
 from dataclasses import replace
+from http.client import IncompleteRead
 from urllib import error, parse, request
 
+from .messaging.legacy_probe import ProbeDeadlineExpired, assert_before_cutoff
 from .notification_providers import ProviderResult
+from .notification_wa_dispatch import submit_message, track_message_dispatch
 from .notification_wa_twilio_config import sid
 
 logger = logging.getLogger(__name__)
@@ -22,7 +25,18 @@ class NoRedirect(request.HTTPRedirectHandler):
         return None
 
 
-def failure(status=0, code=0):
+class _CutoffHTTPSHandler(request.HTTPSHandler):
+    def __init__(self, cutoff):
+        super().__init__()
+        self.cutoff = cutoff
+
+    def https_open(self, req):
+        # urllib runs its request preprocessors inside opener.open().
+        assert_before_cutoff(self.cutoff)
+        return super().https_open(req)
+
+
+def failure(status=0, code=0, *, dispatched=True):
     try:
         code = int(code or 0)
     except (ValueError, TypeError):
@@ -41,7 +55,7 @@ def failure(status=0, code=0):
         name, retry = "not_configured", False
     else:
         name, retry = "provider_error", False
-    return ProviderResult(False, retryable=retry, error_code=name, sanitized_error=name)
+    return ProviderResult(False, retryable=retry, error_code=name, sanitized_error=name, dispatched=dispatched)
 
 
 def _json(response):
@@ -54,37 +68,56 @@ def _json(response):
     return data
 
 
-def call(credentials, url, payload=None):
+def _http_failure(response, status, *, dispatched):
+    # On a 5xx, a Twilio error code distinguishes a rejection from a gateway failure.
+    try:
+        value = _json(response).get("code")
+        code = int(value) if type(value) in (int, str) else None
+    except (ValueError, TypeError, OSError, IncompleteRead):
+        code = None
+    result = failure(status, code, dispatched=dispatched)
+    if dispatched and 500 <= status < 600 and code is None:
+        result = replace(result, ambiguous=True)
+    try:
+        delay = min(max(int(response.headers.get("Retry-After", "0")), 0), 3600)
+    except (ValueError, TypeError, AttributeError):
+        delay = 0
+    if result.retryable and delay:
+        result = replace(result, retry_after=delay)
+    event = "whatsapp_twilio_outcome_unknown" if result.ambiguous else "whatsapp_twilio_rejected"
+    logger.warning(event, extra={"status": status, "error_code": result.error_code})
+    return result
+
+
+def call(credentials, url, payload=None, *, cutoff=None):
     authorization = base64.b64encode(f"{credentials.username}:{credentials.password}".encode()).decode("ascii")
     req = request.Request(url, data=None if payload is None else parse.urlencode(payload).encode(),
         headers={"Authorization": f"Basic {authorization}", "Content-Type": "application/x-www-form-urlencoded"},
         method="GET" if payload is None else "POST")
+    with track_message_dispatch() as dispatch:
+        return _call(req, cutoff, dispatch)
+
+
+def _call(req, cutoff, dispatch):
     try:
-        with request.build_opener(NoRedirect()).open(req, timeout=TIMEOUT) as response:
+        opener = request.build_opener(NoRedirect(), _CutoffHTTPSHandler(cutoff))
+        assert_before_cutoff(cutoff)
+        response_context = (submit_message(opener.open, req, cutoff=cutoff, timeout=TIMEOUT) if req.get_method() == "POST"
+                            else opener.open(req, timeout=TIMEOUT))
+        with response_context as response:
             if not 200 <= response.status < 300:
-                return None, failure(response.status)
+                return None, _http_failure(response, response.status, dispatched=dispatch.dispatched)
             return _json(response), None
     except error.HTTPError as exc:
-        # Twilio error messages often echo PII. Only interpret their numeric code.
         try:
-            code = int(_json(exc).get("code", 0))
-        except (ValueError, TypeError, OSError):
-            code = 0
+            return None, _http_failure(exc, exc.code, dispatched=dispatch.dispatched)
         finally:
             exc.close()
-        result = failure(exc.code, code)
-        try:
-            delay = min(max(int(exc.headers.get("Retry-After", "0")), 0), 3600)
-        except (ValueError, TypeError, AttributeError):
-            delay = 0
-        if result.retryable and delay:
-            result = replace(result, retry_after=delay)
-        logger.warning("whatsapp_twilio_rejected", extra={"status": exc.code, "error_code": result.error_code})
-        return None, result
     except (TimeoutError, socket.timeout):
         logger.warning("whatsapp_twilio_failed", extra={
             "channel": "whatsapp", "operation": "request", "error_code": "timeout"})
-        return None, ProviderResult(False, retryable=True, error_code="timeout", sanitized_error="timeout", ambiguous=True)
+        return None, ProviderResult(False, retryable=True, error_code="timeout", sanitized_error="timeout",
+                                    ambiguous=dispatch.dispatched, dispatched=dispatch.dispatched)
     except error.URLError as exc:
         timed_out = isinstance(exc.reason, (TimeoutError, socket.timeout))
         name = "timeout" if timed_out else "unavailable"
@@ -92,15 +125,18 @@ def call(credentials, url, payload=None):
             "channel": "whatsapp", "operation": "request", "error_code": name})
         # A dropped connection can occur after Twilio accepted a POST too.
         return None, ProviderResult(False, retryable=True, error_code=name, sanitized_error=name,
-                                    ambiguous=payload is not None)
+                                    ambiguous=dispatch.dispatched, dispatched=dispatch.dispatched)
+    except ProbeDeadlineExpired:
+        raise
     except Exception:
         logger.warning("whatsapp_twilio_failed", extra={"error_code": "provider_error"})
-        return None, ProviderResult(False, error_code="provider_error", sanitized_error="provider_error",
-                                    ambiguous=payload is not None)
+        return None, ProviderResult(False, retryable=not dispatch.dispatched, error_code="provider_error",
+                                    sanitized_error="provider_error", ambiguous=dispatch.dispatched,
+                                    dispatched=dispatch.dispatched)
 
 
-def send_message(credentials, payload):
-    data, result = call(credentials, f"{MESSAGE_ROOT}/{credentials.account_sid}/Messages.json", payload)
+def send_message(credentials, payload, *, cutoff=None):
+    data, result = call(credentials, f"{MESSAGE_ROOT}/{credentials.account_sid}/Messages.json", payload, cutoff=cutoff)
     if result:
         return result
     if not sid(data.get("sid"), "SM") and not sid(data.get("sid"), "MM"):

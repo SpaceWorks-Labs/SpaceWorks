@@ -20,6 +20,7 @@ from .fonts import catalogue, is_bundled
 
 logger = logging.getLogger(__name__)
 MAX_FONT_BYTES = 40 * 1024 * 1024
+MAX_CATALOGUE_BYTES = 1024 * 1024
 _FACE = re.compile(r"font-weight:\s*(\d+);[^}]*?src:\s*url\((https://[^)]+\.ttf)\)", re.S)
 
 
@@ -69,6 +70,8 @@ def _css(family, weights):
     response = httpx.get(f"{source}?{query}", headers={"User-Agent": "SpaceWorks-card-fonts/1"},
                          timeout=20, follow_redirects=False)
     response.raise_for_status()
+    if len(response.content) > MAX_CATALOGUE_BYTES:
+        raise ValueError("catalogue_too_large")
     return {int(weight): url for weight, url in _FACE.findall(response.text)}
 
 
@@ -102,8 +105,8 @@ def fetch_family(family):
         urls = _css(family, [row.weight for row in rows])
     except Exception:
         logger.warning("card_font_fetch_failed", extra={"error_code": "catalogue_unreachable"})
-        CardFont.objects.filter(pk__in=[row.pk for row in rows]).update(state=CardFont.State.FAILED,
-                                                                      error="catalogue_unreachable")
+        for row in rows:
+            _pending(row).update(state=CardFont.State.FAILED, error="catalogue_unreachable")
         return 0
     ready = 0
     for row in rows:
@@ -113,25 +116,45 @@ def fetch_family(family):
                 raise ValueError("weight_not_offered")
             data = _download(url)
             key = object_key(family, row.weight)
-            put_bytes(key, data, "font/ttf")
+            pending = _pending(row)
+            with transaction.atomic():
+                if not pending.select_for_update().exists():
+                    continue
+                put_bytes(key, data, "font/ttf")
+                pending.update(state=CardFont.State.READY, font_key=key, error="",
+                               sha256=hashlib.sha256(data).hexdigest(), size_bytes=len(data), fetched_at=timezone.now())
         except Exception as exc:
             code = str(exc) if str(exc) in ("weight_not_offered", "font_too_large") else "download_failed"
-            CardFont.objects.filter(pk=row.pk).update(state=CardFont.State.FAILED, error=code)
+            _pending(row).update(state=CardFont.State.FAILED, error=code)
             continue
-        CardFont.objects.filter(pk=row.pk).update(state=CardFont.State.READY, font_key=key, error="",
-            sha256=hashlib.sha256(data).hexdigest(), size_bytes=len(data), fetched_at=timezone.now())
         ready += 1
     return ready
 
 
-def state_of(family):
+def _pending(row):
+    from .models import CardFont
+    return CardFont.objects.filter(pk=row.pk, state=CardFont.State.PENDING, requested_at=row.requested_at)
+
+
+def states_for(families):
+    from collections import defaultdict
+    from .models import CardFont
+
+    states = defaultdict(set)
+    for family, state in CardFont.objects.filter(family__in=families).values_list("family", "state"):
+        states[family].add(state)
+    return {family: state_of(family, states=states[family]) for family in families}
+
+
+def state_of(family, *, states=None):
     """`ready`, `preparing`, `unavailable` or `bundled` for the designer's font picker."""
     from .fonts import family_weights
     from .models import CardFont
     weights = family_weights(family)
     if weights and all(is_bundled(family, weight) for weight in weights):
         return "bundled"
-    states = set(CardFont.objects.filter(family=family).values_list("state", flat=True))
+    if states is None:
+        states = set(CardFont.objects.filter(family=family).values_list("state", flat=True))
     if CardFont.State.PENDING in states:
         return "preparing"
     if CardFont.State.READY in states:

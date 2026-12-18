@@ -10,6 +10,8 @@ from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_sche
 from rest_framework import status
 from rest_framework.response import Response
 
+from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
+from apps.admin_api.permissions import IsActiveSuperAdmin
 from apps.openapi_errors import errors
 
 from . import access, grafana_live, grafana_services
@@ -38,7 +40,7 @@ class GrafanaSummaryView(_Scoped):
         return Response(GrafanaSummarySerializer(body).data)
 
 
-class GrafanaConnectionView(_Scoped):
+class GrafanaConnectionView(RecentReauthenticationMixin, _Scoped):
     @extend_schema(tags=TAGS, summary="Read the Grafana connection", request=None,
                    description="Space Manager of the space or the superadmin. Audited as a credentials view. "
                                "The service-account token is never returned.",
@@ -58,7 +60,7 @@ class GrafanaConnectionView(_Scoped):
         return _private(Response(GrafanaConnectionSerializer(body).data))
 
 
-class GrafanaTokenView(_Scoped):
+class GrafanaTokenView(RecentReauthenticationMixin, _Scoped):
     @extend_schema(tags=TAGS, summary="Save or rotate the Grafana service-account token", request=GrafanaTokenSerializer,
                    description="Encrypted at rest and never returned. Audited as created or rotated.",
                    responses={200: GrafanaConnectionSerializer, **errors(400, 401, 403, 404)})
@@ -80,7 +82,7 @@ class GrafanaTokenView(_Scoped):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class GrafanaTestView(_Scoped):
+class GrafanaTestView(RecentReauthenticationMixin, _Scoped):
     @extend_schema(tags=TAGS, summary="Test the saved Grafana connection", request=None,
                    description="Calls Grafana's /api/health and /api/search with the saved token. A space's "
                                "Grafana must be on a public address unless the deployment allows private ones.",
@@ -154,4 +156,6 @@ def _bounded(raw, default, low, high):
 
 def platform(view):
     """The platform variant of a handler class (superadmin only, no module switch)."""
-    return type(f"Platform{view.__name__}", (view,), {"platform": True, "__module__": __name__})
+    return type(f"Platform{view.__name__}", (view,), {
+        "platform": True, "__module__": __name__, "permission_classes": [IsActiveSuperAdmin],
+    })

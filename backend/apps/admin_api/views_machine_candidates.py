@@ -4,6 +4,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import User
+from apps.accounts.staff_identity import person_q
 from apps.admin_api.machine_access import resolve_machine
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.serializers_machine_candidates import OperatorCandidateSerializer
@@ -33,9 +34,11 @@ class MachineOperatorCandidatesView(APIView):
         require_module(machine.makerspace_id, 'machines')
         memberships = (
             MakerspaceMembership.objects.filter(
+                person_q("user__"),
                 makerspace_id=machine.makerspace_id,
                 status="active",
                 user__is_active=True,
+                user__is_tenant_dump_stub=False,
                 user__access_status=User.AccessStatus.ACTIVE,
             )
             .select_related('user')

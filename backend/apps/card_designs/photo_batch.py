@@ -14,6 +14,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework.exceptions import NotFound, ValidationError
 
+from apps.core.lock_order import lock_makerspace_rows, lock_makerspaces
 from apps.accounts.pii_presentation import require_pii_access
 from apps.audit import services as audit
 
@@ -56,8 +57,7 @@ def create(actor, space, kind, event, *, holders_consented, remove_backgrounds):
         raise ValidationError({"holders_consented": gettext("Confirm the people in these photos agreed to them being stored and printed.")})
     if remove_backgrounds and not eraser_available(space, kind):
         raise ValidationError({"remove_backgrounds": gettext("Background removal is not set up for this space.")})
-    from apps.makerspaces.models import Makerspace
-    Makerspace.objects.select_for_update().only("pk").get(pk=space.pk)  # L-M2: count open batches one creator at a time
+    lock_makerspace_rows((space.pk,), role="write").only('pk').get()  # L-M2: count open batches one creator at a time
     if CardPhotoBatch.objects.filter(makerspace=space, state=CardPhotoBatch.State.DRAFT).count() >= MAX_OPEN_BATCHES:
         raise ValidationError({"detail": gettext("Finish or cancel an open photo batch first.")})
     now = timezone.now()
@@ -78,8 +78,7 @@ def add_files(batch, space, event, uploads, *, actor=None):
     """Store, validate and match the uploaded photos. -> number of non-image files skipped.
 
     One photo at a time (M11): read, re-encode, store, drop the bytes, so a request holds one photo in memory,
-    never the whole upload. Every guard that needs no bytes ran in `plan_uploads` first; a refusal found while
-    reading (a lying zip header, an archive behind an image name) deletes what this request already stored.
+    never the whole upload. A refusal while reading deletes what this request already stored.
     """
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     assert_write_allowed(space.pk)
@@ -88,13 +87,11 @@ def add_files(batch, space, event, uploads, *, actor=None):
     intake = plan_uploads(uploads, existing=batch.file_count)
     people = roster.holders(batch, space, event)
     index, by_id = HolderIndex(people), {person["id"]: person for person in people}
-    taken = set(batch.items.exclude(holder_id=None).values_list("holder_id", flat=True))
-    position = (batch.items.order_by("-position").values_list("position", flat=True).first() or 0) + 1
-    rows, written = [], []
+    rows, names, written = [], [], []
     try:
         for name, load in intake.photos:
-            row = CardPhotoBatchItem(batch=batch, position=position, filename=display_name(name))
-            position += 1
+            row = CardPhotoBatchItem(batch=batch, filename=display_name(name))
+            names.append(name)
             try:
                 data = load()
                 from apps.makerspaces.limits import check_upload_size
@@ -118,18 +115,23 @@ def add_files(batch, space, event, uploads, *, actor=None):
             record_final_key(row.file_key, f"{prefix}/{space.pk}/{row.file_key.rsplit('/', 1)[-1]}")
             put_bytes(row.file_key, png, "image/png")
             del png
-            _match(row, index, by_id, taken, name)
             rows.append(row)
         with transaction.atomic():
-            # L-M2: two uploads to one batch both passed the cap on the count they read; re-check under the lock.
+            lock_makerspaces((space.pk,), role="write")
             locked = CardPhotoBatch.objects.select_for_update().get(pk=batch.pk)
             if locked.state != CardPhotoBatch.State.DRAFT or locked.expires_at <= timezone.now():
                 raise ValidationError({"detail": gettext("This batch is no longer open.")})
-            cap = photo_batch_intake.MAX_FILES
-            if locked.items.count() + len(rows) > cap:
+            cap, count = photo_batch_intake.MAX_FILES, locked.items.count()
+            if count + len(rows) > cap:
                 raise ValidationError({"files": gettext("A batch holds at most %(n)d photos.") % {"n": cap}})
+            position = locked.items.order_by("-position").values_list("position", flat=True).first() or 0
+            taken = set(locked.items.exclude(holder_id=None).values_list("holder_id", flat=True))
+            for position, (row, name) in enumerate(zip(rows, names, strict=True), start=position + 1):
+                row.position = position
+                if row.file_key:
+                    _match(row, index, by_id, taken, name)
             CardPhotoBatchItem.objects.bulk_create(rows)
-            CardPhotoBatch.objects.filter(pk=batch.pk).update(file_count=batch.items.count())
+            CardPhotoBatch.objects.filter(pk=batch.pk).update(file_count=count + len(rows))
             if rows:
                 audit.record(actor or batch.created_by, "card_photo_batch.files_added", makerspace=space, target=batch,
                              meta={"batch_id": batch.pk, "count": len(rows)})
@@ -194,6 +196,7 @@ def choose(batch, space, event, item_id, *, holder_id=None, decision=None, set_h
     with transaction.atomic():
         # Re-read batch and item FOR UPDATE: the batch must still be open and the full-row item save must not
         # overwrite a concurrent choice made since the view loaded them.
+        lock_makerspaces((space.pk,), role="write")
         batch = CardPhotoBatch.objects.select_for_update().get(pk=batch.pk)
         if batch.state != CardPhotoBatch.State.DRAFT or batch.expires_at <= timezone.now():
             raise ValidationError({"detail": gettext("This batch is no longer open.")})
@@ -230,6 +233,7 @@ def apply(actor, batch, space, remove_backgrounds=None):
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     assert_write_allowed(space.pk)
     with transaction.atomic():
+        lock_makerspaces((space.pk,), role="write")
         batch = CardPhotoBatch.objects.select_for_update().get(pk=batch.pk)
         if batch.state != CardPhotoBatch.State.DRAFT or batch.expires_at <= timezone.now():
             raise ValidationError({"detail": gettext("This batch is no longer open.")})

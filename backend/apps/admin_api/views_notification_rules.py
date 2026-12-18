@@ -142,6 +142,7 @@ class NotificationRulesView(APIView):
         request=NotificationRulesPatchSerializer,
         responses={
             200: NotificationRulesResponseSerializer,
+            **errors(401, 403),
             400: OpenApiResponse(description="Invalid notification rule or preference change."),
             404: OpenApiResponse(description="Makerspace not found."),
         },

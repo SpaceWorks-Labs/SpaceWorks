@@ -11,10 +11,10 @@ from collections import Counter
 from threading import Lock
 
 from django.db import connections, transaction
+from apps.tenant_rls.constants import RLS_SAMPLE_EVERY
 
 logger = logging.getLogger(__name__)
 MARKER = "spaceworks_rls_violation"
-SAMPLE_EVERY = 500
 _counts = Counter()
 _lock = Lock()
 
@@ -40,7 +40,7 @@ def flush(*, label=""):
             with _lock:
                 _counts[(table, label)] += 1
                 count = _counts[(table, label)]
-            if count != 1 and count % SAMPLE_EVERY:
+            if count != 1 and count % RLS_SAMPLE_EVERY:
                 continue
             logger.warning("tenant_rls_report_only_violation", extra={"table": table, "path": label})
             try:

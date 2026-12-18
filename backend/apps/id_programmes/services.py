@@ -5,12 +5,16 @@ Deleting is allowed only while no card was ever approved; otherwise archive it (
 219(h)): it is closed and hidden from active lists, and its cards keep verifying until
 revoked or expired (Q10).
 """
+from datetime import date
+
+from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext, gettext_lazy
 from django.db import transaction
 from django.db.models import Q
 from django.utils.text import slugify
 from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 
+from apps.core.lock_order import lock_makerspace, lock_makerspaces
 from apps.audit import services as audit
 
 from .models import IdProgramme, IdProgrammeCard
@@ -41,7 +45,7 @@ def _clean(values, current=None):
     if "form_schema" in data:
         data["form_schema"] = validate_schema(data["form_schema"])
     mode = data.get("validity_mode", current.validity_mode if current else "none")
-    if mode == "fixed_date" and not data.get("valid_until", getattr(current, "valid_until", None)):
+    if mode == "fixed_date" and data.get("valid_until", getattr(current, "valid_until", None)) in (None, date.min, date.max):
         raise ValidationError({"valid_until": gettext("Choose the date cards stop being valid.")})
     days = data.get("validity_days", getattr(current, "validity_days", None))
     if (mode == "days" or ("validity_days" in data and days is not None)) and (
@@ -67,10 +71,9 @@ def _unique_slug(organization, name):
 def create(actor, organization, makerspace, values):
     from apps.accounts import rbac
     from apps.card_designs.resolution import get_or_create
-    from apps.makerspaces.models import Makerspace
     from apps.organizations.models import Organization
 
-    makerspace = Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace.pk)
+    makerspace = lock_makerspace(makerspace.pk, role="write", no_key=True)
     organization = Organization.objects.select_for_update(no_key=True).get(pk=organization.pk)
     require_owner(organization, makerspace)
     if not rbac.can(actor, rbac.Action.MANAGE_ID_PROGRAMMES, makerspace.pk):
@@ -92,6 +95,7 @@ def create(actor, organization, makerspace, values):
 
 @transaction.atomic
 def update(actor, programme, values):
+    lock_makerspaces((programme.makerspace_id,), role="write")
     programme = IdProgramme.objects.select_for_update().get(pk=programme.pk)
     if programme.archived_at is not None and values.get("status") == IdProgramme.Status.ACTIVE:
         raise ValidationError({"status": gettext("Restore this programme from the archive before reopening it.")})
@@ -122,7 +126,9 @@ class ArchiveInstead(APIException):
 
 
 def was_used(programme):
-    return IdProgrammeCard.objects.filter(programme=programme, sequence__isnull=False).exists()
+    return IdProgrammeCard.objects.filter(programme=programme).filter(
+        Q(sequence__isnull=False) | Q(issued_at__isnull=False) | (Q(id_number__isnull=False) & ~Q(id_number=""))
+    ).exists()
 
 
 def _has_published_design(programme):
@@ -137,22 +143,26 @@ def delete(actor, programme):
     """Hard delete only while no card was ever approved (decision 219(h)); else 409."""
     # Lock the programme and every card first: an approval committing mid-delete would otherwise
     # cascade an approved card away after was_used() had already said no.
-    programme = IdProgramme.objects.select_for_update().get(pk=programme.pk)
+    from apps.card_designs.photos import remove
+
+    lock_makerspaces((programme.makerspace_id,), role="write", serialize=True)
+    programme = get_object_or_404(IdProgramme.objects.select_for_update(), pk=programme.pk,
+                                  makerspace_id=programme.makerspace_id)
     list(IdProgrammeCard.objects.select_for_update().filter(programme=programme).values_list("pk", flat=True))
     if was_used(programme) or _has_published_design(programme):
         raise ArchiveInstead()
-    from apps.card_designs.storage import delete_quietly
-    keys = list(programme.cards.exclude(photo_object_key="").values_list("photo_object_key", flat=True))
+    for card in programme.cards.exclude(photo_object_key="").iterator():
+        remove(actor, "programme_card", card)
     audit.record(actor, "id_programme.deleted", makerspace=programme.makerspace, target=programme,
                  meta={"programme_id": programme.pk})
     programme.delete()
-    transaction.on_commit(lambda: [delete_quietly(key) for key in keys])
 
 
 @transaction.atomic
 def archive(actor, programme):
     """Close the programme and hide it from active lists; every card and its history stays."""
     from django.utils import timezone
+    lock_makerspaces((programme.makerspace_id,), role="write")
     programme = IdProgramme.objects.select_for_update().get(pk=programme.pk)
     if programme.archived_at is not None:
         return programme
@@ -173,6 +183,7 @@ def archive(actor, programme):
 @transaction.atomic
 def unarchive(actor, programme):
     """Back into the active list, still closed: reopening registration is a separate change."""
+    lock_makerspaces((programme.makerspace_id,), role="write")
     programme = IdProgramme.objects.select_for_update().get(pk=programme.pk)
     if programme.archived_at is None:
         return programme

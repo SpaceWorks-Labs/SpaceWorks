@@ -16,14 +16,19 @@ skip all three, and double-delivering a return reminder is exactly the failure t
 meant to prevent.
 """
 
+import logging
 from datetime import timedelta
 
 from django.core.management.base import BaseCommand
+from django.db.models import Q
 from django.utils import timezone
 
+from apps.integrations.delivery_sources import SOURCES
 from apps.integrations.models import EmailLog
 from apps.integrations.dispatch_admit import terminal_quota_refusals
 from apps.integrations.services import EmailRetryError, retry_email_log
+
+logger = logging.getLogger(__name__)
 
 
 class Command(BaseCommand):
@@ -50,23 +55,35 @@ class Command(BaseCommand):
             self.stdout.write(str(result["processed"]))
             return
         cutoff = timezone.now() - timedelta(hours=options["max_age_hours"])
-        # FAILED and SENDING both: `retry_email_log` refuses a SENDING row whose claim is
-        # still fresh, so stalled ones are recovered and in-flight ones are left alone.
-        # Bounded and oldest-first, so one poisonous row cannot starve the rest and a
-        # backlog drains in cron-sized bites instead of one enormous run.
-        rows = EmailLog.objects.filter(
-            status__in=[EmailLog.Status.FAILED, EmailLog.Status.SENDING],
-            updated_at__gte=cutoff,
-        ).exclude(terminal_quota_refusals()).order_by("updated_at")[: options["limit"]]
+        retry_content = ~Q(text_body="", html_body="") | Q(source_kind__in=SOURCES)
+        rows = (
+            EmailLog.objects.filter(
+                retry_content,
+                status__in=[EmailLog.Status.FAILED, EmailLog.Status.SENDING],
+                updated_at__gte=cutoff,
+            )
+            .exclude(terminal_quota_refusals())
+            .exclude(
+                source_kind="notification.envelope",
+                source_metadata__has_key="canonical_acceptance",
+                source_metadata__canonical_acceptance__in=["sending", "unknown"],
+            )
+            .order_by("updated_at", "pk")
+        )
 
         retried = skipped = 0
-        for log in rows:
+        for log in rows.iterator(chunk_size=100):
+            if retried >= options["limit"]:
+                break
             try:
                 retry_email_log(None, log)
             except EmailRetryError:
-                # Not an error: a fresh SENDING claim or a row with no stored content is
-                # correctly left alone, and every run will meet some of both.
                 skipped += 1
-                continue
-            retried += 1
+            except Exception as exc:
+                skipped += 1
+                logger.warning("email_outbox_retry_unavailable", extra={
+                    "email_log_id": log.pk, "failure_type": type(exc).__name__,
+                })
+            else:
+                retried += 1
         self.stdout.write(self.style.SUCCESS(f"retried {retried}, skipped {skipped}"))

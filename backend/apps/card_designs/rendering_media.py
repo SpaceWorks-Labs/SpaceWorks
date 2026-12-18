@@ -84,6 +84,24 @@ def _tint(alpha, colour, opacity):
     return layer
 
 
+def _paste_visible(frame, image, left, top, width, height):
+    """Resize only the visible region of an oversized cover or zoom placement."""
+    x, y = round(left), round(top)
+    width, height = max(1, round(width)), max(1, round(height))
+    from PIL import Image
+
+    if max(width, height) <= MAX_EDGE_PX:
+        frame.paste(image.resize((width, height), Image.LANCZOS), (x, y))
+        return
+    x0, y0 = max(0, x), max(0, y)
+    x1, y1 = min(frame.width, x + width), min(frame.height, y + height)
+    if x1 <= x0 or y1 <= y0:
+        return
+    box = ((x0 - x) * image.width / width, (y0 - y) * image.height / height,
+           (x1 - x) * image.width / width, (y1 - y) * image.height / height)
+    frame.paste(image.resize((x1 - x0, y1 - y0), Image.LANCZOS, box=box), (x0, y0))
+
+
 def compose(data, layer, width_mm, height_mm, *, kind_mask, grey=False, keep_filter=True):
     """Compose the layer's image into a padded RGBA. Returns (image, pad_mm) or None when the bytes are unreadable."""
     from PIL import Image, ImageFilter
@@ -104,12 +122,11 @@ def compose(data, layer, width_mm, height_mm, *, kind_mask, grey=False, keep_fil
         image = _filter(image, layer)
     left, top, scaled_w, scaled_h = place(image.width, image.height, width_px, height_px, layer.get("fit", "cover"),
                                           layer.get("zoom", 1), layer.get("focal_x_pct", 50), layer.get("focal_y_pct", 50))
-    scaled = image.resize((max(1, round(scaled_w)), max(1, round(scaled_h))), Image.LANCZOS)
     pad_mm = shadow_pad_mm(layer)
     pad = round(pad_mm * ppm)
     canvas = Image.new("RGBA", (width_px + 2 * pad, height_px + 2 * pad), (0, 0, 0, 0))
     frame = Image.new("RGBA", (width_px, height_px), (0, 0, 0, 0))
-    frame.paste(scaled, (round(left), round(top)))
+    _paste_visible(frame, image, left, top, scaled_w, scaled_h)
     if layer.get("adjust"):  # CSS-order brightness / contrast / saturate / blur on the framed image, before the mask
         from .rendering_adjust import adjust_image
         frame = adjust_image(frame, layer["adjust"], dpi=ppm * 25.4)
@@ -164,8 +181,7 @@ def blurred_background(data, background, width_mm, height_mm):
                                           background.get("zoom", 1), background.get("focal_x_pct", 50),
                                           background.get("focal_y_pct", 50))
     page = Image.new("RGBA", (width_px, height_px), (0, 0, 0, 0))
-    page.paste(image.resize((max(1, round(scaled_w)), max(1, round(scaled_h))), Image.LANCZOS),
-               (round(left), round(top)))
+    _paste_visible(page, image, left, top, scaled_w, scaled_h)
     if background.get("adjust"):
         from .rendering_adjust import adjust_image
         page = adjust_image(page, background["adjust"], dpi=ppm * 25.4)

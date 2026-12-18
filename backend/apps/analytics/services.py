@@ -28,13 +28,18 @@ class AnalyticsError(Exception):
 
 
 def _row(scope, *, lock=False):
+    from apps.core.lock_order import lock_makerspaces
+
     if scope.platform:
         PlatformAnalyticsConnection.load()
-        queryset = PlatformAnalyticsConnection.objects.filter(singleton=True)
-    else:
-        AnalyticsConnection.objects.get_or_create(makerspace=scope.makerspace)
-        queryset = AnalyticsConnection.objects.filter(makerspace=scope.makerspace)
-    return (queryset.select_for_update() if lock else queryset).get()
+        platform_rows = PlatformAnalyticsConnection.objects.filter(singleton=True)
+        return (platform_rows.select_for_update() if lock else platform_rows).get()
+    queryset = AnalyticsConnection.objects.filter(makerspace=scope.makerspace)
+    if lock:
+        lock_makerspaces((scope.makerspace.pk,), role="write")
+        queryset = queryset.select_for_update()
+    AnalyticsConnection.objects.get_or_create(makerspace=scope.makerspace)
+    return queryset.get()
 
 
 def existing_row(scope):
@@ -51,7 +56,7 @@ def existing_row(scope):
 
 
 def summary(scope, row=None):
-    row = row or _row(scope)
+    row = row or existing_row(scope)
     from .db_sync import failed_views
 
     available, reason = provisioning.availability()
@@ -64,10 +69,15 @@ def summary(scope, row=None):
 
 def describe(scope, actor):
     """The manager view of the connection (never a secret). Audited as a credentials view."""
-    row = _row(scope)
+    row = existing_row(scope)
     login_exists = provisioning.login_exists(row.login_role)
-    record(actor, "analytics.credentials_viewed", makerspace=scope.makerspace, target=row,
-           meta={"scope": scope.label, "role": row.login_role or ""})
+    from apps.core.lock_order import lock_makerspaces
+
+    with transaction.atomic():
+        if scope.makerspace is not None:
+            lock_makerspaces((scope.makerspace.pk,), role="write")
+        record(actor, "analytics.credentials_viewed", makerspace=scope.makerspace,
+               target=row if row.pk else None, meta={"scope": scope.label, "role": row.login_role or ""})
     return {
         **summary(scope, row),
         "metabase_url": row.metabase_url,
@@ -103,8 +113,12 @@ def update(scope, actor, data):
             secret = (data["embed_secret"] or "").strip()
             if secret and len(secret) < 32:
                 raise ValidationError({"embed_secret": [gettext("The Metabase embedding secret is at least 32 characters.")]})
-            row.set_embed_secret(secret) if secret else setattr(row, "embed_secret", "")
-            changed.append("embed_secret")
+            if secret or row.embed_secret:
+                if secret:
+                    row.set_embed_secret(secret)
+                else:
+                    row.embed_secret = ""
+                changed.append("embed_secret")
         if "dashboards" in data:
             dashboards = [{"id": entry["id"], "title": entry["title"].strip()} for entry in data["dashboards"]]
             validate_dashboards(dashboards)

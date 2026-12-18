@@ -15,6 +15,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_makerspace, lock_makerspaces
 from apps.audit import services as audit
 
 from ..models import CardJob, WalletPass
@@ -48,9 +49,8 @@ def _check_platform_allowance(kind, card, platform):
 def request_pass(actor, kind, card, platform):
     from ..jobs import enqueue
     from ..switches import wallet_on
-    from apps.makerspaces.models import Makerspace
     with transaction.atomic():
-        space = Makerspace.objects.select_for_update(no_key=True).get(pk=card.makerspace_id)
+        space = lock_makerspace(card.makerspace_id, role="write", no_key=True)
         card.makerspace = space
         if platform not in configured_platforms(space.pk) or not wallet_on(kind, space):
             raise ValidationError({"platform": gettext("Wallet passes are not available here.")})
@@ -77,8 +77,7 @@ def request_pass(actor, kind, card, platform):
 def issue_from_job(job):
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     assert_write_allowed(job.makerspace_id)
-    from apps.makerspaces.models import Makerspace
-    space = Makerspace.objects.select_for_update(no_key=True).get(pk=job.makerspace_id)
+    space = lock_makerspace(job.makerspace_id, role="write", no_key=True)
     from ..jobs import holder_kind
     from ..storage import put_bytes
     row = WalletPass.objects.select_for_update().filter(pk=(job.params or {}).get("pass_id"), makerspace=space).first()
@@ -153,6 +152,7 @@ def _refresh_pass(kind, card, row, content):
         delivered = False
     with transaction.atomic():
         rows = WalletPass.objects.filter(pk=row.pk)
+        lock_makerspaces((row.makerspace_id,), role="write")
         if not delivered:
             logger.warning("wallet_pass_update_failed", extra={"pass_id": row.pk})
             rows.update(last_push_failed_at=timezone.now())

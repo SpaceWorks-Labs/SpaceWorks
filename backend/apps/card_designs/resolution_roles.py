@@ -72,6 +72,7 @@ def variant(event, role):
                                      archived_at__isnull=True).first()
 
 
+@transaction.atomic
 def get_or_create_variant(event, role, *, document, actor):
     """-> (design, created). The new row starts as a copy of `document` (the attendee design's draft)."""
     existing = CardDesign.objects.filter(event=event, domain=DOMAIN, card_role=role, ticket_type__isnull=True).first()
@@ -80,6 +81,9 @@ def get_or_create_variant(event, role, *, document, actor):
             from .archive import unarchive
             existing = unarchive(actor, existing)
         return existing, False
+    from apps.core.lock_order import lock_makerspaces
+
+    lock_makerspaces((event.makerspace_id,), role="write")
     try:
         with transaction.atomic():
             row = CardDesign.objects.create(makerspace=event.makerspace, domain=DOMAIN, event=event, card_role=role,

@@ -3,6 +3,7 @@ from django.utils.translation import gettext
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from .messaging.legacy_probe import WHATSAPP_PROBE_DEADLINE, assert_before_cutoff
 from .notification_providers import ProviderResult, register_provider
 from .notification_wa_twilio_config import ConfigurationError, callback_url, phone, validate_credentials
 from .notification_wa_twilio_http import send_message
@@ -52,7 +53,8 @@ class TwilioWhatsAppProvider:
             and endpoint.consented_at and not endpoint.revoked_at
             and owner_allowed(config.makerspace, endpoint.user_id, envelope))
 
-    def _send(self, destination, payload, delivery_id=None):
+    def _send(self, destination, payload, delivery=None):
+        cutoff = None
         try:
             credentials = self.credentials()
             payload = {**payload, "To": "whatsapp:" + phone(destination)}
@@ -60,9 +62,10 @@ class TwilioWhatsAppProvider:
                 payload["MessagingServiceSid"] = credentials.messaging_service_sid
             if credentials.sender:
                 payload["From"] = "whatsapp:" + credentials.sender
-            if delivery_id is not None:
-                payload["StatusCallback"] = callback_url(self.configuration, credentials, "status", delivery_id)
-            result = send_message(credentials, payload)
+            if delivery is not None:
+                payload["StatusCallback"] = callback_url(self.configuration, credentials, "status", delivery.pk)
+                cutoff = getattr(delivery.envelope, "routing_snapshot", {}).get(WHATSAPP_PROBE_DEADLINE)
+            result = send_message(credentials, payload, cutoff=cutoff)
             if result.error_code in {"blocked", "invalid_endpoint"}:
                 from .messaging.stops import suppress_recipient
                 from .messaging.protections import recipient_hash
@@ -72,18 +75,19 @@ class TwilioWhatsAppProvider:
                     reason="provider_opt_out" if result.error_code == "blocked" else "permanent_failure")
             return result
         except ConfigurationError as exc:
-            return ProviderResult(False, error_code=str(exc), sanitized_error=str(exc))
+            return ProviderResult(False, error_code=str(exc), sanitized_error=str(exc), dispatched=False)
 
     def send(self, delivery, rendered):
+        assert_before_cutoff(getattr(delivery.envelope, "routing_snapshot", {}).get(WHATSAPP_PROBE_DEADLINE))
         try:
             # Unreadable credentials also make the canonical sender unreadable, which the eligibility gate
             # below would report as an invalid recipient; say what is actually wrong, and send nothing.
             self.credentials()
         except ConfigurationError as exc:
-            return ProviderResult(False, error_code=str(exc), sanitized_error=str(exc))
+            return ProviderResult(False, error_code=str(exc), sanitized_error=str(exc), dispatched=False)
         from .notification_resolution import eligible, target_eligible
         if not eligible(delivery.envelope) or not target_eligible(delivery.envelope, "whatsapp", delivery.endpoint):
-            return ProviderResult(False, error_code="invalid_endpoint")
+            return ProviderResult(False, error_code="invalid_endpoint", dispatched=False)
         config = self.configuration
         endpoint = delivery.endpoint
         if (not self.active() or not self.valid_endpoint(endpoint, delivery.envelope)
@@ -92,26 +96,26 @@ class TwilioWhatsAppProvider:
                 or delivery.integration_identity != config.integration_identity
                 or delivery.envelope.makerspace_id != config.makerspace_id
                 or delivery.envelope.recipient_id != endpoint.user_id):
-            return ProviderResult(False, error_code="invalid_endpoint")
+            return ProviderResult(False, error_code="invalid_endpoint", dispatched=False)
         if in_session_window(endpoint):
             from .notification_projection import whatsapp_text
             body = whatsapp_text(delivery.envelope)
             if body is None:
-                return ProviderResult(False, error_code="template_required")
+                return ProviderResult(False, error_code="template_required", dispatched=False)
             if not isinstance(body, str) or not body.strip() or len(body) > 4096:
-                return ProviderResult(False, error_code="provider_error")
+                return ProviderResult(False, error_code="provider_error", dispatched=False)
             payload = {"Body": body}
         else:
             from .notification_projection import whatsapp_template_context
             envelope = delivery.envelope
             context = whatsapp_template_context(envelope)
             if context is None:
-                return ProviderResult(False, error_code="template_required")
+                return ProviderResult(False, error_code="template_required", dispatched=False)
             payload = template_payload(config, envelope.event, envelope.audience,
                 envelope.context.get("locale", "en"), context)
             if payload is None:
-                return ProviderResult(False, error_code="template_required")
-        return self._send(endpoint.destination, payload, delivery.pk)
+                return ProviderResult(False, error_code="template_required", dispatched=False)
+        return self._send(endpoint.destination, payload, delivery)
 
     def send_document(self, delivery, *, filename, pdf_bytes, caption):
         from .notification_wa_documents import twilio_document
@@ -146,10 +150,10 @@ class TwilioWhatsAppProvider:
 
     def test(self, target):
         if not self.active() or not self.valid_endpoint(target):
-            return ProviderResult(False, error_code="invalid_endpoint")
+            return ProviderResult(False, error_code="invalid_endpoint", dispatched=False)
         payload = template_payload(self.configuration, "notification_test", "member", "en", {})
         if payload is None:
-            return ProviderResult(False, error_code="template_required")
+            return ProviderResult(False, error_code="template_required", dispatched=False)
         return self._send(target.destination, payload)
 
 

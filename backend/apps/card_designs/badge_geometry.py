@@ -30,6 +30,9 @@ def half_up(value):
 
 
 def r1(value):
+    # At this magnitude a float cannot represent tenths, and multiplying may overflow.
+    if abs(value) >= 2**52:
+        return value
     return half_up(value * 10) / 10
 
 

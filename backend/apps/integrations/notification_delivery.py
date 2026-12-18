@@ -1,19 +1,25 @@
 """Claims are short transactions. Network I/O runs after their locks are released."""
-from datetime import timedelta
-from random import randint
+from functools import partial
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
-from django.utils import timezone
 
 from .models_contract import NotificationDelivery as Delivery
-from .notification_providers import ProviderResult, provider_for, safe_error
+from .notification_callbacks import apply_callback  # noqa: F401
+from .notification_delivery_claim import (  # noqa: F401
+    PreparationInterrupted, claim, claimed_before_cutoff, defer_before_claim, finish_outgoing_attempt, finish_skipped,
+    locked_whatsapp_envelope, matches_outgoing_claim, outgoing_attempt, preparation_exhausted,
+    prepare_claimed_whatsapp, release_unsubmitted_probe, retains_callback_identity,
+)
+from .notification_delivery_result import record_result
+from .notification_providers import ProviderResult, provider_for
 from .notification_resolution import eligible, resolve, target_eligible
 from .notification_cutover import guarded, state as cutover_state
 from .notification_locale import recipient_locale
+from .notification_wa_dispatch import track_message_dispatch
 from apps.operations.cloud_jobs import bounded
 from apps.operations.cloud_jobs.contracts import BudgetExpired, GuardLost
 
-MAX_ATTEMPTS = 4
 SUCCESS = {"accepted", "sent", "delivered", "read"}
 RANK = {"held": 0, "retrying": 0, "accepted": 1, "sent": 2, "failed": 3, "skipped": 3, "delivered": 4, "read": 5}
 
@@ -29,6 +35,12 @@ def ensure_deliveries(envelope, *, fallback=False):
 def _ensure_deliveries(envelope, *, fallback=False, allow_email=True):
     if envelope.source_kind == "migration.history":
         return envelope.deliveries.all()
+    from .models_contract import NotificationEnvelope
+    from .reminder_routing import is_single_route, lock_delivery_envelopes
+    envelopes = NotificationEnvelope.objects.filter(pk=envelope.pk, makerspace_id=envelope.makerspace_id)
+    lock_delivery_envelopes(envelopes=envelopes, makerspace_ids=(envelope.makerspace_id,))
+    envelope = envelopes.get()
+    single_route = is_single_route(envelope)
     targets = resolve(envelope, fallback=fallback)
     for target in targets:
         if (fallback and target.channel != "email") or (target.channel == "email" and not allow_email):
@@ -54,9 +66,8 @@ def _ensure_deliveries(envelope, *, fallback=False, allow_email=True):
                 sender = None
         from .notification_sender import configuration_sender_key
         from .messaging.protections import recipient_hash
-        from .reminder_routing import is_single_route
         # A routed reminder sends ONE message: the partial unique index lets only one live leg exist.
-        routed = target.channel != "in_app" and is_single_route(envelope)
+        routed = target.channel != "in_app" and single_route
         try:
             with transaction.atomic():
                 Delivery.objects.get_or_create(envelope=envelope, channel=target.channel, defaults={
@@ -77,9 +88,6 @@ def _ensure_deliveries(envelope, *, fallback=False, allow_email=True):
     return envelope.deliveries.all()
 
 
-from .notification_delivery_claim import claim  # noqa: E402,F401
-
-
 @guarded(sending=True)
 def send(delivery_id):
     from apps.tenant_migration.gate_runtime import boundary_tenant_write
@@ -92,13 +100,18 @@ def send(delivery_id):
 
 def _send(delivery_id):
     bounded.check()
-    from .notification_personal_quiet import defer
-    if defer(delivery_id):
+    if defer_before_claim(delivery_id):
         return
     row = claim(delivery_id)
     if row is None:
         return
-    envelope = row.envelope
+    with track_message_dispatch() as dispatch:
+        result = _send_claim(row, dispatch)
+    if result is not None:
+        return record_result(row, result)
+
+
+def _skip_reason(row, envelope):
     # Resolve again: preference withdrawal and integration rotation invalidate a queue.
     other = envelope.deliveries.exclude(channel="email")
     fallback = (other.exists() and not other.filter(state__in=SUCCESS).exists()
@@ -106,13 +119,41 @@ def _send(delivery_id):
     targets = resolve(envelope, fallback=fallback)
     selected = any(t.channel == row.channel and getattr(t.endpoint, "pk", None) == row.endpoint_id for t in targets)
     if not selected or not eligible(envelope) or not target_eligible(envelope, row.channel, row.endpoint):
-        finish_skipped(row.pk, "live_eligibility_changed")
-        return
+        return "live_eligibility_changed"
     if row.endpoint_id and (row.integration_generation != row.endpoint.integration_generation
                            or row.integration_identity != row.endpoint.integration_identity):
-        finish_skipped(row.pk, "integration_changed")
-        return
+        return "integration_changed"
+    return ""
+
+
+def _check_message_still_needed(row):
+    if Delivery.objects.filter(pk=row.pk, makerspace_id=row.makerspace_id, state__in={"delivered", "read"}).exists():
+        raise PreparationInterrupted
+
+
+def _send_claim(row, dispatch):
+    from .messaging.legacy_probe import ProbeDeadlineExpired, WHATSAPP_PROBE_DEADLINE, assert_before_cutoff
+
+    whatsapp = row.channel == "whatsapp"
+    if not whatsapp:
+        skip_reason = _skip_reason(row, row.envelope)
+        if skip_reason:
+            finish_skipped(row.pk, skip_reason)
+            return
+    generic_provider_started = False
+    result = None
     try:
+        envelope = row.envelope
+        if whatsapp:
+            if not claimed_before_cutoff(row):
+                raise ProbeDeadlineExpired
+            skip_reason = _skip_reason(row, envelope)
+            if skip_reason:
+                result = ProviderResult(False, error_code=skip_reason, dispatched=False)
+                return result
+        needs_probe_deadline = whatsapp and WHATSAPP_PROBE_DEADLINE not in envelope.routing_snapshot
+        if needs_probe_deadline and not prepare_claimed_whatsapp(row):
+            return
         from .notification_sources import render
         rendered = render(envelope)
         from .reminder_wording import apply_wording
@@ -120,23 +161,23 @@ def _send(delivery_id):
         if row.channel not in {"in_app", "native_push"}:
             from .notification_links import external_links
             rendered = external_links(envelope.makerspace, rendered)
-        if row.channel == "whatsapp":
-            from .notification_addressed import prepare_whatsapp
-            if not prepare_whatsapp(row):
+        if whatsapp:
+            if not needs_probe_deadline and not prepare_claimed_whatsapp(row):
                 return
             from .notification_resolution import whatsapp_template
             template = whatsapp_template(row)
             from .notification_wa_window import in_session_window
             in_window = in_session_window(row.endpoint)
             if not in_window and template is None and envelope.source_kind != "payments.document":
-                return record_result(row, ProviderResult(False, error_code="template_required"))
+                result = ProviderResult(False, error_code="template_required", dispatched=False)
+                return result
             rendered["whatsapp_template"] = ({"name": template.template_name, "variables": template.variables,
                                                "locale": template.locale} if template else None)
         from .notification_builtin import send_builtin
         from .notification_quotas import reserve
         bounded.check()
         if not reserve(row):
-            result = ProviderResult(False, error_code="quota_exceeded")
+            result = ProviderResult(False, error_code="quota_exceeded", dispatched=False)
         elif row.channel == "sms":
             from .notification_addressed import send_sms
             result = send_sms(row)
@@ -145,116 +186,41 @@ def _send(delivery_id):
             if provider:
                 from .notification_document_dispatch import send_document
                 bounded.check()
-                result = send_document(provider, row, rendered)
+                outgoing = outgoing_attempt(row)
+                if outgoing is None:
+                    envelope.refresh_from_db(fields=["routing_snapshot"])
+                    assert_before_cutoff(envelope.routing_snapshot.get(WHATSAPP_PROBE_DEADLINE))
+                    raise PreparationInterrupted
+                generic_provider_started = not whatsapp
+                if whatsapp:
+                    dispatch.before_submit = partial(_check_message_still_needed, row)
+                result = send_document(provider, outgoing, rendered)
             else:
-                result = ProviderResult(False, error_code="not_configured")
+                result = ProviderResult(False, error_code="not_configured", dispatched=False)
         else:
             bounded.check()
             result = send_builtin(row, rendered)
-        bounded.check()
     except (BudgetExpired, GuardLost):
         raise
-    except TimeoutError:
-        result = ProviderResult(False, retryable=True, error_code="timeout", ambiguous=True)
+    except ProbeDeadlineExpired:
+        result = ProviderResult(False, error_code="identity_unconfirmed", dispatched=False)
     except Exception as exc:
-        ambiguous = type(exc).__name__ in {"Timeout", "ReadTimeout", "ConnectTimeout", "ReadTimeoutError"}
-        from django.conf import settings
-        if row.channel in {"telegram", "slack", "mattermost", "discord"} or (
-                getattr(settings, "SPACEWORKS_DEPLOYMENT_PROFILE", "full") == "free" and row.channel != "email"):
+        dispatched = dispatch.dispatched if whatsapp else generic_provider_started
+        timed_out = isinstance(exc, TimeoutError) or type(exc).__name__ in {
+            "Timeout", "ReadTimeout", "ConnectTimeout", "ReadTimeoutError",
+        }
+        ambiguous = dispatched if whatsapp else timed_out
+        if not whatsapp and (row.channel in {"telegram", "slack", "mattermost", "discord"} or (
+                getattr(settings, "SPACEWORKS_DEPLOYMENT_PROFILE", "full") == "free" and row.channel != "email")):
             # Only explicit provider results prove a definite rejection. An
             # unexpected transport exception may follow remote acceptance.
             ambiguous = True
-        result = ProviderResult(False, retryable=True, error_code="timeout" if ambiguous else "provider_error", ambiguous=ambiguous)
-    bounded.check()
-    return record_result(row, result)
-
-
-def finish_skipped(pk, reason, *, keep_held=False):
-    rows = Delivery.objects.filter(pk=pk).exclude(state__in=SUCCESS)
-    if keep_held:
-        rows = rows.exclude(state="held")
-    rows.update(
-        state="skipped", last_error=reason, retryable=False, claim_until=None, next_attempt_at=None,
-        updated_at=timezone.now(),
-    )
-
-
-def record_result(row, result):
-    bounded.check()
-    if result.error_code == "skipped":
-        # A held (unknown-outcome) row stays held: an older attempt's late "skipped" must
-        # not turn a possibly delivered message into a cleanly skipped one.
-        finish_skipped(row.pk, "transport_suppressed", keep_held=True)
-        return Delivery.objects.get(pk=row.pk)
-    with transaction.atomic():
-        current = Delivery.objects.select_for_update().get(pk=row.pk)
-        if current.attempt_count != row.attempt_count:
-            return current
-        from django.conf import settings
-        if (getattr(settings, "SPACEWORKS_DEPLOYMENT_PROFILE", "full") == "free"
-                and current.channel not in {"email", "telegram", "slack", "mattermost", "discord"} and result.ambiguous and current.state not in SUCCESS):
-            bounded.check()
-            current.state, current.retryable = "failed", False
-            current.next_attempt_at, current.last_error = None, "acceptance_uncertain"
-            current.ambiguous_count += 1
-            # Keep claim_until as an unresolved receipt, regardless of its age.
-            current.save(update_fields=["state", "retryable", "next_attempt_at", "last_error",
-                                        "ambiguous_count", "updated_at"])
-            from .operation_failure_hooks import delivery as observe_delivery
-            observe_delivery(current)
-            return current
-        if (current.channel == "email" and result.error_code == "email_deferred"
-                and current.state not in SUCCESS):
-            # The durable EmailLog owns provider attempts; waiting for quota is not a personal attempt.
-            bounded.check()
-            current.state, current.retryable = "retrying", True
-            current.claim_until, current.last_error = None, "email_deferred"
-            current.attempt_count = max(0, current.attempt_count - 1)
-            current.next_attempt_at = timezone.now() + timedelta(minutes=10)
-            current.save(update_fields=["state", "retryable", "claim_until", "last_error",
-                                        "attempt_count", "next_attempt_at", "updated_at"])
-            return current
-        # A callback can win the race with the send response.
-        if current.state in SUCCESS or (current.state == "failed" and not current.retryable):
-            return current
-        # A sweep can quarantine this attempt mid-call; only proved success from it can settle it.
-        if current.state == "held" and not result.accepted:
-            return current
-        if result.error_code == "skipped":
-            finish_skipped(current.pk, "transport_suppressed")
-            return Delivery.objects.get(pk=current.pk)
-        if current.provider == "meta" and current.provider_id and current.claim_until is None:
-            # A transient callback already scheduled this attempt's retry.
-            return current
-        current.claim_until = None
-        current.provider_id = result.provider_id or current.provider_id
-        current.ambiguous_count += int(result.ambiguous)
-        addressed_hold = result.ambiguous and current.channel in {"sms", "whatsapp", "native_push", "telegram", "slack", "mattermost", "discord", "email"}
-        retry = result.retryable and not addressed_hold and current.attempt_count < MAX_ATTEMPTS and current.ambiguous_count < 2
-        current.state = ("sent" if current.provider == "builtin" else "accepted") if result.accepted else "retrying" if retry else "failed"
-        current.retryable = bool(retry and not result.accepted)
-        if addressed_hold and not result.accepted:
-            current.state = "held"
-        current.last_error = "" if result.accepted else safe_error(result)
-        if result.accepted:
-            current.accepted_at = current.accepted_at or timezone.now()
-            if current.state == "sent":
-                current.sent_at = current.sent_at or current.accepted_at
-        elif current.state == "failed":
-            current.failed_at = current.failed_at or timezone.now()
-        delay = min(max(result.retry_after or 0, 30 * 2 ** current.attempt_count + randint(0, 30)), 3600)
-        current.next_attempt_at = timezone.now() + timedelta(seconds=delay) if current.retryable else None
-        current.save()
-        from .notification_provider_references import remember
-        remember(current)
-    if current.channel == "whatsapp" and not (result.accepted or result.ambiguous or current.provider_id):
-        from .messaging.correlation import release_canonical_probe
-        release_canonical_probe(current)
-    from .operation_failure_hooks import delivery as observe_delivery
-    observe_delivery(current)
-    if current.state == "failed":
-        fallback_if_exhausted(current.envelope)
-    return current
+        result = ProviderResult(False, retryable=True, error_code="timeout" if timed_out or ambiguous else "provider_error",
+                                ambiguous=ambiguous, dispatched=dispatched)
+    finally:
+        if result is None and whatsapp and not dispatch.dispatched:
+            release_unsubmitted_probe(row)
+    return result
 
 
 def fallback_if_exhausted(envelope):
@@ -269,7 +235,3 @@ def fallback_if_exhausted(envelope):
     rows = envelope.deliveries.exclude(channel="email")
     if not rows.filter(state__in=SUCCESS).exists() and not rows.filter(state__in=["retrying", "held"]).exists():
         ensure_deliveries(envelope, fallback=True)
-
-
-# Explicit compatibility barrel; callback fact processing has no send authority.
-from .notification_callbacks import apply_callback  # noqa: E402,F401

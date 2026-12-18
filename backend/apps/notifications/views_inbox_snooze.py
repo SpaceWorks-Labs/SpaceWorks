@@ -14,6 +14,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.response import Response
 
+from apps.integrations.reminder_routing import lock_notification_makerspaces
 from apps.audit import services as audit
 from apps.makerspaces.guards import feature_off
 from apps.makerspaces.platform import feature_enabled
@@ -64,7 +65,8 @@ class _InboxRowAction(InboxBase):
         if not feature_enabled(space, FEATURE):
             raise feature_off(FEATURE)
         with tenant_write(space.pk):
-            row = get_object_or_404(rows.select_for_update(), pk=pk)
+            lock_notification_makerspaces((space.pk,), role="write")
+            row = get_object_or_404(rows.select_for_update(of=("self",)), pk=pk)
             for field, value in values.items():
                 setattr(row, field, value)
             row.save(update_fields=list(values))
@@ -75,7 +77,7 @@ class _InboxRowAction(InboxBase):
 class InboxSnoozeView(_InboxRowAction):
     action = "snoozed"
 
-    @extend_schema(tags=["Personal notifications"], request=InboxSnoozeSerializer,
+    @extend_schema(summary="Snooze a personal inbox notification", tags=["Personal notifications"], request=InboxSnoozeSerializer,
                    responses={200: InboxSerializer, **WRITE_ERRORS})
     def post(self, request, makerspace_id, pk):
         payload = InboxSnoozeSerializer(data=request.data)
@@ -86,7 +88,7 @@ class InboxSnoozeView(_InboxRowAction):
 class InboxArchiveView(_InboxRowAction):
     action = "archived"
 
-    @extend_schema(tags=["Personal notifications"], request=None, responses={200: InboxSerializer, **WRITE_ERRORS})
+    @extend_schema(summary="Archive a personal inbox notification", tags=["Personal notifications"], request=None, responses={200: InboxSerializer, **WRITE_ERRORS})
     def post(self, request, makerspace_id, pk):
         return self.change(request, makerspace_id, pk, archived_on=timezone.now())
 
@@ -94,7 +96,7 @@ class InboxArchiveView(_InboxRowAction):
 class InboxRestoreView(_InboxRowAction):
     action = "restored"
 
-    @extend_schema(tags=["Personal notifications"], request=None, responses={200: InboxSerializer, **WRITE_ERRORS},
+    @extend_schema(summary="Restore a personal inbox notification", tags=["Personal notifications"], request=None, responses={200: InboxSerializer, **WRITE_ERRORS},
                    description="Bring an archived or snoozed message back to the list now.")
     def post(self, request, makerspace_id, pk):
         return self.change(request, makerspace_id, pk, archived_on=None, snoozed_until=None)

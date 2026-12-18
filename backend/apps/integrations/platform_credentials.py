@@ -15,6 +15,7 @@ from django.forms.models import model_to_dict
 
 from apps.audit import services as audit
 from apps.audit.models import AuditLog
+from apps.core.lock_order import lock_domain_parent
 
 
 @dataclass(frozen=True)
@@ -109,7 +110,7 @@ def current_row(spec):
 def locked_row(spec):
     """Inside the caller's transaction: the singleton re-read FOR UPDATE, or an unsaved default (the insert then
     collides on the fixed primary key instead of overwriting a concurrent first save)."""
-    return spec.model.objects.select_for_update().filter(pk=1).first() or spec.model()
+    return lock_domain_parent((), spec.model.objects.filter(pk=1), role="lock_only", tenant_field=None).first() or spec.model()
 
 
 def form_data(spec, row, body):

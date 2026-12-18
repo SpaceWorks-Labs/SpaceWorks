@@ -9,6 +9,7 @@ from apps.makerspaces.platform import feature_enabled, module_enabled
 
 PERSONAL_CHANNELS = ("email", "in_app", "native_push", "sms", "whatsapp")
 STREAM_FEATURES = {"hardware": "hardware_requests", "membership": "members", "api": "api_access"}
+FEATURE_STREAMS = {feature: stream for stream, feature in STREAM_FEATURES.items()}
 
 
 def mandatory_email(stream, event):
@@ -88,7 +89,7 @@ def preference_cells(makerspace, user):
         "daily_digest": saved[(feature, channel)].daily_digest if (feature, channel) in saved else channel == "email" and digest_default,
         "available": channel_available(makerspace, feature, channel),
         "mandatory_events": [event for event in events if channel == "email" and mandatory_email(
-            "hardware" if feature == "hardware_requests" else "membership" if feature == "members" else feature,
+            FEATURE_STREAMS.get(feature, feature),
             event,
         )],
     } for feature, events in FEATURE_EVENTS.items() if category_available(makerspace, feature)

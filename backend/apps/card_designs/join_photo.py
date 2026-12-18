@@ -10,11 +10,6 @@ already has a photo is never replaced, and a card that does not exist yet simply
 With `cards.photo_approval` on the applied photo is pending like any holder-supplied photo (`finalize_photo` with no
 actor is the applicant).
 """
-import logging
-
-logger = logging.getLogger(__name__)
-
-
 def _apply(membership_id, makerspace_id):
     from apps.makerspaces.membership_join_fields import apply_join_photo_for_membership
     return apply_join_photo_for_membership(membership_id, makerspace_id)

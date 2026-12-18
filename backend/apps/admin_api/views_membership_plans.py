@@ -112,12 +112,15 @@ class MembershipPlanDetailView(APIView):
         makerspace = _gated_makerspace(request.user, row.makerspace_id, rbac.Action.MANAGE_MAKERSPACE)
         from apps.makerspaces.member_unit_scope import require_space_wide
         require_space_wide(request.user, makerspace.pk)  # parity O-B1
-        serializer = MembershipPlanSerializer(row, data=request.data, partial=True,
-                                              context={"makerspace": makerspace})
-        serializer.is_valid(raise_exception=True)
         try:
             with transaction.atomic():
                 makerspace = require_module_locked(makerspace, "membership")
+                row = get_object_or_404(
+                    MembershipPlan.objects.select_for_update(), pk=pk, makerspace=makerspace,
+                )
+                serializer = MembershipPlanSerializer(row, data=request.data, partial=True,
+                                                      context={"makerspace": makerspace})
+                serializer.is_valid(raise_exception=True)
                 sac_before = row.sac_code
                 row = serializer.save()
                 if "currency" in serializer.validated_data:

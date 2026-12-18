@@ -12,6 +12,7 @@ from .capabilities import CAPABILITIES, ROUTE_CAPABILITIES, TASK_CAPABILITIES
 from .checks import coverage_gaps
 from .policies import build_plans
 from .role_contract import status
+from apps.constants import PRIVATE_NO_STORE
 
 
 @require_safe
@@ -28,5 +29,5 @@ def control_rls(request):
         "capabilities": sorted(CAPABILITIES.items()),
         "routes": sorted(ROUTE_CAPABILITIES.items()), "tasks": sorted(TASK_CAPABILITIES.items()),
     })
-    response["Cache-Control"] = "private, no-store"
+    response["Cache-Control"] = PRIVATE_NO_STORE
     return response

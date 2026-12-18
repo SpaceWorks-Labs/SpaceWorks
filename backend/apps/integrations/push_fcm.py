@@ -1,9 +1,11 @@
+import hashlib
 import json
 import time
 
 import jwt
 import requests
 from cryptography.fernet import InvalidToken
+from django.core.cache import cache
 
 from apps.integrations.push_payload import short_body, short_title
 
@@ -29,7 +31,7 @@ def fcm_message(token, title, body, data):
     return message
 
 
-def fcm_access_token(settings_row, *, timeout=10):
+def fcm_access_token(settings_row, *, timeout=10, force=False):
     """Sign in to FCM with the stored service account: ``(access_token, project_id)``.
 
     Shared by every send and by the console's credential check (#190), so the check proves
@@ -44,6 +46,13 @@ def fcm_access_token(settings_row, *, timeout=10):
         )}
         if not all(isinstance(value, str) and value.strip() for value in required.values()) or not required["token_uri"].startswith("https://"):
             raise ValueError
+        # Include every credential field that affects the token or its destination.
+        fingerprint = hashlib.sha256(json.dumps(required, sort_keys=True).encode()).hexdigest()
+        cache_key = f"push:fcm:{fingerprint}"
+        if not force:
+            cached = cache.get(cache_key)
+            if cached is not None:
+                return cached
         now = int(time.time())
         # Inside the try: a service account whose private_key is not a usable RSA key is a
         # configuration error, not an unclassified exception out of the sender.
@@ -65,7 +74,11 @@ def fcm_access_token(settings_row, *, timeout=10):
     access_token = payload.get("access_token") if isinstance(payload, dict) else None
     if not isinstance(access_token, str) or not access_token.strip():
         raise PushProviderError("FCM authorization failed.")
-    return access_token, required["project_id"]
+    result = (access_token, required["project_id"])
+    expires_in = payload.get("expires_in")
+    if not force and type(expires_in) is int and expires_in > 60:
+        cache.set(cache_key, result, timeout=min(expires_in - 60, 3000))
+    return result
 
 
 def send_fcm(settings_row, token, title, body, data):

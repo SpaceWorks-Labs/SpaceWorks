@@ -33,13 +33,13 @@ def payload(policy, space):
 class TimingPolicyView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=['Notifications'], responses={200: TimingPolicySerializer, **errors(400, 401, 403, 404)})
+    @extend_schema(summary="Read notification timing settings", tags=['Notifications'], responses={200: TimingPolicySerializer, **errors(400, 401, 403, 404)})
     def get(self, request, makerspace_id):
         space = policy_space(request.user, makerspace_id)
         policy = rbac.scope_notification_policy(NotificationTimingPolicy.objects.all(), makerspace_id=space.pk).first()
         return Response(TimingPolicySerializer(payload(policy or NotificationTimingPolicy(), space)).data)
 
-    @extend_schema(tags=['Notifications'], request=TimingPolicySerializer,
+    @extend_schema(summary="Change notification timing settings", tags=['Notifications'], request=TimingPolicySerializer,
                    responses={200: TimingPolicySerializer, **errors(400, 401, 403, 404, 423, 503)})
     def patch(self, request, makerspace_id):
         space = policy_space(request.user, makerspace_id)

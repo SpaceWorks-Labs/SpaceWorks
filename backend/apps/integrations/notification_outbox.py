@@ -6,6 +6,8 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.lock_order import enter_pii_fence
+from apps.integrations.reminder_routing import lock_notification_makerspaces
 from apps.notifications.preferences import mandatory_email
 from .dispatch_policy import never_deferred
 from .models_contract import NotificationEnvelope
@@ -15,7 +17,10 @@ logger = logging.getLogger(__name__)
 
 def mark_processed(envelope):
     if envelope.source_kind != "payments.document" or envelope.event != "document_issued":
-        NotificationEnvelope.objects.filter(pk=envelope.pk).update(processed_at=timezone.now())
+        with transaction.atomic():
+            lock_notification_makerspaces((envelope.makerspace_id,), role="write", pii_tenants=())
+            NotificationEnvelope.objects.filter(pk=envelope.pk, makerspace_id=envelope.makerspace_id).update(
+                processed_at=timezone.now())
         return
     from .document_email_state import decide, envelope_identity
     # Reservation already persisted its observed result, including disabled-without-owner.
@@ -135,6 +140,8 @@ def emit(*, makerspace, recipient, feature, stream, event, audience, dedup_key,
     if sms_binding:
         bindings["sms"] = sms_binding
     with transaction.atomic():
+        enter_pii_fence((makerspace.pk,))
+        lock_notification_makerspaces((makerspace.pk,), role="write", for_pii=True)
         envelope, created = NotificationEnvelope.objects.get_or_create(dedup_key=dedup_key, defaults={
             "makerspace": makerspace, "recipient": recipient, "feature": feature,
             "stream": stream, "event": event, "audience": audience,
@@ -164,7 +171,12 @@ def ready(envelope, now=None):
     from .security_purpose import designated, mailbox_attempted
     if designated(envelope):
         if not mailbox_attempted(envelope):
-            NotificationEnvelope.objects.filter(pk=envelope.pk).update(available_at=now + timedelta(seconds=30))
+            with transaction.atomic():
+                lock_notification_makerspaces((envelope.makerspace_id,), role="write", pii_tenants=())
+                NotificationEnvelope.objects.filter(
+                    pk=envelope.pk, makerspace_id=envelope.makerspace_id,
+                    available_at=envelope.available_at, processed_at=envelope.processed_at,
+                ).update(available_at=now + timedelta(seconds=30))
             return False
         return True
     if never_deferred(envelope.stream, envelope.event):

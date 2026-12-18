@@ -7,6 +7,7 @@ never shown.
 from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
 
+from apps.card_designs.holders_staff import standing
 from apps.card_designs.models_staff_cards import StaffCard
 from config.admin_display import membership_link
 from config.admin_records import ControlRecordAdmin
@@ -17,7 +18,7 @@ class StaffCardAdmin(ControlRecordAdmin):
     list_display = ("id", "number_text", "space", "membership_ref", "state", "issued_at", "print_count")
     list_filter = ("revoked_reason",)
     search_fields = ("number_text", "makerspace__name")
-    list_select_related = ("makerspace", "membership")
+    list_select_related = ("makerspace", "membership__user")
     ordering = ("-issued_at",)
 
     @admin.display(description=_("Space"), ordering="makerspace__name")
@@ -30,4 +31,4 @@ class StaffCardAdmin(ControlRecordAdmin):
 
     @admin.display(description=_("State"), boolean=False)
     def state(self, obj):
-        return _("Revoked") if obj.revoked_at else _("Live")
+        return _("Live") if standing(obj) == "valid" else _("Revoked")

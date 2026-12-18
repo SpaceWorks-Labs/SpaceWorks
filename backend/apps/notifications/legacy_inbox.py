@@ -5,7 +5,8 @@ from uuid import NAMESPACE_URL, uuid4, uuid5
 from apps.accounts import rbac
 from apps.accounts.models import User
 from apps.makerspaces.models import MakerspaceMembership
-from apps.notifications.inbox import safe_link, _hint
+from apps.notifications.access import legacy_staff_feed_space
+from apps.notifications.inbox import publish_inbox_hint, safe_link
 from apps.notifications.models_inbox import NotificationInboxRow
 from apps.notifications.preferences import personal_enabled
 from apps.tenant_migration.gate_runtime import tenant_write
@@ -15,7 +16,6 @@ from django.db import transaction
 def mirror_legacy_staff(makerspace, payload, *, source_intent=""):
     event = payload["event"]
     from apps.integrations.notification_catalog import is_notification_enabled
-    from apps.notifications.views import _makerspace_for_manager
     from rest_framework.exceptions import PermissionDenied
 
     family = ("printing" if event.startswith("machine_service.") else "stock" if event.startswith("stocktake.")
@@ -37,7 +37,7 @@ def mirror_legacy_staff(makerspace, payload, *, source_intent=""):
             user = membership.user
             try:
                 # Preserve exactly the old visibility floor, including machine-only denial.
-                _makerspace_for_manager(user, makerspace.pk)
+                legacy_staff_feed_space(user, makerspace.pk)
             except PermissionDenied:
                 continue
             from apps.notifications.legacy_feed_scope import event_visible
@@ -51,4 +51,4 @@ def mirror_legacy_staff(makerspace, payload, *, source_intent=""):
                 defaults={"feature": family, "event": event[:64], "title": payload["title"],
                           "summary": payload["body"][:12000], "link": safe_link(payload["url_path"])})
             if created:
-                transaction.on_commit(lambda uid=user.pk: _hint(makerspace.pk, uid), robust=True)
+                transaction.on_commit(lambda uid=user.pk: publish_inbox_hint(makerspace.pk, uid), robust=True)

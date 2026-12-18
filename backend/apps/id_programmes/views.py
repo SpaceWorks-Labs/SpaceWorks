@@ -1,5 +1,6 @@
 """Staff routes for programmes: list/create per organisation, read/change/delete one,
 its design, its approval switch. Authority by action on the host space (`access`)."""
+from django.db.models import Count, Q
 from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
@@ -15,7 +16,7 @@ from apps.card_designs.serializers_openapi import ApprovalLevelRequestSerializer
 
 from . import services
 from .access import MANAGE, VIEW, programme_for, programmes_for
-from .serializers import IdProgrammeCreateSerializer, IdProgrammeSerializer
+from .serializers import CARD_STATUSES, IdProgrammeCreateSerializer, IdProgrammeSerializer
 
 TAGS = ["ID programmes"]
 
@@ -33,9 +34,11 @@ class OrganizationProgrammeListView(APIView):
         if not rbac.makerspaces_for_action(request.user, VIEW):  # 593(2): no VIEW anywhere is 403, never an empty list
             raise PermissionDenied()
         archived = request.query_params.get("archived") in ("1", "true")
-        rows = [row for row in programmes_for(request.user).filter(organization_id=organization_id,
-                                                                   archived_at__isnull=not archived)
-                if programmes_on(row.makerspace)]
+        programmes = programmes_for(request.user).filter(organization_id=organization_id,
+                                                             archived_at__isnull=not archived).annotate(**{
+            f"count_{status}_cards": Count("cards", filter=Q(cards__status=status)) for status in CARD_STATUSES
+        })
+        rows = [row for row in programmes if programmes_on(row.makerspace)]
         return Response(IdProgrammeSerializer(rows, many=True, context={"request": request}).data)
 
     @extend_schema(tags=TAGS, summary="Create a programme hosted by a space this organisation owns",
@@ -56,10 +59,10 @@ class OrganizationProgrammeListView(APIView):
         from apps.accounts.tenant_refusal import has_staff_standing
         if not has_staff_standing(request.user, space.pk):
             raise Http404
-        if not rbac.can(request.user, rbac.Action.MANAGE_ID_PROGRAMMES, space.pk):
-            raise PermissionDenied()
         if not programmes_on(space):
             raise Http404
+        if not rbac.can(request.user, rbac.Action.MANAGE_ID_PROGRAMMES, space.pk):
+            raise PermissionDenied()
         values = {"name": data.validated_data["name"], "preset": data.validated_data.get("preset", "")}
         programme = services.create(request.user, organization, space, values)
         return Response(IdProgrammeSerializer(programme, context={"request": request}).data,

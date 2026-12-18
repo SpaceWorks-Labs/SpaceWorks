@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from .models_cutover import NotificationIngress, NotificationLegacyMapping
 from .notification_cutover import boundary, state, guarded
+from .reminder_routing import lock_notification_makerspaces
 
 logger = logging.getLogger(__name__)
 
@@ -33,24 +34,45 @@ def accept(*, transport, channel, provider, sender_key, identity, payload,
     candidate.configuration_id = configuration.pk if configuration and ChannelConfiguration.objects.filter(pk=configuration.pk).exists() else None
     candidate.makerspace_id = makerspace_id if Makerspace.objects.filter(pk=makerspace_id).exists() else None
     candidate.set_payload(payload)
-    with boundary(), transaction.atomic():
-        receipt, created = NotificationIngress.objects.get_or_create(dedupe_key=key, defaults={
-            field.name: getattr(candidate, field.attname) for field in candidate._meta.fields
-            if field.name not in {"id", "dedupe_key", "received_at", "configuration", "makerspace", "signed_user"}
-        } | {"configuration_id": candidate.configuration_id, "makerspace_id": candidate.makerspace_id,
-             "signed_user_id": candidate.signed_user_id})
-        # Protection and receipt commit together. Failure cannot acknowledge STOP.
-        protect(receipt)
-        if created:
-            from apps.audit.services import record
-            record(None, "notification.webhook_received", makerspace=receipt.makerspace, target=receipt,
-                meta={"channel": channel, "provider": provider})
+    with boundary():
+        receipt = _journal(candidate)
     # Replay errors never erase the committed receipt. STOP failure above propagates.
     try:
         process(receipt.pk)
     except Exception as exc:
         logger.warning("notification_ingress_deferred", extra={"receipt_id": receipt.pk, "failure_type": type(exc).__name__})
     return receipt
+
+
+def _journal(candidate):
+    from apps.audit.services import record
+
+    rows = NotificationIngress.objects.filter(dedupe_key=candidate.dedupe_key)
+    for _ in range(3):
+        with transaction.atomic():
+            # A platform proof retry may no longer have its original challenge.
+            stored = rows.only("makerspace_id").first()
+            tenant_id = stored.makerspace_id if stored is not None else candidate.makerspace_id
+            _lock_protection_scope(candidate.channel, candidate.sender_key, tenant_id)
+            receipt, created = stored, False
+            if stored is None:
+                receipt, created = rows.get_or_create(defaults={
+                    field.attname: getattr(candidate, field.attname) for field in candidate._meta.fields
+                    if field.name not in {"id", "dedupe_key", "received_at"}
+                }, dedupe_key=candidate.dedupe_key)
+            receipt = rows.select_for_update().filter(pk=receipt.pk, makerspace_id=tenant_id).first()
+            if receipt is None:
+                # A concurrent insert, removal or FK change invalidated discovery.
+                # Roll back before acquiring a different fence on the next attempt.
+                transaction.set_rollback(True)
+                continue
+            # Protection and receipt commit together. Failure cannot acknowledge STOP.
+            _protect_locked(receipt)
+            if created:
+                record(None, "notification.webhook_received", makerspace=receipt.makerspace, target=receipt,
+                    meta={"channel": receipt.channel, "provider": receipt.provider})
+            return receipt
+    raise RuntimeError("Notification receipt scope changed during intake.")
 
 
 def accept_legacy(**values):
@@ -94,12 +116,17 @@ def accept_callback(config, event, *, identity, protection=None, inbound_at=None
                  "extra": extra or {}, "proof_user_id": proof_user_id})
 
 
-def protect(receipt):
+def _lock_protection_scope(channel, sender_key, tenant_id):
     from .messaging.locks import lock_whatsapp_sender
+
+    if channel == "whatsapp":
+        lock_whatsapp_sender(sender_key, makerspace_ids=(tenant_id,))
+    lock_notification_makerspaces((tenant_id,), role="lock_only")
+
+
+def _protect_locked(receipt):
     from .messaging.stops import process_stop, suppress_recipient
-    if receipt.channel == "whatsapp":
-        lock_whatsapp_sender(receipt.sender_key)
-    receipt = NotificationIngress.objects.select_for_update().get(pk=receipt.pk)
+
     if receipt.protection_applied:
         return
     data = receipt.get_payload()
@@ -165,7 +192,6 @@ def addressed_hash(receipt, data):
 
 
 def process(pk):
-    from .notification_ingress_apply import apply
     with boundary():
         # Shared cutover lock precedes all tenant/sender/event locks.
         if state().route != "canonical":
@@ -175,8 +201,9 @@ def process(pk):
             return True
         # Sender protection precedes optional tenant writes, even for frozen tenants.
         with transaction.atomic():
-            protect(snapshot)
-        snapshot.refresh_from_db(fields=["protection_applied"])
+            _lock_protection_scope(snapshot.channel, snapshot.sender_key, snapshot.makerspace_id)
+            receipt = NotificationIngress.objects.select_for_update().get(pk=pk, makerspace_id=snapshot.makerspace_id)
+            _protect_locked(receipt)
         return _process_serialized(pk)
 
 

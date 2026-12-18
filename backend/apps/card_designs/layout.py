@@ -105,6 +105,11 @@ def _side(value, width, height, stock, label, kind="card"):
         result["pattern"] = canva.pattern(value["pattern"], width, height)
     rows = studio.groups(value.get("groups"), clean)
     if rows:
+        if kind == "certificate":
+            from .layout_certificate import ALWAYS_PRESENT
+            hidden_groups = {group["id"] for group in rows if group["hidden"]}
+            if any(layer["kind"] in ALWAYS_PRESENT and layer["group"] in hidden_groups for layer in clean):
+                raise ValidationError({"layers": gettext("The verification QR and certificate number cannot be hidden.")})
         result["groups"] = rows
     canva.side_pattern_budget(result)
     return result
@@ -130,10 +135,14 @@ def normalize_document(value, *, asset_colours=None, check_contrast=True):
 
 
 def _normalize(value, asset_colours, check_contrast):
-    value = upgrade(deepcopy(value))
+    try:
+        value = upgrade(deepcopy(value))
+        size = len(json.dumps(value, separators=(",", ":")))
+    except (TypeError, ValueError, RecursionError):
+        raise ValidationError({"document": gettext("Use a version 3 card design document.")}) from None
     if not isinstance(value, dict) or value.get("version") != VERSION or set(value) - KEYS:
         raise ValidationError({"document": gettext("Use a version 3 card design document.")})
-    if len(json.dumps(value, separators=(",", ":"))) > MAX_BYTES:
+    if size > MAX_BYTES:
         raise ValidationError({"document": gettext("The design is larger than 256 KB.")})
     if value.get("source") is not None:  # E-B1: a badge_v1 design's front is compiled from its settings
         from .badge_source import expand

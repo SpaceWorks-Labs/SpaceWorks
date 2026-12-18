@@ -18,6 +18,7 @@ from .models_numbering import CardNumberCounter, CardNumberScheme
 
 MAX_LENGTH = 32
 MAX_ATTEMPTS = 50
+MAX_COUNTER_VALUE = 2**31 - 1  # CardNumberCounter and member_number use PostgreSQL integer columns.
 _TOKEN = re.compile(r"\{(PREFIX|SEQ|MEMBER|YYYY|YY|UNIT|U[1-4])(?::(\d{1,2}))?\}")
 _LITERAL = re.compile(r"^[A-Z0-9 ./_-]*$")
 _PREFIX = re.compile(r"^[A-Z0-9]{2,6}$")
@@ -69,9 +70,9 @@ def validate(prefix, pattern):
         raise ValidationError({"pattern": gettext("Only {SEQ} and {MEMBER} take a width.")})
     if any(m.group(1) == "PREFIX" for m in tokens) and not prefix:
         raise ValidationError({"prefix": gettext("Add a prefix, or remove {PREFIX} from the pattern.")})
-    if not _LITERAL.match(_TOKEN.sub("", pattern)):
+    if not _LITERAL.fullmatch(_TOKEN.sub("", pattern)):
         raise ValidationError({"pattern": gettext("Use capital letters, digits, spaces and . / _ - around the tokens.")})
-    longest = render(pattern, prefix=prefix, seq=10 ** 6 - 1, member=10 ** 6 - 1, year=2099,
+    longest = render(pattern, prefix=prefix, seq=MAX_COUNTER_VALUE, member=MAX_COUNTER_VALUE, year=2099,
                      units=("X" * UNIT_WIDTH,) * 4)
     if len(longest) > MAX_LENGTH:
         raise ValidationError({"pattern": gettext("A number can be at most {n} characters long.").format(n=MAX_LENGTH)})
@@ -110,17 +111,24 @@ def next_number(membership, scheme):
     Runs inside the issue transaction, which already holds the makerspace/membership lock. The counter
     row is locked with `select_for_update`; no advisory lock. Skips numbers already printed (50 attempts).
     """
+    from apps.core.lock_order import lock_makerspaces
     from apps.makerspaces.models import MemberCard
     space = membership.makerspace
     now = timezone.now().astimezone(ZoneInfo(space.timezone or "UTC"))
     year = now.year if has_year(scheme.pattern) else 0
     with transaction.atomic():
+        lock_makerspaces((space.pk,), role="write")
         CardNumberCounter.objects.get_or_create(makerspace_id=space.pk, scheme_key=scheme.key, year=year)
         counter = CardNumberCounter.objects.select_for_update().get(
             makerspace_id=space.pk, scheme_key=scheme.key, year=year)
+        units = unit_codes(membership)
         for _ in range(MAX_ATTEMPTS):
+            if counter.next_value >= MAX_COUNTER_VALUE:
+                break
             text = render(scheme.pattern, prefix=scheme.prefix, seq=counter.next_value,
-                          member=membership.member_number, year=now.year, units=unit_codes(membership))
+                          member=membership.member_number, year=now.year, units=units)
+            if len(text) > MAX_LENGTH:
+                break
             counter.next_value += 1
             if not MemberCard.objects.filter(makerspace_id=space.pk, number_text=text).exists():
                 counter.save(update_fields=["next_value"])

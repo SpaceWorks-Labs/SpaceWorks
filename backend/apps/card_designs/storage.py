@@ -12,6 +12,7 @@ is written here by the server after validation (the staging -> final Hard Rule).
 import logging
 
 from botocore.exceptions import BotoCoreError, ClientError
+from botocore.parsers import ResponseParserError
 from django.conf import settings
 from django.db import transaction
 
@@ -31,7 +32,7 @@ def put_bytes(key, data, content_type):
         raise StorageUnavailable("Card object outside the bounded size.")
     try:
         _client().put_object(Bucket=settings.AWS_STORAGE_BUCKET_NAME, Key=key, Body=data, ContentType=content_type)
-    except (BotoCoreError, ClientError, OSError) as exc:
+    except (BotoCoreError, ClientError, OSError, ResponseParserError) as exc:
         raise StorageUnavailable from exc
     return len(data)
 
@@ -45,7 +46,7 @@ def get_bytes(key, limit=MAX_OBJECT_BYTES):
         if exc.response.get("Error", {}).get("Code") in {"404", "NoSuchKey", "NotFound"}:
             return None
         raise StorageUnavailable from exc
-    except (BotoCoreError, OSError) as exc:
+    except (BotoCoreError, OSError, ResponseParserError, KeyError) as exc:
         raise StorageUnavailable from exc
     finally:
         if body is not None:
@@ -72,7 +73,7 @@ def delete(key):
     from apps.object_storage import delete_all_versions
     try:
         delete_all_versions(_client(), bucket=settings.AWS_STORAGE_BUCKET_NAME, key=key)
-    except (BotoCoreError, ClientError, OSError) as exc:
+    except (BotoCoreError, ClientError, OSError, ResponseParserError) as exc:
         raise StorageUnavailable from exc
 
 
@@ -91,7 +92,7 @@ def signed_url(key, *, filename=None):
         _client()
         return evidence_storage._public_client().generate_presigned_url(
             "get_object", Params=params, ExpiresIn=settings.EVIDENCE_URL_TTL_SECONDS)
-    except (BotoCoreError, ClientError) as exc:
+    except (BotoCoreError, ClientError, ResponseParserError) as exc:
         raise StorageUnavailable from exc
 
 
@@ -103,7 +104,7 @@ def presign_staging(final_key, content_type, max_bytes, *, exact_bytes=None):
     from apps.private_uploads import presign
     try:
         return presign(evidence_storage, final_key, content_type, max_bytes, exact_bytes=exact_bytes)
-    except (BotoCoreError, ClientError) as exc:
+    except (BotoCoreError, ClientError, ResponseParserError) as exc:
         raise StorageUnavailable from exc
 
 

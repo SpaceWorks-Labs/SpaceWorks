@@ -72,7 +72,7 @@ def _membership_for_verifier(actor, pk):
 class AdminMembershipCapabilitiesView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin memberships"], description="Requires manage_members in this makerspace. Staff role administration and membership plan definitions require manage_makerspace.", request=MembershipCapabilitiesSerializer, responses={200: AdminMembershipSerializer, **ERRORS})
+    @extend_schema(summary="Update a member's capabilities", tags=["Admin memberships"], description="Requires manage_members in this makerspace. Staff role administration and membership plan definitions require manage_makerspace.", request=MembershipCapabilitiesSerializer, responses={200: AdminMembershipSerializer, **ERRORS})
     def patch(self, request, pk):
         membership = _membership_for_manager(request.user, pk)
         require_module(membership.makerspace, "membership")
@@ -88,7 +88,7 @@ class AdminMembershipCapabilitiesView(APIView):
 class AdminMembershipVerifyView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(request=None, tags=["Admin memberships"], description="Requires manage_members or an active membership with can_verify in this makerspace. Delegated verifiers cannot verify themselves.", responses={200: AdminMembershipSerializer, **ERRORS})
+    @extend_schema(summary="Verify a member", request=None, tags=["Admin memberships"], description="Requires manage_members or an active membership with can_verify in this makerspace. Delegated verifiers cannot verify themselves.", responses={200: AdminMembershipSerializer, **ERRORS})
     def post(self, request, pk):
         membership = _membership_for_verifier(request.user, pk)
         require_module(membership.makerspace, "membership")
@@ -99,7 +99,7 @@ class AdminMembershipVerifyView(APIView):
 class AdminMembershipUnverifyView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(request=None, tags=["Admin memberships"], description="Requires manage_members or an active membership with can_verify in this makerspace. Delegated verifiers cannot unverify themselves.", responses={200: AdminMembershipSerializer, **ERRORS})
+    @extend_schema(summary="Remove member verification", request=None, tags=["Admin memberships"], description="Requires manage_members or an active membership with can_verify in this makerspace. Delegated verifiers cannot unverify themselves.", responses={200: AdminMembershipSerializer, **ERRORS})
     def post(self, request, pk):
         membership = _membership_for_verifier(request.user, pk)
         require_module(membership.makerspace, "membership")

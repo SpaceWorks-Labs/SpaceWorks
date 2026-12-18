@@ -56,8 +56,9 @@ class SpacePackView(PackExceptionMixin, APIView):
 
 
 @extend_schema_view(
-    get=extend_schema(tags=["Platform"], responses={200: PackProfileSerializer(many=True), **ERRORS}),
-    post=extend_schema(tags=["Platform"], request=PackProfileSerializer,
+    get=extend_schema(tags=["Platform"], summary="List space pack profiles",
+                      responses={200: PackProfileSerializer(many=True), **ERRORS}),
+    post=extend_schema(tags=["Platform"], summary="Save a space pack profile", request=PackProfileSerializer,
                        responses={201: PackProfileSerializer, **ERRORS}),
 )
 class SpacePackProfileListView(PackExceptionMixin, generics.ListCreateAPIView):

@@ -8,7 +8,7 @@ from apps.hosting_requests.models import HostingRequest
 S = HostingRequest.Status
 #: Decision 975: how many requests one person (mailbox) may have open at once.
 MAX_OPEN_PER_PERSON = 3
-OPEN_STATUSES = (S.INVITED, S.PENDING_VERIFICATION, S.SUBMITTED, S.CHANGES_REQUESTED)
+OPEN_STATUSES = (S.PENDING_VERIFICATION, S.SUBMITTED, S.CHANGES_REQUESTED)
 _GMAIL = ("gmail.com", "googlemail.com")
 
 
@@ -30,10 +30,9 @@ def under_open_cap(email):
     for item in (_GMAIL if domain == "gmail.com" else (domain,)):
         query |= Q(applicant_email__iendswith="@" + item)
     now = timezone.now()
-    emails = HostingRequest.objects.filter(query, status__in=OPEN_STATUSES).exclude(
-        Q(status=S.INVITED, invite_expires_at__lte=now)
-        | Q(status=S.PENDING_VERIFICATION, source=HostingRequest.Source.INVITED, verification_expires_at__lte=now),
-    ).values_list("applicant_email", flat=True)
+    emails = HostingRequest.objects.filter(
+        query, source=HostingRequest.Source.PUBLIC, status__in=OPEN_STATUSES,
+    ).exclude(status=S.PENDING_VERIFICATION, verification_expires_at__lte=now).values_list("applicant_email", flat=True)
     return sum(1 for address in emails if cap_key(address) == key) < MAX_OPEN_PER_PERSON
 
 

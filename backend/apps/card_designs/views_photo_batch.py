@@ -12,6 +12,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.constants import PRIVATE_NO_STORE
 from apps.evidence.responses import storage_unavailable_response
 from apps.evidence.storage import StorageUnavailable
 from apps.openapi_errors import errors
@@ -26,7 +27,7 @@ _ERR = errors(400, 401, 403, 404, 503)
 
 
 def _detail(batch, space, event):
-    return Response(service.review(batch, space, event))
+    return Response(service.review(batch, space, event), headers={"Cache-Control": PRIVATE_NO_STORE})
 
 
 @extend_schema(tags=[TAG], summary="Start a bulk card-photo upload (confirm the holders agreed)",
@@ -60,7 +61,12 @@ class PhotoBatchView(APIView):
                    responses={200: BatchSerializer, **_ERR})
     def delete(self, request, makerspace_id, batch_id):
         batch, space, event = service.get_batch(request.user, makerspace_id, batch_id)
-        service.cancel(request.user, batch, space)
+        from django.db import transaction
+        from apps.core.lock_order import lock_makerspaces
+
+        with transaction.atomic():
+            lock_makerspaces((space.pk,), role="write", for_pii=True)
+            service.cancel(request.user, batch, space)
         return _detail(batch, space, event)
 
 

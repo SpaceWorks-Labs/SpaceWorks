@@ -48,7 +48,7 @@ def _style(layer, **over):
 
 def _cell(canvas, document, layer, info, x, y, w, h):
     """One signature in box (x, y, w, h) points: image above the rule, name and title below it."""
-    approved = info is not None and info.get("approved", True)
+    approved = info is not None and info.get("approved") is True
     colour = colour_for(document, layer["colour"])
     rule = layer.get("rule")
     if rule is None and is_compat(document):

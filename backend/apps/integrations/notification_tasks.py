@@ -3,16 +3,26 @@ import logging
 from datetime import timedelta
 
 from celery import shared_task
+from django.db import transaction
 from django.db.models import CharField, Exists, OuterRef, Q
 from django.db.models.functions import Cast, Coalesce
 from django.utils import timezone
+from rest_framework.exceptions import NotFound
+
+from apps.core.lock_order import lock_makerspaces
+from apps.core.makerspace_admission import paused_outbox_retry_write
+from apps.makerspaces.models import Makerspace
+from apps.operations.cloud_jobs import bounded
+from apps.operations.cloud_jobs.contracts import BudgetExpired, GuardLost
+from apps.tenant_migration.gate_errors import SourceMigrationGateClosed, SourceMigrationGateUnavailable
+from apps.tenant_migration.models_source_gate import SourceMigrationGate
 
 from .models_contract import NotificationDelivery, NotificationEnvelope
 from .notification_cutover import guarded
-from apps.operations.cloud_jobs import bounded
-from apps.operations.cloud_jobs.contracts import BudgetExpired, GuardLost
-from apps.makerspaces.models import Makerspace
-from apps.tenant_migration.models_source_gate import SourceMigrationGate
+from .notification_wa_callback_apply import (
+    WHATSAPP_FALLBACK_PENDING,
+    reserve_pending_fallback,
+)
 
 logger = logging.getLogger(__name__)
 REFUSAL_DELAY = timedelta(minutes=5)
@@ -31,7 +41,14 @@ def deliver_envelope(envelope_id):
     try:
         # Refuse an already-published freeze before waiting for its lock.
         with http_boundary_tenant_write(envelope.makerspace_id):
-            _deliver_ready_envelope(envelope)
+            if envelope.source_kind in {"events.lifecycle", "events.grant_staff", "event.stage_form"}:
+                from apps.separability.registry import runtime_active
+
+                if runtime_active("events"):
+                    from apps.events.notification_sources import deliver_addressed
+
+                    return deliver_addressed(envelope, lambda: _deliver_ready_envelope(envelope))
+            return _deliver_ready_envelope(envelope)
     except (BudgetExpired, GuardLost):
         raise
     except Exception as exc:
@@ -46,6 +63,8 @@ def _deliver_ready_envelope(envelope):
             from .notification_legacy import recover
             recover(envelope)
         return
+    if envelope.routing_snapshot.get(WHATSAPP_FALLBACK_PENDING) is True:
+        reserve_pending_fallback(envelope)
     if envelope.processed_at and not runnable_deliveries(envelope.deliveries.all()).exists():
         return
     if not ready(envelope):
@@ -74,9 +93,16 @@ def _defer_failed_envelope(envelope, exc):
                    extra={"envelope_id": envelope.pk, "error_class": type(exc).__name__})
     # The delivery transaction has unwound. Update only scheduler metadata and
     # preserve any newer schedule or completion set by another worker.
-    NotificationEnvelope.objects.filter(
-        pk=envelope.pk, available_at=envelope.available_at, processed_at=envelope.processed_at,
-    ).update(available_at=timezone.now() + REFUSAL_DELAY)
+    try:
+        with paused_outbox_retry_write(envelope.makerspace_id), transaction.atomic():
+            lock_makerspaces((envelope.makerspace_id,), role="write", pii_tenants=())
+            NotificationEnvelope.objects.filter(
+                pk=envelope.pk, makerspace_id=envelope.makerspace_id,
+                available_at=envelope.available_at, processed_at=envelope.processed_at,
+            ).update(available_at=timezone.now() + REFUSAL_DELAY)
+    except (SourceMigrationGateClosed, SourceMigrationGateUnavailable, NotFound):
+        # The sweep will reconsider the unchanged schedule when the source can admit writes.
+        return
 
 
 def runnable_deliveries(rows):
@@ -107,7 +133,12 @@ def sweep_notification_outbox():
         except Exception:
             logger.exception("browser_firebase_recovery_failed")
     from .notification_ingress import recover
-    recover()
+    try:
+        recover()
+    except (BudgetExpired, GuardLost):
+        raise
+    except Exception as exc:
+        logger.warning("notification_ingress_recovery_unavailable", extra={"failure_type": type(exc).__name__})
     from .notification_media import cleanup_grants
     try:
         cleanup_grants()
@@ -128,18 +159,20 @@ def sweep_notification_outbox():
     # Oldest due work wins even if a sweep runs after the retry delay elapsed.
     due = NotificationEnvelope.objects.filter(
         Q(available_at=None) | Q(available_at__lte=now),
+        makerspace__lifecycle_state=Makerspace.LifecycleState.ACTIVE,
+        makerspace__archived_at__isnull=True,
     ).exclude(
-        Q(makerspace__lifecycle_state=Makerspace.LifecycleState.SUSPENDED)
-        | Q(makerspace__source_migration_gate__state__in=[
+        makerspace__source_migration_gate__state__in=[
             SourceMigrationGate.State.DRAINING, SourceMigrationGate.State.QUIESCED,
             SourceMigrationGate.State.MIGRATED_OUT,
-        ]),
+        ],
     ).exclude(Q(source_kind="legacy.lifecycle", message_body="") & ~Q(context__has_key="fanout")).alias(
         has_legs=Exists(legs), has_unheld_legs=Exists(legs.exclude(state="held")),
         runnable=Exists(runnable_deliveries(legs)),
         pending_document=Exists(pending_documents),
     ).filter(
         Q(processed_at=None, has_legs=False) | Q(processed_at=None, has_unheld_legs=True) | Q(runnable=True)
+        | Q(**{f"routing_snapshot__{WHATSAPP_FALLBACK_PENDING}": True})
         | Q(processed_at=None, source_kind="payments.document", event="document_issued", pending_document=True),
     ).order_by(Coalesce("available_at", "created_at"), "pk")[:200]
     for envelope in due:

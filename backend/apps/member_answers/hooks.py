@@ -21,9 +21,12 @@ def copy_request_answers(membership, request, *, source, actor=None):
             return store.record_from_request(membership, request, source=source, actor=actor)
     except Exception as exc:  # noqa: BLE001 -- see the module docstring
         logger.warning("member_answers_copy_failed", extra={"membership_id": membership.pk, "source": source})
-        with transaction.atomic():
-            record(actor, "membership.answers_copy_failed", makerspace=membership.makerspace, target=membership,
-                   meta={"source": source, "error_class": type(exc).__name__})
+        try:
+            with transaction.atomic():
+                record(actor, "membership.answers_copy_failed", makerspace=membership.makerspace, target=membership,
+                       meta={"source": source, "error_class": type(exc).__name__})
+        except Exception:
+            logger.warning("member_answers_copy_failure_audit_failed", extra={"membership_id": membership.pk})
         return []
 
 

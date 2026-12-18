@@ -1,5 +1,6 @@
 """Shared authorization and response helpers for staff machine-service views."""
 
+from django.conf import settings
 from django.utils.translation import gettext
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse
@@ -16,6 +17,7 @@ from apps.machines.service_request_partitions import (
 )
 from apps.machines.models import MachineServiceRequest
 from apps.makerspaces.guards import require_module
+from apps.makerspaces.member_unit_scope import narrow_user_queryset
 from apps.makerspaces.models import Makerspace
 
 
@@ -60,6 +62,12 @@ def _visible_makerspace(actor, makerspace_id, action=rbac.Action.MANAGE_MACHINES
     return makerspace
 
 
+def _requester_scope(queryset, actor, makerspace_id):
+    if getattr(settings, "MACHINE_SERVICE_REQUESTER_SCOPE_REQUIRED", False):
+        return narrow_user_queryset(queryset, actor, makerspace_id, "requester_id", "manage_machines")
+    return queryset
+
+
 def _manage_queryset(actor, makerspace_id):
     """Machine-scoped rows only, for lifecycle mutations and service files.
 
@@ -76,7 +84,7 @@ def _manage_queryset(actor, makerspace_id):
     partition = machine_partition_q(actor, makerspace_id)
     if partition is not None:
         queryset = queryset.filter(partition)
-    return queryset.distinct()
+    return _requester_scope(queryset, actor, makerspace_id).distinct()
 
 
 def _read_or_collect_queryset(actor, makerspace_id):
@@ -88,9 +96,9 @@ def _read_or_collect_queryset(actor, makerspace_id):
         field="makerspace_id",
     ).filter(makerspace_id=makerspace_id)
     visible = collect_partition_q(actor, makerspace_id)
-    if visible is None:
-        return queryset.distinct()
-    return queryset.filter(visible).distinct()
+    if visible is not None:
+        queryset = queryset.filter(visible)
+    return _requester_scope(queryset, actor, makerspace_id).distinct()
 
 
 def _resolve_request(actor, pk, *, action, queryset_builder):

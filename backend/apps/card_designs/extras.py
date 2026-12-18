@@ -13,7 +13,7 @@ from apps.audit import services as audit
 
 from .models import CardHolderExtras
 
-CONSENT_VERSION = "2026-11"
+CARD_EXTRAS_CONSENT_VERSION = "2026-11"
 BLOOD_GROUPS = ("", "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-")
 
 
@@ -40,7 +40,7 @@ def write(actor, kind, card, *, opted_in, blood_group="", emergency_contact_name
         **{kind: card}, defaults={"makerspace_id": card.makerspace_id, "blood_group": blood_group,
                                   "emergency_contact_name": emergency_contact_name.strip(),
                                   "emergency_contact_phone": emergency_contact_phone.strip(),
-                                  "consent_at": timezone.now(), "consent_version": CONSENT_VERSION})
+                                  "consent_at": timezone.now(), "consent_version": CARD_EXTRAS_CONSENT_VERSION})
     # Never the values: only that the holder changed their opt-in.
     audit.record(actor, "card.extras_optin_changed", makerspace=card.makerspace, target=card,
                  meta={"card_id": card.pk, "holder_kind": kind, "opted_in": True})

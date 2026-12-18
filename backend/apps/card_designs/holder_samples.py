@@ -6,11 +6,16 @@ event. A ticket design (EVENT-DESIGNS) is previewed with the event's confirmed r
 not a card, so those rows are registrations of the design's event (and ticket type when the design is a type's own).
 The preview never shows the opt-in sensitive extras, and a superadmin needs an open PII window (it shows a person's data).
 """
+from itertools import batched
+
+from django.db.models import Q
+from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework.exceptions import NotFound
 
 from apps.accounts.pii_presentation import require_pii_access
 
+from . import batch_cards
 from .holders import spec_for
 
 DOMAIN_KIND = {"member_cards": "member_card", "id_programme": "programme_card", "event_card": "event_card",
@@ -40,33 +45,63 @@ def _queryset(design, actor):
         model = spec_for(kind).model()
     except NotFound:
         return None, None
+    now = timezone.now()
     if kind == "member_card":
         rows = model.objects.filter(makerspace_id=design.makerspace_id, revoked_at__isnull=True,
-                                    membership__isnull=False)
+                                    membership__status="active")
         from .job_targets_filter import narrow_cards
         rows = narrow_cards(rows, actor, design.makerspace_id)
     elif kind == "staff_card":
-        rows = model.objects.filter(makerspace_id=design.makerspace_id, revoked_at__isnull=True,
-                                    membership__isnull=False)
+        rows = model.objects.filter(makerspace_id=design.makerspace_id, revoked_at__isnull=True, membership__status="active",
+                                    membership__track="staff", membership__user__is_active=True,
+                                    membership__user__access_status="active")
     elif kind == "programme_card":
-        rows = model.objects.filter(programme_id=design.programme_id, status="approved")
+        rows = model.objects.filter(makerspace_id=design.makerspace_id, programme_id=design.programme_id, status="approved").filter(
+            Q(expires_at__isnull=True) | Q(expires_at__gt=now))
     else:
-        rows = model.objects.filter(event_id=design.event_id, status="active")
-    return kind, rows
+        from apps.events.id_cards import LIVE_EVENT_STATUSES
+        rows = model.objects.filter(makerspace_id=design.makerspace_id, event_id=design.event_id,
+                                    event__status__in=LIVE_EVENT_STATUSES, status="active", valid_until__gt=now)
+        if design.ticket_type_id:
+            rows = rows.filter(registration__ticket_type_id=design.ticket_type_id)
+        if design.card_role:
+            rows = rows.filter(role=design.card_role)
+    return kind, rows.select_related(*batch_cards.RELATIONS[kind])
 
 
 def holders(design, actor=None):
     kind, rows = _queryset(design, actor)
     if rows is None:
         return kind, []
-    return kind, list(rows.order_by("-pk")[:LIMIT])
+    rows = rows.order_by("-pk")
+    if kind != "member_card":
+        return kind, list(rows[:LIMIT])
+    matches = []
+    for chunk in batched(rows.iterator(chunk_size=LIMIT), LIMIT):
+        batch_cards.prepare(kind, chunk, for_list=True)
+        matches.extend(card for card in chunk if _member_matches(design, card))
+        if len(matches) >= LIMIT:
+            break
+    return kind, matches[:LIMIT]
+
+
+def _member_matches(design, card):
+    from .holders_member import _primary_title, term_state
+
+    state, term = term_state(card.membership)
+    if state == "ended" or (design.plan_id and (term is None or term.plan_id != design.plan_id)):
+        return False
+    if design.title_id:
+        title = _primary_title(card.membership)
+        return title is not None and title.pk == design.title_id
+    return True
 
 
 def holder(actor, design, holder_id):
     require_pii_access(actor, design.makerspace_id)
     kind, rows = _queryset(design, actor)
     card = rows.filter(pk=holder_id).first() if rows is not None else None
-    if card is None:
+    if card is None or (kind == "member_card" and not _member_matches(design, card)):
         raise NotFound(gettext("That person has no live card for this design."))
     return kind, card
 

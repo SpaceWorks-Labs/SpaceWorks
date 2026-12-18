@@ -11,7 +11,7 @@ VIEWS = (
          "Who may use which machine or machine type: one row per grant, kept after revocation.",
          "FROM {machines.MachineAccessGrant} g", "g.makerspace_id", (
              Col("grant_id", "g.id", "Grant id."),
-             Col("member_id", "g.member_id", "Member who may use it (members)."),
+             Col("member_id", "g.member_id", "Member who may use it (members).", pii=True, pii_type="bigint"),
              Col("machine_id", "g.machine_id", "One machine (machines), or empty for a whole type."),
              Col("machine_type_id", "g.machine_type_id", "Every machine of this type (machine_types)."),
              Col("source", "g.source", "Given by staff, or converted from a certification."),
@@ -36,7 +36,7 @@ VIEWS = (
          "FROM {devices.AdapterAccessLog} a", "a.makerspace_id", (
              Col("decision_id", "a.id", "Decision id."),
              Col("device_id", "a.device_id", "Adapter device."),
-             Col("member_id", "a.member_id", "Member it concerned (members)."),
+             Col("member_id", "a.member_id", "Member it concerned (members).", pii=True, pii_type="bigint"),
              Col("credential_type", "a.credential_type", "Kind of credential shown."),
              Col("allowed", "a.allowed", "Access was allowed."),
              Col("reason", "a.reason", "Reason code."),

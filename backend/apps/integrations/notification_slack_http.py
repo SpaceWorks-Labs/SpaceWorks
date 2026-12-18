@@ -36,8 +36,21 @@ def retry_delay(value):
         return 60
 
 
+def _connect_post(target):
+    # Fail over only while no request has been sent, using the same vetted DNS answers.
+    for address in target.addresses:
+        connection = _PinnedHTTPSConnection(target, address)
+        try:
+            connection.connect()
+        except OSError:
+            connection.close()
+        else:
+            return connection
+    raise ProviderFailure("unavailable", retryable=True)
+
+
 def api(method, url, *, token="", auth="Bearer", data=None, form=False, target=None,
-        raw_body=None, content_type="application/octet-stream", raw_response=False):
+        raw_body=None, content_type="application/octet-stream", raw_response=False, publishes=True):
     if target is None:
         try:
             target = resolve_webhook_target(url)
@@ -56,7 +69,8 @@ def api(method, url, *, token="", auth="Bearer", data=None, form=False, target=N
     if raw_body is not None:
         body = raw_body
         headers["Content-Type"] = content_type
-    connection = _PinnedHTTPSConnection(target, target.addresses[0])
+    ambiguous_post = method == "POST" and publishes
+    connection = _connect_post(target) if method == "POST" else _PinnedHTTPSConnection(target, target.addresses[0])
     try:
         connection.request(method, target.request_target, body=body, headers=headers)
         response = connection.getresponse()
@@ -71,23 +85,23 @@ def api(method, url, *, token="", auth="Bearer", data=None, form=False, target=N
             raise ProviderFailure("rate_limited", retryable=True,
                                   retry_after=retry_delay(delay))
         if response.status >= 500:
-            raise ProviderFailure("unavailable", retryable=True, ambiguous=method == "POST")
+            raise ProviderFailure("unavailable", retryable=True, ambiguous=ambiguous_post)
         if response.status in (401, 403, 404):
             raise ProviderFailure("invalid_endpoint")
         if not 200 <= response.status < 300 or len(raw) > 1024 * 1024:
             raise ProviderFailure("provider_error", retryable=response.status < 300,
-                                  ambiguous=method == "POST" and response.status < 300)
+                                  ambiguous=ambiguous_post and response.status < 300)
         if raw_response:
             return {}
         value = json.loads(raw) if raw else {}
         if not isinstance(value, dict):
-            raise ProviderFailure("provider_error", retryable=method == "POST", ambiguous=method == "POST")
+            raise ProviderFailure("provider_error", retryable=method == "POST", ambiguous=ambiguous_post)
         return value
     except (TimeoutError, OSError, http.client.HTTPException):
-        # The server may have accepted a POST before the connection broke.
-        raise ProviderFailure("timeout", retryable=True, ambiguous=method == "POST") from None
+        # A publishing POST may already have reached the provider.
+        raise ProviderFailure("timeout", retryable=True, ambiguous=ambiguous_post) from None
     except (ValueError, UnicodeError):
-        raise ProviderFailure("provider_error", retryable=method == "POST", ambiguous=method == "POST") from None
+        raise ProviderFailure("provider_error", retryable=method == "POST", ambiguous=ambiguous_post) from None
     finally:
         connection.close()
 

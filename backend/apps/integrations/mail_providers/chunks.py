@@ -62,7 +62,9 @@ def _phase(phase, context, cursor):
     now = timezone.now()
     rows = NotificationEnvelope.objects.filter(Q(available_at=None) | Q(available_at__lte=now)).filter(
         Q(processed_at=None) | Q(deliveries__state="retrying", deliveries__next_attempt_at__lte=now)
-        | Q(deliveries__claim_until__lte=now)).exclude(source_kind="legacy.lifecycle", message_body="").exclude(
+        | Q(deliveries__claim_until__lte=now)).exclude(
+        Q(source_kind="legacy.lifecycle", message_body="") & ~Q(context__has_key="fanout"),
+    ).exclude(
         source_kind="legacy.lifecycle", context__free_fanout_state="operator_cancelled")
     ids = list(rows.filter(pk__gt=cursor).order_by("pk").distinct().values_list("pk", flat=True)[:2])
     from apps.tenant_migration.gate_runtime import fanout_tenant_write

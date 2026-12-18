@@ -49,10 +49,10 @@ def _exchange(target, method, *, body=None, headers=None, max_bytes, deadline, u
 
 
 def _send(config, method, path, *, files=None, data=None, max_bytes=None, deadline=None):
-    base = urlsplit(config.url)
-    full_path = base.path.rstrip("/") + path
-    url = f"{base.scheme}://{base.netloc}{full_path}"
     try:
+        base = urlsplit(config.url)
+        full_path = base.path.rstrip("/") + path
+        url = f"{base.scheme}://{base.netloc}{full_path}"
         pinned = url_policy.target(url, scope=config.scope)
     except ValueError:
         raise AdapterError("url_not_allowed") from None
@@ -81,7 +81,7 @@ def _provider_error(status, kind, body):
         try:
             error = json.loads(body.decode()).get("error") or {}
             code = str(error.get("code", ""))
-        except (ValueError, AttributeError, UnicodeDecodeError):
+        except (ValueError, AttributeError, RecursionError):
             pass
     if code in contract.PROVIDER_ERRORS:
         return AdapterError(code)
@@ -131,7 +131,7 @@ def remove_background(config, data, content_type):
     if kind == "application/json":
         try:
             mask_url = json.loads(body.decode()).get("mask_url", "")
-        except (ValueError, AttributeError, UnicodeDecodeError):
+        except (ValueError, AttributeError, RecursionError):
             raise AdapterError("invalid_response") from None
         return png_validation.apply_mask(data, _fetch_mask(mask_url), size)
     raise AdapterError("response_not_png")
@@ -144,9 +144,12 @@ def test_connection(config):
         raise _provider_error(status, kind, body)
     try:
         info = json.loads(body.decode())
-        capabilities = [str(item) for item in info.get("capabilities", [])][:20]
+        offered = info.get("capabilities")
+        if not isinstance(offered, list) or any(not isinstance(item, str) for item in offered):
+            raise AdapterError("invalid_response")
+        capabilities = offered[:20]
         version = str(info.get("contract", ""))
-    except (ValueError, AttributeError, UnicodeDecodeError):
+    except (ValueError, AttributeError, RecursionError):
         raise AdapterError("invalid_response") from None
     if version != contract.VERSION:
         raise AdapterError("invalid_response", "unsupported contract version")

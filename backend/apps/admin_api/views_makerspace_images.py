@@ -7,6 +7,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.lock_order import lock_makerspace
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.admin_api.serializers_inventory import (
@@ -21,7 +22,6 @@ from apps.evidence.storage import StorageUnavailable
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.inventory import public_image_storage
 from apps.makerspaces.limits import charge_upload
-from apps.makerspaces.models import Makerspace
 from apps.makerspaces.servability import servable_queryset
 
 
@@ -145,7 +145,7 @@ class MakerspaceImageView(APIView):
             raise ValidationError(
                 {"object_key": gettext("Uploaded file is not a valid image.")}
             )
-        makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        makerspace = lock_makerspace(makerspace.pk, role="write")
         if object_key and public_image_storage.public_image_key_in_use(
             makerspace.id,
             object_key,
@@ -178,7 +178,7 @@ class MakerspaceImageView(APIView):
     @transaction.atomic
     def delete(self, request, makerspace_id, *args, **kwargs):
         makerspace = self._makerspace(request, makerspace_id)
-        makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        makerspace = lock_makerspace(makerspace.pk, role="write")
         old_key = getattr(makerspace, self.image_field)
         if old_key:
             public_image_storage.release_public_image_on_commit(makerspace, old_key)

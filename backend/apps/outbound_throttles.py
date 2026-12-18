@@ -6,8 +6,6 @@ bounded per account on top of the deployment baseline (``config.throttles``). A 
 ``REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]`` when set, else the default below; a superadmin
 ``PlatformThrottleRate`` override is honoured from the cached map, like every other scope.
 """
-from django.core.cache import cache as default_cache
-
 from config.throttles import DeploymentUserRateThrottle, FixedWindowRateThrottle
 
 
@@ -15,10 +13,10 @@ class _PerAccount(FixedWindowRateThrottle):
     default_rate = None
 
     def get_rate(self):
-        from apps.managed_hosting.throttle_rates import CACHE_KEY
+        from apps.managed_hosting.throttle_rates import overrides
 
         try:
-            override = (default_cache.get(CACHE_KEY) or {}).get(self.scope)
+            override = overrides().get(self.scope)
         except Exception:  # noqa: BLE001 - a broken cache must never break request handling
             override = None
         return override or self.THROTTLE_RATES.get(self.scope) or self.default_rate

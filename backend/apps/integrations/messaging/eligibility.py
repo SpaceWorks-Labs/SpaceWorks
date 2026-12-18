@@ -3,6 +3,7 @@ from django.apps import apps
 from django.db import transaction
 from django.utils import timezone
 
+from apps.integrations.reminder_routing import lock_notification_makerspaces
 from apps.accounts import rbac
 from apps.integrations.destinations import NotificationScope
 from apps.integrations.models import MessagingDelivery
@@ -85,6 +86,7 @@ evaluate = eligibility
 def reserve_quota(delivery):
     """Serialize by delivery; retries and duplicate enqueues never spend twice."""
     from apps.makerspaces.limits import reserve_notification_quota
+    lock_notification_makerspaces((delivery.makerspace_id,), role="write")
     locked = MessagingDelivery.objects.select_for_update().get(pk=delivery.pk)
     if locked.quota_reserved_at is not None:
         delivery.quota_reserved_at = locked.quota_reserved_at

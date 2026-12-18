@@ -18,9 +18,9 @@ from apps.makerspaces.servability import servable_queryset
 from apps.operations import platform_cross_space as cross
 from apps.operations.platform_scope import _platform_context_for_view
 from django.utils.translation import gettext
+from apps.constants import PRIVATE_NO_STORE_HEADERS
 
 ERRORS = {code: OpenApiResponse(ErrorSerializer) for code in (401, 403, 404, 429)}
-NO_STORE = {"Cache-Control": "private, no-store"}
 COUNTS = serializers.DictField(child=serializers.IntegerField(), help_text=f"Keys: {', '.join(cross.METRICS)}.")
 
 
@@ -103,7 +103,7 @@ class PlatformQueuesView(_PlatformView):
     @extend_schema(tags=["Platform"], summary="Queues and safety by space (counts only)",
                    responses={200: QueuesSerializer, **ERRORS})
     def get(self, request):
-        return Response({"spaces": cross.queues_by_space()}, headers=NO_STORE)
+        return Response({"spaces": cross.queues_by_space()}, headers=PRIVATE_NO_STORE_HEADERS)
 
 
 class PlatformSnapshotView(_PlatformView):
@@ -113,7 +113,7 @@ class PlatformSnapshotView(_PlatformView):
                    responses={200: SnapshotSerializer, **ERRORS})
     def get(self, request, makerspace_id):
         space = get_object_or_404(servable_queryset(), pk=makerspace_id)
-        return Response(cross.space_snapshot(space), headers=NO_STORE)
+        return Response(cross.space_snapshot(space), headers=PRIVATE_NO_STORE_HEADERS)
 
 
 class PlatformInboxView(_PlatformView):
@@ -125,7 +125,7 @@ class PlatformInboxView(_PlatformView):
         rows = cross.unread_by_space(request.user)
         audit.record(request.user, "platform.inbox_viewed", target_type="platform_inbox", meta={"spaces": len(rows)})
         return Response({"spaces": rows, "total": sum(r["personal_unread"] + r["notices_unread"] for r in rows)},
-                        headers=NO_STORE)
+                        headers=PRIVATE_NO_STORE_HEADERS)
 
 
 class PlatformSearchView(_PlatformView):
@@ -143,4 +143,4 @@ class PlatformSearchView(_PlatformView):
         hits = cross.platform_search(term)
         audit.record(request.user, "platform.searched", target_type="platform_search",
                      meta={"hits": len(hits), "kinds": sorted({hit["kind"] for hit in hits})})
-        return Response({"results": hits}, headers=NO_STORE)
+        return Response({"results": hits}, headers=PRIVATE_NO_STORE_HEADERS)

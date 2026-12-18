@@ -13,6 +13,8 @@ from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 from rest_framework.exceptions import ValidationError, Throttled
 
+from apps.core.lock_order import enter_pii_fence, lock_domain_parent
+from apps.encryption.write_fence import assert_mapped_write_allowed
 from apps.audit import services as audit
 from apps.tenant_migration.gate_runtime import tenant_write
 from .models_endpoints import ChannelConfiguration, NotificationEndpointChallenge
@@ -68,9 +70,10 @@ def pkce(code):
 def install_challenge(user, config):
     now, code = timezone.now(), secrets.token_urlsafe(32)
     with tenant_write(config.makerspace_id), transaction.atomic():
-        from apps.encryption.write_fence import assert_mapped_write_allowed
+        enter_pii_fence((config.makerspace_id,))
         assert_mapped_write_allowed(config.makerspace_id)
-        config = ChannelConfiguration.objects.select_for_update().get(pk=config.pk)
+        config = lock_domain_parent((config.makerspace_id,), ChannelConfiguration.objects.all(), role="write",
+                                    strength="key_share").get(pk=config.pk)
         recent = NotificationEndpointChallenge.objects.filter(user=user, configuration=config,
             created_at__gte=now - timedelta(hours=1))
         if recent.count() >= 5 or recent.filter(created_at__gte=now - timedelta(seconds=60)).exists():
@@ -89,9 +92,10 @@ def claim_install(config, state):
     from .notification_api_access import contract_space
     contract_space(challenge.user, config.makerspace_id, manager=True)
     with tenant_write(config.makerspace_id), transaction.atomic():
-        from apps.encryption.write_fence import assert_mapped_write_allowed
+        enter_pii_fence((config.makerspace_id,))
         assert_mapped_write_allowed(config.makerspace_id)
-        locked = ChannelConfiguration.objects.select_for_update().get(pk=config.pk)
+        locked = lock_domain_parent((config.makerspace_id,), ChannelConfiguration.objects.all(),
+                                    role="write").get(pk=config.pk)
         if locked.generation != config.generation:
             raise ValidationError({"proof": gettext("Configuration changed; restart installation.")})
         challenge, _ = read_state(config, state, purpose="install")
@@ -111,9 +115,10 @@ def save_install(config, user, credentials, identity):
     from .notification_api_access import contract_space
     contract_space(user, config.makerspace_id, manager=True)
     with tenant_write(config.makerspace_id), transaction.atomic():
-        from apps.encryption.write_fence import assert_mapped_write_allowed
+        enter_pii_fence((config.makerspace_id,))
         assert_mapped_write_allowed(config.makerspace_id)
-        row = ChannelConfiguration.objects.select_for_update().get(pk=config.pk)
+        row = lock_domain_parent((config.makerspace_id,), ChannelConfiguration.objects.all(),
+                                 role="write").get(pk=config.pk)
         if row.generation != config.generation:
             raise ValidationError({"channel": gettext("Configuration changed; restart installation.")})
         row.set_credentials(credentials)

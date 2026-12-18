@@ -26,13 +26,15 @@ def _image(canvas, data, x, y, width, height, *, fit, alpha=1.0, grey=False):
     scale = (max if fit == "cover" else min)(width / iw, height / ih)
     dw, dh = iw * scale, ih * scale
     canvas.saveState()
-    path = canvas.beginPath()
-    path.rect(x, y, width, height)
-    canvas.clipPath(path, stroke=0, fill=0)
-    canvas.setFillAlpha(alpha)
-    canvas.drawImage(ImageReader(image), x + (width - dw) / 2, y + (height - dh) / 2, width=dw, height=dh,
-                     mask="auto")
-    canvas.restoreState()
+    try:
+        path = canvas.beginPath()
+        path.rect(x, y, width, height)
+        canvas.clipPath(path, stroke=0, fill=0)
+        canvas.setFillAlpha(alpha)
+        canvas.drawImage(ImageReader(image), x + (width - dw) / 2, y + (height - dh) / 2, width=dw, height=dh,
+                         mask="auto")
+    finally:
+        canvas.restoreState()
 
 
 def draw_image(canvas, data, x, y, width, height, *, fit="contain", alpha=1.0, grey=False):

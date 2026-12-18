@@ -22,7 +22,10 @@ class OrganizationMemberCardDesignView(APIView):
                    request=None, responses={200: CardDesignSerializer(allow_null=True), **errors(401, 403, 404)})
     def get(self, request, organization_id):
         org_default.organization_for(request.user, organization_id)
+        org_default.require_default_anchor(organization_id)
         row = org_default.existing(organization_id)
+        if row is not None:
+            org_default.require_default_surface(row.makerspace)
         return Response(CardDesignSerializer(row, context={"request": request}).data if row else None)
 
     @extend_schema(tags=TAGS, summary="Create the organisation's default member-card design",
@@ -32,9 +35,10 @@ class OrganizationMemberCardDesignView(APIView):
                    responses={201: CardDesignSerializer, 200: CardDesignSerializer, **errors(400, 401, 403, 404)})
     def post(self, request, organization_id):
         organization = org_default.organization_for(request.user, organization_id)
+        org_default.require_default_anchor(organization_id)
         data = CardDesignCreateSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         row, created = org_default.create(request.user, organization, template=data.validated_data.get("template"),
-                                          theme=data.validated_data["theme"])
+                                          theme=data.validated_data["theme"], revalidate_access=True)
         return Response(CardDesignSerializer(row, context={"request": request}).data,
                         status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)

@@ -47,7 +47,8 @@ ROWS = (
     *group("certifications", "machines.certification", "granted revoked expiring expired"),
     *group("certifications", "machines.access_grant", "granted revoked expiring"),
     *group("devices", "devices.state_edge", "offline recovered", ("staff",), rooms=True),
-    *group("devices", "devices.adapter_event", "adapter_attention adapter_runout adapter_detection adapter_job_review", ("staff",), rooms=True),
+    *group("devices", "devices.adapter_event", "adapter_attention adapter_runout adapter_job_review", ("staff",), rooms=True),
+    *group("devices", "devices.adapter_event", "adapter_detection", rooms=True),
     *group("devices", "devices.adapter_event", "adapter_session_ending", ("requester",)),
     *group("devices", "devices.adapter_access", "adapter_access_denied", ("staff",), rooms=True),
     *group("events", "events.lifecycle", "published cancelled completed registration_created registration_pending_approval registration_waitlisted "

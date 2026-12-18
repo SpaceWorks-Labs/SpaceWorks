@@ -17,6 +17,7 @@ from apps.admin_api.serializers_payments import (
     StripeConnectOnboardingSerializer,
 )
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.makerspaces.domain_verification import hosts_other_spaces
 from apps.makerspaces.guards import module_off, require_module
 from apps.makerspaces.platform import module_enabled
@@ -85,9 +86,9 @@ class MakerspacePaymentSettingsView(APIView):
             require_recent_reauth(request)
         # Preserve lazy default initialization even when the PATCH is invalid.
         # Requested changes and their audit entry still commit together below.
-        payment_settings, _ = MakerspacePaymentSettings.objects.get_or_create(
-            makerspace=makerspace
-        )
+        with transaction.atomic():
+            lock_makerspaces((makerspace.pk,), role="write", serialize=True)
+            payment_settings, _ = MakerspacePaymentSettings.objects.get_or_create(makerspace=makerspace)
         with transaction.atomic():
             serializer = MakerspacePaymentSettingsSerializer(
                 payment_settings, data=request.data, partial=True,

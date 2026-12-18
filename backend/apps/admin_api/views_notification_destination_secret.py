@@ -12,10 +12,12 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.lock_order import lock_makerspaces
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.admin_api.serializers_notification_destinations import NotificationDestinationSerializer
 from apps.audit import services as audit
+from apps.constants import PRIVATE_NO_STORE_HEADERS
 from apps.integrations.models_destinations import NotificationDestination
 from apps.integrations.notification_enums import ChatNotificationChannel
 from apps.integrations.webhook_secrets import DEFAULT_GRACE_HOURS, MAX_GRACE_HOURS, rotate_signing_secret
@@ -50,6 +52,7 @@ class NotificationDestinationRotateSecretView(APIView):
         body.is_valid(raise_exception=True)
         grace = body.validated_data["grace_hours"]
         with transaction.atomic():
+            lock_makerspaces((makerspace.pk,), role="write")
             destination = get_object_or_404(
                 NotificationDestination.objects.select_for_update().filter(makerspace=makerspace), pk=destination_id)
             if destination.channel != ChatNotificationChannel.WEBHOOK:
@@ -65,4 +68,4 @@ class NotificationDestinationRotateSecretView(APIView):
         data = NotificationDestinationSerializer(destination).data
         return Response({"destination": data, "signing_secret": fresh,
                          "previous_valid_until": data["signing_secret_grace_until"]},
-                        headers={"Cache-Control": "no-store"})
+                        headers=PRIVATE_NO_STORE_HEADERS)

@@ -22,6 +22,7 @@ from apps.apiclients.models import ApiKeyRequest
 from apps.makerspaces import archive_requests, subdomain_decisions
 from apps.makerspaces.models import MakerspaceArchiveRequest, SubdomainRequest
 from apps.openapi_errors import errors
+from apps.constants import PRIVATE_NO_STORE
 
 TAGS = ["Platform requests"]
 STATUS = OpenApiParameter("status", str, required=False, description="Only requests in this state.")
@@ -141,7 +142,7 @@ class ApiKeyRequestApproveView(_Decision):
             raise _refused(exc) from None
         response = Response({"request": ApiKeyRequestRowSerializer(row).data, "client_id": client.client_id,
                              "client_secret": secret})
-        response["Cache-Control"] = "private, no-store"  # a one-time secret: never cached
+        response["Cache-Control"] = PRIVATE_NO_STORE  # a one-time secret: never cached
         return response
 
 

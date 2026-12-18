@@ -44,7 +44,7 @@ def _payload(makerspace, membership):
 class MemberMachineScopeView(RecentReauthenticationMixin, APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin memberships"],
+    @extend_schema(summary="Read a staff member's machine scope", tags=["Admin memberships"],
                    description="Requires manage_makerspace in this makerspace.",
                    responses={200: MemberMachineScopeSerializer, **ERRORS})
     def get(self, request, makerspace_id, membership_id):
@@ -52,7 +52,7 @@ class MemberMachineScopeView(RecentReauthenticationMixin, APIView):
         membership = _membership(request.user, space, membership_id)
         return Response(MemberMachineScopeSerializer(_payload(space, membership)).data)
 
-    @extend_schema(tags=["Admin memberships"],
+    @extend_schema(summary="Set a staff member's machine scope", tags=["Admin memberships"],
                    description="Requires manage_makerspace and recent reauthentication. Scope loss queues a mandatory private security confirmation; gains queue an optional operational notice. Replaces the member's type scope and/or individual-machine scope (a list left out is kept); the reach is the union. Exempt or memberships without a Machine Manager/Technician role return 409.",
                    request=MemberMachineScopeWriteSerializer,
                    responses={200: MemberMachineScopeSerializer, **ERRORS})

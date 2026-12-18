@@ -4,6 +4,8 @@ Each question: key, label, type (text | choice | email | phone), required, optio
 only), placement (front | back | hidden: whether the answer may appear on the card) and
 an optional Saved-details key used to prefill it (#28). Answers are scoped PII.
 """
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.validators import validate_email
 from django.utils.translation import gettext
 import re
 
@@ -26,7 +28,7 @@ def validate_schema(value):
             raise ValidationError({"form_schema": gettext('Question {value} is not an object.').format(value=index + 1)})
         key, label = question.get("key"), question.get("label")
         kind = question.get("type", "text")
-        if not isinstance(key, str) or not KEY.match(key) or key in seen:
+        if not isinstance(key, str) or not KEY.fullmatch(key) or key in seen:
             raise ValidationError({"form_schema": gettext('Question {value} needs a unique key (a-z, 0-9, _).').format(value=index + 1)})
         if not isinstance(label, str) or not 1 <= len(label.strip()) <= 120 or kind not in TYPES:
             raise ValidationError({"form_schema": gettext('Question {value} needs a label and a known type.').format(value=index + 1)})
@@ -61,7 +63,10 @@ def validate_answers(schema, raw):
             raise ValidationError({"answers": gettext('“{value}” is too long.').format(value=question['label'])})
         if question["type"] == "choice" and value not in question["options"]:
             raise ValidationError({"answers": gettext('Choose one of the options for “{value}”.').format(value=question['label'])})
-        if question["type"] == "email" and "@" not in value:
-            raise ValidationError({"answers": gettext('“{value}” needs an email address.').format(value=question['label'])})
+        if question["type"] == "email":
+            try:
+                validate_email(value)
+            except DjangoValidationError:
+                raise ValidationError({"answers": gettext('“{value}” needs an email address.').format(value=question['label'])}) from None
         answers[question["key"]] = value
     return answers

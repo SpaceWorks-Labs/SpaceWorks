@@ -12,7 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, deny_local
 from apps.admin_api.recipient_rule_access import (
     _manageable_identity,
     payload as rules_payload,
@@ -49,10 +49,10 @@ def _access(request, makerspace_id):
         feature_enabled(makerspace, DELEGATION_FEATURE)
         and role_scope.is_machine_only(request.user, makerspace_id)
     ):
-        raise PermissionDenied()
+        deny_local(request.user, makerspace_id)
     reach = reach_for(request.user, makerspace_id)
     if reach is None:
-        raise PermissionDenied()
+        deny_local(request.user, makerspace_id)
     return makerspace, True, reach
 
 
@@ -76,6 +76,7 @@ class NotificationRecipientRulesView(APIView):
         request=RecipientRulesPutSerializer,
         responses={
             200: RecipientRulesResponseSerializer,
+            **errors(401, 404),
             400: OpenApiResponse(description="Invalid recipient rule."),
             403: OpenApiResponse(description="Recipient-rule permission required."),
         },

@@ -44,10 +44,11 @@ def public_key():
 def allowed_endpoint(endpoint):
     try:
         parts = urlsplit(endpoint)
+        port = parts.port
     except ValueError:
         return False
     host = (parts.hostname or "").lower()
-    return (parts.scheme == "https" and parts.port in (None, 443) and not parts.username and not parts.password
+    return (parts.scheme == "https" and port in (None, 443) and not parts.username and not parts.password
             and (host in PUSH_HOSTS or host.endswith(PUSH_SUFFIXES)) and len(endpoint) <= 1024)
 
 

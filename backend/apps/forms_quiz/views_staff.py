@@ -23,9 +23,9 @@ from .models import FormVersion, Quiz
 from .serializers import (QuizInputSerializer, QuizListItemSerializer, QuizListSerializer, QuizPatchSerializer,
                           QuizPreviewInputSerializer, QuizPreviewOutputSerializer, QuizStaffSerializer,
                           QuizVersionDiffSerializer, QuizVersionListSerializer)
+from apps.constants import PRIVATE_NO_STORE_HEADERS
 
 TAG = "Membership tests"
-NO_STORE = {"Cache-Control": "private, no-store"}
 LIST_CAP = 200
 
 
@@ -59,7 +59,7 @@ class QuizListView(APIView):
                     .order_by("title", "pk")[:LIST_CAP])
         counts = {row.pk: row.attempt_count for row in page}
         data = QuizListItemSerializer(page, many=True, context={"attempt_counts": counts}).data
-        return Response({"count": count, "truncated": count > len(data), "results": data}, headers=NO_STORE)
+        return Response({"count": count, "truncated": count > len(data), "results": data}, headers=PRIVATE_NO_STORE_HEADERS)
 
     @extend_schema(tags=[TAG], summary="Create a test", request=QuizInputSerializer,
                    description="Validates the schema with the test rules (answer key, points, pass mark). "
@@ -70,7 +70,7 @@ class QuizListView(APIView):
         data = QuizInputSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         quiz = services.create_quiz(request.user, space, **data.validated_data)
-        return Response(QuizStaffSerializer(quiz).data, status=201)
+        return Response(QuizStaffSerializer(quiz).data, status=201, headers=PRIVATE_NO_STORE_HEADERS)
 
 
 class QuizDetailView(APIView):
@@ -80,7 +80,7 @@ class QuizDetailView(APIView):
         200: QuizStaffSerializer, **errors(401, 403, 404)})
     def get(self, request, makerspace_id, pk):
         quiz = quiz_row(quiz_space(request, makerspace_id), pk)
-        return Response(QuizStaffSerializer(quiz).data, headers=NO_STORE)
+        return Response(QuizStaffSerializer(quiz).data, headers=PRIVATE_NO_STORE_HEADERS)
 
     @extend_schema(tags=[TAG], summary="Edit a test", request=QuizPatchSerializer,
                    description="A schema change that differs from the current one bumps the revision and stores a "
@@ -90,7 +90,8 @@ class QuizDetailView(APIView):
         quiz = quiz_row(quiz_space(request, makerspace_id), pk)
         data = QuizPatchSerializer(data=request.data, partial=True)
         data.is_valid(raise_exception=True)
-        return Response(QuizStaffSerializer(services.update_quiz(request.user, quiz, **data.validated_data)).data)
+        updated = services.update_quiz(request.user, quiz, **data.validated_data)
+        return Response(QuizStaffSerializer(updated).data, headers=PRIVATE_NO_STORE_HEADERS)
 
 
 class QuizArchiveView(APIView):
@@ -102,13 +103,15 @@ class QuizArchiveView(APIView):
                               e409="quiz_required_by_machine: detach the test before archiving.")})
     def post(self, request, makerspace_id, pk):
         quiz = quiz_row(quiz_space(request, makerspace_id), pk)
-        return Response(QuizStaffSerializer(services.set_archived(request.user, quiz, True)).data)
+        return Response(QuizStaffSerializer(services.set_archived(request.user, quiz, True)).data,
+                        headers=PRIVATE_NO_STORE_HEADERS)
 
     @extend_schema(tags=[TAG], summary="Restore an archived test", request=None,
                    responses={200: QuizStaffSerializer, **errors(401, 403, 404)})
     def delete(self, request, makerspace_id, pk):
         quiz = quiz_row(quiz_space(request, makerspace_id), pk)
-        return Response(QuizStaffSerializer(services.set_archived(request.user, quiz, False)).data)
+        return Response(QuizStaffSerializer(services.set_archived(request.user, quiz, False)).data,
+                        headers=PRIVATE_NO_STORE_HEADERS)
 
 
 class QuizVersionsView(APIView):
@@ -120,7 +123,7 @@ class QuizVersionsView(APIView):
         quiz = quiz_row(quiz_space(request, makerspace_id), pk)
         rows = FormVersion.objects.filter(makerspace=quiz.makerspace, form_key=quiz.form_key).order_by("-revision")
         return Response({"current": quiz.revision, "results": list(rows.values("revision", "created_at", "created_by"))},
-                        headers=NO_STORE)
+                        headers=PRIVATE_NO_STORE_HEADERS)
 
 
 class QuizVersionDiffView(APIView):
@@ -138,7 +141,7 @@ class QuizVersionDiffView(APIView):
         diff = services.version_diff(quiz, old, new)
         if diff is None:
             raise Http404
-        return Response({"from_revision": old, "to_revision": new, **diff}, headers=NO_STORE)
+        return Response({"from_revision": old, "to_revision": new, **diff}, headers=PRIVATE_NO_STORE_HEADERS)
 
 
 class QuizPreviewView(APIView):
@@ -160,4 +163,4 @@ class QuizPreviewView(APIView):
                                           context="quiz")
         except SchemaError as exc:
             raise ValidationError({"schema": " ".join(exc.messages), "code": exc.code or "invalid_form_schema"}) from exc
-        return Response({"schema": schema, "member_schema": strip_for_member(schema)}, headers=NO_STORE)
+        return Response({"schema": schema, "member_schema": strip_for_member(schema)}, headers=PRIVATE_NO_STORE_HEADERS)

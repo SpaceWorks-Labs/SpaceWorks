@@ -1,7 +1,20 @@
 """Chat destination and legacy-channel delivery health."""
 
+from datetime import timedelta
+
 from django.db.models import Count, Max, Q
+from django.utils import timezone
+
 from apps.integrations.dispatch_channels import _channel_configured
+
+
+def _failure_needs_attention(last_failure_at, last_sent_at):
+    return (
+        last_failure_at is not None
+        and last_failure_at >= timezone.now() - timedelta(days=7)
+        and (last_sent_at is None or last_failure_at >= last_sent_at)
+    )
+
 
 def _destinations_section(makerspace):
     """Per-room delivery health for all four chat channels.
@@ -40,7 +53,8 @@ def _destinations_section(makerspace):
             destination__isnull=False,
             status=NotificationDeliveryStatus.FAILED,
         )
-        .order_by("destination_id", "-created_at")
+        .order_by("destination_id", "-created_at", "-pk")
+        .distinct("destination_id")
         .values("destination_id", "error", "created_at")
     ):
         last_errors.setdefault(
@@ -76,8 +90,8 @@ def _destinations_section(makerspace):
     return {
         "status": (
             "warn"
-            if any(item["failed"] for item in destinations)
-            or any(item["failed"] for item in legacy_deliveries.values())
+            if any(item["is_active"] and _delivery_needs_attention(item) for item in destinations)
+            or any(_delivery_needs_attention(item) for item in legacy_deliveries.values())
             else "ok"
         ),
         "destinations": destinations,
@@ -109,7 +123,8 @@ def _legacy_deliveries(makerspace, legacy_channels):
     last_errors = {}
     for log in (
         rows.filter(status=NotificationDeliveryStatus.FAILED)
-        .order_by("channel", "-created_at")
+        .order_by("channel", "-created_at", "-pk")
+        .distinct("channel")
         .values("channel", "error", "created_at")
     ):
         last_errors.setdefault(
@@ -124,6 +139,11 @@ def _legacy_deliveries(makerspace, legacy_channels):
         }
         for channel, configured in legacy_channels.items()
     }
+
+
+def _delivery_needs_attention(item):
+    failure = item["last_failure"]
+    return failure is not None and _failure_needs_attention(failure["at"], item["last_sent_at"])
 
 
 def _legacy_channel_configured(makerspace, channel):

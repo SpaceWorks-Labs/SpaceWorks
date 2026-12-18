@@ -179,11 +179,25 @@ def mailbox_attempted(envelope):
         recipient_id=user.pk).exclude(status="pending", attempts=0).exists()
 
 
+def media_tenant_ids(user_id):
+    from .models_endpoints import NotificationEndpoint
+    from .models_messaging_consent import MessagingConsent
+    from .models_push import PushDevice
+    from apps.tenant_rls.context import capability_context
+
+    with capability_context("notification_fanout", label="security-purpose-media"):
+        ids = set(NotificationEndpoint.objects.filter(user_id=user_id, channel__in=("whatsapp", *CHAT_CHANNELS),
+            revoked_at=None, verification_state="verified", verified_at__isnull=False, consented_at__isnull=False
+            ).values_list("makerspace_id", flat=True))
+        ids.update(MessagingConsent.objects.filter(user_id=user_id, channel="sms", action="opted_in")
+                   .values_list("makerspace_id", flat=True))
+        ids.update(PushDevice.objects.filter(user_id=user_id, active=True).values_list("makerspace_id", flat=True))
+    return ids
+
+
 @transaction.atomic
 def queue(user, source, *, alert=False, event=None):
     """Snapshot only existing verified media; reconnecting never acquires old work."""
-    from .models_endpoints import NotificationEndpoint
-    from .models_messaging_consent import MessagingConsent
     from .models_push import PushDevice
     from .models_contract import NotificationEnvelope
     from apps.makerspaces.models import Makerspace
@@ -203,12 +217,10 @@ def queue(user, source, *, alert=False, event=None):
     # A tenant-bound access mutation still notifies this account's verified media in
     # other spaces. The existing audited fan-out capability never selects other people.
     with capability_context("notification_fanout", label="security-purpose-media"):
-        ids = set(NotificationEndpoint.objects.filter(user=user, channel__in=("whatsapp", *CHAT_CHANNELS), revoked_at=None,
-            verification_state="verified", verified_at__isnull=False, consented_at__isnull=False
-            ).values_list("makerspace_id", flat=True))
-        ids.update(MessagingConsent.objects.filter(user=user, channel="sms", action="opted_in")
-                   .values_list("makerspace_id", flat=True))
-        ids.update(PushDevice.objects.filter(user=user, active=True).values_list("makerspace_id", flat=True))
+        ids = media_tenant_ids(user.pk)
+        from apps.core.lock_order import lock_makerspaces
+
+        lock_makerspaces(ids, role="write", for_pii=True)
         for space in Makerspace.objects.filter(pk__in=ids).order_by("pk"):
             # These queries discover proven personal destinations, never a tenant audience.
             envelope = emit(makerspace=space, recipient=user, feature="api_access", stream="account" if alert else (

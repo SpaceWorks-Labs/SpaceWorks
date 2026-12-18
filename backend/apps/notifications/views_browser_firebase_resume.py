@@ -21,7 +21,7 @@ class ResumeCheckResult(serializers.Serializer):
 class BrowserFirebaseResumeView(Base):
     throttle_classes = [BrowserFirebaseReadThrottle]
     # Explicit ID: the auto name collides with the global may-resume check (`_create_2`).
-    @extend_schema(operation_id="api_v1_notifications_browser_firebase_space_may_resume_create",
+    @extend_schema(summary="Check whether browser push can resume in this space", operation_id="api_v1_notifications_browser_firebase_space_may_resume_create",
                    tags=["Personal notifications"], request=ResumeCheckRequest,
                    responses={200: ResumeCheckResult, **errors(400, 401, 403, 404, 429)})
     def post(self, request, makerspace_id):

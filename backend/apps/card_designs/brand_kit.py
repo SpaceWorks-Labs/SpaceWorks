@@ -15,6 +15,7 @@ from django.db import IntegrityError, transaction
 from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 
 from . import brand_palette
@@ -111,19 +112,21 @@ def update(actor, space, data):
         changes["body_font"] = clean_font("body_font", data["body_font"])
     if "saved_colours" in data:
         changes["saved_colours"] = clean_colours(data["saved_colours"])
+    lock_makerspaces((space.pk,), role="write")
     row = CardBrandKit.objects.select_for_update().filter(makerspace=space).first()
     if (row.revision if row else 0) != data["expected_revision"]:
         raise _conflict()
     if row is None:
+        changed = sorted(key for key, value in changes.items() if value not in ("", []))
+        if not changed:
+            return None
         try:
             with transaction.atomic():  # the savepoint keeps the request usable if a twin first save won the race
                 row = CardBrandKit.objects.create(makerspace=space, **changes)
         except IntegrityError as exc:
             raise _conflict() from exc
-        changed = sorted(key for key, value in changes.items() if value not in ("", []))
-        if changed:
-            audit.record(actor, "card_brand_kit.updated", makerspace=space, target=row,
-                         meta={"fields": changed, "revision": row.revision})
+        audit.record(actor, "card_brand_kit.updated", makerspace=space, target=row,
+                     meta={"fields": changed, "revision": row.revision})
         return row
     changed = sorted(key for key, value in changes.items() if getattr(row, key) != value)
     if changed:

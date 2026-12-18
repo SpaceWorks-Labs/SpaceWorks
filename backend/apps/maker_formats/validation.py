@@ -18,7 +18,9 @@ class ValidationResult:
 
 
 def validate(reader, spec, *, effective_cap=None):
-    cap = min(effective_cap or spec.max_bytes, spec.max_bytes)
+    if effective_cap is not None and (type(effective_cap) is not int or effective_cap < 1):
+        raise FormatError("invalid_cap")
+    cap = spec.max_bytes if effective_cap is None else min(effective_cap, spec.max_bytes)
     if type(reader.size) is not int or reader.size < 1:
         raise FormatError("empty_file")
     if reader.size > cap:

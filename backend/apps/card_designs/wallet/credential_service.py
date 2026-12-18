@@ -95,13 +95,19 @@ def save(actor, row, data, *, scope, makerspace=None):
     A first save is `wallet_pass.credentials_saved`; replacing a stored certificate or key is
     `credentials_rotated`; clearing a group is `credentials_removed`.
     """
+    from apps.core.lock_order import lock_makerspaces
+
     events = []
     with transaction.atomic():
-        # Write onto a FOR UPDATE re-read of this settings row, not the copy the view loaded before the lock.
-        # A first save passes an unsaved row (space_row/platform_row with create=True): nothing to re-read yet;
-        # the row's unique key (makerspace / platform pk=1) serialises two concurrent first saves.
-        if not row._state.adding:
-            row = type(row).objects.select_for_update().get(pk=row.pk)
+        if makerspace is not None:
+            lock_makerspaces((makerspace.pk,), role="write", serialize=True)
+        # Resolve even an unsaved view snapshot against the current row. get_or_create uses
+        # the scope's unique key when two first writes meet, and the follow-up read locks it.
+        rows = type(row).objects
+        if row._state.adding:
+            scope_key = {"makerspace": makerspace} if makerspace is not None else {"pk": row.pk}
+            row, _ = rows.get_or_create(**scope_key)
+        row = rows.select_for_update().get(pk=row.pk)
         old_pass_type_id = row.apple_pass_type_id
         for name, inputs, apply, clear in (("apple", APPLE_INPUTS, _apply_apple, row.clear_apple),
                                            ("google", GOOGLE_INPUTS, _apply_google, row.clear_google)):

@@ -57,12 +57,6 @@ PUBLIC_REQUEST_CONTACT_SUBMIT_EXAMPLE = OpenApiExample(
     request_only=True,
 )
 
-PUBLIC_REQUEST_LOOKUP_EXAMPLE = OpenApiExample(
-    "Lookup requests by Check-In email or phone",
-    value={"identifier": "alex@example.com"},
-    request_only=True,
-)
-
 PUBLIC_REQUEST_STATUS_EXAMPLE = OpenApiExample(
     "Public request status",
     value={

@@ -20,14 +20,13 @@ from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import require_feature, require_module
 from apps.makerspaces.servability import servable_queryset
 from django.utils.translation import gettext
-
-FEATURE = "machines.time_booking"
+from apps.makerspaces.constants import MACHINE_TIME_BOOKING_FEATURE
 
 
 def _require_machine_bookings(space):
     space = require_module(space, "machines")
     require_module(space, "bookings")
-    require_feature(space, FEATURE)
+    require_feature(space, MACHINE_TIME_BOOKING_FEATURE)
 
 
 class MachineBookingSerializer(serializers.Serializer):
@@ -55,7 +54,10 @@ def _bound(request, key):
     raw = request.query_params.get(key)
     if not raw:
         return None
-    value = parse_datetime(raw)
+    try:
+        value = parse_datetime(raw)
+    except ValueError as exc:
+        raise ValidationError({key: gettext("Use an ISO 8601 date and time.")}) from exc
     if value is None:
         raise ValidationError({key: gettext("Use an ISO 8601 date and time.")})
     return value

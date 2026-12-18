@@ -9,6 +9,7 @@ from rest_framework.exceptions import ParseError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.lock_order import enter_pii_fence, lock_makerspace_rows
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.admin_api.serializers_makerspace_profile import (
@@ -22,7 +23,7 @@ from apps.payments.models import MakerspacePaymentSettings
 
 
 class _SettingsCreatedDuringLock(Exception):
-    """Retry with the existing settings row first, preserving the lock order."""
+    """Restart with the concurrently initialized payment settings row."""
 
 
 class MakerspaceProfileView(APIView):
@@ -52,16 +53,16 @@ class MakerspaceProfileView(APIView):
                 with transaction.atomic():
                     scoped = self._queryset(request)
                     makerspace = get_object_or_404(scoped, pk=makerspace_id)
-                    # Payment settings writers already lock settings before their
-                    # joined makerspace. Match that order to avoid a deadlock.
+                    enter_pii_fence((makerspace.pk,))
+                    makerspace = get_object_or_404(
+                        lock_makerspace_rows((makerspace_id,), role="write", no_key=True, rows=scoped), pk=makerspace_id,
+                    )
                     payments = rbac.scope_by_action(
                         request.user, rbac.Action.MANAGE_MAKERSPACE,
                         MakerspacePaymentSettings.objects.filter(makerspace=makerspace),
                     )
                     if create_payment:
-                        # Insert before the root lock. A concurrent settings creator
-                        # needs its FK key-share lock on that root to finish inserting.
-                        # Holding FOR UPDATE first could deadlock on the unique index.
+                        # NO KEY UPDATE lets a concurrent first-row insert finish its FK check.
                         try:
                             with transaction.atomic():
                                 payments.get_or_create(makerspace=makerspace)
@@ -70,12 +71,9 @@ class MakerspaceProfileView(APIView):
                             # as a uniqueness validation error before the DB constraint.
                             if not payments.exists():
                                 raise
-                    payment = payments.select_for_update().first()
-                    makerspace = get_object_or_404(scoped.select_for_update(), pk=makerspace_id)
+                    payment = payments.select_for_update(of=("self",)).first()
                     if payment is None and payments.exists():
-                        # Another creator committed while we waited for the root.
-                        # Roll back this savepoint (releasing its root lock), then
-                        # restart with settings first rather than invert the order.
+                        # Re-read the payment row if a concurrent initializer committed.
                         raise _SettingsCreatedDuringLock
                     yield makerspace, payment or MakerspacePaymentSettings(makerspace=makerspace)
                     return

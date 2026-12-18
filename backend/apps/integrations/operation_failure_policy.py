@@ -10,6 +10,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 from apps.audit import services as audit
 from apps.audit.models import AuditLog
+from apps.core.lock_order import enter_pii_fence, lock_makerspaces
 
 logger = logging.getLogger(__name__)
 COOLDOWN = timedelta(hours=6)
@@ -18,8 +19,10 @@ SOURCE = "operations.attention"
 
 
 def _lock(space, key):
-    # A per-incident lock avoids acquiring a tenant/configuration lock underneath
-    # a provider-result, quota-counter or evidence-state lock.
+    # The audit FK needs level 2 before the per-incident serialization.
+    tenant_ids = (space.pk,) if space is not None else ()
+    enter_pii_fence(tenant_ids)
+    lock_makerspaces(tenant_ids, role="write", for_pii=True)
     digest = sha256(f"attention:{space.pk if space else 'platform'}:{key}".encode()).digest()
     with connection.cursor() as cursor:
         cursor.execute("SELECT pg_advisory_xact_lock(%s)", [int.from_bytes(digest[:8], "big", signed=True)])

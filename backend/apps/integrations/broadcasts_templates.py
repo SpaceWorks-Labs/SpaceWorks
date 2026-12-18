@@ -11,11 +11,11 @@ def validate_strings(subject, body, allowed):
         raise ValidationError({"subject": gettext("Use a subject of 1-200 characters on one line.")})
     if not body.strip() or len(body) > 10000:
         raise ValidationError({"body": gettext("Use a message of 1-10000 characters.")})
-    for value in (subject, body):
+    for field, value in (("subject", subject), ("body", body)):
         tokens = re.findall(r"{{\s*([a-z_]+)\s*}}", value)
         remainder = re.sub(r"{{\s*[a-z_]+\s*}}", "", value)
         if set(tokens) - set(allowed) or any(token in remainder for token in ("{{", "}}", "{%", "%}", "{#", "#}")):
-            raise ValidationError({"body": gettext('Use only these placeholders: {value}.').format(value=', '.join(allowed))})
+            raise ValidationError({field: gettext('Use only these placeholders: {value}.').format(value=', '.join(allowed))})
 
 
 def render(subject, body, context):

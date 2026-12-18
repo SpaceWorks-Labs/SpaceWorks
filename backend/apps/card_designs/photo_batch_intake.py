@@ -8,6 +8,7 @@ and counted; only the base name of an entry is ever used.
 """
 import zipfile
 from dataclasses import dataclass, field
+from unicodedata import normalize
 
 from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
@@ -59,8 +60,11 @@ def _add(intake, room, name, loader, size):
 
 def _entry_loader(archive, info):
     def load():
-        with archive.open(info) as handle:
-            data = handle.read(MAX_UPLOAD_BYTES + 1)  # a header that lies about its size is cut off here
+        try:
+            with archive.open(info) as handle:
+                data = handle.read(MAX_UPLOAD_BYTES + 1)
+        except (zipfile.BadZipFile, OSError, EOFError, NotImplementedError):
+            _refuse(gettext("That zip could not be read."))
         if len(data) > MAX_UPLOAD_BYTES:
             _refuse(gettext("A photo in the zip is too large or suspiciously compressed."))
         if data.startswith(_ARCHIVE_MAGIC):
@@ -83,9 +87,14 @@ def _plan_zip(upload, intake, room):
     if sum(info.file_size for info in infos) > MAX_ZIP_UNCOMPRESSED:
         _refuse(gettext("That zip is too large when unpacked."))
     for info in infos:
-        name = info.filename.replace("\\", "/")
+        name = info.orig_filename.replace("\\", "/")
+        normalized = normalize("NFKC", name)
+        if (not name.isprintable() or not normalized.isprintable() or "\\" in normalized
+                or normalized.count("/") != name.count("/")
+                or any(not part.strip(" .") for part in normalized.rstrip("/").split("/"))):
+            _refuse(gettext("That zip could not be read."))
         base = name.rsplit("/", 1)[-1]
-        if info.is_dir() or name.startswith("__MACOSX/") or base.startswith(".") or not base:
+        if info.is_dir() or normalized.startswith("__MACOSX/") or normalized.rsplit("/", 1)[-1].startswith("."):
             continue
         if info.flag_bits & 0x1:
             _refuse(gettext("A password-protected zip cannot be used."))

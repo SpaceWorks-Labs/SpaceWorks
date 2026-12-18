@@ -13,7 +13,10 @@ import hmac
 import secrets
 import time
 
-from .contract import CANONICAL_PREFIX, SIGNATURE_SCHEME, TIMESTAMP_SKEW_SECONDS
+from .contract import (
+    CANONICAL_PREFIX, HEADER_BODY_SHA256, HEADER_NONCE, HEADER_SIGNATURE, HEADER_TIMESTAMP,
+    SIGNATURE_SCHEME, TIMESTAMP_SKEW_SECONDS,
+)
 
 
 def body_digest(body: bytes) -> str:
@@ -30,8 +33,8 @@ def sign(secret, method, path, body: bytes, *, timestamp=None, nonce=None):
     nonce = nonce or secrets.token_hex(16)
     digest = body_digest(body)
     mac = hmac.new(secret.encode(), canonical(method, path, timestamp, nonce, digest), hashlib.sha256).hexdigest()
-    return {"X-SW-Timestamp": str(timestamp), "X-SW-Nonce": nonce, "X-SW-Body-SHA256": digest,
-            "X-SW-Signature": f"{SIGNATURE_SCHEME}={mac}"}
+    return {HEADER_TIMESTAMP: str(timestamp), HEADER_NONCE: nonce, HEADER_BODY_SHA256: digest,
+            HEADER_SIGNATURE: f"{SIGNATURE_SCHEME}={mac}"}
 
 
 def verify(secret, method, path, body: bytes, headers, *, now=None, seen_nonce=None):
@@ -46,10 +49,12 @@ def verify(secret, method, path, body: bytes, headers, *, now=None, seen_nonce=N
         return headers.get(name) or headers.get(name.lower()) or ""
 
     try:
-        timestamp = int(get("X-SW-Timestamp"))
-    except ValueError:
+        timestamp = int(get(HEADER_TIMESTAMP))
+    except (TypeError, ValueError):
         return "invalid_signature"
-    nonce, digest, given = get("X-SW-Nonce"), get("X-SW-Body-SHA256"), get("X-SW-Signature")
+    nonce, digest, given = get(HEADER_NONCE), get(HEADER_BODY_SHA256), get(HEADER_SIGNATURE)
+    if not all(isinstance(value, str) and value.isascii() for value in (nonce, digest, given)):
+        return "invalid_signature"
     if not nonce or not given.startswith(SIGNATURE_SCHEME + "="):
         return "invalid_signature"
     if not hmac.compare_digest(digest, body_digest(body)):

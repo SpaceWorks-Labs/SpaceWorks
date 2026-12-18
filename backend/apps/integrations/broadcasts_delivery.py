@@ -4,9 +4,9 @@ from django.utils.translation import gettext
 from django.db import transaction
 from rest_framework.exceptions import APIException, ValidationError
 
+from apps.core.lock_order import lock_makerspace_rows
 from apps.audit.services import record
 from apps.integrations.models import EmailLog
-from apps.makerspaces.models import Makerspace
 from .broadcasts_registry import ADAPTERS
 from .delivery_content import render
 
@@ -46,22 +46,36 @@ def prepare(log):
     return True
 
 
-def retry(log, actor):
-    from .broadcasts_worker import transition
-    adapter = ADAPTERS[log.source_kind]
+def lock_broadcast_delivery(log, *, match_recipient=True):
+    """Take tenant, campaign and delivery locks before locking the email log."""
+    adapter = ADAPTERS.get(log.source_kind)
+    if adapter is None:
+        return None, None
+    retired = (not match_recipient and log.status == "skipped"
+               and log.error == "delivery_source_no_longer_eligible")
+    makerspace = lock_makerspace_rows((log.makerspace_id,), role="write",
+        archived_cleanup=(log.makerspace_id,) if retired else ()).get()
     rows = adapter.delivery_model.objects.filter(
-        pk=log.source_id, outbox_id=log.pk, recipient_id=log.recipient_id,
+        pk=log.source_id, outbox_id=log.pk,
         campaign__makerspace_id=log.makerspace_id,
     )
+    if match_recipient:
+        rows = rows.filter(recipient_id=log.recipient_id)
     campaign_id = rows.values_list("campaign_id", flat=True).first()
     if campaign_id is None:
-        raise ValidationError(gettext("This broadcast delivery no longer exists."))
-    # Match reconciliation's tenant-before-campaign order: audit FKs also lock
-    # the tenant, so holding the campaign while waiting for it can deadlock.
-    makerspace = Makerspace.objects.select_for_update().get(pk=log.makerspace_id)
+        return None, None
     campaign = adapter.campaign_model.objects.select_for_update().get(pk=campaign_id)
     campaign.makerspace = makerspace
-    delivery = rows.select_for_update().first()
+    return campaign, rows.select_for_update(of=("self",)).first()
+
+
+def retry(log, actor):
+    from .broadcasts_worker import transition
+
+    adapter = ADAPTERS[log.source_kind]
+    campaign, delivery = lock_broadcast_delivery(log)
+    if campaign is None:
+        raise ValidationError(gettext("This broadcast delivery no longer exists."))
     if (campaign.status not in {"queued", "sending", "failed"} or delivery is None
             or delivery.status not in {"pending", "failed"}):
         raise ValidationError(gettext("This broadcast delivery cannot be retried."))
@@ -91,27 +105,23 @@ def finished(log):
         if log.makerspace_id not in _boundary_shared_locks.get():
             assert_write_allowed(log.makerspace_id)
         assert_mapped_write_allowed(log.makerspace_id)
-        # Match manual retry: outbox -> tenant -> campaign -> delivery. Recovery
-        # and SMTP callbacks may hold snapshots from before a retry committed.
+        campaign, delivery = lock_broadcast_delivery(log, match_recipient=False)
+        if delivery is None:
+            return
+        # Recovery and SMTP callbacks may hold snapshots from before a retry committed.
         log = EmailLog.objects.select_for_update().filter(
             pk=log.pk, makerspace_id=log.makerspace_id, source_kind=log.source_kind,
+            source_id=log.source_id, recipient_id=log.recipient_id,
         ).first()
         if log is None or log.status not in {"sent", "skipped", "failed"}:
             return
-        rows = adapter.delivery_model.objects.filter(pk=log.source_id, outbox_id=log.pk)
-        campaign_id = rows.values_list("campaign_id", flat=True).first()
-        if campaign_id is None:
-            return
-        makerspace = Makerspace.objects.select_for_update().get(pk=log.makerspace_id)
-        campaign = adapter.campaign_model.objects.select_for_update().get(pk=campaign_id)
-        campaign.makerspace = makerspace
-        delivery = rows.select_for_update().first()
         status = "pending" if log.status == "failed" and log.attempts < attempt_limit(log) else log.status
-        if delivery is None or delivery.status == status:
+        if delivery.status == status:
             return
         delivery.status = status
         delivery.save(update_fields=["status", "updated_at"])
         record(None, f"{adapter.audit_prefix}.delivery_{log.status}",
                makerspace=campaign.makerspace, target=delivery)
     from .broadcasts_worker import reconcile
-    reconcile(log.source_kind, campaign.pk)
+    if campaign.makerspace.archived_at is None:
+        reconcile(log.source_kind, campaign.pk)

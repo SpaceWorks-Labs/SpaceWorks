@@ -1,5 +1,6 @@
 """Card-engine serializers. A design document is validated by `layout.normalize_document`,
 not field by field here; these shapes only carry it."""
+from django.utils import timezone
 from rest_framework import serializers
 
 from .default_templates import LABELS as TEMPLATE_LABELS
@@ -194,7 +195,8 @@ class CardJobSerializer(serializers.ModelSerializer):
         return round(100 * (obj.done + obj.failed) / obj.total) if obj.total else 0
 
     def get_download_ready(self, obj) -> bool:
-        return bool(obj.state == "succeeded" and obj.result_key)
+        return bool(obj.state == "succeeded" and obj.result_key
+                    and (obj.result_expires_at is None or obj.result_expires_at > timezone.now()))
 
     def get_save_url(self, obj) -> str:
         return (obj.params or {}).get("save_url", "") if obj.kind == "wallet_issue" else ""

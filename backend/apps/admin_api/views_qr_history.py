@@ -36,6 +36,7 @@ class ProductQrHistoryView(APIView):
     @extend_schema(
         tags=["Admin inventory"],
         summary="List QR scan history for an inventory product",
+        description="Returns up to 500 scans, newest first.",
         responses={200: ProductQrHistorySerializer, **errors(401, 403, 404)},
     )
     def get(self, request, pk, *args, **kwargs):
@@ -67,6 +68,7 @@ class AssetQrHistoryView(APIView):
     @extend_schema(
         tags=["Admin inventory"],
         summary="List QR scan history for an inventory asset",
+        description="Returns up to 500 scans, newest first.",
         responses={200: AssetQrHistorySerializer, **errors(401, 403, 404)},
     )
     def get(self, request, pk, *args, **kwargs):
@@ -95,13 +97,12 @@ class AssetQrHistoryView(APIView):
 
 def _history_rows(makerspace_id, target_type, target_id):
     events = (
-        QrScanEvent.objects.select_related("actor")
-        .filter(
+        QrScanEvent.objects.filter(
             makerspace_id=makerspace_id,
             qr_code__target_type=target_type,
             qr_code__target_id=target_id,
         )
-        .order_by("-created_at")
+        .order_by("-created_at", "-pk")[:500]
     )
     return [
         {

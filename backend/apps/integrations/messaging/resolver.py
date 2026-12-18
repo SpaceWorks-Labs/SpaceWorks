@@ -1,11 +1,11 @@
-"""Resolve own credentials first; incomplete/unreadable own senders never fall back."""
+"""Resolve canonical tenant senders and installation-wide platform senders."""
 import logging
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
 from django.conf import settings
 
-from apps.integrations.models import MakerspaceMessagingSettings, PlatformSmsSettings, PlatformWhatsAppSettings
+from apps.integrations.models import PlatformSmsSettings, PlatformWhatsAppSettings
 
 logger = logging.getLogger(__name__)
 
@@ -59,46 +59,30 @@ def resolve_sender(makerspace, channel):
             return None
     if not webhook_base():
         return None
-    own = MakerspaceMessagingSettings.objects.filter(makerspace=makerspace).first() if makerspace else None
-    prefix = "sms_" if channel == "sms" else "whatsapp_"
-    configured = bool(own and any(getattr(own, prefix + name) for name in (
-        ("account_sid", "auth_token", "from_number") if channel == "sms" else
-        ("phone_number_id", "business_account_id", "access_token", "app_secret")
-    )))
-    if not configured and own and not own.use_platform_sender:
-        return None
-    row = own if configured else (
-        PlatformSmsSettings.objects.filter(pk=1).first() if channel == "sms" else
-        PlatformWhatsAppSettings.objects.filter(pk=1).first()
-    )
-    if row is None:
-        return None
-    if not configured and not (row.notifications_enabled if channel == "sms" else row.is_enabled):
-        return None
     try:
-        source, tenant_id = ("own", makerspace.pk) if configured else ("platform", None)
         if channel == "sms":
-            sid = row.sms_account_sid if configured else row.account_sid
-            number = row.sms_from_number if configured else row.notifications_from_number
-            token = row.get_secret("sms_auth_token") if configured else row.get_auth_token()
-            otp = PlatformSmsSettings.objects.filter(pk=1).first()
-            if otp and ((configured and sid == otp.account_sid and sid) or (number == otp.from_number and number)):
+            row = PlatformSmsSettings.objects.filter(pk=1, notifications_enabled=True).first()
+            if row is None or row.notifications_from_number == row.from_number:
                 return None
-            key = sender_key(channel, account_sid=sid, from_number=number)
-            return ResolvedSender(channel, key, "twilio", source, tenant_id, account_sid=sid,
-                                  from_number=number, auth_token=token) if key and token else None
-        phone = row.whatsapp_phone_number_id if configured else row.phone_number_id
-        business = row.whatsapp_business_account_id if configured else row.business_account_id
-        token = row.get_secret("whatsapp_access_token" if configured else "access_token")
-        secret = row.get_secret("whatsapp_app_secret" if configured else "app_secret")
-        verify = row.whatsapp_webhook_verify_token if configured else row.webhook_verify_token
-        key = sender_key(channel, business_account_id=business, phone_number_id=phone)
-        return ResolvedSender(channel, key, "meta", source, tenant_id, phone_number_id=phone,
-                              business_account_id=business, access_token=token,
-                              app_secret=secret, verify_token=verify) if key and token and secret and verify else None
+            key = sender_key(channel, account_sid=row.account_sid, from_number=row.notifications_from_number)
+            token = row.get_auth_token()
+            if key and token:
+                return ResolvedSender(channel, key, "twilio", "platform", account_sid=row.account_sid,
+                                      from_number=row.notifications_from_number, auth_token=token)
+            return None
+        row = PlatformWhatsAppSettings.objects.filter(pk=1, is_enabled=True).first()
+        if row is None:
+            return None
+        key = sender_key(channel, business_account_id=row.business_account_id, phone_number_id=row.phone_number_id)
+        token, secret = row.get_secret("access_token"), row.get_secret("app_secret")
+        verify = row.webhook_verify_token
+        if key and token and secret and verify:
+            return ResolvedSender(channel, key, "meta", "platform", phone_number_id=row.phone_number_id,
+                                  business_account_id=row.business_account_id, access_token=token,
+                                  app_secret=secret, verify_token=verify)
     except Exception:
-        logger.warning("messaging_sender_unreadable", extra={"channel": channel, "makerspace_id": getattr(makerspace, "pk", None)})
-        return None
+        logger.warning("messaging_sender_unreadable", extra={"channel": channel})
+    return None
 
 
 def webhook_urls(channel, makerspace_id=None):

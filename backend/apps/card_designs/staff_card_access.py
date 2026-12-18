@@ -3,7 +3,7 @@
 A space or card outside the actor's reach answers 404; local staff with standing who cannot manage staff cards
 answer 403 after the module/capability gate (593(1), 673). The surface is gated by module `membership` + capability `membership.staff_cards` (typed 404 when off).
 """
-from django.shortcuts import get_object_or_404
+from django.http import Http404
 
 from apps.makerspaces.membership_features import require_membership_feature
 from apps.makerspaces.models import Makerspace
@@ -16,7 +16,9 @@ from .staff_card_services import can_manage, eligible
 
 
 def space_for(actor, makerspace_id):
-    space = get_object_or_404(Makerspace, pk=makerspace_id)
+    space = Makerspace.objects.filter(pk=makerspace_id).first()
+    if space is None:
+        raise Http404
     if not can_manage(actor, space.pk):
         from apps.admin_api.permissions import deny_local
         deny_local(actor, space.pk, before=lambda _id: require_membership_feature(space, "staff_cards"))
@@ -27,7 +29,6 @@ def space_for(actor, makerspace_id):
 def card_for(actor, pk):
     card = StaffCard.objects.select_related("makerspace", "membership__user").filter(pk=pk).first()
     if card is None:
-        from django.http import Http404
         raise Http404  # bare, like `deny_local`: a missing card id must read like another space's card id
     space_for(actor, card.makerspace_id)
     return card

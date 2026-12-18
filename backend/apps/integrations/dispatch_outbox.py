@@ -5,6 +5,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.lock_order import enter_pii_fence, lock_makerspaces
 from apps.integrations.models import DailyEmailCounter, EmailLog
 from apps.integrations.smtp_validation import sanitize_email_error
 from apps.makerspaces import limits
@@ -39,7 +40,10 @@ def _create_email_log(*, held_intent=None, quota_refusal="", **values):
     from apps.encryption.write_fence import assert_mapped_write_allowed
     with transaction.atomic():
         makerspace = values.get("makerspace")
-        assert_mapped_write_allowed(None if makerspace is None else makerspace.id)
+        makerspace_id = None if makerspace is None else makerspace.pk
+        enter_pii_fence((makerspace_id,))
+        assert_mapped_write_allowed(makerspace_id)
+        lock_makerspaces((makerspace_id,), role="write", pii_tenants=())
         if quota_refusal and values.get("source_kind") != "events.ticket_claim":
             values["source_metadata"] = {**values["source_metadata"], "quota_refusal": quota_refusal}
             values["email_retryable"] = False
@@ -66,7 +70,9 @@ def _create_platform_counted(makerspace, values):
     """The same space lock serializes platform quota checking and reservation."""
     from apps.managed_hosting import platform_limits
     with transaction.atomic():
-        type(makerspace).objects.select_for_update(no_key=True).get(pk=makerspace.pk)
+        enter_pii_fence((makerspace.pk,))
+        lock_makerspaces((makerspace.pk,), role="write", serialize=True, for_pii=True)
+        makerspace = type(makerspace).objects.get(pk=makerspace.pk)
         refusal = platform_limits.channel_refusal(makerspace, "email")
         if refusal:
             # Held intents stay recoverable; an unchanged limit must refuse again.
@@ -85,8 +91,10 @@ def _reserve_email(values):
     if makerspace is None or values["connection_kind"] != "makerspace":
         return _create_email_log(**values)
     with transaction.atomic():
-        makerspace = type(makerspace).objects.select_for_update(no_key=True).get(pk=makerspace.pk)
+        enter_pii_fence((makerspace.pk,))
         assert_mapped_write_allowed(makerspace.pk)
+        lock_makerspaces((makerspace.pk,), role="write", serialize=True, for_pii=True)
+        makerspace = type(makerspace).objects.get(pk=makerspace.pk)
         values = {**values, "makerspace": makerspace}
         platform_path = not platform_limits.uses_own_email(makerspace)
         held = values.get("held_intent") or values.get("source_kind") == "events.ticket_claim"
@@ -257,10 +265,11 @@ def _enqueue(log_id):
             candidate = EmailLog.objects.only("makerspace_id").filter(pk=log_id).first()
             if candidate is not None:
                 assert_mapped_write_allowed(candidate.makerspace_id)
-                log = EmailLog.objects.select_for_update().get(pk=log_id)
-                log.status = EmailLog.Status.FAILED
-                log.error = sanitize_email_error(exc)
-                log.save(update_fields=["status", "error", "updated_at"])
+                log = EmailLog.objects.select_for_update().filter(pk=log_id).first()
+                if log and log.status == EmailLog.Status.PENDING and not (log.error or log.lease_token):
+                    log.status = EmailLog.Status.FAILED
+                    log.error = sanitize_email_error(exc)
+                    log.save(update_fields=["status", "error", "updated_at"])
         logger.error(
             "email_enqueue_failed",
             extra={"email_log_id": log_id, "error_class": type(exc).__name__},

@@ -188,9 +188,9 @@ def _render_strings(subject, text_body, html_body, context, *, use_tz=None):
     return {
         "subject": _render_string(subject, context, use_tz=use_tz).strip(),
         "text_body": _render_string(text_body, context, use_tz=use_tz),
-        "html_body": _render_string(html_body, context, use_tz=use_tz) if html_body else "",
+        "html_body": _render_string(html_body, context, autoescape=True, use_tz=use_tz) if html_body else "",
     }
 
 
-def _render_string(value, context, *, use_tz=None):
-    return Template(value or "").render(Context(context, autoescape=True, use_tz=use_tz))
+def _render_string(value, context, *, autoescape=False, use_tz=None):
+    return Template(value or "").render(Context(context, autoescape=autoescape, use_tz=use_tz))

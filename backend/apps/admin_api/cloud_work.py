@@ -10,11 +10,11 @@ from apps.makerspaces.guards import SurfaceOff, require_module, require_module_l
 from apps.operations.cloud_jobs import bounded
 from apps.operations.cloud_jobs.contracts import ChunkResult, GuardLost
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
-from . import bulk_import
+from . import bulk_import, bulk_import_qr
 from .bulk_import_preview import import_name_counts
 from .bulk_import_rows import _default_mapping
 from .models import BulkImportJob
-from .tasks import _job_rows
+from .tasks import _complete_job, _job_rows
 
 
 def candidates():
@@ -60,10 +60,16 @@ def chunk(context):
                     page = rows[start:start + min(context.limit, 25)]
                     mapping = job.mapping or _default_mapping(rows)
                     name_counts = import_name_counts(rows, mapping)
+                    qr_duplicates = bulk_import_qr.duplicate_rows(rows, mapping)
                     context.check()
+                    if job.mode == "apply" and qr_duplicates:
+                        _finish_duplicate_apply(job, qr_duplicates, mapping, digest, len(rows))
+                        return ChunkResult(False, processed=len(page))
                     result = (bulk_import.apply_import(job.actor, maker, page, mapping,
                                                       allow_partial=True, name_counts=name_counts)
-                              if job.mode == "apply" else bulk_import.preview_import(maker, page, mapping, name_counts=name_counts))
+                              if job.mode == "apply" else bulk_import.preview_import(
+                                  maker, page, mapping, name_counts=name_counts,
+                                  qr_duplicates=qr_duplicates, row_offset=start))
                     context.check()
                     for key in ("rows", "errors", "warnings"):
                         for item in result.get(key, []):
@@ -93,6 +99,26 @@ def chunk(context):
     if page is None:  # frozen tenant: no progress this chunk
         return ChunkResult(False)
     return ChunkResult(False, processed=len(page))
+
+
+def _finish_duplicate_apply(job, duplicates, mapping, digest, total_rows):
+    errors = [
+        {"row": row, "code": "invalid_row", "errors": {
+            bulk_import_qr.FIELD: bulk_import_qr.duplicate_message(
+                (other for other in indices if other != row), sample_size=5),
+        }}
+        for indices in duplicates.values() for row in indices
+    ]
+    result = {
+        "valid": False, "applied": False, "created": 0, "updated": 0,
+        "mapping": mapping, "rows": [], "warnings": [], "errors": sorted(errors, key=lambda item: item["row"]),
+        "summary": {"create": 0, "update": 0, "errors": len(errors), "warnings": 0, "total": total_rows},
+        "cloud_checkpoint": {"state": "complete", "sha256": digest},
+    }
+    if job.status == BulkImportJob.Status.PENDING:
+        job.status = BulkImportJob.Status.RUNNING
+        job.save(update_fields=["status", "updated_at"])
+    _complete_job(job, result, total_rows)
 
 
 def _fail_disabled(job):

@@ -71,6 +71,8 @@ def _distance(first, second):
 
 def palette_from_png(data, limit=MAX_COLOURS):
     """The dominant colours of a picture as `#RRGGBB` strings, most prominent first. Never raises."""
+    if limit <= 0:
+        return []
     try:
         image = _decode(data)
         if image is None:

@@ -6,7 +6,6 @@ import json
 import os
 from pathlib import Path
 import sys
-from urllib.parse import unquote, urlparse
 
 import psycopg2
 
@@ -32,6 +31,8 @@ from apps.backup.host_marker import (
     write_marker_fsynced,
 )
 from apps.backup.host_capability_journal import CapabilityJournal
+from config.cloud_database import DatabaseConfigurationError
+from config.cloud_database.principal import runtime_database_credentials as _credentials
 
 
 def _arguments(argv):
@@ -45,23 +46,6 @@ def _arguments(argv):
         default="/host-private/capability-journal.jsonl",
     )
     return parser.parse_args(argv)
-
-
-def _sql_role(parsed):
-    """The SQL role behind a wire login: a Supabase shared pooler logs in as ``role.projectref``."""
-    user = unquote(parsed.username)
-    if (parsed.hostname or "").lower().endswith((".pooler.supabase.com", ".pooler.supabase.co")):
-        role, separator, project = user.rpartition(".")
-        if separator and role and project.isascii() and project.isalnum():
-            return role
-    return user
-
-
-def _credentials(url):
-    parsed = urlparse(url)
-    if parsed.scheme not in {"postgres", "postgresql"} or not parsed.username or parsed.password is None:
-        raise RuntimeError("Runtime database URL must contain a PostgreSQL user and password.")
-    return _sql_role(parsed), unquote(parsed.password)
 
 
 def _operation(path, current):
@@ -183,4 +167,7 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except DatabaseConfigurationError:
+        sys.exit("Host orchestration transition refused: database configuration could not be verified.")

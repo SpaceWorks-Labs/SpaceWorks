@@ -1,17 +1,21 @@
 """One quota reservation per delivery; tenant and recipient budgets commit together."""
 from django.db import transaction
+
+from apps.core.lock_order import lock_domain_parent
 from django.utils import timezone
 
 from .models_contract import NotificationDelivery
 from .models_endpoints import ChannelConfiguration
+from .reminder_routing import lock_delivery_envelopes
 
 
 def reserve(delivery):
     from apps.makerspaces import limits
     with transaction.atomic():
-        # Configuration precedes delivery, matching provider destination callbacks.
-        config = ChannelConfiguration.objects.select_for_update().filter(
-            makerspace=delivery.makerspace, channel=delivery.channel).first()
+        # Configuration precedes the envelope and delivery, matching destination callbacks.
+        config = lock_domain_parent((delivery.makerspace_id,), ChannelConfiguration.objects.all(), role="write",
+                                    strength="key_share").filter(channel=delivery.channel).first()
+        lock_delivery_envelopes(NotificationDelivery.objects.filter(pk=delivery.pk, makerspace_id=delivery.makerspace_id))
         row = NotificationDelivery.objects.select_for_update().get(pk=delivery.pk)
         if row.quota_reserved_at:
             return True

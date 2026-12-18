@@ -2,6 +2,7 @@
 from django.db import transaction
 from contextlib import nullcontext
 
+from apps.core.lock_order import lock_makerspaces
 from apps.audit.services import record
 from .models import AnalyticsConnection, PlatformAnalyticsConnection
 from apps.makerspaces.telemetry_defaults import defaults
@@ -26,6 +27,7 @@ def update(scope, actor, config):
 
     gate = nullcontext() if scope.platform else tenant_write(scope.makerspace.pk)
     with gate, transaction.atomic():
+        lock_makerspaces((getattr(scope.makerspace, "pk", None),), role="write")
         if scope.platform:
             row, _ = PlatformAnalyticsConnection.objects.get_or_create(singleton=True)
         else:

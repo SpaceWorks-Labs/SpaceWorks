@@ -7,6 +7,7 @@ carries that title's scheme. Plan and organisation designs have none. Nothing he
 from django.utils import timezone
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 
 from .models_numbering import CardNumberScheme
 
@@ -18,6 +19,7 @@ def publish_for(actor, design):
     from .switches import CARD_NUMBERING
     if not feature_enabled(design.makerspace, CARD_NUMBERING):
         return None
+    lock_makerspaces((design.makerspace_id,), role="write")
     scheme = CardNumberScheme.objects.select_for_update().filter(
         makerspace_id=design.makerspace_id, title_id=design.title_id).first()
     if scheme is None or (scheme.draft_pattern == scheme.pattern and scheme.draft_prefix == scheme.prefix):

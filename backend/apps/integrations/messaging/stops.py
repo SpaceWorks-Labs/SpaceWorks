@@ -2,6 +2,7 @@
 from django.db import transaction
 
 from apps.audit.services import record
+from apps.core.lock_order import enter_pii_fence
 from apps.integrations.models import (
     MessagingConsent, MessagingDelivery, MessagingRecipientAlias,
     MessagingRecipientCorrelation, MessagingSuppression, MessagingWebhookEvent,
@@ -78,7 +79,9 @@ def append_stop_consents(event):
         return
     # Hashes cannot be reversed. Check consent owners against their CURRENT phone
     # and effective sender without retaining any plaintext inbound address.
-    owners = MessagingConsent.objects.filter(channel=event.channel).values_list("makerspace_id", "user_id").distinct()
+    owners = MessagingConsent.objects.filter(channel=event.channel, sender_key=event.sender_key).order_by().values_list(
+        "makerspace_id", "user_id",
+    ).distinct()
     counts = {"skipped": 0}
     for space_id, user_id in owners.iterator():
         try:
@@ -94,13 +97,16 @@ def _append_stop_consent(event, space_id, user_id, phone):
     from apps.accounts.models import User
     from apps.makerspaces.models import Makerspace
     from apps.tenant_migration.gate_runtime import tenant_write
+    from ..reminder_routing import lock_notification_makerspaces
     from .consent import live_consent
     from .protections import suppressed
     from .resolver import resolve_sender
 
     with tenant_write(space_id):
+        enter_pii_fence((space_id,))
         if event.channel == "whatsapp":
             lock_whatsapp_sender(event.sender_key)
+        lock_notification_makerspaces((space_id,), role="write", for_pii=True)
         user = User.objects.select_for_update().get(pk=user_id)
         if recipient_hash("phone", user.phone_e164) != phone:
             return

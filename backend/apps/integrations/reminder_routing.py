@@ -19,15 +19,90 @@ partial unique index `uniq_single_route_live_leg` make that a database guarantee
 to open different channels cannot both succeed. STOP, quiet hours and consent stay with the existing
 per-delivery gates: quiet hours DEFER the leg (it stays live, so no other channel opens), and a STOP
 or lost consent makes the leg `skipped`, which opens the next channel.
+A verified WhatsApp delivery or read settles the reminder even if a fallback still holds the slot.
 """
+from django.db.models import F
+from apps.core.lock_order import lock_makerspaces as lock_notification_makerspaces
+
+from .models_contract import NotificationEnvelope
 from .reminder_kinds import ROUTED_EVENT_SOURCES, kind_for
 
 DEFAULT_ORDER = ("whatsapp", "sms", "telegram", "slack", "mattermost", "discord")
 DEAD = ("failed", "skipped")
+WHATSAPP_SETTLED = "whatsapp_settled"
 
 
 def is_single_route(envelope):
     return envelope.source_kind in ROUTED_EVENT_SOURCES and kind_for(envelope) is not None
+
+
+def whatsapp_settled(envelope):
+    if envelope.routing_snapshot.get(WHATSAPP_SETTLED) is True:
+        return True
+    # Reminders settled before the envelope marker rely on their retained delivery fact.
+    return envelope.deliveries.filter(makerspace_id=envelope.makerspace_id,
+        channel="whatsapp", state__in=("delivered", "read")).exists()
+
+
+def mark_whatsapp_settled(envelope):
+    """Persist a positive fact while holding the envelope lock."""
+    if envelope.routing_snapshot.get(WHATSAPP_SETTLED) is not True:
+        envelope.routing_snapshot[WHATSAPP_SETTLED] = True
+        envelope.save(update_fields=["routing_snapshot"])
+
+
+def preserve_whatsapp_settlement(rows):
+    """Keep settlement when deleting positive facts under their envelope and delivery locks."""
+    positive = rows.filter(channel="whatsapp", state__in=("delivered", "read")).select_related("envelope")
+    for row in positive.order_by("pk").iterator():
+        envelope = row.envelope
+        if row.makerspace_id == envelope.makerspace_id and (row.single_route or is_single_route(envelope)):
+            mark_whatsapp_settled(envelope)
+
+
+def supersede_unclaimed_fallback(row):
+    """Skip an unclaimed fallback under its envelope and delivery locks."""
+    if row.state != "retrying" or row.claim_until is not None or row.ambiguous_count:
+        return False
+    # A completed non-ambiguous refusal schedules backoff and releases its claim.
+    if row.attempt_count and (not row.retryable or row.next_attempt_at is None):
+        return False
+    if row.channel == "email":
+        from .notification_email_source import supersede_email_retry
+        if not supersede_email_retry(row):
+            return False
+    elif row.provider_id:
+        return False
+    if row.channel == "native_push" and _push_may_have_sent(row):
+        return False
+    row.state, row.last_error, row.retryable = "skipped", "superseded_by_delivery", False
+    row.next_attempt_at = None
+    row.save(update_fields=["state", "last_error", "retryable", "next_attempt_at", "updated_at"])
+    return True
+
+
+def _push_may_have_sent(row):
+    from django.apps import apps
+
+    if not apps.is_installed("apps.notifications"):
+        return row.attempt_count > 0
+    children = apps.get_model("notifications", "MemberPushDelivery")
+    return children.objects.filter(envelope_delivery=row, status__in=["sending", "held", "sent"]).exists()
+
+
+def lock_delivery_envelopes(rows=None, *, envelopes=None, makerspace_ids=(), serialize_makerspace=False,
+                            skip_locked=False, for_delete=False):
+    """Lock notification parents under the repository order in apps.core.lock_order."""
+    queryset = rows if rows is not None else envelopes
+    using = queryset.db if queryset is not None else "default"
+    lock_notification_makerspaces(makerspace_ids, role="write", using=using, serialize=serialize_makerspace)
+    if rows is not None:
+        parent_ids = rows.filter(envelope__makerspace_id=F("makerspace_id")).order_by().values("envelope_id")
+        envelopes = NotificationEnvelope.objects.using(using).filter(pk__in=parent_ids)
+    if envelopes is not None:
+        return list(envelopes.order_by("pk").select_for_update(no_key=not for_delete, skip_locked=skip_locked)
+            .values_list("pk", flat=True))
+    return []
 
 
 def fallback_order(space_id):
@@ -50,6 +125,8 @@ def channel_order(envelope, channels):
 def choose(envelope, targets, channels):
     """Inbox targets plus at most one personal target (see module docstring)."""
     inbox = [t for t in targets if t.channel == "in_app"]
+    if whatsapp_settled(envelope):
+        return inbox
     personal = [t for t in targets if t.channel != "in_app"]
     legs = envelope.deliveries.exclude(channel="in_app")
     live = set(legs.exclude(state__in=DEAD).values_list("channel", flat=True))
@@ -65,7 +142,7 @@ def choose(envelope, targets, channels):
 def exhausted(envelope):
     """True when personal legs were opened and every one ended failed/skipped (a next channel may open)."""
     legs = envelope.deliveries.exclude(channel="in_app")
-    return legs.exists() and not legs.exclude(state__in=DEAD).exists()
+    return legs.exists() and not legs.exclude(state__in=DEAD).exists() and not whatsapp_settled(envelope)
 
 
 RENEWAL_KINDS = frozenset({"renewal_due", "grace_started", "grace_ending", "lapsed"})

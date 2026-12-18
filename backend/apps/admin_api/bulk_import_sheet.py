@@ -19,6 +19,7 @@ from apps.admin_api.bulk_import_parsers import (
     MAX_IMPORT_UPLOAD_BYTES,
     BulkImportLimitError,
     is_blank_row,
+    preflight_workbook,
 )
 
 MAX_IMPORT_COLUMNS = 100
@@ -41,9 +42,12 @@ def sheet_rows_from_upload(uploaded_file):
     import openpyxl
 
     try:
+        preflight_workbook(data)
         workbook = openpyxl.load_workbook(
             io.BytesIO(data), read_only=True, data_only=True, keep_links=False
         )
+    except BulkImportLimitError:
+        raise
     except Exception as exc:
         raise ValueError("XLSX file could not be read.") from exc
     try:

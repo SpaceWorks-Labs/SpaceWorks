@@ -23,7 +23,7 @@ VIEWS = (
              Col("order_id", "o.id", "Order id."),
              Col("event_id", "o.event_id", "Event (events)."),
              Col("series_id", "o.series_id", "Series, for a series pass."),
-             Col("member_id", "o.buyer_id", "Buyer (members)."),
+             Col("member_id", "o.buyer_id", "Buyer (members).", pii=True, pii_type="bigint"),
              Col("kind", "o.kind", "Order kind."),
              Col("status", "o.status", "Order state."),
              Col("currency", "o.currency", "Currency."),

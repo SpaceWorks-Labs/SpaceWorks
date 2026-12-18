@@ -7,6 +7,7 @@ from rest_framework.exceptions import APIException, NotFound
 
 from apps.accounts.models import User
 from apps.audit.services import record
+from apps.core.lock_order import enter_pii_fence, lock_makerspace
 from apps.integrations.models import MessagingConsent
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.platform import module_enabled
@@ -75,9 +76,7 @@ def member_payload(space, user):
             from apps.integrations.models_endpoints import NotificationEndpoint
             from apps.integrations.notification_resolution import endpoint_current
             endpoint = NotificationEndpoint.objects.filter(makerspace=space, user=user, channel=channel, revoked_at=None).first()
-            latest = MessagingConsent.objects.filter(makerspace=space, user=user, channel=channel).order_by("-pk").first()
             verified = endpoint_current(endpoint)
-            consented = bool(verified and (latest is None or latest.action == "opted_in"))
             display_phone = endpoint.destination if endpoint else phone
         result[channel] = {
             "available": module_enabled(space, channel) and sender is not None,
@@ -109,11 +108,11 @@ def grant_consent(*, user, makerspace_id, channel, action, source="member_settin
 
 
 def _grant(user, space, channel, action, source, sender, observed_at):
-    # Lock order: source gate, sender advisory lock, tenant, User, suppression rows.
     with tenant_write(space.pk):
+        enter_pii_fence((space.pk,))
         if sender and channel == "whatsapp":
             lock_whatsapp_sender(sender.sender_key)
-        space = Makerspace.objects.select_for_update().get(pk=space.pk)
+        space = lock_makerspace(space.pk, role="write")
         user = User.objects.select_for_update().get(pk=user.pk)
         member_space(user, space.pk)
         current = resolve_sender(space, channel)

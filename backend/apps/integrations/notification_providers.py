@@ -1,5 +1,5 @@
 """Frozen provider seam. Adapters verify signatures before returning callback events."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Protocol
 
 
@@ -12,6 +12,8 @@ class ProviderResult:
     sanitized_error: str = ""
     ambiguous: bool = False
     retry_after: int | None = None
+    # WhatsApp adapters mark preparations (including media uploads) as undispatched.
+    dispatched: bool = field(default=True, kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -75,6 +77,7 @@ def safe_error(result):
     # Persist only a fixed code; sanitized_error is for typed adapter diagnostics.
     allowed = {"timeout", "rate_limited", "unavailable", "blocked", "invalid_endpoint",
                "template_required", "not_configured", "provider_error", "quota_exceeded", "unsupported",
-               "document_render_failed", "document_size_exceeded", "document_not_authorized",
+               "document_render_failed", "document_size_exceeded", "document_not_authorized", "invalid_media_id",
+               "identity_unconfirmed",
                "unknown_provider_outcome", "ambiguous_timeout", "connection_failed", "invalid_response", "attempts_exhausted"}
     return result.error_code if result.error_code in allowed else "provider_error"

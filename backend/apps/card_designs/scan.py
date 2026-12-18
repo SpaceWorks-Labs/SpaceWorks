@@ -29,10 +29,13 @@ def live_holder(makerspace_id, payload):
     if token is None:
         return None, None
     row = CardVerifyToken.objects.filter(token=token, makerspace_id=makerspace_id, retired_at__isnull=True).first()
-    if row is None or row.holder_kind not in registered():
+    spec = registered().get(row.holder_kind) if row else None
+    if spec is None:
         return None, None
-    spec = registered()[row.holder_kind]
-    return row.holder_kind, spec.model().objects.filter(pk=row.holder_id).first()
+    card = spec.model().objects.filter(pk=row.holder_id, makerspace_id=makerspace_id).first()
+    if card is None or not spec.switched_on(card):
+        return None, None
+    return row.holder_kind, card
 
 
 def desk_payload_for(makerspace, payload):

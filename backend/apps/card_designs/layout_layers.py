@@ -60,7 +60,7 @@ def asset_id(value):
 
 
 def _number(value, minimum, maximum, field):
-    if type(value) not in (int, float) or not math.isfinite(value) or not minimum <= value <= maximum:
+    if type(value) not in (int, float) or not minimum <= value <= maximum:
         raise ValidationError({field: gettext('Use a number from {minimum:g} to {maximum:g}.').format(minimum=minimum, maximum=maximum)})
     return round(float(value), 2)
 
@@ -126,6 +126,8 @@ def _text(value, row):
 def _check_face(family, weight):
     """A span's face must be in the library; a bare weight is checked against the layer's own family later."""
     from .fonts import canonical, family_weights
+    if weight is not None and type(weight) is not int:
+        raise ValidationError({"spans": gettext("Use a font and weight from the card font library.")})
     if family is None:
         return
     weights = family_weights(canonical(family))
@@ -177,9 +179,9 @@ def normalize_layer(value, width, height, stock, document_kind="card"):
     row["locked"] = _bool(value, "locked")
     row["hidden"] = _bool(value, "hidden")
     row["group"] = asset_id(value["group"]) if value.get("group") else None
-    if row["hidden"] and document_kind == "certificate" and kind in certificate.ALWAYS_PRESENT:
-        raise ValidationError({"layers": gettext("The verification QR and certificate number cannot be hidden.")})
     _geometry(value, row, width, height)
+    if document_kind == "certificate" and kind in certificate.ALWAYS_PRESENT and (row["hidden"] or row["opacity"] == 0):
+        raise ValidationError({"layers": gettext("The verification QR and certificate number cannot be hidden.")})
     if kind == "data_field" and "spans" in value:
         raise ValidationError({"layers": gettext("Only text layers take spans.")})
     if kind == "text" and value.get("spans") is not None:

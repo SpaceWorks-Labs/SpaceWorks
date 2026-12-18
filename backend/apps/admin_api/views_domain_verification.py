@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers
@@ -40,6 +41,7 @@ class MakerspaceVerifyDomainView(APIView):
     permission_classes = [IsActiveStaff]
     http_method_names = ["post", "options"]
 
+    @transaction.atomic
     def post(self, request, makerspace_id, *args, **kwargs):
         makerspace = get_object_or_404(
             rbac.scope_by_visibility_or_action(

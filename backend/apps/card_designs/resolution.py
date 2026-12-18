@@ -70,6 +70,7 @@ def _resolve(makerspace_id, domain, *, plan_id=None, title_id=None, programme_id
     return default_document(domain), None
 
 
+@transaction.atomic
 def get_or_create(makerspace, domain, *, actor=None, template=None, theme="light", **target):
     """The design row for exactly this target, seeded from a template on first use."""
     if set(target) - set(TARGETS):
@@ -86,7 +87,10 @@ def get_or_create(makerspace, domain, *, actor=None, template=None, theme="light
         existing = unarchive(actor, existing)
     if existing is not None:
         return existing, False
+    from apps.core.lock_order import lock_makerspaces
     from .default_templates import build, new_default_document
+
+    lock_makerspaces((makerspace.pk,), role="write")
     document = build(template, domain, theme) if template else new_default_document(domain)
     try:
         with transaction.atomic():

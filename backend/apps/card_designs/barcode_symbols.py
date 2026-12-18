@@ -37,7 +37,9 @@ def _ean_bars(digits12):
 def _code128_bars(payload):
     from reportlab.graphics.barcode.code128 import Code128
     code = Code128(payload, barWidth=1, quiet=False)
-    _ = code.width  # validates, encodes and decomposes the value
+    if code.validate() != payload:
+        return None  # ReportLab silently drops characters it cannot encode.
+    _ = code.width  # encodes and decomposes the value
     widths = {"a": 1, "b": 2, "c": 3, "d": 4}
     return "".join(("1" if letter.isupper() else "0") * widths[letter.lower()] for letter in code.decomposed)
 
@@ -51,6 +53,8 @@ def encode(symbology, payload):
     try:
         if symbology == "code128":
             bars, text = _code128_bars(payload), payload
+            if bars is None:
+                return None
         elif symbology == "code39":
             from pystrich.code39 import Code39Encoder
             bars, text = Code39Encoder(payload.upper()).bars, payload.upper()

@@ -6,7 +6,9 @@ through onnxruntime on the CPU. The operator fetches the pinned model once with
 unavailable and the clean-up button is hidden. The result is composited on white.
 """
 import hashlib
+import os
 from io import BytesIO
+from tempfile import TemporaryDirectory
 from pathlib import Path
 
 from django.conf import settings
@@ -14,6 +16,7 @@ from django.conf import settings
 MODEL_URL = "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx"
 MODEL_SHA256 = "309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8"
 SIZE = 320
+MAX_MODEL_BYTES = 8 * 1024 * 1024
 _session = None
 
 
@@ -31,15 +34,19 @@ def available():
     except Exception:
         return False
     path = model_path()
-    return path.is_file() and path.stat().st_size > 1_000_000
+    try:
+        return path.is_file() and 1_000_000 < path.stat().st_size <= MAX_MODEL_BYTES
+    except OSError:
+        return False
 
 
 def _load():
     global _session
     if _session is None:
         import onnxruntime as ort
-        data = model_path().read_bytes()
-        if hashlib.sha256(data).hexdigest() != MODEL_SHA256:
+        with model_path().open("rb") as file:
+            data = file.read(MAX_MODEL_BYTES + 1)
+        if len(data) > MAX_MODEL_BYTES or hashlib.sha256(data).hexdigest() != MODEL_SHA256:
             raise RuntimeError("card_photo_model_checksum")
         _session = ort.InferenceSession(data, providers=["CPUExecutionProvider"])
     return _session
@@ -72,7 +79,13 @@ def fetch_model():
     path.parent.mkdir(parents=True, exist_ok=True)
     response = httpx.get(MODEL_URL, follow_redirects=True, timeout=120)
     response.raise_for_status()
-    if hashlib.sha256(response.content).hexdigest() != MODEL_SHA256:
+    data = response.content
+    if len(data) > MAX_MODEL_BYTES:
+        raise RuntimeError("card_photo_model_too_large")
+    if hashlib.sha256(data).hexdigest() != MODEL_SHA256:
         raise RuntimeError("The downloaded model does not match the pinned checksum.")
-    path.write_bytes(response.content)
+    with TemporaryDirectory(dir=path.parent) as directory:
+        candidate = Path(directory) / path.name
+        candidate.write_bytes(data)
+        os.replace(candidate, path)
     return path

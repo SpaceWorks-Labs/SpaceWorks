@@ -13,7 +13,9 @@ from apps.accounts.models import User
 from apps.accounts.principal_guards import refuse_anonymous_requester_credential
 from apps.accounts.staff_identity import has_elevated_authority, is_person
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.makerspaces.models import MakerspaceMembership
+from apps.makerspaces.servability import servable_queryset
 
 
 @dataclass(frozen=True)
@@ -49,7 +51,7 @@ def reset_user_password(actor, target_pk, password=None, data=None):
             gettext("This is a walk-in record, not an account. It has no password to reset.")
         )
 
-    _require_non_superadmin_reset_scope(actor, target, is_superadmin)
+    audit_spaces = _reset_audit_spaces(actor, target, is_superadmin)
 
     if data is not None:
         from apps.admin_api.serializers_users import ResetPasswordRequestSerializer
@@ -60,6 +62,7 @@ def reset_user_password(actor, target_pk, password=None, data=None):
 
     temporary_password = _validated_or_generated_password(password, target)
     with transaction.atomic():
+        lock_makerspaces((space.pk for space in audit_spaces), role="write")
         # Close the stale-read interleaving where the walk-in migration marks this
         # user after the check above but before this password write.
         target = User.objects.select_for_update().get(pk=target.pk)
@@ -72,15 +75,14 @@ def reset_user_password(actor, target_pk, password=None, data=None):
         target.must_change_password = True
         target.save(update_fields=["password", "must_change_password"])
 
-    from apps.accounts.services_tokens import blacklist_outstanding_tokens
+        meta = {"by_superadmin": is_superadmin}
+        if is_superadmin:
+            audit.record(actor, "user.password_reset", target=target, meta=meta)
+        for space in audit_spaces:
+            audit.record(actor, "user.password_reset", makerspace=space, target=target, meta=meta)
 
+    from apps.accounts.services_tokens import blacklist_outstanding_tokens
     blacklist_outstanding_tokens(target)
-    audit.record(
-        actor,
-        "user.password_reset",
-        target=target,
-        meta={"by_superadmin": is_superadmin},
-    )
     from apps.accounts import security_alerts
     security_alerts.password_changed(target)  # S-B: the person learns their password was set
     return PasswordResetResult(user=target, temporary_password=temporary_password)
@@ -99,15 +101,16 @@ def _target_for_reset(actor, pk, is_superadmin):
     return get_object_or_404(base, pk=pk)
 
 
-def _require_non_superadmin_reset_scope(actor, target, is_superadmin):
+def _reset_audit_spaces(actor, target, is_superadmin):
     if is_superadmin:
-        return
-    memberships = MakerspaceMembership.objects.filter(user=target)
-    if not memberships.exists():
+        ids = MakerspaceMembership.all_tracks.filter(user=target).values("makerspace_id")
+        return list(servable_queryset().filter(pk__in=ids).order_by("pk"))
+    memberships = list(MakerspaceMembership.objects.filter(user=target).select_related("makerspace"))
+    if not memberships:
         raise PermissionDenied(gettext("You can only reset staff in your makerspaces."))
     scope = rbac.makerspaces_for_action(actor, rbac.Action.MANAGE_MAKERSPACE)
     if scope is not rbac.ALL:
-        target_ms = set(memberships.values_list("makerspace_id", flat=True))
+        target_ms = {membership.makerspace_id for membership in memberships}
         if not target_ms.issubset(scope):
             raise PermissionDenied(
                 gettext("This user also belongs to a makerspace outside your authority.")
@@ -117,6 +120,7 @@ def _require_non_superadmin_reset_scope(actor, target, is_superadmin):
             target, rbac.Action.MANAGE_MAKERSPACE, membership.makerspace_id
         ):
             raise PermissionDenied(gettext("Cannot reset another Space Manager's password."))
+    return [membership.makerspace for membership in memberships]
 
 
 def _validated_or_generated_password(password, target):

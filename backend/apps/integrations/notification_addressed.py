@@ -91,6 +91,7 @@ def binding_current(envelope, config, sender):
 
 
 def send_sms(delivery):
+    from django.db import transaction
     from .messaging.projections import PROJECTION_KEYS, render_sms
     from .messaging.segments import prepare_sms
     from .messaging.twilio import send_message
@@ -109,7 +110,11 @@ def send_sms(delivery):
     context = {key: envelope.context[key] for key in allowed if key in envelope.context}
     from .reminder_wording import sms_text
     content = prepare_sms(sms_text(envelope) or render_sms(envelope.feature, envelope.event, audience, context))
-    NotificationDelivery.objects.filter(pk=delivery.pk).update(estimated_segments=content.estimated_segments)
+    from .reminder_routing import lock_delivery_envelopes
+    rows = NotificationDelivery.objects.filter(pk=delivery.pk, makerspace_id=delivery.makerspace_id)
+    with transaction.atomic():
+        lock_delivery_envelopes(rows)
+        rows.update(estimated_segments=content.estimated_segments)
     from .notification_resolution import eligible as source_eligible
     from .messaging.protections import recipient_hash
     if (not source_eligible(envelope) or not eligible(envelope, "sms")
@@ -128,13 +133,23 @@ def send_sms(delivery):
 def prepare_whatsapp(delivery):
     from django.db import transaction
     from django.utils import timezone
-    from .messaging.correlation import claim_canonical_probe
+    from .messaging.correlation import canonical_probe_reservation, claim_canonical_probe
     from .messaging.locks import lock_whatsapp_sender
     from .models_contract import NotificationDelivery
+    from .reminder_routing import lock_delivery_envelopes
     with transaction.atomic():
-        lock_whatsapp_sender(delivery.sender_key)
+        lock_whatsapp_sender(delivery.sender_key, makerspace_ids=(delivery.makerspace_id,))
+        lock_delivery_envelopes(NotificationDelivery.objects.filter(pk=delivery.pk, makerspace_id=delivery.makerspace_id),
+            makerspace_ids=(delivery.makerspace_id,))
         row = NotificationDelivery.objects.select_for_update().get(pk=delivery.pk)
+        if (
+            row.claim_until != delivery.claim_until or row.attempt_count != delivery.attempt_count
+            or row.state != delivery.state or row.state not in {"retrying", "failed"}
+            or (row.state == "failed" and not row.retryable)
+        ):
+            return False
         result = claim_canonical_probe(row)
+        delivery.probe_reservation = canonical_probe_reservation(row) if result == "probe" else None
         if result in {"confirmed", "probe"}:
             return True
         row.state = "retrying" if result == "wait" else "held" if result == "ambiguous" else "skipped"

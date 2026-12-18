@@ -37,7 +37,7 @@ def _makerspace(actor, makerspace_id):
 class RoleListCreateView(RecentReauthenticationMixin, APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin roles"], description="Requires manage_makerspace for all roles, or manage_members for action-less community roles only.", responses={200: RoleSerializer(many=True), **ERRORS})
+    @extend_schema(summary="List makerspace roles", tags=["Admin roles"], description="Requires manage_makerspace for all roles, or manage_members for action-less community roles only.", responses={200: RoleSerializer(many=True), **ERRORS})
     def get(self, request, makerspace_id):
         spaces = servable_queryset()
         visible = rbac.scope_by_visibility_or_action(

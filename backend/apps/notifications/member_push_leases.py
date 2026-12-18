@@ -6,7 +6,7 @@ from uuid import uuid4
 from django.db.models import F, Q
 from django.utils import timezone
 
-MAX_ATTEMPTS = 5
+LEGACY_MEMBER_PUSH_MAX_ATTEMPTS = 5
 
 
 def reclaimable(now):
@@ -15,7 +15,7 @@ def reclaimable(now):
 
 
 def due_deliveries(queryset, now):
-    return queryset.filter(reclaimable(now), attempts__lt=MAX_ATTEMPTS)
+    return queryset.filter(reclaimable(now), attempts__lt=LEGACY_MEMBER_PUSH_MAX_ATTEMPTS)
 
 
 def claim(queryset):
@@ -32,7 +32,7 @@ def complete(queryset, token, *, status, error="", exhausted=False):
     if status == "sent":
         fields["sent_at"] = timezone.now()
     if exhausted:
-        fields["attempts"] = MAX_ATTEMPTS
+        fields["attempts"] = LEGACY_MEMBER_PUSH_MAX_ATTEMPTS
     return queryset.filter(status="sending", lease_token=token).update(**fields)
 
 

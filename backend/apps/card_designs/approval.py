@@ -6,7 +6,10 @@ cannot approve; the event group requires none (#128), unless an event, its
 organisation or the space turns it on. Approval itself always sits with the host
 space's approvers (`APPROVE_CARD_DESIGNS`, held by the Space Manager).
 """
+from django.db import transaction
+
 from apps.accounts import rbac
+from apps.core.lock_order import lock_makerspaces
 
 from .models import CardApprovalSetting, CardDesign
 
@@ -80,9 +83,12 @@ def level_value(makerspace, group, *, organization=None, programme=None, event=N
     ).values_list("required", flat=True).first()
 
 
+@transaction.atomic
 def set_level(actor, makerspace, group, required, *, organization=None, programme=None, event=None):
     """Write one level (#136). `required=None` clears it, so the level inherits again."""
     from apps.audit import services as audit
+
+    lock_makerspaces((makerspace.pk,), role="write")
     level = "event" if event else "programme" if programme else "organisation" if organization else "space"
     scope = {"makerspace": makerspace, "group": group, "organization": organization, "programme": programme,
              "event": event}

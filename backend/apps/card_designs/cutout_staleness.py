@@ -11,5 +11,10 @@ def purge_if_stale(kind, card):
     """After a photo replacement: delete the holder's cut-out when it was made from a different photo."""
     own = owner(kind, card)
     row = row_for(*own) if own else None
-    if row is not None and row.source_key != (getattr(own[1], "photo_object_key", "") or ""):
+    if row is None:
+        return
+    photo_card = own[1]
+    current_key = type(photo_card).objects.filter(pk=photo_card.pk, makerspace_id=photo_card.makerspace_id).values_list(
+        "photo_object_key", flat=True).first()
+    if row.source_key != (current_key or ""):
         purge_row(row)

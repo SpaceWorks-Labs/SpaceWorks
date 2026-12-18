@@ -5,6 +5,7 @@ from rest_framework import generics
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
+from apps.core.lock_order import lock_makerspace
 from apps.accounts import rbac
 from apps.accounts.models import User
 from apps.admin_api.permissions import IsActiveStaff, IsActiveSuperAdmin, gate_local_action
@@ -20,10 +21,10 @@ from apps.admin_api.views_makerspace_images import (
     MakerspaceLogoImageView,
 )
 from apps.audit import services as audit
+from apps.constants import PRIVATE_NO_STORE
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.capability_audit import record_features_changed
 from apps.makerspaces.domain_audit import record_domain_change
-from apps.makerspaces.models import Makerspace
 from apps.makerspaces.origin_scope import origin_scoped_makerspace_id
 from apps.makerspaces.servability import servable_queryset
 from apps.openapi_errors import errors
@@ -36,6 +37,15 @@ _NOT_FOUND = OpenApiResponse(
         "the actor's scope for this method."
     )
 )
+
+
+def _space_payload(serializer, include_settings):
+    data = serializer.data
+    if not include_settings:
+        for field in ("smtp_host", "smtp_username", "domain_verification_token", "public_api_key",
+                      "domain_verification_record"):
+            data.pop(field, None)
+    return data
 
 
 @extend_schema_view(
@@ -81,7 +91,7 @@ class MakerspaceListCreateView(generics.ListCreateAPIView):
             raise PermissionDenied()
         response = super().create(request, *args, **kwargs)
         # First-staff delivery can return a private invitation fallback link.
-        response["Cache-Control"] = "no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
     def get_queryset(self):
@@ -107,16 +117,12 @@ class MakerspaceListCreateView(generics.ListCreateAPIView):
         return queryset.order_by("name")
 
     def list(self, request, *args, **kwargs):
-        # Serialize PER ROW: the full makerspace config (public_api_key, CORS
-        # origins, SMTP host/username, module/theme config) is only for rows the
-        # user can VIEW_INVENTORY. Rows reachable solely via MANAGE_PRINTING (a
-        # print manager populating the switcher) get the slim serializer. A
-        # mixed-role user (VIEW_INVENTORY in A, print-only in B) therefore sees A
-        # in full and B slim — choosing one serializer for the whole list would
-        # leak B's config. Settings writes stay MANAGE_MAKERSPACE-gated elsewhere.
+        # Apply the inventory and settings actions independently in each space.
+        # Staff with no inventory access still need the slim switcher record.
         view_scope = rbac.makerspaces_for_action(
             request.user, rbac.Action.VIEW_INVENTORY
         )
+        settings_scope = rbac.makerspaces_for_action(request.user, rbac.Action.MANAGE_MAKERSPACE)
         context = self.get_serializer_context()
 
         def serialize(makerspace):
@@ -124,7 +130,8 @@ class MakerspaceListCreateView(generics.ListCreateAPIView):
             serializer = (
                 MakerspaceSerializer if can_view else MakerspaceSwitcherSerializer
             )
-            return serializer(makerspace, context=context).data
+            include_settings = settings_scope is rbac.ALL or makerspace.pk in settings_scope
+            return _space_payload(serializer(makerspace, context=context), include_settings)
 
         return Response([serialize(item) for item in self.filter_queryset(self.get_queryset())])
 
@@ -200,12 +207,17 @@ class MakerspaceDetailView(generics.RetrieveUpdateAPIView):
         self._makerspace_object = super().get_object()
         return self._makerspace_object
 
+    def retrieve(self, request, *args, **kwargs):
+        makerspace = self.get_object()
+        include_settings = rbac.can(request.user, rbac.Action.MANAGE_MAKERSPACE, makerspace.pk)
+        return Response(_space_payload(self.get_serializer(makerspace), include_settings))
+
     @transaction.atomic
     def update(self, request, *args, **kwargs):
         # Validate the feature delta against the same row this request will save.
         # Other writers and feature-gated services serialize on this row as well.
         current = self.get_object()
-        locked = Makerspace.objects.select_for_update(no_key=True).get(pk=current.pk)
+        locked = lock_makerspace(current.pk, role="write", no_key=True)
         serializer = self.get_serializer(locked, data=request.data, partial=kwargs.get("partial", False))
         serializer.is_valid(raise_exception=True)
         self.perform_update(serializer)

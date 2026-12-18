@@ -3,7 +3,7 @@
 Routes under /api/v1/admin/. Needs `MANAGE_MEMBER_CARDS` (or `MANAGE_STAFF`) in the space and the switch
 `membership.staff_cards`. Every write is audited by `staff_card_services`.
 """
-from django.db.models import Prefetch, Q
+from django.db.models import Exists, OuterRef, Prefetch, Q
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.pagination import PageNumberPagination
@@ -47,10 +47,13 @@ class StaffCardListView(APIView):
         if query:
             rows = rows.filter(Q(user__display_name__icontains=query) | Q(user__username__icontains=query))
         state = request.query_params.get("card")
-        if state == "none":
-            rows = rows.exclude(staff_cards__revoked_at__isnull=True)
-        elif state == "live":
-            rows = rows.filter(staff_cards__revoked_at__isnull=True)
+        if state in ("live", "none"):
+            live_cards = StaffCard.objects.filter(
+                makerspace=space, membership_id=OuterRef("pk"), revoked_at__isnull=True,
+                membership__user__is_active=True, membership__user__access_status="active",
+            )
+            has_live_card = Exists(live_cards)
+            rows = rows.filter(has_live_card if state == "live" else ~has_live_card)
         paginator = StaffCardPagination()
         page = paginator.paginate_queryset(rows.order_by("user__display_name", "pk").distinct(), request)
         data = []

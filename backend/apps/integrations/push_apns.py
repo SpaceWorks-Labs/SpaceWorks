@@ -1,8 +1,12 @@
+import hashlib
+import json
 import time
+from contextlib import nullcontext
 
 import httpx
 import jwt
 from cryptography.fernet import InvalidToken
+from django.core.cache import cache
 
 from apps.integrations.push_categories import thread_id
 from apps.integrations.push_fcm import PushProviderError
@@ -36,11 +40,33 @@ def apns_authorization(settings_row):
     return authorization
 
 
-def send_apns(settings_row, token, environment, title, body, data):
+def _provider_token(settings_row):
+    # Fingerprint the sealed credential so cache hits do not need to decrypt it,
+    # and changing the key immediately puts subsequent sends in a new cache slot.
+    private_key = getattr(settings_row, "apns_private_key", "")
+    if not private_key or not settings_row.apns_topic:
+        return apns_authorization(settings_row)
+    key_data = (settings_row.apns_team_id, settings_row.apns_key_id, private_key)
+    fingerprint = hashlib.sha256(json.dumps(key_data).encode()).hexdigest()
+    key = f"push:apns:{fingerprint}"
+    cached = cache.get(key)
+    if cached is not None:
+        return cached
     authorization = apns_authorization(settings_row)
+    if cache.add(key, authorization, timeout=40 * 60):
+        return authorization
+    return cache.get(key, authorization)
+
+
+def apns_client():
+    return httpx.Client(http2=True, timeout=10)
+
+
+def send_apns(settings_row, token, environment, title, body, data, *, client=None):
+    authorization = _provider_token(settings_row)
     host = "api.sandbox.push.apple.com" if environment == "development" else "api.push.apple.com"
     try:
-        with httpx.Client(http2=True, timeout=10) as client:
+        with (apns_client() if client is None else nullcontext(client)) as client:
             response = client.post(
                 f"https://{host}/3/device/{token}",
                 headers={

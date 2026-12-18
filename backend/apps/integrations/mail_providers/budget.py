@@ -14,6 +14,8 @@ from django.db.models import Q, Sum
 from django.utils import timezone
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_domain_parent
+from apps.encryption.write_fence import assert_mapped_write_allowed
 
 CHARGED = ("reserved", "accepted", "uncertain")
 
@@ -73,12 +75,12 @@ def reserve(account, *, log, attempt_key, recipients, now=None):
     local = now.astimezone(ZoneInfo(account.reset_timezone))
     Account, Reservation = models()
     with transaction.atomic(), bound_transaction():
-        from apps.encryption.write_fence import assert_mapped_write_allowed
         assert_mapped_write_allowed(log.makerspace_id)
-        row, _ = Account.objects.get_or_create(key=account.key, defaults={
+        # The budget is shared deployment-wide, with tenant admission for this log.
+        accounts = lock_domain_parent((log.makerspace_id,), Account.objects.all(), role="write",
+                                      strength="key_share", tenant_field=None)
+        row, _ = accounts.get_or_create(key=account.key, defaults={
             "provider": account.provider, "reset_timezone": account.reset_timezone})
-        # This is intentionally deployment/account scoped, not a per-tenant allowance.
-        row = Account.objects.select_for_update().get(pk=row.pk)
         if row.provider != account.provider or row.reset_timezone != account.reset_timezone:
             raise BudgetDeferred("email_budget_account_policy_changed")
         # A retry increments EmailLog.attempts. Its new attempt key must never
@@ -128,9 +130,9 @@ def settle(receipt, state, *, log, now=None, provider_message_id=""):
     Account, Reservation = models()
     with transaction.atomic(), bound_transaction(settlement=True):
         # Settlement must preserve an accepted/uncertain result even at deadline.
-        from apps.encryption.write_fence import assert_mapped_write_allowed
         assert_mapped_write_allowed(log.makerspace_id)
-        account = Account.objects.select_for_update().get(pk=receipt.account_id)
+        account = lock_domain_parent((log.makerspace_id,), Account.objects.all(), role="write",
+                                 strength="key_share", tenant_field=None).get(pk=receipt.account_id)
         locked = Reservation.objects.select_for_update().get(pk=receipt.pk)
         if locked.state != "reserved":
             return  # Monotonic: a duplicate result cannot release an accepted send.

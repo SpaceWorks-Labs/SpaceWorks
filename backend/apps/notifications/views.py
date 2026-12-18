@@ -4,17 +4,15 @@ from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import serializers
-from rest_framework.exceptions import PermissionDenied
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.integrations.reminder_routing import lock_notification_makerspaces
 from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.admin_api.permissions import IsActiveStaff
-from apps.machines import role_scope
-from apps.makerspaces.guards import require_module
-from apps.makerspaces.servability import servable_queryset
+from apps.notifications.access import legacy_staff_feed_space
 from apps.notifications.legacy_feed_scope import scope_feed
 from apps.notifications.models import Notification
 from apps.notifications.serializers import NotificationSerializer
@@ -45,35 +43,6 @@ LEGACY_HEADERS = [
     OpenApiParameter("Link", str, OpenApiParameter.HEADER, response=True,
                      description="Links to the personal staff inbox for this makerspace."),
 ]
-
-
-def _makerspace_for_manager(user, makerspace_id):
-    makerspace = get_object_or_404(
-        rbac.scope_by_makerspace(
-            user,
-            servable_queryset(),
-            makerspace_field="id",
-        ),
-        pk=makerspace_id,
-    )
-    require_module(makerspace, "notifications")
-    if _is_guest_only(user, makerspace.id):
-        raise PermissionDenied()
-    # A `Notification` carries no machine provenance, and `read_at` is makerspace-wide, so
-    # one team's acknowledgement would silence the row for every other team. Rather than
-    # give a per-type maintainer a feed they cannot be scoped to, the inbox is withheld
-    # from them entirely -- an accepted cost: they rely on email/chat, where per-event
-    # recipient rules already narrow by machine. Adding provenance and a per-recipient
-    # read state is the alternative, and it is a larger change than this phase.
-    if role_scope.is_machine_only(user, makerspace.id):
-        raise PermissionDenied()
-    if not (
-        rbac.can(user, rbac.Action.VIEW_INVENTORY, makerspace.id)
-        or rbac.can(user, rbac.Action.MANAGE_PRINTING, makerspace.id)
-        or rbac.can(user, rbac.Action.MANAGE_MAKERSPACE, makerspace.id)
-    ):
-        raise PermissionDenied()
-    return makerspace
 
 
 class LegacyStaffFeedView(APIView):
@@ -107,7 +76,7 @@ class NotificationListView(LegacyStaffFeedView):
         responses={200: NotificationSerializer(many=True), **NOTIFICATION_ERROR_RESPONSES},
     )
     def get(self, request, makerspace_id, *args, **kwargs):
-        makerspace = _makerspace_for_manager(request.user, makerspace_id)
+        makerspace = legacy_staff_feed_space(request.user, makerspace_id)
         queryset = scope_feed(request.user, makerspace.id, Notification.objects.filter(makerspace=makerspace)).order_by("-created_at")
         if request.query_params.get("unread") == "true":
             queryset = queryset.filter(read_at__isnull=True)
@@ -130,7 +99,7 @@ class NotificationUnreadCountView(LegacyStaffFeedView):
         },
     )
     def get(self, request, makerspace_id, *args, **kwargs):
-        makerspace = _makerspace_for_manager(request.user, makerspace_id)
+        makerspace = legacy_staff_feed_space(request.user, makerspace_id)
         count = scope_feed(request.user, makerspace.id, Notification.objects.filter(
             makerspace=makerspace,
             read_at__isnull=True,
@@ -149,8 +118,9 @@ class NotificationMarkReadView(LegacyStaffFeedView):
         responses={200: NotificationSerializer, **NOTIFICATION_WRITE_RESPONSES},
     )
     def post(self, request, makerspace_id, pk, *args, **kwargs):
-        makerspace = _makerspace_for_manager(request.user, makerspace_id)
+        makerspace = legacy_staff_feed_space(request.user, makerspace_id)
         with tenant_write(makerspace.pk):
+            lock_notification_makerspaces((makerspace.pk,), role="write")
             rows = scope_feed(request.user, makerspace.pk, Notification.objects.filter(makerspace=makerspace))
             notification = get_object_or_404(rows.select_for_update(), pk=pk)
             if notification.read_at is None:
@@ -174,8 +144,11 @@ class NotificationMarkAllReadView(LegacyStaffFeedView):
         },
     )
     def post(self, request, makerspace_id, *args, **kwargs):
-        makerspace = _makerspace_for_manager(request.user, makerspace_id)
+        from apps.core.lock_order import lock_makerspaces
+
+        makerspace = legacy_staff_feed_space(request.user, makerspace_id)
         with tenant_write(makerspace.pk):
+            lock_makerspaces((makerspace.pk,), role="write")
             unread = Notification.objects.filter(makerspace=makerspace, read_at__isnull=True)
             # Freeze candidates before scope_feed takes its machine-provenance snapshot.
             candidates = list(unread.order_by().values_list("pk", flat=True))
@@ -186,6 +159,3 @@ class NotificationMarkAllReadView(LegacyStaffFeedView):
                 audit.record(request.user, "notification.read_all", makerspace=makerspace, target=makerspace,
                              meta={"updated": updated})
         return Response({"updated": updated})
-
-def _is_guest_only(user, makerspace_id):
-    return rbac.is_handout_only(user, makerspace_id)

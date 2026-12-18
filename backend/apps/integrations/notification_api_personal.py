@@ -1,4 +1,5 @@
 from django.utils.translation import gettext
+from apps.integrations.reminder_routing import lock_notification_makerspaces
 from .notification_cutover import guarded
 from django.db import transaction
 from django.shortcuts import get_object_or_404
@@ -31,7 +32,7 @@ class ProofThrottle(UserRateThrottle):
 class EndpointListView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=["Personal notification contract"], parameters=[OpenApiParameter("page", int),
+    @extend_schema(tags=["Personal notification contract"], summary="List my connected endpoints", parameters=[OpenApiParameter("page", int),
                    OpenApiParameter("oauth_state", str, description="Resolve this account's live signed OAuth return state.")],
                    responses={200: EndpointPageSerializer, **errors(400, 401, 403, 404)})
     def get(self, request, makerspace_id):
@@ -55,7 +56,7 @@ class EndpointStartView(APIView):
     permission_classes = [IsAuthenticated]
     throttle_classes = [ProofThrottle]
 
-    @extend_schema(tags=["Personal notification contract"], request=ChallengeStartSerializer,
+    @extend_schema(tags=["Personal notification contract"], summary="Start connecting an endpoint", request=ChallengeStartSerializer,
                    responses={201: ChallengeSerializer, **errors(400, 401, 403, 404, 429, 423, 503)})
     def post(self, request, makerspace_id):
         space = contract_space(request.user, makerspace_id)
@@ -78,7 +79,7 @@ class EndpointVerifyView(APIView):
     permission_classes = [IsAuthenticated]
     throttle_classes = [ProofThrottle]
 
-    @extend_schema(tags=["Personal notification contract"], request=ProofVerifySerializer,
+    @extend_schema(tags=["Personal notification contract"], summary="Finish connecting an endpoint", request=ProofVerifySerializer,
                    responses={200: EndpointSerializer, **errors(400, 401, 403, 404, 429, 423, 503)},
                    description="OAuth providers require code and state from the frontend redirect, bound to this signed-in account and challenge. OAuth completion is single-use; destination IDs are never accepted.")
     def post(self, request, makerspace_id, challenge_id):
@@ -107,7 +108,7 @@ class EndpointVerifyView(APIView):
 class EndpointRevokeView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=["Personal notification contract"], request=None,
+    @extend_schema(tags=["Personal notification contract"], summary="Disconnect an endpoint", request=None,
                    responses={200: RevokedSerializer, **errors(400, 401, 403, 404, 423, 503)})
     @guarded(mutation=True)
     def delete(self, request, makerspace_id, pk):
@@ -151,11 +152,11 @@ class PersonalSelectionView(APIView):
         from .notification_event_preferences import platform_choices
         return Response({"preferences": preferences, "platform_events": platform_choices(user)})
 
-    @extend_schema(tags=["Personal notification contract"], responses={200: PreferencesSerializer, **errors(400, 401, 403, 404)})
+    @extend_schema(tags=["Personal notification contract"], summary="Read my notification choices", responses={200: PreferencesSerializer, **errors(400, 401, 403, 404)})
     def get(self, request, makerspace_id):
         return self.response(contract_space(request.user, makerspace_id), request.user)
 
-    @extend_schema(tags=["Personal notification contract"], request=PreferencesSerializer,
+    @extend_schema(tags=["Personal notification contract"], summary="Save my notification choices", request=PreferencesSerializer,
                    description="Replace selections for supplied categories only. Optional event_overrides are category-bound booleans; required email cannot be disabled. Omitted overrides remain saved. Versioned support readback declares reviewed media and unavailable-channel reasons, without promising source or endpoint eligibility. platform_preferences changes only optional authority events; security, governance and hosting routes are read-only. Choices never enable a disabled channel or remove consent/suppression checks.",
                    responses={200: PreferencesSerializer, **errors(400, 401, 403, 404, 423, 503)})
     @guarded(mutation=True)
@@ -172,9 +173,10 @@ class PersonalSelectionView(APIView):
             if set(preference["channels"]) - set(available_channels(space, preference["category"])):
                 raise ValidationError({"channels": gettext("Choose channels enabled by this makerspace for the category.")})
         with tenant_write(space.pk), transaction.atomic():
+            lock_notification_makerspaces((space.pk,), role="write")
             # Replace supplied categories only; absence is neither opt-out nor reset.
             from apps.notifications.models_inbox import MemberNotificationPreference
-            for preference in preferences:
+            for preference in sorted(preferences, key=lambda item: item["category"]):
                 # Only this explicit user write may lift a legacy opt-out.
                 # Conversion and ordinary reads continue to intersect both stores.
                 enabled = set(preference["channels"])
@@ -187,9 +189,6 @@ class PersonalSelectionView(APIView):
                 policy_rows(NotificationPreference, space).update_or_create(
                     makerspace=space, user=request.user, category=preference["category"],
                     defaults={key: preference[key] for key in ("channels", "email_fallback", "event_overrides", "quiet_hours") if key in preference})
-                if "quiet_hours" in preference:
-                    from .notification_personal_quiet import release
-                    release(space, user_id=request.user.pk, category=preference["category"])
             if "platform_preferences" in serializer.validated_data:
                 from apps.accounts.models import User
                 locked = User.objects.select_for_update().get(pk=request.user.pk)
@@ -197,6 +196,10 @@ class PersonalSelectionView(APIView):
                     **serializer.validated_data["platform_preferences"]}
                 locked.save(update_fields=["optional_notice_events"])
                 request.user.optional_notice_events = locked.optional_notice_events
+            changed_quiet = [preference["category"] for preference in preferences if "quiet_hours" in preference]
+            if changed_quiet:
+                from .notification_personal_quiet import release
+                release(space, user_id=request.user.pk, categories=changed_quiet)
             audit.record(request.user, "notification.channel_preferences_updated", makerspace=space,
                          target=space, meta={"categories": [p["category"] for p in preferences],
                              "platform_events": sorted(serializer.validated_data.get("platform_preferences", {}))})

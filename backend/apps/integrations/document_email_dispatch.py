@@ -1,5 +1,7 @@
 """Bind all document EmailLog representations to the persisted intent decision."""
 from django.db import transaction
+
+from apps.core.lock_order import enter_pii_fence, lock_makerspaces
 from .document_email_history import scoped
 from .document_email_state import decide, envelope_identity, live_reason
 
@@ -62,6 +64,9 @@ def reserve_document_log(values, *, reason):
         identity = dict(makerspace_id=space.pk, document_id=values["source_id"],
                         recipient_id=user_id, intent_key=metadata.get("p2_direct", ""))
 
+    enter_pii_fence((space.pk,))
+    lock_makerspaces((space.pk,), role="lock_only", serialize=True, for_pii=True)
+
     def insert():
         return (_create_email_log(**values, status="skipped", error=reason) if reason else _reserve_email(values))
 
@@ -70,6 +75,7 @@ def reserve_document_log(values, *, reason):
         result = decide(**identity, event="attempt", owner_kind="envelope",
                         owner_id=metadata.get("delivery_id"), perform=insert)
         return True, result.value
+    # The approval and subsequent quota reservation share this transaction.
     from apps.accounts.models import User
     user = User.objects.get(pk=user_id)
     generation = metadata.get("document_generation")

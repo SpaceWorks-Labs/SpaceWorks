@@ -1,6 +1,7 @@
 """Staff routes for programme cards: list (chips, search), add, edit, delete, bulk
 decisions, import, single download/email, photo request and bulk jobs."""
 from django.utils.translation import gettext
+from django.db import transaction
 from django.db.models import Q
 from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
@@ -14,7 +15,8 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.admin_api.import_sources import SHEET_ERRORS, source_of
-from apps.accounts.pii_presentation import require_pii_access
+from apps.accounts import rbac
+from apps.accounts.pii_presentation import pii_visible, require_pii_access
 from apps.admin_api.request_parsing import require_object
 from apps.openapi_errors import errors
 from apps.card_designs.serializers import CardJobCreateSerializer, CardJobSerializer
@@ -26,6 +28,7 @@ from . import cards, imports
 from .access import MANAGE, card_for, programme_for
 from .serializers import (DecisionSerializer, IdProgrammeCardCreateSerializer, IdProgrammeCardEditSerializer,
                           IdProgrammeCardSerializer, ImportCommitSerializer, ImportPreviewSerializer)
+from apps.constants import PRIVATE_NO_STORE
 
 TAGS = ["ID programmes"]
 
@@ -49,16 +52,22 @@ class ProgrammeCardListView(APIView):
         search = (request.query_params.get("search") or "").strip()
         if search:
             # Names and emails are encrypted: search matches the ID number and an exact email.
-            rows = rows.filter(Q(id_number__icontains=search) | Q(email_digest=cards.email_digest(search)))
+            matches = Q(id_number__icontains=search)
+            if rbac.can(request.user, MANAGE, programme.makerspace_id) and pii_visible(request.user, programme.makerspace_id):
+                matches |= Q(email_digest=cards.email_digest(search))
+            rows = rows.filter(matches)
         page = _Page()
-        items = page.paginate_queryset(rows.order_by("-created_at"), request, view=self)
-        return page.get_paginated_response(IdProgrammeCardSerializer(items, many=True,
+        items = page.paginate_queryset(rows.order_by("-created_at", "-pk"), request, view=self)
+        response = page.get_paginated_response(IdProgrammeCardSerializer(items, many=True,
                                                                      context={"request": request}).data)
+        response["Cache-Control"] = PRIVATE_NO_STORE
+        return response
 
     @extend_schema(tags=TAGS, summary="Add a person and queue an invitation",
                    description="The programme daily cap applies. The card links to an account only on verified acceptance.",
                    request=IdProgrammeCardCreateSerializer,
                    responses={201: IdProgrammeCardSerializer, **errors(400, 401, 403, 404)})
+    @transaction.atomic
     def post(self, request, pk):
         from .invites import queue_invites
         programme = programme_for(request.user, pk, MANAGE)
@@ -76,7 +85,9 @@ class ProgrammeCardDetailView(APIView):
     @extend_schema(tags=TAGS, summary="Read a programme card", request=None,
                    responses={200: IdProgrammeCardSerializer, **errors(401, 403, 404)})
     def get(self, request, pk):
-        return Response(IdProgrammeCardSerializer(card_for(request.user, pk), context={"request": request}).data)
+        response = Response(IdProgrammeCardSerializer(card_for(request.user, pk), context={"request": request}).data)
+        response["Cache-Control"] = PRIVATE_NO_STORE
+        return response
 
     @extend_schema(tags=TAGS, summary="Change a holder's name or answers", request=IdProgrammeCardEditSerializer,
                    responses={200: IdProgrammeCardSerializer, **errors(400, 401, 403, 404)})
@@ -126,7 +137,9 @@ class ProgrammeImportPreviewView(APIView):
         data = ImportPreviewSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         raw, sheet = imports.read(programme, data.validated_data)
-        return Response({**imports.preview(programme, raw), **(sheet.response_fields() if sheet else {})})
+        response = Response({**imports.preview(programme, raw), **(sheet.response_fields() if sheet else {})})
+        response["Cache-Control"] = PRIVATE_NO_STORE
+        return response
 
 
 class ProgrammeImportView(APIView):
@@ -168,7 +181,7 @@ class ProgrammeCardDownloadView(APIView):
         record_download(request.user, "programme_card", card, fmt, side)
         response = HttpResponse(data, content_type=content_type)
         response["Content-Disposition"] = f'attachment; filename="{filename}"'
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
 
@@ -209,18 +222,19 @@ class ProgrammeCardJobView(APIView):
     @extend_schema(tags=TAGS, summary="Queue a bulk job for approved cards (sheets, per-person PDF, ZIP, email)",
                    request=CardJobCreateSerializer, responses={201: CardJobSerializer, 200: CardJobSerializer, **errors(400, 401, 403, 404)})
     def post(self, request, pk):
-        from apps.card_designs.jobs import enqueue
-        from apps.card_designs.serializers import CardJobCreateSerializer, CardJobSerializer
+        from apps.card_designs.jobs import enqueue, select_targets
         from apps.card_designs.views_jobs import job_params
         programme = programme_for(request.user, pk, MANAGE)
         data = CardJobCreateSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         values = data.validated_data
         rows = programme.cards.filter(status="approved")
-        if values.get("card_ids"):
+        if "card_ids" in values:
             rows = rows.filter(pk__in=values["card_ids"])
+        ids = rows.order_by("pk").values_list("pk", flat=True)
+        targets = select_targets(request.user, programme.makerspace, values["kind"], ids)
         params = {"explicit": False} if values["kind"] == "email" else job_params(values)
         job, created = enqueue(request.user, programme.makerspace, values["kind"], scope="id_programme",
-                               scope_id=programme.pk, targets=list(rows.values_list("pk", flat=True)), params=params,
+                               scope_id=programme.pk, targets=targets, params=params,
                                revision=programme.card_designs.values_list("published_revision", flat=True).first())
         return Response(CardJobSerializer(job).data, status=201 if created else 200)

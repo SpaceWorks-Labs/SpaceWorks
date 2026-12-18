@@ -69,7 +69,9 @@ def _validate(values, *, now, current=None):
     ends = values.get("ends_at", current.ends_at if current else None)
     if ends is not None and ends <= starts:
         raise ValidationError({"ends_at": gettext("The notice must end after it starts.")})
-    if values.get("link_label") and not values.get("link_url", current.link_url if current else ""):
+    label = values.get("link_label", current.link_label if current else "")
+    url = values.get("link_url", current.link_url if current else "")
+    if label and not url:
         raise ValidationError({"link_label": gettext("Add a link before giving it a label.")})
 
 
@@ -149,7 +151,7 @@ def dismiss(user, space, notice_id):
     with tenant_write(space.pk), transaction.atomic():
         space = require_module_locked(space.pk, "notifications")
         require_board(space)
-        notice = member_notices(space, user).filter(pk=notice_id).first()
+        notice = readable_live(space).filter(pk=notice_id).first()
         if notice is None:
             raise Http404
         row, created = SpaceNoticeDismissal.objects.get_or_create(
@@ -166,27 +168,33 @@ def _announce_if_due(actor, space, notice, now):
     broadcast envelope, so it respects the `membership.broadcasts` switch, each member's channel preferences and
     quiet hours; with that switch off the notice still shows on the board and nothing is sent.
     """
-    if not notice.pinned or notice.announced_at is not None or notice.starts_at > now:
+    if (not notice.pinned or notice.announced_at is not None or notice.starts_at > now
+            or notice.removed_at is not None or (notice.ends_at is not None and notice.ends_at <= now)):
         return
     if not (module_enabled(space, "membership") and feature_enabled(space, "membership.broadcasts")):
+        return
+    if actor is None or not rbac.can(actor, rbac.Action.MANAGE_MEMBERS, space.pk):
         return
     try:
         with transaction.atomic():
             from apps.makerspaces.notifications_p2_broadcasts import notify_broadcast
             from apps.notifications.broadcasts import segment_members
             from apps.notifications.models_broadcasts import MemberBroadcast
-            ids = list(segment_members(space, {}).values_list("user_id", flat=True)[:2000])
+            ids = segment_members(space, {}, actor=actor).order_by("user_id").values_list("user_id", flat=True)
             broadcast = MemberBroadcast.objects.create(
                 makerspace=space, created_by=actor, title=notice.title,
                 body=notice.body or gettext("A new notice was pinned on the space board."))
-            for user_id in ids:
+            recipient_count = 0
+            for user_id in ids.iterator(chunk_size=500):
                 notify_broadcast(broadcast, user_id=user_id, segment={})
+                recipient_count += 1
             notice.announced_at = now
             notice.save(update_fields=["announced_at"])
             audit.record(actor, "notice.announced", makerspace=space, target=notice,
-                         meta={"notice_id": notice.pk, "recipient_count": len(ids)})
+                         meta={"notice_id": notice.pk, "recipient_count": recipient_count})
     except Exception:  # noqa: BLE001 - a notification failure must not undo the post
-        logger.warning("space_notice_announce_failed", extra={"notice_id": notice.pk})
+        notice.announced_at = None
+        logger.warning("space_notice_announce_failed", extra={"notice_id": notice.pk}, exc_info=True)
 
 
 def readable_live(space, now=None):

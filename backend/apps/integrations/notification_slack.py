@@ -15,16 +15,17 @@ from .notification_slack_oauth import read_state, redirect_uri, state_for, pkce,
 
 
 def slack_api(method, *, token="", data=None):
-    value = api("POST", f"https://slack.com/api/{method}", token=token, data=data)
+    publishes = method in {"files.completeUploadExternal", "chat.postMessage"}
+    value = api("POST", f"https://slack.com/api/{method}", token=token, data=data, publishes=publishes)
     if value.get("ok") is not True:
-        if method in {"files.completeUploadExternal", "chat.postMessage"} and value.get("ok") is not False:
+        if publishes and value.get("ok") is not False:
             raise ProviderFailure("timeout", retryable=True, ambiguous=True)
         error = value.get("error")
         if error in {"ratelimited", "rate_limited"}:
             raise ProviderFailure("rate_limited", retryable=True, retry_after=60)
         if error in {"internal_error", "fatal_error", "service_unavailable", "request_timeout"}:
             raise ProviderFailure("unavailable", retryable=True,
-                                  ambiguous=method in {"files.completeUploadExternal", "chat.postMessage"})
+                                  ambiguous=publishes)
         if error in {"user_not_found", "user_not_visible", "account_inactive", "channel_not_found",
                      "cannot_dm_bot", "users_not_found", "invalid_auth", "token_revoked", "not_authed"}:
             raise ProviderFailure("invalid_endpoint")
@@ -91,7 +92,7 @@ class SlackProvider:
         try:
             if (request.method == "POST"
                     and getattr(getattr(request, "user", None), "is_authenticated", False)):
-                data = request.query_params if request.method == "GET" else request.data
+                data = request.data
                 if data.get("state"):
                     return self.oauth_proof(data, getattr(getattr(request, "user", None), "pk", None))
             if signed_request(request, credentials_for(self.config).get("signing_secret", "")):

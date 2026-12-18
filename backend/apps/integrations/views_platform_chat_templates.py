@@ -8,6 +8,7 @@ the built-in text. Every change is audited.
 
 from django.utils.translation import gettext
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
@@ -18,6 +19,7 @@ from rest_framework.views import APIView
 from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
 from apps.admin_api.permissions import IsActiveSuperAdmin
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.integrations.chat_templates import validate_chat_template_string
 from apps.integrations.models_chat_templates import ChatTemplate
 from apps.makerspaces.models import Makerspace
@@ -66,8 +68,10 @@ class ChatTemplateListBase(GenericAPIView):
 
     @extend_schema(tags=TAGS, summary="Add a chat message template for one event",
                    request=ChatTemplateSerializer, responses={201: ChatTemplateSerializer, **errors(400, 401, 403, 404)})
+    @transaction.atomic
     def post(self, request, makerspace_id):
         space = self._space(request, makerspace_id)
+        lock_makerspaces((space.pk,), role="write", serialize=True)
         body = ChatTemplateSerializer(data=request.data, context={"makerspace": space})
         body.is_valid(raise_exception=True)
         row = body.save(makerspace=space, updated_by=request.user)
@@ -84,15 +88,14 @@ class ChatTemplateDetailBase(APIView):
     def _space(self, request, makerspace_id):
         return get_object_or_404(Makerspace, pk=makerspace_id)
 
-    def _row(self, makerspace_id, pk):
-        space = self._space(self.request, makerspace_id)
-        return get_object_or_404(ChatTemplate.objects.select_related("makerspace"), pk=pk, makerspace=space)
-
     @extend_schema(tags=TAGS, summary="Change a chat message template", request=ChatTemplateSerializer,
                    responses={200: ChatTemplateSerializer, **errors(400, 401, 403, 404)})
+    @transaction.atomic
     def patch(self, request, makerspace_id, pk):
-        row = self._row(makerspace_id, pk)
-        body = ChatTemplateSerializer(row, data=request.data, partial=True, context={"makerspace": row.makerspace})
+        space = self._space(request, makerspace_id)
+        lock_makerspaces((space.pk,), role="write", serialize=True)
+        row = get_object_or_404(ChatTemplate.objects.select_related("makerspace"), pk=pk, makerspace=space)
+        body = ChatTemplateSerializer(row, data=request.data, partial=True, context={"makerspace": space})
         body.is_valid(raise_exception=True)
         row = body.save(updated_by=request.user)
         audit.record(request.user, "chat_template.saved", makerspace=row.makerspace, target=row,
@@ -101,8 +104,11 @@ class ChatTemplateDetailBase(APIView):
 
     @extend_schema(request=None, tags=TAGS, summary="Remove a chat template (the event goes back to the built-in text)",
                    responses={204: None, **errors(401, 403, 404)})
+    @transaction.atomic
     def delete(self, request, makerspace_id, pk):
-        row = self._row(makerspace_id, pk)
+        space = self._space(request, makerspace_id)
+        lock_makerspaces((space.pk,), role="write", serialize=True)
+        row = get_object_or_404(ChatTemplate.objects.select_related("makerspace"), pk=pk, makerspace=space)
         audit.record(request.user, "chat_template.deleted", makerspace=row.makerspace, target=row,
                      meta={"via": "console", "feature": row.feature, "event": row.event})
         row.delete()

@@ -88,7 +88,7 @@ def meta_payloads(document, phone_number_id, business_account_id=None):
                 message_id, status = item.get("id"), item.get("status")
                 if not isinstance(message_id, str) or not message_id or len(message_id) > 255:
                     continue
-                if status not in {"accepted", "sent", "delivered", "read", "failed"}:
+                if not isinstance(status, str) or status not in {"accepted", "sent", "delivered", "read", "failed"}:
                     continue
                 errors = item.get("errors") or [{}]
                 if not isinstance(errors, list):
@@ -134,7 +134,7 @@ def meta_payloads(document, phone_number_id, business_account_id=None):
                     "destination": (str(phone) if str(phone).startswith("+") else "+" + str(phone)) if phone_hash(phone) else ""}
             preferences = value.get("user_preferences") or []
             for item in preferences if isinstance(preferences, list) else []:
-                if not isinstance(item, dict) or item.get("value") not in {"stop", "start"}:
+                if not isinstance(item, dict) or item.get("value") not in ("stop", "start"):
                     continue
                 phone, alias = item.get("wa_id"), item.get("user_id")
                 moment = timestamp(item.get("timestamp"))

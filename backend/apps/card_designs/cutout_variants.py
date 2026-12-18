@@ -1,4 +1,17 @@
-"""Read a current private photo variant for rendering."""
+"""Read a current private photo variant and identify its image format."""
+from io import BytesIO
+
+from .image_adapter.contract import INPUT_TYPES
+
+
+def input_mime(data):
+    from PIL import Image
+    try:
+        with Image.open(BytesIO(data)) as image:
+            mime = Image.MIME.get(image.format, "")
+    except Exception:
+        return ""
+    return mime if mime in INPUT_TYPES else ""
 
 
 def photo_variant_bytes(kind, card, variant="auto"):

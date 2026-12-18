@@ -1,12 +1,11 @@
 """Is a member's record complete against the CURRENT form? (decision 10)
 
 One member: `member_status`. Many members (the staff filter, the smart-group condition, the reminder sweep):
-`incomplete_ids`, which only decrypts an answer for a member whose plain question keys do not already cover the
-required ones, so a space where everyone is complete costs one query per plan and no decryption.
+`incomplete_ids`, which loads the current forms and answer values in batches.
 
 Inert while `membership.member_answers` is off: nobody is incomplete, nothing is asked.
 """
-from collections import defaultdict
+from itertools import islice
 
 from apps.member_answers import requirements, store
 
@@ -21,19 +20,15 @@ def _plans_by_membership(space, membership_ids):
     from apps.makerspaces.models_membership_terms import MembershipTerm
     plans = {}
     terms = (MembershipTerm.objects.filter(membership_id__in=membership_ids).exclude(status="cancelled")
-             .select_related("plan").order_by("membership_id", "-ends_at", "-pk"))
+             .select_related("plan").order_by("membership_id", "-ends_at", "-pk").distinct("membership_id"))
     for term in terms:
         plans.setdefault(term.membership_id, term.plan)
     return plans
 
 
-def _conditional(schema):
-    return any(q.get("show_if") for q in requirements.questions_of(schema))
-
-
-def _required_ids(schema):
-    return {q["id"] for q in requirements.questions_of(schema)
-            if q.get("required") and q.get("type") not in requirements.NOT_MEMBER_TYPED}
+def _has_required_questions(schema):
+    return any(q.get("required") and q.get("type") not in requirements.NOT_MEMBER_TYPED
+               for q in requirements.questions_of(schema))
 
 
 def member_status(membership):
@@ -58,26 +53,28 @@ def incomplete_ids(space, memberships):
     """The ids (among `memberships`, an iterable of `MakerspaceMembership`) whose details are incomplete."""
     if not store.feature_on(space):
         return set()
-    rows = list(memberships)
+    rows = list(islice(memberships, MAX_CANDIDATES + 1))
     if len(rows) > MAX_CANDIDATES:
         raise TooManyMembers()
+    rows = [row for row in rows if row.makerspace_id == space.pk]
+    if not rows:
+        return set()
     plans = _plans_by_membership(space, [m.pk for m in rows])
-    forms, have = {}, defaultdict(set)
-    for membership_id, key in store.MemberAnswer.objects.filter(
-            membership_id__in=[m.pk for m in rows]).values_list("membership_id", "question_key"):
-        have[membership_id].add(key)
-    out = set()
+    forms, candidates, question_keys = {}, {}, {}
     for membership in rows:
         plan = plans.get(membership.pk)
         pid = plan.pk if plan is not None else None
         if pid not in forms:
             schema = requirements.form_for(space, plan)
-            forms[pid] = (schema, _required_ids(schema), _conditional(schema))
-        schema, required, conditional = forms[pid]
-        if not required:
-            continue
-        if not conditional and required <= have[membership.pk]:
-            continue
-        if requirements.missing_questions(schema, store.stored_answers(membership)):
-            out.add(membership.pk)
-    return out
+            keys = {q["id"] for q in requirements.questions_of(schema)
+                    if q.get("type") not in requirements.NOT_MEMBER_TYPED}
+            forms[pid] = (schema, keys) if _has_required_questions(schema) else (None, set())
+        schema, keys = forms[pid]
+        if schema is not None:
+            candidates[membership.pk] = schema
+            question_keys[membership] = keys
+    if not candidates:
+        return set()
+    answers = store.batch_stored_answers(space, question_keys)
+    return {pk for pk, schema in candidates.items()
+            if requirements.missing_questions(schema, answers[pk])}

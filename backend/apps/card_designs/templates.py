@@ -12,6 +12,7 @@ from django.utils.translation import gettext
 from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 
 from . import designs
 from .contrast import background_at, luminance, rgb
@@ -121,10 +122,13 @@ def create_from_document(actor, space, document, name, description=""):
     return _save(actor, space, name, description, clean, "", None, "card_template.created")
 
 
+@transaction.atomic
 def _save(actor, space, name, description, document, domain_hint, source_design_id, action):
     name = (name or "").strip()
     if not name or len(name) > 80:
         raise ValidationError({"name": gettext("Name the template (up to 80 characters).")})
+    lock_makerspaces((space.pk,), role="write", serialize=True)
+    designs.asset_colours(space.pk, document)
     if CardTemplate.objects.filter(makerspace=space, name__iexact=name).exists():
         raise ValidationError({"name": gettext("This space already has a template with that name.")})
     try:
@@ -145,7 +149,8 @@ def _save(actor, space, name, description, document, domain_hint, source_design_
 
 @transaction.atomic
 def update(actor, space, row, *, name=None, description=None, document=None):
-    row = CardTemplate.objects.select_for_update().get(pk=row.pk)
+    lock_makerspaces((space.pk,), role="write", serialize=True)
+    row = CardTemplate.objects.select_for_update().get(pk=row.pk, makerspace=space)
     changed = []
     if name is not None and name.strip() != row.name:
         if CardTemplate.objects.filter(makerspace=space, name__iexact=name.strip()).exclude(pk=row.pk).exists():

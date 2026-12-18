@@ -10,10 +10,10 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import Throttled, ValidationError
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit.services import record
 from config.redis_cache import SharedCacheUnavailable, claim_once
 from apps.integrations.push_firebase_browser import send_challenge
-from apps.makerspaces.models import Makerspace
 from apps.tenant_migration.gate_runtime import tenant_write
 from .models_browser_firebase import BrowserFirebaseInstallation, BrowserFirebaseRegistration
 from django.utils.translation import gettext
@@ -43,7 +43,7 @@ def begin(*, actor, space, project, fid, challenge, push_settings):
     try:
         send_challenge(push_settings, project, fid, challenge, nonce)
     except Exception:
-        cache.delete(key)
+        cache.delete_many([key, dedupe])
         raise
     return {"challenge": challenge}
 
@@ -61,15 +61,15 @@ def confirm(*, actor, space, project, fid, challenge, nonce):
     expected = _mac("proof", challenge, nonce, actor.pk, space.pk, project, fid)
     if not hmac.compare_digest(supplied, expected):
         raise ValidationError(gettext("Challenge is invalid or expired."))
-    try:  # single-use even while Redis is down: never claimed in one worker only (decision 339)
-        fresh = claim_once(_key("used", supplied), TTL, value="1")
-    except SharedCacheUnavailable:
-        raise Throttled(wait=5, detail=gettext("Confirmation is briefly unavailable. Retry shortly.")) from None
-    if not fresh:
-        raise ValidationError(gettext("Challenge was already used."))
     identity = _mac("fid", project, fid)
     with tenant_write(space.pk), transaction.atomic():
-        Makerspace.objects.select_for_update().get(pk=space.pk)
+        lock_makerspace(space.pk, role="write")
+        try:  # Single-use across workers (decision 339).
+            fresh = claim_once(_key("used", supplied), TTL, value="1")
+        except SharedCacheUnavailable:
+            raise Throttled(wait=5, detail=gettext("Confirmation is briefly unavailable. Retry shortly.")) from None
+        if not fresh:
+            raise ValidationError(gettext("Challenge was already used."))
         owner, _ = BrowserFirebaseInstallation.objects.get_or_create(fid_hmac=identity, defaults={"user": actor})
         owner = BrowserFirebaseInstallation.objects.select_for_update().get(pk=owner.pk)
         if owner.user_id != actor.pk:

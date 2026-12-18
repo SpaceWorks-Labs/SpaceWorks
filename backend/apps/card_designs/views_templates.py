@@ -6,6 +6,7 @@ from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.constants import PRIVATE_NO_STORE
 from apps.openapi_errors import errors
 from apps.tenant_migration.gate_runtime import assert_write_allowed
 
@@ -92,7 +93,9 @@ class CardTemplateDetailView(APIView):
                    responses={200: TemplateDetailSerializer, **errors(401, 403, 404)})
     def get(self, request, pk):
         _space, row = row_for(request.user, pk)
-        return Response(templates.row_dict(row, document=True))
+        response = Response(templates.row_dict(row, document=True))
+        response["Cache-Control"] = PRIVATE_NO_STORE
+        return response
 
     @extend_schema(tags=TAGS, summary="Rename a saved template or replace its document",
                    request=TemplateUpdateSerializer, responses={200: TemplateDetailSerializer, **errors(400, 401, 403, 404)})
@@ -132,6 +135,7 @@ class CardTemplateExportView(APIView):
     def get(self, request, pk):
         space, row = row_for(request.user, pk)
         response = Response(templates_files.export_file(space, row))
+        response["Cache-Control"] = PRIVATE_NO_STORE
         response["Content-Disposition"] = f'attachment; filename="template-{row.pk}.json"'
         return response
 

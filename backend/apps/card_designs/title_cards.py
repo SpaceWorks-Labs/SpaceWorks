@@ -29,6 +29,7 @@ def title_rows(makerspace):
         makerspace=makerspace, title__isnull=False)}
     counts = dict(MembershipTitle.objects.filter(makerspace=makerspace).annotate(
         live=Count("assignments", filter=Q(assignments__is_primary=True,
+                                           assignments__membership__member_cards__isnull=False,
                                            assignments__membership__member_cards__revoked_at__isnull=True,
                                            assignments__membership__status="active"), distinct=True)
     ).values_list("pk", "live"))

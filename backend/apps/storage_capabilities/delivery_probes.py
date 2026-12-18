@@ -5,6 +5,7 @@ This supplements, and never replaces, the deployed frontend's browser test.
 The caller records the sanitized result in its audited setup/readiness run.
 """
 
+import logging
 import struct
 import uuid
 from http.client import HTTPException
@@ -21,6 +22,8 @@ from .contracts import CapabilityError, normalize_endpoint
 from .cors import cors_rules
 from .deletion import delete_exact_key
 from .runtime import client_identity
+
+logger = logging.getLogger(__name__)
 
 
 def _png_chunk(kind, data):
@@ -49,6 +52,7 @@ def probe_delivery(*, private_client, public_client, signing_client,
     payload = PROBE_IMAGE
     private_bucket = private_contract.identity.bucket
     public_bucket = public_contract.identity.bucket
+    primary_error_code = None
     try:
         checkpoint()
         private_client.put_object(Bucket=private_bucket, Key=staged, Body=payload, ContentType="image/png")
@@ -96,10 +100,12 @@ def probe_delivery(*, private_client, public_client, signing_client,
                 allowed = {item.strip().lower() for item in headers.get("Access-Control-Allow-Headers", "").split(",")}
                 if free_put and "*" not in allowed and not {"content-type", "if-none-match"} <= allowed:
                     raise CapabilityError("storage_conditional_upload_cors_unproven")
-    except CapabilityError:
+    except CapabilityError as exc:
+        primary_error_code = exc.code
         raise
     except (BotoCoreError, ClientError, OSError, KeyError, ResponseParserError):
-        raise CapabilityError("storage_delivery_probe_unknown") from None
+        primary_error_code = "storage_delivery_probe_unknown"
+        raise CapabilityError(primary_error_code) from None
     finally:
         failed = False
         for client, contract, key in ((private_client, private_contract, staged),
@@ -110,6 +116,7 @@ def probe_delivery(*, private_client, public_client, signing_client,
             except (BotoCoreError, ClientError, ResponseParserError):
                 failed = True
         if failed:
+            logger.warning("storage_probe_cleanup_failed", extra={"primary_error_code": primary_error_code})
             raise CapabilityError("storage_probe_cleanup_failed") from None
     return {"private_staging": "denied", "signed_download": "verified",
             "public_delivery": "verified", "cors_origins_verified": sorted(set(frontend_origins))}

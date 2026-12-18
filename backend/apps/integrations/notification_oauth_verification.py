@@ -3,6 +3,9 @@ from django.utils.translation import gettext
 from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
+from apps.accounts.models import User
+from apps.core.lock_order import enter_pii_fence, lock_domain_parent
+from apps.integrations.reminder_routing import lock_notification_makerspaces
 from apps.tenant_migration.gate_runtime import tenant_write
 from .models_endpoints import ChannelConfiguration, NotificationEndpointChallenge
 from .notification_proofs import verified_callback
@@ -37,7 +40,11 @@ def verify_oauth(challenge, request):
     failure = None
     endpoint = None
     with tenant_write(challenge.makerspace_id), transaction.atomic():
-        config = ChannelConfiguration.objects.select_for_update().get(pk=challenge.configuration_id)
+        enter_pii_fence((challenge.makerspace_id,))
+        lock_notification_makerspaces((challenge.makerspace_id,), role="write", for_pii=True)
+        config = lock_domain_parent((challenge.makerspace_id,), ChannelConfiguration.objects.all(), role="write",
+                                    strength="key_share").get(pk=challenge.configuration_id)
+        User.objects.select_for_update().get(pk=request.user.pk)
         locked = NotificationEndpointChallenge.objects.select_for_update().get(
             pk=challenge.pk, user=request.user, configuration=config,
         )

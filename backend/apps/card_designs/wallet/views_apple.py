@@ -20,6 +20,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.constants import PRIVATE_NO_STORE
 from apps.openapi_errors import errors
 
 from ..models import WalletPass
@@ -87,10 +88,14 @@ class ApplePassSerialsView(_Base):
             except (ValueError, OverflowError, OSError):
                 raise ValidationError({"detail": gettext("Send a valid pass update tag.")}) from None
             rows = rows.filter(last_updated_at__gt=after)
+        # Use a timestamp captured before the query so an update during the read can be seen on the next poll.
+        watermark = str(int(timezone.now().timestamp()))
         serials = list(rows.values_list("serial", flat=True))
         if not serials:
             return Response(status=204)
-        return Response({"serialNumbers": serials, "lastUpdated": str(int(timezone.now().timestamp()))})
+        response = Response({"serialNumbers": serials, "lastUpdated": watermark})
+        response["Cache-Control"] = PRIVATE_NO_STORE
+        return response
 
 
 class ApplePassLatestView(_Base):
@@ -120,6 +125,7 @@ class ApplePassLatestView(_Base):
                             status=503)
         response = HttpResponse(data, content_type="application/vnd.apple.pkpass")
         response["Last-Modified"] = http_date(row.last_updated_at.timestamp())
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
 

@@ -5,10 +5,13 @@ from datetime import timedelta
 from django.db import transaction
 from django.http import Http404
 from django.utils import timezone
+from rest_framework.exceptions import NotFound
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_audited_rows
 from apps.hosting_requests import notifications, tokens
 from apps.hosting_requests.models import HostingRequest
+from apps.tenant_migration.gate_errors import SourceMigrationGateClosed, SourceMigrationGateUnavailable
 
 VERIFICATION_TTL = timedelta(hours=48)
 RECOVERY_WINDOW = timedelta(days=7)
@@ -26,10 +29,15 @@ def resend_expired_confirmation(raw_token):
         digest = tokens.digest(raw_token)
     except Http404:
         return
-    row = HostingRequest.objects.select_for_update().filter(
+    rows = HostingRequest.objects.filter(
         access_token_digest=digest, status=HostingRequest.Status.PENDING_VERIFICATION,
         redacted_at__isnull=True, verification_expires_at__isnull=False,
-    ).first()
+    )
+    try:
+        row = lock_audited_rows(rows, role="write", tenant_field="inviter_makerspace_id").first()
+    except (NotFound, SourceMigrationGateClosed, SourceMigrationGateUnavailable):
+        # A refused tenant write gets the same public acknowledgement as an unknown token.
+        return
     if row is None or not row.applicant_email:
         return
     now = timezone.now()

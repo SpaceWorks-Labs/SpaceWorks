@@ -16,6 +16,7 @@ from . import asset_library, brand_kit, csv_merge
 from .authority import design_for, require_edit
 from .serializers_library import (CardBarcodeRequestSerializer, CardBarcodeSerializer, CardBrandKitSerializer,
                                   CardCsvMergeReportSerializer, CardCsvMergeSerializer, CardLibraryAssetSerializer)
+from apps.constants import PRIVATE_NO_STORE
 
 TAGS = ["Card designs"]
 KINDS = ("background", "watermark", "image")
@@ -86,7 +87,7 @@ class CardCsvMergeView(APIView):
                                crop_marks=values["crop_marks"])
         response = HttpResponse(pdf, content_type="application/pdf")
         response["Content-Disposition"] = f'attachment; filename="card-design-{design.pk}-csv.pdf"'
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
 

@@ -14,6 +14,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.lock_order import lock_makerspace
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.views_member_memberships import _makerspace
@@ -21,7 +22,6 @@ from apps.admin_api.views_roles import ERRORS
 from apps.audit import services as audit
 from apps.makerspaces.financial_year import SETTING_KEY, SETTING_MODULE, fy_bounds, fy_label, fy_presets
 from apps.makerspaces.local_time import local_now
-from apps.makerspaces.models import Makerspace
 from apps.makerspaces.settings_authority import assert_setting_write, record_change
 
 READERS = (rbac.Action.MANAGE_MAKERSPACE, rbac.Action.MANAGE_MEMBERS, rbac.Action.VIEW_FINANCE)
@@ -82,7 +82,7 @@ class FinancialYearView(APIView):
         with transaction.atomic():
             from apps.tenant_migration.gate_runtime import assert_write_allowed
             assert_write_allowed(space.pk)
-            space = Makerspace.objects.select_for_update().get(pk=space.pk)
+            space = lock_makerspace(space.pk, role="write")
             previous = space.financial_year_start_month
             if previous != month:
                 space.financial_year_start_month = month

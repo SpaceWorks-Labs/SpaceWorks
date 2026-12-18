@@ -8,7 +8,9 @@ from django.db import transaction
 from django.utils.crypto import salted_hmac
 from rest_framework.exceptions import ValidationError
 
+from apps.integrations.reminder_routing import lock_notification_makerspaces
 from .notification_providers import ProviderResult, register_provider
+from .notification_slack_http import message_text
 from .notification_telegram_callbacks import callback_event
 from .notification_telegram_transport import call, send_text
 
@@ -104,10 +106,11 @@ class TelegramProvider:
             from .models_endpoints import NotificationEndpoint
             from .notification_proofs import revoke
             with tenant_write(endpoint.makerspace_id), transaction.atomic():
+                lock_notification_makerspaces((endpoint.makerspace_id,), role="write")
                 locked = rbac.scope_notification_policy(NotificationEndpoint.objects.select_for_update(),
                     makerspace_id=endpoint.makerspace_id).get(pk=endpoint.pk, configuration=self.configuration)
                 if locked.revoked_at is None:
-                    revoke(locked, actor=locked.user)
+                    revoke(locked, actor=None)
         return result
 
     def _room(self, target, text):
@@ -137,14 +140,14 @@ class TelegramProvider:
             if isinstance(delivery, NotificationDeliveryLog):
                 if delivery.channel != "telegram" or (delivery.destination_id is None and delivery.destination_label):
                     return ProviderResult(False, error_code="invalid_endpoint")
-                return self._room(delivery.destination, rendered.get("text", ""))
+                return self._room(delivery.destination, message_text(rendered))
             if delivery.endpoint_id:
                 endpoint = delivery.endpoint
                 if (delivery.integration_generation != self.configuration.generation
                         or delivery.integration_identity != self.configuration.integration_identity
                         or endpoint.user_id != delivery.envelope.recipient_id):
                     return ProviderResult(False, error_code="invalid_endpoint")
-                return self._dm(endpoint, rendered.get("text", ""), delivery.envelope)
+                return self._dm(endpoint, message_text(rendered), delivery.envelope)
             # Even a staff recipient's personal envelope cannot fall through to a room.
             return ProviderResult(False, error_code="invalid_endpoint")
         except Exception as exc:

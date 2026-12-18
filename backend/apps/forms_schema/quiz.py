@@ -83,7 +83,12 @@ def normalize_question_quiz(raw, question, context):
         result["tolerance"] = tol
     for key in ("feedback_correct", "feedback_incorrect"):
         if key in raw:
-            result[key] = text(raw[key], 500, blank=True) if isinstance(raw[key], str) else _fail("Feedback is text.")
+            if not isinstance(raw[key], str):
+                _fail("Feedback is text.")
+            try:
+                result[key] = text(raw[key], 500, blank=True)
+            except ProfileValueError as exc:
+                _fail(str(exc))
     return result
 
 
@@ -116,7 +121,7 @@ def _same(question, expected, given):
 def grade(schema, answers, visible_ids):
     """Score one attempt. `answers` is the validated snapshot's answer list; `visible_ids` the shown questions."""
     quiz, given = schema["quiz"], {row["id"]: row["value"] for row in answers if "value" in row}
-    rows, total, earned, pending = [], 0, 0, []
+    rows, total, pending = [], 0, []
     for question in schema["questions"]:
         qid, rule = question["id"], question.get("quiz", {})
         if qid not in visible_ids or not rule.get("points"):
@@ -130,7 +135,6 @@ def grade(schema, answers, visible_ids):
                 pending.append(qid)
         elif qid in given and _same(question, rule["correct"], given[qid]):
             row.update(status="correct", points=max_points)
-            earned += max_points
         else:
             row["status"] = "incorrect"
         message = rule.get("feedback_correct" if row["status"] == "correct" else "feedback_incorrect")

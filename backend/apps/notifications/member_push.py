@@ -57,10 +57,10 @@ def _deliver(parent, envelope, rendered):
     inbox = rbac.scope_notification_policy(
         NotificationInboxRow.objects.all(), makerspace_id=envelope.makerspace_id,
     ).filter(user_id=envelope.recipient_id, event_key=key).first()
-    # Revisit former devices too: reassignment cannot leave runnable work.
+    # Revisit existing children so deactivation or reassignment cannot leave runnable work.
     devices = rbac.scope_notification_policy(
         PushDevice.objects.all(), makerspace_id=envelope.makerspace_id,
-    ).filter(Q(user_id=envelope.recipient_id) | Q(pk__in=children.values("push_device_id"))).select_related(
+    ).filter(Q(user_id=envelope.recipient_id, active=True) | Q(pk__in=children.values("push_device_id"))).select_related(
         "device_grant__registration",
     )
     settings_row = PlatformPushSettings.load()

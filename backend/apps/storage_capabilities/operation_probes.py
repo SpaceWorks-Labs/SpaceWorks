@@ -1,6 +1,7 @@
 """Explicit temporary-prefix qualification of copy and multipart primitives."""
 
 from datetime import timedelta
+import logging
 import uuid
 
 from botocore.exceptions import BotoCoreError, ClientError
@@ -9,6 +10,8 @@ from django.utils import timezone
 from .contracts import CapabilityError
 from .budget import checkpoint
 from .deletion import delete_exact_key
+
+logger = logging.getLogger(__name__)
 
 
 def probe_object_operations(client, contract):
@@ -19,6 +22,7 @@ def probe_object_operations(client, contract):
     upload_id = None
     facts = {}
     payload = uuid.uuid4().bytes
+    primary_error_code = None
     try:
         if contract.copy is True:
             keys.extend((source, copied))
@@ -43,10 +47,12 @@ def probe_object_operations(client, contract):
             upload_id = None
             _assert_bytes(client, bucket, multipart, payload)
             facts["multipart"] = True
-    except CapabilityError:
+    except CapabilityError as exc:
+        primary_error_code = exc.code
         raise
     except (BotoCoreError, ClientError, KeyError, OSError):
-        raise CapabilityError("storage_operation_probe_unknown") from None
+        primary_error_code = "storage_operation_probe_unknown"
+        raise CapabilityError(primary_error_code) from None
     finally:
         cleanup_failed = False
         try:
@@ -62,6 +68,7 @@ def probe_object_operations(client, contract):
             except (BotoCoreError, ClientError):
                 cleanup_failed = True
         if cleanup_failed:
+            logger.warning("storage_probe_cleanup_failed", extra={"primary_error_code": primary_error_code})
             raise CapabilityError("storage_probe_cleanup_failed") from None
     return facts
 
@@ -108,6 +115,10 @@ def probe_object_lock(client, contract, *, mode, retention_seconds=60):
             raise CapabilityError("storage_object_lock_delete_not_denied")
         checkpoint()
         client.head_object(Bucket=bucket, Key=key, VersionId=version)
+    except CapabilityError as exc:
+        if exc.code in {"storage_budget_exhausted", "storage_attempt_fenced"}:
+            raise
+        raise CapabilityError("storage_object_lock_unproven") from None
     except (BotoCoreError, ClientError, KeyError):
         raise CapabilityError("storage_object_lock_unproven") from None
     return {"object_lock": True, "lock_probe_key": key, "lock_probe_version": version,

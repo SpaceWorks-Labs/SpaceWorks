@@ -1,5 +1,5 @@
 from django.utils.translation import gettext
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.db.models import Count
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import generics
@@ -34,12 +34,14 @@ class CategoryListCreateView(generics.ListCreateAPIView):
         context["makerspace_id"] = self.kwargs["makerspace_id"]
         return context
 
+    @transaction.atomic
     def perform_create(self, serializer):
         makerspace_id = self.kwargs["makerspace_id"]
         require_module(makerspace_id, "public_inventory")
         require_action(self.request.user, rbac.Action.EDIT_INVENTORY, makerspace_id)
         try:
-            instance = serializer.save(makerspace_id=makerspace_id)
+            with transaction.atomic():
+                instance = serializer.save(makerspace_id=makerspace_id)
         except IntegrityError:
             raise ValidationError(
                 {
@@ -82,6 +84,7 @@ class CategoryDetailView(generics.RetrieveUpdateDestroyAPIView):
             require_action(self.request.user, rbac.Action.EDIT_INVENTORY, category.makerspace_id)
         return category
 
+    @transaction.atomic
     def perform_update(self, serializer):
         require_action(
             self.request.user,
@@ -89,7 +92,8 @@ class CategoryDetailView(generics.RetrieveUpdateDestroyAPIView):
             serializer.instance.makerspace_id,
         )
         try:
-            instance = serializer.save()
+            with transaction.atomic():
+                instance = serializer.save()
         except IntegrityError:
             raise ValidationError(
                 {
@@ -103,6 +107,7 @@ class CategoryDetailView(generics.RetrieveUpdateDestroyAPIView):
             target=instance,
         )
 
+    @transaction.atomic
     def perform_destroy(self, instance):
         require_action(
             self.request.user,
@@ -110,6 +115,9 @@ class CategoryDetailView(generics.RetrieveUpdateDestroyAPIView):
             instance.makerspace_id,
         )
         detached_product_count = instance.products.count()
+        category_id = instance.pk
+        instance.delete()
+        instance.pk = category_id  # Preserve the deleted row identity for the audit target.
         audit.record(
             self.request.user,
             "category.deleted",
@@ -117,4 +125,3 @@ class CategoryDetailView(generics.RetrieveUpdateDestroyAPIView):
             target=instance,
             meta={"detached_product_count": detached_product_count},
         )
-        instance.delete()

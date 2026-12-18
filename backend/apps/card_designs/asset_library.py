@@ -12,6 +12,7 @@ from django.db.models.functions import Cast
 from django.utils.translation import gettext
 from rest_framework.exceptions import NotFound, ValidationError
 
+from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 
 from .models import CardDesign, CardDesignAsset, CardDesignRevision, CardTemplate
@@ -48,6 +49,7 @@ def delete_asset(actor, space, asset_id):
     from apps.makerspaces.limits_usage import free_storage
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     assert_write_allowed(space.pk)
+    lock_makerspaces((space.pk,), role="write", serialize=True)
     row = CardDesignAsset.objects.select_for_update().filter(makerspace=space, asset_id=asset_id).first()
     if row is None:
         raise NotFound()

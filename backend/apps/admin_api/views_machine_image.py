@@ -20,6 +20,7 @@ from apps.inventory import public_image_storage
 from apps.machines import access, services
 from apps.machines.serializers import MachineSerializer
 from apps.makerspaces.guards import require_module
+from apps.core.lock_order import lock_makerspace
 from apps.makerspaces.limits import charge_upload
 
 
@@ -82,7 +83,7 @@ class MachineImageView(APIView):
         responses={
             200: MachineSerializer,
             400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
-            409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached."),
+            409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached or machine_retired."),
             403: OpenApiResponse(description="Machine management access is required."),
             404: OpenApiResponse(description="Machine not found."),
             503: OpenApiResponse(description="Public image storage is unavailable."),
@@ -91,6 +92,7 @@ class MachineImageView(APIView):
     @transaction.atomic
     def put(self, request, pk, *args, **kwargs):
         machine = self._machine(request, pk)
+        refuse_if_retired(machine)
         serializer = PublicImageAttachRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         object_key = serializer.validated_data["object_key"]
@@ -100,6 +102,10 @@ class MachineImageView(APIView):
             )
         if not public_image_storage.is_safe_object_key(object_key):
             raise ValidationError({"object_key": gettext("Invalid image object key.")})
+        space = lock_makerspace(machine.makerspace_id, role="write", no_key=True)
+        machine.refresh_from_db(fields=["is_active", "image_key"])
+        refuse_if_retired(machine)
+        machine.makerspace = space
         if object_key and public_image_storage.public_image_key_in_use(
             machine.makerspace_id,
             object_key,

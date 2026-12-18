@@ -5,8 +5,8 @@ must happen before comparing an existing decision or inserting a remapped row.
 """
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext
+from apps.constants import MAX_SAFE_JSON_INTEGER
 
-_MAX_ID = 9007199254740991
 _FIELDS = frozenset({"version", "makerspace_id", "event_id", "booking_id", "creator_id", "billing_owner"})
 
 
@@ -22,6 +22,6 @@ def validate_intent(value):
     if value["billing_owner"] != "booking":
         raise ValidationError(gettext("Invalid booking decision intent."))
     for name in ("makerspace_id", "event_id", "booking_id", "creator_id"):
-        if type(value[name]) is not int or not 1 <= value[name] <= _MAX_ID:
+        if type(value[name]) is not int or not 1 <= value[name] <= MAX_SAFE_JSON_INTEGER:
             raise ValidationError(gettext("Invalid booking decision intent."))
     return {name: value[name] for name in sorted(_FIELDS)}

@@ -9,11 +9,13 @@ another tenant's host -- answers one uniform 404. No audit row per check: a dail
 aggregate counter feeds the issuance report.
 """
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.db.models import F
 from django.utils.translation import gettext
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
+from apps.core.lock_order import lock_makerspaces
 from apps.makerspaces.account_profile import public_display_name_for_snapshot
 
 from .holders import registered
@@ -23,11 +25,13 @@ from .tokens import SHAPE
 KIND_OF = {"member_card": "space", "programme_card": "organisation", "event_card": "event", "staff_card": "space"}
 
 
+@transaction.atomic
 def _count(makerspace_id, makerspace=None):
     from apps.makerspaces.local_time import to_local
     if makerspace is None:
         from apps.makerspaces.models import Makerspace
         makerspace = Makerspace.objects.only("timezone").get(pk=makerspace_id)
+    lock_makerspaces((makerspace_id,), role="write")
     day = to_local(makerspace, timezone.now()).date()  # the space's own day, not the UTC day
     updated = CardVerifyCheckDay.objects.filter(makerspace_id=makerspace_id, day=day).update(count=F("count") + 1)
     if not updated:
@@ -60,7 +64,7 @@ def _photo_url(card):
 
 
 def check(token, request=None):
-    if not isinstance(token, str) or not SHAPE.match(token):
+    if not isinstance(token, str) or not SHAPE.fullmatch(token):
         raise NotFound()
     row = CardVerifyToken.objects.select_related("makerspace").filter(token=token).first()
     if row is None:
@@ -77,7 +81,13 @@ def check(token, request=None):
         raise NotFound()
     if row.retired_at is not None:
         standing = "revoked"
-    _count(row.makerspace_id, row.makerspace)
+    from apps.tenant_migration.gate_errors import SourceMigrationGateError
+
+    try:
+        _count(row.makerspace_id, row.makerspace)
+    except SourceMigrationGateError:
+        # A frozen source can still serve the public check without advancing its report counter.
+        pass
     issuer = spec.issuer(card)
     result = {"status": standing, "valid": standing == "valid", "issuer": issuer, "label": None, "number": None,
               "valid_until": None, "holder": None, "note": "", "checked_at": timezone.now(),

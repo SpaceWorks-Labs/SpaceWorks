@@ -87,8 +87,8 @@ def _validate_payment_mode(value, makerspace, instance):
 
 
 def _validate_renew_into(attrs, instance, makerspace):
-    rule = attrs.get("renew_into", getattr(instance, "renew_into", None))
-    if rule is None:
+    rule = attrs.get("renew_into")
+    if rule is None or rule == getattr(instance, "renew_into", None):
         return
     allowed = {"target_plan_id", "age_at_least", "after_years"}
     if not isinstance(rule, dict) or set(rule) - allowed:

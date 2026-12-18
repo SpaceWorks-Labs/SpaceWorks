@@ -1,5 +1,6 @@
 """Actual signed upload qualification; SDK presign generation proves no policy."""
 
+import logging
 import uuid
 from http.client import HTTPException
 from urllib.error import HTTPError, URLError
@@ -12,6 +13,8 @@ from .budget import checkpoint, client_options
 from .contracts import CapabilityError
 from .deletion import delete_exact_key
 
+logger = logging.getLogger(__name__)
+
 
 def probe_upload_methods(client, contract):
     """Small scoped objects only; no bucket creation or policy configuration.
@@ -23,6 +26,7 @@ def probe_upload_methods(client, contract):
     bucket = contract.identity.bucket
     keys = []
     facts = {"presign_methods": []}
+    primary_error_code = None
     try:
         for method in sorted(contract.presign_methods):
             key = f"spaceworks-capability-probes/{uuid.uuid4().hex}/{method}"
@@ -68,10 +72,12 @@ def probe_upload_methods(client, contract):
                 _assert_content(client, bucket, key, b"valid")
                 facts["put_size_validation"] = "finalization"
             facts["presign_methods"].append(method)
-    except CapabilityError:
+    except CapabilityError as exc:
+        primary_error_code = exc.code
         raise
     except (BotoCoreError, ClientError, OSError, KeyError, ResponseParserError):
-        raise CapabilityError("storage_upload_probe_unknown") from None
+        primary_error_code = "storage_upload_probe_unknown"
+        raise CapabilityError(primary_error_code) from None
     finally:
         failed = False
         for key in keys:
@@ -81,6 +87,7 @@ def probe_upload_methods(client, contract):
             except (BotoCoreError, ClientError, ResponseParserError):
                 failed = True
         if failed:
+            logger.warning("storage_probe_cleanup_failed", extra={"primary_error_code": primary_error_code})
             raise CapabilityError("storage_probe_cleanup_failed") from None
     return facts
 

@@ -14,7 +14,6 @@ from apps.integrations import admin_recipients  # noqa: F401
 from apps.integrations import admin_sms  # noqa: F401
 from apps.integrations import admin_suppression  # noqa: F401
 from apps.integrations.models import PlatformEmailSettings
-from apps.integrations.smtp_validation import validate_smtp_settings
 
 # Public name kept from before the provider-aware form replaced the SMTP-only one.
 PlatformEmailSettingsAdminForm = PlatformEmailProviderForm

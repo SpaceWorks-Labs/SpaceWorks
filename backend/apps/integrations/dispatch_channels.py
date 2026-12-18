@@ -206,6 +206,8 @@ def dispatch_channel(
             continue
 
         with transaction.atomic():
+            from .reminder_routing import lock_notification_makerspaces
+            lock_notification_makerspaces((makerspace.pk,), role="write")
             if not limits.reserve_notification_quota(makerspace, channel):
                 logs.append(record(NotificationDeliveryStatus.FAILED, "notification_quota_exceeded",
                                    destination=destination))
@@ -237,10 +239,15 @@ def _enqueue_notification(log_id):
     try:
         deliver_notification_task.delay(log_id)
     except Exception as exc:
-        NotificationDeliveryLog.objects.filter(pk=log_id).update(
-            status=NotificationDeliveryStatus.FAILED,
-            error="notification_enqueue_failed",
-        )
+        from apps.core.lock_order import lock_makerspaces
+
+        with transaction.atomic():
+            rows = NotificationDeliveryLog.objects.filter(pk=log_id, status=NotificationDeliveryStatus.PENDING)
+            tenants = set(rows.values_list("makerspace_id", flat=True))
+            lock_makerspaces(tenants, role="write")
+            rows.filter(makerspace_id__in=tenants).update(
+                status=NotificationDeliveryStatus.FAILED, error="notification_enqueue_failed",
+            )
         _redact_exception_for_logging(exc)
         logger.exception(
             "notification_enqueue_failed",

@@ -5,7 +5,6 @@ import os
 from pathlib import Path
 import re
 import sys
-from urllib.parse import unquote, urlparse
 from urllib.parse import quote, urlsplit, urlunsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -28,23 +27,7 @@ from apps.backup.host_marker import (
 from apps.backup.topology import validate_scheduler_environment
 from apps.backup.privileged_target import privileged_url, verify_target
 from config.cloud_database import connect_database, database_spec
-
-
-def _sql_role(parsed):
-    """The SQL role behind a wire login: a Supabase shared pooler logs in as ``role.projectref``."""
-    user = unquote(parsed.username)
-    if (parsed.hostname or "").lower().endswith((".pooler.supabase.com", ".pooler.supabase.co")):
-        role, separator, project = user.rpartition(".")
-        if separator and role and project.isascii() and project.isalnum():
-            return role
-    return user
-
-
-def _runtime_credentials(url):
-    parsed = urlparse(url)
-    if parsed.scheme not in {"postgres", "postgresql"} or not parsed.username or parsed.password is None:
-        raise RuntimeError("Runtime database URL must contain a PostgreSQL user and password.")
-    return _sql_role(parsed), unquote(parsed.password)
+from config.cloud_database.principal import runtime_database_credentials as _runtime_credentials
 
 
 def _database_url(url, database_name):

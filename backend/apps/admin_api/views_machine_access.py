@@ -10,6 +10,7 @@ from django.utils.translation import gettext
 from django.db import transaction
 from django.db.models import Q
 from django.http import Http404
+from apps.core.lock_order import lock_makerspaces
 from apps.core.ascii_int import ascii_int
 from apps.accounts.bare_lookup import get_object_or_404, get_or_bare_404
 from django.utils import timezone
@@ -25,7 +26,7 @@ from apps.admin_api.machine_access import refuse_if_retired, resolve_machine
 from apps.admin_api.permissions import IsActiveStaff
 from apps.audit import services as audit
 from apps.machines import access
-from apps.machines.access_grants_services import bulk_grant, can_grant, manageable_grants, revoke_access
+from apps.machines.access_grants_services import bulk_grant, can_grant, revoke_access
 from apps.machines.models import Machine, MachineAccessGrant, MachineType
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.member_unit_scope import narrow_memberships
@@ -114,9 +115,12 @@ def _space(user, makerspace_id):
     return space
 
 
-def _allowed(user, rows):
-    """Rows the caller may manage, so a Machine Manager sees only their scope (shared with the report)."""
-    return manageable_grants(user, rows)
+def _allowed(user, space, rows):
+    machines = Machine.objects.filter(makerspace=space, pk__in=rows.order_by().values("machine_id"))
+    types = MachineType.objects.filter(pk__in=rows.order_by().values("machine_type_id"))
+    machine_ids = [row.pk for row in machines.select_related("machine_type") if can_grant(user, space, machine=row)]
+    type_ids = [row.pk for row in types if can_grant(user, space, machine_type=row)]
+    return rows.filter(Q(machine_id__in=machine_ids) | Q(machine_type_id__in=type_ids))
 
 
 class MachineAccessView(APIView):
@@ -150,7 +154,15 @@ class MachineAccessView(APIView):
                 raise serializers.ValidationError({"source": gettext("Unknown grant source.")})
             rows = rows.filter(source=source)
         now, wanted = timezone.now(), request.query_params.get("status", "live")
-        rows = [row for row in _allowed(request.user, rows) if wanted == "all" or grant_status(row, now) == wanted]
+        if wanted == "revoked":
+            rows = rows.filter(revoked_at__isnull=False)
+        elif wanted == "live":
+            rows = rows.filter(Q(expires_at__isnull=True) | Q(expires_at__gt=now), revoked_at__isnull=True)
+        elif wanted == "expired":
+            rows = rows.filter(expires_at__lte=now, revoked_at__isnull=True)
+        elif wanted != "all":
+            raise serializers.ValidationError({"status": gettext("Unknown grant status.")})
+        rows = _allowed(request.user, space, rows)
         paginator = PageNumberPagination()
         paginator.page_size = 24
         page = paginator.paginate_queryset(rows, request, view=self)
@@ -226,6 +238,7 @@ class MachineOpenAccessView(APIView):
         data.is_valid(raise_exception=True)
         value = data.validated_data["open_to_all_members"]
         with transaction.atomic():
+            lock_makerspaces((machine.makerspace_id,), role="write")
             locked = Machine.objects.select_for_update().get(pk=machine.pk)
             if locked.open_to_all_members != value:
                 previous, locked.open_to_all_members = locked.open_to_all_members, value

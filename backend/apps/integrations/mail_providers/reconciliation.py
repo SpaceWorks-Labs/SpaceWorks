@@ -9,6 +9,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.audit import services as audit
+from apps.core.lock_order import enter_pii_fence, lock_domain_parent
+from apps.encryption.write_fence import assert_mapped_write_allowed
 from apps.operations.models import CloudEmailBudgetAccount, CloudEmailReservation
 from apps.operations.cloud_quotas.operator import require_operator
 
@@ -35,9 +37,21 @@ def reconcile(*, reservation_id, actor, evidence):
     if observed.tzinfo is None or observed > timezone.now():
         raise ValueError("email_reconciliation_observation_invalid")
     digest = hashlib.sha256(json.dumps(evidence, sort_keys=True).encode()).hexdigest()
-    seed = CloudEmailReservation.objects.get(pk=reservation_id)
+    seed = CloudEmailReservation.objects.select_related("log").get(pk=reservation_id)
     with transaction.atomic():
-        account = CloudEmailBudgetAccount.objects.select_for_update().get(pk=seed.account_id)
+        delivery = None
+        tenant_id = None
+        if seed.log is not None:
+            tenant_id = seed.log.makerspace_id
+            from apps.tenant_migration.gate_runtime import assert_write_allowed
+            if tenant_id is not None:
+                assert_write_allowed(tenant_id)
+            enter_pii_fence((tenant_id,))
+            assert_mapped_write_allowed(tenant_id)
+        account = lock_domain_parent((tenant_id,), CloudEmailBudgetAccount.objects.all(), role="write",
+                                     strength="key_share", tenant_field=None).get(pk=seed.account_id)
+        if outcome == "confirmed_not_accepted" and seed.log and seed.log.source_kind == "notification.envelope":
+            delivery = _lock_personal_delivery(seed.log)
         row = CloudEmailReservation.objects.select_for_update().get(pk=reservation_id)
         if row.attempt_key != evidence["attempt_key"] or observed < row.created_at:
             raise ValueError("email_reconciliation_identity_mismatch")
@@ -55,11 +69,6 @@ def reconcile(*, reservation_id, actor, evidence):
         if row.log_id:
             from apps.integrations.models import EmailLog
             log = EmailLog.objects.select_for_update().get(pk=row.log_id)
-            if log.makerspace_id:
-                from apps.tenant_migration.gate_runtime import assert_write_allowed
-                assert_write_allowed(log.makerspace_id)
-            from apps.encryption.write_fence import assert_mapped_write_allowed
-            assert_mapped_write_allowed(log.makerspace_id)
             if row.state == "accepted":
                 log.status, log.email_retryable = EmailLog.Status.SENT, False
                 log.provider_name, log.provider_message_id = row.provider, row.provider_message_id
@@ -69,9 +78,12 @@ def reconcile(*, reservation_id, actor, evidence):
                 log.email_retryable = has_retry_content(log)
                 log.email_retry_at = timezone.now()
                 log.status = EmailLog.Status.FAILED
-                _release_personal_claim(log)
+                if delivery is not None and delivery.state in {"retrying", "failed"}:
+                    _release_personal_claim(delivery)
             log.error = "email_operator_reconciled"
-            log.save()
+            fields = ["status", "error", "email_retryable", "updated_at"]
+            fields += ["provider_name", "provider_message_id"] if row.state == "accepted" else ["email_retry_at"]
+            log.save(update_fields=fields)
             if row.state == "accepted":
                 from apps.integrations.delivery_sources import finished
                 transaction.on_commit(lambda: finished(log), robust=True)
@@ -81,15 +93,15 @@ def reconcile(*, reservation_id, actor, evidence):
     return row.state
 
 
-def _release_personal_claim(log):
-    if log.source_kind != "notification.envelope":
-        return
-    from apps.integrations.models_contract import NotificationDelivery
-    rows = NotificationDelivery.objects.select_for_update().filter(pk=log.source_metadata.get("delivery_id"),
-        envelope_id=log.source_id, makerspace_id=log.makerspace_id, envelope__recipient_id=log.recipient_id,
-        channel="email", state__in=["retrying", "failed"])
-    row = rows.first()
-    if row is not None:
-        row.state, row.retryable, row.claim_until = "retrying", True, None
-        row.next_attempt_at, row.last_error = timezone.now(), "email_deferred"
-        row.save(update_fields=["state", "retryable", "claim_until", "next_attempt_at", "last_error", "updated_at"])
+def _lock_personal_delivery(log):
+    from ..notification_email_source import delivery_rows
+    from ..reminder_routing import lock_delivery_envelopes
+    rows = delivery_rows(log)
+    lock_delivery_envelopes(rows)
+    return rows.select_for_update(of=("self",)).first()
+
+
+def _release_personal_claim(row):
+    row.state, row.retryable, row.claim_until = "retrying", True, None
+    row.next_attempt_at, row.last_error = timezone.now(), "email_deferred"
+    row.save(update_fields=["state", "retryable", "claim_until", "next_attempt_at", "last_error", "updated_at"])

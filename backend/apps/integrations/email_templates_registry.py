@@ -1,4 +1,4 @@
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 from django.core.exceptions import ValidationError
 from django.template import Context, Template, TemplateSyntaxError
 
@@ -78,7 +78,7 @@ HARDWARE_FIELDS = [
     {"name": "request.return_due_at", "description": "Due date/time for returned hardware."},
     {"name": "request.rejection_reason", "description": "Reason recorded when rejected."},
     {"name": "request.requester_name", "description": "Requester display name."},
-    {"name": "request.requester_username", "description": "Requester Check-In username."},
+    {"name": "request.requester_username", "description": gettext_lazy("Requester account username.")},
     {"name": "request.requester_contact_email", "description": "Requester contact email."},
     {"name": "request.requester_contact_phone", "description": "Requester contact phone."},
     {"name": "request.requested_for", "description": "Requester-provided purpose."},

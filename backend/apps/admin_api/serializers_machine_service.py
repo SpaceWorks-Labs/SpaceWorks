@@ -14,6 +14,7 @@ from apps.machines.service_queue_eta_serializers import ServiceRequestEtaSeriali
 from apps.payments.models import Payment
 from apps.payments.serializers import StaffPaymentSerializer
 from apps.core.input_bounds import MaxItemsValidator, bounded_json_dict
+from apps.machines.constants import MACHINE_JOB_FAILURE_CODES
 
 
 class ServiceRequesterSerializer(serializers.Serializer):
@@ -185,8 +186,6 @@ class ServiceAcceptSerializer(serializers.Serializer):
 
 REJECT_CODES = ("not_allowed_content", "ip_concern", "not_eligible", "for_someone_else",
                 "better_made_another_way", "too_large", "other")
-FAIL_CODES = ("adhesion", "nozzle_jam", "material_ran_out", "machine_fault", "power_cut", "operator_error",
-              "file_problem", "material_defect", "other")
 
 
 class ServiceRejectSerializer(serializers.Serializer):
@@ -235,7 +234,7 @@ class ServiceCompleteSerializer(serializers.Serializer):
 class ServiceFailSerializer(ServiceCompleteSerializer):
     reason = serializers.CharField(allow_blank=False, trim_whitespace=True, max_length=2000)
     percent_complete = serializers.IntegerField(min_value=0, max_value=100)
-    code = serializers.ChoiceField(required=False, allow_blank=True, default="", choices=FAIL_CODES)
+    code = serializers.ChoiceField(required=False, allow_blank=True, default="", choices=MACHINE_JOB_FAILURE_CODES)
     fault = serializers.ChoiceField(required=False, allow_blank=True, default="", choices=("space", "member"),
                                     help_text="space: re-run free at the front; member: the type's failure "
                                               "charge applies.")

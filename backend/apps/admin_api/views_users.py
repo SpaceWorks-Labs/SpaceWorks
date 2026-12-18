@@ -1,6 +1,6 @@
 from django.utils.translation import gettext
 from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import generics
 from apps.admin_api.list_options import StableOrderingFilter
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -37,7 +37,11 @@ _SM_DELEGABLE_ROLES = (
 )
 
 
-@extend_schema(tags=["Admin users"], summary="List legacy staff memberships")
+@extend_schema_view(
+    get=extend_schema(summary="List legacy staff memberships"),
+    post=extend_schema(summary="Retired legacy staff membership creation"),
+)
+@extend_schema(tags=["Admin users"])
 class StaffListCreateView(RecentReauthenticationMixin, generics.ListCreateAPIView):
     serializer_class = StaffMembershipSerializer
     permission_classes = [IsActiveStaff]

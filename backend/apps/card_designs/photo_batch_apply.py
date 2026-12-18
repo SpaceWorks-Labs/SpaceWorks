@@ -8,11 +8,14 @@ so a revoked staff member's batch stops. "Remove backgrounds after upload" then 
 """
 import logging
 
-from django.db import connection, transaction
+from django.db import OperationalError, connection, transaction
+from django.http import Http404
 from django.utils import timezone
 from rest_framework.exceptions import APIException
 
 from apps.audit import services as audit
+from apps.core.db import sqlstate
+from apps.core.lock_order import lock_makerspace_rows
 
 from . import cutouts, photo_batch_holders as roster
 from .models_cutout import CardPhotoBatch, CardPhotoBatchItem
@@ -39,13 +42,13 @@ def _attach(actor, kind, card, data, upload_key):
     """-> the card kind and row that now hold the photo."""
     from . import photos
     if kind == "event_card":
-        photos.attach_bytes(actor, "event_card", card, data, consent=True, upload_key=upload_key)
-        return kind, card
+        attached = photos.attach_bytes(actor, "event_card", card, data, consent=True, upload_key=upload_key)
+        return kind, attached
     from apps.makerspaces.member_card_storage import replace_photo_bytes
     member = _member_card_for(kind, card)
     if member is None:
         raise LookupError("no_member_card")
-    replace_photo_bytes(actor, member, data, upload_key=upload_key)
+    member = replace_photo_bytes(actor, member, data, upload_key=upload_key)
     photos.resolve_requests("member_card", member)
     return "member_card", member
 
@@ -115,6 +118,16 @@ def _finish(batch, scheduled=frozenset()):
 CHUNK_IDLE_TIMEOUT = "120s"
 
 
+def _lock_storage_owner(space_id):
+    try:
+        with transaction.atomic():
+            return lock_makerspace_rows((space_id,), role="write", no_key=True, nowait=True).only("pk").first()
+    except OperationalError as exc:
+        if sqlstate(exc) != "55P03":
+            raise
+        return None
+
+
 def apply_chunk(batch_id):
     """-> True when more photos are waiting (the task re-queues itself).
 
@@ -123,15 +136,20 @@ def apply_chunk(batch_id):
     whoever loses the claim returns False and the winner re-queues itself. Inside the sweep's own transaction the
     claim is re-entrant."""
     from apps.tenant_migration.gate_runtime import assert_write_allowed
+    space_id = CardPhotoBatch.objects.filter(pk=batch_id).values_list("makerspace_id", flat=True).first()
+    if space_id is None:
+        return False
     with transaction.atomic():
+        if _lock_storage_owner(space_id) is None:
+            return False
         # Storage calls below run under the batch row lock; a hung one must not pin it (the sweeper resumes the batch).
         with connection.cursor() as cursor:
             cursor.execute("SELECT set_config('idle_in_transaction_session_timeout', %s, true)", [CHUNK_IDLE_TIMEOUT])
         batch = CardPhotoBatch.objects.select_for_update(skip_locked=True, of=("self",)).select_related(
-            "makerspace", "created_by").filter(pk=batch_id, state=CardPhotoBatch.State.APPLYING).first()
+            "makerspace", "created_by").filter(pk=batch_id, makerspace_id=space_id, state=CardPhotoBatch.State.APPLYING).first()
         if batch is None:
             return False
-        assert_write_allowed(batch.makerspace_id)
+        assert_write_allowed(space_id)
         return _apply_locked(batch)
 
 
@@ -139,7 +157,7 @@ def _apply_locked(batch):
     """The chunk body; ``batch`` is the row apply_chunk holds FOR UPDATE."""
     try:
         space, event = roster.authorise(batch.created_by, batch.kind, batch.makerspace_id, batch.event_id)
-    except Exception:  # authority lost since the batch was applied: nothing more is attached
+    except (APIException, Http404):  # authority lost since the batch was applied: nothing more is attached
         batch.items.filter(state="pending").update(state="skipped", error_code="not_authorised")
         _finish(batch)
         return False
@@ -201,8 +219,10 @@ def expire_stalled(limit=20):
             if not ok:
                 continue
             with transaction.atomic():
+                if _lock_storage_owner(space_id) is None:
+                    continue
                 batch = CardPhotoBatch.objects.select_for_update(skip_locked=True, of=("self",)).select_related(
-                    "makerspace", "created_by").filter(pk=batch_id, state=CardPhotoBatch.State.APPLYING).first()
+                    "makerspace", "created_by").filter(pk=batch_id, makerspace_id=space_id, state=CardPhotoBatch.State.APPLYING).first()
                 if batch is None:  # locked by another worker, or it finished meanwhile
                     continue
                 if _resume(batch.pk):

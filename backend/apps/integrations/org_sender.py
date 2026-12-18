@@ -11,10 +11,14 @@ superadmin (#115a); every change is audited as `organization.email_sender_update
 """
 
 import logging
+import re
 from email.utils import formataddr, parseaddr
+
+from apps.core.lock_order import lock_domain_parent
 
 logger = logging.getLogger(__name__)
 FEATURE = "events.organization_sender"
+SENDER_CONTROLS = re.compile(r"[\x00-\x1f\x7f-\x9f]+")
 
 
 def _event_id_for(log):
@@ -48,7 +52,7 @@ def apply(log, msg):
             return
         _name, address = parseaddr(msg.from_email)
         if sender.sender_name and address:
-            label = f"{sender.sender_name} via {log.makerspace.name}"[:120]
+            label = SENDER_CONTROLS.sub(" ", f"{sender.sender_name} via {log.makerspace.name}")[:120]
             msg.from_email = formataddr((label, address))
         if sender.reply_to:
             msg.reply_to = [sender.reply_to]
@@ -66,7 +70,7 @@ def update_sender(organization, actor, *, sender_name, reply_to):
     with transaction.atomic():
         locked = Organization.objects.select_for_update().get(pk=organization.pk)
         lock_governance_membership(actor, locked, MANAGE_ORGANIZATION_PROFILE)
-        row, _ = OrganizationEmailSender.objects.select_for_update().get_or_create(organization=locked)
+        row, _ = lock_domain_parent((), OrganizationEmailSender.objects.all(), role="lock_only", tenant_field=None).get_or_create(organization=locked)
         row.sender_name, row.reply_to, row.updated_by = sender_name, reply_to, actor
         row.save()
         record(actor, "organization.email_sender_updated", target=locked,

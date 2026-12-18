@@ -7,6 +7,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.integrations.reminder_routing import lock_notification_makerspaces
 from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.integrations.notification_catalog import FEATURE_EVENTS
@@ -53,7 +54,7 @@ class InboxBase(APIView):
 
 
 class InboxListView(InboxBase):
-    @extend_schema(tags=["Personal notifications"], parameters=[
+    @extend_schema(summary="List personal inbox notifications", tags=["Personal notifications"], parameters=[
         OpenApiParameter("page", int), OpenApiParameter("unread", bool),
         OpenApiParameter("archived", bool, description="Archived messages only (notifications.inbox_snooze)."),
         FAMILY_FILTER,
@@ -91,7 +92,7 @@ class InboxFamiliesView(InboxBase):
 
 
 class InboxUnreadView(InboxBase):
-    @extend_schema(tags=["Personal notifications"], responses={200: CountSerializer, **ERRORS})
+    @extend_schema(summary="Count unread personal inbox notifications", tags=["Personal notifications"], responses={200: CountSerializer, **ERRORS})
     def get(self, request, makerspace_id):
         space, rows = self.rows(request, makerspace_id)
         from .views_inbox_snooze import visible
@@ -99,13 +100,14 @@ class InboxUnreadView(InboxBase):
 
 
 class InboxReadView(InboxBase):
-    @extend_schema(tags=["Personal notifications"], request=None,
+    @extend_schema(summary="Mark a personal inbox notification as read", tags=["Personal notifications"], request=None,
                    responses={200: InboxSerializer, **WRITE_ERRORS})
     def post(self, request, makerspace_id, pk):
         self.owned_row(request, makerspace_id, pk)
         space, rows = self.rows(request, makerspace_id)
         with tenant_write(space.pk):
-            row = get_object_or_404(rows.select_for_update(), pk=pk)
+            lock_notification_makerspaces((space.pk,), role="write")
+            row = get_object_or_404(rows.select_for_update(of=("self",)), pk=pk)
             if row.read_at is None:
                 row.read_at = timezone.now()
                 row.save(update_fields=["read_at"])
@@ -114,12 +116,13 @@ class InboxReadView(InboxBase):
 
 
 class InboxReadAllView(InboxBase):
-    @extend_schema(tags=["Personal notifications"], request=None, parameters=[FAMILY_FILTER],
+    @extend_schema(summary="Mark personal inbox notifications as read", tags=["Personal notifications"], request=None, parameters=[FAMILY_FILTER],
                    description="Mark visible unread messages read, optionally limited to one display family.",
                    responses={200: ReadAllSerializer, **WRITE_ERRORS})
     def post(self, request, makerspace_id):
         space, rows = self.rows(request, makerspace_id)
         with tenant_write(space.pk):
+            lock_notification_makerspaces((space.pk,), role="write")
             filters = InboxFamilyFilter(data=request.query_params)
             filters.is_valid(raise_exception=True)
             from .views_inbox_snooze import visible

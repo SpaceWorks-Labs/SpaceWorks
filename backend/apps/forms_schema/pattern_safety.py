@@ -9,8 +9,10 @@ The allowed subset is decided on the parsed pattern (Python's own regex parser),
 * adjacent unbounded repeats must consume disjoint characters, including across optional separators.
 
 Plain character classes, optional groups and a single level of quantifiers stay legal. Evaluation additionally caps
-the input length and uses the `regex` module's match timeout when it is installed.
+the input length and requires the `regex` module's match timeout.
 """
+import regex
+
 try:  # Python 3.11+
     from re import _constants as _c, _parser as _p
 except ImportError:  # pragma: no cover
@@ -128,14 +130,9 @@ def is_safe_pattern(pattern):
 
 
 def safe_fullmatch(pattern, value):
-    """Whole-value match with a hard input cap and, where available, a per-match timeout. Returns a bool."""
+    """Whole-value match with a hard input cap and per-match timeout."""
     if len(value) > MAX_INPUT:
         return False
-    try:
-        import regex
-    except ImportError:
-        import re
-        return re.fullmatch(pattern, value) is not None
     try:
         return regex.fullmatch(pattern, value, timeout=1.0) is not None
     except TimeoutError:

@@ -37,13 +37,13 @@ def parse(text):
     """-> (columns, unknown_columns, rows). Refuses oversized or empty input with a typed 400."""
     if not isinstance(text, str) or not text.strip():
         raise ValidationError({"csv": gettext("Paste or upload a CSV file with a header row.")})
-    if len(text.encode("utf-8")) > MAX_BYTES:
-        raise ValidationError({"csv": gettext("A CSV merge takes at most 256 KB.")})
-    reader = csv.reader(io.StringIO(text.lstrip("﻿")))
     try:
+        if len(text.encode("utf-8")) > MAX_BYTES:
+            raise ValidationError({"csv": gettext("A CSV merge takes at most 256 KB.")})
+        reader = csv.reader(io.StringIO(text.lstrip("﻿")))
         header = [_clean(name).lower() for name in next(reader)]
         body = [row for row in reader if any(cell.strip() for cell in row)]
-    except (csv.Error, StopIteration):
+    except (UnicodeEncodeError, csv.Error, StopIteration):
         raise ValidationError({"csv": gettext("That file isn't a readable CSV.")}) from None
     if (not header or len(header) > MAX_COLUMNS or len(set(header)) != len(header)
             or any(len(row) > MAX_COLUMNS for row in body)):

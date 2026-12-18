@@ -26,7 +26,8 @@ from . import services_attempts as attempts
 from .models import QuizAttempt
 from .serializers import (QuizAttemptDetailSerializer, QuizAttemptFilterSerializer, QuizAttemptListSerializer,
                           QuizAttemptStaffSerializer, QuizGradeInputSerializer, QuizResultsSerializer, person)
-from .views_staff import NO_STORE, TAG, quiz_row, quiz_space
+from .views_staff import TAG, quiz_row, quiz_space
+from apps.constants import PRIVATE_NO_STORE_HEADERS
 
 LIST_CAP = 24
 RESULT_CAP = 2000
@@ -92,7 +93,7 @@ class QuizResultsView(APIView):
             "quiz_id": quiz.pk, "revision": quiz.revision, "attempts": len(rows),
             "passed": by_status["passed"], "failed": by_status["failed"], "pending_review": by_status["pending_review"],
             "average_percent": round(sum(scored) / len(scored), 2) if scored else None,
-            "questions": summarise(quiz.schema, rows)}, headers=NO_STORE)
+            "questions": summarise(quiz.schema, rows)}, headers=PRIVATE_NO_STORE_HEADERS)
 
 
 class QuizAttemptsView(APIView):
@@ -109,7 +110,7 @@ class QuizAttemptsView(APIView):
         page = paginator.paginate_queryset(rows, request, view=self)
         response = paginator.get_paginated_response(QuizAttemptStaffSerializer(page, many=True).data)
         response.data["truncated"] = response.data["next"] is not None
-        for name, value in NO_STORE.items():
+        for name, value in PRIVATE_NO_STORE_HEADERS.items():
             response[name] = value
         return response
 
@@ -151,7 +152,7 @@ class QuizAttemptExportView(APIView):
                        meta={"row_count": count, "status": request.query_params.get("status", "")})
             spool.seek(0)
             return FileResponse(spool, as_attachment=True, filename=f"quiz-{pk}-attempts.csv",
-                                content_type="text/csv; charset=utf-8", headers=NO_STORE)
+                                content_type="text/csv; charset=utf-8", headers=PRIVATE_NO_STORE_HEADERS)
         except BaseException:
             spool.close()
             raise
@@ -182,7 +183,7 @@ class AttemptDetailView(APIView):
     def get(self, request, makerspace_id, pk):
         attempt = _attempt(request, makerspace_id, pk)
         return Response({**QuizAttemptStaffSerializer(attempt).data, "answers": attempts.readable_answers(attempt),
-                         "schema": attempts.attempt_schema(attempt)}, headers=NO_STORE)
+                         "schema": attempts.attempt_schema(attempt)}, headers=PRIVATE_NO_STORE_HEADERS)
 
 
 class AttemptGradeView(APIView):
@@ -197,7 +198,7 @@ class AttemptGradeView(APIView):
         data = QuizGradeInputSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         graded = attempts.grade_attempt(request.user, attempt, data.validated_data["scores"])
-        return Response(QuizAttemptStaffSerializer(graded).data)
+        return Response(QuizAttemptStaffSerializer(graded).data, headers=PRIVATE_NO_STORE_HEADERS)
 
 
 def _attempt(request, makerspace_id, pk):

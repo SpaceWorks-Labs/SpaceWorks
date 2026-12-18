@@ -14,6 +14,7 @@ from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_domain_parent
 
 from . import approval
 from .layout import asset_ids, normalize_document
@@ -28,7 +29,7 @@ class DesignConflict(ValidationError):
 
 
 def _locked_editable(design):
-    row = CardDesign.objects.select_for_update().get(pk=design.pk)
+    row = lock_domain_parent((design.makerspace_id,), CardDesign.objects.all(), role="write").get(pk=design.pk)
     if row.archived_at is not None:
         raise DesignConflict({"detail": gettext("This design has been archived.")})
     return row
@@ -58,7 +59,7 @@ def validated(makerspace_id, document, *, check_contrast=True, domain=None):
 
 
 @transaction.atomic
-def save(actor, design, document, *, expected_revision, acted_for=None, unlock=False, name=None):
+def save(actor, design, document, *, expected_revision, acted_for=None, unlock=False, name=None, force_revision=False):
     design = _locked_editable(design)
     if expected_revision != design.revision:
         raise DesignConflict({"revision": gettext("Someone else saved this design. Reload to see their changes.")})
@@ -67,7 +68,7 @@ def save(actor, design, document, *, expected_revision, acted_for=None, unlock=F
         ensure_unlocked(design.document, document)  # E-B1: a badge_v1 design is edited in the badge designer
     clean = validated(design.makerspace_id, document, check_contrast=False, domain=design.domain)
     renamed = name is not None and name != design.name
-    if clean == design.document and not renamed:
+    if clean == design.document and not renamed and not force_revision:
         return design
     if renamed:
         design.name = name
@@ -124,6 +125,9 @@ def publish(actor, design, *, acted_for=None):
         decision=CardDesignApproval.Decision.WITHDRAWN, decided_at=timezone.now(), decided_by=actor)
     if design.revision != design.published_revision or design.status != CardDesign.Status.PUBLISHED:
         _publish(actor, design, document, acted_for=acted_for)
+    else:
+        from .numbering_publish import publish_for
+        publish_for(actor, design)
     return design
 
 
@@ -175,7 +179,7 @@ def decide(actor, design, *, approve, note=""):
 @transaction.atomic
 def reset(actor, design, template_document):
     """Start again from a template; the published design is untouched until a publish."""
-    design = CardDesign.objects.select_for_update().get(pk=design.pk)
+    design = lock_domain_parent((design.makerspace_id,), CardDesign.objects.all(), role="write").get(pk=design.pk)
     result = save(actor, design, template_document, expected_revision=design.revision)
     audit.record(actor, "card_design.reset", makerspace=design.makerspace, target=design,
                  meta={"design_id": result.pk, "domain": result.domain, "revision": result.revision})

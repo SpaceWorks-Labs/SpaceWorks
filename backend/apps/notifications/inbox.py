@@ -7,6 +7,7 @@ from uuid import NAMESPACE_URL, uuid5
 from django.db import transaction
 
 from apps.accounts import rbac
+from apps.core.lock_order import lock_makerspaces
 from apps.makerspaces.platform import feature_enabled, module_enabled
 from apps.notifications.models_inbox import NotificationInboxRow
 from apps.notifications.inbox_scope import scope_snapshot
@@ -40,6 +41,7 @@ def write_envelope_inbox(envelope, rendered):
     scope = persisted_scope(envelope.scope)
     audience = "member" if envelope.audience in {"member", "requester"} else "staff"
     with transaction.atomic():
+        lock_makerspaces((envelope.makerspace_id,), role="write", for_pii=True)
         row, created = rbac.scope_notification_policy(
             NotificationInboxRow.objects.all(), makerspace_id=envelope.makerspace_id,
         ).get_or_create(makerspace_id=envelope.makerspace_id, user_id=envelope.recipient_id,
@@ -110,6 +112,10 @@ def _write_matrix_inbox(makerspace, feature, event, payload, event_key):
                 transaction.on_commit(lambda uid=user_id: _hint(makerspace.pk, uid), robust=True)
                 transaction.on_commit(lambda pk=row.pk: browser_alert(pk), robust=True)
                 transaction.on_commit(lambda ids=firebase_ids: dispatch_pending(ids), robust=True)
+
+
+def publish_inbox_hint(makerspace_id, user_id):
+    _hint(makerspace_id, user_id)
 
 
 def _hint(makerspace_id, user_id):

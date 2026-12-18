@@ -1,6 +1,13 @@
 """Keep legacy EmailLog retries attached to the personal envelope's live authority."""
 from django.utils.translation import gettext
 from .models_contract import NotificationDelivery
+from .reminder_routing import lock_delivery_envelopes
+
+
+def delivery_rows(log):
+    return NotificationDelivery.objects.filter(pk=log.source_metadata.get("delivery_id"),
+        envelope_id=log.source_id, makerspace_id=log.makerspace_id,
+        envelope__recipient_id=log.recipient_id, channel="email")
 
 
 def prepare(log):
@@ -16,10 +23,7 @@ def prepare(log):
     if free_profile() and log.email_retryable and log.error == "email_operator_reconciled":
         states.append("failed")
     from django.db.models import Q
-    row = NotificationDelivery.objects.filter(Q(state__in=states) | Q(state="failed", retryable=True),
-        pk=log.source_metadata.get("delivery_id"),
-        envelope_id=log.source_id, makerspace_id=log.makerspace_id,
-        envelope__recipient_id=log.recipient_id, channel="email").first()
+    row = delivery_rows(log).filter(Q(state__in=states) | Q(state="failed", retryable=True)).first()
     if row is None or not eligible(row.envelope):
         return False
     others = row.envelope.deliveries.exclude(channel="email")
@@ -84,9 +88,9 @@ def finished(log):
 
 
 def _finish_locked(log, audit, check):
-    row = NotificationDelivery.objects.select_for_update().filter(pk=log.source_metadata.get("delivery_id"),
-        envelope_id=log.source_id, makerspace_id=log.makerspace_id,
-        envelope__recipient_id=log.recipient_id, channel="email").first()
+    rows = delivery_rows(log)
+    lock_delivery_envelopes(rows, makerspace_ids=(log.makerspace_id,))
+    row = rows.select_for_update(of=("self",)).first()
     if row is None or row.state not in {"retrying", "failed", "held"}:
         return
     check()
@@ -99,3 +103,24 @@ def _finish_locked(log, audit, check):
                            "accepted_at", "sent_at", "updated_at"])
     audit.record(None, "notification.email_accepted", makerspace=log.makerspace, target=row,
                  meta={"delivery_id": row.pk, "email_log_id": log.pk})
+
+
+def supersede_email_retry(row):
+    """Check the durable SMTP intent after locking its envelope and delivery."""
+    from .delivery_lease import new_token
+    from .models_email import EmailLog
+    from .notification_resolution import policy_rows
+
+    log = policy_rows(EmailLog, row.makerspace).select_for_update().filter(
+        source_kind="notification.envelope", source_id=row.envelope_id, recipient_id=row.envelope.recipient_id,
+        source_metadata__delivery_id=row.pk).first()
+    if log is None:
+        return row.attempt_count == 0 and not row.provider_id
+    acceptance = log.source_metadata.get("canonical_acceptance")
+    if (log.status in {"sending", "sent"} or acceptance in {"sending", "unknown", "accepted"}
+            or (log.attempts and acceptance != "rejected")):
+        return False
+    log.status, log.error, log.email_retryable = "skipped", "superseded_by_delivery", False
+    log.lease_token = new_token()
+    log.save(update_fields=["status", "error", "email_retryable", "lease_token", "updated_at"])
+    return True

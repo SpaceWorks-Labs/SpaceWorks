@@ -22,8 +22,9 @@ standings are the `chip` values. Unit scope (O-B1) is applied here whenever `act
 never widen the set with a filter.
 """
 import re
+from datetime import timedelta
 
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, F, OuterRef, Q, Subquery
 from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
@@ -82,12 +83,53 @@ def register_params(query_params):
 
 
 def term_chip_member_ids(space, chip, now=None):
-    from apps.operations.reports_membership_l4_lists import _latest_terms, _standing
-    now, wanted = now or timezone.now(), TERM_CHIPS[chip]
-    from apps.makerspaces.models import MakerspaceMembership
-    latest = _latest_terms(space)
-    ids = MakerspaceMembership.objects.filter(makerspace=space).values_list("pk", flat=True)
-    return [pk for pk in ids if _standing(latest.get(pk), now) in wanted]
+    """Filter on the latest term, including the report's one-second successor tolerance."""
+    from apps.makerspaces.membership_renewals import grace_end
+    from apps.makerspaces.models import MakerspaceMembership, MembershipTerm
+    from apps.makerspaces.models_membership_terms import LIFETIME_ENDS_AT, PlanType
+    from apps.makerspaces.platform import feature_enabled
+
+    now = now or timezone.now()
+    terms = MembershipTerm.objects.filter(membership_id=OuterRef("pk")).exclude(
+        status=MembershipTerm.Status.CANCELLED,
+    ).order_by("-ends_at", "-pk")
+    members = MakerspaceMembership.objects.filter(makerspace=space).alias(
+        term=Subquery(terms.values("pk")[:1]),
+        term_status=Subquery(terms.values("status")[:1]),
+        term_start=Subquery(terms.values("starts_at")[:1]),
+        term_end=Subquery(terms.values("ends_at")[:1]),
+    )
+    active = Q(term_status=MembershipTerm.Status.ACTIVE)
+    current = active & Q(term_start__lte=now)
+    if chip == "no_term":
+        return members.filter(term__isnull=True).values("pk")
+    if chip == "upcoming":
+        return members.filter(active, term_start__gt=now).values("pk")
+    if chip == "active":
+        return members.filter(current, term_end__gt=now).values("pk")
+    if chip == "expiring":
+        return members.alias(term_plan_type=Subquery(terms.values("plan_type")[:1])).filter(
+            current, term_end__gt=now, term_end__lte=now + timedelta(days=30), term_end__lt=LIFETIME_ENDS_AT,
+        ).exclude(term_plan_type=PlanType.LIFETIME).values("pk")
+
+    members = members.alias(term_grace=Subquery(terms.values("grace_until")[:1]))
+    expired_active = current & Q(term_end__lte=now)
+    # Only older unsnapshotted terms need the renewal policy's local-calendar arithmetic.
+    legacy_grace = []
+    if feature_enabled(space, "membership.auto_renew"):
+        legacy_terms = members.filter(expired_active, term_grace__isnull=True).annotate(latest_id=F("term"))
+        candidates = MembershipTerm.objects.filter(pk__in=legacy_terms.values("latest_id")).select_related(
+            "plan", "membership__makerspace",
+        )
+        legacy_grace = [term.membership_id for term in candidates if grace_end(term) > now]
+    in_grace = Q(term_grace__gt=now) | Q(pk__in=legacy_grace)
+    if chip == "grace":
+        return members.filter(expired_active & in_grace).values("pk")
+
+    successors = terms.filter(starts_at__gte=OuterRef("term_end") - timedelta(seconds=1)).exclude(pk=OuterRef("term"))
+    ended_without_successor = Q(term__isnull=False) & ~active & ~Exists(successors)
+    past_grace = Q(term_grace__lte=now) | Q(term_grace__isnull=True)
+    return members.filter(ended_without_successor | (expired_active & past_grace & ~Q(pk__in=legacy_grace))).values("pk")
 
 
 def _search(queryset, term):
@@ -153,11 +195,10 @@ def apply_member_filters(queryset, params, space, *, actor=None, action=rbac.Act
         queryset = (queryset.filter(unit_assignment__unit__path__startswith=unit.path) if unit is not None
                     else queryset.none())
     queryset = _apply_groupings(queryset, params, space)
-    queryset = _apply_details(queryset, params, space)
     chip = chip_from_params(params)
     if chip in TERM_CHIPS:
         queryset = queryset.filter(pk__in=term_chip_member_ids(space, chip, now))
     elif chip in REQUEST_CHIPS:
         queryset = queryset.filter(Exists(MembershipRequest.objects.filter(
             makerspace=space, user=OuterRef("user"), state__in=REQUEST_CHIPS[chip])))
-    return queryset
+    return _apply_details(queryset, params, space)

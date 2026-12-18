@@ -62,7 +62,7 @@ class MachineConsumablesView(APIView):
     )
     def post(self, request, pk, *args, **kwargs):
         machine = _machine_for(request.user, pk, access.can_manage_machine)
-        serializer = LinkMachineConsumableSerializer(data=request.data)
+        serializer = LinkMachineConsumableSerializer(data=request.data, context={"makerspace_id": machine.makerspace_id})
         serializer.is_valid(raise_exception=True)
         row = services_consumables.link_consumable(
             machine, request.user, **serializer.validated_data

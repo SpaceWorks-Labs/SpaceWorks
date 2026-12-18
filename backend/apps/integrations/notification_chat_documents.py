@@ -37,7 +37,7 @@ def slack_document(provider, delivery, *, filename, pdf_bytes, caption):
             raise ProviderFailure("provider_error")
         # Upload URL is an ephemeral provider capability; no bot credential goes to it.
         personal_destination(config, delivery)
-        api("POST", url, raw_body=pdf_bytes, content_type="application/pdf", raw_response=True)
+        api("POST", url, raw_body=pdf_bytes, content_type="application/pdf", raw_response=True, publishes=False)
         personal_destination(config, delivery)
         result = slack_api("files.completeUploadExternal", token=token, data={
             "files": [{"id": file_id, "title": filename}], "channel_id": channel,
@@ -62,7 +62,7 @@ def discord_document(provider, delivery, *, filename, pdf_bytes, caption):
         if not token:
             raise ProviderFailure("not_configured")
         channel = api("POST", API + "/users/@me/channels", token=token, auth="Bot",
-                      data={"recipient_id": user})
+                      data={"recipient_id": user}, publishes=False)
         channel_id = channel.get("id")
         if not isinstance(channel_id, str) or not channel_id.isdigit():
             raise ProviderFailure("provider_error")

@@ -11,7 +11,7 @@ from apps.accounts import rbac
 from .models_endpoints import NotificationEndpointChallenge
 from .notification_proofs import digest
 from .notification_providers import CallbackEvent, EndpointProof
-from .notification_wa_meta_http import PHONE, credentials, error_result
+from .notification_wa_meta_http import PHONE, credentials
 from .notification_wa_window import inbound_time
 from .notification_wa_meta_reference import referenced_delivery
 from .messaging.webhook_payloads import timestamp
@@ -126,6 +126,11 @@ def callback_event(configuration, request):
         kind, row = rows[selected]
     except ValueError:
         return None
+    return verified_item_event(configuration, kind, row)
+
+
+def verified_item_event(configuration, kind, row):
+    """Normalize an item already authenticated and bound to this configuration."""
     if kind == "statuses":
         state, provider_id = row.get("status"), row.get("id")
         if (not isinstance(state, str) or state not in {"sent", "delivered", "read", "failed"}
@@ -135,12 +140,6 @@ def callback_event(configuration, request):
         errors = row.get("errors", [])
         stopped = state == "failed" and isinstance(errors, list) and any(
             isinstance(error, dict) and error.get("code") == 131050 for error in errors)
-        error = errors[0] if isinstance(errors, list) and errors and isinstance(errors[0], dict) else {}
-        if state == "failed" and error_result(400, {"error": error}).retryable:
-            # The frozen failed callback releases email fallback immediately.
-            # Defer that state until the lane's bounded retry handler decides it
-            # is terminal. verified_callback still authenticates this event.
-            state = "retrying"
         delivery_id, attempt = referenced_delivery(configuration, row.get("biz_opaque_callback_data"))
         return CallbackEvent(provider_id=provider_id, state=state,
             delivery_id=delivery_id, delivery_attempt=attempt,
@@ -151,7 +150,7 @@ def callback_event(configuration, request):
         return None
     identity = destination_digest(configuration, number)
     if kind == "user_preferences":
-        if row.get("value") in {"stop", "start"}:
+        if row.get("value") in ("stop", "start"):
             return CallbackEvent(identity_digest=identity, opt_out=row["value"] == "stop",
                                  opt_in=row["value"] == "start", provider_timestamp=timestamp(row.get("timestamp")))
         return None

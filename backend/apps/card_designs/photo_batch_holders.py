@@ -6,6 +6,7 @@ cards, a space's live staff cards (their photo is their member card's), or one e
 single-photo routes it reuses (member cards MANAGE_MEMBER_CARDS, staff cards `staff_card_access`, event cards an
 organiser of the event).
 """
+from django.db.models import Exists, OuterRef
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import NotFound, ValidationError
 from django.utils.translation import gettext
@@ -58,14 +59,15 @@ def _member_cards(space):
 def _staff_cards(space):
     from apps.makerspaces.models import MemberCard
     from .models_staff_cards import StaffCard
-    with_photo = set(MemberCard.objects.filter(makerspace=space, revoked_at__isnull=True).exclude(
-        photo_object_key="").values_list("membership_id", flat=True))
+    member_photo = MemberCard.objects.filter(
+        makerspace=space, revoked_at__isnull=True, membership__user_id=OuterRef("membership__user_id"),
+    ).exclude(photo_object_key="")
     rows = StaffCard.objects.filter(makerspace=space, revoked_at__isnull=True, membership__isnull=False
-                                    ).select_related("membership__user")[:MAX_HOLDERS]
+                                    ).select_related("membership__user").annotate(has_member_photo=Exists(member_photo))[:MAX_HOLDERS]
     for card in rows:
         user = card.membership.user
         yield {"id": card.pk, "name": _user_name(user), "number": card.number_text or f"S-{card.card_number:04d}",
-               "email": user.email or "", "has_photo": card.membership_id in with_photo}
+               "email": user.email or "", "has_photo": card.has_member_photo}
 
 
 def _event_cards(event):

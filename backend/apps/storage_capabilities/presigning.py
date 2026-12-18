@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 from .contracts import CapabilityError
-from .runtime import capabilities_for
+from .runtime import assert_capability, capabilities_and_state, capabilities_for
 from .verification import verified_state
 
 _renewal = ContextVar("storage_upload_renewal", default=None)
@@ -44,13 +44,14 @@ def public_image_staging_candidates(final_key, *, private_bucket, public_bucket)
 
 def upload_method(client, *, bucket, requested):
     contract = capabilities_for(client, bucket, required=True, role="private")
-    return _upload_method(contract, requested)
+    state = verified_state(contract) if contract is not None else None
+    return _upload_method(contract, state, requested)
 
 
-def _upload_method(contract, requested):
+def _upload_method(contract, state, requested):
     if contract is not None:
         method = contract.presign_method(requested)
-        if method not in verified_state(contract).facts.get("presign_methods", ()):
+        if method not in state.facts.get("presign_methods", ()):
             raise CapabilityError("storage_presign_method_unproven")
         return method
     if requested not in {"put", "post"}:
@@ -73,7 +74,7 @@ def presign_upload(signing_client, *, backend_client, bucket, key, content_type,
     host = urlsplit(signing_client.meta.endpoint_url).hostname or ""
     if host == "r2.dev" or host.endswith(".r2.dev"):
         raise CapabilityError("storage_presign_requires_api_endpoint")
-    contract = capabilities_for(backend_client, bucket, required=True, role="private")
+    contract, state = capabilities_and_state(backend_client, bucket, required=True, role="private")
     if exact_bytes is not None and (type(exact_bytes) is not int or not 1 <= exact_bytes <= max_bytes):
         raise CapabilityError("storage_upload_limit_invalid")
     # PUT can bind an exact declared length, never a range. Undeclared legacy
@@ -88,19 +89,18 @@ def presign_upload(signing_client, *, backend_client, bucket, key, content_type,
             max_bytes = min(max_bytes, contract.max_object_bytes)
     else:
         max_bytes = exact_bytes
-    method = _upload_method(contract, requested)
+    method = _upload_method(contract, state, requested)
     if contract is not None:
         contract.validate_upload_limit(max_bytes)
     from django.conf import settings
     free = getattr(settings, "SPACEWORKS_DEPLOYMENT_PROFILE", "full") == "free"
     if free and exact_bytes is not None and requested == "auto" and contract.versioning != "never_versioned":
-        method = _upload_method(contract, "put")
+        method = _upload_method(contract, state, "put")
     if free and method == "post" and contract.versioning != "never_versioned":
         raise CapabilityError("storage_free_replayable_post_refused")
     if free and method == "put":
-        from .runtime import require_capability
-        require_capability(backend_client, bucket, "conditional_create", role="private")
-        if verified_state(contract).facts.get("put_conditional_presign") is not True:
+        assert_capability(contract, state, "conditional_create")
+        if state.facts.get("put_conditional_presign") is not True:
             raise CapabilityError("storage_put_conditional_presign_unproven")
     if getattr(settings, "SPACEWORKS_DEPLOYMENT_MODE", "host") == "managed":
         from apps.backup.managed.presigns import register_presign

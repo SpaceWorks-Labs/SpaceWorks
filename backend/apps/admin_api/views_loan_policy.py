@@ -32,13 +32,13 @@ class ReturnPolicyView(APIView):
             deny_local(request.user, space.pk, before=lambda _id: require_module(space, "request_workflow"))
         raise Http404
 
-    @extend_schema(tags=["Admin makerspaces"], request=None,
+    @extend_schema(summary="Read the return policy", tags=["Admin makerspaces"], request=None,
                    responses={200: ReturnPolicySerializer, **ERRORS})
     def get(self, request, makerspace_id):
         makerspace = self._makerspace(request, makerspace_id)
         return Response(ReturnPolicySerializer(MakerspaceLoanPolicy.for_makerspace(makerspace)).data)
 
-    @extend_schema(tags=["Admin makerspaces"], request=ReturnPolicySerializer,
+    @extend_schema(summary="Update the return policy", tags=["Admin makerspaces"], request=ReturnPolicySerializer,
                    responses={200: ReturnPolicySerializer, **ERRORS},
                    description=(
                        "Every changed field is authorized by the settings-authority layer (#101): "

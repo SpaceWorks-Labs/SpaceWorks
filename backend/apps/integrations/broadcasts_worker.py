@@ -1,5 +1,6 @@
 """One batch engine for concrete event and booking campaigns (200 accounts per task)."""
 from django.utils.translation import gettext
+from apps.core.lock_order import lock_makerspace
 from apps.operations.cloud_jobs import bounded
 
 
@@ -15,7 +16,6 @@ from rest_framework.exceptions import APIException
 from apps.audit.services import record
 from apps.encryption.write_fence import assert_mapped_write_allowed
 from apps.integrations.dispatch_outbox import dispatch_email
-from apps.makerspaces.models import Makerspace
 from apps.tenant_migration.gate_runtime import _boundary_shared_locks, assert_write_allowed, fanout_tenant_write
 from .broadcasts_registry import ADAPTERS
 from .broadcasts_delivery import ATTEMPTS_PER_RETRY, RETRY_START
@@ -49,7 +49,7 @@ def broadcast_batch(kind, pk):
         assert_mapped_write_allowed(candidate.makerspace_id)
         # Cancellation holds the tenant before the campaign. Outbox/audit FKs
         # also need the tenant, so taking the campaign first can deadlock.
-        makerspace = Makerspace.objects.select_for_update().get(pk=candidate.makerspace_id)
+        makerspace = lock_makerspace(candidate.makerspace_id, role="write")
         campaign = adapter.campaign_model.objects.select_for_update().get(pk=pk)
         campaign.makerspace = makerspace
         if campaign.status not in {"queued", "sending"} or campaign.recipients_complete:
@@ -115,7 +115,7 @@ def reconcile(kind, pk):
         if candidate.makerspace_id not in _boundary_shared_locks.get():
             assert_write_allowed(candidate.makerspace_id)
         assert_mapped_write_allowed(candidate.makerspace_id)
-        makerspace = Makerspace.objects.select_for_update().get(pk=candidate.makerspace_id)
+        makerspace = lock_makerspace(candidate.makerspace_id, role="write")
         campaign = adapter.campaign_model.objects.select_for_update().get(pk=pk)
         campaign.makerspace = makerspace
         if campaign.status != "sending" or not campaign.recipients_complete:

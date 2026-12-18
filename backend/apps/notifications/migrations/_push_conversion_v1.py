@@ -53,7 +53,7 @@ def copy_row(registry, alias, old):
     Envelope = registry.get_model("integrations", "NotificationEnvelope")
     Delivery = registry.get_model("integrations", "NotificationDelivery")
     with transaction.atomic(using=alias):
-        old = Push.objects.using(alias).select_for_update().get(pk=old.pk)
+        old = Push.objects.using(alias).get(pk=old.pk)
         if Mapping.objects.using(alias).filter(legacy_model=LEGACY, legacy_id=old.pk).exists():
             if not old.envelope_delivery_id:
                 raise RuntimeError("Mapped push row lost its parent")
@@ -84,6 +84,11 @@ def copy_row(registry, alias, old):
             last_error="migration_unknown_outcome" if status == "held" else "migration_history")
         Envelope.objects.using(alias).filter(pk=envelope.pk).update(created_at=old.created_at)
         Delivery.objects.using(alias).filter(pk=parent.pk).update(created_at=old.created_at)
+        # The exclusive cutover drains writers. Recheck the original facts under
+        # the child lock after both parent rows have their final timestamps.
+        locked = Push.objects.using(alias).select_for_update().values(*original).get(pk=old.pk)
+        if locked != original:
+            raise RuntimeError("Push row changed during cutover")
         Push.objects.using(alias).filter(pk=old.pk).update(
             envelope_delivery_id=parent.pk, status=status, retryable=False)
         Mapping.objects.using(alias).create(legacy_model=LEGACY, legacy_id=old.pk,

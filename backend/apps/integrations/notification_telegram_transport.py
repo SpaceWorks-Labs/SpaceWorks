@@ -3,6 +3,7 @@ import json
 import logging
 import re
 import socket
+import ssl
 from urllib import error, request
 
 from django.conf import settings
@@ -87,12 +88,19 @@ def call(token, method, payload, *, filename=None, pdf_bytes=None):
                 and (data.get("ok") is not True or not isinstance(data.get("result"), dict))):
             return _failure("timeout", retryable=True, ambiguous=True), None
         return _response(data, status, sending=method != "getMe")
+    except (socket.gaierror, ConnectionRefusedError, ssl.SSLCertVerificationError):
+        return _failure("unavailable", retryable=True), None
     except (TimeoutError, socket.timeout):
         return _failure("timeout", retryable=True, ambiguous=method != "getMe"), None
     except error.URLError as exc:
         timed_out = isinstance(exc.reason, (TimeoutError, socket.timeout))
+        connect_failure = (
+            isinstance(exc.reason, (socket.gaierror, ConnectionRefusedError))
+            or (isinstance(exc.reason, ssl.SSLError)
+                and not isinstance(exc.reason, (ssl.SSLEOFError, ssl.SSLZeroReturnError)))
+        )
         return _failure("timeout" if timed_out else "unavailable", retryable=True,
-                        ambiguous=method != "getMe"), None
+                        ambiguous=method != "getMe" and not connect_failure), None
     except Exception:
         return _failure("provider_error", ambiguous=method != "getMe"), None
 

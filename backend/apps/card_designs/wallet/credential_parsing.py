@@ -16,7 +16,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
-ISSUER = re.compile(r"^\d{1,20}$")
+ISSUER = re.compile(r"[0-9]{1,20}")
 PREFIX = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 MAX_BYTES = 64 * 1024
 EXPIRY_WARNING_DAYS = 30
@@ -47,7 +47,11 @@ def _cert_pem(cert):
 
 def _text(value, field, limit=MAX_BYTES):
     value = (value or "").strip()
-    if len(value.encode()) > limit:
+    try:
+        size = len(value.encode())
+    except UnicodeError:
+        _fail(field, gettext("The file could not be read."))
+    if size > limit:
         _fail(field, gettext("This file is too large."))
     return value
 
@@ -136,7 +140,7 @@ def parse_google(data, stored):
     issuer = (data.get("google_issuer_id") or stored.get("issuer_id", "")).strip()
     prefix = (data.get("google_class_prefix") or stored.get("class_prefix", "") or "spaceworks_card").strip()
     raw = _text(data.get("google_service_account"), "google_service_account") or stored.get("service_account", "")
-    if not ISSUER.match(issuer):
+    if not ISSUER.fullmatch(issuer):
         _fail("google_issuer_id", gettext("The issuer id is the number shown in the Google Wallet console."))
     if not PREFIX.match(prefix):
         _fail("google_class_prefix", gettext("Use letters, numbers, underscore or hyphen (up to 40)."))
@@ -145,10 +149,15 @@ def parse_google(data, stored):
     try:
         account = json.loads(raw)
         client_email, private_key = account["client_email"], account["private_key"]
-        key = _load_key(private_key, "", "google_service_account")
-        if account.get("type", "service_account") != "service_account" or "@" not in client_email:
+        if (account.get("type", "service_account") != "service_account"
+                or not isinstance(client_email, str) or "@" not in client_email
+                or not isinstance(private_key, str)):
             raise ValueError
-    except (ValueError, KeyError, TypeError):
+        key = _load_key(private_key, "", "google_service_account")
+        from cryptography.hazmat.primitives.asymmetric.rsa import RSAPrivateKey
+        if not isinstance(key, RSAPrivateKey):
+            raise ValueError
+    except (ValueError, KeyError, TypeError, RecursionError):
         _fail("google_service_account", gettext("This is not a Google service-account key file."))
     minimal = json.dumps({"type": "service_account", "client_email": client_email, "private_key": private_key})
     return {"issuer_id": issuer, "class_prefix": prefix, "service_account": minimal,

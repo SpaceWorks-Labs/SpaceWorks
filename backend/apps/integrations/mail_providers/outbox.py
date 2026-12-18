@@ -10,6 +10,7 @@ from django.utils import timezone
 from apps.audit import services as audit
 from .budget_config import free_profile
 from .delivery import deadline, execution_guard
+from apps.integrations.constants import ENVELOPE_DELIVERY_MAX_ATTEMPTS
 
 
 @contextmanager
@@ -33,8 +34,7 @@ def enqueue_inline_allowed(*, sync=False, persist_body=True):
 def claim_due(log, *, now=None):
     """Call inside existing locked _claim_log / manual-retry transaction."""
     if log.source_kind == "notification.envelope":
-        from apps.integrations.notification_delivery import MAX_ATTEMPTS
-        if log.attempts >= MAX_ATTEMPTS:
+        if log.attempts >= ENVELOPE_DELIVERY_MAX_ATTEMPTS:
             return False
     if not free_profile():
         return True
@@ -49,7 +49,9 @@ def defer_delivery(log, reason):
     # Unknown acceptance needs reconciliation, not a blind second provider call.
     log.email_retryable = reason.retry_at is not None or reason.code == "email_tick_budget_exhausted"
     log.email_retry_at = reason.retry_at or timezone.now() + timedelta(minutes=10)
-    if (getattr(log, "_timing_ineligible", False) and log.source_kind != "events.ticket_claim"):
+    if reason.code in {"email_budget_account_policy_changed", "email_budget_identity_mismatch"}:
+        log.status, log.email_retryable = EmailLog.Status.FAILED, False
+    elif getattr(log, "_timing_ineligible", False) and log.source_kind != "events.ticket_claim":
         # Short-lived redacted proofs never become tomorrow's notifications.
         log.status, log.email_retryable = EmailLog.Status.FAILED, False
     from apps.integrations.delivery_lease import lease_save
@@ -141,7 +143,12 @@ def _expire_redacted(candidate):
     from apps.integrations.models import EmailLog
     from apps.integrations.delivery_sources import has_retry_content
     with transaction.atomic():
+        from apps.core.lock_order import enter_pii_fence
+
+        enter_pii_fence((candidate.makerspace_id,))
         assert_mapped_write_allowed(candidate.makerspace_id)
+        from ..reminder_routing import lock_notification_makerspaces
+        lock_notification_makerspaces((candidate.makerspace_id,), role="write")
         log = EmailLog.objects.select_for_update().get(pk=candidate.pk)
         if has_retry_content(log) or log.status in {EmailLog.Status.SENT, EmailLog.Status.SKIPPED}:
             return

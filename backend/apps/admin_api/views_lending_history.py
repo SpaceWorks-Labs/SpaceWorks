@@ -21,6 +21,21 @@ def _actor_payload(actor):
     }
 
 
+def _loan_payload(item):
+    if item is None:
+        return None
+    return {
+        "id": item.id,
+        "request_id": item.request_id,
+        "requester_id": item.request.requester_id,
+        "username": requester_label(item.request),
+        "issued_at": item.request.issued_at,
+        "quantity": item.issued_quantity,
+        "issued_by": _actor_payload(item.request.issued_by),
+        "accepted_by": _actor_payload(item.request.accepted_by),
+    }
+
+
 def _page(params):
     def number(key, default, high):
         raw = str(params.get(key, ""))
@@ -64,21 +79,8 @@ class InventoryLendingHistoryView(APIView):
             .order_by("-request__issued_at", "-request__id")
         )
         items = all_items[offset:offset + limit]
-        recent = [
-            {
-                "id": item.id,
-                "request_id": item.request_id,
-                "requester_id": item.request.requester_id,
-                # Readable borrower label, never the internal checkin_<hash>.
-                "username": requester_label(item.request),
-                "issued_at": item.request.issued_at,
-                "quantity": item.issued_quantity,
-                "issued_by": _actor_payload(item.request.issued_by),
-                "accepted_by": _actor_payload(item.request.accepted_by),
-            }
-            for item in items
-        ]
-        last_borrower = recent[0] if recent else None
+        recent = [_loan_payload(item) for item in items]
+        last_borrower = _loan_payload(all_items.first()) if offset else (recent[0] if recent else None)
         return Response(
             {
                 "product_id": product.id,

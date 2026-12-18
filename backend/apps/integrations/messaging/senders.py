@@ -6,6 +6,7 @@ from django.db.models import Case, IntegerField, Max, Q, Value, When
 from django.utils import timezone
 from rest_framework.exceptions import APIException
 
+from apps.core.lock_order import lock_domain_parent
 from apps.integrations.models import MessagingSenderCredential, MessagingSenderIdentity
 from .locks import advisory_lock
 
@@ -19,6 +20,9 @@ class SenderInUse(APIException):
 @transaction.atomic
 def reserve_sender(*, sender_key, channel, owner, makerspace=None, webhook_secret="", verify_token="", force_rotate=False):
     """Claim/reactivate ownership and rotate only if callback credentials changed."""
+    if makerspace is not None:
+        from ..reminder_routing import lock_notification_makerspaces
+        lock_notification_makerspaces((makerspace.pk,), role="write")
     advisory_lock("messaging-settings")
     if owner == "makerspace" and channel == "sms":
         from apps.integrations.models import PlatformSmsSettings
@@ -35,7 +39,8 @@ def reserve_sender(*, sender_key, channel, owner, makerspace=None, webhook_secre
             )
     except IntegrityError as exc:
         raise SenderInUse() from exc
-    identity = MessagingSenderIdentity.objects.select_for_update().get(pk=identity.pk)
+    identity = lock_domain_parent((getattr(makerspace, "pk", None),), MessagingSenderIdentity.objects.all(), role="write",
+                                  strength="key_share", tenant_field=None).get(pk=identity.pk)
     now = timezone.now()
     if identity.owner != owner or identity.makerspace_id != getattr(makerspace, "pk", None) or identity.channel != channel:
         from apps.integrations.models_cutover import NotificationIngress

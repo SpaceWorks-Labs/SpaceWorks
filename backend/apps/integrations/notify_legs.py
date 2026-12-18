@@ -5,13 +5,30 @@ def _leg_done(envelope, key):
     return envelope is not None and key in (envelope.context or {}).get("legs_done", [])
 
 
+def _lock_leg(envelope, makerspace, key):
+    """Claim a leg only after re-reading its persisted marker under the shell lock."""
+    from apps.core.lock_order import enter_pii_fence
+    from .models_contract import NotificationEnvelope
+    from .reminder_routing import lock_delivery_envelopes
+
+    enter_pii_fence((makerspace.pk,))
+
+    parents = NotificationEnvelope.objects.filter(pk=envelope.pk, makerspace=makerspace) if envelope else None
+    locked = lock_delivery_envelopes(envelopes=parents, makerspace_ids=(makerspace.pk,), serialize_makerspace=True)
+    if envelope is None:
+        return True
+    if not locked:
+        return False
+    envelope.context = parents.values_list("context", flat=True).get()
+    return not _leg_done(envelope, key)
+
+
 def _mark_leg(envelope, key):
-    """Record a finished leg on the shell. Called in the SAME transaction as the leg's log rows, so a retried job
-    either sees both or neither and never resends a leg that already went out."""
+    """Record the leg on its already-locked shell in the same transaction as its log rows."""
     if envelope is None:
         return
     from .models_contract import NotificationEnvelope
-    locked = NotificationEnvelope.objects.select_for_update().get(pk=envelope.pk)
+    locked = NotificationEnvelope.objects.get(pk=envelope.pk)
     legs = sorted({*(locked.context or {}).get("legs_done", []), key})
     locked.context = {**(locked.context or {}), "legs_done": legs}
     locked.save(update_fields=["context"])

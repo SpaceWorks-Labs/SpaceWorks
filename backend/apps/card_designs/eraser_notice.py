@@ -8,6 +8,7 @@ original photo. Every cut-out request stores the notice version that was in forc
 The opt-out is its own row (`CardPhotoEraserOptOut`) on the card that owns the photo (a staff card's photo is its member
 card's), so it follows the photo, is purged with the card, travels with the space and is in the member's own export.
 """
+from django.db import transaction
 from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
@@ -50,6 +51,7 @@ def refuse_if_opted_out(kind, card):
         raise OptedOut()
 
 
+@transaction.atomic
 def set_opt_out(actor, kind, card, value):
     """Opt the photo's owner out (deleting any cut-out) or back in; audited by id only."""
     from .cutouts import purge_row, row_for
@@ -57,7 +59,13 @@ def set_opt_out(actor, kind, card, value):
     own, row = _choice(kind, card)
     if own is None:
         raise ValidationError({"detail": gettext("Add a photo first.")})
+    from apps.core.lock_order import lock_makerspaces
+
     okind, ocard = own
+    lock_makerspaces((ocard.makerspace_id,), role="write", serialize=True)
+    own, row = _choice(kind, card)
+    if own is None or (own[0], own[1].pk, own[1].makerspace_id) != (okind, ocard.pk, ocard.makerspace_id):
+        raise ValidationError({"detail": gettext("Add a photo first.")})
     if value and row is None:
         CardPhotoEraserOptOut.objects.create(makerspace=ocard.makerspace, notice_version=NOTICE_VERSION, **{okind: ocard})
     elif not value and row is not None:

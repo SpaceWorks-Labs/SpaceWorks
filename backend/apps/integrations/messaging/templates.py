@@ -1,17 +1,10 @@
 """Pinned Meta languages and positional BODY-only binding validation."""
 from django.utils.translation import gettext
-from apps.integrations.notification_cutover import guarded
 import re
 
-from django.db import transaction
-from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import ValidationError
 
-from apps.accounts import rbac
-from apps.audit.services import record
-from apps.integrations.models import MakerspaceMessagingSettings, WhatsAppTemplateBinding
-from apps.makerspaces.models import Makerspace
-from apps.tenant_migration.gate_runtime import tenant_write
+from apps.integrations.models import WhatsAppTemplateBinding
 from .projections import PROJECTION_KEYS
 
 # Meta template language codes. Values are deliberately pinned, never inferred from locales.

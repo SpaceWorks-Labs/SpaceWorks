@@ -4,10 +4,18 @@ from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_domain_parent, lock_makerspace
 from apps.tenant_migration.gate_runtime import tenant_write
 from .models_endpoints import ChannelConfiguration, WhatsAppTemplate
 from .notification_cutover import guarded
 from .notification_sender import configuration_sender_key, preserve_configuration
+
+
+def rotates_sender(channel, data):
+    return (
+        any(key in data for key in ("credentials", "integration_identity", "provider"))
+        or ("use_platform_sender" in data and channel in {"sms", "whatsapp"})
+    )
 
 
 @guarded(mutation=True)
@@ -22,9 +30,10 @@ def configure(space, actor, channel, data):
     if channel not in NotificationChannel.values:
         raise ValidationError({"channel": gettext("Unknown channel.")})
     with tenant_write(space.pk), transaction.atomic():
-        type(space).objects.select_for_update(no_key=True).get(pk=space.pk)
+        lock_makerspace(space.pk, role="write", no_key=True)
         advisory_lock("messaging-settings")
-        row, _ = ChannelConfiguration.objects.get_or_create(makerspace=space, channel=channel,
+        rows = lock_domain_parent((space.pk,), ChannelConfiguration.objects.all(), role="write")
+        row, _ = rows.get_or_create(makerspace=space, channel=channel,
             defaults={"provider": "twilio" if channel in {"whatsapp", "sms"} else
                 channel if channel in {"telegram", "slack", "mattermost", "discord", "webhook"} else "builtin"})
         expected = {"twilio", "meta"} if channel == "whatsapp" else {"twilio"} if channel == "sms" else {
@@ -41,8 +50,7 @@ def configure(space, actor, channel, data):
         validate_configuration(row, data)
         old_sender = row.sender_key
         # Email and push have no sender identity to rotate: their switch (decision 281) only gates the fallback.
-        rotate = any(key in data for key in ("credentials", "integration_identity", "provider")) or (
-            "use_platform_sender" in data and channel in {"sms", "whatsapp"})
+        rotate = rotates_sender(channel, data)
         if rotate and (row.credentials or row.integration_identity):
             preserve_configuration(row, retired=True)
         for key, value in data.items():

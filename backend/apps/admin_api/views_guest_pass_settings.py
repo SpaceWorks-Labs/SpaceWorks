@@ -5,6 +5,8 @@ use, the guest accountable, walk-ins become guest passes, a waiver required, spo
 and may bring 2 guests, a join prompt after 4 visits in 30 days). A policy edit never rewrites a
 live pass: its entitlements were frozen when it was issued.
 """
+from collections.abc import Mapping
+
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
@@ -59,7 +61,7 @@ class GuestPassPolicyView(APIView):
                    request=GuestPassPolicySerializer(partial=True), responses={200: GuestPassPolicySerializer, **ERRORS})
     def patch(self, request, makerspace_id):
         space, waiver_only = _policy_space(request.user, makerspace_id)
-        if waiver_only:
+        if waiver_only and isinstance(request.data, Mapping):
             extra = sorted(set(request.data) - WAIVER_ONLY_FIELDS)
             if extra:
                 raise ValidationError({name: "Only the waiver gate can change while guest passes are off."

@@ -21,7 +21,7 @@ def prefix_from(name):
 
 
 def validate_prefix(value):
-    if not isinstance(value, str) or not PREFIX.match(value):
+    if not isinstance(value, str) or not PREFIX.fullmatch(value):
         raise ValidationError({"id_prefix": gettext("Use 2-6 capital letters or digits.")})
     return value
 
@@ -43,7 +43,10 @@ def expiry_for(programme, issued_at):
         # decision 627: the last valid day is a day on the SPACE's wall clock, never the process (UTC) clock.
         from apps.makerspaces.local_time import local_day_bounds
 
-        return local_day_bounds(programme.makerspace, programme.valid_until)[1] - timedelta(microseconds=1)
+        try:
+            return local_day_bounds(programme.makerspace, programme.valid_until)[1] - timedelta(microseconds=1)
+        except OverflowError:
+            raise ValidationError({"valid_until": gettext("Choose the date cards stop being valid.")}) from None
     if programme.validity_mode == "days" and programme.validity_days:
         return issued_at + timedelta(days=programme.validity_days)
     return None

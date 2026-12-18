@@ -23,6 +23,7 @@ from apps.openapi_errors import errors
 from .serializers_openapi import CardFaceSerializer
 
 from .holder_access import own_card
+from apps.constants import PRIVATE_NO_STORE
 
 TAGS = ["My cards"]
 SENSITIVE = ("blood_group", "emergency_contact")
@@ -33,9 +34,7 @@ def data_uri(data):
     if not data:
         return None
     mime = next((kind for magic, kind in MAGIC if data.startswith(magic)), None)
-    if mime is None and data.lstrip()[:5] in (b"<?xml", b"<svg "):
-        mime = "image/svg+xml"
-    if mime is None:
+    if mime is None or (mime == "image/webp" and data[8:12] != b"WEBP"):
         return None
     return f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}"
 
@@ -90,7 +89,7 @@ class MyCardFaceView(APIView):
     def get(self, request, kind, card_id):
         _spec, card = live_card(request.user, kind, card_id)
         response = Response(face(kind, card))
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
 
@@ -105,8 +104,9 @@ class MyCardFontView(APIView):
         from .cards import document_for
         _spec, card = live_card(request.user, kind, card_id)
         document = document_for(kind, card)
-        used = {layer.get("font_family") for side in ("front", "back")
-                for layer in (document.get(side) or {}).get("layers", ()) if layer.get("font_family")}
+        from .layout import sides
+        used = {style["font_family"] for side in sides(document) for layer in document[side]["layers"]
+                for style in (layer, *(layer.get("spans") or ())) if style.get("font_family")}
         family = fonts.canonical(next((name for name in {*used, *map(fonts.canonical, used)}
                                        if fonts.slug(name) == family_slug), None))
         data = font_store.font_bytes(family, weight) if family else None

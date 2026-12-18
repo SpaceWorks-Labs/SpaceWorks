@@ -6,8 +6,8 @@
 * `GET wallet/guest-pass/<token>.pkpass` -- that download; the signed token is the credential.
 * `POST admin/makerspaces/<id>/guest-passes/scan` -- the desk confirms a pass QR (reads only).
 
-All answer 404 while `membership.guest_passes` is off, and the wallet routes also while
-`membership.wallet_passes` is off or no credentials resolve (a space's own, else the platform's).
+All routes require `membership.guest_passes`. The link request reports unavailable wallets as
+400 on `platform`. The signed Apple download answers 404 when that wallet is unavailable.
 """
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
@@ -25,6 +25,7 @@ from apps.admin_api.views_membership_l4_common import staff_space
 from apps.makerspaces.membership_features import require_membership_feature
 from apps.makerspaces.models import GuestPass
 from apps.makerspaces.servability import servable_queryset
+from apps.constants import PRIVATE_NO_STORE
 from apps.openapi_errors import errors
 
 from . import guest
@@ -50,7 +51,9 @@ class GuestPassWalletView(APIView):
         row = get_object_or_404(GuestPass.objects.select_related("makerspace", "holder", "product"), pk=pass_id,
                                 makerspace=space, holder=request.user)
         base = request.build_absolute_uri("/").rstrip("/")
-        return Response(guest.issue_link(request.user, row, platform, base_url=base), status=201)
+        response = Response(guest.issue_link(request.user, row, platform, base_url=base), status=201)
+        response["Cache-Control"] = PRIVATE_NO_STORE
+        return response
 
 
 class GuestPassPkpassDownloadView(APIView):
@@ -62,7 +65,7 @@ class GuestPassPkpassDownloadView(APIView):
     def get(self, request, token):
         row = guest.pass_for_download(token)
         response = HttpResponse(guest.build_pkpass(row), content_type="application/vnd.apple.pkpass")
-        response["Cache-Control"] = "no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         response["Content-Disposition"] = f'attachment; filename="guest-pass-{row.pk}.pkpass"'
         return response
 
@@ -83,4 +86,6 @@ class GuestPassScanView(APIView):
         body = GuestPassScanInputSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         row = guest.resolve_token(body.validated_data["token"], makerspace=space)
-        return Response(GuestPassScanResultSerializer(guest.scan(row)).data)
+        response = Response(GuestPassScanResultSerializer(guest.scan(row)).data)
+        response["Cache-Control"] = PRIVATE_NO_STORE
+        return response

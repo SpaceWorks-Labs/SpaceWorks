@@ -18,6 +18,10 @@ from datetime import date, datetime
 from django.core.validators import validate_email
 from django.core.exceptions import ValidationError as DjangoValidationError
 
+from apps.payments.tax.gstin import PATTERN as GSTIN_PATTERN, STATE_NAMES
+
+_STATE_CODES = {name.casefold(): code for code, name in STATE_NAMES.items()}
+
 FIELDS = ("name", "email", "phone", "member_number", "plan", "starts_on", "ends_on",
           "state_code", "gstin", "notes", "record_only")
 ALIASES = {
@@ -61,13 +65,20 @@ def _date(raw):
 
 def normalise(row, mapping):
     email = _text(row, mapping, "email").lower()
+    state = _text(row, mapping, "state_code")
+    state_code = _STATE_CODES.get(state.casefold(), state.zfill(2) if state else "")
+    gstin = _text(row, mapping, "gstin").upper()
     out = {"name": _text(row, mapping, "name")[:200], "email": email,
            "phone": _PHONE.sub("", _text(row, mapping, "phone"))[:32],
            "member_number": _text(row, mapping, "member_number")[:40], "plan": _text(row, mapping, "plan"),
-           "state_code": _text(row, mapping, "state_code")[:2], "gstin": _text(row, mapping, "gstin").upper()[:15],
+           "state_code": state_code, "gstin": gstin,
            "notes": _text(row, mapping, "notes")[:4000],
            "record_only": _text(row, mapping, "record_only").lower() in ("yes", "y", "true", "1")}
     errors = []
+    if state_code and state_code not in STATE_NAMES:
+        errors.append("state_code_invalid")
+    if gstin and (not GSTIN_PATTERN.fullmatch(gstin) or gstin[:2] not in STATE_NAMES):
+        errors.append("gstin_invalid")
     try:
         validate_email(email)
     except DjangoValidationError:

@@ -62,7 +62,7 @@ class TypedManualUsageSerializer(serializers.Serializer):
     machine_id = serializers.IntegerField(min_value=1)
     consumable_pool_id = serializers.IntegerField(required=False, allow_null=True, min_value=1)
     service_request_id = serializers.IntegerField(required=False, allow_null=True, min_value=1)
-    duration_minutes = serializers.IntegerField(min_value=0)
+    duration_minutes = serializers.IntegerField(min_value=0, max_value=2**31 - 1)
     outcome = serializers.ChoiceField(choices=("success", "failed"))
     percent_complete = serializers.IntegerField(min_value=0, max_value=100, default=100)
     reason = serializers.CharField(required=False, allow_blank=True, max_length=2000)

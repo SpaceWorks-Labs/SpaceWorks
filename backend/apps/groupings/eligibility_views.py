@@ -5,6 +5,7 @@
 
 Requires `manage_makerspace`; a foreign or hidden space answers 404 like every other settings route.
 """
+from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.response import Response
@@ -15,6 +16,7 @@ from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.views_member_memberships import _makerspace
 from apps.admin_api.views_roles import ERRORS
 from apps.groupings import eligibility_services as services
+from apps.groupings.eligibility_schema import EligibilityError
 
 TAG = "Admin eligibility"
 
@@ -51,7 +53,7 @@ SnapshotSerializer = inline_serializer("EligibilitySettings", {
     "areas": area_serializer(many=True), "audiences": serializers.ListField(child=serializers.CharField()),
     "choices": serializers.DictField(child=serializers.ListField(child=serializers.DictField()))})
 WriteSerializer = inline_serializer("EligibilityWrite", {
-    "item_key": serializers.CharField(required=False, allow_blank=True),
+    "item_key": serializers.CharField(required=False, allow_blank=True, max_length=64),
     "rule": rule_serializer(allow_null=True)})
 
 
@@ -75,6 +77,8 @@ class EligibilityAreaView(APIView):
                    request=WriteSerializer, responses={200: SnapshotSerializer, **ERRORS})
     def put(self, request, makerspace_id, area):
         space = _makerspace(request.user, makerspace_id, rbac.Action.MANAGE_MAKERSPACE)
-        data = request.data if isinstance(request.data, dict) else {}
+        data = request.data
+        if not isinstance(data, dict) or "rule" not in data:
+            raise EligibilityError(gettext("Use an object."))
         return Response(services.set_rule(request.user, space, area, item_key=data.get("item_key", ""),
-                                          rule=data.get("rule")))
+                                          rule=data["rule"]))

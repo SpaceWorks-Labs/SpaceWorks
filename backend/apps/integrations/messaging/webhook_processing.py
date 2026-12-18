@@ -5,6 +5,7 @@ from datetime import timezone as dt_timezone
 
 from django.db import transaction
 
+from apps.integrations.reminder_routing import lock_notification_makerspaces
 from apps.integrations.models import MessagingDelivery, MessagingWebhookEvent
 from apps.tenant_migration.gate_runtime import tenant_write
 
@@ -64,6 +65,10 @@ def _status(event):
         return False
     event.makerspace_id = delivery.makerspace_id
     with tenant_write(delivery.makerspace_id):
+        if event.channel == "whatsapp":
+            from .locks import lock_whatsapp_sender
+            lock_whatsapp_sender(event.sender_key, makerspace_ids=(delivery.makerspace_id,))
+        lock_notification_makerspaces((delivery.makerspace_id,), role="write")
         row = MessagingDelivery.objects.select_for_update().get(pk=delivery.pk)
         if row.provider_message_id and row.provider_message_id != data.get("message_id"):
             return True

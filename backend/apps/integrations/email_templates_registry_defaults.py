@@ -5,7 +5,7 @@ HARDWARE_REQUESTER_DEFAULTS = {
         "text": (
             gettext_noop("Your makerspace request #{{ request.id }} was received.\n\n"
             "Status: {{ request.status }}\n"
-            "Use your email or phone on the public request page to check status.")
+            "If you have a member account, sign in to check the status of your request.")
         ),
     },
     "request_accepted": {

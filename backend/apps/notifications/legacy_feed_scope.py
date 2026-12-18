@@ -42,7 +42,7 @@ def _machine_scoped(actor, makerspace_id):
 
 
 def _request_id(url_path):
-    match = _SERVICE_PATH.match(url_path or "")
+    match = _SERVICE_PATH.fullmatch(url_path or "")
     return int(match.group(1)) if match else None
 
 

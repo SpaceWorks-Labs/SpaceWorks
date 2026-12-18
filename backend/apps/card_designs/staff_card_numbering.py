@@ -32,8 +32,12 @@ def current(makerspace_id):
     return (row.prefix, row.pattern) if row else DEFAULT
 
 
+@transaction.atomic
 def save(makerspace, prefix, pattern):
+    from apps.core.lock_order import lock_makerspaces
+
     prefix, pattern = validate(prefix, pattern)
+    lock_makerspaces((makerspace.pk,), role="write")
     row, _created = StaffCardNumbering.objects.update_or_create(
         makerspace=makerspace, defaults={"prefix": prefix, "pattern": pattern})
     return row
@@ -41,11 +45,14 @@ def save(makerspace, prefix, pattern):
 
 def next_number(membership):
     """Allocate the next free staff number. Runs inside the issue transaction (the membership row is locked)."""
+    from apps.core.lock_order import lock_makerspaces
+
     space = membership.makerspace
     prefix, pattern = current(space.pk)
     now = timezone.now().astimezone(ZoneInfo(space.timezone or "UTC"))
     year = now.year if numbering.has_year(pattern) else 0
     with transaction.atomic():
+        lock_makerspaces((space.pk,), role="write")
         CardNumberCounter.objects.get_or_create(makerspace_id=space.pk, scheme_key=SCHEME_KEY, year=year)
         counter = CardNumberCounter.objects.select_for_update().get(
             makerspace_id=space.pk, scheme_key=SCHEME_KEY, year=year)

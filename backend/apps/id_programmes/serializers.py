@@ -11,6 +11,7 @@ from .models import IdProgramme, IdProgrammeCard
 from apps.core.input_bounds import MaxItemsValidator
 
 MASK = "••••"
+CARD_STATUSES = IdProgrammeCard.Status.values
 
 
 class IdProgrammeSerializer(serializers.ModelSerializer):
@@ -31,10 +32,12 @@ class IdProgrammeSerializer(serializers.ModelSerializer):
         extra_kwargs = {"description": {"max_length": 10000}, "form_schema": {"validators": [MaxItemsValidator(200)]}}
 
     def get_counts(self, obj) -> dict:
-        from django.db.models import Count
-        rows = dict(obj.cards.values_list("status").annotate(total=Count("id")))
-        return {"all": sum(rows.values()), **{key: rows.get(key, 0) for key in ("pending", "approved", "rejected",
-                                                                                   "revoked")}}
+        if hasattr(obj, "count_pending_cards"):
+            rows = {status: getattr(obj, f"count_{status}_cards") for status in CARD_STATUSES}
+        else:
+            from django.db.models import Count
+            rows = dict(obj.cards.values_list("status").annotate(total=Count("id")))
+        return {"all": sum(rows.values()), **{status: rows.get(status, 0) for status in CARD_STATUSES}}
 
     def get_can_manage(self, obj) -> bool:
         request = self.context.get("request")

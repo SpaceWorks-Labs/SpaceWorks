@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import transaction
 from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema, extend_schema_view
@@ -5,7 +6,9 @@ from rest_framework import generics, serializers
 from apps.core.input_bounds import MaxItemsValidator
 
 from apps.accounts.models_social import PlatformSocialAuthSettings
+from apps.accounts.reauthentication import require_recent_reauth
 from apps.admin_api.permissions import IsActiveSuperAdmin
+from apps.admin_api import settings_audit
 from apps.audit import services as audit
 from apps.openapi_errors import errors
 
@@ -133,18 +136,29 @@ class PlatformSocialAuthSettingsView(generics.RetrieveUpdateAPIView):
     http_method_names = ["get", "patch", "head", "options"]
 
     def get_object(self):
+        if self.request.method == "PATCH" and getattr(settings, "PLATFORM_SETTINGS_REAUTH_REQUIRED", False):
+            require_recent_reauth(self.request)
         return PlatformSocialAuthSettings.load()
 
+    @transaction.atomic
     def perform_update(self, serializer):
-        instance = serializer.save()
         from apps.accounts.social_csp import clear_social_csp_cache
 
-        clear_social_csp_cache()
+        serializer.instance = PlatformSocialAuthSettings.objects.select_for_update().get(pk=serializer.instance.pk)
+        requested = set(serializer.validated_data)
+        if serializer.validated_data.get("clear_github_client_secret"):
+            requested.add("github_client_secret")
+        elif not serializer.validated_data.get("github_client_secret"):
+            requested.discard("github_client_secret")
+        before = settings_audit.snapshot(serializer.instance, requested)
+        instance = serializer.save()
+        transaction.on_commit(clear_social_csp_cache)
         audit.record(
             self.request.user,
             "platform.social_auth_settings_updated",
             target=instance,
             meta={
+                "changed_fields": settings_audit.changed_fields(before, instance, requested),
                 "google_web_configured": bool(instance.google_web_client_id),
                 "apple_web_configured": bool(instance.apple_service_id),
                 "apple_private_key_set": instance.apple_private_key_set,

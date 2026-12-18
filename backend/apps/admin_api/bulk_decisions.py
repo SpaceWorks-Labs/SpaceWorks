@@ -1,10 +1,7 @@
 """Decision 242 / U5: bulk approve, reject and refund-decision endpoints for the high-volume queues.
 
-Each handler runs the SAME single-row service as the single-item route, with the SAME per-row authority lookup
-(`rbac.scope_by_action`, the booking and event authority, the refund-case reach), inside ONE transaction: the
-batch is all-or-nothing, so a refusal on any row rolls every earlier row back and names the failing id. The
-services emit their own audit entry per row, so the trail is one row per decision, never one blob. At most 50
-ids per call; ids must be unique.
+The single-item services check authority and audit each decision. A refusal rolls back the
+whole batch and names the failing row. Each call takes at most 50 unique IDs.
 """
 
 from contextlib import ExitStack, contextmanager, nullcontext
@@ -22,6 +19,7 @@ from rest_framework.views import APIView
 from apps.admin_api.bulk_decision_gates import BulkAdmission, TenantBulkAdmission
 from apps.admin_api.permissions import IsActiveStaff
 from apps.hardware_requests.exceptions import WORKFLOW_ERRORS, ErrorSerializer
+from apps.tenant_migration.gate_errors import SourceMigrationGateClosed, SourceMigrationGateUnavailable
 
 
 @extend_schema_serializer(component_name="BulkFailure")
@@ -73,6 +71,10 @@ def _bulk_row(pk):
         yield
     except (Http404, ObjectDoesNotExist) as exc:
         raise BulkFailed(pk, "not_found") from exc
+    except (SourceMigrationGateClosed, SourceMigrationGateUnavailable) as exc:
+        from apps.tenant_migration.middleware import _lock_payload
+        cause = APIException(_lock_payload(exc))
+        raise BulkFailed(pk, cause) from exc
     except (APIException, *WORKFLOW_ERRORS) as exc:
         # Structured module/capability refusals keep their original typed cause.
         cause = "not_found" if isinstance(exc, NotFound) and exc.get_codes() == "not_found" else exc
@@ -187,20 +189,19 @@ class RegistrationBulkDecideView(TenantBulkAdmission, _BulkView):
         from apps.events.services_write_boundary import write_boundary
         from apps.events.views_admin_event_detail import _manageable_registration
 
-        events, event_rows, tenant_rows, account_rows = {}, {}, {}, {}
+        events, event_rows, tenant_rows, account_rows, host_rows = {}, {}, {}, {}, {}
         for pk in ids:
             with _bulk_row(pk):
                 # Scope and gate EVERY row before preparation can provision keys.
                 registration = _manageable_registration(actor, pk, MANAGE_REGISTRATIONS)
                 events.setdefault(registration.event_id, registration.event)
                 event_rows.setdefault(registration.event_id, pk)
+                host_rows.setdefault(registration.event.makerspace_id, pk)
                 tenants, accounts = event_scopes(event_id=registration.event_id)
                 for tenant_id in tenants:
                     tenant_rows.setdefault(tenant_id, pk)
                 for account_id in (*accounts, actor.pk):
                     account_rows.setdefault(account_id, pk)
-        # Prepare once, then lock the entire declared batch before deciding a row.
-        # The boundary remains active through the outer transaction's completion.
         def revalidate(fresh):
             from apps.events.services_preflight import fresh_actor
             live = fresh_actor(actor)
@@ -208,19 +209,22 @@ class RegistrationBulkDecideView(TenantBulkAdmission, _BulkView):
                 with _bulk_row(pk):
                     _manageable_registration(live, pk, MANAGE_REGISTRATIONS)
 
+        hosts = {event.makerspace_id for event in events.values()}
         with ExitStack() as stack:
             try:
-                stack.enter_context(write_boundary(next(iter(events.values())), actor=actor,
+                stack.enter_context(write_boundary(next(iter(events.values())), lock_only_tenants=(),
+                    pii_tenants=hosts, write_tenants=hosts, actor=actor,
                     additional_event_ids=tuple(events), allow_cross_tenant=True, revalidate=revalidate))
             except BulkFailed:
                 raise
-            except (Http404, ObjectDoesNotExist, APIException, *WORKFLOW_ERRORS) as exc:
+            except (Http404, ObjectDoesNotExist, APIException, SourceMigrationGateClosed,
+                    SourceMigrationGateUnavailable, *WORKFLOW_ERRORS) as exc:
                 # Shared failures use the first affected input, never an unrelated
                 # healthy registration. The internal scope is not response data.
                 affected_event = event_rows.get(getattr(exc, "preparation_event_id", None), ids[0])
                 affected_account = account_rows.get(getattr(exc, "fence_account_id", None), affected_event)
                 tenant_id = getattr(exc, "fence_tenant_id", None) or getattr(exc, "preparation_tenant_id", None)
-                failed_id = tenant_rows.get(tenant_id, affected_account)
+                failed_id = host_rows.get(getattr(exc, "admission_tenant_id", None), tenant_rows.get(tenant_id, affected_account))
                 with _bulk_row(failed_id):
                     raise
             yield

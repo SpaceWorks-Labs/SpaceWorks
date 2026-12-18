@@ -27,11 +27,11 @@ def parse(raw, *, event_title="", organisation_name=""):
     if isinstance(raw, (bytes, bytearray)):
         raw = raw.decode("utf-8", errors="replace")
     if isinstance(raw, str):
-        if len(raw.encode("utf-8")) > MAX_FILE_BYTES:
-            raise ValidationError({"file": gettext("That file is too large to be a badge design.")})
         try:
+            if len(raw.encode("utf-8")) > MAX_FILE_BYTES:
+                raise ValidationError({"file": gettext("That file is too large to be a badge design.")})
             raw = json.loads(raw)
-        except ValueError:
+        except (ValueError, RecursionError):
             raise ValidationError({"file": gettext("That file isn't a badge design. Choose a .json file exported "
                                                    "from the badge designer.")}) from None
     kind = raw.get("kind") if isinstance(raw, dict) else None

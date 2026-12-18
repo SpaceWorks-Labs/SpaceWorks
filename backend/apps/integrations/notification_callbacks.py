@@ -4,20 +4,26 @@ from django.utils import timezone
 
 from .models_contract import NotificationDelivery as Delivery
 from .notification_cutover import guarded
+from .notification_provider_references import remember
+from .reminder_routing import lock_delivery_envelopes
+
+
+def matches_provider_callback(row, attempt, provider_id):
+    return (attempt is None or attempt == row.attempt_count) and (not row.provider_id or row.provider_id == provider_id)
 
 
 @guarded(mutation=True)
 def apply_callback(configuration, event, *, observation=None):
     """Only call with an event returned by this integration's verify_callback."""
     from .notification_delivery import RANK, SUCCESS, fallback_if_exhausted
+    if configuration.channel == "whatsapp":
+        from .notification_wa_callback_apply import apply_whatsapp_callback
+        return apply_whatsapp_callback(configuration, event, observation=observation)
     if event.state not in RANK or not event.provider_id:
         return False
     with transaction.atomic():
         sender_key = getattr(configuration, "sender_key", "")
-        if configuration.channel == "whatsapp" and sender_key:
-            from .messaging.locks import lock_whatsapp_sender
-            lock_whatsapp_sender(sender_key)
-        rows = Delivery.objects.select_for_update().filter(
+        rows = Delivery.objects.filter(
             makerspace=configuration.makerspace, channel=configuration.channel,
             provider=configuration.provider, integration_generation=configuration.generation,
             integration_identity=configuration.integration_identity,
@@ -25,11 +31,13 @@ def apply_callback(configuration, event, *, observation=None):
         if sender_key:
             rows = rows.filter(sender_key=sender_key)
         rows = rows.filter(pk=event.delivery_id) if event.delivery_id else rows.filter(provider_id=event.provider_id)
+        candidates = list(rows.values_list("pk", flat=True))
+        lock_delivery_envelopes(Delivery.objects.filter(pk__in=candidates, makerspace=configuration.makerspace),
+            makerspace_ids=(configuration.makerspace.pk,))
+        rows = rows.filter(pk__in=candidates).select_for_update(of=("self",)).order_by("pk")
         changed = False
         for row in rows:
-            if event.delivery_attempt is not None and row.attempt_count != event.delivery_attempt:
-                continue
-            if row.provider_id and row.provider_id != event.provider_id:
+            if not matches_provider_callback(row, event.delivery_attempt, event.provider_id):
                 continue
             if observation and observation.get("phone_hash"):
                 expected = row.recipient_phone_hash
@@ -41,23 +49,17 @@ def apply_callback(configuration, event, *, observation=None):
             if observation and not row.recipient_phone_hash and observation.get("phone_hash"):
                 row.recipient_phone_hash = observation["phone_hash"]
                 Delivery.objects.filter(pk=row.pk).update(recipient_phone_hash=row.recipient_phone_hash)
-            row.provider_id = event.provider_id
-            from .notification_provider_references import remember
-            remember(row)
             from .notification_callback_times import provider_time
             moment = provider_time(event.provider_timestamp or (observation or {}).get("timestamp"))
             # Record facts even when a duplicate/lower-ranked status cannot change state.
             # updated_at and the ingress journal record observation time independently.
             facts = {"provider_id": event.provider_id, "updated_at": timezone.now()}
+            row.provider_id = event.provider_id
+            remember(row)
             if moment and event.state in {"accepted", "sent", "delivered", "read", "failed", "retrying"}:
                 field = ("failed" if event.state == "retrying" else event.state) + "_at"
                 facts[field] = getattr(row, field) or moment
             Delivery.objects.filter(pk=row.pk).update(**facts)
-            if observation and row.channel == "whatsapp":
-                from .messaging.correlation import confirm_canonical_probe
-                confirm_canonical_probe(row, alias_hash=observation.get("alias_hash", ""),
-                    phone_hash=observation.get("phone_hash", ""))
-                Delivery.objects.filter(pk=row.pk).update(recipient_alias_hash=row.recipient_alias_hash)
             # A read/delivered acknowledgement cannot be undone by a late failure.
             if event.state == "failed" and row.state in {"accepted", "sent", "held", "retrying"}:
                 row.state, row.retryable = "failed", False

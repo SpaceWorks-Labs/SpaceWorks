@@ -9,6 +9,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_audited_rows, lock_makerspaces
 from apps.hosting_requests import authority, notifications, tokens
 from apps.hosting_requests.applicant import (
     apply_applicant_fields, clean_reason, invitation_row, require_superadmin,
@@ -44,7 +45,7 @@ def _transition(row, to):
 
 
 def _locked(**lookup):
-    row = HostingRequest.objects.select_for_update().filter(**lookup).first()
+    row = lock_audited_rows(HostingRequest.objects.filter(**lookup), role="write", tenant_field="inviter_makerspace_id").first()
     if row is None:
         raise Http404()
     return row
@@ -69,6 +70,7 @@ def create_invitation(actor, *, makerspace_id=None, organization_id=None, invite
         lock_invitation_scope(actor, makerspace_id, organization_id)
         if makerspace_id is not None:
             makerspace = authority.resolve_makerspace_inviter(actor, makerspace_id)
+            lock_makerspaces((makerspace_id,), role="write")
             organization = authority.offerable_owner_organization(actor, makerspace)
             kind, inviter_name = HostingRequest.InviterKind.MAKERSPACE, makerspace.name
         else:
@@ -105,12 +107,12 @@ def cancel_invitation(actor, *, pk, makerspace_id=None, organization_id=None):
             else HostingRequest.InviterKind.ORGANIZATION)
     scope = ({"inviter_makerspace_id": makerspace_id} if makerspace_id is not None
              else {"inviter_organization_id": organization_id})
-    if not HostingRequest.objects.filter(pk=pk, inviter_kind=kind, **scope).exists():
-        raise Http404()
     if makerspace_id is not None:
         authority.resolve_makerspace_inviter(actor, makerspace_id)
     else:
         authority.resolve_organization_inviter(actor, organization_id)
+    if not HostingRequest.objects.filter(pk=pk, inviter_kind=kind, **scope).exists():
+        raise Http404()
     row = _locked(pk=pk)
     if row.inviter_kind != kind or any(getattr(row, k) != v for k, v in scope.items()):
         raise HostingRequestConflict(gettext("This invitation changed. Refresh and try again."))
@@ -126,11 +128,11 @@ def cancel_invitation(actor, *, pk, makerspace_id=None, organization_id=None):
 
 def _live_invitation(raw_invite_token, *, lock):
     digest = tokens.digest(raw_invite_token)
-    rows = HostingRequest.objects.select_for_update() if lock else HostingRequest.objects
-    row = rows.filter(
+    rows = HostingRequest.objects.filter(
         invite_token_digest=digest, source=HostingRequest.Source.INVITED,
         status__in=(S.INVITED, S.PENDING_VERIFICATION), invite_expires_at__gt=timezone.now(),
-    ).first()
+    )
+    row = (lock_audited_rows(rows, role="write", tenant_field="inviter_makerspace_id") if lock else rows).first()
     if row is None:
         raise Http404()
     return row
@@ -220,7 +222,10 @@ def link_created_makerspace(actor, request_id, makerspace):
     The chosen owner is deliberately not compared with the applicant's choice.
     """
     require_superadmin(actor)
-    row = HostingRequest.objects.select_for_update().filter(pk=request_id).first()
+    rows = HostingRequest.objects.filter(pk=request_id, status=S.ACCEPTED, created_makerspace_id__isnull=True)
+    inviter_id = rows.values_list("inviter_makerspace_id", flat=True).first()
+    lock_makerspaces((makerspace.pk, inviter_id), role="write")
+    row = rows.select_for_update().filter(inviter_makerspace_id=inviter_id).first()
     if row is None or row.status != S.ACCEPTED or row.created_makerspace_id is not None:
         raise HostingRequestConflict(gettext("Only an accepted request with no makerspace can be linked."))
     row.created_makerspace = makerspace

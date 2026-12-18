@@ -3,7 +3,9 @@
 from django.utils.translation import gettext
 from django.db import transaction
 
+from apps.integrations.reminder_routing import lock_notification_makerspaces
 from apps.accounts import rbac
+from apps.core.lock_order import enter_pii_fence
 from apps.integrations.models import EmailLog, NotificationDeliveryLog
 from apps.integrations.delivery_lease import LeaseLost, lease_save
 from apps.integrations.delivery_content import content, recipient_address
@@ -120,23 +122,15 @@ def _digest(space, row, now):
                 continue
         return NotificationResult(True)
     groups = {}
+    ordinary = []
     # Bound each batch. Tail gets its own reminder identity rather than disappearing.
     with transaction.atomic():
+        enter_pii_fence((space.pk,))
+        lock_notification_makerspaces((space.pk,), role="write", serialize=True)
         for log in queryset.select_for_update()[:200]:
             from .delivery_sources import digestible, prepare
             if not digestible(log) or never_deferred(log.stream, log.event):
-                # Campaign and safety mail keep their ordinary delivery policy.
-                try:
-                    if quiet and defer_log(log, kind='email', now=now):
-                        continue
-                except LeaseLost:
-                    continue
-                token = RELEASING.set(True)
-                try:
-                    from .dispatch_delivery import _deliver
-                    _deliver(log)
-                finally:
-                    RELEASING.reset(token)
+                ordinary.append(log)
                 continue
             allowed = digests_enabled and prepare(log) and _allowed(log, space)
             if allowed:
@@ -167,6 +161,21 @@ def _digest(space, row, now):
                 ))
         finally:
             RELEASING.reset(token)
+    # Ordinary delivery may enter its own campaign or envelope locks and provider I/O.
+    for log in ordinary:
+        try:
+            if quiet and defer_log(log, kind='email', now=now):
+                continue
+        except LeaseLost:
+            continue
+        token = RELEASING.set(True)
+        try:
+            from .dispatch_delivery import _deliver
+            _deliver(log)
+        finally:
+            RELEASING.reset(token)
+    with transaction.atomic():
+        lock_notification_makerspaces((space.pk,), role="write")
         # A full batch may leave a tail; F1 identities are immutable after claims.
         remaining = list(queryset[:200])
         if remaining:

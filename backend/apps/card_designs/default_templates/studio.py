@@ -9,6 +9,8 @@ Each draws its own palette for both themes and passes the 4.5:1 text check; deco
 `decorative` and exempt. The photo layers use variant `cutout` (falls back to the original photo when no cut-out is
 ready), so every holder gets a sensible card before the background eraser has run.
 """
+from copy import deepcopy
+
 from .backs_org import portrait as _back
 from .builders import Builder, side
 from .fronts import H, W
@@ -49,14 +51,13 @@ W_PORTRAIT = H  # a portrait CR80 is as wide as the landscape card is tall
 
 
 def _document(key, domain, theme, background, front, *, guides=None):
-    _bg, ink, label, _a, _b = PALETTES[key][theme]
     back_colour = background["colour"] if background["kind"] == "colour" else PALETTES[key][theme][0]
     document = {"version": 3, "stock": "cr80-portrait", "back_enabled": True, "mono": False,
                 "watermark": {"kind": "none", "text": "", "asset_id": None, "opacity_pct": 10, "angle_deg": -30, "colour": TEAL},
                 "front": {**side(W_PORTRAIT, W, front, background)},
                 "back": side(W_PORTRAIT, W, _back(key, domain, W_PORTRAIT, W, theme), {"kind": "colour", "colour": back_colour})}
     if guides:
-        document["guides"] = guides
+        document["guides"] = deepcopy(guides)
     return document
 
 
@@ -114,7 +115,7 @@ def arch(domain, theme):
            align="center", valign="middle", colour=ink, line_height=1.0, shrink_to_fit=True)
     b._add("text", "Role", 12, 70, 30, 4.6, text="{{role}}", font_family="Outfit", font_weight=600, font_size_pt=8,
            align="center", valign="middle", colour=INK, uppercase=True, tracking_pt=1, line_height=1.0, shrink_to_fit=True,
-           highlight={"colour": CITRON if not dark else CITRON, "pad_x_mm": 1.6, "pad_y_mm": 0.5, "radius_mm": 2.2})
+           highlight={"colour": CITRON, "pad_x_mm": 1.6, "pad_y_mm": 0.5, "radius_mm": 2.2})
     b._add("shape", "Tail", 21, 76.5, 12, 0.9, shape="rect", fill=ORANGE)
     return _document("studio_arch", domain, theme, background, b.layers)
 

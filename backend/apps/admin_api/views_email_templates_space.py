@@ -1,5 +1,6 @@
 from django.http import Http404
 from django.db import transaction
+from apps.core.lock_order import lock_makerspaces
 from apps.tenant_migration.gate_runtime import tenant_write
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.response import Response
@@ -103,6 +104,7 @@ class EmailTemplateDetailView(SpaceTemplateMixin, APIView):
         })
         payload.is_valid(raise_exception=True)
         with tenant_write(makerspace.pk), transaction.atomic():
+            lock_makerspaces((makerspace.pk,), role="write")
             EmailTemplate.objects.update_or_create(
                 makerspace=makerspace, stream=stream, audience=audience, key=key,
                 defaults=payload.validated_data,
@@ -128,6 +130,7 @@ class EmailTemplateResetView(SpaceTemplateMixin, APIView):
         from apps.integrations.notification_catalog_money import assert_template_write
         assert_template_write(request.user, makerspace, stream, key)
         with tenant_write(makerspace.pk), transaction.atomic():
+            lock_makerspaces((makerspace.pk,), role="write")
             EmailTemplate.objects.filter(makerspace=makerspace, stream=stream,
                                          audience=audience, key=key).delete()
             audit.record(request.user, "email_template.reset", makerspace=makerspace,

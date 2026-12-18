@@ -5,7 +5,7 @@ from django.utils.translation import gettext
 from apps.admin_api import bulk_import_qr
 from apps.admin_api.bulk_import_rows import (
     _default_mapping,
-    _existing_names,
+    _existing_names, _image_size,
     _normalize_row,
     _row_action,
     initial_stock_problem,
@@ -16,14 +16,16 @@ from apps.operations.cloud_jobs import bounded
 
 def import_name_counts(rows, mapping):
     return Counter(
-        name for row in rows if isinstance((name := row.get(mapping.get("name"))), str) and name
+        name.strip() for row in rows if isinstance((name := row.get(mapping.get("name"))), str) and name.strip()
     )
 
 
-def preview_import(makerspace, rows, mapping, progress_callback=None, actor=None, *, name_counts=None):
+def preview_import(makerspace, rows, mapping, progress_callback=None, actor=None, *,
+                   name_counts=None, qr_duplicates=None, row_offset=0):
     mapping = mapping or _default_mapping(rows)
     mapped = []
     planned_creates = set()
+    image_claims = {}
     errors = []
     warnings = []
     existing_names = _existing_names(makerspace, rows, mapping)
@@ -41,6 +43,19 @@ def preview_import(makerspace, rows, mapping, progress_callback=None, actor=None
             row_errors["name"] = gettext("Multiple items have this name. Rename one before importing this row.")
         elif action == "create" and not row_errors:
             code, row_errors = initial_stock_problem(makerspace, normalized)
+        image_key = normalized.get("image_key")
+        if image_key and not row_errors:
+            from apps.inventory.models import InventoryProduct
+
+            product = InventoryProduct.objects.filter(makerspace=makerspace, name=name).first()
+            if image_claims.get(image_key, name) != name:
+                row_errors["image_key"] = gettext("This image is already in use.")
+            else:
+                _, error = _image_size(makerspace, image_key, product_id=product.pk if product else None)
+                if error:
+                    row_errors["image_key"] = error
+                else:
+                    image_claims[image_key] = name
         if names_in_file[name] > 1:
             row_warnings["name"] = gettext("This item name appears more than once in the file.")
         if any(matches):
@@ -63,7 +78,7 @@ def preview_import(makerspace, rows, mapping, progress_callback=None, actor=None
             "data": normalized,
             "warnings": row_warnings,
         })
-    bulk_import_qr.check_rows(makerspace, mapped, errors, actor)
+    bulk_import_qr.check_rows(makerspace, mapped, errors, actor, duplicates=qr_duplicates, row_offset=row_offset)
     return {
         "mapping": mapping,
         "valid": not errors,

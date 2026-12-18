@@ -62,14 +62,13 @@ def _validate_operand(question, op, value):
     options = {option["id"] for option in question.get("options", [])}
     for operand in values:
         valid = False
-        if op in ORDERED:
-            valid = (type(operand) in (int, float) and kind in NUMERIC_KINDS) or (
-                isinstance(operand, str) and kind in {"time", "date"})
-        elif kind in NUMERIC_KINDS and op != "contains":
+        if kind in NUMERIC_KINDS and op != "contains":
             try:
                 valid = type(operand) in (int, float) and math.isfinite(operand)
             except OverflowError:
                 valid = False
+        elif op in ORDERED:
+            valid = isinstance(operand, str) and kind in {"time", "date"}
         elif kind == "yes_no" and op != "contains":
             valid = type(operand) is bool
         elif kind in {"single_choice", "multi_choice", "dropdown"}:

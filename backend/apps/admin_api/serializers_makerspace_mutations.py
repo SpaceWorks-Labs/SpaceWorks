@@ -3,6 +3,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
 
+from apps.core.lock_order import lock_makerspace
 from apps.accounts.models import User
 from apps.makerspaces import domain_verification
 from apps.makerspaces.models import (
@@ -12,6 +13,18 @@ from apps.makerspaces.models import (
 
 
 HIDDEN_MODULE, HIDDEN_KEY = "public_site", "hidden_from_central_directory"
+INTEGRATION_SECRET_FIELDS = (
+    "telegram_bot_token", "smtp_password", "slack_webhook_url", "mattermost_webhook_url", "discord_webhook_url",
+)
+
+
+def _pop_integration_secrets(values):
+    return {field: values.pop(field) for field in INTEGRATION_SECRET_FIELDS if field in values}
+
+
+def _set_integration_secrets(instance, values):
+    for field, value in values.items():
+        getattr(instance, f"set_{field}")(value)
 
 
 class MakerspaceMutationMixin:
@@ -33,11 +46,16 @@ class MakerspaceMutationMixin:
             branding["display_name"] = public_display_name
             validated_data["branding_config"] = branding
         provider_values = {key: validated_data.pop(key) for key in ("email_provider", "email_provider_config") if key in validated_data}
+        secrets = _pop_integration_secrets(validated_data)
         instance = super().create(validated_data)
         from apps.integrations.email_provider_serializers import apply_provider_update
         apply_provider_update(instance, provider_values)
+        _set_integration_secrets(instance, secrets)
+        fields = list(secrets)
         if provider_values:
-            instance.save(update_fields=["email_provider", "email_provider_config"])
+            fields.extend(("email_provider", "email_provider_config"))
+        if fields:
+            instance.save(update_fields=fields)
         self._validate_event_default(instance, validated_data)
         if (domain_verification.is_self_host() and instance.frontend_domain
                 and domain_verification.is_operator(self.context["request"].user)):
@@ -83,15 +101,11 @@ class MakerspaceMutationMixin:
         if "install_profile_id" in validated_data:
             raise serializers.ValidationError({"install_profile_id": gettext("Choose a profile only when creating a makerspace.")})
         missing = object()
-        telegram_bot_token = validated_data.pop("telegram_bot_token", missing)
-        smtp_password = validated_data.pop("smtp_password", missing)
-        slack_webhook_url = validated_data.pop("slack_webhook_url", missing)
-        mattermost_webhook_url = validated_data.pop("mattermost_webhook_url", missing)
-        discord_webhook_url = validated_data.pop("discord_webhook_url", missing)
+        secrets = _pop_integration_secrets(validated_data)
         public_display_name = validated_data.pop("public_display_name", missing)
 
         with transaction.atomic():
-            locked = Makerspace.objects.select_for_update(no_key=True).get(pk=instance.pk)
+            locked = lock_makerspace(instance.pk, role="write", no_key=True)
             if "enabled_features" in validated_data:
                 from apps.makerspaces.switch_off_guards import require_switch_off_allowed
                 require_switch_off_allowed(locked.pk, validated_data["enabled_features"])
@@ -119,16 +133,7 @@ class MakerspaceMutationMixin:
                 branding = dict(locked.branding_config or {})
                 branding["display_name"] = public_display_name
                 locked.branding_config = branding
-            if telegram_bot_token is not missing:
-                locked.set_telegram_bot_token(telegram_bot_token)
-            if smtp_password is not missing:
-                locked.set_smtp_password(smtp_password)
-            if slack_webhook_url is not missing:
-                locked.set_slack_webhook_url(slack_webhook_url)
-            if mattermost_webhook_url is not missing:
-                locked.set_mattermost_webhook_url(mattermost_webhook_url)
-            if discord_webhook_url is not missing:
-                locked.set_discord_webhook_url(discord_webhook_url)
+            _set_integration_secrets(locked, secrets)
             locked.save()
             if hidden_decision is not None:
                 from apps.makerspaces.settings_authority import record_change

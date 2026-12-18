@@ -24,21 +24,27 @@ from .serializers import CardJobCreateSerializer, CardJobLinkSerializer, CardJob
 TAGS = ["Card jobs"]
 
 
-def member_card_targets(space, values, *, actor=None):
+def member_card_query(space, values, *, actor=None):
     from apps.makerspaces.models import MemberCard
     rows = MemberCard.objects.filter(makerspace=space)
     if actor is not None:
         rows = job_targets_filter.narrow_cards(rows, actor, space.pk)
     if values.get("status", "active") == "active":
         rows = rows.filter(revoked_at__isnull=True, membership__isnull=False)
-    if values.get("card_ids"):
+    if "card_ids" in values:
         rows = rows.filter(pk__in=values["card_ids"])
+    term_filters = {}
     if values.get("plan_id"):
-        rows = rows.filter(membership__terms__plan_id=values["plan_id"], membership__terms__status="active")
+        term_filters["membership__terms__plan_id"] = values["plan_id"]
     if values.get("expiring_within_days"):
-        soon = timezone.now() + timedelta(days=values["expiring_within_days"])
-        rows = rows.filter(membership__terms__status="active", membership__terms__ends_at__lte=soon)
-    return list(rows.order_by("card_number").values_list("pk", flat=True).distinct())
+        term_filters["membership__terms__ends_at__lte"] = timezone.now() + timedelta(days=values["expiring_within_days"])
+    if term_filters:
+        rows = rows.filter(membership__terms__status="active", **term_filters)
+    return rows.order_by("card_number").values_list("pk", flat=True).distinct()
+
+
+def member_card_targets(space, values, *, actor=None):
+    return list(member_card_query(space, values, actor=actor))
 
 
 def job_params(values):
@@ -74,11 +80,11 @@ class MemberCardJobListView(APIView):
         values = data.validated_data
         params = job_params(values)
         design_revision = space.card_designs.filter(domain="member_cards").values_list("published_revision", flat=True)
+        ids = (job_targets_filter.resolve_query(request.user, space, values["filter"])
+               if values.get("filter") else member_card_query(space, values, actor=request.user))
+        targets = jobs.select_targets(request.user, space, values["kind"], ids)
         job, created = jobs.enqueue(request.user, space, values["kind"], scope="member_cards",
-                                    targets=(job_targets_filter.resolve(request.user, space, values["filter"])
-                                             if values.get("filter") else member_card_targets(space, values, actor=request.user)),
-                                    params=params,
-                                    revision=list(design_revision))
+                                    targets=targets, params=params, revision=list(design_revision))
         return Response(CardJobSerializer(job).data, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 
 

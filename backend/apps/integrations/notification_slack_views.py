@@ -16,6 +16,7 @@ from apps.accounts import rbac
 from apps.accounts.reauthentication import require_recent_reauth
 from apps.makerspaces.guards import SurfaceOff, require_module
 from apps.makerspaces.servability import servable_queryset
+from apps.space_controls.write_policy import enforcing_read_only
 from .models_endpoints import ChannelConfiguration
 from .notification_api_access import contract_space, require_positive_makerspace_id
 from .notification_api_errors import REAUTH_403, errors
@@ -66,13 +67,13 @@ class ChatOAuthCallbackView(APIView):
     channel = ""
     http_method_names = ["get", "post", "options"]
 
-    @extend_schema(tags=["Chat notifications"], auth=[], parameters=[OpenApiParameter("state", str, required=True),
+    @extend_schema(tags=["Chat notifications"], summary="Complete chat installation from the browser", auth=[], parameters=[OpenApiParameter("state", str, required=True),
         OpenApiParameter("code", str, required=True)],
         responses={200: CallbackStatusSerializer, **errors(400, 403, 429, 423, 503)})
     def get(self, request, makerspace_id):
         return self.complete(request, makerspace_id, request.query_params)
 
-    @extend_schema(tags=["Chat notifications"], auth=[], request=OAuthCallbackSerializer,
+    @extend_schema(tags=["Chat notifications"], summary="Complete chat installation", auth=[], request=OAuthCallbackSerializer,
         responses={200: CallbackStatusSerializer, **errors(400, 403, 429, 423, 503)},
         description="Slack installation completion, authenticated by the signed state only. Personal OAuth uses the personal challenge verify route.")
     def post(self, request, makerspace_id):
@@ -96,7 +97,8 @@ class ChatOAuthCallbackView(APIView):
                 if value.get("purpose") == "install":
                     read_state(config, data["state"], purpose="install")
                     from .notification_slack import complete_install
-                    complete_install(config, data)
+                    with enforcing_read_only():
+                        complete_install(config, data)
                     return self.success()
             raise ValidationError({"proof": gettext("Complete personal linking through the authenticated challenge verify route.")})
         except (ProviderFailure, KeyError, TypeError, ValueError, AttributeError):
@@ -128,7 +130,7 @@ class ChatInboundView(APIView):
             return Response({"code": "invalid_payload", "detail": gettext("The request body is not a valid payload.")}, status=400)
         return None
 
-    @extend_schema(tags=["Chat notifications"], request=OpenApiTypes.OBJECT, auth=[], parameters=[
+    @extend_schema(tags=["Chat notifications"], summary="Receive a chat provider callback", request=OpenApiTypes.OBJECT, auth=[], parameters=[
         OpenApiParameter("X-Slack-Request-Timestamp", str, OpenApiParameter.HEADER),
         OpenApiParameter("X-Slack-Signature", str, OpenApiParameter.HEADER),
         OpenApiParameter("X-Signature-Timestamp", str, OpenApiParameter.HEADER),
@@ -182,7 +184,7 @@ class SlackInstallStartView(APIView):
     permission_classes = [IsAuthenticated]
     throttle_classes = [ChatUserThrottle]
 
-    @extend_schema(tags=["Chat notifications"], request=None,
+    @extend_schema(tags=["Chat notifications"], summary="Start Slack installation", request=None,
         responses={201: OAuthStartSerializer, **errors(400, 401, 403, 404, 429, 423, 503)})
     def post(self, request, makerspace_id):
         space = contract_space(request.user, makerspace_id, manager=True)
@@ -209,7 +211,7 @@ class ChatInstallationView(APIView):
     channel = ""
     serializer_class = None
 
-    @extend_schema(tags=["Chat notifications"], responses={200: InstallationStatusSerializer,
+    @extend_schema(tags=["Chat notifications"], summary="Save chat installation credentials", responses={200: InstallationStatusSerializer,
         **errors(400, 401, 403, 404, 429, 423, 503, e403=REAUTH_403)})
     def post(self, request, makerspace_id):
         space = contract_space(request.user, makerspace_id, manager=True)

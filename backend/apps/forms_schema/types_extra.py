@@ -84,7 +84,7 @@ def validate_pattern(pattern):
         _fail("Use a pattern of 1-200 characters.")
     try:
         re.compile(pattern)
-    except re.error:
+    except (re.error, OverflowError, RecursionError):
         _fail("This pattern is not a valid regular expression.")
     from .pattern_safety import is_safe_pattern
     if not is_safe_pattern(pattern):

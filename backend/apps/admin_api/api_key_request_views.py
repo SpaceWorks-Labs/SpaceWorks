@@ -1,9 +1,11 @@
+from django.db import transaction
+from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext
 from apps.core.ascii_int import ascii_int
 from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import generics
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.accounts import rbac
 from apps.accounts.models import User
@@ -12,7 +14,8 @@ from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.apiclients.models import ApiKeyRequest
 from apps.audit import services as audit
 from apps.makerspaces.models import MakerspaceMembership
-from apps.makerspaces.servability import is_servable
+from apps.core.lock_order import lock_makerspace_rows
+from apps.makerspaces.servability import servable_queryset
 from apps.openapi_errors import errors
 
 
@@ -23,7 +26,7 @@ from apps.openapi_errors import errors
     post=extend_schema(
         responses={
             201: ApiKeyRequestSerializer,
-            **errors(400, 401, 403, e403="Not an active member of that makerspace."),
+            **errors(400, 401, 403, 404),
         }
     ),
 )
@@ -51,6 +54,7 @@ class ApiKeyRequestListCreateView(RecentReauthenticationMixin, generics.ListCrea
             queryset = queryset.filter(makerspace_id=makerspace_id)
         return queryset
 
+    @transaction.atomic
     def perform_create(self, serializer):
         makerspace = serializer.validated_data["makerspace"]
         # Any active staff member may file a request. Issuance remains restricted
@@ -60,12 +64,13 @@ class ApiKeyRequestListCreateView(RecentReauthenticationMixin, generics.ListCrea
         is_member = MakerspaceMembership.staff_tracks.filter(
             user=user, makerspace_id=makerspace.id, status="active"
         ).exists()
-        if not is_servable(makerspace):
-            raise PermissionDenied()
         if is_superadmin and not is_member:
             require_action(user, rbac.Action.MANAGE_MAKERSPACE, makerspace.id)
         elif not is_member:
-            raise PermissionDenied()
+            raise NotFound()
+        makerspace = get_object_or_404(lock_makerspace_rows(
+            (makerspace.pk,), role="write", no_key=True, rows=servable_queryset(),
+        ))
 
         api_key_request = serializer.save(
             requester=user,

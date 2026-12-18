@@ -6,6 +6,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.lock_order import lock_makerspaces
 from apps.accounts import rbac
 from apps.accounts.staff_identity import has_staff_role
 from apps.admin_api.permissions import IsActiveStaff, deny_local, gate_local_action
@@ -90,6 +91,7 @@ class NeedsFixActionView(APIView):
         data = serializer.validated_data
         try:
             with transaction.atomic():
+                lock_makerspaces((product.makerspace_id,), role="write")
                 product = InventoryProduct.objects.select_for_update().get(pk=product.pk, makerspace_id=product.makerspace_id)
                 check_expected_counts(product, serializer.expected_counts)
                 if data["action"] == "repair":

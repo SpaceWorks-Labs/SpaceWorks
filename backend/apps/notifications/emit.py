@@ -2,6 +2,8 @@ import logging
 
 from django.db import transaction
 
+from apps.core.lock_order import makerspace_write_boundary
+
 logger = logging.getLogger(__name__)
 
 
@@ -46,11 +48,10 @@ def emit_notification(makerspace, *, title, level="info", event="", body="", url
                 from apps.accounts import rbac
                 from apps.makerspaces.servability import servable_queryset
                 from apps.notifications.models import Notification
-                from apps.tenant_migration.gate_runtime import tenant_write
 
                 # The workflow's HTTP boundary has ended when on_commit runs. Recheck
                 # the current tenant and hold the late gate through both inbox writes.
-                with tenant_write(makerspace_id):
+                with makerspace_write_boundary((makerspace_id,), role="write"):
                     current = rbac.scope_notification_policy(
                         servable_queryset(), makerspace_id=makerspace_id, field="pk",
                     ).first()

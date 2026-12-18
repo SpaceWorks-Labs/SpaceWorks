@@ -143,7 +143,8 @@ class EventBadgeDesignRoleView(APIView):
 
 def _badge_design(request, pk):
     design = require_edit(request.user, design_for(request.user, pk))
-    if design.domain != "event_card" or not badge_designer_on(design.makerspace):
+    if (design.domain != "event_card" or not badge_designer_on(design.makerspace)
+            or (design.card_role and not role_badges_on(design.makerspace))):
         raise NotFound()
     return design
 

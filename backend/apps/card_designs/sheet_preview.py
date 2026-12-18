@@ -9,6 +9,8 @@ PII window.
 import base64
 from math import ceil
 
+from django.db.models import QuerySet
+
 from apps.accounts.pii_presentation import require_pii_access
 from apps.audit import services as audit
 
@@ -20,6 +22,7 @@ from .raster import pdf_page_to_png
 from .sheets import grid, render_sheets
 
 PREVIEW_DPI = 96
+PREVIEW_CARDS = 40
 
 
 def _uri(png):
@@ -29,13 +32,19 @@ def _uri(png):
 @render_scope()
 def preview(actor, makerspace, kind, card_ids, params, *, scope):
     require_pii_access(actor, makerspace.pk)
-    ids = list(card_ids)
+    if isinstance(card_ids, QuerySet):
+        total = card_ids.count()
+        ids = list(card_ids[:PREVIEW_CARDS])
+    else:
+        ids = list(card_ids)
+        total = len(ids)
+        ids = ids[:PREVIEW_CARDS]
     paper, order = params.get("paper", "a4"), params.get("order", "duplex")
-    result = {"total": len(ids), "per_page": 0, "sheets": 0, "paper": paper, "order": order, "front": None,
+    result = {"total": total, "per_page": 0, "sheets": 0, "paper": paper, "order": order, "front": None,
               "back": None, "mixed_sizes": False}
     if not ids:
         return result
-    cards = batch_cards.load(kind, makerspace.pk, ids[:40])
+    cards = batch_cards.load(kind, makerspace.pk, ids)
     if not cards:
         return result
     batch_cards.prepare(kind, cards)
@@ -50,10 +59,15 @@ def preview(actor, makerspace, kind, card_ids, params, *, scope):
             for doc, space_id, card in same[:per_page]]
     pdf = render_sheets(page, paper=paper, order=order, crop_marks=params.get("crop_marks", True),
                         title="Sheet preview")
-    result.update(per_page=per_page, sheets=ceil(len(ids) / per_page), mixed_sizes=len(same) != len(rendered),
+    result.update(per_page=per_page, sheets=ceil(total / per_page), mixed_sizes=len(same) != len(rendered),
                   front=_uri(pdf_page_to_png(pdf, 0, dpi=PREVIEW_DPI)))
     if any("back" in sides(doc) for doc, _ctx in page):
         result["back"] = _uri(pdf_page_to_png(pdf, 1, dpi=PREVIEW_DPI))
-    audit.record(actor, "card_job.previewed", makerspace=makerspace, target=makerspace,
-                 meta={"scope": scope, "count": len(ids), "shown": len(page), "paper": paper})
+    from django.db import transaction
+    from apps.core.lock_order import lock_makerspaces
+
+    with transaction.atomic():
+        lock_makerspaces((makerspace.pk,), role="write")
+        audit.record(actor, "card_job.previewed", makerspace=makerspace, target=makerspace,
+                     meta={"scope": scope, "count": total, "shown": len(page), "paper": paper})
     return result

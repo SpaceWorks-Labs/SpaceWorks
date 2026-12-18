@@ -19,6 +19,7 @@ from . import extras, tokens
 from .holder_access import my_cards, own_card
 from .lifecycle import public_verify_on
 from .render_memo import render_scope
+from apps.constants import PRIVATE_NO_STORE
 
 TAGS = ["My cards"]
 KIND_CHOICES = ("member_card", "programme_card", "event_card", "staff_card")
@@ -146,7 +147,7 @@ class MyCardDownloadView(APIView):
         record_download(request.user, kind, card, fmt, side)
         response = HttpResponse(data, content_type=content_type)
         response["Content-Disposition"] = f'inline; filename="{filename}"'
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
 
@@ -184,7 +185,7 @@ class MyCardSettingsView(APIView):
                    responses={200: CardSettingsSerializer, **errors(401, 404)})
     def get(self, request, kind, card_id):
         _spec, card = own_card(request.user, kind, card_id, staff_ok=True)
-        return Response(self._payload(kind, card))
+        return Response(self._payload(kind, card), headers={"Cache-Control": PRIVATE_NO_STORE})
 
     @extend_schema(tags=TAGS, summary="Choose what the check page shows, and the opt-in extras",
                    description="Blood group and emergency contact are opt-in, encrypted, printed only where the "
@@ -212,7 +213,7 @@ class MyCardSettingsView(APIView):
                          blood_group=values.get("blood_group", ""),
                          emergency_contact_name=values.get("emergency_contact_name", ""),
                          emergency_contact_phone=values.get("emergency_contact_phone", ""))
-        return Response(self._payload(kind, card))
+        return Response(self._payload(kind, card), headers={"Cache-Control": PRIVATE_NO_STORE})
 
 
 class MyCardRotateLinkView(APIView):

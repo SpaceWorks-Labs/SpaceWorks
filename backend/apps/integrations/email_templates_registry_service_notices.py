@@ -26,7 +26,7 @@ Track your request: {{ status_url }}
 """),
     "cancelled": gettext_noop("""Hello,
 
-Your request "{{ print_request.title }}" was cancelled. Nothing was charged for it.
+Your request "{{ print_request.title }}" was cancelled.
 
 Queue: {{ print_request.bucket.name }}
 Makerspace: {{ print_request.bucket.makerspace.name }}
@@ -54,7 +54,7 @@ SERVICE_NOTICE_HTML = {
 
 {% block body %}
   <p>Hello,</p>
-  <p>Your request <strong>{{ print_request.title }}</strong> was cancelled. Nothing was charged for it.</p>
+  <p>Your request <strong>{{ print_request.title }}</strong> was cancelled.</p>
   <p>Queue: {{ print_request.bucket.name }}<br>
   Makerspace: {{ print_request.bucket.makerspace.name }}</p>
   {% if status_url %}

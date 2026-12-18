@@ -55,7 +55,7 @@ def resume_card_jobs(limit=25):
         with fanout_tenant_write(space_id, operation="card_design.event_reconcile", counts=counts) as allowed:
             if allowed:
                 design_published(design_id)
-    rows = CardJob.objects.filter(state__in=("queued", "running")).filter(
+    rows = CardJob.objects.filter(servable_q("makerspace"), state__in=("queued", "running")).filter(
         Q(lease_until__isnull=True) | Q(lease_until__lte=timezone.now())).order_by("pk")
     for job_id in bounded.items(list(rows.values_list("pk", flat=True)[:bounded.rows(limit, heavy=True)])):
         if bounded.active():
@@ -68,31 +68,42 @@ def resume_card_jobs(limit=25):
 @shared_task
 def purge_expired_card_job_results(limit=200):
     """Bulk files are kept 7 days (Q-I1), then the object and its link go."""
+    from django.db import transaction
+    from django.db.models import Q
     from django.utils import timezone
+    from rest_framework.exceptions import NotFound
+
+    from apps.core.lock_order import lock_audited_rows
+    from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
+    from .job_outputs import discard_parts
+    from .jobs import RESULT_TTL
     from .models import CardJob
     from .photo_batch import purge_expired_batches
     from .photo_batch_apply import expire_stalled
-    from django.db.models import Q
-    from .jobs import RESULT_TTL
-    from .job_outputs import discard_parts
     from .storage import StorageUnavailable, delete
     expire_stalled(limit=bounded.rows(20))
     purge_expired_batches(limit=bounded.rows(50))
     now = timezone.now()
-    rows = CardJob.objects.filter(
-        (Q(result_expires_at__lte=now) & ~Q(result_key=""))
-        | (Q(finished_at__lte=now - RESULT_TTL) & ~Q(parts=[])),
-    ).order_by("finished_at", "pk")
+    expired_result = Q(result_expires_at__lte=now) & ~Q(result_key="")
+    rows = CardJob.objects.filter(expired_result | (Q(finished_at__lte=now - RESULT_TTL) & ~Q(parts=[])))
+    rows = rows.order_by("finished_at", "pk")
     for job in bounded.items(list(rows[:bounded.rows(limit)])):
-        if job.result_key and job.result_expires_at and job.result_expires_at <= now:
-            try:
-                delete(job.result_key)
-            except StorageUnavailable:
-                logger.warning("card_job_result_delete_failed", extra={"job_id": job.pk})
-            else:
-                CardJob.objects.filter(pk=job.pk, result_key=job.result_key).update(result_key="", result_size=0)
-        if job.parts:
-            discard_parts(job.pk)
+        try:
+            if job.result_key and job.result_expires_at and job.result_expires_at <= now:
+                with transaction.atomic():
+                    candidate = CardJob.objects.filter(expired_result, pk=job.pk)
+                    locked = lock_audited_rows(candidate, role="write", skip_locked=True).first()
+                    if locked is not None:
+                        try:
+                            delete(locked.result_key)
+                        except StorageUnavailable:
+                            logger.warning("card_job_result_delete_failed", extra={"job_id": job.pk})
+                        else:
+                            candidate.update(result_key="", result_size=0)
+            if job.parts:
+                discard_parts(job.pk)
+        except (NotFound, SourceMigrationGateClosed):
+            continue
 
 
 def dispatch_cutout(cutout_id):

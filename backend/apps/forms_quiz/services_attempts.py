@@ -18,10 +18,11 @@ from apps.accounts.account_kind_guards import require_member_account
 from apps.audit.services import record
 from apps.forms_schema import validate_submission
 from apps.forms_schema.quiz import apply_manual_scores, grade
+from apps.makerspaces.member_unit_scope import require_member_in_scope
 from apps.makerspaces.membership_features import require_membership_feature_locked
 from apps.makerspaces.models import MakerspaceMembership
 from .models import FormVersion, Quiz, QuizAttempt
-from .services_quiz import can_manage
+from .services_quiz import MANAGE, can_manage
 
 _STATUS = {"pending_review": QuizAttempt.Status.PENDING_REVIEW, "passed": QuizAttempt.Status.PASSED,
            "failed": QuizAttempt.Status.FAILED}
@@ -45,10 +46,13 @@ class AwaitingReview(APIException):
             "Your last attempt is waiting for staff to grade it.")})
 
 
-def attempts_left(quiz, membership):
+def attempts_left(quiz, membership, *, used=None):
     limit = quiz.schema["quiz"]["max_attempts"]
-    used = QuizAttempt.objects.filter(quiz=quiz, membership=membership).count()
-    return None if limit is None else max(limit - used, 0)
+    if limit is None:
+        return None
+    if used is None:
+        used = QuizAttempt.objects.filter(quiz=quiz, membership=membership).count()
+    return max(limit - used, 0)
 
 
 @transaction.atomic
@@ -108,11 +112,14 @@ def attempt_schema(attempt):
 @transaction.atomic
 def grade_attempt(actor, attempt, scores):
     space = require_membership_feature_locked(attempt.makerspace_id, "quizzes")
-    attempt = QuizAttempt.objects.select_for_update(of=("self",)).select_related("quiz", "makerspace").get(
-        pk=attempt.pk, makerspace=space,
-    )
+    attempt = QuizAttempt.objects.select_for_update(of=("self",)).select_related("quiz", "makerspace", "membership").filter(
+        pk=attempt.pk, makerspace=space, membership__makerspace=space, quiz__makerspace=space,
+    ).first()
+    if attempt is None:
+        raise NotFound()
     if not can_manage(actor, space.pk):
         raise PermissionDenied()
+    require_member_in_scope(actor, attempt.membership, MANAGE)
     if attempt.status != QuizAttempt.Status.PENDING_REVIEW:
         raise ValidationError({"code": "not_pending_review", "detail": gettext("This attempt is already graded.")})
     from django.core.exceptions import ValidationError as SchemaError

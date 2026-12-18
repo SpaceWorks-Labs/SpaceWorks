@@ -12,6 +12,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.admin_api.request_parsing import request_media_type
 from apps.openapi_errors import errors
 from .messaging.senders import callback_credentials
 from .messaging.webhook_payloads import meta_payloads, twilio_payload
@@ -49,13 +50,13 @@ class TwilioMessagingWebhookView(APIView):
     throttle_classes = []
     parser_classes = [FormParser]
 
-    @extend_schema(tags=["Messaging webhooks"], auth=[], request={"application/x-www-form-urlencoded": OpenApiTypes.OBJECT},
+    @extend_schema(tags=["Messaging webhooks"], summary="Receive a Twilio SMS callback", auth=[], request={"application/x-www-form-urlencoded": OpenApiTypes.OBJECT},
         description="Twilio form callback. Requires X-Twilio-Signature, AccountSid and bound sender number.",
         parameters=[OpenApiParameter("X-Twilio-Signature", str, OpenApiParameter.HEADER, required=True)],
         responses={(200, "application/json"): OpenApiTypes.OBJECT,
                    (200, "text/xml"): OpenApiTypes.STR, **errors(400, 403, 415, 500)})
     def post(self, request, kind, makerspace_id=None):
-        if request.content_type != "application/x-www-form-urlencoded":
+        if request_media_type(request) != "application/x-www-form-urlencoded":
             return Response({"detail": gettext("Form encoding required.")}, status=415)
         try:
             credential = None
@@ -92,7 +93,7 @@ class MetaMessagingWebhookView(APIView):
     # would only make the provider retry and delay settlement/delivery state.
     throttle_classes = []
 
-    @extend_schema(tags=["Messaging webhooks"], auth=[], parameters=[
+    @extend_schema(tags=["Messaging webhooks"], summary="Answer the Meta messaging webhook handshake", auth=[], parameters=[
         OpenApiParameter("hub.mode", str, required=True), OpenApiParameter("hub.verify_token", str, required=True),
         OpenApiParameter("hub.challenge", str, required=True)],
         responses={(200, "text/plain"): OpenApiTypes.STR, **errors(400, 403, 500)})
@@ -111,12 +112,12 @@ class MetaMessagingWebhookView(APIView):
             return _db_failure()
         return Response({"detail": gettext("Invalid verification token.")}, status=403)
 
-    @extend_schema(tags=["Messaging webhooks"], auth=[], request=OpenApiTypes.OBJECT,
+    @extend_schema(tags=["Messaging webhooks"], summary="Receive a Meta messaging callback", auth=[], request=OpenApiTypes.OBJECT,
         description="Meta messages webhook; X-Hub-Signature-256 covers the exact raw JSON body.",
         parameters=[OpenApiParameter("X-Hub-Signature-256", str, OpenApiParameter.HEADER, required=True)],
         responses={200: OpenApiTypes.OBJECT, **errors(400, 403, 415, 500)})
     def post(self, request, makerspace_id=None):
-        if request.content_type != "application/json":
+        if request_media_type(request) != "application/json":
             return Response({"detail": gettext("JSON encoding required.")}, status=415)
         raw = request.body
         signature = request.headers.get("X-Hub-Signature-256", "")

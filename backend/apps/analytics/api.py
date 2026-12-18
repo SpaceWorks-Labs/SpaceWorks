@@ -8,10 +8,11 @@ from django.utils.translation import gettext
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework import status
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
+from apps.admin_api.permissions import IsActiveStaff, IsActiveSuperAdmin
 from apps.openapi_errors import errors
 
 from . import access, services
@@ -38,7 +39,7 @@ def _private(response):
 
 
 class _Scoped(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsActiveStaff]
     platform = False
 
     def viewer(self, request, kwargs):
@@ -61,7 +62,7 @@ class AnalyticsSummaryView(_Scoped):
         return Response(MetabaseSummarySerializer(body).data)
 
 
-class AnalyticsConnectionView(_Scoped):
+class AnalyticsConnectionView(RecentReauthenticationMixin, _Scoped):
     @extend_schema(tags=TAGS, summary="Read the Metabase connection and the login state", request=None,
                    description="Space Manager of the space or the superadmin. Audited as a credentials view. "
                                "The embed secret and the password are never returned.",
@@ -90,7 +91,7 @@ class LoginCreateSerializer(serializers.Serializer):
         return values
 
 
-class AnalyticsLoginView(_Scoped):
+class AnalyticsLoginView(RecentReauthenticationMixin, _Scoped):
     @extend_schema(tags=TAGS, summary="Create the read-only database login (password shown once)", request=LoginCreateSerializer,
                    description="Send confirm=true to provision a database role. Authority and input are checked before DDL.",
                    responses={201: MetabaseCredentialsSerializer, 409: _CONFLICT, 503: _FAILED,
@@ -118,7 +119,7 @@ class AnalyticsLoginView(_Scoped):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class AnalyticsLoginRotateView(_Scoped):
+class AnalyticsLoginRotateView(RecentReauthenticationMixin, _Scoped):
     @extend_schema(tags=TAGS, summary="Rotate the login's password (new password shown once)", request=None,
                    responses={200: MetabaseCredentialsSerializer, 409: _CONFLICT, 503: _FAILED,
                               **errors(401, 403, 404)})
@@ -147,4 +148,4 @@ class AnalyticsEmbedView(_Scoped):
 
 def platform(view):
     """The platform variant of a handler class (superadmin only, no module switch)."""
-    return type(f"Platform{view.__name__}", (view,), {"platform": True})
+    return type(f"Platform{view.__name__}", (view,), {"platform": True, "permission_classes": [IsActiveSuperAdmin]})

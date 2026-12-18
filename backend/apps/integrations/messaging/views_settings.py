@@ -37,12 +37,12 @@ def settings_space(actor, makerspace_id):
 class MessagingSettingsView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=["Messaging"], responses={200: MessagingSettingsSerializer, **errors(400, 401, 403, 404)})
+    @extend_schema(tags=["Messaging"], summary="Read messaging settings", responses={200: MessagingSettingsSerializer, **errors(400, 401, 403, 404)})
     def get(self, request, makerspace_id):
         space = settings_space(request.user, makerspace_id)
         return Response(MessagingSettingsSerializer(settings_payload(space)).data)
 
-    @extend_schema(tags=["Messaging"], request=MessagingSettingsSerializer,
+    @extend_schema(tags=["Messaging"], summary="Update messaging settings", request=MessagingSettingsSerializer,
                    responses={200: MessagingSettingsSerializer, **errors(400, 401, 403, 404, 409, 410, 423, 503)})
     def patch(self, request, makerspace_id):
         space = settings_space(request.user, makerspace_id)

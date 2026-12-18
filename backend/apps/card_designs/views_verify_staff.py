@@ -24,6 +24,7 @@ from apps.openapi_errors import errors
 from .holders import registered
 from .models import CardVerifyToken
 from .tokens import SHAPE
+from apps.constants import PRIVATE_NO_STORE
 
 TAGS = ["Card verification"]
 AUDIT_WINDOW_SECONDS = 300
@@ -58,7 +59,7 @@ def in_member_scope(actor, membership):
 
 
 def _panel(actor, token):
-    if not isinstance(token, str) or not SHAPE.match(token):
+    if not isinstance(token, str) or not SHAPE.fullmatch(token):
         raise NotFound()
     row = CardVerifyToken.objects.filter(token=token, member_card__isnull=False).select_related(
         "member_card__membership", "makerspace").first()
@@ -80,10 +81,17 @@ def _panel(actor, token):
         actions.append({"key": "record_payment", "method": "POST", "path": f"memberships/{membership.pk}/record"})
     if card.is_active and rbac.can(actor, rbac.Action.MANAGE_MEMBER_CARDS, space_id):
         actions.append({"key": "revoke_card", "method": "POST", "path": f"member-cards/{card.pk}/revoke"})
-    if cache.add(f"card_staff_view:{actor.pk}:{card.pk}", 1, AUDIT_WINDOW_SECONDS):
-        # Throttled: one row per actor and card per window; the token never enters the audit meta.
-        audit.record(actor, "card_verification.staff_viewed", makerspace=card.makerspace, target=card,
-                     meta={"card_id": card.pk, "state": standing})
+    from django.db import transaction
+    from apps.core.lock_order import lock_makerspaces
+
+    audit_key = f"card_staff_view:{actor.pk}:{card.pk}"
+    if not cache.get(audit_key):
+        with transaction.atomic():
+            lock_makerspaces((space_id,), role="write")
+            if cache.add(audit_key, 1, AUDIT_WINDOW_SECONDS):
+                # The token never enters the audit metadata.
+                audit.record(actor, "card_verification.staff_viewed", makerspace=card.makerspace, target=card,
+                             meta={"card_id": card.pk, "state": standing})
     return {"makerspace_id": space_id, "membership_id": membership.pk,
             "member_url": f"/admin/members?id={membership.pk}", "card_state": standing,
             "member": {key: values.get(key, "") or "" for key in ("name", "number", "plan", "valid_until")},
@@ -99,5 +107,5 @@ class CardVerificationStaffView(APIView):
                    request=None, responses={200: VerifyStaffPanelSerializer, **errors(401, 404)})
     def get(self, request, token):
         response = Response(_panel(request.user, token))
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response

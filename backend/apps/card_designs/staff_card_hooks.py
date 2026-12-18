@@ -10,10 +10,11 @@ from django.db import transaction
 from django.db.models import CharField, Exists, OuterRef, Q
 from django.db.models.functions import Cast
 
+from apps.core.lock_order import lock_makerspace, lock_makerspaces
 from apps.accounts import rbac
 from apps.audit.models import AuditLog
 from apps.audit import services as audit
-from apps.makerspaces.models import Makerspace, MakerspaceMembership
+from apps.makerspaces.models import MakerspaceMembership
 from apps.makerspaces.platform import feature_enabled
 
 from .models_staff_cards import StaffCard
@@ -29,7 +30,7 @@ def after_roles_changed(actor, membership):
         return None
     try:
         with transaction.atomic():
-            space = Makerspace.objects.select_for_update(no_key=True).get(pk=membership.makerspace_id)
+            space = lock_makerspace(membership.makerspace_id, role="write", no_key=True)
             if not staff_cards_on(space):
                 return None
             from . import staff_card_services as services
@@ -110,6 +111,7 @@ def retry_staff_card_revocations(*, limit=25):
         with fanout_tenant_write(space_id, operation="staff_card.retry_revocation", counts=counts) as allowed:
             if allowed:
                 with transaction.atomic():
+                    lock_makerspaces((space_id,), role="write")
                     card = pending.select_for_update(of=("self",)).select_related("makerspace").filter(
                         pk=card_id, makerspace_id=space_id).first()
                     if card is not None:

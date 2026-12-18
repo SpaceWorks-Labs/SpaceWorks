@@ -68,6 +68,12 @@ def _post_to_target(
     for address in target.addresses:
         connection = _PinnedHTTPSConnection(target, address)
         try:
+            try:
+                connection.connect()
+            except (OSError, http.client.HTTPException) as exc:
+                last_error = exc
+                continue
+            # Once writing starts, a failed response cannot prove the receiver saw nothing.
             connection.request(
                 "POST",
                 target.request_target,
@@ -80,8 +86,6 @@ def _post_to_target(
             )
             response = connection.getresponse()
             return response.status, response.getheader("Location")
-        except (OSError, http.client.HTTPException) as exc:
-            last_error = exc
         finally:
             connection.close()
     if last_error is not None:

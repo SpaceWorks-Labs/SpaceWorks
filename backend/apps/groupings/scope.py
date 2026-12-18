@@ -19,6 +19,7 @@ A lookup this module cannot translate FAILS CLOSED for a scoped actor (an empty 
 """
 from django.db.models import Exists, OuterRef, Q
 
+from apps.accounts.platform_authority import is_platform_superadmin
 from apps.groupings.models import MembershipGroupingValue, RequestGroupingValue, StaffGroupingScope
 
 # unit-path lookup -> (row kind, key of the member / request the row hangs off)
@@ -33,7 +34,7 @@ def rules_for(actor, makerspace_id, action=None):
     """None = not narrowed; otherwise {dimension_id: [path prefixes]} the actor is confined to."""
     if actor is None or not getattr(actor, "is_authenticated", False):
         return None
-    if actor.is_superuser or actor.role == actor.Role.SUPERADMIN:
+    if is_platform_superadmin(actor):
         return None
     rows = list(StaffGroupingScope.objects.filter(
         makerspace_id=makerspace_id, membership__user=actor, membership__status="active",

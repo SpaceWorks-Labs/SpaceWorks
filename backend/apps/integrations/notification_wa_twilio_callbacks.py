@@ -6,6 +6,8 @@ import re
 
 from django.utils.crypto import salted_hmac
 
+from apps.admin_api.request_parsing import request_media_type
+
 from .notification_providers import CallbackEvent, EndpointProof
 from .notification_wa_twilio_config import ConfigurationError, callback_path, phone, sid
 
@@ -19,8 +21,7 @@ SINGLE_FIELDS = {"AccountSid", "MessageSid", "MessageStatus", "SmsStatus", "From
 
 def authenticated_form(config, credentials, request):
     # DRF's content_type is the raw header; Twilio may append "; charset=utf-8".
-    media_type = (request.content_type or "").split(";", 1)[0].strip().lower()
-    if request.method != "POST" or media_type != "application/x-www-form-urlencoded":
+    if request.method != "POST" or request_media_type(request) != "application/x-www-form-urlencoded":
         return None
     signature = request.headers.get("X-Twilio-Signature", "")
     if not signature.isascii() or len(signature) > 128 or len(request.body) > 16384:

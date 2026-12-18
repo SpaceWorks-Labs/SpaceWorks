@@ -1,7 +1,8 @@
-"""Lock order: cutover -> tenant boundary -> sender -> configuration/User -> rows.
+"""Acquire the cutover barrier before tenant admission and delivery locks.
 
 The dedicated lock transaction spans network I/O without transacting application work.
 An exclusive checkpoint waits for every participating handler/worker to finish.
+Delivery writers follow the order in reminder_routing.lock_delivery_envelopes.
 """
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -43,8 +44,12 @@ def boundary(*, using="default", exclusive=False):
     finally:
         if token is not None:
             _held.reset(token)
-        # Closing also releases the lock after a broken application transaction.
-        connection.close()
+        # End the lock-only transaction before disconnecting. Closing the socket
+        # alone leaves rollback to the server, which may still report an idle transaction.
+        try:
+            connection.rollback()
+        finally:
+            connection.close()
 
 
 def state(using="default"):

@@ -1,6 +1,7 @@
 """Closed file references. Domain adapters own authorization and attachment."""
 import re
 from .profile_fields import ProfileValueError
+from apps.constants import MAX_SAFE_JSON_INTEGER
 
 PURPOSES = {"stage": "stage_form_file", "claim": "reimbursement_receipt",
             "payee": "reimbursement_payee_document", "application": "application_form_file"}
@@ -20,7 +21,7 @@ def file_schema(raw):
         raise ProfileValueError("Configure a supported file purpose, 1–5 files and at most 10 MiB each.")
     mime = raw.get("mime_types")
     if "mime_types" in raw and (not isinstance(mime, list) or not 1 <= len(mime) <= len(FILE_MIME_TYPES)
-                                or len(set(mime)) != len(mime) or any(m not in FILE_MIME_TYPES for m in mime)):
+                                or any(m not in FILE_MIME_TYPES for m in mime) or len(set(mime)) != len(mime)):
         raise ProfileValueError("Choose allowed file types from PDF, JPEG, PNG and WebP.")
     return dict(raw)
 
@@ -31,7 +32,7 @@ def normalize_files(question, value):
     result, seen = [], set()
     for ref in value:
         if (not isinstance(ref, dict) or set(ref) != {"asset_id", "generation", "sha256"}
-                or any(type(ref[key]) is not int or not 1 <= ref[key] <= 9_007_199_254_740_991
+                or any(type(ref[key]) is not int or not 1 <= ref[key] <= MAX_SAFE_JSON_INTEGER
                        for key in ("asset_id", "generation"))
                 or not isinstance(ref["sha256"], str) or not re.fullmatch(r"[a-f0-9]{64}", ref["sha256"])
                 or ref["asset_id"] in seen):

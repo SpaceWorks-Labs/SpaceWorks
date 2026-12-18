@@ -18,12 +18,11 @@ def deliver_transient_email_task(self, log_id, sealed):
     from apps.integrations.dispatch import _deliver
     from apps.integrations.models import EmailLog
     from apps.integrations.tasks import _claim_log, _retry_countdown
-    from apps.integrations.transient_mail import unseal
+    from apps.integrations.transient_mail import fail_email, unseal
     record_worker_heartbeat()
     payload = unseal(sealed)
     if payload is None:
-        EmailLog.objects.filter(pk=log_id).exclude(status__in=[EmailLog.Status.SENT, EmailLog.Status.SKIPPED]).update(
-            status=EmailLog.Status.FAILED, error="transient_payload_expired")
+        fail_email(log_id, "transient_payload_expired")
         logger.warning("transient_email_payload_expired", extra={"email_log_id": log_id})
         return
     log = _claim_log(log_id)

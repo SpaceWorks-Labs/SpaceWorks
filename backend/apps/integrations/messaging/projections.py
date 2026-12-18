@@ -126,8 +126,29 @@ PROJECTION_KEYS = {(feature, event, audience): keys
     for feature, events in FEATURE_EVENTS.items() for event in events for audience in AUDIENCES
     if (keys := allowed_keys(feature, event, audience)) is not None}
 EVENT_NAME_MAPPING = {key: email_event(*key) for key in PROJECTION_KEYS}
-SMS_DEFAULT_TEXTS = {key: "{makerspace.name}: " + key[0].replace("_", " ") + " " + key[1].replace("_", " ")
-                     + ". Please check your account." for key in PROJECTION_KEYS if key[1] != MENTOR_HELP_PERSONAL_EVENT}
+SMS_FAMILY_LABELS = {
+    "api_access": gettext_noop("API access"),
+    "bookings": gettext_noop("Bookings"),
+    "certifications": gettext_noop("Certifications"),
+    "devices": gettext_noop("Devices"),
+    "events": gettext_noop("Events"),
+    "hardware_requests": gettext_noop("Hardware requests"),
+    "maintenance": gettext_noop("Maintenance"),
+    "members": gettext_noop("Membership"),
+    "payments": gettext_noop("Payments"),
+    "printing": gettext_noop("Printing"),
+    "stock": gettext_noop("Stock and procurement"),
+}
+SMS_UPDATE = gettext_noop("{makerspace.name}: an update about {feature}. Please check your account.")
+SMS_GENERIC_UPDATE = gettext_noop("{makerspace.name}: there is an update. Please check your account.")
+SMS_EVENT_TEXTS = {
+    ("hardware_requests", "accepted"): gettext_noop("{makerspace.name}: hardware requests accepted. Please check your account."),
+    ("bookings", "confirmed"): gettext_noop("{makerspace.name}: bookings confirmed. Please check your account."),
+}
+SMS_DEFAULT_TEXTS = {
+    key: SMS_EVENT_TEXTS.get(key[:2], SMS_UPDATE if key[0] in SMS_FAMILY_LABELS else SMS_GENERIC_UPDATE)
+    for key in PROJECTION_KEYS if key[1] != MENTOR_HELP_PERSONAL_EVENT
+}
 for _key in PROJECTION_KEYS:
     if _key[1] in REIMBURSEMENT_EVENTS + PAYOUT_EVENTS:
         SMS_DEFAULT_TEXTS[_key] = gettext_noop("{makerspace.name}: a reimbursement record needs your attention. Sign in to review it.")
@@ -164,7 +185,8 @@ def render_sms(feature, event, audience, context):
     key = (feature, event, audience)
     if key not in SMS_DEFAULT_TEXTS or context.keys() - set(PROJECTION_KEYS[key]):
         raise ValidationError(gettext("Unreviewed messaging context."))
-    text = SMS_DEFAULT_TEXTS[key]
-    if event in REIMBURSEMENT_EVENTS + PAYOUT_EVENTS + PROGRAMME_UPDATES + HARDWARE_EVENTS + BOOKING_EVENTS or feature == "api_access" and event in ALERT_EVENTS | AUTHORITY_EVENTS:
-        text = gettext(text)
+    template = SMS_DEFAULT_TEXTS[key]
+    text = gettext(template)
+    if template == SMS_UPDATE:
+        text = text.replace("{feature}", gettext(SMS_FAMILY_LABELS[feature]))
     return text.replace("{makerspace.name}", str(context.get("makerspace.name") or "SpaceWorks"))

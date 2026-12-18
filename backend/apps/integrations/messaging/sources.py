@@ -81,6 +81,10 @@ def current_scope(delivery, row):
         machine = row if delivery.source_type == "machine" else row.machine
         return scope_snapshot(NotificationScope(machine=machine))
     if delivery.feature == "certifications":
+        if delivery.source_type == "machine_access_grant":
+            scope = (NotificationScope(machine=row.machine_id) if row.machine_id else
+                     NotificationScope(machine_type=row.machine_type_id))
+            return scope_snapshot(scope)
         return scope_snapshot(NotificationScope(machine_type=row.certification_type.machine_type_id))
     if delivery.feature == "stock":
         machine_id = row.resulting_machine_id

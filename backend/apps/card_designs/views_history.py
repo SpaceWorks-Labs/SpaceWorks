@@ -15,6 +15,7 @@ from .serializers import CardDesignSerializer
 from .serializers_history import (CardDesignRestoreSerializer, CardDesignRevisionDetailSerializer,
                                   CardDesignRevisionPageSerializer, CardHolderSampleSerializer,
                                   CardHolderValuesSerializer)
+from apps.constants import PRIVATE_NO_STORE
 
 TAGS = ["Card designs"]
 
@@ -81,7 +82,7 @@ class CardDesignHolderListView(APIView):
         rows = [holder_samples.row(kind, card) for card in cards]
         serializer = CardHolderSampleSerializer(rows, many=True, context={"request": request,
                                                                           "makerspace_id": design.makerspace_id})
-        return Response(serializer.data)
+        return Response(serializer.data, headers={"Cache-Control": PRIVATE_NO_STORE})
 
 
 class CardDesignHolderValuesView(APIView):
@@ -96,8 +97,8 @@ class CardDesignHolderValuesView(APIView):
     def get(self, request, pk, holder_id):
         design = require_edit(request.user, design_for(request.user, pk))
         data = holder_samples.values_row(request.user, design, holder_id)
-        return Response(CardHolderValuesSerializer(data, context={"request": request,
-                                                                  "makerspace_id": design.makerspace_id}).data)
+        serializer = CardHolderValuesSerializer(data, context={"request": request, "makerspace_id": design.makerspace_id})
+        return Response(serializer.data, headers={"Cache-Control": PRIVATE_NO_STORE})
 
 
 class CardDesignCalibrationView(APIView):
@@ -112,5 +113,5 @@ class CardDesignCalibrationView(APIView):
         pdf = calibration.render(document, request.query_params.get("paper", "a4"))
         response = HttpResponse(pdf, content_type="application/pdf")
         response["Content-Disposition"] = f'attachment; filename="calibration-{document["stock"]}.pdf"'
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response

@@ -4,6 +4,7 @@ from rest_framework import generics, serializers
 from django.db import transaction
 from django.utils.translation import gettext_lazy
 
+from apps.core.lock_order import lock_domain_parent
 from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
 from apps.admin_api import settings_audit
 from apps.admin_api.permissions import IsActiveSuperAdmin
@@ -70,7 +71,7 @@ class PlatformEmailSettingsSerializer(EmailProviderFields, serializers.ModelSeri
     def update(self, instance, validated_data):
         # Re-read the singleton FOR UPDATE so a stale copy cannot overwrite a concurrent settings save.
         with transaction.atomic():
-            instance = PlatformEmailSettings.objects.select_for_update().get(pk=instance.pk)
+            instance = lock_domain_parent((), PlatformEmailSettings.objects.all(), role="lock_only", tenant_field=None).get(pk=instance.pk)
             require_password_for_smtp_host_change(validated_data, instance)
             apply_provider_update(instance, validated_data)
             smtp_password = validated_data.pop("smtp_password", None)
@@ -110,7 +111,7 @@ class PlatformEmailSettingsView(RecentReauthenticationMixin, generics.RetrieveUp
 
     @transaction.atomic
     def perform_update(self, serializer):
-        serializer.instance = PlatformEmailSettings.objects.select_for_update().get(pk=serializer.instance.pk)
+        serializer.instance = lock_domain_parent((), PlatformEmailSettings.objects.all(), role="lock_only", tenant_field=None).get(pk=serializer.instance.pk)
         requested = set(serializer.validated_data)
         before = settings_audit.snapshot(serializer.instance, requested)
         instance = serializer.save()

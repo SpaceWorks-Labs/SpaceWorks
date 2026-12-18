@@ -20,8 +20,21 @@ def _querysets(makerspace):
     yield GroupingDimension.objects.filter(makerspace=makerspace)
 
 
+def _eligibility_references(makerspace):
+    from apps.groupings.models import SmartGroup
+    from apps.groupings.models_eligibility import EligibilityPolicy
+
+    group_ids = list(SmartGroup.objects.filter(makerspace=makerspace).values_list("pk", flat=True))
+    return EligibilityPolicy.objects.filter(
+        makerspace=makerspace, rule__audience="smart_group", rule__smart_group_id__in=group_ids)
+
+
 def module_delete(makerspace):
+    from apps.groupings.smart_services import SmartGroupInUse
     from apps.makerspaces.module_purge_collectors_single_model import _delete
+
+    if _eligibility_references(makerspace).exists():
+        raise SmartGroupInUse([], eligibility=True, auto_approval=False)
     labels, total = frozenset(), 0
     for queryset in _querysets(makerspace):
         count, model_labels = _delete(queryset)
@@ -37,4 +50,5 @@ def preview(makerspace):
             "grouping_values": GroupingValue.objects.filter(makerspace=makerspace).count(),
             "member_grouping_values": MembershipGroupingValue.objects.filter(makerspace=makerspace).count(),
             "staff_grouping_scopes": StaffGroupingScope.objects.filter(makerspace=makerspace).count(),
-            "smart_groups": SmartGroup.objects.filter(makerspace=makerspace).count()}
+            "smart_groups": SmartGroup.objects.filter(makerspace=makerspace).count(),
+            "eligibility_rules_using_smart_groups": _eligibility_references(makerspace).count()}

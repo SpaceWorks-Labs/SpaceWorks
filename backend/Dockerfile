@@ -14,7 +14,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends gettext \
     && rm -rf /var/lib/apt/lists/*
 COPY locale /src/locale
-RUN find /src/locale -name '*.po' -exec sh -c 'msgfmt --check-format -o "${1%.po}.mo" "$1"' _ {} \;
+RUN find /src/locale -name '*.po' -exec sh -c 'for f; do msgfmt --check-format -o "${f%.po}.mo" "$f" || exit 1; done' _ {} +
 
 # PGDG archive key, fingerprint-checked here so gnupg and curl stay out of the image.
 # apt accepts the ASCII-armoured key directly through signed-by.
@@ -152,9 +152,41 @@ RUN codename="${BASE_OS#*-}"     && echo "deb [signed-by=/usr/share/postgresql-c
 # entrypoint hands managed mode to cloud_entrypoint). It adds only the cloud setup
 # tooling, from the repository-root BuildKit named context cloud_tooling.
 FROM server-tools AS release
-COPY --from=cloud_tooling scripts/cloud_setup /app/scripts/cloud_setup
+COPY --from=cloud_tooling scripts/cloud_setup/*.py /app/scripts/cloud_setup/
 COPY --from=cloud_tooling scripts/init-cloud-environment.py /app/scripts/init-cloud-environment.py
-COPY --from=cloud_tooling deploy /app/deploy
+# Ship the provider templates the cloud renderer reads. The deploy tree may
+# also hold operator-only TLS keys and generated environments in a local build.
+COPY --from=cloud_tooling deploy/digitalocean/app.yaml /app/deploy/digitalocean/
+COPY --from=cloud_tooling deploy/fly/fly.web.toml \
+    deploy/fly/fly.worker.toml \
+    deploy/fly/fly.scheduler.toml \
+    deploy/fly/fly.release.toml \
+    /app/deploy/fly/
+COPY --from=cloud_tooling deploy/koyeb/service.yaml \
+    deploy/koyeb/worker.yaml \
+    deploy/koyeb/scheduler.yaml \
+    deploy/koyeb/release.json \
+    /app/deploy/koyeb/
+COPY --from=cloud_tooling deploy/railway/railway.web.json \
+    deploy/railway/railway.worker.json \
+    deploy/railway/railway.beat.json \
+    deploy/railway/railway.scheduler.json \
+    deploy/railway/railway.release.json \
+    deploy/railway/template.json \
+    /app/deploy/railway/
+COPY --from=cloud_tooling deploy/cloud-run/web.yaml \
+    deploy/cloud-run/worker.yaml \
+    deploy/cloud-run/beat.yaml \
+    deploy/cloud-run/release-job.yaml \
+    deploy/cloud-run/scheduler.yaml \
+    deploy/cloud-run/scheduler-job.yaml \
+    deploy/cloud-run/work-job.yaml \
+    deploy/cloud-run/work-scheduler.yaml \
+    /app/deploy/cloud-run/
+COPY --from=cloud_tooling deploy/cloud-run/free/web.yaml \
+    deploy/cloud-run/free/release-job.yaml \
+    deploy/cloud-run/free/scheduler.yaml \
+    /app/deploy/cloud-run/free/
 ARG BUILD_GIT_SHA=unknown
 ARG BUILD_GIT_DESCRIBE=unknown
 RUN echo full > /app/SPACEWORKS_IMAGE_PROFILE \

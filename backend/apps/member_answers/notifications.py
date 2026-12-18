@@ -10,10 +10,10 @@ from apps.accounts import rbac
 from apps.hardware_requests.notifications_p2 import fanout, revision
 from apps.integrations.notification_links import local_link
 from apps.integrations.notification_sources import NotificationSource, register_source
+from apps.makerspaces.constants import MEMBER_ANSWERS_FEATURE
 
 KIND = "members.details_needed"
 EVENT = "details_needed"
-FEATURE = "membership.member_answers"
 
 
 def _version(reminder):
@@ -43,7 +43,7 @@ def eligible(envelope):
         pk=envelope.source_id).first()
     if (reminder is None or envelope.audience != "requester" or _version(reminder) != envelope.revision
             or reminder.membership.user_id != envelope.recipient_id or reminder.membership.status != "active"
-            or not is_servable(reminder.makerspace) or not feature_enabled(reminder.makerspace, FEATURE)):
+            or not is_servable(reminder.makerspace) or not feature_enabled(reminder.makerspace, MEMBER_ANSWERS_FEATURE)):
         return False
     return bool(completeness.incomplete_ids(reminder.makerspace, [reminder.membership]))
 

@@ -13,9 +13,9 @@ from .models import CardDesignAsset, CardHolderExtras
 from .rendering import RenderContext, render_pdf, render_png
 from .render_memo import memoized
 from .storage import read_optional
+from apps.card_designs.constants import CARD_ANSWER_FIELD_PREFIX, CARD_FACE_SIDES
 
 FORMATS = ("pdf", "png")
-SIDES = ("front", "back")
 
 
 def assets_for(makerspace_id, document):
@@ -102,7 +102,7 @@ def document_for(kind, card):
 
 def render(kind, card, *, fmt="pdf", side="front", preview_label="", bleed_mm=0.0, crop_marks=False):
     """-> (bytes, content type, filename). `bleed_mm`/`crop_marks` give the print-ready variant (print_export)."""
-    if fmt not in FORMATS or side not in SIDES:
+    if fmt not in FORMATS or side not in CARD_FACE_SIDES:
         raise ValidationError({"format": gettext("Choose pdf or png, and the front or back.")})
     document, artwork_space_id = document_with_artwork_scope(kind, card)
     context = context_for(kind, card, document, artwork_space_id=artwork_space_id,
@@ -126,11 +126,10 @@ def sample_context(makerspace, document, *, long=False):
     assets, colours = assets_for(makerspace.pk, document)
     values = dict(SAMPLE_LONG if long else SAMPLE_SHORT)
     values["space"] = (makerspace.branding_config or {}).get("display_name") or makerspace.name
-    from .data_fields import ANSWER_PREFIX
     from .layout import sides
     for side in sides(document):  # E-B1: an event answer previews as a sample answer
         for layer in document[side]["layers"]:
-            if layer.get("field", "").startswith(ANSWER_PREFIX):
+            if layer.get("field", "").startswith(CARD_ANSWER_FIELD_PREFIX):
                 values.setdefault(layer["field"], "Sample answer")
     from .studio_samples import silhouette_png, wants_cutout
     return RenderContext(values=values, allow_sensitive=True, preview=True, preview_label="PREVIEW",

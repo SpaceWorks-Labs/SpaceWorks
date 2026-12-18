@@ -1,17 +1,20 @@
 from django.db import IntegrityError, transaction
 from django.utils.translation import gettext
 from django.utils.text import slugify
+from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_makerspace
 from apps.admin_api import bulk_import_qr
 from apps.admin_api.bulk_import_preview import preview_import
-from apps.admin_api.bulk_import_rows import QUANTITY_BUCKET_FIELDS, initial_stock_problem
+from apps.admin_api.bulk_import_rows import QUANTITY_BUCKET_FIELDS, _image_size, initial_stock_problem
 from apps.audit import services as audit
 from apps.boxes.external_qr import assign_external_qr
 from apps.boxes.models import Box, QrCode
 from apps.inventory.models import Category, InventoryProduct, TrackingMode
+from apps.inventory.public_image_storage import release_public_image_on_commit
 from apps.inventory.tracking_conversion import add_units
 from apps.makerspaces import limits
-from apps.makerspaces.models import Makerspace
+from apps.managed_hosting.extra_quotas import ExtraQuotaReached
 from apps.operations.cloud_jobs import bounded
 
 
@@ -35,7 +38,7 @@ def apply_import(actor, makerspace, rows, mapping, progress_callback=None, allow
     mode_mapped = "tracking_mode" in mapped
     with transaction.atomic():
         # Serialize imports even when the space has no product limit.
-        makerspace = Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace.pk)
+        makerspace = lock_makerspace(makerspace.pk, role="write", no_key=True)
         import_names = {
             item["data"]["name"]
             for item in preview["rows"]
@@ -126,6 +129,7 @@ def _apply_import_row(actor, makerspace, item, mode_mapped=False, mapped=None):
         code, errors = initial_stock_problem(makerspace, data)
         if errors:
             raise ImportRowRefused(code, errors)
+        _account_for_image(makerspace, data.get("image_key"))
         product = InventoryProduct.objects.create(makerspace=makerspace, name=name, box=box, **data)
         if product.tracking_mode == TrackingMode.INDIVIDUAL:
             add_units(product, product.total_quantity)
@@ -142,11 +146,38 @@ def _apply_import_row(actor, makerspace, item, mode_mapped=False, mapped=None):
         for field, column in _DEFAULTED_ON_ABSENT.items():
             if column not in mapped:
                 update_defaults.pop(field, None)
+    if "image_key" in update_defaults:
+        _account_for_image(makerspace, update_defaults["image_key"], product=product)
     for field, value in update_defaults.items():
         setattr(product, field, value)
     product.save(update_fields=[*update_defaults.keys(), "updated_at"])
     _link_qr(actor, makerspace, product, qr_code)
     return False
+
+
+def _account_for_image(makerspace, key, *, product=None):
+    old_key = product.image_key if product else ""
+    if key == old_key:
+        return
+    if key:
+        size, error = _image_size(makerspace, key, product_id=product.pk if product else None)
+        if error:
+            raise ImportRowRefused("invalid_row", {"image_key": error})
+        try:
+            limits.charge_upload(makerspace, size, object_key=key)
+        except (ValidationError, ExtraQuotaReached) as exc:
+            detail = exc.detail if isinstance(exc.detail, dict) else {}
+            code = str(detail.get("code", "limit_reached"))
+            raise ImportRowRefused(code, {"image_key": str(detail.get("detail", exc))}) from exc
+    if old_key:
+        # An invalid legacy key must not delete an object that still has another holder.
+        from apps.inventory.public_image_storage import public_image_key_in_use
+        from apps.admin_api.bulk_import_rows import _image_key_error
+
+        if not _image_key_error(makerspace, old_key) and not public_image_key_in_use(
+            makerspace.pk, old_key, product_id=product.pk,
+        ):
+            release_public_image_on_commit(makerspace, old_key)
 
 
 def _link_qr(actor, makerspace, product, qr_code):

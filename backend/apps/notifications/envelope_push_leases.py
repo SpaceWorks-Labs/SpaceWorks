@@ -4,8 +4,7 @@ from uuid import uuid4
 
 from django.db.models import F, Q
 from django.utils import timezone
-
-MAX_ATTEMPTS = 4  # Same budget as the canonical parent worker.
+from apps.integrations.constants import ENVELOPE_DELIVERY_MAX_ATTEMPTS
 
 
 def _targets(queryset):
@@ -19,7 +18,7 @@ def _targets(queryset):
 def due_deliveries(queryset, now=None):
     return queryset.filter(
         Q(status="pending", attempts=0) | Q(status="failed", retryable=True),
-        attempts__lt=MAX_ATTEMPTS,
+        attempts__lt=ENVELOPE_DELIVERY_MAX_ATTEMPTS,
     )
 
 

@@ -16,6 +16,7 @@ from apps.machines.serializers import (
     SetStatusSerializer,
 )
 from apps.makerspaces.guards import require_module
+from apps.makerspaces.member_unit_scope import require_user_in_scope
 
 
 def _resolved_machine(user, pk):
@@ -116,6 +117,8 @@ class MachineUsageView(APIView):
         serializer = LogUsageSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
+        if (member_id := data.get('member')) is not None:
+            require_user_in_scope(request.user, machine.makerspace_id, member_id, 'manage_machines')
         entry = services.log_usage(
             machine,
             request.user,

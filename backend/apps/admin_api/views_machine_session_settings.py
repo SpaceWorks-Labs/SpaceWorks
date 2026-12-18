@@ -12,6 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.admin_api.permissions import IsActiveStaff
+from apps.core.lock_order import lock_makerspace
 from apps.admin_api.views_machine_sessions import ERRORS, _space
 from apps.machines.job_policy import policy_for
 from apps.machines.models import MachineType
@@ -23,8 +24,12 @@ SETTING_KEY = "sessions.max_minutes"
 class MachineTypeSessionSettingsView(APIView):
     permission_classes = [IsActiveStaff]
 
-    def resolve(self, request, makerspace_id, type_id):
+    def resolve(self, request, makerspace_id, type_id, *, write=False):
         space = _space(request.user, makerspace_id)
+        if write:
+            space = lock_makerspace(space.pk, role="write", no_key=True)
+            from apps.machines.sessions_state import require_sessions
+            require_sessions(space)
         machine_type = get_or_bare_404(
             MachineType.objects.filter(Q(makerspace__isnull=True) | Q(makerspace=space)), pk=type_id)
         from django.http import Http404
@@ -46,7 +51,7 @@ class MachineTypeSessionSettingsView(APIView):
     def put(self, request, makerspace_id, type_id):
         from apps.audit import services as audit
         from apps.makerspaces.settings_authority import assert_setting_write, record_change
-        space, machine_type, policy = self.resolve(request, makerspace_id, type_id)
+        space, machine_type, policy = self.resolve(request, makerspace_id, type_id, write=True)
         payload = SessionSettingsSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         value, before = payload.validated_data["session_max_minutes"], policy.session_max_minutes

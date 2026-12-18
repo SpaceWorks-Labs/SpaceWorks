@@ -11,6 +11,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.audit import services as audit
+from apps.core.lock_order import enter_pii_fence, lock_domain_parent, lock_makerspaces
 from apps.integrations.notification_sources import NotificationSource, register_source
 from apps.makerspaces.servability import servable_queryset
 from apps.operations.notifications_p2 import body, fanout, revision, safe_notification, staff_link
@@ -80,17 +81,28 @@ def design_published(design_id):
     Publishing an event card design issues cards to the event's confirmed registrants (Q-I8).
     """
     from .models import CardDesign
+
     now = timezone.now()
     pending = servable_queryset(
         CardDesign.objects.filter(pk=design_id, domain="event_card", event__isnull=False,
                                   archived_at__isnull=True, event_reconcile_due_at__lte=now),
         relation="makerspace",
     )
-    space_id = pending.values_list("makerspace_id", flat=True).first()
-    if space_id is None:
+    scope = pending.values_list("makerspace_id", "event_id").first()
+    if scope is None:
         return
+    from apps.events.models_event import Event
+    from apps.events.services_core import lock_event_parent
+
+    space_id, event_id = scope
     with tenant_write(space_id):
-        design = pending.select_for_update(of=("self",), skip_locked=True).first()
+        tenant_ids = (space_id,)
+        enter_pii_fence(tenant_ids)
+        lock_makerspaces(tenant_ids, role="write", serialize=True, for_pii=True)
+        event = Event.objects.filter(pk=event_id, makerspace_id=space_id).first()
+        if event is None or lock_event_parent(event).first() is None:
+            return
+        design = lock_domain_parent(tenant_ids, pending.filter(event_id=event_id), role="write", skip_locked=True).first()
         if design is None:
             return
         try:

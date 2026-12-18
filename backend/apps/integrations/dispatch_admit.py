@@ -5,6 +5,7 @@
 from django.db import transaction
 from django.db.models import Q
 
+from apps.core.lock_order import enter_pii_fence, lock_makerspaces
 from apps.integrations.models import EmailLog
 
 MONTHLY_QUOTA_PREFIX = "This space has used the emails this month included in its plan ("
@@ -52,7 +53,9 @@ def admit_held_email(log, *, manual=False):
     from .dispatch_outbox import _reserve_email, email_skip_reason
     assert_write_allowed(log.makerspace_id)
     with transaction.atomic():
-        space = Makerspace.objects.select_for_update(no_key=True).get(pk=log.makerspace_id)
+        enter_pii_fence((log.makerspace_id,))
+        lock_makerspaces((log.makerspace_id,), role="write", serialize=True, for_pii=True)
+        space = Makerspace.objects.get(pk=log.makerspace_id)
         current = EmailLog.objects.select_for_update().get(pk=log.pk)
         if not isinstance(current.source_metadata, dict) or current.source_metadata.get("quota_admission") != "held":
             refresh_keeping_lease(log)

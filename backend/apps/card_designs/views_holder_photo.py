@@ -3,6 +3,7 @@
 Member-card photos keep `member/makerspaces/<id>/member-card/photo`; the clean-up and
 wallet routes serve all three kinds.
 """
+from django.conf import settings
 from django.utils.translation import gettext
 from django.db import transaction
 from drf_spectacular.utils import OpenApiResponse, extend_schema
@@ -13,11 +14,11 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from apps.core.lock_order import lock_makerspace
 from apps.evidence.responses import storage_unavailable_response
 from apps.evidence.storage import StorageUnavailable
 from apps.openapi_errors import errors
 from apps.hardware_requests.exceptions import ErrorSerializer
-from apps.makerspaces.models import Makerspace
 
 from .serializers_openapi import PhotoDecisionResultSerializer, PhotoSetSerializer, PhotoUploadSerializer
 
@@ -52,7 +53,10 @@ class JobRefSerializer(serializers.Serializer):
 
 class HolderPhotoAttachThrottle(ScopedRateThrottle):
     def allow_request(self, request, view):
-        return request.method != "PUT" or super().allow_request(request, view)
+        throttle_presign = getattr(settings, "CARD_HOLDER_PHOTO_PRESIGN_THROTTLE_ENABLED", False)
+        if request.method == "PUT" or (request.method == "POST" and throttle_presign):
+            return super().allow_request(request, view)
+        return True
 
 
 class MyCardPhotoView(APIView):
@@ -66,14 +70,16 @@ class MyCardPhotoView(APIView):
         return _locked_holder(request.user, kind, card_id)
 
     @extend_schema(tags=TAGS, summary="Start a card photo upload (staging presign only)",
-                   request=PhotoPresignSerializer, responses={201: PhotoUploadSerializer, **errors(401, 404, 503), **UPLOAD_ERRORS})
+                   request=PhotoPresignSerializer, responses={201: PhotoUploadSerializer, **errors(401, 404, 429, 503), **UPLOAD_ERRORS})
     @transaction.atomic
     def post(self, request, kind, card_id):
         card = self._card(request, kind, card_id)
         data = PhotoPresignSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         try:
-            return Response(photos.presign(card, data.validated_data["content_type"], **({"size": data.validated_data.get("size")} if data.validated_data.get("size") is not None else {})), status=status.HTTP_201_CREATED)
+            upload = photos.presign(card, data.validated_data["content_type"],
+                                    size=data.validated_data.get("size"), actor=request.user)
+            return Response(upload, status=status.HTTP_201_CREATED)
         except StorageUnavailable:
             return storage_unavailable_response()
 
@@ -102,7 +108,7 @@ class MyCardPhotoView(APIView):
 
 def _locked_holder(actor, kind, card_id):
     _spec, card = own_card(actor, kind, card_id)
-    Makerspace.objects.select_for_update(no_key=True).get(pk=card.makerspace_id)
+    lock_makerspace(card.makerspace_id, role="write", no_key=True)
     return own_card(actor, kind, card_id, write=True)[1]
 
 

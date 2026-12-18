@@ -124,14 +124,14 @@ class MakerspaceSerializer(
         write_only=True,
         required=False,
         allow_blank=True,
-        max_length=FERNET_200_MAX_BYTES,  # "fernet:" + Fernet token in a 200-char column (apps/core/input_bounds.py)
+        max_length=FERNET_200_MAX_BYTES,
         validators=[MaxUtf8BytesValidator(FERNET_200_MAX_BYTES)],
     )
     smtp_password = serializers.CharField(
         write_only=True,
         required=False,
         allow_blank=True,
-        max_length=FERNET_200_MAX_BYTES,  # "fernet:" + Fernet token in a 200-char column (apps/core/input_bounds.py)
+        max_length=FERNET_200_MAX_BYTES,
         validators=[MaxUtf8BytesValidator(FERNET_200_MAX_BYTES)],
     )
     telegram_bot_token_set = serializers.SerializerMethodField()

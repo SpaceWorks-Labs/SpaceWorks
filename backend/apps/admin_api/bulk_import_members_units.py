@@ -11,6 +11,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext
 
+from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 from apps.makerspaces import member_unit_scope as scope
 from apps.makerspaces.member_units import UnitError
@@ -44,6 +45,7 @@ def attach_unit(imported, unit, verify):
 
 
 def _locked_pending(space, imported_id):
+    lock_makerspaces((space.pk,), role="write")
     row = ImportedMemberUnit.objects.select_for_update().select_related("imported", "unit").filter(
         makerspace=space, imported_id=imported_id, review_status=REVIEW.PENDING).first()
     if row is None:

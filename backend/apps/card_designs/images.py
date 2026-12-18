@@ -43,6 +43,7 @@ def normalise(data, *, max_edge=2400, keep_alpha=True):
         raise ValidationError({"file": gettext("That file isn't a readable image.")}) from None
     image.thumbnail((max_edge, max_edge))
     buffer = BytesIO()
+    image.info.clear()  # Exif transposition preserves other metadata that Pillow can write back.
     image.save(buffer, format="PNG", optimize=True)
     small = image.convert("RGB").resize((1, 1))
     mean = "#" + "".join(f"{value:02X}" for value in small.getpixel((0, 0)))

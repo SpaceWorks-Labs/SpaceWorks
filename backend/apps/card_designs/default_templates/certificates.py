@@ -9,6 +9,8 @@ All use the brand palette only, print two signatories (slots 1 and 2; Spotlight 
 and the certificate number, keep every text layer at 4.5:1 or better in both themes (teal text becomes Citron on ink,
 orange is never used for text), and leave the 10 mm print margin clear. Decorative lettering is marked `decorative`.
 """
+from copy import deepcopy
+
 from .builders import Builder, side
 
 INK, TEAL, CREAM, CITRON, ORANGE, WHITE = "#142C2A", "#006E63", "#FFF4E8", "#DFFF8F", "#FF7447", "#FFFFFF"
@@ -40,7 +42,7 @@ def _qr(b, x, y):
 def _document(front, background):
     return {"version": 3, "kind": "certificate", "stock": "a4-landscape", "back_enabled": False, "mono": False,
             "watermark": {"kind": "none", "text": "", "asset_id": None, "opacity_pct": 10, "angle_deg": -30, "colour": TEAL},
-            "guides": GUIDES, "front": side(W, H, front, background), "back": side(W, H, [], background)}
+            "guides": deepcopy(GUIDES), "front": side(W, H, front, background), "back": side(W, H, [], background)}
 
 
 def laurel(theme):

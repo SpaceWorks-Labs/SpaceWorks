@@ -17,6 +17,7 @@ from django.db.models import Q
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
 
+from apps.core.lock_order import lock_makerspaces
 from apps.accounts import rbac
 from apps.accounts.pii_presentation import is_platform_superadmin, require_pii_access
 from apps.audit import services as audit
@@ -63,6 +64,23 @@ def clean_params(kind, params):
     return selection
 
 
+def check_target_count(kind, count):
+    if not count:
+        raise ValidationError({"targets": gettext("No cards match this selection.")})
+    cap = CAPS.get(kind)
+    if cap and count > cap:
+        raise ValidationError({"targets": gettext('One job holds at most {cap} cards; this selection has {value}. Narrow the filter or split it.').format(cap=cap, value=count)})
+
+
+def select_targets(actor, makerspace, kind, ids):
+    require_pii_access(actor, makerspace.pk)
+    cap = CAPS[kind]
+    targets = list(ids[:cap + 1])
+    if len(targets) > cap:
+        check_target_count(kind, max(len(targets), ids.count()))
+    return targets
+
+
 @transaction.atomic
 def enqueue(actor, makerspace, kind, *, scope, scope_id=None, targets, params=None, revision=None):
     if kind not in CardJob.Kind.values or scope not in SCOPE_KINDS:
@@ -70,11 +88,7 @@ def enqueue(actor, makerspace, kind, *, scope, scope_id=None, targets, params=No
     if kind in STAFF_KINDS:
         require_pii_access(actor, makerspace.pk)
     targets = sorted({int(value) for value in targets})
-    if not targets:
-        raise ValidationError({"targets": gettext("No cards match this selection.")})
-    cap = CAPS.get(kind)
-    if cap and len(targets) > cap:
-        raise ValidationError({"targets": gettext('One job holds at most {cap} cards; this selection has {value}. Narrow the filter or split it.').format(cap=cap, value=len(targets))})
+    check_target_count(kind, len(targets))
     params = clean_params(kind, params)
     requester_id = actor.pk if actor else None
     key = _key(kind, scope, scope_id, targets, params, revision, requester_id)
@@ -82,11 +96,16 @@ def enqueue(actor, makerspace, kind, *, scope, scope_id=None, targets, params=No
     if scope == "event" and kind in STAFF_KINDS:
         from apps.events.id_cards import require_live_output
         from apps.events.models import Event
+        from apps.events.services_core import lock_event_parent
 
-        event = Event.objects.select_for_update().filter(pk=scope_id, makerspace=makerspace).first()
+        seed = Event.objects.filter(pk=scope_id, makerspace=makerspace).first()
+        strength = "update" if kind in BULK_KINDS else "no_key"
+        event = lock_event_parent(seed, strength=strength).first() if seed is not None else None
         if event is None:
             raise NotFound()
         require_live_output(event)
+    else:
+        lock_makerspaces((makerspace.pk,), role="write")
     own_jobs = CardJob.objects.filter(makerspace=makerspace, kind=kind, requested_by_id=requester_id)
     event_print = event is not None and kind in BULK_KINDS
     intent_key = key
@@ -104,9 +123,6 @@ def enqueue(actor, makerspace, kind, *, scope, scope_id=None, targets, params=No
         key = _key(kind, scope, scope_id, targets, params, f"{revision}:{timezone.now().isoformat()}", requester_id)
     if event_print:
         from apps.events.badge_prints import check_print_start
-        from apps.makerspaces.models import Makerspace
-
-        event.makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
         check_print_start(event, adding=len(targets))
     if kind in BULK_KINDS and CardJob.objects.filter(makerspace=makerspace, kind__in=BULK_KINDS,
                                                      state__in=("queued", "running")).exists():
@@ -206,6 +222,7 @@ def get_for(actor, makerspace, job_id):
 
 @transaction.atomic
 def cancel(actor, job):
+    lock_makerspaces((job.makerspace_id,), role="write")
     job = CardJob.objects.select_for_update().get(pk=job.pk)
     if job.finished:
         return job
@@ -235,5 +252,7 @@ def result_link(actor, job):
     require_pii_access(actor, job.makerspace_id)
     extension = {"application/zip": "zip", "application/pdf": "pdf"}.get(job.result_content_type, "bin")
     url = signed_url(job.result_key, filename=f"cards-{job.pk}.{extension}")
-    audit.record(actor, "card_job.result_downloaded", makerspace=job.makerspace, target=job, meta={"job_id": job.pk})
+    with transaction.atomic():
+        lock_makerspaces((job.makerspace_id,), role="write")
+        audit.record(actor, "card_job.result_downloaded", makerspace=job.makerspace, target=job, meta={"job_id": job.pk})
     return url

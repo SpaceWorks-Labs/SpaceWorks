@@ -11,10 +11,11 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_makerspace, lock_makerspaces
 from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.makerspaces.guards import require_module_locked
-from apps.makerspaces.models import Makerspace, MakerspaceMembership
+from apps.makerspaces.models import MakerspaceMembership
 
 from . import staff_card_numbering
 from .lifecycle import on_issue, on_reissue, on_revoke
@@ -23,6 +24,10 @@ from .staff_card_roles import role_slugs
 from .switches import staff_cards_on
 
 QUOTA = "staff_cards_issued_monthly"  # limit key (decision 284)
+
+
+class StaffCardAlreadyIssued(ValidationError):
+    """The membership already holds its one live staff card."""
 
 
 def can_manage(actor, makerspace_id):
@@ -78,7 +83,7 @@ def issue(actor, membership):
     if not eligible(membership):
         raise ValidationError({"detail": gettext("Only an active staff member with an active account holds a staff card.")})
     if live_card(membership) is not None:
-        raise ValidationError({"detail": gettext("This person already holds a staff card; reissue it instead.")})
+        raise StaffCardAlreadyIssued({"detail": gettext("This person already holds a staff card; reissue it instead.")})
     from apps.managed_hosting.extra_quotas import check_extra_quota
     check_extra_quota(membership.makerspace, QUOTA)
     return _create(actor, membership, automatic=False)
@@ -90,7 +95,7 @@ def auto_issue(membership):
     from apps.managed_hosting.extra_quotas import ExtraQuotaReached, check_extra_quota
     from .numbering import CardNumberExhausted
 
-    space = Makerspace.objects.select_for_update(no_key=True).get(pk=membership.makerspace_id)
+    space = lock_makerspace(membership.makerspace_id, role="write", no_key=True)
     membership = _lock(membership)
     membership.makerspace = space
     if not (staff_cards_on(membership.makerspace) and eligible(membership)) or live_card(membership) is not None:
@@ -107,6 +112,7 @@ def auto_issue(membership):
 
 def reissue_locked(actor, card, *, reason):
     """Same number, new check token; the held roles are re-recorded. `reason` is audit meta only."""
+    lock_makerspaces((card.makerspace_id,), role="write")
     card = StaffCard.objects.select_for_update(of=("self",)).select_related("membership").get(pk=card.pk)
     if card.revoked_at is not None:
         raise ValidationError({"detail": gettext("A revoked card cannot be reissued; issue a new one.")})
@@ -126,6 +132,7 @@ def reissue(actor, card, *, reason="manual"):
 
 
 def revoke_locked(actor, card, *, reason):
+    lock_makerspaces((card.makerspace_id,), role="write")
     card = StaffCard.objects.select_for_update().get(pk=card.pk)
     if card.revoked_at is not None:
         return card
@@ -146,6 +153,7 @@ def revoke(actor, card, *, reason="revoked"):
 @transaction.atomic
 def record_print(actor, card, *, desk_print_operation=None):
     # Reload under the row lock: two concurrent prints each add one, and each audit row carries its own count.
+    lock_makerspaces((card.makerspace_id,), role="write")
     card = StaffCard.objects.select_for_update().get(pk=card.pk)
     card.print_count += 1
     card.last_printed_at = timezone.now()
@@ -181,4 +189,4 @@ def bulk_issue(actor, makerspace_id, membership_ids):
 
 
 def _reason(exc):
-    return "already_issued" if "already" in str(exc.detail) else "not_eligible"
+    return "already_issued" if isinstance(exc, StaffCardAlreadyIssued) else "not_eligible"

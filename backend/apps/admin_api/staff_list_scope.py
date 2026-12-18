@@ -7,6 +7,7 @@ from apps.accounts import rbac
 from apps.audit.areas import READER_ACTIONS
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.servability import servable_queryset
+from apps.makerspaces.constants import MACHINES_MAINTENANCE, MACHINE_SESSIONS_FEATURE
 
 ENTITY_ACTIONS = {
     "requests": (rbac.Action.ACCEPT_REQUEST, rbac.Action.ISSUE_REQUEST),
@@ -63,10 +64,10 @@ def require_entity(actor, space, entity):
         require_feature(space, "safety.incidents")
     if entity == "machine_sessions":
         from apps.makerspaces.guards import require_feature
-        require_feature(space, "machines.sessions")
+        require_feature(space, MACHINE_SESSIONS_FEATURE)
     if entity == "work_orders":
         from apps.makerspaces.guards import require_feature
-        require_feature(space, "machines.maintenance")
+        require_feature(space, MACHINES_MAINTENANCE)
     if entity in EVENT_LIST_ENTITIES:
         from apps.makerspaces.guards import require_feature
         require_feature(space, "events.saved_views")

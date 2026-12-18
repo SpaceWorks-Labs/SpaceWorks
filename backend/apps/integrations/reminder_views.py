@@ -141,8 +141,11 @@ def payload(space):
 @transaction.atomic
 def save(actor, space, data):
     with tenant_write(space.pk):
+        from apps.core.lock_order import lock_domain_parent, lock_makerspaces
+        lock_makerspaces((space.pk,), role="write")
         if "routing" in data:
-            row, _ = ReminderRoutingSettings.objects.select_for_update().get_or_create(makerspace=space)
+            row, _ = lock_domain_parent((space.pk,), ReminderRoutingSettings.objects.all(), role="write",
+                                        strength="key_share").get_or_create(makerspace=space)
             changed = [name for name, value in data["routing"].items() if getattr(row, name) != value]
             for name in changed:
                 setattr(row, name, data["routing"][name])
@@ -150,7 +153,7 @@ def save(actor, space, data):
                 row.updated_by = actor
                 row.save()
                 record(actor, "messaging.reminder_routing_changed", makerspace=space, target=row, meta={"fields": sorted(changed)})
-        for kind, values in data.get("wording", {}).items():
+        for kind, values in sorted(data.get("wording", {}).items()):
             row = ReminderWording.objects.select_for_update().filter(makerspace=space, kind=kind).first()
             if not any(v.strip() for v in values.values()) and set(values) == set(LIMITS):
                 if row:
@@ -171,11 +174,11 @@ def save(actor, space, data):
 class ReminderMessagingView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=["Messaging"], responses={200: SettingsOutput, **errors(401, 403, 404)})
+    @extend_schema(summary="Read reminder settings", tags=["Messaging"], responses={200: SettingsOutput, **errors(401, 403, 404)})
     def get(self, request, makerspace_id):
         return Response(SettingsOutput(payload(staff_space(request.user, makerspace_id))).data)
 
-    @extend_schema(tags=["Messaging"], request=SettingsInput, responses={200: SettingsOutput, **errors(400, 401, 403, 404, 423)})
+    @extend_schema(summary="Change reminder settings", tags=["Messaging"], request=SettingsInput, responses={200: SettingsOutput, **errors(400, 401, 403, 404, 423)})
     def patch(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id)
         serializer = SettingsInput(data=request.data)
@@ -187,7 +190,7 @@ class ReminderMessagingView(APIView):
 class ReminderPreviewView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=["Messaging"], request=PreviewInput, responses={200: PreviewOutput, **errors(400, 401, 403, 404)})
+    @extend_schema(summary="Preview reminder wording", tags=["Messaging"], request=PreviewInput, responses={200: PreviewOutput, **errors(400, 401, 403, 404)})
     def post(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id)
         serializer = PreviewInput(data=request.data)

@@ -32,7 +32,7 @@ class NotificationDestinationAdminForm(forms.ModelForm):
 
     class Meta:
         model = NotificationDestination
-        exclude = ("webhook_url",)
+        exclude = ("webhook_url", "signing_secret", "previous_signing_secret", "previous_secret_valid_until")
 
     def clean(self):
         cleaned = super().clean()
@@ -111,7 +111,11 @@ class NotificationDestinationAdmin(CapacityAdminMixin, SuperuserOnlyModelAdmin, 
     list_display = ("makerspace", "channel", "label", "is_active", "credential_set", "updated_at")
     list_filter = ("makerspace", "channel", "is_active")
     search_fields = ("label",)
-    readonly_fields = ("created_at", "updated_at")
+    readonly_fields = ("signing_secret_set", "created_at", "updated_at")
+
+    @admin.display(boolean=True, description=gettext_lazy("Signing secret set"))
+    def signing_secret_set(self, obj):
+        return bool(obj and obj.signing_secret)
 
     @admin.display(boolean=True, description=gettext_lazy("Credential set"))
     def credential_set(self, obj):

@@ -7,8 +7,9 @@ MAX_RANGE = 1024 * 1024
 class S3RangeReader:
     def __init__(self, client, *, bucket, key, size, version_id=None, etag=None):
         self.client, self.bucket, self.key = client, bucket, key
-        self.size, self.version_id, self.etag = size, version_id, etag
-        if type(size) is not int or size < 1 or not (version_id or etag):
+        # A suspended-versioning bucket can replace its null version in place.
+        self.size, self.version_id, self.etag = size, None if version_id == "null" else version_id, etag
+        if type(size) is not int or size < 1 or not (self.version_id or etag):
             raise FormatError("immutable_source_required")
 
     def read(self, start, length):

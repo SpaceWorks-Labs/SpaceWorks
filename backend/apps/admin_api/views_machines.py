@@ -159,13 +159,13 @@ class MachineListCreateView(APIView):
                 public_fields=data.get('public_fields', []),
                 type_payload=data.get('type_payload', {}),
             )
-        audit.record(
-            request.user,
-            'machine.created',
-            makerspace=machine.makerspace,
-            target=machine,
-            target_type='machine',
-        )
+            audit.record(
+                request.user,
+                'machine.created',
+                makerspace=machine.makerspace,
+                target=machine,
+                target_type='machine',
+            )
         return Response(
             MachineSerializer(machine, context=_context(request, [machine])).data,
             status=status.HTTP_201_CREATED,

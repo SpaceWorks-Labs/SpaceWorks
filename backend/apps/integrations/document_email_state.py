@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from django.db import transaction
 from .models_document_email import DocumentEmailIntent
 from .document_email_history import legacy_defaults, scoped
+from .models_contract import NotificationDelivery, NotificationEnvelope
+from .reminder_routing import lock_delivery_envelopes
 
 # These are the only changing edges. All absent (state, event) pairs are refused.
 TRANSITIONS = {
@@ -75,15 +77,29 @@ def decide(*, makerspace_id, document_id, recipient_id, intent_key, event,
                                                             payment__makerspace_id=makerspace_id).exists():
             raise ValueError("Invalid document email owner")
         rows = scoped(DocumentEmailIntent, makerspace_id)
+        row = rows.filter(**identity).first() if event == "inspect" else None
+        if row is not None:
+            # A scheduling snapshot confers no send permission. Generation and
+            # ownership are checked again under lock when the worker acts.
+            return Decision(row)
+        envelopes = scoped(NotificationEnvelope, makerspace_id).filter(dedup_key=intent_key,
+            recipient_id=recipient_id, source_kind="payments.document", source_id=str(document_id), event="document_issued")
+        reserves_email = (event == "reserve" and owner_kind == "direct") or (event == "attempt" and perform is not None)
+        parent_ids = lock_delivery_envelopes(envelopes=envelopes, makerspace_ids=(makerspace_id,),
+            serialize_makerspace=reserves_email)
+        if event == "reserve" and owner_kind == "envelope":
+            # The reservation may reuse a leg before the intent can name it as owner.
+            legs = scoped(NotificationDelivery, makerspace_id).filter(envelope_id__in=parent_ids)
+            list(legs.order_by("pk").select_for_update().values_list("pk", flat=True))
         row = rows.filter(**identity).first()
         if row is None:
             observed = reason() if callable(reason) else reason
             row, _ = rows.get_or_create(**identity, defaults=legacy_defaults(identity, fresh=fresh, reason=observed))
+        if event == "inspect":
+            return Decision(row)
         row = rows.select_for_update().get(pk=row.pk)
         result = Decision(row)
         if generation is not None and generation != row.generation:
-            return result
-        if event == "inspect":
             return result
         if event == "complete":
             if row.state in {"initial_pending", "recovery_approved"}:

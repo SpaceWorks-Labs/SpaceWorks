@@ -1,10 +1,11 @@
 """Shared audited timing-policy writer for the staff editor and setup."""
 from apps.accounts import rbac
+from apps.core.lock_order import lock_domain_parent
 from apps.admin_api.permissions import require_action
 from apps.audit import services as audit
 from apps.integrations.models_timing import NotificationTimingPolicy
 from apps.integrations.serializers_timing import TimingPolicySerializer
-from apps.makerspaces.guards import require_module_locked
+from apps.makerspaces.guards import require_module, require_module_locked
 from apps.tenant_migration.gate_runtime import tenant_write
 
 
@@ -13,15 +14,14 @@ def update_policy(actor, space, values):
     serializer = TimingPolicySerializer(data=values, partial=True)
     from apps.makerspaces.settings_validation import validate_settings as validate
     validate(serializer)
-    if any(key.startswith("reimbursement.") for key in serializer.validated_data.get("event_options", {})):
-        from apps.makerspaces.guards import require_module
-        require_module(space, "events")
-        require_module(space, "event_reimbursements")
     with tenant_write(space.pk):
         space = require_module_locked(space, "notifications")
+        if any(key.startswith("reimbursement.") for key in serializer.validated_data.get("event_options", {})):
+            require_module(space, "events")
+            require_module(space, "event_reimbursements")
         from apps.makerspaces.settings_authority import assert_setting_write
         assert_setting_write(actor, space, "notifications", "notifications.timing")
-        policy = NotificationTimingPolicy.objects.filter(makerspace=space).select_for_update().first()
+        policy = lock_domain_parent((space.pk,), NotificationTimingPolicy.objects.all(), role="write").first()
         policy = policy or NotificationTimingPolicy(makerspace=space)
         changed = []
         for name, value in serializer.validated_data.items():

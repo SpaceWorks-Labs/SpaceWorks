@@ -76,7 +76,7 @@ class QuizMemberListItemSerializer(serializers.ModelSerializer):
         if obj.archived_at is not None:
             return 0
         membership = self.context.get("membership")
-        return attempts_left(obj, membership) if membership else None
+        return attempts_left(obj, membership, used=getattr(obj, "member_attempt_count", None)) if membership else None
 
     def get_archived(self, obj) -> bool:
         return obj.archived_at is not None

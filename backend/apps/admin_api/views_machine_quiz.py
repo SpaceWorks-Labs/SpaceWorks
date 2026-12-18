@@ -16,6 +16,7 @@ from apps.makerspaces.guards import require_module, require_module_locked
 from apps.makerspaces.membership_features import membership_feature_on, require_membership_feature
 from apps.openapi_errors import errors
 from apps.tenant_migration.gate_runtime import tenant_write
+from apps.constants import PRIVATE_NO_STORE, PRIVATE_NO_STORE_HEADERS
 
 
 class MachineQuizInputSerializer(serializers.Serializer):
@@ -77,7 +78,7 @@ class MachineQuizView(APIView):
         page = paginator.paginate_queryset(rows, request, view=self)
         response = paginator.get_paginated_response(MachineQuizOptionSerializer(page, many=True).data)
         response.data.update(_setting(machine, enabled))
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
     @extend_schema(tags=["Admin machines"], summary="Set or clear the required test",
@@ -105,4 +106,4 @@ class MachineQuizView(APIView):
                 record(request.user, "machine.required_quiz_changed", makerspace=space, target=locked,
                        meta={"from_quiz_id": before, "to_quiz_id": quiz_id})
             payload = _setting(locked, membership_feature_on(space, "quizzes"))
-        return Response(payload, headers={"Cache-Control": "private, no-store"})
+        return Response(payload, headers=PRIVATE_NO_STORE_HEADERS)

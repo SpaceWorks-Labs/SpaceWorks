@@ -27,6 +27,7 @@ from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.models import MakerspaceMembership
 from apps.makerspaces.platform import module_enabled
 from apps.makerspaces.role_catalog import ROLE_BY_SLUG
+from apps.constants import PRIVATE_NO_STORE
 
 ERRORS = {code: ErrorSerializer for code in (400, 401, 403, 404, 409, 423, 429, 503)}
 TAGS = ["Staff roles"]
@@ -40,7 +41,7 @@ ROLE_MODULES = {
 
 
 def _no_store(response):
-    response["Cache-Control"] = "private, no-store"
+    response["Cache-Control"] = PRIVATE_NO_STORE
     return response
 
 

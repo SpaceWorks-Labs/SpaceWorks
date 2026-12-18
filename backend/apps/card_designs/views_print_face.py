@@ -123,7 +123,9 @@ class MemberCardPrintFaceView(DeskPrintRecordMixin, APIView):
                               rbac.Action.MANAGE_MEMBER_CARDS)
         if not feature_enabled(card.makerspace, DESK_PRINT):
             raise NotFound()
-        if not card.is_active:
+        from .holders_member import is_revoked
+
+        if is_revoked(card):
             raise PermissionDenied(gettext("A revoked card cannot be printed."))
         require_pii_access(actor, card.makerspace_id)
         return card

@@ -1,3 +1,4 @@
+from django.core.validators import MaxValueValidator
 from django.utils.translation import gettext
 from django.core.exceptions import ValidationError as DjangoValidationError
 from drf_spectacular.utils import extend_schema_field
@@ -111,6 +112,7 @@ class MakerspaceValidationMixin:
     def validate_default_loan_days(self, value):
         if value < 1:
             raise serializers.ValidationError(gettext("Default loan days must be at least 1."))
+        MaxValueValidator(365)(value)
         return value
 
     def validate_filament_low_stock_threshold_grams(self, value):

@@ -56,8 +56,12 @@ def until(envelope, channel, now):
 @transaction.atomic
 def defer(delivery_id):
     from .models_contract import NotificationDelivery
-    row = NotificationDelivery.objects.select_for_update(of=("self",)).select_related(
-        "envelope__makerspace", "envelope__recipient").get(pk=delivery_id)
+    from .reminder_routing import lock_delivery_envelopes
+    rows = NotificationDelivery.objects.filter(pk=delivery_id)
+    tenant_ids = set(rows.values_list("makerspace_id", flat=True))
+    rows = rows.filter(makerspace_id__in=tenant_ids)
+    lock_delivery_envelopes(rows, makerspace_ids=tenant_ids)
+    row = rows.select_for_update(of=("self",)).select_related("envelope__makerspace", "envelope__recipient").get()
     if row.state != "retrying" or row.claim_until:
         return False
     end = until(row.envelope, row.channel, timezone.now())
@@ -73,14 +77,20 @@ def defer(delivery_id):
     return False
 
 
-def release(space, *, user_id=None, category=None):
+@transaction.atomic
+def release(space, *, user_id=None, category=None, categories=None):
     """Only unattempted quiet work wakes; provider backoff/held receipts stay intact."""
     from apps.accounts import rbac
     from .models_contract import NotificationDelivery
+    from .reminder_routing import lock_delivery_envelopes
     rows = rbac.scope_notification_policy(NotificationDelivery.objects.all(), makerspace_id=space.pk).filter(
         state="retrying", last_error="quiet_hours", attempt_count=0, claim_until__isnull=True)
     if user_id is not None:
         rows = rows.filter(envelope__recipient_id=user_id)
     if category is not None:
         rows = rows.filter(envelope__feature=category)
-    rows.update(next_attempt_at=timezone.now(), updated_at=timezone.now())
+    if categories is not None:
+        rows = rows.filter(envelope__feature__in=categories)
+    rows = rows.filter(envelope_id__in=lock_delivery_envelopes(rows, makerspace_ids=(space.pk,)))
+    ids = list(rows.order_by("pk").select_for_update(of=("self",)).values_list("pk", flat=True))
+    rows.filter(pk__in=ids).update(next_attempt_at=timezone.now(), updated_at=timezone.now())

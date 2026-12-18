@@ -1,6 +1,8 @@
 """Two explicit optional-domain adapters for contextual equipment proposals."""
 from django.apps import apps
 from django.http import Http404
+
+from apps.core.lock_order import lock_domain_parent
 from apps.separability.registry import runtime_active
 
 
@@ -9,26 +11,38 @@ def _available(name):
         raise Http404
 
 
-def observe_event(makerspace_id, registration_id):
+def observe_event(makerspace_id, registration_id, *, include_owner=False):
     _available("events")
     from apps.events.models import EventRegistration
     value = EventRegistration.objects.filter(
         pk=registration_id, event__makerspace_id=makerspace_id,
-    ).values_list("event_id", flat=True).first()
+    ).values_list("event_id", "member_id").first()
     if value is None:
         raise Http404
-    return value
+    return value if include_owner else value[0]
+
+
+def lock_events(makerspace_id, event_ids):
+    if not event_ids:
+        return {}
+    _available("events")
+    from apps.events.models import Event, EventSeries
+
+    tenants = (makerspace_id,)
+    events = Event.objects.filter(pk__in=event_ids, makerspace_id=makerspace_id)
+    seeds = dict(events.values_list("pk", "series_id"))
+    series_ids = {value for value in seeds.values() if value is not None}
+    series = EventSeries.objects.filter(pk__in=series_ids)
+    if set(lock_domain_parent(tenants, series, role="write", nowait=True).values_list("pk", flat=True)) != series_ids:
+        raise Http404
+    locked = {event.pk: event for event in lock_domain_parent(tenants, events, role="write", nowait=True)}
+    if locked.keys() != event_ids or {pk: event.series_id for pk, event in locked.items()} != seeds:
+        raise Http404
+    return locked
 
 
 def lock_event(makerspace_id, event_id):
-    _available("events")
-    from apps.events.models import Event
-    event = Event.objects.select_for_update(nowait=True, of=("self",)).filter(
-        pk=event_id, makerspace_id=makerspace_id,
-    ).first()
-    if event is None:
-        raise Http404
-    return event
+    return lock_events(makerspace_id, {event_id})[event_id]
 
 
 def lock_registration(event, registration_id):
@@ -49,23 +63,21 @@ def validate_event(event, registration, maker, borrower, actor):
                                  borrower=borrower, staff_actor=actor)
 
 
-def observe_booking(makerspace_id, booking_id):
+def observe_booking(makerspace_id, booking_id, *, include_owner=False):
     _available("bookings")
     from apps.bookings.models import Booking
     value = Booking.objects.filter(
         pk=booking_id, space__makerspace_id=makerspace_id,
-    ).values_list("space_id", flat=True).first()
+    ).values_list("space_id", "member_id").first()
     if value is None:
         raise Http404
-    return value
+    return value if include_owner else value[0]
 
 
 def lock_space(makerspace_id, space_id):
     _available("bookings")
     from apps.bookings.models import BookableSpace
-    row = BookableSpace.objects.select_for_update(nowait=True, of=("self",)).filter(
-        pk=space_id, makerspace_id=makerspace_id,
-    ).first()
+    row = lock_domain_parent((makerspace_id,), BookableSpace.objects.all(), role="write", nowait=True).filter(pk=space_id).first()
     if row is None:
         raise Http404
     return row

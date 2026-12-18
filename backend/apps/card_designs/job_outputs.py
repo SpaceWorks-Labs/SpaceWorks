@@ -87,18 +87,20 @@ def assemble(job):
     """-> (key, size, content_type) for the final object; parts are deleted afterwards."""
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     assert_write_allowed(job.makerspace_id)
-    final = f"card-jobs/{job.makerspace_id}/{job.pk}/result"
+    # The lease can change while assembly is running. Only the worker that publishes its key wins.
+    final = f"card-jobs/{job.makerspace_id}/{job.pk}/result-{uuid4().hex}"
     if job.kind == "zip":
         buffer, names = io.BytesIO(), set()
         with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as out:
             for key in job.parts:
                 with zipfile.ZipFile(io.BytesIO(get_bytes(key))) as part:
-                    for name in part.namelist():
+                    for entry in part.infolist():
+                        name = entry.filename
                         unique, n = name, 2
                         while unique in names:
                             unique, n = name.replace(".pdf", f"-{n}.pdf"), n + 1
                         names.add(unique)
-                        out.writestr(unique, part.read(name))
+                        out.writestr(unique, part.read(entry))
         data, content_type = buffer.getvalue(), "application/zip"
     else:
         from pypdf import PdfWriter
@@ -108,7 +110,11 @@ def assemble(job):
         buffer = io.BytesIO()
         writer.write(buffer)
         data, content_type = buffer.getvalue(), "application/pdf"
-    put_bytes(final, data, content_type)
+    try:
+        put_bytes(final, data, content_type)
+    except StorageUnavailable:
+        delete_quietly(final)
+        raise
     return final, len(data), content_type
 
 
@@ -118,10 +124,11 @@ def discard_part(key):
 
 def discard_parts(job_id):
     from django.db import transaction
+    from apps.core.lock_order import lock_audited_rows
     from .models import CardJob
 
     with transaction.atomic():
-        job = CardJob.objects.select_for_update().filter(pk=job_id).first()
+        job = lock_audited_rows(CardJob.objects.filter(pk=job_id), role="write").first()
         if job is None or not job.finished:
             return
         failed = []

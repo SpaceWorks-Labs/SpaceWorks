@@ -7,6 +7,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import F, Q
 from django.utils import timezone
 
+from apps.integrations.reminder_routing import lock_notification_makerspaces
 from apps.integrations.models import MessagingDelivery
 from apps.tenant_migration.gate_runtime import boundary_tenant_write, tenant_write
 from .correlation import claim_probe, release_probe
@@ -47,7 +48,9 @@ def _prepare(pk):
     # Lock order: tenant gate -> WhatsApp sender -> delivery -> correlation.
     with tenant_write(snapshot.makerspace_id):
         if snapshot.channel == "whatsapp":
-            lock_whatsapp_sender(sender.sender_key if sender else snapshot.sender_key)
+            lock_whatsapp_sender(sender.sender_key if sender else snapshot.sender_key,
+                                 makerspace_ids=(snapshot.makerspace_id,))
+        lock_notification_makerspaces((snapshot.makerspace_id,), role="write")
         previous = MessagingDelivery.objects.select_for_update().filter(pk=pk).values_list("status", flat=True).first()
         reclaimed = previous == "sending"
         token = claim(pk)
@@ -123,7 +126,8 @@ def complete(pk, token, sender, result, *, probe=False):
     # Same order as preparation; an enclosing boundary supplies the gate lock.
     with tenant_write(snapshot.makerspace_id):
         if sender.channel == "whatsapp":
-            lock_whatsapp_sender(sender.sender_key)
+            lock_whatsapp_sender(sender.sender_key, makerspace_ids=(snapshot.makerspace_id,))
+        lock_notification_makerspaces((snapshot.makerspace_id,), role="write")
         row = MessagingDelivery.objects.select_for_update().filter(pk=pk, lease_token=token).first()
         if row is None:
             return False
@@ -135,7 +139,7 @@ def complete(pk, token, sender, result, *, probe=False):
             pass  # A verified early callback already proved the provider outcome.
         elif probe and result.ambiguous:
             row.status, row.error_code, row.failed_at = "failed", "ambiguous_timeout", now
-        elif result.retryable and row.attempts < row.max_attempts:
+        elif result.retryable and not result.ambiguous and row.attempts < row.max_attempts:
             # A webhook may have proved acceptance while the HTTP response was lost.
             if row.progress_rank == 0:
                 row.status = "pending"

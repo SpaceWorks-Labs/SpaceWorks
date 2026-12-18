@@ -4,6 +4,7 @@ The design is the ordinary card design engine with the `staff_cards` domain: thi
 on first use) the space's ONE staff design, and the existing `card-designs/<id>/...` routes edit, preview,
 approve and publish it. Desk print and download use the same renderer as member cards.
 """
+from django.db import transaction
 from django.http import HttpResponse
 from django.utils.translation import gettext
 from drf_spectacular.types import OpenApiTypes
@@ -21,6 +22,7 @@ from apps.openapi_errors import errors
 
 from . import jobs, resolution, staff_card_numbering
 from .models import CardJob
+from .holders_staff import standing
 from .models_staff_cards import StaffCard
 from .serializers import CardDesignSerializer, CardJobSerializer
 from .serializers_staff_cards import (StaffCardJobCreateSerializer, StaffCardNumberingSerializer,
@@ -29,6 +31,7 @@ from .staff_card_access import card_for, space_for
 from .stocks import STOCKS
 from .switches import DESK_PRINT, STAFF_CARDS_AUTO
 from .views_print_face import DeskPrintRecordMixin, fit_to_stock
+from apps.constants import PRIVATE_NO_STORE
 
 TAGS = ["Staff ID cards"]
 
@@ -52,6 +55,7 @@ class StaffCardSettingsView(APIView):
                    description="Separate from the member-card schemes. Tokens: {PREFIX}, {SEQ:n} once, {YYYY}, {YY}. "
                                "An empty pattern restores the default `STF-0001`. Audited.",
                    request=StaffCardNumberingSerializer, responses={200: StaffCardSettingsSerializer, **errors(400, 401, 404)})
+    @transaction.atomic
     def put(self, request, makerspace_id):
         from apps.audit import services as audit
         space = space_for(request.user, makerspace_id)
@@ -96,13 +100,14 @@ class StaffCardJobListView(APIView):
         data.is_valid(raise_exception=True)
         values = data.validated_data
         rows = StaffCard.objects.filter(makerspace=space, revoked_at__isnull=True, membership__isnull=False)
-        if values.get("card_ids"):
+        if "card_ids" in values:
             rows = rows.filter(pk__in=values["card_ids"])
         revision = list(space.card_designs.filter(domain="staff_cards").values_list("published_revision", flat=True))
         params = {"paper": values["paper"], "order": values["order"], "crop_marks": values["crop_marks"]}
+        ids = rows.order_by("card_number").values_list("pk", flat=True)
+        targets = jobs.select_targets(request.user, space, values["kind"], ids)
         job, created = jobs.enqueue(request.user, space, values["kind"], scope="staff_cards",
-                                    targets=list(rows.order_by("card_number").values_list("pk", flat=True)),
-                                    params=params, revision=revision)
+                                    targets=targets, params=params, revision=revision)
         return Response(CardJobSerializer(job).data, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 
 
@@ -125,7 +130,7 @@ class StaffCardPrintFaceView(DeskPrintRecordMixin, APIView):
         card = card_for(actor, pk)
         if not feature_enabled(card.makerspace, DESK_PRINT):
             raise NotFound()
-        if not card.is_active:
+        if standing(card) != "valid":
             raise PermissionDenied(gettext("A revoked card cannot be printed."))
         require_pii_access(actor, card.makerspace_id)
         return card
@@ -167,7 +172,7 @@ class StaffCardDownloadView(APIView):
         from .cards import render
         from .downloads import record_download
         card = card_for(request.user, pk)
-        if not card.is_active:
+        if standing(card) != "valid":
             raise PermissionDenied(gettext("This card was revoked."))
         require_pii_access(request.user, card.makerspace_id)
         from .print_export import options_from_query
@@ -176,5 +181,5 @@ class StaffCardDownloadView(APIView):
         record_download(request.user, "staff_card", card, fmt, side)
         response = HttpResponse(data, content_type=content_type)
         response["Content-Disposition"] = f'inline; filename="{filename}"'
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response

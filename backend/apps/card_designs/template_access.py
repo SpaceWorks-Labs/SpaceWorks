@@ -29,9 +29,6 @@ def space_for(actor, makerspace_id):
     return space
 
 
-EVENT_DESIGN_SCAN = 100
-
-
 def space_for_read(actor, makerspace_id):
     """`space_for`, widened for READING the brand kit (decision 965): anyone who may edit a card design in the space also
     reads its kit, including an event organiser acting through `EventOrganizer` on their event's design. The check is the
@@ -39,11 +36,23 @@ def space_for_read(actor, makerspace_id):
     try:
         return space_for(actor, makerspace_id)
     except (NotFound, PermissionDenied):
-        from .authority import can_edit
+        from apps.events import event_authority
+        from apps.events.event_permissions import EDIT_DETAILS
+        from apps.events.models import Event
+        from apps.makerspaces.models import Makerspace
+
+        from .authority import EVENT_DOMAINS
         from .models import CardDesign
-        designs = CardDesign.objects.filter(makerspace_id=makerspace_id, event__isnull=False).select_related("event", "makerspace")
-        if any(can_edit(actor, design) for design in designs.order_by("-pk")[:EVENT_DESIGN_SCAN]):
-            return designs[0].makerspace
+        from .switches import domain_on
+
+        space = Makerspace.objects.filter(pk=makerspace_id).first()
+        if space is None:
+            raise
+        domains = [domain for domain in EVENT_DOMAINS if domain_on(space, domain)]
+        if domains:
+            events = event_authority.events_for(actor, EDIT_DETAILS, Event.objects.filter(makerspace=space))
+            if CardDesign.objects.filter(makerspace=space, domain__in=domains, event_id__in=events.values("pk")).exists():
+                return space
         raise
 
 

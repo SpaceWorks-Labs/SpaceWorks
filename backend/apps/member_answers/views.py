@@ -16,6 +16,7 @@ from apps.accounts import rbac
 from apps.accounts.account_kind_guards import require_member_account
 from apps.accounts.models import User
 from apps.accounts.schemas_self_service import ACCOUNT_ERRORS as ERRORS
+from apps.constants import PRIVATE_NO_STORE
 from apps.core.input_bounds import MaxItemsValidator
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.membership_features import membership_feature_on, require_membership_feature
@@ -49,8 +50,9 @@ def own_details_membership(user, makerspace_id):
     return membership
 
 
-def payload(membership):
-    status = completeness.member_status(membership)
+def payload(membership, *, status=None):
+    if status is None:
+        status = completeness.member_status(membership)
     return {"complete": status["complete"],
             "blocking": bool(not status["complete"] and membership_feature_on(membership.makerspace,
                                                                               "details_gate_access")),
@@ -59,6 +61,11 @@ def payload(membership):
 
 class MemberDetailsView(APIView):
     permission_classes = [IsAuthenticated]
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args, **kwargs)
+        response["Cache-Control"] = PRIVATE_NO_STORE
+        return response
 
     @extend_schema(tags=["Member account"], summary="What my makerspace still needs from me",
                    description="Compares the answers on file with the questions the space's join form currently "
@@ -76,5 +83,5 @@ class MemberDetailsView(APIView):
         membership = own_details_membership(request.user, makerspace_id)
         data = DetailsSerializer(data=request.data)
         data.is_valid(raise_exception=True)
-        services.save_details(request.user, membership, data.validated_data["answers"])
-        return Response(payload(membership))
+        status = services.save_details(request.user, membership, data.validated_data["answers"])
+        return Response(payload(membership, status=status))

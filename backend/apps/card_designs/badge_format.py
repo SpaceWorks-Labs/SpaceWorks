@@ -71,7 +71,7 @@ def _number(value, fallback=None):
         return fallback
     try:
         number = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return fallback
     return number if number == number and abs(number) != float("inf") else fallback
 
@@ -146,7 +146,9 @@ def _field_keys(value):
         item = item.strip() if isinstance(item, str) else ""
         if item and len(item) <= 160 and not item.startswith("system:") and item not in keys:
             keys.append(item)
-    return keys[:PRINT_FIELD_MAX]
+            if len(keys) == PRINT_FIELD_MAX:
+                break
+    return keys
 
 
 def _field_labels(value):

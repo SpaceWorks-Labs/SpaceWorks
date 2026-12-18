@@ -30,6 +30,7 @@ from apps.notifications.serializers_notices import (
 )
 from apps.openapi_errors import errors
 from apps.apiclients.throttling import ClientTierRateThrottle
+from apps.constants import PRIVATE_NO_STORE_HEADERS
 
 TAG = "Member communication"
 MANAGE = rbac.Action.MANAGE_MEMBERS
@@ -131,7 +132,7 @@ class MemberNoticeListView(APIView):
     def get(self, request, makerspace_id):
         space = _member_space(request, makerspace_id)
         rows = notices.member_notices(space, request.user)
-        return Response(SpaceNoticeReaderSerializer(rows, many=True).data, headers={"Cache-Control": "private, no-store"})
+        return Response(SpaceNoticeReaderSerializer(rows, many=True).data, headers=PRIVATE_NO_STORE_HEADERS)
 
 
 class MemberNoticeDismissView(APIView):

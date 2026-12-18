@@ -5,6 +5,8 @@ import math
 import re
 
 from django.db import transaction
+
+from apps.core.lock_order import lock_domain_parent
 from rest_framework.exceptions import ValidationError
 
 from apps.accounts import rbac
@@ -128,8 +130,8 @@ def refresh_approvals(config, credentials, actor, *, content_sids=None):
         if approved and security_template(binding):
             schemas[binding.pk]["security_body"] = content["types"]["twilio/text"]["body"]
     with tenant_write(config.makerspace_id), transaction.atomic():
-        current = rbac.scope_notification_policy(ChannelConfiguration.objects.select_for_update(),
-            makerspace_id=config.makerspace_id).get(pk=config.pk)
+        configs = rbac.scope_notification_policy(ChannelConfiguration.objects.all(), makerspace_id=config.makerspace_id)
+        current = lock_domain_parent((config.makerspace_id,), configs, role="write", strength="key_share").get(pk=config.pk)
         if (current.generation != generation or current.integration_identity != identity
                 or current.provider != "twilio"):
             raise ValidationError({"channel": gettext("Integration changed; refresh again.")})

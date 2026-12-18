@@ -1,8 +1,8 @@
 """Authority for ID programmes (SPEC §11): actions on the HOST space, through rbac only.
 
 `MANAGE_ID_PROGRAMMES` (implies `VIEW_ID_PROGRAMMES`) is held by the Space Manager and is
-grantable to custom roles and through the organisation branch, so organisation
-governors run programmes without a space role. No new scoping axis: every programme
+available through the organisation branch, so organisation governors can run
+programmes without a space role. No new scoping axis: every programme
 query is `rbac.scope_by_action` on the host makerspace. The capability
 `membership.id_programmes` must be on, or every route is 404.
 """

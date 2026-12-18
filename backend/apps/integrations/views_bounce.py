@@ -55,7 +55,7 @@ class BounceWebhookView(APIView):
     # would only make the provider retry and delay settlement/delivery state.
     throttle_classes = []
 
-    @extend_schema(tags=['Notifications'], auth=[], request=BounceSerializer,
+    @extend_schema(summary="Receive an email bounce report", tags=['Notifications'], auth=[], request=BounceSerializer,
                    parameters=[OpenApiParameter('X-SpaceWorks-Timestamp', str, location='header', required=True),
                                OpenApiParameter('X-SpaceWorks-Signature', str, location='header', required=True)],
                    responses={200: BounceResultSerializer, **errors(400, 403, 423, 429, 503)},
@@ -97,7 +97,7 @@ class ProviderBounceWebhookView(APIView):
     # would only make the provider retry and delay settlement/delivery state.
     throttle_classes = []
 
-    @extend_schema(tags=['Notifications'], auth=[], request={'application/json': {'type': 'object', 'additionalProperties': True}},
+    @extend_schema(summary="Receive a provider email bounce", tags=['Notifications'], auth=[], request={'application/json': {'type': 'object', 'additionalProperties': True}},
                    parameters=[OpenApiParameter('svix-id', str, location='header'),
                                OpenApiParameter('svix-timestamp', str, location='header'),
                                OpenApiParameter('svix-signature', str, location='header')],

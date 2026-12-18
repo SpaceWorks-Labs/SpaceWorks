@@ -2,6 +2,7 @@
 from copy import deepcopy
 from .profile_fields import PROFILE_FIELDS
 from .schema_v2 import QUESTION_TYPES
+from apps.constants import MAX_SAFE_JSON_INTEGER
 
 _ID = {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$"}
 
@@ -32,7 +33,7 @@ BOUNDS = obj({**{key: {"type": "integer", "minimum": 0, "maximum": 5000}
     "min": {"type": "number"}, "max": {"type": "number"}})
 MONEY = obj({"currencies": {"type": "array", "minItems": 1, "maxItems": 100, "uniqueItems": True,
     "items": {"type": "string", "pattern": "^[A-Z]{3}$"}},
-    **{key: {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
+    **{key: {"type": "integer", "minimum": 0, "maximum": MAX_SAFE_JSON_INTEGER}
        for key in ("min_minor", "max_minor")}}, ("currencies",))
 FILE = obj({"purpose": {"type": "string", "enum": ["stage_form_file", "reimbursement_receipt", "reimbursement_payee_document", "application_form_file"]},
     "mime_types": {"type": "array", "minItems": 1, "maxItems": 4, "uniqueItems": True, "items": {"type": "string",
@@ -48,11 +49,11 @@ GRID = obj({"rows": _AXIS, "columns": _AXIS, "require_each_row": {"type": "boole
 CONSENT = obj({"statement": {"type": "string", "minLength": 1, "maxLength": 2000}}, ("statement",))
 ITINERARY = obj({"modes": {"type": "array", "minItems": 1, "maxItems": 5, "uniqueItems": True,
     "items": {"type": "string", "enum": ["rail", "air", "bus", "car", "other"]}}}, ("modes",))
-MONEY_VALUE = obj({"amount_minor": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+MONEY_VALUE = obj({"amount_minor": {"type": "integer", "minimum": 0, "maximum": MAX_SAFE_JSON_INTEGER},
                    "currency": {"type": "string", "pattern": "^[A-Z]{3}$"}}, ("amount_minor", "currency"))
 FILE_VALUE = {"type": "array", "maxItems": 5, "items": obj({
-    "asset_id": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
-    "generation": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+    "asset_id": {"type": "integer", "minimum": 1, "maximum": MAX_SAFE_JSON_INTEGER},
+    "generation": {"type": "integer", "minimum": 1, "maximum": MAX_SAFE_JSON_INTEGER},
     "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}}, ("asset_id", "generation", "sha256"))}
 ITINERARY_VALUE = obj({"mode": {"type": "string", "enum": ["rail", "air", "bus", "car", "other"]},
     **{key: {"type": "string", "maxLength": 200, "nullable": True} for key in ("origin", "destination")},
@@ -65,7 +66,8 @@ QUESTION = obj({
         "label": {"type": "string", "minLength": 1, "maxLength": 200}, "other": {"type": "boolean"}}, ("id", "label"))},
     "bounds": BOUNDS, "show_if": condition(), "profile_field_key": {"type": "string", "enum": list(PROFILE_FIELDS)},
     "visibility": {"type": "string", "enum": ["member", "server"]},
-    "sensitive": {"type": "boolean", "default": False}, "scale": SCALE, "grid": GRID, "consent": CONSENT,
+    "sensitive": {"type": "boolean", "default": False}, "printable": {"type": "boolean", "default": False},
+    "scale": SCALE, "grid": GRID, "consent": CONSENT,
     "pattern": {"type": "string", "minLength": 1, "maxLength": 200}, "pattern_message": {"type": "string", "maxLength": 200},
     "money": MONEY, "file": FILE, "itinerary": ITINERARY,
     "disclosure": obj({key: {"type": "boolean"} for key in ("organizer", "reviewer", "judge")},

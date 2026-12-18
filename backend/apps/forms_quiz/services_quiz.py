@@ -1,7 +1,7 @@
 """Staff side of tests: create, edit (with an immutable version per save), archive. All audited.
 
-Who may build: whoever holds `manage_members` in the space (the Space Manager through the built-in role, any custom
-role or organisation grant carrying that action), with `membership.quizzes` on. """
+Staff with `manage_members` in the space may build tests while `membership.quizzes` is enabled.
+"""
 from copy import deepcopy
 
 from django.core.exceptions import ValidationError as SchemaError
@@ -81,8 +81,9 @@ def update_quiz(actor, quiz, *, title=None, description=None, schema=None):
         changed.append("description")
     if schema is not None:
         fresh = _schema(schema, quiz.revision + 1)
-        diff = diff_schemas({**quiz.schema, "revision": quiz.revision + 1}, fresh)
-        if not diff["identical"]:
+        previous = {**quiz.schema, "revision": fresh["revision"]}
+        if fresh != previous:
+            diff = diff_schemas(previous, fresh)
             quiz.schema, quiz.revision = fresh, quiz.revision + 1
             changed.append("schema")
             meta = {"revision": quiz.revision, "diff": diff["summary"]}

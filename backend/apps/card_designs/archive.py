@@ -12,6 +12,7 @@ from django.utils.translation import gettext, gettext_lazy
 from rest_framework.exceptions import APIException, ValidationError
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_domain_parent
 
 from .models import CardDesign
 
@@ -40,7 +41,7 @@ def _require_override(design):
 @transaction.atomic
 def delete(actor, design):
     _require_override(design)
-    design = CardDesign.objects.select_for_update().get(pk=design.pk)
+    design = lock_domain_parent((design.makerspace_id,), CardDesign.objects.all(), role="write").get(pk=design.pk)
     if was_used(design):
         raise ArchiveInstead()
     audit.record(actor, "card_design.deleted", makerspace=design.makerspace, target=design,
@@ -51,7 +52,7 @@ def delete(actor, design):
 @transaction.atomic
 def archive(actor, design):
     _require_override(design)
-    design = CardDesign.objects.select_for_update().get(pk=design.pk)
+    design = lock_domain_parent((design.makerspace_id,), CardDesign.objects.all(), role="write").get(pk=design.pk)
     if design.archived_at is None:
         design.archived_at = timezone.now()
         design.save(update_fields=["archived_at", "updated_at"])
@@ -62,7 +63,7 @@ def archive(actor, design):
 
 @transaction.atomic
 def unarchive(actor, design):
-    design = CardDesign.objects.select_for_update().get(pk=design.pk)
+    design = lock_domain_parent((design.makerspace_id,), CardDesign.objects.all(), role="write").get(pk=design.pk)
     if design.archived_at is not None:
         design.archived_at = None
         design.save(update_fields=["archived_at", "updated_at"])

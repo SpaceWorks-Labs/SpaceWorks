@@ -9,12 +9,13 @@ from django.db import transaction
 from django.db.models import F, Q
 from django.http import Http404
 from django.utils import timezone
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import NotFound, PermissionDenied
 
 from apps.integrations.firebase_web_config import effective
 from apps.integrations.models_push import PlatformPushSettings
 from apps.integrations.push_fcm import PushProviderError
 from apps.integrations.push_firebase_browser import send_inbox_hint
+from apps.makerspaces.guards import SurfaceOff
 from apps.makerspaces.platform import feature_enabled, module_enabled
 from apps.operations.durable_dispatch import dispatch
 from apps.space_controls.write_policy import fanout_context
@@ -117,7 +118,14 @@ def _claim(row, pk):
         if (not module_enabled(row.makerspace, "notifications")
                 or not feature_enabled(row.makerspace, "notifications.web_push")):
             return None
-        personal_space(row.user, row.makerspace_id)
+        try:
+            personal_space(row.user, row.makerspace_id)
+        except SurfaceOff:
+            return None
+        except NotFound:
+            BrowserFirebaseRegistration.objects.filter(pk=pk, active=True).update(
+                active=False, revoked_at=timezone.now(), wake_retry_at=None)
+            return None
         if not owner:
             return None
         if (not row.active or row.revoked_at or row.wake_pending_seq <= row.wake_sent_seq

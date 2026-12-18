@@ -11,6 +11,7 @@ from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.integrations.reminder_routing import lock_notification_makerspaces
 from apps.accounts import rbac
 from apps.audit import services as audit
 from .notification_attachment_sources import (
@@ -89,6 +90,7 @@ def issue_grant(delivery):
         makerspace_id=delivery.makerspace_id).get(pk=delivery.pk)
     reference, scopes = _discover(initial)
     with _source_boundaries(scopes), transaction.atomic():
+        lock_notification_makerspaces(scopes, role="write")
         current = rbac.scope_notification_policy(NotificationDelivery.objects.all(),
             makerspace_id=delivery.makerspace_id).get(pk=delivery.pk)
         current_reference, current_scopes = _discover(current)
@@ -135,6 +137,7 @@ def consume_grant(token):
 
 def _consume_locked_sources(seed, expected_reference, scopes, space_id):
     with transaction.atomic():
+        lock_notification_makerspaces(scopes, role="write")
         # Lock only the grant: the endpoint relation is nullable and must not
         # participate in a SELECT FOR UPDATE outer join.
         grant = rbac.scope_notification_policy(NotificationMediaGrant.objects.select_for_update(of=("self",)),
@@ -176,9 +179,9 @@ def cleanup_grants(limit=500, *, after_id=0):
     now = timezone.now()
     spent = Q(expires_at__lte=now) | Q(consumed_at__isnull=False)
     seeds = list(NotificationMediaGrant.objects.filter(spent, pk__gt=after_id).order_by("pk").values_list(
-        "pk", "delivery__makerspace_id")[:limit])
+        "pk", "delivery__makerspace_id", "storage_makerspace_id")[:limit])
     counts = {"deleted": 0, "skipped": 0, "failed": 0}
-    for pk, space_id in seeds:
+    for pk, space_id, storage_space_id in seeds:
         from apps.operations.cloud_jobs.bounded import check
         check()
         try:
@@ -186,8 +189,11 @@ def cleanup_grants(limit=500, *, after_id=0):
                 if not allowed:
                     continue
                 with transaction.atomic():
+                    lock_notification_makerspaces((space_id, storage_space_id), role="write")
                     rows = rbac.scope_notification_policy(NotificationMediaGrant.objects.select_for_update(of=("self",)),
-                        makerspace_id=space_id, field="delivery__makerspace_id").filter(pk=pk).filter(spent)
+                        makerspace_id=space_id, field="delivery__makerspace_id").filter(
+                            pk=pk, storage_makerspace_id=storage_space_id,
+                        ).filter(spent)
                     grant = rows.first()
                     if grant is not None:
                         grant.delete()

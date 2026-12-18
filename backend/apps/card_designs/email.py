@@ -14,7 +14,7 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 
-from apps.makerspaces.models import Makerspace
+from apps.core.lock_order import lock_makerspace
 
 from apps.integrations.fanout_jobs import deferred_fanout
 from apps.audit import services as audit
@@ -85,7 +85,7 @@ def body_for(kind, card, values):
 @transaction.atomic
 def _queue_card_email(kind, card):
     """Handle deferred intents written before the capacity claim moved into the outbox transaction."""
-    space = Makerspace.objects.select_for_update(no_key=True).get(pk=card.makerspace_id)
+    space = lock_makerspace(card.makerspace_id, role="write", no_key=True)
     if sent_today(space) < daily_cap(space):
         return _write_card_email(kind, card)
     return None
@@ -115,7 +115,7 @@ def card_email_outcome(kind, card, *, actor=None, explicit=False):
     spec = registered().get(kind)
     if spec is None:
         return "refused"
-    space = Makerspace.objects.select_for_update(no_key=True).get(pk=card.makerspace_id)
+    space = lock_makerspace(card.makerspace_id, role="write", no_key=True)
     card = type(card).objects.select_for_update().get(pk=card.pk)
     card.makerspace = space
     if spec.standing(card) != "valid" or not spec.switched_on(card):

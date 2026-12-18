@@ -15,6 +15,7 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts import rbac
 from apps.admin_api import bulk_import_members as planner
 from apps.admin_api import import_sources
 from apps.admin_api.bulk_import_members_apply import apply_members
@@ -28,6 +29,7 @@ from apps.admin_api.serializers_membership_l4 import (
 from apps.admin_api.views_membership_l4_common import scoped_row, staff_space
 from apps.admin_api.views_roles import ERRORS
 from apps.makerspaces import membership_erasure
+from apps.makerspaces.member_unit_scope import narrow_by_unit_lookup
 from apps.makerspaces.models import ImportedMember, MembershipErasureRequest
 
 TAGS = ["Admin memberships"]
@@ -145,6 +147,8 @@ class ErasureQueueView(APIView):
     def get(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, "erasure")
         rows = MembershipErasureRequest.objects.filter(makerspace=space).select_related("membership__user")
+        rows = narrow_by_unit_lookup(rows, request.user, space.pk, "membership__unit_assignment__unit__path",
+                                     rbac.Action.MANAGE_MEMBERS)
         return Response(StaffErasureSerializer(rows[:200], many=True, context={"request": request}).data)
 
 

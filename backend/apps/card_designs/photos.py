@@ -14,6 +14,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.makerspaces.limits import charge_upload, check_upload_headroom, check_upload_size
 
@@ -21,7 +22,7 @@ from .images import MAX_UPLOAD_BYTES, normalise
 from .models import CardPhotoRequest
 from .storage import delete_quietly, discard_staging_on_commit, presign_staging, put_bytes, take_staging
 
-CONSENT_VERSION = "2026-11"
+CARD_PHOTO_CONSENT_VERSION = "2026-11"
 REMINDER_AFTER = timedelta(days=7)
 
 
@@ -29,18 +30,26 @@ def final_key(card):
     return f"card-photos/{card.makerspace_id}/{uuid.uuid4().hex}"
 
 
-def _valid_key(card, key):
+def _holder_upload_prefix(card, actor):
+    return f"v2-{card._meta.model_name}-{card.pk}-{actor.pk}-"
+
+
+def _valid_key(card, key, actor):
     prefix = f"card-photos/{card.makerspace_id}/"
     if not isinstance(key, str) or not key.startswith(prefix) or "/" in key[len(prefix):]:
         raise ValidationError({"object_key": gettext("Unknown upload.")})
+    suffix = key[len(prefix):]
+    if suffix.startswith("v2-") and not suffix.startswith(_holder_upload_prefix(card, actor)):
+        raise ValidationError({"object_key": gettext("Unknown upload.")})
 
 
-def presign(card, content_type, size=None):
+def presign(card, content_type, size=None, *, actor=None):
     from .images import ALLOWED
     if content_type not in ALLOWED:
         raise ValidationError({"content_type": gettext("Upload a PNG, JPEG or WebP photo.")})
     check_upload_headroom(card.makerspace)
-    key = final_key(card)
+    key = (final_key(card) if actor is None else
+           f"card-photos/{card.makerspace_id}/{_holder_upload_prefix(card, actor)}{uuid.uuid4().hex}")
     return {"object_key": key, "content_type": content_type, **presign_staging(key, content_type, MAX_UPLOAD_BYTES, **({"exact_bytes": size} if size is not None else {}))}
 
 
@@ -62,6 +71,7 @@ def attach_bytes(actor, kind, card, data, *, consent, is_upload=True, upload_key
             from .photo_batch import consume_file
             consume_file(upload_key)
     with transaction.atomic():
+        lock_makerspace(card.makerspace_id, role="write", no_key=True)
         row = type(card).objects.select_for_update().get(pk=card.pk)
         old_key, old_size = row.photo_object_key, row.photo_size_bytes or 0
         # Charge first: a space at its storage cap is refused before any bytes reach the bucket (no orphan object).
@@ -72,7 +82,7 @@ def attach_bytes(actor, kind, card, data, *, consent, is_upload=True, upload_key
         put_bytes(key, png, "image/png")
         transaction.on_commit(lambda: _purge_stale_cutout(kind, row))
         row.photo_object_key, row.photo_content_type, row.photo_size_bytes = key, "image/png", len(png)
-        row.photo_consent_at, row.photo_consent_version = timezone.now(), CONSENT_VERSION
+        row.photo_consent_at, row.photo_consent_version = timezone.now(), CARD_PHOTO_CONSENT_VERSION
         row.save(update_fields=["photo_object_key", "photo_content_type", "photo_size_bytes", "photo_consent_at",
                                 "photo_consent_version", "updated_at"])
         resolve_requests(kind, row)
@@ -95,12 +105,11 @@ def _purge_stale_cutout(kind, card):
 
 @transaction.atomic
 def finalize(actor, kind, card, *, object_key, consent, staff_card_for=None):
-    from apps.makerspaces.models import Makerspace
     from apps.makerspaces.models_storage_reservations import StorageQuotaReservation
     from .holder_access import own_card
 
-    _valid_key(card, object_key)
-    Makerspace.objects.select_for_update(no_key=True).get(pk=card.makerspace_id)
+    _valid_key(card, object_key, actor)
+    lock_makerspace(card.makerspace_id, role="write", no_key=True)
     if staff_card_for is None:
         _spec, card = own_card(actor, kind, card.pk, write=True)
     else:
@@ -132,6 +141,7 @@ def record_staff_photo(actor, kind, card):
 def remove(actor, kind, card):
     from apps.makerspaces.limits_usage import free_storage
     with transaction.atomic():
+        lock_makerspace(card.makerspace_id, role="write", no_key=True)
         # Lock the holder row so two concurrent removes cannot both read the same key/size and
         # both give the storage back (double decrement); the loser sees the cleared key and exits.
         card = type(card).objects.select_for_update().get(pk=card.pk)
@@ -187,7 +197,9 @@ def send_due_reminders(*, limit=200):
                                           created_at__lte=timezone.now() - REMINDER_AFTER).order_by("pk")[:limit]
     sent = 0
     for row in due:
-        CardPhotoRequest.objects.filter(pk=row.pk).update(reminded_at=timezone.now())
-        photo_requested(row.pk, reminder=True)
-        sent += 1
+        claimed = CardPhotoRequest.objects.filter(live_holder_q(), pk=row.pk, resolved_at__isnull=True,
+                                                  reminded_at__isnull=True).update(reminded_at=timezone.now())
+        if claimed:
+            photo_requested(row.pk, reminder=True)
+            sent += 1
     return sent

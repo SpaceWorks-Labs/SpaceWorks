@@ -2,9 +2,10 @@ from django.db import transaction
 from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.integrations.delivery_sources import has_retry_content, retry
-from apps.integrations.dispatch import _enqueue
+from apps.integrations.dispatch import enqueue_email
 from apps.integrations.models import EmailLog
 from apps.integrations.smtp_validation import sending_claim_is_stale
 
@@ -36,10 +37,15 @@ def retry_email_log(actor, log):
     if not admit_held_email(log, manual=True):
         raise EmailRetryError(gettext("Email quota or source admission refused."))
     with transaction.atomic():
-        from apps.tenant_migration.gate_runtime import _boundary_shared_locks, assert_write_allowed
-        if log.makerspace_id and log.makerspace_id not in _boundary_shared_locks.get():
+        from apps.tenant_migration.gate_runtime import assert_write_allowed, has_held_tenant_boundary
+        if log.makerspace_id and not has_held_tenant_boundary(log.makerspace_id):
             assert_write_allowed(log.makerspace_id)
         assert_mapped_write_allowed(log.makerspace_id)
+        from .reminder_routing import lock_notification_makerspaces
+        if log.makerspace_id is not None:
+            from .broadcasts_delivery import lock_broadcast_delivery
+            lock_broadcast_delivery(log)
+        lock_notification_makerspaces((log.makerspace_id,), role="write")
         locked = EmailLog.objects.select_for_update().get(pk=log.pk)
         from .dispatch_admit import quota_refusal_is_terminal
         if quota_refusal_is_terminal(locked):
@@ -74,7 +80,7 @@ def retry_email_log(actor, log):
             meta={"email_log_id": locked.pk, "event": locked.event, "stream": locked.stream,
                   "previous_status": previous_status, "attempts": attempts},
         )
-        transaction.on_commit(lambda: _enqueue(locked.pk))
+        transaction.on_commit(lambda: enqueue_email(locked.pk))
         return locked
 
 
@@ -83,7 +89,6 @@ def readmit_platform_slot(log, *, manual=False, platform_path=None):
     if log.source_kind != "events.ticket_claim" or not isinstance(log.source_metadata, dict):
         return True
     from django.db.models import Q
-    from apps.makerspaces.models import Makerspace
     from apps.makerspaces.servability import is_servable
     from apps.managed_hosting import platform_limits
     from apps.tenant_migration.gate_runtime import assert_write_allowed
@@ -92,8 +97,11 @@ def readmit_platform_slot(log, *, manual=False, platform_path=None):
     from .delivery_lease import refresh_keeping_lease
     assert_write_allowed(log.makerspace_id)
     with transaction.atomic():
-        space = Makerspace.objects.select_for_update(no_key=True).get(pk=log.makerspace_id)
-        assert_mapped_write_allowed(space.pk)
+        from apps.core.lock_order import enter_pii_fence
+
+        enter_pii_fence((log.makerspace_id,))
+        assert_mapped_write_allowed(log.makerspace_id)
+        space = lock_makerspace(log.makerspace_id, role="write", no_key=True)
         current = EmailLog.objects.select_for_update().get(pk=log.pk)
         if platform_path is None:
             platform_path = space.email_provider == "inherit" or not platform_limits.uses_own_email(space)

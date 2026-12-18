@@ -10,16 +10,22 @@ matched to a holder in this order, and the FIRST level that finds anyone decides
 
 One holder at a level is a match; several are AMBIGUOUS (staff pick); none is UNMATCHED. Pure functions, no I/O.
 """
-import re
 import unicodedata
 
 _EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp", ".jfif")
-_SEPARATORS = re.compile(r"[^0-9a-z]+")
 
 
 def _fold(text):
     text = unicodedata.normalize("NFKD", str(text or "")).casefold()
-    return "".join(ch for ch in text if not unicodedata.combining(ch))
+    result, latin = [], False
+    for char in text:
+        if unicodedata.category(char).startswith("M"):
+            if not latin:
+                result.append(char)
+        else:
+            latin = unicodedata.name(char, "").startswith("LATIN ")
+            result.append(char if char.isalnum() else " ")
+    return unicodedata.normalize("NFC", "".join(result))
 
 
 def stem(filename):
@@ -31,7 +37,7 @@ def stem(filename):
 
 
 def tokens(text):
-    return tuple(part for part in _SEPARATORS.split(_fold(text)) if part)
+    return tuple(_fold(text).split())
 
 
 def collapse(text):

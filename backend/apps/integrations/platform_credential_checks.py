@@ -57,7 +57,7 @@ def check_push(row):
     checked = []
     try:
         if row.fcm_configured:
-            fcm_access_token(row)
+            fcm_access_token(row, force=True)
             checked.append("fcm")
         if row.apns_configured:
             apns_authorization(row)

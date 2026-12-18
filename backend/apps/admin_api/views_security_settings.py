@@ -15,13 +15,14 @@ from rest_framework.views import APIView
 
 from apps.accounts.platform_authority import is_platform_superadmin
 from apps.accounts.reauthentication import require_recent_reauth
-from apps.admin_api.permissions import IsActiveStaff, IsActiveSuperAdmin
+from apps.admin_api.permissions import IsActiveStaff, IsActiveSuperAdmin, deny_local
 from apps.admin_api.serializers_security_settings import (
     SecurityLockRequestSerializer, SecuritySettingsSerializer, SecuritySettingsUpdateSerializer,
 )
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces import security_settings as service
 from apps.makerspaces.models import Makerspace
+from apps.constants import PRIVATE_NO_STORE
 
 ERRORS = {code: ErrorSerializer for code in (400, 401, 403, 404)}
 KEY = OpenApiParameter("key", str, OpenApiParameter.PATH, description="A registered security setting key.")
@@ -30,7 +31,7 @@ KEY = OpenApiParameter("key", str, OpenApiParameter.PATH, description="A registe
 def _space(request, makerspace_id):
     space = get_object_or_404(Makerspace, pk=makerspace_id)
     if service.editor_via(request.user, space) is None:
-        raise PermissionDenied(gettext("Only this space's Space Manager or a platform superadmin can view security settings."))
+        deny_local(request.user, makerspace_id)
     return space
 
 
@@ -50,7 +51,7 @@ def _call(function, *args, **kwargs):
 
 
 def _no_store(response):
-    response["Cache-Control"] = "private, no-store"
+    response["Cache-Control"] = PRIVATE_NO_STORE
     return response
 
 

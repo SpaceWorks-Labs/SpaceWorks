@@ -15,6 +15,7 @@ import io
 from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 
 from .cards import MAX_DECISION, add, decide, email_digest, validate_entry
@@ -31,7 +32,10 @@ def csv_size_error():
 
 def parse(raw):
     if isinstance(raw, str):
-        raw = raw.encode("utf-8")
+        try:
+            raw = raw.encode("utf-8")
+        except UnicodeEncodeError:
+            raise ValidationError({"file": gettext("Upload a valid UTF-8 CSV file.")}) from None
     if not raw or len(raw) > MAX_BYTES:
         raise csv_size_error()
     try:
@@ -46,7 +50,7 @@ def parse(raw):
     headers = [cell.strip() for cell in rows[0]]
     if len(headers) > MAX_COLUMNS:
         raise ValidationError({"file": gettext('Use at most {MAX_COLUMNS} columns.').format(MAX_COLUMNS=MAX_COLUMNS)})
-    body = [row for row in rows[1:] if any(cell.strip() for cell in row)]
+    body = [(number, row) for number, row in enumerate(rows[1:], start=2) if any(cell.strip() for cell in row)]
     if len(body) > MAX_ROWS:
         raise ValidationError({"file": gettext('Import at most {MAX_ROWS} rows at a time.').format(MAX_ROWS=MAX_ROWS)})
     for row in rows:
@@ -80,24 +84,28 @@ def _row_values(row, mapping):
 
 def plan(programme, body, mapping):
     """-> (rows to create, skipped [{row, reason}]). Row numbers count from 2 (after the header)."""
-    existing = set(IdProgrammeCard.objects.filter(programme=programme).values_list("email_digest", flat=True))
-    seen, create, skipped = set(), [], []
-    for number, row in enumerate(body, start=2):
+    candidates, skipped = [], []
+    for number, row in body:
         try:
             name, email, answers = validate_entry(programme, *_row_values(row, mapping))
         except ValidationError as exc:
             codes = exc.get_codes()
             skipped.append({"row": number, "reason": codes.get("name") or codes.get("email") or "invalid_answers"})
             continue
-        digest = email_digest(email)
+        candidates.append((number, email_digest(email), (name, email, answers)))
+    digests = {digest for _, digest, _ in candidates}
+    existing = set(IdProgrammeCard.objects.filter(programme=programme, email_digest__in=digests)
+                   .values_list("email_digest", flat=True))
+    seen, create = set(), []
+    for number, digest, values in candidates:
         if digest in seen:
             skipped.append({"row": number, "reason": "duplicate_in_file"})
         elif digest in existing:
             skipped.append({"row": number, "reason": "already_in_programme"})
         else:
             seen.add(digest)
-            create.append((name, email, answers))
-    return create, skipped
+            create.append(values)
+    return create, sorted(skipped, key=lambda row: row["row"])
 
 
 def read(programme, values):
@@ -112,7 +120,7 @@ def preview(programme, raw):
     headers, body, _digest = parse(raw)
     mapping = auto_map(programme, headers)
     create, skipped = plan(programme, body, mapping)
-    return {"headers": headers, "rows": body[:PREVIEW_ROWS], "mapping": mapping, "rows_total": len(body),
+    return {"headers": headers, "rows": [row for _, row in body[:PREVIEW_ROWS]], "mapping": mapping, "rows_total": len(body),
             "to_create": len(create), "skipped": skipped}
 
 
@@ -126,6 +134,7 @@ def commit(actor, programme, raw, mapping, *, approve=False, dry_run=False, sour
                    for index in mapping.values())):
         raise ValidationError({"mapping": gettext("Map a name column and an email column.")})
     if not dry_run:
+        lock_makerspaces((programme.makerspace_id,), role="write")
         programme = IdProgramme.objects.select_for_update().get(pk=programme.pk)
     create, skipped = plan(programme, body, mapping)
     result = {"rows_total": len(body), "created": 0 if dry_run else len(create), "would_create": len(create),

@@ -23,6 +23,7 @@ from apps.notifications.serializers_broadcasts import (
 )
 from apps.openapi_errors import errors
 from apps.tenant_migration.gate_runtime import tenant_write
+from apps.constants import PRIVATE_NO_STORE, PRIVATE_NO_STORE_HEADERS
 
 
 def require_broadcasts(space):
@@ -44,7 +45,7 @@ def _broadcast_space(request, makerspace_id):
 class BroadcastCreateView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=['Member communication'], responses={200: BroadcastOptionsSerializer, **errors(400, 401, 403, 404)})
+    @extend_schema(summary="Read member announcement options", tags=['Member communication'], responses={200: BroadcastOptionsSerializer, **errors(400, 401, 403, 404)})
     def get(self, request, makerspace_id):
         from apps.makerspaces.models import MembershipPlan
         from apps.makerspaces.platform import module_enabled
@@ -57,7 +58,7 @@ class BroadcastCreateView(APIView):
             machine_types = MachineType.objects.filter(Q(makerspace_id=space.pk) | Q(makerspace__isnull=True)).order_by('name', 'pk').values('id', 'name')
         return Response(BroadcastOptionsSerializer({'plans': list(plans), 'machine_types': list(machine_types)}).data)
 
-    @extend_schema(tags=['Member communication'], request=BroadcastInputSerializer,
+    @extend_schema(summary="Send a member announcement", tags=['Member communication'], request=BroadcastInputSerializer,
                    description='Identical title, message and audience segment from the same sender in this space '
                                'within 10 minutes return the existing broadcast and original recipient count.',
                    responses={201: BroadcastResultSerializer, **errors(400, 401, 403, 404, 423, 503)})
@@ -85,7 +86,7 @@ class BroadcastRecipientPreviewView(APIView):
         serializer = BroadcastSegmentSerializer(data=request.query_params)
         serializer.is_valid(raise_exception=True)
         count = segment_members(space, serializer.validated_data, actor=request.user).count()
-        return Response({'recipients': count, 'limit': BROADCAST_LIMIT}, headers={'Cache-Control': 'private, no-store'})
+        return Response({'recipients': count, 'limit': BROADCAST_LIMIT}, headers=PRIVATE_NO_STORE_HEADERS)
 
 
 class BroadcastHistoryView(APIView):
@@ -113,14 +114,14 @@ class BroadcastHistoryView(APIView):
         for row in page:
             row.recipients = counts.get(str(row.pk))
         response = paginator.get_paginated_response(BroadcastHistoryRowSerializer(page, many=True).data)
-        response['Cache-Control'] = 'private, no-store'
+        response['Cache-Control'] = PRIVATE_NO_STORE
         return response
 
 
 class AnnouncementFeedView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=['Member communication'], parameters=[OpenApiParameter('page', int)],
+    @extend_schema(summary="Read member announcements", tags=['Member communication'], parameters=[OpenApiParameter('page', int)],
                    responses={200: InboxPageSerializer, **errors(400, 401, 403, 404)})
     def get(self, request, makerspace_id):
         space = personal_space(request.user, makerspace_id)

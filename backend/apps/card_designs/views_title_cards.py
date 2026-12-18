@@ -8,6 +8,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 from apps.makerspaces.platform import feature_enabled
 from apps.openapi_errors import errors
@@ -112,6 +113,7 @@ def _write(request, space, title_id):
     data = NumberSchemeWriteSerializer(data=request.data)
     data.is_valid(raise_exception=True)
     prefix, pattern = numbering.validate(data.validated_data["prefix"], data.validated_data["pattern"])
+    lock_makerspaces((space.pk,), role="write")
     scheme, _ = CardNumberScheme.objects.select_for_update().get_or_create(makerspace=space, title_id=title_id)
     scheme.draft_prefix, scheme.draft_pattern = prefix, pattern
     scheme.save(update_fields=["draft_prefix", "draft_pattern", "updated_at"])

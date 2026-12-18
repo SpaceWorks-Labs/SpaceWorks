@@ -56,6 +56,14 @@ class ApiIntegrationSettingsView(RecentReauthenticationMixin, generics.RetrieveU
         return makerspace
 
     def perform_update(self, serializer):
+        from django.db import transaction
+        from apps.core.lock_order import lock_makerspace
+
+        with transaction.atomic():
+            serializer.instance = lock_makerspace(serializer.instance.pk, role="write", no_key=True)
+            self._update_and_audit(serializer)
+
+    def _update_and_audit(self, serializer):
         requested = set(serializer.validated_data)
         before = settings_audit.snapshot(serializer.instance, requested)
         instance = serializer.save()

@@ -16,7 +16,7 @@ from apps.apiclients.scope_grants import (
     scope_catalog,
 )
 from apps.hardware_requests.exceptions import ErrorSerializer
-from apps.makerspaces.models import Makerspace
+from apps.makerspaces.servability import servable_queryset
 
 
 ERRORS = {401: ErrorSerializer, 403: ErrorSerializer, 404: ErrorSerializer, 429: ErrorSerializer}
@@ -33,7 +33,7 @@ def _visible_makerspace(actor, makerspace_id):
         rbac.scope_by_visibility_or_action(
             actor,
             rbac.Action.MANAGE_MAKERSPACE,
-            Makerspace.objects.all(),
+            servable_queryset(),
             field="id",
         ),
         pk=makerspace_id,

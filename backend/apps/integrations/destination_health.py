@@ -14,6 +14,7 @@ import logging
 
 from celery import shared_task
 
+from apps.integrations.reminder_routing import lock_notification_makerspaces
 from apps.audit.services import record
 from apps.operations.cloud_jobs import bounded
 
@@ -40,6 +41,7 @@ def disable(destination):
     from apps.tenant_migration.gate_runtime import tenant_write
     from .models_destinations import NotificationDestination
     with tenant_write(destination.makerspace_id), transaction.atomic():
+        lock_notification_makerspaces((destination.makerspace_id,), role="write")
         row = NotificationDestination.objects.select_for_update().get(pk=destination.pk)
         if not row.is_active or not dead(row):
             return False

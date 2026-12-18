@@ -4,6 +4,7 @@ import hashlib
 
 from django.db import transaction
 
+from apps.integrations.reminder_routing import lock_notification_makerspaces
 from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.integrations.models_email import EmailLog, EmailProviderWebhookReceipt
@@ -24,8 +25,12 @@ def observe(space, provider, event):
         return False  # Includes callback arriving before the accepted log commits.
     event_key = hashlib.sha256(f"{space.pk}:{provider}:{event.event_id}".encode()).hexdigest()
     with tenant_write(space.pk), transaction.atomic():
+        from apps.core.lock_order import enter_pii_fence
         from apps.encryption.write_fence import assert_mapped_write_allowed
+
+        enter_pii_fence((space.pk,))
         assert_mapped_write_allowed(space.pk)
+        lock_notification_makerspaces((space.pk,), role="write")
         log = rbac.scope_notification_policy(EmailLog.objects.select_for_update(), makerspace_id=space.pk).get(pk=log_ids[0])
         _, created = EmailProviderWebhookReceipt.objects.get_or_create(
             event_key=event_key, defaults={"makerspace": space, "log": log})

@@ -12,8 +12,9 @@ from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
-from rest_framework.exceptions import APIException, ValidationError
+from rest_framework.exceptions import APIException, NotFound, ValidationError
 
+from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 from apps.card_designs.lifecycle import on_issue, on_reissue, on_renew, on_revoke
 
@@ -52,6 +53,7 @@ def validate_entry(programme, name, email, answers, *, email_required=True):
 
 @transaction.atomic
 def add(actor, programme, *, name, email, answers=None, source=IdProgrammeCard.Source.MANUAL, user=None):
+    lock_makerspaces((programme.makerspace_id,), role="write")
     programme = IdProgramme.objects.select_for_update().get(pk=programme.pk)
     name, email, answers = validate_entry(programme, name, email, answers, email_required=source != IdProgrammeCard.Source.FORM)
     digest = email_digest(email)
@@ -84,8 +86,21 @@ def add(actor, programme, *, name, email, answers=None, source=IdProgrammeCard.S
     return card
 
 
+def _lock_card(card):
+    lock_makerspaces((card.makerspace_id,), role="write", serialize=True)
+    programme = IdProgramme.objects.select_for_update().filter(pk=card.programme_id, makerspace_id=card.makerspace_id).first()
+    if programme is None:
+        raise NotFound()
+    row = IdProgrammeCard.objects.select_for_update().filter(pk=card.pk, programme=programme, makerspace_id=card.makerspace_id).first()
+    if row is None:
+        raise NotFound()
+    row.programme = programme
+    return row
+
+
 @transaction.atomic
 def edit(actor, card, values):
+    card = _lock_card(card)
     fields = []
     if "name" in values:
         card.name = values["name"].strip()[:120]
@@ -111,8 +126,8 @@ class RevokeInstead(APIException):
 def delete(actor, card):
     """Only a card that was never issued (no ID number) is deleted (decision 219(h))."""
     from apps.card_designs.photos import remove
-    card = IdProgrammeCard.objects.select_for_update().select_related("makerspace", "programme").get(pk=card.pk)
-    if card.sequence is not None or card.issued_at is not None:
+    card = _lock_card(card)
+    if card.sequence is not None or card.issued_at is not None or card.id_number:
         raise RevokeInstead()
     if card.photo_object_key:
         remove(actor, "programme_card", card)
@@ -124,7 +139,7 @@ def delete(actor, card):
 
 def _apply(card, action, now, reason):
     if action == "approve" and card.status in ("pending", "rejected"):
-        card.status, card.issued_at = "approved", now
+        card.status, card.issued_at, card.status_reason = "approved", now, ""
         card.expires_at = expiry_for(card.programme, now)
         return True
     if action == "reject" and card.status == "pending":
@@ -150,6 +165,7 @@ def decide(actor, programme, action, ids, reason=""):
         raise ValidationError({"ids": gettext('Choose 1-{MAX_DECISION} cards.').format(MAX_DECISION=MAX_DECISION)})
     if action in ("reject", "revoke") and not (reason or "").strip():
         raise ValidationError({"reason": gettext("Give a reason (it stays private to staff).")})
+    lock_makerspaces((programme.makerspace_id,), role="write")
     programme = IdProgramme.objects.select_for_update().get(pk=programme.pk)
     now = timezone.now()
     cards = list(IdProgrammeCard.objects.select_for_update().filter(programme=programme, pk__in=ids).order_by("pk"))

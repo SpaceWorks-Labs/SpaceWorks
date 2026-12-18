@@ -1,17 +1,24 @@
 """Build approved template parameters from explicitly bound safe-context keys."""
 import re
 
+import hashlib
+
+from django.core.cache import cache
 from django.db import transaction
+
+from apps.core.lock_order import lock_domain_parent
 
 from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.tenant_migration.gate_runtime import tenant_write
+from .messaging.legacy_probe import assert_before_cutoff
 from .models_endpoints import ChannelConfiguration, WhatsAppTemplate
 from .notification_wa_meta_http import credentials, failure, graph
 from .notification_cutover import guarded
 
 
 DOCUMENT_HEADER = "__document_header__"
+APPROVAL_TTL = 60
 
 
 def template_content(binding, context, *, media_id=None, filename=None):
@@ -85,13 +92,40 @@ def bound_template(configuration, event, audience, locale="en"):
         event=event, audience=audience, locale=locale, approved=True, needs_review=False).first()
 
 
+def refresh_templates_for_send(configuration, *, cutoff=None, force=False):
+    """Reuse a successful refresh briefly, within one sender generation."""
+    from .notification_providers import ProviderResult
+
+    assert_before_cutoff(cutoff)
+    identity = hashlib.sha256(configuration.integration_identity.encode()).hexdigest()
+    key = f"whatsapp:meta:approval:{configuration.pk}:{configuration.generation}:{identity}"
+    if not force and cache.get(key):
+        return ProviderResult(True, dispatched=False)
+    refresh_key = f"{key}:refresh"
+    if not cache.add(refresh_key, True, timeout=240):
+        return failure("unavailable", retryable=True)
+    try:
+        if force:
+            cache.delete(key)
+        elif cache.get(key):
+            return ProviderResult(True, dispatched=False)
+        result = sync_templates(configuration) if cutoff is None else sync_templates(configuration, cutoff=cutoff)
+        if result.accepted:
+            # A flag must never outlive a rolled-back approval update.
+            transaction.on_commit(lambda: cache.set(key, True, timeout=APPROVAL_TTL), robust=True)
+        return result
+    finally:
+        cache.delete(refresh_key)
+
+
 @guarded(mutation=True)
-def sync_templates(configuration):
+def sync_templates(configuration, *, cutoff=None):
     """Explicit diagnostics refresh Meta approval; browser writes cannot self-approve.
 
     Follow cursors only on our fixed Graph host, never a provider-supplied next URL.
     Stop after ten pages and fail closed without partially approving bindings.
     """
+    assert_before_cutoff(cutoff)
     values = credentials(configuration)
     if not values:
         return failure("not_configured")
@@ -100,7 +134,8 @@ def sync_templates(configuration):
         params = {"fields": "name,language,status,components,parameter_format", "limit": 100}
         if cursor:
             params["after"] = cursor
-        result, data = graph(configuration, "GET", f"{values['business_account_id']}/message_templates", params=params)
+        result, data = graph(configuration, "GET", f"{values['business_account_id']}/message_templates",
+            params=params, cutoff=cutoff)
         if not result.accepted:
             return result
         rows = data.get("data")
@@ -121,12 +156,15 @@ def sync_templates(configuration):
     else:
         return failure("provider_error")
     with tenant_write(configuration.makerspace_id), transaction.atomic():
-        config = rbac.scope_notification_policy(ChannelConfiguration.objects.select_for_update(),
-            makerspace_id=configuration.makerspace_id).get(pk=configuration.pk)
+        tenants = (configuration.makerspace_id,)
+        configs = rbac.scope_notification_policy(ChannelConfiguration.objects.all(),
+            makerspace_id=configuration.makerspace_id)
+        config = lock_domain_parent(tenants, configs, role="write", strength="key_share").get(pk=configuration.pk)
         if config.generation != configuration.generation or config.provider != "meta":
             return failure("not_configured")
         changed = 0
-        for binding in config.templates.select_for_update():
+        for binding in lock_domain_parent(tenants, config.templates.all(), role="write", strength="key_share",
+                                          tenant_field="configuration__makerspace_id"):
             provider_template = approved.get((binding.template_name, binding.locale))
             is_approved = bool(provider_template and document_header_approved(binding, provider_template)
                 and binding.provider_identity in {"", config.integration_identity})

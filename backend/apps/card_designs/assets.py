@@ -11,6 +11,7 @@ import uuid
 from django.db import transaction
 from rest_framework.exceptions import NotFound, ValidationError
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.makerspaces.limits import charge_upload, check_upload_headroom, check_upload_size
 
@@ -37,10 +38,9 @@ def presign(actor, makerspace, kind, content_type, size=None):
 def finalize(actor, makerspace, asset_id):
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     assert_write_allowed(makerspace.pk)
-    from apps.makerspaces.models import Makerspace
 
     with transaction.atomic():
-        makerspace = Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace.pk)
+        makerspace = lock_makerspace(makerspace.pk, role="write", no_key=True)
         row = CardDesignAsset.objects.select_for_update().filter(makerspace=makerspace, asset_id=asset_id).first()
         if row is None:
             raise NotFound()

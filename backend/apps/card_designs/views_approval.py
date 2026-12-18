@@ -11,6 +11,8 @@ overrides the space, so letting an organisation write it would let it loosen the
 own rule. Clearing a level (`required: null`) makes it inherit again.
 """
 from django.utils.translation import gettext
+from django.db import transaction
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
@@ -52,7 +54,7 @@ class ApprovalLevelsSerializer(serializers.Serializer):
 
 class ApprovalLevelWriteSerializer(serializers.Serializer):
     group = serializers.ChoiceField(choices=tuple(GROUP_MODULES))
-    organization_id = serializers.IntegerField(required=False, allow_null=True, min_value=1)
+    organization_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=2**63 - 1)
     required = serializers.BooleanField(allow_null=True)
 
 
@@ -89,11 +91,17 @@ def organisations_for(space):
 
 
 def payload(space):
+    from .models import CardApprovalSetting
+
+    rows = list(organisations_for(space))
+    levels = {(organisation_id, group): required for organisation_id, group, required in
+              CardApprovalSetting.objects.filter(makerspace=space, programme__isnull=True, event__isnull=True)
+              .filter(Q(organization__isnull=True) | Q(organization_id__in=[row.pk for row in rows]))
+              .values_list("organization_id", "group", "required")}
     groups = [{"group": group, "available": _group_available(space, group), "default": DEFAULTS[group],
-               "space": level_value(space, group)} for group in GROUP_MODULES]
-    organisations = [{"id": row.pk, "name": row.name,
-                      **{group: level_value(space, group, organization=row) for group in GROUP_MODULES}}
-                     for row in organisations_for(space)]
+               "space": levels.get((None, group))} for group in GROUP_MODULES]
+    organisations = [{"id": row.pk, "name": row.name, **{group: levels.get((row.pk, group)) for group in GROUP_MODULES}}
+                     for row in rows]
     return {"groups": groups, "organisations": organisations}
 
 
@@ -108,7 +116,9 @@ class CardApprovalLevelsView(APIView):
     @extend_schema(tags=TAGS, summary="Set or clear one approval level (space or organisation)",
                    request=ApprovalLevelWriteSerializer,
                    responses={200: ApprovalLevelsSerializer, **errors(400, 401, 403, 404)})
+    @transaction.atomic
     def put(self, request, makerspace_id):
+        from apps.core.lock_order import lock_makerspace
         from apps.makerspaces.settings_authority import assert_setting_write, record_change
         space = _space(request.user, makerspace_id)
         data = ApprovalLevelWriteSerializer(data=request.data)
@@ -123,6 +133,7 @@ class CardApprovalLevelsView(APIView):
             if organization is None:
                 raise ValidationError({"organization_id": gettext("This organisation has no link to this space.")})
         decision = assert_setting_write(request.user, space, GROUP_MODULES[group], "card_designs.approval")
+        lock_makerspace(space.pk, role="write", no_key=True)
         before = level_value(space, group, organization=organization)
         set_level(request.user, space, group, required, organization=organization)
         if organization is None:

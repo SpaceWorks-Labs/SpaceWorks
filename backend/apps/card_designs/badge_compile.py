@@ -17,7 +17,8 @@ from . import badge_geometry as geo
 from . import badge_palette
 from . import stocks
 from .badge_format import CREW_KIND_FIELD_KEY, TEAM_FIELD_KEY
-from .data_fields import ANSWER_PREFIX, valid_tag
+from .data_fields import valid_tag
+from apps.card_designs.constants import CARD_ANSWER_FIELD_PREFIX
 
 PHOTO_SYMBOL_ASPECT = 136 / 126
 SPONSOR_GAP_MM = 2.0
@@ -38,7 +39,7 @@ def field_tag(key):
         return "team"
     if key == CREW_KIND_FIELD_KEY:
         return "crew_kind"
-    tag = ANSWER_PREFIX + (key[len("registration:"):] if key.startswith("registration:") else key)
+    tag = CARD_ANSWER_FIELD_PREFIX + (key[len("registration:"):] if key.startswith("registration:") else key)
     return tag if valid_tag(tag) else None
 
 

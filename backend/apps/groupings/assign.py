@@ -13,6 +13,7 @@ Audit meta carries ids only.
 from django.db import transaction
 from django.utils.translation import gettext
 
+from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.core.ascii_int import ascii_int
 from apps.groupings import scope as grouping_scope
@@ -78,7 +79,7 @@ def set_staff_scope(actor, staff_membership, value_ids):
     with transaction.atomic():
         space = locked_space(staff_membership.makerspace_id)
         require_membership_feature_locked(space.pk, "grouping_scoped_staff")
-        unit_scope.require_space_wide(actor, space.pk)
+        unit_scope.require_space_wide(actor, space.pk, rbac.Action.MANAGE_MEMBER_UNITS)
         staff = MakerspaceMembership.staff_tracks.select_for_update().filter(
             pk=staff_membership.pk, makerspace=space).first()
         if staff is None:

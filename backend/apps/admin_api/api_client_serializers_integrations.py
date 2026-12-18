@@ -1,6 +1,8 @@
 from django.db import transaction
+from django.core.validators import MaxValueValidator
 from django.utils.translation import gettext
 from rest_framework import serializers
+from apps.core.lock_order import lock_makerspace
 from apps.core.input_bounds import FERNET_200_MAX_BYTES, MaxUtf8BytesValidator
 
 from apps.integrations.smtp_validation import require_password_for_smtp_host_change
@@ -86,6 +88,7 @@ class ApiIntegrationSettingsSerializer(EmailProviderFields, serializers.ModelSer
     def validate_default_loan_days(self, value):
         if value < 1:
             raise serializers.ValidationError(gettext("Default loan days must be at least 1."))
+        MaxValueValidator(365)(value)
         return value
 
     def validate(self, attrs):
@@ -96,7 +99,7 @@ class ApiIntegrationSettingsSerializer(EmailProviderFields, serializers.ModelSer
         # Re-read the Makerspace row FOR UPDATE: a settings PUT must not write a stale full-row copy over a
         # concurrent change (plan, quota, another settings group) made since the serializer loaded it.
         with transaction.atomic():
-            instance = Makerspace.objects.select_for_update().get(pk=instance.pk)
+            instance = lock_makerspace(instance.pk, role="write")
             require_password_for_smtp_host_change(validated_data, instance)
             apply_provider_update(instance, validated_data)
             missing = object()

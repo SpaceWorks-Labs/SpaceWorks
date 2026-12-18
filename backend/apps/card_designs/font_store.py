@@ -45,9 +45,10 @@ def local_path(family, weight):
     if not data or hashlib.sha256(data).hexdigest() != row.sha256:
         logger.warning("card_font_cache_mismatch", extra={"family": family, "weight": weight})
         return None
-    partial = target.with_suffix(".part")
-    partial.write_bytes(data)
-    os.replace(partial, target)
+    with tempfile.TemporaryDirectory(dir=target.parent) as directory:
+        partial = Path(directory) / target.name
+        partial.write_bytes(data)
+        os.replace(partial, target)
     return target
 
 

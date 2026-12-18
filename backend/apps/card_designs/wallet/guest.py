@@ -12,6 +12,7 @@ through the existing location check-in; the token only lets staff confirm a pass
 """
 import hashlib
 import hmac
+import re
 
 from django.conf import settings
 from django.core import signing
@@ -21,7 +22,7 @@ from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.audit import services as audit
 from apps.makerspaces.guest_pass_policy import guest_passes_on
-from apps.makerspaces.guest_pass_queries import active_pass_for, payment_cleared, pass_entitlements
+from apps.makerspaces.guest_pass_queries import payment_cleared, pass_entitlements
 from apps.makerspaces.local_time import to_local
 from apps.makerspaces.models import GuestPass
 from apps.makerspaces.platform import feature_enabled
@@ -29,6 +30,7 @@ from apps.makerspaces.platform import feature_enabled
 from .credentials import apple_for, configured_platforms, google_for
 
 PREFIX = "gp1"
+TOKEN_SHAPE = re.compile(r"gp1\.([0-9]{1,19})\.([0-9a-f]{32})")
 DOWNLOAD_SALT, DOWNLOAD_SECONDS = "guest-pass-wallet-pkpass", 60
 KIND_LABELS = {"event": "Event guest", "sponsored": "Sponsored guest", "day": "Day pass"}
 
@@ -45,14 +47,14 @@ def token_for(guest_pass):
 
 def resolve_token(token, makerspace=None):
     """The `GuestPass` a well-formed, authentic token names (any status), else None."""
-    parts = (token or "").split(".")
-    if len(parts) != 3 or parts[0] != PREFIX or not parts[1].isdigit():
+    match = TOKEN_SHAPE.fullmatch(token) if isinstance(token, str) else None
+    if not match or (pass_id := int(match[1])) > 2**63 - 1:
         return None
-    rows = GuestPass.objects.select_related("makerspace", "holder", "product").filter(pk=int(parts[1]))
+    rows = GuestPass.objects.select_related("makerspace", "holder", "product").filter(pk=pass_id)
     if makerspace is not None:
         rows = rows.filter(makerspace=makerspace)
     row = rows.first()
-    return row if row is not None and hmac.compare_digest(parts[2], _sig(row)) else None
+    return row if row is not None and hmac.compare_digest(match[2], _sig(row)) else None
 
 
 def scan(guest_pass, now=None):
@@ -70,13 +72,18 @@ def scan(guest_pass, now=None):
         reason = "expired"
     elif now < guest_pass.valid_from:
         reason = "not_yet_valid"
-    elif active_pass_for(guest_pass.holder, guest_pass.makerspace, at=now) is None:
+    elif not _holder_can_use(guest_pass):
         reason = "unavailable"
     entitlements = pass_entitlements(guest_pass)
     return {"valid": not reason, "reason": reason, "pass_id": guest_pass.pk, "holder_name": _name(guest_pass),
             "kind": guest_pass.kind, "valid_until": guest_pass.valid_until,
             "entitlements": {"presence": entitlements.presence, "borrow": entitlements.borrow,
                              "machines": entitlements.machines}}
+
+
+def _holder_can_use(guest_pass):
+    holder = guest_pass.holder
+    return holder.is_active and holder.access_status == "active" and payment_cleared(guest_pass)
 
 
 def _name(guest_pass):
@@ -103,7 +110,7 @@ def platforms_for(guest_pass, now=None):
         return []
     if guest_pass.status not in GuestPass.LIVE_STATUSES or guest_pass.valid_until <= now:
         return []
-    return list(configured_platforms(space)) if payment_cleared(guest_pass) else []
+    return list(configured_platforms(space)) if _holder_can_use(guest_pass) else []
 
 
 def _serial(guest_pass):
@@ -144,6 +151,11 @@ def issue_link(actor, guest_pass, platform, *, base_url=""):
         from .google import link_for
         url, expires = link_for(google_for(guest_pass.makerspace_id), _serial(guest_pass).replace("-", "_"),
                                 content(guest_pass)), None
-    audit.record(actor, "wallet_pass.guest_issued", makerspace=guest_pass.makerspace, target=guest_pass,
-                 meta={"pass_id": guest_pass.pk, "platform": platform})
+    from django.db import transaction
+    from apps.core.lock_order import lock_makerspaces
+
+    with transaction.atomic():
+        lock_makerspaces((guest_pass.makerspace_id,), role="write")
+        audit.record(actor, "wallet_pass.guest_issued", makerspace=guest_pass.makerspace, target=guest_pass,
+                     meta={"pass_id": guest_pass.pk, "platform": platform})
     return {"platform": platform, "url": url, "expires_in": expires}

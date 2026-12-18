@@ -15,7 +15,7 @@ class BrowserFirebaseGlobalResumeView(APIView):
     permission_classes = [IsBrowserSession]
     throttle_classes = [BrowserFirebaseReadThrottle]
 
-    @extend_schema(operation_id="api_v1_notifications_browser_firebase_may_resume_create",
+    @extend_schema(summary="Check whether browser push can resume", operation_id="api_v1_notifications_browser_firebase_may_resume_create",
                    tags=["Personal notifications"], request=ResumeCheckRequest,
                    responses={200: ResumeCheckResult, **errors(400, 401, 403, 429)})
     def post(self, request):

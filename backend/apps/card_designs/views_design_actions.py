@@ -8,6 +8,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.audit import services as audit
+from apps.constants import PRIVATE_NO_STORE
 from apps.openapi_errors import errors
 from .serializers_openapi import CardDesignFileSerializer
 
@@ -141,8 +142,8 @@ class CardDesignPreviewView(APIView):
         data = CardPreviewSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         values = data.validated_data
-        from .layout_domains import front_only  # EVENT-DESIGNS: a ticket proof has no back, as a save would store it
-        document = front_only(designs.validated(space.pk, values["document"], check_contrast=False), design.domain)
+        document = designs.validated(space.pk, values["document"], check_contrast=False, domain=design.domain)
+        headers = {"Cache-Control": PRIVATE_NO_STORE}
         if values.get("holder_id"):
             from . import holder_samples
             kind, card = holder_samples.holder(request.user, design, values["holder_id"])
@@ -156,9 +157,9 @@ class CardDesignPreviewView(APIView):
             if values["format"] == "pdf":
                 return HttpResponse(render_print_pdf(document, context, bleed_mm=values["bleed_mm"],
                                                      crop_marks=values["crop_marks"], title="Card proof"),
-                                    content_type="application/pdf")
+                                    content_type="application/pdf", headers=headers)
             return HttpResponse(render_print_png(document, context, side=values["side"], bleed_mm=values["bleed_mm"],
-                                                 dpi=values["dpi"]), content_type="image/png")
+                                                 dpi=values["dpi"]), content_type="image/png", headers=headers)
         if values["format"] == "pdf":
-            return HttpResponse(render_pdf(document, context, title="Card preview"), content_type="application/pdf")
-        return HttpResponse(render_png(document, context, side=values["side"], dpi=values["dpi"]), content_type="image/png")
+            return HttpResponse(render_pdf(document, context, title="Card preview"), content_type="application/pdf", headers=headers)
+        return HttpResponse(render_png(document, context, side=values["side"], dpi=values["dpi"]), content_type="image/png", headers=headers)

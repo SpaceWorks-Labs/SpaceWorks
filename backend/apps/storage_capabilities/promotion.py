@@ -9,8 +9,7 @@ from botocore.exceptions import ClientError
 from .contracts import CapabilityError
 from .budget import checkpoint
 from .runtime import require_capability
-
-CHUNK_SIZE = 1024 * 1024
+from apps.storage_capabilities.constants import OBJECT_STREAM_CHUNK_BYTES
 
 
 def promote(client, *, source_bucket, source_key, destination_bucket, destination_key,
@@ -44,7 +43,7 @@ def promote(client, *, source_bucket, source_key, destination_bucket, destinatio
     digest = hashlib.sha256()
     try:
         with tempfile.TemporaryFile(prefix="spaceworks-promote-") as spool:
-            while chunk := body.read(min(CHUNK_SIZE, max_bytes - size + 1)):
+            while chunk := body.read(min(OBJECT_STREAM_CHUNK_BYTES, max_bytes - size + 1)):
                 checkpoint()
                 size += len(chunk)
                 if size > max_bytes:
@@ -82,7 +81,7 @@ def promote(client, *, source_bucket, source_key, destination_bucket, destinatio
         final_size = 0
         final_digest = hashlib.sha256()
         try:
-            while chunk := final_body.read(min(CHUNK_SIZE, size - final_size + 1)):
+            while chunk := final_body.read(min(OBJECT_STREAM_CHUNK_BYTES, size - final_size + 1)):
                 checkpoint()
                 final_size += len(chunk)
                 if final_size > size:

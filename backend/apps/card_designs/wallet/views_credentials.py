@@ -75,8 +75,8 @@ class SpaceWalletCredentialsView(APIView):
     get=extend_schema(tags=[TAG], summary="Platform wallet-pass credentials (secrets are never returned)",
                       responses={200: WalletCredentialsSerializer, **errors(401, 403)}),
     patch=extend_schema(tags=[TAG], summary="Save, rotate or remove the platform wallet-pass credentials",
-                        description="Superadmin only, recent re-authentication. Used by every space that has none of "
-                                    "its own while hosting other makerspaces is switched on (#234). Same write-only fields as the per-space route. Audited.",
+                        description="Superadmin only, recent re-authentication. Used when a space has no credentials of "
+                                    "its own and allows platform fallback. Same write-only fields as the per-space route. Audited.",
                         request=WalletCredentialsInputSerializer,
                         responses={200: WalletCredentialsSerializer, **errors(400, 401, 403)}),
 )

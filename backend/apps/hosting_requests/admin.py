@@ -10,11 +10,12 @@ from urllib.parse import urlencode
 from django.contrib import admin, messages
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.html import format_html
-from rest_framework.exceptions import APIException
+from rest_framework.exceptions import APIException, NotFound
 from unfold.admin import ModelAdmin
 
 from apps.accounts.reauthentication_control import RecentReauthenticationAdminMixin
@@ -143,7 +144,9 @@ class HostingRequestAdmin(RecentReauthenticationAdminMixin, SuperuserOnlyModelAd
         for row in rows:
             try:
                 decide(row)
-            except APIException as exc:
+            except (APIException, Http404) as exc:
+                if isinstance(exc, Http404):
+                    exc = NotFound()
                 self.message_user(request, f"{row.space_name}: {_error_detail(exc)}", messages.ERROR)
             else:
                 count += 1

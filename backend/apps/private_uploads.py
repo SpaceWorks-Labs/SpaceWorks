@@ -3,6 +3,7 @@ from botocore.exceptions import ClientError
 from botocore.parsers import ResponseParserError
 from django.conf import settings
 
+from apps.object_storage import delete_all_versions
 from apps.storage_capabilities.contracts import CapabilityError
 from apps.storage_capabilities.presigning import presign_upload
 from apps.storage_capabilities.promotion import promote
@@ -33,10 +34,11 @@ def finalize(storage, key, max_bytes):
 def _finalize(storage, key, max_bytes):
     maximum = promotion_limit(max_bytes)
     client = storage._client()
+    source = storage.staging_key(key)
     existing = storage.object_size(key)
     if existing is not None:
+        delete_all_versions(client, bucket=settings.AWS_STORAGE_BUCKET_NAME, key=source)
         return existing
-    source = storage.staging_key(key)
     try:
         head = client.head_object(Bucket=settings.AWS_STORAGE_BUCKET_NAME, Key=source)
     except ClientError as exc:
@@ -53,12 +55,15 @@ def _finalize(storage, key, max_bytes):
             destination_bucket=settings.AWS_STORAGE_BUCKET_NAME, destination_key=key,
             max_bytes=maximum, expected_etag=head.get("ETag"))
     except CapabilityError as exc:
-        if exc.code == "storage_final_already_exists":
-            return storage.object_size(key)
-        raise
-    from apps.object_storage import delete_all_versions
+        if exc.code != "storage_final_already_exists":
+            raise
+        size = storage.object_size(key)
+        if size is None:
+            return None
+    else:
+        size = result["size"]
     delete_all_versions(client, bucket=settings.AWS_STORAGE_BUCKET_NAME, key=source)
-    return result["size"]
+    return size
 
 
 def legacy_promote(storage, source, target, maximum):

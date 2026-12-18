@@ -5,13 +5,14 @@ from datetime import UTC, timedelta
 from django.conf import settings
 from django.core.cache import cache
 from django.db.models import Count, Max, Q
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from apps.integrations.email_templates_registry import STREAMS
 from apps.integrations.models import EmailLog
 from apps.integrations.health_chat import (
-    _destinations_section, _legacy_channel_configured, _legacy_deliveries,
+    _delivery_needs_attention, _destinations_section, _failure_needs_attention, _legacy_channel_configured, _legacy_deliveries,
 )
 
 
@@ -64,6 +65,7 @@ def _email_section(makerspace):
         total=Count("id"),
         pending=Count("id", filter=Q(status=EmailLog.Status.PENDING)),
         sent=Count("id", filter=Q(status=EmailLog.Status.SENT)),
+        last_sent_at=Max(Coalesce("sent_at", "updated_at"), filter=Q(status=EmailLog.Status.SENT)),
         failed=Count("id", filter=Q(status=EmailLog.Status.FAILED)),
         stalled=Count(
             "id",
@@ -76,12 +78,14 @@ def _email_section(makerspace):
         .values("created_at", "subject", "error", "stream")
         .first()
     )
+    last_sent_at = counts.pop("last_sent_at")
+    failure_active = last_failure is not None and _failure_needs_attention(last_failure["created_at"], last_sent_at)
     if last_failure is not None:
         last_failure["error"] = (last_failure.get("error") or "")[:200]
     return {
         **counts,
         "last_failure": last_failure,
-        "status": "warn" if counts["failed"] or counts["stalled"] else "ok",
+        "status": "warn" if failure_active or counts["stalled"] else "ok",
     }
 
 
@@ -130,7 +134,7 @@ def _push_section(makerspace):
     state = _legacy_deliveries(makerspace, {"native_push": push_configured()})["native_push"]
     return {
         **state, "enabled": feature_enabled(makerspace, "mobile.push"),
-        "status": "warn" if state["failed"] else "ok",
+        "status": "warn" if _delivery_needs_attention(state) else "ok",
     }
 
 
@@ -179,6 +183,4 @@ def _parse_cached_datetime(value):
 
 
 def _section_needs_attention(section):
-    if section.get("status") in {"warn", "unknown", "error"}:
-        return True
-    return bool(section.get("failed") or section.get("stalled") or section.get("stale"))
+    return section.get("status") in {"warn", "unknown", "error"}

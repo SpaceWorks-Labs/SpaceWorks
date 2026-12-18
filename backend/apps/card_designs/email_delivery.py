@@ -14,8 +14,7 @@ from django.utils import timezone
 
 from .email import SOURCE_KIND, body_for, subject_for
 from .holders import registered
-
-SIDES = ("front", "back")
+from apps.card_designs.constants import CARD_FACE_SIDES
 
 
 def revision(card):
@@ -25,11 +24,11 @@ def revision(card):
 
 def parse_kind(value):
     """-> (holder kind, format, side) from an attachment reference kind."""
-    holder, _sep, rest = str(value).partition(":")
-    if not rest:
+    holder, separator, rest = str(value).partition(":")
+    if not separator:
         return holder, "pdf", "front"
     fmt, _sep, side = rest.partition(":")
-    if fmt != "png" or side not in SIDES:
+    if fmt != "png" or side not in CARD_FACE_SIDES:
         return None, None, None
     return holder, fmt, side
 
@@ -39,7 +38,7 @@ def references_for(kind, card):
         return ((kind, revision(card)),)
     spec = registered().get(kind)
     document, _design = spec.design(card) if spec else ({}, None)
-    sides = SIDES if (document or {}).get("back_enabled") else SIDES[:1]
+    sides = CARD_FACE_SIDES if (document or {}).get("back_enabled") else CARD_FACE_SIDES[:1]
     return tuple((f"{kind}:png:{side}", revision(card)) for side in sides)
 
 

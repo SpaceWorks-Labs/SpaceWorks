@@ -4,7 +4,6 @@ Everything here is SPARSE: a property equal to its default is omitted from the n
 written before the Studio normalises to the same layers it always did (only `version` becomes 3), and the TS
 twin treats an absent key as the default. Validators return plain dicts and raise `ValidationError`.
 """
-import math
 import re
 
 from django.utils.translation import gettext
@@ -22,7 +21,7 @@ MAX_RULERS = 20
 
 
 def num(value, low, high, field):
-    if type(value) not in (int, float) or not math.isfinite(value) or not low <= value <= high:
+    if type(value) not in (int, float) or not low <= value <= high:
         raise ValidationError({field: gettext('Use a number from {low:g} to {high:g}.').format(low=low, high=high)})
     return round(float(value), 2)
 
@@ -174,7 +173,7 @@ def text_extras(value, row):
     translations = value.get("translations")
     if translations is not None:
         if not isinstance(translations, dict) or len(translations) > 8 or any(
-                not isinstance(code, str) or not LANG.match(code) for code in translations):
+                not isinstance(code, str) or not LANG.fullmatch(code) for code in translations):
             raise ValidationError({"translations": gettext("Use up to 8 language codes such as ml or hi.")})
         row["translations"] = {code: validate_text(text) for code, text in translations.items()}
 
@@ -228,8 +227,12 @@ def guides(value, width, height):
 def groups(value, layers):
     """Group rows for a side: given rows validated, missing rows made for legacy ids, groups of < 2 dropped."""
     from .layout_layers import asset_id
+    if value is None:
+        value = []
+    if not isinstance(value, list):
+        raise ValidationError({"groups": gettext("Unknown properties.")})
     given = {}
-    for item in value or []:
+    for item in value:
         closed(item, {"id", "name", "locked", "hidden"}, "groups")
         name = item.get("name", "")
         if not isinstance(name, str) or len(name) > 40:

@@ -95,7 +95,8 @@ class DiscordProvider:
         token = creds.get("bot_token")
         if not token:
             raise ProviderFailure("not_configured")
-        channel = api("POST", API + "/users/@me/channels", token=token, auth="Bot", data={"recipient_id": user})
+        channel = api("POST", API + "/users/@me/channels", token=token, auth="Bot",
+                      data={"recipient_id": user}, publishes=False)
         channel_id = channel["id"]
         if not str(channel_id).isdigit():
             raise ProviderFailure("provider_error")

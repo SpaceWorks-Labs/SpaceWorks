@@ -10,7 +10,7 @@ from datetime import timedelta
 
 from django.apps import apps
 from django.db import transaction
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, F, OuterRef, Q
 from django.utils import timezone
 
 from apps.accounts import rbac
@@ -21,6 +21,7 @@ from .models_cutover import NotificationIngress, NotificationLegacyMapping, Noti
 from .models_messaging_consent import MessagingRecipientCorrelation
 from .models_notification_media import NotificationMediaGrant
 from .notification_cutover import boundary, state as cutover_state
+from .reminder_routing import lock_delivery_envelopes, preserve_whatsapp_settlement
 
 logger = logging.getLogger(__name__)
 SUCCESS_DAYS = 90
@@ -85,10 +86,37 @@ def expired_receipts(now, *, mappings_verified):
 def _delete_batch(queryset, limit):
     # Lock only the selected rows so a concurrent claim/callback keeps its row.
     with transaction.atomic():
-        ids = list(queryset.select_for_update(skip_locked=True, of=("self",))
-                   .order_by("pk").values_list("pk", flat=True)[:limit])
+        ids = _locked_batch_ids(queryset, limit)
         queryset.model.objects.filter(pk__in=ids).delete()
         return len(ids)
+
+
+def _locked_batch_ids(queryset, limit):
+    return list(queryset.select_for_update(skip_locked=True, of=("self",))
+                .order_by("pk").values_list("pk", flat=True)[:limit])
+
+
+@transaction.atomic
+def _delete_delivery_candidates(rows, limit):
+    locked = lock_delivery_envelopes(rows, skip_locked=True)
+    # Recheck eligibility when taking delivery locks and leave busy envelopes for a later sweep.
+    ids = _locked_batch_ids(rows.filter(envelope_id__in=locked, envelope__makerspace_id=F("makerspace_id")), limit)
+    deleting = NotificationDelivery.objects.filter(pk__in=ids)
+    preserve_whatsapp_settlement(deleting)
+    deleting.delete()
+    return len(ids)
+
+
+def _delete_delivery_batch(eligible, limit):
+    deleted, after = 0, 0
+    while deleted < limit:
+        candidate_ids = list(eligible.filter(pk__gt=after).order_by("pk").values_list("pk", flat=True)[:limit - deleted])
+        if not candidate_ids:
+            break
+        # Each batch commits before taking another batch of envelope locks.
+        deleted += _delete_delivery_candidates(eligible.filter(pk__in=candidate_ids), limit - deleted)
+        after = candidate_ids[-1]
+    return deleted
 
 
 def run_canonical_retention(*, now=None, limit=BATCH_SIZE):
@@ -108,7 +136,7 @@ def run_canonical_retention(*, now=None, limit=BATCH_SIZE):
                     eligible = expired_deliveries(rbac.scope_for_scheduled_work(
                         NotificationDelivery.objects.all(), makerspace_id=space.pk), now,
                         mappings_verified=verified)
-                    counts["deleted"] += _delete_batch(eligible, limit)
+                    counts["deleted"] += _delete_delivery_batch(eligible, limit)
             except Exception as exc:
                 counts["failed"] += 1
                 logger.error("canonical_retention_failed", extra={

@@ -71,6 +71,7 @@ class SubdomainRequestListCreateView(generics.ListCreateAPIView):
     def post(self, request, *args, **kwargs):
         return super().post(request, *args, **kwargs)
 
+    @transaction.atomic
     def create(self, request, makerspace_id, *args, **kwargs):
         makerspace = gate_local_action(
             request.user, rbac.Action.MANAGE_MAKERSPACE, servable_queryset(),

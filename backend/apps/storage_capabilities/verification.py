@@ -12,12 +12,14 @@ from django.apps import apps
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 
 from .contracts import CapabilityError
 
 logger = logging.getLogger(__name__)
 
 _unbound_migration_probe = ContextVar("unbound_storage_migration_probe", default=False)
+LOCK_PROOF_MAX_AGE = timedelta(days=7)
 
 
 def _states():
@@ -88,8 +90,28 @@ def verified_state(contract):
     return state
 
 
+def _recent_lock_proof(previous, contract, mode, retention_seconds, now):
+    if previous is None or previous.configuration_fingerprint != contract.fingerprint:
+        return {}
+    facts = previous.facts
+    if (facts.get("object_lock") is not True or facts.get("lock_probe_mode") != mode
+            or facts.get("lock_probe_retention_seconds") != retention_seconds):
+        return {}
+    try:
+        # Existing proofs already carry the verified provider retention timestamp.
+        retained_until = parse_datetime(facts["lock_probe_retained_until"])
+        if not timezone.is_aware(retained_until):
+            return {}
+        proved_at = retained_until - timedelta(seconds=retention_seconds)
+    except (AttributeError, KeyError, TypeError, ValueError, OverflowError):
+        return {}
+    if not timedelta(0) <= now - proved_at < LOCK_PROOF_MAX_AGE:
+        return {}
+    return {key: value for key, value in facts.items() if key == "object_lock" or key.startswith("lock_probe_")}
+
+
 def verify_and_save(client, contract, *, probe_prefix="spaceworks-capability-probes/",
-                    object_lock_mode=None, object_lock_retention_seconds=60):
+                    object_lock_mode=None, object_lock_retention_seconds=60, force_object_lock_probe=False):
     """Explicit startup/setup refresh, outside domain transactions and row locks.
 
     Probes never create buckets, change versioning, policy, CORS or Object Lock.
@@ -110,6 +132,7 @@ def verify_and_save(client, contract, *, probe_prefix="spaceworks-capability-pro
     if previous is not None:
         _check_history(previous, contract)
     started_at = timezone.now()
+    lock_proof = {}
     try:
         facts = inspect_bucket(client, contract)
         if contract.conditional_create is True:
@@ -120,8 +143,11 @@ def verify_and_save(client, contract, *, probe_prefix="spaceworks-capability-pro
         facts.update(probe_object_operations(client, contract))
         facts.update(probe_upload_methods(client, contract))
         if object_lock_mode is not None:
-            facts.update(probe_object_lock(client, contract, mode=object_lock_mode,
-                                           retention_seconds=object_lock_retention_seconds))
+            if not force_object_lock_probe and facts.get("object_lock_configured") is True:
+                lock_proof = _recent_lock_proof(previous, contract, object_lock_mode,
+                                                object_lock_retention_seconds, started_at)
+            facts.update(lock_proof or probe_object_lock(client, contract, mode=object_lock_mode,
+                                                          retention_seconds=object_lock_retention_seconds))
     except Exception as exc:
         code = exc.code if isinstance(exc, CapabilityError) else "storage_probe_unknown"
         _invalidate(contract, started_at, code)
@@ -155,14 +181,15 @@ def verify_and_save(client, contract, *, probe_prefix="spaceworks-capability-pro
         state.save(update_fields=(
             "generation", "configuration_fingerprint", "history_possible", "facts", "verified_at", "logical_role",
         ))
-        from apps.audit import services as audit
+        if not lock_proof:
+            from apps.audit import services as audit
 
-        audit.record(None, "storage.capabilities_verified", target=state, meta={
-            "identity_fingerprint": contract.identity.fingerprint,
-            "configuration_fingerprint": contract.fingerprint,
-            "generation": contract.generation, "created": created,
-            **{key: value for key, value in facts.items() if key.startswith("lock_probe_")},
-        })
+            audit.record(None, "storage.capabilities_verified", target=state, meta={
+                "identity_fingerprint": contract.identity.fingerprint,
+                "configuration_fingerprint": contract.fingerprint,
+                "generation": contract.generation, "created": created,
+                **{key: value for key, value in facts.items() if key.startswith("lock_probe_")},
+            })
     return facts
 
 

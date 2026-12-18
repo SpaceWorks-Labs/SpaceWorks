@@ -49,13 +49,17 @@ def check_host(base_url, *, allow_private):
         raise GrafanaUnreachable("dns_failed") from None
     if not answers:
         raise GrafanaUnreachable("dns_failed")
-    if allow_private:
-        return
+    addresses = []
     for _family, _type, _proto, _name, sockaddr in answers:
-        address = ip_address(str(sockaddr[0]).split("%", 1)[0])
+        try:
+            address = ip_address(str(sockaddr[0]).split("%", 1)[0])
+        except ValueError:
+            raise GrafanaUnreachable("dns_failed") from None
         address = getattr(address, "ipv4_mapped", None) or address
-        if not address.is_global or address.is_multicast or address.is_reserved:
+        if not allow_private and (not address.is_global or address.is_multicast or address.is_reserved):
             raise GrafanaUnreachable("private_address")
+        addresses.append(address)
+    return min(addresses, key=lambda address: address.version)
 
 
 def _headers(token, org_id):
@@ -72,14 +76,20 @@ def fetch(base_url, path, *, allow_private, token="", org_id=None, params=None, 
     """(status, content type, body bytes). Raises ``GrafanaUnreachable`` on any failure."""
     import httpx
 
-    check_host(base_url, allow_private=allow_private)
-    headers = _headers(token, org_id)
+    address = check_host(base_url, allow_private=allow_private)
+    parts = urlsplit(f"{base_url}{path}")
+    netloc = f"[{address}]" if address.version == 6 else str(address)
+    if parts.port is not None:
+        netloc = f"{netloc}:{parts.port}"
+    pinned = parts._replace(netloc=netloc).geturl()
+    headers = {**_headers(token, org_id), "Host": parts.netloc}
     if accept:
         headers["Accept"] = accept
     timeout = httpx.Timeout(read_seconds, connect=CONNECT_SECONDS)
     try:
         with httpx.Client(timeout=timeout, follow_redirects=False, trust_env=False) as client:
-            with client.stream("GET", f"{base_url}{path}", headers=headers, params=params) as response:
+            with client.stream("GET", pinned, headers=headers, params=params,
+                               extensions={"sni_hostname": parts.hostname}) as response:
                 body = bytearray()
                 for chunk in response.iter_bytes():
                     body.extend(chunk)

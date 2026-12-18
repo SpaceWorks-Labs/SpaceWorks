@@ -89,8 +89,8 @@ def _store(space, pending):
     written = []
     try:
         for key, png in pending:
+            written.append(key)  # A failed PUT response can still leave the object behind.
             put_bytes(key, png, "image/png")
-            written.append(key)
     except Exception:
         for key in written:
             delete_quietly(key)

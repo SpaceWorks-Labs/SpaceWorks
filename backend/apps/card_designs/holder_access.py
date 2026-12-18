@@ -4,7 +4,12 @@ A card belongs to its holder's account: the member's membership, the linked prog
 account, or the registrant. Nothing here takes a makerspace from the client; the card
 row names it, and its switch must be on.
 """
+from itertools import batched
+
+from django.db.models.functions import Coalesce
 from rest_framework.exceptions import NotFound
+
+from apps.core.lock_order import lock_makerspaces
 
 from . import batch_cards
 from .holders import registered
@@ -22,7 +27,8 @@ def own_card(user, kind, card_id, *, staff_ok=False, write=False):
     if card is None or spec.account_id(card) != user.pk or not spec.switched_on(card):
         raise NotFound()
     if write:
-        card = spec.model().objects.select_for_update().filter(pk=card_id).first()
+        lock_makerspaces((card.makerspace_id,), role="write", for_pii=True)
+        card = spec.model().objects.select_for_update().filter(pk=card_id, makerspace_id=card.makerspace_id).first()
         if card is None or spec.account_id(card) != user.pk or not spec.switched_on(card):
             raise NotFound()
     standing = spec.standing(card)
@@ -34,27 +40,27 @@ def own_card(user, kind, card_id, *, staff_ok=False, write=False):
 def _member_cards(user):
     from apps.makerspaces.models import MemberCard
     return MemberCard.objects.filter(membership__user=user).select_related(
-        *batch_cards.RELATIONS["member_card"]).order_by("-issued_at")
+        *batch_cards.RELATIONS["member_card"]).order_by("-issued_at", "-pk")
 
 
 def _programme_cards(user):
     try:
         from apps.id_programmes.models import IdProgrammeCard
-    except Exception:
-        return []
+    except (ImportError, LookupError):
+        return None
     return IdProgrammeCard.objects.filter(user=user, status__in=("approved", "revoked")).select_related(
-        *batch_cards.RELATIONS["programme_card"]).order_by("-issued_at")
+        *batch_cards.RELATIONS["programme_card"]).order_by(Coalesce("issued_at", "created_at").desc(), "-pk")
 
 
 def _event_cards(user):
     from apps.events.models import EventIdCard
-    return EventIdCard.objects.filter(person=user).select_related(*batch_cards.RELATIONS["event_card"]).order_by("-issued_at")
+    return EventIdCard.objects.filter(person=user).select_related(*batch_cards.RELATIONS["event_card"]).order_by("-issued_at", "-pk")
 
 
 def _staff_cards(user):
     from .models_staff_cards import StaffCard
     return StaffCard.objects.filter(membership__user=user, revoked_at__isnull=True).select_related(
-        *batch_cards.RELATIONS["staff_card"]).order_by("-issued_at")
+        *batch_cards.RELATIONS["staff_card"]).order_by("-issued_at", "-pk")
 
 
 def my_cards(user):
@@ -65,13 +71,16 @@ def my_cards(user):
         spec = registered().get(kind)
         if spec is None:
             continue
-        cards = list(source(user))
-        batch_cards.prepare(kind, cards, for_list=True)
-        for card in cards:
-            if kind == "member_card" and card.revoked_at is not None and card.membership is None:
-                continue
-            standing = spec.standing(card) if spec.switched_on(card) else None
-            if standing is not None:
-                rows.append((kind, spec, card, standing))
+        cards = source(user)
+        if cards is None:
+            continue
+        visible = []
+        for chunk in batched(cards.iterator(chunk_size=MAX_CARDS), MAX_CARDS):
+            live = [card for card in chunk if spec.switched_on(card)]
+            batch_cards.prepare(kind, live, for_list=True)
+            visible.extend((kind, spec, card, state) for card in live if (state := spec.standing(card)) is not None)
+            if len(visible) >= MAX_CARDS:
+                break
+        rows.extend(visible[:MAX_CARDS])
     rows.sort(key=lambda row: getattr(row[2], "issued_at", None) or getattr(row[2], "created_at"), reverse=True)
     return rows[:MAX_CARDS]

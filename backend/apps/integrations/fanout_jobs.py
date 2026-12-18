@@ -22,11 +22,16 @@ import logging
 from contextvars import ContextVar
 from datetime import datetime, timedelta
 from functools import wraps
+from inspect import signature
 from uuid import uuid4
 
 from django.conf import settings
 from django.db import models, transaction
 from django.utils import timezone
+
+from apps.core.lock_order import enter_pii_fence, lock_makerspaces
+from apps.encryption.events_admission import EventsAdmissionRequired
+from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
 
 logger = logging.getLogger(__name__)
 
@@ -36,10 +41,9 @@ STALE_START = timedelta(minutes=15)
 ORDER_WAIT = timedelta(minutes=30)
 REGISTRY = {}
 _in_job = ContextVar("fanout_in_job", default=False)
-_job_id = ContextVar("fanout_job_id", default=None)
-_calls = ContextVar("fanout_job_calls", default=0)
 
 
+from .fanout_attempt import attempt, recipient_outcomes, stable_event_key as stable_event_key  # noqa: E402
 from .fanout_codec import SubjectGone, _decode, _encode  # noqa: E402
 
 
@@ -89,9 +93,19 @@ def _makerspace_of(args, kwargs):
     return None
 
 
-def register(function):
+def register(function, *, admit=None):
     """Make ``function`` runnable by a worker (done at import time, so the worker's import registers it)."""
-    REGISTRY[f"{function.__module__}.{function.__qualname__}"] = function
+    name = f"{function.__module__}.{function.__qualname__}"
+    if admit is None:
+        REGISTRY[name] = function
+        return
+    target_parameter = next(iter(signature(function).parameters))
+
+    def admitted_job(*args, **kwargs):
+        target = args[0] if args else kwargs[target_parameter]
+        return admit(target, lambda: function(*args, **kwargs))
+
+    REGISTRY[name] = admitted_job
 
 
 def maybe_defer(function, args, kwargs, *, feature="", event="", dedupe=None, subject_index=0, space=None) -> bool:
@@ -112,21 +126,24 @@ def maybe_defer(function, args, kwargs, *, feature="", event="", dedupe=None, su
         enqueue_job(owner_space, name, args, kwargs, feature=feature or function.__module__.split(".")[1],
                     event=event or function.__name__[:64], key=key, subject_index=subject_index)
         return True
+    except EventsAdmissionRequired:
+        raise
     except Exception:
         # Never lose the notification: an unserialisable call keeps the previous inline behaviour.
         logger.warning("fanout_inline_fallback", extra={"fn": name}, exc_info=True)
         return False
 
 
-def deferred_fanout(*, feature="", event="", dedupe=None, subject_index=0, space=None):
+def deferred_fanout(*, feature="", event="", dedupe=None, subject_index=0, space=None, admit=None):
     """Decorate a notification entry point whose return value request-path callers ignore.
 
     ``dedupe(*args, **kwargs)`` optionally returns a stable string (event/recipient/revision); ``subject_index``
     names the positional argument whose model row orders this job against others for the same subject; ``space``
-    optionally maps the call's arguments to the owning makerspace when they carry only ids.
+    optionally maps the call's arguments to the owning makerspace when they carry only ids. ``admit``
+    runs the job under fresh authority scoped to its first argument.
     """
     def decorate(function):
-        register(function)
+        register(function, admit=admit)
 
         @wraps(function)
         def wrapper(*args, **kwargs):
@@ -138,7 +155,8 @@ def deferred_fanout(*, feature="", event="", dedupe=None, subject_index=0, space
     return decorate
 
 
-def enqueue_job(space, name, args, kwargs, *, feature, event, key, subject_index=0):
+def enqueue_job(space, name, args, kwargs, *, feature, event, key, subject_index=0, inline=False):
+    """Persist the shell now and choose how to start it after commit."""
     from django.contrib.contenttypes.models import ContentType
     from .models_contract import NotificationEnvelope
     subject = args[subject_index] if len(args) > subject_index else None
@@ -147,6 +165,8 @@ def enqueue_job(space, name, args, kwargs, *, feature, event, key, subject_index
            "kwargs": {k: _encode(v) for k, v in kwargs.items()},
            "state": "queued", "attempts": 0}
     with transaction.atomic():
+        enter_pii_fence((space.pk,))
+        lock_makerspaces((space.pk,), role="write", for_pii=True)
         envelope, created = NotificationEnvelope.objects.get_or_create(
             dedup_key=f"fanout:{name}:{key}"[:200],
             defaults=dict(
@@ -154,10 +174,20 @@ def enqueue_job(space, name, args, kwargs, *, feature, event, key, subject_index
                 audience="staff", source_kind=LEGACY_KIND, context={"fanout": job},
                 subject_type=ContentType.objects.get_for_model(subject) if subject is not None else None,
                 subject_id=str(subject.pk) if subject is not None else "", revision="1"))
-        if created:
+        if created and inline:
+            transaction.on_commit(lambda: _run_inline(envelope), robust=True)
+        elif created:
             from .notification_outbox import enqueue
             transaction.on_commit(lambda: enqueue(envelope.pk), robust=True)
     return envelope
+
+
+def _run_inline(envelope):
+    from apps.tenant_migration.gate_runtime import http_boundary_tenant_write
+    from apps.tenant_rls.context import tenant_context
+    with (tenant_context(envelope.makerspace_id, label="notification_fanout.inline"),
+          http_boundary_tenant_write(envelope.makerspace_id)):
+        run(envelope)
 
 
 def _blocked_by_earlier(envelope):
@@ -172,33 +202,40 @@ def _blocked_by_earlier(envelope):
         context__has_key="fanout").exists()
 
 
-def _save(envelope, **changes):
+def _save(envelope, *, retry_at=None, **changes):
     """Record a job transition on the envelope as it is NOW (re-read FOR UPDATE), never from the worker's copy.
 
     A later write (anything but the claim that sets ``started_at``) is dropped when another attempt has taken the job
     over since: a worker that outlived STALE_START must not overwrite its successor's state."""
     from .models_contract import NotificationEnvelope
     with transaction.atomic():
-        row = NotificationEnvelope.objects.select_for_update().get(pk=envelope.pk)
+        lock_makerspaces((envelope.makerspace_id,), role="write", pii_tenants=())
+        row = NotificationEnvelope.objects.select_for_update(no_key=True).get(
+            pk=envelope.pk, makerspace_id=envelope.makerspace_id,
+        )
         current = row.context.get("fanout") or {}
         if "started_at" not in changes and current.get("started_at") != envelope.context["fanout"].get("started_at"):
-            return
+            return False
         row.context = {**row.context, "fanout": {**current, **changes}}
-        update = {"context": row.context}
         if changes.get("state") in {"done", "dead", "subject_gone"}:
             row.processed_at = timezone.now()
-            update["processed_at"] = row.processed_at
-        row.save(update_fields=list(update))
+        if retry_at is not None:
+            row.available_at = retry_at
+        row.save(update_fields=["context", "processed_at", "available_at"])
     envelope.context, envelope.processed_at = row.context, row.processed_at
     from .operation_failure_hooks import fanout
-    fanout(envelope)
+    transaction.on_commit(lambda: fanout(envelope), robust=True)
+    return True
 
 
 def run(envelope):
     """Execute one stored job. Called by the notification outbox worker/sweeper (recover)."""
     from .models_contract import NotificationEnvelope
     with transaction.atomic():
-        locked = NotificationEnvelope.objects.select_for_update().get(pk=envelope.pk)
+        lock_makerspaces((envelope.makerspace_id,), role="write", pii_tenants=())
+        locked = NotificationEnvelope.objects.select_for_update(no_key=True).get(
+            pk=envelope.pk, makerspace_id=envelope.makerspace_id,
+        )
         job = locked.context.get("fanout") or {}
         if locked.processed_at is not None or not job:
             return False
@@ -208,55 +245,56 @@ def run(envelope):
             return False
         if _blocked_by_earlier(locked):
             return False
-        _save(locked, state="started", attempts=job.get("attempts", 0) + 1,
-              started_at=timezone.now().isoformat())
+        _save(locked, state="started", attempts=job.get("attempts", 0) + 1, started_at=timezone.now().isoformat())
     job = locked.context["fanout"]
-    module = job["fn"].rsplit(".", 1)[0]
-    importlib.import_module(module)
-    function = REGISTRY.get(job["fn"])
-    if function is None:
-        _save(locked, state="dead", error="unknown_job")
-        logger.error("fanout_job_unknown", extra={"fn": job["fn"], "envelope_id": locked.pk})
-        return False
-    token, id_token, calls_token = _in_job.set(True), _job_id.set(locked.pk), _calls.set(0)
+    token = _in_job.set(True)
     try:
+        try:
+            importlib.import_module(job["fn"].rsplit(".", 1)[0])
+            function = REGISTRY.get(job["fn"])
+        except ImportError:
+            function = None
+        if function is None:
+            _save(locked, state="dead", error="unknown_job")
+            logger.error("fanout_job_unknown", extra={"fn": job["fn"], "envelope_id": locked.pk})
+            return False
         args = [_decode(item) for item in job["args"]]
         kwargs = {key: _decode(item) for key, item in job["kwargs"].items()}
-        with transaction.atomic():  # a failed attempt leaves no half-written rows to duplicate on retry
+        with attempt(locked.pk, job) as destinations, transaction.atomic():
             function(*args, **kwargs)
+            progress = {key: value for key, value in (
+                ("destinations", destinations), ("recipients", recipient_outcomes()),
+            ) if value}
+            if any(outcome["state"] == "retry" for outcome in destinations.values()):
+                saved = _save(locked, state="failed", attempts=job["attempts"] - 1, error="SourceMigrationGateClosed",
+                              retry_at=timezone.now() + ORDER_WAIT, **progress)
+                if not saved:
+                    transaction.set_rollback(True)
+                return False
+            if progress:
+                progress["error"] = ""
+            if not _save(locked, state="done", **progress):
+                transaction.set_rollback(True)
+                return False
+            return True
     except SubjectGone:
         _save(locked, state="subject_gone")
         return False
     except Exception as exc:
         attempts = job["attempts"]
-        if attempts >= MAX_ATTEMPTS:
+        if isinstance(exc, SourceMigrationGateClosed):
+            # A destination freeze can outlast the delivery retry budget.
+            _save(locked, state="failed", attempts=attempts - 1, error=type(exc).__name__,
+                  retry_at=timezone.now() + ORDER_WAIT)
+        elif attempts >= MAX_ATTEMPTS:
             _save(locked, state="dead", error=type(exc).__name__)
             logger.error("fanout_job_dead", extra={"fn": job["fn"], "envelope_id": locked.pk,
                                                     "error_class": type(exc).__name__})
         else:
             wait = timedelta(seconds=min(30 * 2 ** (attempts - 1), 1800))
-            NotificationEnvelope.objects.filter(pk=locked.pk).update(available_at=timezone.now() + wait)
-            _save(locked, state="failed", error=type(exc).__name__)
+            _save(locked, state="failed", error=type(exc).__name__, retry_at=timezone.now() + wait)
             logger.warning("fanout_job_failed", extra={"fn": job["fn"], "envelope_id": locked.pk,
                                                        "attempts": attempts, "error_class": type(exc).__name__})
         return False
     finally:
         _in_job.reset(token)
-        _job_id.reset(id_token)
-        _calls.reset(calls_token)
-    _save(locked, state="done")
-    return True
-
-
-def stable_event_key():
-    """A uuid for the n-th legacy fan-out inside this job, identical on every re-run of the job.
-
-    Outside a job (inline/eager) it is a fresh uuid4, exactly as before. Inside one, a retried job reaches the same
-    legacy envelope and the same per-leg markers, so a leg that already went out is never sent twice.
-    """
-    job = _job_id.get()
-    if job is None:
-        return uuid4()
-    from uuid import NAMESPACE_URL, uuid5
-    _calls.set(_calls.get() + 1)
-    return uuid5(NAMESPACE_URL, f"spaceworks:fanout:{job}:{_calls.get()}")

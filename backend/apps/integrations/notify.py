@@ -7,10 +7,11 @@ from uuid import uuid4
 from django.db import transaction
 from django.utils import timezone
 
+from apps.encryption.events_admission import EventsAdmissionRequired
 from apps.integrations import notification_rules
 from apps.integrations.chat_templates import render_chat_text
 from apps.integrations.dispatch import dispatch_email  # noqa: F401 - tests patch notify.dispatch_email
-from .notify_legs import _leg_done, _mark_leg, _send_email_leg
+from .notify_legs import _lock_leg, _mark_leg, _send_email_leg
 from apps.integrations.dispatch_channels import dispatch_channel
 from apps.integrations.lifecycle_data import lifecycle_data
 from apps.integrations.models import (
@@ -48,10 +49,7 @@ class EmailDelivery:
 class LifecyclePayload:
     text: str
     emails: tuple[EmailDelivery, ...] = ()
-    # What this alert is about, for destination scoping. It rides on the payload rather
-    # than being a `notify_lifecycle` parameter because only `build()` has resolved the
-    # domain object — the caller often has just a primary key. `None` means the alert
-    # names no subject, and a room scoped to one machine will not receive it.
+    # Scope resolved from the subject by build(); scoped destinations require a match.
     scope: object | None = None
     # Staff-audience template variables for an editable chat body. `None` means this
     # adapter has no editable chat wording yet and `text` is sent verbatim — which is
@@ -63,6 +61,7 @@ class LifecyclePayload:
     inbox: tuple = ()
     # Internal source identity, separate from the public numeric-ID payload.
     source: dict = field(default_factory=dict)
+    chat_text: str | None = None
 
 
 @dataclass(frozen=True)
@@ -101,14 +100,14 @@ def _dispatch_email_delivery(makerspace, feature, feature_event, delivery, sync,
         return
     import hashlib
     leg = "email:" + hashlib.sha1(f"{delivery.audience}|{delivery.to_email.strip().casefold()}".encode()).hexdigest()[:20]
-    if _leg_done(envelope, leg):
-        return
     try:
         check_cloud_fanout()
         with transaction.atomic():
+            if not _lock_leg(envelope, makerspace, leg):
+                return
             log = _send_email_leg(makerspace, feature, feature_event, delivery, sync, staff_ids, mandatory)
             _mark_leg(envelope, leg)
-    except (BudgetExpired, GuardLost, UnsupportedFanout):
+    except (BudgetExpired, GuardLost, UnsupportedFanout, EventsAdmissionRequired):
         raise
     except Exception:
         _increment(failed, NotificationChannel.EMAIL)
@@ -142,12 +141,15 @@ def _run_guarded(makerspace, feature, event, build, sync, occurred_at=None, even
             for channel in NotificationChannel.values
         }
         # Inbox failure is isolated so email/chat still deliver.
-        if enabled[NotificationChannel.IN_APP] and not _leg_done(envelope, "inbox"):
+        if enabled[NotificationChannel.IN_APP]:
             try:
                 from apps.notifications.inbox import write_matrix_inbox
                 with transaction.atomic():
-                    write_matrix_inbox(makerspace, feature, event, payload, event_key)
-                    _mark_leg(envelope, "inbox")
+                    if _lock_leg(envelope, makerspace, "inbox"):
+                        write_matrix_inbox(makerspace, feature, event, payload, event_key)
+                        _mark_leg(envelope, "inbox")
+            except EventsAdmissionRequired:
+                raise
             except Exception:
                 logger.warning("matrix_inbox_failed", extra={"makerspace_id": makerspace.pk})
         # Source adapters emit personal envelopes in their domain transaction.
@@ -169,11 +171,9 @@ def _run_guarded(makerspace, feature, event, build, sync, occurred_at=None, even
                     continue
                 _dispatch_email_delivery(makerspace, feature, event, delivery, sync, delivered, failed, staff_ids,
                                          envelope=envelope)
-        # Rendered once for all chat channels: one stored body per event, not one per
-        # channel. Falls back to `payload.text` whenever no row is authored.
-        chat_text = render_chat_text(
-            makerspace, feature, event, payload.text, payload.context
-        )
+        chat_text = payload.chat_text
+        if chat_text is None:
+            chat_text = render_chat_text(makerspace, feature, event, payload.text, payload.context)
         for channel in (
             NotificationChannel.TELEGRAM,
             NotificationChannel.SLACK,
@@ -183,10 +183,12 @@ def _run_guarded(makerspace, feature, event, build, sync, occurred_at=None, even
             NotificationChannel.NATIVE_PUSH,
         ):
             check_cloud_fanout()
-            if not enabled[channel] or not payload.staff_channels_enabled or _leg_done(envelope, f"room:{channel}"):
+            if not enabled[channel] or not payload.staff_channels_enabled:
                 continue
             try:
                 with transaction.atomic():
+                    if not _lock_leg(envelope, makerspace, f"room:{channel}"):
+                        continue
                     logs = dispatch_channel(
                         makerspace=makerspace,
                         channel=channel,
@@ -205,6 +207,8 @@ def _run_guarded(makerspace, feature, event, build, sync, occurred_at=None, even
                         scope=payload.scope,
                     )
                     _mark_leg(envelope, f"room:{channel}")
+            except EventsAdmissionRequired:
+                raise
             except Exception:
                 check_cloud_fanout()
                 _increment(failed, channel)
@@ -231,7 +235,7 @@ def _run_guarded(makerspace, feature, event, build, sync, occurred_at=None, even
                 # Counted per room, so three rooms is three deliveries: the counts back
                 # `bool(delivered_counts)`, and a partial fan-out must show both sides.
                 _increment(target, channel)
-    except (BudgetExpired, GuardLost, UnsupportedFanout):
+    except (BudgetExpired, GuardLost, UnsupportedFanout, EventsAdmissionRequired):
         raise
     except Exception:
         from .notification_cloud_fanout import free
@@ -248,7 +252,8 @@ def _run_guarded(makerspace, feature, event, build, sync, occurred_at=None, even
     return NotificationResult(False, delivered, failed)
 
 
-def notify_lifecycle(makerspace, *, feature, event, build, sync=False):
+def notify_lifecycle(makerspace, *, feature, event, build, sync=False, snapshot_on_schedule=False,
+                     dispatch_admitted=None):
     """Fan one lifecycle payload out according to the makerspace channel matrix."""
     if feature not in NotificationFeature.values or event not in FEATURE_EVENTS.get(feature, ()):
         logger.warning(
@@ -259,20 +264,29 @@ def notify_lifecycle(makerspace, *, feature, event, build, sync=False):
     # Snapshot at the event, before on_commit/queue delays; all rooms and retries agree.
     from .fanout_jobs import stable_event_key
     occurred_at = timezone.now().isoformat()
-    event_key = stable_event_key()  # a retried fan-out job gets the same key, so the same shell and leg markers
+    event_key = stable_event_key(makerspace.pk)
     try:
-        from .notification_legacy import persist, dispatch
+        from .notification_legacy import persist, dispatch, snapshot
         envelope = persist(makerspace, feature, event, None, event_key, occurred_at)
         if envelope.processed_at is not None:
             return NotificationResult(True, {}, {})
         occurred_at = envelope.context.get("occurred_at", occurred_at)
-        if sync:
+        if snapshot_on_schedule:
+            payload = snapshot(envelope, build(), freeze_chat=True)
+
+            def build():
+                return payload
+        if sync and not snapshot_on_schedule:
             return dispatch(envelope, build, True, occurred_at, event_key)
-        transaction.on_commit(
-            lambda: dispatch(envelope, build, False, occurred_at, event_key),
-            robust=True,
-        )
+        def send():
+            return dispatch(envelope, build, sync, occurred_at, event_key, snapshotted=snapshot_on_schedule)
+
+        transaction.on_commit(send if dispatch_admitted is None else lambda: dispatch_admitted(send), robust=True)
+    except EventsAdmissionRequired:
+        raise
     except Exception:
+        if snapshot_on_schedule:
+            raise
         logger.warning(
             "lifecycle_notification_schedule_failed",
             extra={

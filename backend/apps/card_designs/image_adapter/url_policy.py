@@ -26,15 +26,19 @@ def target(url, *, scope):
     """The pinned ``outbound_policy.Target`` for a call, or ValueError("url_not_allowed")."""
     try:
         return outbound_policy.resolve(url, **_rules(scope))
-    except outbound_policy.OutboundRefused:
+    except ValueError:
         raise ValueError("url_not_allowed") from None
 
 
 def clean_base_url(value, *, scope):
     value = (value or "").strip().rstrip("/")
-    parts = urlsplit(value)
-    if parts.scheme not in ("https", "http") or not parts.hostname or parts.username or parts.query or parts.fragment:
-        raise ValidationError({"provider_url": gettext("Enter the provider's address, like https://eraser.example.org.")})
+    try:
+        parts = urlsplit(value)
+        outbound_policy.parse(value, schemes=("https", "http"))
+        if parts.query or parts.fragment:
+            raise ValueError
+    except ValueError:
+        raise ValidationError({"provider_url": gettext("Enter the provider's address, like https://eraser.example.org.")}) from None
     if scope == "space":
         try:
             target(value, scope="space")

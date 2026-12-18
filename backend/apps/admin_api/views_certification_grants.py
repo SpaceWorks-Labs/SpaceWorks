@@ -20,6 +20,7 @@ from apps.admin_api.serializers_certifications import (
     CertificationGrantPageSerializer,
 )
 from apps.audit import services as audit
+from apps.core.lock_order import lock_audited_rows
 from apps.machines import access
 from apps.machines.certification_grants import issue_grant
 from apps.machines.models import CertificationGrant
@@ -106,16 +107,10 @@ class CertificationGrantRevokeView(RetiredCertificationView, APIView):
     )
     @transaction.atomic
     def post(self, request, pk, *args, **kwargs):
-        grant = get_object_or_404(
-            # Lock only the grant, avoiding nullable related-user outer joins.
-            # A competing revoke must see the committed revoked_at before emitting.
-            _scoped_grants(request.user).select_for_update(of=("self",)).select_related(
-                "certification_type__makerspace",
-                "certification_type__machine_type",
-                "membership__user",
-            ),
-            pk=pk,
+        rows = _scoped_grants(request.user).filter(pk=pk).select_related(
+            "certification_type__makerspace", "certification_type__machine_type", "membership__user",
         )
+        grant = get_object_or_404(lock_audited_rows(rows, role="write", tenant_field="certification_type__makerspace_id", of=("self",)))
         certification_type = grant.certification_type
         require_module(certification_type.makerspace, "machines")
         if not access.can_create_machine(

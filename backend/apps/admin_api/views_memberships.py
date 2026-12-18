@@ -1,4 +1,5 @@
 from django.utils.translation import gettext
+from apps.core.lock_order import lock_makerspace
 from apps.accounts.staff_identity import person_q
 from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
 from django.db import transaction
@@ -24,7 +25,7 @@ from apps.admin_api.views_member_memberships import _makerspace as member_makers
 from apps.audit import services as audit
 from apps.makerspaces import role_services
 from apps.makerspaces.member_unit_scope import narrow_memberships
-from apps.makerspaces.models import Makerspace, MakerspaceMembership
+from apps.makerspaces.models import MakerspaceMembership
 from apps.payments.models import Payment
 
 
@@ -32,6 +33,7 @@ class MembershipListCreateView(RecentReauthenticationMixin, APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(
+        summary="List makerspace members",
         tags=["Admin memberships"],
         description="Requires manage_members in this makerspace. Staff creation and role administration require manage_makerspace.",
         responses={200: MembershipListSerializer(many=True), **ERRORS},
@@ -59,6 +61,7 @@ class MembershipListCreateView(RecentReauthenticationMixin, APIView):
         )
 
     @extend_schema(
+        summary="Add a makerspace member",
         tags=["Admin memberships"],
         description="Requires manage_makerspace. Create or reattach staff with exactly one of role_id or role_ids (the complete set). Space Manager and Member are exclusive; unknown or foreign IDs return 404.",
         request=MembershipCreateSerializer,
@@ -76,7 +79,7 @@ class MembershipListCreateView(RecentReauthenticationMixin, APIView):
         with transaction.atomic():
             # Authority checks lock the actor membership; acquire its makerspace
             # first, matching assignment and lifecycle writers' lock order.
-            makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+            makerspace = lock_makerspace(makerspace.pk, role="write")
             role_services.can_assign_roles(request.user, makerspace, roles)
             membership, created = attach_staff_membership(
                 actor=request.user,
@@ -116,6 +119,7 @@ class MembershipRoleAssignView(RecentReauthenticationMixin, APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(
+        summary="Update a member's role assignment",
         tags=["Admin memberships"],
         description="Requires manage_makerspace. Replace the complete role set using exactly one of role_id or role_ids. Duplicate IDs are ignored; Space Manager and Member are exclusive. Unknown or foreign IDs return 404.",
         request=MembershipRoleAssignSerializer,

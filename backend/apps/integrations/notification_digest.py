@@ -5,6 +5,7 @@ import hashlib
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.lock_order import enter_pii_fence, lock_makerspace
 from apps.makerspaces.capability_eligibility import feature_enabled_servable_ids
 from apps.makerspaces.platform import feature_enabled
 
@@ -42,8 +43,9 @@ def collect_digest(envelope):
     # Parent lock serializes a recipient/category batch across duplicate tasks.
     from apps.encryption.write_fence import assert_mapped_write_allowed
     with transaction.atomic():
+        enter_pii_fence((envelope.makerspace_id,))
         assert_mapped_write_allowed(envelope.makerspace_id)
-        space = type(envelope.makerspace).objects.select_for_update().get(pk=envelope.makerspace_id)
+        space = lock_makerspace(envelope.makerspace_id, role="write")
         rows = list(NotificationEnvelope.objects.select_for_update().filter(
             makerspace_id=envelope.makerspace_id, recipient_id=envelope.recipient_id,
             feature=envelope.feature, timing_policy="digest", processed_at=None,

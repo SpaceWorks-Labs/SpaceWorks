@@ -1,5 +1,7 @@
+from apps.core.lock_order import lock_makerspace
 from apps.integrations.notification_cutover import guarded
 import logging
+from contextlib import ExitStack
 
 from django.db import transaction
 from django.utils import timezone
@@ -16,9 +18,8 @@ logger = logging.getLogger(__name__)
 
 @transaction.atomic
 def _reserve_staff_attempt(log, device):
-    from apps.makerspaces.models import Makerspace
     from apps.managed_hosting.platform_limits import channel_refusal
-    space = Makerspace.objects.select_for_update(no_key=True).get(pk=log.makerspace_id)
+    space = lock_makerspace(log.makerspace_id, role="write", no_key=True)
     existing = PushDeliveryAttempt.objects.filter(delivery_log=log, push_device=device).first()
     if existing is not None:
         return existing
@@ -32,7 +33,7 @@ def _reserve_staff_attempt(log, device):
 
 
 @guarded(sending=True)
-def send_device_push(settings_row, device, title, body, data):
+def send_device_push(settings_row, device, title, body, data, *, apns_client=None):
     """One provider call shared by staff fan-out and leased member delivery."""
     data = {key: str(value) for key, value in data.items()}
     if device.provider == PushDevice.Provider.FCM:
@@ -44,7 +45,7 @@ def send_device_push(settings_row, device, title, body, data):
             return False
         from apps.integrations.push_apns import send_apns
 
-        send_apns(settings_row, device.get_token(), device.environment, title, body, data)
+        send_apns(settings_row, device.get_token(), device.environment, title, body, data, client=apns_client)
     else:
         return False
     return True
@@ -103,42 +104,52 @@ def deliver_native_push(log):
         device_grant__registration__makerspace__isnull=True,
     ).select_related("device_grant__registration")
     transient_failure = False
-    for device in devices:
-        check()
-        attempt = _reserve_staff_attempt(log, device)
-        target = PushDeliveryAttempt.objects.filter(pk=attempt.pk, delivery_log_id=log.pk)
-        lease = claim(target)
-        if lease is None:
-            if target.exclude(status__in=("sent", "skipped")).exclude(last_error="invalid_token").exists():
-                transient_failure = True
-            continue
-        try:
-            data = push_data(
-                event_id=(log.payload or {}).get("event_key") or str(log.pk),
-                makerspace_id=log.makerspace_id, feature=log.feature, event=log.event,
-                link=(log.payload or {}).get("link", ""),
-            )
-            sent = send_device_push(settings_row, device, log.makerspace.name[:64], log.text_body, data)
+    from apps.integrations.push_apns import apns_client
+
+    client = None
+    with ExitStack() as clients:
+        for device in devices:
             check()
-            complete(target, lease, status="sent" if sent else "skipped",
-                     error="" if sent else "provider_not_configured")
-        except PushProviderError as exc:
-            changed = complete(target, lease, status="failed", exhausted=exc.invalid_token,
-                               error="invalid_token" if exc.invalid_token else "provider_failed")
-            if changed and exc.invalid_token:
-                deactivate_push_device(device)
-            else:
+            attempt = _reserve_staff_attempt(log, device)
+            target = PushDeliveryAttempt.objects.filter(pk=attempt.pk, delivery_log_id=log.pk)
+            lease = claim(target)
+            if lease is None:
+                if target.exclude(status__in=("sent", "skipped")).exclude(last_error="invalid_token").exists():
+                    transient_failure = True
+                continue
+            try:
+                data = push_data(
+                    event_id=(log.payload or {}).get("event_key") or str(log.pk),
+                    makerspace_id=log.makerspace_id, feature=log.feature, event=log.event,
+                    link=(log.payload or {}).get("link", ""),
+                )
+                provider_options = {}
+                if device.provider == PushDevice.Provider.APNS and settings_row.apns_configured:
+                    if client is None:
+                        client = clients.enter_context(apns_client())
+                    provider_options["apns_client"] = client
+                sent = send_device_push(settings_row, device, log.makerspace.name[:64], log.text_body, data,
+                                        **provider_options)
+                check()
+                complete(target, lease, status="sent" if sent else "skipped",
+                         error="" if sent else "provider_not_configured")
+            except PushProviderError as exc:
+                changed = complete(target, lease, status="failed", exhausted=exc.invalid_token,
+                                   error="invalid_token" if exc.invalid_token else "provider_failed")
+                if changed and exc.invalid_token:
+                    deactivate_push_device(device)
+                else:
+                    transient_failure = True
+                logger.warning("native_push_provider_failed", extra={
+                    "push_device_id": device.pk, "provider": device.provider,
+                    "invalid_token": exc.invalid_token,
+                })
+            except Exception:
+                complete(target, lease, status="failed", error="delivery_failed")
                 transient_failure = True
-            logger.warning("native_push_provider_failed", extra={
-                "push_device_id": device.pk, "provider": device.provider,
-                "invalid_token": exc.invalid_token,
-            })
-        except Exception:
-            complete(target, lease, status="failed", error="delivery_failed")
-            transient_failure = True
-            logger.warning("native_push_delivery_failed", extra={
-                "push_device_id": device.pk, "provider": device.provider,
-            })
+                logger.warning("native_push_delivery_failed", extra={
+                    "push_device_id": device.pk, "provider": device.provider,
+                })
     if transient_failure:
         raise PushProviderError("Native push delivery failed.")
     return True

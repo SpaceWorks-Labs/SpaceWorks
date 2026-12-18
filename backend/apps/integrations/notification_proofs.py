@@ -10,8 +10,11 @@ from django.utils.crypto import constant_time_compare, salted_hmac
 from rest_framework.exceptions import Throttled, ValidationError
 
 from apps.audit import services as audit
+from apps.core.lock_order import enter_pii_fence, lock_domain_parent
+from apps.encryption.write_fence import assert_mapped_write_allowed
 from .models_endpoints import ChannelConfiguration, NotificationEndpoint, NotificationEndpointChallenge
 from .notification_providers import provider_for
+from .reminder_routing import lock_notification_makerspaces
 from apps.tenant_migration.gate_runtime import tenant_write
 
 
@@ -28,11 +31,13 @@ def start(user, configuration, consent_version, *, phone_number=""):
         raise ValidationError({"phone_number": gettext("Use an E.164 phone number.")})
     now, code = timezone.now(), secrets.token_urlsafe(32)
     with tenant_write(configuration.makerspace_id), transaction.atomic():
-        from apps.encryption.write_fence import assert_mapped_write_allowed
+        enter_pii_fence((configuration.makerspace_id,))
         assert_mapped_write_allowed(configuration.makerspace_id)
+        lock_notification_makerspaces((configuration.makerspace_id,), role="write", for_pii=bool(phone_number))
         from apps.accounts.models import User
+        config = lock_domain_parent((configuration.makerspace_id,), ChannelConfiguration.objects.all(), role="write",
+                                    strength="key_share").get(pk=configuration.pk)
         user = User.objects.select_for_update().get(pk=user.pk)
-        config = ChannelConfiguration.objects.select_for_update().get(pk=configuration.pk)
         if phone_number and config.channel != "whatsapp":
             raise ValidationError({"phone_number": gettext("Only WhatsApp accepts an unverified phone candidate.")})
         if not config.enabled or not config.personal_enabled:
@@ -70,16 +75,19 @@ def consume(configuration, proof, *, expected_user_id=None, expected_challenge_i
     workspace OIDC; Mattermost validates server OAuth; Discord validates identify OAuth;
     WhatsApp validates Twilio/Meta signatures and matching inbound sender/code.
     """
-    from apps.encryption.write_fence import assert_mapped_write_allowed
     from .notification_whatsapp_consent import proof_observed_at
     now = timezone.now()
     observed_at = proof_observed_at() if configuration.channel == "whatsapp" else now
     with tenant_write(configuration.makerspace_id), transaction.atomic():
+        enter_pii_fence((configuration.makerspace_id,))
         assert_mapped_write_allowed(configuration.makerspace_id)
         if configuration.channel == "whatsapp":
             from .notification_sender import configuration_sender_key
             from .messaging.locks import lock_whatsapp_sender
             lock_whatsapp_sender(configuration_sender_key(configuration))
+        lock_notification_makerspaces((configuration.makerspace_id,), role="write", for_pii=True)
+        config = lock_domain_parent((configuration.makerspace_id,), ChannelConfiguration.objects.all(), role="write",
+                                    strength="key_share").get(pk=configuration.pk)
         from apps.accounts.models import User
         owner_rows = NotificationEndpointChallenge.objects.filter(configuration=configuration)
         owner_rows = (owner_rows.filter(pk=expected_challenge_id) if expected_challenge_id is not None
@@ -87,7 +95,6 @@ def consume(configuration, proof, *, expected_user_id=None, expected_challenge_i
         owner_id = owner_rows.values_list("user_id", flat=True).first()
         if owner_id:
             User.objects.select_for_update().get(pk=owner_id)
-        config = ChannelConfiguration.objects.select_for_update().get(pk=configuration.pk)
         challenges = NotificationEndpointChallenge.objects.select_for_update().filter(configuration=config)
         challenge = (challenges.filter(pk=expected_challenge_id) if expected_challenge_id is not None
                      else challenges.filter(code_digest=digest(proof.code))).first()
@@ -170,9 +177,18 @@ def apply_verified_event(configuration, event, *, expected_user_id=None, expecte
     if expected_user_id is not None:
         raise ValidationError({"proof": gettext("A verified account-link proof is required.")})
     with tenant_write(configuration.makerspace_id), transaction.atomic():
-        destination_changed = _destination_event(configuration, event, decision_at=decision_at)
+        if event.state and (event.opt_out or event.inbound or event.opt_in):
+            if configuration.channel == "whatsapp":
+                from .messaging.locks import lock_whatsapp_sender
+                from .notification_sender import configuration_sender_key
+                lock_whatsapp_sender(configuration_sender_key(configuration),
+                                     makerspace_ids=(configuration.makerspace_id,))
+            # A combined event needs configuration before deliveries and endpoint mutations.
+            lock_domain_parent((configuration.makerspace_id,), ChannelConfiguration.objects.all(), role="write",
+                                    strength="key_share").get(pk=configuration.pk)
         from .notification_delivery import apply_callback
         delivery_changed = apply_callback(configuration, event, observation=observation)
+        destination_changed = _destination_event(configuration, event, decision_at=decision_at)
         return bool(delivery_changed or destination_changed)
 
 
@@ -183,7 +199,9 @@ def _destination_event(configuration, event, *, identity_digest="", decision_at=
 
 
 @guarded(mutation=True)
+@transaction.atomic
 def revoke(endpoint, *, actor):
+    lock_notification_makerspaces((endpoint.makerspace_id,), role="write")
     changed = NotificationEndpoint.objects.filter(pk=endpoint.pk, revoked_at=None).update(
         revoked_at=timezone.now(), verification_state="revoked")
     if not changed:

@@ -34,7 +34,12 @@ def save_product(actor, makerspace, data, product=None):
     with transaction.atomic():
         makerspace = require_membership_feature_locked(makerspace, "day_passes")
         creating = product is None
-        product = product or DayPassProduct(makerspace=makerspace)
+        if creating:
+            product = DayPassProduct(makerspace=makerspace)
+        else:
+            product = DayPassProduct.objects.select_for_update().filter(pk=product.pk, makerspace=makerspace).first()
+            if product is None:
+                raise GuestPassError("product_unavailable", gettext("That day pass is not on sale."), status_code=404)
         if product.archived_at is not None:
             raise GuestPassError("product_archived", gettext("An archived product cannot be edited."))
         for name, value in data.items():

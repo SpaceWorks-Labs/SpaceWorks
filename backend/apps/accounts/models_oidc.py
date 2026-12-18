@@ -130,6 +130,8 @@ class OidcProvider(models.Model):
         # superadmin edits cannot both compare against the same stored secret and issuer.
         with transaction.atomic():
             self._blank_secret_when_repointed()
+            if self.secret_blanked and kwargs.get("update_fields") is not None:
+                kwargs["update_fields"].add("client_secret")
             super().save(*args, **kwargs)
         from apps.accounts.social_csp import clear_social_csp_cache
 
@@ -165,12 +167,18 @@ class OidcProvider(models.Model):
     @property
     def is_configured(self):
         """Blank configuration fails closed, matching the built-in providers."""
+        return self.configured_for_policy()
+
+    def configured_for_policy(self, *, clerk_enabled=None):
+        """Check readiness against the current switch or a proposed Clerk setting."""
         from apps.accounts.hosted_idp_config import hosted_config_problem
 
         if self.kind == OidcProviderKind.CLERK:
-            from apps.accounts.login_methods import clerk_login_enabled
+            if clerk_enabled is None:
+                from apps.accounts.login_methods import clerk_login_enabled
 
-            if not clerk_login_enabled():  # opt-in, default off, fail closed
+                clerk_enabled = clerk_login_enabled()
+            if not clerk_enabled:  # opt-in, default off, fail closed
                 return False
         return bool(
             self.is_enabled
@@ -181,9 +189,10 @@ class OidcProvider(models.Model):
         )
 
 
-def enabled_providers():
+def enabled_providers(*, clerk_enabled=None):
     """Configured providers, for the public config payload and the login dispatch."""
-    return [row for row in OidcProvider.objects.filter(is_enabled=True) if row.is_configured]
+    return [row for row in OidcProvider.objects.filter(is_enabled=True)
+            if row.configured_for_policy(clerk_enabled=clerk_enabled)]
 
 
 def provider_for_slug(slug):

@@ -62,12 +62,11 @@ def on_login_refused(sender, request=None, user_hint=None, reason=None, **kwargs
 def on_user_locked_out(sender, request=None, username=None, **kwargs):
     try:
         from apps.accounts import security_alerts
-        from apps.accounts.models import User
-        from django.db.models import Q
+        from apps.accounts.login_context import resolve_identifier
         identifier = str(username or "").strip()
         if not identifier:
             return
-        user = User.objects.filter(Q(username=identifier) | Q(email__iexact=identifier) & ~Q(email="")).first()
+        user = resolve_identifier(identifier, request)
         if user is not None:
             security_alerts.account_locked(user)
     except Exception:

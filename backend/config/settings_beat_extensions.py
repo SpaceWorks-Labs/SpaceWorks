@@ -146,6 +146,10 @@ if "event_reimbursements" in TOMBSTONED_APPS:
         if ".event_reimbursements." not in entry["task"]
     }
 
+if "notifications" in TOMBSTONED_APPS:
+    for name in ("notification-escalation", "member-push-recovery"):
+        CELERY_BEAT_SCHEDULE.pop(name, None)
+
 if "devices" in TOMBSTONED_APPS:
     CELERY_BEAT_SCHEDULE = {
         name: entry for name, entry in CELERY_BEAT_SCHEDULE.items()

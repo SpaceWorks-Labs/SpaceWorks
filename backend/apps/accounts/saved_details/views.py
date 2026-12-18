@@ -21,6 +21,7 @@ from .access import require_owner
 from .errors import SavedDetailsError
 from .prefill import prefill
 from .workflow import change_detail, list_details
+from apps.constants import PRIVATE_NO_STORE
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +48,7 @@ class OwnerView(APIView):
 
     def finalize_response(self, request, response, *args, **kwargs):
         response = super().finalize_response(request, response, *args, **kwargs)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         response["Vary"] = "Authorization, Cookie"
         return response
 
@@ -85,25 +86,25 @@ class OwnerView(APIView):
 
 
 class DetailsView(OwnerView):
-    @extend_schema(responses={200: s.SavedVaultDetailsResponse, **ERRORS}, tags=["Saved details"])
+    @extend_schema(summary="List saved details", responses={200: s.SavedVaultDetailsResponse, **ERRORS}, tags=["Saved details"])
     def get(self, request):
         return Response(list_details(request.user.pk))
 
 
 class DetailView(OwnerView):
-    @extend_schema(request=s.SavedVaultDetailPut, parameters=[IDEMPOTENCY], responses={200: s.SavedVaultDetailResponse, **ERRORS}, tags=["Saved details"])
+    @extend_schema(summary="Save a detail", request=s.SavedVaultDetailPut, parameters=[IDEMPOTENCY], responses={200: s.SavedVaultDetailResponse, **ERRORS}, tags=["Saved details"])
     def put(self, request, field_key):
         body, _ = self.command(s.SavedVaultDetailPut)
         return Response(change_detail(request.user.pk, field_key, body))
 
-    @extend_schema(request=s.SavedVaultCommand, parameters=[IDEMPOTENCY], responses={200: s.SavedVaultDetailResponse, **ERRORS}, tags=["Saved details"])
+    @extend_schema(request=s.SavedVaultCommand, parameters=[IDEMPOTENCY], responses={200: s.SavedVaultDetailResponse, **ERRORS}, tags=["Saved details"], summary="Delete a saved detail")
     def delete(self, request, field_key):
         body, _ = self.command(s.SavedVaultCommand)
         return Response(change_detail(request.user.pk, field_key, body, delete=True))
 
 
 class PrefillView(OwnerView):
-    @extend_schema(request=s.SavedVaultPrefillInput, responses={200: s.SavedVaultPrefillResponse, **ERRORS}, tags=["Saved details"],
+    @extend_schema(summary="Prefill a form from saved details", request=s.SavedVaultPrefillInput, responses={200: s.SavedVaultPrefillResponse, **ERRORS}, tags=["Saved details"],
                    description="Owner-only prefill for registration, application, role assignment or a typed stage response. "
                    "Stage contexts bind an existing response or an owner creation UUID and stage form; they never read DOB or return derivations.")
     def post(self, request):
@@ -111,31 +112,31 @@ class PrefillView(OwnerView):
 
 
 class IntentView(OwnerView):
-    @extend_schema(responses={200: s.SavedVaultIntentResponse, **ERRORS}, tags=["Saved details"])
+    @extend_schema(summary="Get saved detail update status", responses={200: s.SavedVaultIntentResponse, **ERRORS}, tags=["Saved details"])
     def get(self, request, operation_uuid):
         return Response(intents.intent_status(request.user.pk, operation_uuid))
 
 
 class ResumeCreateView(OwnerView):
-    @extend_schema(request=s.SavedVaultResumeInput, parameters=[IDEMPOTENCY], responses={201: s.SavedVaultResumeResponse, **ERRORS}, tags=["Saved details"])
+    @extend_schema(summary="Start a résumé upload", request=s.SavedVaultResumeInput, parameters=[IDEMPOTENCY], responses={201: s.SavedVaultResumeResponse, **ERRORS}, tags=["Saved details"])
     def post(self, request):
         body, operation = self.command(s.SavedVaultResumeInput)
         return Response(assets.create_resume(request.user.pk, body, operation), status=201)
 
 
 class ResumeDetailView(OwnerView):
-    @extend_schema(responses={200: s.SavedVaultResumeResponse, **ERRORS}, tags=["Saved details"])
+    @extend_schema(responses={200: s.SavedVaultResumeResponse, **ERRORS}, tags=["Saved details"], summary="Get résumé upload status")
     def get(self, request, asset_id):
         return Response(assets.project(assets.owned_asset(request.user.pk, asset_id)))
 
-    @extend_schema(request=s.SavedVaultCommand, parameters=[IDEMPOTENCY], responses={200: s.SavedVaultResumeResponse, **ERRORS}, tags=["Saved details"])
+    @extend_schema(request=s.SavedVaultCommand, parameters=[IDEMPOTENCY], responses={200: s.SavedVaultResumeResponse, **ERRORS}, tags=["Saved details"], summary="Delete a saved résumé")
     def delete(self, request, asset_id):
         body, _ = self.command(s.SavedVaultCommand)
         return Response(assets.delete_resume(request.user.pk, asset_id, body))
 
 
 class ResumeCompleteView(OwnerView):
-    @extend_schema(request=s.SavedVaultCompleteInput, parameters=[IDEMPOTENCY], responses={202: s.SavedVaultResumeResponse, **ERRORS}, tags=["Saved details"])
+    @extend_schema(summary="Complete a résumé upload", request=s.SavedVaultCompleteInput, parameters=[IDEMPOTENCY], responses={202: s.SavedVaultResumeResponse, **ERRORS}, tags=["Saved details"])
     def post(self, request, asset_id):
         body, _ = self.command(s.SavedVaultCompleteInput)
         return Response(assets.complete_resume(request.user.pk, asset_id, body), status=202)
@@ -146,25 +147,25 @@ _ZIP = OpenApiResponse(response={"type": "string", "format": "binary"}, descript
 
 
 class ResumeDownloadView(OwnerView):
-    @extend_schema(responses={(200, "application/pdf"): _PDF, (206, "application/pdf"): _PDF, 416: s.SavedVaultErrorResponse, **ERRORS}, tags=["Saved details"])
+    @extend_schema(summary="Download a saved résumé", responses={(200, "application/pdf"): _PDF, (206, "application/pdf"): _PDF, 416: s.SavedVaultErrorResponse, **ERRORS}, tags=["Saved details"])
     def get(self, request, asset_id):
         return downloads.resume_download(request, asset_id)
 
 
 class ExportCreateView(OwnerView):
-    @extend_schema(request=s.SavedVaultEmptyInput, parameters=[IDEMPOTENCY], responses={202: s.SavedVaultExportResponse, **ERRORS}, tags=["Saved details"])
+    @extend_schema(summary="Request a saved details export", request=s.SavedVaultEmptyInput, parameters=[IDEMPOTENCY], responses={202: s.SavedVaultExportResponse, **ERRORS}, tags=["Saved details"])
     def post(self, request):
         _, operation = self.command(s.SavedVaultEmptyInput)
         return Response(exports.create_export(request.user.pk, operation), status=202)
 
 
 class ExportDetailView(OwnerView):
-    @extend_schema(responses={200: s.SavedVaultExportResponse, **ERRORS}, tags=["Saved details"])
+    @extend_schema(summary="Get saved details export status", responses={200: s.SavedVaultExportResponse, **ERRORS}, tags=["Saved details"])
     def get(self, request, job_uuid):
         return Response(exports.project(downloads.own_export(request.user.pk, job_uuid)))
 
 
 class ExportDownloadView(OwnerView):
-    @extend_schema(responses={(200, "application/zip"): _ZIP, (206, "application/zip"): _ZIP, 416: s.SavedVaultErrorResponse, **ERRORS}, tags=["Saved details"])
+    @extend_schema(summary="Download a saved details export", responses={(200, "application/zip"): _ZIP, (206, "application/zip"): _ZIP, 416: s.SavedVaultErrorResponse, **ERRORS}, tags=["Saved details"])
     def get(self, request, job_uuid):
         return downloads.export_download(request, job_uuid)

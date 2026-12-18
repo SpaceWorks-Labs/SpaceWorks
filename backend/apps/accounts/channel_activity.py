@@ -44,10 +44,10 @@ def _active_space_ids(user):
     except Exception:  # noqa: BLE001
         cached = None
     if cached is not None:
-        return cached
+        return sorted(set(cached))
     from apps.makerspaces.models import MakerspaceMembership
-    ids = sorted(MakerspaceMembership.both_tracks().filter(user=user, status="active")
-                 .values_list("makerspace_id", flat=True)[:MAX_SPACES])
+    ids = list(MakerspaceMembership.both_tracks().filter(user=user, status="active")
+               .order_by("makerspace_id").values_list("makerspace_id", flat=True).distinct()[:MAX_SPACES])
     try:
         cache.set(key, ids, SPACES_TTL)
     except Exception:  # noqa: BLE001

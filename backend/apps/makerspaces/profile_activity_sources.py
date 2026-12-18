@@ -25,6 +25,7 @@ class ActivitySource:
     family: str
     module: str
     milestones: Callable[[object, datetime, datetime], Iterable[ActivityMilestone]]
+    account_level: bool = False
 
 
 _sources = {}
@@ -53,7 +54,7 @@ def projects(profile, start, end):
 
 
 def register_builtin_sources():
-    register_activity_source(ActivitySource("projects", "membership", projects))
+    register_activity_source(ActivitySource("projects", "membership", projects, account_level=True))
     register_activity_source(ActivitySource("events", "events", events))
     register_activity_source(ActivitySource("machine_jobs", "machine_service", machine_jobs))
 

@@ -13,6 +13,7 @@ from django.utils.html import escape
 
 from apps.evidence import storage
 from .website_origins import validate_origins
+from apps.constants import PRIVATE_NO_STORE
 
 
 @dataclass(frozen=True)
@@ -45,7 +46,7 @@ def private_image_response(key):
     except (BotoCoreError, ClientError, OSError, storage.StorageUnavailable, ResponseParserError):
         return HttpResponse("Image storage is unavailable.", status=503)
     response = HttpResponse(data, content_type="image/webp")
-    response["Cache-Control"] = "private, no-store"
+    response["Cache-Control"] = PRIVATE_NO_STORE
     response["X-Content-Type-Options"] = "nosniff"
     return response
 

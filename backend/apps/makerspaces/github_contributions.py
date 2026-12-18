@@ -103,7 +103,10 @@ def fetch_total(login):
         calendar = (
             body["data"]["user"]["contributionsCollection"]["contributionCalendar"]
         )
-        return int(calendar["totalContributions"])
+        total = calendar["totalContributions"]
+        if type(total) is not int or not 0 <= total <= 2**31 - 1:
+            raise ValueError("Contribution total is outside the stored integer range.")
+        return total
     except (urllib.error.URLError, OSError, ValueError, KeyError, TypeError) as exc:
         # Every failure mode lands here on purpose: an outage, a rate limit, a renamed
         # account and a changed response shape are all "no number today", and none of

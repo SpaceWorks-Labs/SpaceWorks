@@ -4,10 +4,12 @@ from django.db import transaction
 from django.utils.translation import gettext
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from apps.core.lock_order import lock_makerspace
 from apps.accounts import rbac
 from apps.accounts.rbac_roles import additional_roles_prefetch, membership_roles
 from apps.audit import services as audit
-from apps.makerspaces.models import Makerspace, MakerspaceMembership, MakerspaceRole
+from apps.makerspaces.models import MakerspaceMembership, MakerspaceRole
+from apps.accounts.constants import SPACE_MANAGER_ROLE
 
 
 def can_assign_roles(actor, makerspace, roles, target_membership=None):
@@ -62,9 +64,13 @@ def set_membership_roles(*, makerspace, actor, membership, roles, audit_membersh
     ):
         raise PermissionDenied()
     with transaction.atomic():
+        from apps.core.lock_order import enter_pii_fence
         from apps.tenant_migration.gate_runtime import assert_write_allowed
+
         assert_write_allowed(makerspace.pk)
-        makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        if membership.track == MakerspaceMembership.Track.STAFF:
+            enter_pii_fence((makerspace.pk,))
+        makerspace = lock_makerspace(makerspace.pk, role="write")
         from apps.accounts.models import User
         actor = User.objects.get(pk=actor.pk)
         # Keep the pre-existing primary-role lock in its original position.
@@ -90,7 +96,7 @@ def set_membership_roles(*, makerspace, actor, membership, roles, audit_membersh
         if [role.pk for role in membership_roles(membership)] == [role.pk for role in roles]:
             return membership
         if (membership.track == MakerspaceMembership.Track.STAFF
-                and "space_manager" not in {role.slug for role in roles}):
+                and SPACE_MANAGER_ROLE not in {role.slug for role in roles}):
             from apps.accounts.staff_account_policy import protect_last_manager
 
             protect_last_manager(makerspace, membership)

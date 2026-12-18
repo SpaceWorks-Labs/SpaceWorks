@@ -1,7 +1,5 @@
 """Resend the emailed code of an unusual sign-in (lane S-B)."""
 
-from collections.abc import Mapping
-
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers
 from rest_framework.permissions import AllowAny
@@ -11,6 +9,7 @@ from rest_framework.views import APIView
 
 from apps.accounts import login_code_flow
 from apps.accounts.audit_events import fingerprint
+from apps.accounts.throttles_mfa import normalized_challenge
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.openapi_errors import errors
 
@@ -20,7 +19,7 @@ class LoginCodeResendThrottle(SimpleRateThrottle):
     scope = "login_code_resend"
 
     def get_cache_key(self, request, view):
-        value = str(request.data.get("challenge") or "")[:200] if isinstance(request.data, Mapping) else ""
+        value = normalized_challenge(request.data)
         return self.cache_format % {"scope": self.scope, "ident": fingerprint(value)}
 
 

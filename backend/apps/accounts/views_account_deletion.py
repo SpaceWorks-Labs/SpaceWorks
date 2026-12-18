@@ -14,11 +14,12 @@ from apps.accounts.serializers_account_deletion import (
 from apps.accounts.views_reauthentication import ReauthenticationThrottle
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.openapi_errors import errors
+from apps.constants import PRIVATE_NO_STORE
 
 
 def _response(data, *, status=200):
     result = Response(data, status=status)
-    result["Cache-Control"] = "private, no-store"
+    result["Cache-Control"] = PRIVATE_NO_STORE
     return result
 
 
@@ -26,13 +27,13 @@ class AccountDeletionView(APIView):
     permission_classes = [IsAuthenticated]
     throttle_classes = [ReauthenticationThrottle]
 
-    @extend_schema(tags=["Accounts"], responses={200: AccountDeletionPreviewSerializer,
+    @extend_schema(summary="Preview account deletion", tags=["Accounts"], responses={200: AccountDeletionPreviewSerializer,
                                                **errors(401, 403, 429, 503)},
                    description="Preview global obligations and available fresh identity verification methods.")
     def get(self, request):
         return _response(account_deletion.preview(request))
 
-    @extend_schema(tags=["Accounts"], request=AccountDeletionRequestSerializer,
+    @extend_schema(summary="Request account deletion", tags=["Accounts"], request=AccountDeletionRequestSerializer,
                    responses={202: AccountDeletionResultSerializer, 409: AccountDeletionRefusedSerializer,
                               **errors(400, 401, 429, 503),
                               403: PolymorphicProxySerializer(component_name="AccountDeletionForbidden",

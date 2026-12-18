@@ -8,13 +8,13 @@ from django.db import DatabaseError, IntegrityError, transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_makerspace
 from apps.accounts.staff_identity import is_person, person_q
 from apps.accounts.models import User
 from apps.audit import services as audit
 from apps.makerspaces import limits
 from apps.makerspaces.models import (
     ImportedUserReconciliation,
-    Makerspace,
     MakerspaceMembership,
     MakerspaceRole,
     PendingImportedMembership,
@@ -139,9 +139,7 @@ def adopt_pending_membership(user, pending):
     adoptable while either the membership or accounts module is disabled.
     """
     with transaction.atomic():
-        makerspace = Makerspace.objects.select_for_update().get(
-            pk=pending.makerspace_id
-        )
+        makerspace = lock_makerspace(pending.makerspace_id, role="lock_only")
         pending = (
             PendingImportedMembership.objects.select_for_update(of=("self",))
             .select_related("accepted_waiver", "witnessed_waiver", "adopted_membership")

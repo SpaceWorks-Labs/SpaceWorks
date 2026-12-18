@@ -16,6 +16,7 @@ from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
 
 from apps.makerspaces.servability import is_servable
+from apps.constants import PRIVATE_NO_STORE
 
 
 @dataclass(frozen=True)
@@ -102,7 +103,7 @@ class SignedReadView(APIView):
 
     def finalize_response(self, request, response, *args, **kwargs):
         response = super().finalize_response(request, response, *args, **kwargs)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         response["Referrer-Policy"] = "no-referrer"
         return response
 

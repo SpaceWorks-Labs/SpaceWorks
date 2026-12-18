@@ -66,7 +66,11 @@ def create(user, kind, *, network_label=None, ua_label=None):
     audit_events.record_auth_event(user, "auth.security_alert_queued", target=user, meta={"kind": kind})
     transaction.on_commit(lambda: enqueue(pk), robust=True)
     from apps.integrations.security_purpose import queue as queue_media
-    queue_media(user, row, alert=True)
+    try:
+        with transaction.atomic():
+            queue_media(user, row, alert=True)
+    except Exception:
+        logger.warning("security_alert_media_queue_failed", extra={"alert_id": pk})
     return row
 
 
@@ -78,8 +82,11 @@ def password_changed(user):
     return create(user, ALERT_PASSWORD_CHANGED)
 
 
+@transaction.atomic
 def account_locked(user):
-    from apps.accounts.models import SecurityAlert
+    from apps.accounts.models import SecurityAlert, User
+    if not User.objects.select_for_update(no_key=True).filter(pk=user.pk).exists():
+        return None
     if SecurityAlert.objects.filter(user_id=user.pk, kind=ALERT_LOCKOUT,
                                     sent_at__gte=timezone.now() - LOCKOUT_EVERY).exists():
         return None

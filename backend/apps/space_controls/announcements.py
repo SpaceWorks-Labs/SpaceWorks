@@ -19,6 +19,7 @@ from rest_framework.exceptions import ValidationError
 
 from apps.accounts.models import User
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.hardware_requests.submission_idempotency import IdempotencyKeyReused
 from apps.makerspaces.lifecycle_authority import require_platform_superadmin
 from apps.makerspaces.models import Makerspace
@@ -53,6 +54,7 @@ def create(actor, data, *, submission=None):
     if selected and not ids:
         raise ValidationError({"makerspace_ids": gettext("Choose at least one space.")})
     with transaction.atomic():
+        lock_makerspaces(ids if selected else (), role="lock_only")
         if submission is not None:
             locked_actor = User.objects.select_for_update(no_key=True).get(pk=actor.pk)
             require_platform_superadmin(locked_actor)
@@ -64,9 +66,12 @@ def create(actor, data, *, submission=None):
         spaces = list(Makerspace.objects.filter(pk__in=ids)) if selected else []
         if len(spaces) != len(ids if selected else []):
             raise ValidationError({"makerspace_ids": gettext("Choose existing spaces.")})
+        starts_at = data.get("starts_at") or timezone.now()
+        if data.get("ends_at") is not None and data["ends_at"] <= starts_at:
+            raise ValidationError({"ends_at": gettext("End after the start.")})
         row = A.objects.create(
             title=data["title"], body=data["body"], severity=data["severity"], audience=data["audience"],
-            starts_at=data.get("starts_at") or timezone.now(), ends_at=data.get("ends_at"),
+            starts_at=starts_at, ends_at=data.get("ends_at"),
             send_email=data.get("send_email", False), show_to_members=data.get("show_to_members", False),
             created_by=actor, submission_key=submission.key if submission else "",
             submission_payload=submission.payload if submission else "",

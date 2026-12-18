@@ -98,8 +98,10 @@ class GuardianConsentPageSerializer(serializers.Serializer):
     dependents = GuardianDependentSerializer(many=True)
 
 
-def user_name(user):
-    return user.display_name or user.get_full_name() or user.username
+def user_name(user, *, include_username=True):
+    if user is None:
+        return ""
+    return user.display_name or user.get_full_name() or (user.username if include_username else "")
 
 
 def staff_minor_payload(profile):

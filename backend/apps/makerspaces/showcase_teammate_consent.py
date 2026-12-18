@@ -20,7 +20,7 @@ from apps.audit import services as audit
 from apps.audit.models import AuditLog
 
 from .models_account_profile import AccountProject
-from .models_showcase import ProjectInvite, ProjectTeammate, TeammateBlock
+from .models_showcase import MAX_TEAMMATES, ProjectInvite, ProjectTeammate, TeammateBlock
 
 ADDS_PER_HOUR = 20
 
@@ -85,8 +85,13 @@ def block_owner(owner_id, person):
 
 @transaction.atomic
 def accept_invite(user, project_id):
-    invite = ProjectInvite.objects.select_for_update().select_related("project__profile").filter(
-        project_id=project_id, user=user).first()
+    invites = ProjectInvite.objects.filter(project_id=project_id, user=user)
+    if not invites.exists():
+        raise Http404
+    project = AccountProject.objects.select_for_update().filter(pk=project_id).first()
+    if project is None:
+        raise Http404
+    invite = invites.select_for_update().first()
     if invite is None:
         raise Http404
     if is_minor(user):
@@ -94,7 +99,9 @@ def accept_invite(user, project_id):
         if not guardian_consented(user):
             raise ValidationError({"detail": gettext("A guardian's consent is needed first."),
                                    "code": "guardian_consent_required"})
-    ProjectTeammate.objects.get_or_create(project=invite.project, user=user,
+    if project.teammates.count() >= MAX_TEAMMATES and not project.teammates.filter(user=user).exists():
+        raise ValidationError({"account_id": gettext("At most 20 teammates are allowed.")})
+    ProjectTeammate.objects.get_or_create(project=project, user=user,
                                           defaults={"added_by": invite.invited_by, "seen_at": timezone.now()})
     invite.delete()
     audit.record(user, "member.project_invite_accepted", target=user, meta={"project_id": project_id})

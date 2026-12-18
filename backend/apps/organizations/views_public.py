@@ -59,7 +59,9 @@ class PublicOrganizationMakerspacesView(APIView):
     throttle_classes = [ClientTierRateThrottle]
     throttle_scope = "public_read"
 
-    @extend_schema(tags=["Public organizations"], auth=[], parameters=[OpenApiParameter("page", int)],
+    @extend_schema(
+        summary="List an organization's public spaces",
+        tags=["Public organizations"], auth=[], parameters=[OpenApiParameter("page", int)],
                    responses={200: OrganizationSpaceListSerializer, **COLLECTION_ERRORS})
     def get(self, request, slug):
         from apps.makerspaces.public_profile_access import _request_tenant_ids

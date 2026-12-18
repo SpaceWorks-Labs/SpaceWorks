@@ -14,23 +14,18 @@ class ScopedPiiAdminSearchMixin:
     pii_search_relation = ""
     pii_search_fields = ()
 
-    def get_search_results(self, request, queryset, search_term):
-        enabled = settings.PII_ENCRYPTION_ENABLED
-        original = self.search_fields
-        if enabled:
+    def get_search_fields(self, request):
+        fields = super().get_search_fields(request)
+        if settings.PII_ENCRYPTION_ENABLED:
             # Mapped fields must never reach Django's SQL SearchFilter over ciphertext.
-            self.search_fields = tuple(field for field in original if field not in self.pii_search_fields)
-        else:
-            # Plaintext default deployment: preserve pre-encryption admin search by
-            # letting the ORM search the mapped columns at their relation path.
-            self.search_fields = tuple(original) + tuple(
-                f"{self.pii_search_relation}{name}" for name in self.pii_search_fields
-            )
-        try:
-            queryset, may_have_duplicates = super().get_search_results(request, queryset, search_term)
-        finally:
-            self.search_fields = original
-        if not enabled or not search_term or not self.pii_search_model:
+            return tuple(field for field in fields if field not in self.pii_search_fields)
+        return tuple(fields) + tuple(
+            f"{self.pii_search_relation}{name}" for name in self.pii_search_fields
+        )
+
+    def get_search_results(self, request, queryset, search_term):
+        queryset, may_have_duplicates = super().get_search_results(request, queryset, search_term)
+        if not settings.PII_ENCRYPTION_ENABLED or not search_term or not self.pii_search_model:
             return queryset, may_have_duplicates
         source = self.model
         if self.pii_search_relation:

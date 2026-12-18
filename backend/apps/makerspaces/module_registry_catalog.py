@@ -21,6 +21,7 @@ from apps.makerspaces.module_registry_definitions import (
     GUARD,
     ModuleDefinition,
 )
+from apps.makerspaces.constants import MEMBER_ACCOUNTS_MODULE
 
 
 MODULES = (
@@ -132,7 +133,7 @@ MODULES = (
         "membership", "Membership",
         "Join requests, referrals, verification, profiles, directory and member activity.",
         "makerspaces", FEATURE_PARENT, group=GROUP_MEMBERSHIP,
-        requires_modules=("member_accounts",),
+        requires_modules=(MEMBER_ACCOUNTS_MODULE,),
     ),
     # Enforced by apps/notifications, but historically absent from the defaults list --
     # which is why the /control/ matrix (choices = defaults + keys already on the row)
@@ -205,7 +206,7 @@ MODULES = (
     # self-checkout from anyone with a confirmed email, so that mode must be a deliberate
     # untick, never the accident of a bare create. Setup always installed it already.
     ModuleDefinition(
-        "member_accounts", "Member accounts",
+        MEMBER_ACCOUNTS_MODULE, "Member accounts",
         "Member self-service enrolment and built-in password, social and phone login. "
         "Staff sign-in, external identity and member-domain APIs are unaffected.",
         "accounts", GUARD, group=GROUP_MEMBERSHIP, default_enabled=True,
@@ -216,7 +217,7 @@ MODULES = (
         "mobile", "Mobile apps",
         "Attested device sessions, native push and the in-app payment sheet.",
         "accounts", GUARD, group=GROUP_MOBILE,
-        requires_modules=("member_accounts",),
+        requires_modules=(MEMBER_ACCOUNTS_MODULE,),
     ),
     # Opt-in and dependency-free: device identity is a trust boundary that printer and
     # label adapters build on, so it must not force `machines` onto a label-only space.

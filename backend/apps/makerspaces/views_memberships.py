@@ -45,6 +45,7 @@ class PublicMembershipRequestView(APIView):
     throttle_scope = "membership_request"
 
     @extend_schema(
+        summary="Request membership",
         tags=["Memberships"],
         request=MembershipRequestCreateSerializer,
         responses={201: MembershipOutcomeSerializer, **ERRORS},
@@ -67,7 +68,9 @@ class PublicMembershipRequestView(APIView):
 class MyMembershipsView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=["Memberships"], responses={200: MyMembershipsSerializer, **ERRORS})
+    @extend_schema(
+        summary="List my memberships",
+        tags=["Memberships"], responses={200: MyMembershipsSerializer, **ERRORS})
     def get(self, request):
         if not active_user(request.user):
             raise PermissionDenied()
@@ -121,6 +124,7 @@ class MemberWaiverView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
+        summary="Read the current member waiver",
         tags=["Memberships"],
         responses={200: MemberWaiverResponseSerializer, **ERRORS},
     )
@@ -137,7 +141,9 @@ class MemberWaiverView(APIView):
 class MemberWaiverAcceptView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(request=None, tags=["Memberships"], responses={200: inline_serializer("WaiverAcceptResponse", {"accepted": serializers.BooleanField(), "version": serializers.CharField(allow_null=True)}), **ERRORS})
+    @extend_schema(
+        summary="Accept the current member waiver",
+        request=None, tags=["Memberships"], responses={200: inline_serializer("WaiverAcceptResponse", {"accepted": serializers.BooleanField(), "version": serializers.CharField(allow_null=True)}), **ERRORS})
     def post(self, request, makerspace_id):
         if not active_user(request.user):
             raise PermissionDenied()

@@ -1,5 +1,7 @@
 """Owner scope for borrowing data, including spaces with account-only borrowing."""
 
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
+
 
 def _eligible_borrower(borrower, makerspace, *, current_only=False):
     from apps.accounts.models import User
@@ -33,5 +35,5 @@ def scope_personal_borrowing(actor, queryset, *, makerspace, current_only=False)
             or personal_notification_membership_refused(actor, makerspace.pk)):
         raise PermissionDenied(gettext("An active, unrestricted account is required."))
     if actor.access_status == "restricted":
-        queryset = queryset.filter(status__in=("issued", "partially_returned"))
+        queryset = queryset.filter(status__in=ACTIVE_LOAN_STATUSES)
     return queryset.filter(makerspace_id=makerspace.pk, requester_id__in=actor_ids_for(actor))

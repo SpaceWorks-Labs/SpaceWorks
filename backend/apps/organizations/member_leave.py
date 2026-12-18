@@ -21,10 +21,11 @@ from apps.admin_api.permissions import active_user
 from apps.audit.services import record
 from apps.organizations.models import Organization, OrganizationMembership
 from apps.organizations import governance
-from apps.organizations.services_governance import assert_governor_remains
+from apps.organizations.services_governance import assert_governor_remains, live_governors
 
 
 from .models_leave import OrganizationLeaveReceipt
+from apps.constants import PRIVATE_NO_STORE_HEADERS
 
 
 def membership_version(row):
@@ -39,9 +40,9 @@ def project_leave_state(organization, actor):
         raise PermissionDenied()
     membership = OrganizationMembership.objects.filter(organization=organization, user=actor).first() or _no_membership()
     is_governor = governance.MANAGE_ORGANIZATION_MEMBERS in governance.actions_for_membership(membership)
-    has_successor = not is_governor or organization.memberships.filter(
+    has_successor = not is_governor or bool(live_governors(organization.memberships.filter(
         status="active", governance_actions__contains=[governance.MANAGE_ORGANIZATION_MEMBERS],
-    ).exclude(pk=membership.pk).exists()
+    ).exclude(pk=membership.pk).select_related("user")))
     return {"organization_id": organization.pk, "membership_version": membership_version(membership),
             "allowed_actions": ["leave"] if has_successor else [],
             "reason": None if has_successor else "sole_owner"}
@@ -60,6 +61,10 @@ def leave_organization(*, request, organization_id, operation_id, expected_versi
     if not active_user(actor) or not is_person(actor):
         raise PermissionDenied()
     require_recent_reauth(request)
+    from apps.accounts.staff_account_lifecycle import _access_notice_spaces, _lock_access_notice_spaces
+
+    # Membership deletion can queue platform mail and addressed security notices.
+    _lock_access_notice_spaces(_access_notice_spaces(actor.pk))
     organization = get_object_or_404(Organization.objects.select_for_update(), pk=organization_id)
     request.user = actor = User.objects.select_for_update().get(pk=actor.pk)
     if not active_user(actor) or not is_person(actor):
@@ -117,20 +122,24 @@ class LeaveError(serializers.Serializer):
 class MemberOrganizationLeaveView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=["Member organizations"], request=None,
+    @extend_schema(
+        summary="Read my organization leave options",
+        tags=["Member organizations"], request=None,
                    responses={200: LeaveStateSerializer, **{code: LeaveError for code in (401, 403, 404)}})
     def get(self, request, pk):
         organization = get_object_or_404(Organization, pk=pk)
         return Response(project_leave_state(organization, request.user),
-                        headers={"Cache-Control": "private, no-store"})
+                        headers=PRIVATE_NO_STORE_HEADERS)
 
-    @extend_schema(tags=["Member organizations"], request=LeaveInput,
+    @extend_schema(
+        summary="Leave an organization",
+        tags=["Member organizations"], request=LeaveInput,
                    responses={200: LeaveOutput, **{code: LeaveError for code in (400, 401, 403, 404, 409, 429)}})
     def post(self, request, pk):
         payload = LeaveInput(data=request.data)
         payload.is_valid(raise_exception=True)
         result = leave_organization(request=request, organization_id=pk, **payload.validated_data)
-        return Response(result, headers={"Cache-Control": "private, no-store"})
+        return Response(result, headers=PRIVATE_NO_STORE_HEADERS)
 
 
 def _no_membership():

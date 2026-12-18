@@ -7,6 +7,7 @@ transfer tokens and codes are never in an audit row in any case.
 
 from django.utils.translation import gettext_noop
 from .presentation_catalog_types import P
+from apps.audit.constants import BOOKING_EVENT_ROOM_CANCELLED_ACTION
 
 
 ENTRIES = (
@@ -41,7 +42,7 @@ ENTRIES = (
     P("event.booking_decision_replaced", gettext_noop("Linked room booking replaced")),
     P("event.booking_decision_partial_coverage", gettext_noop("Room booking linked with partial time coverage")),
     P("event.created_with_room", gettext_noop("Event created with a room step")),
-    P("booking.cancelled_event_room_confirmed", gettext_noop("Booker confirmed cancelling a room that hosts an event")),
+    P(BOOKING_EVENT_ROOM_CANCELLED_ACTION, gettext_noop("Booker confirmed cancelling a room that hosts an event")),
     P("event.workshop_machine_linked", gettext_noop("Workshop machine booking linked to the event")),
     P("event.workshop_machine_replaced", gettext_noop("Linked workshop machine booking replaced")),
     P("event.workshop_machine_unlinked", gettext_noop("Workshop machine booking unlinked from the event")),

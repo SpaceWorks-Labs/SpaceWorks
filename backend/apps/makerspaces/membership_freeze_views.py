@@ -15,15 +15,19 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.views_membership_l4_common import staff_membership, staff_space
 from apps.makerspaces import membership_freeze_services as services
 from apps.makerspaces.member_activity_service import active_membership
+from apps.makerspaces.member_unit_scope import narrow_memberships
 from apps.makerspaces.membership_freeze import SELF_SERVICE_FEATURE, active_freeze, freeze_on
+from apps.makerspaces.models import MakerspaceMembership
 from apps.makerspaces.models_membership_freeze import MembershipFreeze
 from apps.makerspaces.paged_lists import paged_response
 from apps.makerspaces.platform import feature_enabled
 from apps.openapi_errors import errors
+from apps.constants import PRIVATE_NO_STORE_HEADERS
 
 TAG = "Membership pause"
 
@@ -105,7 +109,9 @@ class StaffPauseListView(APIView):
                    responses={200: MembershipPauseListSerializer, **errors(400, 401, 403, 404)})
     def get(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, "freeze")
-        rows = MembershipFreeze.objects.filter(makerspace=space).select_related("membership__user")
+        members = narrow_memberships(MakerspaceMembership.objects.filter(makerspace=space), request.user,
+                                     space.pk, rbac.Action.MANAGE_MEMBERS)
+        rows = MembershipFreeze.objects.filter(makerspace=space, membership__in=members).select_related("membership__user")
         if request.query_params.get("status") in ("active", "resumed"):
             rows = rows.filter(status=request.query_params["status"])
         membership = request.query_params.get("membership")
@@ -136,7 +142,7 @@ class MemberPauseView(APIView):
         freeze = active_freeze(membership)
         can_start = freeze is None and feature_enabled(membership.makerspace, SELF_SERVICE_FEATURE)
         return Response({"pause": MembershipPauseSerializer(freeze).data if freeze else None, "can_start": can_start},
-                        headers={"Cache-Control": "private, no-store"})
+                        headers=PRIVATE_NO_STORE_HEADERS)
 
     @extend_schema(tags=[TAG], summary="Pause my own membership", request=MembershipPauseInputSerializer,
                    description="Needs the space's `membership.freeze_self_service` switch.",

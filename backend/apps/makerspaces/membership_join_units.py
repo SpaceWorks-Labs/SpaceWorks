@@ -1,8 +1,8 @@
 """Parity O-B1: which unit a joiner lands in, and which plans a unit may be offered.
 
 Precedence for the unit of a join request (inert while `membership.units` is off for the space):
-1. an explicit `?unit=CODE` / `unit_code` the joiner chose;
-2. the unit an invite link preselects;
+1. the unit an invite link preselects;
+2. an explicit `?unit=CODE` / `unit_code` the joiner chose;
 3. the unit the person already has in this space (a re-join keeps their place).
 
 A plan with unit links is only for those units and everything beneath them. The chosen unit is stored on
@@ -49,7 +49,7 @@ def plan_allows_unit(plan, unit):
 
 
 def plans_for_unit(queryset, unit):
-    """Narrow a `MembershipPlan` queryset to the plans offered in `unit` (all plans when `unit` is None)."""
+    """Narrow to plans offered in `unit`, or unrestricted plans when `unit` is None."""
     if unit is None:
         return queryset.filter(unit_links__isnull=True)
     from django.db.models import Q

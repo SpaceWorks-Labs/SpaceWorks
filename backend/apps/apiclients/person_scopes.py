@@ -15,6 +15,7 @@ superadmin/platform routes, and the security and credential routes of the consol
 """
 from django.utils.translation import gettext
 from rest_framework.exceptions import PermissionDenied
+from apps.accounts.constants import STAFF_API_PATH_PREFIXES
 
 ACCOUNT_READ, ACCOUNT_WRITE = "account:read", "account:write"
 STAFF_READ, STAFF_WRITE = "staff:read", "staff:write"
@@ -22,8 +23,7 @@ PUBLIC_READ, PUBLIC_WRITE = "public:read", "public:write"
 STAFF_SCOPES = frozenset({STAFF_READ, STAFF_WRITE})
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
-ACCOUNT_PREFIXES = ("/api/v1/member/", "/api/v1/me", "/api/v1/memberships", "/api/v1/notifications/")
-STAFF_PREFIXES = ("/api/v1/admin/", "/api/v1/procurement/", "/api/v1/guest-admin/")
+ACCOUNT_PREFIXES = ("/api/v1/member", "/api/v1/me", "/api/v1/memberships", "/api/v1/notifications")
 # Console routes that manage credentials or security: a session-only act, even for a
 # Space Manager whose token holds staff:write.
 CREDENTIAL_NAME_PARTS = ("api-client", "api-key", "api-settings", "access-token", "oauth", "security-settings",
@@ -95,11 +95,11 @@ def admit(request, scopes, makerspace_id):
         if broad in scopes or (area is not None and area in scopes):
             return
         raise PermissionDenied(gettext("This token's scopes do not include this public route."))
-    if path.startswith(ACCOUNT_PREFIXES):
+    if any(path == prefix or path.startswith(prefix + "/") for prefix in ACCOUNT_PREFIXES):
         if (ACCOUNT_READ if access == "read" else ACCOUNT_WRITE) in scopes:
             return
         raise PermissionDenied(gettext("This token's scopes do not include your account routes."))
-    if path.startswith(STAFF_PREFIXES):
+    if path.startswith(STAFF_API_PATH_PREFIXES):
         if (STAFF_READ if access == "read" else STAFF_WRITE) not in scopes or makerspace_id is None:
             raise PermissionDenied(gettext("This token's scopes do not include staff routes."))
         from apps.makerspaces.origin_scope_routes import request_route_targets

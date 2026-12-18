@@ -1,9 +1,9 @@
 """Admission of staff audit verification runs: normalize, dedupe, bound, snapshot.
 
-Every request is asynchronous. Admission locks the makerspace row, closes a stale active
-run, returns the same-fingerprint active run (deduplicated) or refuses a different one
-(one active run per makerspace), preflights every work bound against database counts
-while holding the audit scope session lock, then records an immutable root, its
+Every request is asynchronous. Admission takes the audit scope advisory lock before
+the makerspace row, closes a stale active run, returns the same-fingerprint active run
+(deduplicated) or refuses a different one (one active run per makerspace), preflights
+every work bound against database counts, then records an immutable root, its
 QUEUED event and the ``audit.verification_requested`` audit row, and enqueues the task
 after commit.
 """
@@ -16,8 +16,8 @@ from django.db import transaction
 from django.db.models import Max, Sum
 from django.utils import timezone
 
+from apps.core.lock_order import lock_audit_scope, lock_audited_rows, lock_makerspace
 from apps.audit import services as audit
-from apps.audit.batches import scope_session_lock
 from apps.audit.models import (
     AuditBatch,
     AuditBatchLeaf,
@@ -26,7 +26,7 @@ from apps.audit.models import (
     AuditVerificationRun,
     AuditVerificationRunEvent,
 )
-from apps.makerspaces.models import Makerspace
+from apps.tenant_migration.gate_runtime import assert_write_allowed
 
 MAX_ROWS = 10_000
 MAX_EXPANDED_LEAVES = 50_000
@@ -139,14 +139,21 @@ def append_event(run, state, attempt, **fields):
     return AuditVerificationRunEvent.objects.create(run=run, state=state, attempt=attempt, **fields)
 
 
+def lock_run(rows):
+    return lock_audited_rows(rows, role="write").first()
+
+
+@transaction.atomic
 def close_stale_runs(makerspace_id, now=None):
     cutoff = (now or timezone.now()) - timedelta(seconds=HARD_TIME_LIMIT + STALE_GRACE_SECONDS)
-    for run in AuditVerificationRun.objects.filter(makerspace_id=makerspace_id):
+    runs = AuditVerificationRun.objects.filter(makerspace_id=makerspace_id)
+    for run in runs.order_by("pk"):
         event = latest_event(run)
-        if event is None or event.state not in AuditVerificationRunEvent.ACTIVE_STATES:
-            continue
-        if event.created_at <= cutoff:
-            finish(run, State.TIMED_OUT, event.attempt, failure_code="stale_run")
+        if event and event.state in AuditVerificationRunEvent.ACTIVE_STATES and event.created_at <= cutoff:
+            locked = lock_run(runs.filter(pk=run.pk))
+            event = latest_event(locked) if locked is not None else None
+            if event and event.state in AuditVerificationRunEvent.ACTIVE_STATES and event.created_at <= cutoff:
+                finish(locked, State.TIMED_OUT, event.attempt, failure_code="stale_run")
 
 
 def active_run(makerspace_id):
@@ -157,12 +164,21 @@ def active_run(makerspace_id):
     return None
 
 
+@transaction.atomic
 def finish(run, state, attempt, **fields):
+    run = lock_run(AuditVerificationRun.objects.filter(pk=run.pk, makerspace_id=run.makerspace_id))
+    if run is None:
+        return None
+    latest = latest_event(run)
+    allowed = AuditVerificationRunEvent.ACTIVE_STATES if state == State.TIMED_OUT else {State.RUNNING}
+    if latest is None or latest.state not in allowed or latest.attempt != attempt:
+        return latest
     event = append_event(run, state, attempt, **fields)
-    audit.record(
-        None, "audit.verification_finished", makerspace=run.makerspace, target=run,
-        meta={"status": state},
-    )
+    if state != State.RETRYING:
+        audit.record(
+            None, "audit.verification_finished", makerspace=run.makerspace, target=run,
+            meta={"status": state},
+        )
     return event
 
 
@@ -171,7 +187,9 @@ def request_run(actor, makerspace_id, validated):
     filters = normalized_filters(validated)
     digest = fingerprint(makerspace_id, filters)
     with transaction.atomic():
-        makerspace = Makerspace.objects.select_for_update().get(pk=makerspace_id)
+        assert_write_allowed(makerspace_id)
+        lock_audit_scope(makerspace_id)
+        makerspace = lock_makerspace(makerspace_id, role="write")
         close_stale_runs(makerspace_id)
         current = active_run(makerspace_id)
         # Dedupe BEFORE snapshotting, so the first run's own audit row cannot defeat it.
@@ -179,11 +197,9 @@ def request_run(actor, makerspace_id, validated):
             if current.filter_fingerprint == digest:
                 return current, True
             raise VerificationBusy("Another verification is running for this makerspace.")
-        with scope_session_lock(makerspace_id) as guard:
-            guard.assert_valid()
-            rows = run_rows(makerspace_id, filters)
-            check_bounds(work_bounds(makerspace_id, rows))
-            snapshot = rows.aggregate(top=Max("pk"))["top"] or 0
+        rows = run_rows(makerspace_id, filters)
+        check_bounds(work_bounds(makerspace_id, rows))
+        snapshot = rows.aggregate(top=Max("pk"))["top"] or 0
         run = AuditVerificationRun.objects.create(
             makerspace=makerspace, requested_by=actor, snapshot_max_id=snapshot,
             filter_fingerprint=digest, **filters,

@@ -23,6 +23,7 @@ from apps.hardware_requests.exceptions import ErrorSerializer
 from .capability_eligibility import configuration_feature_enabled
 from .models import Makerspace
 from .servability import servable_queryset
+from apps.constants import PRIVATE_NO_STORE_HEADERS
 
 FEATURE = "public_site.closed_notice"
 FIELDS = ("public_closed_notice", "public_reopens_on")
@@ -49,13 +50,14 @@ class ClosedNoticeSerializer(serializers.Serializer):
 
 def save_notice(actor, makerspace, values):
     from apps.tenant_migration.gate_runtime import tenant_write
-    from .folded_capabilities import require_capability
+    from .folded_capabilities import require_capability, require_capability_locked
     from .settings_authority import assert_setting_write
 
     require_capability(makerspace, FEATURE)
     assert_setting_write(actor, makerspace, "public_site", "public_closed_notice")
     with tenant_write(makerspace.pk), transaction.atomic():
-        locked = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        locked = require_capability_locked(makerspace, FEATURE)
+        assert_setting_write(actor, locked, "public_site", "public_closed_notice")
         values = {"public_closed_notice": values["public_closed_notice"],
                   "public_reopens_on": values.get("public_reopens_on")}
         moved = sorted(field for field in FIELDS if getattr(locked, field) != values[field])
@@ -92,7 +94,7 @@ class PublicClosedNoticeView(APIView):
     def get(self, request, makerspace_id):
         from .folded_capabilities import require_capability
         space = require_capability(self.space(request, makerspace_id), FEATURE)
-        return Response(ClosedNoticeSerializer(space).data, headers={"Cache-Control": "private, no-store"})
+        return Response(ClosedNoticeSerializer(space).data, headers=PRIVATE_NO_STORE_HEADERS)
 
     @extend_schema(tags=["Admin makerspaces"], summary="Set or clear the closed-for-now banner",
                    description="No lifecycle change: the space keeps working. Audited as "
@@ -104,5 +106,5 @@ class PublicClosedNoticeView(APIView):
         data = ClosedNoticeSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         saved = save_notice(request.user, space, data.validated_data)
-        return Response(ClosedNoticeSerializer(saved).data, headers={"Cache-Control": "private, no-store"})
+        return Response(ClosedNoticeSerializer(saved).data, headers=PRIVATE_NO_STORE_HEADERS)
 

@@ -155,10 +155,15 @@ def _json_request(method, url, *, unavailable, rejected=None, data=None, headers
 def _is_https_endpoint(value):
     if not isinstance(value, str):
         return False
-    parsed = urlsplit(value)
+    try:
+        parsed = urlsplit(value)
+        port = parsed.port
+    except ValueError:
+        return False
     return bool(
         parsed.scheme == "https"
         and parsed.hostname
+        and port != 0
         and parsed.username is None
         and parsed.password is None
         and not parsed.fragment
@@ -201,8 +206,10 @@ def _clerk_auth_method(document, has_secret):
     Discovery that omits the list means the OIDC default, ``client_secret_basic``.
     """
     listed = document.get("token_endpoint_auth_methods_supported")
-    if not isinstance(listed, list):
+    if "token_endpoint_auth_methods_supported" not in document:
         return "client_secret_basic" if has_secret else "none"
+    if not isinstance(listed, list) or not all(isinstance(method, str) for method in listed):
+        raise OidcProviderUnavailable()
     if has_secret:
         for method in ("client_secret_basic", "client_secret_post"):
             if method in listed:

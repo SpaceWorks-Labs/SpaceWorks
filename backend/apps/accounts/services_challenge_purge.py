@@ -17,11 +17,11 @@ from datetime import timedelta
 
 from django.db.models import Q
 from django.utils import timezone
+from apps.accounts.constants import VERIFICATION_CHALLENGE_MAX_ATTEMPTS
 
 logger = logging.getLogger(__name__)
 
 RETENTION = timedelta(days=30)
-MAX_FAILED_ATTEMPTS = 5
 
 
 def _spent(now):
@@ -29,7 +29,7 @@ def _spent(now):
     return (
         Q(consumed_at__isnull=False)
         | Q(expires_at__lt=now)
-        | Q(failed_attempts__gte=MAX_FAILED_ATTEMPTS)
+        | Q(failed_attempts__gte=VERIFICATION_CHALLENGE_MAX_ATTEMPTS)
     )
 
 
@@ -57,7 +57,7 @@ def purge_spent_challenges(*, retention=RETENTION):
         from django.db import transaction
         from apps.audit.services import record
         with transaction.atomic():
-            count, _ = AccountRestoreIntent.objects.filter(expires_at__lt=cutoff).delete()
+            count, _ = bounded.delete(AccountRestoreIntent.objects.filter(expires_at__lt=cutoff), label)
             if count:
                 record(None, "auth.account_restore_intents_purged", meta={"count": count})
         deleted[label] = count

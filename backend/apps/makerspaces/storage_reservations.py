@@ -1,4 +1,6 @@
 """Durable tenant upload admission; all mutations serialize on the makerspace."""
+from apps.core.ascii_int import ascii_int
+from apps.core.lock_order import lock_makerspace
 from datetime import timedelta
 from contextlib import contextmanager
 from functools import wraps
@@ -38,7 +40,7 @@ def reserve(space_id, key, size, *, bucket, staging_key, ttl, kind="public_image
 
     if type(size) is not int or size < 1 or type(ttl) is not int or ttl < 1 or kind not in STORAGE_CLASS_KEYS:
         raise ValueError("Invalid storage quota reservation.")
-    space = Makerspace.objects.select_for_update(no_key=True).get(pk=space_id)
+    space = lock_makerspace(space_id, role="write", no_key=True)
     from .limits_uploads import check_upload_size
     check_upload_size(space, size)
     existing = Reservation.objects.filter(object_key=key).first()
@@ -60,9 +62,10 @@ def presign_reservation(key, maximum, *, bucket, staged, ttl, final_bucket=None)
     parts = key.split("/")
     if parts[0] == "account":
         return None  # Account-owned images are explicitly outside a tenant budget.
-    if len(parts) < 3 or parts[0] not in TENANT_PREFIXES or not parts[1].isdigit():
+    space_id = ascii_int(parts[1]) if len(parts) >= 3 and parts[1] == parts[1].strip() else None
+    if parts[0] not in TENANT_PREFIXES or space_id is None:
         raise ValueError("Unknown tenant upload namespace.")
-    space = Makerspace.objects.get(pk=int(parts[1]))
+    space = Makerspace.objects.get(pk=space_id)
     reserve(space.pk, key, maximum, bucket=bucket, staging_key=staged, ttl=ttl,
             kind="evidence" if parts[0] == "evidence" else "public_image", final_bucket=final_bucket)
     return maximum
@@ -129,7 +132,7 @@ def record_final_key(key, final_key):
     row = Reservation.objects.filter(object_key=key).first()
     if row is None:
         return
-    Makerspace.objects.select_for_update(no_key=True).get(pk=row.makerspace_id)
+    lock_makerspace(row.makerspace_id, role="write", no_key=True)
     row = Reservation.objects.select_for_update().get(pk=row.pk)
     if row.cleaning or row.released or row.converted:
         raise ValidationError({"code": "upload_limit", "detail": gettext("Upload not found; upload the photo first.")})
@@ -142,7 +145,7 @@ def record_final_key(key, final_key):
 def release(space, key):
     """Only a caller that confirmed removal of both object keys may release debt."""
     with transaction.atomic():
-        Makerspace.objects.select_for_update(no_key=True, nowait=True).get(pk=space.pk)
+        lock_makerspace(space.pk, role="write", no_key=True, nowait=True)
         Reservation.objects.filter(makerspace=space, object_key=key).update(released=True)
 
 @contextmanager

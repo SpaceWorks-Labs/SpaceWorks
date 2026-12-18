@@ -6,10 +6,12 @@ from decimal import Decimal
 from django.db.models import Count, DateTimeField, Sum
 from django.db.models.functions import Coalesce
 
+from apps.accounts.staff_identity import actor_ids_for
 from apps.hardware_requests.models import HardwareRequest, PublicToolLoan, ReturnEvent
 from apps.makerspaces.platform import feature_enabled, module_enabled
 from apps.operations.report_definitions_ab import chart
 from apps.operations.reports_common import period_expression
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 
 def series(rows, x, values, *, time=True, currency=None, top=None):
@@ -31,15 +33,16 @@ def _counts(queryset, field, space):
 
 
 def loans(space, member):
-    direct = PublicToolLoan.objects.filter(makerspace=space, requester=member)
-    reviewed = HardwareRequest.objects.filter(makerspace=space, requester=member).exclude(
+    borrower_ids = actor_ids_for(member)
+    direct = PublicToolLoan.objects.filter(makerspace=space, requester_id__in=borrower_ids)
+    reviewed = HardwareRequest.objects.filter(makerspace=space, requester_id__in=borrower_ids).exclude(
         pk__in=PublicToolLoan.objects.filter(makerspace=space).values("request_id"),
     )
     issued = reviewed.filter(issued_at__isnull=False)
     returned = issued.filter(status=HardwareRequest.Status.RETURNED)
     direct_returns = direct.filter(returned_at__isnull=False)
     issued_months = _counts(issued, "issued_at", space) + _counts(direct, "checked_out_at", space)
-    returns = ReturnEvent.objects.filter(makerspace=space, request__makerspace=space, request__requester=member)
+    returns = ReturnEvent.objects.filter(makerspace=space, request__makerspace=space, request__requester_id__in=borrower_ids)
     # Partial returns belong to their event month. Only legacy direct returns with
     # no event use returned_at, and linked direct/workflow records never double count.
     returned_months = _counts(returns, "created_at", space) + _counts(
@@ -50,7 +53,7 @@ def loans(space, member):
     return {
         "count": issued.count() + direct.count(),
         "returned_count": returned.count() + direct_returns.count(),
-        "currently_out": reviewed.filter(status__in=("issued", "partially_returned")).count()
+        "currently_out": reviewed.filter(status__in=ACTIVE_LOAN_STATUSES).count()
                          + direct.filter(status=PublicToolLoan.Status.CHECKED_OUT).count(),
         "monthly": series(rows, "period", (("issued_count", "loans"), ("return_events", "return events"))),
     }

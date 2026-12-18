@@ -9,7 +9,7 @@ from apps.encryption.account_models import AccountPiiKey, PiiAccountWriteFence
 from apps.encryption.crypto import PiiUnavailable
 from apps.encryption.models import PiiGlobalWriteFence, PiiMakerspaceWriteFence
 from apps.encryption.write_fence import (
-    GLOBAL_LOCK_NAMESPACE, TENANT_LOCK_NAMESPACE, PiiWriteFenced,
+    GLOBAL_LOCK_NAMESPACE, TENANT_LOCK_NAMESPACE, PiiFenceBusy, PiiWriteFenced,
 )
 from apps.transaction_guards import in_domain_transaction
 
@@ -22,10 +22,14 @@ class AccountKeyChanged(PiiUnavailable):
     status_code = 409
 
 
-def _lock(namespace, key, *, exclusive=False):
-    function = "pg_advisory_xact_lock" if exclusive else "pg_advisory_xact_lock_shared"
+def _lock(namespace, key, *, exclusive=False, nowait=False):
+    function = "pg_try_advisory_xact_lock" if nowait else "pg_advisory_xact_lock"
+    if not exclusive:
+        function += "_shared"
     with connection.cursor() as cursor:
         cursor.execute(f"SELECT {function}(%s, %s)", [namespace, key])
+        if nowait and not cursor.fetchone()[0]:
+            raise PiiFenceBusy("The PII write fence is busy.")
 
 
 def _assert_open(row, operation, *, tenant_id=None):
@@ -40,7 +44,7 @@ def _assert_open(row, operation, *, tenant_id=None):
 
 
 @contextmanager
-def account_fences(account_ids, tenant_ids=(), *, exclusive=False, allow_erased=False):
+def account_fences(account_ids, tenant_ids=(), *, exclusive=False, allow_erased=False, nowait=False):
     """Caller owns the source boundary and atomic block before invoking this helper."""
     if not connection.in_atomic_block:
         raise RuntimeError("Account fences require an atomic transaction.")
@@ -55,17 +59,17 @@ def account_fences(account_ids, tenant_ids=(), *, exclusive=False, allow_erased=
             raise AccountKeyChanged("Account key changed.")
         yield
         return
-    _lock(GLOBAL_LOCK_NAMESPACE, 0)
+    _lock(GLOBAL_LOCK_NAMESPACE, 0, nowait=nowait)
     with connection.cursor() as cursor:
         cursor.execute("SELECT current_setting('app.pii_fence_operation', true)")
         operation = cursor.fetchone()[0]
     _assert_open(PiiGlobalWriteFence.objects.filter(pk=1).first(), operation)
     for tenant_id in sorted(tenants):
-        _lock(TENANT_LOCK_NAMESPACE, tenant_id)
+        _lock(TENANT_LOCK_NAMESPACE, tenant_id, nowait=nowait)
         _assert_open(PiiMakerspaceWriteFence.objects.filter(makerspace_id=tenant_id).first(),
                      operation, tenant_id=tenant_id)
     for user_id in sorted(accounts):
-        _lock(ACCOUNT_LOCK_NAMESPACE, user_id, exclusive=exclusive)
+        _lock(ACCOUNT_LOCK_NAMESPACE, user_id, exclusive=exclusive, nowait=nowait)
         state = PiiAccountWriteFence.objects.filter(user_id=user_id).values_list("state", flat=True).first()
         if state == PiiAccountWriteFence.State.ERASED:
             if allow_erased:

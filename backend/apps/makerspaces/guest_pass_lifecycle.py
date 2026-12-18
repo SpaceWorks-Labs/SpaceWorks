@@ -15,15 +15,18 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.core.lock_order import lock_related_makerspaces, lock_makerspaces
 from apps.audit import services as audit
 from apps.makerspaces.guest_pass_policy import GuestPassError
 from apps.makerspaces.models import GuestPass, MakerspaceWaiver
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 
 def stamp_waiver(actor, guest_pass, *, at_desk=False, now=None):
     """Record acceptance of the active waiver on the pass. `at_desk` means staff witnessed it (audited)."""
     now = now or timezone.now()
     with transaction.atomic():
+        lock_makerspaces((guest_pass.makerspace_id,), role="write")
         row = GuestPass.objects.select_for_update().get(pk=guest_pass.pk)
         if row.status not in GuestPass.LIVE_STATUSES:
             raise GuestPassError("pass_not_live", gettext("This pass can no longer be updated."))
@@ -44,6 +47,7 @@ def revoke_pass(actor, guest_pass, reason=""):
 
     now = timezone.now()
     with transaction.atomic():
+        lock_makerspaces((guest_pass.makerspace_id,), role="write", serialize=True)
         row = GuestPass.objects.select_for_update(of=("self",)).select_related("makerspace", "product").get(pk=guest_pass.pk)
         if row.status not in GuestPass.LIVE_STATUSES:
             raise GuestPassError("pass_not_live", gettext("This pass is already closed."))
@@ -55,8 +59,7 @@ def revoke_pass(actor, guest_pass, reason=""):
             payment = cancel_or_hold(makerspace=row.makerspace, subject_type=Payment.SubjectType.GUEST_PASS,
                                      subject_id=row.pk, actor=actor,
                                      reason_code=RefundCase.ReasonCode.STAFF_CANCELLED, cancelled_at=now)
-            refund_opened = payment is not None and payment.status in (
-                Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE)
+            refund_opened = payment is not None and payment.status in PAID_PAYMENT_STATUSES
         # The free-text reason stays on the row (staff-only); the audit log carries ids only.
         audit.record(actor, "membership.guest_pass_revoked", makerspace=row.makerspace, target=row,
                      meta={"kind": row.kind, "refund_opened": refund_opened})
@@ -113,7 +116,10 @@ def expire_due_passes(makerspace=None, now=None, *, pass_date=None):
     count = 0
     for row_id in list(due[:500] if pass_date is None else due):
         with transaction.atomic():
-            row = GuestPass.objects.select_for_update().select_related("makerspace").get(pk=row_id)
+            row = lock_related_makerspaces(
+                GuestPass.objects.select_related('makerspace')
+                .filter(pk=row_id), role="write",
+            ).select_for_update(of=('self',)).get()
             if row.status not in GuestPass.LIVE_STATUSES:
                 continue
             voided = _void_unpaid_day_charge(row, now)
@@ -129,11 +135,12 @@ def expire_due_passes(makerspace=None, now=None, *, pass_date=None):
 
 def mark_converted(membership, actor=None):
     """The holder became a member: close their unconverted passes at this space as `converted`."""
-    rows = GuestPass.objects.select_for_update().filter(
-        makerspace_id=membership.makerspace_id, holder_id=membership.user_id,
-    ).exclude(status__in=(GuestPass.Status.REVOKED, GuestPass.Status.CONVERTED, GuestPass.Status.EXPIRED))  # m21: history stays
     count = 0
     with transaction.atomic():
+        lock_makerspaces((membership.makerspace_id,), role="write")
+        rows = GuestPass.objects.select_for_update().filter(
+            makerspace_id=membership.makerspace_id, holder_id=membership.user_id,
+        ).exclude(status__in=(GuestPass.Status.REVOKED, GuestPass.Status.CONVERTED, GuestPass.Status.EXPIRED))
         for row in rows:
             row.status, row.converted_membership = GuestPass.Status.CONVERTED, membership
             row.save(update_fields=["status", "converted_membership"])

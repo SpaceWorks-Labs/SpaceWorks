@@ -1,6 +1,7 @@
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import NotFound
 
+from apps.core.lock_order import lock_makerspace
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.module_aliases import canonical_module_key, canonical_module_keys
 from apps.makerspaces.module_registry import module_available
@@ -88,7 +89,7 @@ def require_module_locked(makerspace_or_id, module_key):
     # deferred foreign-key checks take at COMMIT. A plain FOR UPDATE here deadlocked any
     # workflow that commits rows referencing the makerspace while this holder waited on
     # one of that workflow's request rows (device printer apply vs machine-service cancel).
-    locked = Makerspace.objects.select_for_update(no_key=True).get(pk=pk)
+    locked = lock_makerspace(pk, role="write", no_key=True)
     if not module_enabled(locked, module_key):
         raise module_off(module_key)
     return locked
@@ -105,14 +106,14 @@ def require_feature(makerspace_or_id, feature_key):
     return makerspace
 
 
-def require_feature_locked(makerspace_or_id, feature_key):
+def require_feature_locked(makerspace_or_id, feature_key, *, no_key=True):
     """Re-check a feature gate while holding the makerspace row lock.
 
     NO KEY UPDATE for the same reason as `require_module_locked`: feature toggles still
-    serialize against it, and callers that take both never upgrade the lock.
+    serialize against it. Callers that need a full write lock take it here first.
     """
     pk = makerspace_or_id.pk if isinstance(makerspace_or_id, Makerspace) else makerspace_or_id
-    locked = Makerspace.objects.select_for_update(no_key=True).get(pk=pk)
+    locked = lock_makerspace(pk, role="write", no_key=no_key)
     if not feature_enabled(locked, feature_key):
         raise feature_off(feature_key)
     return locked

@@ -4,6 +4,7 @@ from django.utils.translation import gettext
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.makerspaces.servability import is_servable
 from .lifecycle_authority import require_platform_superadmin
@@ -67,7 +68,7 @@ def _archive_locked(makerspace, actor, *, archived_at):
 def unarchive(makerspace, actor):
     require_platform_superadmin(actor)
     with transaction.atomic():
-        locked = makerspace.__class__.objects.select_for_update().get(pk=makerspace.pk)
+        locked = lock_makerspace(makerspace.pk, role="lock_only")
         if locked.archived_at is None:
             raise ValidationError(gettext("Makerspace is not archived."))
         from apps.tenant_migration.cutover import has_active_migrated_out_handoff

@@ -13,6 +13,7 @@ from apps.backup.managed.audit_guard import guarded_anchor_sink
 
 
 logger = logging.getLogger(__name__)
+MAX_BATCHES_PER_SCOPE = 4
 
 
 def is_writable_primary():
@@ -53,10 +54,11 @@ def run_audit_attestation():
         return {"sealed": 0, "failed": 0, "skipped": "non_writable_primary"}
     try:
         sink = guarded_anchor_sink(configured_sink())
-    except Exception:  # noqa: BLE001 - scheduled retry handles provider recovery
-        logger.warning("audit_attestation_sink_unavailable")
+    except Exception as exc:  # noqa: BLE001 - scheduled retry handles provider recovery
+        logger.exception("audit_attestation_sink_unavailable", extra={"error_class": type(exc).__name__})
         return {"sealed": 0, "failed": 1}
     from apps.audit.batches import (
+        AuditSigningKeyRotationPending,
         activate_scope,
         batch_envelope,
         seal_scope,
@@ -75,14 +77,20 @@ def run_audit_attestation():
             with scope_session_lock(makerspace_id):
                 key = activate_scope(makerspace_id, sink)
                 synchronize_anchors(makerspace_id, sink, key)
-                batch = seal_scope(makerspace_id, key)
-                if batch is not None:
+                for _ in bounded.items(range(MAX_BATCHES_PER_SCOPE)):
+                    batch = seal_scope(makerspace_id, key)
+                    if batch is None:
+                        break
                     sink.publish(batch_envelope(batch))
                     result["sealed"] += 1
-        except Exception:  # noqa: BLE001 - one failed scope must not stop others
+                else:
+                    bounded.defer()
+        except AuditSigningKeyRotationPending:
+            logger.info("audit_attestation_rotation_pending", extra={"makerspace_id": makerspace_id})
+        except Exception as exc:  # noqa: BLE001 - one failed scope must not stop others
             result["failed"] += 1
-            logger.warning(
+            logger.exception(
                 "audit_attestation_scope_failed",
-                extra={"makerspace_id": makerspace_id},
+                extra={"makerspace_id": makerspace_id, "error_class": type(exc).__name__},
             )
     return result

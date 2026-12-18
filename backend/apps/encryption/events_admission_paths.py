@@ -2,9 +2,12 @@
 
 No private field census: Django relations name the event and member that own a row.
 """
+from functools import cache
+
 from django.conf import settings
 
 
+@cache
 def event_path(model):
     """Forward model metadata closes direct and indirect event relationships."""
     pending, seen = [(model, ())], {model}
@@ -22,6 +25,11 @@ def event_path(model):
 
 
 def owner_paths(model):
+    return _owner_paths(model, settings.AUTH_USER_MODEL)
+
+
+@cache
+def _owner_paths(model, user_model):
     """Every forward path, at the shallowest depth, to a row's owner account.
 
     A subject row may hang off one of several nullable parents (registration,
@@ -36,7 +44,7 @@ def owner_paths(model):
                 if target is None:
                     continue
                 if (relation.name in {"member", "owner_member", "recipient_member", "buyer"}
-                        and target._meta.label == settings.AUTH_USER_MODEL):
+                        and target._meta.label == user_model):
                     found.append((*path, relation.name))
                 elif target not in seen and target._meta.app_label == "events":
                     seen.add(target)

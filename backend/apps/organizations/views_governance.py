@@ -21,7 +21,9 @@ class OrganizationMembershipUpdateSerializer(serializers.Serializer):
 class OrganizationMembershipDetailView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin organizations"], request=OrganizationMembershipUpdateSerializer,
+    @extend_schema(
+        summary="Update an organization membership",
+        tags=["Admin organizations"], request=OrganizationMembershipUpdateSerializer,
                    description="Recent session reauthentication and current organization-member governance required. Authority loss queues a mandatory private security receipt; gains/restores and current-governor summaries are optional operational notices. No-op and refused mutations do not queue notices.",
                    responses={200: OrganizationMembershipSerializer,
                               **console_errors(400, 401, 403, 404, 409)})

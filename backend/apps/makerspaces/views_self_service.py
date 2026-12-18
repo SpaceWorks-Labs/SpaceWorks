@@ -30,7 +30,9 @@ class MembershipReasonSerializer(serializers.Serializer):
 class MemberAccountMembershipView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=["Member account"], request=None,
+    @extend_schema(
+        summary="Read my membership details",
+        tags=["Member account"], request=None,
                    responses={200: MembershipAccountSerializer, **ERRORS})
     def get(self, request, makerspace_id):
         return Response(MembershipAccountSerializer(own_membership(request.user, makerspace_id)).data)
@@ -39,7 +41,9 @@ class MemberAccountMembershipView(APIView):
 class MemberCancelRenewalView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=["Member account"], request=MembershipReasonSerializer,
+    @extend_schema(
+        summary="Cancel my membership renewal",
+        tags=["Member account"], request=MembershipReasonSerializer,
                    responses={200: MembershipAccountSerializer, **ERRORS})
     def post(self, request, makerspace_id):
         own_membership(request.user, makerspace_id)
@@ -52,7 +56,9 @@ class MemberCancelRenewalView(APIView):
 class MemberLeaveView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=["Member account"], request=MembershipReasonSerializer,
+    @extend_schema(
+        summary="Leave a makerspace",
+        tags=["Member account"], request=MembershipReasonSerializer,
                    responses={200: MembershipAccountSerializer, **ERRORS})
     def post(self, request, makerspace_id):
         own_membership(request.user, makerspace_id)

@@ -1,4 +1,5 @@
 """Periodic makerspace tasks."""
+import logging
 from apps.operations.cloud_jobs import bounded
 
 
@@ -12,9 +13,17 @@ def cleanup_public_page_assets_task():
     from .public_page_asset_cleanup import sweep
     from .purge_object_receipts import reconcile_purge_objects
     from .storage_reservation_cleanup import sweep as sweep_uploads
-    reconcile_purge_objects()
-    sweep_uploads()
-    return sweep()
+    error = None
+    for cleanup in (reconcile_purge_objects, sweep_uploads, sweep):
+        try:
+            result = cleanup()
+        except Exception as exc:
+            logging.getLogger(__name__).exception("public_page_asset_cleanup_failed", extra={"cleanup": cleanup.__module__})
+            if error is None:
+                error = exc
+    if error is not None:
+        raise error
+    return result
 
 
 @shared_task(name="apps.makerspaces.tasks.verify_github_ownership_task", soft_time_limit=30, time_limit=45)

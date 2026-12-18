@@ -3,10 +3,16 @@
 Split from `services_registration` (file ceiling); that module re-exports both helpers.
 """
 
+from datetime import timedelta
+
 from apps.accounts import audit_events
 from apps.accounts.models import EmailVerificationChallenge
 
-from .services_registration import SELF_REGISTRATION_HOLD_TTL, _normalize_email
+SELF_REGISTRATION_HOLD_TTL = timedelta(hours=24)
+
+
+def _normalize_email(email):
+    return email.strip().lower()
 
 
 def _self_registration_is_releasable(user, now):
@@ -29,11 +35,14 @@ def _self_registration_is_releasable(user, now):
     ):
         return False
     from apps.accounts.models_social import SocialIdentity
+    from apps.accounts.staff_identity import has_elevated_authority
     from apps.makerspaces.models import MakerspaceMembership
 
     if user.phone_e164 and user.phone_verified_at is not None:
         return False
-    if SocialIdentity.objects.filter(user=user).exists():
+    if SocialIdentity.objects.filter(user=user).exists() or user.webauthn_credentials.exists():
+        return False
+    if has_elevated_authority(user):
         return False
     if (MakerspaceMembership.objects.filter(user=user).exists()
             or MakerspaceMembership.staff_tracks.filter(user=user).exists()):

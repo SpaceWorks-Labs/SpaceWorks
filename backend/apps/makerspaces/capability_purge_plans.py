@@ -21,6 +21,7 @@ from .module_purge_collectors import (
     maintenance_private_keys,
 )
 from .module_purge_collectors_single_model import _counts, _delete
+from apps.makerspaces.constants import MACHINES_MAINTENANCE, MACHINE_SESSIONS_FEATURE
 
 
 @dataclass(frozen=True)
@@ -54,7 +55,9 @@ def _machine_work(space):
     from apps.machines.models import MachineDowntime
     from apps.maintenance.models import WorkOrder
     return (WorkOrder.objects.filter(makerspace=space, subject_type="machine"),
-            MachineDowntime.objects.filter(makerspace=space))
+             MachineDowntime.objects.filter(makerspace=space, kind__in=(
+                 MachineDowntime.Kind.MAINTENANCE, MachineDowntime.Kind.OFFLINE,
+             )))
 
 
 def _maintenance_delete(space, cursor):
@@ -145,7 +148,7 @@ _machine_warranty, _inventory_warranty = _warranty("machine"), _warranty("asset"
 
 PLANS = (
     CapabilityPurgePlan(
-        "machines.maintenance", gettext_noop(
+        MACHINES_MAINTENANCE, gettext_noop(
             "Machine maintenance schedules, logs, log documents, calendar feeds, machine work orders and the downtime ledger."
         ),
         _maintenance_delete, _maintenance_preview_all, maintenance_private_keys,
@@ -168,7 +171,7 @@ PLANS = (
         _inventory_warranty[0], _inventory_warranty[1], _inventory_warranty[2],
     ),
     CapabilityPurgePlan(
-        "machines.sessions", gettext_noop(
+        MACHINE_SESSIONS_FEATURE, gettext_noop(
             "Machine sessions and their staff corrections. Charges they raised stay in the "
             "ledger, and the machine-usage entries they wrote stay with the machine."
         ),

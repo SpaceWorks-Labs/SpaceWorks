@@ -11,6 +11,7 @@ from django.contrib.auth import get_user_model
 from rest_framework.exceptions import PermissionDenied, NotFound
 from django.http import Http404
 from django.shortcuts import get_object_or_404
+from apps.core.lock_order import lock_makerspace_rows
 from apps.accounts import rbac
 from apps.accounts.staff_identity import has_staff_role, is_platform
 from .models import Makerspace, MakerspaceMembership, MakerspaceRole
@@ -51,7 +52,7 @@ def lock_local_manager(owner_id, actor):
     reject_platform(actor, tenant=True)
     _refuse_other_tenant_staff(actor, owner_id)
     assert_write_allowed(owner_id)
-    space = get_object_or_404(Makerspace.objects.select_for_update(), pk=owner_id)
+    space = get_object_or_404(lock_makerspace_rows((owner_id,), role="write"))
     if is_platform_superadmin(actor):
         return _platform_superadmin_space(space, get_user_model().objects.select_for_update().get(pk=actor.pk))
     membership = MakerspaceMembership.staff_tracks.select_for_update().filter(

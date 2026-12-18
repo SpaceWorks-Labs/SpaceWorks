@@ -10,10 +10,11 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 
+from apps.core.lock_order import lock_makerspace
 from apps.accounts import rbac
 from apps.accounts.models import User
 from apps.audit import services as audit
-from apps.makerspaces.models import Makerspace, MakerspaceMembership, MembershipRequest
+from apps.makerspaces.models import MakerspaceMembership, MembershipRequest
 
 
 def revoke_membership(actor, membership, reason=""):
@@ -22,7 +23,7 @@ def revoke_membership(actor, membership, reason=""):
     if membership.track == MakerspaceMembership.Track.STAFF:
         raise PermissionDenied(gettext("Revoke staff roles from the staff roles screen."))
     with transaction.atomic():
-        makerspace = Makerspace.objects.select_for_update().get(pk=membership.makerspace_id)
+        makerspace = lock_makerspace(membership.makerspace_id, role="write")
         membership = MakerspaceMembership.objects.select_for_update().get(pk=membership.pk)
         if not rbac.can(actor, rbac.Action.MANAGE_MEMBERS, makerspace.pk):
             raise PermissionDenied()
@@ -83,7 +84,7 @@ def _revoke_locked(actor, membership, makerspace, reason, *, self_leave=False, f
 def revoke_request(actor, request, reason=""):
     request = MembershipRequest.objects.select_related("makerspace").get(pk=request.pk)
     with transaction.atomic():
-        makerspace = Makerspace.objects.select_for_update().get(pk=request.makerspace_id)
+        makerspace = lock_makerspace(request.makerspace_id, role="write")
         request = MembershipRequest.objects.select_for_update().get(pk=request.pk)
         if not rbac.can(actor, rbac.Action.MANAGE_MEMBERS, makerspace.pk):
             raise PermissionDenied()

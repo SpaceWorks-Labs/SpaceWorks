@@ -18,17 +18,19 @@ needs its parent's maintenance switch, because a repair job is L12's work order,
 lives under maintenance; reporting works on its own (notify only, #93).
 """
 
+from apps.makerspaces.constants import MACHINES_MAINTENANCE
+
 # L16 consumed every reserved switch; nothing here is surface-less any more.
 RESERVED_KEYS = frozenset()
 # What the retired module keys used to switch, per profile that installed them.
-FOLDED_KEYS = ("machines.maintenance", "machines.tobuy", "machines.warranty",
+FOLDED_KEYS = (MACHINES_MAINTENANCE, "machines.tobuy", "machines.warranty",
                "inventory.tobuy", "inventory.warranty")
 
 
 def definitions(feature):
     return (
         feature(
-            "machines.maintenance", "machines", "Machine maintenance",
+            MACHINES_MAINTENANCE, "machines", "Machine maintenance",
             "Maintenance schedules, work orders, usage meters and reminders for machines.",
             app_label="maintenance",
         ),
@@ -46,7 +48,7 @@ def definitions(feature):
         feature("machines.repairs", "machines", "Machine repairs & technicians",
                 "Repair jobs on machines: triage reported issues, send them to technicians by email or "
                 "chat, log visits, parts and quotes, and record payouts in the finance ledger.",
-                requires_features=("machines.maintenance",), app_label="maintenance"),
+                requires_features=(MACHINES_MAINTENANCE,), app_label="maintenance"),
         feature("machines.issue_reporting", "machines", "Machine issue reporting",
                 "Members report a problem from their own machine job; the Machine Manager and the "
                 "Space Manager are notified.", app_label="maintenance"),

@@ -87,7 +87,7 @@ ENTRIES = (
           "target_deployment_id",
       )),
     P("tenant_migration.source_quiesced", gettext_noop("Tenant migration source quiesced"),
-      ("fencing_token", "owner_id", "purpose")),
+      ("purpose",)),
     P("tenant_migration.source_reopened", gettext_noop("Tenant migration source reopened"),
       (
           "format_version",
@@ -135,8 +135,6 @@ ENTRIES = (
     P("tenant_migration.tenant_dump_captured", gettext_noop("Tenant migration tenant dump captured"),
       (
           "database_image_sha256",
-          "gate_fencing_token",
-          "gate_owner_id",
           "money_fingerprint_sha256",
           "object_ledger_sha256",
       )),

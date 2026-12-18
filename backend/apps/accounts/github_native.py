@@ -42,9 +42,15 @@ GITHUB_SCOPE = "read:user user:email"
 def native_redirect_uri():
     """The one redirect GitHub may send a native code to: the primary web host's app link."""
     base = (settings.PUBLIC_APP_BASE_URL or "").rstrip("/")
-    parts = urlsplit(base)
+    try:
+        parts = urlsplit(base)
+        port = parts.port
+    except ValueError as exc:
+        raise GithubUnavailable() from exc
     local = parts.hostname in {"localhost", "127.0.0.1", "::1"}
-    if not parts.hostname or parts.path or (parts.scheme != "https" and not (local and parts.scheme == "http")):
+    if (not parts.hostname or parts.path or parts.username is not None or parts.password is not None
+            or "?" in base or "#" in base or port == 0
+            or (parts.scheme != "https" and not (local and parts.scheme == "http"))):
         raise GithubUnavailable()
     return f"{base}{NATIVE_GITHUB_CALLBACK_PATH}"
 

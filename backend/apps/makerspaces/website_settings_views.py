@@ -5,6 +5,7 @@ from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.lock_order import lock_makerspace
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.audit.services import record
@@ -31,11 +32,15 @@ class WebsiteOriginsView(APIView):
             raise PermissionDenied()
         return space
 
-    @extend_schema(tags=["Public websites"], responses={200: WebsiteOriginsSerializer, **{code: ErrorSerializer for code in (401, 403, 404)}})
+    @extend_schema(
+        summary="Read allowed website origins",
+        tags=["Public websites"], responses={200: WebsiteOriginsSerializer, **{code: ErrorSerializer for code in (401, 403, 404)}})
     def get(self, request, makerspace_id):
         return Response({"origins": self.space(request, makerspace_id).website_embed_origins})
 
-    @extend_schema(tags=["Public websites"], request=WebsiteOriginsSerializer, responses={200: WebsiteOriginsSerializer, **{code: ErrorSerializer for code in (400, 401, 403, 404)}})
+    @extend_schema(
+        summary="Set allowed website origins",
+        tags=["Public websites"], request=WebsiteOriginsSerializer, responses={200: WebsiteOriginsSerializer, **{code: ErrorSerializer for code in (400, 401, 403, 404)}})
     @transaction.atomic
     def put(self, request, makerspace_id):
         space = self.space(request, makerspace_id)
@@ -43,7 +48,7 @@ class WebsiteOriginsView(APIView):
         assert_write_allowed(space.pk)
         data = WebsiteOriginsSerializer(data=request.data)
         data.is_valid(raise_exception=True)
-        space = Makerspace.objects.select_for_update().get(pk=space.pk)
+        space = lock_makerspace(space.pk, role="write")
         self.space(request, space.pk)
         space.website_embed_origins = data.validated_data["origins"]
         space.save(update_fields=["website_embed_origins", "updated_at"])

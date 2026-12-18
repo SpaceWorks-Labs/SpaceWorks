@@ -12,19 +12,14 @@ identity routes (sign-in, sign-up, phone and social linking belong to member acc
 """
 
 from apps.accounts.delegated_routes import DELEGABLE, MEMBERSHIP_ONLY
-from apps.accounts.staff_identity import is_platform
+from apps.accounts.platform_authority import is_platform_superadmin as is_live_platform_superadmin
 
 TENANT_CLASSES = frozenset({MEMBERSHIP_ONLY, DELEGABLE})
 _AUTH_PREFIX = "/api/v1/auth/"
 
 
 def is_platform_superadmin(user):
-    return bool(
-        user is not None
-        and is_platform(user)
-        and user.is_superuser
-        and user.role == "superadmin"
-    )
+    return is_live_platform_superadmin(user) and user.role == "superadmin"
 
 
 def unresolved_target(user, request, classification, invalid, *, native=False):

@@ -24,6 +24,7 @@ from django.db.models import F
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from apps.core.lock_order import lock_makerspace_rows
 from apps.accounts import login_codes
 from apps.accounts.mfa_challenges import digest
 from apps.accounts.models import EmailVerificationChallenge, StaffInvitation, User
@@ -33,7 +34,6 @@ from apps.accounts.staff_account_policy import (
 from apps.accounts.staff_identity import is_person
 from apps.audit.services import record
 from apps.makerspaces.guards import require_feature, require_module
-from apps.makerspaces.models import Makerspace
 
 logger = logging.getLogger(__name__)
 GENERIC_ERROR = gettext_lazy("Unable to accept this invitation. Check the link or ask for a new one.")
@@ -68,18 +68,19 @@ def _require_redeemer(user, row):
 
 def _lock_redeemable(user, token, makerspace_slug, space_id):
     # Match the lock order used by resend/revoke and serialize against switch changes.
-    space = Makerspace.objects.select_for_update(no_key=True).filter(pk=space_id).first()
+    space = lock_makerspace_rows((space_id,), role="write", no_key=True).first()
     if space is None:
         raise ValidationError({"detail": GENERIC_ERROR})
     row = _open(token, makerspace_slug, lock=True)
+    user = User.objects.select_for_update(no_key=True).filter(pk=user.pk).first()
     _require_redeemer(user, row)
     require_feature(space, "staff.invitations")
     require_module(space, "email")
-    return row
+    return row, user
 
 
 def accept(request, *, token, makerspace_slug, code=""):
-    user = User.objects.get(pk=request.user.pk)
+    user = request.user
     if not code:
         return _challenge(user, token, makerspace_slug)
     return _complete(user, token, makerspace_slug, code)
@@ -89,7 +90,7 @@ def _challenge(user, token, makerspace_slug):
     now = timezone.now()
     original = _open(token, makerspace_slug)
     with staff_write(original.makerspace_id):
-        row = _lock_redeemable(user, token, makerspace_slug, original.makerspace_id)
+        row, user = _lock_redeemable(user, token, makerspace_slug, original.makerspace_id)
         challenges = EmailVerificationChallenge.objects.filter(user=user, email=_key(row))
         if challenges.filter(last_sent_at__gte=now - COOLDOWN).exists():
             raise ValidationError({"detail": gettext("A code was sent a moment ago. Wait a minute before asking again.")})
@@ -117,9 +118,7 @@ def _send_code(address, code, space_name):
 def _complete(user, token, makerspace_slug, code):
     row, failed = _open(token, makerspace_slug), False
     with staff_write(row.makerspace_id):
-        row = _lock_redeemable(user, token, makerspace_slug, row.makerspace_id)
-        user = User.objects.select_for_update().get(pk=user.pk)
-        _require_redeemer(user, row)
+        row, user = _lock_redeemable(user, token, makerspace_slug, row.makerspace_id)
         challenge = (EmailVerificationChallenge.objects.select_for_update()
                      .filter(user=user, email=_key(row), consumed_at__isnull=True,
                              failed_attempts__lt=MAX_FAILURES, expires_at__gt=timezone.now())

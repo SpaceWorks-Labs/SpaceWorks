@@ -18,9 +18,9 @@ from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
 from apps.makerspaces.membership_features import membership_feature_on
+from apps.payments.constants import PAID_OR_WAIVED_PAYMENT_STATUSES
 
 MAX_CONDITIONS = 12
-SETTLED = ("paid_online", "paid_offline", "waived")
 
 
 def _form_complete(row, policy, params):
@@ -57,7 +57,7 @@ def _payment_received(row, policy, params):
     if row.admission_payment_id is None:
         from apps.makerspaces.membership_admission_payments import owes_nothing
         return owes_nothing(row, policy)
-    return row.admission_payment.status in SETTLED
+    return row.admission_payment.status in PAID_OR_WAIVED_PAYMENT_STATUSES
 
 
 def _invite_code(row, policy, params):
@@ -94,7 +94,7 @@ def clean_conditions(makerspace, raw):
     cleaned, seen = [], set()
     for index, item in enumerate(raw):
         kind = item.get("type") if isinstance(item, dict) else None
-        if kind not in PREDICATES:
+        if not isinstance(kind, str) or kind not in PREDICATES:
             raise ValidationError({"auto_approval_conditions": gettext("Condition %(n)s is not a known condition.") % {
                 "n": index + 1}})
         if kind in seen:
@@ -110,9 +110,9 @@ def clean_conditions(makerspace, raw):
                 continue
             try:
                 params[name] = caster(value)
-                if isinstance(value, bool) or params[name] < 0:
+                if isinstance(value, bool) or (isinstance(value, float) and value != params[name]) or params[name] < 0:
                     raise ValueError
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 raise ValidationError({"auto_approval_conditions": gettext("Condition %(n)s has an invalid %(name)s.") % {
                     "n": index + 1, "name": name}}) from None
         if kind == "age_range" and not params:
@@ -149,9 +149,10 @@ def evaluate(row, policy, conditions=None):
     conditions = policy.auto_approval_conditions if conditions is None else conditions
     passed, failed = [], []
     for item in conditions or []:
-        entry = PREDICATES.get(item.get("type")) if isinstance(item, dict) else None
+        kind = item.get("type") if isinstance(item, dict) else None
+        entry = PREDICATES.get(kind) if isinstance(kind, str) else None
         if entry is None:
-            failed.append(str(item.get("type")) if isinstance(item, dict) else "invalid")
+            failed.append(kind if isinstance(kind, str) else "invalid")
             continue
         try:
             ok = bool(entry[0](row, policy, item))

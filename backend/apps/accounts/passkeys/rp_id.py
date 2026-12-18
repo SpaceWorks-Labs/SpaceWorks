@@ -40,13 +40,20 @@ def _extractor():
 
 def normalize_origin(raw):
     """``scheme://host[:port]`` in lower case, or "" when it is not an origin."""
-    parts = urlsplit(str(raw or "").strip())
+    try:
+        parts = urlsplit(str(raw or "").strip())
+        port_number = parts.port
+    except ValueError:
+        return ""
     if parts.scheme not in ("https", "http") or not parts.hostname or parts.path not in ("", "/"):
         return ""
     if parts.query or parts.fragment or parts.username or parts.password:
         return ""
-    port = f":{parts.port}" if parts.port else ""
-    return f"{parts.scheme}://{parts.hostname.lower()}{port}"
+    host = parts.hostname.lower()
+    if ":" in host:
+        host = f"[{host}]"
+    port = f":{port_number}" if port_number is not None else ""
+    return f"{parts.scheme}://{host}{port}"
 
 
 def is_public_suffix(host):
@@ -80,7 +87,7 @@ def _static_origins():
 
 def _verified_custom_origin(origin):
     parts = urlsplit(origin)
-    if parts.scheme != "https" or parts.port:
+    if parts.scheme != "https" or parts.port is not None:
         return False
     from apps.makerspaces.models import Makerspace
     return Makerspace.objects.filter(

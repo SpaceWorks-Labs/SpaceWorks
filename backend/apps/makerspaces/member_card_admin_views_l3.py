@@ -15,13 +15,15 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from apps.core.lock_order import lock_makerspace
 from apps.accounts import rbac
 from apps.accounts.pii_presentation import require_pii_access
 from apps.audit import services as audit
 from apps.openapi_errors import errors
 from apps.card_designs.serializers_openapi import CreatedNoteSerializer, PresenceCheckInResultSerializer, QueuedSerializer
 from apps.makerspaces.guards import require_module
-from apps.makerspaces.models import Makerspace, MemberCard, MemberCardSettings
+from apps.makerspaces.member_card_admin_views import _card_for
+from apps.makerspaces.models import Makerspace, MemberCardSettings
 
 TAGS = ["Admin memberships"]
 SETTING_KEYS = {"auto_issue": "member_cards.auto_issue", "email_on_issue": "member_cards.email_on_issue",
@@ -55,8 +57,7 @@ def _space(actor, makerspace_id, action):
 
 
 def card_settings(space):
-    row, _ = MemberCardSettings.objects.get_or_create(makerspace=space)
-    return row
+    return MemberCardSettings.objects.filter(makerspace=space).first() or MemberCardSettings(makerspace=space)
 
 
 def _payload(space):
@@ -91,7 +92,9 @@ class MemberCardSettingsView(APIView):
         data = MemberCardSettingsSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         with transaction.atomic():
-            card_settings(space)  # ensure the row exists
+            space = lock_makerspace(space.pk, role="write")
+            require_module(space, "membership")
+            MemberCardSettings.objects.get_or_create(makerspace=space)
             row = MemberCardSettings.objects.select_for_update().get(makerspace=space)  # fix839: lock + fresh read
             before = _payload(space)
             for name, key in SETTING_KEYS.items():
@@ -111,13 +114,7 @@ class MemberCardSettingsView(APIView):
 
 
 def _card(actor, pk, action=rbac.Action.MANAGE_MEMBER_CARDS):
-    from apps.admin_api.permissions import gate_local_action
-    gate_local_action(actor, action, MemberCard.objects.all(), pk=pk,
-                      before=lambda sid: require_module(sid, "membership"))  # 593
-    card = get_object_or_404(rbac.scope_by_action(actor, action, MemberCard.objects.select_related(
-        "makerspace", "membership__user", "membership__assigned_role")), pk=pk)
-    require_module(card.makerspace, "membership")
-    return card
+    return _card_for(actor, action, pk)
 
 
 class MemberCardDownloadView(APIView):

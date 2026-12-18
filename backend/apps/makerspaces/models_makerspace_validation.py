@@ -9,6 +9,13 @@ from apps.makerspaces.theme_validation import validate_theme_config
 
 
 def clean_makerspace(self):
+    from .models_loan_policy import MakerspaceLoanPolicy
+
+    # The control form edits the same value that save() mirrors to the loan policy.
+    try:
+        MakerspaceLoanPolicy._meta.get_field("default_loan_days").clean(self.default_loan_days, self)
+    except ValidationError as exc:
+        raise ValidationError({"default_loan_days": exc}) from exc
     try:
         validate_theme_config(self.theme_config)
     except ValidationError as exc:

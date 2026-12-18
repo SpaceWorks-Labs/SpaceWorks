@@ -13,8 +13,9 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from apps.accounts.models import User
 from apps.accounts.staff_identity import is_person
 from apps.audit import services as audit
+from apps.core.lock_order import enter_pii_fence, lock_makerspace
 from apps.makerspaces import limits
-from apps.makerspaces.models import Makerspace, MakerspaceMembership, MakerspaceRole
+from apps.makerspaces.models import MakerspaceMembership, MakerspaceRole
 from apps.makerspaces.role_assignments import can_assign_roles
 from apps.makerspaces.role_membership_writes import replace_membership_roles, validated_roles
 
@@ -22,7 +23,8 @@ from apps.makerspaces.role_membership_writes import replace_membership_roles, va
 @transaction.atomic
 def grant_staff_role(*, makerspace, user, roles, actor, machine_type_ids=(), machine_ids=()):
     """Create ``user``'s staff-track row in ``makerspace``; return it. Audited."""
-    makerspace = Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace.pk)
+    enter_pii_fence((makerspace.pk,))
+    makerspace = lock_makerspace(makerspace.pk, role="write", no_key=True)
     actor = User.objects.filter(pk=getattr(actor, "pk", None)).first()
     if actor is None or not actor.is_active or actor.access_status != User.AccessStatus.ACTIVE:
         raise PermissionDenied()

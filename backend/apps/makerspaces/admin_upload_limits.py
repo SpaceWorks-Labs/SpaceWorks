@@ -2,10 +2,10 @@
 from django.db import transaction
 from rest_framework.exceptions import APIException
 
+from apps.core.lock_order import lock_makerspace
 from apps.makerspaces.admin_limits import form_limit_error
 from apps.makerspaces.limits import check_quota
 from apps.makerspaces.limits_uploads import check_upload_headroom
-from apps.makerspaces.models import Makerspace
 from apps.managed_hosting.extra_quotas import check_storage_class
 
 
@@ -17,7 +17,7 @@ def validate_admin_uploads(makerspace, uploads):
         # The changeform transaction retains this lock through the actual upload
         # and storage charge. Two images in one form consume their combined size.
         with transaction.atomic():
-            space = Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace.pk)
+            space = lock_makerspace(makerspace.pk, role="lock_only", no_key=True)
             for upload in uploads:
                 check_upload_headroom(space, size_bytes=upload.size)
             size = sum(upload.size for upload in uploads)

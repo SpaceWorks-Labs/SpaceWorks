@@ -22,10 +22,12 @@ from apps.accounts.reauthentication_permissions import RecentReauthenticationMix
 from apps.accounts.models import User
 from apps.audit import services as audit
 from apps.audit.models import AuditLog
+from apps.core.lock_order import lock_audited_rows, lock_makerspaces
 from apps.openapi_errors import errors
 
 from . import person_scopes
 from .models_tokens import DEFAULT_TTL_DAYS, MAX_TTL_DAYS, PersonalAccessToken
+from apps.constants import PRIVATE_NO_STORE
 
 TAGS = ["Personal access tokens"]
 MFA_CLAIM_KEYS = ("mfa_source", "mfa_version", "mfa_method")
@@ -156,6 +158,7 @@ class AccessTokenListCreateView(RecentReauthenticationMixin, APIView):
             raise ValidationError({"detail": gettext("The Idempotency-Key is too long."), "code": "idempotency_key_invalid"})
         key = sha256(key.encode()).hexdigest() if key else ""
         with transaction.atomic():
+            lock_makerspaces((space_id,), role="write")
             if key:
                 User.objects.select_for_update(no_key=True).get(pk=request.user.pk)
                 receipt = AuditLog.objects.filter(actor=request.user, action="access_token.created",
@@ -170,7 +173,7 @@ class AccessTokenListCreateView(RecentReauthenticationMixin, APIView):
                 meta["token_creation_key"] = key
             audit.record(request.user, "access_token.created", makerspace=makerspace, target=row, meta=meta)
         response = Response({**AccessTokenSerializer(row).data, "token": raw}, status=status.HTTP_201_CREATED)
-        response["Cache-Control"] = "private, no-store"  # a one-time secret: never cached
+        response["Cache-Control"] = PRIVATE_NO_STORE  # a one-time secret: never cached
         return response
 
 
@@ -183,7 +186,8 @@ class AccessTokenRevokeView(APIView):
                    responses={204: None, **errors(401, 403, 404, 429)})
     def delete(self, request, pk):
         with transaction.atomic():
-            row = get_object_or_404(PersonalAccessToken.objects.select_for_update(), pk=pk, user=request.user)
+            rows = PersonalAccessToken.objects.filter(pk=pk, user=request.user)
+            row = get_object_or_404(lock_audited_rows(rows, role="write"))
             if row.revoked_at is None:
                 row.revoked_at = timezone.now()
                 row.save(update_fields=["revoked_at"])

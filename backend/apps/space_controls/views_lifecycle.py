@@ -18,11 +18,12 @@ from rest_framework.response import Response
 
 from apps.audit import services as audit
 from apps.makerspaces.models import Makerspace
+from apps.openapi_errors import errors
 
 from . import serializers as s
 from .errors import SpaceControlConflict
 from .models import SpaceControlState
-from .services_schedule import _clear, is_archived, schedule_purge_after_archive
+from .services_schedule import clear_schedule_state, is_archived, schedule_purge_after_archive
 from .views_controls import CONTROL_ERRORS, TAGS, _ControlView
 from .write_policy import control_context
 
@@ -49,7 +50,7 @@ class ArchiveNowView(_ControlView):
     def run(self, actor, pk, data):
         from apps.makerspaces import lifecycle
 
-        from .services_access import _clear_suspension, locked_space, locked_state
+        from .services_access import clear_suspension, locked_space, locked_state
 
         try:
             with transaction.atomic(), control_context():
@@ -57,7 +58,7 @@ class ArchiveNowView(_ControlView):
                 if space.lifecycle_state == Makerspace.LifecycleState.SUSPENDED:
                     # Archiving a paused space ends the pause in the same transaction (as a
                     # scheduled archive does), so it is never both paused and archived.
-                    _clear_suspension(space, locked_state(space))
+                    clear_suspension(space, locked_state(space))
                 archived = lifecycle.archive(space, actor)
                 state = SpaceControlState.objects.select_for_update().filter(makerspace=space).first()
                 if state is not None and state.archive_on is not None:
@@ -92,7 +93,7 @@ class UnarchiveView(_ControlView):
                                  meta={"reason_code": "space_unarchived", "scheduled_by_id": state.scheduled_by_id,
                                        **{field: getattr(state, field).isoformat() if getattr(state, field) else None
                                           for field in ("archive_on", "purge_due_at", "scheduled_at")}})
-                _clear(state)
+                clear_schedule_state(state)
 
     @extend_schema(tags=TAGS, summary="Unarchive a space", request=s.SpaceControlEmptySerializer,
                    responses={200: s.HealthCardSerializer, **CONTROL_ERRORS})
@@ -120,8 +121,8 @@ class PurgeView(_ControlView):
     @extend_schema(tags=TAGS, summary="Permanently delete (purge) an archived space", request=s.SpacePurgeRequestSerializer,
                    description="409 `purge_refused_unsettled_money` carries `amounts` (`pending_payments` as decimal strings and "
                                "`open_event_payouts_minor` as integers, each keyed by lowercase currency); other refusals "
-                               "are `space_not_archived` or `lifecycle_refused`.",
-                   responses={204: OpenApiResponse(description="Purged."), **CONTROL_ERRORS,
+                               "are `space_not_archived`, `lifecycle_refused`, or `subject_changed`. A gated affected tenant returns 423.",
+                   responses={204: OpenApiResponse(description="Purged."), **CONTROL_ERRORS, **errors(423, 503),
                               409: OpenApiResponse(PURGE_REFUSED, description="Refused (typed `code`).")})
     def post(self, request, makerspace_id):
         get_object_or_404(Makerspace, pk=makerspace_id)

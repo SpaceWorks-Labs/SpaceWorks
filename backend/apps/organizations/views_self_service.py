@@ -17,6 +17,7 @@ class OrganizationSelfCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Organization
         fields = ("name", "slug", "description", "website")
+        extra_kwargs = {"slug": {"validators": []}}
 
 
 class OrganizationCreationPolicySerializer(serializers.Serializer):
@@ -49,13 +50,16 @@ class OrganizationSelfServiceView(APIView):
     permission_classes = [IsActiveStaff]
     throttle_classes = [OrganizationCreationThrottle, OrganizationCreationIpThrottle]
 
-    @extend_schema(tags=["Auth"], request=None, responses={
-        200: OrganizationCreationPolicySerializer, **console_errors(401, 403, 429),
+    def get_throttles(self):
+        return super().get_throttles() if self.request.method == "POST" else []
+
+    @extend_schema(tags=["Auth"], summary="Read organization creation policy", request=None, responses={
+        200: OrganizationCreationPolicySerializer, **console_errors(401, 403),
     })
     def get(self, request):
         return Response(creation_policy(request.user))
 
-    @extend_schema(tags=["Auth"], request=OrganizationSelfCreateSerializer, responses={
+    @extend_schema(tags=["Auth"], summary="Create an organization", request=OrganizationSelfCreateSerializer, responses={
         201: OrganizationDetailSerializer, **console_errors(400, 401, 403, 409, 429),
     })
     def post(self, request):

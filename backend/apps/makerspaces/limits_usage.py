@@ -11,6 +11,7 @@ from django.db.models import Q
 from django.utils import timezone
 from rest_framework import serializers
 
+from apps.core.lock_order import lock_makerspace, lock_makerspace_rows
 from apps.accounts.staff_identity import person_q
 from apps.makerspaces.limits_core import RESOURCE_LABELS
 
@@ -189,7 +190,6 @@ def add_storage(makerspace, size_bytes) -> None:
 
     if not size_bytes:
         return
-    limit = limits.resource_limit(makerspace, "storage")
     from django.db.models import F
 
     from apps.makerspaces.models import Makerspace
@@ -197,7 +197,8 @@ def add_storage(makerspace, size_bytes) -> None:
     # #261: bytes are counted for every space (own and unlimited ones too), so a later switch to
     # "hosted" or a new storage limit starts from the real figure (see limits_storage_backfill).
     with transaction.atomic():
-        locked = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        locked = lock_makerspace(makerspace.pk, role="write", no_key=True)
+        limit = limits.resource_limit(locked, "storage")
         if limit is not None and _storage(locked) + size_bytes > limit:
             message = gettext("You've reached the free storage limit for this space — ask the operator to raise it or self-host.")
             raise serializers.ValidationError(
@@ -213,13 +214,24 @@ def free_storage(makerspace, size_bytes) -> None:
     """Release managed object storage (never below zero); counted for every space (#261)."""
     if not size_bytes:
         return
+    with transaction.atomic():
+        locked = lock_makerspace_rows((makerspace.pk,), role="write", no_key=True).only("pk").first()
+        if locked is not None:
+            release_storage_locked(locked, size_bytes)
+
+
+def release_storage_locked(makerspace, size_bytes):
+    """Release quota in a transaction that already owns the makerspace row."""
     from apps.makerspaces.models import Makerspace
     from django.db.models import F, Value
     from django.db.models.functions import Greatest
 
-    Makerspace.objects.filter(pk=makerspace.pk).update(
-        storage_bytes_used=Greatest(F("storage_bytes_used") - size_bytes, Value(0))
-    )
+    if not transaction.get_connection().in_atomic_block:
+        raise transaction.TransactionManagementError("Storage release requires the locked makerspace.")
+    if size_bytes:
+        Makerspace.objects.filter(pk=makerspace.pk).update(
+            storage_bytes_used=Greatest(F("storage_bytes_used") - size_bytes, Value(0))
+        )
 
 
 def _emails(makerspace) -> int:

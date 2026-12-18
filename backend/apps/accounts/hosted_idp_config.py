@@ -62,8 +62,8 @@ def assert_public_jwks_host(url):
     """
     from apps.accounts.social_jwt import SocialProviderUnavailable
 
-    parts = urlsplit(url or "")
     try:
+        parts = urlsplit(url or "")
         if parts.scheme != "https" or not parts.hostname or parts.port not in (None, 443):
             raise ValueError
         for info in socket.getaddrinfo(parts.hostname, 443, proto=socket.IPPROTO_TCP):
@@ -76,12 +76,18 @@ def assert_public_jwks_host(url):
 def _supabase_base(value):
     """The normalized project origin, or None. HTTPS host only: no path, query or credentials."""
     raw = (value or "").strip().rstrip("/")
-    parts = urlsplit(raw)
+    if any(ord(char) < 32 or ord(char) == 127 for char in raw):
+        return None
+    try:
+        parts = urlsplit(raw)
+        port = parts.port
+    except ValueError:
+        return None
     if parts.scheme != "https" or parts.username or parts.password or parts.query or parts.fragment:
         return None
     if parts.path not in ("", "/auth/v1") or not parts.hostname or not _HOST.match(parts.hostname):
         return None
-    if parts.port not in (None, 443) or not _public_hostname(parts.hostname):
+    if port not in (None, 443) or not _public_hostname(parts.hostname):
         return None
     return f"https://{parts.hostname}"
 
@@ -99,8 +105,8 @@ def hosted_config_problem(row):
         return clerk_config_problem(row)
     allowed = SUPABASE_UPSTREAMS if row.kind == OidcProviderKind.SUPABASE else FIREBASE_UPSTREAMS
     if (not isinstance(upstream, list) or not upstream or len(upstream) > MAX_UPSTREAM
-            or len(set(upstream)) != len(upstream)
-            or not all(isinstance(name, str) and _UPSTREAM.match(name) and name in allowed for name in upstream)):
+            or not all(isinstance(name, str) and _UPSTREAM.match(name) and name in allowed for name in upstream)
+            or len(set(upstream)) != len(upstream)):
         return gettext("List one to eight supported upstream sign-in providers, for example [\"google\"].")
     if row.kind == OidcProviderKind.SUPABASE:
         if _supabase_base(row.hosted_project) is None:

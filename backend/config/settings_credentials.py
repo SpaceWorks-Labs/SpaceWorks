@@ -12,6 +12,7 @@ CORS_ALLOWED_ORIGINS = env.list(
 CORS_ALLOW_HEADERS = (
     *default_headers,
     "idempotency-key",
+    "if-match",
     "upload-offset",
     "x-client-id",
     "x-nonce",
@@ -21,6 +22,7 @@ CORS_ALLOW_HEADERS = (
     "x-station-csrf",
     "x-kiosk-operator-lease",
     "x-publishable-key",
+    "x-turnstile-token",
 )
 # --- release 2 lane L1: the SPA marks the first short-link resolve of a page load (one visit) ---
 CORS_ALLOW_HEADERS += ("x-sw-visit",)

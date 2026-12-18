@@ -106,7 +106,7 @@ ENTRIES = (
     P("notification.unsubscribed", gettext_noop("Personal notification emails unsubscribed")),
     P("platform.email_settings_updated", gettext_noop("Platform email settings updated")),
     P("platform.social_auth_settings_updated", gettext_noop("Platform social auth settings updated"),
-      ("apple_private_key_set", "apple_web_configured", "google_web_configured")),
+      ("apple_private_key_set", "apple_web_configured", "changed_fields", "google_web_configured")),
     P("platform.stripe_connect_settings_updated", gettext_noop("Platform stripe connect settings updated"),
       ("changed_fields",)),
     P("push.device_deleted", gettext_noop("Push device deleted"), ("provider",)),

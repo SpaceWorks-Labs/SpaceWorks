@@ -42,12 +42,12 @@ class SocialProviderListLinkView(APIView):
     throttle_classes = [NativeSocialLinkThrottle]
     throttle_scope = "social_link"
 
-    @extend_schema(tags=["Social auth"], responses={200: SocialIdentitySerializer(many=True), **errors(401, 403)})
+    @extend_schema(summary="List my linked sign-in providers", tags=["Social auth"], responses={200: SocialIdentitySerializer(many=True), **errors(401, 403)})
     def get(self, request):
         rows = SocialIdentity.objects.filter(user=request.user).order_by("provider")
         return Response(SocialIdentitySerializer(rows, many=True).data)
 
-    @extend_schema(tags=["Social auth"], request=SocialLinkSerializer, description=LINK_DESCRIPTION,
+    @extend_schema(summary="Link a sign-in provider", tags=["Social auth"], request=SocialLinkSerializer, description=LINK_DESCRIPTION,
         responses={200: SocialIdentitySerializer, **errors(400, 401, 403, 404, 409, 429, 503)})
     def post(self, request):
         if not is_person(request.user):
@@ -105,7 +105,7 @@ class SocialProviderListLinkView(APIView):
 class SocialProviderDetailView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=["Social auth"], request=None, responses={204: None, **errors(401, 403, 404, 409)})
+    @extend_schema(summary="Unlink a sign-in provider", tags=["Social auth"], request=None, responses={204: None, **errors(401, 403, 404, 409)})
     def delete(self, request, provider):
         if provider not in SocialProvider.values and not slug_from_provider_key(provider):
             return _error("identity_not_found", 404)

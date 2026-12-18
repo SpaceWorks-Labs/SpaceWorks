@@ -105,12 +105,12 @@ def consume(ceremony_id, purpose, *, origin):
     """Lock and consume one ceremony in its own transaction, so it is spent whatever
     happens next (call it outside any outer atomic block that a failure rolls back)."""
     from django.core.exceptions import ValidationError
-    now = timezone.now()
     with transaction.atomic():
         try:
             ceremony = WebAuthnCeremony.objects.select_for_update().filter(pk=ceremony_id, purpose=purpose).first()
         except (ValidationError, ValueError, TypeError):
             ceremony = None
+        now = timezone.now()
         if ceremony is None or ceremony.consumed_at is not None or ceremony.expires_at <= now:
             raise PasskeyFailed(gettext("This passkey request expired. Start again."))
         ceremony.consumed_at = now

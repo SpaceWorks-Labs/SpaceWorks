@@ -29,15 +29,16 @@ def _platform_origin(request):
 def resolve_identifier(identifier, request):
     """The one account this identifier names at this door, or None."""
     live = User.objects.filter(is_active=True, retired_at__isnull=True, merged_into__isnull=True)
-    kinds = person_q() | platform_q() if _platform_origin(request) else person_q()
+    platform_origin = _platform_origin(request)
+    kinds = person_q() | platform_q() if platform_origin else person_q()
     user = live.filter(kinds, username=identifier).first()
     if user is not None or not identifier:
         return user
     by_email = Q(email__iexact=identifier) & ~Q(email="")
-    user = live.filter(person_q(), by_email).first()
-    if user is None and _platform_origin(request):
-        user = live.filter(platform_q(), by_email).first()
-    return user
+    person = User.objects.filter(person_q(), by_email).first()
+    if person is not None:
+        return person if person.is_active else None
+    return live.filter(platform_q(), by_email).first() if platform_origin else None
 
 
 def resolve_login(attrs, request):

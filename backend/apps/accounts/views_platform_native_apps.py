@@ -10,6 +10,7 @@ Superadmin only; writes need a recent re-authentication. Holds no secret.
 
 import json
 
+from django.db import transaction
 from django.forms.models import model_to_dict
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
@@ -42,12 +43,14 @@ class NativeAppSerializer(serializers.ModelSerializer):
                                                "validators": [MaxItemsValidator(5)]}}
 
 
+@transaction.atomic
 def _save(request, row, body, *, created):
     data = {**model_to_dict(row, fields=WRITABLE), **{key: value for key, value in body.items() if key in WRITABLE}}
     if data.get("makerspace") is not None and hasattr(data["makerspace"], "pk"):
         data["makerspace"] = data["makerspace"].pk
     data["signing_identities"] = json.dumps(data.get("signing_identities") or [])
     was = row.status
+    was_space_id = row.makerspace_id
     becoming_approved = data.get("status") == NativeAppRegistration.Status.APPROVED and was != data.get("status")
     data["approved_by"] = request.user.pk if becoming_approved else row.approved_by_id
     data["revoked_at"] = row.revoked_at
@@ -55,6 +58,10 @@ def _save(request, row, body, *, created):
     if not form.is_valid():
         return Response({("non_field_errors" if key == "__all__" else key): list(messages)
                          for key, messages in form.errors.items()}, status=status.HTTP_400_BAD_REQUEST)
+    if was != NativeAppRegistration.Status.REVOKED and form.cleaned_data["status"] == NativeAppRegistration.Status.REVOKED:
+        from apps.core.lock_order import lock_makerspaces
+        target = form.cleaned_data["makerspace"]
+        lock_makerspaces((was_space_id, getattr(target, "pk", None)), role="write")
     row = form.save()
     audit.record(request.user, "native_app.registration_updated", makerspace=row.makerspace, target=row,
                  meta={"via": "console", "created": created, "changed_fields": sorted(form.changed_data)})

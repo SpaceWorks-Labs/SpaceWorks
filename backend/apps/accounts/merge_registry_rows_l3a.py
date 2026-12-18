@@ -1,8 +1,9 @@
 """Account-merge dispositions for release 0.12.0 lane L3a (induction, supervised sessions, incidents)."""
 
 from .merge_registry_types import KEEP_ON_SHELL as K, REPOINT as R
+from apps.accounts.constants import MERGE_MUTABLE_ATTRIBUTION_REASON
 
-_ATTRIBUTION = "Mutable ownership or attribution; moves to the survivor."
+_ATTRIBUTION = MERGE_MUTABLE_ATTRIBUTION_REASON
 _HISTORY = "Supervision history; actor_ids_for follows the alias."
 
 ROWS = (

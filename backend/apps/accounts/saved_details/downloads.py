@@ -14,6 +14,7 @@ from .access import owner_read_gate, require_owner
 from .assets import owned_asset
 from .errors import SavedDetailsError
 from .models import AccountSavedDetailsExportJob
+from apps.constants import PRIVATE_NO_STORE
 
 
 def stream_response(request, *, key, version_id, size, mime, filename, authorize, expires_at=None):
@@ -33,7 +34,7 @@ def stream_response(request, *, key, version_id, size, mime, filename, authorize
         response = Response({"code": exc.code, "detail": gettext("Check the requested byte range."), "fields": {}}, status=exc.status)
         if exc.status == 416:
             response["Content-Range"] = f"bytes */{size}"
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
     stream = () if request.method == "HEAD" else stream_private(
         locator=ObjectLocator(bucket=storage.bucket(), key=key, version_id=version_id or None),
@@ -44,7 +45,7 @@ def stream_response(request, *, key, version_id, size, mime, filename, authorize
     response["Content-Length"] = selected.length
     response["Accept-Ranges"] = "bytes"
     response["Content-Disposition"] = f'attachment; filename="{filename}"'
-    response["Cache-Control"] = "private, no-store"
+    response["Cache-Control"] = PRIVATE_NO_STORE
     response["X-Content-Type-Options"] = "nosniff"
     if selected.partial:
         response["Content-Range"] = selected.content_range

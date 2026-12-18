@@ -12,6 +12,7 @@ from .public_page_serializers import (
     PreviewProjection,
 )
 from .public_profile_handles import normalize_handle, name_available
+from apps.constants import PRIVATE_NO_STORE
 
 ERRORS = {code: OpenApiResponse(description=message) for code, message in (
     (400, "Invalid document or field."), (401, "Sign in required."), (403, "Owner authority/origin refused."),
@@ -44,7 +45,7 @@ class PageEditorBase(APIView):
 
     def finalize_response(self, request, response, *args, **kwargs):
         response = super().finalize_response(request, response, *args, **kwargs)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         from django.utils.cache import patch_vary_headers
         patch_vary_headers(response, ("Authorization", "Cookie", "Origin"))
         return response

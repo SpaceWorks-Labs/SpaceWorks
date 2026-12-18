@@ -4,7 +4,7 @@ Only an absolute-path reference is accepted ("/members/loans?tab=open"): no sche
 protocol-relative `//`, backslash, control character or fragment-smuggling form, so the value
 echoed back by the callback can never become an open redirect.
 """
-from urllib.parse import unquote, urlsplit
+from urllib.parse import unquote, urljoin, urlsplit
 
 from django.utils.translation import gettext
 from rest_framework import serializers
@@ -17,7 +17,13 @@ def validate_next_path(value):
     if not value:
         return ""
     decoded = unquote(value)
-    parsed = urlsplit(value)
+    try:
+        parsed = urlsplit(value)
+        path = unquote(parsed.path).replace("?", "%3F").replace("#", "%23")
+        # Removing dot segments must not produce a protocol-relative path when reused.
+        normalized_path = urlsplit(urljoin("https://localhost/", path)).path
+    except ValueError:
+        parsed, normalized_path = None, ""
     bad = (
         len(value) > MAX_NEXT_LENGTH
         or not value.startswith("/")
@@ -25,7 +31,8 @@ def validate_next_path(value):
         or "\\" in value or "\\" in decoded
         or decoded.startswith("//")
         or any(ord(ch) < 32 or ord(ch) == 127 for ch in decoded)
-        or parsed.scheme or parsed.netloc
+        or parsed is None or parsed.scheme or parsed.netloc
+        or normalized_path.startswith("//")
     )
     if bad:
         raise serializers.ValidationError(gettext("Use a path on this site, such as /dashboard."))

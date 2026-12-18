@@ -21,9 +21,12 @@ from contextvars import ContextVar
 READ_ONLY = "read_only"
 SUSPENDED = "suspended"
 BOTH = frozenset({READ_ONLY, SUSPENDED})
+ARCHIVED_SETTLEMENT = "archived_settlement"
+PAUSED_RETENTION = "paused_retention"
 
 _enforce_read_only = ContextVar("space_controls_enforce_read_only", default=False)
 _permits = ContextVar("space_controls_permits", default=frozenset())
+_require_open = ContextVar("space_controls_require_open", default=False)
 
 # The superadmin's own controls must work on the very space they pause.
 CONTROL_ROUTES = frozenset("""
@@ -62,7 +65,7 @@ READ_ONLY_OPERATIONS = SETTLEMENT_OPERATIONS | PAUSED_RETENTION_OPERATIONS | fro
     "auto_stop", "canonical_retention", "event_approval_digest", "event_asset_work",
     "event_certificate_resume", "event_judging_notices", "event_submission_integrity",
     "free_channel_drain", "github_contributions_refresh", "inventory_stock_snapshot",
-    "issue_missing_bills", "kiosk_replay_cleanup", "loan_pickup_expiry", "loan_waitlist_lapse",
+    "issue_missing_bills", "kiosk_operator_lease_cleanup", "kiosk_replay_cleanup", "loan_pickup_expiry", "loan_waitlist_lapse",
     "member_push_recovery", "membership_admission_expiry", "messaging_stop_consents",
     "notification_contract_outbox", "notification_escalation", "notification_legacy_inbound",
     "notification_media_cleanup", "notification_retention", "presence_expiry",
@@ -96,9 +99,22 @@ def enforcing_read_only():
         _enforce_read_only.reset(token)
 
 
+@contextmanager
+def require_open_space():
+    """Require open space controls even when the caller holds a bypass."""
+    token = _require_open.set(True)
+    try:
+        with enforcing_read_only():
+            yield
+    finally:
+        _require_open.reset(token)
+
+
 def http_context(path, view_name):
     """The write context for one unsafe HTTP request (entered by the gate middleware)."""
-    if view_name in CONTROL_ROUTES or view_name in SETTLEMENT_ROUTES:
+    if view_name in SETTLEMENT_ROUTES:
+        return permitted(BOTH | {ARCHIVED_SETTLEMENT})
+    if view_name in CONTROL_ROUTES:
         return permitted(BOTH)
     if view_name in READ_ONLY_ROUTES:
         return nullcontext()
@@ -107,11 +123,21 @@ def http_context(path, view_name):
 
 def fanout_context(operation):
     """The write context for one tenant of a scheduled sweep."""
-    if operation in SETTLEMENT_OPERATIONS or operation in PAUSED_RETENTION_OPERATIONS:
-        return permitted(BOTH)
+    if operation in SETTLEMENT_OPERATIONS:
+        return permitted(BOTH | {ARCHIVED_SETTLEMENT})
+    if operation in PAUSED_RETENTION_OPERATIONS:
+        return permitted(BOTH | {PAUSED_RETENTION})
     if operation in READ_ONLY_OPERATIONS:
         return nullcontext()
     return enforcing_read_only()
+
+
+def archived_settlement_permitted():
+    return not _require_open.get() and ARCHIVED_SETTLEMENT in _permits.get()
+
+
+def paused_cleanup_permitted():
+    return not _require_open.get() and PAUSED_RETENTION in _permits.get()
 
 
 def retention_makerspaces(queryset):
@@ -127,7 +153,8 @@ def control_context():
 
 
 def assert_space_writable(makerspace_id):
-    permits = _permits.get()
+    require_open = _require_open.get()
+    permits = frozenset() if require_open else _permits.get()
     if BOTH <= permits:
         return
     from apps.makerspaces.models import Makerspace
@@ -147,5 +174,5 @@ def assert_space_writable(makerspace_id):
     else:
         return
     from .superadmin_bypass import allows
-    if not allows(makerspace_id, restricted):
+    if require_open or not allows(makerspace_id, restricted):
         raise refusal()

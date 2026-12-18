@@ -29,11 +29,12 @@ from .member_activity_service import active_membership
 from .models import AccountProject, MakerspaceMembership
 from .models_account_profile import PROJECT_STATUS_KEYS
 from .models_showcase import ShowcaseHide
-from .showcase_projects import project_payload
+from .showcase_projects import project_page_payload
 from .showcase_serializers import (
     ShowcaseHideRequestSerializer, ShowcaseHideSerializer, ShowcaseProjectPageSerializer, SkillDirectorySerializer,
     SkillSuggestionsSerializer,
 )
+from apps.constants import PRIVATE_NO_STORE_HEADERS
 
 TAG = "Member showcase"
 ADMIN_TAG = "Admin showcase"
@@ -85,7 +86,7 @@ class SkillDirectoryView(ShowcaseMemberView):
         rows, facets = directory.directory(
             membership.makerspace, q=request.query_params.get("q", "")[:60],
             skill=request.query_params.get("skill", "")[:60], level=_level(request))
-        return self.paged(request, rows, lambda page: page, facets=facets)
+        return self.paged(request, rows, directory.page_payload, facets=facets)
 
 
 class SkillSuggestionsView(ShowcaseMemberView):
@@ -110,8 +111,7 @@ class SpaceProjectGalleryView(ShowcaseMemberView):
         rows = directory.gallery_filter(
             directory.gallery_queryset(membership.makerspace), q=request.query_params.get("q", "")[:100],
             tag=request.query_params.get("tag", "")[:30], status=status)
-        return self.paged(request, rows, lambda page: [
-            project_payload(row, audience="member", viewer=request.user) for row in page])
+        return self.paged(request, rows, lambda page: project_page_payload(page, audience="member", viewer=request.user))
 
 
 # --- staff -------------------------------------------------------------------------------------------------
@@ -138,7 +138,8 @@ class AdminSkillListView(APIView):
                                            memberships=_scoped_memberships(request, space))
         paginator = PageNumberPagination()
         paginator.page_size = directory.PAGE_SIZE
-        response = paginator.get_paginated_response(paginator.paginate_queryset(rows, request, view=self))
+        page = paginator.paginate_queryset(rows, request, view=self)
+        response = paginator.get_paginated_response(directory.page_payload(page))
         response.data["facets"] = facets
         return response
 
@@ -161,9 +162,8 @@ class AdminProjectListView(APIView):
         paginator.page_size = directory.PAGE_SIZE
         page = paginator.paginate_queryset(rows, request, view=self)
         return paginator.get_paginated_response([
-            {**project_payload(row, audience="member", viewer=request.user), "hidden": row.pk in hidden,
-             "hide_id": hidden.get(row.pk)}
-            for row in page])
+            {**row, "hidden": row["id"] in hidden, "hide_id": hidden.get(row["id"])}
+            for row in project_page_payload(page, audience="member", viewer=request.user)])
 
 
 class AdminHideListView(APIView):
@@ -180,7 +180,7 @@ class AdminHideListView(APIView):
         if values["kind"] == "skill":
             membership = get_object_or_404(_scoped_memberships(request, space), pk=values["membership_id"])
             key = directory.skill_key(values["skill_key"])
-            profile = getattr(membership.user, "account_profile", None)
+            profile = directory._shown_profile(membership)
             if profile is None or key not in {directory.skill_key(row["name"]) for row in directory._entries(profile)}:
                 raise Http404
             row, _ = ShowcaseHide.objects.get_or_create(
@@ -226,7 +226,7 @@ class AdminHideDetailView(APIView):
                    request=None, responses={200: ShowcaseHideSerializer, **ERRORS})
     def get(self, request, makerspace_id, pk):
         _, row = self._scoped_hide(request, makerspace_id, pk)
-        return Response(ShowcaseHideSerializer(_hide(row)).data, headers={"Cache-Control": "private, no-store"})
+        return Response(ShowcaseHideSerializer(_hide(row)).data, headers=PRIVATE_NO_STORE_HEADERS)
 
     @extend_schema(tags=[ADMIN_TAG], summary="Show a hidden skill or project in this space again", request=None,
                    responses={204: None, **ERRORS})

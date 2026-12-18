@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from apps.makerspaces.module_registry import MODULE_KEYS
 
 from .capability_definitions_extensions import extension_features
+from apps.makerspaces.constants import KIOSK_FEATURE, MACHINES_MAINTENANCE
 
 
 @dataclass(frozen=True)
@@ -207,7 +208,7 @@ FEATURE_DEFINITIONS = (
         # without machine maintenance. Parented to `machines` since #97 folded the old
         # `maintenance` module key; the key itself is unchanged for data stability.
         requires_modules=("notifications",),
-        requires_features=("machines.maintenance",),
+        requires_features=(MACHINES_MAINTENANCE,),
     ),
     FeatureDefinition(
         "machines.certifications", "machines", "Certification gating",
@@ -223,7 +224,7 @@ FEATURE_DEFINITIONS = (
     FeatureDefinition(
         "maintenance.reminders", "machines", "Maintenance reminders",
         "Notify scoped maintainers before and after maintenance is due.",
-        requires_modules=("notifications",), requires_features=("machines.maintenance",),
+        requires_modules=("notifications",), requires_features=(MACHINES_MAINTENANCE,),
     ),
     FeatureDefinition(
         "events.offline_checkin", "events", "Offline & station check-in",
@@ -232,7 +233,7 @@ FEATURE_DEFINITIONS = (
         default_enabled=False,
     ),
     FeatureDefinition(
-        "inventory.kiosk", None, "Kiosk",
+        KIOSK_FEATURE, None, "Kiosk",
         "Scanner and handover Stations: a Station PIN opens the channel and a signed-in "
         "staff operator lease attributes every handover to a real person.",
         default_enabled=False,

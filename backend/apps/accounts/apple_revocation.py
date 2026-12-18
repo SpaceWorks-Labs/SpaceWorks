@@ -102,8 +102,9 @@ def sweep_revocations(user_id=None):
         archived = archived.filter(pk=user_id)
     for pk in archived.values_list("pk", flat=True).iterator():
         with transaction.atomic():
-            user = User.objects.select_for_update(no_key=True).get(pk=pk)
-            if not AppleRevocation.objects.filter(user=user).exists():
+            # A stale scan may contain an account already restored or fully purged.
+            user = archived.select_for_update(no_key=True).filter(pk=pk).first()
+            if user is not None and not AppleRevocation.objects.filter(user=user).exists():
                 schedule_revocations(user)
     rows = AppleRevocation.objects.filter(done_at__isnull=True).filter(
         Q(next_attempt_at__isnull=True) | Q(next_attempt_at__lte=timezone.now())

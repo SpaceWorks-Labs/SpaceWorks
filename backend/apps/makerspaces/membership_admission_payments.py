@@ -1,5 +1,6 @@
 """First-term debt and settlement-driven admission; the payment rail stays optional."""
 from django.utils.translation import gettext
+from apps.core.lock_order import lock_makerspace
 from apps.operations.cloud_jobs import bounded
 
 import logging
@@ -11,13 +12,12 @@ from django.utils import timezone
 from apps.audit import services as audit
 from apps.accounts import rbac
 from apps.makerspaces.membership_admission_settings import AdmissionError, ensure_join_allowed
-from apps.makerspaces.models import Makerspace, MakerspaceMembership, MembershipRequest
+from apps.makerspaces.models import MakerspaceMembership, MembershipRequest
 from apps.payments.availability import charge_tracking_enabled, online_payments_enabled
 from apps.payments.models import Payment
+from apps.payments.constants import PAID_OR_WAIVED_PAYMENT_STATUSES, PAID_PAYMENT_STATUSES
 
 logger = logging.getLogger(__name__)
-PAID = (Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE)
-SETTLED = (*PAID, Payment.Status.WAIVED)
 CLOSED_UNFULFILLED = ("expired", "canceled", "revoked")
 
 
@@ -115,12 +115,12 @@ def resume_after_payment(payment_id):
     if payment is None:
         return None
     with tenant_write(payment.makerspace_id):
-        makerspace = Makerspace.objects.select_for_update().get(pk=payment.makerspace_id)
+        makerspace = lock_makerspace(payment.makerspace_id, role="write")
         row = MembershipRequest.objects.select_for_update().filter(
             pk=payment.subject_id, makerspace=makerspace, admission_payment=payment, admission_managed=True,
         ).first()
         payment = Payment.objects.select_for_update().get(pk=payment.pk)
-        if row is None or payment.status not in SETTLED:
+        if row is None or payment.status not in PAID_OR_WAIVED_PAYMENT_STATUSES:
             return None
         if row.state in CLOSED_UNFULFILLED:
             open_admission_refund(payment)
@@ -145,7 +145,7 @@ def _complete_paid_admission(row, payment, *, now):
             require_module(row.makerspace, "membership")
             return advance(None, row, ensure_join_allowed(row.makerspace))
     except (AdmissionError, AccountDeletionPending) as exc:
-        if payment.status not in PAID:
+        if payment.status not in PAID_PAYMENT_STATUSES:
             raise
         row.refresh_from_db()
         audit.record(None, "membership.paid_admission_refused", makerspace=row.makerspace, target=row,
@@ -159,7 +159,7 @@ def open_admission_refund(payment, *, actor=None):
     from apps.payments.services_refund_partial import add_due_share
 
     payment = Payment.objects.select_for_update().get(pk=payment.pk, makerspace_id=payment.makerspace_id)
-    if payment.status not in PAID or payment.refund_cases.filter(
+    if payment.status not in PAID_PAYMENT_STATUSES or payment.refund_cases.filter(
         policy_snapshot__shares__contains=[{"reason_code": "membership_cancelled", "unfulfilled_admission": True}],
     ).exists():
         return None
@@ -220,7 +220,7 @@ def sweep_admissions(*, now=None, limit=200):
                 continue
             try:
                 with transaction.atomic():
-                    makerspace = Makerspace.objects.select_for_update().get(pk=row.makerspace_id)
+                    makerspace = lock_makerspace(row.makerspace_id, role="write")
                     from apps.makerspaces.platform import module_enabled
                     if not module_enabled(makerspace, "membership"):
                         counts["skipped"] += 1
@@ -230,7 +230,7 @@ def sweep_admissions(*, now=None, limit=200):
                         payment = Payment.objects.select_for_update().filter(
                             pk=row.admission_payment_id, makerspace_id=row.makerspace_id,
                         ).first()
-                        if row.state == "awaiting_payment" and payment is not None and payment.status in SETTLED:
+                        if row.state == "awaiting_payment" and payment is not None and payment.status in PAID_OR_WAIVED_PAYMENT_STATUSES:
                             _complete_paid_admission(row, payment, now=now)
                         else:
                             close_admission(None, row, "expired")
@@ -240,7 +240,7 @@ def sweep_admissions(*, now=None, limit=200):
                 logger.warning("membership_admission_expiry_failed", extra={"request_id": row.pk})
     settled = scoped.filter(
         Q(expires_at__gt=now) | Q(expires_at__isnull=True),
-        state="awaiting_payment", admission_payment__status__in=SETTLED,
+        state="awaiting_payment", admission_payment__status__in=PAID_OR_WAIVED_PAYMENT_STATUSES,
     ).order_by("pk")[:limit]
     for row in bounded.page(settled, "membership-admissions:settlement"):
         with fanout_tenant_write(row.makerspace_id, operation="membership_admission_settlement", counts=counts) as allowed:

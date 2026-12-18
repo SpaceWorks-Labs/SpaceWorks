@@ -25,6 +25,7 @@ from apps.admin_api.serializers_security_settings import PiiAccessOpenSerializer
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces import security_settings
 from apps.makerspaces.models import Makerspace
+from apps.constants import PRIVATE_NO_STORE
 
 ERRORS = {code: ErrorSerializer for code in (400, 401, 403, 404)}
 
@@ -51,7 +52,7 @@ def _status(request, space):
         "space_grants": [_grant_row(row, viewer) for row in open_rows],
         "recent": [_grant_row(row, viewer) for row in rows[:10]],
     }).data)
-    response["Cache-Control"] = "private, no-store"
+    response["Cache-Control"] = PRIVATE_NO_STORE
     return response
 
 

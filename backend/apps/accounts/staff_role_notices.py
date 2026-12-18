@@ -28,13 +28,14 @@ def eligible(envelope):
     row = _row(envelope) if envelope.event in {EVENT, "staff_role_changed"} else None
     from apps.accounts.staff_account_policy import role_keys
     from apps.machines.member_scope_services import current_scope, current_machine_scope
-    scopes_match = (envelope.context.get("machine_type_ids", current_scope(row)) == current_scope(row)
-        and envelope.context.get("machine_ids", current_machine_scope(row)) == current_machine_scope(row)) if row else False
-    return bool(row is not None and row.status == "active" and row.receives_notifications and is_servable(row.makerspace)
-                and is_person(row.user) and row.user.is_active and row.user.access_status == "active"
-                and not row.user.is_tenant_dump_stub
-                and envelope.context.get("roles") == sorted(role_keys(row)) and scopes_match
-                and envelope.revision == revision_for(row))
+    if not (row is not None and row.status == "active" and row.receives_notifications and is_servable(row.makerspace)
+            and is_person(row.user) and row.user.is_active and row.user.access_status == "active"
+            and not row.user.is_tenant_dump_stub and envelope.context.get("roles") == sorted(role_keys(row))):
+        return False
+    for key, current in (("machine_type_ids", current_scope), ("machine_ids", current_machine_scope)):
+        if key in envelope.context and envelope.context[key] != current(row):
+            return False
+    return envelope.revision == revision_for(row)
 
 
 def revision_for(row):

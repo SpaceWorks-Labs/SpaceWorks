@@ -4,6 +4,7 @@
 (the list convention) and `page_size` up to 100 for a desk that wants a longer page.
 """
 from rest_framework.pagination import PageNumberPagination
+from apps.constants import PRIVATE_NO_STORE
 
 
 class DeskPagination(PageNumberPagination):
@@ -17,7 +18,7 @@ def paged_response(view, request, queryset, serializer_class, **context):
     page = paginator.paginate_queryset(queryset, request, view=view)
     data = serializer_class(page, many=True, context=context).data
     response = paginator.get_paginated_response(data)
-    response["Cache-Control"] = "private, no-store"
+    response["Cache-Control"] = PRIVATE_NO_STORE
     return response
 
 

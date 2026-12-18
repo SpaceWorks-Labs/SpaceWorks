@@ -1,16 +1,16 @@
 """The account-level profile: creation, the owner's writes and the audit trail (decisions 302-305).
 
-Creation is lazy (`account_profile_for`) and also happens on account creation (signal in
-`account_profile_signals`). Creating a row publishes nothing beyond the open default of decision
-303a -- name, headline and avatar of an empty profile -- and auto-claims the username as handle
-when it is available (305c addendum).
+Creation is lazy (`account_profile_for`). The first creation queues the open-profile notice and
+auto-claims the username as a handle when eligible (305c addendum).
 """
 
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils.translation import gettext
 
 from apps.accounts.account_kind_guards import require_member_account
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 
 from .models_account_profile import ACTIVITY_TOGGLES, SECTION_TOGGLES, AccountProfile
 
@@ -76,15 +76,18 @@ def account_profile_for(user):
     if profile is not None:
         return profile
     with transaction.atomic():
+        # Handle claims and membership changes lock the user before writing their dependent rows.
+        user = get_user_model().objects.select_for_update(no_key=True).get(pk=user.pk)
+        require_member_account(user)
         # H5 / decision 336b: a profile is open by default, so its owner is told once (the hourly
         # notice sweep), however the row came to exist -- sign-up, backfill or a lazy read.
         profile, created = AccountProfile.objects.get_or_create(user=user, defaults={"open_notice_pending": True})
-    if created:
-        ensure_legacy_pointers(user)
-        from .public_profile_handles import claim_default_handle
+        if created:
+            ensure_legacy_pointers(user)
+            from .public_profile_handles import claim_default_handle
 
-        claim_default_handle(user)
-        audit.record(user, "member.profile_opened", target=user, meta={})
+            claim_default_handle(user)
+            audit.record(user, "member.profile_opened", target=user, meta={})
     return profile
 
 
@@ -92,6 +95,7 @@ def account_profile_for(user):
 def save_profile(user, data, *, makerspace=None):
     """Apply a partial update; a `projects` list replaces the project list."""
     require_member_account(user)
+    lock_makerspaces((makerspace.pk if makerspace else None,), role="write")
     account_profile_for(user)
     profile = AccountProfile.objects.select_for_update().get(user=user)
     before = {name: getattr(profile, name) for name in SWITCH_FIELDS}

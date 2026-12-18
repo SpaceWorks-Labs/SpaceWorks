@@ -62,7 +62,9 @@ def begin_registration(request):
 def _transports(credential):
     response = credential.get("response") if isinstance(credential, dict) else None
     values = response.get("transports") if isinstance(response, dict) else None
-    return sorted({value for value in values or () if value in _TRANSPORTS})
+    if not isinstance(values, list):
+        return []
+    return sorted({value for value in values if isinstance(value, str) and value in _TRANSPORTS})
 
 
 def browser_session(user, request, surface="member"):

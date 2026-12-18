@@ -10,6 +10,7 @@ from apps.accounts.staff_identity import is_person
 from apps.admin_api.permissions import active_user
 from .models import Organization
 from .member_leave import LeaveError, LeaveStateSerializer, project_leave_state
+from apps.constants import PRIVATE_NO_STORE
 
 
 class OwnOrganizationSerializer(serializers.Serializer):
@@ -29,7 +30,9 @@ class OwnOrganizationsPageSerializer(serializers.Serializer):
 class MemberOrganizationsView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=["Member organizations"], request=None,
+    @extend_schema(
+        summary="List my organizations",
+        tags=["Member organizations"], request=None,
                    responses={200: OwnOrganizationsPageSerializer,
                               **{code: LeaveError for code in (401, 403, 429)}})
     def get(self, request):
@@ -44,5 +47,5 @@ class MemberOrganizationsView(APIView):
             {"id": row.pk, "name": row.name, "slug": row.slug,
              "leave_state": project_leave_state(row, actor)} for row in page
         ])
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response

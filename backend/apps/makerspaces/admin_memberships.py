@@ -71,8 +71,13 @@ class MakerspaceMembershipAdmin(PiiMaskingAdminMixin, SuperuserOnlyModelAdmin, M
         return ", ".join(role.name for role in membership_roles(obj)[1:]) or "—"
 
 
+class _NoDirectDeleteAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(MakerspaceWaiver)
-class MakerspaceWaiverAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
+class MakerspaceWaiverAdmin(_NoDirectDeleteAdmin):
     list_display = ("makerspace", "version", "is_active", "created_at", "superseded_at")
     readonly_fields = ("makerspace", "body", "version", "is_active", "created_by", "created_at", "superseded_at")
 
@@ -97,7 +102,7 @@ class MembershipRequestAdmin(PiiMaskingAdminMixin, SuperuserOnlyModelAdmin, Mode
 
 
 @admin.register(AccountProfile)
-class AccountProfileAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
+class AccountProfileAdmin(_NoDirectDeleteAdmin):
     """Read-only global profile (decision 305): a person's own words, visible here for reports only."""
 
     list_display = ("user", "is_visible", "public_visible", "updated_at")
@@ -113,7 +118,7 @@ class AccountProfileAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
 
 
 @admin.register(MemberProfile)
-class MemberProfileAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
+class MemberProfileAdmin(_NoDirectDeleteAdmin):
     """Read-only. A profile is the member's own writing, editable only by them.
 
     A superadmin needs to be able to SEE one — to answer a report about its content —
@@ -133,7 +138,7 @@ class MemberProfileAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
 
 
 @admin.register(MemberProject)
-class MemberProjectAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
+class MemberProjectAdmin(_NoDirectDeleteAdmin):
     list_display = ("title", "profile", "position", "updated_at")
     readonly_fields = tuple(field.name for field in MemberProject._meta.fields)
 

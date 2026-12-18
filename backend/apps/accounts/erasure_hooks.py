@@ -33,8 +33,8 @@ def erasure_scope(user_id, *, actor):
             stack.enter_context(boundary_tenant_write(tenant_id))
         stack.enter_context(transaction.atomic())
         stack.enter_context(account_fences([user_id], tenants, exclusive=True))
-        # Account/key rows are handled first, before any domain Event lock. The
-        # exclusive account fence covers both halves and rollback restores both.
+        locked = [(provider, provider.lock_scope(user_id, scope)) for provider, scope in prepared]
+        # The caller may now lock the user and shred keys. Both halves roll back together.
         yield
-        for provider, scope in prepared:
+        for provider, scope in locked:
             provider.erase_locked(user_id, scope, actor=actor)

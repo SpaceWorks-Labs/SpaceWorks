@@ -30,7 +30,10 @@ def _role_slugs(row):
 
 
 def privilege_diff(survivor, source):
-    held = {row.makerspace_id for row in _staff_rows(survivor)}
+    from apps.makerspaces.models import MakerspaceMembership
+
+    # Revoked rows still occupy the unique makerspace/user/staff slot.
+    held = set(MakerspaceMembership.staff_tracks.filter(user=survivor).values_list("makerspace_id", flat=True))
     gained, kept_on_shell = [], []
     for row in _staff_rows(source):
         entry = {"makerspace": {"id": row.makerspace_id, "slug": row.makerspace.slug, "name": row.makerspace.name},

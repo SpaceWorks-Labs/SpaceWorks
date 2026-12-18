@@ -23,6 +23,7 @@ from django.db.models import Sum
 from django.utils import timezone
 from django.utils.translation import gettext
 
+from apps.core.lock_order import lock_related_makerspaces, lock_makerspaces
 from apps.audit import services as audit
 from apps.hardware_requests.workflow_errors import InvalidTransition
 from apps.makerspaces.community_policy import policy_for, volunteer_on
@@ -51,6 +52,7 @@ def convert_available_minutes(actor, makerspace, member, currency=""):
         currency = MakerspacePaymentSettings.for_makerspace(makerspace).default_currency
     with transaction.atomic():
         from apps.accounts.models import User
+        lock_makerspaces((makerspace.pk,), role="write")
         User.objects.select_for_update().get(pk=member.pk)
         approved = VolunteerHourEntry.objects.filter(
             makerspace=makerspace, member=member, status=VolunteerHourEntry.Status.APPROVED,
@@ -174,7 +176,10 @@ def restore_credit_rows(makerspace, credits, *, actor, payment=None, renewal=Non
 
 def void_credit(actor, credit, reason):
     with transaction.atomic():
-        row = VolunteerCredit.objects.select_for_update().select_related("makerspace").get(pk=credit.pk)
+        row = lock_related_makerspaces(
+            VolunteerCredit.objects.select_related('makerspace')
+            .filter(pk=credit.pk), role="write",
+        ).select_for_update(of=('self',)).get()
         if row.status == VolunteerCredit.Status.AVAILABLE:
             row.status, row.void_reason = VolunteerCredit.Status.VOID, (reason or "").strip()[:200]
             row.save(update_fields=["status", "void_reason"])

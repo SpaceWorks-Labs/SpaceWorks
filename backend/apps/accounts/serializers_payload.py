@@ -16,10 +16,9 @@ from apps.accounts.payload_tracks import mfa_enrolment_due, mfa_grace_ends_at, s
 from apps.accounts.staff_identity import has_elevated_authority, has_staff_role, is_person, is_platform
 from apps.accounts.surface_policy import token_kind
 from config.locale_registry import locale_list_payload
+from apps.accounts.constants import VERIFICATION_ONLY_SURFACE
 
 
-VERIFICATION_ONLY_SURFACE = "verification_only"
-DEVICE_REFRESH_CLAIMS = ("device_grant_id", "device_family_id")
 # ``person`` or ``platform``; an inert shell has no session and no payload kind.
 payload_kind = token_kind
 

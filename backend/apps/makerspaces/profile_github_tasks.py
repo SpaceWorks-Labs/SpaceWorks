@@ -1,9 +1,7 @@
 """Calendar refresh composed into the already scheduled GitHub task."""
-from apps.operations.cloud_jobs import bounded
-
-
 import logging
 
+from apps.operations.cloud_jobs import bounded
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
 from .models_account_profile import AccountProfile
@@ -36,4 +34,5 @@ def refresh_public_calendars():
                 refresh_calendar(claim_id)
                 bounded.check()
         except Exception:
-            logger.warning("public_profile.github_refresh_failed", extra={"profile_id": claim_id})
+            logger.exception("public_profile.github_refresh_failed", extra={"profile_id": claim_id})
+    logger.info("public_profile.github_refresh_finished", extra=counts)

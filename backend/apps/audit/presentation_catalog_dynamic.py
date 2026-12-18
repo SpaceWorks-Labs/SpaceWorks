@@ -5,6 +5,14 @@ when another emitter writes the same string with literal metadata: at read time 
 cannot say which call site wrote it. ``presentation_discovery`` keeps this exact.
 """
 
+from apps.audit.constants import (
+    PAYMENT_PAID_OFFLINE_ACTION,
+    PAYMENT_WAIVED_ACTION,
+    REQUEST_CLOSED_WITH_ISSUE_ACTION,
+    REQUEST_PARTIALLY_RETURNED_ACTION,
+    REQUEST_RETURNED_ACTION,
+)
+
 # Literal actions whose metadata is built at runtime somewhere.
 NON_LITERAL_META_ACTIONS = frozenset({
     "auth.passkey_registered",
@@ -21,6 +29,7 @@ NON_LITERAL_META_ACTIONS = frozenset({
     "loan.charge_failed",
     "loan.close_charges_failed",
     "managed_hosting.invoice_created",
+    "machine_service.agent_report_applied",
     "membership.extended",
     "membership.volunteer_hours_logged",
     "organization.invitation_created",
@@ -142,10 +151,10 @@ DYNAMIC_EXACT_ACTIONS = frozenset({
     "organization.link_created",
     "organization.link_updated",
     "organization.updated",
-    "payment.paid_offline",
+    PAYMENT_PAID_OFFLINE_ACTION,
     "payment.refund_failed",
     "payment.refunded",
-    "payment.waived",
+    PAYMENT_WAIVED_ACTION,
     "payments.connect_deauthorization_ignored",
     "payments.connect_deauthorized",
     "payments.connect_status_update_ignored",
@@ -176,6 +185,9 @@ WRAPPER_SITE_PREFIXES = {
     "payments/services_refund_cases.py": ("payment.refund_case_",),
     "devices/services_label_events.py": ("devices.",),
     "devices/services_printer_events.py": ("devices.",),
+    "devices/services_adapter_jobs.py": ("devices.adapter_job_report_acknowledged",),
+    "devices/services_printer_apply.py": ("devices.printer_result_acknowledged",),
+    "devices/services_printer_reports.py": ("devices.printer_result_ack_pending", "devices.integration_result_ack_pending"),
     "evidence/services_upload.py": ("evidence.upload_url_issued", "kiosk.evidence_upload_issued"),
     "makerspaces/membership_admission.py": (
         "membership.awaiting_vouches", "membership.awaiting_payment",
@@ -199,12 +211,12 @@ WRAPPER_SITE_PREFIXES = {
     "hardware_requests/direct_loan_audit.py": ("admin_direct.",),
     "hardware_requests/problem_report_workflow.py": ("item.",),
     "hardware_requests/return_helpers.py": ("item.",),
-    "hardware_requests/direct_loan_returns.py": ("request.returned", "request.partially_returned", "request.closed_with_issue"),
-    "hardware_requests/self_checkout_returns.py": ("request.returned", "request.partially_returned", "request.closed_with_issue"),
+    "hardware_requests/direct_loan_returns.py": (REQUEST_RETURNED_ACTION, REQUEST_PARTIALLY_RETURNED_ACTION, REQUEST_CLOSED_WITH_ISSUE_ACTION),
+    "hardware_requests/self_checkout_returns.py": (REQUEST_RETURNED_ACTION, REQUEST_PARTIALLY_RETURNED_ACTION, REQUEST_CLOSED_WITH_ISSUE_ACTION),
     "hardware_requests/return_workflow.py": (
-        "request.returned",
-        "request.partially_returned",
-        "request.closed_with_issue",
+        REQUEST_RETURNED_ACTION,
+        REQUEST_PARTIALLY_RETURNED_ACTION,
+        REQUEST_CLOSED_WITH_ISSUE_ACTION,
     ),
     "inventory/admin.py": ("inventory.needs_fix_",),
     "inventory/admin_image_uploads.py": (

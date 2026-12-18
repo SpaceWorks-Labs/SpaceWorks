@@ -1,9 +1,11 @@
 """Retryable byte deletion; quota is freed only after both keys are confirmed gone."""
 
 import logging
+from contextlib import contextmanager
 from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
+from apps.core.lock_order import lock_makerspace_rows
 from apps.audit.services import record
 from .models_page_cleanup import PublicPageObjectCleanup as Cleanup
 from .public_page_adapters import adapter
@@ -23,14 +25,12 @@ def _notice_shows(asset):
 
 
 def collect_unattached(kind, owner_id):
-    from django.apps import apps
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     typed = adapter(kind)
-    Owner = apps.get_model("makerspaces.Makerspace" if kind == "makerspace" else "organizations.Organization")
     with transaction.atomic():
         if kind == "makerspace":
             assert_write_allowed(owner_id)
-        owner = Owner.objects.select_for_update().filter(pk=owner_id).first()
+        owner = _lock_page_owner(kind == "makerspace", owner_id)
         if owner is None:
             return 0
         page = typed.page.objects.select_for_update().filter(**typed.lookup(owner)).first()
@@ -55,6 +55,13 @@ def collect_unattached(kind, owner_id):
         return removed
 
 
+def _lock_page_owner(tenant, owner_id):
+    if tenant:
+        return lock_makerspace_rows((owner_id,), role="write").first()
+    from apps.organizations.models import Organization
+    return Organization.objects.select_for_update().filter(pk=owner_id).first()
+
+
 def _defer_cleanup(job):
     # Deferral leaves attempts unchanged: no deleting worker has claimed the object.
     job.due_at = timezone.now() + timedelta(hours=6)
@@ -71,7 +78,7 @@ def clean_object(job_id):
     with transaction.atomic():
         if tenant and Owner.objects.filter(pk=snapshot.owner_id).exists():
             assert_write_allowed(snapshot.owner_id)
-        owner = Owner.objects.select_for_update().filter(pk=snapshot.owner_id).first()
+        owner = _lock_page_owner(tenant, snapshot.owner_id)
         job = Cleanup.objects.select_for_update().get(pk=job_id)
         if job.due_at > timezone.now() or (job.completed_at and (
                 job.owner_kind != "event" or job.completed_at < timezone.now() - REPAIR_WINDOW)):
@@ -116,7 +123,7 @@ def clean_object(job_id):
     with transaction.atomic():
         if tenant and Owner.objects.filter(pk=snapshot.owner_id).exists():
             assert_write_allowed(snapshot.owner_id)
-        owner = Owner.objects.select_for_update().filter(pk=snapshot.owner_id).first()
+        owner = _lock_page_owner(tenant, snapshot.owner_id)
         job = Cleanup.objects.select_for_update().get(pk=job_id)
         if job.completed_at:
             # A timed-out PUT/COPY can finish late. Keep repairing event keys,
@@ -168,28 +175,38 @@ def _event_cover(job):
     return job.owner_kind == "event" and job.object_key.startswith(f"event/{job.owner_id}/")
 
 
+@contextmanager
+def _collect_owner(counts, kind, owner_id):
+    try:
+        yield
+    except Exception:
+        counts["failed"] += 1
+        logger.exception("public_page.asset_collection_failed", extra={"owner_kind": kind, "owner_id": owner_id})
+
+
 def sweep(*, limit=100):
     from .models_public_pages import MakerspacePublicPage
     from apps.organizations.models_public_pages import OrganizationPublicPage
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
-    counts = {"deleted": 0, "skipped": 0}
+    counts = {"deleted": 0, "skipped": 0, "failed": 0}
     for owner_id in MakerspacePublicPage.objects.values_list("makerspace_id", flat=True).iterator():
-        with fanout_tenant_write(owner_id, operation="public_page_asset_cleanup", counts=counts) as allowed:
-            if not allowed:
-                continue
-            collect_unattached("makerspace", owner_id)
+        with _collect_owner(counts, "makerspace", owner_id):
+            with fanout_tenant_write(owner_id, operation="public_page_asset_cleanup", counts=counts) as allowed:
+                if allowed:
+                    collect_unattached("makerspace", owner_id)
     for owner_id in OrganizationPublicPage.objects.values_list("organization_id", flat=True).iterator():
-        collect_unattached("organization", owner_id)
+        with _collect_owner(counts, "organization", owner_id):
+            collect_unattached("organization", owner_id)
     from apps.separability.registry import runtime_active
     from django.apps import apps
     if apps.is_installed("apps.events") and runtime_active("events"):
         from apps.events.website_asset_cleanup import collect_unattached as collect_events
         from apps.events.models_website import EventPage
         for page_id, owner_id in EventPage.objects.values_list("pk", "makerspace_id").iterator():
-            with fanout_tenant_write(owner_id, operation="public_page_asset_cleanup", counts=counts) as allowed:
-                if not allowed:
-                    continue
-                collect_events(page_id)
+            with _collect_owner(counts, "event", page_id):
+                with fanout_tenant_write(owner_id, operation="public_page_asset_cleanup", counts=counts) as allowed:
+                    if allowed:
+                        collect_events(page_id)
     from .models_public_pages import MakerspacePublicPageAsset
     from apps.organizations.models_public_pages import OrganizationPublicPageAsset
     from django.db.models import F, Q

@@ -29,13 +29,13 @@ from apps.makerspaces.guards import require_feature_locked
 class AccountProfileView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=["Member account"], request=None,
+    @extend_schema(summary="Get my account profile", tags=["Member account"], request=None,
                    responses={200: AccountProfileSerializer, **ERRORS})
     def get(self, request, makerspace_id):
         own_membership(request.user, makerspace_id)
         return Response(AccountProfileSerializer(request.user).data)
 
-    @extend_schema(tags=["Member account"], request=AccountProfileSerializer,
+    @extend_schema(summary="Update my account profile", tags=["Member account"], request=AccountProfileSerializer,
                    responses={200: AccountProfileSerializer, **ERRORS})
     def patch(self, request, makerspace_id):
         own_membership(request.user, makerspace_id)
@@ -55,7 +55,7 @@ class AccountProfileView(APIView):
 class AccountSessionListView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=["Member account"], request=None, parameters=[OpenApiParameter("page", int, OpenApiParameter.QUERY, description="Page number (24 rows per page).")],
+    @extend_schema(summary="List my account sessions", tags=["Member account"], request=None, parameters=[OpenApiParameter("page", int, OpenApiParameter.QUERY, description="Page number (24 rows per page).")],
                    responses={200: AccountSessionPageSerializer, **ERRORS})
     def get(self, request, makerspace_id):
         own_membership(request.user, makerspace_id)
@@ -85,7 +85,7 @@ class AccountSessionListView(APIView):
 class AccountSessionDetailView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=["Member account"], request=None, responses={204: None, **ERRORS})
+    @extend_schema(summary="Revoke an account session", tags=["Member account"], request=None, responses={204: None, **ERRORS})
     def delete(self, request, makerspace_id, session_id):
         own_membership(request.user, makerspace_id)
         kind, separator, identifier = session_id.partition(":")

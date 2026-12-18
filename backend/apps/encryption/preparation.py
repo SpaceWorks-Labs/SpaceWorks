@@ -20,7 +20,7 @@ def _identity(row):
 
 
 @contextmanager
-def prepare_tenants(tenant_ids, *, defer_creation=False):
+def prepare_tenants(tenant_ids, *, defer_creation=False, provision_tenants=None):
     tenants = tuple(sorted(set(tenant_ids)))
     require_grant()
     for tenant_id in tenants:
@@ -41,7 +41,7 @@ def prepare_tenants(tenant_ids, *, defer_creation=False):
         raise RuntimeError("Prepare tenant keys before domain transactions.")
     if defer_creation:
         from .events_tenant_preparation import deferred_tenants
-        with deferred_tenants(tenants) as publish:
+        with deferred_tenants(tenants, provision_tenants=provision_tenants) as publish:
             yield publish
         return
     from .services import get_or_create_active_dek, unwrap_dek
@@ -80,6 +80,16 @@ def prepared_keys(tenant_id):
 
 def active_preparation():
     return _prepared.get() is not None
+
+
+@contextmanager
+def fresh_preparation():
+    """A commit callback must use its own key scope, even on the request thread."""
+    token = _prepared.set(None)
+    try:
+        yield
+    finally:
+        _prepared.reset(token)
 
 
 def tenant_key_change(function):

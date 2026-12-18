@@ -15,6 +15,8 @@ from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
+from apps.core.ascii_int import ascii_int
+from apps.core.lock_order import lock_makerspace_rows
 from apps.inventory import public_image_storage
 from apps.makerspaces import limits
 
@@ -34,14 +36,19 @@ def is_account_key(object_key):
     return (object_key or "").startswith(f"{ACCOUNT_KIND}/")
 
 
-def space_for_key(object_key):
+def space_for_key(object_key, *, lock=False):
     """The makerspace whose namespace minted this key, or None (purged space, foreign key)."""
     from apps.makerspaces.models import Makerspace
 
     parts = (object_key or "").split("/")
-    if len(parts) < 3 or parts[0] != IMAGE_KIND or not parts[1].isdigit():
+    if len(parts) < 3 or parts[0] != IMAGE_KIND or parts[1] != parts[1].strip():
         return None
-    return Makerspace.objects.filter(pk=int(parts[1])).first()
+    space_id = ascii_int(parts[1])
+    if space_id is None:
+        return None
+    if lock:
+        return lock_makerspace_rows((space_id,), role="write", no_key=True).first()
+    return Makerspace.objects.filter(pk=space_id).first()
 
 
 def home_space(user):
@@ -66,6 +73,7 @@ def _release(old_key):
 def _swap(profile, holder, field, object_key, *, project=None):
     # HEADed before any lock is taken: an S3 round trip under a row lock is lock contention.
     new_size = public_image_storage.object_size(object_key) if object_key else 0
+    space = space_for_key(object_key, lock=True) if object_key else None
     # One lock on the PROFILE serialises its avatar against its own projects' images, because
     # every member-kind key belongs to exactly one account profile.
     profile = type(profile).objects.select_for_update().get(pk=profile.pk)
@@ -73,7 +81,6 @@ def _swap(profile, holder, field, object_key, *, project=None):
     old_key = getattr(holder, field)
     if object_key == old_key:
         return holder
-    space = space_for_key(object_key) if object_key else None
     if object_key and public_image_storage.public_image_key_in_use(
         space.pk if space else 0, object_key,
         account_profile_id=None if project else profile.pk,

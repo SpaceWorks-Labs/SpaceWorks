@@ -37,6 +37,8 @@ def require_vouches(row, policy):
 
 def vouch_for_request(actor, row):
     with transaction.atomic():
+        from apps.core.lock_order import lock_makerspace
+        lock_makerspace(row.makerspace_id, role="write")
         makerspace = require_module_locked(row.makerspace_id, "membership")
         policy = ensure_join_allowed(makerspace)
         row = MembershipRequest.objects.select_for_update().get(pk=row.pk, makerspace=makerspace)

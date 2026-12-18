@@ -10,6 +10,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit.services import record
 from apps.encryption.crypto import PiiUnavailable, is_envelope
 from apps.encryption.maintenance import decrypted_values, validate_legacy_values, write_legacy_values
@@ -126,7 +127,7 @@ class Command(BaseCommand):
                 if prepared:
                     stack.enter_context(tenant_key_context(prepared))
                 stack.enter_context(transaction.atomic())
-                makerspace = apps.get_model("makerspaces.Makerspace").objects.select_for_update().get(pk=makerspace_id)
+                makerspace = lock_makerspace(makerspace_id, role="pii_write")
                 context = fence_operation(operation) if mutate else transaction.atomic()
                 with context:
                     rows = list(model.objects.select_for_update().filter(pk__in=ids).order_by("pk"))
@@ -151,8 +152,8 @@ class Command(BaseCommand):
                                 model.objects.filter(pk=row.pk).update(
                                     email_exact_hash=None, email_hash_generation=None
                                 )
-                    checkpoint = rows[-1].pk
-                    if mutate:
+                    checkpoint = rows[-1].pk if rows else ids[-1]
+                    if mutate and rows:
                         record(actor, "encryption.scoped_pii_decrypted", makerspace=makerspace,
                                meta={"model": label, "from_pk": ids[0], "to_pk": checkpoint, **counts})
             self.stdout.write(f"model={label} checkpoint={checkpoint}")

@@ -7,7 +7,7 @@ wrong, so this only supplies the per-provider configuration and re-checks the no
 same way `social_google` does.
 """
 
-import hmac
+from django.utils.crypto import constant_time_compare
 
 from apps.accounts.social_jwt import SocialTokenError, decode_rs256_token
 
@@ -28,7 +28,7 @@ def verify_oidc_token(raw_token, *, nonce, provider_row):
     )
     token_nonce = str(claims.get("nonce") or "")
     subject = str(claims.get("sub") or "")
-    if not token_nonce or not hmac.compare_digest(token_nonce, nonce) or not subject:
+    if not token_nonce or not constant_time_compare(token_nonce, nonce) or not subject:
         raise SocialTokenError("Invalid social identity token.")
     return {
         "auth_time": claims.get("auth_time"),

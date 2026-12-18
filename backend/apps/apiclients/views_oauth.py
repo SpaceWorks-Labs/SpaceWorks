@@ -16,7 +16,7 @@ from oauth2_provider.exceptions import OAuthToolkitError
 from oauth2_provider.oauth2_backends import get_oauthlib_core
 from oauthlib.oauth2 import OAuth2Error
 from rest_framework import serializers, status
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -24,6 +24,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.openapi_errors import errors
 
 from . import person_scopes
@@ -115,6 +116,7 @@ class ConsentView(RecentReauthenticationMixin, APIView):
         allow = decision.validated_data["allow"]
         with transaction.atomic():
             if allow:
+                lock_makerspaces((registration.makerspace_id,), role="write")
                 claims = {key: request.auth.get(key) for key in MFA_CLAIM_KEYS if hasattr(request.auth, "get")}
                 OAuthConsent.objects.update_or_create(user=request.user, application=application,
                                                       defaults={"scopes": list(scopes), "mfa_claims": claims})
@@ -158,11 +160,17 @@ class ConnectedAppRevokeView(APIView):
     throttle_scope = "oauth_consent"
 
     @extend_schema(tags=TAGS, summary="Disconnect an app (its tokens stop working at once)", request=None,
-                   responses={204: None, **errors(401, 404, 429)})
+                   responses={204: None, **errors(401, 404, 423, 429, 503)})
     def delete(self, request, application_id):
-        application = get_object_or_404(get_application_model(), pk=application_id)
+        consent = get_object_or_404(OAuthConsent.objects.select_related("application"),
+                                    user=request.user, application_id=application_id)
+        application = consent.application
+        registration = getattr(application, "spaceworks_registration", None)
         with transaction.atomic():
-            if disconnect(request.user, application):
-                audit.record(request.user, "oauth_consent.revoked", target=application,
-                             makerspace=getattr(getattr(application, "spaceworks_registration", None), "makerspace", None))
+            if registration is not None:
+                lock_makerspaces((registration.makerspace_id,), role="write", serialize=True)
+            if not disconnect(request.user, application):
+                raise NotFound()
+            audit.record(request.user, "oauth_consent.revoked", target=application,
+                         makerspace=registration.makerspace if registration is not None else None)
         return Response(status=status.HTTP_204_NO_CONTENT)

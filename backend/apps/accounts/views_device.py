@@ -62,7 +62,7 @@ class DeviceAttestationChallengeView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "device_attestation_challenge"
 
-    @extend_schema(tags=["Device auth"], auth=[], request=DeviceIdentitySerializer,
+    @extend_schema(summary="Create a device attestation challenge", tags=["Device auth"], auth=[], request=DeviceIdentitySerializer,
         description=ATTESTATION_DESCRIPTION,
         responses={200: DeviceChallengeResponseSerializer, 400: OpenApiResponse(ErrorSerializer), 429: OpenApiResponse(ErrorSerializer), 503: OpenApiResponse(ErrorSerializer)})
     def post(self, request):
@@ -104,7 +104,7 @@ class DeviceLoginView(APIView):
     login_ip_guard = True  # S-C: platform IP rules, automatic blocks, Turnstile
     throttle_classes = [DeviceLoginThrottle, DeviceLoginUserThrottle]
 
-    @extend_schema(tags=["Device auth"], auth=[], request=DeviceLoginSerializer,
+    @extend_schema(summary="Sign in on a device with a password", tags=["Device auth"], auth=[], request=DeviceLoginSerializer,
         description="Attested password sign-in for a person (one account per person; there is no account context). authority=member (default) issues a member grant. authority=staff with a makerspace slug is a step-up fixed to that makerspace: the person must hold a staff role there and always passes the authenticator (or enrols), and the grant is attested. A platform account is refused with device_superadmin_not_supported (403). An app older than MIN_NATIVE_APP_VERSION_* is refused with 426 native_app_update_required. " + ATTESTATION_DESCRIPTION,
         responses={200: PolymorphicProxySerializer(component_name="DeviceLoginResult", serializers=[DeviceTokenResponseSerializer, MFAChallengeResponseSerializer], resource_type_field_name=None), 400: OpenApiResponse(description="Invalid request."), 401: OpenApiResponse(ErrorSerializer), 403: OpenApiResponse(ErrorSerializer), 426: OpenApiResponse(ErrorSerializer, description="native_app_update_required"), 503: OpenApiResponse(ErrorSerializer)})
     def post(self, request):
@@ -147,7 +147,7 @@ class DeviceRefreshView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "device_refresh"
 
-    @extend_schema(tags=["Device auth"], auth=[], request=DeviceRefreshSerializer,
+    @extend_schema(summary="Refresh a device session", tags=["Device auth"], auth=[], request=DeviceRefreshSerializer,
         description="Rotate a device refresh token. A family minted before the deployment's current authentication generation (for example before the release-2 account cutover) is revoked and refused with 401 session_revoked. An app older than MIN_NATIVE_APP_VERSION_* is refused with 426 native_app_update_required before anything rotates. A staff grant whose staff role is gone is revoked.",
         responses={200: DeviceRefreshResponseSerializer, 400: OpenApiResponse(ErrorSerializer), 401: OpenApiResponse(ErrorSerializer, description="Invalid, replayed or revoked refresh; session_revoked after a generation change."), 426: OpenApiResponse(ErrorSerializer, description="native_app_update_required"), 429: OpenApiResponse(ErrorSerializer)})
     def post(self, request):
@@ -168,7 +168,7 @@ class DeviceRefreshView(APIView):
 class DeviceLogoutView(APIView):
     permission_classes = [IsAuthenticated, IsDeviceAccessToken]
 
-    @extend_schema(tags=["Device auth"], request=None, responses={200: DeviceLogoutResponseSerializer, 401: OpenApiResponse(ErrorSerializer), 403: OpenApiResponse(ErrorSerializer)})
+    @extend_schema(summary="Sign out of a device session", tags=["Device auth"], request=None, responses={200: DeviceLogoutResponseSerializer, 401: OpenApiResponse(ErrorSerializer), 403: OpenApiResponse(ErrorSerializer)})
     def post(self, request):
         _reject_browser_headers(request)
         revoke_device_grant(request.device_grant)
@@ -182,7 +182,7 @@ class DeviceGrantListView(APIView):
 
     # The operation id stays "_list" now that the response is a page object, so generated
     # client method names do not change.
-    @extend_schema(tags=["Device auth"], operation_id="api_v1_auth_device_grants_list", request=None,
+    @extend_schema(summary="List my device grants", tags=["Device auth"], operation_id="api_v1_auth_device_grants_list", request=None,
                    parameters=[OpenApiParameter("page", int, OpenApiParameter.QUERY,
                                                 description="Page number (24 rows per page).")],
                    responses={200: DeviceGrantPageSerializer, 401: OpenApiResponse(ErrorSerializer)})
@@ -199,7 +199,7 @@ class DeviceGrantListView(APIView):
 class DeviceGrantDetailView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=["Device auth"], request=None, responses={204: None, 401: OpenApiResponse(ErrorSerializer), 404: OpenApiResponse(ErrorSerializer)})
+    @extend_schema(summary="Revoke a device grant", tags=["Device auth"], request=None, responses={204: None, 401: OpenApiResponse(ErrorSerializer), 404: OpenApiResponse(ErrorSerializer)})
     def delete(self, request, grant_id):
         from apps.accounts.surface_policy import assert_surface
         assert_surface(request.user, "member")

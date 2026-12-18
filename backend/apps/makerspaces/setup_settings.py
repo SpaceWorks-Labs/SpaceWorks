@@ -25,11 +25,11 @@ def save_space(actor, space, values, *, restore_feature_configuration=False):
     profile = {key: values.pop(key) for key in ("timezone",) if key in values}
     if profile:
         from apps.admin_api.serializers_makerspace_profile import MakerspaceProfileSerializer
-        check = MakerspaceProfileSerializer(data=profile, partial=True)
+        check = MakerspaceProfileSerializer(data=profile, partial=True, context={"makerspace": space})
         validate(check)
         profile = check.validated_data
     serializer = MakerspaceSerializer(space, data=values, partial=True,
-                                     context={"request": SimpleNamespace(user=actor),
+                                     context={"request": SimpleNamespace(user=actor), "makerspace": space,
                                               "restore_feature_configuration": restore_feature_configuration})
     validate(serializer)
     if changed(serializer, space):
@@ -52,7 +52,7 @@ def save_space(actor, space, values, *, restore_feature_configuration=False):
 
 def save_plan(actor, space, values):
     row = MembershipPlan.objects.filter(makerspace=space, name=values.get("name")).first()
-    serializer = MembershipPlanSerializer(row, data=values)
+    serializer = MembershipPlanSerializer(row, data=values, context={"makerspace": space})
     validate(serializer)
     if row is None or changed(serializer, row):
         creating = row is None
@@ -74,7 +74,9 @@ def apply_settings(actor, space, settings):
         values = dict(settings["space"])
         if "timezone" in values:
             from apps.admin_api.serializers_makerspace_profile import MakerspaceProfileSerializer
-            check = MakerspaceProfileSerializer(data={"timezone": values.pop("timezone")}, partial=True)
+            check = MakerspaceProfileSerializer(
+                data={"timezone": values.pop("timezone")}, partial=True, context={"makerspace": space},
+            )
             validate(check)
             write_profile(actor, space, check.validated_data)
         if values:
@@ -83,7 +85,7 @@ def apply_settings(actor, space, settings):
         from apps.admin_api.serializers_loan_policy import ReturnPolicySerializer
         from .models_loan_policy import MakerspaceLoanPolicy
         policy = MakerspaceLoanPolicy.for_makerspace(space)
-        check = ReturnPolicySerializer(policy, data=settings["loan_policy"], partial=True)
+        check = ReturnPolicySerializer(policy, data=settings["loan_policy"], partial=True, context={"makerspace": space})
         validate(check)
         if not policy.pk or changed(check, policy):
             update_loan_policy(actor, space, settings["loan_policy"])
@@ -95,7 +97,7 @@ def apply_settings(actor, space, settings):
         if any(not key.startswith("loan_") for key in values):
             raise ValidationError({"loan_charges": gettext("Use loan charge fields only.")})
         row = MakerspacePaymentSettings.for_makerspace(space)
-        check = MakerspacePaymentSettingsSerializer(row, data=values, partial=True)
+        check = MakerspacePaymentSettingsSerializer(row, data=values, partial=True, context={"makerspace": space})
         validate(check)
         if not row.pk or changed(check, row):
             row = check.save()
@@ -124,7 +126,9 @@ def apply_settings(actor, space, settings):
     if "currency" in settings:
         from apps.admin_api.serializers_makerspace_profile import MakerspaceProfileSerializer
         from apps.payments.models import MakerspacePaymentSettings
-        check = MakerspaceProfileSerializer(data={"default_currency": settings["currency"]}, partial=True)
+        check = MakerspaceProfileSerializer(
+            data={"default_currency": settings["currency"]}, partial=True, context={"makerspace": space},
+        )
         validate(check)
         row = MakerspacePaymentSettings.objects.filter(makerspace=space).first() or MakerspacePaymentSettings(makerspace=space)
         currency = check.validated_data["default_currency"]

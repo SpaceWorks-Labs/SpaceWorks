@@ -59,13 +59,15 @@ def active_sessions(user):
     ).order_by("-created_at", "-pk")
 
 
-def legacy_sessions(user):
+def legacy_sessions(user, *, jti=None):
     """Refresh credentials predating sid; native grant families have their own UI."""
     from apps.accounts.models_devices import DeviceRefreshToken
     rows = OutstandingToken.objects.filter(user=user, expires_at__gt=timezone.now(),
                                            blacklistedtoken__isnull=True).exclude(token="")
     rows = rows.exclude(jti__in=DeviceRefreshToken.objects.values("jti"))
-    for row in rows.order_by("-created_at", "-pk"):
+    if jti is not None:
+        rows = rows.filter(jti=jti)
+    for row in rows.order_by("-created_at", "-pk").iterator(chunk_size=100):
         try:
             token = UntypedToken(row.token)
         except TokenError:
@@ -89,8 +91,9 @@ def revoke_session(user, sid):
 def revoke_legacy_session(user, jti):
     from apps.accounts.models import User
     User.objects.select_for_update(no_key=True).get(pk=user.pk)
-    allowed_ids = {row.pk for row in legacy_sessions(user)}
-    row = OutstandingToken.objects.select_for_update().filter(user=user, jti=jti, pk__in=allowed_ids).first()
+    candidate = next(legacy_sessions(user, jti=jti), None)
+    row = (OutstandingToken.objects.select_for_update().filter(pk=candidate.pk, user=user).first()
+           if candidate is not None else None)
     if row is None:
         raise NotFound(gettext("Session not found."))
     BlacklistedToken.objects.get_or_create(token=row)

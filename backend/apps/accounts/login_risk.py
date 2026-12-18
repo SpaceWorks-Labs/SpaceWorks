@@ -105,14 +105,14 @@ def record_success(request, user, *, method, web):
             had_devices = user.known_devices.exists()
             row, token, created = device_memory.remember(request, user)
             network = login_risk_networks.remember(user, request)
+            if created:
+                audit_events.record_auth_event(user, "auth.device_remembered", target=user, meta={"method": method})
+                if had_devices:
+                    from apps.accounts import security_alerts
+                    security_alerts.new_device(user, network_label=network, ua_label=row.ua_label)
     except Exception:
         logger.exception("login_risk_record_failed", extra={"method": method})
         return None
-    if created:
-        audit_events.record_auth_event(user, "auth.device_remembered", target=user, meta={"method": method})
-        if had_devices:
-            from apps.accounts import security_alerts
-            security_alerts.new_device(user, network_label=network, ua_label=row.ua_label)
     if web:
         device_memory.stash(request, token)
     return token

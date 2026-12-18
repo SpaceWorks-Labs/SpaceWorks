@@ -12,20 +12,15 @@ from apps.accounts.models_phone import PhoneChallengePurpose, PhoneVerificationC
 from apps.accounts.phone_numbers import normalize_or_none
 from apps.integrations.sms import sms_configured
 
-from .services_phone import (
-    ChallengeCooldown,
-    GENERIC_CONFIRM_ERROR,
-    MAX_FAILED_ATTEMPTS,
-    SmsUnavailable,
-    _confirm,
-    _issue,
-)
 from apps.accounts.staff_identity import is_person, person_q
 from apps.accounts.restricted_admission import state_may_sign_in
+from apps.accounts.constants import INVALID_VERIFICATION_CODE, VERIFICATION_CHALLENGE_MAX_ATTEMPTS
 
 
 def start_login(raw_phone, *, delivery="web", client_platform="web", challenge=None):
     """Send a login code without revealing whether the number is known."""
+    from .services_phone import ChallengeCooldown, SmsUnavailable, _issue
+
     if not sms_configured():
         raise SmsUnavailable
     attestation_challenge = None
@@ -74,9 +69,11 @@ def confirm_login(raw_phone, code):
 
 def confirm_login_challenge(raw_phone, code, *, delivery):
     """Commit OTP consumption/failed attempts before any device verification can fail."""
+    from .services_phone import _confirm
+
     phone_e164 = normalize_or_none(raw_phone)
     if phone_e164 is None:
-        raise serializers.ValidationError({"detail": GENERIC_CONFIRM_ERROR})
+        raise serializers.ValidationError({"detail": INVALID_VERIFICATION_CODE})
     candidates = PhoneVerificationChallenge.objects.filter(
         person_q("user__"), purpose=PhoneChallengePurpose.LOGIN,
         attestation_challenge__isnull=(delivery == "web"),
@@ -85,7 +82,7 @@ def confirm_login_challenge(raw_phone, code, *, delivery):
     # locks, the same order departure uses when consuming outstanding proofs.
     candidate = candidates.filter(
         phone_e164=phone_e164, consumed_at__isnull=True,
-        failed_attempts__lt=MAX_FAILED_ATTEMPTS, expires_at__gt=timezone.now(),
+        failed_attempts__lt=VERIFICATION_CHALLENGE_MAX_ATTEMPTS, expires_at__gt=timezone.now(),
     ).order_by("-created_at").values("pk", "user_id").first()
     user = None
     with transaction.atomic():
@@ -114,5 +111,5 @@ def confirm_login_challenge(raw_phone, code, *, delivery):
                           "reason": "account_unavailable"},
                 )
     if user is None:
-        raise serializers.ValidationError({"detail": GENERIC_CONFIRM_ERROR})
+        raise serializers.ValidationError({"detail": INVALID_VERIFICATION_CODE})
     return user, challenge

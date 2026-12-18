@@ -6,10 +6,7 @@ from rest_framework_simplejwt.settings import api_settings
 from apps.accounts.models import User
 from apps.accounts.services_refresh_tokens import rotate_refresh_token
 from apps.accounts.tokens import SpaceWorksRefreshToken, validate_auth_generation
-
-
-VERIFICATION_ONLY_SURFACE = "verification_only"
-DEVICE_REFRESH_CLAIMS = ("device_grant_id", "device_family_id")
+from apps.accounts.constants import DEVICE_REFRESH_CLAIMS
 
 
 class SpaceWorksTokenRefreshSerializer(TokenRefreshSerializer):

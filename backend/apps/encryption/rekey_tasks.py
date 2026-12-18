@@ -58,7 +58,8 @@ def advance(job, budget=BATCH):
         after = ids[-1] if isinstance(ids[-1], int) else str(ids[-1])
         budget -= len(ids)
     job.cursor = {"i": index, "after": after}
-    job.save(update_fields=["cursor", "rows_done", "rows_skipped", "updated_at"])
+    job.attempts = 0
+    job.save(update_fields=["cursor", "rows_done", "rows_skipped", "attempts", "updated_at"])
     return index >= len(labels)
 
 

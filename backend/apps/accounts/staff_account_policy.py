@@ -21,6 +21,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 
+from apps.core.lock_order import lock_makerspace_rows
 from apps.accounts import rbac
 from apps.accounts.models import User
 from apps.accounts.platform_authority import is_platform_superadmin
@@ -28,8 +29,8 @@ from apps.accounts.rbac_roles import membership_roles
 from apps.accounts.staff_identity import is_person
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
 from apps.makerspaces.servability import is_servable
+from apps.accounts.constants import SPACE_MANAGER_ROLE
 
-SPACE_MANAGER = "space_manager"
 LAST_MANAGER, SELF_CHANGE, NOT_COMMUNITY_MEMBER = "last_manager", "self_change", "not_community_member"
 QUOTA_EXCEEDED, TENANT_GATED, INVITE_EMAIL_MISMATCH = "quota_exceeded", "tenant_gated", "invite_email_mismatch"
 SM_SUPERADMIN_ONLY, ALREADY_STAFF = "space_manager_superadmin_only", "already_staff"
@@ -65,7 +66,7 @@ def manager_membership(actor, space):
     if not is_person(actor):
         return None
     row = MakerspaceMembership.staff_tracks.filter(user=actor, makerspace=space, status="active").first()
-    return row if row and role_keys(row) == [SPACE_MANAGER] else None
+    return row if row and role_keys(row) == [SPACE_MANAGER_ROLE] else None
 
 
 def require_authority(actor, space, *, target=None, roles=None):
@@ -85,9 +86,9 @@ def require_authority(actor, space, *, target=None, roles=None):
         if target.pk == actor.pk:
             raise StaffRoleRefused(SELF_CHANGE, gettext("You cannot change your own staff roles."))
         row = MakerspaceMembership.staff_tracks.filter(user=target, makerspace=space).first()
-        if row is not None and SPACE_MANAGER in role_keys(row) and not superadmin:
+        if row is not None and SPACE_MANAGER_ROLE in role_keys(row) and not superadmin:
             raise StaffRoleRefused(SM_SUPERADMIN_ONLY, gettext("Only the platform administrator manages Space Managers."))
-    if roles is not None and any(role.slug == SPACE_MANAGER for role in roles) and not superadmin:
+    if roles is not None and any(role.slug == SPACE_MANAGER_ROLE for role in roles) and not superadmin:
         raise StaffRoleRefused(SM_SUPERADMIN_ONLY, gettext("Only the platform administrator grants the Space Manager role."))
     return superadmin
 
@@ -98,7 +99,7 @@ def scoped_space(actor, space_id, *, lock=False):
     gate_local_action(actor, rbac.Action.MANAGE_MAKERSPACE, Makerspace.objects.all(), field="id", pk=space_id)
     rows = rbac.scope_by_action(actor, rbac.Action.MANAGE_MAKERSPACE, Makerspace.objects.all(), "id")
     if lock:
-        rows = rows.select_for_update(no_key=True)
+        rows = lock_makerspace_rows((space_id,), role="write", rows=rows, no_key=True)
     space = get_object_or_404(rows, pk=space_id)
     # Do not trust a request's cached principal after a concurrent change.
     actor = User.objects.get(pk=actor.pk)
@@ -121,9 +122,9 @@ def protect_last_manager(space, membership):
     Every demotion, revocation and disable writer takes this same lock order.
     """
     managers = list(MakerspaceMembership.staff_tracks.select_for_update().filter(
-        makerspace=space, assigned_role__slug=SPACE_MANAGER,
+        makerspace=space, assigned_role__slug=SPACE_MANAGER_ROLE,
     ).order_by("pk"))
-    if SPACE_MANAGER not in role_keys(membership):
+    if SPACE_MANAGER_ROLE not in role_keys(membership):
         return
     active = [row for row in managers if row.status == "active" and row.user.is_active
               and row.user.access_status == User.AccessStatus.ACTIVE
@@ -135,11 +136,13 @@ def protect_last_manager(space, membership):
 @contextmanager
 def staff_write(space_id):
     """The tenant-gate boundary every staff-role writer runs inside (``tenant_gated``)."""
+    from apps.core.lock_order import enter_pii_fence
     from apps.tenant_migration.gate_errors import SourceMigrationGateError
     from apps.tenant_migration.gate_runtime import tenant_write
 
     try:
         with tenant_write(space_id):
+            enter_pii_fence((space_id,))
             yield
     except SourceMigrationGateError:
         raise StaffRoleRefused(TENANT_GATED, gettext("This makerspace is temporarily read-only.")) from None

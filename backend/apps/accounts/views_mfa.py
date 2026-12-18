@@ -30,14 +30,14 @@ class MFAStatusView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "mfa_manage"
 
-    @extend_schema(tags=["MFA"], responses={200: MFAStatusSerializer, **errors(401, 403, 429)})
+    @extend_schema(summary="Get my two-step sign-in settings", tags=["MFA"], responses={200: MFAStatusSerializer, **errors(401, 403, 429)})
     def get(self, request):
         row = mfa_policy.credential(request.user)
         return Response({"available": mfa_policy.available(request.user), "enabled": bool(row and row.enabled_at),
                          "required": mfa_policy.required(request.user),
                          "password_available": request.user.has_usable_password()})
 
-    @extend_schema(tags=["MFA"], request=MFAEnrollmentStartSerializer,
+    @extend_schema(summary="Start authenticator setup", tags=["MFA"], request=MFAEnrollmentStartSerializer,
                    responses={200: MFAChallengeResponseSerializer, **errors(400, 401, 403, 429, 503)})
     def post(self, request):
         from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
@@ -74,7 +74,7 @@ class MFAEnrollmentView(APIView):
     throttle_classes = [ScopedRateThrottle, MFAChallengeThrottle, MFAUserThrottle]
     throttle_scope = "mfa_verify"
 
-    @extend_schema(tags=["MFA"], auth=[], request=MFAChallengeSerializer,
+    @extend_schema(summary="Get authenticator setup details", tags=["MFA"], auth=[], request=MFAChallengeSerializer,
                    responses={200: MFAEnrollmentSerializer, **errors(400, 401, 403, 429, 503)})
     def post(self, request):
         result = mfa_challenges.enroll(_validated(MFAChallengeSerializer, request)["challenge"], request)
@@ -86,7 +86,7 @@ class MFAEnrollmentView(APIView):
 class MFAVerifyView(MFAEnrollmentView):
     enrolling = False
 
-    @extend_schema(tags=["MFA"], auth=[], request=MFAVerifySerializer,
+    @extend_schema(summary="Verify a sign-in or setup challenge", tags=["MFA"], auth=[], request=MFAVerifySerializer,
                    description="Complete the server-owned login context. `factor` picks totp, recovery, passkey (with `webauthn` from `auth/mfa/passkey/options`) or email_code (a `purpose: risk` challenge; wrong code: `login_code_invalid`, 400; a failed passkey: `passkey_failed`, 400). Native completions return `device_trust`. Native staff authority requires a staff role in the grant's fixed makerspace, authenticator MFA and approved app attestation, after any primary sign-in method. Consumer login methods remain member-only. Platform device grants return device_superadmin_not_supported (403). Attestation outages return attestation_unavailable (503).",
                    responses={200: MFACompletedSerializer, **errors(400, 401, 403, 429, 503)})
     def post(self, request):
@@ -112,7 +112,7 @@ class MFAConfirmView(MFAVerifyView):
 class MFARecoveryView(MFAStatusView):
     http_method_names = ["post", "options"]
 
-    @extend_schema(tags=["MFA"], request=MFAPasswordSerializer,
+    @extend_schema(summary="Replace my recovery codes", tags=["MFA"], request=MFAPasswordSerializer,
                    responses={200: MFARecoverySerializer, **errors(400, 401, 403, 429, 503)})
     def post(self, request):
         codes = change(request.user, _validated(MFAPasswordSerializer, request)["password"])
@@ -124,7 +124,7 @@ class MFARecoveryView(MFAStatusView):
 class MFADisableView(MFAStatusView):
     http_method_names = ["post", "options"]
 
-    @extend_schema(tags=["MFA"], request=MFAPasswordSerializer,
+    @extend_schema(summary="Remove my authenticator", tags=["MFA"], request=MFAPasswordSerializer,
                    responses={200: MFAStatusSerializer, **errors(400, 401, 403, 429, 503)})
     def post(self, request):
         change(request.user, _validated(MFAPasswordSerializer, request)["password"], disable=True)

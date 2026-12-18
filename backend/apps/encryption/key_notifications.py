@@ -5,12 +5,16 @@ Two channels, like a per-space restore outcome: a console notice in the space's 
 the outbox. Delivery failure never fails the re-key: the audit row is the durable record.
 """
 
+import logging
+
+from django.db import transaction
 from django.utils.translation import gettext
 from config.locale_resolution import override_for
 from apps.accounts import rbac
 from apps.integrations.notification_sources import NotificationSource, register_source
 from apps.operations.notifications_p2 import body, fanout, revision, safe_notification, staff_link
 
+logger = logging.getLogger(__name__)
 SOURCE = "encryption.key_job"
 EVENTS = {"running": "emergency_rekey_started", "completed": "emergency_rekey_completed",
           "failed": "emergency_rekey_failed"}
@@ -66,13 +70,16 @@ def _email(job):
 
 def notify(job):
     from apps.notifications.models import Notification
-    with override_for(makerspace=job.makerspace):  # a makerspace-wide row has no recipient
-        message = content(job)
-    Notification.objects.create(
-        makerspace=job.makerspace, event=f"encryption.{EVENTS[job.status]}",
-        level=Notification.Level.INFO if job.status == "completed" else Notification.Level.CRITICAL,
-        title=message["subject"][:200], body=message["text"], url_path=message["link"][:300],
-    )
+    try:
+        with transaction.atomic(), override_for(makerspace=job.makerspace):
+            message = content(job)
+            Notification.objects.create(
+                makerspace=job.makerspace, event=f"encryption.{EVENTS[job.status]}",
+                level=Notification.Level.INFO if job.status == "completed" else Notification.Level.CRITICAL,
+                title=message["subject"][:200], body=message["text"], url_path=message["link"][:300],
+            )
+    except Exception:
+        logger.exception("key_notice_failed", extra={"job_id": job.pk})
     _email(job)
 
 

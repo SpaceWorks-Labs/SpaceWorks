@@ -18,13 +18,13 @@ from django.utils.translation import gettext
 from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_makerspace
 from apps.accounts.staff_identity import PERSON_KIND, person_q
 from apps.accounts.models import User
 from apps.accounts.username_allocation import allocate_username
 from apps.audit import services as audit
 from apps.makerspaces.membership_activation import _activate_membership
 from apps.makerspaces.membership_services import _member_role, normalized_email
-from apps.makerspaces.models import Makerspace
 
 def create_walk_in_member(actor, makerspace, *, display_name, email="", phone="", application_answers=None):
     """Name a person, then complete admission or leave the application pending."""
@@ -38,7 +38,7 @@ def create_walk_in_member(actor, makerspace, *, display_name, email="", phone=""
         # Makerspace first, matching the lock order every membership service uses. A
         # concurrent role edit and walk-in creation otherwise take the two rows in
         # opposite orders and deadlock.
-        makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        makerspace = lock_makerspace(makerspace.pk, role="write")
         if walk_in_creates_guest_pass(makerspace):
             return _create_walk_in_guest(actor, makerspace, display_name, email, phone)
         from apps.makerspaces.membership_admission_settings import ensure_join_allowed

@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 from apps.accounts.staff_identity import actor_ids_for, is_person
 from apps.admin_api.permissions import active_user
 from apps.audit.models import AuditLog
+from apps.constants import PRIVATE_NO_STORE
 
 
 SECURITY_ACTIONS = frozenset({
@@ -59,7 +60,7 @@ class SecurityActivityError(serializers.Serializer):
 class MemberSecurityActivityView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=["Member account"], request=None,
+    @extend_schema(summary="List my security activity", tags=["Member account"], request=None,
                    responses={200: SecurityActivityPageSerializer,
                               **{code: SecurityActivityError for code in (400, 401, 403, 429)}})
     def get(self, request):
@@ -67,5 +68,5 @@ class MemberSecurityActivityView(APIView):
         paginator.page_size = 24
         rows = paginator.paginate_queryset(own_security_activity(request.user), request, view=self)
         response = paginator.get_paginated_response(SecurityActivitySerializer(rows, many=True).data)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response

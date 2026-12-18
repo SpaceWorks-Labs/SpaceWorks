@@ -45,6 +45,8 @@ class OrganizationMembershipForm(forms.ModelForm):
             not isinstance(item, str) for item in actions
         ):
             raise forms.ValidationError(gettext("Use a list of action values."))
+        if self.instance.pk and "granted_actions" not in self.changed_data:
+            return actions
         values = set(actions)
         if values & rbac.ROLE_FORBIDDEN_ACTIONS:
             raise forms.ValidationError(
@@ -53,17 +55,8 @@ class OrganizationMembershipForm(forms.ModelForm):
         unknown = values - rbac.ALL_ACTIONS
         if unknown:
             raise forms.ValidationError(gettext("Unknown action value: %(value)s.") % {"value": sorted(unknown)[0]})
-        if rbac.Action.MANAGE_MACHINES in values:
-            # machines.role_scope.manage_scope_for() derives machine reach from a local
-            # MakerspaceMembership role and resolves an organization-only actor to
-            # NOTHING, so this action would read as effective in rbac while every
-            # machine list and mutation stayed empty or denied. Refuse it rather than
-            # grant something inert; machine scope for organization grants has to be
-            # defined before it can be offered.
-            raise forms.ValidationError(
-                gettext("manage_machines cannot be granted through an organization yet: "
-                "machine scope is derived from a makerspace membership.")
-            )
+        if values - rbac.ORGANIZATION_GRANTABLE_ACTIONS:
+            raise forms.ValidationError(gettext("This action cannot be granted through an organization."))
         return sorted(values)
 
     def clean_governance_actions(self):
@@ -114,8 +107,10 @@ class OrganizationMembershipAdmin(RecentReauthenticationAdminMixin, SuperuserOnl
             locked = OrganizationMembership.objects.select_for_update().get(pk=obj.pk, organization=organization)
             if form is not None and form.cleaned_data.get("edit_version") != locked.updated_at.isoformat():
                 raise OrganizationConflict(gettext("This membership changed. Reload the form and try again."))
-            updated = update_membership(organization, locked.pk, actor=request.user, status=obj.status,
-                                        governance_actions=obj.governance_actions, granted_actions=obj.granted_actions)
+            changes = {"status": obj.status, "governance_actions": obj.governance_actions}
+            if obj.granted_actions != locked.granted_actions:
+                changes["granted_actions"] = obj.granted_actions
+            updated = update_membership(organization, locked.pk, actor=request.user, **changes)
             obj.updated_at = updated.updated_at
             return
         require_approved_for_grants(organization)

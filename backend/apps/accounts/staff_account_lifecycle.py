@@ -20,8 +20,9 @@ from apps.accounts.staff_account_policy import (
     check_staff_quota, protect_last_manager, require_authority, scoped_space, staff_write, target_row,
 )
 from apps.audit.services import record
+from apps.core.lock_order import enter_pii_fence, lock_makerspaces, lock_makerspace_rows
 from apps.makerspaces import limits
-from apps.makerspaces.models import Makerspace, MakerspaceMembership
+from apps.makerspaces.models import MakerspaceMembership
 
 
 def _reason(reason, default):
@@ -115,6 +116,8 @@ def disable_account(actor, user_id, *, reason=""):
                 assert_write_allowed(space_id)
         except SourceMigrationGateError:
             raise StaffRoleRefused(TENANT_GATED, gettext("A makerspace of this person is temporarily read-only.")) from None
+        notice_ids = _access_notice_spaces(target.pk) | set(spaces)
+        _lock_access_notice_spaces(notice_ids)
         revoke_all_credentials(target, reason="account.disabled", actor=actor)
         target = lock_credentials(target)
         if not target.is_active:
@@ -126,6 +129,27 @@ def disable_account(actor, user_id, *, reason=""):
             _revoke_row(actor, row.makerspace, row, reason)
         record(actor, "account.disabled", target=target, meta={"reason": reason})
     return target
+
+
+def _access_notice_spaces(user_id):
+    from apps.accounts.authority_summary_notices import access_tenant_ids
+    from apps.integrations.security_purpose import media_tenant_ids
+    from apps.tenant_rls.context import capability_context
+
+    with capability_context("notification_fanout", label="global-authority-summaries"):
+        return access_tenant_ids(user_id) | media_tenant_ids(user_id)
+
+
+def _lock_access_notice_spaces(tenant_ids):
+    from apps.tenant_rls.context import capability_context
+
+    enter_pii_fence(tenant_ids)
+    with capability_context("notification_fanout", label="global-authority-summaries"):
+        lock_makerspaces(tenant_ids, role="pii_write", serialize=True)
+
+
+class _StandingChanged(Exception):
+    pass
 
 
 @contextmanager
@@ -141,18 +165,23 @@ def lock_standing(user_id):
 
     while True:
         ids = space_ids(community) | space_ids(staff)
-        with transaction.atomic():
-            spaces = {space.pk: space for space in Makerspace.objects.select_for_update(no_key=True)
-                      .filter(pk__in=ids).order_by("pk")}
-            try:
-                user = lock_credentials(user_id)
-            except User.DoesNotExist as exc:
-                raise NotFound() from exc
-            community_ids, staff_ids = space_ids(community), space_ids(staff)
-            if not (community_ids | staff_ids) <= spaces.keys():
-                continue
-            yield user, [spaces[pk] for pk in sorted(community_ids)], [spaces[pk] for pk in sorted(staff_ids)]
-            return
+        notice_ids = ids | _access_notice_spaces(user_id)
+        try:
+            with transaction.atomic():
+                _lock_access_notice_spaces(notice_ids)
+                spaces = {space.pk: space for space in lock_makerspace_rows(ids, role="pii_write", no_key=True).order_by("pk")}
+                try:
+                    user = lock_credentials(user_id)
+                except User.DoesNotExist as exc:
+                    raise NotFound() from exc
+                community_ids, staff_ids = space_ids(community), space_ids(staff)
+                if (not (community_ids | staff_ids) <= spaces.keys()
+                        or not _access_notice_spaces(user_id) <= notice_ids):
+                    raise _StandingChanged
+                yield user, [spaces[pk] for pk in sorted(community_ids)], [spaces[pk] for pk in sorted(staff_ids)]
+                return
+        except _StandingChanged:
+            continue
 
 
 def restore_standing(actor, user, community_spaces, staff_spaces):

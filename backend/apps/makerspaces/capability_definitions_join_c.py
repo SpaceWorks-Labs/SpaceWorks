@@ -8,14 +8,16 @@
   instead of using the space. OFF by default; a new question never blocks current access unless a space opts in.
 """
 
+from apps.makerspaces.constants import MEMBER_ANSWERS_FEATURE
+
 
 def definitions(feature):
     return (
-        feature("membership.member_answers", "membership", "Complete your details",
+        feature(MEMBER_ANSWERS_FEATURE, "membership", "Complete your details",
                 "Keep each member's join answers, ask existing members for any newly required question (banner, "
                 "reminders), let staff filter incomplete members, and hold a renewal until the details are complete."),
         feature("membership.details_gate_access", "membership", "Hold incomplete members",
                 "An incomplete member must complete their details before using member features. Off: a new "
                 "question never blocks current access.",
-                requires_features=("membership.member_answers",)),
+                requires_features=(MEMBER_ANSWERS_FEATURE,)),
     )

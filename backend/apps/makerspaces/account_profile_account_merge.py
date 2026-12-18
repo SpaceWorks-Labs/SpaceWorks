@@ -2,7 +2,7 @@
 
 The merge registry can only MOVE a row or leave it on the shell; two profiles for one person need
 their CONTENT combined. Survivor scalars win, empty ones are filled from the source, lists are the
-deduplicated union, and timeline entries, projects and self-reported achievements are copied across
+deduplicated union, and timeline entries, projects and self-reported achievements are carried across
 (capped like interactive writes). When the survivor has no profile the registry simply moves the
 source's row. The source row is then deleted; an avatar the survivor did not adopt is left to the
 normal public-image cleanup (its key is no longer referenced).
@@ -17,7 +17,12 @@ SCALARS = ("headline", "status", "status_note", "institution", "bio", "avatar_ke
 
 def _extend(target, source, key):
     seen = {key(row) for row in target}
-    return target + [row for row in source if key(row) not in seen]
+    for row in source:
+        marker = key(row)
+        if marker not in seen:
+            target.append(row)
+            seen.add(marker)
+    return target
 
 
 def merge_profiles(source_id, survivor_id):
@@ -51,26 +56,34 @@ def merge_profiles(source_id, survivor_id):
         survivor.public_consented_at = None
     survivor.save()
     have = {(e.kind, e.title.lower(), e.organization.lower(), e.start) for e in survivor.timeline.all()}
-    room = max(0, 100 - len(have))
-    for entry in list(source.timeline.all())[:room]:
-        if (entry.kind, entry.title.lower(), entry.organization.lower(), entry.start) not in have:
-            AccountTimelineEntry.objects.create(
-                profile=survivor, kind=entry.kind, title=entry.title, organization=entry.organization,
-                location=entry.location, start=entry.start, end=entry.end, description=entry.description,
-                order=entry.order)
-    held = {(p.title.lower(), p.subtitle.lower()) for p in survivor.projects.all()}
-    imported = set(survivor.projects.exclude(source_submission_id=None).values_list("source_submission_id", flat=True))
-    position = survivor.projects.count()
-    for project in source.projects.all():
-        if position >= 20 or (project.title.lower(), project.subtitle.lower()) in held \
-                or (project.source_submission_id in imported and project.source_submission_id is not None):
+    room = max(0, 100 - survivor.timeline.count())
+    for entry in source.timeline.all():
+        if not room:
+            break
+        marker = (entry.kind, entry.title.lower(), entry.organization.lower(), entry.start)
+        if marker in have:
             continue
-        AccountProject.objects.create(
-            profile=survivor, title=project.title, subtitle=project.subtitle, tags=project.tags,
-            public_visible=project.public_visible, description=project.description,
-            image_key=project.image_key if project.image_key else "", links=project.links, position=position,
-            source_submission_id=project.source_submission_id)
-        AccountProject.objects.filter(pk=project.pk).update(image_key="")
+        AccountTimelineEntry.objects.create(
+            profile=survivor, kind=entry.kind, title=entry.title, organization=entry.organization,
+            location=entry.location, start=entry.start, end=entry.end, description=entry.description,
+            order=entry.order)
+        have.add(marker)
+        room -= 1
+    existing = list(survivor.projects.all())
+    held = {(p.title.lower(), p.subtitle.lower()) for p in existing}
+    imported = {p.source_submission_id for p in existing if p.source_submission_id is not None}
+    position = len(existing)
+    for project in source.projects.all():
+        if position >= 20:
+            break
+        marker = (project.title.lower(), project.subtitle.lower())
+        if marker in held or project.source_submission_id in imported:
+            continue
+        # Reparent the project so its gallery, teammates and per-space moderation marks follow it.
+        AccountProject.objects.filter(pk=project.pk).update(profile=survivor, position=position)
+        held.add(marker)
+        if project.source_submission_id is not None:
+            imported.add(project.source_submission_id)
         position += 1
     count = survivor.achievements.count()
     for row in source.achievements.all()[: max(0, 30 - count)]:

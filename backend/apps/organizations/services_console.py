@@ -4,6 +4,7 @@ from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import APIException, PermissionDenied
 
+from apps.core.lock_order import lock_makerspace_rows
 from apps.accounts import rbac
 from apps.admin_api.permissions import active_user
 from apps.audit import services as audit
@@ -35,8 +36,12 @@ def visible_spaces(actor):
 @transaction.atomic
 def create_organization(actor, **values):
     require_superadmin(actor)
+    from apps.organizations.services_review import assert_slug_available
+
     try:
         with transaction.atomic():
+            if values.get("slug"):
+                assert_slug_available(values["slug"], actor=actor)
             row = Organization.objects.create(created_by=actor, **values)
     except IntegrityError as exc:
         raise OrganizationConflict(gettext("An organization with this slug already exists.")) from exc
@@ -51,7 +56,7 @@ def change_link(actor, organization_id, makerspace_id, *, relationship=None):
     # the shared freeze lock before the makerspace root lock, as other services do.
     get_object_or_404(visible_spaces(actor), pk=makerspace_id)
     assert_write_allowed(makerspace_id)
-    space = get_object_or_404(visible_spaces(actor).select_for_update(), pk=makerspace_id)
+    space = get_object_or_404(lock_makerspace_rows((makerspace_id,), role="write", rows=visible_spaces(actor)))
     organization = get_object_or_404(Organization.objects.select_for_update(), pk=organization_id)
     links = OrganizationMakerspace.objects.filter(organization=organization, makerspace=space)
     if relationship is None:

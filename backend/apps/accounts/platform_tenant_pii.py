@@ -84,31 +84,35 @@ def _blank(value):
 class _Masker:
     def __init__(self, viewer, targets):
         self.viewer = viewer
+        self.targets = targets
         self.default = next(iter(targets)) if len(targets) == 1 else None
         self.cache = {}
         self.masked = False
 
-    def visible(self, row):
-        space = row.get("makerspace_id", row.get("makerspace"))
-        space = space if isinstance(space, int) and not isinstance(space, bool) else self.default
+    def visible(self, space):
+        if space not in self.targets:
+            return False
         if space not in self.cache:
             # Through the module, so the merge seam (and a test window) is the one answer.
             self.cache[space] = pii_seam.pii_visible(self.viewer, space)
         return self.cache[space]
 
-    def walk(self, data):
+    def walk(self, data, space):
         if isinstance(data, list):
             for item in data:
-                self.walk(item)
+                self.walk(item, space)
         elif isinstance(data, dict):
-            self.mask_row(data)
+            explicit = data.get("makerspace_id", data.get("makerspace"))
+            if type(explicit) is int:
+                space = explicit
+            self.mask_row(data, space)
             for value in data.values():
                 if isinstance(value, (dict, list)):
-                    self.walk(value)
+                    self.walk(value, space)
 
-    def mask_row(self, row):
+    def mask_row(self, row, space):
         direct = [key for key in row if key in DIRECT_KEYS and _filled(row[key])]
-        if not direct or self.visible(row):
+        if not direct or self.visible(space):
             return
         for key in (*direct, *(key for key in row if key in GENERIC_KEYS and _filled(row[key]))):
             row[key] = _blank(row[key])
@@ -121,7 +125,7 @@ def mask_response(request, response):
     if admitted is None or not isinstance(data, (dict, list)):
         return response
     masker = _Masker(admitted[1], admitted[0])
-    masker.walk(data)
+    masker.walk(data, masker.default)
     if masker.masked:
         response["X-PII-Masked"] = "1"
     return response

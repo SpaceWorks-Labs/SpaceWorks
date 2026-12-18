@@ -56,10 +56,15 @@ def search_keys(makerspace_id):
 
 
 def start_building(makerspace_id):
-    """Create the next BUILDING key; the caller holds the makerspace's job lock."""
+    """Resume or create the BUILDING key under the makerspace's job lock."""
     with transaction.atomic():
-        latest = MakerspaceSearchKey.objects.select_for_update().filter(
-            makerspace_id=makerspace_id).order_by("-version").first()
+        from apps.core.lock_order import lock_makerspaces
+        lock_makerspaces((makerspace_id,), role="pii_write")
+        keys = MakerspaceSearchKey.objects.select_for_update().filter(makerspace_id=makerspace_id)
+        building = keys.filter(status=MakerspaceSearchKey.Status.BUILDING).first()
+        if building is not None:
+            return building
+        latest = keys.order_by("-version").first()
         return MakerspaceSearchKey.objects.create(
             makerspace_id=makerspace_id, version=(latest.version + 1) if latest else 1,
             salt=secrets.token_bytes(32), status=MakerspaceSearchKey.Status.BUILDING)

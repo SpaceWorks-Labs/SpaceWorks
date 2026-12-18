@@ -14,6 +14,7 @@ from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from config.admin_account_scope import scope_account_rows
 from config.control_attention import attention_items
 from config.control_dashboard_panels import (
     backup_status, console_links, group_map, internal_records, limits_near,
@@ -47,7 +48,7 @@ def space_totals():
          "link": _link("admin:space_controls_spacecontrolstate_changelist")},
         {"label": _("Archived"), "value": spaces.filter(archived_at__isnull=False).count(),
          "link": _link("admin:makerspaces_makerspace_changelist")},
-        {"label": _("Accounts"), "value": User.objects.filter(is_tenant_dump_stub=False, is_walk_in=False).count(),
+        {"label": _("Accounts"), "value": scope_account_rows(User.objects.all()).count(),
          "link": _link("admin:accounts_user_changelist")},
         {"label": _("Organizations"), "value": Organization.objects.count(),
          "link": _link("admin:organizations_organization_changelist")},
@@ -99,12 +100,27 @@ def quick_links():
     return [{"label": label, "link": link} for label, route in rows if (link := _link(route))]
 
 
+def _read_panel(read, failure_rows):
+    try:
+        return read()
+    except Exception:  # noqa: BLE001 - the other dashboard panels can still render
+        logger.warning("control_dashboard.panel_unavailable", extra={"panel": read.__name__}, exc_info=True)
+        return failure_rows
+
+
 def dashboard_callback(request, context):
+    def read_attention():
+        return attention_items(timezone.now())
+
     context.update({
         "control_home": True,
-        "control_space_totals": space_totals(),
+        "control_space_totals": _read_panel(
+            space_totals, [{"label": _("Space and account totals could not be read just now."), "value": ""}],
+        ),
         "control_overview": overview_totals(),
-        "control_attention": attention_items(timezone.now()),
+        "control_attention": _read_panel(
+            read_attention, [{"label": _("Attention counts could not be read just now."), "count": ""}],
+        ),
         "control_links": quick_links(),
         "control_backups": backup_status(),
         "control_limits": limits_near(),

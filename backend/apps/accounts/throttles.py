@@ -40,8 +40,11 @@ class MemberVerificationEmailThrottle(SimpleRateThrottle):
     def get_cache_key(self, request, view):
         from apps.accounts.audit_events import fingerprint
 
-        raw = request.data.get("email") if isinstance(request.data, Mapping) else None
-        email = raw if isinstance(raw, str) and raw.strip() else getattr(request.user, "email", "")
+        if getattr(view, "throttle_scope", None) == "email_verification_resend":
+            email = getattr(request.user, "email", "")
+        else:
+            raw = request.data.get("email") if isinstance(request.data, Mapping) else None
+            email = raw if isinstance(raw, str) and raw.strip() else getattr(request.user, "email", "")
         email = str(email or "").strip().lower()
         if not email:
             return None

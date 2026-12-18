@@ -1,6 +1,7 @@
 """Announcements (superadmin), the signed-in notices feed and the public paused check."""
 
 from django.utils.translation import gettext
+from django.db.models import Prefetch
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
@@ -16,7 +17,7 @@ from apps.openapi_errors import errors
 from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER, SubmissionKey
 
 from . import announcements, notices
-from .models import PlatformAnnouncement
+from .models import PlatformAnnouncement, PlatformAnnouncementTarget
 from .public_state import public_state
 
 TAGS = ["Platform announcements"]
@@ -36,7 +37,10 @@ class PlatformAnnouncementSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_makerspaces(self, obj) -> list[dict]:
-        return [{"id": row.makerspace_id, "name": row.makerspace.name} for row in obj.targets.select_related("makerspace")]
+        targets = getattr(obj, "prefetched_targets", None)
+        if targets is None:
+            targets = obj.targets.select_related("makerspace")
+        return [{"id": row.makerspace_id, "name": row.makerspace.name} for row in targets]
 
     def get_created_by(self, obj) -> str | None:
         return (obj.created_by.display_name or obj.created_by.username) if obj.created_by else None
@@ -69,7 +73,12 @@ class AnnouncementListCreateView(RecentReauthenticationMixin, GenericAPIView):
     @extend_schema(tags=TAGS, summary="List platform announcements",
                    responses={200: PlatformAnnouncementSerializer(many=True), **errors(401, 403)})
     def get(self, request):
-        page = self.paginate_queryset(PlatformAnnouncement.objects.select_related("created_by"))
+        page = self.paginate_queryset(
+            PlatformAnnouncement.objects.select_related("created_by").prefetch_related(Prefetch(
+                "targets", queryset=PlatformAnnouncementTarget.objects.select_related("makerspace"),
+                to_attr="prefetched_targets",
+            ))
+        )
         return self.get_paginated_response(PlatformAnnouncementSerializer(page, many=True).data)
 
     @extend_schema(tags=TAGS, summary="Create a banner announcement (and optional email to Space Managers)",

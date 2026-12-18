@@ -14,10 +14,13 @@ Approval anonymises what THIS space holds about the membership and ends it:
 """
 from django.utils.translation import gettext
 from django.db import IntegrityError, transaction
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
+from apps.accounts import rbac
 from apps.audit import services as audit
+from apps.makerspaces.member_unit_scope import require_member_in_scope
 from apps.makerspaces.membership_features import require_membership_feature_locked
 from apps.makerspaces.models import MakerspaceMembership, MembershipErasureRequest
 
@@ -59,8 +62,13 @@ def withdraw(member, row):
     return row
 
 
-def _open(row):
-    row = MembershipErasureRequest.objects.select_for_update().select_related("membership__user").get(pk=row.pk)
+def _open(actor, space, row):
+    action = rbac.Action.MANAGE_MEMBERS
+    if not rbac.can(actor, action, space.pk):
+        raise PermissionDenied()
+    rows = MembershipErasureRequest.objects.select_for_update(of=("self",)).select_related("membership__user")
+    row = get_object_or_404(rows, pk=row.pk, makerspace=space)
+    require_member_in_scope(actor, row.membership, action)
     if row.status != row.Status.REQUESTED:
         raise ValidationError({"detail": gettext("This request has already been decided.")})
     return row
@@ -68,11 +76,11 @@ def _open(row):
 
 def reject(actor, row, note):
     note = (note or "").strip()
-    if not note:
-        raise ValidationError({"note": gettext("Tell the member why their request was rejected.")})
     with transaction.atomic():
         space = _lock(row.makerspace_id)
-        row = _open(row)
+        row = _open(actor, space, row)
+        if not note:
+            raise ValidationError({"note": gettext("Tell the member why their request was rejected.")})
         row.status, row.decision_note = row.Status.REJECTED, note[:500]
         row.decided_by, row.decided_at = actor, timezone.now()
         row.save(update_fields=["status", "decision_note", "decided_by", "decided_at", "updated_at"])
@@ -86,7 +94,7 @@ def reject(actor, row, note):
 def approve(actor, row, note=""):
     with transaction.atomic():
         space = _lock(row.makerspace_id)
-        row = _open(row)
+        row = _open(actor, space, row)
         membership = MakerspaceMembership.objects.select_for_update().get(pk=row.membership_id)
         if membership.status == "active":
             from apps.makerspaces.membership_revocation import _revoke_locked

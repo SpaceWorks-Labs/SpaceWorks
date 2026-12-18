@@ -1,5 +1,6 @@
 """Prepare mandatory finance keys before entering domain transactions."""
 
+from apps.core.lock_order import lock_makerspace
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -68,7 +69,6 @@ def prepare_tenant_key(makerspace_id, *, create=True):
         raise PiiKeyUnavailable()  # prepare the tenant key before starting the command
     from .services import configured_broker, unwrap_dek, _audit
     from .write_fence import assert_mapped_write_allowed
-    from apps.makerspaces.models import Makerspace
 
     keys = MakerspaceEncryptionKey.objects.filter(makerspace_id=makerspace_id)
     def context_for(key, dek):
@@ -87,7 +87,7 @@ def prepare_tenant_key(makerspace_id, *, create=True):
         wrapped = broker.create_dek(makerspace_id, latest + 1)
         with transaction.atomic():
             assert_mapped_write_allowed(makerspace_id)
-            space = Makerspace.objects.select_for_update().get(pk=makerspace_id)
+            space = lock_makerspace(makerspace_id, role="write")
             if keys.filter(status="active").exists():
                 continue
             if (keys.aggregate(version=Max("version"))["version"] or 0) != latest:
@@ -110,7 +110,6 @@ def deferred_tenant_key(makerspace_id):
     from .preparation import _domain_locked, _identity, _prepared
     from .services import configured_broker, unwrap_dek, _audit
     from .write_fence import assert_mapped_write_allowed
-    from apps.makerspaces.models import Makerspace
 
     rows = list(MakerspaceEncryptionKey.objects.filter(makerspace_id=makerspace_id))
     snapshot = {_identity(row) for row in rows}
@@ -139,7 +138,7 @@ def deferred_tenant_key(makerspace_id):
         if not connection.in_atomic_block or not _domain_locked.get() or published:
             raise RuntimeError("Publish prepared tenant keys once inside the command transaction.")
         assert_mapped_write_allowed(makerspace_id)
-        space = Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace_id)
+        space = lock_makerspace(makerspace_id, role="pii_write", no_key=True)
         current = MakerspaceEncryptionKey.objects.filter(makerspace_id=makerspace_id)
         if {_identity(row) for row in current} != snapshot:
             from apps.payments.event_payouts.errors import require

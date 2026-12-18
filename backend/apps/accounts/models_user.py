@@ -6,6 +6,7 @@ from config.locale_registry import validate_supported_locale
 from .managers import UserManager
 from .account_constraints import user_constraints
 from .account_kind_guards import guard_account_identity
+from apps.accounts.constants import SPACE_MANAGER_ROLE
 
 
 def _normalized_email(value):
@@ -46,7 +47,7 @@ class User(AbstractUser):
 
     class Role(models.TextChoices):
         SUPERADMIN = "superadmin", gettext_noop("Super Admin")
-        SPACE_MANAGER = "space_manager", gettext_noop("Space Manager")
+        SPACE_MANAGER = SPACE_MANAGER_ROLE, gettext_noop("Space Manager")
         REQUESTER = "requester", "Requester"
 
     class AccessStatus(models.TextChoices):
@@ -155,12 +156,17 @@ class User(AbstractUser):
 
     def save(self, *args, **kwargs):
         guard_account_identity(self, using=kwargs.get("using"))
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None:
+            update_fields = kwargs["update_fields"] = set(update_fields)
+        check_email = update_fields is None or bool({"email", "email_verified_at"} & update_fields)
+        check_phone = update_fields is None or bool({"phone_e164", "phone_verified_at"} & update_fields)
         # Changing a verified email must re-require verification: an admin/self email
         # edit clears email_verified_at (outstanding challenges reference the old email
         # snapshot and can no longer match the new current email, so they lapse).
-        baseline = self._identity_baseline()
+        baseline = self._identity_baseline() if check_email or check_phone else {}
         cleared = []
-        if baseline["email"] is not None and _normalized_email(
+        if check_email and baseline["email"] is not None and _normalized_email(
             baseline["email"]
         ) != _normalized_email(self.email):
             self.email_verified_at = None
@@ -171,16 +177,13 @@ class User(AbstractUser):
         # without ever proving they hold it. /control/ can edit this field, so the guard
         # cannot live only in the linking service.
         if (
-            baseline["phone_e164"] is not None
+            check_phone and baseline["phone_e164"] is not None
             and baseline["phone_e164"] != self.phone_e164
         ):
             self.phone_verified_at = None
             cleared.append("phone_verified_at")
-        update_fields = kwargs.get("update_fields")
         if update_fields is not None and cleared:
-            kwargs["update_fields"] = list(update_fields) + [
-                name for name in cleared if name not in update_fields
-            ]
+            update_fields.update(cleared)
         # Access mutation and receipt signals commit together, including direct control saves.
         with transaction.atomic():
             super().save(*args, **kwargs)
@@ -188,6 +191,6 @@ class User(AbstractUser):
         # would force the same load `from_db` must avoid.
         deferred = self.get_deferred_fields()
         for field in self._IDENTITY_SNAPSHOT_FIELDS:
-            if field not in deferred:
+            if field not in deferred and (update_fields is None or field in update_fields):
                 setattr(self, f"_loaded_{field}", getattr(self, field))
 

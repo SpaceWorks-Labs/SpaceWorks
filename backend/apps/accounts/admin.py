@@ -2,9 +2,11 @@ from django import forms
 from django.contrib import admin
 from django.contrib import messages
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
+from django.contrib.admin.utils import unquote
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.contrib.auth.models import Group
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import HttpResponseRedirect
 from django.template.response import TemplateResponse
@@ -94,10 +96,17 @@ class UserAdmin(PersonPiiRevealAdminMixin, PiiMaskingAdminMixin, StaffLifecycleA
         """S-B: a password set here sends the person the ``password_changed`` alert."""
         if request.method != "POST":
             return self._user_change_password(request, id, form_url)
+        try:
+            pk = self.model._meta.pk.to_python(unquote(id))
+        except ValidationError:
+            return self._user_change_password(request, id, form_url)
+        from apps.accounts.authority_notice_signals import lock_access_user
+
         with transaction.atomic():
-            before = User.objects.select_for_update().filter(pk=id).values_list("password", flat=True).first()
+            locked = lock_access_user(pk, no_key=False)
+            before = locked.password if locked is not None else None
             response = self._user_change_password(request, id, form_url)
-            target = User.objects.filter(pk=id).first()
+            target = User.objects.filter(pk=pk).first()
             if target is not None and target.password != before:
                 from apps.accounts import security_alerts
                 security_alerts.password_changed(target)
@@ -105,7 +114,7 @@ class UserAdmin(PersonPiiRevealAdminMixin, PiiMaskingAdminMixin, StaffLifecycleA
 
     def _user_change_password(self, request, id, form_url=""):
         """Make the inherited password form an explicit account transition."""
-        user = self.get_object(request, id)
+        user = self.get_object(request, unquote(id))
         if user is not None and is_shell(user):
             from django.core.exceptions import PermissionDenied
             raise PermissionDenied(gettext("A retired or merged account never signs in again."))
@@ -217,8 +226,7 @@ class UserAdmin(PersonPiiRevealAdminMixin, PiiMaskingAdminMixin, StaffLifecycleA
         from apps.card_designs.staff_card_hooks import after_user_access_changed
         for user in queryset:
             try:
-                with transaction.atomic():
-                    locked = User.objects.select_for_update().get(pk=user.pk)
+                with lock_standing(user.pk) as (locked, _, _):
                     if not is_person(locked):
                         from django.core.exceptions import PermissionDenied
                         raise PermissionDenied()

@@ -1,8 +1,9 @@
-from django.utils.translation import gettext
 from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.db.models import Q
+from django.db.models.functions import Lower
+from django.utils.translation import gettext
 from rest_framework.exceptions import PermissionDenied
 
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
@@ -37,9 +38,9 @@ def staff_origin_scope(request):
         return NO_STAFF_ORIGIN_SCOPE
     matches = {
         makerspace.id
-        for makerspace in servable_queryset(Makerspace.objects.filter(
-            frontend_domain__isnull=False,
-        ))
+        for makerspace in servable_queryset(Makerspace.objects.alias(
+            domain_ci=Lower('frontend_domain'),
+        ).filter(domain_ci=urlsplit(origin).netloc.lower()))
         if origin in makerspace_staff_origins(makerspace)
     }
     if not matches:
@@ -246,7 +247,4 @@ def _object_makerspace_id(obj):
     bucket = getattr(obj, 'bucket', None)
     if bucket is not None:
         return getattr(bucket, 'makerspace_id', None)
-    print_request = getattr(obj, 'print_request', None)
-    if print_request is not None:
-        return getattr(print_request, 'makerspace_id', None)
     return None

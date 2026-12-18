@@ -1,12 +1,10 @@
 """Global member signup and email-verification challenge lifecycle."""
 
-from django.utils.translation import gettext_lazy
 import hashlib
 import hmac
 import logging
 import secrets
 import uuid
-from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
@@ -20,20 +18,20 @@ from apps.accounts.models import EmailVerificationChallenge, User
 from apps.accounts.staff_identity import PERSON_KIND, is_person, person_q
 from apps.integrations.email import send_email_verification_otp
 from apps.makerspaces.limits import reserve_platform_otp_quota
+from apps.accounts.constants import INVALID_VERIFICATION_CODE, VERIFICATION_CHALLENGE_MAX_ATTEMPTS
+from apps.accounts.constants import EMAIL_VERIFICATION_RESEND_COOLDOWN, EMAIL_VERIFICATION_TTL
+
+from .services_registration_release import (
+    SELF_REGISTRATION_HOLD_TTL as SELF_REGISTRATION_HOLD_TTL,
+    _normalize_email, _release_self_registration, _self_registration_is_releasable,
+)
 
 logger = logging.getLogger(__name__)
-RESEND_COOLDOWN = timedelta(seconds=60)
-CHALLENGE_TTL = timedelta(minutes=10)
-SELF_REGISTRATION_HOLD_TTL = timedelta(hours=24)
-GENERIC_CONFIRM_ERROR = gettext_lazy("Invalid or expired verification code.")
+
 
 
 class ChallengeCooldown(Exception):
     pass
-
-
-def _normalize_email(email):
-    return email.strip().lower()
 
 
 def _generate_otp():
@@ -55,22 +53,24 @@ def issue_challenge(user, requested_handle=None):
     """
     now = timezone.now()
     with transaction.atomic():
-        locked_user = User.objects.select_for_update().get(pk=user.pk)
-        # A walk-in's address is staff-typed contact data, not identity proof, and only a
-        # person verifies (a converted staff address included, #65). Returning quietly
-        # preserves the endpoint's account-enumeration-safe acknowledgement.
-        if not is_person(locked_user) or locked_user.is_walk_in:
+        locked_user = User.objects.select_for_update().filter(pk=user.pk).first()
+        # Only the live, unverified owner gets a code. Returning quietly preserves the generic acknowledgement.
+        if not is_person(locked_user) or not locked_user.is_active or locked_user.is_walk_in or (
+            locked_user.is_tenant_dump_stub or locked_user.deletion_requested_at or locked_user.email_verified_at
+        ):
             return None
         email = _normalize_email(locked_user.email)
+        if not email:
+            return None
         if EmailVerificationChallenge.objects.filter(
-            user=locked_user, email=email, last_sent_at__gte=now - RESEND_COOLDOWN
+            user=locked_user, email=email, last_sent_at__gte=now - EMAIL_VERIFICATION_RESEND_COOLDOWN
         ).exists():
             raise ChallengeCooldown
         EmailVerificationChallenge.objects.filter(
             user=locked_user,
             email=email,
             consumed_at__isnull=True,
-            failed_attempts__lt=5,
+            failed_attempts__lt=VERIFICATION_CHALLENGE_MAX_ATTEMPTS,
             expires_at__gt=now,
         ).update(consumed_at=now)
         if requested_handle is None:
@@ -82,7 +82,7 @@ def issue_challenge(user, requested_handle=None):
             user=locked_user,
             email=email,
             code_digest=_digest(code),
-            expires_at=now + CHALLENGE_TTL,
+            expires_at=now + EMAIL_VERIFICATION_TTL,
             last_sent_at=now,
             requested_handle=requested_handle,
         )
@@ -120,7 +120,7 @@ def confirm_challenge(user, code):
     with transaction.atomic():
         locked_user = User.objects.select_for_update().get(pk=user.pk)
         if not is_person(locked_user):
-            raise serializers.ValidationError({"detail": GENERIC_CONFIRM_ERROR})
+            raise serializers.ValidationError({"detail": INVALID_VERIFICATION_CODE})
         email = _normalize_email(locked_user.email)
         # Resolve ONLY the caller's own newest usable challenge for their current email.
         # A foreign user has no matching row, so guessing IDs cannot burn a victim's attempts.
@@ -130,7 +130,7 @@ def confirm_challenge(user, code):
                 user=locked_user,
                 email=email,
                 consumed_at__isnull=True,
-                failed_attempts__lt=5,
+                failed_attempts__lt=VERIFICATION_CHALLENGE_MAX_ATTEMPTS,
                 expires_at__gt=now,
             )
             .order_by("-created_at")
@@ -175,7 +175,7 @@ def confirm_challenge(user, code):
     # The refusal consumed a valid challenge and wrote an audit row. Raising inside the
     # atomic block would roll both state changes back and silently reopen the attempt.
     if failed or refused_walk_in:
-        raise serializers.ValidationError({"detail": GENERIC_CONFIRM_ERROR})
+        raise serializers.ValidationError({"detail": INVALID_VERIFICATION_CODE})
     from apps.makerspaces.import_adoption import adopt_pending_memberships_for_user
 
     adopt_pending_memberships_for_user(user)
@@ -200,10 +200,14 @@ def register_member(display_name, email, phone, password, handle=""):
     handle = normalize_handle(handle) if handle else ""
     created = False
     now = timezone.now()
+    from apps.accounts.authority_notice_signals import lock_access_user
+
     with transaction.atomic():
-        user = (
-            User.objects.select_for_update().filter(person_q(), email__iexact=email).first()
-        )
+        candidates = User.objects.filter(person_q(), email__iexact=email)
+        user_id = candidates.values_list("pk", flat=True).first()
+        user = lock_access_user(user_id, no_key=False) if user_id is not None else None
+        if user is not None and not candidates.filter(pk=user.pk).exists():
+            user = None
         if _self_registration_is_releasable(user, now):
             _release_self_registration(user, now)
             user = None
@@ -252,8 +256,3 @@ def register_member(display_name, email, phone, password, handle=""):
         except ChallengeCooldown:
             pass
     return user
-
-
-from .services_registration_release import (  # noqa: E402 - re-export after the shared helpers
-    _release_self_registration, _self_registration_is_releasable,
-)

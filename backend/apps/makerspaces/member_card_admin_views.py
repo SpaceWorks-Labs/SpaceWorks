@@ -3,7 +3,7 @@
 Gated by ACTIONS (`MANAGE_MEMBER_CARDS`, `SCAN_MEMBER_CARDS`), scoped through `rbac`.
 """
 from django.utils.translation import gettext
-from django.http import Http404, HttpResponse
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
@@ -16,6 +16,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.accounts.pii_presentation import require_pii_access
 from apps.audit import services as audit
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces import member_card_services, member_card_templates
@@ -30,6 +31,7 @@ from apps.makerspaces.member_card_serializers import (
     MemberCardSerializer,
     MemberCardTemplateSerializer,
 )
+from apps.makerspaces.member_unit_scope import narrow_by_unit_lookup, require_member_in_scope
 from apps.makerspaces.models import Makerspace, MakerspaceMembership, MemberCard
 
 ERRORS = {
@@ -65,6 +67,10 @@ def _card_for(actor, action, pk):
     # Revocation that follows a MEMBERSHIP revocation does not come through here -- it is
     # core RBAC state and must redact the card whether or not the module is installed.
     require_module(card.makerspace, "membership")
+    rows = MemberCard.objects.filter(pk=card.pk)
+    if not narrow_by_unit_lookup(rows, actor, card.makerspace_id, "membership__unit_assignment__unit__path", action).exists():
+        from django.http import Http404
+        raise Http404
     return card
 
 
@@ -81,6 +87,8 @@ class MemberCardListView(APIView):
     def get(self, request, makerspace_id):
         makerspace = _makerspace_for(request.user, rbac.Action.SCAN_MEMBER_CARDS, makerspace_id)
         queryset = MemberCard.objects.filter(makerspace=makerspace).select_related("membership__user")
+        queryset = narrow_by_unit_lookup(queryset, request.user, makerspace.pk,
+                                        "membership__unit_assignment__unit__path", rbac.Action.SCAN_MEMBER_CARDS)
         wanted = request.query_params.get("status")
         if wanted == "active":
             queryset = queryset.filter(revoked_at__isnull=True, membership__isnull=False)
@@ -88,7 +96,7 @@ class MemberCardListView(APIView):
             queryset = queryset.filter(revoked_at__isnull=False)
         paginator = _Pagination()
         page = paginator.paginate_queryset(queryset.order_by("card_number"), request, view=self)
-        return paginator.get_paginated_response(MemberCardSerializer(page, many=True).data)
+        return paginator.get_paginated_response(MemberCardSerializer(page, many=True, context={"request": request}).data)
 
 
 class MemberCardIssueView(APIView):
@@ -99,12 +107,13 @@ class MemberCardIssueView(APIView):
     def post(self, request, makerspace_id, membership_id):
         makerspace = _makerspace_for(request.user, rbac.Action.MANAGE_MEMBER_CARDS, makerspace_id)
         membership = get_object_or_404(MakerspaceMembership, pk=membership_id, makerspace=makerspace)
+        require_member_in_scope(request.user, membership, rbac.Action.MANAGE_MEMBER_CARDS)
         serializer = MemberCardIssueSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         card = member_card_services.issue_card(
             request.user, membership, printed_name=serializer.validated_data.get("printed_name", "")
         )
-        return Response(MemberCardSerializer(card).data, status=status.HTTP_201_CREATED)
+        return Response(MemberCardSerializer(card, context={"request": request}).data, status=status.HTTP_201_CREATED)
 
 
 class MemberCardReissueView(APIView):
@@ -117,7 +126,7 @@ class MemberCardReissueView(APIView):
         serializer = MemberCardReissueSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         card = member_card_services.reissue_card(request.user, card, reason=serializer.validated_data["reason"])
-        return Response(MemberCardSerializer(card).data)
+        return Response(MemberCardSerializer(card, context={"request": request}).data)
 
 
 class MemberCardRevokeView(APIView):
@@ -131,7 +140,7 @@ class MemberCardRevokeView(APIView):
         serializer.is_valid(raise_exception=True)
         card = member_card_services.revoke_card(request.user, card, reason=serializer.validated_data.get("reason") or "revoked",
                                                 note=serializer.validated_data["note"])
-        return Response(MemberCardSerializer(card).data)
+        return Response(MemberCardSerializer(card, context={"request": request}).data)
 
 
 def _pdf_response(pdf, filename):
@@ -150,6 +159,7 @@ class MemberCardPrintView(APIView):
         card = _card_for(request.user, rbac.Action.MANAGE_MEMBER_CARDS, pk)
         if not card.is_active:
             raise PermissionDenied(gettext("A revoked card cannot be printed."))
+        require_pii_access(request.user, card.makerspace_id)
         pdf, _content_type, filename = render("member_card", card, fmt="pdf")
         member_card_services.record_print(request.user, [card])
         return _pdf_response(pdf, filename)
@@ -170,13 +180,16 @@ class MemberCardSheetView(APIView):
         makerspace = _makerspace_for(request.user, rbac.Action.MANAGE_MEMBER_CARDS, makerspace_id)
         serializer = MemberCardPrintSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        require_pii_access(request.user, makerspace.pk)
         cards = MemberCard.objects.filter(makerspace=makerspace, revoked_at__isnull=True, membership__isnull=False).select_related("makerspace", "membership__assigned_role")
+        from apps.card_designs.job_targets_filter import narrow_cards
+        cards = narrow_cards(cards, request.user, makerspace.pk)
         ids = serializer.validated_data.get("card_ids")
-        if ids:
+        if ids is not None:
             cards = cards.filter(pk__in=ids)
-        if cards.count() > SYNC_SHEET_LIMIT:
+        cards = list(cards.order_by("card_number")[:SYNC_SHEET_LIMIT + 1])
+        if len(cards) > SYNC_SHEET_LIMIT:
             raise ValidationError({"detail": gettext('More than {SYNC_SHEET_LIMIT} cards: queue a print job instead.').format(SYNC_SHEET_LIMIT=SYNC_SHEET_LIMIT)})
-        cards = list(cards.order_by("card_number"))
         if not cards:
             raise ValidationError({"detail": gettext("No active cards to print.")})
         rendered = []
@@ -219,11 +232,7 @@ class MemberCardResolveView(APIView):
         makerspace = _makerspace_for(request.user, rbac.Action.SCAN_MEMBER_CARDS, makerspace_id)
         serializer = MemberCardResolveSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        try:
-            result = member_card_services.resolve(request.user, makerspace, serializer.validated_data["payload"])
-        except Http404:
-            raise
-        return Response(result)
+        return Response(member_card_services.resolve(request.user, makerspace, serializer.validated_data["payload"]))
 
 
 class MemberCardTemplateView(APIView):

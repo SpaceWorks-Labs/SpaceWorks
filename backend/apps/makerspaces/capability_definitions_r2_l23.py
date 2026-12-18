@@ -10,11 +10,13 @@ Off: every session route answers 404, no sweep runs and today's manual-hours usa
 is unchanged. Every session, amendment and charge already recorded is kept.
 """
 
+from apps.makerspaces.constants import MACHINE_SESSIONS_FEATURE
+
 
 def definitions(feature):
     return (
         feature(
-            "machines.sessions", "machines", "Machine sessions",
+            MACHINE_SESSIONS_FEATURE, "machines", "Machine sessions",
             "Members start and stop timed sessions on a machine by scanning its QR; staff start, stop and "
             "correct them; integrated machines report their own. Sessions bill the type's hourly rate when "
             "machine charges are on.",

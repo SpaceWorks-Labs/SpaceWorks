@@ -41,6 +41,7 @@ from apps.makerspaces.models import (
 from .models_public_site import PublicSiteSettings
 from .loan_context_generations import new_generations, validate_generations
 from apps.payments.money_model import MoneyDecimalField
+from apps.makerspaces.constants import DEFAULT_FINANCIAL_YEAR_START_MONTH
 
 
 class Makerspace(MakerspaceSecretsMixin, PublicSiteSettings):
@@ -119,7 +120,7 @@ class Makerspace(MakerspaceSecretsMixin, PublicSiteSettings):
     # The month (1-12) the space's financial year starts; April by default (decision 71).
     # Read through `makerspaces.financial_year`, never directly.
     financial_year_start_month = models.PositiveSmallIntegerField(
-        default=4, validators=[MinValueValidator(1), MaxValueValidator(12)],
+        default=DEFAULT_FINANCIAL_YEAR_START_MONTH, validators=[MinValueValidator(1), MaxValueValidator(12)],
     )
     # Opt-in: a member whose membership terms have all expired or been cancelled is
     # refused a borrow request like a non-member. A member with no term at all is never
@@ -178,7 +179,7 @@ class Makerspace(MakerspaceSecretsMixin, PublicSiteSettings):
     theme_config = models.JSONField(default=default_theme_config, blank=True)
     branding_config = models.JSONField(default=default_branding_config, blank=True)
     telegram_group_chat_id = models.CharField(max_length=64, blank=True)
-    telegram_bot_token = models.CharField(max_length=200, blank=True)
+    telegram_bot_token = models.CharField(max_length=1200, blank=True)
     email_provider = models.CharField(max_length=16, blank=True, choices=[
         (v, v) for v in ("", "inherit", "smtp", "resend", "postmark", "ses", "brevo", "mailgun", "sendgrid")
     ])
@@ -186,7 +187,7 @@ class Makerspace(MakerspaceSecretsMixin, PublicSiteSettings):
     smtp_host = models.CharField(max_length=200, blank=True)
     smtp_port = models.PositiveIntegerField(default=587)
     smtp_username = models.CharField(max_length=200, blank=True)
-    smtp_password = models.CharField(max_length=200, blank=True)
+    smtp_password = models.CharField(max_length=1200, blank=True)
     smtp_use_tls = models.BooleanField(default=True)
     # Implicit SSL (port 465). Mutually exclusive with STARTTLS (smtp_use_tls):
     # when set, the mail connection ignores use_tls. Lets a makerspace use a

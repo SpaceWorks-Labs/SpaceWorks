@@ -26,7 +26,7 @@ from .profile_achievements import achievements
 def https_links(rows):
     result = []
     for row in rows or []:
-        if not isinstance(row, dict):
+        if not isinstance(row, dict) or not isinstance(row.get("url"), str):
             continue
         try:
             url = urlsplit(row.get("url", ""))
@@ -74,17 +74,6 @@ def _spaces_section(profile, audience, viewer):
     return {**section, **vouches}
 
 
-def _certifications(user, audience, viewer):
-    """Other readers only see certifications from spaces they may see (M13)."""
-    from .account_profile_minors import shared_space_ids
-    from .account_profile_spaces import visible_memberships
-
-    if audience == "owner":
-        return activity.certifications(user)
-    shared = shared_space_ids(user, viewer) if audience == "member" else set()
-    return activity.certifications(user, visible_memberships(user, shared_ids=shared))
-
-
 def _github_verified(profile, owner):
     from .profile_github import github_verified
 
@@ -103,6 +92,7 @@ def build_payload(profile, audience, viewer=None):
     spaces = {"spaces": [], "organizations": [], "vouched_by": [], "vouched_count": 0}
     if owner or profile.show_spaces:
         spaces = _spaces_section(profile, audience, viewer)
+    github_verified = _github_verified(profile, owner)
     payload = {
         "audience": audience,
         "handle": handle_for(user),
@@ -117,7 +107,7 @@ def build_payload(profile, audience, viewer=None):
         "timeline": [e for e in _timeline(profile) if owner or shown[
             "education" if e["kind"] == "education" else "experience"]],
         "education": gate("education", profile.education or [], []),
-        "skills": gate("skills", profile.skills if owner else profile.skills, []),
+        "skills": gate("skills", profile.skills, []),
         "domains": gate("skills", profile.domains or [], []),
         "links": gate("links", profile.links if owner else https_links(profile.links), []),
         "interests": gate("interests", profile.interests or [], []),
@@ -127,15 +117,15 @@ def build_payload(profile, audience, viewer=None):
         else {"verified": [], "self_reported": []},
         "events_attended": activity.attended_events(user) if owner or shown["events"]
         else {"count": 0, "recent": []},
-        "certifications": _certifications(user, audience, viewer) if owner or shown["certifications"] else [],
+        "certifications": [],  # Decision 319 retired profile certifications.
         **spaces,
         "activity_shown": {name.removeprefix("show_"): getattr(profile, name) for name in ACTIVITY_TOGGLES},
         # The GitHub identity is only shown when the person switched the activity graph on.
         "github_username": profile.github_username if owner or profile.show_activity_graph else "",
-        "github_contributions": profile.github_contributions if _github_verified(profile, owner) else None,
+        "github_contributions": profile.github_contributions if github_verified else None,
         # Decision 338 (L-P4): the badge and calendar are for a username proven to be the owner's
         # linked GitHub sign-in; anything else is a plain, unverified link.
-        "github_verified": _github_verified(profile, owner),
+        "github_verified": github_verified,
     }
     if not owner:
         # Row ids are the owner's edit handles; nobody else needs them (and a logged-out reader must

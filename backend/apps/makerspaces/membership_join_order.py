@@ -21,12 +21,13 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework.exceptions import PermissionDenied
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.makerspaces import join_contract, membership_auto_approval
 from apps.makerspaces.join_contract import JoinOrder
 from apps.makerspaces.membership_admission_settings import AdmissionError, settings_for, vouching_on
 from apps.makerspaces.membership_features import membership_feature_on
-from apps.makerspaces.models import Makerspace, MembershipRequest
+from apps.makerspaces.models import MembershipRequest
 
 ACCEPTED = MembershipRequest.State.ACCEPTED_AWAITING_FORM
 STAGE_ACCEPT, STAGE_APPROVE = "accept", "approve"
@@ -124,7 +125,7 @@ def complete_form(user, row, raw_answers):
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     with transaction.atomic():
         assert_write_allowed(row.makerspace_id)
-        space = Makerspace.objects.select_for_update().get(pk=row.makerspace_id)
+        space = lock_makerspace(row.makerspace_id, role="write")
         row = MembershipRequest.objects.select_for_update(of=("self",)).select_related("selected_plan", "user").get(
             pk=row.pk, makerspace=space)
         if row.user_id != user.pk:
@@ -161,18 +162,21 @@ def complete_form(user, row, raw_answers):
 
 def _conditions_for(row, policy, order, stage):
     """The condition list this decision checks, and whether any automatic decision applies at all."""
-    configured = list(policy.auto_approval_conditions or []) if membership_auto_approval.enabled(row.makerspace, policy) else None
+    configured = None
+    if membership_auto_approval.enabled(row.makerspace, policy):
+        raw = policy.auto_approval_conditions
+        configured = raw if isinstance(raw, list) else [None]
     if order == JoinOrder.DIRECT:
         # Direct: the form must be complete; payment is gated by `advance` itself, never by a pre-check.
         base = [{"type": "form_complete"}]
-        extra = [c for c in (configured or []) if c.get("type") not in ("form_complete", "payment_received")]
+        extra = [c for c in (configured or []) if not isinstance(c, dict) or c.get("type") not in _NOT_YET_AT_ACCEPT]
         conditions = base + extra
     elif configured is not None:
         conditions = configured
     else:
         return None
     if stage == STAGE_ACCEPT:
-        conditions = [c for c in conditions if c.get("type") not in _NOT_YET_AT_ACCEPT]
+        conditions = [c for c in conditions if not isinstance(c, dict) or c.get("type") not in _NOT_YET_AT_ACCEPT]
     return conditions
 
 

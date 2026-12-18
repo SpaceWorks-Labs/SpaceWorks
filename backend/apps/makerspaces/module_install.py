@@ -13,10 +13,10 @@ what makes uninstall safe enough to not need a destructive-confirmation prompt.
 from django.db import transaction
 from django.utils.translation import gettext
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.makerspaces.capabilities import prune_features, validate_capabilities
 from apps.makerspaces.capability_audit import switch_context
-from apps.makerspaces.models import Makerspace
 from apps.makerspaces.module_aliases import RETIRED_MODULE_ALIASES, canonical_module_key, canonical_module_keys
 from apps.makerspaces.module_profiles import MINIMAL, profile_features, profile_modules
 from apps.makerspaces.request_access import effective_policy
@@ -41,7 +41,7 @@ def replace_modules(makerspace, modules, actor=None):
     if set(modules) - BY_KEY.keys() or any(not module_available(key) for key in modules):
         raise ModuleInstallError(gettext("Unknown or unavailable module."))
     with transaction.atomic():
-        locked = Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace.pk)
+        locked = lock_makerspace(makerspace.pk, role="write", no_key=True)
         _apply(locked, set(modules), actor)
     makerspace.refresh_from_db()
 
@@ -93,7 +93,7 @@ def install_module(makerspace, key, actor=None):
                     "Ask the platform operator to change the plan.").format(modules=", ".join(blocked))
         )
     with transaction.atomic():
-        locked = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        locked = lock_makerspace(makerspace.pk, role="write", no_key=True)
         before = set(locked.enabled_modules or [])
         added = sorted(with_dependencies({key}) - before)
         if not added:
@@ -155,7 +155,7 @@ def uninstall_precheck(makerspace, key, actor=None):
 def uninstall_module(makerspace, key, actor=None):
     """Disable a module after recomputing its uninstall plan under lock."""
     with transaction.atomic():
-        locked = Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace.pk)
+        locked = lock_makerspace(makerspace.pk, role="write", no_key=True)
         modules = _uninstall_target(locked, key)
         if modules is None:
             return []
@@ -171,7 +171,7 @@ def apply_profile(makerspace, profile, actor=None):
     # wizard unusable on a tombstoned build.
     keys = {key for key in profile_modules(profile) if module_available(key)}
     with transaction.atomic():
-        locked = Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace.pk)
+        locked = lock_makerspace(makerspace.pk, role="write", no_key=True)
         # Unknown legacy keys are preserved: `_canonical_modules` keeps them and a
         # profile must not silently strip a capability the registry has not learned yet.
         unknown = {key for key in (locked.enabled_modules or []) if key not in BY_KEY}

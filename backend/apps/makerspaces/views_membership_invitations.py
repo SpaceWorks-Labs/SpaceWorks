@@ -47,7 +47,9 @@ def _invitation_payload(invitation, *, needs_staff_approval):
 class InvitationDiscoveryView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=["Memberships"], responses={200: InvitationListSerializer, **ERRORS})
+    @extend_schema(
+        summary="Find my membership invitations",
+        tags=["Memberships"], responses={200: InvitationListSerializer, **ERRORS})
     def get(self, request):
         if not active_user(request.user):
             from rest_framework.exceptions import PermissionDenied
@@ -71,7 +73,9 @@ class InvitationDiscoveryView(APIView):
 class InvitationClaimView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(request=AdmissionAnswersSerializer, tags=["Memberships"], responses={200: InvitationClaimOutcomeSerializer, **ERRORS})
+    @extend_schema(
+        summary="Claim a membership invitation",
+        request=AdmissionAnswersSerializer, tags=["Memberships"], responses={200: InvitationClaimOutcomeSerializer, **ERRORS})
     def post(self, request, pk):
         if not active_user(request.user):
             from rest_framework.exceptions import PermissionDenied

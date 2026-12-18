@@ -20,7 +20,7 @@ from django.utils.translation import gettext
 import logging
 from datetime import timedelta
 
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.accounts import login_codes
@@ -45,6 +45,8 @@ def start(survivor, identifier, method):
         raise MergeRefused(MERGE_NOT_ALLOWED, gettext("Add an email address to this account first."))
     now = timezone.now()
     with transaction.atomic():
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", [f"account-merge-start:{survivor.pk}"])
         for open_intent in Intent.objects.select_for_update().filter(survivor=survivor, state__in=OPEN):
             _close(open_intent, Intent.State.CANCELLED, now)
         intent = Intent.objects.create(

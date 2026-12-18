@@ -16,6 +16,8 @@ Two keys are ON by default because they ARE today's behaviour, now uniform (#140
 Everything else is new behaviour and starts off.
 """
 
+from apps.makerspaces.constants import MACHINE_TIME_BOOKING_FEATURE
+
 
 def definitions(feature):
     return (
@@ -74,7 +76,7 @@ def definitions(feature):
             requires_features=("machines.job_requests",),
         ),
         feature(
-            "machines.time_booking", "machines", "Machine time booking",
+            MACHINE_TIME_BOOKING_FEATURE, "machines", "Machine time booking",
             "Book a machine for a time slot through bookings; machine types that require a booking "
             "can then only be used by the person holding it.",
             requires_modules=("bookings",),

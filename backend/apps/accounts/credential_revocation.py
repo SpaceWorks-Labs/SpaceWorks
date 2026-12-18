@@ -49,7 +49,7 @@ def _revoke(user, *, reason, actor, all_credentials):
     if user.pk is None:
         raise ValueError("Credential revocation requires a persisted account.")
     with transaction.atomic():
-        locked = lock_credentials(user)
+        locked = lock_credentials(user, no_key=not all_credentials)
         # Email is shared across kinds and never establishes account ownership.
         envelopes = list(PasswordResetEnvelope.objects.select_for_update().filter(
             user_id=user.pk,

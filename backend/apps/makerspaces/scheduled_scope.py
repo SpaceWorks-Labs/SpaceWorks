@@ -11,11 +11,11 @@ This answers the CONFIGURATION question only. Servability stays with the caller'
 existing boundary (`rbac.scope_for_scheduled_work` and the tenant write gate), which
 deliberately keeps frozen tenants in the scan so the gate can count their skips.
 
-A source is a module key, a capability key (dotted), or `a|b` (on while either is on);
-a tuple of sources must all be on. `tests/modules/test_scheduled_task_sources.py` maps
-every scheduled task to its source, or to an explicit platform-level exemption.
+A source is a module key, a dotted capability key, `a|b` (either), or a tuple (all).
+`tests/modules/test_scheduled_task_sources.py` lists every task's source or platform exemption.
 """
 from apps.makerspaces.capability_eligibility import configuration_feature_enabled
+from apps.makerspaces.module_aliases import canonical_module_keys
 from apps.makerspaces.module_registry import module_available
 
 
@@ -23,7 +23,7 @@ def source_configured(makerspace, source):
     """True while `source` is switched on for this space (configuration, not servability)."""
     if isinstance(source, tuple):
         return all(source_configured(makerspace, part) for part in source)
-    modules = set(makerspace.enabled_modules or [])
+    modules = set(canonical_module_keys(makerspace.enabled_modules))
     for part in source.split("|"):
         if "." in part:
             if configuration_feature_enabled(makerspace, part):

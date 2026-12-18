@@ -15,12 +15,16 @@ from apps.organizations.services_console import OrganizationConflict
 from apps.organizations.services_invitations import _authority_actions, _clean_actions, require_approved_for_grants
 
 
+def live_governors(memberships):
+    return [row for row in memberships if
+            governance.MANAGE_ORGANIZATION_MEMBERS in governance.actions_for_membership(row)]
+
+
 def assert_governor_remains(organization, *, replaced_id, status=None, actions=None, deleting=False):
     """Legacy governorless organizations can be repaired; an existing governor cannot be lost."""
     members = list(organization.memberships.select_for_update(of=("self",))
                    .select_related("user").order_by("pk"))
-    governors = [row for row in members if
-                 governance.MANAGE_ORGANIZATION_MEMBERS in governance.actions_for_membership(row)]
+    governors = live_governors(members)
     target = next((row for row in governors if row.pk == replaced_id), None)
     if target is None or len(governors) > 1:
         return

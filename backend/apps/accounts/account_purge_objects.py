@@ -3,18 +3,18 @@
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspace, makerspace_write_boundary
 from apps.accounts.models_account_purge import AccountPurgeObject
 from apps.audit import services as audit
 from apps.inventory.public_image_storage import _client
 from apps.makerspaces import limits
-from apps.makerspaces.models import Makerspace
 from apps.object_storage import delete_all_versions
 
 
 def _locked(pk):
     # Quota writers take Makerspace first. Keep that order before journal locks.
     tenant = AccountPurgeObject.objects.values_list("makerspace_id", flat=True).get(pk=pk)
-    space = Makerspace.objects.select_for_update().get(pk=tenant)
+    space = lock_makerspace(tenant, role="pii_write")
     return space, AccountPurgeObject.objects.select_for_update().get(pk=pk)
 
 
@@ -40,12 +40,14 @@ def delete_bytes(pk):
 
 
 def release_quota(pk):
-    with transaction.atomic():
-        space, row = _locked(pk)
+    tenant = AccountPurgeObject.objects.values_list("makerspace_id", flat=True).get(pk=pk)
+    with makerspace_write_boundary((tenant,), role="write", archived_cleanup=(tenant,)) as spaces:
+        row = AccountPurgeObject.objects.select_for_update().get(pk=pk)
         if row.deleted_at is None or row.quota_released_at is not None:
             return
         # Exactly the accounting primitive used by release_public_image. The
         # decrement and stamp commit together, preventing duplicate releases.
+        space = spaces[tenant]
         limits.free_storage(space, row.size_bytes)
         row.quota_released_at = timezone.now()
         row.last_error = ""

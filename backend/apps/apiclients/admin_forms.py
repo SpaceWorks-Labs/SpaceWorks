@@ -2,6 +2,7 @@ from django import forms
 from django.core import signing
 from django.db import transaction
 from django.utils.translation import gettext
+from apps.core.lock_order import lock_makerspace_rows
 from apps.core.input_bounds import FERNET_200_MAX_BYTES, MaxUtf8BytesValidator
 from unfold.widgets import (
     UnfoldAdminEmailInputWidget,
@@ -13,7 +14,6 @@ from unfold.widgets import (
 
 from apps.apiclients.models import ApiClient
 from apps.integrations.smtp_validation import validate_smtp_settings
-from apps.makerspaces.models import Makerspace
 from apps.tenant_migration.gate_runtime import assert_write_allowed
 
 SETTINGS_FIELDS = (
@@ -101,8 +101,7 @@ class ApiClientAdminForm(forms.ModelForm):
         space_id = getattr(cleaned.get("makerspace"), "pk", None)
         for pk in sorted({original_id, space_id} - {None}):
             assert_write_allowed(pk)
-        spaces = {space.pk: space for space in Makerspace.objects.select_for_update(no_key=True)
-                  .filter(pk__in={original_id, space_id} - {None}).order_by("pk")}
+        spaces = {space.pk: space for space in lock_makerspace_rows({original_id, space_id} - {None}, role="write", no_key=True).order_by("pk")}
         if self.editing:
             current = ApiClient.objects.select_for_update().filter(pk=self.instance.pk).first()
             if current is None or current.makerspace_id != original_id:

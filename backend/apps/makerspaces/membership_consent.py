@@ -27,13 +27,15 @@ def validate_purposes(value):
         raise ValidationError({"consent_purposes": gettext('Use a list of at most {MAX_PURPOSES} purposes.').format(MAX_PURPOSES=MAX_PURPOSES)})
     seen, cleaned = set(), []
     for item in value:
-        if not isinstance(item, dict) or not _KEY.match(str(item.get("key", ""))) or item["key"] in seen:
+        key = item.get("key") if isinstance(item, dict) else None
+        if not isinstance(key, str) or not _KEY.fullmatch(key) or key in seen:
             raise ValidationError({"consent_purposes": gettext("Each purpose needs a unique lowercase key.")})
-        label = str(item.get("label", "")).strip()[:120]
-        if not label:
+        label = item.get("label")
+        if not isinstance(label, str) or not label.strip():
             raise ValidationError({"consent_purposes": gettext("Each purpose needs a label.")})
-        seen.add(item["key"])
-        cleaned.append({"key": item["key"], "label": label, "description": str(item.get("description", "")).strip()[:500]})
+        seen.add(key)
+        cleaned.append({"key": key, "label": label.strip()[:120],
+                        "description": str(item.get("description") or "").strip()[:500]})
     return cleaned
 
 

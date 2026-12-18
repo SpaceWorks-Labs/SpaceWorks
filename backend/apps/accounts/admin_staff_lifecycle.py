@@ -39,7 +39,11 @@ class StaffLifecycleAdminMixin:
     @transaction.atomic
     def save_model(self, request, obj, form, change):
         if change:
-            locked = type(obj)._base_manager.select_for_update().get(pk=obj.pk)
+            from .authority_notice_signals import lock_access_user
+
+            locked = lock_access_user(obj.pk, no_key=False)
+            if locked is None:
+                raise type(obj).DoesNotExist
             preserved = {"password", *self.get_readonly_fields(request, locked)}
             for field in obj._meta.concrete_fields:
                 if field.name in preserved:
@@ -51,21 +55,29 @@ class StaffLifecycleAdminMixin:
 
     @transaction.atomic
     def delete_model(self, request, obj):
+        from .booking_decision_deletion import admit_creator_cleanup, clear_booking_decision_creators
+
+        if not is_person(obj):
+            raise PermissionDenied(gettext("Platform accounts and inert shells cannot be deleted."))
+        tenant_ids = admit_creator_cleanup([obj.pk])
         locked = type(obj)._base_manager.select_for_update().get(pk=obj.pk)
         if not is_person(locked):
             raise PermissionDenied(gettext("Platform accounts and inert shells cannot be deleted."))
-        from .booking_decision_deletion import clear_booking_decision_creators
-        clear_booking_decision_creators([locked.pk])
+        clear_booking_decision_creators([locked.pk], tenant_ids)
         return super().delete_model(request, locked)
 
     @transaction.atomic
     def delete_queryset(self, request, queryset):
+        from .booking_decision_deletion import admit_creator_cleanup, clear_booking_decision_creators
+
+        if queryset.exclude(person_q()).exists():
+            raise PermissionDenied(gettext("Platform accounts and inert shells cannot be deleted."))
         ids = list(queryset.order_by("pk").values_list("pk", flat=True))
+        tenant_ids = admit_creator_cleanup(ids)
         locked = list(queryset.model._base_manager.select_for_update().filter(pk__in=ids).order_by("pk"))
         if len(locked) != len(ids) or any(not is_person(user) for user in locked):
             raise PermissionDenied(gettext("Platform accounts and inert shells cannot be deleted."))
-        from .booking_decision_deletion import clear_booking_decision_creators
-        clear_booking_decision_creators(ids)
+        clear_booking_decision_creators(ids, tenant_ids)
         return super().delete_queryset(request, queryset.filter(pk__in=ids))
 
     def _refuse_lifecycle_bulk(self, queryset):

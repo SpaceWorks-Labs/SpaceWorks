@@ -17,8 +17,9 @@ from django.utils.translation import gettext_lazy
 from django.db import transaction
 from rest_framework.exceptions import PermissionDenied
 
+from apps.core.lock_order import lock_makerspace
 from apps.accounts.models import User
-from apps.makerspaces.models import Makerspace, MakerspaceRole, MembershipAdditionalRole
+from apps.makerspaces.models import MakerspaceRole, MembershipAdditionalRole
 from apps.makerspaces.role_authority import _locked_actor_actions
 
 ACCESS_CHANGED = gettext_lazy("Your access changed while saving. Reload and try again.")
@@ -28,7 +29,7 @@ def lock_actor_authority(actor, makerspace_id):
     """Take the tenant and authority locks; return the locked makerspace."""
     if not transaction.get_connection().in_atomic_block:
         raise RuntimeError("lock_actor_authority must run inside transaction.atomic().")
-    makerspace = Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace_id)
+    makerspace = lock_makerspace(makerspace_id, role="write", no_key=True)
     # Locks the membership, its assigned role and the organization rows; the computed
     # action set is discarded because the caller re-runs its own, richer predicate.
     _locked_actor_actions(actor, makerspace)

@@ -7,7 +7,7 @@ from rest_framework.exceptions import ValidationError
 
 from apps.accounts import audit_events
 from apps.accounts.account_restore import matches, restore_locked
-from apps.accounts.models import User
+from apps.accounts.authority_notice_signals import lock_access_user
 from apps.accounts.models_phone import PhoneVerificationChallenge
 from apps.accounts.phone_numbers import normalize_or_none
 from apps.accounts.services_phone import _confirm
@@ -42,7 +42,7 @@ def confirm_phone(data):
         except AttestationRejected as exc:
             raise PhoneDeviceError() from exc
     with transaction.atomic():
-        user = User.objects.select_for_update(no_key=True).filter(pk=otp.user_id).first()
+        user = lock_access_user(otp.user_id)
         if (otp.expires_at <= timezone.now() or not matches(user, otp.credential_fingerprint)
                 or user.email or user.phone_e164 != phone):
             raise ValidationError({"detail": gettext("Invalid or expired restore proof.")})

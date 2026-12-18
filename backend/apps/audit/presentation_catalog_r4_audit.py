@@ -20,7 +20,7 @@ ENTRIES = (
     P("control.object_added", gettext_noop("Record added in /control/"), ("via", "model")),
     P("control.object_changed", gettext_noop("Record changed in /control/"), ("via", "model", "changed_fields")),
     P("control.object_deleted", gettext_noop("Record deleted in /control/"), ("via", "model")),
-    P("control.objects_deleted", gettext_noop("Records deleted in /control/"), ("via", "model", "count")),
+    P("control.objects_deleted", gettext_noop("Records deleted in /control/"), ("via", "model", "count", "object_ids", "ids_truncated")),
     P("account_pii.keys_erased", gettext_noop("Account PII keys erased")),
     P("account_pii.keys_revoked", gettext_noop("Account PII keys revoked")),
     P("analytics.login_drop_failed", gettext_noop("Analytics login removal failed")),

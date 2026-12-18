@@ -93,8 +93,12 @@ def cleared_by_print(card):
 @transaction.atomic
 def decide(actor, card, decision, note=""):
     """Staff approve or reject a pending photo. The view has already proven the actor's action and member-unit scope."""
+    if decision not in ("approve", "reject"):
+        raise ValidationError({"decision": gettext("Unknown decision.")})
+    from apps.core.lock_order import lock_makerspaces
     from apps.makerspaces.member_card_storage import delete_photo
     from apps.makerspaces.models import MemberCard
+    lock_makerspaces((card.makerspace_id,), role="write", serialize=decision != "approve")
     card = MemberCard.objects.select_for_update().get(pk=card.pk)  # no select_related: FOR UPDATE + a nullable FK is refused
     if card.revoked_at is not None or card.photo_review_state != "pending" or not card.photo_object_key:
         raise ValidationError({"detail": gettext("This card has no photo waiting for approval.")})

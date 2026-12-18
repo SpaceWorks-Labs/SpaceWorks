@@ -16,6 +16,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.lock_order import lock_makerspaces
 from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
 from apps.admin_api.api_client_views import THROTTLE, _visible_makerspace
 from apps.admin_api.permissions import IsActiveStaff
@@ -25,6 +26,7 @@ from apps.openapi_errors import errors
 
 from . import person_scopes
 from .models_tokens import OAuthAppRegistration
+from apps.constants import PRIVATE_NO_STORE
 
 TAGS = ["App connections"]
 
@@ -104,7 +106,8 @@ class OAuthAppListCreateView(RecentReauthenticationMixin, APIView):
         return Response(OAuthAppSerializer(rows, many=True).data)
 
     @extend_schema(tags=TAGS, summary="Register an app (OAuth 2.0 client) for this space",
-                   request=OAuthAppSerializer, responses={201: OAuthAppCreatedSerializer, **errors(400, 401, 403, 404, 429)})
+                   request=OAuthAppSerializer,
+                   responses={201: OAuthAppCreatedSerializer, **errors(400, 401, 403, 404, 423, 429, 503)})
     def post(self, request, makerspace_id):
         space = _visible_makerspace(request.user, makerspace_id)
         data = OAuthAppSerializer(data=request.data)
@@ -114,6 +117,7 @@ class OAuthAppListCreateView(RecentReauthenticationMixin, APIView):
         Application = get_application_model()
         secret = generate_client_secret() if values["application"]["client_type"] == "confidential" else ""
         with transaction.atomic():
+            lock_makerspaces((space.pk,), role="write")
             application = Application.objects.create(
                 name=values["application"]["name"], client_type=values["application"]["client_type"],
                 authorization_grant_type=Application.GRANT_AUTHORIZATION_CODE, redirect_uris=" ".join(uris),
@@ -125,7 +129,7 @@ class OAuthAppListCreateView(RecentReauthenticationMixin, APIView):
             audit.record(request.user, "oauth_app.created", makerspace=space, target=application,
                          meta={"scopes": values["allowed_scopes"], "client_type": application.client_type})
         response = Response({**OAuthAppSerializer(row).data, "client_secret": secret}, status=status.HTTP_201_CREATED)
-        response["Cache-Control"] = "private, no-store"  # a one-time secret: never cached
+        response["Cache-Control"] = PRIVATE_NO_STORE  # a one-time secret: never cached
         return response
 
 
@@ -155,6 +159,7 @@ class OAuthAppDetailView(RecentReauthenticationMixin, APIView):
         with transaction.atomic():
             # Re-read both rows under a lock so two concurrent PATCHes apply field by field
             # instead of the later full save() overwriting the earlier one's fields.
+            lock_makerspaces((row.makerspace_id,), role="write")
             locked = OAuthAppRegistration.objects.select_for_update().get(pk=row.pk)
             locked.application = get_application_model().objects.select_for_update().get(pk=row.application_id)
             locked.makerspace = row.makerspace
@@ -176,10 +181,11 @@ class OAuthAppDetailView(RecentReauthenticationMixin, APIView):
         return Response(OAuthAppSerializer(row).data)
 
     @extend_schema(tags=TAGS, summary="Delete an app and end every connection to it", request=None,
-                   responses={204: None, **errors(401, 403, 404, 429)})
+                   responses={204: None, **errors(401, 403, 404, 423, 429, 503)})
     def delete(self, request, pk):
         row = self._row(request, pk)
         with transaction.atomic():
+            lock_makerspaces((row.makerspace_id,), role="write")
             audit.record(request.user, "oauth_app.deleted", makerspace=row.makerspace, target=row.application)
             row.application.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)

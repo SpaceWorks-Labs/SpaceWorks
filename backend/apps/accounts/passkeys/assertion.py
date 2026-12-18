@@ -58,35 +58,40 @@ def _may_sign_in(user):
     return member_accounts_enabled() or has_staff_role(user)
 
 
+def _lock_passkey_sign_in(credential):
+    """Keep the account and the verified credential current through session issuance."""
+    from apps.accounts.models import User
+    from apps.accounts.models_webauthn import WebAuthnCredential
+
+    user = User.objects.select_for_update(no_key=True).filter(pk=credential.user_id).first()
+    if (user is None or not _may_sign_in(user)
+            or not WebAuthnCredential.objects.filter(pk=credential.pk, user=user).exists()):
+        raise PasskeyFailed()
+    return user
+
+
 def finish_login(request, ceremony_id, credential):
     from apps.accounts.mfa_policy import stamp
-    from apps.accounts.models import User
     from apps.accounts.models_mfa import UserMFA
     from apps.accounts.passkeys.services import browser_session
     origin, _rp_id = request_origin_and_rp_id(request)
     ceremony = ceremonies.consume(ceremony_id, CEREMONY_LOGIN, origin=origin)
-    failure = None
     try:
         row = ceremonies.verify_assertion(ceremony, credential)
-        user = User.objects.get(pk=row.user_id)
-        if not _may_sign_in(user):
-            raise PasskeyFailed()
-    except PasskeyFailed as exc:
-        failure = exc
-    if failure is not None:
+        with transaction.atomic():
+            user = _lock_passkey_sign_in(row)
+            mfa, _ = UserMFA.objects.get_or_create(user=user)
+            stamp(user, mfa, MFA_METHOD_PASSKEY)
+            surface = ("verification_only" if user.self_registered_at is not None and user.email_verified_at is None
+                       else "member")
+            session = browser_session(user, request, surface)
+            from apps.accounts.login_risk import record_success
+            record_success(request, user, method="passkey", web=True)
+            audit.record(user, "auth.passkey_login_succeeded", target=user)
+    except PasskeyFailed:
         owner = _owner(credential)
         audit.record(owner, "auth.passkey_login_failed", target=owner)
-        raise failure
-    with transaction.atomic():
-        user = User.objects.select_for_update().get(pk=user.pk)
-        mfa, _ = UserMFA.objects.get_or_create(user=user)
-        stamp(user, mfa, MFA_METHOD_PASSKEY)
-        surface = ("verification_only" if user.self_registered_at is not None and user.email_verified_at is None
-                   else "member")
-        session = browser_session(user, request, surface)
-        from apps.accounts.login_risk import record_success
-        record_success(request, user, method="passkey", web=True)
-        audit.record(user, "auth.passkey_login_succeeded", target=user)
+        raise
     return session
 
 

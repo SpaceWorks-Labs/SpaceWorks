@@ -6,6 +6,7 @@ never by role name, and a card never resolves through the generic inventory scan
 """
 
 from django.utils.translation import gettext
+from apps.core.lock_order import lock_makerspace, lock_related_makerspaces, lock_makerspaces
 from apps.accounts.account_kind_guards import require_member_account
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
@@ -14,11 +15,13 @@ from django.http import Http404
 from django.utils import timezone
 
 from apps.accounts import rbac
+from apps.accounts.pii_presentation import pii_visible
 from apps.audit import services as audit
 from apps.boxes.models import QrCode, QrScanEvent
 from apps.boxes.services import revoke_qr_code
 from apps.makerspaces import member_card_storage
 from apps.makerspaces.guards import require_module_locked
+from apps.makerspaces.member_unit_scope import require_member_in_scope, require_user_in_scope
 from apps.makerspaces.models import MakerspaceMembership, MemberCard
 
 REISSUE_REASONS = ("lost", "stolen", "damaged", "renewed")
@@ -71,13 +74,17 @@ def issue_card(actor, membership, *, printed_name=""):
     require_member_account(membership.user)
     _require(actor, rbac.Action.MANAGE_MEMBER_CARDS, membership.makerspace_id)
     require_module_locked(membership.makerspace_id, "membership")
-    membership = MakerspaceMembership.objects.select_for_update().select_related("makerspace").get(pk=membership.pk)
+    membership = lock_related_makerspaces(
+        MakerspaceMembership.objects.select_related('makerspace')
+        .filter(pk=membership.pk, makerspace_id=membership.makerspace_id), role="write",
+        no_key=True,
+    ).select_for_update(of=('self',)).get()
+    require_member_in_scope(actor, membership, rbac.Action.MANAGE_MEMBER_CARDS)
     from apps.managed_hosting.extra_quotas import check_extra_quota
     check_extra_quota(membership.makerspace, "member_cards_issued_monthly")  # decision 284: typed 409 on manual issue
     if membership.status != "active":
         raise PermissionDenied(gettext("Only an active membership can hold a card."))
-    # Only a LIVE card blocks a new one: after a revocation the member gets a fresh card
-    # (new number, new QR), and the revoked one stays as the redacted record.
+    # A revoked card stays as a redacted record and never blocks issuing a new one.
     if MemberCard.objects.filter(membership=membership, revoked_at__isnull=True).exists():
         raise PermissionDenied(gettext("This membership already holds a card; reissue it instead."))
     card = _issue_locked(actor, membership, printed_name)
@@ -122,8 +129,10 @@ def auto_issue(membership_id):
     """
     from apps.makerspaces.models import MemberCardSettings
     from apps.makerspaces.platform import module_enabled
-    membership = MakerspaceMembership.objects.select_for_update().select_related("makerspace", "user").filter(
-        pk=membership_id).first()
+    membership = lock_related_makerspaces(
+        MakerspaceMembership.objects.select_related('makerspace', 'user')
+        .filter(pk=membership_id), role="write",
+    ).select_for_update(of=('self', 'user')).first()
     if (membership is None or membership.status != "active" or not module_enabled(membership.makerspace, "membership")
             or not MemberCardSettings.objects.filter(makerspace_id=membership.makerspace_id, auto_issue=True).exists()
             or MemberCard.objects.filter(membership=membership, revoked_at__isnull=True).exists()):
@@ -146,7 +155,6 @@ def auto_issue(membership_id):
 @transaction.atomic
 def reissue_card(actor, card, *, reason):
     """Rotate the QR: the old payload keeps resolving as REVOKED and stays in scan history."""
-    require_member_account(card.membership.user)
     _require(actor, rbac.Action.MANAGE_MEMBER_CARDS, card.makerspace_id)
     if reason not in REISSUE_REASONS:
         raise PermissionDenied(gettext("Unknown reissue reason."))
@@ -155,9 +163,11 @@ def reissue_card(actor, card, *, reason):
 
 def reissue_locked(actor, card, *, reason):
     """Rotate the QR and verify token of a live card, keeping its number. `reason` is audit meta only."""
+    lock_makerspaces((card.makerspace_id,), role="write")
     card = MemberCard.objects.select_for_update().get(pk=card.pk)
     if not card.is_active:
         raise PermissionDenied(gettext("A revoked card cannot be reissued; issue a new one."))
+    require_member_account(card.membership.user)
     old = active_qr(card)
     if old is not None:
         revoke_qr_code(actor, old)
@@ -216,6 +226,7 @@ def revoke_for_membership(actor, membership):
 
 
 def _revoke(actor, card, *, reason, note=""):
+    lock_makerspace(card.makerspace_id, role="write", no_key=True)
     card = MemberCard.objects.select_for_update().get(pk=card.pk)
     if card.revoked_at is not None:
         return card
@@ -237,8 +248,12 @@ def _revoke(actor, card, *, reason, note=""):
 @transaction.atomic
 def record_print(actor, cards, *, desk_print_operation=None):
     now = timezone.now()
-    for requested_card in sorted(cards, key=lambda card: card.pk):
-        card = MemberCard.objects.select_for_update().get(pk=requested_card.pk)
+    ordered = sorted(cards, key=lambda card: card.pk)
+    lock_makerspaces((card.makerspace_id for card in ordered), role="write")
+    for requested_card in ordered:
+        card = MemberCard.objects.select_for_update().get(
+            pk=requested_card.pk, makerspace_id=requested_card.makerspace_id,
+        )
         card.print_count += 1
         card.last_printed_at = now
         # JOIN-D: printing the current face clears "reprint needed" (not while the photo is withheld).
@@ -251,23 +266,21 @@ def record_print(actor, cards, *, desk_print_operation=None):
 
 @transaction.atomic
 def resolve(actor, makerspace, payload):
-    """Identify a member from a scanned card. Records the lookup even when it is refused."""
+    """Audit identified scans, including scans of inactive and revoked cards."""
     _require(actor, rbac.Action.SCAN_MEMBER_CARDS, makerspace.pk)
     from apps.card_designs.scan import desk_payload_for
-    # Release 2 L3: a scanned check link resolves to the same card's desk QR, so a card that
-    # carries only a check QR still works at the desk. The public page never sees staff fields.
     payload = desk_payload_for(makerspace, payload)
     qr = QrCode.objects.filter(
         payload=payload, makerspace=makerspace, target_type=QrCode.TargetType.MEMBER_CARD
     ).first()
     if qr is None:
-        # Uniform refusal: a payload from another tenant, a box QR, or nothing at all
-        # all look the same to the scanner.
         raise Http404
+    card = MemberCard.objects.select_related("membership__user").filter(pk=qr.target_id, makerspace=makerspace).first()
+    require_user_in_scope(actor, makerspace.pk, getattr(card.membership if card else None, "user_id", None),
+                          rbac.Action.SCAN_MEMBER_CARDS)
     QrScanEvent.objects.create(
         makerspace=makerspace, qr_code=qr, actor=actor, context=QrScanEvent.Context.MEMBER_LOOKUP
     )
-    card = MemberCard.objects.select_related("membership__user").filter(pk=qr.target_id, makerspace=makerspace).first()
     outcome = "ok"
     if qr.status != QrCode.Status.ACTIVE:
         outcome = "revoked"
@@ -283,5 +296,5 @@ def resolve(actor, makerspace, payload):
         "printed_name": card.printed_name,
         "membership_id": card.membership_id,
         "membership_status": card.membership.status,
-        "photo_url": member_card_storage.photo_url(card),
+        "photo_url": member_card_storage.photo_url(card) if pii_visible(actor, makerspace.pk) else None,
     }

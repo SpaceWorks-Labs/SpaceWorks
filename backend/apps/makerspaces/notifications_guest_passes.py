@@ -13,6 +13,7 @@ intent inside the domain transaction and re-check eligibility at send time.
 from datetime import timedelta
 
 from django.utils import timezone
+from django.utils.translation import gettext, gettext_noop
 
 from apps.integrations.notification_links import local_link
 from apps.integrations.notification_sources import NotificationSource, register_source
@@ -23,9 +24,16 @@ from .models import GuestPass
 SOURCE = "membership.guest_pass"
 SPONSOR_REASONS = {"items_outstanding", "incident", "pass_revoked"}
 _TEXT = {
-    "guest_pass_issued": "Your guest pass at {space} is ready. It is valid until {until:%Y-%m-%d %H:%M} ({tz}).",
-    "guest_pass_expiring": "Your guest pass at {space} ends within the hour.",
-    "guest_pass_sponsor_notice": "There is an update on the guest you brought to {space} (see My guests).",
+    "guest_pass_issued": gettext_noop(
+        "Your guest pass at {space} is ready. It is valid until {until:%Y-%m-%d %H:%M} ({tz})."
+    ),
+    "guest_pass_expiring": gettext_noop("Your guest pass at {space} ends within the hour."),
+    "guest_pass_sponsor_notice": gettext_noop("There is an update on the guest you brought to {space} (see My guests)."),
+}
+_TITLES = {
+    "guest_pass_issued": gettext_noop("Guest pass issued"),
+    "guest_pass_expiring": gettext_noop("Guest pass ending"),
+    "guest_pass_sponsor_notice": gettext_noop("Update on your guest"),
 }
 
 
@@ -36,10 +44,8 @@ def _load(envelope):
 def _content(row, event):
     from apps.makerspaces.local_time import to_local
     local = to_local(row.makerspace, row.valid_until)  # m13: the space's wall clock, not UTC
-    text = _TEXT[event].format(space=row.makerspace.name, until=local, tz=local.tzname())
-    titles = {"guest_pass_issued": "Guest pass issued", "guest_pass_expiring": "Guest pass ending",
-              "guest_pass_sponsor_notice": "Update on your guest"}
-    return body(titles[event], text, local_link(row.makerspace, "member"))
+    text = gettext(_TEXT[event]).format(space=row.makerspace.name, until=local, tz=local.tzname())
+    return body(gettext(_TITLES[event]), text, local_link(row.makerspace, "member"))
 
 
 def _eligible(envelope):
@@ -56,7 +62,7 @@ def _eligible(envelope):
 
 def _send(row, event, owner, rev, context=None):
     return fanout(row=row, space=row.makerspace, feature="members", stream="membership", event=event,
-                  source_kind=SOURCE, revision=rev, owner=owner, owner_body=_content(row, event), staff=False,
+                  source_kind=SOURCE, revision=rev, owner=owner, owner_body=lambda: _content(row, event), staff=False,
                   context=context or {})
 
 
@@ -86,7 +92,7 @@ def send_expiring_notices(now=None, makerspace=None):
         rows = rows.filter(makerspace=makerspace)
     from apps.integrations.models_contract import NotificationEnvelope
     count = 0
-    for row in rows[:500]:
+    for row in rows.order_by("pk").iterator(chunk_size=500):
         # The envelope dedup key already makes a repeat a no-op; skipping a pass whose notice
         # for this window exists keeps the sweep's "notified" count honest (decision 246).
         if NotificationEnvelope.objects.filter(
@@ -96,6 +102,8 @@ def send_expiring_notices(now=None, makerspace=None):
             continue
         notify_pass_expiring(row)
         count += 1
+        if count == 500:
+            break
     return count
 
 

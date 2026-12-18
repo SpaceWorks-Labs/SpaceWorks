@@ -13,8 +13,7 @@ from apps.accounts.rbac_superadmin import _is_superadmin
 from apps.accounts.staff_identity import is_person
 from apps.makerspaces.models import MakerspaceMembership, MembershipAdditionalRole
 from apps.makerspaces.role_catalog import BUILTIN_ROLE_SLUGS, COMBINABLE_ROLE_SLUGS
-
-SPACE_MANAGER = "space_manager"
+from apps.accounts.constants import SPACE_MANAGER_ROLE
 
 
 def track_for_slugs(slugs):
@@ -50,9 +49,9 @@ def assert_space_manager_change_allowed(actor, membership, roles=()):
     Covers grant, change, revoke and restore: every writer of a staff row calls this
     with the row it touches (and, for role writes, the roles it will hold).
     """
-    touches = SPACE_MANAGER in {role.slug for role in roles}
+    touches = SPACE_MANAGER_ROLE in {role.slug for role in roles}
     if membership is not None and membership.pk is not None:
-        touches = touches or SPACE_MANAGER in {role.slug for role in membership_roles(membership)}
+        touches = touches or SPACE_MANAGER_ROLE in {role.slug for role in membership_roles(membership)}
     if touches and not _is_superadmin(actor):
         raise PermissionDenied(gettext("Only the platform administrator manages Space Managers."),
                                code="space_manager_superadmin_only")

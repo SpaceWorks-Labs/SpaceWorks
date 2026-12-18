@@ -10,6 +10,8 @@ from django.utils import timezone
 
 from apps.makerspaces.community_policy import funnel_on
 from apps.makerspaces.join_funnel import funnel_counts
+from apps.makerspaces.member_unit_scope import allowed_user_ids
+from apps.operations.report_member_scope import scope_meta
 from apps.makerspaces.local_time import local_day_bounds, to_local
 from apps.operations.report_types import ReportResult
 from apps.operations.reports_common import limited, report_spaces
@@ -36,14 +38,16 @@ def _buckets(date_range, grain, space):
     return buckets[:60]
 
 
-def build_join_funnel(makerspace_id, *, limit=None, date_range=None, grain="day"):
+def build_join_funnel(makerspace_id, *, limit=None, date_range=None, grain="day", actor=None):
     aggregate = makerspace_id is None
-    records = []
+    records, scoped = [], False
     for space in report_spaces(makerspace_id, "membership"):
         if not funnel_on(space):
             continue
+        ids = allowed_user_ids(actor, space.pk, "manage_members")
+        scoped |= ids is not None
         for start, end in _buckets(calendar_range(date_range, space), grain, space):  # calendar dates bind to the space zone
-            counts = funnel_counts(space, start, end)
+            counts = funnel_counts(space, start, end, user_ids=ids)
             row = {"period": to_local(space, start).date() if isinstance(start, datetime) else None, **counts,
                    "guest_rate_percent": _percent(counts["guests"], counts["attendees"]),
                    "join_rate_percent": _percent(counts["joined"], counts["attendees"])}
@@ -51,4 +55,4 @@ def build_join_funnel(makerspace_id, *, limit=None, date_range=None, grain="day"
                 row["makerspace_id"] = space.pk
             records.append(row)
     fields = (("makerspace_id",) + FIELDS) if aggregate else FIELDS
-    return ReportResult(fields, limited(records, limit))
+    return ReportResult(fields, limited(records, limit), scope_meta(()) if scoped else {})

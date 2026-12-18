@@ -23,6 +23,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.core.cache import cache
+from django.db import transaction
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 from rest_framework.settings import api_settings
@@ -148,6 +149,7 @@ def record_failure(request, identifier):
         block(source)
 
 
+@transaction.atomic
 def block(source):
     """Create (or renew an EXPIRED) automatic block; an active block is left alone."""
     from apps.accounts.models import IPAutoBlock
@@ -155,19 +157,19 @@ def block(source):
 
     now = timezone.now()
     until = now + timedelta(seconds=settings.LOGIN_IP_BLOCK_SECONDS)
-    row, created = IPAutoBlock.objects.get_or_create(
+    row, created = IPAutoBlock.objects.select_for_update().get_or_create(
         ip_key=source.key, defaults={"network": source.network, "blocked_until": until, "created_at": now})
     if not created:
         if row.blocked_until > now:
             return row
-        IPAutoBlock.objects.filter(pk=row.pk, blocked_until__lte=now).update(
-            network=source.network, blocked_until=until, created_at=now)
+        row.network, row.blocked_until, row.created_at = source.network, until, now
+        row.save(update_fields=["network", "blocked_until", "created_at"])
+    audit.record(None, "auth.ip_auto_blocked", target_type="accounts.ipautoblock",
+                 meta={"ip_key": source.key, "seconds": settings.LOGIN_IP_BLOCK_SECONDS})
     try:
         cache.delete(f"sec:ipn:{source.key}")
     except Exception:
         logger.warning("ip_guard_cache_unavailable", exc_info=True)
-    audit.record(None, "auth.ip_auto_blocked", target_type="accounts.ipautoblock",
-                 meta={"ip_key": source.key, "seconds": settings.LOGIN_IP_BLOCK_SECONDS})
     logger.warning("security.ip_auto_blocked", extra={"ip_key": source.key})
     return row
 

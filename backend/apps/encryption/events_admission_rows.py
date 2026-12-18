@@ -4,6 +4,10 @@ A row opens only under a grant naming its tenant AND its owning event (forward
 Django metadata, not the tenant lookup path) and, for an owner-subject grant,
 its owning member (R26 finding 2).
 """
+from functools import cache
+
+from django.apps import apps
+
 from .events_admission import EventsAdmissionRequired, effective_grant, require_grant, strict_active
 from .events_admission_paths import event_path as _event_path, owner_paths as _owner_paths
 
@@ -85,6 +89,14 @@ def instance_event_id(instance, field):
     return getattr(current, path[-1] + "_id")
 
 
+@cache
+def _models_by_table():
+    models = {}
+    for model in apps.get_models():
+        models.setdefault(model._meta.db_table, model)
+    return models
+
+
 def require_envelope(*, tenant_id, table, pk, event_id=None, field=None, instance=None):
     """Explicit crypto calls also prove their event, without opening any PII.
 
@@ -96,10 +108,9 @@ def require_envelope(*, tenant_id, table, pk, event_id=None, field=None, instanc
         return
     if event_id is not None:
         require_grant(event_id=event_id)
-    from django.apps import apps
     from .registry import fields_for, makerspace_id_for
 
-    model = next((model for model in apps.get_models() if model._meta.db_table == table), None)
+    model = _models_by_table().get(table)
     if model is None:
         if table.startswith("events_"):
             raise EventsAdmissionRequired()

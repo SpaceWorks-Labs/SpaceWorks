@@ -17,6 +17,7 @@ from apps.accounts.account_kind_guards import require_member_account
 from apps.accounts.schemas_self_service import ACCOUNT_ERRORS as ERRORS
 from apps.makerspaces import join_funnel, minors, volunteer_hours
 from apps.makerspaces.membership_features import require_membership_feature
+from apps.core.ascii_int import ascii_int
 from apps.makerspaces.models import GuardianConsent, MinorProfile, VolunteerCredit, VolunteerHourEntry
 from apps.makerspaces.serializers_community import (
     ConsentInputSerializer, ConsentSerializer, GuardianConsentPageSerializer, JoinPrefillSerializer,
@@ -152,6 +153,6 @@ class JoinPrefillView(APIView):
         params = request.query_params
         found = join_funnel.join_prefill(
             request.user, space,
-            registration_id=int(params["registration_id"]) if params.get("registration_id", "").isdigit() else None,
-            guest_pass_id=int(params["guest_pass_id"]) if params.get("guest_pass_id", "").isdigit() else None)
+            registration_id=ascii_int(params.get("registration_id")),
+            guest_pass_id=ascii_int(params.get("guest_pass_id")))
         return Response(JoinPrefillSerializer(found).data)

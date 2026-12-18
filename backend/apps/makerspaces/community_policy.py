@@ -9,9 +9,11 @@ from django.utils.translation import gettext
 from django.db import transaction
 from rest_framework.exceptions import APIException, ValidationError
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.makerspaces.membership_features import membership_feature_on
 from apps.makerspaces.models import CommunityPolicy
+from apps.makerspaces.settings_authority import assert_setting_write
 
 MINOR_FIELDS = ("minors_admitted", "minors_minimum_age", "adult_age", "guardian_must_be_present",
                 "minors_may_borrow", "minors_may_use_machines", "consent_valid_days")
@@ -61,6 +63,7 @@ def update_policy(actor, makerspace, data):
     if unknown:
         raise ValidationError({name: "Unknown setting." for name in sorted(unknown)})
     with transaction.atomic():
+        makerspace = lock_makerspace(makerspace.pk, role="write", no_key=True)
         policy = CommunityPolicy.objects.select_for_update().filter(makerspace=makerspace).first()
         policy = policy or CommunityPolicy(makerspace=makerspace)
         changed = []
@@ -71,6 +74,8 @@ def update_policy(actor, makerspace, data):
         for key, names in _GATES.items():
             if any(name in changed for name in names) and not membership_feature_on(makerspace, key):
                 raise CommunityError("feature_disabled", gettext("Turn on membership.%(key)s to change these settings.") % {"key": key})
+        for name in changed:
+            assert_setting_write(actor, makerspace, "membership", name)
         if not changed:
             return policy
         policy.updated_by = actor

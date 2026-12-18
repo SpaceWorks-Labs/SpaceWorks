@@ -14,6 +14,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 
 from .models_rotation import RetiredPublishableKey
@@ -29,7 +30,7 @@ def rotate_publishable_key(actor, makerspace):
 
     grace = timedelta(hours=max(0, settings.PUBLISHABLE_KEY_ROTATION_GRACE_HOURS))
     with transaction.atomic():
-        locked = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        locked = lock_makerspace(makerspace.pk, role="pii_write")
         old, new = locked.public_api_key, generate_publishable_key()
         valid_until = timezone.now() + grace
         RetiredPublishableKey.objects.create(makerspace=locked, key=old, valid_until=valid_until)

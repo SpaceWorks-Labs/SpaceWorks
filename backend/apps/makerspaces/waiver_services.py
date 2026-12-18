@@ -1,6 +1,7 @@
 """Locked, audited waiver publishing and acceptance."""
 
 from django.utils.translation import gettext
+from apps.core.lock_order import lock_makerspace, lock_related_makerspaces
 from apps.accounts.account_kind_guards import require_member_account
 
 from django.db import transaction
@@ -9,7 +10,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationErro
 
 from apps.accounts import rbac
 from apps.audit import services as audit
-from apps.makerspaces.models import Makerspace, MakerspaceMembership, MakerspaceWaiver
+from apps.makerspaces.models import MakerspaceMembership, MakerspaceWaiver
 from apps.makerspaces.staff_authority import lock_and_validate_staff_authority
 
 
@@ -18,7 +19,7 @@ def publish_waiver(actor, makerspace, body, version):
     if not body or not version:
         raise ValidationError({"detail": gettext("Waiver body and version are required.")})
     with transaction.atomic():
-        makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        makerspace = lock_makerspace(makerspace.pk, role="write")
         if MakerspaceWaiver.objects.filter(makerspace=makerspace, version=version).exists():
             raise ValidationError({"version": gettext("This version already exists.")})
         now = timezone.now()
@@ -34,7 +35,7 @@ def publish_waiver(actor, makerspace, body, version):
 
 def deactivate_waiver(actor, makerspace):
     with transaction.atomic():
-        makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        makerspace = lock_makerspace(makerspace.pk, role="write")
         waiver = MakerspaceWaiver.objects.select_for_update().filter(makerspace=makerspace, is_active=True).first()
         if waiver:
             waiver.is_active, waiver.superseded_at = False, timezone.now()
@@ -46,7 +47,10 @@ def deactivate_waiver(actor, makerspace):
 def accept_waiver(actor_membership):
     require_member_account(actor_membership.user)
     with transaction.atomic():
-        membership = MakerspaceMembership.objects.select_for_update().select_related("makerspace", "user").get(pk=actor_membership.pk)
+        membership = lock_related_makerspaces(
+            MakerspaceMembership.objects.select_related('makerspace', 'user')
+            .filter(pk=actor_membership.pk), role="write",
+        ).select_for_update(of=('self', 'user')).get()
         if membership.status != "active":
             raise ValidationError({"detail": gettext("An active membership is required.")})
         waiver = MakerspaceWaiver.objects.select_for_update().filter(makerspace=membership.makerspace, is_active=True).first()

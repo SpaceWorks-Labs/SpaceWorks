@@ -10,6 +10,7 @@ from apps.accounts.models import User
 from apps.accounts.staff_identity import is_person
 from apps.accounts.services_tokens import blacklist_outstanding_tokens
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 
 RevocationHook = Callable[[User, datetime], None]
 CredentialWriter = Callable[[User], None]
@@ -43,6 +44,12 @@ def unregister_walk_in_revocation_hook(name: str) -> None:
     _REVOCATION_HOOKS.pop(name, None)
 
 
+def lock_walk_in_tenants(user_id):
+    from apps.makerspaces.models import MakerspaceMembership
+
+    lock_makerspaces(MakerspaceMembership.objects.filter(user_id=user_id).values_list("makerspace_id", flat=True), role="write")
+
+
 def transition_walk_in_to_account(
     user: User,
     *,
@@ -62,6 +69,7 @@ def transition_walk_in_to_account(
     """
     hooks = tuple(_REVOCATION_HOOKS.values())
     with transaction.atomic():
+        lock_walk_in_tenants(user.pk)
         locked = User.objects.select_for_update().get(pk=user.pk)
         if not is_person(locked) or not locked.is_walk_in:
             raise WalkInTransitionError("This user is not a walk-in record.")

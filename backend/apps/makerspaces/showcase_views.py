@@ -16,7 +16,7 @@ from . import showcase_images, showcase_project_write as write
 from .account_profile import account_profile_for
 from .account_profile_views import ERRORS, AccountOwnerView
 from .models_account_profile import AccountProject
-from .showcase_projects import project_payload, visible_projects
+from .showcase_projects import project_page_payload, project_payload, visible_projects
 from .showcase_serializers import (
     ShowcaseImageAttachSerializer, PersonSearchSerializer, ShowcaseProjectWriteSerializer, ShowcaseProjectPageSerializer,
     ShowcaseProjectSerializer, TeammateAddSerializer,
@@ -45,7 +45,7 @@ class MyProjectsView(AccountOwnerView):
         page = paginator.paginate_queryset(visible_projects(profile, owner=True).order_by("-updated_at", "-pk"),
                                            request, view=self)
         return paginator.get_paginated_response(ShowcaseProjectSerializer(
-            [project_payload(row, audience="owner", viewer=user) for row in page], many=True).data)
+            project_page_payload(page, audience="owner", viewer=user), many=True).data)
 
     @extend_schema(tags=[TAG], summary="Create a project (a draft unless public_visible is true)",
                    request=ShowcaseProjectWriteSerializer, responses={201: ShowcaseProjectSerializer, **PROJECT_ERRORS})
@@ -124,7 +124,7 @@ class TeammateSearchView(AccountOwnerView):
             Q(display_name__icontains=query) | Q(first_name__icontains=query) | Q(last_name__icontains=query)
             | Q(public_handle__handle__icontains=query),
             makerspace_memberships__makerspace_id__in=active_space_ids(user), makerspace_memberships__status="active", is_active=True,
-        ).exclude(pk=user.pk).distinct().select_related("account_profile")[:60]
+        ).exclude(pk=user.pk).distinct().select_related("account_profile").order_by("pk")[:60]
         results = []
         for person in people:
             row = _person(person, audience="owner") if account_is_listable(person) else None

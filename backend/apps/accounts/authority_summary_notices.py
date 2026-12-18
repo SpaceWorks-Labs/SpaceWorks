@@ -1,8 +1,12 @@
 """Optional operational summaries use today's managers, never the revoked role."""
+from django.db import transaction
 from django.utils.translation import gettext
+
+from apps.core.lock_order import enter_pii_fence, lock_makerspaces
 from apps.accounts import rbac
 from apps.audit.models import AuditLog
-from apps.makerspaces.models import Makerspace, MakerspaceMembership
+from apps.makerspaces.models import MakerspaceMembership
+from apps.makerspaces.servability import request_scope, servable_queryset
 from apps.integrations.notification_outbox import emit
 from apps.integrations.notification_sources import NotificationSource
 
@@ -23,7 +27,12 @@ def affected_spaces(receipt):
     if receipt.meta.get("event") == "authority_changed" and receipt.meta.get("organization_id"):
         return set(OrganizationMakerspace.objects.filter(organization_id=receipt.meta["organization_id"])
                    .values_list("makerspace_id", flat=True))
-    user_id = receipt.meta["recipient_id"]
+    return access_tenant_ids(receipt.meta["recipient_id"])
+
+
+def access_tenant_ids(user_id):
+    from apps.organizations.models import OrganizationMakerspace
+
     # Global access changes affect retained local rows and live organization grants.
     ids = set(MakerspaceMembership.all_tracks.filter(user_id=user_id).values_list("makerspace_id", flat=True))
     ids.update(OrganizationMakerspace.objects.filter(organization__memberships__user_id=user_id)
@@ -31,11 +40,18 @@ def affected_spaces(receipt):
     return ids
 
 
+@transaction.atomic
 def enqueue(receipt, space=None):
     if space is None:
         from apps.tenant_rls.context import capability_context
         with capability_context("notification_fanout", label="global-authority-summaries"):
-            for current in Makerspace.objects.filter(pk__in=affected_spaces(receipt)):
+            with request_scope():
+                spaces = list(servable_queryset().filter(pk__in=affected_spaces(receipt)).order_by("pk"))
+            ids = {current.pk for current in spaces}
+            if ids:
+                enter_pii_fence(ids)
+                lock_makerspaces(ids, role="write", for_pii=True)
+            for current in spaces:
                 enqueue(receipt, current)
         return
     for user in managers(space):

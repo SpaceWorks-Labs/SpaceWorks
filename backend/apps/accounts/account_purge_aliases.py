@@ -54,11 +54,20 @@ def shred_account_keys(user):
 
 
 def purge_alias_globals(user, global_rows):
-    """Caller holds the person's lock inside the final global transaction."""
+    """Caller holds the tenant and person locks inside the final global transaction."""
     shells = aliases(user)[1:]
-    for shell in shells:
-        global_rows(shell)
     ids = [shell.pk for shell in shells]
+    if ids:
+        from apps.integrations.models_contract import NotificationDelivery
+        from apps.integrations.reminder_routing import lock_delivery_envelopes
+
+        # Endpoint deletion can clear the FK on a retained canonical delivery.
+        deliveries = NotificationDelivery.objects.filter(endpoint__user_id__in=ids)
+        parent_ids = lock_delivery_envelopes(deliveries)
+        list(deliveries.filter(envelope_id__in=parent_ids).order_by("pk")
+            .select_for_update(of=("self",)).values_list("pk", flat=True))
+    for account in [user, *shells]:
+        global_rows(account)
     if ids:
         for label, owner in SHELL_LEFTOVERS:
             model = _model(label)

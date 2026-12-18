@@ -62,7 +62,7 @@ ROOT_ROUTE = ""
 
 def out_of_scope_reason(route):
     for prefix, reason in OUT_OF_SCOPE:
-        if route.startswith(prefix):
+        if route == prefix or route.startswith(prefix if prefix.endswith("/") else prefix + "/"):
             return reason
     return "The docs landing redirect." if route == ROOT_ROUTE else None
 

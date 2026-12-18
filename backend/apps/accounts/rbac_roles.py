@@ -76,6 +76,9 @@ def additional_role_exists(*, actions=(), slugs=(), role_ids=()):
 
 
 def direct_role_filter(actions):
+    actions = tuple(actions)
+    if not actions:
+        return Q(pk__in=[])
     primary = Q()
     for action in actions:
         primary |= Q(assigned_role__granted_actions__contains=[action])

@@ -177,6 +177,8 @@ REST_FRAMEWORK = {
         "client_trusted": env("THROTTLE_CLIENT_TRUSTED", default="600/min"),
         'booking_submit': env('THROTTLE_BOOKING_SUBMIT', default='10/hour'),
         "membership_request": env("THROTTLE_MEMBERSHIP_REQUEST", default="10/hour"),
+        "membership_admission_reads": env("THROTTLE_MEMBERSHIP_ADMISSION_READS", default="120/hour"),
+        "membership_application_files": env("THROTTLE_MEMBERSHIP_APPLICATION_FILES", default="60/hour"),
         "presence_start": env("THROTTLE_PRESENCE_START", default="10/hour"),
         # A presigned upload can be requested and never attached, stranding an object
         # that no row names and no quota counts. Generous for the real workflow -- an

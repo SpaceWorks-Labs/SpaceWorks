@@ -49,6 +49,7 @@ class GithubBrowserStartView(APIView):
     throttle_scope = "social_nonce"
 
     @extend_schema(
+        summary="Start GitHub sign-in",
         tags=["Social auth"], auth=[], request=GithubBrowserStartSerializer,
         responses={200: GithubBrowserStartResponseSerializer, **errors(400, 403, 429, 503)},
     )
@@ -74,6 +75,7 @@ class GithubBrowserCallbackView(APIView):
     throttle_scope = "social_login"
 
     @extend_schema(
+        summary="Finish GitHub sign-in",
         tags=["Social auth"], auth=[], request=OidcBrowserCallbackSerializer,
         responses={200: PolymorphicProxySerializer(
             component_name="GithubBrowserLoginResult",

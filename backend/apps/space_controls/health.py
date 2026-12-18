@@ -8,7 +8,7 @@ surface. Each field reads the same source its own screen does (``usage_snapshot`
 backup status line, the restore drill report, the tenant problem checks).
 """
 
-from django.db.models import Max
+from django.db.models import Max, Q
 from django.utils import timezone
 
 from apps.makerspaces.models import Makerspace
@@ -34,11 +34,29 @@ def state_label(space, control):
 
 
 def has_state(card_data, wanted):
-    """The state filter: the headline state, or a condition it outranks (a read-only space
-    that also has a schedule is still read-only; an archived one with a purge due is archived)."""
+    """Match a health card's headline state or any applicable secondary flag."""
     flags = {"read_only": card_data.get("read_only"), "archived": card_data.get("archived_at"),
              "scheduled": card_data.get("schedule"), "suspended": card_data.get("suspended")}
     return card_data["state"] == wanted or bool(flags.get(wanted))
+
+
+def state_filter(wanted):
+    """Match the headline state or the corresponding control flag on a health card."""
+    active = Q(lifecycle_state=Makerspace.LifecycleState.ACTIVE)
+    archived = Q(archived_at__isnull=False)
+    scheduled = Q(control_state__archive_on__isnull=False) | Q(control_state__purge_due_at__isnull=False)
+    read_only = Q(control_state__read_only_at__isnull=False)
+    if wanted == "active":
+        return active & ~archived & ~scheduled & ~read_only
+    if wanted == "archived":
+        return active & archived
+    if wanted == "scheduled":
+        return scheduled
+    if wanted == "read_only":
+        return read_only
+    if wanted == "suspended":
+        return Q(lifecycle_state=wanted) | Q(control_state__suspended_at__isnull=False)
+    return Q(lifecycle_state=wanted)
 
 
 def _who(user):

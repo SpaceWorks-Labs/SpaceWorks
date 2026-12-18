@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from apps.accounts.pii_presentation import mask_data, pii_visible
 from apps.makerspaces.member_card_services import REISSUE_REASONS
 from apps.makerspaces.models import MemberCard
 
@@ -25,6 +26,13 @@ class MemberCardSerializer(serializers.ModelSerializer):
             "photo_review_state", "photo_review_note", "photo_reprint_needed",
         )
         read_only_fields = fields
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        viewer = getattr(self.context.get("request"), "user", None)
+        if not pii_visible(viewer, instance.makerspace_id):
+            mask_data(data, ("photo_review_note",))
+        return data
 
     def get_photo_set(self, obj) -> bool:
         return bool(obj.photo_object_key)

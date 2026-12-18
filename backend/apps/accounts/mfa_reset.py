@@ -99,6 +99,7 @@ def _clear(person, actor):
     return person, passkeys
 
 
+@transaction.atomic
 def reset(actor, person, reason, makerspace=None, *, rule=None):
     """Apply the rule, clear every factor, revoke sessions; return the rule used."""
     from apps.accounts import security_signals

@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_makerspace
 from apps.accounts.rbac_actions import Action
 
 from .capabilities import FEATURE_DEFINITIONS, feature_required_modules
@@ -156,7 +157,6 @@ def apply_domain_settings(actor, makerspace, domain, features, settings):
     if problems:
         raise ValidationError(problems)
 
-    from .models import Makerspace
     from .setup_settings import save_space
 
     from .settings_authority import assert_setting_write, record_change
@@ -164,7 +164,7 @@ def apply_domain_settings(actor, makerspace, domain, features, settings):
     with transaction.atomic():
         # Merge under the row lock: another domain's manager may be toggling their own
         # keys concurrently, and a read-modify-write outside it would lose their change.
-        locked = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        locked = lock_makerspace(makerspace.pk, role="write")
         stored = set(locked.enabled_features or [])
         changes = {key: (key in stored, bool(on)) for key, on in features.items()
                    if (key in stored) != bool(on)}

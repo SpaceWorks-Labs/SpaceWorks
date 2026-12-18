@@ -1,6 +1,7 @@
 """Audited, locked lifecycle changes for makerspace memberships."""
 
 from django.utils.translation import gettext
+from apps.core.lock_order import lock_makerspace
 from apps.accounts.staff_identity import person_q
 from apps.accounts.account_kind_guards import require_member_account
 
@@ -41,7 +42,7 @@ def legacy_request_membership(user, makerspace):
     if not _eligible_user(user):
         raise ValidationError({"detail": gettext("An active account with a verified email is required.")})
     with transaction.atomic():
-        makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        makerspace = lock_makerspace(makerspace.pk, role="write")
         if makerspace.membership_policy == Makerspace.MembershipPolicy.INVITE_ONLY:
             raise ValidationError({"detail": gettext("This makerspace is invite-only.")})
         rejoin_after_revocation = staff_revoked(makerspace, user.pk)
@@ -76,7 +77,7 @@ def invite_membership(actor, makerspace, invite_email, assigned_role):
     if not email:
         raise ValidationError({"invite_email": gettext("An email address is required.")})
     with transaction.atomic():
-        makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        makerspace = lock_makerspace(makerspace.pk, role="write")
         from apps.makerspaces.membership_admission_settings import ensure_join_allowed
         ensure_join_allowed(makerspace)
         role = MakerspaceRole.objects.select_for_update().get(pk=assigned_role.pk)
@@ -112,7 +113,7 @@ def refer_membership(actor, makerspace, invite_email):
     if not email:
         raise ValidationError({"invite_email": gettext("An email address is required.")})
     with transaction.atomic():
-        makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        makerspace = lock_makerspace(makerspace.pk, role="write")
         from apps.makerspaces.membership_admission_settings import ensure_join_allowed
         policy = ensure_join_allowed(makerspace)
         actor_membership = MakerspaceMembership.objects.select_for_update().filter(
@@ -189,7 +190,7 @@ def _approve_request(actor, request, assigned_role):
         raise ValidationError({"role_id": gettext("Grant staff roles through the staff roles screen.")})
     request = MembershipRequest.objects.select_related("makerspace", "user").get(pk=request.pk)
     with transaction.atomic():
-        makerspace = Makerspace.objects.select_for_update().get(pk=request.makerspace_id)
+        makerspace = lock_makerspace(request.makerspace_id, role="write")
         request = MembershipRequest.objects.select_for_update().get(pk=request.pk)
         if (request.assigned_role_id and request.assigned_role.granted_actions
                 and not rbac.can(actor, rbac.Action.MANAGE_MAKERSPACE, makerspace.pk)):

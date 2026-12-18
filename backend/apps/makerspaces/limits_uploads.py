@@ -13,6 +13,7 @@ certificate reservations) keep calling ``add_storage`` directly: a per-file cap 
 person may upload, not about what the platform writes for them.
 """
 
+from apps.core.lock_order import lock_makerspace
 from django.utils.translation import gettext
 from django.db import transaction
 from rest_framework import serializers
@@ -73,11 +74,10 @@ def charge_upload(makerspace, size_bytes, kind="public_image", *, object_key=Non
     every test that replaces ``apps.makerspaces.limits.add_storage``) keeps working.
     """
     from apps.makerspaces import limits
-    from apps.makerspaces.models import Makerspace
 
     # Refresh usage under the creators' shared lock before checking either class.
     # A caller can finalize multiple uploads using the same stale space instance.
-    makerspace = Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace.pk)
+    makerspace = lock_makerspace(makerspace.pk, role="write", no_key=True)
     check_upload_size(makerspace, size_bytes)
     if object_key:
         from .storage_reservations import convert

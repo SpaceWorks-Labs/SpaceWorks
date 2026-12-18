@@ -17,7 +17,9 @@ from django.utils.translation import gettext
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
+from apps.encryption.write_fence import lock_shared_pii_fences
 from apps.integrations.notification_cutover import guarded
 from apps.tenant_migration.gate_runtime import tenant_write
 from config.locale_resolution import display
@@ -90,8 +92,9 @@ def purge_capability(makerspace, key, actor):
     actor = require_current_platform_superadmin(actor)
     plan = _resolve(makerspace, key)
     with tenant_write(makerspace.pk):
+        lock_shared_pii_fences((makerspace.pk,))
+        locked = lock_makerspace(makerspace.pk, role="lock_only")
         actor = require_current_platform_superadmin(actor, lock=True)
-        locked = makerspace.__class__.objects.select_for_update().get(pk=makerspace.pk)
         # Re-check under the lock: a switch-on could have committed since `_resolve`.
         if plan.key in (locked.enabled_features or []):
             raise ValidationError(gettext('{key} was switched back on; switch it off before purging.').format(key=plan.key))

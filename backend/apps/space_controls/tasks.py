@@ -18,7 +18,7 @@ BATCH = 50
 
 def run_schedules(now=None):
     from .models import SpaceControlState
-    from .schedule_mail import send_reminder
+    from .schedule_mail import reminder_filter, send_reminder
     from .services_schedule import run_archive, run_purge
 
     now = now or timezone.now()
@@ -27,9 +27,7 @@ def run_schedules(now=None):
     due_archives = eligible.filter(archive_on__lte=now).order_by("archive_on", "pk")[:BATCH]
     for state in list(due_archives):
         counts["archived"] += _step(lambda pk: run_archive(pk, now), state, counts, now, "archive")
-    upcoming = eligible.filter(
-        Q(archive_on__gt=now) | Q(purge_due_at__gt=now),
-    ).select_related("makerspace").order_by("pk")[:BATCH * 4]
+    upcoming = eligible.filter(reminder_filter(now)).order_by("pk")[:BATCH * 4]
     for state in upcoming:
         counts["reminded"] += _step(lambda _id, row=state: send_reminder(row, now), state, counts, now, "reminder")
     due_purges = eligible.filter(purge_due_at__lte=now).order_by("purge_due_at", "pk")[:BATCH]
@@ -54,8 +52,10 @@ def _step(callable_, state, counts, now, step):
 
 @transaction.atomic
 def _record_schedule_failure(state, now, step):
+    from apps.core.lock_order import lock_makerspaces
     from .models import SpaceControlState
 
+    lock_makerspaces((state.makerspace_id,), role="lock_only")
     row = SpaceControlState.objects.select_for_update().filter(
         pk=state.pk, archive_on=state.archive_on, purge_due_at=state.purge_due_at,
         scheduled_at=state.scheduled_at,

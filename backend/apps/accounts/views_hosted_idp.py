@@ -26,7 +26,9 @@ from apps.accounts.models_social import SocialIdentity, SocialSurface
 from apps.accounts.serializers import user_payload
 from apps.accounts.serializers_hosted_idp import HostedIdpExchangeSerializer, HostedIdpLinkSerializer
 from apps.accounts.serializers_social import SocialIdentitySerializer
-from apps.accounts.services_social_identity import SocialResolutionError, resolve_social_identity
+from apps.accounts.services_social_identity import (
+    SocialResolutionError, resolve_social_identity, social_login_transaction,
+)
 from apps.accounts.services_social_login import issue_social_session, staff_challenge
 from apps.accounts.social_hosted_idp import HostedTokenReplayed, spend_token, verify_hosted_token
 from apps.accounts.social_jwt import SocialProviderUnavailable, SocialTokenError
@@ -75,7 +77,7 @@ class HostedIdpExchangeView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "social_login"
 
-    @extend_schema(tags=TAGS, auth=[], request=HostedIdpExchangeSerializer, description=EXCHANGE_DESCRIPTION,
+    @extend_schema(summary="Sign in with a hosted identity provider", tags=TAGS, auth=[], request=HostedIdpExchangeSerializer, description=EXCHANGE_DESCRIPTION,
                    responses={200: SOCIAL_LOGIN_RESULT, **errors(400, 401, 403, 404, 409, 429, 503)})
     def post(self, request, slug):
         serializer = HostedIdpExchangeSerializer(data=request.data)
@@ -89,12 +91,12 @@ class HostedIdpExchangeView(APIView):
             return _error("social_invalid", 403)
         try:
             claims = _verified(request, row, data)
-            with transaction.atomic():
+            with social_login_transaction(row.provider_key, claims) as spaces:
                 spend_token(data["token"], provider_row=row, claims=claims)
                 user, outcome = resolve_social_identity(
                     provider=row.provider_key, claims=claims, surface=SocialSurface.MEMBER,
                     allow_user_creation=self_registration_enabled(), allow_auto_link=claims["allow_auto_link"])
-                adopt_pending_memberships_for_user(user)
+                adopt_pending_memberships_for_user(user, locked_space_ids=spaces)
                 challenge = staff_challenge(request, user, delivery="web")
                 tokens = None if challenge is not None else issue_social_session(
                     user, surface=SocialSurface.MEMBER, delivery="web", nonce_row=None)
@@ -130,7 +132,7 @@ class HostedIdpLinkView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "social_link"
 
-    @extend_schema(tags=TAGS, request=HostedIdpLinkSerializer, responses={
+    @extend_schema(summary="Link a hosted identity provider", tags=TAGS, request=HostedIdpLinkSerializer, responses={
         200: SocialIdentitySerializer, **errors(400, 401, 403, 404, 409, 429, 503)},
         description="Link a Supabase Auth or Firebase Auth identity to the signed-in member (browser sessions "
                     "only; staff, device grants and sessionless tokens get 403). Same nonce, freshness and "

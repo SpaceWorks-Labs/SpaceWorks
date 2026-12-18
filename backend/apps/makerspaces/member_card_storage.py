@@ -11,9 +11,10 @@ import uuid
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspace
 from apps.evidence import storage
 from apps.makerspaces.limits_usage import add_storage, free_storage
 from apps.makerspaces import member_card_photo_review as photo_review
@@ -39,7 +40,7 @@ def presign_photo(card, content_type, size=None):
 
 def _validate_key(card, object_key):
     prefix = f"member-cards/{card.makerspace_id}/"
-    if not object_key.startswith(prefix) or "/" in object_key[len(prefix):]:
+    if not object_key.startswith(prefix) or not object_key[len(prefix):] or "/" in object_key[len(prefix):]:
         # The prefix test stops one makerspace attaching another's object.
         raise ValidationError({"object_key": gettext("Unknown upload.")})
 
@@ -66,7 +67,12 @@ def finalize_photo(actor, card, *, object_key, content_type, consent, source="up
     if not data:
         raise ValidationError({"object_key": gettext("Upload not found; upload the photo first.")})
     png, _w, _h, _mean = normalise(data, max_edge=1200, keep_alpha=False)
+    lock_makerspace(card.makerspace_id, role="write", no_key=True)
     card = type(card).objects.select_for_update().get(pk=card.pk)
+    if not card.is_active:
+        raise NotFound()
+    if type(card).objects.filter(makerspace_id=card.makerspace_id, photo_object_key=object_key).exists():
+        raise ValidationError({"object_key": gettext("Upload not found; upload the photo first.")})
     old_key, old_size = card.photo_object_key, card.photo_size_bytes or 0
     charge_upload(card.makerspace, len(png), object_key=object_key)
     _write_photo(object_key, png)
@@ -112,7 +118,10 @@ def replace_photo_bytes(actor, card, data, *, upload_key=None):
         from apps.card_designs.photo_batch import consume_file
         consume_file(upload_key)
     with transaction.atomic():
+        lock_makerspace(card.makerspace_id, role="write", no_key=True)
         card = type(card).objects.select_for_update().get(pk=card.pk)
+        if not card.is_active:
+            raise NotFound()
         old_key, old_size = card.photo_object_key, card.photo_size_bytes or 0
         if upload_key:
             charge_upload(card.makerspace, len(png), object_key=upload_key, final_key=key)
@@ -158,21 +167,22 @@ def _purge_stale_cutout(card):
 
 
 def _release(makerspace, object_key, size):
-    storage.delete_object(object_key)
-    if size:
+    if storage.delete_object(object_key) and size:
         free_storage(makerspace, size)
 
 
+@transaction.atomic
 def delete_photo(card):
     """Delete the bytes and free the quota; the caller blanks the row."""
     if card.photo_object_key:
+        lock_makerspace(card.makerspace_id, role="write", no_key=True)
         from apps.card_designs.cutouts import purge_for_card
         purge_for_card("member_card", card)  # D314c: the derived cut-out goes with its original
         _release(card.makerspace, card.photo_object_key, card.photo_size_bytes or 0)
 
 
-def photo_url(card):
-    if not card.photo_object_key:
+def photo_url(card, *, allow_pending=False):
+    if not card.photo_object_key or (not allow_pending and photo_review.withheld(card)):
         return None
     try:
         return storage.presigned_get_url(card.photo_object_key)

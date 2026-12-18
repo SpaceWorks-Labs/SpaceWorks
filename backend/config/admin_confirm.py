@@ -8,9 +8,12 @@ action itself, its permission, its re-authentication step and its audit row are 
 """
 
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
+from django.http import JsonResponse
 from django.template.response import TemplateResponse
+from django.utils.translation import gettext
 
 CONFIRMED_FIELD = "control_confirmed"
+SELECT_ACROSS_LIMIT = 50
 
 # "app_label.model_name.action": (what happens, irreversible?)
 DANGEROUS_ACTIONS = {
@@ -42,6 +45,24 @@ def _key(model_admin, action):
     return f"{model_admin.model._meta.label_lower}.{action}"
 
 
+def posted_action(request):
+    # Django uses the action selector whose submit button supplied the index.
+    try:
+        index = int(request.POST.get("index", 0))
+    except ValueError:
+        index = 0
+    actions = request.POST.getlist("action")
+    try:
+        return actions[index]
+    except IndexError:
+        return request.POST.get("action", "")
+
+
+def selects_across(model_admin, request):
+    field = model_admin.action_form(request.POST)["select_across"]
+    return field.field.clean(field.data)
+
+
 class ConfirmDangerousActionsMixin:
     def get_actions(self, request):
         actions = super().get_actions(request)
@@ -53,14 +74,25 @@ class ConfirmDangerousActionsMixin:
         return actions
 
     def response_action(self, request, queryset):
-        action = request.POST.get("action", "")
+        action = posted_action(request)
         rule = DANGEROUS_ACTIONS.get(_key(self, action))
-        if rule is None or request.POST.get(CONFIRMED_FIELD) == "yes":
+        if rule is None:
             return super().response_action(request, queryset)
+        across = selects_across(self, request)
         selected = request.POST.getlist(ACTION_CHECKBOX_NAME)
-        if not selected and request.POST.get("select_across") != "1":
+        if not selected and not across:
             return super().response_action(request, queryset)  # Django's own "nothing selected" path
-        rows = self.get_queryset(request).filter(pk__in=selected) if selected else queryset
+        rows = queryset if across else queryset.filter(pk__in=selected)
+        row_count = rows.count() if across else None
+        if across and rule[1] and row_count > SELECT_ACROSS_LIMIT:
+            return JsonResponse({
+                "code": "control_action_selection_too_large",
+                "detail": gettext(
+                    "This action applies to {count} rows. Narrow the selection to {limit} or fewer and try again."
+                ).format(count=row_count, limit=SELECT_ACROSS_LIMIT),
+            }, status=400)
+        if request.POST.get(CONFIRMED_FIELD) == "yes":
+            return super().response_action(request, queryset)
         posted = [(key, value) for key in request.POST if key != "csrfmiddlewaretoken"
                   for value in request.POST.getlist(key)]
         return TemplateResponse(request, "admin/control/confirm_action.html", {
@@ -68,5 +100,5 @@ class ConfirmDangerousActionsMixin:
             "title": "Please confirm", "opts": self.model._meta,
             "action_label": dict((name, desc) for name, (_f, _n, desc) in self.get_actions(request).items()).get(action, action),
             "warning": rule[0], "irreversible": rule[1], "rows": list(rows[:50]),
-            "row_count": rows.count(), "posted": posted, "confirmed_field": CONFIRMED_FIELD,
+            "row_count": row_count if across else rows.count(), "posted": posted, "confirmed_field": CONFIRMED_FIELD,
         })

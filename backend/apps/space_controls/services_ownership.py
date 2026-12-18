@@ -26,8 +26,8 @@ from apps.makerspaces.servability import is_servable
 
 from .errors import SpaceControlConflict
 from .write_policy import control_context
+from apps.accounts.constants import SPACE_MANAGER_ROLE
 
-SPACE_MANAGER = "space_manager"
 OUTCOMES = ("keep_staff", "revoke", "keep_manager")
 
 
@@ -40,7 +40,7 @@ def _clean(email, outcome, previous_roles):
     if outcome not in OUTCOMES:
         raise ValidationError({"previous_outcome": gettext('Choose one of: {value}.').format(value=', '.join(OUTCOMES))})
     roles = list(previous_roles or [])
-    if outcome == "keep_staff" and (not roles or SPACE_MANAGER in roles):
+    if outcome == "keep_staff" and (not roles or SPACE_MANAGER_ROLE in roles):
         raise ValidationError({"previous_roles": gettext("Choose the staff roles the previous manager keeps.")})
     return email, roles
 
@@ -49,7 +49,7 @@ def _previous(space, membership_id):
     if membership_id is None:
         return None
     row = MakerspaceMembership.staff_tracks.filter(
-        pk=membership_id, makerspace=space, status="active", assigned_role__slug=SPACE_MANAGER,
+        pk=membership_id, makerspace=space, status="active", assigned_role__slug=SPACE_MANAGER_ROLE,
     ).first()
     if row is None:
         raise ValidationError({"previous_membership_id": gettext("Choose an active Space Manager of this space.")})
@@ -65,11 +65,11 @@ def _promote(actor, space, person):
     if row is not None:
         if row.status != "active":
             row = lifecycle.restore(actor, space.pk, row.pk)
-        if role_keys(row) != [SPACE_MANAGER]:
-            services.change(actor, space.pk, row.pk, roles=[SPACE_MANAGER])
+        if role_keys(row) != [SPACE_MANAGER_ROLE]:
+            services.change(actor, space.pk, row.pk, roles=[SPACE_MANAGER_ROLE])
         return True
     if MakerspaceMembership.objects.filter(makerspace=space, user=person, status="active").exists():
-        services.grant(actor, space.pk, user_id=person.pk, roles=[SPACE_MANAGER])
+        services.grant(actor, space.pk, user_id=person.pk, roles=[SPACE_MANAGER_ROLE])
         return True
     return False
 
@@ -98,7 +98,7 @@ def transfer_ownership(actor, makerspace_id, *, email, previous_membership_id=No
                     "invitation_unavailable",
                     gettext("This person has no account in the space and email invitations are off here. Turn on "
                     "the Email module, or ask them to join the space first."))
-            invitation = issue(actor, space.pk, email=email, roles=[SPACE_MANAGER])
+            invitation = issue(actor, space.pk, email=email, roles=[SPACE_MANAGER_ROLE])
             audit.record(actor, "space_control.ownership_invited", makerspace=space, target=space,
                          meta={"invitation_id": invitation[0].pk})
         else:

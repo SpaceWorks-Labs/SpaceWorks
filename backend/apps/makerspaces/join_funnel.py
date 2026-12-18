@@ -40,12 +40,14 @@ def join_prefill(user, makerspace, *, registration_id=None, guest_pass_id=None):
     return found
 
 
-def funnel_counts(makerspace, start=None, end=None):
+def funnel_counts(makerspace, start=None, end=None, *, user_ids=None):
     """`{"attendees", "guests", "joined"}` for one space; zeros when events are off."""
     if not module_enabled(makerspace, "events"):
         return {"attendees": 0, "guests": 0, "joined": 0}
     from apps.events.join_funnel_adapter import first_attendances
     first = first_attendances(makerspace, start, end)
+    if user_ids is not None:
+        first = {user_id: at for user_id, at in first.items() if user_id in user_ids}
     activated = dict(MakerspaceMembership.objects.filter(
         makerspace=makerspace, user_id__in=list(first), activated_at__isnull=False,
     ).values_list("user_id", "activated_at"))

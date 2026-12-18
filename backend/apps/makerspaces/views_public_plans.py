@@ -14,7 +14,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.makerspaces.membership_features import require_membership_feature
-from apps.makerspaces.membership_plan_policy import fee_amount, listed_plans, plan_policy
+from apps.makerspaces.membership_plan_policy import listed_plans, render_public_plans
 from apps.makerspaces.serializers_membership_l4 import PublicPlanSerializer
 from apps.makerspaces.servability import servable_queryset
 
@@ -25,29 +25,6 @@ def _space(slug, feature):
     return require_membership_feature(get_object_or_404(servable_queryset(), slug=slug), feature)
 
 
-def _context(space, plans):
-    from apps.makerspaces.membership_admission_settings import settings_for
-    base = settings_for(space)
-    from apps.makerspaces.membership_join_order import effective_order
-    fees, modes, orders = {}, {}, {}
-    for plan in plans:
-        amount, _currency = fee_amount(base, plan)
-        fees[plan.pk] = amount if amount and amount > 0 else None
-        effective = plan_policy(space, plan, base)
-        modes[plan.pk] = effective.join_mode
-        orders[plan.pk] = str(effective_order(space, effective))  # decision 975: the order that applies to this plan
-    return {"fees": fees, "modes": modes, "orders": orders}
-
-
-def _render(space, plans):
-    context = _context(space, plans)
-    rows = PublicPlanSerializer(plans, many=True, context=context).data
-    for row in rows:
-        row["join_mode"] = context["modes"][row["id"]]
-        row["join_order"] = context["orders"][row["id"]]
-    return rows
-
-
 class PublicPlanListView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
@@ -56,7 +33,7 @@ class PublicPlanListView(APIView):
                    responses={200: PublicPlanSerializer(many=True), **NOT_FOUND})
     def get(self, request, makerspace_slug):
         space = _space(makerspace_slug, "public_plans")
-        return Response(_render(space, list(listed_plans(space))))
+        return Response(render_public_plans(space, list(listed_plans(space))))
 
 
 class PublicPlanDetailView(APIView):
@@ -68,14 +45,14 @@ class PublicPlanDetailView(APIView):
     def get(self, request, makerspace_slug, plan_slug):
         space = _space(makerspace_slug, "public_plans")
         plan = get_object_or_404(listed_plans(space), slug=plan_slug)
-        return Response(_render(space, [plan])[0])
+        return Response(render_public_plans(space, [plan])[0])
 
 
 class PublicInviteLinkView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
     throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "membership_request"
+    throttle_scope = "membership_admission_reads"
 
     @extend_schema(tags=["Public memberships"], summary="Check a membership invite link",
                    description="Says whether the link can still be used and which plan it is for. "

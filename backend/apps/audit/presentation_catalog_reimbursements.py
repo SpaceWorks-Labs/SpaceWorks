@@ -20,6 +20,7 @@ ENTRIES = (
     P("event.stage_form.assigned", gettext_noop("Event stage form assigned")),
     P("event.stage_form.cancelled", gettext_noop("Event stage form cancelled")),
     P("event.stage_form.date_context_changed", gettext_noop("Event stage form date context changed")),
+    P("event.stage_form.draft_bound", gettext_noop("Stage form draft saved")),
     P("event.stage_form.import_reactivated", gettext_noop("Event stage form import reactivated")),
     P("event.stage_form.next_stage_locked", gettext_noop("Event stage form next stage locked")),
     P("event.stage_form.opened", gettext_noop("Event stage form opened")),

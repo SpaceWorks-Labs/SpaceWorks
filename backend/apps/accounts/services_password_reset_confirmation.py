@@ -4,7 +4,7 @@ import hmac
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils import timezone
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext
 from rest_framework import serializers
 from apps.accounts import audit_events
 from apps.accounts.models import PasswordResetEnvelope, PasswordResetEnvelopeStatus
@@ -14,9 +14,8 @@ from apps.accounts.password_reset_context import (
 )
 from apps.accounts.password_reset_crypto import (credential_fingerprint, fixed_dummy_digest,
     new_dummy_digest, normalize_email, otp_digest)
+from apps.accounts.constants import INVALID_VERIFICATION_CODE, PASSWORD_RESET_MAX_ATTEMPTS
 
-MAX_ATTEMPTS = 5
-GENERIC_CONFIRM_ERROR = gettext_lazy("Invalid or expired verification code.")
 
 def confirm_password_reset(email, code, new_password, *, context="member", makerspace=None, origin="", now=None):
     """Consume a live OTP and rotate the bound account credential.
@@ -28,7 +27,7 @@ def confirm_password_reset(email, code, new_password, *, context="member", maker
     account = resolve_account(identifier, context=context, makerspace=makerspace)
     normalized = normalize_email(account.email if account and account.email else identifier)
     confirmed_at = now or timezone.now()
-    failure = {"detail": GENERIC_CONFIRM_ERROR}
+    failure = {"detail": INVALID_VERIFICATION_CODE}
     password_failure = None
     confirmed_user = None
 
@@ -45,7 +44,7 @@ def confirm_password_reset(email, code, new_password, *, context="member", maker
         digest_matches = hmac.compare_digest(
             stored_digest, otp_digest(str(code), normalized)
         )
-        attempts_before = envelope.attempts if envelope is not None else MAX_ATTEMPTS
+        attempts_before = envelope.attempts if envelope is not None else PASSWORD_RESET_MAX_ATTEMPTS
         audit_events.record_auth_event(
             None,
             "auth.password_reset_confirm_attempted",
@@ -61,7 +60,7 @@ def confirm_password_reset(email, code, new_password, *, context="member", maker
             and envelope.consumed_at is None
             and envelope.expires_at is not None
             and envelope.expires_at > confirmed_at
-            and attempts_before < MAX_ATTEMPTS
+            and attempts_before < PASSWORD_RESET_MAX_ATTEMPTS
         )
         if stage_one_passes:
             if not _credential_state_matches(user, envelope, normalized, makerspace=makerspace, origin=origin):
@@ -99,7 +98,7 @@ def confirm_password_reset(email, code, new_password, *, context="member", maker
                     alert_reset(user)
                     confirmed_user = user
 
-        if envelope is not None and password_failure is None and attempts_before < MAX_ATTEMPTS:
+        if envelope is not None and password_failure is None and attempts_before < PASSWORD_RESET_MAX_ATTEMPTS:
             envelope.attempts = attempts_before + 1
             envelope.save(update_fields=["attempts"])
 

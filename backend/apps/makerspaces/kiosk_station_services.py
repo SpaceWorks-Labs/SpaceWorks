@@ -16,6 +16,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 from apps.makerspaces.guards import require_feature, require_feature_locked
 from apps.makerspaces.models_station_leases import (
@@ -30,9 +31,9 @@ from apps.makerspaces.station_credentials import (
 )
 from apps.makerspaces.station_security import peppered_material, pin_matches
 from apps.makerspaces.station_sessions import resolve_session as resolve_shared, sign_session
+from apps.makerspaces.constants import KIOSK_FEATURE
 
 
-KIOSK_FEATURE = "inventory.kiosk"
 KIOSK_KINDS = (Station.Kind.SCANNER, Station.Kind.HANDOVER)
 STATION_REFUSAL = gettext_lazy("Invalid station request.")
 COOKIE_NAME = "sw_kiosk_station"
@@ -112,6 +113,7 @@ def reveal(station, *, actor, current_password):
 
 @transaction.atomic
 def disable(station, *, actor):
+    lock_makerspaces((station.makerspace_id,), role="write")
     locked = Station.objects.select_for_update().get(pk=station.pk)
     if locked.kind not in KIOSK_KINDS:
         raise ValidationError({"station": gettext("Not a kiosk Station.")})
@@ -196,6 +198,7 @@ def resolve_session(public_token, cookie_value):
 
 @transaction.atomic
 def end_session(station, *, session_id, expires_at):
+    lock_makerspaces((station.makerspace_id,), role="write")
     _revocation, created = StationSessionRevocation.objects.get_or_create(
         session_id=session_id, defaults={"station": station, "expires_at": expires_at},
     )

@@ -20,11 +20,12 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework.exceptions import APIException, ValidationError
 
+from apps.core.lock_order import lock_makerspace, lock_makerspaces
 from apps.audit import services as audit
 from apps.evidence import storage
 from apps.forms_schema.file_values import FILE_MIME_TYPES
 from apps.makerspaces.application_files_validation import FileRefused, inspect
-from apps.makerspaces.models import Makerspace, MembershipApplicationFile as File
+from apps.makerspaces.models import MembershipApplicationFile as File
 from apps.makerspaces.models_application_files import MAX_BYTES, PURPOSE
 
 PENDING_TTL = timedelta(hours=24)
@@ -70,6 +71,12 @@ def _token(user, key_token, space):
     return f"application-files/{space.pk}/{token}"
 
 
+def _require_pending_room(user, space):
+    pending = File.objects.filter(makerspace=space, owner=user, request__isnull=True, state=File.State.READY).count()
+    if pending >= MAX_PENDING:
+        raise refuse("application_file_limit", gettext("Finish or remove your earlier uploads first."))
+
+
 @transaction.atomic
 def create_upload(user, space, question, *, size, content_type, by_staff=False):
     """Sign the STAGING key for one upload. No row exists until `complete`. Raises `storage.StorageUnavailable`."""
@@ -79,9 +86,7 @@ def create_upload(user, space, question, *, size, content_type, by_staff=False):
     if (type(size) is not int or not 0 < size <= min(MAX_BYTES, config["max_bytes_each"])
             or content_type not in allowed_mimes(question)):
         raise refuse("application_file_invalid", gettext("That file type or size is not accepted for this question."))
-    pending = File.objects.filter(makerspace=space, owner=user, request__isnull=True, state=File.State.READY).count()
-    if pending >= MAX_PENDING:
-        raise refuse("application_file_limit", gettext("Finish or remove your earlier uploads first."))
+    _require_pending_room(user, space)
     token = f"{user.pk}-{uuid.uuid4().hex}"
     key = f"application-files/{space.pk}/{token}"
     upload = storage.presigned_upload(key, content_type, max_bytes=config["max_bytes_each"], exact_bytes=size)
@@ -124,7 +129,7 @@ def complete(user, space, question, *, file_key, size, content_type):
     from apps.makerspaces.limits_uploads import charge_upload
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     assert_write_allowed(space.pk)
-    Makerspace.objects.select_for_update(no_key=True).get(pk=space.pk)  # serialises a double submit of one key
+    lock_makerspace(space.pk, role="write", no_key=True)  # serialises a double submit of one key
     key = _token(user, file_key, space)
     existing = File.objects.filter(object_key=key).first()
     if existing is not None:
@@ -135,6 +140,7 @@ def complete(user, space, question, *, file_key, size, content_type):
     if (type(size) is not int or not 0 < size <= min(MAX_BYTES, config["max_bytes_each"])
             or content_type not in allowed_mimes(question)):
         raise refuse("application_file_invalid", gettext("That file type or size is not accepted for this question."))
+    _require_pending_room(user, space)
     staged = storage.staging_key(key)
     actual = storage.object_size(staged)
     if not actual:
@@ -155,11 +161,11 @@ def complete(user, space, question, *, file_key, size, content_type):
         raise
     charge_upload(space, size, object_key=key)
     put_bytes(key, data, result["canonical_mime"])
-    storage.delete_object(staged)
     now = timezone.now()
     row = File.objects.create(makerspace=space, owner=user, question_id=question["id"], state=File.State.READY,
                               expected_bytes=size, declared_mime=content_type, object_key=key, scan_status=status,
                               ready_at=now, expires_at=now + PENDING_TTL, **result)
+    transaction.on_commit(lambda: storage.delete_object(staged), robust=True)
     return project(row)
 
 
@@ -169,9 +175,9 @@ def discard(user, space, asset_id):
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     with transaction.atomic():
         assert_write_allowed(space.pk)
+        lock_makerspaces((space.pk,), role="write")
         row = File.objects.select_for_update().filter(
             pk=asset_id, makerspace=space, owner=user, request__isnull=True).first()
         if row is None:
             raise Http404()
         erase.mark(row)
-    erase.purge_pending(makerspace_id=space.pk)

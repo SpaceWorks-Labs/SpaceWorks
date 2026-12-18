@@ -1,8 +1,8 @@
 """Live section adapters. Optional domains load behind runtime/module gates."""
 
-
 from apps.accounts.staff_identity import person_q
 from django.utils import timezone
+from .guards import SurfaceOff
 from .platform import module_enabled
 
 
@@ -50,7 +50,7 @@ def public_catalogue_open(owner):
     from .public_site import require_public_catalogue
     try:
         require_public_catalogue(owner)
-    except (Http404, ValidationError):
+    except (Http404, ValidationError, SurfaceOff):
         return False
     return True
 

@@ -7,11 +7,15 @@ the person's home space because every envelope is space-scoped; it links to the 
 This sweep also backfills a profile row (and the default handle) for member accounts that have
 none yet. It rides the hourly membership sweep, one tenant at a time.
 """
+import logging
+
 from django.utils.translation import gettext
 
 from apps.hardware_requests.notifications_p2 import fanout, revision, safe_adapter
 from apps.integrations.notification_links import local_link
 from apps.integrations.notification_sources import NotificationSource, register_source
+
+logger = logging.getLogger(__name__)
 
 KIND = "members.profile_open"
 EVENT = "profile_opened"
@@ -70,7 +74,9 @@ def send_open_notices():
         with fanout_tenant_write(space.pk, operation="profile_open_notice", counts=counts) as go:
             if not go:
                 continue
-            if notify_opened(profile, space) is not None:
-                sent += 1
+            if notify_opened(profile, space) is None:
+                logger.warning("profile_open_notice_retry", extra={"profile_id": profile.pk, "makerspace_id": space.pk})
+                continue
             AccountProfile.objects.filter(pk=profile.pk).update(open_notice_pending=False)
+            sent += 1
     return sent

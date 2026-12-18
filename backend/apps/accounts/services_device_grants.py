@@ -16,6 +16,7 @@ from apps.accounts.services_device_tokens import (
 )
 from apps.accounts.session_issuance import lock_session_user
 from apps.accounts.staff_identity import is_person, is_platform
+from apps.core.lock_order import lock_makerspaces
 
 
 logger = logging.getLogger(__name__)
@@ -82,6 +83,7 @@ def issue_first_device_session(user, challenge, verified_attestation, *, login_m
     try:
         assert_mobile_grant_creation_enabled()
         with transaction.atomic():
+            lock_makerspaces((staff_makerspace_id,), role="write")
             user = lock_session_user(user)
             grant = create_device_grant(user, challenge, metadata=verified_attestation.metadata,
                 subject_hash=audit_events.fingerprint(verified_attestation.subject), login_method=login_method,

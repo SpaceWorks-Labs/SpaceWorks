@@ -37,12 +37,13 @@ def _digest(raw):
 
 def _new(request, purpose, *, provider="", nonce="", verifier="", redirect_uri="", context=None, ttl=None):
     sid, surface = binding(request)
-    row = UserMFA.objects.filter(user=request.user).first()
+    snapshot = versions(request.user)
+    version = uuid.UUID(snapshot["mfa_version"]) if snapshot["mfa_version"] else uuid.UUID(int=0)
     raw = secrets.token_urlsafe(48)
     challenge = MFAChallenge.objects.create(
-        user=request.user, token_digest=_digest(raw), mfa_version=row.version if row else uuid.UUID(int=0),
-        credential_fingerprint=versions(request.user)["credential_fingerprint"],
-        auth_generation=versions(request.user)["auth_generation"],
+        user=request.user, token_digest=_digest(raw), mfa_version=version,
+        credential_fingerprint=snapshot["credential_fingerprint"],
+        auth_generation=snapshot["auth_generation"],
         context={"purpose": purpose, "session_id": sid, "surface": surface,
                  "kind": context_label(request.user),
                  "origin": request_origin(request), "provider": provider,
@@ -65,10 +66,12 @@ def _checked(request, raw, purpose):
              and row.context.get("purpose") == purpose and row.context.get("session_id") == sid
              and row.context.get("surface") == surface and row.context.get("origin") == request_origin(request)
              and row.context.get("kind") == context_label(request.user)
-             and row.context.get("makerspace") is None
-             and row.auth_generation == versions(request.user)["auth_generation"]
-             and row.credential_fingerprint == versions(request.user)["credential_fingerprint"]
-             and str(row.mfa_version) == (versions(request.user)["mfa_version"] or str(uuid.UUID(int=0))))
+             and row.context.get("makerspace") is None)
+    if valid:
+        snapshot = versions(request.user)
+        valid = (row.auth_generation == snapshot["auth_generation"]
+                 and row.credential_fingerprint == snapshot["credential_fingerprint"]
+                 and str(row.mfa_version) == (snapshot["mfa_version"] or str(uuid.UUID(int=0))))
     if not valid:
         raise AuthenticationFailed(gettext("Invalid or expired verification intent."))
     return row
@@ -207,26 +210,27 @@ def complete_social(request, *, state, nonce, id_token="", code="", totp=""):
     return {"verified": True, "mfa_required": False, "expires_in": 600}
 
 
-def _trusted_origin(request):
-    if getattr(request, "auth", None) and request.auth.get("device_grant_id"):
+def _trusted_origin(request, *, require_origin=False):
+    if not require_origin and getattr(request, "auth", None) and request.auth.get("device_grant_id"):
         binding(request)
         return
     from apps.makerspaces.cors import member_origin_is_registered, staff_origin_is_registered
-    origin = request_origin(request)
+    try:
+        origin = request_origin(request)
+    except ValueError:
+        origin = ""
     if not origin or not (member_origin_is_registered(origin) or staff_origin_is_registered(origin)):
         raise PermissionDenied(gettext("Use a registered site origin to verify your identity."))
+    return origin
 
 
 def start_email(request):
     _member(request)
-    _trusted_origin(request)
+    origin = _trusted_origin(request, require_origin=True)
     if request.user.has_usable_password() or request.user.email_verified_at is None or not request.user.email:
         raise PermissionDenied(gettext("A verified email address on a passwordless account is required."))
     with transaction.atomic():
         raw, intent = _new(request, "enrollment_email")
-    origin = request_origin(request)
-    if not origin:
-        raise PermissionDenied(gettext("Open this page in the browser to request a confirmation link."))
     from apps.integrations.dispatch import dispatch_email
     try:
         log = dispatch_email(to_email=request.user.email, subject=gettext("Confirm authenticator enrollment"),

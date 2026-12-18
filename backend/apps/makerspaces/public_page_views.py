@@ -9,6 +9,7 @@ from .models import Makerspace
 from .public_page_access import public_page, resolve_handle
 from .public_page_projection import projection
 from .public_page_serializers import HandleResolution, PublicPageProjection, PageEventQuery
+from apps.constants import PRIVATE_NO_STORE
 
 ERRORS = {404: OpenApiResponse(description="Unknown or unavailable public page."),
           429: OpenApiResponse(description="Rate limit exceeded.")}
@@ -24,7 +25,7 @@ class PublicHandleView(PublicProfileBase):
         self.cache_headers()
         viewer = request.user if request.user.is_authenticated else None
         if viewer is not None:
-            self.headers["Cache-Control"] = "private, no-store"
+            self.headers["Cache-Control"] = PRIVATE_NO_STORE
             self.headers["Vary"] = f'{self.headers["Vary"]}, Authorization'
         _, payload = resolve_handle(handle, request, viewer)
         return Response(HandleResolution(payload).data)

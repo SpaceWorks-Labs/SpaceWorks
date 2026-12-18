@@ -22,9 +22,8 @@ across a boundary, which is fine for a ceiling this generous. The counters live 
 applies unchanged.
 
 Rates come from settings (``THROTTLE_DEPLOYMENT_*``). A superadmin ``PlatformThrottleRate``
-override for these scopes is honoured from the cached override map only: the baseline never adds
-a database read to the hot path. The map is loaded by the first request to any scoped-throttle
-route and on every refresh after a save, so an override applies within moments on a live server.
+override for these scopes is read from the shared override map. The first request after cache
+expiry or invalidation loads the map from the database.
 """
 
 from django.core.cache import cache as default_cache
@@ -69,10 +68,10 @@ class FixedWindowRateThrottle(SimpleRateThrottle):
 
 class _DeploymentRateThrottle(FixedWindowRateThrottle):
     def get_rate(self):
-        from apps.managed_hosting.throttle_rates import CACHE_KEY
+        from apps.managed_hosting.throttle_rates import overrides
 
         try:
-            override = (default_cache.get(CACHE_KEY) or {}).get(self.scope)
+            override = overrides().get(self.scope)
         except Exception:  # noqa: BLE001 - a broken cache must never break request handling
             override = None
         # Never raise for a scope a test or an override left out: no rate means no baseline.

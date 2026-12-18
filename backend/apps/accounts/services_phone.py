@@ -16,7 +16,7 @@ so an SMS code is a weaker factor than a password:
   cannot be used to test which numbers have accounts.
 """
 
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext
 import hashlib
 import hmac
 import logging
@@ -24,7 +24,7 @@ import secrets
 from datetime import timedelta
 
 from django.conf import settings
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework import serializers
 
@@ -35,7 +35,8 @@ from apps.accounts.models_phone import PhoneChallengePurpose, PhoneVerificationC
 from apps.accounts.phone_numbers import normalize_or_none
 from apps.integrations.sms import send_sms, sms_configured
 from apps.makerspaces.limits import reserve_platform_otp_sms_quota
-from apps.accounts.staff_identity import is_person, person_q
+from apps.accounts.staff_identity import is_person
+from apps.accounts.constants import INVALID_VERIFICATION_CODE, VERIFICATION_CHALLENGE_MAX_ATTEMPTS
 
 logger = logging.getLogger(__name__)
 
@@ -43,8 +44,6 @@ RESEND_COOLDOWN = timedelta(seconds=60)
 # Shorter than the 10-minute email TTL: a text arrives in seconds, and a code that
 # signs someone in deserves a narrower window than one that confirms an address.
 CHALLENGE_TTL = timedelta(minutes=5)
-MAX_FAILED_ATTEMPTS = 5
-GENERIC_CONFIRM_ERROR = gettext_lazy("Invalid or expired verification code.")
 GENERIC_START_ACK = (
     "If that number is registered, a verification code has been sent to it."
 )
@@ -79,7 +78,7 @@ def _digest(code, phone_e164):
 def _issue(user, phone_e164, purpose, *, attestation_challenge=None):
     """Create a challenge and attempt delivery. Returns (challenge, sent)."""
     if not is_person(user):
-        raise serializers.ValidationError({"detail": GENERIC_CONFIRM_ERROR})
+        raise serializers.ValidationError({"detail": INVALID_VERIFICATION_CODE})
     now = timezone.now()
     with transaction.atomic():
         # Serialise per account (as services_registration.issue_challenge does) so concurrent
@@ -101,7 +100,7 @@ def _issue(user, phone_e164, purpose, *, attestation_challenge=None):
             purpose__in=(PhoneChallengePurpose.LOGIN, PhoneChallengePurpose.RESTORE)
             if purpose in (PhoneChallengePurpose.LOGIN, PhoneChallengePurpose.RESTORE) else (purpose,),
             consumed_at__isnull=True,
-            failed_attempts__lt=MAX_FAILED_ATTEMPTS,
+            failed_attempts__lt=VERIFICATION_CHALLENGE_MAX_ATTEMPTS,
             expires_at__gt=now,
         ).update(consumed_at=now)
         code = _generate_otp()
@@ -140,7 +139,7 @@ def _confirm(challenge_queryset, code, phone_e164, *, on_failure):
         .filter(
             phone_e164=phone_e164,
             consumed_at__isnull=True,
-            failed_attempts__lt=MAX_FAILED_ATTEMPTS,
+            failed_attempts__lt=VERIFICATION_CHALLENGE_MAX_ATTEMPTS,
             expires_at__gt=now,
         )
         .order_by("-created_at")
@@ -166,7 +165,7 @@ def start_link(user, raw_phone):
     current = User.objects.filter(pk=user.pk).first()
     if (current is None or not is_person(current)
             or current.is_walk_in or is_anonymous_requester(current)):
-        raise serializers.ValidationError({"detail": GENERIC_CONFIRM_ERROR})
+        raise serializers.ValidationError({"detail": INVALID_VERIFICATION_CODE})
     phone_e164 = normalize_or_none(raw_phone)
     if phone_e164 is None:
         from apps.accounts.phone_numbers import MESSAGE
@@ -196,7 +195,7 @@ def confirm_link(user, raw_phone, code):
     """Attach the number to the caller's account once the code checks out."""
     phone_e164 = normalize_or_none(raw_phone)
     if phone_e164 is None:
-        raise serializers.ValidationError({"detail": GENERIC_CONFIRM_ERROR})
+        raise serializers.ValidationError({"detail": INVALID_VERIFICATION_CODE})
     now = timezone.now()
     # Errors are collected and raised AFTER the transaction commits. Raising inside it
     # rolls back the failed_attempts increment along with everything else, which
@@ -206,7 +205,7 @@ def confirm_link(user, raw_phone, code):
     with transaction.atomic():
         locked_user = User.objects.select_for_update().get(pk=user.pk)
         if not is_person(locked_user):
-            raise serializers.ValidationError({"detail": GENERIC_CONFIRM_ERROR})
+            raise serializers.ValidationError({"detail": INVALID_VERIFICATION_CODE})
         challenge = _confirm(
             PhoneVerificationChallenge.objects.filter(
                 user=locked_user, purpose=PhoneChallengePurpose.LINK
@@ -221,7 +220,7 @@ def confirm_link(user, raw_phone, code):
             ),
         )
         if challenge is None:
-            failure = {"detail": GENERIC_CONFIRM_ERROR}
+            failure = {"detail": INVALID_VERIFICATION_CODE}
         # This is the fifth guarded credential-writer for walk-ins. confirm_link is
         # the chokepoint because a verified phone is itself a login identity.
         elif locked_user.is_walk_in or is_anonymous_requester(locked_user):
@@ -235,44 +234,37 @@ def confirm_link(user, raw_phone, code):
                 target=locked_user,
                 meta={},
             )
-            failure = {"detail": GENERIC_CONFIRM_ERROR}
-        # Re-check the collision under the transaction. start_link's check is a courtesy
-        # to avoid a pointless text; THIS is the one that closes the race where two
-        # accounts confirm the same number concurrently. The unique index is the final
-        # backstop, but a caught IntegrityError would surface as a 500. The lock must be
-        # held until the write below, so this stays in the same transaction.
-        elif (
-            User.objects.select_for_update()
-            .filter(person_q(), phone_e164=phone_e164, phone_verified_at__isnull=False)
-            .exclude(pk=locked_user.pk)
-            .exists()
-        ):
-            failure = {"phone": ["That number is already linked to another account."]}
+            failure = {"detail": INVALID_VERIFICATION_CODE}
         else:
-            locked_user.phone_e164 = phone_e164
-            # Populate the free-text contact field only when the member has none, so
-            # linking never overwrites a number they typed for staff to call.
-            update_fields = ["phone_e164"]
-            if not locked_user.phone:
-                locked_user.phone = phone_e164
-                update_fields.append("phone")
-            locked_user.save(update_fields=update_fields)
-            # Stamp verification through the queryset, NOT through save(). The model hook
-            # clears phone_verified_at whenever phone_e164 changes -- unconditionally,
-            # and that is the point: it stops an edited number from inheriting someone
-            # else's verified status. So the stamp is written after, bypassing save().
-            # Exactly what confirm_challenge does for email_verified_at.
-            User.objects.filter(pk=locked_user.pk).update(phone_verified_at=now)
-            locked_user.phone_verified_at = now
-            audit_events.record_auth_event(
-                locked_user,
-                "member.phone_verified",
-                target=locked_user,
-                meta={"phone_hash": audit_events.fingerprint(phone_e164)},
-            )
+            try:
+                # The unique index decides concurrent claims and covers unverified assignments.
+                # A savepoint lets a collision leave the verified OTP consumed.
+                with transaction.atomic():
+                    _link_number(locked_user, phone_e164, now)
+            except IntegrityError as exc:
+                if getattr(getattr(exc.__cause__, "diag", None), "constraint_name", None) != "uniq_member_phone_e164":
+                    raise
+                failure = {"phone": ["That number is already linked to another account."]}
+            else:
+                audit_events.record_auth_event(
+                    locked_user, "member.phone_verified", target=locked_user,
+                    meta={"phone_hash": audit_events.fingerprint(phone_e164)},
+                )
     if failure is not None:
         raise serializers.ValidationError(failure)
     return locked_user
+
+
+def _link_number(user, phone_e164, now):
+    user.phone_e164 = phone_e164
+    update_fields = ["phone_e164"]
+    if not user.phone:
+        user.phone = phone_e164
+        update_fields.append("phone")
+    user.save(update_fields=update_fields)
+    # User.save clears verification on identity changes. Stamp the verified number after it.
+    User.objects.filter(pk=user.pk).update(phone_verified_at=now)
+    user.phone_verified_at = now
 
 
 from .services_phone_login import (  # noqa: E402,F401

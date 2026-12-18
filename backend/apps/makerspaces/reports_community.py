@@ -7,6 +7,7 @@ from apps.operations.report_date_ranges import range_days
 from apps.operations.report_member_scope import member_ids, scope_meta
 from apps.operations.report_types import ReportResult
 from apps.operations.reports_common import apply_range, limited, report_spaces
+from apps.makerspaces.constants import MEMBER_ACCOUNTS_MODULE
 
 
 FIELDS = (
@@ -33,7 +34,7 @@ def build_community_engagement(makerspace_id, *, limit=None, date_range=None, gr
                  active_accounts=memberships.filter(status="active", user__is_active=True).values("user_id").distinct().count())
         else:
             _add(records, space.id, aggregate, module_key="membership", enabled=False, period=_period(date_range, grain))
-        accounts_enabled = module_enabled(space, "member_accounts")
+        accounts_enabled = module_enabled(space, MEMBER_ACCOUNTS_MODULE)
         if accounts_enabled:
             in_scope = MakerspaceMembership.objects.filter(makerspace=space, status="active", user__is_active=True, user__is_walk_in=False)
             active = (in_scope if ids is None else in_scope.filter(pk__in=ids)).values("user_id").distinct().count()

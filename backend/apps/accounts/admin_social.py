@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib import admin
+from django.db import transaction
 from unfold.admin import ModelAdmin
 
 from apps.accounts.login_methods_validation import validate_login_methods
@@ -72,8 +73,18 @@ class PlatformSocialAuthSettingsAdmin(AuditedControlChangeMixin, SuperuserOnlyMo
     audit_action = "platform.social_auth_settings_updated"
     form = PlatformSocialAuthSettingsForm
 
+    def save_model(self, request, obj, form, change):
+        from apps.accounts.social_csp import clear_social_csp_cache
+
+        super().save_model(request, obj, form, change)
+        transaction.on_commit(clear_social_csp_cache, robust=True)
+
     def has_add_permission(self, request):
-        return not PlatformSocialAuthSettings.objects.exists()
+        return super().has_add_permission(request) and not PlatformSocialAuthSettings.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        # Disable providers through edits, which check for stranded accounts and audit changes.
+        return False
 
 
 class PlatformLoginMethodsForm(forms.ModelForm):
@@ -127,7 +138,7 @@ class PlatformLoginMethodsAdmin(AuditedControlChangeMixin, SuperuserOnlyModelAdm
         return protection_summary()
 
     def has_add_permission(self, request):
-        return not PlatformLoginMethods.objects.exists()
+        return super().has_add_permission(request) and not PlatformLoginMethods.objects.exists()
 
     def has_delete_permission(self, request, obj=None):
         """Deleting the row would silently re-enable every method.

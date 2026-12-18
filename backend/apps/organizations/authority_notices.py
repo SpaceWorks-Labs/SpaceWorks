@@ -27,9 +27,16 @@ def authority(row):
             | {"tenant:" + key for key in set(row.granted_actions or []) & rbac.ORGANIZATION_GRANTABLE_ACTIONS})
 
 
-def governors(organization):
-    return [row.user for row in organization.memberships.select_related("user").filter(status="active")
-            if governance.MANAGE_ORGANIZATION_MEMBERS in governance.actions_for(row.user, organization)]
+def governors(organization, memberships=None):
+    from apps.accounts.native_session import is_native_session
+    from .access import is_superadmin
+    from .services_governance import live_governors
+
+    if memberships is None:
+        memberships = list(organization.memberships.select_related("user").filter(status="active"))
+    active = [row for row in memberships if row.status == "active" and not is_native_session(row.user)]
+    allowed = {row.user_id for row in live_governors(active)} if organization.is_active else set()
+    return [row.user for row in active if row.user_id in allowed or is_superadmin(row.user)]
 
 
 def optional(receipt, user, *, summary=False):
@@ -41,7 +48,7 @@ def optional(receipt, user, *, summary=False):
 
 
 @transaction.atomic
-def changed(row, before, after, *, space=None):
+def changed(row, before, after, *, space=None, summary_users=None):
     if before == after:
         return
     loss = bool(before - after)
@@ -54,7 +61,9 @@ def changed(row, before, after, *, space=None):
               "membership_id": row.pk, "loss": loss, "revision": str(row.updated_at)})
     if after - before:
         optional(receipt, row.user)
-    for user in governors(row.organization):
+    if summary_users is None:
+        summary_users = governors(row.organization)
+    for user in summary_users:
         if user.pk != row.user_id:
             optional(receipt, user, summary=True)
 
@@ -93,12 +102,14 @@ def after_organization(sender, instance, raw=False, **kwargs):
     instance.is_active = sender.objects.values_list("is_active", flat=True).get(pk=instance.pk)
     if raw or before == instance.is_active:
         return
-    for row in instance.memberships.select_related("user", "organization"):
+    members = list(instance.memberships.select_related("user", "organization"))
+    summary_users = governors(instance, members)
+    for row in members:
         # The resolver gates on is_active; review publication alone grants no RBAC.
         actions = ({"governance:" + key for key in set(row.governance_actions or []) & governance.GOVERNANCE_ACTIONS}
                    | {"tenant:" + key for key in set(row.granted_actions or []) & rbac.ORGANIZATION_GRANTABLE_ACTIONS})
         if row.status == "active":
-            changed(row, actions if before else set(), actions if instance.is_active else set())
+            changed(row, actions if before else set(), actions if instance.is_active else set(), summary_users=summary_users)
 
 
 def link_changed(sender, instance, created=False, **kwargs):
@@ -112,10 +123,13 @@ def link_deleted(sender, instance, **kwargs):
 
 
 def link_notice(link, *, loss):
-    for row in link.organization.memberships.select_related("user", "organization").filter(status="active"):
+    members = list(link.organization.memberships.select_related("user", "organization").filter(status="active"))
+    summary_users = governors(link.organization, members)
+    for row in members:
         actions = {"tenant:" + key for key in set(row.granted_actions or []) & rbac.ORGANIZATION_GRANTABLE_ACTIONS}
         if actions and link.organization.is_active:
-            changed(row, actions if loss else set(), set() if loss else actions, space=link.makerspace)
+            changed(row, actions if loss else set(), set() if loss else actions,
+                    space=link.makerspace, summary_users=summary_users)
 
 
 def access_changed(user, receipt):

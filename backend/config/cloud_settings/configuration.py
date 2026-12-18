@@ -1,4 +1,6 @@
 """Optional cloud settings, with all resource limits inside the free branch."""
+from ipaddress import ip_network
+
 from django.core.exceptions import ImproperlyConfigured
 
 
@@ -20,6 +22,12 @@ def storage_proof_ttl(env, selection):
         # to actual trigger slots when a custom cadence is faster than the task.
         due_ticks = (300 + interval - 1) // interval
         minimum = (bindings + max(1, due_ticks)) * interval + budget
+        if minimum > 86400:
+            raise ImproperlyConfigured(
+                "FREE_TICK_INTERVAL_SECONDS is too high for the storage proof lifetime "
+                f"with {bindings} bindings and a {budget}-second tick budget; "
+                f"use at most {(86400 - budget) // (bindings + 1)} seconds."
+            )
         default = max(default, minimum)
     ttl = env.int("STORAGE_CAPABILITY_TTL_SECONDS", default=default)
     if not minimum <= ttl <= 86400:
@@ -42,6 +50,11 @@ def deployment_settings(env, selection):
         # Incoming programmes must be reviewed before their tasks can be selected.
         "CLOUD_PROGRAMMES": (),
     }
+    try:
+        for cidr in values["TRUSTED_EDGE_CIDRS"]:
+            ip_network(cidr)
+    except ValueError:
+        raise ImproperlyConfigured("TRUSTED_EDGE_CIDRS must contain valid network CIDRs.") from None
     if selection.mode == "managed" and "*" in env.list("ALLOWED_HOSTS", default=[]):
         raise ImproperlyConfigured("Managed ingress requires explicit allowed hosts.")
     if selection.mode == "managed":

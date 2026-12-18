@@ -15,9 +15,12 @@ survivor becomes staff with no factor, the 3-day staff-MFA grace opens (#128 C-1
 from django.utils.translation import gettext
 import uuid
 
+from django.conf import settings
 from django.db import DatabaseError, IntegrityError, connection, transaction
+from django.db.models import Q
 from django.utils import timezone
 
+from apps.core.lock_order import enter_pii_fence, lock_makerspace_rows
 from apps.accounts import account_merge_walk as walk
 from apps.accounts.account_merge_eligibility import (
     MERGE_NOT_ALLOWED, PREVIEW_STALE, PROOF_EXPIRED, TENANT_GATED, MergeRefused, require_survivor,
@@ -53,25 +56,35 @@ def confirm(request, intent_id, preview_sha256):
 def _snapshot_key(survivor):
     """The survivor's per-account key, prepared outside the transaction, or ``None``
     (deployment key) when account keys are not configured on this server."""
+    if not getattr(settings, "ACCOUNT_SAVED_DETAILS_ENABLED", False):
+        return None
+    from apps.encryption.account_readiness import SavedDetailsUnavailable
     from apps.encryption.account_services import prepare_account_key
-    from apps.encryption.crypto import PiiUnavailable
 
     try:
         return prepare_account_key(survivor.pk)
-    except (PiiUnavailable, RuntimeError):
-        return None
+    except RuntimeError as exc:
+        raise SavedDetailsUnavailable() from exc
 
 
 def _spaces(*user_ids):
     from apps.backup.capture_managers import every_row
-    from apps.makerspaces.models import MakerspaceMembership
+    from apps.accounts.account_deletion_discovery import _model
+    from apps.makerspaces.models import Makerspace, MakerspaceMembership
 
-    return sorted(set(every_row(MakerspaceMembership).filter(user_id__in=user_ids)
-                      .values_list("makerspace_id", flat=True)))
+    ids = set(every_row(MakerspaceMembership).filter(
+        Q(user_id__in=user_ids) | Q(activated_by_id__in=user_ids) | Q(revoked_by_id__in=user_ids)
+        | Q(verified_by_id__in=user_ids) | Q(witnessed_by_id__in=user_ids),
+    ).values_list("makerspace_id", flat=True))
+    ids.update(Makerspace.objects.filter(Q(created_by_id__in=user_ids) | Q(archived_by_id__in=user_ids))
+               .values_list("pk", flat=True))
+    feed = _model("bookings.BookingCalendarFeed")
+    if feed is not None:
+        ids.update(every_row(feed).filter(user_id__in=user_ids).values_list("makerspace_id", flat=True))
+    return sorted(ids - {None})
 
 
 def _lock_spaces(ids):
-    from apps.makerspaces.models import Makerspace
     from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
     from apps.tenant_migration.gate_runtime import assert_write_allowed
 
@@ -80,13 +93,15 @@ def _lock_spaces(ids):
             assert_write_allowed(pk)
         except SourceMigrationGateClosed:
             raise MergeRefused(TENANT_GATED, gettext("A makerspace of one account is temporarily unavailable.")) from None
-    list(Makerspace.objects.select_for_update().filter(pk__in=ids).order_by("pk"))
+    enter_pii_fence(ids)
+    list(lock_makerspace_rows(ids, role="write").order_by("pk"))
 
 
 @transaction.atomic
 def _merge(survivor_id, intent_id, preview_sha256, key):
     from apps.accounts.account_merge_preview import build
     from apps.accounts.account_merge_proofs import locked_intent
+    from apps.accounts.credential_locks import lock_credentials
     from apps.accounts.credential_revocation import revoke_all_credentials
     from apps.accounts.models import PasswordResetEnvelope, User
 
@@ -98,21 +113,20 @@ def _merge(survivor_id, intent_id, preview_sha256, key):
     source = intent.source
     spaces = _spaces(survivor.pk, source.pk)
     _lock_spaces(spaces)
-    _refuse(source_refusal(source, survivor))
-    # The person confirms exactly what they reviewed (before credentials are revoked,
-    # which changes the source's session rows but nothing the preview shows).
-    approved = build(survivor, source)
-    if not preview_sha256 or approved["preview_sha256"] != preview_sha256:
-        raise MergeRefused(PREVIEW_STALE, gettext("The accounts changed. Review the preview again."))
-    revoke_all_credentials(source, reason="account_merge", actor=survivor)
-    survivor = User.objects.select_for_update().get(pk=survivor.pk)
-    source = User.objects.select_for_update().get(pk=source.pk)
-    list(PasswordResetEnvelope.objects.select_for_update().filter(
-        user_id__in=[survivor.pk, source.pk]).order_by("user_id", "pk"))
+    source = lock_credentials(source, extra_user_ids=(survivor.pk,))
+    survivor = User.objects.get(pk=survivor.pk)  # the shared credential lock already holds both rows
     require_survivor(survivor)
     _refuse(source_refusal(source, survivor))
     if set(_spaces(survivor.pk, source.pk)) != set(spaces):
         raise MergeRefused(PREVIEW_STALE, gettext("The accounts changed. Review the preview again."))
+    # Rebuild the approved preview under both account locks. Credential revocation
+    # changes some of its row counts, so verify the full digest before revoking.
+    approved = build(survivor, source)
+    if not preview_sha256 or approved["preview_sha256"] != preview_sha256:
+        raise MergeRefused(PREVIEW_STALE, gettext("The accounts changed. Review the preview again."))
+    revoke_all_credentials(source, reason="account_merge", actor=survivor)
+    list(PasswordResetEnvelope.objects.select_for_update().filter(
+        user_id__in=[survivor.pk, source.pk]).order_by("user_id", "pk"))
     from apps.payments.models import Payment
     charges = approved["pending_charge_cancellations"]
     if charges:

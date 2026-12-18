@@ -16,7 +16,11 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
 
+from apps.accounts import rbac
+from apps.admin_api.permissions import require_action
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
+from apps.makerspaces.membership_features import require_membership_feature_locked
 from apps.makerspaces.models import MembershipInviteLink, MembershipPlan
 
 MAX_USES = 10000
@@ -31,27 +35,27 @@ def create_link(actor, makerspace, *, label="", plan_id=None, max_uses=1, expire
                 grouping_values=None):
     if not 1 <= int(max_uses) <= MAX_USES:
         raise ValidationError({"max_uses": gettext('Use a limit between 1 and {MAX_USES}.').format(MAX_USES=MAX_USES)})
-    if expires_at is not None and expires_at <= timezone.now():
-        raise ValidationError({"expires_at": gettext("Choose a time in the future.")})
-    _require_preset_scope(actor, makerspace, plan_id, unit_id, grouping_values)
-    plan = None
-    if plan_id is not None:
-        plan = MembershipPlan.objects.filter(makerspace=makerspace, pk=plan_id, is_active=True,
-                                             archived_at__isnull=True).first()
-        if plan is None:
-            raise ValidationError({"plan_id": gettext("Choose an active plan in this makerspace.")})
-    unit = None
-    if unit_id is not None:  # parity O-B1: the link preselects a unit (`membership.units`)
-        from apps.makerspaces.membership_features import membership_feature_on
-        from apps.makerspaces.models_member_units import MemberUnit
-        unit = MemberUnit.objects.filter(makerspace=makerspace, pk=unit_id, archived_at__isnull=True).first()
-        if unit is None or not membership_feature_on(makerspace, "units"):
-            raise ValidationError({"unit_id": gettext("Choose an active unit in this makerspace.")})
-    presets = _clean_grouping_presets(makerspace, grouping_values)
     code = secrets.token_urlsafe(18)
     with transaction.atomic():
-        from apps.tenant_migration.gate_runtime import assert_write_allowed
-        assert_write_allowed(makerspace.pk)
+        makerspace = require_membership_feature_locked(makerspace.pk, "admission_tools")
+        require_action(actor, rbac.Action.MANAGE_MEMBERS, makerspace.pk)
+        if expires_at is not None and expires_at <= timezone.now():
+            raise ValidationError({"expires_at": gettext("Choose a time in the future.")})
+        _require_preset_scope(actor, makerspace, plan_id, unit_id, grouping_values)
+        plan = None
+        if plan_id is not None:
+            plan = MembershipPlan.objects.filter(makerspace=makerspace, pk=plan_id, is_active=True,
+                                                 archived_at__isnull=True).first()
+            if plan is None:
+                raise ValidationError({"plan_id": gettext("Choose an active plan in this makerspace.")})
+        unit = None
+        if unit_id is not None:  # parity O-B1: the link preselects a unit (`membership.units`)
+            from apps.makerspaces.membership_features import membership_feature_on
+            from apps.makerspaces.models_member_units import MemberUnit
+            unit = MemberUnit.objects.filter(makerspace=makerspace, pk=unit_id, archived_at__isnull=True).first()
+            if unit is None or not membership_feature_on(makerspace, "units"):
+                raise ValidationError({"unit_id": gettext("Choose an active unit in this makerspace.")})
+        presets = _clean_grouping_presets(makerspace, grouping_values)
         link = MembershipInviteLink.objects.create(
             makerspace=makerspace, code_digest=code_digest(code), label=(label or "")[:120], plan=plan, unit=unit,
             grouping_values=presets, max_uses=int(max_uses), expires_at=expires_at, created_by=actor,
@@ -66,7 +70,6 @@ def create_link(actor, makerspace, *, label="", plan_id=None, max_uses=1, expire
 def _require_preset_scope(actor, makerspace, plan_id, unit_id, grouping_values):
     """A unit- or grouping-scoped staff member can mint links only inside their own scope (F-6)."""
     from django.http import Http404
-    from apps.accounts import rbac
     from apps.makerspaces import member_unit_scope as scope
     action = rbac.Action.MANAGE_MEMBERS
     if unit_id is not None:
@@ -99,7 +102,10 @@ def _clean_grouping_presets(makerspace, raw):
 
 def revoke_link(actor, link):
     with transaction.atomic():
-        link = MembershipInviteLink.objects.select_for_update().get(pk=link.pk)
+        makerspace = require_membership_feature_locked(link.makerspace_id, "admission_tools")
+        require_action(actor, rbac.Action.MANAGE_MEMBERS, makerspace.pk)
+        link = MembershipInviteLink.objects.select_for_update().get(pk=link.pk, makerspace=makerspace)
+        _require_preset_scope(actor, makerspace, link.plan_id, link.unit_id, link.grouping_values)
         if link.revoked_at is None:
             link.revoked_at = timezone.now()
             link.save(update_fields=["revoked_at"])
@@ -118,7 +124,8 @@ def peek(makerspace, code):
 
 
 def redeem_locked(makerspace, code, *, actor):
-    """Consume one use. The caller holds the makerspace lock and an open transaction."""
+    """Consume one use inside the join transaction."""
+    lock_makerspaces((makerspace.pk,), role="write")
     link = MembershipInviteLink.objects.select_for_update().filter(
         makerspace=makerspace, code_digest=code_digest(code)).first()
     if link is None or not link.live(timezone.now()):

@@ -30,18 +30,17 @@ class SpaceHealthListView(GenericAPIView):
 
     @extend_schema(tags=TAGS, summary="List every space's health card (archived and paused included)",
                    parameters=[OpenApiParameter("state", str, enum=s.STATES), OpenApiParameter("search", str)],
-                   responses={200: s.HealthCardSerializer(many=True), **errors(401, 403)})
+                   responses={200: s.HealthCardSerializer(many=True), **errors(400, 401, 403)})
     def get(self, request):
         rows = Makerspace.objects.order_by("name", "pk")
         text = (request.query_params.get("search") or "").strip()
         if text:
             rows = rows.filter(Q(name__icontains=text) | Q(slug__icontains=text) | Q(public_code__iexact=text))
         wanted = request.query_params.get("state")
-        if wanted in s.STATES:
-            # State is derived, so filter after building cards (bounded by the page anyway).
-            cards = (health.card(space, viewer=request.user) for space in rows[:500])
-            page = self.paginate_queryset([card for card in cards if health.has_state(card, wanted)])
-            return self.get_paginated_response(s.HealthCardSerializer(page, many=True).data)
+        if wanted is not None:
+            if wanted not in s.STATES:
+                raise ValidationError({"state": gettext("Unknown status.")})
+            rows = rows.filter(health.state_filter(wanted))
         page = self.paginate_queryset(rows)
         return self.get_paginated_response(s.HealthCardSerializer([health.card(space, viewer=request.user) for space in page], many=True).data)
 

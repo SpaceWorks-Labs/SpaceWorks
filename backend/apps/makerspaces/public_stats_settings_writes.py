@@ -1,4 +1,5 @@
 """Atomic, field-authorized writes to the public-stat configuration."""
+from apps.core.lock_order import lock_makerspace
 from django.db import transaction
 
 from .public_stats_catalogue import WIDGETS, visibility_setting_key
@@ -7,12 +8,11 @@ from .public_stats_catalogue import WIDGETS, visibility_setting_key
 def save_config(actor, makerspace, values):
     from apps.inventory.public_stats_cache import invalidate
     from apps.tenant_migration.gate_runtime import tenant_write
-    from .models import Makerspace
     from .public_stats_settings import FIELDS, MODULE, _stored, read_config, setting_key
     from .settings_authority import assert_setting_write, record_change
 
     with tenant_write(makerspace.pk), transaction.atomic():
-        locked = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        locked = lock_makerspace(makerspace.pk, role="write")
         before = read_config(locked)
         # Authorize submitted keys, including no-ops, before changing any column.
         decisions = {name: assert_setting_write(actor, locked, MODULE, setting_key(name))

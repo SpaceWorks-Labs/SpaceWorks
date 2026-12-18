@@ -34,7 +34,7 @@ def validate_pattern(pattern):
     numbers = [m for m in _TOKEN.finditer(pattern) if m.group(1).startswith("number")]
     if len(numbers) != 1:
         raise ValidationError({"member_number_pattern": gettext("Use {number} or {number:N} exactly once.")})
-    if not _LITERAL.match(_TOKEN.sub("", pattern)):
+    if not _LITERAL.fullmatch(_TOKEN.sub("", pattern)):
         raise ValidationError({"member_number_pattern": gettext("Use letters, digits, spaces and - / _ . around the tokens.")})
     return pattern
 

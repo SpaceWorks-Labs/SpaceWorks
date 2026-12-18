@@ -72,7 +72,8 @@ class GlobalProfileView(AccountOwnerView):
         account_profile.save_profile(user, data.validated_data, makerspace=self.audit_space)
         return Response(AccountProfileSerializer(self.owner_payload(user)).data)
 
-    @extend_schema(tags=["Member profile"], request=AccountProfileWriteSerializer,
+    @extend_schema(tags=["Member profile"], summary="Edit the caller's global profile",
+                   request=AccountProfileWriteSerializer,
                    responses={200: AccountProfileSerializer, 400: ErrorSerializer, **ERRORS})
     def patch(self, request, **kwargs):
         return self.put(request, **kwargs)

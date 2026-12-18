@@ -46,6 +46,25 @@ def _cascade_model_labels(model, seen=None):
     return frozenset(labels)
 
 
+def lock_booking_parents(makerspace):
+    from django.apps import apps
+    from apps.core.lock_order import lock_domain_parent
+
+    if not apps.is_installed("apps.bookings"):
+        return
+    resources = apps.get_model("bookings", "BookableSpace").objects.all()
+    list(lock_domain_parent((makerspace.pk,), resources, role="lock_only", strength="update"))
+
+
+def lock_booking_rows(makerspace):
+    from django.apps import apps
+
+    if not apps.is_installed("apps.bookings"):
+        return
+    bookings = apps.get_model("bookings", "Booking").objects.filter(space__makerspace=makerspace)
+    list(bookings.order_by("pk").select_for_update(of=("self",)).values_list("pk", flat=True))
+
+
 def bookings_delete(makerspace, cursor):
     from apps.accounts import rbac
     from apps.bookings.models import BookableSpace, Booking, BookingCalendarFeed
@@ -133,18 +152,9 @@ def stocktake_delete(makerspace, cursor):
 
 
 def stock_transfers_delete(makerspace, cursor):
-    from django.db.models import Q
-
     from apps.operations.models import StockTransfer
 
-    deleted, labels = _delete(
-        StockTransfer.objects.filter(
-            Q(makerspace=makerspace)
-            | Q(source_makerspace=makerspace)
-            | Q(destination_makerspace=makerspace)
-        )
-        .distinct()
-    )
+    deleted, labels = _delete(StockTransfer.objects.filter(makerspace=makerspace))
     return _counts(model_labels=labels, stock_transfers=deleted)
 
 

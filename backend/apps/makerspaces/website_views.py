@@ -69,7 +69,9 @@ class WebsitePublicView(APIView):
 
 
 class WebsiteEmbedView(WebsitePublicView):
-    @extend_schema(tags=["Public websites"], auth=[], responses={200: OpenApiResponse(str, description="Self-contained HTML with exact framing CSP."), **ERRORS})
+    @extend_schema(
+        summary="Read an embeddable public page",
+        tags=["Public websites"], auth=[], responses={200: OpenApiResponse(str, description="Self-contained HTML with exact framing CSP."), **ERRORS})
     def get(self, request, makerspace_slug, kind, public_token):
         # Owner decision #143: events embed only through L1's card with its EventEmbedPolicy.
         adapter = adapter_for("" if kind == "events" else kind)
@@ -83,7 +85,9 @@ class WebsiteEmbedView(WebsitePublicView):
 
 
 class WebsiteShareView(WebsitePublicView):
-    @extend_schema(tags=["Public websites"], auth=[], responses={200: OpenApiResponse(str, description="Noindex HTML with public OG/Twitter metadata; server cache 600s, live-gated."), **ERRORS})
+    @extend_schema(
+        summary="Read a public sharing preview",
+        tags=["Public websites"], auth=[], responses={200: OpenApiResponse(str, description="Noindex HTML with public OG/Twitter metadata; server cache 600s, live-gated."), **ERRORS})
     def get(self, request, kind, public_token):
         adapter = adapter_for(kind)
         subject = adapter.resolve(None, public_token)
@@ -92,7 +96,9 @@ class WebsiteShareView(WebsitePublicView):
 
 
 class WebsiteDiscoverView(WebsitePublicView):
-    @extend_schema(tags=["Public websites"], auth=[], parameters=[DiscoveryFilters,
+    @extend_schema(
+        summary="Browse public website listings",
+        tags=["Public websites"], auth=[], parameters=[DiscoveryFilters,
         OpenApiParameter("kind", str, description="Booking resource kind (query filter); events use date filters instead."),
         OpenApiParameter("location", str, description="Booking resource location contains this text."),
     ], responses={200: DiscoverySerializer, **ERRORS})
@@ -111,7 +117,9 @@ class WebsiteDiscoverView(WebsitePublicView):
 
 
 class WebsiteSitemapView(WebsitePublicView):
-    @extend_schema(tags=["Public websites"], auth=[], responses={200: OpenApiResponse(str, description="Origin-scoped XML sitemap of live public subjects."), **ERRORS})
+    @extend_schema(
+        summary="Read the website sitemap",
+        tags=["Public websites"], auth=[], responses={200: OpenApiResponse(str, description="Origin-scoped XML sitemap of live public subjects."), **ERRORS})
     def get(self, request):
         from .website_directory import public_url
         urls = []
@@ -137,7 +145,9 @@ class WebsiteSitemapView(WebsitePublicView):
 
 
 class WebsiteRobotsView(WebsitePublicView):
-    @extend_schema(tags=["Public websites"], auth=[], responses={200: OpenApiResponse(str, description="Public crawler policy and origin sitemap."), **ERRORS})
+    @extend_schema(
+        summary="Read the website crawler policy",
+        tags=["Public websites"], auth=[], responses={200: OpenApiResponse(str, description="Public crawler policy and origin sitemap."), **ERRORS})
     def get(self, request):
         sitemap_spaces(request)  # Same known-origin policy, never trust an arbitrary Host.
         body = "User-agent: *\nDisallow: /admin\nDisallow: /member\nDisallow: /share/\nDisallow: /embed/\nDisallow: /verify/\n"

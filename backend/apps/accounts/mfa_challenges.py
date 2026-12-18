@@ -28,6 +28,7 @@ from apps.accounts.services_mfa import active, enable
 from apps.accounts.tokens import current_auth_generation
 from apps.accounts.services_device_grants import DeviceSuperadminNotSupported, audit_grant_refusal
 from apps.accounts.session_issuance import lock_session_user
+from apps.core.lock_order import lock_makerspaces
 from apps.makerspaces.secrets import decrypt_value, encrypt_value
 
 
@@ -102,14 +103,22 @@ def _kept_grant(challenge, user):
     return grant
 
 
-def _locked(raw, request):
-    candidate = MFAChallenge.objects.filter(token_digest=digest(raw)).values("pk", "user_id").first()
+def _locked(raw, request, *, issuing=False):
+    candidate = MFAChallenge.objects.filter(token_digest=digest(raw)).values("pk", "user_id", "context").first()
     if candidate is None:
         raise AuthenticationFailed(gettext("Invalid or expired MFA challenge."))
+    device = candidate["context"].get("device") or {}
+    if issuing and device and not device.get("grant_id"):
+        tenant_id = device.get("staff_makerspace_id")
+        if tenant_id is None and device.get("event_id") is not None:
+            from apps.accounts.services_event_grants import event_makerspace
+            space = event_makerspace(device["event_id"])
+            tenant_id = space.pk if space else None
+        lock_makerspaces((tenant_id,), role="write")
     # Use the same User -> credential -> challenge lock order as management/recovery.
     user = User.objects.select_for_update().get(pk=candidate["user_id"])
     row = UserMFA.objects.select_for_update().get(user=user)
-    challenge = MFAChallenge.objects.select_for_update().filter(pk=candidate["pk"]).first()
+    challenge = MFAChallenge.objects.select_for_update().filter(pk=candidate["pk"], context=candidate["context"]).first()
     if challenge is None or challenge.context.get("purpose") not in LOGIN_PURPOSES:
         # A re-authentication intent's challenge never completes a sign-in.
         raise AuthenticationFailed(gettext("Invalid or expired MFA challenge."))
@@ -201,7 +210,7 @@ def _finish(raw, code, request, *, enrolling, factor=None, webauthn=None):
     refusal = None
     result = None
     with transaction.atomic():
-        challenge, user, row = _locked(raw, request)
+        challenge, user, row = _locked(raw, request, issuing=True)
         risk = challenge.context.get("purpose") == PURPOSE_RISK
         if not risk:
             assert_available(user)

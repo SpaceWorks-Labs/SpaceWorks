@@ -27,9 +27,12 @@ def normalize_frontend_domain(value):
     host so `frontend_domain` is always a bare hostname.
     """
     raw = (value or "").strip().lower()
-    if not raw:
+    if not raw or any(ord(char) < 32 or ord(char) == 127 for char in raw):
         return None
-    parsed = urlsplit(raw if "://" in raw else f"//{raw}")
+    try:
+        parsed = urlsplit(raw if "://" in raw else f"//{raw}")
+    except ValueError:
+        return None
     return (parsed.hostname or "") or None
 
 

@@ -1,5 +1,7 @@
 """WP4 opt-ins; defaults preserve existing tenant behavior."""
 
+from apps.makerspaces.constants import MACHINES_MAINTENANCE
+
 
 def definitions(feature):
     return (
@@ -12,7 +14,7 @@ def definitions(feature):
                 requires_modules=("machines",)),
         # Parented to `machines` since #97 folded the `maintenance` module key; keys unchanged.
         feature("maintenance.meters", "machines", "Usage-based maintenance",
-                requires_features=("machines.maintenance",)),
+                requires_features=(MACHINES_MAINTENANCE,)),
         feature("maintenance.calendar_feed", "machines", "Maintenance calendar feed",
-                requires_features=("machines.maintenance",)),
+                requires_features=(MACHINES_MAINTENANCE,)),
     )

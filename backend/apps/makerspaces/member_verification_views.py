@@ -16,6 +16,7 @@ from apps.makerspaces.guards import require_module
 from apps.makerspaces.member_unit_scope import narrow_memberships
 from apps.makerspaces.models import MakerspaceMembership
 from apps.makerspaces.servability import servable_queryset
+from apps.constants import PRIVATE_NO_STORE
 
 
 class MemberVerificationRequestSerializer(serializers.Serializer):
@@ -46,7 +47,7 @@ class MemberVerificationView(GenericAPIView):
     serializer_class = MemberVerificationRequestSerializer
 
     @extend_schema(
-        tags=["Memberships"],
+        tags=["Memberships"], summary="List members awaiting verification",
         description="Lists unverified active members in scope for a delegated verifier.",
         responses={200: PendingMemberVerificationSerializer(many=True), **{
             code: ErrorSerializer for code in (401, 403, 404)
@@ -72,11 +73,11 @@ class MemberVerificationView(GenericAPIView):
         scoped = narrow_memberships(rows, actor, makerspace_id, rbac.Action.MANAGE_MEMBERS)
         page = self.paginate_queryset(scoped)
         response = self.get_paginated_response(PendingMemberVerificationSerializer(page, many=True).data)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
     @extend_schema(
-        tags=["Memberships"], request=MemberVerificationRequestSerializer,
+        tags=["Memberships"], summary="Set a member's verification status", request=MemberVerificationRequestSerializer,
         responses={200: MemberVerificationResponseSerializer, **{
             code: ErrorSerializer for code in (400, 401, 403, 404)
         }},

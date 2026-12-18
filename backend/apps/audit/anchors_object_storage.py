@@ -1,16 +1,16 @@
-from apps.storage_clients import s3_client
 """Object-storage collector protocol for immutable audit attestation anchors."""
 
 import hashlib
 import json
 from datetime import timedelta
 
-import boto3
 from botocore.client import Config
 from botocore.exceptions import BotoCoreError, ClientError
 from botocore.parsers import ResponseParserError
 from django.conf import settings
 from django.utils import timezone
+
+from apps.storage_clients import s3_client
 
 from .anchors_base import (
     AnchorConfigurationError,

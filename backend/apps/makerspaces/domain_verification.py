@@ -3,6 +3,8 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from apps.accounts.platform_authority import is_platform_superadmin
+from apps.core.lock_order import lock_makerspace
 from apps.makerspaces.hosting import canonical_host
 from apps.makerspaces.models import Makerspace
 
@@ -42,8 +44,7 @@ def hosts_other_spaces() -> bool:
 
 def is_operator(actor) -> bool:
     """The platform superadmin: on self-host, their word is the operator's."""
-    from apps.accounts.models import User
-    return bool(actor is not None and (actor.is_superuser or actor.role == User.Role.SUPERADMIN))
+    return is_platform_superadmin(actor)
 
 
 def expected_record(makerspace):
@@ -140,7 +141,7 @@ def _commit_status(makerspace, target, status, *, set_verified_at, detail, actor
     onto a different — and unverified — hostname. The status gates host admission
     and on-demand TLS, so a stale write would trust an unchecked domain."""
     with transaction.atomic():
-        locked = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        locked = lock_makerspace(makerspace.pk, role="write")
         _require_manage_under_lock(actor, locked)
         if locked.frontend_domain != target:
             makerspace.frontend_domain_status = locked.frontend_domain_status
@@ -169,7 +170,7 @@ def verify_domain(makerspace, *, actor):
     """
     if not makerspace.frontend_domain:
         with transaction.atomic():
-            locked = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+            locked = lock_makerspace(makerspace.pk, role="write")
             _require_manage_under_lock(actor, locked)
             if locked.frontend_domain:
                 return (

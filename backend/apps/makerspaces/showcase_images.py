@@ -68,7 +68,7 @@ def _audit(user, project, what):
 
 @transaction.atomic
 def set_banner(user, pk, object_key):
-    project = editable_project(user, pk, lock=True)
+    project = editable_project(user, pk)
     profile_images._swap(project.profile, project, "image_key", object_key, project=project)
     _audit(user, project, "banner_set" if object_key else "banner_cleared")
     return project
@@ -76,12 +76,15 @@ def set_banner(user, pk, object_key):
 
 @transaction.atomic
 def add_gallery_image(user, pk, object_key, caption=""):
+    project = editable_project(user, pk)
+    size = public_image_storage.object_size(object_key)
+    space = profile_images.space_for_key(object_key, lock=True)
+    type(project.profile).objects.select_for_update().get(pk=project.profile_id)
     project = editable_project(user, pk, lock=True)
+    if public_image_storage.public_image_key_in_use(space.pk if space else 0, object_key):
+        raise ValidationError({"object_key": gettext("This image is already in use.")})
     if project.gallery.count() >= MAX_GALLERY_IMAGES:
         raise ValidationError({"object_key": gettext("At most 12 gallery images are allowed.")})
-    # HEADed before the charge, like `_swap`: an S3 round trip belongs outside any contention we control.
-    size = public_image_storage.object_size(object_key)
-    space = profile_images.space_for_key(object_key)
     if space is not None:
         limits.charge_upload(space, size or 0, object_key=object_key)
     ProjectImage.objects.create(project=project, image_key=object_key, caption=caption,

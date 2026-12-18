@@ -18,6 +18,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
+from apps.integrations.notification_cutover import guarded
 from apps.makerspaces.lifecycle_authority import require_platform_superadmin
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.servability import is_servable
@@ -101,6 +102,9 @@ def _clear(state):
                               "updated_at"])
 
 
+clear_schedule_state = _clear
+
+
 def _runner(state, now):
     """The scheduling superadmin, or None after auditing (once) why the step is held."""
     actor = state.scheduled_by
@@ -178,10 +182,17 @@ def run_archive(state_id, now=None):
     return True
 
 
+@guarded()
 def run_purge(state_id, now=None):
     now = now or timezone.now()
-    with transaction.atomic(), control_context():
-        space, state = _locked_pair(state_id)
+    space_id = _space_id(state_id)
+    if space_id is None:
+        return False
+    from apps.makerspaces.lifecycle_purge import purge_locked, tenant_purge_scope
+    with control_context(), tenant_purge_scope(space_id) as (space, clear_presentations):
+        if space is None:
+            return False
+        state = SpaceControlState.objects.select_for_update().filter(pk=state_id, makerspace=space).first()
         if state is None or state.purge_due_at is None or state.purge_due_at > now:
             return False
         if not is_archived(space):
@@ -193,10 +204,8 @@ def run_purge(state_id, now=None):
         actor = _runner(state, now)
         if actor is None:
             return False
-        space_id, slug = space.pk, space.slug  # Read before the purge removes the row.
-        from apps.makerspaces import lifecycle
-        # The control row cascades with the space inside the purge's own savepoint.
-        lifecycle.purge(space, actor)
+        slug = space.slug
+        purge_locked(space, actor, clear_presentations)
         audit.record(actor, "space_control.scheduled_purge_ran", makerspace=None, target=None,
                      meta={"makerspace_id": space_id, "slug": slug})
     return True

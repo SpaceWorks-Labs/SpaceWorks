@@ -27,8 +27,15 @@ def _budget_key(key):
 def _throttle(key):
     """Spend one request from the credential's per-minute budget."""
     cache_key = _budget_key(key)
-    cache.add(cache_key, 0, timeout=120)
-    if cache.incr(cache_key) > settings.PERSON_CREDENTIAL_RATE_PER_MINUTE:
+    if cache.add(cache_key, 1, timeout=120):
+        count = 1
+    else:
+        try:
+            count = cache.incr(cache_key)
+        except ValueError:  # The cache evicted the counter between add and incr.
+            cache.add(cache_key, 1, timeout=120)
+            count = 1
+    if count > settings.PERSON_CREDENTIAL_RATE_PER_MINUTE:
         raise Throttled(wait=60)
 
 
@@ -117,6 +124,7 @@ class OAuthPersonAuthentication(BaseAuthentication):
 
     def resolve_credential(self, request):
         from oauth2_provider.contrib.rest_framework import OAuth2Authentication
+        from apps.makerspaces.servability import servable_queryset
         from .models_tokens import OAuthConsent
         parts = get_authorization_header(request).split()
         if len(parts) != 2 or parts[0].lower() != b"bearer" or not parts[1].startswith(b"swoa_"):
@@ -127,7 +135,8 @@ class OAuthPersonAuthentication(BaseAuthentication):
         user, token = result
         registration = getattr(token.application, "spaceworks_registration", None)
         consent = OAuthConsent.objects.filter(user=user, application=token.application).first()
-        if registration is None or not registration.is_active or consent is None:
+        if (registration is None or not registration.is_active or consent is None
+                or not servable_queryset().filter(pk=registration.makerspace_id).exists()):
             raise AuthenticationFailed(gettext("This app connection is no longer active."))
         _throttle(f"{self.budget_prefix}:{token.pk}")
         scopes = set(token.scope.split()) & set(consent.scopes) & set(registration.allowed_scopes)

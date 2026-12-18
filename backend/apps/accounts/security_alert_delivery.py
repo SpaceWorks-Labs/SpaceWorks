@@ -96,8 +96,8 @@ def deliver(alert_id):
         # Rendering failed before transport, or an unknown dispatch failure. Never guess acceptance.
         state = _outcome(_log(row)) if started else "retry"
     with transaction.atomic():
-        fresh = SecurityAlert.objects.select_for_update().get(pk=row.pk)
-        if fresh.attempt_id != row.attempt_id or fresh.delivery_state != "sending":
+        fresh = SecurityAlert.objects.select_for_update().filter(pk=row.pk).first()
+        if fresh is None or fresh.attempt_id != row.attempt_id or fresh.delivery_state != "sending":
             return False
         _finish(fresh, state)
     return state == "sent"
@@ -112,8 +112,10 @@ def recover(limit=100):
         .order_by("pk").values_list("pk", flat=True)[:limit])
     for pk in bounded.items(ids):
         with transaction.atomic():
-            row = SecurityAlert.objects.select_for_update().get(pk=pk)
-            if row.delivery_state == "sending" and row.delivery_retry_at <= now:
+            row = SecurityAlert.objects.select_for_update().filter(pk=pk).first()
+            if row is None:
+                continue
+            if row.delivery_state == "sending" and (row.delivery_retry_at is None or row.delivery_retry_at <= now):
                 _finish(row, _outcome(_log(row)))
         deliver(pk)
     return len(ids)
@@ -123,7 +125,8 @@ def prepare(log):
     # Redacted logs never independently retry: only this module may mint a nonce.
     return bool(log.text_body and SecurityAlert.objects.filter(pk=log.source_id,
         attempt_id=log.source_metadata.get("attempt_id"), delivery_state="sending",
-        user_id=log.recipient_id, user__email_verified_at__isnull=False, user__is_tenant_dump_stub=False,
+        user_id=log.recipient_id, user__email=log.to_email, user__email_verified_at__isnull=False,
+        user__is_tenant_dump_stub=False,
         expires_at__gt=timezone.now(), used_at__isnull=True).exists())
 
 

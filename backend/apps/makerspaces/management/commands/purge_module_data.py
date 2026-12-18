@@ -57,7 +57,11 @@ class Command(BaseCommand):
                     f"{makerspace.slug}. It cannot be undone."
                 )
             )
-            if input("Type the makerspace slug to confirm: ").strip() != makerspace.slug:
+            try:
+                confirmation = input("Type the makerspace slug to confirm: ").strip()
+            except EOFError:
+                confirmation = ""
+            if confirmation != makerspace.slug:
                 raise CommandError("Confirmation did not match; nothing was purged.")
 
         try:

@@ -3,6 +3,8 @@
 Deletes the durable answers and the reminder bookkeeping. Members, their join-request snapshots, plans and payments stay.
 """
 
+from apps.makerspaces.constants import MEMBER_ANSWERS_FEATURE
+
 
 def _delete(space, cursor):
     from apps.member_answers.purge import module_delete
@@ -18,6 +20,6 @@ def _preview(space):
 
 def plans(plan):
     return (
-        plan("membership.member_answers", "Durable member answers and details-reminder bookkeeping. Members, their "
+        plan(MEMBER_ANSWERS_FEATURE, "Durable member answers and details-reminder bookkeeping. Members, their "
              "join-request snapshots, plans and payments stay.", _delete, _preview),
     )

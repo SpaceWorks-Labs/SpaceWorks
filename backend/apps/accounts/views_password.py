@@ -47,8 +47,9 @@ from apps.accounts.services_password_reset import (
     validate_recovery_password,
 )
 from apps.accounts.services_password_reset_confirmation import (
-    GENERIC_CONFIRM_ERROR, alert_reset, recovery_password_error,
+    alert_reset, recovery_password_error,
 )
+from apps.accounts.credential_locks import lock_credentials
 from apps.accounts.credential_revocation import revoke_sessions_only
 from apps.accounts.throttles import (
     PasswordResetConfirmEmailThrottle,
@@ -56,6 +57,7 @@ from apps.accounts.throttles import (
 )
 from apps.audit import services as audit
 from apps.integrations.email import email_enabled
+from apps.accounts.constants import INVALID_VERIFICATION_CODE
 
 
 CONFIRM_REQUEST_SCHEMA = PolymorphicProxySerializer(
@@ -228,7 +230,10 @@ def _confirm_legacy_link(uid, token, new_password):
         raise _generic_confirmation_failure()
 
     with transaction.atomic():
-        locked = User.objects.select_for_update().filter(person_q(), pk=user.pk).first()
+        try:
+            locked = lock_credentials(user, no_key=True)
+        except User.DoesNotExist:
+            locked = None
         if _verified_legacy_email(locked, token, expected_email=verified_email) is None:
             failure = _generic_confirmation_failure()
         else:
@@ -276,4 +281,4 @@ def _verified_legacy_email(user, token, *, expected_email=None):
 
 
 def _generic_confirmation_failure():
-    return serializers.ValidationError({"detail": GENERIC_CONFIRM_ERROR})
+    return serializers.ValidationError({"detail": INVALID_VERIFICATION_CODE})

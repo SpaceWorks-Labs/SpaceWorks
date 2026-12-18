@@ -13,6 +13,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.makerspaces.guards import feature_off, module_off, require_module_locked
+from apps.makerspaces.member_unit_scope import require_user_in_scope
 from apps.makerspaces.models import MakerspaceMembership
 from apps.makerspaces.models_lost_found import LostFoundItem
 from apps.makerspaces.platform import feature_enabled, module_enabled
@@ -81,6 +82,11 @@ def update_item(actor, space_id, pk, values):
     return item
 
 
+def _require_claimant_scope(actor, item):
+    if item.claim_requested_by_id is not None:
+        require_user_in_scope(actor, item.makerspace_id, item.claim_requested_by_id, rbac.Action.MANAGE_MEMBERS)
+
+
 def hand_over(actor, space_id, pk, *, member_user_id=None, name=""):
     """Staff hand the item to a member of this space or to a named visitor."""
     from apps.tenant_migration.gate_runtime import tenant_write
@@ -88,9 +94,11 @@ def hand_over(actor, space_id, pk, *, member_user_id=None, name=""):
         space = _staff_space(actor, space_id)
         item = _locked(space, pk)
         _require_found(item)
+        _require_claimant_scope(actor, item)
         member_user_id = member_user_id or (item.claim_requested_by_id if not name else None)
         claimant = None
         if member_user_id:
+            require_user_in_scope(actor, space.pk, member_user_id, rbac.Action.MANAGE_MEMBERS)
             claimant = MakerspaceMembership.objects.select_related("user").filter(
                 makerspace=space, user_id=member_user_id, status="active").first()
             if claimant is None:
@@ -113,6 +121,7 @@ def dispose(actor, space_id, pk, *, note=""):
         space = _staff_space(actor, space_id)
         item = _locked(space, pk)
         _require_found(item)
+        _require_claimant_scope(actor, item)
         item.status, item.disposed_at = LostFoundItem.Status.DISPOSED, timezone.now()
         item.disposal_note, item.resolved_by = (note or "")[:200], actor
         item.save(update_fields=["status", "disposed_at", "disposal_note", "resolved_by", "updated_at"])
@@ -127,6 +136,7 @@ def decline_claim(actor, space_id, pk):
         space = _staff_space(actor, space_id)
         item = _locked(space, pk)
         _require_found(item)
+        _require_claimant_scope(actor, item)
         if item.claim_requested_by_id is None:
             raise ValidationError({"detail": gettext("Nobody has asked for this item.")})
         item.claim_requested_by, item.claim_requested_at, item.claim_note = None, None, ""
@@ -142,6 +152,10 @@ def request_claim(user, space, pk, *, note=""):
     with tenant_write(space.pk), transaction.atomic():
         space = require_module_locked(space.pk, "membership")
         require_board(space)
+        from apps.makerspaces.member_activity_service import active_membership
+
+        if active_membership(user, space.pk) is None:
+            raise Http404
         item = _locked(space, pk)
         if item.status != LostFoundItem.Status.FOUND:
             raise Http404

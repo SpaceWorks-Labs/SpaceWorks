@@ -24,12 +24,12 @@ STATE_CODE_PATTERN = re.compile(r"^\d{2}$")
 
 
 def validate_gstin(value):
-    if value and not GSTIN_PATTERN.match(value):
+    if value and not GSTIN_PATTERN.fullmatch(value):
         raise ValidationError(gettext("Enter a 15-character GSTIN, for example 29ABCDE1234F1Z5."))
 
 
 def validate_state_code(value):
-    if value and not STATE_CODE_PATTERN.match(value):
+    if value and not STATE_CODE_PATTERN.fullmatch(value):
         raise ValidationError(gettext("Enter the two-digit state code, for example 29."))
 
 

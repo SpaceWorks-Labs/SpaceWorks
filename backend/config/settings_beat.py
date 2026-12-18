@@ -20,6 +20,7 @@ CELERY_BEAT_SCHEDULE = {
     },
     "messaging-credential-wipe": {"task": "apps.integrations.tasks_messaging_settings.wipe_messaging_credentials_task", "schedule": crontab(hour=2, minute=15)},
     "inventory-stock-snapshot": {"task": "apps.inventory.tasks.snapshot_stock_task", "schedule": crontab(hour=0, minute=15)},
+    "bulk-import-retention": {"task": "apps.admin_api.tasks.purge_expired_import_payloads", "schedule": crontab(hour=4, minute=10)},
     "member-push-recovery": {
         "task": "apps.notifications.tasks.sweep_member_push",
         "schedule": crontab(minute="*/5"),
@@ -225,6 +226,10 @@ CELERY_BEAT_SCHEDULE = {
     "cleanup-refused-tenant-dump-artifacts": {
         "task": "apps.tenant_migration.tasks.cleanup_refused_tenant_dump_artifacts_task",
         "schedule": crontab(minute=40),
+    },
+    "sweep-tenant-migration-artifacts": {
+        "task": "apps.tenant_migration.tasks.sweep_tenant_migration_artifacts_task",
+        "schedule": crontab(hour=4, minute=20),
     },
     "resume-expired-tenant-import-finalizations": {
         "task": "apps.tenant_migration.tasks.resume_expired_finalizing_import_jobs_task",

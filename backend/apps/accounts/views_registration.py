@@ -15,7 +15,6 @@ from apps.accounts.serializers_registration import (
     MemberSignUpSerializer,
 )
 from apps.accounts.services_registration import (
-    GENERIC_CONFIRM_ERROR,
     ChallengeCooldown,
     confirm_challenge,
     issue_challenge,
@@ -25,6 +24,7 @@ from apps.accounts.throttles import (
     MemberSignUpEmailThrottle,
     MemberVerificationEmailThrottle,
 )
+from apps.accounts.constants import INVALID_VERIFICATION_CODE
 
 GenericAckSerializer = inline_serializer(
     name="MemberVerificationAck", fields={"detail": serializers.CharField()}
@@ -38,6 +38,7 @@ class MemberSignUpView(APIView):
     throttle_scope = "member_sign_up"
 
     @extend_schema(
+        summary="Create a member account",
         tags=["Auth"], auth=[], request=MemberSignUpSerializer,
         responses={
             200: GenericAckSerializer, 400: OpenApiResponse(description="Invalid details."),
@@ -78,6 +79,7 @@ class EmailVerificationResendView(APIView):
     throttle_scope = "email_verification_resend"
 
     @extend_schema(
+        summary="Resend the email verification code",
         tags=["Auth"], request=None,
         responses={
             200: GenericAckSerializer, 400: OpenApiResponse(description="Invalid request."),
@@ -102,9 +104,10 @@ class EmailVerificationConfirmView(APIView):
     throttle_scope = "email_verification_confirm"
 
     @extend_schema(
+        summary="Confirm my email address",
         tags=["Auth"], request=EmailVerificationConfirmSerializer,
         responses={
-            200: GenericAckSerializer, 400: OpenApiResponse(description=GENERIC_CONFIRM_ERROR),
+            200: GenericAckSerializer, 400: OpenApiResponse(description=INVALID_VERIFICATION_CODE),
             401: OpenApiResponse(description="Authentication credentials were not provided."),
             403: OpenApiResponse(description="Permission denied."),
             429: OpenApiResponse(description="Request throttled."),
@@ -113,7 +116,7 @@ class EmailVerificationConfirmView(APIView):
     def post(self, request):
         serializer = EmailVerificationConfirmSerializer(data=request.data)
         if not serializer.is_valid():
-            raise serializers.ValidationError({"detail": GENERIC_CONFIRM_ERROR})
+            raise serializers.ValidationError({"detail": INVALID_VERIFICATION_CODE})
         confirm_challenge(request.user, **serializer.validated_data)
         return Response({"detail": gettext("Email verified.")})
 

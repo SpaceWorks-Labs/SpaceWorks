@@ -19,6 +19,7 @@ from apps.accounts.serializers_profile_photo import (
     ProfilePhotoFinalizeSerializer, ProfilePhotoPresignSerializer, ProfilePhotoSerializer,
 )
 from apps.card_designs.serializers_openapi import PhotoUploadSerializer
+from apps.constants import PRIVATE_NO_STORE
 from apps.evidence.responses import storage_unavailable_response
 from apps.evidence.storage import StorageUnavailable
 from apps.makerspaces.throttles import MemberImagePresignThrottle
@@ -49,6 +50,11 @@ class ProfilePhotoView(APIView):
     permission_classes = [IsAuthenticated]
     throttle_classes = [MemberImagePresignThrottle]
 
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args, **kwargs)
+        response["Cache-Control"] = PRIVATE_NO_STORE
+        return response
+
     def _user(self, request):
         require_member_account(request.user)
         return request.user
@@ -56,9 +62,7 @@ class ProfilePhotoView(APIView):
     @extend_schema(tags=[TAG], summary="Read my account profile photo", request=None,
                    responses={200: ProfilePhotoSerializer, **_ERR})
     def get(self, request):
-        response = Response(ProfilePhotoSerializer(payload(self._user(request))).data)
-        response["Cache-Control"] = "no-store"
-        return response
+        return Response(ProfilePhotoSerializer(payload(self._user(request))).data)
 
     @extend_schema(tags=[TAG], summary="Create a profile photo upload URL (staging only)",
                    request=ProfilePhotoPresignSerializer,

@@ -8,7 +8,7 @@ limit never truncates the queue used to estimate these rows. Printer identity is
 resolved global type (``is_printer_type``), never a bare slug.
 """
 
-ACTIVITY_LIMIT = 50
+from apps.makerspaces.constants import MEMBER_ACTIVITY_LIMIT
 
 
 def _machine_type(row):
@@ -27,7 +27,7 @@ def machine_service_activity(makerspace, member):
         makerspace_id=makerspace.pk, member=member,
     ).select_related(
         "makerspace", "queue__machine_type", "bucket__machine__machine_type",
-    ).order_by("-created_at", "-id")[:ACTIVITY_LIMIT])
+    ).order_by("-created_at", "-id")[:MEMBER_ACTIVITY_LIMIT])
     snapshot = queue_snapshot_for(rows)
     from apps.makerspaces.platform import module_enabled
     service_enabled = module_enabled(makerspace, "machine_service")

@@ -33,12 +33,12 @@ from apps.accounts.services_password_reset_maintenance import (
     expire_delivery_leases,
 )
 from apps.integrations.email import email_enabled, send_password_reset_otp
+from apps.accounts.constants import PASSWORD_RESET_BATCH_SIZE
 
 logger = logging.getLogger(__name__)
 
 CHALLENGE_TTL = timedelta(minutes=10)
 CLAIM_LEASE = timedelta(minutes=5)
-DEFAULT_BATCH_SIZE = 50
 
 
 @dataclass(frozen=True)
@@ -58,7 +58,7 @@ class DeliveryAttempt:
     restore: bool = False
 
 
-def drain_password_reset_envelopes(*, batch_size=DEFAULT_BATCH_SIZE, owner=None):
+def drain_password_reset_envelopes(*, batch_size=PASSWORD_RESET_BATCH_SIZE, owner=None):
     """Resolve, mint and synchronously deliver one bounded claimed batch."""
     expire_delivery_leases(batch_size=batch_size)
     discard_expired_issued(batch_size=batch_size)
@@ -100,7 +100,7 @@ def drain_password_reset_envelopes(*, batch_size=DEFAULT_BATCH_SIZE, owner=None)
     return outcomes
 
 
-def claim_pending_envelopes(*, batch_size=DEFAULT_BATCH_SIZE, owner=None, now=None):
+def claim_pending_envelopes(*, batch_size=PASSWORD_RESET_BATCH_SIZE, owner=None, now=None):
     claimed_at = now or timezone.now()
     claim_owner = (owner or _worker_identity())[:128]
     with transaction.atomic():
@@ -154,6 +154,7 @@ def prepare_delivery(claim, *, now=None):
                 pk=claim.envelope_id,
                 generation=claim.generation,
                 status=PasswordResetEnvelopeStatus.CLAIMED,
+                claim_expires_at__gt=issued_at,
             )
             .first()
         )
@@ -223,6 +224,7 @@ def finalize_delivery(claim, *, delivered, now=None):
         "pk": claim.envelope_id,
         "generation": claim.generation,
         "status": PasswordResetEnvelopeStatus.DELIVERING,
+        "claim_expires_at__gt": finished_at,
     }
     if delivered:
         updated = PasswordResetEnvelope.objects.filter(**filters).update(

@@ -62,7 +62,7 @@ def decode_rs256_token(raw_token, *, provider, jwks_url, issuer, audience, algor
         except jwt.InvalidSignatureError as exc:
             last_error = exc
             continue
-        except jwt.PyJWTError as exc:
+        except (jwt.PyJWTError, TypeError, ValueError, OverflowError) as exc:
             raise SocialTokenError("Invalid social identity token.") from exc
     raise SocialTokenError("Invalid social identity token.") from last_error
 

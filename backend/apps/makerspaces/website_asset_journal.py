@@ -63,8 +63,8 @@ def finalize(plan):
     from . import limits
     from .public_page_asset_cleanup import _event_cover
     from rest_framework.exceptions import ValidationError
-    job = Cleanup.objects.select_for_update().get(pk=plan["job_id"])
-    if (not plan["ready"] or job.object_key != plan["key"] or job.attempts
+    job = Cleanup.objects.select_for_update().filter(pk=plan["job_id"]).first()
+    if (job is None or not plan["ready"] or job.object_key != plan["key"] or job.attempts
             or job.owner_kind != "event" or job.owner_id != plan["page"].makerspace_id
             or job.page_id != plan["page"].pk):
         raise ValidationError({"revision": gettext("The image reservation expired. Retry the operation.")})

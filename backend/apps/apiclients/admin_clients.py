@@ -7,6 +7,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from unfold.admin import ModelAdmin
 
+from apps.core.lock_order import lock_makerspace_rows
 from apps.apiclients.admin_forms import ApiClientAdminForm, CLIENT_FIELDS
 from apps.apiclients.models import ApiClient, ApiClientImportApproval, ApiKeyRequest
 from apps.apiclients.notifications import notify_api_key_request_resolved
@@ -15,7 +16,6 @@ from apps.apiclients.services import sync_makerspace_origins
 from apps.audit import services as audit
 from apps.makerspaces import limits
 from apps.makerspaces.admin_limits import CapacityAdminMixin
-from apps.makerspaces.models import Makerspace
 from config.admin_access import SuperuserOnlyModelAdmin
 
 
@@ -86,8 +86,7 @@ class ApiClientAdmin(RecentReauthenticationAdminMixin, CapacityAdminMixin, Super
             space_ids = {makerspace_id, destination_id} - {None}
             for pk in sorted(space_ids):
                 assert_write_allowed(pk)
-            spaces = {space.pk: space for space in Makerspace.objects.select_for_update(no_key=True)
-                      .filter(pk__in=space_ids).order_by("pk")}
+            spaces = {space.pk: space for space in lock_makerspace_rows(space_ids, role="write", no_key=True).order_by("pk")}
             current = ApiClient.objects.select_for_update().get(pk=obj.pk)
             if current.makerspace_id != makerspace_id:
                 raise DjangoValidationError(gettext_lazy("The API client's makerspace changed. Reload it before editing."))
@@ -109,6 +108,7 @@ class ApiClientAdmin(RecentReauthenticationAdminMixin, CapacityAdminMixin, Super
                              "fields": sorted(fields), "settings_fields": settings_fields,
                          })
         else:
+            list(lock_makerspace_rows((obj.makerspace_id,), role="write", no_key=True))
             obj.created_by = request.user
             new_secret = secrets.token_urlsafe(32)
             obj.set_secret(new_secret)
@@ -125,17 +125,20 @@ class ApiClientAdmin(RecentReauthenticationAdminMixin, CapacityAdminMixin, Super
             sync_makerspace_origins(obj.makerspace)
 
     def delete_model(self, request, obj):
-        makerspace = obj.makerspace
-        audit.record(request.user, "api_client.deleted", makerspace=makerspace, target=obj, meta={"surface": "control"})
-        super().delete_model(request, obj)
-        sync_makerspace_origins(makerspace)
+        self.delete_queryset(request, ApiClient.objects.filter(pk=obj.pk, makerspace_id=obj.makerspace_id))
 
+    @transaction.atomic
     def delete_queryset(self, request, queryset):
-        makerspaces = list({client.makerspace for client in queryset.select_related("makerspace")})
-        for obj in queryset:
+        expected = dict(queryset.values_list("pk", "makerspace_id"))
+        makerspaces = lock_makerspace_rows(set(expected.values()), role="write", no_key=True)
+        spaces = {space.pk: space for space in makerspaces}
+        rows = list(ApiClient.objects.select_for_update().filter(pk__in=expected).order_by("pk"))
+        if any(expected[obj.pk] != obj.makerspace_id for obj in rows):
+            raise DjangoValidationError(gettext_lazy("The API client's makerspace changed. Reload it before editing."))
+        for obj in rows:
             audit.record(request.user, "api_client.deleted", makerspace=obj.makerspace, target=obj, meta={"surface": "control"})
-        super().delete_queryset(request, queryset)
-        for makerspace in makerspaces:
+        super().delete_queryset(request, ApiClient.objects.filter(pk__in=[obj.pk for obj in rows]))
+        for makerspace in spaces.values():
             sync_makerspace_origins(makerspace)
 
     def _save_makerspace_settings(self, obj, form):

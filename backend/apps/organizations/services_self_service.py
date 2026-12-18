@@ -63,7 +63,7 @@ def create_self_service(actor, *, name, slug, description="", website=""):
     if not name or not slug:
         raise ValidationError(gettext("A name and slug are required."))
     from apps.organizations import services_review
-    services_review.assert_slug_available(slug)
+    services_review.assert_slug_available(slug, actor=locked_actor)
     try:
         with transaction.atomic():
             row = Organization(

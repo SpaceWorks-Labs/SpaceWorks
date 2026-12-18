@@ -111,7 +111,7 @@ class MemberApplicationFilePresignView(APIView):
 class MemberApplicationFileCompleteView(APIView):
     permission_classes = [IsAuthenticated]
     throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "membership_request"
+    throttle_scope = "membership_application_files"
 
     @extend_schema(tags=["Memberships"], summary="Validate and accept an uploaded application-form file",
                    description="Send the `file_key` from the presign with the declared size and type. The server reads the staged "
@@ -135,7 +135,7 @@ class MemberApplicationFileCompleteView(APIView):
 class MemberApplicationFileView(APIView):
     permission_classes = [IsAuthenticated]
     throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "membership_request"
+    throttle_scope = "membership_application_files"
 
     @extend_schema(tags=["Memberships"], summary="Remove one of your own unattached application-form uploads",
                    responses={204: None, **ERRORS})
@@ -148,7 +148,7 @@ class MemberApplicationFileView(APIView):
 class MemberApplicationFileLinkView(APIView):
     permission_classes = [IsAuthenticated]
     throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "membership_request"
+    throttle_scope = "membership_admission_reads"
 
     @extend_schema(tags=["Memberships"], summary="A short-lived download link for your own application file",
                    responses={200: FileLinkSerializer, **ERRORS})

@@ -21,20 +21,21 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from apps.core.lock_order import lock_makerspace
 from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.makerspaces import membership_join_fields
 from apps.makerspaces.member_unit_scope import require_request_in_scope
 from apps.makerspaces.membership_admission_settings import AdmissionError, settings_for, vouching_on
 from apps.makerspaces.membership_features import require_membership_feature_locked
-from apps.makerspaces.models import Makerspace, MembershipRequest
+from apps.makerspaces.models import MembershipRequest
 
 MAX_ROUNDS = 3  # decision 975: was a single round
 ASKABLE_STATES = ("requested", "awaiting_vouches")
 
 
 def _locked(request_id, makerspace_id):
-    space = Makerspace.objects.select_for_update().get(pk=makerspace_id)
+    space = lock_makerspace(makerspace_id, role="write")
     row = MembershipRequest.objects.select_for_update(of=("self",)).select_related("selected_plan", "user").get(
         pk=request_id, makerspace=space)
     return space, row

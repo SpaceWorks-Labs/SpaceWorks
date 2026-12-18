@@ -51,7 +51,10 @@ def open_grace(survivor, preview, now):
         return False
     from apps.accounts.login_security_contract import GRACE_MERGE, STAFF_MFA_GRACE
     from apps.accounts.models_mfa_grace import StaffMfaGrace
+    from apps.audit import services as audit
 
     _row, created = StaffMfaGrace.objects.get_or_create(user=survivor, defaults={
         "started_at": now, "source": GRACE_MERGE, "ends_at": now + STAFF_MFA_GRACE})
+    if created:
+        audit.record(survivor, "auth.staff_mfa_grace_started", target=survivor, meta={"source": GRACE_MERGE})
     return created

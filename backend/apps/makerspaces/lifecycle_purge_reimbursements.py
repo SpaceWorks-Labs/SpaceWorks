@@ -1,8 +1,8 @@
 """Whole-tenant purge of stage forms, travel support and the core payout ledger.
 
-Unlike a module purge, this has no unfinished-work or unpaid-debt precondition: the
-makerspace itself is going. Permanent FK-free cleanup locators are refreshed first so
-finance and stage bytes keep being deleted after the rows that named them are gone.
+The whole-tenant purge checks unsettled money before entering this collector.
+Permanent FK-free cleanup locators are refreshed first so finance and stage bytes
+keep being deleted after the rows that named them are gone.
 Must run before the Events graph, whose form revisions these rows PROTECT.
 """
 

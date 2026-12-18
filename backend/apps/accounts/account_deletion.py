@@ -5,6 +5,7 @@ One account per person: a person who holds staff roles may delete their account 
 restore never brings a role back.
 """
 
+from apps.core.lock_order import lock_makerspace_rows
 from apps.integrations.notification_cutover import guarded
 from django.utils.translation import gettext
 import logging
@@ -21,7 +22,8 @@ from apps.accounts.account_deletion_blockers import blocker, collect
 from apps.accounts.account_deletion_discovery import organization_ids, tenant_ids
 from apps.accounts.models import User
 from apps.audit import services as audit
-from apps.makerspaces.models import Makerspace, MakerspaceMembership, MembershipRequest
+from apps.encryption.write_fence import lock_shared_pii_fences
+from apps.makerspaces.models import MakerspaceMembership, MembershipRequest
 from apps.organizations.models import Organization
 from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
 from apps.tenant_migration.gate_runtime import assert_write_allowed
@@ -114,12 +116,18 @@ def _attempt(request):
     ids, org_ids = tenant_ids(request.user), organization_ids(request.user)
     with transaction.atomic():
         gated = _gates(ids)
-        spaces = list(Makerspace.objects.select_for_update().filter(pk__in=ids).order_by("pk"))
+        from apps.accounts.staff_account_lifecycle import _access_notice_spaces
+
+        notice_ids = _access_notice_spaces(request.user.pk)
+        lock_shared_pii_fences(ids | notice_ids)
+        spaces = [space for space in lock_makerspace_rows(ids | notice_ids, role="pii_write").order_by("pk")
+                  if space.pk in ids]
         organizations = list(Organization.objects.select_for_update().filter(pk__in=org_ids).order_by("pk"))
         user = User.objects.select_for_update(no_key=True).get(pk=request.user.pk)
         from apps.accounts.account_kind_guards import require_member_account
         require_member_account(user)
-        if not tenant_ids(user).issubset(ids) or not organization_ids(user).issubset(org_ids):
+        if (not tenant_ids(user).issubset(ids) or not organization_ids(user).issubset(org_ids)
+                or not _access_notice_spaces(user.pk) <= (ids | notice_ids)):
             raise _DiscoveryChanged()
         request.user = user
         now = timezone.now()
@@ -138,6 +146,8 @@ def _attempt(request):
         blockers = collect(user, now=now, gated=gated, organizations=organizations)
         if blockers:
             raise DeletionBlocked(blockers)
+        writable = {space.pk for space in spaces if space.archived_at is None}
+        list(lock_makerspace_rows(writable, role="write"))
         _depart(user, spaces, organizations, now)
         user.is_active = False
         user.set_unusable_password()
@@ -161,6 +171,7 @@ def _depart(user, spaces, organizations, now):
     from apps.accounts.account_deletion_credentials import revoke
     from apps.accounts.account_deletion_presence import end_owned_presence
     from apps.accounts.account_deletion_grants import revoke_resource_grants
+    from apps.makerspaces.membership_admission import OPEN_STATES
     from apps.makerspaces.membership_admission_payments import close_admission
     from apps.makerspaces.membership_revocation import _revoke_locked
     from apps.organizations.services_governance import self_departure
@@ -168,7 +179,7 @@ def _depart(user, spaces, organizations, now):
     # Cancel as the applicant before membership revocation closes applications as
     # revoked; this is the exact service used by MemberAdmissionCancelView.
     for row in MembershipRequest.objects.select_for_update().filter(
-        user=user, state__in=("requested", "invited", "awaiting_vouches", "changes_requested", "accepted_awaiting_form", "held"),
+        user=user, state__in=OPEN_STATES,
     ).order_by("makerspace_id", "pk"):
         close_admission(user, row)
     by_id = {space.pk: space for space in spaces}

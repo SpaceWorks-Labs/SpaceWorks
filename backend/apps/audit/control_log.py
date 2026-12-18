@@ -11,9 +11,8 @@ Every single-object admin save and delete goes through `ModelAdmin.log_addition`
 that sees them all. Bulk "delete selected" writes its `LogEntry` rows with `bulk_create`
 (no signal), so the site-wide action is wrapped instead.
 
-The metadata names the model and the changed FIELDS only, never values or the object's
-display string: several admins hold write-only secret inputs, and a user's display string
-is personal data. A deletion is recorded without a makerspace, because the space itself
+The metadata names the model and changed fields, and records a bounded set of primary
+keys for bulk deletion. It excludes field values and object display strings. A deletion is recorded without a makerspace, because the space itself
 may be what is being deleted.
 """
 
@@ -75,11 +74,16 @@ def _audited(action):
     @functools.wraps(action)
     def delete_selected(modeladmin, request, queryset):
         label = modeladmin.model._meta.label_lower
-        count = queryset.count()
+        confirmed = request.POST.get("post")
+        if confirmed:
+            object_ids = list(queryset.order_by("pk").values_list("pk", flat=True)[:200])
+            count = queryset.count()
         response = action(modeladmin, request, queryset)
-        if response is None and request.POST.get("post"):  # Confirmed and deleted.
+        if response is None and confirmed:  # Confirmed and deleted.
             audit.record(request.user, "control.objects_deleted", target_type=label,
-                         meta={"via": "control", "model": label, "count": count})
+                         meta={"via": "control", "model": label, "count": count,
+                               "object_ids": [str(pk) for pk in object_ids],
+                               "ids_truncated": count > len(object_ids)})
         return response
 
     delete_selected.control_audited = True

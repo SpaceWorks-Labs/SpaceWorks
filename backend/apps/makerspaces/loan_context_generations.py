@@ -28,7 +28,8 @@ def validate_generations(value):
 
 
 def rotate(locked_makerspace, domains=DOMAINS):
-    if not domains or not set(domains) <= DOMAINS:
+    domains = set(domains)
+    if not domains or not domains <= DOMAINS:
         raise ValueError("Unknown loan-context domain.")
     value = dict(locked_makerspace.loan_context_generations)
     validate_generations(value)

@@ -14,9 +14,6 @@ def events_delete(makerspace, cursor):
     from .purge_events_programme import delete_programme_rows
     programme_count, programme_labels = delete_programme_rows(makerspace)
     from apps.events.models_broadcasts import EventBroadcast
-    from apps.integrations.models import EmailLog
-    # Remove only this domain's source outboxes, including deferred digest inputs.
-    _delete(EmailLog.objects.filter(makerspace=makerspace, source_kind__in=["event_broadcast", "event_invitation"]))
     broadcasts, broadcast_labels = _delete(EventBroadcast.objects.filter(makerspace=makerspace))
     from apps.events.models_website import EventPage
     pages, page_labels = _delete(EventPage.objects.filter(makerspace=makerspace))
@@ -106,6 +103,10 @@ def events_delete(makerspace, cursor):
     events, event_labels = _delete(Event.objects.filter(makerspace=makerspace))
     series, series_labels = _delete(EventSeries.objects.filter(makerspace=makerspace))
     categories, category_labels = _delete(EventCategory.objects.filter(makerspace=makerspace))
+    from apps.integrations.models import EmailLog
+    # Remove this domain's outboxes after the event graph. The collector clears
+    # budget reservation FKs before deleting the corresponding email logs.
+    _delete(EmailLog.objects.filter(makerspace=makerspace, source_kind__in=["event_broadcast", "event_invitation"]))
     return _counts(
         model_labels=(
             page_labels | collaboration_labels | certificate_labels | response_labels

@@ -16,11 +16,12 @@ from apps.accounts.throttles import (
     PhoneLoginConfirmThrottle, PhoneConfirmNumberThrottle, DeviceLoginThrottle, DeviceLoginUserThrottle,
 )
 from apps.openapi_errors import errors
+from apps.constants import PRIVATE_NO_STORE
 
 
 def _response(data):
     response = Response(data)
-    response["Cache-Control"] = "private, no-store"
+    response["Cache-Control"] = PRIVATE_NO_STORE
     return response
 
 
@@ -38,7 +39,7 @@ class AccountRestoreEmailView(RestoreView):
     throttle_classes = [ScopedRateThrottle, PasswordResetConfirmEmailThrottle]
     throttle_scope = "password_reset_confirm"
 
-    @extend_schema(tags=["Accounts"], auth=[], request=AccountRestoreEmailSerializer,
+    @extend_schema(summary="Restore an account by email", tags=["Accounts"], auth=[], request=AccountRestoreEmailSerializer,
                    responses={200: AccountRestoreResultSerializer, **errors(400, 401, 403, 429)},
                    description="Consume a single-use, attempt-capped, 24-hour restore link delivered by password recovery. "
                                "Requires a new password; refuses at the purge deadline or once any purge started.")
@@ -53,7 +54,7 @@ class AccountRestoreEmailView(RestoreView):
 class AccountRestorePhoneView(RestoreView):
     throttle_classes = [PhoneLoginConfirmThrottle, PhoneConfirmNumberThrottle]
 
-    @extend_schema(tags=["Accounts"], auth=[], request=AccountRestorePhoneSerializer,
+    @extend_schema(summary="Restore an account by phone", tags=["Accounts"], auth=[], request=AccountRestorePhoneSerializer,
                    responses={200: AccountRestoreResultSerializer, **errors(400, 401, 403, 409, 429, 503)},
                    description="Consume a restore OTP from phone/login/start for an archived phone-only account. "
                                "Device delivery must prove the exact attestation challenge. Requires a new password.")
@@ -68,7 +69,7 @@ class AccountRestorePhoneView(RestoreView):
 class AccountRestoreSocialStartView(RestoreView):
     throttle_classes = [DeviceLoginThrottle, DeviceLoginUserThrottle]
 
-    @extend_schema(tags=["Accounts"], auth=[], request=AccountRestoreSocialStartSerializer,
+    @extend_schema(summary="Start account restoration with a sign-in provider", tags=["Accounts"], auth=[], request=AccountRestoreSocialStartSerializer,
                    responses={200: AccountRestoreSocialResultSerializer, **errors(400, 401, 403, 429, 503)},
                    description="Start a five-minute, single-use fresh sign-in for an already-linked provider. "
                                "Browser delivery requires a registered member origin and same-origin redirect. Native Apple/Google delivery binds an approved app attestation challenge and audience. "
@@ -83,7 +84,7 @@ class AccountRestoreSocialStartView(RestoreView):
 class AccountRestoreSocialCompleteView(RestoreView):
     throttle_classes = [DeviceLoginThrottle]
 
-    @extend_schema(tags=["Accounts"], auth=[], request=AccountRestoreSocialCompleteSerializer,
+    @extend_schema(summary="Finish account restoration with a sign-in provider", tags=["Accounts"], auth=[], request=AccountRestoreSocialCompleteSerializer,
                    responses={200: AccountRestoreResultSerializer, **errors(400, 401, 403, 429, 503)},
                    description="Fresh auth_time within five minutes is mandatory for Apple, Google and OIDC. "
                                "OIDC authorization requests prompt=login and max_age=0. Providers without that proof "

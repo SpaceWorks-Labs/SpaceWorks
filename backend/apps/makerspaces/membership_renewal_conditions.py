@@ -18,6 +18,7 @@ from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.makerspaces.local_time import to_local
 
 HELD_APPROVAL, HELD_REASK = "approval", "reask"
@@ -187,8 +188,9 @@ def confirm_renewal(user, membership, *, answers=None, photo=None):
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     with transaction.atomic():
         assert_write_allowed(membership.makerspace_id)
+        lock_makerspaces((membership.makerspace_id,), role="write", for_pii=True)
         locked = MakerspaceMembership.objects.select_for_update(of=("self",)).select_related("makerspace").get(
-            pk=membership.pk, user=user, status="active")
+            pk=membership.pk, user=user, status="active", makerspace_id=membership.makerspace_id)
         term = MembershipTerm.objects.select_for_update(of=("self",)).select_related("plan").filter(
             membership=locked, status="active").order_by("-ends_at", "-pk").first()
         if term is None or not (term.plan.renewal_reask_answers or term.plan.renewal_reask_photo):
@@ -241,6 +243,7 @@ def apply_renewal_photo(membership_id, user):
     given with the upload). With no card yet it stays staged and `apply_join_photo` uses it at card issue. A
     storage failure is logged and leaves the staged reference for a retry; it never undoes the renewal."""
     import logging
+    from apps.core.lock_order import lock_makerspace
     from apps.makerspaces import member_card_storage, membership_join_fields as join_fields
     from apps.makerspaces.models import MakerspaceMembership, MemberCard
     membership = MakerspaceMembership.objects.filter(pk=membership_id, user=user).first()
@@ -250,6 +253,7 @@ def apply_renewal_photo(membership_id, user):
         return False
     try:
         with transaction.atomic():
+            lock_makerspace(membership.makerspace_id, role="write", no_key=True)
             row = _admission_row(membership)
             photo = join_fields.stored(row).get("photo") if row is not None else None
             if not photo or photo.get("applied"):

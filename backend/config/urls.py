@@ -11,24 +11,23 @@ from apps.admin_api.views_hosting import TlsCheckView
 from apps.data_export.views import DataExportDownloadView
 from apps.backup.views_archives import BackupArchiveDownloadView
 from apps.backup.views_recovery import RecoveryStateView
-from apps.payments.views import RazorpayWebhookView, StripeWebhookView
-from apps.payments_rail.views_connect import (
-    StripeConnectCallbackView,
-    StripeConnectWebhookView,
-)
 from apps.separability.registry import runtime_active
 from django.conf import settings
 from config.cloud_settings.urls import free_tick_paths
 
 
-def separable_paths(app_label, *routes):
-    """Already-built paths for a separable app, kept in place while it is active.
+def payment_rail_paths():
+    if not runtime_active("payments_rail"):
+        return []
+    from apps.payments.views import RazorpayWebhookView, StripeWebhookView
+    from apps.payments_rail.views_connect import StripeConnectCallbackView, StripeConnectWebhookView
 
-    The `separable` helper below takes a urlconf module to include; these three Stripe
-    routes are declared inline because they are single views rather than an app urlconf,
-    so they need the same gate in a different shape.
-    """
-    return list(routes) if runtime_active(app_label) else []
+    return [
+        path("api/v1/webhooks/stripe/connect", StripeConnectWebhookView.as_view(), name="stripe-connect-webhook"),
+        path("api/v1/payments/connect/callback", StripeConnectCallbackView.as_view(), name="stripe-connect-callback"),
+        path("api/v1/webhooks/stripe/<str:public_code>", StripeWebhookView.as_view(), name="stripe-webhook"),
+        path("api/v1/webhooks/razorpay/<str:public_code>", RazorpayWebhookView.as_view(), name="razorpay-webhook"),
+    ]
 
 
 def separable(app_label, route, urlconf, **kwargs):
@@ -103,29 +102,7 @@ urlpatterns = [
     # Spliced, not appended: a deployment that ships no payment surfaces must not answer
     # on the Stripe webhook either. An endpoint that accepts and verifies a charge for an
     # app whose console is gone would settle money nobody can see or reconcile.
-    *separable_paths(
-        "payments_rail",
-        path(
-            "api/v1/webhooks/stripe/connect",
-            StripeConnectWebhookView.as_view(),
-            name="stripe-connect-webhook",
-        ),
-        path(
-            "api/v1/payments/connect/callback",
-            StripeConnectCallbackView.as_view(),
-            name="stripe-connect-callback",
-        ),
-        path(
-            "api/v1/webhooks/stripe/<str:public_code>",
-            StripeWebhookView.as_view(),
-            name="stripe-webhook",
-        ),
-        path(
-            "api/v1/webhooks/razorpay/<str:public_code>",
-            RazorpayWebhookView.as_view(),
-            name="razorpay-webhook",
-        ),
-    ),
+    *payment_rail_paths(),
     path('api/v1/', include('apps.machines.urls')),
     path(
         "api/v1/public/organizations/",

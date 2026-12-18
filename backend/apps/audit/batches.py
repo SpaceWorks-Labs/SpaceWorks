@@ -31,10 +31,12 @@ from apps.audit.signing import (
     provision_signing_key,
     validate_genesis_database,
 )
+from apps.core.lock_order import AUDIT_SCOPE_LOCK_NAMESPACE as LOCK_NAMESPACE
+from apps.core.lock_order import lock_audit_scope, lock_makerspaces
 from apps.ed25519 import Ed25519Error, encode_key, sign_bytes, verify_bytes
 
 
-LOCK_NAMESPACE = 734_320
+MAX_BATCH_ROWS = 5_000
 
 
 class AuditBatchError(RuntimeError):
@@ -53,11 +55,8 @@ def _scope_lock(makerspace_id):
         guard.assert_valid()
     if not connection.in_atomic_block:
         raise AuditBatchError("Audit batch locks require an atomic transaction.")
-    with connection.cursor() as cursor:
-        cursor.execute(
-            "SELECT pg_advisory_xact_lock(%s, %s)",
-            [LOCK_NAMESPACE, int(makerspace_id or 0)],
-        )
+    lock_audit_scope(makerspace_id)
+    lock_makerspaces((makerspace_id,), role="lock_only")
 
 
 @contextmanager
@@ -185,9 +184,17 @@ def synchronize_anchors(makerspace_id, sink, signing_key):
         if anchored is None or not anchors_match(anchored, rotation_envelope(rotation)):
             raise AnchorConflict("A finalized signing-key transition is absent or conflicting.")
     bounded.require_complete(f"anchor-rotations:{makerspace_id}")
-    for batch in bounded.page(AuditBatch.objects.filter(makerspace_id=makerspace_id).order_by(
-        "batch_seq"
-    ), f"anchor-batches:{makerspace_id}", key="batch_seq"):
+    head_seq, head_signer, head_root = sink.fetch_scope_head(*activation_identity[:2])
+    if signing_key.pending_rotation_id is None and head_signer != signing_key.fingerprint:
+        raise AnchorConflict("The external scope head names a different active signer.")
+    batches = AuditBatch.objects.filter(makerspace_id=makerspace_id).order_by("batch_seq")
+    head = batches.filter(batch_seq=head_seq).first() if head_seq > 0 else None
+    if (head_seq == 0 and head_root != bytes(32)) or (
+        head_seq != 0 and (head is None or bytes(head.merkle_root) != head_root)
+    ):
+        raise AnchorConflict("The external scope head is absent from the local chain.")
+    for batch in bounded.page(batches.filter(batch_seq__gte=max(1, head_seq)),
+                              f"anchor-batches:{makerspace_id}", key="batch_seq"):
         envelope = batch_envelope(batch)
         identity = (
             envelope["payload"]["deployment_id"],
@@ -196,9 +203,9 @@ def synchronize_anchors(makerspace_id, sink, signing_key):
             batch.batch_seq,
         )
         anchored = sink.fetch(identity)
-        if anchored is None:
+        if anchored is None and batch.batch_seq > head_seq:
             sink.publish(envelope)
-        elif not anchors_match(anchored, envelope):
+        elif anchored is None or not anchors_match(anchored, envelope):
             raise AnchorConflict(
                 f"External anchor conflicts at batch_seq={batch.batch_seq}."
             )
@@ -206,7 +213,7 @@ def synchronize_anchors(makerspace_id, sink, signing_key):
 
 
 def seal_scope(makerspace_id, signing_key):
-    """Atomically claim the exact visible set of MAC-bearing unbatched rows."""
+    """Atomically claim a bounded batch of MAC-bearing unbatched rows."""
     if (
         signing_key.makerspace_id != makerspace_id
         or signing_key.activated_at is None
@@ -238,7 +245,7 @@ def seal_scope(makerspace_id, signing_key):
             )
             .annotate(_is_batched=Exists(already_batched))
             .filter(_is_batched=False)
-            .order_by("pk")
+            .order_by("pk")[:MAX_BATCH_ROWS]
         )
         if not rows:
             return None

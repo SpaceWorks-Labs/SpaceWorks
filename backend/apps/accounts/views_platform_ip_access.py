@@ -6,6 +6,7 @@ behind the re-authentication step-up, the same lock-out guard, and the same audi
 Lifting a block deletes it, exactly like the /control/ action; blocks are never added here.
 """
 
+from django.db import transaction
 from django.utils.translation import gettext
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -100,6 +101,7 @@ class IPAccessRuleListCreateView(RecentReauthenticationMixin, GenericAPIView):
 
     @extend_schema(tags=TAGS, summary="Add a platform IP rule (refused if it would lock you out)",
                    request=IPAccessRuleSerializer, responses={201: IPAccessRuleSerializer, **errors(400, 401, 403)})
+    @transaction.atomic
     def post(self, request):
         body = IPAccessRuleSerializer(data=request.data, context={"editor_address": _editor_address(request)})
         body.is_valid(raise_exception=True)
@@ -115,8 +117,9 @@ class IPAccessRuleDetailView(RecentReauthenticationMixin, APIView):
 
     @extend_schema(tags=TAGS, summary="Change a platform IP rule", request=IPAccessRuleSerializer,
                    responses={200: IPAccessRuleSerializer, **errors(400, 401, 403, 404)})
+    @transaction.atomic
     def patch(self, request, pk):
-        rule = get_object_or_404(IPAccessRule, pk=pk)
+        rule = get_object_or_404(IPAccessRule.objects.select_for_update(), pk=pk)
         body = IPAccessRuleSerializer(rule, data=request.data, partial=True,
                                       context={"editor_address": _editor_address(request)})
         body.is_valid(raise_exception=True)
@@ -127,8 +130,9 @@ class IPAccessRuleDetailView(RecentReauthenticationMixin, APIView):
         return Response(IPAccessRuleSerializer(rule).data)
 
     @extend_schema(request=None, tags=TAGS, summary="Delete a platform IP rule", responses={204: None, **errors(401, 403, 404)})
+    @transaction.atomic
     def delete(self, request, pk):
-        rule = get_object_or_404(IPAccessRule, pk=pk)
+        rule = get_object_or_404(IPAccessRule.objects.select_for_update(), pk=pk)
         audit.record(request.user, "platform.ip_rule_deleted", target=rule,
                      meta={"via": "console", "action": rule.action})
         rule.delete()  # post_delete clears the cached rule set

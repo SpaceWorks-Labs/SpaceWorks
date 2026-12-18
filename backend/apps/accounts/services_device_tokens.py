@@ -26,6 +26,7 @@ from apps.accounts.tokens import SpaceWorksRefreshToken, current_auth_generation
 from apps.accounts.session_issuance import lock_session_user
 from apps.accounts.staff_identity import has_staff_role, is_person
 from apps.accounts.restricted_admission import state_may_sign_in
+from apps.core.lock_order import lock_makerspaces
 
 
 def mobile_grant_creation_enabled():
@@ -144,8 +145,16 @@ def rotate_device_refresh(raw, *, app_version=None):
                                     "code": "session_revoked"}, code="session_revoked")
     # Refused before anything rotates, so the same refresh works after the app updates.
     assert_supported(grant.platform, app_version)
+    tenant_id = grant.staff_makerspace_id
+    if grant.authority == DeviceGrant.Authority.EVENT:
+        from apps.accounts.services_event_grants import event_makerspace
+        event_space = event_makerspace(grant.event_id)
+        tenant_id = event_space.pk if event_space else None
     with transaction.atomic():
-        user = User.objects.select_for_update(no_key=True).get(pk=owner_id)
+        lock_makerspaces((tenant_id,), role="write")
+        user = User.objects.select_for_update(no_key=True).filter(pk=owner_id).first()
+        if user is None:
+            raise AuthenticationFailed(gettext("Invalid device refresh token."))
         row = (
             DeviceRefreshToken.objects.select_for_update(of=("self",))
             .select_related("family__grant__registration", "family__user")

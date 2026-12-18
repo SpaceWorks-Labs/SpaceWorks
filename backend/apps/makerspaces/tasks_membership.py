@@ -5,10 +5,19 @@ from celery import shared_task
 
 @shared_task(name="apps.makerspaces.tasks_membership.run_membership_renewals_task")
 def run_membership_renewals_task():
-    from apps.makerspaces.guest_pass_sweeps import run_guest_pass_sweeps
     from apps.makerspaces.membership_plan_services import run_membership_renewals
 
-    counts = run_membership_renewals()
+    try:
+        counts = run_membership_renewals()
+    except Exception:
+        _run_related_sweeps()
+        raise
+    _run_related_sweeps()
+    return counts
+
+
+def _run_related_sweeps():
+    from apps.makerspaces.guest_pass_sweeps import run_guest_pass_sweeps
     # Decision 223: guest-pass expiry and notices ride this hourly sweep (no extra beat entry), after the
     # renewal pass, each space in its own skip-and-count tenant boundary. A failure here never hides renewals.
     try:
@@ -58,4 +67,3 @@ def run_membership_renewals_task():
     except Exception:  # pragma: no cover - per-space boundary inside; this guards the task itself
         import logging
         logging.getLogger(__name__).exception("notice_announce_sweep_failed")
-    return counts

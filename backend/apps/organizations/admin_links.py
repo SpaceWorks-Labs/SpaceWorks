@@ -6,8 +6,8 @@ from django.db import transaction
 from rest_framework.exceptions import APIException
 from unfold.admin import ModelAdmin
 
+from apps.core.lock_order import lock_makerspace_rows
 from apps.accounts.reauthentication_control import RecentReauthenticationAdminMixin
-from apps.makerspaces.models import Makerspace
 from apps.tenant_migration.gate_runtime import assert_write_allowed
 from config.admin_access import SuperuserOnlyModelAdmin
 from .models import Organization, OrganizationMakerspace
@@ -86,9 +86,7 @@ class OrganizationMakerspaceAdmin(RecentReauthenticationAdminMixin, SuperuserOnl
         for makerspace_id in makerspace_ids:
             assert_write_allowed(makerspace_id)
         # Acquire every root first: do not discover a lower-PK root after an org lock.
-        list(Makerspace.objects.select_for_update().filter(
-            pk__in=makerspace_ids,
-        ).order_by("pk"))
+        list(lock_makerspace_rows(makerspace_ids, role="lock_only").order_by("pk"))
         # Fence the complete organization set before any per-link service call.
         list(Organization.objects.select_for_update().filter(
             pk__in=[row.organization_id for row in links],

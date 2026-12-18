@@ -15,7 +15,7 @@ import re
 import uuid
 
 REQUEST_ID_HEADER = "X-Request-ID"
-_VALID_REQUEST_ID = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")
+_VALID_REQUEST_ID = re.compile(r"[A-Za-z0-9_.:-]{1,64}")
 
 _request_id: contextvars.ContextVar[str | None] = contextvars.ContextVar(
     "spaceworks_request_id", default=None
@@ -40,7 +40,7 @@ def new_request_id() -> str:
 
 def normalize_request_id(candidate: str | None) -> str:
     """Return the caller's id when it is safe to log, otherwise mint a fresh one."""
-    if candidate and _VALID_REQUEST_ID.match(candidate):
+    if candidate and _VALID_REQUEST_ID.fullmatch(candidate):
         return candidate
     return new_request_id()
 

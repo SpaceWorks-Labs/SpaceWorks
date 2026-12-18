@@ -14,10 +14,10 @@ from apps.makerspaces import member_dashboard_service as dashboard
 from apps.makerspaces.member_loans import member_loans
 from apps.presence.models import PresenceSession
 from apps.separability.registry import runtime_active
+from apps.makerspaces.constants import MEMBER_ACTIVITY_LIMIT
 
 
 RECENT_LIMIT = 20
-ACTIVITY_LIMIT = 50
 
 
 def active_member_memberships(user, *, allow_restricted=False):
@@ -62,7 +62,7 @@ def member_activity(membership):
     makerspace, member = membership.makerspace, membership.user
     now = timezone.now()
     payload = {
-        "active_hardware_loans": member_loans(makerspace, member, now, limit=ACTIVITY_LIMIT),
+        "active_hardware_loans": member_loans(makerspace, member, now, limit=MEMBER_ACTIVITY_LIMIT),
         "recent_presence_sessions": _presence(makerspace.id, member, now),
         "currently_checked_in": PresenceSession.objects.filter(
             makerspace_id=makerspace.id, member=member, ended_at__isnull=True,
@@ -112,7 +112,7 @@ def _bookings(makerspace_id, member, now):
     )
     fields = ("starts_at", "ends_at", "status", "space_name")
     def values(queryset):
-        return [dict(zip(fields, (row.starts_at, row.ends_at, row.status, row.space.name))) for row in queryset[:ACTIVITY_LIMIT]]
+        return [dict(zip(fields, (row.starts_at, row.ends_at, row.status, row.space.name))) for row in queryset[:MEMBER_ACTIVITY_LIMIT]]
     return {
         "upcoming": values(rows.filter(ends_at__gte=now).order_by("starts_at", "id")),
         "past": values(rows.filter(ends_at__lt=now).order_by("-ends_at", "-id")),
@@ -163,7 +163,7 @@ def _event_registrations(makerspace, member):
     # rather than per row.
     from apps.makerspaces.models import MakerspaceWaiver
 
-    ordered = list(rows.order_by("-event__starts_at", "-id")[:ACTIVITY_LIMIT])
+    ordered = list(rows.order_by("-event__starts_at", "-id")[:MEMBER_ACTIVITY_LIMIT])
     hosts_needing_waiver = set(
         MakerspaceWaiver.objects.filter(
             makerspace_id__in={row.event.makerspace_id for row in ordered},

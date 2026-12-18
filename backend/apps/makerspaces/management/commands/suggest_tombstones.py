@@ -20,6 +20,7 @@ from django.core.management.base import BaseCommand
 
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.capabilities import FEATURE_DEFINITIONS
+from apps.makerspaces.module_aliases import canonical_module_key
 from apps.makerspaces.module_registry import MODULES
 from apps.separability.tombstones import SEPARABLE_APPS, tombstoned_app_labels
 
@@ -53,7 +54,7 @@ class Command(BaseCommand):
         for row in Makerspace.objects.all():
             modules = row.enabled_modules
             if isinstance(modules, list):
-                installed |= {key for key in modules if isinstance(key, str)}
+                installed |= {canonical_module_key(key) for key in modules if isinstance(key, str)}
             if isinstance(row.enabled_features, list):
                 switched |= {key for key in row.enabled_features if isinstance(key, str)}
 

@@ -82,7 +82,7 @@ def build_plan(connection):
               AND u.staff_makerspace_id IS NOT NULL ORDER BY u.id""")
         persons = _rows(cursor, """
             SELECT id, email, phone_e164, telegram_user_id FROM accounts_user
-            WHERE account_kind = 'member' ORDER BY id""")
+            WHERE account_kind = 'member' ORDER BY id""") if staff else []
         roles = _staff_roles(cursor, [row["id"] for row in staff])
     holds = _holds(staff, persons)
     by_email = defaultdict(list)

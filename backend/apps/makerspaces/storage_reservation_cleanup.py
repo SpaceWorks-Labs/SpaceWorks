@@ -9,6 +9,7 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspace, lock_makerspace_rows
 from apps.audit.services import record
 from .models import Makerspace
 from .models_storage_reservations import StorageQuotaReservation as Reservation
@@ -32,10 +33,8 @@ def _cleanup_upload(reservation_id, *, now=None, cancel=False):
 
     now = now or timezone.now()
     found = Reservation.objects.get(pk=reservation_id)
-    # Domain workflows hold the space before the photo; legacy retention holds
-    # the photo first. Cleanup never waits on either owner, so it cannot close
-    # a space/photo deadlock cycle. The sweeper retries a busy receipt later.
-    space = Makerspace.objects.select_for_update(no_key=True, nowait=True).filter(pk=found.makerspace_id).first()
+    # The sweeper retries busy fences, tenants and evidence rows on a later pass.
+    space = lock_makerspace_rows((found.makerspace_id,), role="lock_only", no_key=True, nowait=True).first()
     photo = EvidencePhoto.objects.select_for_update(nowait=True).filter(object_key=found.object_key).first()
     finalization = None
     if photo is not None:
@@ -93,10 +92,17 @@ def _cleanup_upload(reservation_id, *, now=None, cancel=False):
 
 
 def sweep(limit=100):
-    from apps.tenant_migration.gate_runtime import fanout_tenant_write
+    from django.conf import settings
     from django.db.models import Exists, OuterRef, Q
     from apps.devices.models import AdapterArtifact
-    rows = Reservation.objects.filter(expires_at__lte=timezone.now()).order_by("expires_at", "pk")
+    from apps.tenant_migration.gate_runtime import fanout_tenant_write
+
+    due = Reservation.objects.filter(expires_at__lte=timezone.now())
+    # Receipts on another endpoint keep custody and become eligible when that endpoint is restored.
+    endpoint = settings.AWS_S3_ENDPOINT_URL or ""
+    if due.exclude(storage_endpoint=endpoint).exists():
+        logger.warning("storage_upload_reservations_await_original_endpoint")
+    rows = due.filter(storage_endpoint=endpoint).order_by("released", "expires_at", "pk")
     # Exclude deferred domain owners BEFORE the bounded slice. Orphaned
     # artifacts remain recoverable even when a crashed claim left cleaning set.
     rows = rows.annotate(
@@ -130,7 +136,7 @@ def release_artifact_claim(artifact, receipt, version):
     from apps.devices.models import AdapterArtifact
     from .storage_reservations import claimed_receipt
     with transaction.atomic():
-        Makerspace.objects.select_for_update().filter(pk=artifact.makerspace_id).first()
+        lock_makerspace_rows((artifact.makerspace_id,), role="write").first()
         pending = AdapterArtifact.objects.select_for_update().filter(pk=artifact.pk, status="pending").exists()
         row = claimed_receipt(receipt, version)
         if pending and row is not None and not row.converted and not row.released:
@@ -150,7 +156,7 @@ def cleanup_artifact(found, *, now=None):
         if not owned:
             return False
         with transaction.atomic():
-            space = Makerspace.objects.select_for_update().filter(pk=found.makerspace_id).first()
+            space = lock_makerspace_rows((found.makerspace_id,), role="lock_only").first()
             if AdapterArtifact.objects.filter(makerspace_id=found.makerspace_id,
                     object_key=found.object_key).exclude(status="purged").exists():
                 return False
@@ -169,7 +175,7 @@ def cleanup_artifact(found, *, now=None):
             if not delete_all_versions(client, bucket=bucket, key=key).absence_confirmed:
                 raise storage.StorageUnavailable("Upload deletion was not confirmed.")
         with transaction.atomic():
-            space = Makerspace.objects.select_for_update().filter(pk=found.makerspace_id).first()
+            space = lock_makerspace_rows((found.makerspace_id,), role="lock_only").first()
             claimed = reservations.claimed_receipt(row, version)
             if claimed is None:
                 raise storage.StorageUnavailable("Upload deletion claim changed.")
@@ -193,7 +199,7 @@ def purge_artifact(row, now):
         if not owned:
             return 0
         with transaction.atomic():
-            space = Makerspace.objects.select_for_update().get(pk=row.makerspace_id)
+            space = lock_makerspace(row.makerspace_id, role="lock_only")
             row = due_artifacts(now).select_for_update().filter(pk=row.pk).first()
             if row is None:
                 return 0
@@ -201,7 +207,7 @@ def purge_artifact(row, now):
                                                           charged=False)
         _delete_bytes(row)
         with transaction.atomic():
-            space = Makerspace.objects.select_for_update().get(pk=space.pk)
+            space = lock_makerspace(space.pk, role="lock_only")
             fresh = AdapterArtifact.objects.select_for_update().get(pk=row.pk)
             receipt = reservations.claimed_receipt(receipt, version)
             if (receipt is None or fresh.status != row.status or fresh.makerspace_id != space.pk

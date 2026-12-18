@@ -6,8 +6,8 @@ from django.shortcuts import get_object_or_404
 from django.utils.text import slugify
 from rest_framework import serializers
 
+from apps.core.lock_order import lock_makerspace, lock_makerspace_rows
 from apps.audit import services as audit
-from apps.makerspaces.models import Makerspace
 from apps.organizations.models import Organization, OrganizationMakerspace
 from apps.organizations.services_console import (
     OrganizationConflict,
@@ -30,12 +30,19 @@ def organization_slug(name, *, taken):
 
 
 def _create_organization(actor, name):
+    from apps.organizations.services_review import assert_slug_available
+
+    def taken(slug):
+        try:
+            assert_slug_available(slug, actor=actor)
+        except OrganizationConflict:
+            return True
+        return Organization.objects.filter(slug=slug).exists()
+
     # A savepoint keeps a concurrent slug collision from breaking the enclosing
     # makerspace transaction; retry against the newly committed slug namespace.
     for _ in range(20):
-        slug = organization_slug(
-            name, taken=lambda value: Organization.objects.filter(slug=value).exists()
-        )
+        slug = organization_slug(name, taken=taken)
         try:
             with transaction.atomic():
                 row = Organization.objects.create(name=name, slug=slug, created_by=actor)
@@ -96,7 +103,7 @@ def assign_owner_organization(actor, makerspace_id, *, organization_id=None, new
     # Match change_link: visibility, shared migration gate, tenant root, then org.
     get_object_or_404(visible_spaces(actor), pk=makerspace_id)
     assert_write_allowed(makerspace_id)
-    space = get_object_or_404(visible_spaces(actor).select_for_update(), pk=makerspace_id)
+    space = get_object_or_404(lock_makerspace_rows((makerspace_id,), role="write", rows=visible_spaces(actor)))
     return _link_owner(actor, space, organization_id=organization_id, new_name=new_name)
 
 
@@ -111,5 +118,5 @@ def bootstrap_owner_organization(actor, makerspace_id, *, new_name):
     """
     _, new_name = _validated_choice(None, new_name)
     assert_write_allowed(makerspace_id)
-    space = Makerspace.objects.select_for_update().get(pk=makerspace_id)
+    space = lock_makerspace(makerspace_id, role="write")
     return _link_owner(actor, space, organization_id=None, new_name=new_name)

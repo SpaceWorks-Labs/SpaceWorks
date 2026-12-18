@@ -1,6 +1,7 @@
 """Canonical built-in roles, in primary-assignment order."""
 
 from dataclasses import dataclass
+from apps.accounts.constants import SPACE_MANAGER_ROLE
 
 
 @dataclass(frozen=True)
@@ -13,7 +14,7 @@ class RoleDefinition:
 
 
 ROLE_CATALOG = (
-    RoleDefinition("space_manager", "Space Manager", "space_manager", frozenset({
+    RoleDefinition(SPACE_MANAGER_ROLE, "Space Manager", SPACE_MANAGER_ROLE, frozenset({
         "accept_request", "assign_box", "edit_inventory", "issue_direct_loan",
         "issue_request", "manage_bookings", "manage_events", "manage_devices",
         "manage_machines", "manage_makerspace", "manage_members", "manage_member_cards",

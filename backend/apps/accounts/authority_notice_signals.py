@@ -1,4 +1,5 @@
 """Access-status confirmation at the model seam, shared by API, control and workflows."""
+from django.db import transaction
 from django.db.models.signals import pre_save, post_save
 from .models import User
 
@@ -8,8 +9,24 @@ def before(sender, instance, raw=False, update_fields=None, **kwargs):
     fields = {"access_status", "is_active", "is_superuser", "role"}
     if raw or not instance.pk or (update_fields is not None and not fields.intersection(update_fields)):
         return
-    instance._notice_access_before = User.objects.select_for_update().filter(pk=instance.pk).values(
-        "access_status", "is_active", "is_superuser", "role").first()
+    previous = lock_access_user(instance.pk)
+    if previous is not None:
+        instance._notice_access_before = {field: getattr(previous, field) for field in fields}
+
+
+def lock_access_user(user_id, *, no_key=True):
+    """Lock authority notice tenants before the User row, through the caller's transaction."""
+    from .staff_account_lifecycle import _access_notice_spaces, _lock_access_notice_spaces
+
+    while True:
+        spaces = _access_notice_spaces(user_id)
+        with transaction.atomic():
+            _lock_access_notice_spaces(spaces)
+            previous = User.objects.select_for_update(no_key=no_key).filter(pk=user_id).first()
+            if previous is None or _access_notice_spaces(user_id) <= spaces:
+                return previous
+            # Roll back the savepoint before admitting a newly discovered tenant.
+            transaction.set_rollback(True)
 
 
 def after(sender, instance, created=False, raw=False, **kwargs):

@@ -65,6 +65,7 @@ class OidcBrowserStartView(APIView):
     throttle_scope = "social_nonce"
 
     @extend_schema(
+        summary="Start single sign-on",
         tags=["Social auth"],
         auth=[],
         request=OidcBrowserStartSerializer,
@@ -109,6 +110,7 @@ class OidcBrowserCallbackView(APIView):
     throttle_scope = "social_login"
 
     @extend_schema(
+        summary="Finish single sign-on",
         tags=["Social auth"],
         auth=[],
         request=OidcBrowserCallbackSerializer,

@@ -15,6 +15,7 @@ sign-in door:
    sign-in yields. Staff authority is a later step-up (``auth/device/staff-grant``).
 """
 
+from django.db import transaction
 from django.utils.translation import gettext
 from rest_framework.exceptions import AuthenticationFailed
 
@@ -50,33 +51,27 @@ def begin_native_login(*, platform, app_id, environment, challenge):
 
 def finish_native_login(request, *, ceremony_id, credential, challenge, verified):
     """``challenge`` is the consumed, attestation-verified challenge row."""
-    from apps.accounts.models import User
     from apps.accounts.models_mfa import UserMFA
     from apps.accounts.mfa_policy import stamp
-    from apps.accounts.passkeys.assertion import _may_sign_in, _owner
+    from apps.accounts.passkeys.assertion import _lock_passkey_sign_in, _owner
     from apps.accounts.services_device_grants import (
         DeviceGrantCreationRetryRequired, issue_first_device_session,
     )
     from apps.accounts.services_device_tokens import assert_mobile_grant_creation_enabled
     origin, _rp_id = native_scope(challenge)
     ceremony = ceremonies.consume(ceremony_id, CEREMONY_LOGIN, origin=origin)
-    failure = None
     try:
         row = ceremonies.verify_assertion(ceremony, credential)
-        user = User.objects.get(pk=row.user_id)
-        if not _may_sign_in(user):
-            raise PasskeyFailed()
-    except PasskeyFailed as exc:
-        failure = exc
-    if failure is not None:
+        with transaction.atomic():
+            user = _lock_passkey_sign_in(row)
+            assert_mobile_grant_creation_enabled()
+            mfa, _ = UserMFA.objects.get_or_create(user=user)
+            stamp(user, mfa, MFA_METHOD_PASSKEY)
+            access, refresh, grant = issue_first_device_session(user, challenge, verified, login_method=LOGIN_METHOD)
+    except PasskeyFailed:
         owner = _owner(credential)
         audit.record(owner, "auth.passkey_login_failed", target=owner)
-        raise failure
-    assert_mobile_grant_creation_enabled()
-    mfa, _ = UserMFA.objects.get_or_create(user=user)
-    stamp(user, mfa, MFA_METHOD_PASSKEY)  # carried through the issuance lock onto the token claims
-    try:
-        access, refresh, grant = issue_first_device_session(user, challenge, verified, login_method=LOGIN_METHOD)
+        raise
     except DeviceGrantCreationRetryRequired as exc:
         raise NativePasskeyRetryRequired from exc
     audit.record(user, "auth.passkey_login_succeeded", target=user)

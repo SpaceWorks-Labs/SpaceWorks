@@ -1,11 +1,13 @@
 """Database-aware enabled-mode preflight, shared by HTTP and worker boot."""
 
+from django.apps import apps
 from django.conf import settings
+from django.db.models import Exists, OuterRef
 
 from apps.encryption.blind_index import active_generation
-from apps.encryption.crypto import PiiUnavailable, is_envelope
+from apps.encryption.crypto import PiiUnavailable, _PREFIX
 from apps.encryption.models import MakerspaceEncryptionKey, PiiBlindIndex
-from apps.encryption.registry import all_fields, makerspace_id_for
+from apps.encryption.registry import all_fields
 from apps.encryption.services import unwrap_dek
 
 
@@ -27,27 +29,23 @@ def assert_ready(*, strict=False):
     for field in all_fields():
         if not settings.PII_ENCRYPTION_ENABLED and not field.encryption_required:
             continue
-        model = __import__("django.apps", fromlist=["apps"]).apps.get_model(field.model_label)
-        for row in model.objects.only("pk", field.field_name).iterator(chunk_size=200):
-            raw = row.__dict__.get(field.field_name)
-            if field.encryption_required and raw not in ("", None) and not is_envelope(raw):
+        rows = apps.get_model(field.model_label).objects.all()
+        envelopes = {f"{field.field_name}__startswith": _PREFIX}
+        present = rows.filter(**{f"{field.field_name}__isnull": False}).exclude(**{field.field_name: ""})
+        if field.encryption_required and present.exclude(**envelopes).exists():
+            raise PiiUnavailable()
+        path = field.makerspace_path.replace(".", "__")
+        owners.update(rows.filter(**envelopes).order_by().values_list(path, flat=True).distinct())
+        if strict and generation is not None and field.index_kind in {"bloom", "bloom_exact"}:
+            indexes = PiiBlindIndex.objects.filter(
+                model_label=field.model_label, object_id=OuterRef("pk"),
+                field_name=field.field_name, search_generation=generation,
+            )
+            if present.filter(~Exists(indexes)).exists():
                 raise PiiUnavailable()
-            if is_envelope(raw):
-                owners.add(makerspace_id_for(row, field))
     for makerspace_id in owners:
         keys = list(MakerspaceEncryptionKey.objects.filter(makerspace_id=makerspace_id))
         if sum(key.status == key.Status.ACTIVE for key in keys) != 1 or not keys:
             raise PiiUnavailable()
         for key in keys:
             unwrap_dek(key)
-    if strict and settings.PII_ENCRYPTION_ENABLED:
-        # Strict coverage is checked at source granularity by the reindex command;
-        # this catches every present row that lacks an active provenance record.
-        for field in all_fields():
-            if field.index_kind not in {"bloom", "bloom_exact"}:
-                continue
-            model = __import__("django.apps", fromlist=["apps"]).apps.get_model(field.model_label)
-            for row in model.objects.only("pk", field.field_name).iterator(chunk_size=200):
-                raw = row.__dict__.get(field.field_name)
-                if raw and not PiiBlindIndex.objects.filter(model_label=field.model_label, object_id=row.pk, field_name=field.field_name, search_generation=generation).exists():
-                    raise PiiUnavailable()

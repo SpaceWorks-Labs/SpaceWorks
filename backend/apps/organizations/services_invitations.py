@@ -1,8 +1,10 @@
 from django.utils.translation import gettext
 import hashlib
+import hmac
 import secrets
 from datetime import timedelta
 
+from django.conf import settings
 from django.db import transaction
 from django.http import Http404
 from django.utils import timezone
@@ -191,6 +193,12 @@ def redeem_invitation(token, *, actor):
     from apps.accounts.native_session import is_native_session
     if is_native_session(actor):
         raise PermissionDenied(gettext("Use a member browser session for organization authority."))
+    if (getattr(settings, "ORGANIZATION_INVITATION_REQUIRE_VERIFIED_EMAIL", False)
+            and invitation.invitee_email_digest):
+        if locked_actor.email_verified_at is None or not hmac.compare_digest(
+            invitation.invitee_email_digest, _delivery.email_digest(locked_actor.email),
+        ):
+            raise PermissionDenied(gettext("A matching verified email is required."))
     if invitation.redeemed_at is not None:
         raise InvitationRedeemed()
     if invitation.revoked_at is not None:

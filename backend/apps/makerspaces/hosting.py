@@ -4,7 +4,7 @@ from django.conf import settings
 from django.core.cache import cache
 
 from apps.makerspaces.models import Makerspace
-from apps.makerspaces.servability import servable_queryset
+from apps.makerspaces.servability import request_scope, servable_queryset
 
 
 CACHE_KEY = "hosting:verified_domains"
@@ -17,7 +17,8 @@ def canonical_host(raw: str) -> str | None:
         return None
     if ":" in candidate:
         candidate, port = candidate.rsplit(":", 1)
-        if not port.isdigit() or not 1 <= int(port) <= 65535:
+        port = port.lstrip("0")
+        if len(port) > 5 or not port.isascii() or not port.isdigit() or not 1 <= int(port) <= 65535:
             return None
     candidate = candidate.rstrip(".")
     if not candidate or len(candidate) > 253:
@@ -32,7 +33,7 @@ def _without_port(host: str) -> str:
     candidate = str(host).strip().lower().rstrip(".")
     if candidate.count(":") == 1:
         name, port = candidate.rsplit(":", 1)
-        if port.isdigit():
+        if port.isascii() and port.isdigit():
             return name.rstrip(".")
     return candidate
 
@@ -53,15 +54,17 @@ def verified_frontend_domains() -> frozenset[str]:
     cached = cache.get(CACHE_KEY)
     if cached is not None:
         return frozenset(cached)
-    domains = frozenset(
-        domain.lower()
-        for domain in servable_queryset(Makerspace.objects.filter(
-            frontend_domain_status=Makerspace.DomainStatus.VERIFIED,
-            frontend_domain__isnull=False,
-        ))
-        .exclude(frontend_domain="")
-        .values_list("frontend_domain", flat=True)
-    )
+    # The cached host registry applies to anonymous traffic as well as the current viewer.
+    with request_scope():
+        domains = frozenset(
+            domain.lower()
+            for domain in servable_queryset(Makerspace.objects.filter(
+                frontend_domain_status=Makerspace.DomainStatus.VERIFIED,
+                frontend_domain__isnull=False,
+            ))
+            .exclude(frontend_domain="")
+            .values_list("frontend_domain", flat=True)
+        )
     cache.set(CACHE_KEY, domains)
     return domains
 

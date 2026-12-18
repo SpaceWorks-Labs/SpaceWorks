@@ -6,6 +6,7 @@ answer carries no contact detail (no email, phone or display name), so PII maski
 """
 
 from django.utils.translation import gettext
+from django.db.models import Case, Value, When
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
@@ -17,7 +18,7 @@ from apps.accounts import mfa_reset
 from apps.accounts import staff_account_lifecycle as lifecycle
 from apps.accounts.models import User
 from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
-from apps.accounts.staff_identity import is_person
+from apps.accounts.staff_identity import is_person, person_q
 from apps.admin_api.permissions import IsActiveSuperAdmin
 from apps.openapi_errors import errors
 
@@ -66,8 +67,13 @@ class PlatformAccountLookupView(APIView):
                    responses={200: PlatformAccountSerializer(many=True), **errors(401, 403)})
     def get(self, request):
         username = str(request.query_params.get("username", "")).strip()
-        rows = [user for user in User.objects.filter(username__iexact=username, is_tenant_dump_stub=False)[:1]
-                if username and is_person(user)]
+        if not username:
+            return Response([])
+        exact_first = Case(When(username=username, then=Value(0)), default=Value(1))
+        rows = User.objects.filter(
+            person_q(), username__iexact=username, is_tenant_dump_stub=False,
+            retired_at__isnull=True, merged_into_id__isnull=True,
+        ).order_by(exact_first, "pk")[:1]
         return Response(PlatformAccountSerializer(rows, many=True).data)
 
 

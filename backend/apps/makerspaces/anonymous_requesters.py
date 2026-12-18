@@ -10,6 +10,7 @@ import uuid
 
 from django.db import transaction
 
+from apps.core.lock_order import lock_makerspace
 from apps.accounts.models import User
 from apps.makerspaces.models import Makerspace
 
@@ -44,7 +45,7 @@ def get_or_create_anonymous_requester(makerspace):
     from turning a concurrent identity operation into a deadlock.
     """
     with transaction.atomic():
-        locked_space = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        locked_space = lock_makerspace(makerspace.pk, role="write")
         if locked_space.anonymous_requester_id is not None:
             existing = User.objects.get(pk=locked_space.anonymous_requester_id)
             # The caller handed us its own instance and will keep using it. Without

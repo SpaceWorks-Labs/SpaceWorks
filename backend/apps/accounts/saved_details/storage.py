@@ -21,12 +21,13 @@ def bucket():
     return settings.AWS_STORAGE_BUCKET_NAME
 
 
-def client(*, public=False):
+def client(*, public=False, timeout_seconds=2):
     return boto3.client(
         "s3", endpoint_url=settings.AWS_S3_PUBLIC_ENDPOINT_URL if public else settings.AWS_S3_ENDPOINT_URL,
         aws_access_key_id=settings.AWS_ACCESS_KEY_ID, aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
         region_name=settings.AWS_S3_REGION_NAME,
-        config=Config(signature_version=settings.AWS_S3_SIGNATURE_VERSION, connect_timeout=2, read_timeout=2,
+        config=Config(signature_version=settings.AWS_S3_SIGNATURE_VERSION, connect_timeout=timeout_seconds,
+                      read_timeout=timeout_seconds,
                       retries={"total_max_attempts": 1}, s3={"addressing_style": settings.AWS_S3_ADDRESSING_STYLE}),
     )
 
@@ -47,7 +48,7 @@ def read_range(locator, *, start, length, timeout_seconds):
     kwargs = {"Bucket": locator.bucket, "Key": locator.key, "Range": f"bytes={start}-{start + length - 1}"}
     if locator.version_id:
         kwargs["VersionId"] = locator.version_id
-    response = client().get_object(**kwargs)
+    response = client(timeout_seconds=timeout_seconds).get_object(**kwargs)
     try:
         return response["Body"].read(length)
     finally:

@@ -13,6 +13,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.accounts import rbac
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 
 from .models_settings_authority import ModuleSettingLock, ModuleSettingsGrant
 from .settings_authority import is_space_manager
@@ -70,6 +71,7 @@ def set_grants(actor, makerspace, module, grantee_ids):
     if refused:
         raise ValidationError({"grantee_ids": (
             gettext("Not this space's {module} managers (or already a Space Manager): {refused}.").format(module=module, refused=refused))})
+    lock_makerspaces((makerspace.pk,), role="write", serialize=True)
     live = {row.grantee_id: row for row in ModuleSettingsGrant.objects.select_for_update().filter(
         makerspace=makerspace, module=module, revoked_at__isnull=True)}
     for grantee_id in sorted(set(live) - wanted):
@@ -88,6 +90,7 @@ def set_lock(actor, makerspace, setting_key, locked, note=""):
     _require_manager(actor, makerspace)
     if is_security_feature(setting_key) or module_for_key(setting_key) is None:
         raise ValidationError({"setting_key": gettext("Not a delegable module setting of this space.")})
+    lock_makerspaces((makerspace.pk,), role="write", serialize=True)
     row = ModuleSettingLock.objects.select_for_update().filter(
         makerspace=makerspace, setting_key=setting_key, released_at__isnull=True).first()
     if locked and row is None:

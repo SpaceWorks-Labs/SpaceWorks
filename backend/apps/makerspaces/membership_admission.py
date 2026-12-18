@@ -5,6 +5,7 @@ through the shipped flow until settings are explicitly configured.
 """
 
 from django.utils.translation import gettext
+from apps.core.lock_order import lock_makerspace
 from apps.accounts.account_kind_guards import require_member_account
 from datetime import timedelta
 
@@ -16,13 +17,14 @@ from apps.accounts import rbac
 from apps.accounts.account_obligations import lock_obligation_owner
 from apps.audit import services as audit
 from apps.makerspaces import role_services
+from apps.makerspaces.member_unit_scope import require_request_in_scope
 from apps.makerspaces.membership_admission_forms import encode_answers
 from apps.makerspaces.membership_admission_settings import (
     AdmissionError, application_schema_for, ensure_join_allowed, settings_for, vouching_on,
 )
 from apps.makerspaces.membership_gating import is_staff_invitation, require_module_for_request
 from apps.makerspaces.membership_helpers import _eligible_user, _member_role, _outcome, normalized_email, staff_revoked
-from apps.makerspaces.models import Makerspace, MakerspaceMembership, MembershipRequest
+from apps.makerspaces.models import MakerspaceMembership, MembershipRequest
 
 OPEN_STATES = ("requested", "invited", "awaiting_vouches", "awaiting_payment", "changes_requested",
                "accepted_awaiting_form", "held")
@@ -64,7 +66,7 @@ def request_membership(user, makerspace, application_answers=None, *, plan_id=No
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     with transaction.atomic():
         assert_write_allowed(makerspace.pk)
-        makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        makerspace = lock_makerspace(makerspace.pk, role="write")
         user = lock_obligation_owner(user)
         policy = ensure_join_allowed(makerspace)
         if not policy.configured:
@@ -129,7 +131,7 @@ def claim_invitation(user, request_id, application_answers=None):
     original = MembershipRequest.objects.get(pk=request_id)
     with transaction.atomic():
         assert_write_allowed(original.makerspace_id)
-        makerspace = Makerspace.objects.select_for_update().get(pk=original.makerspace_id)
+        makerspace = lock_makerspace(original.makerspace_id, role="write")
         row = MembershipRequest.objects.select_for_update().get(pk=request_id, makerspace=makerspace)
         user = lock_obligation_owner(user)
         require_module_for_request(makerspace, row)
@@ -184,11 +186,12 @@ def approve_request(actor, request, assigned_role, plan=None):
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     with transaction.atomic():
         assert_write_allowed(request.makerspace_id)
-        makerspace = Makerspace.objects.select_for_update().get(pk=request.makerspace_id)
+        makerspace = lock_makerspace(request.makerspace_id, role="write")
         row = MembershipRequest.objects.select_for_update().get(pk=request.pk, makerspace=makerspace)
-        row.user = lock_obligation_owner(row.user)
         if not rbac.can(actor, rbac.Action.MANAGE_MEMBERS, makerspace.pk):
             raise PermissionDenied()
+        require_request_in_scope(actor, row, rbac.Action.MANAGE_MEMBERS)
+        row.user = lock_obligation_owner(row.user)
         require_module_for_request(makerspace, row, outcome_role=assigned_role)
         policy = settings_for(makerspace)
         if is_staff_invitation(row) or (not policy.configured and not row.admission_managed):

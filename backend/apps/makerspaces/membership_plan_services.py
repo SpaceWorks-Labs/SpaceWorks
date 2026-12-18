@@ -17,6 +17,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.accounts.account_obligations import lock_obligation_owner
 from apps.makerspaces.guards import require_module_locked
 from apps.makerspaces import membership_plan_types as plan_types, membership_term_history as term_history
@@ -126,11 +127,13 @@ def _local_start(makerspace, starts_at):
 
 
 def cancel_term(actor, term, *, reason="", hold_charges=True):
+    space_id = term.membership.makerspace_id
     with transaction.atomic():
+        lock_makerspaces((space_id,), role="write", serialize=hold_charges)
         term = (
             MembershipTerm.objects.select_for_update(of=("self",))
             .select_related("membership__makerspace")
-            .get(pk=term.pk)
+            .get(pk=term.pk, membership__makerspace_id=space_id)
         )
         if term.status != MembershipTerm.Status.ACTIVE:
             raise ValidationError({"detail": gettext("This term is not active.")})

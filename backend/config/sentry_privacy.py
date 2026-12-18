@@ -87,9 +87,10 @@ def before_send(event, hint):
         return None
     safe_values = []
     for value in values[-10:]:
-        if not isinstance(value, dict) or not isinstance(value.get("type"), str) or value["type"] not in _APPROVED_ERRORS:
+        if not isinstance(value, dict) or not isinstance(value.get("type"), str):
             continue
-        safe = {"type": value["type"]}
+        error_type = value["type"]
+        safe = {"type": error_type if error_type in _APPROVED_ERRORS else "Exception"}
         frames = _frames(value)
         if frames:
             safe["stacktrace"] = {"frames": frames}

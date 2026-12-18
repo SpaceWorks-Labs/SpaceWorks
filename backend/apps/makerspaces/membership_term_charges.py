@@ -14,6 +14,7 @@ import logging
 from django.db import IntegrityError, transaction
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspace
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +34,7 @@ def raise_term_start(actor, term):
     lookup = dict(makerspace=space, subject_type=Payment.SubjectType.MEMBERSHIP_TERM_START, subject_id=term.pk)
     try:
         with transaction.atomic():
+            lock_makerspace(space.pk, role="write", no_key=True)
             if Payment.objects.filter(**lookup).exists():
                 raise IntegrityError("term charge already recorded")
             # Decision 223 (k): approved volunteer hours reduce this charge as a recorded, audited credit.
@@ -52,7 +54,10 @@ def raise_term_start(actor, term):
                                      subject_label=f"Membership: {term.plan.name}", due_at=term.starts_at)
             stamp_applied(actor, space, used, payment)
     except IntegrityError:
-        return Payment.objects.filter(**lookup).first()
+        existing = Payment.objects.filter(**lookup).first()
+        if existing is None:
+            raise
+        return existing
     audit.record(actor, "membership.term_charge_raised", makerspace=space, target=term,
                  meta={"membership_id": membership.pk, "term_id": term.pk, "payment_id": payment.pk})
     try:
@@ -60,5 +65,5 @@ def raise_term_start(actor, term):
             from apps.makerspaces.membership_payments import _schedule_checkout
             _schedule_checkout(payment)
     except Exception:  # noqa: BLE001 - the recorded debt stands; only the rail failed
-        logger.warning("membership_term_checkout_schedule_failed", extra={"payment_id": payment.pk})
+        logger.exception("membership_term_checkout_schedule_failed", extra={"payment_id": payment.pk})
     return payment

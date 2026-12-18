@@ -21,6 +21,7 @@ The contract that makes it safe to offer at all:
 """
 
 from django.utils.translation import gettext
+from apps.core.lock_order import lock_makerspace
 from apps.integrations.notification_cutover import guarded
 
 from contextlib import contextmanager, nullcontext
@@ -30,6 +31,7 @@ from django.core.exceptions import ValidationError
 from django.db import connection, transaction
 
 from apps.audit import services as audit
+from apps.encryption.write_fence import lock_shared_pii_fences
 from apps.makerspaces.module_purge_plans import BY_KEY, NOT_SEPARABLE, PLANS
 from apps.makerspaces.module_registry import BY_KEY as MODULE_BY_KEY
 from .module_aliases import canonical_module_keys
@@ -88,12 +90,25 @@ def _purge_module(makerspace, plan, actor):
         "slug": makerspace.slug,
         "module": plan.key,
     }
-    sources = presentation_purge_scope(makerspace.pk, actor=actor) if plan.key == "membership" else nullcontext()
+    sources = presentation_purge_scope(makerspace.pk) if plan.key == "membership" else nullcontext()
     from .module_purge_collectors_reimbursements import finance_key_context
     finance_keys = finance_key_context(makerspace, plan.key)
-    with sources, finance_keys, transaction.atomic():
+    with sources as clear_presentations, finance_keys, transaction.atomic():
+        lock_shared_pii_fences((makerspace.pk,))
+        locked = lock_makerspace(makerspace.pk, role="lock_only")
+        if plan.key in {"sms", "whatsapp"}:
+            from apps.integrations.notification_privacy import lock_channel_purge_settings
+            lock_channel_purge_settings(locked, plan.key)
+        if plan.key in {"events", "event_reimbursements"}:
+            from .purge_events_programme import lock_event_parents
+            lock_event_parents(locked)
+        if plan.key == "bookings":
+            from .module_purge_collectors_single_model import lock_booking_parents
+            lock_booking_parents(locked)
         actor = require_current_platform_superadmin(actor, lock=True)
-        locked = makerspace.__class__.objects.select_for_update().get(pk=makerspace.pk)
+        if plan.key == "bookings":
+            from .module_purge_collectors_single_model import lock_booking_rows
+            lock_booking_rows(locked)
         # Re-check under the lock: an install could have committed since `_resolve`.
         if plan.key in canonical_module_keys(locked.enabled_modules or []):
             raise ValidationError(
@@ -102,6 +117,8 @@ def _purge_module(makerspace, plan, actor):
         # Unfinished reimbursement work refuses before any key collection or deletion.
         from .module_purge_collectors_reimbursements import purge_preflight
         purge_preflight(locked, plan.key)
+        if clear_presentations is not None:
+            clear_presentations(actor)
         if plan.key in {'events', 'bookings'}:
             from .loan_context_generations import rotate
             rotate(locked, {plan.key})

@@ -6,10 +6,11 @@ from rest_framework.exceptions import ValidationError
 
 from apps.accounts import rbac
 from apps.hardware_requests.models import HardwareRequest, PublicToolLoan
-from apps.hardware_requests.renewal_workflow import ACTIVE_LOAN_STATUSES, check_renewal
+from apps.hardware_requests.renewal_workflow import check_renewal
 from apps.inventory.availability_projections import item_outstanding
 from apps.makerspaces.models_loan_policy import MakerspaceLoanPolicy
 from apps.makerspaces.platform import feature_enabled
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 
 def member_loans(makerspace, member, now, *, limit=50):

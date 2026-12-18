@@ -24,8 +24,8 @@ from rest_framework.response import Response
 from apps.accounts import rbac
 from apps.accounts.delegated_routes import DELEGABLE, MEMBERSHIP_ONLY, route_class
 from apps.accounts.models import User
+from apps.accounts.constants import STAFF_API_PATH_PREFIXES
 
-STAFF_PREFIXES = ("/api/v1/admin/", "/api/v1/procurement/", "/api/v1/guest-admin/")
 _PATH_KWARGS = ("makerspace_id", "makerspace_pk")
 _ID_INDEPENDENT = frozenset({401, 405, 429})
 
@@ -95,7 +95,7 @@ def _staff_route(request):
     match = getattr(request, "resolver_match", None)
     if route_class(getattr(match, "url_name", None)) in {DELEGABLE, MEMBERSHIP_ONLY}:
         return True
-    return getattr(request, "path", "").startswith(STAFF_PREFIXES)
+    return getattr(request, "path", "").startswith(STAFF_API_PATH_PREFIXES)
 
 
 def _path_makerspace_id(request, view):

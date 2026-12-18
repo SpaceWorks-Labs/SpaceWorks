@@ -112,7 +112,9 @@ def complete_social(request, *, state, nonce, id_token="", code="", challenge=""
     except (SocialTokenError, OidcTokenRejected) as exc:
         raise failure from exc
     with transaction.atomic():
-        user = User.objects.select_for_update(no_key=True).filter(pk=row.user_id).first()
+        from apps.accounts.authority_notice_signals import lock_access_user
+
+        user = lock_access_user(row.user_id)
         try:
             still_fresh = freshness(row.provider, claims.get("auth_time"))
         except SocialTokenError:

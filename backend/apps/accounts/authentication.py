@@ -23,9 +23,9 @@ from apps.accounts.authentication_device import (
 )
 from apps.accounts.tokens import validate_auth_generation
 from config.locale_resolution import activate_authenticated_locale, display
+from apps.accounts.constants import VERIFICATION_ONLY_SURFACE
 
 
-VERIFICATION_ONLY_SURFACE = "verification_only"
 # Account-split cutover rejects the pre-kind and surface-less token generations.
 TREAT_MISSING_SURFACE_AS_MEMBER_FOR_ONE_RELEASE = False
 # One account per person (release 2): a person's session is `member` (or

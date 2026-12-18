@@ -15,14 +15,16 @@ from apps.apiclients.notifications import notify_api_key_request_resolved
 from apps.apiclients.scope_registry import LEGACY_SCOPE
 from apps.apiclients.services import sync_makerspace_origins
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.makerspaces import limits
 
 FIELDS = ["status", "resolved_by", "resolved_at", "updated_at"]
 
 
-def _pending(pk):
+def _pending(request, *, serialize=False):
+    lock_makerspaces((request.makerspace_id,), role="write", serialize=serialize)
     locked = (ApiKeyRequest.objects.select_for_update(of=("self",)).select_related("makerspace", "requester")
-              .get(pk=pk))
+              .get(pk=request.pk, makerspace_id=request.makerspace_id))
     if locked.status != ApiKeyRequest.Status.PENDING:
         raise ValidationError(gettext("This API key request is already decided."))
     return locked
@@ -36,7 +38,7 @@ def _resolve(locked, actor, status):
 def approve(actor, key_request):
     """Returns ``(request, client, raw_secret)``; quota and validation errors propagate."""
     with transaction.atomic():
-        locked = _pending(key_request.pk)
+        locked = _pending(key_request, serialize=True)
         limits.check_quota(locked.makerspace, "api_clients", adding=1)
         client, raw_secret = ApiClient.issue(
             label=locked.label, makerspace=locked.makerspace, allowed_origins=locked.allowed_origins or [],
@@ -54,7 +56,7 @@ def approve(actor, key_request):
 
 def reject(actor, key_request):
     with transaction.atomic():
-        locked = _pending(key_request.pk)
+        locked = _pending(key_request)
         _resolve(locked, actor, ApiKeyRequest.Status.REJECTED)
         audit.record(actor, "api_key_request.rejected", makerspace=locked.makerspace, target=locked)
     notify_api_key_request_resolved(locked)

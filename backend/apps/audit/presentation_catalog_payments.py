@@ -6,6 +6,7 @@ text, secrets, object keys or before/after payloads)."""
 
 from django.utils.translation import gettext_noop
 from .presentation_catalog_types import P
+from apps.audit.constants import PAYMENT_PAID_OFFLINE_ACTION, PAYMENT_WAIVED_ACTION
 
 ENTRIES = (
     P("member_card.created", gettext_noop("Member card created"), ("card_id",)),
@@ -30,7 +31,7 @@ ENTRIES = (
     P("payment.mobile_intent_created", gettext_noop("Payment mobile intent created"), ("stripe_provider",)),
     P("payment.paid_after_terminal", gettext_noop("Payment paid after terminal"),
       ("event_id", "prior_status", "provider", "provider_payment_id", "resolved_status", "stripe_event_id")),
-    P("payment.paid_offline", gettext_noop("Payment paid offline")),
+    P(PAYMENT_PAID_OFFLINE_ACTION, gettext_noop("Payment paid offline")),
     P("payment.paid_online", gettext_noop("Payment paid online")),  # metadata is denied: the emitter builds meta at runtime
     P("payment.refund_failed", gettext_noop("Payment refund failed")),
     P("payment.refund_policy_updated", gettext_noop("Payment refund policy updated"),
@@ -40,7 +41,7 @@ ENTRIES = (
     P("payment.refunded", gettext_noop("Payment refunded")),
     P("payment.settlement_amended", gettext_noop("Payment settlement amended"),
       ("amends_id", "method", "previous_method", "settlement_id")),
-    P("payment.waived", gettext_noop("Payment waived")),
+    P(PAYMENT_WAIVED_ACTION, gettext_noop("Payment waived")),
     P("payments.connect_account_mapped", gettext_noop("Payments connect account mapped")),
     P("payments.connect_authorization_revoked", gettext_noop("Payments connect authorization revoked")),
     P("payments.connect_callback_consumed", gettext_noop("Payments connect callback consumed")),

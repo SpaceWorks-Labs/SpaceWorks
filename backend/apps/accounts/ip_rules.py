@@ -11,6 +11,7 @@ import ipaddress
 import logging
 
 from django.core.cache import cache
+from django.db import connections, transaction
 from django.db.models.signals import post_delete, post_save
 from django.utils import timezone
 
@@ -103,11 +104,17 @@ def invalidate(**_kwargs):
         logger.warning("ip_rules_cache_unavailable", exc_info=True)
 
 
+def _rule_changed(using, **_kwargs):
+    invalidate()
+    if connections[using].in_atomic_block:
+        transaction.on_commit(invalidate, using=using)
+
+
 def connect_signals():
     from apps.accounts.models import IPAccessRule
 
     for signal in (post_save, post_delete):
-        signal.connect(invalidate, sender=IPAccessRule, dispatch_uid=f"accounts.ip_rules.{signal}")
+        signal.connect(_rule_changed, sender=IPAccessRule, dispatch_uid=f"accounts.ip_rules.{signal}")
 
 
 def axes_whitelisted(request, credentials=None, *args, **kwargs):

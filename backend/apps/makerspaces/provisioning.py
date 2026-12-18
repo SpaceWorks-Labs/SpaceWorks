@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.makerspaces.hosting import canonical_host
 from apps.makerspaces.models import Makerspace
@@ -57,7 +58,7 @@ def provision_subdomain(makerspace, label: str, actor) -> Makerspace:
 
     try:
         with transaction.atomic():
-            locked = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+            locked = lock_makerspace(makerspace.pk, role="write")
             locked.frontend_domain = domain
             locked.frontend_domain_status = Makerspace.DomainStatus.VERIFIED
             locked.domain_verified_at = timezone.now()

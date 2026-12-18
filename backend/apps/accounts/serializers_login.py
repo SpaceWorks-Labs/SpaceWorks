@@ -7,11 +7,10 @@ from apps.accounts.models import User
 from apps.accounts.tokens import SpaceWorksRefreshToken
 
 
-VERIFICATION_ONLY_SURFACE = "verification_only"
-DEVICE_REFRESH_CLAIMS = ("device_grant_id", "device_family_id")
 
 
 from apps.accounts.serializers_payload import user_payload
+from apps.accounts.constants import VERIFICATION_ONLY_SURFACE
 
 class LoginSerializer(TokenObtainPairSerializer):
     """One password door for every person; the superadmin only from a platform origin.

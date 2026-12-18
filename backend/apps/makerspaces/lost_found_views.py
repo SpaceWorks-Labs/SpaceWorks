@@ -10,11 +10,13 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.views_membership_l4_common import staff_space
 from apps.makerspaces import lost_found_services as services
 from apps.makerspaces.local_time import local_now
 from apps.makerspaces.member_activity_service import active_membership
+from apps.makerspaces.member_unit_scope import allowed_user_ids
 from apps.makerspaces.models_lost_found import LostFoundItem
 from apps.makerspaces.paged_lists import paged_response
 from apps.openapi_errors import errors
@@ -57,6 +59,16 @@ class LostFoundStaffItemSerializer(serializers.ModelSerializer):
                   "claim_requested_by_name", "claim_requested_at", "claim_note", "claimed_by", "claimed_by_label",
                   "claimed_at", "disposed_at", "disposal_note", "created_at")
         read_only_fields = fields
+
+    def to_representation(self, obj):
+        data = super().to_representation(obj)
+        visible = self.context.get("visible_claimants")
+        if visible is not None:
+            if obj.claim_requested_by_id not in visible:
+                data.update(claim_requested_by=None, claim_requested_by_name="", claim_requested_at=None, claim_note="")
+            if obj.claimed_by_id not in visible:
+                data.update(claimed_by=None, claimed_by_label="")
+        return data
 
     def get_claim_requested_by_name(self, obj) -> str:
         user = obj.claim_requested_by
@@ -101,8 +113,9 @@ def _space(request, makerspace_id):
     return staff_space(request.user, makerspace_id, FEATURE_KEY)
 
 
-def _row(item):
-    return LostFoundStaffItemSerializer(item).data
+def _row(item, request):
+    visible = allowed_user_ids(request.user, item.makerspace_id, rbac.Action.MANAGE_MEMBERS)
+    return LostFoundStaffItemSerializer(item, context={"visible_claimants": visible}).data
 
 
 class StaffItemListView(APIView):
@@ -123,7 +136,8 @@ class StaffItemListView(APIView):
         wanted = request.query_params.get("status") or LostFoundItem.Status.FOUND
         if wanted in LostFoundItem.Status.values:
             rows = rows.filter(status=wanted)
-        return paged_response(self, request, rows, LostFoundStaffItemSerializer)
+        visible = allowed_user_ids(request.user, space.pk, rbac.Action.MANAGE_MEMBERS)
+        return paged_response(self, request, rows, LostFoundStaffItemSerializer, visible_claimants=visible)
 
     @extend_schema(tags=[TAG], summary="Log a found item", request=LostFoundItemWriteSerializer,
                    responses={201: LostFoundStaffItemSerializer, **errors(400, 401, 403, 404, 423)})
@@ -132,7 +146,7 @@ class StaffItemListView(APIView):
         data = LostFoundItemWriteSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         values = {"found_on": local_now(space).date(), **data.validated_data}
-        return Response(_row(services.log_item(request.user, space.pk, values)), status=201)
+        return Response(_row(services.log_item(request.user, space.pk, values), request), status=201)
 
 
 class StaffItemDetailView(APIView):
@@ -144,7 +158,7 @@ class StaffItemDetailView(APIView):
         space = _space(request, makerspace_id)
         data = LostFoundItemPatchSerializer(data=request.data, partial=True)
         data.is_valid(raise_exception=True)
-        return Response(_row(services.update_item(request.user, space.pk, pk, data.validated_data)))
+        return Response(_row(services.update_item(request.user, space.pk, pk, data.validated_data), request))
 
 
 class StaffItemClaimView(APIView):
@@ -160,7 +174,7 @@ class StaffItemClaimView(APIView):
         data.is_valid(raise_exception=True)
         item = services.hand_over(request.user, space.pk, pk, member_user_id=data.validated_data.get("claimed_by"),
                                   name=data.validated_data.get("claimed_by_name", ""))
-        return Response(_row(item))
+        return Response(_row(item, request))
 
 
 class StaffItemDisposeView(APIView):
@@ -172,7 +186,7 @@ class StaffItemDisposeView(APIView):
         space = _space(request, makerspace_id)
         data = LostFoundDisposeSerializer(data=request.data)
         data.is_valid(raise_exception=True)
-        return Response(_row(services.dispose(request.user, space.pk, pk, note=data.validated_data.get("note", ""))))
+        return Response(_row(services.dispose(request.user, space.pk, pk, note=data.validated_data.get("note", "")), request))
 
 
 class StaffItemDeclineClaimView(APIView):
@@ -184,7 +198,7 @@ class StaffItemDeclineClaimView(APIView):
                    responses={200: LostFoundStaffItemSerializer, **errors(400, 401, 403, 404, 423)})
     def post(self, request, makerspace_id, pk):
         space = _space(request, makerspace_id)
-        return Response(_row(services.decline_claim(request.user, space.pk, pk)))
+        return Response(_row(services.decline_claim(request.user, space.pk, pk), request))
 
 
 def _member_space(request, makerspace_id):

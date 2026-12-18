@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
+from django.utils.crypto import constant_time_compare
 
 from apps.accounts.models_oidc import provider_for_slug, slug_from_provider_key
 from apps.accounts.models_social import (
@@ -56,7 +57,10 @@ def nonce_digest(raw):
 
 def request_origin(request):
     raw = request.headers.get("Origin") or request.headers.get("Referer", "")
-    parts = urlsplit(raw)
+    try:
+        parts = urlsplit(raw)
+    except ValueError:
+        return ""
     if not parts.scheme or not parts.netloc:
         return ""
     return f"{parts.scheme}://{parts.netloc}"
@@ -247,4 +251,4 @@ def _audience_is_allowed(audience, expected):
         allowed = [item for item in expected if isinstance(item, str)]
     else:
         return False
-    return any(hmac.compare_digest(audience, item) for item in allowed if item)
+    return any(constant_time_compare(audience, item) for item in allowed if item)

@@ -90,10 +90,15 @@ def use(token, request):
     from apps.accounts import audit_events, device_memory
     from apps.accounts.credential_revocation import revoke_all_credentials
     from apps.accounts.models import User
-    user = User.objects.get(pk=row.user_id)
+    user = User.objects.filter(pk=row.user_id).first()
+    if user is None:
+        raise SecurityAlertUsed()
     with transaction.atomic():
         # The shared credential lock order first (Tenant -> Invitations -> User -> ...).
-        revoke_all_credentials(user, reason="account.not_me", actor=user)
+        try:
+            revoke_all_credentials(user, reason="account.not_me", actor=user)
+        except User.DoesNotExist as exc:
+            raise SecurityAlertUsed() from exc
         row = _live(alert_id, nonce, lock=True)
         now = timezone.now()
         locked = User.objects.select_for_update().get(pk=row.user_id)

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from django.db import connection
 from rest_framework.exceptions import PermissionDenied
 
+from apps.core.lock_order import lock_makerspace_rows
 from apps.accounts import rbac
 from apps.accounts.rbac_roles import additional_roles_prefetch
 from apps.accounts.models import User
@@ -32,7 +33,7 @@ def lock_and_validate_staff_authority(
     if not connection.in_atomic_block:
         raise RuntimeError("Staff authority must be validated inside transaction.atomic().")
 
-    makerspace = Makerspace.objects.select_for_update().filter(pk=makerspace_id).first()
+    makerspace = lock_makerspace_rows((makerspace_id,), role="write").first()
     if makerspace is None:
         raise PermissionDenied()
     locked_actor = User.objects.select_for_update().filter(pk=actor.pk).first()

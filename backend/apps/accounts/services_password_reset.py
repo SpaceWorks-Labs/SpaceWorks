@@ -21,8 +21,6 @@ from .services_password_reset_confirmation import (
 )
 
 RESEND_COOLDOWN = timedelta(seconds=60)
-MAX_ATTEMPTS = 5
-GENERIC_CONFIRM_ERROR = "Invalid or expired verification code."
 
 REENTRANT_STATUSES = frozenset(
     {

@@ -5,6 +5,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspace_rows
 from apps.accounts.models import User
 from apps.accounts.models_social import SocialIdentity, SocialSurface
 from apps.accounts.principal_guards import is_anonymous_requester
@@ -21,7 +22,7 @@ class SocialResolutionError(Exception):
 @contextmanager
 def social_login_transaction(provider, claims):
     """Lock potential import spaces before resolving and locking the person."""
-    from apps.makerspaces.models import Makerspace, PendingImportedMembership
+    from apps.makerspaces.models import PendingImportedMembership
 
     with transaction.atomic():
         expected = SocialIdentity.objects.filter(provider=provider, provider_sub=claims["sub"],
@@ -31,9 +32,7 @@ def social_login_transaction(provider, claims):
         for email in addresses:
             matches |= Q(email__iexact=email)
         candidates = PendingImportedMembership.objects.filter(matches, adopted_membership__isnull=True)
-        spaces = Makerspace.objects.select_for_update().filter(
-            pk__in=candidates.values("makerspace_id"),
-        ).order_by("pk")
+        spaces = lock_makerspace_rows(candidates.values_list("makerspace_id", flat=True), role="write").order_by("pk")
         yield tuple(space.pk for space in spaces)
 
 

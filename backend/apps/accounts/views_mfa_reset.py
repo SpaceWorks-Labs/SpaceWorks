@@ -18,6 +18,7 @@ from apps.accounts.reauthentication import require_recent_reauth
 from apps.admin_api.permissions import IsActiveStaff
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
+from apps.constants import PRIVATE_NO_STORE
 
 
 class StaffMfaResetRequestSerializer(serializers.Serializer):
@@ -56,5 +57,5 @@ class StaffMfaResetView(APIView):
         require_recent_reauth(request)
         rule = mfa_reset.reset(request.user, row.user, serializer.validated_data["reason"], space)
         response = Response({"reset": True, "rule": rule})
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response

@@ -16,6 +16,7 @@ from apps.makerspaces.local_time import to_local
 from apps.makerspaces.models import MakerspaceMembership, MembershipTerm
 from apps.makerspaces.platform import feature_enabled, module_enabled
 from apps.makerspaces.membership_renewal_charges import raise_renewal, attempt_checkout
+from apps.payments.constants import PAID_OR_WAIVED_PAYMENT_STATUSES
 
 logger = logging.getLogger(__name__)
 
@@ -30,10 +31,8 @@ def renewal_terms(makerspace_id=None):
 
 def renewal_prepaid(term):
     """The next term is already paid (or covered by credit): decision 1128 honours it even if the plan was deactivated."""
-    from apps.payments.models import Payment
     paid = term.renewal_payment
-    return bool(term.renewal_covered_at) or bool(paid and paid.status in (
-        Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE, Payment.Status.WAIVED))
+    return bool(term.renewal_covered_at) or bool(paid and paid.status in PAID_OR_WAIVED_PAYMENT_STATUSES)
 
 
 def automatic(term):
@@ -109,7 +108,6 @@ def _open_next(term, now=None):
 def _process(term_id, now, counts):
     from apps.makerspaces.guards import require_module_locked
     from apps.payments.availability import charge_tracking_enabled
-    from apps.payments.models import Payment
 
     with transaction.atomic():
         seed = renewal_terms().get(pk=term_id)
@@ -145,9 +143,7 @@ def _process(term_id, now, counts):
         if (term.renewal_credit_review_at is None and membership.renewal_cancelled_at is None
                 and (term.plan.is_active or renewal_prepaid(term))
                 and term.plan.renews and days_left <= window):
-            paid = bool(term.renewal_covered_at) or (term.renewal_payment and term.renewal_payment.status in (
-                Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE, Payment.Status.WAIVED,
-            ))
+            paid = bool(term.renewal_covered_at) or (term.renewal_payment and term.renewal_payment.status in PAID_OR_WAIVED_PAYMENT_STATUSES)
             from apps.makerspaces.membership_plan_payment_mode import is_free
             from apps.makerspaces.membership_renewal_conditions import target_plan
             target = target_plan(term, now)
@@ -199,7 +195,7 @@ def _run_one(term_id, now, counts):
         _record_renewal_backoff(term_id, now)
     except Exception:
         counts["failed"] += 1
-        logger.warning("membership_renewal_failed", extra={"term_id": term_id})
+        logger.exception("membership_renewal_failed", extra={"term_id": term_id})
         _record_renewal_backoff(term_id, now)
 
 
@@ -220,7 +216,7 @@ def run_membership_renewals(*, now=None, limit=200, makerspace_id=None):
         MembershipTerm.objects.filter(membership__status="active").filter(
             Q(status="active") | Q(status="expired", next_term__isnull=True, renewal_credit_review_at__isnull=True,
                                    membership__renewal_cancelled_at__isnull=True,
-                                   renewal_payment__status__in=("paid_online", "paid_offline", "waived")) |
+                                   renewal_payment__status__in=PAID_OR_WAIVED_PAYMENT_STATUSES) |
             Q(status="expired", next_term__isnull=True, renewal_credit_review_at__isnull=True,
               membership__renewal_cancelled_at__isnull=True, renewal_covered_at__isnull=False),
         ), makerspace_id=makerspace_id, field="membership__makerspace_id",

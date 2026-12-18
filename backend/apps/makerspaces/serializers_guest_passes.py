@@ -11,17 +11,13 @@ from apps.core.input_bounds import MaxItemsValidator
 
 from apps.makerspaces.guest_pass_policy import POLICY_FIELDS
 from apps.makerspaces.models import DayPassProduct, GuestPass, GuestPassPolicy
+from apps.makerspaces.serializers_community import user_name
 from django.utils.translation import gettext
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 MODES = {
     "borrow": GuestPassPolicy.Borrowing.values, "machines": GuestPassPolicy.Machines.values,
 }
-
-
-def display_name(user):
-    if user is None:
-        return ""
-    return (user.get_full_name() or user.username or "").strip()
 
 
 def effective_status(row, now=None):
@@ -65,7 +61,7 @@ class HolderPassSerializer(_PassBase):
         return platforms_for(row)
 
     def get_sponsor_name(self, row) -> str:
-        return display_name(row.sponsor)
+        return user_name(row.sponsor, include_username=False)
 
     def get_waiver_accepted(self, row) -> bool:
         return row.accepted_waiver_id is not None
@@ -95,7 +91,7 @@ class SponsorGuestSerializer(serializers.Serializer):
     items_outstanding = serializers.SerializerMethodField()
 
     def get_guest_name(self, row) -> str:
-        return display_name(row.holder)
+        return user_name(row.holder, include_username=False)
 
     def get_status(self, row) -> str:
         return effective_status(row)
@@ -104,7 +100,7 @@ class SponsorGuestSerializer(serializers.Serializer):
         from apps.hardware_requests.models import HardwareRequest
         return HardwareRequest.objects.filter(
             makerspace_id=row.makerspace_id, requester_id=row.holder_id, created_at__gte=row.valid_from,
-            status__in=[HardwareRequest.Status.ISSUED, HardwareRequest.Status.PARTIALLY_RETURNED]).exists()
+            status__in=list(ACTIVE_LOAN_STATUSES)).exists()
 
 
 class SponsorInputSerializer(serializers.Serializer):
@@ -146,13 +142,13 @@ class StaffPassSerializer(_PassBase):
     created_at = serializers.DateTimeField()
 
     def get_holder_name(self, row) -> str:
-        return display_name(row.holder)
+        return user_name(row.holder)
 
     def get_holder_email(self, row) -> str:
         return row.holder.email or ""
 
     def get_sponsor_name(self, row) -> str:
-        return display_name(row.sponsor)
+        return user_name(row.sponsor)
 
     def get_payment_status(self, row) -> str | None:
         return payment_status(row)

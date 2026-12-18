@@ -19,7 +19,7 @@ from apps.audit import services as audit
 from apps.evidence import storage
 from apps.maker_formats import normalise_declared_mime
 
-CONSENT_VERSION = "2026-11"
+PROFILE_PHOTO_CONSENT_VERSION = "2026-11"
 MAX_EDGE = 1024
 
 
@@ -94,7 +94,7 @@ def finalize(user, *, object_key, consent, crop=None):
     old_key = existing.object_key if existing else ""
     fields = {
         "object_key": object_key, "content_type": "image/png", "size_bytes": len(png),
-        "width_px": width, "height_px": height, "consent_at": now, "consent_version": CONSENT_VERSION,
+        "width_px": width, "height_px": height, "consent_at": now, "consent_version": PROFILE_PHOTO_CONSENT_VERSION,
         "crop_x": box["x"] if box else None, "crop_y": box["y"] if box else None,
         "crop_width": box["width"] if box else None, "crop_height": box["height"] if box else None,
     }

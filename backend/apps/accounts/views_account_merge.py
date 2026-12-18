@@ -25,6 +25,7 @@ from apps.accounts.serializers_account_merge import (
 )
 from apps.accounts.passkeys.serializers import PasskeyOptionsSerializer
 from apps.openapi_errors import errors
+from apps.constants import PRIVATE_NO_STORE
 
 _REFUSED = OpenApiResponse(MergeErrorSerializer, description="Typed refusal: see `code`.")
 
@@ -44,7 +45,7 @@ class AccountMergeProveThrottle(_PersonThrottle):
 
 def _no_store(data, status=200):
     response = Response(data, status=status)
-    response["Cache-Control"] = "private, no-store"
+    response["Cache-Control"] = PRIVATE_NO_STORE
     return response
 
 
@@ -57,7 +58,7 @@ class AccountMergeStartView(_MergeView):
     throttle_classes = [AccountMergeStartThrottle]
     login_ip_guard = True  # S-C's login IP guard; a no-op until it lands.
 
-    @extend_schema(tags=["Accounts"], request=MergeStartRequestSerializer,
+    @extend_schema(summary="Start an account merge", tags=["Accounts"], request=MergeStartRequestSerializer,
                    responses={201: MergeIntentSerializer, 403: _REFUSED, **errors(400, 401, 429)},
                    description="Start linking another account into this one. The answer is the same whether or "
                                "not the identifier names an account. `email_codes` sends one code to this "
@@ -71,7 +72,7 @@ class AccountMergeStartView(_MergeView):
 
 
 class AccountMergeProveView(_MergeView):
-    @extend_schema(tags=["Accounts"], request=MergeProveRequestSerializer,
+    @extend_schema(summary="Prove ownership of the other account", tags=["Accounts"], request=MergeProveRequestSerializer,
                    responses={200: MergeIntentSerializer, 400: _REFUSED, 409: _REFUSED, 410: _REFUSED,
                               **errors(401, 404, 429)},
                    description="Prove the other account: its password and authenticator code, or its password and "
@@ -85,7 +86,7 @@ class AccountMergeProveView(_MergeView):
 
 
 class AccountMergePasskeyOptionsView(_MergeView):
-    @extend_schema(tags=["Accounts"], request=MergePasskeyOptionsRequestSerializer,
+    @extend_schema(summary="Get passkey options for account merge", tags=["Accounts"], request=MergePasskeyOptionsRequestSerializer,
                    responses={200: PasskeyOptionsSerializer, 400: _REFUSED, 409: _REFUSED, 410: _REFUSED,
                               **errors(401, 404, 429)},
                    description="`credentials` only: check the other account's password, then offer ITS passkeys "
@@ -103,7 +104,7 @@ class AccountMergePasskeyOptionsView(_MergeView):
 class AccountMergeResendView(_MergeView):
     throttle_classes = [AccountMergeStartThrottle]
 
-    @extend_schema(tags=["Accounts"], request=None,
+    @extend_schema(summary="Resend account merge codes", tags=["Accounts"], request=None,
                    responses={200: MergeIntentSerializer, 410: _REFUSED, **errors(401, 404, 429)},
                    description="Send two new codes (email_codes only); the old codes stop working.")
     def post(self, request, intent_id):
@@ -111,7 +112,7 @@ class AccountMergeResendView(_MergeView):
 
 
 class AccountMergePreviewView(_MergeView):
-    @extend_schema(tags=["Accounts"], responses={200: MergePreviewSerializer, 403: _REFUSED, 410: _REFUSED,
+    @extend_schema(summary="Preview an account merge", tags=["Accounts"], responses={200: MergePreviewSerializer, 403: _REFUSED, 410: _REFUSED,
                                                  **errors(401, 404, 429)},
                    description="What linking will do: staff roles gained per makerspace, records that move or stay, "
                                "one-per-person conflicts and whether the staff two-step grace opens.")
@@ -132,7 +133,7 @@ class AccountMergePreviewView(_MergeView):
 
 
 class AccountMergeConfirmView(_MergeView):
-    @extend_schema(tags=["Accounts"], request=MergeConfirmRequestSerializer,
+    @extend_schema(summary="Confirm an account merge", tags=["Accounts"], request=MergeConfirmRequestSerializer,
                    responses={200: MergeConfirmResponseSerializer, 403: _REFUSED, 409: _REFUSED, 410: _REFUSED,
                               **errors(401, 404, 429)},
                    description="Link the proved account into this one, exactly as previewed. Needs re-authentication "
@@ -145,7 +146,7 @@ class AccountMergeConfirmView(_MergeView):
 
 
 class AccountMergeCancelView(_MergeView):
-    @extend_schema(tags=["Accounts"], request=None, responses={200: MergeIntentSerializer, **errors(401, 404, 429)},
+    @extend_schema(summary="Cancel an account merge", tags=["Accounts"], request=None, responses={200: MergeIntentSerializer, **errors(401, 404, 429)},
                    description="Abandon a link request; its codes stop working.")
     def post(self, request, intent_id):
         return _no_store(MergeIntentSerializer(proofs.cancel(request.user, intent_id)).data)

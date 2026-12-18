@@ -15,6 +15,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework.exceptions import APIException, ValidationError
 
+from apps.core.lock_order import lock_makerspace, lock_makerspace_rows, lock_related_makerspaces
 from apps.audit import services as audit
 from apps.makerspaces.community_policy import CommunityError, policy_for
 from apps.makerspaces.models import GuardianConsent, GuardianConsentTerms, MinorProfile
@@ -124,6 +125,7 @@ def record_minor(actor, makerspace, user, *, date_of_birth="", declared_under_ag
         raise ValidationError({"guardian_user": gettext("A person cannot be their own guardian.")})
     _write_gate(makerspace)
     with transaction.atomic():
+        lock_makerspace(makerspace.pk, role="write", no_key=True)
         profile = MinorProfile.objects.select_for_update().filter(makerspace=makerspace, user=user).first()
         created = profile is None
         profile = profile or MinorProfile(makerspace=makerspace, user=user)
@@ -149,7 +151,10 @@ def clear_minor(actor, profile):
     """The person is no longer treated as a minor (came of age, or recorded by mistake). Consents stay as history."""
     _write_gate(profile.makerspace)
     with transaction.atomic():
-        row = MinorProfile.objects.select_for_update().select_related("makerspace").get(pk=profile.pk)
+        row = lock_related_makerspaces(
+            MinorProfile.objects.select_related('makerspace')
+            .filter(pk=profile.pk), role="write",
+        ).select_for_update(of=('self',)).get()
         if row.cleared_at is None:
             row.cleared_at = timezone.now()
             row.save(update_fields=["cleared_at", "updated_at"])
@@ -166,7 +171,7 @@ def publish_terms(actor, makerspace, body, version):
         with transaction.atomic():
             # Lock the space row so concurrent publishes run one after the other; the unique
             # version / single-active constraints stay as the backstop, mapped to a typed 409.
-            type(makerspace).objects.select_for_update().filter(pk=makerspace.pk).first()
+            lock_makerspace_rows((makerspace.pk,), role="write").first()
             if GuardianConsentTerms.objects.filter(makerspace=makerspace, version=version).exists():
                 raise ValidationError({"version": gettext("This version already exists.")})
             now = timezone.now()
@@ -196,7 +201,7 @@ def sign_consent(actor, profile, signed_name, *, accepted, method, operation_id=
     _write_gate(makerspace)
     with transaction.atomic():
         # The operation namespace is tenant-wide, including different dependents.
-        type(makerspace).objects.select_for_update().get(pk=makerspace.pk)
+        lock_makerspace(makerspace.pk, role="write")
         row = MinorProfile.objects.select_for_update().get(pk=profile.pk)
         terms = active_terms(makerspace)
         if terms is None:
@@ -225,7 +230,10 @@ def sign_consent(actor, profile, signed_name, *, accepted, method, operation_id=
 def revoke_consent(actor, consent):
     _write_gate(consent.makerspace)
     with transaction.atomic():
-        row = GuardianConsent.objects.select_for_update().select_related("makerspace").get(pk=consent.pk)
+        row = lock_related_makerspaces(
+            GuardianConsent.objects.select_related('makerspace')
+            .filter(pk=consent.pk), role="write",
+        ).select_for_update(of=('self',)).get()
         if row.revoked_at is None:
             row.revoked_at, row.revoked_by = timezone.now(), actor
             row.save(update_fields=["revoked_at", "revoked_by"])

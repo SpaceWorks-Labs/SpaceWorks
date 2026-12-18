@@ -124,6 +124,7 @@ def accounted_print_bytes(makerspace):
     resources = BadgePrintResource.objects.filter(job__event__makerspace=makerspace, cleaned_at__isnull=True)
     # Custody can coexist briefly with a retained graph in its purge transaction.
     # Keys represented by that graph are counted exactly once.
+    resource_keys = resources.filter(object_key__isnull=False).values("object_key")
     receipts = BadgePrintCleanupReceipt.objects.filter(makerspace_id_snapshot=makerspace.pk, released=False).exclude(
-        object_key__in=jobs.values("object_key")).exclude(object_key__in=resources.values("object_key"))
+        object_key__in=jobs.values("object_key")).exclude(object_key__in=resource_keys)
     return sum(rows.aggregate(total=Sum("size_bytes"))["total"] or 0 for rows in (jobs, resources, receipts))

@@ -12,6 +12,12 @@ inventory, rooms) in ``area_scope``.
 """
 
 from apps.accounts import rbac
+from apps.audit.constants import (
+    REQUEST_CLOSED_WITH_ISSUE_ACTION,
+    REQUEST_ISSUED_ACTION,
+    REQUEST_PARTIALLY_RETURNED_ACTION,
+    REQUEST_RETURNED_ACTION,
+)
 
 A = rbac.Action
 LENDING, HANDOVER, MACHINES, EVENTS, BOOKINGS = "lending", "handover", "machines", "events", "bookings"
@@ -89,8 +95,8 @@ NAMESPACE_AREAS = {
 }
 EXACT_AREAS = {
     # The request steps a handover desk performs; decisions stay with lending.
-    **_areas((LENDING, HANDOVER), "request.issued", "request.returned", "request.partially_returned",
-             "request.closed_with_issue", "asset.issued", "public_tool.checked_out", "public_tool.returned"),
+    **_areas((LENDING, HANDOVER), REQUEST_ISSUED_ACTION, REQUEST_RETURNED_ACTION, REQUEST_PARTIALLY_RETURNED_ACTION,
+             REQUEST_CLOSED_WITH_ISSUE_ACTION, "asset.issued", "public_tool.checked_out", "public_tool.returned"),
     # L12 machine maintenance carries no subject metadata; it is machine lifecycle work.
     **_areas((MACHINES,), "maintenance.logged", "maintenance.schedule_created", "maintenance.schedule_updated",
              "maintenance.schedule_deactivated", "maintenance.schedule_completed",

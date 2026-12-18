@@ -9,6 +9,7 @@ from django.http import Http404
 from django.utils.text import slugify
 from rest_framework.exceptions import APIException
 
+from apps.core.lock_order import lock_makerspace
 from apps.accounts.staff_identity import is_platform
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.module_install import apply_profile
@@ -48,6 +49,7 @@ class Command(BaseCommand):
             makerspace=makerspace, relationship=OrganizationMakerspace.Relationship.OWNER,
         ).select_related("organization").first()
 
+    @transaction.atomic
     def handle(self, *args, **options):
         username = options["username"] or os.getenv("SETUP_SUPERADMIN_USERNAME") or "superadmin"
         env_password = os.getenv("SETUP_SUPERADMIN_PASSWORD")
@@ -105,7 +107,7 @@ class Command(BaseCommand):
             )
             if space_created:
                 assert_write_allowed(makerspace.pk)
-                makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+                makerspace = lock_makerspace(makerspace.pk, role="lock_only")
                 # Only on creation: reruns must preserve the operator's current module
                 # selection. The installer applies its confirmed areas afterwards with
                 # apply_setup_areas, so a profile is optional here.

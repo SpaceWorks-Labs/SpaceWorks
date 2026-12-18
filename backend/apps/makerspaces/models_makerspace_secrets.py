@@ -31,35 +31,35 @@ class MakerspaceSecretsMixin:
 
     def get_telegram_bot_token(self):
         _events_secret_scope(self)
-        return decrypt_value(self.telegram_bot_token)
+        return decrypt_value(self.telegram_bot_token, field="telegram_bot_token")
 
     def set_smtp_password(self, raw):
         self.smtp_password = encrypt_value(raw)
 
     def get_smtp_password(self):
         _events_secret_scope(self)
-        return decrypt_value(self.smtp_password)
+        return decrypt_value(self.smtp_password, field="smtp_password")
 
     def set_slack_webhook_url(self, raw):
         self.slack_webhook_url = encrypt_value(raw)
 
     def get_slack_webhook_url(self):
         _events_secret_scope(self)
-        return decrypt_value(self.slack_webhook_url)
+        return decrypt_value(self.slack_webhook_url, field="slack_webhook_url")
 
     def set_mattermost_webhook_url(self, raw):
         self.mattermost_webhook_url = encrypt_value(raw)
 
     def get_mattermost_webhook_url(self):
         _events_secret_scope(self)
-        return decrypt_value(self.mattermost_webhook_url)
+        return decrypt_value(self.mattermost_webhook_url, field="mattermost_webhook_url")
 
     def set_discord_webhook_url(self, raw):
         self.discord_webhook_url = encrypt_value(raw)
 
     def get_discord_webhook_url(self):
         _events_secret_scope(self)
-        return decrypt_value(self.discord_webhook_url)
+        return decrypt_value(self.discord_webhook_url, field="discord_webhook_url")
 
     def set_email_provider_config(self, values):
         from apps.integrations.mail_providers.config import encode_config
@@ -68,4 +68,4 @@ class MakerspaceSecretsMixin:
     def get_email_provider_config(self):
         _events_secret_scope(self)
         import json
-        return json.loads(decrypt_value(self.email_provider_config)) if self.email_provider_config else {}
+        return json.loads(decrypt_value(self.email_provider_config, field="email_provider_config")) if self.email_provider_config else {}

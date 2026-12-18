@@ -2,6 +2,7 @@
 from django.utils.translation import gettext
 from rest_framework import serializers
 
+from apps.core.lock_order import lock_makerspace
 from apps.makerspaces.limits_core import RESOURCE_LABELS
 
 
@@ -23,11 +24,10 @@ def check_quota(makerspace, key, *, adding=1, count_monthly=True, monthly_adding
     if key in ("events", "bookings") and count_monthly:
         # Owner 2026-11-11: the superadmin's monthly quota applies to EVERY space (typed 409).
         from apps.managed_hosting.space_quotas import check_space_quota
-        check_space_quota(makerspace, f"{key}_monthly", adding=adding if monthly_adding is None else monthly_adding)
-    if key == "events":
-        # #187A: a plan's monthly allowance applies even where the base limit is unlimited;
-        # a no-op while MANAGED_PLANS_ENABLED is off.
-        check_monthly(makerspace, "events_monthly", adding=adding)
+        delta = adding if monthly_adding is None else monthly_adding
+        check_space_quota(makerspace, f"{key}_monthly", adding=delta)
+        if key == "events":
+            check_monthly(makerspace, "events_monthly", adding=delta)
     limit = limits.resource_limit(makerspace, key)
     if limit is None:
         return
@@ -36,12 +36,11 @@ def check_quota(makerspace, key, *, adding=1, count_monthly=True, monthly_adding
     if counter is None:
         raise NotImplementedError(f"No quota counter is registered for {key!r}.")
 
-    from apps.makerspaces.models import Makerspace
 
     # NO KEY UPDATE, like require_module_locked: creators still serialize with each other
     # and with module install/uninstall, and a caller already holding the fence never has
     # to upgrade to FOR UPDATE (which would wait on commit-time FOR KEY SHARE holders).
-    locked = Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace.pk)
+    locked = lock_makerspace(makerspace.pk, role="write", no_key=True)
     current = counter(locked)
     from apps.managed_hosting.enforcement import plan_limit_error, plan_name_for_limit
     if current + adding > limit:

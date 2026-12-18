@@ -17,6 +17,7 @@ from apps.accounts.services_device_grants import (
 )
 from apps.accounts.services_device_tokens import assert_mobile_grant_creation_enabled
 from apps.accounts.staff_identity import has_staff_role, person_q
+from apps.core.lock_order import enter_pii_fence
 
 
 class DevicePasswordRejected(AuthenticationFailed):
@@ -55,6 +56,7 @@ def password_login(request, data, challenge, verified):
     refusal = None
     staff_space = staff_makerspace_for(data.get("makerspace")) if data["authority"] == "staff" else None
     with transaction.atomic():
+        enter_pii_fence(())
         try:
             result = _password_login_locked(request, data, challenge, verified, staff_space)
         except DevicePasswordRejected as exc:

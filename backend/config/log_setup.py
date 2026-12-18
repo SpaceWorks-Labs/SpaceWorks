@@ -34,12 +34,15 @@ class RequestIdFilter(logging.Filter):
         # Django logs 4xx responses inside the handler, before middleware unwinds
         # and replaces request.path for Gunicorn. Cover those earlier records too.
         from apps.events.middleware import redact_bearer_uri
-        message = record.getMessage()
         from apps.makerspaces.confirmation_secrets import redact_confirmation_credentials
         from apps.integrations.notification_media_secrets import redact_media_uri
-        redacted = redact_media_uri(redact_confirmation_credentials(redact_bearer_uri(message)))
-        if redacted != message:
-            record.msg, record.args = redacted, ()
+        try:
+            message = record.getMessage()
+            redacted = redact_media_uri(redact_confirmation_credentials(redact_bearer_uri(message)))
+            if redacted != message:
+                record.msg, record.args = redacted, ()
+        except Exception:  # noqa: BLE001 - the handler owns formatting failures
+            pass
         request = getattr(record, 'request', None)
         if request is not None:
             rendered = str(request)

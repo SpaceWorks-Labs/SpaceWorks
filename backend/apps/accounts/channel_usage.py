@@ -20,10 +20,10 @@ from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.db.models import F
 from django.utils import timezone
+from apps.accounts.constants import CLIENT_CHANNELS
 
 logger = logging.getLogger(__name__)
 
-CHANNELS = ("web", "ios", "android", "api_client")
 PHONE_PLATFORM_CHANNEL = {"apple": "ios", "android": "android"}
 KEY_PREFIX = "channel-usage"
 BUCKET_TTL_SECONDS = 3 * 24 * 60 * 60
@@ -54,7 +54,7 @@ def _field(channel, area, space_id):
 def record_call(channel, request, makerspace_id=None, area=None):
     """Count one authenticated call. Never raises: telemetry must not fail a request."""
     try:
-        if channel not in CHANNELS:
+        if channel not in CLIENT_CHANNELS:
             return
         area = area or area_for(request)
         now = timezone.now()

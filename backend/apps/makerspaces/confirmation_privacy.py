@@ -2,6 +2,7 @@
 and no-store for the anonymous public website reads."""
 import re
 from django.utils.cache import patch_vary_headers
+from apps.constants import PRIVATE_NO_STORE
 
 _PRIVATE_PATH = re.compile(
     r"^/api/v1/(?:public/[^/]+/my-bookings/[0-9a-fA-F-]+/"
@@ -11,7 +12,7 @@ _PRIVATE_PATH = re.compile(
 
 
 def private_response(response):
-    response["Cache-Control"] = "private, no-store"
+    response["Cache-Control"] = PRIVATE_NO_STORE
     response["Referrer-Policy"] = "no-referrer"
     patch_vary_headers(response, ("Authorization", "Cookie"))
     response["X-Content-Type-Options"] = "nosniff"

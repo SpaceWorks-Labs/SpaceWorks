@@ -24,6 +24,7 @@ from django.db.models import Sum
 from django.utils import timezone
 from django.utils.translation import gettext
 
+from apps.accounts.staff_identity import actor_ids_for
 from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.self_checkout_models import PublicToolLoan
 
@@ -35,11 +36,11 @@ def loan_history(makerspace_id, member):
     rows = (
         PublicToolLoan.objects.filter(
             makerspace_id=makerspace_id,
-            requester=member,
+            requester_id__in=actor_ids_for(member),
             status=PublicToolLoan.Status.RETURNED,
         )
         .only("target_label", "checked_out_at", "due_at", "returned_at")
-        .order_by("-returned_at")[:HISTORY_LIMIT]
+        .order_by("-returned_at", "-pk")[:HISTORY_LIMIT]
     )
     return [
         {
@@ -62,13 +63,13 @@ def request_history(makerspace_id, member):
 
     `member_activity` only ever showed ACTIVE self-checkout loans, so a member could not
     see a request they submitted last week, whether it was accepted, or what they
-    returned. Scoped by `requester`, so it is their own history and nobody else's.
+    returned. The member and their verified account-merge aliases share one history.
     """
     rows = (
-        HardwareRequest.objects.filter(makerspace_id=makerspace_id, requester=member)
+        HardwareRequest.objects.filter(makerspace_id=makerspace_id, requester_id__in=actor_ids_for(member))
         .only("id", "status", "created_at")
         .prefetch_related("items")
-        .order_by("-created_at")[:HISTORY_LIMIT]
+        .order_by("-created_at", "-pk")[:HISTORY_LIMIT]
     )
     history = []
     for row in rows:

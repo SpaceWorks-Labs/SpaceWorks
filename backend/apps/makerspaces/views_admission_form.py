@@ -53,6 +53,11 @@ class MemberAdmissionFormView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "membership_request"
 
+    def get_throttles(self):
+        if self.request.method in {"GET", "HEAD"}:
+            self.throttle_scope = "membership_admission_reads"
+        return super().get_throttles()
+
     @extend_schema(tags=["Memberships"], summary="The join form owed after acceptance (request-first)",
                    responses={200: AdmissionFormSerializer, **ERRORS})
     def get(self, request, makerspace_id):

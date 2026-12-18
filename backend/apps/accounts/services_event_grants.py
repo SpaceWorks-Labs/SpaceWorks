@@ -17,6 +17,7 @@ import logging
 from django.db import transaction
 
 from apps.accounts import audit_events
+from apps.core.lock_order import lock_makerspaces
 
 logger = logging.getLogger(__name__)
 ACTIVE, LOST = "active", "lost"
@@ -38,11 +39,11 @@ def live_event(event_id):
 
 def event_role_state(user, event_id):
     """``active`` while the person holds a live event staff grant for this event, else ``lost``."""
-    from django.db.models import Q
-    from apps.events.event_authority import active_grants
     event = live_event(event_id)
     if event is None:
         return LOST
+    from django.db.models import Q
+    from apps.events.event_authority import active_grants
     rows = active_grants(user, makerspace_id=event.makerspace_id).filter(
         Q(event_id=event.pk) | Q(series_id=event.series_id, series__isnull=False))
     return ACTIVE if rows.exists() else LOST
@@ -57,26 +58,29 @@ def revoke_event_grants(user, event_id=None, *, reason, actor=None):
                                         status=DeviceGrant.Status.ACTIVE, revoked_at__isnull=True)
     if event_id is not None:
         grants = grants.filter(event_id=event_id)
+    grants = list(grants.order_by("pk"))
+    spaces = {grant.pk: event_makerspace(grant.event_id) for grant in grants}
+    lock_makerspaces((space.pk for space in spaces.values() if space is not None), role="write")
     revoked = 0
-    for grant in grants.order_by("pk"):
+    for grant in grants:
         revoke_device_grant(grant)
         revoked += 1
-        audit_events.record_auth_event(actor, "auth.event_grant_revoked", target=user, makerspace=_space(grant),
+        audit_events.record_auth_event(actor, "auth.event_grant_revoked", target=user, makerspace=spaces[grant.pk],
                                        meta={"grant_hash": audit_events.fingerprint(grant.pk), "reason": reason})
     return revoked
 
 
-def _space(grant):
+def event_makerspace(event_id):
     from apps.separability.registry import runtime_active
     if not runtime_active("events"):
         return None
     from apps.events.models import Event
-    event = Event.objects.select_related("makerspace").filter(pk=grant.event_id).first()
+    event = Event.objects.select_related("makerspace").filter(pk=event_id).first()
     return event.makerspace if event else None
 
 
 def audit_issued(user, grant):
-    audit_events.record_auth_event(user, "auth.event_grant_issued", target=user, makerspace=_space(grant),
+    audit_events.record_auth_event(user, "auth.event_grant_issued", target=user, makerspace=event_makerspace(grant.event_id),
                                    meta={"grant_hash": audit_events.fingerprint(grant.pk),
                                          "login_method": grant.login_method})
 

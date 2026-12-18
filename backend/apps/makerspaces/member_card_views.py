@@ -1,4 +1,5 @@
 """Member-facing card endpoints: the caller's OWN card only."""
+from django.db import transaction
 from django.http import Http404, HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiResponse, extend_schema
@@ -13,6 +14,7 @@ from apps.evidence.storage import StorageUnavailable
 from apps.hardware_requests.exceptions import ErrorSerializer
 
 from apps.makerspaces import member_card_storage
+from apps.makerspaces.guards import require_module_locked
 from apps.makerspaces.member_card_serializers import (
     MemberCardOwnUpdateSerializer,
     MemberCardPhotoFinalizeSerializer,
@@ -60,7 +62,9 @@ class MemberCardOwnView(OwnMemberCardMixin):
 
     @extend_schema(tags=["Member profile"], summary="Set the name printed on my card",
                    request=MemberCardOwnUpdateSerializer, responses={200: MemberCardSerializer, **ERRORS})
+    @transaction.atomic
     def patch(self, request, makerspace_id):
+        require_module_locked(self.card(request, makerspace_id).makerspace_id, "membership")
         card = self.card(request, makerspace_id)
         serializer = MemberCardOwnUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -105,24 +109,19 @@ class MemberCardPhotoView(OwnMemberCardMixin):
 
     @extend_schema(tags=["Member profile"], summary="Remove my card photo", request=None,
                    responses={200: MemberCardSerializer, **ERRORS})
+    @transaction.atomic
     def delete(self, request, makerspace_id):
+        require_module_locked(self.card(request, makerspace_id).makerspace_id, "membership")
         card = self.card(request, makerspace_id)
         if card.photo_object_key:
-            from django.db import transaction
-            from django.utils import timezone
-            removed_key = card.photo_object_key
+            from apps.makerspaces.member_card_photo_review import reset_for_removal
+
             member_card_storage.delete_photo(card)
-            with transaction.atomic():
-                # fix839: clear the columns only while they still name the photo just removed; a concurrent
-                # upload that replaced it must not be wiped (its object would be orphaned).
-                from apps.makerspaces.member_card_photo_review import reset_for_removal
-                reset = {name: getattr(card, name) for name in reset_for_removal(card)}
-                cleared = MemberCard.objects.filter(pk=card.pk, photo_object_key=removed_key).update(
-                    photo_object_key="", photo_content_type="", photo_size_bytes=None,
-                    photo_consent_at=None, photo_consent_version="", updated_at=timezone.now(), **reset)
-                if cleared:
-                    audit.record(request.user, "member_card.photo_removed", makerspace=card.makerspace, target=card, meta={"card_id": card.pk})
-            card.refresh_from_db()
+            card.photo_object_key = card.photo_content_type = card.photo_consent_version = ""
+            card.photo_size_bytes = card.photo_consent_at = None
+            card.save(update_fields=["photo_object_key", "photo_content_type", "photo_size_bytes", "photo_consent_at",
+                                     "photo_consent_version", "updated_at", *reset_for_removal(card)])
+            audit.record(request.user, "member_card.photo_removed", makerspace=card.makerspace, target=card, meta={"card_id": card.pk})
         return Response(MemberCardSerializer(card).data)
 
 

@@ -29,10 +29,14 @@ def plan_for_payment(payment):
 
     kind = payment.subject_type
     if kind in (Payment.SubjectType.MEMBERSHIP_TERM, Payment.SubjectType.MEMBERSHIP_TERM_START):
-        term = MembershipTerm.objects.select_related("plan").filter(pk=payment.subject_id).first()
+        term = MembershipTerm.objects.select_related("plan").filter(
+            pk=payment.subject_id, membership__makerspace_id=payment.makerspace_id,
+        ).first()
         return term.plan if term is not None else None
     if kind == Payment.SubjectType.MEMBERSHIP_REQUEST:
-        row = MembershipRequest.objects.select_related("selected_plan").filter(pk=payment.subject_id).first()
+        row = MembershipRequest.objects.select_related("selected_plan").filter(
+            pk=payment.subject_id, makerspace_id=payment.makerspace_id,
+        ).first()
         return row.selected_plan if row is not None else None
     return None
 
@@ -41,7 +45,7 @@ def rail_blocked(payment_id):
     """True when a checkout for this payment must be refused because its plan is paid in hand."""
     from apps.payments.models import Payment
 
-    payment = Payment.objects.only("subject_type", "subject_id").filter(pk=payment_id).first()
+    payment = Payment.objects.only("subject_type", "subject_id", "makerspace_id").filter(pk=payment_id).first()
     if payment is None:
         return False
     from apps.makerspaces.membership_freeze import frozen_payment

@@ -145,13 +145,14 @@ def validate_resume(asset_id):
 
 
 def delete_resume(actor_id, asset_id, body):
+    require_owner(actor_id)
     digest = request_digest(["resume-delete", asset_id], body)
     old = replay(actor_id, body["operation_id"], digest)
     if old is not None:
         return old
     key = prepare_account_key(actor_id)
-    before = MemberSavedDetail.objects.filter(user_id=actor_id, field_key="resume", deleted_at__isnull=True).first()
-    selected = open_value(before, "value_envelope") if before else None
+    before = MemberSavedDetail.objects.filter(user_id=actor_id, field_key="resume").first()
+    selected = open_value(before, "value_envelope") if before and before.deleted_at is None else None
     with account_write(actor_id), account_key_context(key):
         actor = require_owner(actor_id, lock=True)
         old = replay(actor_id, body["operation_id"], digest, key=key)

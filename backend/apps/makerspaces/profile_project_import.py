@@ -20,6 +20,7 @@ from rest_framework.exceptions import APIException, NotFound, ValidationError
 from rest_framework.response import Response
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.hardware_requests.exceptions import ErrorSerializer
 
 from .account_profile import account_profile_for
@@ -56,6 +57,7 @@ def _links(submission):
 
 @transaction.atomic
 def import_submission(user, submission_id, *, makerspace=None):
+    lock_makerspaces((makerspace.pk if makerspace else None,), role="write")
     profile = AccountProfile.objects.select_for_update().get(pk=account_profile_for(user).pk)
     submission = own_submissions(user).filter(pk=submission_id).first()
     if submission is None:

@@ -20,14 +20,10 @@ from apps.audit.integrity_scope import anchor_phase, local_phase
 from apps.audit.models import AuditVerificationRun, AuditVerificationRunEvent
 
 from . import verification_runs as runs
+from apps.audit.constants import VERIFICATION_COUNT_FIELDS
 
 logger = logging.getLogger(__name__)
 State = AuditVerificationRunEvent.State
-COUNT_FIELDS = (
-    "row_count", "mac_valid_count", "unattested_count", "mac_invalid_count",
-    "mac_unavailable_count", "unbatched_count", "local_batch_verified_count",
-    "batch_invalid_count", "batch_unavailable_count", "externally_anchored_count",
-)
 
 
 class RetryAttempt(Exception):
@@ -36,8 +32,8 @@ class RetryAttempt(Exception):
 
 def _start_attempt(run_id):
     with transaction.atomic():
-        run = AuditVerificationRun.objects.select_for_update().get(pk=run_id)
-        latest = runs.latest_event(run)
+        run = runs.lock_run(AuditVerificationRun.objects.filter(pk=run_id))
+        latest = runs.latest_event(run) if run is not None else None
         if latest is None or latest.state not in {State.QUEUED, State.RETRYING}:
             return None, None  # duplicate delivery or already terminal
         attempt = latest.attempt + 1
@@ -72,7 +68,7 @@ def _snapshot(run):
 
 def _fields(result):
     return {
-        **{name: result.counts.get(name, 0) for name in COUNT_FIELDS},
+        **{name: result.counts.get(name, 0) for name in VERIFICATION_COUNT_FIELDS},
         "chain_status": result.chain_status,
         "anchor_status": result.anchor_status,
         "first_audit_log_id": result.first_audit_log_id,
@@ -112,23 +108,28 @@ def execute_attempt(run_id):
     except OperationalError:
         logger.warning("audit_verification_database_error", extra={"run_id": run_id})
         if attempt < runs.MAX_ATTEMPTS:
-            runs.append_event(run, State.RETRYING, attempt)
-            raise RetryAttempt() from None
+            return _retry(run, attempt)
         return runs.finish(run, State.FAILED, attempt, failure_code="database_retry_exhausted")
     if result.cause == ANCHOR_TRANSPORT:
         if attempt < runs.MAX_ATTEMPTS:
-            runs.append_event(run, State.RETRYING, attempt, **_fields(result))
-            raise RetryAttempt()
+            return _retry(run, attempt, **_fields(result))
         return runs.finish(run, State.INCOMPLETE, attempt,
                            failure_code="anchor_retry_exhausted", **_fields(result))
     state, code = _terminal(result)
     return runs.finish(run, state, attempt, failure_code=code, **_fields(result))
 
 
+def _retry(run, attempt, **fields):
+    event = runs.finish(run, State.RETRYING, attempt, **fields)
+    if event is not None and event.state == State.RETRYING and event.attempt == attempt:
+        raise RetryAttempt() from None
+    return event
+
+
 def fail_attempt(run_id, failure_code):
     """Close a RUNNING attempt after a soft time limit or an unexpected error."""
     with transaction.atomic():
-        run = AuditVerificationRun.objects.select_for_update().filter(pk=run_id).first()
+        run = runs.lock_run(AuditVerificationRun.objects.filter(pk=run_id))
         if run is None:
             return None
         latest = runs.latest_event(run)

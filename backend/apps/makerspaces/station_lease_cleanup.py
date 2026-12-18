@@ -26,12 +26,12 @@ def purge_expired_operator_leases(*, now=None, tenant_limit=500):
     counts = {"leases": 0, "revocations": 0, "skipped": 0, "failed": 0}
     lease_tenants = StationOperatorLease.objects.filter(
         expires_at__lt=lease_cutoff
-    ).values_list("makerspace_id", flat=True)
+    ).order_by("makerspace_id").values_list("makerspace_id", flat=True).distinct()
     revocation_tenants = StationSessionRevocation.objects.filter(
         expires_at__lt=now
-    ).values_list("station__makerspace_id", flat=True)
-    tenant_ids = (sorted(set(lease_tenants[:bounded.limit(tenant_limit)]) | set(revocation_tenants[:bounded.limit(tenant_limit)]))[:bounded.limit(tenant_limit)]
-                  if bounded.active() else sorted(set(lease_tenants) | set(revocation_tenants))[:tenant_limit])
+    ).order_by("station__makerspace_id").values_list("station__makerspace_id", flat=True).distinct()
+    limit = bounded.limit(tenant_limit)
+    tenant_ids = sorted(set(lease_tenants[:limit]) | set(revocation_tenants[:limit]))[:limit]
     for makerspace_id in bounded.items(tenant_ids):
         with fanout_tenant_write(
             makerspace_id, operation="kiosk_operator_lease_cleanup", counts=counts

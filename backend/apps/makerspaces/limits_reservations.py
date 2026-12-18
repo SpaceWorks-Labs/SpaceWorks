@@ -4,6 +4,8 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspaces
+
 logger = logging.getLogger(__name__)
 
 
@@ -30,11 +32,11 @@ def reserve_notification_quota(makerspace, channel) -> bool:
 
     if _platform_limit_reached(makerspace, channel):
         return False  # owner 2026-11-11: platform-credential allowance used up (every space; null = unlimited)
-    # Decision 281: an explicit space/default cap also applies on self-host.
-    from apps.managed_hosting.enforcement import monthly_refusal
-    if channel in ("sms", "whatsapp") and monthly_refusal(makerspace, f"{channel}_monthly"):
-        return False  # #187A: the plan's monthly allowance is used up (no-op with plans off)
     try:
+        from apps.managed_hosting.enforcement import monthly_refusal
+
+        if channel in ("sms", "whatsapp") and monthly_refusal(makerspace, f"{channel}_monthly"):
+            return False  # the plan's monthly allowance is used up
         # Inside the try: a malformed override makes the lookup itself raise, and that
         # must fail open like every other quota failure here rather than drop the fan-out.
         limit = limits.resource_limit(makerspace, channel)
@@ -44,6 +46,7 @@ def reserve_notification_quota(makerspace, channel) -> bool:
         from apps.makerspaces.local_time import to_local
 
         with transaction.atomic():
+            lock_makerspaces((makerspace.pk,), role="write")
             counter, _ = DailyNotificationCounter.objects.get_or_create(
                 makerspace=makerspace, channel=channel, day=to_local(makerspace, timezone.now()).date()
             )

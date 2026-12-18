@@ -14,6 +14,7 @@ class AwsKmsBroker(KeyBroker):
             raise ImproperlyConfigured("AWS KMS PII broker is not configured.")
         try:
             import boto3
+            from botocore.config import Config
         except ImportError as exc:
             raise ImproperlyConfigured(
                 "AWS KMS PII broker requires boto3, which ships in backend/requirements.txt."
@@ -26,7 +27,10 @@ class AwsKmsBroker(KeyBroker):
             kwargs["region_name"] = settings.PII_AWS_KMS_REGION
         if settings.PII_AWS_KMS_ENDPOINT_URL:
             kwargs["endpoint_url"] = settings.PII_AWS_KMS_ENDPOINT_URL
-        return boto3.client("kms", **kwargs)
+        return boto3.client(
+            "kms", config=Config(connect_timeout=2, read_timeout=5, retries={"total_max_attempts": 2}),
+            **kwargs,
+        )
 
     @staticmethod
     def _context(makerspace_id, version):

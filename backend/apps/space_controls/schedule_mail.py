@@ -9,6 +9,9 @@ mails at once. Keys live in ``SpaceControlState.reminders_sent`` and reset with 
 from django.utils.translation import gettext, ngettext
 import math
 
+from datetime import timedelta
+
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.makerspaces.local_time import to_local
@@ -64,6 +67,20 @@ def archived_mail(space, state):
                               "%(when)s unless the platform operator cancels it."
                           ) % {"name": name, "when": when},
                           event="space_control_scheduled_archive")
+
+
+def reminder_filter(now):
+    """Select schedules with an unsent threshold inside the reminder window."""
+    due = Q(pk__in=[])
+    for kind, field, offsets in (("archive", "archive_on", ARCHIVE_REMINDER_DAYS),
+                                 ("purge", "purge_due_at", PURGE_REMINDER_DAYS)):
+        for days in offsets:
+            threshold = Q(**{f"{field}__gt": now, f"{field}__lte": now + timedelta(days=days)})
+            threshold &= ~Q(reminders_sent__contains=[f"{kind}:{days}"])
+            if kind == "purge":
+                threshold &= Q(archive_on__isnull=True)
+            due |= threshold
+    return due
 
 
 def due_reminder(state, now=None):

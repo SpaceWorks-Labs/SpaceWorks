@@ -2,11 +2,12 @@
 
 Each row is a count, a plain label, a link to the list that shows it, and where the web
 superadmin console handles the same thing (#190). Rows with nothing to do are left out.
-Counts only: no names, addresses or other personal details.
+Counts only: no names, addresses or other personal details. A link is optional.
 """
 
 from datetime import timedelta
 
+from django.db.models import Q
 from django.urls import NoReverseMatch, reverse
 from django.utils.translation import gettext_lazy as _
 
@@ -58,7 +59,7 @@ def _rows(now):
         (_("Archive requests waiting"), MakerspaceArchiveRequest.objects.filter(status="pending").count(),
          "admin:makerspaces_makerspacearchiverequest_changelist", "?status__exact=pending", _("Platform → Spaces → Health")),
         (_("Spaces scheduled to be archived or purged"),
-         controls.filter(archive_on__isnull=False).count() + controls.filter(purge_due_at__isnull=False).count(),
+         controls.filter(Q(archive_on__isnull=False) | Q(purge_due_at__isnull=False)).count(),
          "admin:space_controls_spacecontrolstate_changelist", "", _("Platform → Spaces → Health")),
         (_("Paused spaces"), controls.filter(suspended_at__isnull=False).count(),
          "admin:space_controls_spacecontrolstate_changelist", "", _("Platform → Spaces → Health")),
@@ -73,7 +74,7 @@ def _rows(now):
         (_("Networks blocked now"), IPAutoBlock.objects.filter(blocked_until__gt=now).count(),
          "admin:accounts_ipautoblock_changelist", "", _("Platform → Platform security → IP access")),
         (_("Messages stuck for more than 30 minutes"), _stuck_outbox(now),
-         "admin:integrations_emaillog_changelist", "?status__exact=pending", _("Platform → Platform analytics (outbox health)")),
+         None, "", _("Platform → Platform analytics (outbox health)")),
         (_("Self-host move requests waiting"), _optional("tenant_migration", moves),
          "admin:tenant_migration_selfhostmoverequest_changelist", "?status__exact=requested", _("Platform → Data & recovery → Self-host moves")),
         (_("API key requests waiting"), ApiKeyRequest.objects.filter(status="pending").count(),
@@ -87,5 +88,5 @@ def attention_items(now):
     items = []
     for label, count, route, query, console in _rows(now):
         if count:
-            items.append({"label": label, "count": count, "link": _link(route, query), "console": console})
+            items.append({"label": label, "count": count, "link": _link(route, query) if route else None, "console": console})
     return items

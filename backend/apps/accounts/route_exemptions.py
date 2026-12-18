@@ -44,9 +44,6 @@ NON_ACCOUNT_ROUTES |= {"integration-order-list", "integration-order-detail"}
 # Release 2 L21a: signed server reads of application counts (`applications:read`).
 NON_ACCOUNT_ROUTES |= {"integration-application-counts"}
 
-NON_STAFF_ROUTES = PROVIDER_ONLY_ROUTES | NON_ACCOUNT_ROUTES | PUBLIC_ROUTES
-
-
 def route_exemption(route, name):
     """Return the deliberate boundary, including routes outside the JSON API."""
     if not route.startswith("api/"):
@@ -83,3 +80,5 @@ NON_ACCOUNT_ROUTES |= {
     "device-adapter-media-signal", "device-adapter-media-snapshot", "device-adapter-media-recording",
     "device-adapter-artifact-request", "device-adapter-artifact-complete", "device-adapter-access-cache",
     "device-adapter-offline-decisions", "device-adapter-config", "device-adapter-config-ack", "device-adapter-time"}
+
+NON_STAFF_ROUTES = PROVIDER_ONLY_ROUTES | NON_ACCOUNT_ROUTES | PUBLIC_ROUTES

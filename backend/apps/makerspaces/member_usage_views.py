@@ -15,6 +15,7 @@ from apps.makerspaces.servability import servable_queryset
 from apps.payments.member_access import member_may_see_own_charges, member_payment_actor
 from .member_usage_serializers import MemberUsageSerializer
 from .member_usage_service import member_usage, payment_usage
+from apps.constants import PRIVATE_NO_STORE
 
 
 class MemberUsageView(APIView):
@@ -63,5 +64,5 @@ class MemberUsageView(APIView):
         if money_visible:
             data["payments"] = payment_usage(space, member)
         response = Response(MemberUsageSerializer(data).data)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response

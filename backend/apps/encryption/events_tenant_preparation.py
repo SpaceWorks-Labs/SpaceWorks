@@ -14,7 +14,7 @@ from .models import MakerspaceEncryptionKey
 
 
 @contextmanager
-def deferred_tenants(tenants):
+def deferred_tenants(tenants, *, provision_tenants=None):
     from .preparation import _identity, _prepared, domain_locked
     from .services import configured_broker, unwrap_dek, _audit
 
@@ -30,8 +30,8 @@ def deferred_tenants(tenants):
             keys = {row.version: unwrap_dek(row) for row in retained}
             if len(active) > 1:
                 raise PiiKeyUnavailable()
-            if active:
-                prepared[tenant_id] = (active[0], keys, tuple(_identity(row) for row in retained))
+            if active or (provision_tenants is not None and tenant_id not in provision_tenants):
+                prepared[tenant_id] = (next(iter(active), None), keys, tuple(_identity(row) for row in retained))
             else:
                 version = max((row.version for row in rows), default=0) + 1
                 broker = configured_broker()

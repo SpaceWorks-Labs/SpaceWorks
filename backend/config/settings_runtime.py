@@ -127,10 +127,23 @@ MANAGED_RESOURCE_LIMITS = {
     "otp_email": env.int("MANAGED_OTP_EMAIL_DAILY_LIMIT", default=200),
     "otp_sms": env.int("MANAGED_OTP_SMS_DAILY_LIMIT", default=100),
 }
+def optional_nonnegative_int(name, *, default=None):
+    value = env.str(name, default="" if default is None else str(default))
+    if not value.strip():
+        return None
+    try:
+        limit = int(value)
+    except ValueError:
+        limit = -1
+    if limit < 0:
+        raise ImproperlyConfigured(f"{name} must be blank or a non-negative integer.")
+    return limit
+
+
 # Applies on SELF-HOST TOO, unlike the managed limits above: every auth text is billed
 # by the operator's SMS vendor, so this is a cost ceiling rather than a fair-use quota.
-# Blank disables the cap entirely.
-OTP_SMS_DAILY_CAP = env.int("OTP_SMS_DAILY_CAP", default=200)
+# Blank disables this deployment cap. Zero denies all SMS OTPs.
+OTP_SMS_DAILY_CAP = optional_nonnegative_int("OTP_SMS_DAILY_CAP", default=200)
 STORAGE_PRESIGN_METHOD = env("STORAGE_PRESIGN_METHOD", default="post")
 CRON_SECRET = env("CRON_SECRET", default="")
 ADMIN_SITE_NAME = env("ADMIN_SITE_NAME", default="Space Works")

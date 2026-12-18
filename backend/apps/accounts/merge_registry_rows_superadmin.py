@@ -1,8 +1,9 @@
 """Account-merge dispositions for r2-superadmin-controls (#185, #187A)."""
 
 from .merge_registry_types import KEEP_ON_SHELL as K, REPOINT as R
+from apps.accounts.constants import MERGE_MUTABLE_ATTRIBUTION_REASON
 
-_MOVE = "Mutable ownership or attribution; moves to the survivor."
+_MOVE = MERGE_MUTABLE_ATTRIBUTION_REASON
 
 ROWS = (
     (R, "space_controls.SpaceControlState", "suspended_by read_only_by scheduled_by", _MOVE),

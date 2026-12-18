@@ -15,11 +15,11 @@ One To-Buy list and one warranty app serve two parents, so the row decides the s
 A machines switch therefore never hides inventory rows, and the reverse.
 """
 
+from apps.core.lock_order import lock_makerspace
 from django.utils.translation import gettext
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import NotFound
 
-MACHINES_MAINTENANCE = "machines.maintenance"
 MACHINES_TOBUY = "machines.tobuy"
 INVENTORY_TOBUY = "inventory.tobuy"
 MACHINES_WARRANTY = "machines.warranty"
@@ -74,7 +74,7 @@ def require_capability_locked(makerspace_or_id, key):
     from .models import Makerspace
 
     pk = makerspace_or_id.pk if isinstance(makerspace_or_id, Makerspace) else makerspace_or_id
-    locked = Makerspace.objects.select_for_update(no_key=True).get(pk=pk)
+    locked = lock_makerspace(pk, role="write", no_key=True)
     if not capability_on(locked, key):
         _refuse(key)
     return locked

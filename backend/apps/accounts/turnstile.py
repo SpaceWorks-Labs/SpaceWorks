@@ -26,6 +26,8 @@ from urllib.parse import urlsplit
 import httpx
 from django.conf import settings
 
+from apps.admin_api.request_parsing import request_media_type
+
 logger = logging.getLogger(__name__)
 SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
 TIMEOUT_SECONDS = 3
@@ -89,7 +91,7 @@ def space_mode(host):
 
 def token(request):
     value = request.headers.get(TOKEN_HEADER) or ""
-    if not value and request.content_type in ("application/x-www-form-urlencoded", "multipart/form-data"):
+    if not value and request_media_type(request) in ("application/x-www-form-urlencoded", "multipart/form-data"):
         value = request.POST.get(TOKEN_FIELD, "")
     return value.strip()[:2048]
 

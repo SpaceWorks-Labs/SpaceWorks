@@ -12,10 +12,10 @@ from django.db import transaction
 from django.utils.translation import gettext, gettext_noop
 
 from apps.integrations.dispatch import dispatch_email
+from apps.accounts.constants import SPACE_MANAGER_ROLE
 
 logger = logging.getLogger(__name__)
 
-SPACE_MANAGER = "space_manager"
 
 
 def manager_rows(makerspace_id):
@@ -24,22 +24,13 @@ def manager_rows(makerspace_id):
 
     return (
         rbac.scope_notification_policy(MakerspaceMembership.staff_tracks.all(), makerspace_id=makerspace_id).filter(
-            status="active", assigned_role__slug=SPACE_MANAGER,
+            status="active", assigned_role__slug=SPACE_MANAGER_ROLE,
             user__is_active=True, user__access_status="active",
             user__is_tenant_dump_stub=False, user__retired_at__isnull=True, user__merged_into__isnull=True,
         )
         .select_related("user")
         .order_by("pk")
     )
-
-
-def manager_emails(makerspace_id):
-    emails = []
-    for row in manager_rows(makerspace_id):
-        email = (row.user.email or "").strip()
-        if email and email not in emails:
-            emails.append(email)
-    return emails
 
 
 def send_to_managers(makerspace_id, *, subject, body, event):
@@ -107,6 +98,6 @@ MESSAGES = {
 }
 
 
-def notify(makerspace, kind, *, reason=""):
+def notify(makerspace, kind):
     from apps.integrations.governance_notice_delivery import queue
     queue(makerspace, "space_control_" + kind)

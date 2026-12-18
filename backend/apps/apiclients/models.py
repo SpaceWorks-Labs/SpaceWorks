@@ -110,10 +110,13 @@ class ApiClient(models.Model):
             except ValueError as exc:
                 raise ValidationError({"scopes": str(exc)}) from exc
 
-        try:
-            self.allowed_origins = validate_exact_origins(self.allowed_origins)
-        except ValueError as exc:
-            raise ValidationError({"allowed_origins": str(exc)}) from exc
+        # A legacy originless client must be revocable. Issuance and reactivation
+        # still require an explicit origin, and supplied origins are always validated.
+        if self._state.adding or self.is_active or self.allowed_origins != []:
+            try:
+                self.allowed_origins = validate_exact_origins(self.allowed_origins)
+            except ValueError as exc:
+                raise ValidationError({"allowed_origins": str(exc)}) from exc
 
     @classmethod
     def issue(

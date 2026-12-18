@@ -21,6 +21,7 @@ from django.utils.translation import gettext
 
 from apps.accounts import profile_photo_storage
 from apps.accounts import rbac
+from apps.accounts.pii_presentation import require_pii_access
 from apps.evidence import storage
 from apps.evidence.responses import storage_unavailable_response
 from apps.evidence.storage import StorageUnavailable
@@ -31,7 +32,6 @@ from apps.makerspaces.limits import check_upload_headroom
 from apps.makerspaces.member_card_admin_views import _card_for
 from apps.makerspaces.member_card_serializers import MemberCardSerializer
 from apps.makerspaces.member_card_views import OwnMemberCardMixin
-from apps.makerspaces.member_unit_scope import require_member_in_scope
 from apps.makerspaces.throttles import MemberImagePresignThrottle
 from apps.openapi_errors import errors
 from apps.presence.guard import MemberPresenceRequired
@@ -58,15 +58,15 @@ class MemberCardPhotoReviewView(APIView):
         card = _card_for(request.user, rbac.Action.MANAGE_MEMBER_CARDS, pk)
         if card.membership is None:
             raise Http404()
-        require_member_in_scope(request.user, card.membership, rbac.Action.MANAGE_MEMBER_CARDS)
         return card
 
     @extend_schema(tags=["Admin memberships"], summary="See the member-supplied card photo to review", request=None,
                    responses={200: PhotoToReviewSerializer, **errors(401, 403, 404)})
     def get(self, request, pk):
         card = self._card(request, pk)
+        require_pii_access(request.user, card.makerspace_id)
         response = Response({"photo_review_state": card.photo_review_state,
-                             "photo_url": member_card_storage.photo_url(card)})
+                             "photo_url": member_card_storage.photo_url(card, allow_pending=True)})
         response["Cache-Control"] = "no-store"
         return response
 
@@ -77,7 +77,7 @@ class MemberCardPhotoReviewView(APIView):
         data = PhotoReviewSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         card = review.decide(request.user, card, data.validated_data["decision"], data.validated_data.get("note", ""))
-        return Response(MemberCardSerializer(card).data)
+        return Response(MemberCardSerializer(card, context={"request": request}).data)
 
 
 class MemberCardPhotoFromProfileView(OwnMemberCardMixin):

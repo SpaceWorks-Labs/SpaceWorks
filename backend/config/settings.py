@@ -9,6 +9,7 @@ def _publish(section):
 from config import settings_runtime as _runtime
 from config.settings_runtime import (
     ImproperlyConfigured, _deployment, crontab, env, normalize_platform_domain_suffix,
+    optional_nonnegative_int,
 )
 _publish(_runtime)
 
@@ -78,9 +79,9 @@ try:
             "FREE_TICK_INTERVAL_SECONDS": env.int("FREE_TICK_INTERVAL_SECONDS", default=600),
             "FREE_TICK_BUDGET_SECONDS": env.int("FREE_TICK_BUDGET_SECONDS", default=20),
             "FREE_TICK_RATE_LIMIT_PER_MINUTE": env.int("FREE_TICK_RATE_LIMIT_PER_MINUTE", default=6),
-            "FREE_DB_CAP_BYTES": env.int("FREE_DB_CAP_BYTES", default=None),
-            "FREE_OBJECT_CAP_BYTES": env.int("FREE_OBJECT_CAP_BYTES", default=None),
-            "FREE_EMAIL_DAILY_CAP": env.int("FREE_EMAIL_DAILY_CAP", default=None),
+            "FREE_DB_CAP_BYTES": optional_nonnegative_int("FREE_DB_CAP_BYTES"),
+            "FREE_OBJECT_CAP_BYTES": optional_nonnegative_int("FREE_OBJECT_CAP_BYTES"),
+            "FREE_EMAIL_DAILY_CAP": optional_nonnegative_int("FREE_EMAIL_DAILY_CAP"),
         }))
         # Free ticks use J's typed catalog, never Celery beat or its whole sweeps.
         CELERY_BEAT_SCHEDULE = {}

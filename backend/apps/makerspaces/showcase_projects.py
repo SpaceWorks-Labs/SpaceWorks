@@ -64,23 +64,33 @@ def visible_projects(profile, *, owner, public=False):
         rows = rows.filter(public_visible=True)
     if public:
         rows = exclude_owners_without_guardian_consent(rows)
-    return rows.select_related("profile__user").prefetch_related("gallery", "teammates__user")
+    return with_project_people(rows)
 
 
-def _person(user, *, audience):
+def with_project_people(rows):
+    from django.db.models import Prefetch
+
+    from .models_showcase import ProjectTeammate
+
+    teammates = ProjectTeammate.objects.select_related("user__account_profile", "user__public_handle")
+    return rows.select_related("profile__user__account_profile", "profile__user__public_handle").prefetch_related(
+        "gallery", Prefetch("teammates", queryset=teammates))
+
+
+def _person(user, *, audience, minor_ids=None):
     """A project person card, subject to account standing, visibility and audience.
 
     Only editors see minor teammates. A public card requires a public handle (decision 549).
     """
     from .account_profile import display_name_for_user, public_display_name_for_user
     from .account_profile_minors import is_minor_account
-    from .account_profile_read import account_is_listable, handle_for
+    from .account_profile_read import account_is_listable
 
     profile = getattr(user, "account_profile", None)
     if not account_is_listable(user) or (profile is not None and not profile.is_visible):
         return None
-    handle = handle_for(user)
-    if audience != "owner" and is_minor_account(user):
+    handle = getattr(getattr(user, "public_handle", None), "handle", None)
+    if audience != "owner" and (is_minor_account(user) if minor_ids is None else user.pk in minor_ids):
         return None
     if audience == "public":
         if not handle:
@@ -95,13 +105,29 @@ def _person(user, *, audience):
     return person
 
 
-def project_payload(project, *, audience, viewer=None):
+def project_page_payload(page, *, audience, viewer):
+    from .minors import is_minor
+    from .models import MinorProfile
+    from .models_community_policy import CommunityPolicy
+
+    minor_ids = set()
+    if audience != "owner":
+        users = {project.profile.user_id for project in page}
+        users.update(row.user_id for project in page for row in project.teammates.all())
+        minors = MinorProfile.objects.filter(user_id__in=users, cleared_at__isnull=True).select_related(
+            "makerspace__community_policy")
+        minor_ids = {row.user_id for row in minors if is_minor(
+            row, getattr(row.makerspace, "community_policy", None) or CommunityPolicy(makerspace=row.makerspace))}
+    return [project_payload(project, audience=audience, viewer=viewer, minor_ids=minor_ids) for project in page]
+
+
+def project_payload(project, *, audience, viewer=None, minor_ids=None):
     """`audience`: `owner` (the owner or a teammate, who may edit), `member` (signed in) or `public`."""
     public = audience == "public"
     owner_user = project.profile.user
     team = []
     for row in project.teammates.all():
-        person = _person(row.user, audience=audience)
+        person = _person(row.user, audience=audience, minor_ids=minor_ids)
         if person is not None:
             team.append(person)
     gallery = []
@@ -115,7 +141,7 @@ def project_payload(project, *, audience, viewer=None):
         "tags": project.tags, "links": safe_links(project.links),
         "image_url": public_url(project.image_key) or None,
         "status": project.status, "started_on": project.started_on, "finished_on": project.finished_on,
-        "gallery": gallery, "owner": _person(owner_user, audience=audience), "teammates": team,
+        "gallery": gallery, "owner": _person(owner_user, audience=audience, minor_ids=minor_ids), "teammates": team,
     }
     if not public:
         payload.update({

@@ -8,9 +8,11 @@ normal return and settlement paths.
 from django.db import transaction
 from rest_framework.exceptions import APIException, ValidationError
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.makerspaces.membership_features import membership_feature_on
 from apps.makerspaces.models import GuestPassPolicy
+from apps.makerspaces.settings_authority import assert_setting_write
 
 POLICY_FIELDS = (
     "guest_borrowing_mode", "guest_machine_mode", "sponsored_liability", "walk_in_registration_creates",
@@ -64,6 +66,7 @@ def update_policy(actor, makerspace, data):
     if unknown:
         raise ValidationError({name: "Unknown setting." for name in sorted(unknown)})
     with transaction.atomic():
+        makerspace = lock_makerspace(makerspace.pk, role="write", no_key=True)
         policy = GuestPassPolicy.objects.select_for_update().filter(makerspace=makerspace).first()
         policy = policy or GuestPassPolicy(makerspace=makerspace)
         changed = []
@@ -71,10 +74,13 @@ def update_policy(actor, makerspace, data):
             if getattr(policy, name) != value:
                 setattr(policy, name, value)
                 changed.append(name)
+        if not changed:
+            return policy
+        for name in changed:
+            assert_setting_write(actor, makerspace, "membership", name)
         policy.updated_by = actor
         policy.full_clean(exclude=["updated_by"])
         policy.save()
-        if changed:
-            audit.record(actor, "makerspace.guest_pass_policy_updated", makerspace=makerspace, target=policy,
-                         meta={"fields": sorted(changed)})
+        audit.record(actor, "makerspace.guest_pass_policy_updated", makerspace=makerspace, target=policy,
+                     meta={"fields": sorted(changed)})
     return policy

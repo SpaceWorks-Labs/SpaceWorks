@@ -5,9 +5,9 @@ throttle (decision 336c), and a throttle reads the cache, so before this backend
 500 to every API request -- sign-in included -- long before anything else noticed.
 
 ``ResilientRedisCache`` keeps the shared ``RedisCache`` behaviour and, when a call fails with a Redis
-error, answers that call from a per-process ``LocMemCache`` instead and skips Redis for the next
-``RETRY_AFTER_SECONDS`` (so a dead Redis costs one connect timeout per process per interval, not one per
-call). What that means per use is the rule in ``docs/architecture/redis.md``:
+error, answers that call from a per-process ``LocMemCache`` instead. All threads using that Redis
+cache share the same counters and skip Redis for ``RETRY_AFTER_SECONDS`` once an outage is observed.
+What that means per use is the rule in ``docs/architecture/redis.md``:
 
 * **Rate limits and lockout counters** keep counting, per process. A limit is then at most
   ``rate x workers`` for the length of the outage: weaker, never unlimited, and sign-in keeps working.
@@ -20,8 +20,11 @@ Writes made during an outage stay in the process that made them. A delete that R
 bounded by that key's own TTL, which is why every key needs one (see the inventory in the doc).
 """
 
+import hashlib
 import logging
 import time
+from threading import Lock
+from weakref import WeakValueDictionary
 
 from django.core.cache import cache as default_cache
 from django.core.cache.backends.base import DEFAULT_TIMEOUT
@@ -37,6 +40,16 @@ _WRAPPED = ("add", "get", "set", "touch", "delete", "get_many", "has_key", "incr
             "delete_many", "clear")
 
 
+_fallback_states = WeakValueDictionary()
+_fallback_states_lock = Lock()
+
+
+class _FallbackState:
+    def __init__(self):
+        self.down_until = 0.0
+        self.lock = Lock()
+
+
 class SharedCacheUnavailable(RuntimeError):
     """The shared cache could not be reached, so a single-use claim cannot be proven."""
 
@@ -44,10 +57,27 @@ class SharedCacheUnavailable(RuntimeError):
 class ResilientRedisCache(RedisCache):
     def __init__(self, server, params):
         super().__init__(server, params)
-        fallback_params = {key: params[key] for key in ("TIMEOUT", "KEY_PREFIX", "VERSION") if key in params}
-        fallback_params["OPTIONS"] = {"MAX_ENTRIES": FALLBACK_MAX_ENTRIES}
-        self._fallback = LocMemCache(f"spaceworks-redis-fallback-{id(self)}", fallback_params)
-        self._down_until = 0.0
+        cache_key = (tuple(self._servers), self.key_prefix)
+        with _fallback_states_lock:
+            self._fallback_state = _fallback_states.get(cache_key)
+            if self._fallback_state is None:
+                self._fallback_state = _FallbackState()
+                _fallback_states[cache_key] = self._fallback_state
+            # LocMem keeps the store for the life of the process, even when an
+            # individual thread exits and its Django backend is discarded.
+            digest = hashlib.sha256(repr(cache_key).encode()).hexdigest()
+            fallback_params = {key: params[key] for key in ("TIMEOUT", "KEY_PREFIX", "VERSION", "KEY_FUNCTION")
+                               if key in params}
+            fallback_params["OPTIONS"] = {"MAX_ENTRIES": FALLBACK_MAX_ENTRIES}
+            self._fallback = LocMemCache(f"spaceworks-redis-fallback-{digest}", fallback_params)
+
+    @property
+    def _down_until(self):
+        return self._fallback_state.down_until
+
+    @_down_until.setter
+    def _down_until(self, value):
+        self._fallback_state.down_until = value
 
     @property
     def degraded(self):
@@ -55,12 +85,12 @@ class ResilientRedisCache(RedisCache):
         return time.monotonic() < self._down_until
 
     def _mark_down(self, operation, exc):
-        first = not self.degraded
-        self._down_until = time.monotonic() + RETRY_AFTER_SECONDS
-        if first:
-            # One line per outage episode per process, not one per call.
-            logger.warning("redis_cache_unavailable", extra={"operation": operation,
-                                                             "error_type": type(exc).__name__})
+        with self._fallback_state.lock:
+            if self.degraded:
+                return
+            self._down_until = time.monotonic() + RETRY_AFTER_SECONDS
+        logger.warning("redis_cache_unavailable", extra={"operation": operation,
+                                                         "error_type": type(exc).__name__})
 
     def _call(self, name, *args, **kwargs):
         if not self.degraded:

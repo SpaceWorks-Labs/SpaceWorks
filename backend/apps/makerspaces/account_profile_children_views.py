@@ -47,7 +47,8 @@ class TimelinePageSerializer(serializers.Serializer):
 
 
 class TimelineListView(AccountOwnerView):
-    @extend_schema(tags=["Member profile"], responses={200: TimelinePageSerializer, **ERRORS})
+    @extend_schema(tags=["Member profile"], summary="List timeline entries",
+                   responses={200: TimelinePageSerializer, **ERRORS})
     def get(self, request, **kwargs):
         user = self.actor(request, **kwargs)
         paginator = PageNumberPagination()
@@ -56,7 +57,7 @@ class TimelineListView(AccountOwnerView):
         rows = paginator.paginate_queryset(profile.timeline.all() if profile else [], request, view=self)
         return paginator.get_paginated_response(TimelineSerializer(rows, many=True).data)
 
-    @extend_schema(tags=["Member profile"], request=TimelineSerializer,
+    @extend_schema(tags=["Member profile"], summary="Add a timeline entry", request=TimelineSerializer,
                    responses={201: TimelineSerializer, 400: ErrorSerializer, **ERRORS})
     @transaction.atomic
     def post(self, request, **kwargs):
@@ -73,20 +74,20 @@ class TimelineListView(AccountOwnerView):
 
 
 class TimelineDetailView(AccountOwnerView):
-    def entry(self, request, pk, **kwargs):
+    def entry(self, request, pk, *, lock=False, **kwargs):
         user = self.actor(request, **kwargs)
-        return user, get_object_or_404(existing_profile(user, lock=True).timeline, pk=pk)
+        return user, get_object_or_404(existing_profile(user, lock=lock).timeline, pk=pk)
 
-    @extend_schema(tags=["Member profile"], responses={200: TimelineSerializer, **ERRORS})
-    @transaction.atomic
+    @extend_schema(tags=["Member profile"], summary="Read a timeline entry",
+                   responses={200: TimelineSerializer, **ERRORS})
     def get(self, request, pk, **kwargs):
         return Response(TimelineSerializer(self.entry(request, pk, **kwargs)[1]).data)
 
-    @extend_schema(tags=["Member profile"], request=TimelineSerializer,
+    @extend_schema(tags=["Member profile"], summary="Edit a timeline entry", request=TimelineSerializer,
                    responses={200: TimelineSerializer, 400: ErrorSerializer, **ERRORS})
     @transaction.atomic
     def patch(self, request, pk, **kwargs):
-        user, entry = self.entry(request, pk, **kwargs)
+        user, entry = self.entry(request, pk, lock=True, **kwargs)
         data = TimelineSerializer(entry, data=request.data, partial=True)
         data.is_valid(raise_exception=True)
         data.save()
@@ -94,10 +95,11 @@ class TimelineDetailView(AccountOwnerView):
                      meta={"fields": sorted(data.validated_data)})
         return Response(data.data)
 
-    @extend_schema(tags=["Member profile"], request=None, responses={204: None, **ERRORS})
+    @extend_schema(tags=["Member profile"], summary="Delete a timeline entry", request=None,
+                   responses={204: None, **ERRORS})
     @transaction.atomic
     def delete(self, request, pk, **kwargs):
-        user, entry = self.entry(request, pk, **kwargs)
+        user, entry = self.entry(request, pk, lock=True, **kwargs)
         entry.delete()
         audit.record(user, "member.profile_timeline_deleted", makerspace=self.audit_space, target=user, meta={})
         return Response(status=204)

@@ -17,6 +17,7 @@ from .public_stats_settings_serializers import (
     _KeyListField, _ChoiceSerializer, _MetricChoiceSerializer, _ChoicesSerializer,  # noqa: F401 -- old imports
 )
 from .servability import servable_queryset
+from apps.constants import PRIVATE_NO_STORE_HEADERS
 
 
 def _payload(actor, space, config):
@@ -26,7 +27,7 @@ def _payload(actor, space, config):
 
 
 _ERRORS = {code: ErrorSerializer for code in (401, 403, 404, 423)}
-_HEADERS = {"Cache-Control": "private, no-store"}
+_HEADERS = PRIVATE_NO_STORE_HEADERS
 _WRITE_ERRORS = {400: PublicStatsSettingsErrorSerializer, **_ERRORS}
 
 

@@ -1,6 +1,7 @@
 """The one row-locked path that turns a person into an active member."""
 
 from django.utils.translation import gettext
+from apps.core.lock_order import lock_makerspace
 from apps.accounts.account_kind_guards import require_member_account
 
 from django.db import transaction
@@ -13,7 +14,6 @@ from apps.accounts.account_obligations import lock_obligation_owner
 from apps.makerspaces import limits
 from apps.makerspaces.membership_helpers import was_revoked_by_staff
 from apps.makerspaces.models import (
-    Makerspace,
     MakerspaceMembership,
     MakerspaceRole,
     MembershipRequest,
@@ -28,7 +28,7 @@ def _activate_membership(actor, makerspace, user, role, *, request=None, source,
     with transaction.atomic():
         from apps.tenant_migration.gate_runtime import assert_write_allowed
         assert_write_allowed(makerspace.pk)
-        makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        makerspace = lock_makerspace(makerspace.pk, role="write")
         from apps.makerspaces.membership_admission_settings import ensure_join_allowed
         ensure_join_allowed(makerspace)
         # Decision 223 (k): a minor needs a standing guardian consent (inert unless membership.minors is on).

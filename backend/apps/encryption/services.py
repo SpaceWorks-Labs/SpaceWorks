@@ -7,6 +7,7 @@ from django.conf import settings
 from django.db import connection, transaction
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit.services import record
 from apps.encryption.brokers.aws_kms import AwsKmsBroker
 from apps.encryption.brokers.local import LocalMasterKeyBroker
@@ -120,50 +121,52 @@ def get_or_create_active_dek(makerspace_id):
     require_prepared_for_programme(makerspace_id)
     if active_preparation():
         active, keys = prepared_keys(makerspace_id)
+        if active is None:
+            raise PiiKeyUnavailable()
         return ActiveDek(active, keys[active.version])
-    from apps.makerspaces.models import Makerspace
 
-    with _lock_for(makerspace_id):
+    active_rows = MakerspaceEncryptionKey.objects.filter(
+        makerspace_id=makerspace_id, status=MakerspaceEncryptionKey.Status.ACTIVE,
+    )
+    # Reading an existing key is a private dependency. Provisioning a missing
+    # key writes durable rows and needs source admission before tenant locks.
+    if active_rows.exists():
         with transaction.atomic():
-            makerspace = Makerspace.objects.select_for_update().get(pk=makerspace_id)
-            key_row = (
-                MakerspaceEncryptionKey.objects.select_for_update()
-                .filter(
-                    makerspace=makerspace,
-                    status=MakerspaceEncryptionKey.Status.ACTIVE,
-                )
-                .first()
-            )
-            if key_row is not None:
-                return ActiveDek(key=key_row, dek=unwrap_dek(key_row))
-            latest = (
-                MakerspaceEncryptionKey.objects.select_for_update()
-                .filter(makerspace=makerspace)
-                .order_by("-version")
-                .first()
-            )
-            version = 1 if latest is None else latest.version + 1
-            broker = configured_broker()
-            wrapped = broker.create_dek(makerspace.id, version)
-            key_row = MakerspaceEncryptionKey.objects.create(
-                makerspace=makerspace,
-                version=version,
-                wrapped_dek=wrapped.wrapped_dek,
-                broker_backend=broker.backend,
-                broker_key_id=wrapped.broker_key_id,
-            )
-            _audit("encryption.dek_created", makerspace, [key_row.version])
-            dek_cache.set(key_for(key_row), wrapped.dek)
-            return ActiveDek(key=key_row, dek=wrapped.dek)
+            lock_makerspace(makerspace_id, role="pii_write", no_key=True)
+            if (active := active_rows.select_for_update().first()) is not None:
+                return ActiveDek(key=active, dek=unwrap_dek(active))
+    with transaction.atomic():
+        makerspace = lock_makerspace(makerspace_id, role="write", no_key=True)
+        key_row = active_rows.select_for_update().first()
+        if key_row is not None:
+            return ActiveDek(key=key_row, dek=unwrap_dek(key_row))
+        latest = (
+            MakerspaceEncryptionKey.objects.select_for_update()
+            .filter(makerspace=makerspace)
+            .order_by("-version")
+            .first()
+        )
+        version = 1 if latest is None else latest.version + 1
+        broker = configured_broker()
+        wrapped = broker.create_dek(makerspace.id, version)
+        key_row = MakerspaceEncryptionKey.objects.create(
+            makerspace=makerspace,
+            version=version,
+            wrapped_dek=wrapped.wrapped_dek,
+            broker_backend=broker.backend,
+            broker_key_id=wrapped.broker_key_id,
+        )
+        _audit("encryption.dek_created", makerspace, [key_row.version])
+        dek_cache.set(key_for(key_row), wrapped.dek)
+        return ActiveDek(key=key_row, dek=wrapped.dek)
 
 
 @tenant_key_change
 def rotate_dek(makerspace_id):
     _require_enabled(allow_mandatory=True)
-    from apps.makerspaces.models import Makerspace
 
     with _lock_for(makerspace_id), transaction.atomic():
-        makerspace = Makerspace.objects.select_for_update().get(pk=makerspace_id)
+        makerspace = lock_makerspace(makerspace_id, role="pii_write")
         current = MakerspaceEncryptionKey.objects.select_for_update().get(
             makerspace=makerspace, status=MakerspaceEncryptionKey.Status.ACTIVE
         )
@@ -188,14 +191,13 @@ def rotate_dek(makerspace_id):
 
 @tenant_key_change
 def disable_dek(makerspace_id, version=None):
-    from apps.makerspaces.models import Makerspace
 
     with _lock_for(makerspace_id), transaction.atomic():
         from apps.encryption.write_fence import exclusive_tenant_key_fence
         from apps.encryption.mandatory_fields import assert_key_unreferenced
 
         exclusive_tenant_key_fence(makerspace_id)
-        makerspace = Makerspace.objects.select_for_update().get(pk=makerspace_id)
+        makerspace = lock_makerspace(makerspace_id, role="pii_write")
         filters = {"makerspace": makerspace}
         if version is None:
             filters["status"] = MakerspaceEncryptionKey.Status.ACTIVE
@@ -217,6 +219,8 @@ def rewrap_dek(makerspace_id, version):
     """Rewrap a local key from PII_MASTER_KEY_PREVIOUS to PII_MASTER_KEY."""
     _require_enabled(allow_mandatory=True)
     with _lock_for(makerspace_id), transaction.atomic():
+        from apps.core.lock_order import lock_makerspaces
+        lock_makerspaces((makerspace_id,), role="pii_write")
         key_row = MakerspaceEncryptionKey.objects.select_for_update().get(
             makerspace_id=makerspace_id, version=version
         )

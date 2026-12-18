@@ -4,9 +4,9 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import enter_pii_fence, lock_makerspace
 from apps.accounts import rbac
 from apps.admin_api.permissions import require_action
-from apps.makerspaces.models import Makerspace
 from apps.tenant_migration.gate_runtime import assert_write_allowed
 from .module_aliases import RETIRED_MODULE_ALIASES
 from .module_install import install_module, uninstall_module, ModuleInstallError
@@ -68,7 +68,7 @@ def validate_answers(answers):
     without = answers.get("without", [])
     if isinstance(without, list):
         # A retired key (`printing`, 340b) leaves out nothing: it is part of machine_service now.
-        without = [key for key in without if key not in RETIRED_MODULE_ALIASES]
+        without = [key for key in without if not isinstance(key, str) or key not in RETIRED_MODULE_ALIASES]
     if not isinstance(without, list) or any(not isinstance(key, str) or key not in BY_KEY or key in core_module_keys() for key in without):
         raise ValidationError({"without": gettext("Use optional module keys.")})
     if "member_accounts" in without:
@@ -85,14 +85,12 @@ def apply_areas(actor, space, answers):
     enable_area_features = answers.get("enable_area_features", False)
     require_action(actor, rbac.Action.MANAGE_MAKERSPACE, space.pk)
     assert_write_allowed(space.pk)
-    # Checkout/profile writers take payment-settings before the makerspace. Match that
-    # order, including the concurrent first-row creation retry used by the profile API.
     from apps.payments.models import MakerspacePaymentSettings
+    enter_pii_fence((space.pk,))
+    # Match the profile writer. NO KEY UPDATE serializes settings changes and
+    # allows a concurrent first-row insert to finish its foreign-key check.
+    space = lock_makerspace(space.pk, role="write", no_key=True)
     created_payment = False
-    # Always insert before the root lock, as the profile API does: generated defaults
-    # (a first currency) can need the row, and a concurrent settings creator needs its
-    # FK key-share lock on the makerspace to finish inserting, so creating the row
-    # under FOR UPDATE could deadlock on the unique index.
     try:
         with transaction.atomic():
             _, created_payment = MakerspacePaymentSettings.objects.get_or_create(makerspace=space)
@@ -101,7 +99,6 @@ def apply_areas(actor, space, answers):
         if not MakerspacePaymentSettings.objects.filter(makerspace=space).exists():
             raise
     payment = MakerspacePaymentSettings.objects.filter(makerspace=space).select_for_update().first()
-    space = Makerspace.objects.select_for_update(no_key=True).get(pk=space.pk)
     if payment is None and MakerspacePaymentSettings.objects.filter(makerspace=space).exists():
         raise SettingsCreatedDuringLock()
     previous_features = set(space.enabled_features)

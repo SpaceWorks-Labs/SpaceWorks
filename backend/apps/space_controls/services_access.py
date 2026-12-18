@@ -12,6 +12,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.makerspaces.lifecycle_authority import require_platform_superadmin
 from apps.makerspaces.models import Makerspace
@@ -35,7 +36,7 @@ def clean_reason(value):
 
 
 def locked_space(makerspace_id):
-    return Makerspace.objects.select_for_update().get(pk=makerspace_id)
+    return lock_makerspace(makerspace_id, role="lock_only")
 
 
 def locked_state(space):
@@ -85,6 +86,9 @@ def _clear_suspension(space, state):
     state.save(update_fields=["suspended_at", "suspension_reason", "suspended_by", "updated_at"])
 
 
+clear_suspension = _clear_suspension
+
+
 def set_read_only(actor, makerspace_id, reason, *, source=SOURCE.MANUAL):
     """Turn read-only on. Returns the space, or None when an automatic source finds it
     already read-only (automatic enforcement is idempotent; a manual repeat is a 409)."""
@@ -106,7 +110,7 @@ def set_read_only(actor, makerspace_id, reason, *, source=SOURCE.MANUAL):
                                   "updated_at"])
         audit.record(actor, "space_control.read_only_enabled", makerspace=space, target=space,
                      meta={"source": source})
-        notifications.notify(space, "read_only", reason=reason)
+        notifications.notify(space, "read_only")
     return space
 
 

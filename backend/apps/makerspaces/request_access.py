@@ -17,8 +17,9 @@ not -- requests and self-checks-out by the contact path (#91). Its requests are 
 against the makerspace's inert `anonymous_requester` principal with an encrypted snapshot.
 """
 
+from apps.makerspaces.constants import MEMBER_ACCOUNTS_MODULE
+
 MEMBERSHIP_MODULE = "membership"
-MEMBER_ACCOUNTS_MODULE = "member_accounts"
 
 MEMBERS = "members"
 ACCOUNTS = "accounts"

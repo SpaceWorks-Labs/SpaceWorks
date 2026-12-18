@@ -27,7 +27,6 @@ from .presentation_catalog_merged import ENTRIES as _MERGED
 from .presentation_catalog_types import AuditPresentation, P
 from .presentation_catalog_profiles import ENTRIES as _PROFILES
 from .presentation_catalog_p2_wa_twilio import ENTRIES as _WA_TWILIO
-from .presentation_catalog_wa_meta import ENTRIES as _WA_META
 from .presentation_catalog_p2_p_chat import ENTRIES as _P2_P_CHAT
 from .presentation_catalog_p2_bookings import ENTRIES as _P2_BOOKINGS
 from .presentation_catalog_p2_events import ENTRIES as _P2_EVENTS
@@ -142,7 +141,7 @@ PRESENTATION_CATALOG = _compose(
     _IP_SECURITY,
     _STAFF_ROLES,
     _ACCOUNTS, _MAKERSPACES, _HARDWARE, _MACHINES, _COMMUNITY, _MIGRATION, _PAYMENTS,
-    _PLATFORM, _MEMBER_ACCOUNT, _MERGED, _PROFILES, _WA_TWILIO, _WA_META, _P2_P_CHAT, _P2_BOOKINGS, _P2_EVENTS,
+    _PLATFORM, _MEMBER_ACCOUNT, _MERGED, _PROFILES, _WA_TWILIO, _P2_P_CHAT, _P2_BOOKINGS, _P2_EVENTS,
     _L3B,
     _R3_ORG_UNITS,
     _R4_GROUPINGS,

@@ -34,6 +34,7 @@ from apps.makerspaces.station_serializers import (
     KioskStationPinSerializer,
 )
 from apps.tenant_migration.gate_runtime import assert_write_allowed
+from apps.constants import PRIVATE_NO_STORE
 
 
 GENERIC_ERROR = OpenApiResponse(
@@ -59,7 +60,7 @@ def assert_station_csrf(request, station):
 
 
 def no_store(response):
-    response["Cache-Control"] = "private, no-store"
+    response["Cache-Control"] = PRIVATE_NO_STORE
     response["Pragma"] = "no-cache"
     return response
 

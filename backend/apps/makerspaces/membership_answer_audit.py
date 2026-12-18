@@ -27,7 +27,8 @@ def _fingerprints(text):
     if not isinstance(snapshot, dict):
         return {}
     keys = {}
-    for index, answer in enumerate(snapshot.get("answers") or ()):
+    answers = snapshot.get("answers")
+    for index, answer in enumerate(answers if isinstance(answers, list) else ()):
         if isinstance(answer, dict):
             # An entry without an id is keyed by its position so a changed value still produces an audit row.
             name = str(answer["id"]) if answer.get("id") is not None else f"#{index}"

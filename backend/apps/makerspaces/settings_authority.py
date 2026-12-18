@@ -22,6 +22,7 @@ key)`, never a bare `MANAGE_MAKERSPACE` check (LANE-RULES §13). The rules, in o
 """
 
 from dataclasses import dataclass
+from functools import partial
 
 from rest_framework import status
 from rest_framework.exceptions import APIException
@@ -98,33 +99,39 @@ def _refuse(code, detail, *, locked=False):
 _LOOKUP = object()
 
 
-def decide(actor, makerspace, module, key, *, lock=_LOOKUP, grant=_LOOKUP):
+def decide(actor, makerspace, module, key, *, lock=_LOOKUP, grant=_LOOKUP,
+           permission_check=None, machine_scope_check=None):
     """The authority an actor holds for one setting, without raising.
 
     `lock`/`grant` let a caller deciding many keys pass rows it already loaded (None is
-    "there is none"); by default each is read here.
+    "there is none"). The read projection can also supply cached predicates for this
+    actor and makerspace.
     """
     from .security_settings_registry import is_security_feature
 
+    if permission_check is None:
+        permission_check = partial(rbac.can, actor, makerspace_id=makerspace.pk)
+    if machine_scope_check is None:
+        machine_scope_check = partial(machine_scope_covers_all, actor, makerspace)
     locked_row = live_lock(makerspace, key) if lock is _LOOKUP else lock
-    if is_space_manager(actor, makerspace):
+    if permission_check(Action.MANAGE_MAKERSPACE):
         return Decision(True, SPACE_MANAGER, locked=locked_row is not None)
     if is_security_feature(key):
         return _refuse(NOT_DELEGATED, "Only this space's Space Manager changes security settings.")
     if is_finance_setting(module, key):
         return _refuse(NOT_DELEGATED, "Finance settings are changed by the Space Manager only.")
     action = MODULE_MANAGER_ACTIONS.get(module)
-    if action is None or not rbac.can(actor, action, makerspace.pk):
+    if action is None or not permission_check(action):
         return _refuse(NOT_DELEGATED, "Only the Space Manager changes this setting.")
     if locked_row is not None:
         return _refuse(LOCKED, "The Space Manager has locked this setting.", locked=True)
     for exception in FIXED_EXCEPTIONS:
-        if exception.module == module and key in exception.keys and rbac.can(actor, exception.action, makerspace.pk):
+        if exception.module == module and key in exception.keys and permission_check(exception.action):
             return Decision(True, FIXED_EXCEPTION)
     row = live_grant(makerspace, module, actor) if grant is _LOOKUP else grant
     if row is None:
         return _refuse(NOT_DELEGATED, "The Space Manager has not given you control of these settings.")
-    if module == "machines" and not machine_scope_covers_all(actor, makerspace):
+    if module == "machines" and not machine_scope_check():
         return _refuse(NOT_DELEGATED, "Machine settings apply to every machine here; your machine types "
                                       "do not cover them all.")
     return Decision(True, MODULE_GRANT, grant_id=row.pk)

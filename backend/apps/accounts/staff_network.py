@@ -11,8 +11,7 @@ so refusing the sign-in would also lock a staff member out of their member featu
   the strictest across them.
 - The superadmin never reaches this check (platform surface; #110 superadmin always on).
 
-A settings read failure falls back to the platform default, an empty list (allow any), the
-same way the staff session limits fall back to theirs; it is logged as an error.
+A settings read failure is logged and staff access is refused until the policy is readable.
 """
 
 from django.utils.translation import gettext
@@ -43,7 +42,7 @@ def _lists(request, user, targets):
                          if (value := space_value(space, STAFF_IP_ALLOWLIST))]
         except Exception:
             logger.exception("staff_ip_allowlist_unreadable")
-            memo[ids] = []
+            memo[ids] = None
     return memo[ids]
 
 
@@ -60,6 +59,8 @@ def _inside(address, cidrs):
 
 def allowed(request, user, targets):
     lists = _lists(request, user, targets)
+    if lists is None:
+        return False
     if not lists:
         return True
     from apps.accounts.ip_rules import parse_address

@@ -11,6 +11,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_related_makerspaces
 from apps.audit import services as audit
 from apps.audit.models import AuditLog
 from apps.hardware_requests.submission_idempotency import IdempotencyKeyReused
@@ -60,6 +61,8 @@ def log_hours(actor, makerspace, member, *, minutes, worked_on, description="", 
     assert_write_allowed(makerspace.pk)
     now = timezone.now()
     with transaction.atomic():
+        if not by_staff:
+            makerspace = require_membership_feature_locked(makerspace, "volunteer_credit")
         entry = VolunteerHourEntry.objects.create(
             makerspace=makerspace, member=member, minutes=minutes, worked_on=worked_on,
             description=(description or "").strip()[:200], submitted_by=actor,
@@ -77,7 +80,10 @@ def log_hours(actor, makerspace, member, *, minutes, worked_on, description="", 
 def review_entry(actor, entry, *, approve, note=""):
     """Staff decision on one pending entry. Only a pending entry can be decided, once."""
     with transaction.atomic():
-        row = VolunteerHourEntry.objects.select_for_update().select_related("makerspace").get(pk=entry.pk)
+        row = lock_related_makerspaces(
+            VolunteerHourEntry.objects.select_related('makerspace')
+            .filter(pk=entry.pk), role="write",
+        ).select_for_update(of=('self',)).get()
         if row.status != VolunteerHourEntry.Status.PENDING:
             raise CommunityError("entry_not_pending", gettext("This entry has already been decided."), 409)
         row.status = VolunteerHourEntry.Status.APPROVED if approve else VolunteerHourEntry.Status.REJECTED

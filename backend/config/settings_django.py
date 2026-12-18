@@ -1,8 +1,9 @@
 """Django app, middleware, database and authentication configuration."""
 
 from config.settings_runtime import (
-    BASE_DIR, SPACEWORKS_DEPLOYMENT_MODE, SYSTEM_LOCALE, TRUSTED_PROXY_COUNT,
-    django_languages, env, tombstoned_app_labels,
+    BASE_DIR, DATABASE_CONNECTION_MODE as _DATABASE_CONNECTION_MODE, ImproperlyConfigured,
+    SPACEWORKS_DEPLOYMENT_MODE, SYSTEM_LOCALE, TRUSTED_PROXY_COUNT, django_languages, env,
+    tombstoned_app_labels,
 )
 
 INSTALLED_APPS = [
@@ -177,6 +178,31 @@ DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = env.bool(
 if SPACEWORKS_DEPLOYMENT_MODE == "managed":
     from config.cloud_settings.wiring import managed_database
     DATABASES["default"] = managed_database(DATABASES["default"], env)
+
+# Choose a profile per process. Maintenance and pooled connections must not
+# accidentally inherit the web budget through shared deployment environment.
+DB_TIMEOUT_PROFILE = env("DB_TIMEOUT_PROFILE", default="existing")
+_timeout_profiles = {"web": (20000, 5000, 30000), "maintenance": (3600000, 60000, 0)}
+if DB_TIMEOUT_PROFILE != "existing":
+    if DB_TIMEOUT_PROFILE not in _timeout_profiles:
+        raise ImproperlyConfigured("DB_TIMEOUT_PROFILE must be existing, web, or maintenance.")
+    database = DATABASES["default"]
+    if _DATABASE_CONNECTION_MODE != "direct" or database["ENGINE"] != "django.db.backends.postgresql":
+        raise ImproperlyConfigured("DB_TIMEOUT_PROFILE requires a direct PostgreSQL connection.")
+    statement_default, lock_default, idle_default = _timeout_profiles[DB_TIMEOUT_PROFILE]
+    DB_STATEMENT_TIMEOUT_MS = env.int("DB_STATEMENT_TIMEOUT_MS", default=statement_default)
+    DB_LOCK_TIMEOUT_MS = env.int("DB_LOCK_TIMEOUT_MS", default=lock_default)
+    DB_IDLE_TRANSACTION_TIMEOUT_MS = env.int("DB_IDLE_TRANSACTION_TIMEOUT_MS", default=idle_default)
+    if not (0 < DB_LOCK_TIMEOUT_MS < DB_STATEMENT_TIMEOUT_MS <= 2147483647
+            and 0 <= DB_IDLE_TRANSACTION_TIMEOUT_MS <= 2147483647):
+        raise ImproperlyConfigured("Invalid PostgreSQL timeout values in milliseconds.")
+    options = database.setdefault("OPTIONS", {})
+    options["options"] = (
+        f"{options.get('options', '')} -c statement_timeout={DB_STATEMENT_TIMEOUT_MS}"
+        f" -c lock_timeout={DB_LOCK_TIMEOUT_MS}"
+        f" -c idle_in_transaction_session_timeout={DB_IDLE_TRANSACTION_TIMEOUT_MS}"
+    ).strip()
+
 SPACEWORKS_HOST_MARKER_PATH = env(
     "SPACEWORKS_HOST_MARKER_PATH",
     default="/run/spaceworks-host/restore-marker.json",

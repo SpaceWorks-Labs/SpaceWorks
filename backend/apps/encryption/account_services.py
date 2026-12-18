@@ -187,15 +187,20 @@ def rotate_account_key(user_id, actor):
     Pending intents with the previous epoch must be explicitly retried/migrated by
     the account worker. This function never silently authorizes an old epoch.
     """
+    require_grant(account_id=user_id)
     require_outside_transaction()
     assert_ready()
     claim_id, now = uuid4(), timezone.now()
     with account_write(user_id, exclusive=True):
         _owner(user_id, locked=True)
-        fence = PiiAccountWriteFence.objects.select_for_update().get(user_id=user_id)
+        fence = PiiAccountWriteFence.objects.select_for_update().filter(user_id=user_id).first()
+        if fence is None:
+            raise AccountKeyUnavailable("Account key unavailable.")
         if fence.claim_id is not None and fence.claim_expires_at and fence.claim_expires_at > now:
             raise AccountKeyPreparing("Account key preparing.")
-        active = AccountPiiKey.objects.select_for_update().get(user_id=user_id, status="active")
+        active = AccountPiiKey.objects.select_for_update().filter(user_id=user_id, status="active").first()
+        if active is None:
+            raise AccountKeyUnavailable("Account key unavailable.")
         version = AccountPiiKey.objects.filter(user_id=user_id).aggregate(v=Max("version"))["v"] + 1
         epoch = fence.epoch
         fence.claim_id, fence.claim_expires_at = claim_id, now + timedelta(seconds=60)

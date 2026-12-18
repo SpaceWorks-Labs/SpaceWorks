@@ -12,6 +12,7 @@ from apps.accounts.services_social_identity import (
 )
 from apps.accounts.transition_services import (
     WalkInTransitionError,
+    lock_walk_in_tenants,
     transition_walk_in_to_account,
 )
 from apps.audit import services as audit
@@ -40,6 +41,7 @@ def _transition_bound_walk_in(attempt, claims):
     verified = claims.get("email_verified") is True
     try:
         with transaction.atomic():
+            lock_walk_in_tenants(attempt.intended_user_id)
             target = User.objects.select_for_update().get(pk=attempt.intended_user_id)
             membership = (
                 MakerspaceMembership.objects.select_for_update()

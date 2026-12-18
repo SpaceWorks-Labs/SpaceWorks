@@ -1,6 +1,7 @@
 """Member-facing L4 shapes (consent, erasure, history, refund estimate, public plans).
 
-Nothing here carries staff notes, staff-written reasons or another person's data.
+The requester can read the decision note on their own erasure request.
+Private staff notes and other people's data stay private.
 """
 from rest_framework import serializers
 from apps.payments.money_fields import MoneyField

@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from . import showcase_teammate_consent as consent
 from .account_profile_views import ERRORS, AccountOwnerView
 from .showcase_views import PROJECT_ERRORS, TAG
+from apps.constants import PRIVATE_NO_STORE_HEADERS
 
 
 class ProjectNoticesSerializer(serializers.Serializer):
@@ -57,7 +58,7 @@ class PendingProjectInvitesView(AccountOwnerView):
     def get(self, request, pk):
         rows = consent.pending_invites(self.actor(request), pk)
         return Response(PendingProjectInviteSerializer(rows, many=True).data,
-                        headers={"Cache-Control": "private, no-store"})
+                        headers=PRIVATE_NO_STORE_HEADERS)
 
 
 class PendingProjectInviteView(AccountOwnerView):

@@ -1,10 +1,10 @@
 """Bounded, query-derived daily counts for the GLOBAL profile. No source title, link or time is returned.
 
-Account-level (decision 304c): each registered source runs once per space the person is an active
-member of (`account_profile_spaces.listed_memberships`) whose module is on, through a small
-`SpaceScope` that gives the existing per-membership sources the `.membership` / `.projects` they
-expect. A milestone is deduplicated by (record, local day) across spaces; record ids are
-model-qualified so two spaces can never collide. Consent is per family on the account profile.
+Sources run per listed membership space where their module is on (decision 304c). An account-level
+source runs once, after finding its first eligible space. `SpaceScope` supplies the membership and
+the account's projects. Milestones are deduplicated by (record, local day) across spaces. Record
+ids are model-qualified so two spaces can never collide. Consent is per family on the account
+profile.
 """
 
 from datetime import date, datetime, time, timedelta
@@ -88,5 +88,7 @@ def daily_activity(account, params):
                 bucket = buckets[day]
                 bucket["count"] += 1
                 bucket["families"][source.family] = bucket["families"].get(source.family, 0) + 1
+            if getattr(source, "account_level", False):
+                break
     payload["days"] = list(buckets.values())
     return payload

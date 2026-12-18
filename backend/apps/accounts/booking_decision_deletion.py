@@ -2,9 +2,24 @@
 from django.apps import apps
 from django.db import connection, transaction
 
+from apps.core.lock_order import lock_makerspace_rows
 
-def clear_booking_decision_creators(user_ids):
-    """Caller holds the person rows and wraps clearing plus deletion in one atomic block."""
+
+def creator_tenant_ids(user_ids):
+    model = apps.get_model("events", "EventBookingDecision")
+    return set(model.objects.filter(creator_id__in=user_ids).values_list("makerspace_id", flat=True))
+
+
+def admit_creator_cleanup(user_ids):
+    tenant_ids = creator_tenant_ids(user_ids)
+    list(lock_makerspace_rows(tenant_ids, role="write", no_key=True, archived_cleanup=tenant_ids))
+    return tenant_ids
+
+
+def clear_booking_decision_creators(user_ids, tenant_ids):
+    """Caller holds the admitted tenants and person rows until deletion commits."""
+    if not creator_tenant_ids(user_ids) <= tenant_ids:
+        raise RuntimeError("Booking decision creator changed during deletion.")
     model = apps.get_model("events", "EventBookingDecision")  # Retention model remains installed.
     rows = model.objects.select_for_update(of=("self",)).filter(creator_id__in=user_ids).order_by("pk")
     for row in rows.iterator():

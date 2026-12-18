@@ -5,6 +5,7 @@ from django.contrib import messages
 from django.db import transaction
 from django.utils.translation import gettext
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.makerspaces.capabilities import FEATURE_DEFINITIONS, validate_capabilities
 from apps.makerspaces.capability_audit import switch_context
@@ -172,7 +173,7 @@ class MakerspaceCapabilityAdminMixin(MakerspaceCapabilityPurgeAdminMixin, Makers
             if obj is not None and self.has_change_permission(request, obj):
                 confirm(request.user)
                 with boundary_tenant_write(obj.pk), transaction.atomic():
-                    type(obj).objects.select_for_update(no_key=True).get(pk=obj.pk)
+                    lock_makerspace(obj.pk, role="lock_only", no_key=True)
                     return super().changeform_view(request, object_id, form_url, extra_context)
         return super().changeform_view(request, object_id, form_url, extra_context)
 

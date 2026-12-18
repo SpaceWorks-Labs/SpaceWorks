@@ -63,7 +63,9 @@ def frozen_payment(payment):
 
     if payment.subject_type not in (Payment.SubjectType.MEMBERSHIP_TERM, Payment.SubjectType.MEMBERSHIP_TERM_START):
         return False
-    term = MembershipTerm.objects.select_related("membership__makerspace").filter(pk=payment.subject_id).first()
+    term = MembershipTerm.objects.select_related("membership__makerspace").filter(
+        pk=payment.subject_id, membership__makerspace_id=payment.makerspace_id,
+    ).first()
     return term is not None and is_frozen(term.membership)
 
 

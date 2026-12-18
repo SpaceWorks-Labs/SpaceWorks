@@ -25,12 +25,19 @@ def clerk_origin(value):
 
     HTTPS only, a public DNS name, no credentials, path, query or fragment, default port.
     """
-    parts = urlsplit((value or "").strip().rstrip("/"))
+    raw = (value or "").strip().rstrip("/")
+    if any(ord(char) < 32 or ord(char) == 127 for char in raw):
+        return None
+    try:
+        parts = urlsplit(raw)
+        port = parts.port
+    except ValueError:
+        return None
     if parts.scheme != "https" or parts.username or parts.password or parts.query or parts.fragment:
         return None
     if parts.path or not parts.hostname or not _HOST.match(parts.hostname):
         return None
-    if parts.port not in (None, 443) or not _public_hostname(parts.hostname):
+    if port not in (None, 443) or not _public_hostname(parts.hostname):
         return None
     return f"https://{parts.hostname}"
 

@@ -5,10 +5,8 @@ last-manager rule reads STAFF-track rows, where makerspace authority lives.
 """
 
 from collections import Counter
-from decimal import Decimal
-
 from django.apps import apps
-from django.db.models import Q, Sum
+from django.db.models import Count, F, Q
 from django.utils import timezone
 
 from apps.accounts import rbac
@@ -19,7 +17,10 @@ from apps.makerspaces.models import MakerspaceMembership
 from apps.organizations.models import Organization, OrganizationMembership
 from apps.organizations.services_console import OrganizationConflict
 from apps.organizations.services_governance import assert_governor_remains
-from apps.payments.models import Payment, Refund
+from apps.payments.models import Payment
+from apps.bookings.constants import LIVE_BOOKING_STATUSES
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 
 def blocker(code, *, makerspace_id=None, organization_id=None, count=1, detail):
@@ -41,12 +42,14 @@ def _counts(label, user, filters, tenant="makerspace_id", owner="member", owners
         return Counter()
     # ``user`` is the person's alias ids: obligations kept on a merged shell still block.
     rows = every_row(model).filter(ownership if ownership is not None else Q(**{f"{owner}__in": user}), **filters)
-    return Counter(rows.values_list(tenant, flat=True))
+    counts = rows.order_by().values(tenant).annotate(count=Count("pk"))
+    return Counter(dict(counts.values_list(tenant, "count")))
 
 
 def collect(user, *, now=None, gated=(), organizations=None):
     """Caller holds all domain locks for Stage A, or an atomic preview transaction."""
     from apps.accounts.staff_identity import actor_ids_for
+    from apps.payments.reconciliation import with_refunds
     now = now or timezone.now()
     result, ids = [], sorted(actor_ids_for(user))
     predicates = (
@@ -56,7 +59,7 @@ def collect(user, *, now=None, gated=(), organizations=None):
          "Wait for pending refunds to finish."),
         ("refund_under_review", "payments.RefundCase", {"status__in": ("open", "approval_failed")},
          "payment__makerspace_id", "payment__member", "Wait for staff to decide your refund."),
-        ("active_loans", "hardware_requests.HardwareRequest", {"status__in": ("issued", "partially_returned")},
+        ("active_loans", "hardware_requests.HardwareRequest", {"status__in": ACTIVE_LOAN_STATUSES},
          "makerspace_id", "requester", "Return all borrowed hardware."),
         ("active_loans", "hardware_requests.PublicToolLoan", {"status": "checked_out"},
          "makerspace_id", "requester", "Return all borrowed hardware."),
@@ -64,7 +67,7 @@ def collect(user, *, now=None, gated=(), organizations=None):
          "makerspace_id", "requester", "Close open hardware requests."),
         ("problem_report_open", "hardware_requests.PublicProblemReport", {"resolved_at__isnull": True},
          "makerspace_id", "requester", "Ask staff to resolve open problem reports."),
-        ("upcoming_bookings", "bookings.Booking", {"status__in": ("pending", "confirmed"), "ends_at__gt": now},
+        ("upcoming_bookings", "bookings.Booking", {"status__in": LIVE_BOOKING_STATUSES, "ends_at__gt": now},
          "space__makerspace_id", "member", "Cancel or finish upcoming bookings."),
         ("upcoming_registrations", "events.EventRegistration",
          {"status__in": ("pending_approval", "registered", "waitlisted"),
@@ -84,13 +87,11 @@ def collect(user, *, now=None, gated=(), organizations=None):
     for tenant_id, count in jobs.items():
         result.append(blocker("open_service_jobs", makerspace_id=tenant_id, count=count,
                               detail="Finish and collect outstanding machine service jobs."))
-    deposits = Counter()
-    for payment in Payment.objects.filter(member__in=ids, subject_type="loan_deposit",
-                                          status__in=("paid_online", "paid_offline")):
-        returned = Refund.objects.filter(payment=payment, status="succeeded", amended_by__isnull=True)
-        total = returned.aggregate(total=Sum("amount"))["total"] or Decimal("0")
-        if total < payment.amount:
-            deposits[payment.makerspace_id] += 1
+    paid_deposits = Payment.objects.filter(
+        member__in=ids, subject_type=Payment.SubjectType.LOAN_DEPOSIT, status__in=PAID_PAYMENT_STATUSES,
+    ).order_by().values("pk", "makerspace_id", "amount")
+    held_deposits = with_refunds(paid_deposits).prefetch_related(None).filter(refunded_amount__lt=F("amount"))
+    deposits = Counter(held_deposits.values_list("makerspace_id", flat=True).iterator())
     for tenant_id, count in deposits.items():
         result.append(blocker("deposit_held", makerspace_id=tenant_id, count=count,
                               detail="Ask staff to return held loan deposits."))

@@ -1,12 +1,12 @@
-"""Events attended and certifications of the global profile (decisions 303c, 304c).
+"""Events attended on the global profile (decisions 303c, 304c).
 
-Both aggregate across the person's spaces, under one rule: only spaces where the person is an
+Attendance aggregates across the person's spaces, under one rule: only spaces where the person is an
 ACTIVE member of a servable, directory-listed space (`account_profile_spaces.listed_space_ids`),
 and only events a stranger could see in the public catalogue -- never private, invite-only or
 unlisted events, never an unpublished one. Re-read on every request; nothing is stored.
 """
 
-from .account_profile_spaces import listed_memberships, listed_space_ids
+from .account_profile_spaces import listed_space_ids
 from .platform import module_enabled
 
 RECENT_LIMIT = 20
@@ -55,14 +55,3 @@ def attended_events(user, only_space_id=None):
     return {"count": count, "recent": [
         {"id": row.event_id, "title": row.event.title, "starts_at": row.event.starts_at,
          "space_name": row.event.makerspace.name} for row in recent]}
-
-
-def certifications(user, memberships=None):
-    """Live certification names from every listed space (or the given ones), tagged with the space name."""
-    from apps.machines.certifications import live_certification_names
-
-    result = []
-    for membership in listed_memberships(user) if memberships is None else memberships:
-        for name in live_certification_names(membership):
-            result.append({"name": name, "space_name": membership.makerspace.name})
-    return result

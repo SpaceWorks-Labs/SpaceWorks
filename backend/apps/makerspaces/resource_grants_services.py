@@ -163,6 +163,11 @@ def revoke_invite(adapter, invite, *, actor):
     row = adapter.invite_model.objects.select_for_update().get(pk=invite.pk)
     _require_subset(adapter, actor, target, (), operation="revoke_invite", row=row,
                     authority_locked=True)
+    if row.redeemed_at is not None:
+        raise ValidationError(
+            {"detail": gettext("This invitation was already used. Revoke the grant instead.")},
+            code="invite_already_redeemed",
+        )
     if row.revoked_at is None:
         row.revoked_at = timezone.now()
         row.save(update_fields=["revoked_at"])

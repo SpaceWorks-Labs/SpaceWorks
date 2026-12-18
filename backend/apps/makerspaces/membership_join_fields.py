@@ -47,17 +47,21 @@ def modes(space, plan):
 
 def _photo(space, raw):
     from apps.evidence import storage
+    from apps.makerspaces.member_card_storage import photo_max_bytes
     if not isinstance(raw, dict) or set(raw) - {"object_key", "content_type", "consent"}:
         raise ValidationError(gettext("Upload the photo first, then send its key and consent."))
     from apps.maker_formats import normalise_declared_mime
     key, kind = str(raw.get("object_key") or ""), normalise_declared_mime(raw.get("content_type"))
     prefix = f"member-cards/{space.pk}/"
-    if not key.startswith(prefix) or "/" in key[len(prefix):] or kind not in settings.EVIDENCE_ALLOWED_MIME:
+    if not key.startswith(prefix) or not key[len(prefix):] or "/" in key[len(prefix):] or kind not in settings.EVIDENCE_ALLOWED_MIME:
         raise ValidationError(gettext("Unknown upload."))
     if raw.get("consent") is not True:
         raise ValidationError(gettext("A photo needs your consent to be stored."))
-    if not storage.object_size(storage.staging_key(key)):
+    size = storage.object_size(storage.staging_key(key))
+    if not size:
         raise ValidationError(gettext("Upload not found; upload the photo first."))
+    if size > photo_max_bytes():
+        raise ValidationError(gettext("Photo exceeds the size limit."))
     return {"object_key": key, "content_type": kind, "consent_at": timezone.now().isoformat()}
 
 
@@ -186,27 +190,37 @@ def apply_join_photo(card):
     Idempotent and never replaces a photo the card already has (the staged upload is dropped instead). A storage
     failure is logged and leaves the reference in place so a later card issue can retry.
     """
+    from apps.core.lock_order import lock_makerspace
     from apps.evidence import storage
     from apps.makerspaces import member_card_storage
-    from apps.makerspaces.models import MembershipRequest
-    row = MembershipRequest.objects.filter(
-        makerspace_id=card.makerspace_id, user_id=card.membership.user_id, state="active", admission_managed=True,
-    ).order_by("-pk").first()
-    values = stored(row) if row is not None else {}
-    photo = values.get("photo")
-    if not photo or photo.get("applied"):
-        return False
+    from apps.makerspaces.models import MemberCard, MembershipRequest
+
+    card_id = card.pk
     try:
         with transaction.atomic():
+            lock_makerspace(card.makerspace_id, role="write", no_key=True)
+            card = MemberCard.objects.filter(pk=card_id, makerspace_id=card.makerspace_id,
+                                             revoked_at__isnull=True, membership__isnull=False).select_related(
+                                                 "membership").first()
+            if card is None:
+                return False
+            row = MembershipRequest.objects.select_for_update().filter(
+                makerspace_id=card.makerspace_id, user_id=card.membership.user_id, state="active", admission_managed=True,
+            ).order_by("-pk").first()
+            values = stored(row) if row is not None else {}
+            photo = values.get("photo")
+            if not photo or photo.get("applied"):
+                return False
             if card.photo_object_key:
-                storage.delete_object(storage.staging_key(photo["object_key"]))
+                if not storage.delete_object(storage.staging_key(photo["object_key"])):
+                    return False
             else:
                 member_card_storage.finalize_photo(None, card, object_key=photo["object_key"],
                                                    content_type=photo["content_type"], consent=True)
             values["photo"] = {**photo, "applied": True}
             _save(row, values)
     except Exception:  # noqa: BLE001 -- a card photo must never undo an activation or a card issue
-        logger.warning("membership_join_photo_failed", extra={"request_id": row.pk})
+        logger.warning("membership_join_photo_failed", extra={"card_id": card_id})
         return False
     return True
 
@@ -221,6 +235,9 @@ def presign_join_photo(space, plan, content_type, size=None):
     if content_type not in settings.EVIDENCE_ALLOWED_MIME:
         raise ValidationError({"content_type": gettext("Unsupported image type.")})
     from apps.evidence import storage
+    from apps.makerspaces.limits import check_upload_headroom
+    check_upload_headroom(space)
     final_key = member_card_storage._final_key(space.pk)
     return {"object_key": final_key, "content_type": content_type,
-            **storage.presigned_upload(final_key, content_type, **({"exact_bytes": size} if size is not None else {}))}
+            **storage.presigned_upload(final_key, content_type, max_bytes=member_card_storage.photo_max_bytes(),
+                                       **({"exact_bytes": size} if size is not None else {}))}

@@ -5,10 +5,15 @@ from config.settings_storage import EVIDENCE_URL_TTL_SECONDS, PUBLIC_IMAGE_URL_T
 
 # A bounded repeatable-read snapshot is part of the export's correctness contract.
 # Operators may tune the bound, but disabling it would pin PostgreSQL vacuum forever.
+SPACE_RESTORE_VERIFY_ROW_CONTENT = env.bool("SPACE_RESTORE_VERIFY_ROW_CONTENT", default=False)
+DATA_EXPORT_CONCEAL_FORBIDDEN = env.bool("DATA_EXPORT_CONCEAL_FORBIDDEN", default=False)
 DATA_EXPORT_DEADLINE_SECONDS = env.int("DATA_EXPORT_DEADLINE_SECONDS", default=900)
 DATA_EXPORT_PAGE_SIZE = env.int("DATA_EXPORT_PAGE_SIZE", default=500)
 DATA_EXPORT_RETENTION_SECONDS = env.int(
     "DATA_EXPORT_RETENTION_SECONDS", default=7 * 24 * 60 * 60
+)
+SELFHOST_MOVE_ARTIFACT_RETENTION_DAYS = env.int(
+    "SELFHOST_MOVE_ARTIFACT_RETENTION_DAYS", default=7
 )
 DATA_EXPORT_DOWNLOAD_TTL_SECONDS = env.int(
     "DATA_EXPORT_DOWNLOAD_TTL_SECONDS", default=5 * 60

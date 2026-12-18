@@ -14,6 +14,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 from apps.makerspaces import application_files as files
 from apps.makerspaces.models import MembershipApplicationFile as File
@@ -65,6 +66,7 @@ def attach(request, user, encoded, uploader=None):
     from apps.makerspaces import application_files_erase as erase
     refs = _referenced(encoded)
     with transaction.atomic():
+        lock_makerspaces((request.makerspace_id,), role="write")
         mine = Q(makerspace_id=request.makerspace_id, owner=uploader or user, pk__in=list(refs)) | Q(request=request)
         rows = {row.pk: row for row in File.objects.select_for_update().filter(mine)}
         for asset_id, question_id in refs.items():

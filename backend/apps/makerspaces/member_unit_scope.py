@@ -38,6 +38,7 @@ from django.utils.translation import gettext
 from rest_framework.exceptions import PermissionDenied
 
 from apps.accounts import rbac
+from apps.accounts.platform_authority import is_platform_superadmin
 from apps.makerspaces.membership_features import membership_feature_on
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
 from apps.makerspaces.models_member_units import StaffUnitScope
@@ -55,7 +56,7 @@ def unit_paths_for(actor, makerspace_id, action=None):
     """None = the whole space; otherwise the list of subtree prefixes the actor is confined to."""
     if actor is None or not getattr(actor, "is_authenticated", False):
         return None
-    if actor.is_superuser or actor.role == actor.Role.SUPERADMIN:
+    if is_platform_superadmin(actor):
         return None
     scopes = list(StaffUnitScope.objects.filter(
         makerspace_id=makerspace_id, membership__user=actor, membership__status="active",
@@ -67,11 +68,11 @@ def unit_paths_for(actor, makerspace_id, action=None):
         return None
     if _org_confers(actor, makerspace_id, action):
         return None
-    return sorted({row.unit.path for row in scopes})
+    return sorted({row.unit.path for row in scopes if row.unit.path})
 
 
 def _prefix_q(lookup, prefixes):
-    query = Q()
+    query = Q(pk__in=[])
     for prefix in prefixes:
         query |= Q(**{f"{lookup}__startswith": prefix})
     return query

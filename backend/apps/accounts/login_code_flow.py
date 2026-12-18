@@ -13,7 +13,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import AuthenticationFailed, PermissionDenied, ValidationError
 
 from apps.accounts import audit_events, login_codes
 from apps.accounts.login_security_contract import LOGIN_CODE_INVALID, PURPOSE_RISK
@@ -62,17 +62,15 @@ def verify(challenge, code):
 @transaction.atomic
 def resend(raw, request):
     """Resend the code of one live risk challenge (POST ``auth/login-code/resend``)."""
-    from apps.accounts.mfa_challenges import digest
-    from apps.accounts.models_mfa import MFAChallenge
-    challenge = (MFAChallenge.objects.select_for_update().select_related("user")
-                 .filter(token_digest=digest(raw)).first())
-    if (challenge is None or (challenge.context or {}).get("purpose") != PURPOSE_RISK
-            or challenge.consumed_at is not None or challenge.expires_at <= timezone.now()
-            or challenge.attempts >= settings.MFA_MAX_ATTEMPTS
+    from apps.accounts.mfa_challenges import _locked
+    from apps.accounts.models import User, UserMFA
+
+    try:
+        challenge, _, _ = _locked(raw, request)
+    except (AuthenticationFailed, PermissionDenied, User.DoesNotExist, UserMFA.DoesNotExist) as exc:
+        raise LoginCodeRefused() from exc
+    if (challenge.context.get("purpose") != PURPOSE_RISK
             or int(challenge.context.get("resends", 0)) >= MAX_RESENDS):
-        raise LoginCodeRefused()
-    from apps.accounts.social_nonces import request_origin
-    if challenge.context.get("origin", "") != request_origin(request):
         raise LoginCodeRefused()
     issue(challenge, resend=True)
     return {"sent": True, "expires_in": settings.LOGIN_CODE_TTL_SECONDS,

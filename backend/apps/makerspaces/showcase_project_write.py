@@ -76,9 +76,10 @@ def delete_project(user, pk):
     from . import profile_images
     from .models_showcase import ProjectImage
 
-    project = editable_project(user, pk, lock=True)
+    project = editable_project(user, pk)
     require_owner(user, project)
-    profile = project.profile
+    profile = AccountProfile.objects.select_for_update().get(pk=project.profile_id)
+    project = editable_project(user, pk, lock=True)
     for key in list(ProjectImage.objects.filter(project=project).values_list("image_key", flat=True)):
         profile_images._release(key)
     profile_images.clear_project_image(profile, project)

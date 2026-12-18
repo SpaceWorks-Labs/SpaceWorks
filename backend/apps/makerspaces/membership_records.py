@@ -9,7 +9,10 @@ from django.core.exceptions import ValidationError as ModelValidationError
 from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
+from apps.accounts import rbac
+from apps.admin_api.permissions import require_action
 from apps.audit import services as audit
+from apps.makerspaces.member_unit_scope import require_member_in_scope
 from apps.makerspaces.membership_features import require_membership_feature_locked
 from apps.makerspaces.models import MakerspaceMembership, MembershipRecord
 
@@ -38,7 +41,9 @@ def update_record(actor, membership, values):
         from apps.tenant_migration.gate_runtime import assert_write_allowed
         assert_write_allowed(membership.makerspace_id)
         makerspace = require_membership_feature_locked(membership.makerspace_id, "records")
-        membership = MakerspaceMembership.objects.select_for_update().get(pk=membership.pk)
+        require_action(actor, rbac.Action.MANAGE_MEMBERS, makerspace.pk)
+        membership = MakerspaceMembership.objects.select_for_update().get(pk=membership.pk, makerspace=makerspace)
+        require_member_in_scope(actor, membership, rbac.Action.MANAGE_MEMBERS)
         row = record_for(membership)
         changed = sorted(name for name, value in values.items() if getattr(row, name) != value)
         for name in changed:

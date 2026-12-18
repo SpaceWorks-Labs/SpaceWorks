@@ -54,14 +54,14 @@ class AssociationView(APIView):
 
 
 class AssetLinksView(AssociationView):
-    @extend_schema(tags=["Mobile associations"], auth=[],
+    @extend_schema(summary="Get the Android app association file", tags=["Mobile associations"], auth=[],
                    responses={200: ANDROID_DOCUMENT_SCHEMA, **HOST_ERRORS})
     def get(self, request):
         return self.response(request, lambda kind: assetlinks_document())
 
 
 class AppleAppSiteAssociationView(AssociationView):
-    @extend_schema(tags=["Mobile associations"], auth=[],
+    @extend_schema(summary="Get the Apple app association file", tags=["Mobile associations"], auth=[],
                    responses={200: APPLE_DOCUMENT_SCHEMA, **HOST_ERRORS})
     def get(self, request):
         return self.response(request, apple_association_document)

@@ -67,6 +67,14 @@ def _describe(row):
     return f"{row['label']}: {value} - locked by platform at {row['lock']['floor']}{note}"
 
 
+def _error_message(exc):
+    detail = getattr(exc, "detail", None)
+    if isinstance(detail, dict):
+        detail = detail.get("detail") or {key: value for key, value in detail.items() if key != "code"}
+    errors = exc.messages if isinstance(exc, ValidationError) else ValidationError(detail or str(exc)).messages
+    return " ".join(errors)
+
+
 class MakerspaceSecurityAdminMixin:
     def get_urls(self):
         return [path("<int:object_id>/security/", self.admin_site.admin_view(self.security_view),
@@ -104,9 +112,7 @@ class MakerspaceSecurityAdminMixin:
                 try:
                     self._apply_security_action(request, space, form.cleaned_data)
                 except (ValidationError, APIException) as exc:
-                    detail = getattr(exc, "detail", None)
-                    text = detail.get("detail") if isinstance(detail, dict) else (detail or "; ".join(exc.messages))
-                    self.message_user(request, str(text), messages.ERROR)
+                    self.message_user(request, _error_message(exc), messages.ERROR)
                 else:
                     self.message_user(request, "Saved.", messages.SUCCESS)
             else:

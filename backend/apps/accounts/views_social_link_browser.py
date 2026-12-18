@@ -45,14 +45,14 @@ class GithubLinkStartView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "social_nonce"
 
-    @extend_schema(tags=["Social auth"], request=GithubBrowserStartSerializer, description=START,
+    @extend_schema(summary="Start linking a GitHub account", tags=["Social auth"], request=GithubBrowserStartSerializer, description=START,
                    responses={200: GithubBrowserStartResponseSerializer, **errors(400, 401, 403, 429, 503)})
     def post(self, request):
         serializer = GithubBrowserStartSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         # Linking binds to the signed-in session and never carries a post-login `next` path.
-        data = {key: value for key, value in serializer.validated_data.items() if key != "next"}
-        return _started(lambda: start_github_link(request, **data))
+        data = serializer.validated_data
+        return _started(lambda: start_github_link(request, redirect_uri=data["redirect_uri"], nonce=data["nonce"]))
 
 
 class OidcLinkStartView(APIView):
@@ -60,7 +60,7 @@ class OidcLinkStartView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "social_nonce"
 
-    @extend_schema(tags=["Social auth"], request=SocialLinkStartSerializer, description=START,
+    @extend_schema(summary="Start linking a single sign-on provider", tags=["Social auth"], request=SocialLinkStartSerializer, description=START,
                    responses={200: OidcBrowserStartResponseSerializer, **errors(400, 401, 403, 404, 429, 503)})
     def post(self, request, slug):
         serializer = SocialLinkStartSerializer(data=request.data)
@@ -73,7 +73,7 @@ class SocialLinkCallbackView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "social_login"
 
-    @extend_schema(tags=["Social auth"], request=OidcBrowserCallbackSerializer, description=(
+    @extend_schema(summary="Finish linking a sign-in provider", tags=["Social auth"], request=OidcBrowserCallbackSerializer, description=(
         "Finish a link started by social/github/link/authorize or social/oidc/{slug}/link/authorize. "
         "409 identity_conflict when that provider identity belongs to another account; 409 "
         "provider_already_linked when a different identity from the provider is already linked."),

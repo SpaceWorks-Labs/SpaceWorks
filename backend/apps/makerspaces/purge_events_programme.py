@@ -7,6 +7,15 @@ from .module_purge_operations import delete_rows, previewing
 from .purge_events_programme_catalog import CLEAR_POINTERS, PURGE_ORDER
 
 
+def lock_event_parents(makerspace):
+    """Lock purge-owned series and events before the actors and child graph."""
+    for label in ("events.EventSeries", "events.Event"):
+        model = apps.get_model(label)
+        ids = list(model.objects.filter(makerspace=makerspace).order_by("pk").values_list("pk", flat=True))
+        list(model.objects.filter(pk__in=ids, makerspace=makerspace).order_by("pk")
+             .select_for_update().values_list("pk", flat=True))
+
+
 def delete_programme_rows(makerspace):
     if not connection.in_atomic_block:
         raise RuntimeError("Programme purge requires the enclosing authorized purge transaction.")

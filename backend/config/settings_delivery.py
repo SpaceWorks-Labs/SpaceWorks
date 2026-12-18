@@ -111,7 +111,15 @@ def cache_config(cache_url):
     }
 
 
-_cache_url = env("CACHE_URL", default="") or _celery_broker
+def cache_url_for(explicit_cache, broker):
+    if explicit_cache:
+        return explicit_cache
+    # Celery can use transports that django-redis cannot. Reuse only compatible
+    # broker URLs so other transports keep Django's shared database cache.
+    return broker if broker.startswith(("redis://", "rediss://", "unix://")) else ""
+
+
+_cache_url = cache_url_for(env("CACHE_URL", default=""), _celery_broker)
 CACHES = {"default": cache_config(_cache_url)}
 
 # Under pytest, force LocMem. `DatabaseCache` would make the autouse `cache.clear()` in

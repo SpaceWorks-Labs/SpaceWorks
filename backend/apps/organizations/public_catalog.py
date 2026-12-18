@@ -27,6 +27,7 @@ def public_events_for(organization, *, period="upcoming", now=None):
         return None
     from apps.events.models import Event
     from apps.events.organizer_models import EventOrganizer
+    from apps.events.public_ticket_queries import with_public_tickets
     from apps.events.website_visibility import listed_q
     from apps.makerspaces.editions import public_surface_available
     from apps.makerspaces.module_registry import module_available
@@ -41,8 +42,9 @@ def public_events_for(organization, *, period="upcoming", now=None):
     ).select_related("makerspace__payment_settings").prefetch_related("organizers__organization")
     if period == "past":
         return rows.filter(status__in=("published", "completed"), ends_at__lt=now).order_by("-ends_at", "-id")
-    return rows.filter(status="published", ends_at__gte=now).annotate(confirmed_count=Count("registrations", filter=Q(
+    upcoming = rows.filter(status="published", ends_at__gte=now).annotate(confirmed_count=Count("registrations", filter=Q(
         registrations__status__in=("registered", "attended"), registrations__is_crew=False))).order_by("starts_at", "id")
+    return with_public_tickets(upcoming)
 
 
 def space_card(space):

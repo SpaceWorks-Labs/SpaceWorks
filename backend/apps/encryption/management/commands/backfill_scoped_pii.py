@@ -90,7 +90,7 @@ class Command(BaseCommand):
                             row.save(update_fields=["phone_e164"])
                         else:
                             row.save()
-                checkpoint = rows[-1].pk
+                checkpoint = rows[-1].pk if rows else ids[-1]
             self.stdout.write(f"checkpoint={checkpoint} plaintext={counts['plaintext']} encrypted={counts['encrypted']} empty={counts['empty']}")
         self.stdout.write(" ".join(f"{key}={value}" for key, value in counts.items()))
         if counts["corrupt"] or counts["missing_key"] or (not settings.PII_ENCRYPTION_DUAL_READ and counts["plaintext"]):

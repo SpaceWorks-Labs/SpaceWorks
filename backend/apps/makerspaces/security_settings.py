@@ -16,6 +16,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 
+from apps.core.lock_order import lock_makerspace
 from apps.accounts import rbac
 from apps.accounts.platform_authority import is_platform_superadmin
 from apps.accounts.staff_identity import has_staff_role
@@ -23,7 +24,6 @@ from apps.audit import services as audit
 
 from . import security_policy_store as policy_store
 from . import security_settings_registry as registry
-from .models import Makerspace
 from .models_security import MakerspaceSecurityLock
 from .security_lock_guard import SERVICE_WRITE_ATTR, SecuritySettingLocked
 from .servability import is_servable
@@ -98,7 +98,7 @@ def _write(space, key, value):
 def _locked_space(space):
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     assert_write_allowed(space.pk)
-    return Makerspace.objects.select_for_update().get(pk=space.pk)
+    return lock_makerspace(space.pk, role="write", no_key=True)
 
 
 def _record_change(actor, space, key, before, after, via):

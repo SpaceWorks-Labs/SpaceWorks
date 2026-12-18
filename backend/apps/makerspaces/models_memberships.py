@@ -9,6 +9,7 @@ from apps.makerspaces.membership_managers import (
 )
 from apps.makerspaces.models_makerspace import Makerspace
 from apps.makerspaces.provenance import validate_actor_snapshot
+from apps.accounts.constants import SPACE_MANAGER_ROLE
 
 
 class MakerspaceMembership(models.Model):
@@ -21,7 +22,7 @@ class MakerspaceMembership(models.Model):
         STAFF = STAFF, "Staff"
 
     class Role(models.TextChoices):
-        SPACE_MANAGER = "space_manager", gettext_noop("Space Manager")
+        SPACE_MANAGER = SPACE_MANAGER_ROLE, gettext_noop("Space Manager")
         INVENTORY_MANAGER = "inventory_manager", gettext_noop("Inventory Manager")
         PRINT_MANAGER = "print_manager", gettext_noop("Print Manager")
         # Makerspace-wide machine authority: manages assigned machines end-to-end

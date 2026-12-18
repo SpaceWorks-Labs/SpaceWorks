@@ -16,8 +16,9 @@ from django.utils import timezone
 
 from apps.makerspaces.guest_pass_policy import guest_passes_on, policy_for
 from apps.makerspaces.models import GuestPass, MakerspaceWaiver
+from apps.payments.constants import PAID_OR_WAIVED_PAYMENT_STATUSES
 
-_CLEARED = ("paid_online", "paid_offline", "waived")
+_CLEARED = PAID_OR_WAIVED_PAYMENT_STATUSES
 
 
 @dataclass(frozen=True)
@@ -92,12 +93,12 @@ def visit_summary(user, makerspace, now=None):
     """Passes plus guest presence sessions over a rolling 30 days, and whether the join prompt applies."""
     now = now or timezone.now()
     since = now - timedelta(days=30)
-    visits = GuestPass.objects.filter(makerspace=makerspace, holder=user, valid_from__gte=since).exclude(
+    visits = GuestPass.objects.filter(makerspace=makerspace, holder=user, valid_from__range=(since, now)).exclude(
         status=GuestPass.Status.REVOKED).count()
     try:
         from apps.presence.models import PresenceSession
         visits += PresenceSession.objects.filter(
-            makerspace=makerspace, account=user, status="guest", started_at__gte=since).count()
+            makerspace=makerspace, account=user, status="guest", started_at__range=(since, now)).count()
     except (LookupError, ImportError):  # presence tombstoned: passes alone count
         pass
     policy = policy_for(makerspace)

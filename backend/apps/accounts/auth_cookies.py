@@ -69,7 +69,10 @@ def _origin_allowed(raw, surface=None):
     Origin/Referer and compare the exact scheme+netloc."""
     if not raw:
         return False
-    parts = urlsplit(raw)
+    try:
+        parts = urlsplit(raw)
+    except ValueError:
+        return False
     if not parts.scheme or not parts.netloc:
         return False
     candidate = f"{parts.scheme}://{parts.netloc}"

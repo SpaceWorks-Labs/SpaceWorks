@@ -2,7 +2,7 @@
 
 import hmac
 
-from apps.accounts.models import PasswordResetEnvelope, PasswordResetEnvelopeStatus, User
+from apps.accounts.models import PasswordResetEnvelope, PasswordResetEnvelopeStatus
 from apps.accounts.password_reset_crypto import fixed_dummy_digest, otp_digest
 from apps.accounts.staff_identity import person_q
 
@@ -24,7 +24,9 @@ def locked_proof(normalized, code, *, purpose, now):
     preliminary = hmac.compare_digest(snapshot.digest if snapshot else fixed_dummy_digest(normalized), candidate)
     user = None
     if preliminary and usable(snapshot, purpose, now):
-        user = User.objects.select_for_update(no_key=True).filter(pk=snapshot.user_id).first()
+        from apps.accounts.authority_notice_signals import lock_access_user
+
+        user = lock_access_user(snapshot.user_id)
     envelope = (PasswordResetEnvelope.objects.select_for_update().filter(pk=snapshot.pk).first()
                 if snapshot else None)
     equal = hmac.compare_digest(envelope.digest if envelope else fixed_dummy_digest(normalized), candidate)

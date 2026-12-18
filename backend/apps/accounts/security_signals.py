@@ -44,7 +44,7 @@ def send_mfa_changed(user, change):
                 logger.error("mfa_changed_receiver_failed", extra={"receiver": repr(receiver), "change": change},
                              exc_info=result)
 
-    transaction.on_commit(_send)
+    transaction.on_commit(_send, robust=True)
 
 
 def send_login_refused(request, user_hint, reason):

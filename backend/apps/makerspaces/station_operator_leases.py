@@ -135,6 +135,9 @@ def current_actions(lease, user, station):
 
 @transaction.atomic
 def revoke_lease(lease, *, user):
+    from apps.core.lock_order import lock_makerspaces
+
+    lock_makerspaces((lease.station.makerspace_id,), role="write")
     updated = StationOperatorLease.objects.filter(
         pk=lease.pk, revoked_at__isnull=True
     ).update(revoked_at=timezone.now())

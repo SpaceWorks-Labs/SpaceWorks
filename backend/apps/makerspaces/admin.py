@@ -193,9 +193,14 @@ class MakerspaceAdmin(
         )
 
     def delete_model(self, request, obj):
-        from apps.makerspaces import lifecycle
+        from apps.makerspaces.lifecycle_purge import purge, purge_locked
 
-        lifecycle.purge(obj, request.user)
+        scope = getattr(request, "_makerspace_admin_purge", None)
+        if scope is None:
+            purge(obj, request.user)
+        else:
+            locked, clear_presentations = scope
+            purge_locked(locked, request.user, clear_presentations)
 
     @admin.display(boolean=True, description=gettext_lazy("Archived"))
     def archived(self, obj):

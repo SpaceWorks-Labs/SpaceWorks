@@ -109,14 +109,18 @@ def decide(organization, actor, decision, reason=""):
     return locked
 
 
-def assert_slug_available(slug):
+@transaction.atomic
+def assert_slug_available(slug, *, actor):
     """Refuse a slug held by a declined organization; release it once the hold has lapsed."""
-    held = Organization.objects.filter(slug=slug, review_status=S.DECLINED).first()
+    held = Organization.objects.select_for_update().filter(slug=slug, review_status=S.DECLINED).first()
     if held is None:
         return
     declined = held.reviews.filter(action=A.DECLINED).first()
     until = (declined.created_at if declined else held.updated_at) + timedelta(days=SLUG_HOLD_DAYS)
     if until > timezone.now():
         raise OrganizationConflict(gettext("This slug is held for a recently declined organization."))
-    if not held.makerspace_links.exists():
-        held.delete()
+    from apps.organizations.services_governance import assert_deletable
+
+    assert_deletable(held)
+    audit.record(actor, "organization.deleted", target=held, meta={"reason": "slug_hold_expired"})
+    held.delete()

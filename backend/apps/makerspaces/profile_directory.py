@@ -12,7 +12,7 @@ legacy per-space response. Owner state (visibility, open-web consent, the raw sw
 part of it.
 """
 
-from django.db.models import Q
+from django.db.models import Case, Q, When
 
 from apps.inventory import public_image_storage
 from apps.makerspaces.account_profile_read import account_is_listable, build_payload
@@ -34,17 +34,20 @@ def directory(makerspace, query=""):
     ).select_related("user", "user__account_profile")
     query = (query or "").strip()[:200]
     if query:
-        memberships = memberships.filter(
+        matches = (
             Q(user__username__icontains=query) | Q(user__display_name__icontains=query)
             | Q(user__first_name__icontains=query) | Q(user__last_name__icontains=query)
             | Q(user__account_profile__headline__icontains=query)
             | Q(user__account_profile__institution__icontains=query)
         )
+        memberships = memberships.annotate(matches_search=Case(When(matches, then=True), default=False))
     members, hidden = [], 0
     for membership in memberships:
         profile = getattr(membership.user, "account_profile", None)
         if not _listable(membership.user, profile):
             hidden += 1
+            continue
+        if query and not membership.matches_search:
             continue
         members.append({
             "membership_id": membership.pk,

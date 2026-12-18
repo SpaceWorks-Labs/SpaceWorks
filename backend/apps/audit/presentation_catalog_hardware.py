@@ -6,6 +6,7 @@ text, secrets, object keys or before/after payloads)."""
 
 from django.utils.translation import gettext_noop
 from .presentation_catalog_types import P
+from apps.audit.constants import REQUEST_CLOSED_WITH_ISSUE_ACTION, REQUEST_ISSUED_ACTION
 
 ENTRIES = (
     P("inventory.stock_observed", gettext_noop("Inventory stock observed")),
@@ -19,6 +20,7 @@ ENTRIES = (
     P("category.updated", gettext_noop("Category updated")),
     P("container.created", gettext_noop("Container created")),
     P("container.moved", gettext_noop("Container moved")),
+    P("container.updated", gettext_noop("Container updated")),
     P("evidence.attached", gettext_noop("Evidence attached"),
       (
           "evidence_id",
@@ -46,6 +48,7 @@ ENTRIES = (
     P("asset.problem_report_triaged", gettext_noop("Asset problem report triaged")),
     P("inventory.asset_updated", gettext_noop("Inventory asset updated"), ("fields", "product_id")),
     P("inventory.bulk_imported", gettext_noop("Inventory bulk imported"), ("created", "updated")),
+    P("bulk_import.payload_expired", gettext_noop("Expired inventory import data removed"), ("count",)),
     P("inventory.bulk_import_sheet_read", gettext_noop("Inventory import spreadsheet read"), ("columns", "rows")),
     P("inventory.created", gettext_noop("Inventory created")),
     P("inventory.image_attached", gettext_noop("Inventory image attached")),
@@ -87,10 +90,10 @@ ENTRIES = (
     P("qr_print_batch.created", gettext_noop("Qr print batch created")),
     P("qr_print_batch.printed", gettext_noop("Qr print batch printed")),
     P("request.accepted", gettext_noop("Request accepted"), ("accepted",)),
-    P("request.issued", gettext_noop("Request issued"), ("box_id", "evidence_id")),
+    P(REQUEST_ISSUED_ACTION, gettext_noop("Request issued"), ("box_id", "evidence_id")),
     P("request.issued_short", gettext_noop("Request issued with fewer units")),
     P("request.item_rejected_at_handover", gettext_noop("Request item rejected at handover")),
-    P("request.closed_with_issue", gettext_noop("Request closed with issue")),
+    P(REQUEST_CLOSED_WITH_ISSUE_ACTION, gettext_noop("Request closed with issue")),
     P("request.rejected", gettext_noop("Request rejected")),
     P("request.renewed", gettext_noop("Loan renewed")),
     P("request.return_due_updated", gettext_noop("Request return due updated"), ("return_due_at",)),

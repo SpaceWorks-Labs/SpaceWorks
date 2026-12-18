@@ -15,10 +15,11 @@ from collections import Counter
 from apps.inventory.public_image_storage import public_url
 
 from .account_profile import display_name_for_user
-from .account_profile_read import account_is_listable, handle_for
+from .account_profile_read import account_is_listable
 from .models import AccountProject, MakerspaceMembership
 from .models_showcase import ShowcaseHide
-from .showcase_projects import project_payload
+from .models_profiles import PublicHandle
+from .showcase_projects import with_project_people
 
 PAGE_SIZE = 24
 LEVELS = (1, 2, 3)
@@ -60,7 +61,7 @@ def _shown_profile(membership):
     return profile
 
 
-def directory(space, *, q="", skill="", level=None, include_hidden=False, memberships=None):
+def directory(space, *, q="", skill="", level=None, include_hidden=False, memberships=None, facets_only=False):
     """`(rows, facets)`: matching members with their (matching) skills, and per-skill counts for the filter."""
     hidden = _hidden_skills(space)
     q_key = skill_key(q)
@@ -84,14 +85,17 @@ def directory(space, *, q="", skill="", level=None, include_hidden=False, member
                 counts[entry["key"]] += 1
                 teachers[entry["key"]] += entry["level"] == 3
                 names.setdefault(entry["key"], entry["name"])
+        if facets_only:
+            continue
         if not include_hidden:  # members never see moderation fields
             entries = [{k: v for k, v in e.items() if k not in ("hidden", "hide_id")} for e in entries]
         matched = [e for e in entries if (not wanted or e["key"] == wanted) and (level is None or e["level"] == level)
                    and (not q_key or q_key in e["key"])]
-        person_match = bool(q_key) and q_key in display_name_for_user(membership.user).casefold()
+        display_name = display_name_for_user(membership.user)
+        person_match = bool(q_key) and q_key in display_name.casefold()
         if matched or (person_match and not wanted and level is None):
-            rows.append({"membership_id": membership.pk, "display_name": display_name_for_user(membership.user),
-                         "handle": handle_for(membership.user),
+            rows.append({"membership_id": membership.pk, "display_name": display_name,
+                         "user_id": membership.user_id,
                          "avatar_url": public_url(profile.avatar_key) or None,
                          "skills": matched or entries})
     rows.sort(key=lambda row: row["display_name"].casefold())
@@ -100,9 +104,16 @@ def directory(space, *, q="", skill="", level=None, include_hidden=False, member
     return rows, facets
 
 
+def page_payload(page):
+    handles = dict(PublicHandle.objects.filter(user_id__in=[row["user_id"] for row in page])
+                   .values_list("user_id", "handle"))
+    return [{**{key: value for key, value in row.items() if key != "user_id"},
+             "handle": handles.get(row["user_id"])} for row in page]
+
+
 def suggestions(space, q="", limit=10):
     """Names other members here already use, most used first; `q` narrows by prefix/substring."""
-    _, facets = directory(space)
+    _, facets = directory(space, facets_only=True)
     q_key = skill_key(q)
     return [f["name"] for f in facets if not q_key or q_key in f["key"]][:limit]
 
@@ -118,8 +129,7 @@ def gallery_queryset(space, *, include_hidden=False):
     if not include_hidden:
         rows = rows.exclude(pk__in=ShowcaseHide.objects.filter(
             makerspace=space, kind="project").values("project_id"))
-    return rows.select_related("profile__user", "profile__user__account_profile").prefetch_related(
-        "gallery", "teammates__user", "teammates__user__account_profile").order_by("-updated_at", "-pk")
+    return with_project_people(rows).order_by("-updated_at", "-pk")
 
 
 def gallery_filter(rows, *, q="", tag="", status=""):
@@ -131,9 +141,3 @@ def gallery_filter(rows, *, q="", tag="", status=""):
     if tag:
         rows = rows.filter(tags__contains=[tag])
     return rows
-
-
-def gallery_payload(project, viewer, hidden_ids=frozenset()):
-    payload = project_payload(project, audience="member", viewer=viewer)
-    payload["hidden"] = project.pk in hidden_ids
-    return payload

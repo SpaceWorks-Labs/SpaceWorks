@@ -19,7 +19,8 @@ from apps.accounts.models import User
 from apps.accounts.models_account_purge import AccountPurgeObject, AccountPurgeProgress, AppleRevocation
 from apps.audit import services as audit
 from apps.backup.capture_managers import every_row
-from apps.makerspaces.models import Makerspace
+from apps.core.lock_order import lock_makerspace_rows
+from apps.encryption.write_fence import lock_shared_pii_fences
 from apps.makerspaces.secrets import decrypt_value
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
@@ -70,19 +71,32 @@ def purge_account(user_id, counts):
 
 
 def _scrub(user_id, tenant):
-    with transaction.atomic():
-        space = Makerspace.objects.select_for_update().get(pk=tenant)
+    from apps.accounts.staff_identity import actor_ids_for
+    from apps.events.profile_photos.purge_scope import presentation_purge_scope
+    from apps.integrations.notification_privacy import lock_account_deliveries
+
+    aliases = actor_ids_for(User.objects.get(pk=user_id))
+    with presentation_purge_scope(tenant, profile_owners=aliases) as clear_presentations, transaction.atomic():
+        lock_shared_pii_fences((tenant,))
+        space = lock_makerspace_rows((tenant,), role="write", archived_cleanup=(tenant,)).get()
         user = User.objects.select_for_update(no_key=True).get(pk=user_id)
-        progress, _ = AccountPurgeProgress.objects.get_or_create(user=user, makerspace=space)
-        if user.account_kind != "member" or not user.deletion_requested_at or user.account_purged_at or progress.done_at:
+        if user.account_kind != "member" or not user.deletion_requested_at or user.account_purged_at:
             return
+        progress = AccountPurgeProgress.objects.filter(user=user, makerspace=space)
+        if progress.filter(done_at__isnull=False).exists():
+            return
+        if actor_ids_for(user) != aliases:
+            raise RuntimeError("Account purge scope changed.")
+        lock_account_deliveries(aliases, tenant, purge_push=True)
+        clear_presentations(None)
         scrub_tenant(user, tenant, username=deleted_username(user), address=recorded_address(user))
+        progress.get_or_create(user=user, makerspace=space)
         audit.record(None, "account.tenant_identity_scrubbed", makerspace=space, target=user)
 
 
 def _finish_tenant(user_id, tenant):
     with transaction.atomic():
-        space = Makerspace.objects.select_for_update().get(pk=tenant)
+        space = lock_makerspace_rows((tenant,), role="write", archived_cleanup=(tenant,)).get()
         user = User.objects.select_for_update(no_key=True).get(pk=user_id)
         progress = AccountPurgeProgress.objects.select_for_update().get(user=user, makerspace=space)
         if progress.done_at or AccountPurgeObject.objects.filter(
@@ -105,6 +119,8 @@ def _ready(user, expected):
 
 
 def _finish_global(user_id, expected, counts):
+    from apps.accounts.staff_account_lifecycle import _access_notice_spaces, _lock_access_notice_spaces
+
     if not _ready(User.objects.get(pk=user_id), expected):
         return
     # Destroying the account keys takes its own fences, so it runs before the final
@@ -113,17 +129,21 @@ def _finish_global(user_id, expected, counts):
         counts["failed"] += 1
         return
     with transaction.atomic():
-        user = User.objects.select_for_update(no_key=True).get(pk=user_id)
-        if not _ready(user, expected):
+        spaces = expected | alias_tenant_ids(User.objects.get(pk=user_id)) | _access_notice_spaces(user_id)
+        _lock_access_notice_spaces(spaces)
+        # The scrub replaces the unique username, so it needs FOR UPDATE from the start.
+        user = User.objects.select_for_update().get(pk=user_id)
+        if not _ready(user, expected) or not (alias_tenant_ids(user) | _access_notice_spaces(user_id)) <= spaces:
             return
-        _global_rows(user)
         aliases = purge_alias_globals(user, _global_rows)
         values = dict.fromkeys(("email", "phone", "phone_e164", "first_name", "last_name",
                                "telegram_user_id", "deletion_email_ciphertext",
                                "deletion_username", "restriction_reason"), "")
         values.update(username=deleted_username(user), display_name="Deleted member", email_verified_at=None,
                       phone_verified_at=None, self_registered_at=None, last_login=None,
-                      account_purged_at=timezone.now(), is_active=False)
+                      account_purged_at=timezone.now())
+        if user.is_active:
+            values["is_active"] = False
         for key, value in values.items():
             setattr(user, key, value)
         user.save(update_fields=list(values))

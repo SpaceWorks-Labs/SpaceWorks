@@ -8,8 +8,8 @@ from django import forms
 from django.db import transaction
 from rest_framework.exceptions import APIException
 
+from apps.core.lock_order import lock_makerspace
 from apps.makerspaces import limits
-from apps.makerspaces.models import Makerspace
 from apps.managed_hosting.extra_quotas import check_extra_quota
 
 
@@ -30,7 +30,7 @@ def _counted(obj, key):
     if key in {"machines", "api_clients", "boxes"}:
         return obj.is_active
     if key == "webhook_endpoints":
-        return obj.channel == "webhook" and obj.is_active
+        return obj.channel == "webhook"
     if key == "stocktake_sessions_monthly":
         from apps.managed_hosting.extra_quota_counters import month_start
 
@@ -38,7 +38,7 @@ def _counted(obj, key):
     return True
 
 
-def check_admin_capacity(instance, key):
+def check_admin_capacity(instance, key, *, role="lock_only"):
     """Check only a newly counted row: normal edits and retirement remain possible.
 
     Moving a counted row to another tenant and reactivating an uncounted row both
@@ -48,7 +48,7 @@ def check_admin_capacity(instance, key):
     if not instance.makerspace_id:
         return
     with transaction.atomic():
-        space = Makerspace.objects.select_for_update(no_key=True).get(pk=instance.makerspace_id)
+        space = lock_makerspace(instance.makerspace_id, role=role, no_key=True)
         old = None if instance._state.adding else type(instance)._default_manager.filter(pk=instance.pk).first()
         same_space = old is not None and old.makerspace_id == space.pk
         adding = int(_counted(instance, key)) - int(same_space and _counted(old, key))
@@ -68,10 +68,11 @@ def check_admin_capacity(instance, key):
 class CapacityAdminMixin:
     """Opt in only the writable admin models that have a registered row quota."""
     quota_key = ""
+    capacity_lock_role = "lock_only"
 
     def get_form(self, request, obj=None, **kwargs):
         base = super().get_form(request, obj, **kwargs)
-        key = self.quota_key
+        key, role = self.quota_key, self.capacity_lock_role
 
         class CapacityForm(base):
             def _post_clean(self):
@@ -79,7 +80,7 @@ class CapacityAdminMixin:
                 if self.errors:
                     return
                 try:
-                    check_admin_capacity(self.instance, key)
+                    check_admin_capacity(self.instance, key, role=role)
                 except APIException as exc:
                     self.add_error(None, form_limit_error(exc))
 

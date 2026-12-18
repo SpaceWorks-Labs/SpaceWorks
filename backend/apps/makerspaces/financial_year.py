@@ -17,15 +17,15 @@ to the year that ends that day wherever the server runs.
 from datetime import date, datetime, timedelta
 
 from dateutil.relativedelta import relativedelta
+from apps.makerspaces.constants import DEFAULT_FINANCIAL_YEAR_START_MONTH
 
-DEFAULT_START_MONTH = 4
 # A finance setting (LANE-RULES §13): the Space Manager's alone, never delegable.
 SETTING_MODULE, SETTING_KEY = "finance", "finance.financial_year_start_month"
 
 
 def start_month(makerspace):
-    month = getattr(makerspace, "financial_year_start_month", None) or DEFAULT_START_MONTH
-    return month if 1 <= month <= 12 else DEFAULT_START_MONTH
+    month = getattr(makerspace, "financial_year_start_month", None) or DEFAULT_FINANCIAL_YEAR_START_MONTH
+    return month if 1 <= month <= 12 else DEFAULT_FINANCIAL_YEAR_START_MONTH
 
 
 def _local_date(makerspace, on_date):

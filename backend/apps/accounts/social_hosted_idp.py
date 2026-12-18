@@ -47,7 +47,10 @@ def _timestamp(value):
     # bool is an int subclass: `true` is not a time.
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise SocialTokenError("Invalid social identity token.")
-    return datetime.fromtimestamp(value, tz=dt_timezone.utc)
+    try:
+        return datetime.fromtimestamp(value, tz=dt_timezone.utc)
+    except (OverflowError, OSError, ValueError) as exc:
+        raise SocialTokenError("Invalid social identity token.") from exc
 
 
 def _amr_timestamps(claims):

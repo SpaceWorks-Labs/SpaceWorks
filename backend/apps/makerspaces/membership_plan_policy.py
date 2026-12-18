@@ -134,3 +134,29 @@ def sync_plan_features(makerspace, actor=None):
         makerspace.enabled_features = sorted(features | wanted)
         makerspace.save(update_fields=["enabled_features"])
         record_features_changed(actor, makerspace, before, makerspace.enabled_features, via="membership_plans")
+
+
+def _public_plan_context(space, plans):
+    from apps.makerspaces.membership_admission_settings import settings_for
+    from apps.makerspaces.membership_join_order import effective_order
+
+    base = settings_for(space)
+    fees, modes, orders = {}, {}, {}
+    for plan in plans:
+        amount, _currency = fee_amount(base, plan)
+        fees[plan.pk] = amount if amount and amount > 0 else None
+        effective = plan_policy(space, plan, base)
+        modes[plan.pk] = effective.join_mode
+        orders[plan.pk] = str(effective_order(space, effective))  # decision 975: the order that applies to this plan
+    return {"fees": fees, "modes": modes, "orders": orders}
+
+
+def render_public_plans(space, plans):
+    from apps.makerspaces.serializers_membership_l4 import PublicPlanSerializer
+
+    context = _public_plan_context(space, plans)
+    rows = PublicPlanSerializer(plans, many=True, context=context).data
+    for row in rows:
+        row["join_mode"] = context["modes"][row["id"]]
+        row["join_order"] = context["orders"][row["id"]]
+    return rows

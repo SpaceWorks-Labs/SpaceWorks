@@ -160,7 +160,6 @@ def consume_attestation_challenge(
     raw_challenge, *, expected_id=None, platform=None, app_id=None, environment=None
 ):
     """Burn and validate a challenge, optionally against a nonce-bound row."""
-    now = timezone.now()
     with transaction.atomic():
         rows = DeviceAttestationChallenge.objects.select_for_update().select_related(
             "registration"
@@ -173,6 +172,7 @@ def consume_attestation_challenge(
             challenge = rows.filter(pk=expected_id).first()
         if challenge is None or challenge.consumed_at is not None:
             return None
+        now = timezone.now()
         challenge.consumed_at = now
         challenge.save(update_fields=["consumed_at"])
 

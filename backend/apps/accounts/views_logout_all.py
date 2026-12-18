@@ -41,11 +41,9 @@ class LogoutAllView(APIView):
         user = request.user
         with transaction.atomic():
             user = User.objects.select_for_update(no_key=True).get(pk=user.pk)
-            sessions = list(active_sessions(user))
-            legacy = list(legacy_sessions(user))
-            grants = list(DeviceGrant.objects.filter(
-                user=user, status=DeviceGrant.Status.ACTIVE,
-            ))
+            sessions = active_sessions(user).count()
+            legacy = sum(1 for _ in legacy_sessions(user))
+            grants = DeviceGrant.objects.filter(user=user, status=DeviceGrant.Status.ACTIVE).count()
             refresh_tokens = OutstandingToken.objects.filter(
                 user=user, blacklistedtoken__isnull=True,
             ).exclude(token="").count()
@@ -53,10 +51,10 @@ class LogoutAllView(APIView):
             revoke_account_sessions(user)
             audit_events.record_auth_event(
                 user, "auth.logout_all", target=user,
-                meta={"web_sessions": len(sessions), "legacy_sessions": len(legacy),
-                      "devices": len(grants), "refresh_tokens": refresh_tokens},
+                meta={"web_sessions": sessions, "legacy_sessions": legacy,
+                      "devices": grants, "refresh_tokens": refresh_tokens},
             )
-        response = Response({"web_sessions": len(sessions) + len(legacy), "devices": len(grants)})
+        response = Response({"web_sessions": sessions + legacy, "devices": grants})
         from apps.accounts.session_context import token_context
         from apps.accounts.surface_policy import token_kind
         context = token_context(request.auth) if request.auth else token_kind(user)

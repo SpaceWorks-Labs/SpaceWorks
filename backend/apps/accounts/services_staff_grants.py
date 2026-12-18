@@ -17,6 +17,7 @@ import logging
 from django.db import transaction
 
 from apps.accounts import audit_events
+from apps.core.lock_order import lock_makerspaces
 
 logger = logging.getLogger(__name__)
 ACTIVE, LOST, UNSERVABLE = "active", "lost", "unservable"
@@ -46,8 +47,10 @@ def revoke_staff_grants(user, makerspace_id=None, *, reason, actor=None):
                                         status=DeviceGrant.Status.ACTIVE, revoked_at__isnull=True)
     if makerspace_id is not None:
         grants = grants.filter(staff_makerspace_id=makerspace_id)
+    grants = list(grants.order_by("pk"))
+    lock_makerspaces((grant.staff_makerspace_id for grant in grants), role="write")
     revoked = 0
-    for grant in grants.order_by("pk"):
+    for grant in grants:
         revoke_device_grant(grant)
         revoked += 1
         _audit_revoked(actor, user, grant, reason)

@@ -72,14 +72,13 @@ def open_grace(user, source=GRACE_GRANT, *, now=None):
     if existing is not None or not _due(user):
         return existing
     started = now or timezone.now()
-    try:
-        with transaction.atomic():
-            row = StaffMfaGrace.objects.create(user_id=user.pk, started_at=started, source=source,
-                                               ends_at=started + STAFF_MFA_GRACE)
-    except IntegrityError:
-        return _row(user)
     from apps.audit import services as audit
-    audit.record(user, "auth.staff_mfa_grace_started", target=user, meta={"source": source})
+    with transaction.atomic():
+        row, created = StaffMfaGrace.objects.get_or_create(user_id=user.pk, defaults={
+            "started_at": started, "source": source, "ends_at": started + STAFF_MFA_GRACE,
+        })
+        if created:
+            audit.record(user, "auth.staff_mfa_grace_started", target=user, meta={"source": source})
     return row
 
 

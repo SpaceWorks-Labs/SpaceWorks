@@ -1,5 +1,6 @@
 from django.contrib import admin
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.template.response import TemplateResponse
 from django.urls import path
 from django.views.decorators.http import require_safe
@@ -9,8 +10,10 @@ from unfold.admin import ModelAdmin
 from apps.accounts.forms_native_apps import NativeAppRegistrationForm
 from apps.accounts.mobile_readiness import mobile_readiness
 from apps.accounts.models_devices import NativeAppRegistration
+from apps.core.lock_order import lock_makerspaces
 from config.admin_access import SuperuserOnlyModelAdmin
 from config.admin_audit import AuditedControlChangeMixin
+from apps.constants import PRIVATE_NO_STORE
 
 
 @admin.register(NativeAppRegistration)
@@ -36,14 +39,16 @@ class NativeAppRegistrationAdmin(AuditedControlChangeMixin, SuperuserOnlyModelAd
             **self.admin_site.each_context(request), **mobile_readiness(),
             "title": "Mobile integration readiness", "opts": self.model._meta,
         })
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
     def has_delete_permission(self, request, obj=None):
         # Revocation settles live grants and preserves their registration/audit trail.
         return False
 
+    @transaction.atomic
     def save_model(self, request, obj, form, change):
+        lock_makerspaces((obj.makerspace_id,), role="write")
         becoming_revoked = (
             obj.status == NativeAppRegistration.Status.REVOKED
             and (not change or "status" in (form.changed_data or []))

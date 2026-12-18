@@ -4,7 +4,7 @@ Start: the membership must be active with a current, non-lifetime term, and may 
 End: the term, and every later active term of the membership, move later by the span actually paused, and that
 move is written to the append-only term history as an extension. Nothing here raises a charge.
 """
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from django.db import transaction
 from django.http import Http404
@@ -15,7 +15,8 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.makerspaces.guards import feature_off, module_off, require_module_locked
-from apps.makerspaces.local_time import add_local_days, local_day_bounds, local_now, to_local
+from apps.makerspaces.local_time import add_local_days, local_day_bounds, to_local
+from apps.makerspaces.member_unit_scope import require_member_in_scope
 from apps.makerspaces.membership_freeze import FEATURE, MAX_PAUSE_DAYS, SELF_SERVICE_FEATURE
 from apps.makerspaces.models import MakerspaceMembership, MembershipTerm
 from apps.makerspaces.models_membership_freeze import MembershipFreeze
@@ -32,6 +33,7 @@ def _require(space, key):
 def _authorise(actor, membership, *, own_feature):
     """Staff with manage_members, or the member themself while self-service is on."""
     if rbac.can(actor, rbac.Action.MANAGE_MEMBERS, membership.makerspace_id):
+        require_member_in_scope(actor, membership, rbac.Action.MANAGE_MEMBERS)
         return False
     if actor.pk == membership.user_id:
         _require(membership.makerspace, own_feature)
@@ -77,9 +79,9 @@ def start_freeze(actor, space_id, membership_id, *, resume_on, reason=""):
 
 
 def _resume_instant(space, resume_on, now):
-    if not isinstance(resume_on, date):
+    if not isinstance(resume_on, date) or isinstance(resume_on, datetime):
         raise ValidationError({"resume_on": gettext("Choose the day the membership resumes.")})
-    today = local_now(space).date()
+    today = to_local(space, now).date()
     if resume_on <= today:
         raise ValidationError({"resume_on": gettext("The resume day must be after today.")})
     if resume_on > today + timedelta(days=MAX_PAUSE_DAYS):
@@ -129,7 +131,7 @@ def _shift_terms(actor, membership, freeze, days, now):
 
     if days <= 0 or freeze.term_id is None:
         return [], timedelta(0)
-    paused = MembershipTerm.objects.select_for_update(of=("self",)).filter(pk=freeze.term_id).first()
+    paused = MembershipTerm.objects.select_for_update(of=("self",)).filter(pk=freeze.term_id, membership=membership).first()
     if paused is None or paused.status != MembershipTerm.Status.ACTIVE:
         return [], timedelta(0)
     space = membership.makerspace

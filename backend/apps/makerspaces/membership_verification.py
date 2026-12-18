@@ -5,15 +5,16 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from apps.core.lock_order import lock_makerspace
 from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.makerspaces.guards import require_module
-from apps.makerspaces.models import Makerspace, MakerspaceMembership
+from apps.makerspaces.models import MakerspaceMembership
 
 
 def _set_capability(actor, membership, field, value):
     with transaction.atomic():
-        makerspace = Makerspace.objects.select_for_update().get(pk=membership.makerspace_id)
+        makerspace = lock_makerspace(membership.makerspace_id, role="write")
         require_module(makerspace, "membership")
         membership = MakerspaceMembership.objects.select_for_update().get(pk=membership.pk)
         if not rbac.can(actor, rbac.Action.MANAGE_MEMBERS, makerspace.pk):
@@ -38,7 +39,7 @@ def set_can_verify(actor, membership, value):
 
 
 def _verification_target(actor, membership):
-    makerspace = Makerspace.objects.select_for_update().get(pk=membership.makerspace_id)
+    makerspace = lock_makerspace(membership.makerspace_id, role="write")
     require_module(makerspace, "membership")
     membership = MakerspaceMembership.objects.select_for_update().get(pk=membership.pk)
     if membership.status != "active":

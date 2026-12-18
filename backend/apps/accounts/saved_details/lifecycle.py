@@ -2,11 +2,13 @@
 from datetime import timedelta
 import logging
 
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.audit.services import record
 from apps.encryption.account_services import revoke_account_keys
-from apps.encryption.account_write_fence import account_write
+from apps.encryption.account_write_fence import AccountKeyChanged, account_write
+from apps.operations.cloud_jobs import bounded
 
 from . import storage
 from .models import (
@@ -28,8 +30,8 @@ def erase_account_vault(user_id, *, actor):
     if PiiAccountWriteFence.objects.filter(user_id=user_id, state="erased").exists():
         return  # successful prior erasure retained only FK-free cleanup receipts
     from apps.accounts.erasure_hooks import erasure_scope
-    from apps.encryption.account_write_fence import AccountKeyChanged
     try:
+        # The erasure scope locks any event parents before the vault takes the user lock.
         with erasure_scope(user_id, actor=actor):
             _erase_vault_locked(user_id, actor=actor)
     except AccountKeyChanged:
@@ -96,38 +98,56 @@ def run_object_cleanup(receipt_id):
 
 
 def expire_exports():
-    for job in AccountSavedDetailsExportJob.objects.filter(expires_at__lte=timezone.now()).exclude(state="expired"):
-        with account_write(job.user_id):
-            from apps.accounts.models import User
-            actor = User.objects.select_for_update().get(pk=job.user_id)
-            current = AccountSavedDetailsExportJob.objects.select_for_update().get(pk=job.pk)
-            if current.state == "expired":
-                continue
-            SavedDetailsObjectCleanup.objects.create(object_keys=list(set([current.object_key, *current.cleanup_keys])), next_attempt_at=timezone.now())
-            current.state = "expired"
-            current.save(update_fields=["state"])
-            record(actor, "account.saved_details_export_expired", target=current)
+    from apps.accounts.models import User
+
+    pending = AccountSavedDetailsExportJob.objects.filter(expires_at__lte=timezone.now()).exclude(state="expired")
+    for job in bounded.page(pending, "saved_details_expired_exports"):
+        try:
+            with account_write(job.user_id):
+                actor = User.objects.select_for_update().filter(pk=job.user_id).first()
+                current = AccountSavedDetailsExportJob.objects.select_for_update().exclude(state="expired").filter(pk=job.pk).first()
+                if actor is None or current is None:
+                    continue
+                keys = list(dict.fromkeys([current.object_key, *current.cleanup_keys]))
+                SavedDetailsObjectCleanup.objects.create(object_keys=keys, next_attempt_at=timezone.now())
+                current.state = "expired"
+                current.save(update_fields=["state"])
+                record(actor, "account.saved_details_export_expired", target=current)
+        except AccountKeyChanged:
+            continue  # Permanent erasure won the account fence and already collected the export.
 
 
 def expire_intents_and_receipts():
     """No decryption/key broker required to remove expired payloads."""
-    pending = SavedDetailUpdateIntent.objects.filter(state="pending", expires_at__lte=timezone.now())
-    for candidate in pending:
-        with account_write(candidate.user_id):
-            from apps.accounts.models import User
-            actor = User.objects.select_for_update().get(pk=candidate.user_id)
-            row = SavedDetailUpdateIntent.objects.select_for_update().get(pk=candidate.pk)
-            if row.state != "pending":
-                continue
-            row.state, row.failure_code = "failed", "save_intent_expired"
-            row.encrypted_payload, row.completed_at = "", timezone.now()
-            row.field_status = {name: {"state": "failed", "code": row.failure_code} for name in row.chosen_fields}
-            row.save(update_fields=["state", "failure_code", "encrypted_payload", "completed_at", "field_status"])
-            record(actor, "account.saved_detail_intent_expired", target=row)
-    # Completed payloads are erased on completion, earlier than the 24h ceiling.
-    stale_receipt_owners = SavedDetailCommandReceipt.objects.filter(created_at__lt=timezone.now() - timedelta(days=30)).values_list("user_id", flat=True)
-    stale_intent_owners = SavedDetailUpdateIntent.objects.filter(completed_at__lt=timezone.now() - timedelta(days=30)).values_list("user_id", flat=True)
-    for user_id in sorted(set(stale_receipt_owners) | set(stale_intent_owners)):
-        with account_write(user_id):
-            SavedDetailCommandReceipt.objects.filter(user_id=user_id, created_at__lt=timezone.now() - timedelta(days=30)).delete()
-            SavedDetailUpdateIntent.objects.filter(user_id=user_id, completed_at__lt=timezone.now() - timedelta(days=30)).delete()
+    from apps.accounts.models import User
+
+    now = timezone.now()
+    pending = SavedDetailUpdateIntent.objects.filter(state="pending", expires_at__lte=now)
+    for candidate in bounded.page(pending, "saved_details_expired_intents"):
+        try:
+            with account_write(candidate.user_id):
+                actor = User.objects.select_for_update().filter(pk=candidate.user_id).first()
+                row = SavedDetailUpdateIntent.objects.select_for_update().filter(pk=candidate.pk, state="pending").first()
+                if actor is None or row is None:
+                    continue
+                row.state, row.failure_code = "failed", "save_intent_expired"
+                row.encrypted_payload, row.completed_at = "", now
+                row.field_status = {name: {"state": "failed", "code": row.failure_code} for name in row.chosen_fields}
+                row.save(update_fields=["state", "failure_code", "encrypted_payload", "completed_at", "field_status"])
+                record(actor, "account.saved_detail_intent_expired", target=row)
+        except AccountKeyChanged:
+            continue
+
+    cutoff = now - timedelta(days=30)
+    stale_receipts = SavedDetailCommandReceipt.objects.filter(created_at__lt=cutoff)
+    stale_intents = SavedDetailUpdateIntent.objects.filter(completed_at__lt=cutoff)
+    owners = User.objects.filter(
+        Q(pk__in=stale_receipts.values("user_id")) | Q(pk__in=stale_intents.values("user_id")),
+    ).values_list("pk", flat=True)
+    for user_id in bounded.page(owners, "saved_details_old_receipt_owners"):
+        try:
+            with account_write(user_id):
+                stale_receipts.filter(user_id=user_id).delete()
+                stale_intents.filter(user_id=user_id).delete()
+        except AccountKeyChanged:
+            continue

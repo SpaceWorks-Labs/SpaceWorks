@@ -93,7 +93,6 @@ def start_attempt(request, provider, document, *, redirect_uri, email="", makers
 
 
 def consume_attempt(request, *, state, nonce, provider=None, link_binding=""):
-    now = timezone.now()
     failure = None
     resolved = None
     with transaction.atomic():
@@ -102,6 +101,7 @@ def consume_attempt(request, *, state, nonce, provider=None, link_binding=""):
             .filter(state_digest=_digest("state", state))
             .first()
         )
+        now = timezone.now()
         valid = bool(
             row
             and row.surface == SocialSurface.MEMBER
@@ -155,9 +155,13 @@ def _transition_binding(request, *, email, makerspace_slug):
 
 
 def _valid_redirect(value, origin):
-    if not isinstance(value, str) or len(value) > 2048:
+    if (not isinstance(value, str) or len(value) > 2048
+            or any(ord(char) < 32 or ord(char) == 127 for char in value) or "\\" in value):
         return False
-    parsed = urlsplit(value)
+    try:
+        parsed = urlsplit(value)
+    except ValueError:
+        return False
     candidate = f"{parsed.scheme}://{parsed.netloc}"
     return bool(
         parsed.scheme

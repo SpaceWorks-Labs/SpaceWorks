@@ -1,11 +1,15 @@
 import hashlib
+from contextlib import contextmanager
 
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspace_rows
 from apps.accounts.models import User
 from apps.accounts.models_social import SocialIdentity, SocialSurface
 from apps.accounts.principal_guards import is_anonymous_requester
+from apps.accounts.staff_identity import PERSON_KIND, is_person, person_q
 
 
 class SocialResolutionError(Exception):
@@ -13,6 +17,23 @@ class SocialResolutionError(Exception):
         super().__init__(code)
         self.code = code
         self.status_code = status_code
+
+
+@contextmanager
+def social_login_transaction(provider, claims):
+    """Lock potential import spaces before resolving and locking the person."""
+    from apps.makerspaces.models import PendingImportedMembership
+
+    with transaction.atomic():
+        expected = SocialIdentity.objects.filter(provider=provider, provider_sub=claims["sub"],
+            user__email_verified_at__isnull=False).values_list("user__email", flat=True).first()
+        addresses = {expected, claims.get("email") if claims.get("email_verified") else None} - {None, ""}
+        matches = Q(pk__in=[])
+        for email in addresses:
+            matches |= Q(email__iexact=email)
+        candidates = PendingImportedMembership.objects.filter(matches, adopted_membership__isnull=True)
+        spaces = lock_makerspace_rows(candidates.values_list("makerspace_id", flat=True), role="write").order_by("pk")
+        yield tuple(space.pk for space in spaces)
 
 
 def resolve_social_identity(
@@ -26,20 +47,28 @@ def resolve_social_identity(
     an operator running an IdP that does not should set it false, and an email match then
     demands an explicit link instead of silently handing over the account.
     """
+    if surface != SocialSurface.MEMBER:
+        raise SocialResolutionError("social_invalid", 403)
+    from apps.accounts import audit_events
+    from apps.accounts.services_social_login import assert_social_user_active, social_audit_meta
+
     subject = claims["sub"]
     with transaction.atomic():
-        identity = (
-            SocialIdentity.objects.select_for_update()
-            .select_related("user")
-            .filter(provider=provider, provider_sub=subject)
-            .first()
-        )
+        identities = SocialIdentity.objects.filter(provider=provider, provider_sub=subject)
         if explicit_user is not None:
-            return _explicit_link(identity, explicit_user, provider, subject)
-        if identity is not None:
+            return _explicit_link(explicit_user, provider, subject)
+        user_id = identities.values_list("user_id", flat=True).first()
+        if user_id is not None:
+            # Unlink and deactivation both lock the person before touching their credentials.
+            user = User.objects.select_for_update().filter(pk=user_id).first()
+            if not is_person(user):
+                raise SocialResolutionError("social_invalid", 403)
+            if not identities.select_for_update().filter(user=user).exists():
+                raise SocialResolutionError("identity_conflict", 409)
+            assert_social_user_active(user)
             if staff_validator is not None:
-                staff_validator(identity.user)
-            return identity.user, "existing"
+                staff_validator(user)
+            return user, "existing"
 
         email = claims.get("email") or ""
         verified = bool(email and claims.get("email_verified"))
@@ -47,11 +76,12 @@ def resolve_social_identity(
         if email:
             matched = (
                 User.objects.select_for_update()
-                .filter(email__iexact=email)
+                .filter(person_q(), email__iexact=email)
                 .exclude(email="")
                 .first()
             )
         if matched is not None:
+            assert_social_user_active(matched)
             # A walk-in is a person record staff typed at the counter, not an account, so
             # an external credential must never come to own it -- the same rule the two
             # password-reset paths enforce. Today `email_verified_at is None` already
@@ -68,16 +98,13 @@ def resolve_social_identity(
                 raise SocialResolutionError("account_link_required", 409)
             user = matched
             outcome = "auto_linked"
-        elif surface == SocialSurface.STAFF:
-            raise SocialResolutionError("staff_access_required", 403)
         else:
-            # The STAFF surface never creates accounts anyway, so this gate affects only
-            # the member surface. A switch that does not actually switch is worse than no
-            # switch: an operator believes this account-creation door is closed.
+            # A deployment with registration disabled may still link existing members.
             if not allow_user_creation:
                 raise SocialResolutionError("registration_disabled", 403)
             user = User(
                 username=_available_username(provider, subject),
+                account_kind=PERSON_KIND,
                 email=email if verified else "",
                 display_name=(apple_name or claims.get("name") or "")[:200],
                 role=User.Role.REQUESTER,
@@ -85,34 +112,58 @@ def resolve_social_identity(
                 email_verified_at=timezone.now() if verified else None,
             )
             user.set_unusable_password()
-            user.save()
+            try:
+                user.save()
+                # Decision 308: a handle is claimed atomically with the account. The provider flow
+                # is a redirect with no form, so the best suggestion is taken here and the person
+                # may change it once without the 30-day wait (the blocking step is for accounts
+                # that end up with none).
+                from apps.makerspaces.public_profile_handles import claim_for_signup
+                claim_for_signup(user)
+            except IntegrityError as exc:
+                # A concurrent member signup/provider login may claim the email or
+                # username after our lookup. Roll back; a fresh login resolves it.
+                raise SocialResolutionError("identity_conflict", 409) from exc
             outcome = "created"
         if staff_validator is not None:
             staff_validator(user)
         try:
-            SocialIdentity.objects.create(
-                user=user, provider=provider, provider_sub=subject
-            )
+            # The savepoint must roll back before the winner lookup below. A caught
+            # uniqueness error otherwise leaves the outer transaction unusable.
+            with transaction.atomic():
+                SocialIdentity.objects.create(
+                    user=user, provider=provider, provider_sub=subject
+                )
         except IntegrityError:
             winner = SocialIdentity.objects.select_related("user").filter(
                 provider=provider, provider_sub=subject
             ).first()
             if winner is None or winner.user_id != user.pk:
                 raise SocialResolutionError("identity_conflict", 409) from None
+            return user, "existing"
+        audit_events.record_auth_event(user, "auth.social_identity_linked", target=user,
+                                       meta=social_audit_meta(provider, outcome, subject))
         return user, outcome
 
 
-def _explicit_link(identity, user, provider, subject):
+def _explicit_link(user, provider, subject):
     user = User.objects.select_for_update().get(pk=user.pk)
     # Migration 0015 cannot revoke an access token during its 15-minute lifetime.
     # Keep this guard here, rather than at the caller branch, because every explicit
     # social-identity link is created through this function.
+    if not is_person(user):
+        raise SocialResolutionError("social_invalid", 403)
     if user.is_walk_in:
         raise SocialResolutionError("walk_in_record", 403)
     if is_anonymous_requester(user):
         raise SocialResolutionError("anonymous_requester_record", 403)
-    if identity is not None:
-        if identity.user_id != user.pk:
+    from apps.accounts.services_social_login import assert_social_user_active
+    assert_social_user_active(user)
+    owner_id = SocialIdentity.objects.filter(provider=provider, provider_sub=subject).values_list(
+        "user_id", flat=True,
+    ).first()
+    if owner_id is not None:
+        if owner_id != user.pk:
             raise SocialResolutionError("identity_conflict", 409)
         return user, "existing"
     current = SocialIdentity.objects.select_for_update().filter(
@@ -120,13 +171,18 @@ def _explicit_link(identity, user, provider, subject):
     ).first()
     if current is not None:
         raise SocialResolutionError("provider_already_linked", 409)
-    SocialIdentity.objects.create(
-        user=user, provider=provider, provider_sub=subject
-    )
+    try:
+        SocialIdentity.objects.create(user=user, provider=provider, provider_sub=subject)
+    except IntegrityError as exc:
+        raise SocialResolutionError("identity_conflict", 409) from exc
     return user, "linked"
 
 
 def unlink_social_identity(user, provider):
+    # One "would this strand them?" answer for every guard: a verified phone or a passkey is
+    # a way in too, so a member who has one may drop their last provider (credential_inventory).
+    from apps.accounts.credential_inventory import would_strand
+
     with transaction.atomic():
         locked = User.objects.select_for_update().get(pk=user.pk)
         identity = SocialIdentity.objects.select_for_update().filter(
@@ -134,10 +190,7 @@ def unlink_social_identity(user, provider):
         ).first()
         if identity is None:
             raise SocialResolutionError("identity_not_found", 404)
-        other_exists = SocialIdentity.objects.filter(user=locked).exclude(
-            pk=identity.pk
-        ).exists()
-        if not locked.has_usable_password() and not other_exists:
+        if would_strand(locked, drop_identity_pk=identity.pk):
             raise SocialResolutionError("last_credential", 409)
         identity.delete()
 

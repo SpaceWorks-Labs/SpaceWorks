@@ -1,8 +1,13 @@
+import { t } from "@lingui/core/macro";
 import { MfaFlow } from "../auth/MfaFlow";
 import { isMfaChallenge, type MfaChallenge } from "../auth/mfaApi";
-import { useEffect, useState } from "react";
-
-import { SpaceWorksBadge } from "../../components/SpaceWorksLogo";
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { AuthLayout } from "../../components/layouts";
+import { SegmentedControl } from "../../components/ui";
+import { AuthStepCard } from "../auth/AuthStepCard";
+import { AuthShowcase } from "../auth/AuthShowcase";
+import { PasswordInput } from "../auth/PasswordInput";
+import { PasswordStrength } from "../auth/PasswordStrength";
 import {
   publicV1Request,
   setAccessToken,
@@ -11,231 +16,281 @@ import {
   type PasswordLoginResponse,
 } from "../../lib/api";
 import { SocialSignInButtons } from "../auth/SocialSignInButtons";
+import { usePublicSignInConfig } from "../auth/usePublicSignInConfig";
+import { PhoneSignInStep } from "../auth/PhoneSignInStep";
+import { PasskeySignInButton } from "../auth/passkeys/PasskeySignInButton";
+import { usePasskeySignIn } from "../auth/passkeys/usePasskeySignIn";
+import { tokenHeaders, useTurnstileGate } from "../../components/auth/useTurnstileGate";
+import { authErrorCode, authErrorMessage } from "../../lib/api/authErrorCopy";
+import { onSessionCleared } from "../../lib/api/sessionContext";
+import { getSessionGeneration } from "../../lib/api/sessionTokens";
+import { LegalLinks } from "../legal/LegalLinks";
+import { UsernameField, usernameUsable } from "../profile/username/UsernameField";
+import type { UsernameStatus } from "../profile/username/usernameApi";
+import { BoxArt } from "../../components/BoxSpinner";
+import { Smartphone } from "lucide-react";
 
 export function MemberAuthPanel({
   onAuthenticated,
   makerspaceSlug = "",
+  tenantBrand,
+  embedded = false,
+  eyebrow,
+  loginTitle,
+  verifyExistingEmail = false,
+  context,
+  footer,
 }: {
-  onAuthenticated: () => void;
+  /** Runs once the tokens are stored (the host loads who just signed in); the panel waits for it instead of flashing the form again. */
+  onAuthenticated: () => void | Promise<void>;
   makerspaceSlug?: string;
+  tenantBrand?: { name: string; logo?: string };
+  /** true inside another page (an action card, a ticket panel): no logo, no brand panel, no h1. */
+  embedded?: boolean;
+  /** Page variant only: a line naming why sign-in is being asked for (e.g. an invitation). */
+  eyebrow?: string;
+  /** Heading for the sign-in mode where "Member sign in" would be wrong (the staff console). */
+  loginTitle?: string;
+  verifyExistingEmail?: boolean;
+  /** Shown above the form, e.g. the reason for signing in or an error from the host page. */
+  context?: ReactNode;
+  /** Shown after the form, e.g. a way to back out of the host flow. */
+  footer?: ReactNode;
 }) {
   const [mfaChallenge, setMfaChallenge] = useState<MfaChallenge>();
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  // Decision 308: every new account chooses a username at sign-up.
+  const [username, setUsername] = useState("");
+  const [usernameStatus, setUsernameStatus] = useState<UsernameStatus>("idle");
+  const onUsernameStatus = useCallback((next: UsernameStatus) => setUsernameStatus(next), []);
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [errorCode, setErrorCode] = useState<string>();
   const [notice, setNotice] = useState("");
-  const [verificationOnly, setVerificationOnly] = useState(false);
+  const [verificationOnly, setVerificationOnly] = useState(verifyExistingEmail);
+  const [finishing, setFinishing] = useState(false);
+  const [phoneStep, setPhoneStep] = useState(false);
   const [verificationCode, setVerificationCode] = useState("");
-  // Each of these appears in the public config only when it has been switched off, so
-  // an absent key — and a failed request — mean available.
-  const [selfServeAccounts, setSelfServeAccounts] = useState(true);
-  const [passwordLogin, setPasswordLogin] = useState(true);
-
-  useEffect(() => {
-    publicV1Request<{
-      member_accounts?: { enabled: boolean };
-      self_registration?: { enabled: boolean };
-      password_login?: { enabled: boolean };
-    }>("/config")
-      .then((result) => {
-        setSelfServeAccounts(
-          result.member_accounts?.enabled !== false &&
-            result.self_registration?.enabled !== false,
-        );
-        setPasswordLogin(result.password_login?.enabled !== false);
-      })
-      .catch(() => {
-        setSelfServeAccounts(true);
-        setPasswordLogin(true);
-      });
+  const mounted = useRef(false);
+  const intent = useRef(0);
+  const request = useRef<(() => boolean) | null>(null);
+  const installing = useRef(false);
+  const verificationOwner = useRef(getSessionGeneration("person"));
+  const [providerVersion, setProviderVersion] = useState(0);
+  const { selfServeAccounts, passwordLogin, passkeysEnabled, phoneLogin, turnstileSiteKey } = usePublicSignInConfig();
+  const captureIntent = useCallback(() => {
+    const generation = getSessionGeneration("person");
+    const current = intent.current;
+    return () => mounted.current && intent.current === current && generation === getSessionGeneration("person");
   }, []);
-
-  useEffect(() => {
-    if (!selfServeAccounts) setMode("login");
-  }, [selfServeAccounts]);
-
-  const submit = async () => {
+  const begin = () => {
+    if (request.current) return null;
+    intent.current += 1;
+    const owns = captureIntent();
+    request.current = owns;
     setPending(true);
+    return owns;
+  };
+  const end = (owns: () => boolean) => {
+    if (request.current !== owns) return;
+    request.current = null;
+    if (mounted.current) setPending(false);
+  };
+  useLayoutEffect(() => {
+    mounted.current = true;
+    const reset = () => {
+      intent.current += 1;
+      request.current = null;
+      setPending(false); setFinishing(false); setPassword(""); setError(""); setErrorCode(undefined); setNotice("");
+      setMode("login"); setPhoneStep(false); setMfaChallenge(undefined);
+      setEmail(""); setDisplayName(""); setPhone(""); setUsername("");
+      setVerificationOnly(false); setVerificationCode("");
+    };
+    reset();
+    if (verifyExistingEmail) {
+      verificationOwner.current = getSessionGeneration("person");
+      setVerificationOnly(true);
+    }
+    const unsubscribe = onSessionCleared(context => { if (context === "person" && !installing.current) { reset(); setProviderVersion(version => version + 1); } });
+    return () => { mounted.current = false; intent.current += 1; request.current = null; unsubscribe(); };
+  }, [makerspaceSlug, verifyExistingEmail]);
+  const finish = async () => {
+    const owns = captureIntent();
+    setFinishing(true);
+    try { await onAuthenticated(); }
+    catch (failure) { if (owns()) setError(authErrorMessage(failure, t`Unable to finish signing in. Try again.`)); }
+    finally { if (owns()) setFinishing(false); }
+  };
+  const install = (access: string) => {
+    installing.current = true;
+    try { setAccessToken(access, "person"); }
+    finally { installing.current = false; }
+    verificationOwner.current = getSessionGeneration("person");
+  };
+  const signedIn = (result: PasswordLoginResponse) => {
+    install(result.access);
+    if (result.surface === "verification_only") {
+      setVerificationOnly(true);
+      setNotice(t`Enter the verification code sent to your email.`);
+    } else {
+      void finish();
+    }
+  };
+  const passkey = usePasskeySignIn({ enabled: passkeysEnabled && mode === "login" && !pending && !mfaChallenge && !verificationOnly && !finishing, onSignedIn: signedIn });
+  // A sign-in or sign-up the server answered with captcha_required: show the check, resend with its token.
+  // The check resubmits whichever step asked for it: the sign-in/sign-up form or the verification resend.
+  const captchaFor = useRef<"submit" | "resend">("submit");
+  const captcha = useTurnstileGate(turnstileSiteKey, (token) => { void (captchaFor.current === "resend" ? verify(true, token) : submit(token)); });
+  useLayoutEffect(() => {
+    if (selfServeAccounts || mode !== "signup") return;
+    intent.current += 1;
+    request.current = null;
+    setPassword(""); setMode("login"); setPending(false); setNotice("");
+  }, [selfServeAccounts, mode]);
+  const submit = async (captchaToken?: string) => {
+    if (mode === "signup" && !selfServeAccounts) return;
+    const owns = begin();
+    if (!owns) return;
     setError("");
+    setErrorCode(undefined);
     setNotice("");
     try {
       if (mode === "signup") {
         await publicV1Request("/auth/member-sign-up", {
           method: "POST",
-          body: JSON.stringify({ display_name: displayName, email, phone, password, website: "" }),
+          headers: tokenHeaders(captchaToken),
+          body: JSON.stringify({ display_name: displayName, handle: username.trim().toLowerCase(), email, phone, password, website: "" }),
         });
+        if (!owns()) return;
+        captcha.reset();
+        setPassword("");
         setMode("login");
-        setNotice("Check your email to verify the new account, then sign in.");
+        setNotice(t`Check your email to verify the new account, then sign in.`);
       } else {
-        const request = {
-          username: email,
-          password,
-          surface: "member",
-        } satisfies PasswordLoginRequest;
+        const passwordRequest = { username: email, password } satisfies PasswordLoginRequest;
         const result = await publicV1Request<PasswordLoginResponse | MfaChallenge>("/auth/login", {
           method: "POST",
           credentials: "include",
-          body: JSON.stringify(request),
+          headers: tokenHeaders(captchaToken),
+          body: JSON.stringify(passwordRequest),
         });
+        if (!owns()) return;
+        captcha.reset();
         if (isMfaChallenge(result)) { setPassword(""); setMfaChallenge(result); return; }
-        setAccessToken(result.access);
-        if (result.surface === "verification_only") {
-          setVerificationOnly(true);
-          setNotice("Enter the verification code sent to your email.");
-        } else {
-          onAuthenticated();
-        }
+        signedIn(result);
       }
     } catch (nextError) {
-      setError(nextError instanceof Error ? nextError.message : "Unable to continue.");
+      if (!owns()) return;
+      captchaFor.current = "submit";
+      if (!captcha.catchError(nextError)) {
+        setError(authErrorMessage(nextError, t`Unable to continue.`));
+        setErrorCode(authErrorCode(nextError));
+      }
     } finally {
-      setPending(false);
+      end(owns);
     }
   };
-
-  const confirmVerification = async () => {
-    setPending(true);
+  const verify = async (resend: boolean, captchaToken?: string) => {
+    if (!verificationOnly || verificationOwner.current !== getSessionGeneration("person")) return;
+    const owns = begin();
+    if (!owns) return;
     setError("");
     try {
-      await staffRequest("/auth/email-verification/confirm", {
-        method: "POST",
-        body: JSON.stringify({ code: verificationCode }),
+      await staffRequest(`/auth/email-verification/${resend ? "resend" : "confirm"}`, {
+        method: "POST", ...(resend ? { headers: tokenHeaders(captchaToken) } : { body: JSON.stringify({ code: verificationCode }) }),
       });
-      onAuthenticated();
+      if (!owns()) return;
+      if (resend) { captcha.reset(); setNotice(t`If the details are valid, a verification email has been sent.`); }
+      else void finish();
     } catch (nextError) {
-      setError(nextError instanceof Error ? nextError.message : "Unable to verify email.");
+      if (!owns()) return;
+      captchaFor.current = "resend";
+      if (!resend || !captcha.catchError(nextError)) setError(authErrorMessage(nextError, resend ? t`Unable to resend the code.` : t`Unable to verify email.`));
     } finally {
-      setPending(false);
+      end(owns);
     }
   };
-
-  const resendVerification = async () => {
-    setPending(true);
-    setError("");
-    try {
-      await staffRequest("/auth/email-verification/resend", { method: "POST" });
-      setNotice("If the details are valid, a verification email has been sent.");
-    } catch (nextError) {
-      setError(nextError instanceof Error ? nextError.message : "Unable to resend the code.");
-    } finally {
-      setPending(false);
-    }
-  };
-
-  if (mfaChallenge) return <MfaFlow challenge={mfaChallenge} onCancel={() => setMfaChallenge(undefined)}
-    onComplete={(result) => { setAccessToken(result.access); setMfaChallenge(undefined); if (result.surface === "verification_only") setVerificationOnly(true); else onAuthenticated(); }} />;
-  if (verificationOnly) {
-  return (
-      <main className="desk-shell grid place-items-center px-5 py-8">
-        <form
-          className="desk-panel w-full max-w-md p-6"
-          onSubmit={(event) => { event.preventDefault(); void confirmVerification(); }}
-        >
-          <SpaceWorksBadge className="mb-5" />
-          <h1 className="title-page">Verify your email</h1>
-          <p className="mt-2 text-sm text-muted">
-            This session can only verify the address until email ownership is confirmed.
-          </p>
-          <label className="eyebrow mt-5 block" htmlFor="member-verification-code">Verification code</label>
-          <input
-            id="member-verification-code"
-            className="desk-input mt-1 w-full"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            value={verificationCode}
-            onChange={(event) => setVerificationCode(event.target.value)}
-            required
-          />
-          {notice ? <p className="mt-3 text-sm text-success-ink">{notice}</p> : null}
-          {error ? <p className="mt-3 text-sm text-danger" role="alert">{error}</p> : null}
-          <button className="desk-button-secondary mt-5 w-full" type="submit" disabled={pending}>
-            {pending ? "Please wait…" : "Verify email"}
-          </button>
-          <button
-            className="desk-button-ghost mt-3 w-full"
-            type="button"
-            disabled={pending}
-            onClick={() => { void resendVerification(); }}
-          >
-            Resend code
-          </button>
-        </form>
-      </main>
-    );
-  }
-
-  return (
-    <main className="desk-shell grid place-items-center px-5 py-8">
-      <div className="desk-panel w-full max-w-md p-6">
-      <form
-        onSubmit={(event) => { event.preventDefault(); void submit(); }}
-      >
-        <SpaceWorksBadge className="mb-5" />
-        <h1 className="title-page">
-          {mode === "login" ? "Member sign in" : "Create a member account"}
-        </h1>
-        <p className="mt-2 text-sm text-muted">
-          {mode === "signup"
-            ? "Use one global account across every makerspace you join."
-            : passwordLogin
-              ? "Sign in to manage memberships, waivers, visits, and payments."
-              : "This space signs members in through an identity provider."}
-        </p>
-        {mode === "signup" ? (
-          <>
-            <label className="eyebrow mt-5 block" htmlFor="member-name">Name</label>
-            <input id="member-name" className="desk-input mt-1 w-full" autoComplete="name" value={displayName} onChange={(event) => setDisplayName(event.target.value)} required />
-            <label className="eyebrow mt-3 block" htmlFor="member-phone">Phone <span className="normal-case tracking-normal text-muted">(optional)</span></label>
-            <input id="member-phone" className="desk-input mt-1 w-full" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
-          </>
-        ) : null}
-        {/* Sign-up still needs both fields: it sets the password it cannot be used with
-            yet, so the account stays recoverable if the switch is ever turned back on. */}
-        {passwordLogin || mode === "signup" ? (
-          <>
-            <label className={`${mode === "login" ? "mt-5" : "mt-3"} eyebrow block`} htmlFor="member-email">Email</label>
-            <input id="member-email" className="desk-input mt-1 w-full" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
-            <label className="eyebrow mt-3 block" htmlFor="member-password">Password</label>
-            <input id="member-password" className="desk-input mt-1 w-full" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={(event) => setPassword(event.target.value)} required />
-          </>
-        ) : (
-          <>
-            <label className="eyebrow mt-5 block" htmlFor="member-email">Email</label>
-            <input id="member-email" className="desk-input mt-1 w-full" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
-          </>
-        )}
-        {notice ? <p className="mt-3 text-sm text-success-ink">{notice}</p> : null}
-        {error ? <p className="mt-3 text-sm text-danger" role="alert">{error}</p> : null}
-        {passwordLogin || mode === "signup" ? (
-          <button className="desk-button-secondary mt-5 w-full" type="submit" disabled={pending}>
-            {pending ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}
-          </button>
-        ) : null}
-        {selfServeAccounts ? (
-          <button className="desk-button-ghost mt-3 w-full" type="button" onClick={() => { setMode(mode === "login" ? "signup" : "login"); setError(""); }}>
-            {mode === "login" ? "Create a member account" : "Back to sign in"}
-          </button>
-        ) : (
-          <p className="mt-3 text-center text-sm text-muted">
-            This space does not run self sign-up. Ask a staff member to add you.
-          </p>
-        )}
-      </form>
-        <SocialSignInButtons
-          surface="member"
-          email={email}
-          makerspaceSlug={makerspaceSlug}
-          onSuccess={(result) => {
-            if (isMfaChallenge(result)) { setPassword(""); setMfaChallenge(result); return; }
-        setAccessToken(result.access);
-            onAuthenticated();
-          }}
-        />
-      </div>
-    </main>
-  );
+  if (finishing) return <AuthStepCard embedded={embedded} eyebrow={eyebrow} state={{ status: "ready" }}
+    media={{ icon: "ShieldCheck", tone: "accent" }} title={t`Signing you in`} body={t`Loading your account.`}
+    primary={{ label: t`Signing you in…`, pending: true, pendingLabel: t`Signing you in…`, onClick: () => undefined }} />;
+  if (mfaChallenge) return <MfaFlow embedded={embedded} eyebrow={eyebrow} extra={footer} challenge={mfaChallenge} turnstileSiteKey={turnstileSiteKey} onCancel={() => setMfaChallenge(undefined)}
+    onComplete={(result) => { install(result.access); setMfaChallenge(undefined); if (result.surface === "verification_only") setVerificationOnly(true); else void finish(); }} />;
+  if (phoneStep && phoneLogin) return <PhoneSignInStep embedded={embedded} eyebrow={eyebrow} turnstileSiteKey={turnstileSiteKey}
+    onBack={() => setPhoneStep(false)} onMfaChallenge={challenge => { setPhoneStep(false); setMfaChallenge(challenge); }}
+    onSignedIn={result => { setPhoneStep(false); signedIn(result); }} />;
+  if (verificationOnly) return <AuthStepCard embedded={embedded} eyebrow={eyebrow} footer={footer} state={{ status: "ready" }}
+    media={{ icon: "Info", tone: "accent" }} title={t`Verify your email`}
+    body={<p>{verifyExistingEmail ? t`Verify your email before applying for membership.` : t`Enter the verification code sent to your email. This session can only verify the address until email ownership is confirmed.`}</p>}
+    primary={{ label: t`Verify email`, pending, pendingLabel: t`Please wait…`, onClick: () => (document.getElementById("member-verify") as HTMLFormElement)?.requestSubmit() }}
+    escape={{ label: verifyExistingEmail && !notice ? t`Send code` : t`Resend code`, disabled: pending, disabledReason: t`Wait for verification to finish.`, onClick: () => void verify(true) }}
+    content={<form id="member-verify" className="grid gap-3" onSubmit={(event) => { event.preventDefault(); void verify(false); }}>
+      <label className="grid gap-2 text-sm font-semibold" htmlFor="member-verification-code">{t`Verification code`}<input id="member-verification-code" className="desk-input w-full" inputMode="numeric" autoComplete="one-time-code"
+          value={verificationCode} onChange={(event) => setVerificationCode(event.target.value)} disabled={pending} required />
+      </label>
+      {notice ? <p role="status" className="text-sm text-success-ink">{notice}</p> : null}
+      {captcha.slot}
+      {error ? <p className="text-sm text-danger" role="alert">{error}</p> : null}
+    <button type="submit" disabled={pending} hidden aria-hidden="true" tabIndex={-1} />
+    </form>} />;
+  const title = mode === "login" ? loginTitle ?? t`Member sign in` : t`Create a member account`;
+  const modeSwitch = selfServeAccounts ? { label: t`Account access`, value: mode, disabled: pending,
+    options: [{ value: "login", label: t`Sign in` }, { value: "signup", label: t`Create account` }],
+    onChange: (next: string) => { if (!request.current && next !== mode) { intent.current += 1; setMode(next as "login" | "signup"); setError(""); captcha.reset(); } } } : undefined;
+  const passkeyButton = passkey.supported ? <PasskeySignInButton pending={passkey.pending} error={passkey.error} onClick={passkey.signIn} /> : null;
+  const phoneButton = phoneLogin && mode === "login" ? <button type="button" className="desk-button min-h-11 w-full gap-2" onClick={() => setPhoneStep(true)}><Smartphone aria-hidden="true" size={20} />{t`Continue with phone`}</button> : null;
+  const social = mode === "login" && !pending ? <>{passkeyButton}{phoneButton}<SocialSignInButtons key={`${makerspaceSlug}:${verifyExistingEmail}:${providerVersion}`} captureIntent={captureIntent} surface="member" onMfaChallenge={setMfaChallenge} email={email} makerspaceSlug={makerspaceSlug} onSuccess={(result) => {
+    if (isMfaChallenge(result)) { setPassword(""); setMfaChallenge(result); return; }
+    install(result.access); void finish();
+  }} /></> : null;
+  const legal = selfServeAccounts ? t`One account works at every makerspace you join.` : t`This space does not run self sign-up. Ask a staff member to add you.`;
+  // UIUX-AUDIT-1.0.0 (UX-A): Enter in the Email field must not fire a password sign-in this space does not offer.
+  const form = <form onSubmit={(event) => { event.preventDefault(); if (mode === "signup" || passwordLogin) void submit(); }}>
+    <fieldset className="grid gap-4" disabled={pending}>
+      <p className="text-sm text-muted">{mode === "signup" ? t`Use one global account across every makerspace you join.`
+        : passwordLogin ? t`Sign in to manage memberships, waivers, visits, and payments.`
+        : t`This space signs members in through an identity provider.`}</p>
+      {mode === "signup" ? <label className="grid gap-2 text-sm font-semibold" htmlFor="member-name">{t`Name`}<input id="member-name" className="desk-input w-full" autoComplete="name" value={displayName} onChange={(event) => setDisplayName(event.target.value)} required />
+      </label> : null}
+      <label className="grid gap-2 text-sm font-semibold" htmlFor="member-email">{t`Email`}<input id="member-email" className="desk-input w-full" type="email" autoComplete={mode === "login" && passkey.autofill ? "username webauthn" : "email"} value={email} onChange={(event) => setEmail(event.target.value)} required />
+      </label>
+      {passwordLogin || mode === "signup" ? <>
+        <label className="text-sm font-semibold" htmlFor="member-password">{t`Password`}</label>
+        <PasswordInput id="member-password" autoComplete={mode === "login" ? "current-password" : "new-password"}
+          value={password} onChange={(event) => setPassword(event.target.value)} required />
+        {mode === "signup" ? <PasswordStrength password={password} /> : <a className="inline-flex min-h-11 items-center justify-self-end text-sm font-semibold text-accent-ink underline underline-offset-2" href="/reset-password">{t`Forgot password?`}</a>}
+      </> : null}
+      {mode === "signup" ? <UsernameField id="member-username" value={username} onChange={setUsername} onStatus={onUsernameStatus} seed={{ displayName, email }} /> : null}
+      {mode === "signup" ? <label className="grid gap-2 text-sm font-semibold" htmlFor="member-phone">{t`Phone (optional)`}<input id="member-phone" className="desk-input w-full" type="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
+      </label> : null}
+      {notice ? <p role="status" className="text-sm text-success-ink">{notice}</p> : null}
+      {captcha.slot}
+      {error ? <p className="text-sm text-danger" role="alert">{error}{errorCode === "password_breached" ? <> <a className="font-semibold underline" href="#member-password"
+        onClick={(event) => { event.preventDefault(); document.getElementById("member-password")?.focus(); }}>{t`Choose another password`}</a></> : null}</p> : null}
+      {passwordLogin || mode === "signup" ? <button className="desk-button-brand w-full" type="submit" disabled={pending || mode === "signup" && !usernameUsable(usernameStatus)}>
+        {pending ? <><BoxArt size={16} mono />{t`Please wait…`}</> : mode === "login" ? t`Sign in` : t`Create account`}
+      </button> : null}
+    <button type="submit" disabled={pending} hidden aria-hidden="true" tabIndex={-1} />
+    </fieldset>
+    </form>;
+  // Embedded in another page's card: the same controls under that page's own heading.
+  if (embedded) return <section aria-label={title} className="grid min-w-0 gap-4">
+    {context}
+    {modeSwitch ? <SegmentedControl {...modeSwitch} fullWidth /> : null}
+    <div className="grid gap-3 empty:hidden">{social}</div>
+    <p className="flex items-center gap-3 text-center text-sm text-muted [:empty+&]:hidden">
+      <span className="h-px flex-1 bg-line" />{t`or with email`}<span className="h-px flex-1 bg-line" /></p>
+    {form}
+    <p className="text-sm text-muted">{legal}</p>
+    <LegalLinks space={makerspaceSlug} />
+    {footer}
+  </section>;
+  return <AuthLayout state={{ status: "ready" }} eyebrow={eyebrow} title={title}
+    brand={{ tenant: tenantBrand, showcase: <AuthShowcase /> }}
+    modeSwitch={modeSwitch} social={social}
+    legal={<div className="grid gap-4"><p>{legal}</p><LegalLinks space={makerspaceSlug} />{footer}</div>}
+    form={context ? <div className="grid gap-4">{context}{form}</div> : form} />;
 }

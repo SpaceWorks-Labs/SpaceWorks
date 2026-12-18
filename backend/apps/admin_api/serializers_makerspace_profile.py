@@ -3,6 +3,7 @@ from zoneinfo import available_timezones
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
+from apps.core.input_bounds import MaxItemsValidator
 from apps.makerspaces.opening_hours_schema import OpeningHoursField
 from apps.makerspaces.profile_validation import (
     COUNTRY_CODES, validate_country, validate_opening_hours, validate_timezone,
@@ -13,7 +14,7 @@ from apps.payments.models import currency_validator
 class MakerspaceProfileSerializer(serializers.Serializer):
     timezone = serializers.CharField(max_length=100, validators=[validate_timezone])
     country = serializers.CharField(max_length=2, allow_blank=True, validators=[validate_country])
-    opening_hours = OpeningHoursField(validators=[validate_opening_hours])
+    opening_hours = OpeningHoursField(validators=[validate_opening_hours, MaxItemsValidator(2)])
     default_currency = serializers.CharField(max_length=3)
     timezone_choices = serializers.ListField(child=serializers.CharField(), read_only=True)
     country_choices = serializers.ListField(child=serializers.CharField(), read_only=True)

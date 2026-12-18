@@ -1,0 +1,4 @@
+{
+"anon|event-check-in-station-session|POST": "public or token route: reachable without a login by design",
+"anon|public-event-ticket-shop|POST": "public or token route: reachable without a login by design"
+}

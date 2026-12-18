@@ -16,6 +16,7 @@ from django.utils import timezone
 from apps.audit import services as audit
 from apps.accounts import rbac
 from apps.boxes.models import QrCode, QrScanEvent
+from apps.boxes.qr_lookup import scanned_or_404
 from apps.boxes.serializers import QrCodeSerializer, qr_target_payload
 from apps.hardware_requests import direct_loan_workflow, workflow
 from apps.hardware_requests.direct_loan_serializers import DirectLoanSerializer
@@ -24,6 +25,8 @@ from apps.hardware_requests.self_checkout_models import PublicToolLoan
 from apps.hardware_requests.serializers import AdminRequestSerializer
 from apps.hardware_requests import kit_checklists as kits
 from apps.hardware_requests.return_helpers import remaining_quantity
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
+from apps.makerspaces.member_unit_scope import require_user_in_scope
 
 RESOLUTIONS = ["returned", "damaged", "missing"]
 
@@ -45,16 +48,18 @@ def _request(makerspace, pk, user, action):
 
 
 def _direct_loan(makerspace, pk, user):
-    return get_object_or_404(
+    loan = get_object_or_404(
         rbac.scope_by_action(user, rbac.Action.RETURN_REQUEST, PublicToolLoan.objects.all()),
         pk=pk, makerspace=makerspace,
         source=PublicToolLoan.Source.ADMIN_DIRECT,
     )
+    require_user_in_scope(user, makerspace.pk, loan.requester_id, rbac.Action.RETURN_REQUEST)
+    return loan
 
 
 def _resolve_qr(makerspace, user, data):
-    qr = get_object_or_404(
-        QrCode, makerspace=makerspace, payload=data["payload"], status=QrCode.Status.ACTIVE,
+    qr = scanned_or_404(
+        QrCode.objects.filter(makerspace=makerspace, status=QrCode.Status.ACTIVE), data["payload"],
     )
     if qr.target_type == QrCode.TargetType.MEMBER_CARD:
         # Identity never travels through the inventory scanner.
@@ -68,7 +73,7 @@ def _resolve_qr(makerspace, user, data):
 
 def _assign_box(makerspace, user, data):
     updated = workflow.assign_box(user, _request(makerspace, data["request_id"], user, rbac.Action.ASSIGN_BOX), data["box_code"])
-    return AdminRequestSerializer(updated).data, {"request_id": updated.pk}
+    return AdminRequestSerializer(updated, context={"actor": user}).data, {"request_id": updated.pk}
 
 
 def _reviewed_issue(makerspace, user, data):
@@ -76,8 +81,10 @@ def _reviewed_issue(makerspace, user, data):
         user, _request(makerspace, data["request_id"], user, rbac.Action.ISSUE_REQUEST), data["evidence_id"], data["remark"],
         asset_qr_payloads=data["asset_qr_payloads"], rejects=data["rejects"],
         kit_checklist=data.get("kit_checklist", []),
+        issue_quantities=data.get("issue_quantities"), short_reason=data.get("short_reason", ""),
+        expected_box_id=data.get("expected_box_id"),
     )
-    return AdminRequestSerializer(updated).data, {
+    return AdminRequestSerializer(updated, context={"actor": user}).data, {
         "request_id": updated.pk, "evidence_id": data["evidence_id"],
     }
 
@@ -86,9 +93,10 @@ def _reviewed_return(makerspace, user, data):
     updated = workflow.return_items(
         user, _request(makerspace, data["request_id"], user, rbac.Action.RETURN_REQUEST), data["evidence_id"],
         data["remark"], data["box_code"], data["resolutions"],
+        capture_source=data.get("capture_source", ""),
         kit_checklist=data.get("kit_checklist", []),
     )
-    return AdminRequestSerializer(updated).data, {
+    return AdminRequestSerializer(updated, context={"actor": user}).data, {
         "request_id": updated.pk, "evidence_id": data["evidence_id"],
     }
 
@@ -102,7 +110,7 @@ def _direct_handout(makerspace, user, data):
         container_id = None
     loan = direct_loan_workflow.issue_direct_loan(
         makerspace, user,
-        borrower=_borrower_for_makerspace(makerspace, data["borrower_id"]),
+        borrower=_borrower_for_makerspace(makerspace, data["borrower_id"], user),
         evidence_id=data["evidence_id"], remark=data.get("remark", ""),
         qr_payloads=data.get("qr_payloads") or [], items=data.get("items") or [],
         container_id=container_id,
@@ -117,6 +125,7 @@ def _direct_return(makerspace, user, data):
     returned = direct_loan_workflow.return_direct_loan(
         _direct_loan(makerspace, data["loan_id"], user), user, data["evidence_id"],
         data["notes"], data["resolutions"], qr_payload=data.get("qr_payload", ""),
+        capture_source=data.get("capture_source", ""), allow_partial=data.get("allow_partial", False),
         kit_checklist=data.get("kit_checklist", []),
     )
     return DirectLoanSerializer(returned).data, {
@@ -178,7 +187,7 @@ def work_package(*, station, lease, user, kind, pk):
     elif kind == "direct_handout":
         from apps.hardware_requests.direct_loan_views import _borrower_for_makerspace
 
-        borrower = _borrower_for_makerspace(makerspace, pk)
+        borrower = _borrower_for_makerspace(makerspace, pk, user)
         data = {
             "status": "prospective",
             "display_label": "New direct handout",
@@ -216,7 +225,7 @@ def work_package(*, station, lease, user, kind, pk):
 
 
 def _return_components(request):
-    if request.status not in (HardwareRequest.Status.ISSUED, HardwareRequest.Status.PARTIALLY_RETURNED):
+    if request.status not in ACTIVE_LOAN_STATUSES:
         return []
     resolutions = [{"item": item, "returned": remaining_quantity(item), "damaged": 0, "missing": 0}
                    for item in request.items.all() if remaining_quantity(item) > 0]

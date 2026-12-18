@@ -2,9 +2,12 @@
 // path-bound, so the browser sends it with `credentials: "include"`; the operator lease
 // is sent as a header. The offline adapter encrypts a loaded lease/package; this
 // transport never persists cookies, normal login credentials or responses.
-import { API_V1_URL, staffRequest, StructuredApiError } from "../../lib/api";
+import { API_V1_URL, staffRequest } from "../../lib/api";
+import { plural, t } from "@lingui/core/macro";
+import { apiError, guardNetwork, NetworkError, StructuredApiError } from "../../lib/api/errors";
 import type { UploadResponse } from "../staff/panels/EvidenceUpload";
 import type { KitExpectation } from "../inventory/KitChecklist";
+import { currentSessionContext } from "../../lib/api/sessionContext";
 
 export type KioskBootstrap = {
   station: { id: number; name: string; kind: "scanner" | "handover" };
@@ -40,20 +43,54 @@ export type KioskWorkPackage = {
 
 const STATION_HEADERS = { "Content-Type": "application/json", "X-Station-CSRF": "1" };
 
+function operatorRequest<T>(path: string, options: RequestInit) {
+  // One account per person: the operator's own session; the server checks the station
+  // cookie and the operator's staff role in the station's makerspace.
+  return staffRequest<T>(path, { ...options, credentials: "include", cache: "no-store" }, currentSessionContext());
+}
+
 function stationPath(token: string, suffix: string) {
   return `/kiosk-stations/${encodeURIComponent(token)}/${suffix}`;
 }
 
 export async function startKioskSession(token: string, pin: string, makerspaceSlug?: string) {
-  const response = await fetch(`${API_V1_URL}${stationPath(token, "session/")}`, {
+  const response = await guardNetwork(fetch(`${API_V1_URL}${stationPath(token, "session/")}`, {
     method: "POST",
     credentials: "include",
     cache: "no-store",
     headers: STATION_HEADERS,
     body: JSON.stringify(makerspaceSlug ? { pin, makerspace_slug: makerspaceSlug } : { pin }),
-  });
-  if (!response.ok) throw new StructuredApiError(response.status, {});
+  }));
+  if (!response.ok) throw apiError(response.status, await response.json().catch(() => ({})), response.headers);
   return (await response.json()) as KioskBootstrap;
+}
+
+export function kioskConnectionError(error: unknown) {
+  if (error instanceof StructuredApiError && error.status === 429) {
+    return error.retryAfterSeconds
+      ? plural(error.retryAfterSeconds, { one: "Wait # second before trying again.", other: "Wait # seconds before trying again." })
+      : t`Too many attempts. Wait a moment before trying again.`;
+  }
+  if (error instanceof NetworkError || error instanceof StructuredApiError && error.status >= 500) {
+    return t`Can't reach the server. Check the connection and try again.`;
+  }
+  return undefined;
+}
+
+export function kioskOperationError(error: unknown, fallback: string) {
+  const connection = kioskConnectionError(error);
+  if (connection) return connection;
+  if (!(error instanceof StructuredApiError)) return fallback;
+  if (error.code === "lease_expired" || error.code === "station_session_invalid") {
+    return t`Unlock the station again to continue.`;
+  }
+  if (["box_mismatch", "box_validation_error", "box_unavailable"].includes(error.code ?? "")) {
+    return t`Check that the box belongs to this request and is available.`;
+  }
+  if (error.code === "invalid_transition") return t`The request changed. Load it again before continuing.`;
+  if (error.code === "space_read_only" || error.code === "space_suspended") return error.message;
+  if (error.status === 403) return t`Lock the station and enter the PIN again. If the problem continues, ask a space manager to check your access.`;
+  return fallback;
 }
 
 export async function endKioskSession(token: string) {
@@ -63,13 +100,13 @@ export async function endKioskSession(token: string) {
 }
 
 export function takeOperatorLease(token: string) {
-  return staffRequest<KioskLease>(stationPath(token, "operator-lease/"), {
+  return operatorRequest<KioskLease>(stationPath(token, "operator-lease/"), {
     method: "POST", headers: STATION_HEADERS,
   });
 }
 
 export function runOnlineCommand<T>(token: string, lease: string, kind: string, payload: object) {
-  return staffRequest<{ kind: string; result: T }>(stationPath(token, "commands/online/"), {
+  return operatorRequest<{ kind: string; result: T }>(stationPath(token, "commands/online/"), {
     method: "POST",
     headers: leaseHeaders(lease),
     body: JSON.stringify({ version: 1, kind, payload }),
@@ -81,13 +118,13 @@ function leaseHeaders(lease: string) {
 }
 
 export function loadWorkPackage(token: string, lease: string, kind: KioskWorkPackage["kind"], id: number) {
-  return staffRequest<KioskWorkPackage>(stationPath(token, "work-package/"), {
+  return operatorRequest<KioskWorkPackage>(stationPath(token, "work-package/"), {
     method: "POST", headers: leaseHeaders(lease), body: JSON.stringify({ kind, id }),
   });
 }
 
 export function prepareEvidence(token: string, lease: string, body: object) {
-  return staffRequest<UploadResponse>(stationPath(token, "evidence/prepare/"), {
+  return operatorRequest<UploadResponse>(stationPath(token, "evidence/prepare/"), {
     method: "POST", headers: leaseHeaders(lease), body: JSON.stringify(body),
   });
 }

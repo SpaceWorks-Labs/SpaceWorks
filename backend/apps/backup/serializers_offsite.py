@@ -1,8 +1,15 @@
+from django.db import transaction
+from django.utils.translation import gettext, gettext_lazy
 from urllib.parse import urlsplit
 
 from rest_framework import serializers
 
 from apps.backup.models import BackupDestination, BackupDestinationUpload
+
+
+_LOCATION_FIELDS = ("endpoint_url", "bucket", "region", "prefix", "addressing_style")
+_JOURNAL_MESSAGE = gettext_lazy(
+    "This destination already has a journal; register a new destination to change its location.")
 
 
 class BackupDestinationSerializer(serializers.ModelSerializer):
@@ -35,13 +42,13 @@ class BackupDestinationSerializer(serializers.ModelSerializer):
 
     def validate_endpoint_url(self, value):
         if value and urlsplit(value).scheme not in {"http", "https"}:
-            raise serializers.ValidationError("The endpoint must be an http(s) URL.")
+            raise serializers.ValidationError(gettext("The endpoint must be an http(s) URL."))
         return value
 
     def validate_prefix(self, value):
         value = value.strip("/")
         if ".." in value.split("/"):
-            raise serializers.ValidationError("The prefix may not contain '..'.")
+            raise serializers.ValidationError(gettext("The prefix may not contain '..'."))
         return value
 
     def validate(self, attrs):
@@ -49,18 +56,16 @@ class BackupDestinationSerializer(serializers.ModelSerializer):
             attrs.get("access_key_id") and attrs.get("secret_access_key")
         ):
             raise serializers.ValidationError(
-                {"credentials": "Both access_key_id and secret_access_key are required."}
+                {"credentials": gettext("Both access_key_id and secret_access_key are required.")}
             )
         if self.instance is not None and self.instance.retired_at is not None:
-            raise serializers.ValidationError("A retired destination cannot be changed.")
+            raise serializers.ValidationError(gettext("A retired destination cannot be changed."))
         if self.instance is not None and self.instance.uploads.exists():
             # Journal locators address this bucket/endpoint. Moving it would strand
             # every recorded copy and send retention deletes to the wrong store.
-            for field in ("endpoint_url", "bucket", "region", "prefix", "addressing_style"):
+            for field in _LOCATION_FIELDS:
                 if field in attrs and attrs[field] != getattr(self.instance, field):
-                    raise serializers.ValidationError({
-                        field: "This destination already has a journal; register a new destination to change its location.",
-                    })
+                    raise serializers.ValidationError({field: _JOURNAL_MESSAGE})
         return attrs
 
     def create(self, validated_data):
@@ -75,13 +80,24 @@ class BackupDestinationSerializer(serializers.ModelSerializer):
     def update(self, instance, validated_data):
         access = validated_data.pop("access_key_id", None)
         secret = validated_data.pop("secret_access_key", None)
-        if access is not None:
-            instance.set_access_key_id(access)
-        if secret is not None:
-            instance.set_secret_access_key(secret)
-        for attr, value in validated_data.items():
-            setattr(instance, attr, value)
-        instance.save()
+        # Re-read FOR UPDATE so a stale copy cannot overwrite a concurrent edit of the same destination.
+        with transaction.atomic():
+            instance = BackupDestination.objects.select_for_update().get(pk=instance.pk)
+            # validate() judged a copy read before this lock: a concurrent retire or first enqueue may have
+            # landed since, so the same two refusals are repeated on the locked row.
+            if instance.retired_at is not None:
+                raise serializers.ValidationError(gettext("A retired destination cannot be changed."))
+            if instance.uploads.exists():
+                for field in _LOCATION_FIELDS:
+                    if field in validated_data and validated_data[field] != getattr(instance, field):
+                        raise serializers.ValidationError({field: _JOURNAL_MESSAGE})
+            if access is not None:
+                instance.set_access_key_id(access)
+            if secret is not None:
+                instance.set_secret_access_key(secret)
+            for attr, value in validated_data.items():
+                setattr(instance, attr, value)
+            instance.save()
         return instance
 
 

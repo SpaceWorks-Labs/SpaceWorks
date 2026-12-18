@@ -15,12 +15,13 @@ from apps.events.throttles import EventStationRevealThrottle
 from apps.events.views_admin import _manageable_event
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import require_feature
+from apps.constants import PRIVATE_NO_STORE
 
 
 ERRORS = {
-    400: OpenApiResponse(ErrorSerializer, description="Feature disabled or invalid request."),
+    400: OpenApiResponse(ErrorSerializer, description="Invalid request."),
     403: OpenApiResponse(ErrorSerializer, description="Event access or step-up denied."),
-    404: OpenApiResponse(ErrorSerializer, description="Event not found."),
+    404: OpenApiResponse(ErrorSerializer, description="Event not found, or the feature is turned off."),
     409: OpenApiResponse(ErrorSerializer, description="Rotate the PIN instead of revealing."),
     429: OpenApiResponse(ErrorSerializer, description="Request rate limit exceeded."),
     503: OpenApiResponse(ErrorSerializer, description="Credential secrets are unavailable."),
@@ -29,7 +30,7 @@ ERRORS = {
 
 def _credential_response(serializer_class, payload):
     response = Response(serializer_class(payload).data)
-    response["Cache-Control"] = "private, no-store"
+    response["Cache-Control"] = PRIVATE_NO_STORE
     return response
 
 

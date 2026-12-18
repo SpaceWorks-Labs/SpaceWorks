@@ -11,6 +11,7 @@ from apps.backup.artifact_ledger import ArtifactLedgerMismatch, mark_failed
 from apps.backup.archive_builder import BackupBuildError
 from apps.backup.models import BackupArchive, BackupArtifactLedger, PlatformBackupSettings
 from apps.backup.operation_lock import OperationLockUnavailable
+from apps.core.lock_order import lock_audited_rows
 
 
 logger = logging.getLogger(__name__)
@@ -48,9 +49,10 @@ def _commit_archive_failed(archive_id, holder, detail, *, expected_status):
         if holder is not None
         else {"build_holder__isnull": True}
     )
-    archive = BackupArchive.objects.select_for_update().filter(
+    candidates = BackupArchive.objects.filter(
         pk=archive_id, status=expected_status, **holder_filter
-    ).first()
+    )
+    archive = lock_audited_rows(candidates, role="lock_only").first()
     if archive is None:
         return False, ()
     ledger = BackupArtifactLedger.objects.select_for_update().filter(
@@ -73,9 +75,10 @@ def _commit_archive_failed(archive_id, holder, detail, *, expected_status):
     archive.download_token_digest = ""
     archive.download_token_expires_at = None
     archive.save()
-    PlatformBackupSettings.objects.update_or_create(
-        pk=1, defaults={"last_error": message}
-    )
+    from apps.integrations.operation_failure_hooks import backup
+    backup(archive)
+    if archive.scope == BackupArchive.Scope.DEPLOYMENT:
+        PlatformBackupSettings.objects.update_or_create(pk=1, defaults={"last_error": message})
     audit.record(
         archive.requested_by,
         "backup.archive_failed",

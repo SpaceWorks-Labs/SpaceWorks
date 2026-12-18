@@ -8,13 +8,18 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from apps.core.lock_order import lock_makerspace
 from apps.accounts import rbac
+from apps.accounts.tenant_refusal import has_standing
 from apps.admin_api.permissions import active_user
 from apps.audit import services as audit
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import require_module
+from apps.groupings.assign import join_dimensions
+from apps.makerspaces import membership_join_fields
 from apps.makerspaces.membership_admission_settings import application_schema_for, settings_for
-from apps.makerspaces.models import Makerspace, MakerspaceMembership, MembershipRequest
+from apps.makerspaces.membership_plan_policy import public_schema
+from apps.makerspaces.models import MakerspaceMembership, MembershipRequest
 from apps.makerspaces.serializers_admission import (
     AdmissionExportSerializer, AdmissionRequestSerializer, AdmissionVouchOutcomeSerializer, PublicAdmissionSerializer,
 )
@@ -31,7 +36,8 @@ def own_admission_space(user, makerspace_id):
     space = get_object_or_404(servable_queryset(), pk=makerspace_id)
     require_module(space, "membership")
     if MakerspaceMembership.objects.filter(makerspace=space, user=user, status="revoked").exists() and not MembershipRequest.objects.filter(
-        makerspace=space, user=user, admission_managed=True, state__in=("requested", "awaiting_vouches", "awaiting_payment"),
+        makerspace=space, user=user, admission_managed=True, state__in=("requested", "awaiting_vouches", "awaiting_payment", "changes_requested",
+                                "accepted_awaiting_form", "held"),
     ).exists():
         raise PermissionDenied()
     return space
@@ -39,22 +45,31 @@ def own_admission_space(user, makerspace_id):
 
 def public_admission_payload(space):
     from apps.makerspaces.membership_admission_settings import vouching_on
+    from apps.makerspaces.membership_join_order import effective_order
     policy = settings_for(space)
     plan = policy.default_plan
     return {
         "join_mode": "approval" if policy.join_mode == "vouch" and not vouching_on(space, policy) else policy.join_mode,
         "vouches_required": policy.vouches_required,
-        "application_schema": application_schema_for(space, policy),
+        # X9: staff-only (`visibility: server`) questions never reach the public form.
+        "application_schema": public_schema(application_schema_for(space, policy)),
         "default_plan": {"id": plan.pk, "name": plan.name, "amount": str(plan.amount), "currency": plan.currency} if plan else None,
         "joining_fee": policy.joining_fee, "joining_fee_currency": policy.joining_fee_currency,
         "payment_timing": policy.payment_timing,
+        "join_order": effective_order(space, policy),  # decision 975
+        "invite_only": policy.join_mode == "invite_only",
+        "accepts_applications": policy.join_mode not in ("invite_only", "closed"),
+        "join_fields": membership_join_fields.modes(space, plan),  # parity O-B2
+        "groupings": join_dimensions(space),  # decision 960: dimensions the join form asks (empty while off)
     }
 
 
 class PublicAdmissionView(APIView):
     permission_classes = [AllowAny]
 
-    @extend_schema(auth=[], tags=["Memberships"], responses={200: PublicAdmissionSerializer, **ERRORS})
+    @extend_schema(
+        summary="Read public admission policy",
+        auth=[], tags=["Memberships"], responses={200: PublicAdmissionSerializer, **ERRORS})
     def get(self, request, makerspace_slug):
         space = get_object_or_404(servable_queryset(), slug=makerspace_slug)
         require_module(space, "membership")
@@ -64,7 +79,9 @@ class PublicAdmissionView(APIView):
 class MemberAdmissionView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=["Memberships"], responses={200: AdmissionRequestSerializer(allow_null=True), **ERRORS})
+    @extend_schema(
+        summary="Read my membership application",
+        tags=["Memberships"], responses={200: AdmissionRequestSerializer(allow_null=True), **ERRORS})
     def get(self, request, makerspace_id):
         space = own_admission_space(request.user, makerspace_id)
         row = MembershipRequest.objects.filter(makerspace=space, user=request.user).select_related("admission_payment").prefetch_related("vouches__voucher").first()
@@ -74,13 +91,21 @@ class MemberAdmissionView(APIView):
 class MemberAdmissionExportView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=["Memberships"], responses={200: AdmissionExportSerializer, **ERRORS})
+    @extend_schema(
+        summary="Export my membership applications",
+        tags=["Memberships"], responses={200: AdmissionExportSerializer, **ERRORS})
     def get(self, request, makerspace_id):
         if not active_user(request.user):
             raise PermissionDenied()
         space = get_object_or_404(servable_queryset(), pk=makerspace_id)
         require_module(space, "membership")
         rows = MembershipRequest.objects.filter(makerspace=space, user=request.user).select_related("admission_payment").prefetch_related("vouches__voucher")
+        # CEN-AE defect 3: a person with no relation to this space (no membership, no application, no staff standing) has nothing to export.
+        # The documented answer stays the empty list (it never tells whether they applied), but nothing ran, so NOTHING is written:
+        # audit rows are only for exports that actually run, never a row in a space the caller has no part in.
+        if not (rows.exists() or MakerspaceMembership._base_manager.filter(makerspace=space, user=request.user).exists()
+                or has_standing(request.user, space.pk)):
+            return Response({"requests": []})
         # GET bypasses the HTTP mutation boundary, but exporting records an audit row.
         with tenant_write(space.pk):
             data = AdmissionRequestSerializer(rows, many=True).data
@@ -92,11 +117,13 @@ class MemberAdmissionExportView(APIView):
 class MemberAdmissionCancelView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(request=None, tags=["Memberships"], responses={200: AdmissionRequestSerializer, **ERRORS})
+    @extend_schema(
+        summary="Cancel my membership application",
+        request=None, tags=["Memberships"], responses={200: AdmissionRequestSerializer, **ERRORS})
     def post(self, request, makerspace_id, request_id):
         space = own_admission_space(request.user, makerspace_id)
         with transaction.atomic():
-            space = Makerspace.objects.select_for_update().get(pk=space.pk)
+            space = lock_makerspace(space.pk, role="write")
             require_module(space, "membership")
             row = get_object_or_404(MembershipRequest.objects.select_for_update(), pk=request_id, makerspace=space, user=request.user)
             from apps.makerspaces.membership_admission_payments import close_admission
@@ -109,7 +136,9 @@ class MemberAdmissionVouchView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "membership_request"
 
-    @extend_schema(request=None, tags=["Memberships"], responses={200: AdmissionVouchOutcomeSerializer, **ERRORS})
+    @extend_schema(
+        summary="Vouch for a membership applicant",
+        request=None, tags=["Memberships"], responses={200: AdmissionVouchOutcomeSerializer, **ERRORS})
     def post(self, request, makerspace_id, request_id):
         if not active_user(request.user):
             raise PermissionDenied()

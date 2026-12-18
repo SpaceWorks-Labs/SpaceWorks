@@ -7,6 +7,7 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.staff_identity import person_q
 from apps.accounts import rbac
 from apps.accounts.models import User
 from apps.admin_api.permissions import IsActiveStaff
@@ -25,6 +26,7 @@ from apps.admin_api.views_machine_service_common import (
 )
 from apps.machines import role_scope, service_workflow
 from apps.machines.models import Machine
+from apps.makerspaces.member_unit_scope import narrow_memberships, narrow_user_queryset
 from apps.makerspaces.models import MakerspaceMembership
 from apps.payments.models import Payment
 
@@ -43,6 +45,8 @@ class MachineServiceRequestListCreateView(APIView):
             request.user, makerspace_id, rbac.Action.COLLECT_SERVICE_REQUEST
         )
         rows = _read_or_collect_queryset(request.user, makerspace.pk)
+        # Decision 963: a unit/grouping-limited machine staff member reads only in-scope members' requests.
+        rows = narrow_user_queryset(rows, request.user, makerspace.pk, "requester_id", "manage_machines")
         status_value = request.query_params.get("status")
         if status_value not in (None, ""):
             rows = rows.filter(status=status_value)
@@ -73,11 +77,12 @@ class MachineServiceRequestListCreateView(APIView):
             subject_id__in=[row.pk for row in rows],
         )
         payment_map = {payment.subject_id: payment for payment in payments}
+        from apps.machines.service_queue_eta import queue_snapshot_for
         return Response(
             MachineServiceRequestSerializer(
                 rows,
                 many=True,
-                context={"payments_by_subject_id": payment_map},
+                context={"payments_by_subject_id": payment_map, "queue_snapshot": queue_snapshot_for(rows)},
             ).data
         )
 
@@ -92,15 +97,15 @@ class MachineServiceRequestListCreateView(APIView):
         serializer = MachineServiceSubmitSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        member = get_object_or_404(
+        member = get_object_or_404(narrow_memberships(
             MakerspaceMembership.objects.select_related("user").filter(
+                person_q("user__"),
                 makerspace=makerspace,
                 status="active",
                 user_id=data["requester_id"],
                 user__is_active=True,
                 user__access_status=User.AccessStatus.ACTIVE,
-            )
-        )
+            ), request.user, makerspace.pk, "manage_machines"))  # decision 963: scope
         machine = get_object_or_404(
             Machine.objects.filter(
                 role_scope.scoped_q(request.user, [makerspace.pk]),
@@ -125,6 +130,7 @@ class MachineServiceRequestListCreateView(APIView):
             description=data.get("description", ""),
             source_link=data.get("source_link", ""),
             capability_payload=data.get("capability_payload"),
+            certification_override_reason=data.get("certification_override_reason", ""),
         )
         return _response(row, status.HTTP_201_CREATED)
 

@@ -3,12 +3,13 @@
 from django.db.models import Q
 from apps.accounts import rbac
 from apps.machines.models import MachineServiceRequest
+from apps.machines.usage_totals import COMPLETED
 
 
 def runs(machine_id, baseline):
     return MachineServiceRequest.objects.filter(assigned_machine_id=machine_id).filter(
-        Q(status__in=("completed", "collected"), completed_at__gte=baseline)
-        | Q(status="failed", failed_at__gte=baseline),
+        Q(status__in=COMPLETED, completed_at__gte=baseline)
+        | Q(status=MachineServiceRequest.Status.FAILED, failed_at__gte=baseline),
     )
 
 

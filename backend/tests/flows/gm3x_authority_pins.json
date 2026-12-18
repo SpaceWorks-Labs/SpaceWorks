@@ -1,0 +1,640 @@
+{
+ "admin-community-policy|PATCH": {
+  "anon": [
+   401,
+   "not_authenticated"
+  ],
+  "archived": [
+   404,
+   "not_found"
+  ],
+  "foreign": [
+   404,
+   "not_found"
+  ],
+  "member": [
+   403,
+   "permission_denied"
+  ],
+  "unknown": [
+   404,
+   "not_found"
+  ]
+ },
+ "admin-invitation-request-decline|POST": {
+  "anon": [
+   401,
+   "not_authenticated"
+  ],
+  "archived": [
+   404,
+   "not_found"
+  ],
+  "foreign": [
+   404,
+   "not_found"
+  ],
+  "member": [
+   404,
+   "not_found"
+  ],
+  "unknown": [
+   404,
+   "not_found"
+  ]
+ },
+ "admin-invitation-request-invite|POST": {
+  "anon": [
+   401,
+   "not_authenticated"
+  ],
+  "archived": [
+   404,
+   "not_found"
+  ],
+  "foreign": [
+   404,
+   "not_found"
+  ],
+  "member": [
+   404,
+   "not_found"
+  ],
+  "unknown": [
+   404,
+   "not_found"
+  ]
+ },
+ "admin-kiosk-station-detail|DELETE": {
+  "anon": [
+   401,
+   "not_authenticated"
+  ],
+  "archived": [
+   404,
+   "not_found"
+  ],
+  "foreign": [
+   404,
+   "not_found"
+  ],
+  "member": [
+   404,
+   "not_found"
+  ],
+  "unknown": [
+   404,
+   "not_found"
+  ]
+ },
+ "admin-kiosk-station-reveal|POST": {
+  "anon": [
+   401,
+   "not_authenticated"
+  ],
+  "archived": [
+   404,
+   "not_found"
+  ],
+  "foreign": [
+   404,
+   "not_found"
+  ],
+  "member": [
+   404,
+   "not_found"
+  ],
+  "unknown": [
+   404,
+   "not_found"
+  ]
+ },
+ "admin-kiosk-station-rotate|POST": {
+  "anon": [
+   401,
+   "not_authenticated"
+  ],
+  "archived": [
+   404,
+   "not_found"
+  ],
+  "foreign": [
+   404,
+   "not_found"
+  ],
+  "member": [
+   404,
+   "not_found"
+  ],
+  "unknown": [
+   404,
+   "not_found"
+  ]
+ },
+ "admin-makerspace-cover|DELETE": {
+  "anon": [
+   401,
+   "not_authenticated"
+  ],
+  "archived": [
+   404,
+   "not_found"
+  ],
+  "foreign": [
+   404,
+   "not_found"
+  ],
+  "member": [
+   404,
+   "not_found"
+  ],
+  "unknown": [
+   404,
+   "not_found"
+  ]
+ },
+ "admin-makerspace-cover|POST": {
+  "anon": [
+   401,
+   "not_authenticated"
+  ],
+  "archived": [
+   404,
+   "not_found"
+  ],
+  "foreign": [
+   404,
+   "not_found"
+  ],
+  "member": [
+   404,
+   "not_found"
+  ],
+  "unknown": [
+   404,
+   "not_found"
+  ]
+ },
+ "admin-makerspace-cover|PUT": {
+  "anon": [
+   401,
+   "not_authenticated"
+  ],
+  "archived": [
+   404,
+   "not_found"
+  ],
+  "foreign": [
+   404,
+   "not_found"
+  ],
+  "member": [
+   404,
+   "not_found"
+  ],
+  "unknown": [
+   404,
+   "not_found"
+  ]
+ },
+ "admin-makerspace-email-test|POST": {
+  "anon": [
+   401,
+   "not_authenticated"
+  ],
+  "archived": [
+   404,
+   "not_found"
+  ],
+  "foreign": [
+   404,
+   "not_found"
+  ],
+  "member": [
+   403,
+   "permission_denied"
+  ],
+  "unknown": [
+   404,
+   "not_found"
+  ]
+ },
+ "admin-makerspace-logo|DELETE": {
+  "anon": [
+   401,
+   "not_authenticated"
+  ],
+  "archived": [
+   404,
+   "not_found"
+  ],
+  "foreign": [
+   404,
+   "not_found"
+  ],
+  "member": [
+   404,
+   "not_found"
+  ],
+  "unknown": [
+   404,
+   "not_found"
+  ]
+ },
+ "admin-makerspace-logo|POST": {
+  "anon": [
+   401,
+   "not_authenticated"
+  ],
+  "archived": [
+   404,
+   "not_found"
+  ],
+  "foreign": [
+   404,
+   "not_found"
+  ],
+  "member": [
+   404,
+   "not_found"
+  ],
+  "unknown": [
+   404,
+   "not_found"
+  ]
+ },
+ "admin-makerspace-logo|PUT": {
+  "anon": [
+   401,
+   "not_authenticated"
+  ],
+  "archived": [
+   404,
+   "not_found"
+  ],
+  "foreign": [
+   404,
+   "not_found"
+  ],
+  "member": [
+   404,
+   "not_found"
+  ],
+  "unknown": [
+   404,
+   "not_found"
+  ]
+ },
+ "admin-makerspace-profile|PATCH": {
+  "anon": [
+   401,
+   "not_authenticated"
+  ],
+  "archived": [
+   404,
+   "not_found"
+  ],
+  "foreign": [
+   404,
+   "not_found"
+  ],
+  "member": [
+   404,
+   "not_found"
+  ],
+  "unknown": [
+   404,
+   "not_found"
+  ]
+ },
+ "admin-makerspace-waiver|PUT": {
+  "anon": [
+   401,
+   "not_authenticated"
+  ],
+  "archived": [
+   404,
+   "not_found"
+  ],
+  "foreign": [
+   404,
+   "not_found"
+  ],
+  "member": [
+   403,
+   "permission_denied"
+  ],
+  "unknown": [
+   404,
+   "not_found"
+  ]
+ },
+ "admin-member-card-email|POST": {
+  "anon": [
+   401,
+   "not_authenticated"
+  ],
+  "archived": [
+   404,
+   "not_found"
+  ],
+  "foreign": [
+   404,
+   "not_found"
+  ],
+  "member": [
+   404,
+   "not_found"
+  ],
+  "unknown": [
+   404,
+   "not_found"
+  ]
+ },
+ "admin-member-card-photo-request|POST": {
+  "anon": [
+   401,
+   "not_authenticated"
+  ],
+  "archived": [
+   404,
+   "not_found"
+  ],
+  "foreign": [
+   404,
+   "not_found"
+  ],
+  "member": [
+   404,
+   "not_found"
+  ],
+  "unknown": [
+   404,
+   "not_found"
+  ]
+ },
+ "admin-member-card-photo-review|POST": {
+  "anon": [
+   401,
+   "not_authenticated"
+  ],
+  "archived": [
+   404,
+   "not_found"
+  ],
+  "foreign": [
+   404,
+   "not_found"
+  ],
+  "member": [
+   404,
+   "not_found"
+  ],
+  "unknown": [
+   404,
+   "not_found"
+  ]
+ },
+ "admin-membership-admission|PATCH": {
+  "anon": [
+   401,
+   "not_authenticated"
+  ],
+  "archived": [
+   404,
+   "not_found"
+  ],
+  "foreign": [
+   404,
+   "not_found"
+  ],
+  "member": [
+   403,
+   "permission_denied"
+  ],
+  "unknown": [
+   404,
+   "not_found"
+  ]
+ },
+ "admin-membership-invitations|POST": {
+  "anon": [
+   401,
+   "not_authenticated"
+  ],
+  "archived": [
+   404,
+   "not_found"
+  ],
+  "foreign": [
+   404,
+   "not_found"
+  ],
+  "member": [
+   403,
+   "permission_denied"
+  ],
+  "unknown": [
+   404,
+   "not_found"
+  ]
+ },
+ "admin-membership-summary|PUT": {
+  "anon": [
+   401,
+   "not_authenticated"
+  ],
+  "archived": [
+   404,
+   "not_found"
+  ],
+  "foreign": [
+   404,
+   "not_found"
+  ],
+  "member": [
+   403,
+   "permission_denied"
+  ],
+  "unknown": [
+   404,
+   "not_found"
+  ]
+ },
+ "admin-membership-term-approve-renewal|POST": {
+  "anon": [
+   401,
+   "not_authenticated"
+  ],
+  "archived": [
+   404,
+   "not_found"
+  ],
+  "foreign": [
+   404,
+   "not_found"
+  ],
+  "member": [
+   404,
+   "not_found"
+  ],
+  "unknown": [
+   404,
+   "not_found"
+  ]
+ },
+ "admin-membership-waiver-witness|POST": {
+  "anon": [
+   401,
+   "not_authenticated"
+  ],
+  "archived": [
+   404,
+   "not_found"
+  ],
+  "foreign": [
+   404,
+   "not_found"
+  ],
+  "member": [
+   404,
+   "not_found"
+  ],
+  "unknown": [
+   404,
+   "not_found"
+  ]
+ },
+ "admin-module-install|POST": {
+  "anon": [
+   401,
+   "not_authenticated"
+  ],
+  "archived": [
+   404,
+   "not_found"
+  ],
+  "foreign": [
+   404,
+   "not_found"
+  ],
+  "member": [
+   404,
+   "not_found"
+  ],
+  "unknown": [
+   404,
+   "not_found"
+  ]
+ },
+ "admin-module-uninstall|POST": {
+  "anon": [
+   401,
+   "not_authenticated"
+  ],
+  "archived": [
+   404,
+   "not_found"
+  ],
+  "foreign": [
+   404,
+   "not_found"
+  ],
+  "member": [
+   404,
+   "not_found"
+  ],
+  "unknown": [
+   404,
+   "not_found"
+  ]
+ },
+ "admin-return-policy|PATCH": {
+  "anon": [
+   401,
+   "not_authenticated"
+  ],
+  "archived": [
+   404,
+   "not_found"
+  ],
+  "foreign": [
+   404,
+   "not_found"
+  ],
+  "member": [
+   404,
+   "not_found"
+  ],
+  "unknown": [
+   404,
+   "not_found"
+  ]
+ },
+ "admin-volunteer-hours-import|POST": {
+  "anon": [
+   401,
+   "not_authenticated"
+  ],
+  "archived": [
+   404,
+   "not_found"
+  ],
+  "foreign": [
+   404,
+   "not_found"
+  ],
+  "member": [
+   403,
+   "permission_denied"
+  ],
+  "unknown": [
+   404,
+   "not_found"
+  ]
+ },
+ "admin-walk-in-file-complete|POST": {
+  "anon": [
+   401,
+   "not_authenticated"
+  ],
+  "archived": [
+   404,
+   "not_found"
+  ],
+  "foreign": [
+   404,
+   "not_found"
+  ],
+  "member": [
+   404,
+   "not_found"
+  ],
+  "unknown": [
+   404,
+   "not_found"
+  ]
+ },
+ "admin-walk-in-file-presign|POST": {
+  "anon": [
+   401,
+   "not_authenticated"
+  ],
+  "archived": [
+   404,
+   "not_found"
+  ],
+  "foreign": [
+   404,
+   "not_found"
+  ],
+  "member": [
+   404,
+   "not_found"
+  ],
+  "unknown": [
+   404,
+   "not_found"
+  ]
+ }
+}

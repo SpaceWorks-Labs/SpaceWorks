@@ -1,9 +1,9 @@
 """Strict structural validation for the readable Lane D outer manifest."""
 
 from .tenant_dump_errors import TenantDumpVerificationError
+from apps.tenant_migration.constants import TENANT_DUMP_FORMAT
 
 
-FORMAT = "spaceworks-tenant-dump-v1"
 VERSION = 1
 PAYLOAD_MEMBER = "payload.age"
 OUTER_MANIFEST_FIELDS = frozenset({
@@ -34,7 +34,7 @@ def validate_outer_manifest(manifest):
     try:
         if not isinstance(manifest, dict) or set(manifest) != OUTER_MANIFEST_FIELDS:
             raise ValueError
-        if manifest["format"] != FORMAT or manifest["version"] != VERSION:
+        if manifest["format"] != TENANT_DUMP_FORMAT or manifest["version"] != VERSION:
             raise ValueError
         if any(
             not isinstance(manifest[name], str) or not manifest[name]

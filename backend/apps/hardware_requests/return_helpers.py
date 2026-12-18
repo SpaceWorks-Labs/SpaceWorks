@@ -2,9 +2,11 @@ from collections import Counter
 
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from apps.audit import services as audit
-from apps.boxes.models import QrCode, QrScanEvent
+from apps.boxes.models import QrCode, QrScanEvent, ScanCaptureSource
+from apps.boxes.qr_lookup import scanned_keys
 from apps.hardware_requests import loan_payments
 from apps.hardware_requests.models import (
     HardwareRequest,
@@ -13,6 +15,11 @@ from apps.hardware_requests.models import (
 )
 from apps.hardware_requests.workflow_errors import ReturnValidationError
 from apps.inventory.models import InventoryAsset, TrackingMode
+from apps.audit.constants import (
+    REQUEST_CLOSED_WITH_ISSUE_ACTION,
+    REQUEST_PARTIALLY_RETURNED_ACTION,
+    REQUEST_RETURNED_ACTION,
+)
 
 
 OUTCOME_MAP = {
@@ -44,6 +51,8 @@ def build_resolutions(locked, resolutions):
         if returned < 0 or damaged < 0 or missing < 0:
             raise ReturnValidationError("Return quantities cannot be negative.")
 
+        if asset_outcomes and item.product.tracking_mode != TrackingMode.INDIVIDUAL:
+            raise ReturnValidationError(gettext("Asset outcomes require unit tracking."))
         if item.product.tracking_mode == TrackingMode.INDIVIDUAL:
             returned, damaged, missing = _individual_counts(
                 item, returned, damaged, missing, asset_outcomes
@@ -126,7 +135,7 @@ def flip_individual_asset_returns(actor, locked, resolutions, event):
             )
             continue
         _flip_asset_links(
-            item,
+            actor, locked, item,
             resolution["returned"],
             HardwareRequestItemAsset.Outcome.RETURNED,
             InventoryAsset.Status.AVAILABLE,
@@ -149,23 +158,34 @@ def _flip_exact_asset_links(actor, locked, item, asset_outcomes, event, now):
     }
     if len(links) != len(requested_ids):
         raise ReturnValidationError("Return asset does not belong to this issued item.")
-    qr_by_asset = _active_asset_qrs(locked, requested_ids)
+    qr_by_asset = active_asset_qrs(locked, requested_ids)
     for asset in asset_outcomes:
         link = links[asset["asset_id"]]
         outcome, asset_status = OUTCOME_MAP[asset["outcome"]]
         _set_link_outcome(link, outcome, asset_status, event, now)
-        qr = qr_by_asset.get(link.asset_id)
-        if qr is not None:
-            QrScanEvent.objects.create(
-                makerspace=locked.makerspace,
-                qr_code=qr,
-                request=locked,
-                actor=actor,
-                context=QrScanEvent.Context.RETURN,
-            )
+        record_asset_return(actor, locked, link.asset, asset["outcome"], event)
+        record_asset_return_scan(actor, locked, asset, qr_by_asset.get(link.asset_id))
 
 
-def _active_asset_qrs(locked, asset_ids):
+def record_asset_return(actor, request, asset, outcome, event):
+    audit_action = {"returned": "asset.returned", "damaged": "asset.damaged", "missing": "asset.lost"}
+    audit.record(actor, audit_action[outcome], makerspace=request.makerspace, target=asset,
+                 meta={"request_id": request.pk, "product_id": asset.product_id,
+                       "return_event_id": event.pk, "evidence_id": event.evidence_id})
+
+
+def record_asset_return_scan(actor, request, entry, qr):
+    payload = entry.get("qr_payload")
+    source = entry.get("capture_source", ScanCaptureSource.MANUAL if payload else ScanCaptureSource.LIST)
+    if entry["outcome"] == "missing" or source == ScanCaptureSource.LIST:
+        return None
+    if qr is None or payload not in scanned_keys(qr):
+        raise ReturnValidationError(gettext("Scanned QR does not match this return unit."))
+    return QrScanEvent.objects.create(makerspace=request.makerspace, qr_code=qr, request=request,
+                                      actor=actor, context=QrScanEvent.Context.RETURN, capture_source=source)
+
+
+def active_asset_qrs(locked, asset_ids):
     return {
         qr.target_id: qr
         for qr in QrCode.objects.filter(
@@ -177,7 +197,7 @@ def _active_asset_qrs(locked, asset_ids):
     }
 
 
-def _flip_asset_links(item, quantity, outcome, asset_status, event, now):
+def _flip_asset_links(actor, request, item, quantity, outcome, asset_status, event, now):
     if quantity <= 0:
         return
     links = list(
@@ -190,6 +210,7 @@ def _flip_asset_links(item, quantity, outcome, asset_status, event, now):
         raise ReturnValidationError("Return quantity exceeds linked issued assets.")
     for link in links:
         _set_link_outcome(link, outcome, asset_status, event, now)
+        record_asset_return(actor, request, link.asset, "returned", event)
 
 
 def _set_link_outcome(link, outcome, asset_status, event, now):
@@ -218,7 +239,7 @@ def finalize_return_status(locked, actor):
     if not all_resolved:
         locked.status = HardwareRequest.Status.PARTIALLY_RETURNED
         locked.save(update_fields=["status", "updated_at"])
-        return "request.partially_returned"
+        return REQUEST_PARTIALLY_RETURNED_ACTION
 
     locked.status = (
         HardwareRequest.Status.CLOSED_WITH_ISSUE
@@ -233,8 +254,8 @@ def finalize_return_status(locked, actor):
     request_id = locked.pk
     transaction.on_commit(lambda: loan_payments.on_request_closed(request_id, actor))
     if has_issue:
-        return "request.closed_with_issue"
-    return "request.returned"
+        return REQUEST_CLOSED_WITH_ISSUE_ACTION
+    return REQUEST_RETURNED_ACTION
 
 
 def _write_issue(actor, locked, item, evidence, issue_type, quantity):

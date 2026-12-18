@@ -2,6 +2,7 @@ from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.pagination import PageNumberPagination
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
@@ -15,14 +16,16 @@ from apps.apiclients.scope_grants import (
     scope_catalog,
 )
 from apps.hardware_requests.exceptions import ErrorSerializer
-from apps.makerspaces.models import Makerspace
+from apps.makerspaces.servability import servable_queryset
 
 
-ERRORS = {401: ErrorSerializer, 403: ErrorSerializer, 404: ErrorSerializer}
+ERRORS = {401: ErrorSerializer, 403: ErrorSerializer, 404: ErrorSerializer, 429: ErrorSerializer}
 
 
 class ApiClientScopePagination(PageNumberPagination):
-    page_size = 24
+    # The picker reads page 1 only and the vocabulary is a bounded list (area scopes grew it past 24), so one
+    # page must hold the whole catalogue or the SPA silently hides grantable scopes.
+    page_size = 200
 
 
 def _visible_makerspace(actor, makerspace_id):
@@ -30,7 +33,7 @@ def _visible_makerspace(actor, makerspace_id):
         rbac.scope_by_visibility_or_action(
             actor,
             rbac.Action.MANAGE_MAKERSPACE,
-            Makerspace.objects.all(),
+            servable_queryset(),
             field="id",
         ),
         pk=makerspace_id,
@@ -43,6 +46,8 @@ def _visible_makerspace(actor, makerspace_id):
 class ApiClientScopeCatalogView(APIView):
     permission_classes = [IsActiveStaff]
     pagination_class = ApiClientScopePagination
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "api_client_manage"
 
     @extend_schema(
         tags=["API clients"],
@@ -51,7 +56,7 @@ class ApiClientScopeCatalogView(APIView):
     )
     def get(self, request, makerspace_id):
         _visible_makerspace(request.user, makerspace_id)
-        privileged = actor_may_grant_privileged_scopes(request.user, makerspace_id)
+        privileged = actor_may_grant_privileged_scopes(request.user)
         paginator = self.pagination_class()
         page = paginator.paginate_queryset(
             scope_catalog(privileged=privileged), request, view=self

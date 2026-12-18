@@ -3,31 +3,33 @@
 from decimal import Decimal
 
 from apps.operations.report_registry import ReportResult
+from apps.makerspaces.models import Makerspace
 from apps.operations.report_scope import scoped_ids
+from apps.operations.reports_common import apply_range
+from apps.operations.reports_finance_sources import finance_window
+from apps.payments.unit_payer_scope import payer_user_ids
 from apps.payments.models import ManualSettlement, Refund
 
 FIELDS = ("currency", "method", "collected_amount", "refunded_amount", "net_amount")
 
 
-def build_payment_cash_book(makerspace_id, *, limit=None, date_range=None):
-    ids = scoped_ids(makerspace_id)
-    receipts = ManualSettlement.objects.filter(payment__makerspace_id__in=ids, amended_by__isnull=True)
-    refunds = Refund.objects.filter(payment__makerspace_id__in=ids, provider="manual", amended_by__isnull=True)
-    if date_range:
-        start, end = date_range
-        for bound, value in (("gte", start), ("lt", end)):
-            if value is not None:
-                receipts = receipts.filter(**{f"received_at__{bound}": value})
-                refunds = refunds.filter(**{f"refunded_at__{bound}": value})
+def build_payment_cash_book(makerspace_id, *, limit=None, date_range=None, actor=None):
     groups = {}
-    for queryset, column in ((receipts, "collected_amount"), (refunds, "refunded_amount")):
-        for row in queryset.values("payment__makerspace_id", "currency", "method", "amount").iterator():
-            key = (row["payment__makerspace_id"], row["currency"], row["method"])
-            target = groups.setdefault(key, {
-                "makerspace_id": key[0], "currency": key[1], "method": key[2],
-                "collected_amount": Decimal("0.00"), "refunded_amount": Decimal("0.00"),
-            })
-            target[column] += row["amount"]
+    for space in Makerspace.objects.filter(pk__in=scoped_ids(makerspace_id)).order_by("pk"):
+        bounds = finance_window(space, date_range)
+        payers = payer_user_ids(actor, space.pk, "view_finance")
+        receipts = ManualSettlement.objects.filter(payment__makerspace=space, amended_by__isnull=True)
+        refunds = Refund.objects.filter(payment__makerspace=space, provider="manual", amended_by__isnull=True)
+        for rows, at, column in ((receipts, "received_at", "collected_amount"),
+                                 (refunds, "refunded_at", "refunded_amount")):
+            if payers is not None:
+                rows = rows.filter(payment__member_id__in=payers)
+            for currency, method, amount in apply_range(rows, at, bounds).values_list("currency", "method", "amount").iterator():
+                target = groups.setdefault((space.pk, currency, method), {
+                    "makerspace_id": space.pk, "currency": currency, "method": method,
+                    "collected_amount": Decimal("0.00"), "refunded_amount": Decimal("0.00"),
+                })
+                target[column] += amount
     records = []
     for key in sorted(groups):
         row = groups[key]

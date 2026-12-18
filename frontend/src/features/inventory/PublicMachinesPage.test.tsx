@@ -1,0 +1,95 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, expect, it, vi } from "vitest";
+import { PublicMachinesPage } from "./PublicMachinesPage";
+import { tenantPublicRequest } from "../../lib/api";
+
+vi.mock("../../lib/api", () => ({ tenantPublicRequest: vi.fn(), StructuredApiError: class extends Error {} }));
+const flags = vi.hoisted(() => ({ modules: ["machines"], features: ["machines.public_detail"] }));
+vi.mock("../../lib/tenant", () => ({
+  useTenant: () => ({ mode: "single", slug: "lab", bootstrap: {
+    ...flags, makerspace: { name: "Lab", slug: "lab" }, branding: {},
+  } }),
+  useTenantPath: () => (part = "") => part ? `/m/lab/${part}` : "/m/lab",
+}));
+vi.mock("../../lib/useTenantBranding", () => ({ useTenantBranding: () => ({}) }));
+vi.mock("./usePublicInventory", () => ({ useTenantBootstrap: () => ({}) }));
+
+beforeEach(() => { flags.modules = ["machines"]; flags.features = ["machines.public_detail"]; });
+
+it.each(["type link", "structured intake button"] as const)("shows the per-machine Request a job %s only with machine_service on", async entryKind => {
+  flags.modules = ["machines", "membership", "presence"];
+  flags.features.push("machines.job_requests");
+  const structured = entryKind === "structured intake button";
+  if (structured) flags.features.push("machines.structured_intake");
+  const request = vi.mocked(tenantPublicRequest);
+  request.mockReset();
+  request.mockImplementation(async (_slug, path) => {
+    if (path.endsWith("/machine-jobs/types")) return structured ? [] : [{ machine_type_id: 4 }];
+    if (path.endsWith("/intake")) return { intake_schema: { version: 1, fields: [] } };
+    return { count: 1, results: [{ id: 1, name: "Laser cutter", machine_type: { id: 4, name: "Laser", icon: "" }, status: "idle", image_url: null, usage_hours: "0" }] };
+  });
+  const show = () => render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><PublicMachinesPage /></QueryClientProvider></MemoryRouter>);
+  const entry = () => structured ? screen.queryByRole("button", { name: "Request a job" }) : screen.queryAllByRole("link", { name: "Request a job" })
+    .find(link => link.getAttribute("href") === "/m/lab/machine-jobs/new?type=4") ?? null;
+  const off = show();
+  await screen.findByText("Laser cutter");
+  expect(entry()).toBeNull();
+  expect(request).not.toHaveBeenCalledWith("lab", "/public/lab/machine-jobs/types");
+  off.unmount();
+
+  flags.modules.push("machine_service");
+  show();
+  await waitFor(() => expect(entry()).toBeVisible());
+});
+
+it("loads subsequent machine pages through the tenant transport", async () => {
+  const request = vi.mocked(tenantPublicRequest);
+  request.mockImplementation(async (_slug, path) => ({
+    count: 25, next: path.includes("page=1") ? "https://untrusted.example/page2" : null, previous: null,
+    results: [{ id: 1, name: path.includes("page=2") ? "Second page laser" : "First page laser",
+      machine_type: { id: 4, name: "Laser", icon: "" }, status: "idle", image_url: null, usage_hours: "0.00",
+      queue: path.includes("page=2")
+        ? { length: 3, eta_minutes: 65, estimated_clear_at: "2026-10-18T11:05:00Z", calculated_at: "2026-10-18T10:00:00Z", confidence: "estimated", reasons: [] }
+        : { length: 2, eta_minutes: null, estimated_clear_at: null, calculated_at: "2026-10-18T10:00:00Z", confidence: "unavailable", reasons: ["missing_estimate"] } }],
+  }));
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <PublicMachinesPage />
+  </QueryClientProvider></MemoryRouter>);
+  await screen.findByText("First page laser");
+  // Unknown work never reads as zero: the server's unavailable summary stays unavailable.
+  expect(screen.getByText("Clear time unavailable")).toBeInTheDocument();
+  expect(screen.getByText("2 jobs in line")).toBeInTheDocument();
+  expect(screen.queryByText(/processing hours/)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  await screen.findByText("Second page laser");
+  expect(screen.getByText(/Estimated queue clears in about 1 h 5 min/)).toBeInTheDocument();
+  expect(document.querySelector("time[datetime='2026-10-18T11:05:00Z']")).not.toBeNull();
+  await waitFor(() => expect(request).toHaveBeenCalledWith("lab", "/public/lab/machines/details?page=2&page_size=24"));
+  expect(request.mock.calls.every(call => call[1].startsWith("/public/lab/"))).toBe(true);
+});
+
+it("filters published machine kinds and training requirements without another fetch", async () => {
+  const request = vi.mocked(tenantPublicRequest); request.mockReset();
+  request.mockResolvedValue({ count: 2, next: null, previous: null, results: [
+    { id: 1, name: "Laser cutter", machine_type: { id: 1, name: "Laser", icon: "" }, status: "idle", image_url: null, usage_hours: "2", training_required: true },
+    { id: 2, name: "Drill press", machine_type: { id: 2, name: "Drill", icon: "" }, status: "idle", image_url: null, usage_hours: "4", training_required: false },
+  ] });
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><PublicMachinesPage /></QueryClientProvider></MemoryRouter>);
+  await screen.findByText("Laser cutter");
+  fireEvent.click(screen.getByRole("button", { name: "Training required" }));
+  expect(screen.queryByText("Drill press")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Training required" }));
+  fireEvent.click(screen.getByRole("button", { name: "Drill" }));
+  expect(screen.getByText("Drill press")).toBeVisible();
+  expect(screen.queryByText("Laser cutter")).toBeNull();
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
+it("titles the public machines page with the makerspace name", async () => {
+  const request = vi.mocked(tenantPublicRequest); request.mockReset();
+  request.mockResolvedValue({ count: 0, next: null, previous: null, results: [] });
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><PublicMachinesPage /></QueryClientProvider></MemoryRouter>);
+  await waitFor(() => expect(document.title).toBe("Machines · Lab"));
+});

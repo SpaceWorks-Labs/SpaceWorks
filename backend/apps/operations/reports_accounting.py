@@ -13,16 +13,23 @@ FIELDS = ("date", "document_number", "kind", "payment_id", "subject_type", "curr
           "account_code", "debit", "credit", "settlement_method")
 
 
-def build_accounting_journal(makerspace_id, *, limit=None, date_range=None, subject_type=None, status=None):
+def build_accounting_journal(makerspace_id, *, limit=None, date_range=None, subject_type=None, status=None,
+                             actor=None):
+    from apps.payments.unit_payer_scope import payer_user_ids
+    payers = payer_user_ids(actor, makerspace_id, "view_finance") if makerspace_id is not None else None
     ids = scoped_ids(makerspace_id)
     mappings = {row.makerspace_id: row.account_codes for row in MakerspaceBillingSettings.objects.filter(makerspace_id__in=ids)}
-    documents = PaymentDocument.objects.filter(makerspace_id__in=ids).select_related("makerspace", "payment").order_by("money_at", "sequence")
+    documents = PaymentDocument.objects.filter(makerspace_id__in=ids, kind__in=["receipt", "credit_note"]).select_related("makerspace", "payment").order_by("money_at", "sequence")
+    if payers is not None:
+        documents = documents.filter(payment__member_id__in=payers)
     if subject_type:
         documents = documents.filter(payment__subject_type=subject_type)
     if status:
         documents = documents.filter(payment__status=status)
     records = []
     for doc in documents.iterator(chunk_size=1000):
+        if limit is not None and len(records) + 2 > limit:
+            break
         if not in_window(doc.money_at, finance_window(doc.makerspace, date_range)):
             continue
         codes = {**default_account_codes(), **mappings.get(doc.makerspace_id, {})}
@@ -36,5 +43,5 @@ def build_accounting_journal(makerspace_id, *, limit=None, date_range=None, subj
         records.extend([{**base, "account_code": debit, "debit": doc.amount, "credit": Decimal("0.00")},
                         {**base, "account_code": credit, "debit": Decimal("0.00"), "credit": doc.amount}])
     fields = (("makerspace_id",) + FIELDS) if makerspace_id is None else FIELDS
-    return ReportResult(fields, records[:limit] if limit is not None else records,
+    return ReportResult(fields, records,
                         {"basis": "cash; issued documents only", "tax": "unused"})

@@ -1,0 +1,135 @@
+"""Lane L18 beat tasks, registered in the cloud-jobs catalogue (the free tick, X-7).
+
+* `raise_pledges_task` -- a bounded batch of pledges whose period is due raises its gift and
+  charge (idempotent per period) and reminds the giver.
+* `remind_perks_task` -- sponsor perks due within a week and not fulfilled tell staff once.
+Both skip spaces whose switch is off, so switching off stops the jobs and keeps the data.
+"""
+
+import logging
+from datetime import timedelta
+
+from celery import shared_task
+from django.utils import timezone
+
+from apps.makerspaces.local_time import to_local
+from apps.operations.cloud_jobs import bounded
+from apps.payments.constants import PAID_PAYMENT_STATUSES
+
+logger = logging.getLogger(__name__)
+PERK_NOTICE_DAYS = 7
+
+
+def sweep_paid_donations(space, *, limit=100):
+    """Recover post-commit settlement for received gifts and sponsorship charges."""
+    from django.db.models import CharField, Exists, OuterRef, Q
+    from django.db.models.functions import Cast
+
+    from apps.audit.models import AuditLog
+    from apps.payments.models import Payment
+    from .models import Donation, SponsorshipCharge
+    from .settlement import resume_settlement
+
+    pending = Donation.objects.filter(makerspace=space, status=Donation.Status.PENDING).values("pk")
+    sponsor_charges = SponsorshipCharge.objects.filter(makerspace=space).values("pk")
+    sponsor_done = AuditLog.objects.filter(
+        makerspace=space, target_type=SponsorshipCharge._meta.label_lower, action="sponsor.charge_paid",
+        target_id=Cast(OuterRef("subject_id"), CharField()),
+    )
+    backoff = AuditLog.objects.filter(
+        makerspace=space, target_type=Payment._meta.label_lower, action="donation.settlement_failed",
+        target_id=Cast(OuterRef("pk"), CharField()), created_at__gt=timezone.now() - timedelta(minutes=15),
+    )
+    payments = Payment.objects.filter(makerspace=space, status__in=PAID_PAYMENT_STATUSES).filter(
+        Q(subject_type=Payment.SubjectType.DONATION, subject_id__in=pending)
+        | (Q(subject_type=Payment.SubjectType.SPONSORSHIP, subject_id__in=sponsor_charges) & ~Exists(sponsor_done)),
+    ).exclude(Exists(backoff)).order_by("pk")
+    for payment in bounded.page(payments[:limit], f"paid-donations:{space.pk}"):
+        resume_settlement(payment)
+
+
+def _local_candidates(source, finder, limit):
+    """Keep discovery and execution on the same tenant day, with one batch budget."""
+    from apps.makerspaces.models import Makerspace
+    from apps.makerspaces.scheduled_scope import live_space_ids
+
+    now, days = timezone.now(), {}
+    spaces = Makerspace.objects.filter(pk__in=live_space_ids(source)).only("pk", "timezone").order_by("pk")
+    for space in spaces.iterator():
+        bounded.check()
+        today = to_local(space, now).date()
+        days.setdefault(today, []).append(space.pk)
+    candidates = []
+    for today, space_ids in sorted(days.items()):
+        bounded.check()
+        remaining = limit - len(candidates)
+        if remaining <= 0:
+            break
+        candidates.extend((pk, today) for pk in finder(remaining, today, makerspace_ids=space_ids))
+    return candidates
+
+
+@shared_task
+def raise_pledges_task(limit=100):
+    from .pledges import due_pledge_ids, raise_one
+
+    done = 0
+    candidates = _local_candidates("finance.recurring_donations", due_pledge_ids, bounded.rows(limit))
+    for pledge_id, today in bounded.items(candidates):
+        try:
+            done += bool(raise_one(pledge_id, today))
+        except Exception as exc:  # noqa: BLE001 - one bad pledge never stops the batch
+            logger.warning("pledge_raise_failed", extra={"pledge_id": pledge_id, "failure_type": type(exc).__name__})
+    return done
+
+
+def _due_perks(today):
+    from .models import SponsorPerk
+
+    return SponsorPerk.objects.filter(
+        sponsor__isnull=False, sponsor__archived_at__isnull=True, fulfilled_at__isnull=True, reminded_on__isnull=True,
+        due_on__isnull=False, due_on__lte=today + timedelta(days=PERK_NOTICE_DAYS),
+    )
+
+
+def due_perk_ids(limit, today, *, makerspace_ids=None):
+    from apps.makerspaces.scheduled_scope import live_space_ids
+
+    live = live_space_ids("finance.sponsors")
+    scope = live if makerspace_ids is None else live.intersection(makerspace_ids)
+    return list(_due_perks(today).filter(makerspace_id__in=scope)
+                .order_by("due_on", "pk").values_list("pk", flat=True)[:limit])
+
+
+def remind_perk(perk_id, today):
+    from apps.makerspaces.platform import feature_enabled
+    from .gates import SPONSORS, donation_write
+
+    from .models import SponsorPerk
+    from .notices import notify_perk_due
+
+    perk = SponsorPerk.objects.select_related("makerspace").filter(pk=perk_id).first()
+    if perk is None or not feature_enabled(perk.makerspace, "finance.sponsors"):
+        return False
+    with donation_write(perk.makerspace_id, SPONSORS):
+        current = _due_perks(today).filter(pk=perk.pk, makerspace_id=perk.makerspace_id).select_for_update(
+            of=("self",),
+        ).first()
+        if current is None:
+            return False
+        current.reminded_on = today
+        current.save(update_fields=["reminded_on"])
+        notify_perk_due(current)
+    return True
+
+
+@shared_task
+def remind_perks_task(limit=100):
+    done = 0
+    candidates = _local_candidates("finance.sponsors", due_perk_ids, bounded.rows(limit))
+    for perk_id, today in bounded.items(candidates):
+        try:
+            done += remind_perk(perk_id, today)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("perk_reminder_failed", extra={"perk_id": perk_id, "failure_type": type(exc).__name__})
+    return done

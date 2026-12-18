@@ -23,6 +23,14 @@ def to_local(makerspace, dt):
     return _aware(dt).astimezone(ZoneInfo(makerspace.timezone))
 
 
+def local_date_expression(instant_field, timezone_field):
+    """Postgres per-row local day, for directory queries spanning tenant timezones."""
+    from django.db.models import DateField, DateTimeField, F, Func
+    from django.db.models.functions import Cast
+    return Cast(Func(F(timezone_field), F(instant_field), function="timezone",
+                     output_field=DateTimeField()), output_field=DateField())
+
+
 def local_now(makerspace):
     return to_local(makerspace, datetime.now(timezone.utc))
 
@@ -37,6 +45,25 @@ def _wall_bound(zone, wall, *, closing=False):
     # Round-tripping a nonexistent wall time projects it either side of the gap.
     return min(instant for instant in candidates
                if instant.astimezone(zone).replace(tzinfo=None) > wall)
+
+
+def local_wall_to_utc(makerspace, wall):
+    """The UTC instant of a NAIVE wall-clock datetime read in the space's own zone (first fold; a gap shifts forward)."""
+    if wall.tzinfo is not None:
+        raise ValueError("A naive wall-clock datetime is required.")
+    return _wall_bound(ZoneInfo(makerspace.timezone), wall)
+
+
+def add_local_days(makerspace, instant, days):
+    """`instant` plus N CALENDAR days in the space zone, keeping the local wall time.
+
+    A loan due 18:00 local stays 18:00 across a DST change (an elapsed 24h step would
+    drift to 17:00/19:00). A nonexistent wall time shifts forward; an ambiguous one
+    takes the first fold. Overflow raises OverflowError for the caller to refuse.
+    """
+    local = to_local(makerspace, instant)
+    wall = datetime.combine(local.date() + timedelta(days=days), local.time().replace(tzinfo=None))
+    return _wall_bound(ZoneInfo(makerspace.timezone), wall)
 
 
 def local_day_bounds(makerspace, day):

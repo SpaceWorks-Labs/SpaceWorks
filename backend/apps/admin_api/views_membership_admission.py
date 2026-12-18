@@ -22,14 +22,16 @@ class AdminMembershipAdmissionView(APIView):
         require_module(space, "membership")
         return space
 
-    @extend_schema(description="Requires manage_makerspace; settings are separate from manage_members.", tags=["Admin memberships"], responses={200: AdmissionSettingsSerializer, **ERRORS})
+    @extend_schema(summary="Read membership admission settings", description="Requires manage_makerspace; settings are separate from manage_members.", tags=["Admin memberships"], responses={200: AdmissionSettingsSerializer, **ERRORS})
     def get(self, request, makerspace_id):
         space = self._space(request, makerspace_id)
         return Response(AdmissionSettingsSerializer(settings_for(space)).data)
 
-    @extend_schema(description="Requires manage_makerspace. Paid admissions require charge tracking, not an online gateway.", tags=["Admin memberships"], request=AdmissionSettingsSerializer, responses={200: AdmissionSettingsSerializer, **ERRORS})
+    @extend_schema(summary="Update membership admission settings", description="Requires manage_makerspace. Paid admissions require charge tracking, not an online gateway.", tags=["Admin memberships"], request=AdmissionSettingsSerializer, responses={200: AdmissionSettingsSerializer, **ERRORS})
     def patch(self, request, makerspace_id):
         space = self._space(request, makerspace_id)
+        from apps.makerspaces.member_unit_scope import require_space_wide
+        require_space_wide(request.user, space.pk)  # parity O-B1: a unit-scoped role cannot change space-wide settings
         serializer = AdmissionSettingsSerializer(data=request.data, partial=True, context={"makerspace": space})
         serializer.is_valid(raise_exception=True)
         row = update_settings(request.user, space, serializer.validated_data)

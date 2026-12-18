@@ -1,3 +1,4 @@
+from django.db import transaction
 from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -41,6 +42,7 @@ class MachineTypeEmailTemplateDetailView(TypeTemplateMixin, APIView):
 
     @extend_schema(request=EmailTemplateUpdateSerializer,
                    responses={200: EmailTemplateDetailSerializer, **errors(400, 401, 403, 404)})
+    @transaction.atomic
     def patch(self, request, makerspace_id, stream, audience, key, machine_type_id, *args, **kwargs):
         makerspace, machine_type = self._resolve_template(
             request, makerspace_id, stream, audience, key, machine_type_id
@@ -69,6 +71,7 @@ class MachineTypeEmailTemplateResetView(TypeTemplateMixin, APIView):
 
     @extend_schema(request=None,
                    responses={200: EmailTemplateDetailSerializer, **errors(400, 401, 403, 404)})
+    @transaction.atomic
     def post(self, request, makerspace_id, stream, audience, key, machine_type_id, *args, **kwargs):
         makerspace, machine_type = self._resolve_template(
             request, makerspace_id, stream, audience, key, machine_type_id

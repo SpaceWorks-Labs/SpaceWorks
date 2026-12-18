@@ -3,10 +3,12 @@
 from contextlib import contextmanager
 from uuid import uuid4
 
-from django.db import DatabaseError, connection, transaction
+from django.db import DEFAULT_DB_ALIAS, DatabaseError, OperationalError, connection, connections, transaction
+from django.db.transaction import TransactionManagementError
 from django.utils import timezone
 
 from apps.audit.services import record
+from apps.core.lock_order import lock_makerspaces
 from apps.accounts.models import User
 from apps.encryption.models import PiiGlobalWriteFence, PiiMakerspaceWriteFence
 
@@ -22,6 +24,25 @@ def _execute_lock(cursor, function, *values):
     cursor.execute(f"SELECT {function}(%s, %s)", [*values])
 
 
+class PiiFenceBusy(OperationalError):
+    sqlstate = "55P03"  # Match PostgreSQL row lock NOWAIT failures.
+
+
+def lock_shared_pii_fences(makerspace_ids, *, using=DEFAULT_DB_ALIAS, nowait=False):
+    """Take level 0 for erasure or purge, leaving mapped-write admission intact."""
+    db = connections[using]
+    if not db.in_atomic_block:
+        raise TransactionManagementError("PII fences require a transaction.")
+    function = "pg_try_advisory_xact_lock_shared" if nowait else "pg_advisory_xact_lock_shared"
+    keys = [(GLOBAL_LOCK_NAMESPACE, 0)]
+    keys.extend((TENANT_LOCK_NAMESPACE, pk) for pk in sorted(set(makerspace_ids) - {None}))
+    with db.cursor() as cursor:
+        for namespace, key in keys:
+            _execute_lock(cursor, function, namespace, key)
+            if nowait and not cursor.fetchone()[0]:
+                raise PiiFenceBusy("The PII write fence is busy.")
+
+
 def assert_mapped_write_allowed(makerspace_id):
     try:
         with connection.cursor() as cursor:
@@ -30,6 +51,14 @@ def assert_mapped_write_allowed(makerspace_id):
         if "pii write fence" in str(exc).lower():
             raise PiiWriteFenced("Protected writes are temporarily unavailable.") from exc
         raise
+
+
+def exclusive_tenant_key_fence(makerspace_id):
+    """Serialize key retirement with all mandatory-envelope writes."""
+    with connection.cursor() as cursor:
+        _execute_lock(cursor, "pg_advisory_xact_lock_shared", GLOBAL_LOCK_NAMESPACE, 0)
+        _execute_lock(cursor, "pg_advisory_xact_lock", TENANT_LOCK_NAMESPACE, makerspace_id)
+    assert_mapped_write_allowed(makerspace_id)
 
 
 @contextmanager
@@ -73,6 +102,7 @@ def close_global(operation_kind, actor_id, *, all_makerspaces=False):
             )
             for makerspace_id in tenant_ids:
                 _execute_lock(cursor, "pg_advisory_xact_lock", TENANT_LOCK_NAMESPACE, makerspace_id)
+            lock_makerspaces(tenant_ids, role="pii_write")
             tenants = list(PiiMakerspaceWriteFence.objects.select_for_update().filter(makerspace_id__in=tenant_ids).order_by("makerspace_id"))
             rows.extend(tenants)
         return _close_rows(rows, operation_kind, actor_id)
@@ -82,6 +112,7 @@ def close_makerspace(makerspace_id, operation_kind, actor_id):
     with transaction.atomic(), connection.cursor() as cursor:
         _execute_lock(cursor, "pg_advisory_xact_lock_shared", GLOBAL_LOCK_NAMESPACE, 0)
         _execute_lock(cursor, "pg_advisory_xact_lock", TENANT_LOCK_NAMESPACE, makerspace_id)
+        lock_makerspaces((makerspace_id,), role="pii_write")
         fence = PiiMakerspaceWriteFence.objects.select_for_update().get(makerspace_id=makerspace_id)
         return _close_rows([fence], operation_kind, actor_id)
 
@@ -91,6 +122,8 @@ def reopen(operation_id, actor_id):
         global_fence = PiiGlobalWriteFence.objects.filter(operation_id=operation_id).first()
         if global_fence is not None:
             _execute_lock(cursor, "pg_advisory_xact_lock", GLOBAL_LOCK_NAMESPACE, 0)
+            lock_makerspaces(PiiMakerspaceWriteFence.objects.filter(operation_id=operation_id)
+                             .values_list("makerspace_id", flat=True), role="pii_write")
             global_fence = PiiGlobalWriteFence.objects.select_for_update().get(pk=1)
             rows = [global_fence]
             tenants = list(PiiMakerspaceWriteFence.objects.filter(operation_id=operation_id).select_for_update().order_by("makerspace_id"))
@@ -103,6 +136,7 @@ def reopen(operation_id, actor_id):
                 raise PiiWriteFenced("No closed PII write fence matches this operation.")
             _execute_lock(cursor, "pg_advisory_xact_lock_shared", GLOBAL_LOCK_NAMESPACE, 0)
             _execute_lock(cursor, "pg_advisory_xact_lock", TENANT_LOCK_NAMESPACE, fence.makerspace_id)
+            lock_makerspaces((fence.makerspace_id,), role="pii_write")
             rows = [PiiMakerspaceWriteFence.objects.select_for_update().get(pk=fence.pk)]
         if any(row.state != row.State.CLOSED or row.operation_id != operation_id for row in rows):
             raise PiiWriteFenced("No closed PII write fence matches this operation.")

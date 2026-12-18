@@ -83,6 +83,7 @@ class ExternalPointerAdapter:
     def __init__(
         self, *, store, expected_version, current_identity, marker_reader,
         runtime_url, invalidate_capabilities, scheduler_mode, complete_writer_set,
+        static_config_initialized=True, cloud_config_digest_matches=True,
     ):
         self.store = store
         self.expected_version = expected_version
@@ -92,6 +93,8 @@ class ExternalPointerAdapter:
         self.invalidate_capabilities = invalidate_capabilities
         self.scheduler_mode = scheduler_mode
         self.complete_writer_set = tuple(complete_writer_set)
+        self.static_config_initialized = static_config_initialized
+        self.cloud_config_digest_matches = cloud_config_digest_matches
 
     def preflight(self, *, allow_committed_cutover=False):
         current = self.store.read()
@@ -106,6 +109,8 @@ class ExternalPointerAdapter:
             ),
             exact_current_identity=self._current_identity(),
             scheduler_mode=self.scheduler_mode,
+            cloud_config_digest_matches=self.cloud_config_digest_matches,
+            static_config_initialized=self.static_config_initialized,
             complete_writer_set=self.complete_writer_set,
         )
 

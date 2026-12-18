@@ -1,9 +1,13 @@
 import csv
+import json
 from datetime import datetime
 from io import BytesIO, StringIO
+from zoneinfo import ZoneInfo
 
+from django.core.serializers.json import DjangoJSONEncoder
 from django.http import HttpResponse, StreamingHttpResponse
 from openpyxl import Workbook
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 
 XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
@@ -46,16 +50,21 @@ def csv_bytes(rows, *, provenance):
     return "".join(_csv_lines(rows, provenance)).encode("utf-8")
 
 
-def xlsx_bytes(rows, *, provenance):
+def write_xlsx(output, rows, *, provenance):
     workbook = Workbook(write_only=True)
     sheet = workbook.create_sheet("Report")
+    zone = ZoneInfo(provenance.timezone)
     for row in rows:
-        sheet.append([_xlsx_cell(value) for value in row])
+        sheet.append([_xlsx_cell(value, zone) for value in row])
     provenance_sheet = workbook.create_sheet("Provenance")
-    for key, value in provenance.items():
-        provenance_sheet.append([key, _export_cell(value)])
+    for key, value in (*provenance.items(), ("timezone", zone.key)):
+        provenance_sheet.append([key, _xlsx_cell(value, zone)])
+    workbook.save(output)
+
+
+def xlsx_bytes(rows, *, provenance):
     buffer = BytesIO()
-    workbook.save(buffer)
+    write_xlsx(buffer, rows, provenance=provenance)
     return buffer.getvalue()
 
 
@@ -65,13 +74,17 @@ def _xlsx_response(rows, filename, *, provenance):
     return response
 
 
-def _xlsx_cell(value):
-    if isinstance(value, datetime) and value.tzinfo is not None:
-        return value.replace(tzinfo=None)
+def _xlsx_cell(value, zone):
+    if isinstance(value, datetime) and value.utcoffset() is not None:
+        return value.astimezone(zone).replace(tzinfo=None)
+    if isinstance(value, str):
+        value = ILLEGAL_CHARACTERS_RE.sub("", value)
     return _export_cell(value)
 
 
 def _export_cell(value):
+    if isinstance(value, (dict, list)):
+        return json.dumps(value, cls=DjangoJSONEncoder, ensure_ascii=False, sort_keys=True)
     if isinstance(value, str) and value.startswith(("=", "+", "-", "@", "\t", "\r")):
         return f"'{value}"
     return value

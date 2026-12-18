@@ -1,13 +1,36 @@
 import csv
 import io
 import json
+import zipfile
+from codecs import BOM_UTF8
+from unicodedata import normalize
+from xml.parsers import expat
+
+from django.utils.translation import gettext
 
 MAX_IMPORT_ROWS = 5000
 MAX_IMPORT_UPLOAD_BYTES = 5 * 1024 * 1024
+MAX_WORKBOOK_PARTS = 1000
+MAX_WORKBOOK_EXPANDED_BYTES = 100 * 1024 * 1024
 
 
 class BulkImportLimitError(ValueError):
     pass
+
+
+class InvalidImportEncoding(ValueError):
+    pass
+
+
+class InvalidDelimitedFile(ValueError):
+    pass
+
+
+def csv_records(reader):
+    try:
+        yield from reader
+    except csv.Error:
+        raise InvalidDelimitedFile(gettext("A cell in this file is too long or malformed.")) from None
 
 
 def rows_from_upload(uploaded_file):
@@ -19,8 +42,11 @@ def rows_from_upload(uploaded_file):
         )
     data = uploaded_file.read()
     if name.endswith(".json"):
-        parsed = json.loads(data.decode("utf-8-sig"))
-        if not isinstance(parsed, list):
+        try:
+            parsed = json.loads(data.decode("utf-8-sig"))
+        except UnicodeDecodeError:
+            raise InvalidImportEncoding(gettext("Save the JSON file as UTF-8 and try again.")) from None
+        if not isinstance(parsed, list) or any(not isinstance(row, dict) for row in parsed):
             raise ValueError("JSON import must be a list of row objects.")
         validate_row_count(parsed)
         return parsed
@@ -32,9 +58,16 @@ def rows_from_upload(uploaded_file):
 
 
 def delimited_rows(data, delimiter):
-    text = data.decode("utf-8-sig")
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        try:
+            text = data.removeprefix(BOM_UTF8).decode("cp1252")
+        except UnicodeDecodeError:
+            raise InvalidImportEncoding(gettext("Save the file as CSV UTF-8 and try again.")) from None
     rows = []
-    for row in csv.DictReader(io.StringIO(text), delimiter=delimiter):
+    reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=delimiter, strict=True)
+    for row in csv_records(reader):
         if is_blank_row(row):
             continue
         rows.append(row)
@@ -45,38 +78,99 @@ def delimited_rows(data, delimiter):
     return rows
 
 
+class _XmlRootReached(Exception):
+    pass
+
+
+def _root_started(*args):
+    raise _XmlRootReached
+
+
+def _reject_doctype(*args):
+    raise ValueError("XLSX XML document types are not accepted.")
+
+
+def check_workbook_parts(archive, *, max_parts, max_expanded_bytes, reject_active_parts=False):
+    """Check OPC parts before openpyxl opens any XML, including relationships and UTF-16."""
+    entries = archive.infolist()
+    if len(entries) > max_parts or sum(entry.file_size for entry in entries) > max_expanded_bytes:
+        raise BulkImportLimitError(gettext("This archive is too large."))
+    for entry in entries:
+        raw_name = entry.orig_filename
+        name = normalize("NFKC", raw_name)
+        if (any(not char.isprintable() or char in "\\:" for char in raw_name + name)
+                or any(not part.strip(" .") for part in name.rstrip("/").split("/"))
+                or entry.flag_bits & 1):
+            raise ValueError("Unsafe XLSX part name or encryption.")
+        if reject_active_parts and any(part in name.lower() for part in ("vbaproject", "externallinks/")):
+            raise ValueError("Active XLSX parts are not accepted.")
+        if entry.is_dir():
+            continue
+        parser = expat.ParserCreate()
+        parser.StartDoctypeDeclHandler = _reject_doctype
+        parser.StartElementHandler = _root_started
+        try:
+            # A relationship can point to XML with an unusual suffix. Inspect every part's prolog.
+            with archive.open(entry) as source:
+                while chunk := source.read(8192):
+                    parser.Parse(chunk, False)
+                parser.Parse(b"", True)
+        except _XmlRootReached:
+            continue
+        except expat.ExpatError as exc:
+            if name.lower().endswith((".xml", ".rels")):
+                raise ValueError("Invalid XLSX XML part.") from exc
+
+
+def preflight_workbook(data):
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        check_workbook_parts(archive, max_parts=MAX_WORKBOOK_PARTS, max_expanded_bytes=MAX_WORKBOOK_EXPANDED_BYTES)
+
+
 def xlsx_rows(data):
     try:
         import openpyxl
     except ImportError as exc:
         raise ValueError("XLSX import requires openpyxl to be installed.") from exc
     try:
-        workbook = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
-        sheet = workbook.active
-        rows = sheet.iter_rows(values_only=True)
-        header_row = next(rows, None)
-        if not header_row:
-            return []
-        headers = [str(value or "").strip() for value in header_row]
-        parsed_rows = []
-        for row in rows:
-            parsed = {
-                headers[index]: value
-                for index, value in enumerate(row)
-                if index < len(headers)
-            }
-            if is_blank_row(parsed):
-                continue
-            parsed_rows.append(parsed)
-            if len(parsed_rows) > MAX_IMPORT_ROWS:
-                raise BulkImportLimitError(
-                    f"Bulk import is limited to {MAX_IMPORT_ROWS} rows."
-                )
-        return parsed_rows
+        preflight_workbook(data)
+        workbook = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True, keep_links=False)
+        try:
+            return _xlsx_rows(workbook)
+        finally:
+            workbook.close()
     except BulkImportLimitError:
         raise
     except Exception as exc:
         raise ValueError("XLSX file could not be read.") from exc
+
+
+def _xlsx_rows(workbook):
+    # The first sheet in tab order, never `workbook.active`: the column-matching
+    # preview (bulk_import_sheet.py) reads this one, and the import must agree.
+    if not workbook.worksheets:
+        return []
+    sheet = workbook.worksheets[0]
+    rows = sheet.iter_rows(values_only=True)
+    header_row = next(rows, None)
+    if not header_row:
+        return []
+    headers = [str(value or "").strip() for value in header_row]
+    parsed_rows = []
+    for row in rows:
+        parsed = {
+            headers[index]: value
+            for index, value in enumerate(row)
+            if index < len(headers)
+        }
+        if is_blank_row(parsed):
+            continue
+        parsed_rows.append(parsed)
+        if len(parsed_rows) > MAX_IMPORT_ROWS:
+            raise BulkImportLimitError(
+                f"Bulk import is limited to {MAX_IMPORT_ROWS} rows."
+            )
+    return parsed_rows
 
 
 def validate_row_count(rows):

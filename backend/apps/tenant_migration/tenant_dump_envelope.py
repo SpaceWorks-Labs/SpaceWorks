@@ -19,10 +19,10 @@ from .tenant_dump_outer_manifest import (
 )
 from .tenant_dump_outer_manifest_facts import encrypted_member_fact
 from .tenant_dump_outer_manifest_validation import (
-    FORMAT,
     VERSION,
     validate_outer_manifest,  # noqa: F401  public structural validator
 )
+from apps.tenant_migration.constants import TENANT_DUMP_FORMAT
 
 
 TENANT_DEKS_MEMBER = "keys/tenant-deks.age"
@@ -69,6 +69,7 @@ def seal_outer_bundle(
     payload = destination.with_name(f".{destination.name}.{uuid4().hex}.payload.age")
     process = None
     failed = False
+    artifact_written = False
     try:
         process = subprocess.Popen(
             outer_age_command(tuple(outer_recipients), payload),
@@ -90,7 +91,7 @@ def seal_outer_bundle(
         if process.wait() != 0 or not payload.is_file() or payload.stat().st_size <= 0:
             raise OSError
         manifest = build_outer_manifest(
-            format=FORMAT,
+            format=TENANT_DUMP_FORMAT,
             version=VERSION,
             artifact_id=artifact_id,
             capture_id=capture_id,
@@ -102,6 +103,7 @@ def seal_outer_bundle(
             compatibility=compatibility,
         )
         write_outer_artifact(payload, destination, manifest)
+        artifact_written = True
         read_outer_manifest(destination)
         return destination, sha256_file(destination)
     except TenantDumpVerificationError:
@@ -117,7 +119,7 @@ def seal_outer_bundle(
                 process.kill()
             process.wait()
         payload.unlink(missing_ok=True)
-        if failed:
+        if failed and artifact_written:
             destination.unlink(missing_ok=True)
     if failed:
         raise TenantDumpBuildError("The Lane D outer bundle could not be sealed.")

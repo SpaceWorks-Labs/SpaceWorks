@@ -3,6 +3,10 @@
 from dataclasses import dataclass
 from datetime import timedelta
 
+from django.utils.translation import gettext
+
+PLATFORM_DATA_URL = "/admin/platform-data"
+
 
 def result(key, status, message, link, makerspace_id=None):
     return {"key": key, "status": status, "message": message,
@@ -11,70 +15,80 @@ def result(key, status, message, link, makerspace_id=None):
 
 def backup_check(data, now):
     if data["has_error"] or data["status"] == "failed":
-        status, message = "error", "The latest deployment backup failed."
+        status, message = "error", gettext("The latest deployment backup failed.")
     elif not data["automatic_enabled"]:
-        status, message = "ok", "Automatic backups are disabled."
+        status, message = "ok", gettext("Automatic backups are disabled.")
     elif not data["last_success_at"]:
-        status, message = "warn", "No successful scheduled backup has been recorded."
+        status, message = "warn", gettext("No successful scheduled backup has been recorded.")
     else:
         age = now - data["last_success_at"]
         cadence = timedelta(minutes=data["cadence_minutes"])
         status = "error" if age > cadence * 3 else "warn" if age > cadence * 1.5 else "ok"
-        message = "Deployment backup is overdue." if status != "ok" else "Deployment backup is current."
-    return [result("backup", status, message, "/admin/backup-restore")]
+        message = gettext("Deployment backup is overdue.") if status != "ok" else gettext("Deployment backup is current.")
+    return [result("backup", status, message, PLATFORM_DATA_URL)]
 
 
 def offsite_check(data, now):
     if not data:
-        return [result("offsite", "warn", "No active offsite destination is configured.",
-                       "/admin/backup-restore")]
-    return [result(
-        "offsite", "error" if row["has_error"] or row["state"] == "abandoned"
-        else "ok" if row["state"] == "bytes_verified" else "warn",
-        f"Offsite destination {row['name']}: "
-        + ("needs attention; " if row["has_error"] else "")
-        + f"latest copy {row['state'].replace('_', ' ')}.",
-        "/admin/backup-restore",
-    ) for row in data]
+        return [result("offsite", "warn", gettext("No active offsite destination is configured."), PLATFORM_DATA_URL)]
+    state_labels = {
+        "never": gettext("Never copied"),
+        "pending": gettext("Waiting to upload"),
+        "uploading": gettext("Uploading"),
+        "bytes_verified": gettext("Bytes verified"),
+        "abandoned": gettext("Abandoned"),
+        "deleted": gettext("Deleted by retention"),
+    }
+    results = []
+    for row in data:
+        state = row["state"]
+        status = "error" if row["has_error"] or state == "abandoned" else "ok" if state == "bytes_verified" else "warn"
+        template = (
+            gettext("Offsite destination {name} needs attention. Latest copy: {state}.")
+            if row["has_error"] else gettext("Offsite destination {name}. Latest copy: {state}.")
+        )
+        message = template.format(name=row["name"], state=state_labels.get(state) or gettext("Unknown"))
+        results.append(result("offsite", status, message, PLATFORM_DATA_URL))
+    return results
 
 
 def scheduler_check(data, now):
-    return [result("scheduler", row["status"],
-                   f"{row['name']}: " + {
-                       "ok": "recent execution recorded.",
-                       "warn": "no execution within three times its cadence.",
-                       "error": "latest execution failed.",
-                   }[row["status"]], "/admin/platform-dashboard#scheduler")
-            for row in data]
+    messages = {
+        "ok": gettext("{name}: recent execution recorded."),
+        "warn": gettext("{name}: no execution within three times its cadence."),
+        "error": gettext("{name}: latest execution failed."),
+    }
+    return [result("scheduler", row["status"], messages[row["status"]].format(name=row["name"]),
+                   "/admin/platform-dashboard#scheduler") for row in data]
 
 
-def _tenant_result(data, key, status, message, tab="settings"):
+def _tenant_result(data, key, status, message, tab="settings/health"):
     space = data["space"]
-    return [result(key, status, f"{space.name}: {message}",
+    return [result(key, status, gettext("{space_name}: {message}").format(space_name=space.name, message=message),
                    f"/m/{space.slug}/admin/{tab}", space.pk)]
 
 
 def email_check(data, now):
     if "email" not in data["space"].enabled_modules:
-        return _tenant_result(data, "email", "ok", "email module is disabled.")
+        return _tenant_result(data, "email", "ok", gettext("email module is disabled."))
     health = data["health"]
     email, smtp = health["email"], health["smtp"]
     if email.get("status") == "error" or smtp.get("status") == "error":
-        status, message = "error", "email health reports an error."
+        status, message = "error", gettext("email health reports an error.")
     elif email.get("failed"):
-        status, message = "error", "failed email deliveries need attention."
+        status, message = "error", gettext("failed email deliveries need attention.")
     elif (email.get("status") != "ok" or smtp.get("status") != "ok"
           or not smtp.get("configured")):
-        status, message = "warn", "email is unconfigured, stalled or could not be checked."
+        status, message = "warn", gettext("email is unconfigured, stalled or could not be checked.")
     else:
-        status, message = "ok", "email delivery is healthy."
+        status, message = "ok", gettext("email delivery is healthy.")
     return _tenant_result(data, "email", status, message,
-                          "email-log" if email.get("failed") else "settings")
+                          "email-log" if email.get("failed") else "settings/integrations")
 
 
 def telegram_check(data, now):
     if "telegram" not in data["space"].enabled_modules:
-        return _tenant_result(data, "telegram", "ok", "Telegram module is disabled.", "api-access")
+        return _tenant_result(data, "telegram", "ok", gettext("Telegram module is disabled."), "api-access")
     health = data["health"]
     chat = health["chat_destinations"]
     destinations = [r for r in chat.get("destinations", []) if r["channel"] == "telegram"]
@@ -90,9 +104,9 @@ def telegram_check(data, now):
         or health["telegram"].get("status") != "ok" else "ok"
     )
     return _tenant_result(data, "telegram", status, {
-        "ok": "Telegram delivery is healthy.",
-        "warn": "Telegram is unconfigured or could not be checked.",
-        "error": "Telegram delivery needs attention.",
+        "ok": gettext("Telegram delivery is healthy."),
+        "warn": gettext("Telegram is unconfigured or could not be checked."),
+        "error": gettext("Telegram delivery needs attention."),
     }[status], "api-access")
 
 
@@ -106,9 +120,9 @@ def storage_check(data, now):
         elif limit > 0 and used >= limit * 0.9:
             status = "warn"
     return _tenant_result(data, "storage", status, {
-        "ok": "storage is within its allowance.",
-        "warn": "storage is at least 90% of its allowance.",
-        "error": "storage is over its allowance.",
+        "ok": gettext("storage is within its allowance."),
+        "warn": gettext("storage is at least 90% of its allowance."),
+        "error": gettext("storage is over its allowance."),
     }[status], "usage")
 
 
@@ -120,10 +134,10 @@ def domain_check(data, now):
             space.frontend_domain_status, "warn",
         )
     return _tenant_result(data, "domain", status, {
-        "ok": "custom domain is verified or not configured.",
-        "warn": "custom domain verification is pending.",
-        "error": "custom domain verification failed.",
-    }[status])
+        "ok": gettext("custom domain is verified or not configured."),
+        "warn": gettext("custom domain verification is pending."),
+        "error": gettext("custom domain verification failed."),
+    }[status], "settings/branding")
 
 
 @dataclass(frozen=True)

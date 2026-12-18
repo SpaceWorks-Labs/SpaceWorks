@@ -1,3 +1,5 @@
+from django.conf import settings
+from django.utils.translation import gettext
 from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
@@ -11,7 +13,9 @@ from apps.admin_api.list_options import StaffListPagination
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.staff_list_scope import ENTITY_ACTIONS, require_entity, visible_space
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.hardware_requests.exceptions import ErrorSerializer
+from apps.operations import saved_view_events
 from apps.operations.models_saved_views import SavedView
 from apps.operations.serializers_saved_views import SavedViewListSerializer, SavedViewSerializer
 
@@ -30,21 +34,34 @@ def accessible_views(actor, space):
 
 def validate_share(actor, space, shared):
     if shared and not rbac.can(actor, rbac.Action.MANAGE_MAKERSPACE, space.pk):
-        raise PermissionDenied("Only makerspace managers may publish shared views.")
+        raise PermissionDenied(gettext("Only makerspace managers may publish shared views."))
+
+
+def check_owner_view_limit(actor, space):
+    limit = getattr(settings, "SAVED_VIEWS_PER_OWNER_LIMIT", None)
+    if limit is None:
+        return
+    lock_makerspaces((space.pk,), role="write")
+    if SavedView.objects.filter(makerspace=space, owner=actor).count() >= limit:
+        raise ValidationError({"code": "limit_reached", "detail": gettext("Delete a saved view before adding another.")})
 
 
 class SavedViewListCreateView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Staff lists"], request=None, parameters=[OpenApiParameter("entity", str, required=True, enum=list(ENTITY_ACTIONS)), OpenApiParameter("page", int)], responses={200: SavedViewListSerializer, **ERRORS})
+    @extend_schema(tags=["Staff lists"], request=None, parameters=[OpenApiParameter("entity", str, required=True, enum=list(ENTITY_ACTIONS)), OpenApiParameter("event", int, description="Only the views saved for this event's list (needs events.event_saved_views); without it, space-wide views only."), OpenApiParameter("page", int)], responses={200: SavedViewListSerializer, **ERRORS})
     def get(self, request, makerspace_id):
         space = visible_space(request.user, makerspace_id)
         entity = request.query_params.get("entity", "")
         if entity not in ENTITY_ACTIONS:
-            raise ValidationError({"entity": "Choose a staff list."})
+            raise ValidationError({"entity": gettext("Choose a staff list.")})
         require_entity(request.user, space, entity)
+        event_param = request.query_params.get("event", "")
+        if event_param:
+            event_param = saved_view_events.authorize(request.user, space, entity, {saved_view_events.KEY: event_param})
+        rows = saved_view_events.narrow(accessible_views(request.user, space).filter(entity=entity), event_param)
         pager = StaffListPagination()
-        page = pager.paginate_queryset(accessible_views(request.user, space).filter(entity=entity), request, view=self)
+        page = pager.paginate_queryset(rows, request, view=self)
         return pager.get_paginated_response(SavedViewSerializer(page, many=True).data)
 
     @extend_schema(tags=["Staff lists"], request=SavedViewSerializer, responses={201: SavedViewSerializer, **ERRORS})
@@ -55,6 +72,13 @@ class SavedViewListCreateView(APIView):
         payload.is_valid(raise_exception=True)
         require_entity(request.user, space, payload.validated_data["entity"])
         validate_share(request.user, space, payload.validated_data.get("shared", False))
+        event_id = saved_view_events.authorize(request.user, space, payload.validated_data["entity"],
+                                               payload.validated_data.get("state"))
+        check_owner_view_limit(request.user, space)
+        if event_id:
+            lock_makerspaces((space.pk,), role="write")
+            saved_view_events.check_quota(space, request.user, payload.validated_data["entity"], event_id)
+            payload.validated_data["state"]["event"] = str(event_id)
         view = payload.save(makerspace=space, owner=request.user)
         audit.record(request.user, "saved_view.created", makerspace=space, target=view)
         if view.shared:
@@ -69,6 +93,7 @@ class SavedViewDetailView(APIView):
         space = visible_space(request.user, makerspace_id)
         rows = accessible_views(request.user, space)
         if lock:
+            lock_makerspaces((space.pk,), role="write")
             rows = rows.select_for_update()
         row = get_object_or_404(rows, pk=pk)
         require_entity(request.user, space, row.entity)
@@ -84,16 +109,25 @@ class SavedViewDetailView(APIView):
     def patch(self, request, makerspace_id, pk):
         row, space = self.row(request, makerspace_id, pk, lock=True)
         if row.owner_id != request.user.pk:
-            raise PermissionDenied("Only the owner may edit this view.")
+            raise PermissionDenied(gettext("Only the owner may edit this view."))
         payload = SavedViewSerializer(row, data=request.data, partial=True)
         payload.is_valid(raise_exception=True)
-        require_entity(request.user, space, payload.validated_data.get("entity", row.entity))
+        entity = payload.validated_data.get("entity", row.entity)
+        require_entity(request.user, space, entity)
         shared = payload.validated_data.get("shared", row.shared)
         # Editing a published view is publishing too, even if shared wasn't sent.
         validate_share(request.user, space, shared)
-        was_shared = row.shared
+        was_shared, old_name = row.shared, row.name
+        state = payload.validated_data.get("state", row.state)
+        event_id = saved_view_events.authorize(request.user, space, entity, state)
+        if event_id and (entity != row.entity or event_id != saved_view_events.event_id_of(row.state)):
+            saved_view_events.check_quota(space, request.user, entity, event_id, exclude_pk=row.pk)
+        if event_id and "state" in payload.validated_data:
+            payload.validated_data["state"]["event"] = str(event_id)
         payload.save()
         audit.record(request.user, "saved_view.updated", makerspace=space, target=row)
+        if row.name != old_name:
+            audit.record(request.user, "saved_view.renamed", makerspace=space, target=row)
         if was_shared != row.shared:
             if row.shared:
                 audit.record(request.user, "saved_view.shared", makerspace=space, target=row)
@@ -106,7 +140,7 @@ class SavedViewDetailView(APIView):
     def delete(self, request, makerspace_id, pk):
         row, space = self.row(request, makerspace_id, pk, lock=True)
         if row.owner_id != request.user.pk:
-            raise PermissionDenied("Only the owner may delete this view.")
+            raise PermissionDenied(gettext("Only the owner may delete this view."))
         if row.shared:
             validate_share(request.user, space, True)
         audit.record(request.user, "saved_view.deleted", makerspace=space, target=row)

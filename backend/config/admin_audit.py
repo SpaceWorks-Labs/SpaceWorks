@@ -21,6 +21,9 @@ class AuditedControlChangeMixin:
 
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
+        changed = set(getattr(form, "changed_data", ()) or ())
+        if getattr(obj, "secret_blanked", False):
+            changed.add("client_secret")  # a repoint cleared the stored secret (decision 1054, V2); name only
         audit.record(
             request.user,
             self.audit_action,
@@ -28,6 +31,6 @@ class AuditedControlChangeMixin:
             meta={
                 "via": "control",
                 "created": not change,
-                "changed_fields": sorted(getattr(form, "changed_data", ()) or ()),
+                "changed_fields": sorted(changed),
             },
         )

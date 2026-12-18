@@ -1,17 +1,46 @@
-import type { ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { ActionControl } from "./ActionControl";
+import type { EmptyProps } from "./types";
+const Announce = createContext<((message: string) => void) | null>(null);
 
-type EmptyStateProps = {
-  title: string;
-  description?: string;
-  action?: ReactNode;
-};
+export function LiveAnnouncer({ children }: { children: ReactNode }) {
+  const parent = useContext(Announce);
+  const [message, setMessage] = useState("");
+  const frame = useRef<number | null>(null);
+  const pending = useRef<string[]>([]);
+  const announce = useCallback((text: string) => {
+    if (!pending.current.includes(text)) pending.current.push(text);
+    if (frame.current !== null) return;
+    setMessage("");
+    frame.current = window.requestAnimationFrame(() => {
+      frame.current = null;
+      setMessage(pending.current.join(" "));
+      pending.current = [];
+    });
+  }, []);
+  useEffect(() => () => {
+    if (frame.current !== null) window.cancelAnimationFrame(frame.current);
+    frame.current = null;
+    pending.current = [];
+  }, []);
+  if (parent) return <>{children}</>;
+  return <Announce.Provider value={announce}>{children}<span role="status" aria-atomic="true" className="sr-only">{message}</span></Announce.Provider>;
+}
 
-export function EmptyState({ title, description, action }: EmptyStateProps) {
-  return (
-    <div className="flex min-h-32 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-bg px-4 py-8 text-center">
-      <h3 className="title-section">{title}</h3>
-      {description ? <p className="max-w-md text-sm text-muted">{description}</p> : null}
-      {action ? <div className="mt-2">{action}</div> : null}
-    </div>
-  );
+export function useStatusAnnouncement(message: string | undefined) {
+  const announce = useContext(Announce);
+  useEffect(() => { if (message) announce?.(message); }, [announce, message]);
+  return announce ? undefined : "status";
+}
+
+export type EmptyStateProps = EmptyProps | { title: string; description?: string; action?: ReactNode };
+export function EmptyState(props: EmptyStateProps) {
+  const modern = "message" in props;
+  const status = useStatusAnnouncement(modern ? props.message : props.description ?? props.title);
+  return <div className="flex min-h-32 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-line p-6 text-center">
+    {modern ? <p role={status} className="max-w-md text-[15px] text-muted">{props.message}</p>
+      : <><h3 className="title-section">{props.title}</h3>
+        {props.description ? <p className="max-w-md text-sm text-muted">{props.description}</p> : null}</>}
+    {modern ? props.action ? <ActionControl action={props.action} /> : null : props.action ? <div>{props.action}</div> : null}
+  </div>;
 }

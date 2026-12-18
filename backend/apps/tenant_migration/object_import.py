@@ -6,10 +6,12 @@ import hmac
 from pathlib import Path
 import re
 
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.backup.digests import sha256_file
+from apps.core.lock_order import lock_makerspace
 from apps.makerspaces import limits
 
 from .insertion_errors import (
@@ -75,16 +77,29 @@ def prepare_import_objects(archive, job):
             raise ImportVerificationError(
                 f"Staged object checksum mismatch for {record['source_key']!r}."
             )
-        TenantImportObject.objects.create(
-            job=job,
-            bucket_kind=record["bucket_kind"],
-            source_key=record["source_key"],
-            staging_key=staging_key,
-            target_key=target_key,
-            size=record["size"],
-            sha256=record["sha256"],
-            content_type=record["content_type"],
-        )
+        try:
+            # A savepoint keeps a concurrent unique-key loss from breaking the
+            # caller's transaction before we can adopt the winning journal row.
+            with transaction.atomic():
+                TenantImportObject.objects.create(
+                    job=job,
+                    bucket_kind=record["bucket_kind"],
+                    source_key=record["source_key"],
+                    staging_key=staging_key,
+                    target_key=target_key,
+                    size=record["size"],
+                    sha256=record["sha256"],
+                    content_type=record["content_type"],
+                )
+        except IntegrityError:
+            existing = TenantImportObject.objects.filter(
+                job=job, source_key=record["source_key"],
+            ).first()
+            if existing is None:
+                raise
+            _require_matching_journal(existing, record)
+            target_key = existing.target_key
+            changed = target_key != existing.source_key
         target_keys[record["source_key"]] = target_key
         regenerated += changed
         if changed:
@@ -109,7 +124,13 @@ def rollback_import_objects(job):
             object_storage.delete_object(row.bucket_kind, row.target_key)
         object_storage.delete_object("private", row.staging_key)
         if row.quota_charged_at is not None and job.target_makerspace_id:
-            limits.free_storage(job.target_makerspace, row.size)
+            with transaction.atomic():
+                lock_makerspace(job.target_makerspace_id, role="lock_only", no_key=True)
+                # fix839: claim the refund with a conditional UPDATE so overlapping rollbacks credit once.
+                claimed = TenantImportObject.objects.filter(
+                    pk=row.pk, quota_charged_at__isnull=False).update(quota_charged_at=None)
+                if claimed:
+                    limits.free_storage(job.target_makerspace, row.size)
         TenantImportObject.objects.filter(pk=row.pk).update(
             state=TenantImportObject.State.ROLLED_BACK,
             quota_charged_at=None,

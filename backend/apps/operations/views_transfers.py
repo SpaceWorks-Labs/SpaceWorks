@@ -5,8 +5,10 @@ from rest_framework import generics, status
 from rest_framework.response import Response
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff, require_action
-from apps.makerspaces.guards import require_module
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action, gate_local_any_action, require_action
+from apps.hardware_requests.exceptions import ErrorSerializer
+from apps.makerspaces.guards import module_off, require_module
+from apps.makerspaces.platform import module_enabled
 from apps.makerspaces.models import Makerspace
 from apps.operations import services
 from apps.operations.models import StockTransfer
@@ -23,7 +25,16 @@ OPERATION_ERROR_RESPONSES = {
 
 @extend_schema_view(
     get=extend_schema(tags=["Stock transfers"], summary="List stock transfers", request=None, responses={200: StockTransferSerializer(many=True), **OPERATION_ERROR_RESPONSES}),
-    post=extend_schema(tags=["Stock transfers"], summary="Create stock transfer", request=StockTransferCreateSerializer, responses={201: StockTransferSerializer, **OPERATION_ERROR_RESPONSES}),
+    post=extend_schema(
+        tags=["Stock transfers"], summary="Create stock transfer", request=StockTransferCreateSerializer,
+        description="An identical replay with the same idempotency key returns the original 201 response.",
+        responses={
+            **OPERATION_ERROR_RESPONSES,
+            201: StockTransferSerializer,
+            400: OpenApiResponse(GenericObjectSerializer, description="Invalid request, asset_on_loan, or invalid_transfer_status."),
+            409: OpenApiResponse(ErrorSerializer, description="Idempotency key reused with a different payload or loan-owned target status."),
+        },
+    ),
 )
 class StockTransferListCreateView(generics.ListCreateAPIView):
     permission_classes = [IsActiveStaff]
@@ -33,12 +44,16 @@ class StockTransferListCreateView(generics.ListCreateAPIView):
 
     def get_queryset(self):
         makerspace_id = self.kwargs["makerspace_id"]
+        gate_local_action(self.request.user, rbac.Action.VIEW_INVENTORY, Makerspace.objects.all(), field="id",
+                          pk=makerspace_id, before=lambda sid: require_module(sid, "stock_transfers"))
         require_module(makerspace_id, "stock_transfers")
-        require_action(self.request.user, rbac.Action.VIEW_INVENTORY, makerspace_id)
         return StockTransfer.objects.filter(Q(source_makerspace_id=makerspace_id) | Q(destination_makerspace_id=makerspace_id)).prefetch_related("lines").order_by("-created_at")
 
     def create(self, request, *args, **kwargs):
-        makerspace = get_object_or_404(Makerspace, pk=self.kwargs["makerspace_id"])
+        makerspace = gate_local_any_action(
+            request.user, (rbac.Action.EDIT_INVENTORY, rbac.Action.TRANSFER_STOCK), Makerspace.objects.all(),
+            field="id", pk=self.kwargs["makerspace_id"], before=lambda sid: require_module(sid, "stock_transfers"),
+        )
         require_module(makerspace, "stock_transfers")
         # Validate the payload BEFORE the RBAC branch so we can tell an intra-makerspace
         # relocation (allowed for EDIT_INVENTORY holders) from a cross-makerspace move
@@ -78,3 +93,22 @@ class StockTransferDetailView(generics.RetrieveAPIView):
         if not scope:
             return queryset.none()
         return queryset.filter(Q(source_makerspace_id__in=scope) | Q(destination_makerspace_id__in=scope))
+
+    def get_object(self):
+        # 593: local staff without the action get 403, but the module's 404 answers first (673). Source or destination
+        # staff holding the action already see the row through get_queryset(); only everyone else meets the gate (1102).
+        if not self.get_queryset().filter(pk=self.kwargs["pk"]).exists():
+            gate_local_action(self.request.user, rbac.Action.VIEW_INVENTORY, StockTransfer.objects.all(), pk=self.kwargs["pk"],
+                              before=lambda sid: require_module(sid, "stock_transfers"))
+        transfer = super().get_object()
+        visible = rbac.makerspaces_for_action(self.request.user, rbac.Action.VIEW_INVENTORY)
+        endpoints = {transfer.source_makerspace_id, transfer.destination_makerspace_id} - {None}
+        # Historical rows may predate endpoint population; preserve owner visibility.
+        if not endpoints:
+            endpoints = {transfer.makerspace_id}
+        if visible is not rbac.ALL:
+            endpoints &= set(visible)
+        spaces = Makerspace.objects.filter(pk__in=endpoints)
+        if not any(module_enabled(space, "stock_transfers") for space in spaces):
+            raise module_off("stock_transfers")
+        return transfer

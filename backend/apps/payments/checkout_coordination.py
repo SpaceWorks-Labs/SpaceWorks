@@ -1,17 +1,20 @@
 """Provider/merchant/payment coordination behind the stable checkout barrel.
 
-Admission owns the makerspace lock before the payment lock. Checkout explicitly
-locks its credential rows and Payment only; related Makerspace rows are read-only.
+Checkout holds the makerspace key share before locking merchant settings or Payment.
 Vendor helpers on the compatibility barrel preserve established caller patches.
 """
 
 import logging
 
 from django.db import transaction
+from django.utils.translation import gettext
 
+from apps.core.lock_order import lock_makerspaces
 from apps.payments import services_checkout as compatibility
+from apps.payments.availability import online_payments_enabled_for
 from apps.payments.checkout_expiry import live_checkout_url
-from apps.payments.money import to_minor_units
+from apps.payments.checkout_subject import require_payable_subject
+from apps.payments.money import AmountNotCapturable, to_provider_minor_units
 from apps.payments.connect import restrict_account_status
 from apps.payments.models import (
     MakerspacePaymentSettings,
@@ -21,6 +24,7 @@ from apps.payments.models import (
 from apps.payments.resolution import resolve_payment_source, source_for_payment
 from apps.payments.services_checkout_audit import record_checkout_created
 from apps.payments.subjects import resolve_subject_labels, subject_label
+from apps.space_controls.write_policy import ARCHIVED_SETTLEMENT, permitted
 
 from apps.payments.checkout_provider import (
     _application_fee_amount, _checkout_idempotency_key, _create_checkout_via_provider, _value,
@@ -34,8 +38,46 @@ class _ConnectAccountCannotCharge(Exception):
         self.merchant_id = merchant_id
 
 
+def _stripe_minor(payment):
+    try:
+        return to_provider_minor_units(payment.amount, payment.currency)
+    except AmountNotCapturable as exc:
+        raise compatibility.stripe_client.PaymentsUnavailable(
+            "The charge amount is finer than Stripe can capture.") from exc
+
+
 class PaymentRailConflict(Exception):
     pass
+
+
+class PaymentSettlementPending(PaymentRailConflict):
+    """Payments audit 0.12.0: an "I paid" claim or a maker-checker proposal is open.
+
+    Minting a new online page then invites a second payment of the same debt. A subclass,
+    so every existing `except PaymentRailConflict` still answers 409 instead of 500.
+    """
+
+    code = "payment_settlement_pending"
+
+
+class PlatformRailLimitReached(PaymentRailConflict):
+    """Owner 2026-11-11: the superadmin's monthly allowance on the platform Connect rail is used up.
+
+    Only a NEW online page is refused; offline settlement and the space's own gateway keep working.
+    """
+
+    code = "platform_rail_limit_reached"
+
+
+def settlement_in_progress(payment):
+    """True while staff are deciding an offline payment of this charge."""
+    from apps.payments.models import PaymentClaim, SettlementConfirmation
+
+    return (
+        PaymentClaim.objects.filter(payment_id=payment.pk, status__in=PaymentClaim.OPEN_STATUSES).exists()
+        or SettlementConfirmation.objects.filter(
+            payment_id=payment.pk, status=SettlementConfirmation.Status.AWAITING).exists()
+    )
 
 
 def create_checkout(payment):
@@ -85,10 +127,13 @@ def _create_checkout_safely(payment_id, *, actor=None):
         logger.exception("payment_checkout_creation_failed", extra={"payment_id": payment_id})
 
 
-def create_checkout_url(payment_id, *, actor=None):
+def create_checkout_url(payment_id, *, actor=None, pay_link_token=None):
     """Create and persist a pending payment's Checkout URL exactly once."""
+    from apps.makerspaces.membership_plan_payment_mode import assert_rail_allowed
+    # FEAT-RENEWAL: a plan paid free / in hand only never gets an online page, whatever the caller.
+    assert_rail_allowed(payment_id)
     try:
-        return _create_checkout_url_atomic(payment_id, actor=actor)
+        return _create_checkout_url_atomic(payment_id, actor=actor, pay_link_token=pay_link_token)
     except _ConnectAccountCannotCharge as exc:
         merchant = MakerspacePaymentSettings.objects.get(pk=exc.merchant_id)
         restrict_account_status(merchant)
@@ -97,13 +142,17 @@ def create_checkout_url(payment_id, *, actor=None):
         ) from None
 
 
-def _create_checkout_url_atomic(payment_id, *, actor=None):
+def _create_checkout_url_atomic(payment_id, *, actor=None, pay_link_token=None):
+    from apps.payments.pay_links import require_live_link
+
     payment_snapshot = Payment.objects.only(
-        "makerspace_id", "stripe_provider", "provider"
+        "makerspace_id", "stripe_provider", "provider", "subject_type", "subject_id", "status"
     ).get(pk=payment_id)
+    if payment_snapshot.status == Payment.Status.PENDING:
+        require_payable_subject(payment_snapshot)
     with transaction.atomic():
-        # Checkout lock order is platform settings (Connect only) -> makerspace
-        # settings -> Payment. Credential updates take their corresponding
+        # Platform settings (Connect only) -> makerspace -> merchant settings
+        # -> Payment. Credential updates take their corresponding
         # settings lock before checking Payment rows. Payment-only reconciliation
         # must never acquire either settings lock, keeping the order acyclic.
         # An unclaimed row's rail is not known until the source resolves, and it may turn
@@ -128,23 +177,31 @@ def _create_checkout_url_atomic(payment_id, *, actor=None):
                 raise compatibility.stripe_client.PaymentsUnavailable(
                     "Stripe Connect is not configured."
                 )
+        # Let a borrower discharge existing debt after archival. The source gate
+        # still enforces suspension and read-only controls for a new checkout.
+        with permitted({ARCHIVED_SETTLEMENT}):
+            lock_makerspaces((payment_snapshot.makerspace_id,), role="write")
         merchant = (
             MakerspacePaymentSettings.objects.select_for_update()
             .filter(makerspace_id=payment_snapshot.makerspace_id)
             .first()
         )
-        payment = Payment.objects.select_for_update(of=("self",)).select_related("makerspace").get(pk=payment_id)
+        payment = Payment.objects.select_for_update(of=("self",)).select_related("makerspace").get(
+            pk=payment_id, makerspace_id=payment_snapshot.makerspace_id,
+        )
+        if pay_link_token is not None:
+            require_live_link(pay_link_token, payment=payment)
         if payment.status != Payment.Status.PENDING:
             return ""
+        require_payable_subject(payment)
         if payment.online_rail == Payment.OnlineRail.NATIVE_PAYMENT_INTENT:
             raise PaymentRailConflict('The payment already uses the native payment rail.')
-        # Generic column first: a Razorpay row never fills the Stripe one, and without
-        # this the service would mint a fresh payment link on every call -- several live
-        # links for one charge, any of which a member could pay.
-        # Only a page nobody has confirmed closed: a legacy row whose expiry cleared just
-        # the Stripe columns must mint a new link rather than hand back the dead one.
+        if settlement_in_progress(payment):
+            raise PaymentSettlementPending("An offline payment of this charge is waiting for staff.")
         if live := live_checkout_url(payment):
             return live
+        if not online_payments_enabled_for(payment):
+            raise compatibility.stripe_client.PaymentsUnavailable(gettext("Online payment is not available for this charge."))
         if payment.online_rail is None:
             payment.online_rail = Payment.OnlineRail.CHECKOUT
         if payment.provider == Payment.Provider.UNCLAIMED:
@@ -153,6 +210,11 @@ def _create_checkout_url_atomic(payment_id, *, actor=None):
         if source is None:
             raise compatibility.stripe_client.PaymentsUnavailable("Payments are not configured.")
         if payment.stripe_provider == Payment.StripeProvider.CONNECT:
+            from apps.managed_hosting.platform_limits import rail_refusal
+            # This charge is itself already counted (created pending), so test the others + this one.
+            refusal = rail_refusal(payment.makerspace, payment)
+            if refusal:
+                raise PlatformRailLimitReached(refusal)
             if (
                 merchant is None
                 or merchant.connect_account_id
@@ -177,6 +239,11 @@ def _create_checkout_url_atomic(payment_id, *, actor=None):
         member_url = compatibility.member_payment_return_url(
             payment.via_makerspace or payment.makerspace
         )
+        if payment.member_id is None:
+            # An account-less payer reached this through a pay link (lane L5) and has no
+            # member area to return to.
+            from apps.payments.pay_links import completion_url
+            member_url = completion_url()
         if not member_url:
             logger.warning("payment_checkout_return_url_unavailable", extra={"payment_id": payment_id})
             raise compatibility.stripe_client.PaymentsUnavailable("A payment return URL is not configured.")
@@ -196,7 +263,7 @@ def _create_checkout_url_atomic(payment_id, *, actor=None):
             "success_url": f"{member_url}?checkout=success",
             "cancel_url": f"{member_url}?checkout=cancelled",
             "metadata": {"payment_id": str(payment.pk), "makerspace_id": str(payment.makerspace_id)},
-            "line_items": [{"price_data": {"currency": payment.currency, "unit_amount": to_minor_units(payment.amount, payment.currency), "product_data": {"name": label}}, "quantity": 1}],
+            "line_items": [{"price_data": {"currency": payment.currency, "unit_amount": _stripe_minor(payment), "product_data": {"name": label}}, "quantity": 1}],
         }
         if payment.stripe_application_fee_amount:
             checkout_params["payment_intent_data"] = {

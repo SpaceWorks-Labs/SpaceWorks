@@ -1,10 +1,13 @@
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 
+from apps.core.lock_order import lock_makerspace
 from apps.accounts.models import User
 from apps.audit import services as audit
 from apps.makerspaces import lifecycle
 from apps.makerspaces.models import Makerspace
+from apps.tenant_migration.gate_locks import acquire_exclusive
 from apps.tenant_migration.models_protocol import (
     MigratedOutHandoff,
     MigrationPairing,
@@ -32,8 +35,9 @@ from apps.tenant_migration.source_gate import (
 def retire_source(*, pairing, makerspace, actor):
     """Archive source, persist MIGRATED_OUT, and issue one receipt atomically."""
     _require_superuser(actor)
+    acquire_exclusive(makerspace.pk)
+    locked_space = lock_makerspace(makerspace.pk, role="lock_only")
     pairing = _locked_pairing(pairing)
-    locked_space = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
     if str(locked_space.pk) != pairing.source_tenant_id:
         raise TransitionConflictError("The pairing names a different source tenant.")
 
@@ -41,6 +45,8 @@ def retire_source(*, pairing, makerspace, actor):
         "source_cutover_receipt"
     ).first()
     if existing is not None:
+        if existing.reopened_at is not None:
+            raise TransitionConflictError(gettext("This pairing was reopened. Create a new pairing."))
         return persisted_envelope(existing.source_cutover_receipt)
 
     gate = SourceMigrationGate.objects.filter(makerspace=locked_space).first()
@@ -102,8 +108,9 @@ def abort_target(*, pairing, import_job, actor):
 def reopen_source(*, pairing, makerspace, receipt_envelope, actor):
     """Consume the target's ABORTED proof while reopening its source handoff."""
     _require_superuser(actor)
+    acquire_exclusive(makerspace.pk)
+    locked_space = lock_makerspace(makerspace.pk, role="lock_only")
     pairing = _locked_pairing(pairing)
-    locked_space = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
     if str(locked_space.pk) != pairing.source_tenant_id:
         raise TransitionConflictError("The pairing names a different source tenant.")
     receipt = verify_and_persist_peer_receipt(

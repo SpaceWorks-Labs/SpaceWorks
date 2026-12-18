@@ -20,6 +20,8 @@ logger = logging.getLogger(__name__)
 
 
 def schedule_deployment_backup():
+    from .cloud_operations import require_host
+    require_host("deployment_backup_requires_host_supervisor")
     with deployment_operation_lock():
         sweep_stale_promotions()
         _fail_stale_runs()
@@ -66,7 +68,7 @@ def _claim_scheduled_window():
 
 
 def _build_run_archives(run):
-    frozen = {int(key): value for key, value in run.flag_snapshot.items()}
+    frozen = {int(key) for key in run.flag_snapshot}
     makerspaces = {
         row.pk: row for row in Makerspace.objects.filter(pk__in=frozen).order_by("pk")
     }
@@ -74,36 +76,15 @@ def _build_run_archives(run):
         None,
         scope=BackupArchive.Scope.DEPLOYMENT,
         backup_run=run,
-        superadmin_access_at_decision=True,
     )
-    for makerspace_id, enabled in sorted(frozen.items()):
-        if enabled:
-            record_coverage(
-                run,
-                makerspace=makerspaces[makerspace_id],
-                archive=global_archive,
-                path=BackupRunCoverage.Path.GLOBAL,
-            )
-    _build_and_record(run, global_archive)
-
-    for makerspace_id, enabled in sorted(frozen.items()):
-        if enabled:
-            continue
-        makerspace = makerspaces[makerspace_id]
-        archive = create_archive(
-            None,
-            scope=BackupArchive.Scope.MAKERSPACE,
-            makerspace=makerspace,
-            backup_run=run,
-            superadmin_access_at_decision=enabled,
-        )
+    for makerspace_id in sorted(frozen):
         record_coverage(
             run,
-            makerspace=makerspace,
-            archive=archive,
-            path=BackupRunCoverage.Path.TENANT,
+            makerspace=makerspaces[makerspace_id],
+            archive=global_archive,
+            path=BackupRunCoverage.Path.GLOBAL,
         )
-        _build_and_record(run, archive)
+    _build_and_record(run, global_archive)
 
 
 def _build_and_record(run, archive):
@@ -152,6 +133,8 @@ def _mark_coverage_covered(run, archive):
 @transaction.atomic
 def _finalize_scheduled_run(run):
     finalized = finalize_run(run)
+    from apps.integrations.operation_failure_hooks import backup
+    backup(finalized)
     if finalized.status == BackupRun.Status.COMPLETE:
         PlatformBackupSettings.objects.filter(pk=1).update(
             last_success_at=finalized.finished_at,
@@ -168,12 +151,16 @@ def _fail_run(run, detail):
         "holder": run.holder,
         "status__in": (BackupRun.Status.PENDING, BackupRun.Status.RUNNING),
     }
-    BackupRun.objects.filter(**filters).update(
+    changed = BackupRun.objects.filter(**filters).update(
         status=BackupRun.Status.FAILED,
         failure_detail=message or "The scheduled backup run failed.",
         finished_at=timezone.now(),
     )
-    return BackupRun.objects.get(pk=run.pk)
+    result = BackupRun.objects.get(pk=run.pk)
+    if changed:
+        from apps.integrations.operation_failure_hooks import backup
+        backup(result)
+    return result
 
 
 @transaction.atomic
@@ -194,3 +181,6 @@ def _fail_stale_runs():
         )
         if failed and holder is not None:
             _release_lease(holder)
+        if failed:
+            from apps.integrations.operation_failure_hooks import backup
+            backup(BackupRun.objects.get(pk=run_id))

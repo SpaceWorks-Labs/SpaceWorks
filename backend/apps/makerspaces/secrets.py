@@ -1,6 +1,9 @@
+import logging
+
 from apps.apiclients.crypto import decrypt_secret, encrypt_secret
 
 PREFIX = "fernet:"
+logger = logging.getLogger(__name__)
 
 
 def encrypt_value(raw):
@@ -12,11 +15,12 @@ def encrypt_value(raw):
     return PREFIX + encrypt_secret(value).decode()
 
 
-def decrypt_value(stored):
+def decrypt_value(stored, *, field=None):
     if not stored:
         return ""
     value = str(stored)
     if not value.startswith(PREFIX):
-        # Backward-compatible for credentials saved before at-rest encryption.
+        if field is not None:
+            logger.warning("legacy_plaintext_secret", extra={"secret_field": field})
         return value
     return decrypt_secret(value.removeprefix(PREFIX).encode())

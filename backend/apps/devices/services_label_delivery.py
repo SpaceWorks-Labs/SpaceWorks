@@ -1,11 +1,16 @@
 """Hooks for 7b's generic delivery. Adapter state never owns a second lease protocol."""
-from django.db import transaction
-from django.utils import timezone
+from functools import partial
 
+from django.utils.translation import gettext
+from django.utils import timezone
+from rest_framework.exceptions import NotFound, PermissionDenied
+
+from apps.devices.adapter_access import require_adapters
 from apps.devices.errors_labels import LabelConflict, LabelGone
-from apps.devices.label_access import locked_batch, locked_label_device, owned_label
-from apps.devices.models import LabelPrintCommand
+from apps.devices.label_access import locked_batch, owned_label, prints_labels, require_adapter, require_label_binding
+from apps.devices.models import Device, DeviceCommand, LabelPrintCommand
 from apps.devices.services_label_events import record
+from apps.devices.services_locks import signed_read_admission
 from apps.operations.qr_zip import build_batch_zip
 
 
@@ -36,18 +41,35 @@ def lease_payload(label):
             "item_count": label.item_count_snapshot}
 
 
-def command_content(principal, label_id):
+def _content_gate(makerspace_id, *, kind):
+    require_adapter(makerspace_id)
+    if kind == Device.Kind.ADAPTER:
+        require_adapters(makerspace_id)
+
+
+def command_content(principal, label_id, *, conceal_previous_key=False):
     error = None
-    with transaction.atomic():
-        makerspace, device = locked_label_device(principal)
-        label, command = owned_label(device, label_id)
+    gate = partial(_content_gate, kind=principal.kind)
+    kinds = (Device.Kind.LABEL_PRINTER, Device.Kind.ADAPTER)
+    with signed_read_admission(principal, gate=gate, kinds=kinds, source_guard=True, writes=True) as device:
+        makerspace = device.makerspace
+        if not prints_labels(device):
+            raise PermissionDenied(gettext("Device authorization is no longer active."))
+        label, command = owned_label(device, label_id, allow_result_replay=True, conceal=conceal_previous_key)
+        if device.kind == Device.Kind.ADAPTER:
+            require_label_binding(device, label)
+        batch = locked_batch(label, device, check_contents=False)
+        if batch is None and (label.batch_id is not None or label.result != LabelPrintCommand.Result.PENDING):
+            raise NotFound()
+        if command.status != DeviceCommand.Status.ACKNOWLEDGED:
+            raise LabelConflict(gettext("Command must be acknowledged and not cancelled."))
         if label.result in ["succeeded", "failed"]:
-            raise LabelConflict("A terminal command cannot download labels again.")
-        batch = locked_batch(label, device)
+            raise LabelConflict(gettext("A terminal command cannot download labels again."))
         if batch is None:
             cancel_label(makerspace, device, command, label=label)
             error = LabelGone()
         else:
+            locked_batch(label, device)
             content = build_batch_zip(batch)
             record(makerspace, device, "label_content_downloaded", label, command)
     if error is not None:

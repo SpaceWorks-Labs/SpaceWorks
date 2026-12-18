@@ -1,29 +1,71 @@
+from contextlib import contextmanager
+
+from django.utils.translation import gettext
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_domain_parent, makerspace_write_boundary
+from apps.core.makerspace_admission import tenant_roles
+from apps.events import event_authority
 from apps.events.models import Event, EventCollaborator, EventSeries, EventSeriesCollaborator
-from apps.makerspaces.guards import require_module_locked
+from apps.makerspaces.guards import require_module
 from apps.makerspaces.models import Makerspace
+from apps.makerspaces.resource_grant_locks import lock_tenant_authority
 from apps.makerspaces.servability import servable_queryset
+
+from .programme.commands import ProgrammeConflict
+from .staff_grant_locks import lock_authority
+
+
+def accepted_series_tenant_ids(series_id):
+    return set(EventSeriesCollaborator.objects.filter(
+        series_id=series_id, status=EventSeriesCollaborator.Status.ACCEPTED,
+    ).values_list("makerspace_id", flat=True))
+
+
+def materialization_writes(series, partners, *, now):
+    from copy import copy
+    from .services_series_templates import pending_occurrences
+    if partners and now is not None and series.status in {EventSeries.Status.DRAFT, EventSeries.Status.PUBLISHED}:
+        return partners if pending_occurrences(copy(series), now=now) else set()
+    return set()
+
+
+@contextmanager
+def lock_series_for_materialization(series_id, host_id, *, now):
+    from .services_write_boundary import SCOPE_RETRIES
+
+    parents = EventSeries.objects.filter(pk=series_id, makerspace_id=host_id)
+    for _ in range(SCOPE_RETRIES):
+        partners = accepted_series_tenant_ids(series_id)
+        lock_tenants = {host_id, *partners}
+        projected = materialization_writes(parents.get(), partners, now=now) if partners and now is not None else set()
+        write_tenants = {host_id, *projected}
+        roles = tenant_roles(lock_tenants, write_tenants=write_tenants, pii_tenants=(host_id,))
+        with makerspace_write_boundary(lock_tenants, role=roles, pii_tenants=(host_id,), no_key=False):
+            series = lock_domain_parent((host_id,), parents, role="lock_only", strength="update", pii_tenants=()).get()
+            if (accepted_series_tenant_ids(series_id) == partners
+                    and materialization_writes(series, partners, now=now) == projected):
+                yield series
+                return
+            # Release this attempt's locks before discovering an expanded tenant set.
+            transaction.set_rollback(True)
+    raise ProgrammeConflict("scope_changed", gettext("Event participants changed. Retry the command."))
 
 
 def _rows(series):
     return series.collaborators.select_related("makerspace").order_by("makerspace__slug", "pk")
 
 
-def _lock_spaces(space_ids):
+def _require_events(spaces, space_ids):
     expected = set(space_ids)
-    spaces = list(Makerspace.objects.select_for_update().filter(
-        pk__in=expected
-    ).order_by("pk"))
-    if {space.pk for space in spaces} != expected:
-        raise NotFound("A series makerspace no longer exists.")
-    for space in spaces:
-        require_module_locked(space, "events")
-    return {space.pk: space for space in spaces}
+    if not expected <= spaces.keys():
+        raise NotFound(gettext("A series makerspace no longer exists."))
+    for space_id in sorted(expected):
+        require_module(spaces[space_id], "events")
 
 
 def _project(source):
@@ -46,92 +88,104 @@ def _project(source):
         )
 
 
-@transaction.atomic
 def invite_collaborators(series, *, actor, slugs):
-    locked = EventSeries.objects.select_for_update().get(pk=series.pk)
     normalized = sorted({str(slug).strip().lower() for slug in slugs if str(slug).strip()})
     spaces = list(servable_queryset(
         Makerspace.objects.filter(slug__in=normalized), relation=None
     ).order_by("pk"))
     by_slug = {space.slug: space for space in spaces}
     invalid = sorted(set(normalized) - set(by_slug))
-    if locked.makerspace.slug in normalized:
-        invalid.append(locked.makerspace.slug)
+    if series.makerspace.slug in normalized:
+        invalid.append(series.makerspace.slug)
     if invalid:
-        raise serializers.ValidationError({"slugs": f"Unknown or host slug(s): {', '.join(invalid)}."})
-    _lock_spaces({locked.makerspace_id, *(space.pk for space in spaces)})
+        raise serializers.ValidationError({"slugs": gettext('Unknown or host slug(s): {value}.').format(value=', '.join(invalid))})
     requested_ids = {space.pk for space in spaces}
-    removed = list(EventSeriesCollaborator.objects.filter(series=locked).exclude(
-        makerspace_id__in=requested_ids
-    ).values_list("pk", flat=True))
-    if removed:
-        EventCollaborator.objects.filter(source_series_collaboration_id__in=removed).delete()
-        EventSeriesCollaborator.objects.filter(pk__in=removed).delete()
-    existing = {row.makerspace_id: row for row in locked.collaborators.all()}
-    for space in spaces:
-        if space.pk not in existing:
-            EventSeriesCollaborator.objects.create(
-                series=locked, makerspace=space, invited_by=actor
-            )
-    audit.record(
-        actor, "event.series_collaborators_changed", makerspace=locked.makerspace,
-        target=locked, meta={"slugs": normalized},
-    )
-    return _rows(locked)
+    current_ids = set(series.collaborators.values_list("makerspace_id", flat=True))
+    host_id = series.makerspace_id
+    lock_tenants = {host_id, *requested_ids, *current_ids}
+    write_tenants = {host_id, *(requested_ids ^ current_ids)}
+    roles = tenant_roles(lock_tenants, write_tenants=write_tenants, pii_tenants=())
+    with makerspace_write_boundary(lock_tenants, role=roles, no_key=False,
+                                  archived_cleanup=current_ids - requested_ids) as locked_spaces:
+        _require_events(locked_spaces, {host_id, *requested_ids})
+        locked = lock_domain_parent((host_id,), EventSeries.objects.all(), role="lock_only", strength="update", pii_tenants=()).get(pk=series.pk)
+        actor = lock_authority(actor, locked)
+        event_authority.require(actor, locked, None)
+        existing = {row.makerspace_id: row for row in locked.collaborators.all()}
+        if existing.keys() != current_ids:
+            raise ProgrammeConflict("scope_changed", gettext("Event participants changed. Retry the command."))
+        removed = [existing[pk].pk for pk in current_ids - requested_ids]
+        if removed:
+            EventCollaborator.objects.filter(source_series_collaboration_id__in=removed).delete()
+            EventSeriesCollaborator.objects.filter(pk__in=removed).delete()
+        for partner_id in sorted(requested_ids - current_ids):
+            EventSeriesCollaborator.objects.create(series=locked, makerspace_id=partner_id, invited_by=actor)
+        audit.record(
+            actor, "event.series_collaborators_changed", makerspace=locked.makerspace,
+            target=locked, meta={"slugs": normalized},
+        )
+        return _rows(locked)
 
 
-@transaction.atomic
 def remove_collaborator(collaborator_id, *, actor):
-    series_id = EventSeriesCollaborator.objects.filter(pk=collaborator_id).values_list(
-        "series_id", flat=True
+    source = EventSeriesCollaborator.objects.filter(pk=collaborator_id).values_list(
+        "series_id", "series__makerspace_id", "makerspace_id"
     ).first()
-    if series_id is None:
-        raise NotFound("This series collaboration no longer exists.")
-    series = EventSeries.objects.select_for_update().get(pk=series_id)
-    collaborator_space_id = EventSeriesCollaborator.objects.filter(
-        pk=collaborator_id, series=series
-    ).values_list("makerspace_id", flat=True).first()
-    if collaborator_space_id is None:
-        raise NotFound("This series collaboration no longer exists.")
-    _lock_spaces((series.makerspace_id, collaborator_space_id))
-    row = EventSeriesCollaborator.objects.select_for_update().filter(
-        pk=collaborator_id, series=series
-    ).first()
-    if row is None:
-        raise NotFound("This series collaboration no longer exists.")
-    slug = row.makerspace.slug
-    EventCollaborator.objects.filter(source_series_collaboration=row).delete()
-    row.delete()
-    audit.record(
-        actor, "event.series_collaborators_changed", makerspace=series.makerspace,
-        target=series, meta={"removed": slug},
-    )
-
-
-@transaction.atomic
-def respond(collaborator, *, actor, accept):
-    series = EventSeries.objects.select_for_update().get(pk=collaborator.series_id)
-    spaces = _lock_spaces((series.makerspace_id, collaborator.makerspace_id))
-    space = spaces[collaborator.makerspace_id]
-    row = EventSeriesCollaborator.objects.select_for_update().filter(
-        pk=collaborator.pk, series=series
-    ).first()
-    if row is None:
-        raise NotFound("This series collaboration invitation no longer exists.")
-    row.status = (
-        EventSeriesCollaborator.Status.ACCEPTED
-        if accept else EventSeriesCollaborator.Status.DECLINED
-    )
-    row.responded_by = actor
-    row.responded_at = timezone.now()
-    row.save(update_fields=("status", "responded_by", "responded_at"))
-    if accept:
-        _project(row)
-    else:
+    if source is None:
+        raise NotFound(gettext("This series collaboration no longer exists."))
+    series_id, host_id, partner_id = source
+    tenant_ids = (host_id, partner_id)
+    with makerspace_write_boundary(tenant_ids, role="write", no_key=False, archived_cleanup=(partner_id,)) as spaces:
+        _require_events(spaces, tenant_ids)
+        series = lock_domain_parent((host_id,), EventSeries.objects.filter(pk=series_id), role="lock_only", strength="update", pii_tenants=()).first()
+        row = EventSeriesCollaborator.objects.select_for_update().filter(
+            pk=collaborator_id, series=series, makerspace_id=partner_id
+        ).first()
+        if row is None:
+            raise NotFound(gettext("This series collaboration no longer exists."))
+        actor = lock_authority(actor, series)
+        event_authority.require(actor, series, None)
         EventCollaborator.objects.filter(source_series_collaboration=row).delete()
-    audit.record(
-        actor,
-        "event.series_collaboration_accepted" if accept else "event.series_collaboration_declined",
-        makerspace=space, target=row, meta={"series_id": series.pk},
-    )
-    return row
+        row.delete()
+        audit.record(
+            actor, "event.series_collaborators_changed", makerspace=series.makerspace,
+            target=series, meta={"removed": spaces[partner_id].slug},
+        )
+
+
+def respond(collaborator, *, actor, accept):
+    host_id = collaborator.series.makerspace_id
+    tenant_ids = (host_id, collaborator.makerspace_id)
+    with makerspace_write_boundary(tenant_ids, role="write", no_key=False) as spaces:
+        _require_events(spaces, tenant_ids)
+        series = lock_domain_parent(
+            (host_id,), EventSeries.objects.filter(pk=collaborator.series_id), role="lock_only", strength="update", pii_tenants=(),
+        ).first()
+        space = spaces[collaborator.makerspace_id]
+        row = EventSeriesCollaborator.objects.select_for_update().filter(
+            pk=collaborator.pk, series=series, makerspace_id=space.pk
+        ).first()
+        if row is None:
+            raise NotFound(gettext("This series collaboration invitation no longer exists."))
+        actor = lock_tenant_authority(actor, row)
+        if not event_authority._active(actor):
+            from apps.admin_api.permissions import deny_local
+            deny_local(actor, space.pk)
+        event_authority.require_tenant(actor, space)
+        row.status = (
+            EventSeriesCollaborator.Status.ACCEPTED
+            if accept else EventSeriesCollaborator.Status.DECLINED
+        )
+        row.responded_by = actor
+        row.responded_at = timezone.now()
+        row.save(update_fields=("status", "responded_by", "responded_at"))
+        if accept:
+            _project(row)
+        else:
+            EventCollaborator.objects.filter(source_series_collaboration=row).delete()
+        audit.record(
+            actor,
+            "event.series_collaboration_accepted" if accept else "event.series_collaboration_declined",
+            makerspace=space, target=row, meta={"series_id": series.pk},
+        )
+        return row

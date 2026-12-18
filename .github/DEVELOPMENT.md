@@ -1,7 +1,7 @@
 # Space Works — Development
 
 Running Space Works from source for local development or contributing. If you just want to **run** Space Works,
-use the [Quick start](../README.md#quick-start-run-it) instead — you don't need any of this.
+use the [Quick start](../README.md#quickstart) instead — you don't need any of this.
 
 **Toolchain prerequisites:** Python 3.12+ and Node 20.19+ (or 22.12+, for Vite 8). The Docker path
 bundles everything, so these only matter when you run the backend/frontend directly.
@@ -62,16 +62,25 @@ npm run dev                     # http://localhost:5000
 
 ## Tests
 
+Run tests locally before pushing:
+
 ```bash
-cd backend && pytest
+./scripts/dev.sh test
+./scripts/dev.sh e2e
 ```
+
+The release workflow builds/publishes backend/frontend images, creates the GitHub Release, promotes
+rolling tags and optionally deploys through the self-hosted runner. The Tests workflow runs the
+backend and frontend suites on pull requests into `main` or `dev` and on pushes to `dev`.
+Playwright runs locally. The Security Audit workflow audits backend and frontend dependencies
+when their lockfiles change and weekly.
 
 ## Releases (maintainers)
 
 Every commit pushed to `main` triggers `.github/workflows/release.yml`. It builds and publishes both
 Docker images, then creates a tagged GitHub Release with generated notes. The release title shows the
-version from `VERSION` (for example, `v0.5.1`), while its internal tag remains immutable, such as
-`0.5.1-main.42.a1b2c3d4e5f6`, so host updates always select one exact build.
+version from `VERSION` (for example, `SpaceWorks 0.5.1`), while its internal tag remains immutable, such as
+`v0.5.1-main.42.a1b2c3d4e5f6`, so host updates always select one exact build.
 
 After both images succeed, the current `main` build is promoted to the rolling `:X.Y`, `:main`, and
 `:latest` tags. The workflow then removes older Releases and GHCR versions while retaining the current

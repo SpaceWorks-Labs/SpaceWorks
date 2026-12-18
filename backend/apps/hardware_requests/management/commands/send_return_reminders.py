@@ -11,7 +11,7 @@ class Command(BaseCommand):
             "--limit",
             type=int,
             default=200,
-            help="Maximum reminders to process in this run.",
+            help="Selection cap globally for legacy reminders and per makerspace and source for the reminder ladder.",
         )
 
     def handle(self, *args, **options):

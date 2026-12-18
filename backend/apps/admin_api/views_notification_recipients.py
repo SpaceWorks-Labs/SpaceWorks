@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
@@ -8,7 +9,9 @@ from apps.accounts import rbac
 from apps.accounts.models import User
 from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.audit import services as audit
-from apps.makerspaces.models import Makerspace, MakerspaceMembership
+from apps.makerspaces.authority_lock import require_under_lock
+from apps.makerspaces.models import MakerspaceMembership
+from apps.makerspaces.servability import servable_queryset
 from apps.openapi_errors import errors
 
 # Actions that make a membership eligible for staff lifecycle notifications
@@ -35,12 +38,12 @@ class NotificationRecipientSerializer(serializers.Serializer):
 
 
 class NotificationRecipientUpdateSerializer(serializers.Serializer):
-    id = serializers.IntegerField()
+    id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
     receives_notifications = serializers.BooleanField()
 
 
 class NotificationRecipientsPatchSerializer(serializers.Serializer):
-    recipients = NotificationRecipientUpdateSerializer(many=True)
+    recipients = NotificationRecipientUpdateSerializer(many=True, max_length=500)
 
 
 @extend_schema(tags=["Makerspaces"], summary="List or toggle staff email notification recipients")
@@ -55,7 +58,7 @@ class NotificationRecipientsView(APIView):
     def _makerspace(self):
         makerspace_id = self.kwargs["makerspace_id"]
         require_action(self.request.user, rbac.Action.MANAGE_MAKERSPACE, makerspace_id)
-        return get_object_or_404(Makerspace, pk=makerspace_id)
+        return get_object_or_404(servable_queryset(), pk=makerspace_id)
 
     def _queryset(self, makerspace):
         # Action-based eligibility: a membership is a notification recipient when its
@@ -63,7 +66,7 @@ class NotificationRecipientsView(APIView):
         # assigned_role JSON, so we resolve eligibility in Python then re-filter to keep a
         # queryset (the PATCH path calls .filter(id__in=...) on this).
         base = (
-            MakerspaceMembership.objects.filter(
+            MakerspaceMembership.staff_tracks.filter(
                 makerspace=makerspace,
                 user__is_active=True,
                 user__access_status=User.AccessStatus.ACTIVE,
@@ -83,6 +86,7 @@ class NotificationRecipientsView(APIView):
         )
 
     @extend_schema(
+        summary="List staff email recipients",
         responses={
             200: NotificationRecipientSerializer(many=True),
             **errors(401, 403, 404),
@@ -94,16 +98,21 @@ class NotificationRecipientsView(APIView):
         return Response(data)
 
     @extend_schema(
+        summary="Update staff email recipients",
         request=NotificationRecipientsPatchSerializer,
         responses={
             200: NotificationRecipientSerializer(many=True),
             **errors(400, 401, 403, 404),
         },
     )
+    @transaction.atomic
     def patch(self, request, *args, **kwargs):
         makerspace = self._makerspace()
         payload = NotificationRecipientsPatchSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
+        makerspace = require_under_lock(request.user, makerspace.pk, lambda: rbac.can(
+            User.objects.get(pk=request.user.pk), rbac.Action.MANAGE_MAKERSPACE, makerspace.pk,
+        ))
         updates = {row["id"]: row["receives_notifications"] for row in payload.validated_data["recipients"]}
         # Scope updates to THIS makerspace's eligible memberships only — an id from another
         # tenant or a non-notify role is silently ignored, never updated.
@@ -115,7 +124,7 @@ class NotificationRecipientsView(APIView):
                 membership.receives_notifications = new_value
                 changed.append(membership)
         if changed:
-            MakerspaceMembership.objects.bulk_update(changed, ["receives_notifications"])
+            MakerspaceMembership.staff_tracks.bulk_update(changed, ["receives_notifications"])
             audit.record(
                 request.user,
                 "makerspace.notification_recipients_updated",

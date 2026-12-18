@@ -1,5 +1,6 @@
 """Model validation for makerspace control forms."""
 
+from django.utils.translation import gettext
 from django.core.exceptions import ValidationError
 
 from apps.makerspaces.capabilities import prune_features, validate_capabilities
@@ -8,6 +9,13 @@ from apps.makerspaces.theme_validation import validate_theme_config
 
 
 def clean_makerspace(self):
+    from .models_loan_policy import MakerspaceLoanPolicy
+
+    # The control form edits the same value that save() mirrors to the loan policy.
+    try:
+        MakerspaceLoanPolicy._meta.get_field("default_loan_days").clean(self.default_loan_days, self)
+    except ValidationError as exc:
+        raise ValidationError({"default_loan_days": exc}) from exc
     try:
         validate_theme_config(self.theme_config)
     except ValidationError as exc:
@@ -34,15 +42,9 @@ def clean_makerspace(self):
         self.enabled_features or [], self.enabled_modules or []
     )
     self.enabled_modules, self.enabled_features = validate_capabilities(
-        self.enabled_modules or [], kept
+        self.enabled_modules or [], kept, dormant_defaults=kept
     )
-    if self.hidden_from_central_directory and not self.frontend_domain:
-        raise ValidationError(
-            {
-                "hidden_from_central_directory": (
-                    "A frontend domain is required to hide a makerspace from the central directory."
-                )
-            }
-        )
+    from apps.makerspaces.switch_off_guards import validate_switch_off_allowed
+    validate_switch_off_allowed(self.pk, self.enabled_features)
     if self.geofence_enabled and not self.geofence_effective:
-        raise ValidationError({"geofence_enabled": "Set both latitude and longitude before enabling the geofence."})
+        raise ValidationError({"geofence_enabled": gettext("Set both latitude and longitude before enabling the geofence.")})

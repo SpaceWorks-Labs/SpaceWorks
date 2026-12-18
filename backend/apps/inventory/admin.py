@@ -1,9 +1,10 @@
-from django import forms
+from apps.inventory.tracking_conversion_blockers import TrackingConversionRefused
 from django.contrib import admin
 from django.contrib import messages
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.core.exceptions import ObjectDoesNotExist, ValidationError as DjangoValidationError
 from django.db import transaction
+from django.http import Http404
 from django.template.response import TemplateResponse
 from django.urls import path
 from rest_framework.exceptions import ValidationError as DRFValidationError
@@ -18,30 +19,21 @@ from unfold.contrib.filters.admin import (
 
 from apps.audit import services as audit
 from apps.inventory import availability
+from apps.makerspaces.guards import SurfaceOff
 from apps.inventory import admin_assets  # noqa: F401
 from apps.inventory.admin_bulk_import import bulk_import_view
-from apps.inventory.admin_image_uploads import PublicImageAdminForm, PublicImageAdminMixin
+from apps.inventory.admin_forms import (  # noqa: F401  (re-exported for existing importers)
+    InventoryProductAdminForm, InventoryProductAdminGuards,
+    InventoryQuantityAdjustmentForm,
+    NeedsFixQuantityForm,
+)
+from apps.inventory.admin_image_uploads import PublicImageAdminMixin
 from apps.inventory.models import Category, InventoryProduct
 from apps.operations import services as operations_services
 from apps.operations.serializers import AssetGenerateSerializer
+from apps.makerspaces.admin_limits import CapacityAdminMixin
 from config.admin_access import SuperuserOnlyModelAdmin
-
-
-class InventoryQuantityAdjustmentForm(forms.Form):
-    delta_available = forms.IntegerField(required=True)
-    delta_damaged = forms.IntegerField(required=True)
-    delta_lost = forms.IntegerField(required=True)
-    reason = forms.CharField(required=True, widget=forms.Textarea)
-
-
-class NeedsFixQuantityForm(forms.Form):
-    quantity = forms.IntegerField(required=True, min_value=1)
-
-
-class InventoryProductAdminForm(PublicImageAdminForm):
-    class Meta:
-        model = InventoryProduct
-        fields = "__all__"
+from django.utils.translation import gettext_lazy
 
 
 @admin.register(Category)
@@ -53,9 +45,14 @@ class CategoryAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
     autocomplete_fields = ("makerspace",)
     ordering = ("display_order", "name")
 
+    def get_readonly_fields(self, request, obj=None):
+        return ("makerspace",) if obj is not None else ()
+
 
 @admin.register(InventoryProduct)
-class InventoryProductAdmin(PublicImageAdminMixin, SuperuserOnlyModelAdmin, ModelAdmin):
+class InventoryProductAdmin(InventoryProductAdminGuards, CapacityAdminMixin, PublicImageAdminMixin,
+                            SuperuserOnlyModelAdmin, ModelAdmin):
+    quota_key = "products"
     form = InventoryProductAdminForm
     image_field = "image_key"
     image_kind = "items"
@@ -87,8 +84,7 @@ class InventoryProductAdmin(PublicImageAdminMixin, SuperuserOnlyModelAdmin, Mode
         ("updated_at", RangeDateTimeFilter),
     )
     search_fields = ("name", "description", "makerspace__name", "makerspace__slug")
-    # Admin autocomplete is not yet tenant-scoped; deferred to Phase 2 RBAC.
-    # InventoryProduct.clean() is the safety net.
+    # The platform can search across spaces. Model validation keeps the saved links in one space.
     autocomplete_fields = ("makerspace", "category", "box")
     list_select_related = ("makerspace", "category", "box")
     ordering = ("name",)
@@ -109,7 +105,7 @@ class InventoryProductAdmin(PublicImageAdminMixin, SuperuserOnlyModelAdmin, Mode
     def bulk_import_admin_view(self, request):
         return bulk_import_view(self, request)
 
-    @admin.action(description="Generate QR assets for selected inventory")
+    @admin.action(description=gettext_lazy("Generate QR assets for selected inventory"))
     def generate_qr_assets(self, request, queryset):
         if "apply" not in request.POST:
             context = {
@@ -152,7 +148,8 @@ class InventoryProductAdmin(PublicImageAdminMixin, SuperuserOnlyModelAdmin, Mode
                     product,
                     serializer.validated_data,
                 )
-            except (DRFValidationError, DjangoValidationError, ObjectDoesNotExist) as exc:
+            except (DRFValidationError, DjangoValidationError, Http404, ObjectDoesNotExist,
+                    SurfaceOff, TrackingConversionRefused) as exc:
                 self.message_user(request, f"{product.pk}: {exc}", level=messages.ERROR)
             else:
                 success_count += 1
@@ -166,7 +163,7 @@ class InventoryProductAdmin(PublicImageAdminMixin, SuperuserOnlyModelAdmin, Mode
             )
         return None
 
-    @admin.action(description="Adjust selected inventory quantities")
+    @admin.action(description=gettext_lazy("Adjust selected inventory quantities"))
     def adjust_quantities(self, request, queryset):
         if queryset.count() != 1:
             self.message_user(
@@ -177,6 +174,9 @@ class InventoryProductAdmin(PublicImageAdminMixin, SuperuserOnlyModelAdmin, Mode
             return None
 
         product = queryset.first()
+        if product.tracking_mode == "individual":
+            self.message_user(request, "Individually tracked items change through their units, not count adjustments.", level=messages.ERROR)
+            return None
         if "apply" not in request.POST:
             context = {
                 **self.admin_site.each_context(request),
@@ -207,6 +207,7 @@ class InventoryProductAdmin(PublicImageAdminMixin, SuperuserOnlyModelAdmin, Mode
                 delta_lost=data["delta_lost"],
                 reason=data["reason"],
                 actor=request.user,
+                require_quantity_tracking=True,
             )
         except availability.InsufficientStock as exc:
             self.message_user(request, str(exc), level=messages.ERROR)
@@ -222,7 +223,7 @@ class InventoryProductAdmin(PublicImageAdminMixin, SuperuserOnlyModelAdmin, Mode
             )
         return None
 
-    @admin.action(description="Repair units from the needs-fix shelf")
+    @admin.action(description=gettext_lazy("Repair units from the needs-fix shelf"))
     def repair_needs_fix(self, request, queryset):
         return self._needs_fix_action(
             request,
@@ -232,7 +233,7 @@ class InventoryProductAdmin(PublicImageAdminMixin, SuperuserOnlyModelAdmin, Mode
             service=availability.repair_from_needs_fix,
         )
 
-    @admin.action(description="Scrap units from the needs-fix shelf")
+    @admin.action(description=gettext_lazy("Scrap units from the needs-fix shelf"))
     def scrap_needs_fix(self, request, queryset):
         return self._needs_fix_action(
             request,

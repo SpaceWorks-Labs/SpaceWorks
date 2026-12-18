@@ -11,6 +11,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.tenant_migration.gate_errors import (
     SourceMigrationGateClosed,
     SourceMigrationOwnershipError,
@@ -40,6 +41,11 @@ class GateRecovery:
     fencing_token: int
 
 
+def _gate_for_update(makerspace_id):
+    lock_makerspaces((makerspace_id,), role="lock_only")
+    return SourceMigrationGate.objects.filter(makerspace_id=makerspace_id).select_for_update()
+
+
 def claim(
     makerspace, actor, *, owner_id=None, fencing_token=None, now=None,
     purpose=SourceMigrationGate.Purpose.MIGRATION,
@@ -52,9 +58,7 @@ def claim(
         # drains them without changing the tenant-key ordering used by scoped writers.
         acquire_unscoped_writer_exclusive()
         acquire_exclusive(makerspace.pk)
-        gate, _ = SourceMigrationGate.objects.select_for_update().get_or_create(
-            makerspace_id=makerspace.pk
-        )
+        gate, _ = _gate_for_update(makerspace.pk).get_or_create(makerspace_id=makerspace.pk)
         if gate.state != SourceMigrationGate.State.OPEN:
             if gate.owner_id == owner_id:
                 if gate.purpose != purpose:
@@ -105,9 +109,7 @@ def claim(
 def heartbeat(lease, *, now=None):
     now = now or timezone.now()
     with transaction.atomic():
-        gate = SourceMigrationGate.objects.select_for_update().get(
-            makerspace_id=lease.makerspace_id
-        )
+        gate = SourceMigrationGate.objects.select_for_update().get(makerspace_id=lease.makerspace_id)
         _require_live_owner(gate, lease.owner_id, lease.fencing_token, now)
         gate.heartbeat_at = now
         gate.lease_expires_at = now + timedelta(
@@ -143,9 +145,7 @@ def quiesced_snapshot(
     # work happen only after this commits, so no external I/O runs under this row lock.
     with transaction.atomic():
         acquire_exclusive(makerspace.pk)
-        gate = SourceMigrationGate.objects.select_for_update().get(
-            makerspace_id=makerspace.pk
-        )
+        gate = _gate_for_update(makerspace.pk).get()
         _require_live_owner(
             gate, lease.owner_id, lease.fencing_token, timezone.now()
         )
@@ -193,9 +193,7 @@ def quiesced_snapshot(
 def mark_migrated_out(makerspace_id, owner_id, fencing_token, *, actor=None):
     with transaction.atomic():
         acquire_exclusive(makerspace_id)
-        gate = SourceMigrationGate.objects.select_for_update().get(
-            makerspace_id=makerspace_id
-        )
+        gate = _gate_for_update(makerspace_id).get()
         _require_live_owner(gate, owner_id, fencing_token, timezone.now())
         if gate.state == SourceMigrationGate.State.MIGRATED_OUT:
             return _lease(gate)
@@ -225,9 +223,7 @@ def recover_expired(makerspace, actor, *, now=None):
             raise SourceMigrationRecoveryError(
                 "The source migration exclusive lock is still held."
             )
-        gate = SourceMigrationGate.objects.select_for_update().get(
-            makerspace_id=makerspace.pk
-        )
+        gate = _gate_for_update(makerspace.pk).get()
         if gate.state == SourceMigrationGate.State.OPEN:
             return None
         if gate.state == SourceMigrationGate.State.MIGRATED_OUT:
@@ -246,9 +242,7 @@ def recover_expired(makerspace, actor, *, now=None):
 @transaction.atomic
 def reopen_after_verified_abort(makerspace, actor):
     acquire_exclusive(makerspace.pk)
-    gate = SourceMigrationGate.objects.select_for_update().filter(
-        makerspace_id=makerspace.pk
-    ).first()
+    gate = _gate_for_update(makerspace.pk).first()
     if gate is None or gate.state == SourceMigrationGate.State.OPEN:
         return False
     _open(gate, actor, action="tenant_migration.source_gate_reopened")

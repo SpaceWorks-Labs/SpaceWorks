@@ -1,0 +1,36 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
+import { staffRequest } from "../../../lib/api";
+import { ModulePurgeDrawer } from "./ModulePurgeDrawer";
+
+vi.mock("../../../lib/api", async original => ({
+  ...(await original<typeof import("../../../lib/api")>()), staffRequest: vi.fn(),
+}));
+
+it("loads row counts before enabling typed confirmation", async () => {
+  const request = vi.mocked(staffRequest);
+  const plans = [{ key: "bookings", summary: "Reservation history", installed: false },
+    { key: "membership", summary: "Membership history", installed: true }];
+  request.mockImplementation(async (path, options) => {
+    if (options?.method === "POST") return { key: "bookings", counts: { bookings: 2 } } as never;
+    return { plans, preview: path.endsWith("?key=bookings") ? { key: "bookings", counts: { "bookings.Booking": 2 },
+      private_keys: 0, public_keys: 0, pending_shop_charges: 0 } : null } as never;
+  });
+  render(<QueryClientProvider client={new QueryClient()}><ModulePurgeDrawer spaceId={17} name="Lab"
+    labels={{ bookings: "Bookings", membership: "Membership" }} onClose={vi.fn()} /></QueryClientProvider>);
+  expect(screen.queryByRole("button", { name: "Purge module data…" })).toBeNull();
+  fireEvent.click(await screen.findByRole("button", { name: "Preview purge of Bookings" }));
+  const preview = await screen.findByRole("region", { name: "Purge preview" });
+  expect(await within(preview).findByText("bookings.Booking")).toBeVisible();
+  expect(within(preview).getByText("2")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Preview purge of Membership" })).toBeNull();
+  fireEvent.click(within(preview).getByRole("button", { name: "Purge module data…" }));
+  const confirm = await screen.findByRole("dialog", { name: "Purge Bookings data" });
+  const submit = within(confirm).getByRole("button", { name: "Purge for good" });
+  expect(submit).toBeDisabled();
+  fireEvent.change(within(confirm).getByRole("textbox"), { target: { value: "bookings" } });
+  fireEvent.click(submit);
+  await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/platform/spaces/17/module-purge",
+    { method: "POST", body: JSON.stringify({ key: "bookings", confirm: "bookings" }) }, "platform"));
+});

@@ -26,6 +26,8 @@ class ReturnEvent(models.Model):
     )
     remark = models.TextField()
     kit_checklist = models.JSONField(default=list, blank=True)
+    direct_operation_key = models.CharField(max_length=64, blank=True, default="")
+    direct_operation_digest = models.CharField(max_length=64, blank=True, default="")
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -44,6 +46,10 @@ class ReturnEvent(models.Model):
 
 class RequesterAccountability(models.Model):
     """Immutable record of requester damage or loss accountability."""
+    class Meta:
+        # #188: plain-language admin name (the default plural was broken English).
+        verbose_name = "lost or damaged item"
+        verbose_name_plural = "lost or damaged items"
 
     class IssueType(models.TextChoices):
         DAMAGED = "damaged", "Damaged"

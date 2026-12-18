@@ -9,15 +9,15 @@ through a locked, audited service.
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import generics, status
-from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.devices import services_enrollment, services_identity
 from apps.devices.errors import DeviceErrorSerializer
 from apps.devices.models import Device
+from apps.devices.services_locks import require_staff_device_management as authorize
 from apps.devices.serializers_identity import (
     DeviceCreatedSerializer,
     DeviceCreateSerializer,
@@ -29,10 +29,10 @@ from apps.makerspaces.guards import require_module
 
 MODULE_KEY = "devices"
 ERRORS = {
-    400: OpenApiResponse(DeviceErrorSerializer, description="Invalid request or module disabled."),
+    400: OpenApiResponse(DeviceErrorSerializer, description="Invalid request."),
     401: OpenApiResponse(DeviceErrorSerializer, description="Authentication required."),
     403: OpenApiResponse(DeviceErrorSerializer, description="Permission denied."),
-    404: OpenApiResponse(DeviceErrorSerializer, description="Not found."),
+    404: OpenApiResponse(DeviceErrorSerializer, description="Not found, or the module is turned off."),
     423: OpenApiResponse(DeviceErrorSerializer, description="Tenant frozen for migration."),
 }
 
@@ -41,14 +41,10 @@ def scoped_devices(actor):
     return rbac.scope_by_action(actor, rbac.Action.MANAGE_DEVICES, Device.objects.all())
 
 
-def authorize(actor, makerspace_id):
-    require_module(makerspace_id, MODULE_KEY)
-    if not rbac.can(actor, rbac.Action.MANAGE_DEVICES, makerspace_id):
-        raise PermissionDenied()
-
-
 class DeviceObjectMixin:
     def device(self, request, pk):
+        gate_local_action(request.user, rbac.Action.MANAGE_DEVICES, Device.objects.all(), pk=pk,
+                          before=lambda sid: require_module(sid, MODULE_KEY))  # 593
         device = get_object_or_404(scoped_devices(request.user), pk=pk)
         authorize(request.user, device.makerspace_id)
         self.check_object_permissions(request, device)

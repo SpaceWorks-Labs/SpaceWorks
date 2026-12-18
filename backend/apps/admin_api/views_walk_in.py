@@ -27,6 +27,7 @@ from apps.makerspaces.views_admission import public_admission_payload
 from apps.makerspaces.models import MembershipRequest
 from apps.makerspaces.membership_admission_settings import settings_for
 from apps.makerspaces.platform import module_enabled
+from apps.core.input_bounds import MaxItemsValidator
 
 ERRORS = {**ROLE_ERRORS, 423: ROLE_ERRORS[400], 503: ROLE_ERRORS[400]}
 
@@ -35,9 +36,23 @@ class WalkInMemberCreateSerializer(serializers.Serializer):
     display_name = serializers.CharField(max_length=200)
     # Both optional: a walk-in may give only a name, and the record is worth having
     # anyway -- the Hard Rules need a named person on the handover, not a reachable one.
-    email = serializers.EmailField(required=False, allow_blank=True, default="")
+    email = serializers.EmailField(required=False, allow_blank=True, default="", max_length=254)
     phone = serializers.CharField(max_length=32, required=False, allow_blank=True, default="")
-    application_answers = serializers.JSONField(required=False, allow_null=True)
+    application_answers = serializers.JSONField(required=False, allow_null=True, validators=[MaxItemsValidator(200)])
+
+
+class WalkInGuestPassOutcomeSerializer(serializers.Serializer):
+    """Decision 223 (i): the walk-in got a guest pass for today, not a membership."""
+    user_id = serializers.IntegerField(source="holder.id")
+    display_name = serializers.CharField(source="holder.display_name")
+    username = serializers.CharField(source="holder.username")
+    is_walk_in = serializers.BooleanField(source="holder.is_walk_in")
+    guest_pass_id = serializers.IntegerField(source="id")
+    guest_pass_valid_until = serializers.DateTimeField(source="valid_until")
+    waiver_accepted = serializers.SerializerMethodField()
+
+    def get_waiver_accepted(self, obj) -> bool:
+        return obj.accepted_waiver_id is not None
 
 
 class WalkInAdmissionOutcomeSerializer(serializers.Serializer):
@@ -68,7 +83,7 @@ class WalkInMemberCreateView(APIView):
         tags=["Admin memberships"],
         summary="Create a walk-in member record",
         request=WalkInMemberCreateSerializer,
-        responses={201: PolymorphicProxySerializer(component_name="WalkInAdmissionResult", serializers=[DirectLoanMemberSerializer, WalkInAdmissionOutcomeSerializer], resource_type_field_name=None), **ERRORS},
+        responses={201: PolymorphicProxySerializer(component_name="WalkInAdmissionResult", serializers=[DirectLoanMemberSerializer, WalkInAdmissionOutcomeSerializer, WalkInGuestPassOutcomeSerializer], resource_type_field_name=None), **ERRORS},
     )
     def post(self, request, makerspace_id):
         makerspace = _makerspace_for_action(
@@ -86,6 +101,9 @@ class WalkInMemberCreateView(APIView):
             phone=data.get("phone", ""),
             application_answers=data.get("application_answers"),
         )
+        from apps.makerspaces.models import GuestPass
+        if isinstance(membership, GuestPass):
+            return Response(WalkInGuestPassOutcomeSerializer(membership).data, status=status.HTTP_201_CREATED)
         if isinstance(membership, MembershipRequest):
             return Response({"user_id": membership.user_id, "display_name": membership.user.display_name,
                              "username": membership.user.username,

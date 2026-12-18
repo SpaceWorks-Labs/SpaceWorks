@@ -1,0 +1,108 @@
+"""Round 30 shard 05 (decisions 627, 760, 898, 1012): Beat references of EVENTS tasks that are not census operations themselves.
+
+Two reviewed shapes, both re-checked from the current source every run (a body edit that adds a clock or drops a call turns the row red):
+
+* ``credited`` - a clock-free orchestrator. The Beat name must resolve to exactly the task function, the function must be a task whose body names no clock, every listed TARGET must be a registered
+  proof (``registry.CASES``) or a re-derived non-temporal exemption (``BEHAVIOR_EXEMPTIONS``: clock only recorded, premise re-verified each collection) AND still be named in the body, and every listed NON-TIME callee must not be a census operation. The temporal decision lives in the targets (FIX-756: credit only through credited targets).
+* ``forwarder`` - the three ``tasks_cloud`` tasks that forward ``limit`` to the injected ``EventCloudRuntime`` callback: run for real against a recording runtime (limit forwarded unchanged, result returned,
+  the clock never read, ``free`` profile and out-of-range limits refused).
+"""
+
+import pytest
+
+
+_E = "apps.events."
+
+
+def credited(task, targets=(), nontime=(), proved=(), today=False):
+    """``proved``: (module, attr) callees the row's own case proves (not census operations, so no registry key); ``today``: the donation tasks' local-date variable."""
+    module, name = task.rsplit(".", 1)
+    function_key = module.replace(".", "/") + ".py::" + name
+
+    def run(scenario, patch):
+        import tests.census.registry_census_D04 as registry
+        from tests.census.adapters import d04_credit_guard as guard
+        from tests.census.adapters import d04_delegation as delegation
+        from tests.census.round11_r15b_world_census_D04 import _body_names
+        assert delegation.beat_function(task) == function_key, task
+        path = function_key.split("::")[0]
+        function = delegation.top_level_function(delegation.tree_of(path), name)
+        assert delegation.is_task(function), function_key
+        reads = guard.clock_reads(function, allow={"today"} if today else frozenset())
+        assert not reads, (function_key, reads)
+        names = _body_names(function_key)
+        operations = {operation.key for operation in registry.census()[0]}
+        target_keys = set()
+        for target in targets:
+            module_path, attr = target.split(":")
+            target_key = "apps/" + module_path.replace(".", "/") + ".py::" + attr
+            target_keys.add(target_key)
+            assert (target_key in registry.CASES or target_key in registry.BEHAVIOR_EXEMPTIONS) and attr.split(".")[-1] in names, (task, target_key)
+        for callee_module, attr in nontime:
+            assert callee_module.replace(".", "/") + ".py::" + attr not in operations and attr in names, (task, attr)
+        for callee_module, attr in proved:
+            assert attr in names, (task, attr)
+        unlisted = guard.unlisted_callees(function_key, operations, target_keys)
+        assert not unlisted, (task, "census-operation callees the targets do not cover", unlisted)
+        if today:
+            problem = guard.today_source_problem(function, {t.split(":")[1].split(".")[-1] for t in targets} | {a for _, a in nontime})
+            assert problem is None, (task, problem)
+    return run
+
+
+def forwarder(task_name, attr, extra=None):
+    def run(scenario, patch):
+        from django.conf import settings
+        from django.utils import timezone
+        from apps.events import cloud_runtime, tasks_cloud
+        from apps.operations.cloud_jobs.contracts import JobsUnavailable
+        calls, clock = [], []
+
+        def callback(label):
+            return lambda **kwargs: calls.append((label, kwargs)) or {"done": label}
+        patch.setattr(cloud_runtime, "_runtime", cloud_runtime.EventCloudRuntime(
+            asset_lifecycle=callback("asset_lifecycle"), programme_receipts=callback("programme_receipts"), stage_file_retention=callback("stage_file_retention")))
+        patch.setattr(settings, "SPACEWORKS_DEPLOYMENT_PROFILE", "full", raising=False)
+        patch.setattr(timezone, "now", lambda: clock.append(1) or scenario.now)
+        task = getattr(tasks_cloud, task_name)
+        assert task(limit=7) == {"done": attr} and calls == [(attr, {"limit": 7, **(extra or {})})] and clock == [], task_name
+        for bad in (0, 101):
+            with pytest.raises(ValueError):
+                task(limit=bad)
+        patch.setattr(settings, "SPACEWORKS_DEPLOYMENT_PROFILE", "free", raising=False)
+        with pytest.raises(JobsUnavailable):
+            task(limit=7)
+        assert len(calls) == 1 and clock == [], task_name
+    return run
+
+
+_R = "events.reminders_payments:"
+_ASSET = "events.submissions."
+CASES = {
+    "beat::" + _E + "approval_digest.send_approval_digests_task": credited(_E + "approval_digest.send_approval_digests_task", ("events.approval_digest:send_for_space",)),
+    "beat::" + _E + "certificates.tasks.resume_batches": credited(_E + "certificates.tasks.resume_batches", (), ((_E + "certificates.tasks", "process_batch"), (_E + "certificates.tasks", "dispatch_batch"))),
+    "beat::" + _E + "reminders_payments.sweep_order_checkouts_task": credited(
+        _E + "reminders_payments.sweep_order_checkouts_task", (_R + "due_expiries", _R + "expire", _R + "due_reminders", _R + "remind", "events.pay_window:due", "events.pay_window:expire")),
+    "beat::" + _E + "staged_forms.tasks.reconcile_stage_forms_task": credited(_E + "staged_forms.tasks.reconcile_stage_forms_task", ("events.staged_forms.tasks:reconcile_event",)),
+    "beat::" + _E + "staged_forms.tasks.sweep_stage_file_retention_task": credited(_E + "staged_forms.tasks.sweep_stage_file_retention_task", ("events.staged_forms.retention:sweep",)),
+    "beat::" + _E + "submissions.integrity_jobs.sweep_integrity_checks_task": credited(_E + "submissions.integrity_jobs.sweep_integrity_checks_task", (_ASSET + "integrity_jobs:sweep_space",)),
+    "beat::" + _E + "submissions.storage_reconcile.reconcile_event_storage_task": credited(
+        _E + "submissions.storage_reconcile.reconcile_event_storage_task", (), ((_E + "submissions.storage_reconcile", "reconcile_event"),)),
+    "beat::" + _E + "tasks.extend_event_series_task": credited(_E + "tasks.extend_event_series_task", ("events.tasks:extend_published_series",)),
+    "beat::" + _E + "tasks_assets.reconcile_asset_obligations_task": credited(_E + "tasks_assets.reconcile_asset_obligations_task", (_ASSET + "obligations:sweep",)),
+    "beat::" + _E + "tasks_cloud.cleanup_print_jobs_task": credited(_E + "tasks_cloud.cleanup_print_jobs_task", ("events.certificates.print_cleanup:cleanup_expired",)),
+    "beat::" + _E + "tasks_cloud.cleanup_programme_receipts_task": forwarder("cleanup_programme_receipts_task", "programme_receipts", {"retention_days": 30}),
+    "beat::" + _E + "tasks_cloud.process_asset_work_task": credited(_E + "tasks_cloud.process_asset_work_task", (_ASSET + "cleanup_schedule:due_work_ids", _ASSET + "asset_jobs:AssetJob.run")),
+    "beat::" + _E + "tasks_cloud.sweep_asset_lifecycle_task": forwarder("sweep_asset_lifecycle_task", "asset_lifecycle"),
+    "beat::" + _E + "tasks_cloud.sweep_stage_file_retention_task": forwarder("sweep_stage_file_retention_task", "stage_file_retention"),
+    "beat::" + _E + "tasks_contributions.sweep_contributor_maintenance_task": credited(_E + "tasks_contributions.sweep_contributor_maintenance_task", ("events.tasks_contributions:maintain_tenant",)),
+    "beat::" + _E + "tasks_id_cards.reconcile_event_id_cards_task": credited(
+        _E + "tasks_id_cards.reconcile_event_id_cards_task", ("events.id_cards:reconcile_due",), ((_E + "id_cards", "reconcile_event"),)),
+    "beat::" + _E + "tasks_programme.sweep_admission_deadlines_task": credited(
+        _E + "tasks_programme.sweep_admission_deadlines_task", ("events.hackathons.admission_maintenance:expire_due", "events.hackathons.admission_maintenance:freeze_closed_applications"),
+        ((_E + "hackathons.admission_maintenance", "resume_waitlist"),)),
+    "beat::" + _E + "tasks_recovery.sweep_judging_notices_task": credited(_E + "tasks_recovery.sweep_judging_notices_task", (), ((_E + "judging.lifecycle", "sweep_notices"),)),
+    "beat::" + _E + "tasks_recovery.sweep_print_cleanup_task": credited(
+        _E + "tasks_recovery.sweep_print_cleanup_task", ("events.certificates.print_cleanup:cleanup_expired", "events.certificates.print_custody:sweep")),
+}
+DATABASE_CASES = {"beat::" + _E + "tasks_cloud." + name for name in ("cleanup_programme_receipts_task", "sweep_asset_lifecycle_task", "sweep_stage_file_retention_task")}

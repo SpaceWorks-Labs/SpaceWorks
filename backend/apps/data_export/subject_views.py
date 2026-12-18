@@ -1,9 +1,13 @@
 """Authenticated owner-only subject export API."""
 
+from django.utils.translation import gettext
+from apps.operations.durable_dispatch import dispatch
+from apps.constants import PRIVATE_NO_STORE
+
 import logging
 
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import serializers
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
@@ -22,7 +26,7 @@ from apps.presence.guard import MemberPresenceRequired
 from . import storage
 from .models import DataExportJob
 from .serializers import DataExportDownloadUrlSerializer
-from .subject_services import create_subject_export, own_jobs, signed_download
+from .subject_services import SUBJECT_EXPORT_DAILY_ATTEMPTS, create_subject_export, own_jobs, signed_download
 from .subject_tasks import run_subject_export_task
 
 logger = logging.getLogger(__name__)
@@ -34,7 +38,7 @@ class SubjectExportCreateSerializer(serializers.Serializer):
         # which otherwise produces a list where Serializer.errors needs a mapping.
         if not isinstance(data, dict) or data:
             raise serializers.ValidationError({
-                "non_field_errors": ["Supply an empty object; identity comes from authentication."],
+                "non_field_errors": [gettext("Supply an empty object; identity comes from authentication.")],
             })
         return super().run_validation(data)
 
@@ -56,12 +60,21 @@ class SubjectExportListSerializer(serializers.Serializer):
 
 class SubjectExportThrottle(SimpleRateThrottle):
     scope = "subject_export"
-    rate = "1/day"
+    rate = f"{SUBJECT_EXPORT_DAILY_ATTEMPTS}/day"
 
     def get_cache_key(self, request, view):
         if not request.user.is_authenticated:
             return None
         return self.cache_format % {"scope": self.scope, "ident": request.user.pk}
+
+    def throttle_success(self):
+        # Check the cache before creating a job. Charge it only after admission succeeds.
+        return True
+
+    def record_creation(self):
+        self.history = self.cache.get(self.key, [])
+        self.now = self.timer()
+        super().throttle_success()
 
 
 class SubjectExportBaseView(APIView):
@@ -82,7 +95,8 @@ class SubjectExportBaseView(APIView):
 
 class SubjectExportListView(SubjectExportBaseView):
     @extend_schema(tags=["Member account"], summary="List the caller's personal exports",
-                   request=None, responses={200: SubjectExportListSerializer, **ERRORS})
+                   request=None, parameters=[OpenApiParameter("page", int, OpenApiParameter.QUERY, description="Page number (24 rows per page).")],
+                   responses={200: SubjectExportListSerializer, **ERRORS})
     def get(self, request, makerspace_id):
         self.makerspace(request, makerspace_id)
         paginator = PageNumberPagination()
@@ -90,7 +104,7 @@ class SubjectExportListView(SubjectExportBaseView):
         return paginator.get_paginated_response(SubjectExportSerializer(page, many=True).data)
 
     @extend_schema(tags=["Member account"], summary="Request a personal ZIP/JSON data export",
-                   request={"application/json": {"type": "object", "additionalProperties": False}},
+                   request=SubjectExportCreateSerializer,
                    responses={202: SubjectExportSerializer, **ERRORS})
     def post(self, request, makerspace_id):
         space = self.makerspace(request, makerspace_id)
@@ -103,10 +117,11 @@ class SubjectExportListView(SubjectExportBaseView):
         if not throttle.allow_request(request, self):
             self.throttled(request, throttle.wait())
         job = create_subject_export(request.user, space)
+        throttle.record_creation()
         try:
-            run_subject_export_task.delay(str(job.pk))
+            dispatch(run_subject_export_task, str(job.pk))
         except Exception:
-            # Durable pending jobs are recovered by F1 even when the broker is down.
+            # The subject export sweep recovers pending jobs when the broker is down.
             logger.warning("subject_export_enqueue_failed", extra={"job_id": str(job.pk)})
         return Response(SubjectExportSerializer(job).data, status=202)
 
@@ -130,7 +145,7 @@ class SubjectExportDownloadView(SubjectExportBaseView):
         try:
             payload = signed_download(job, request.user)
         except storage.ExportStorageError:
-            return Response({"detail": "Export storage is temporarily unavailable.", "code": "storage_unavailable"}, status=503)
+            return Response({"detail": gettext("Export storage is temporarily unavailable."), "code": "storage_unavailable"}, status=503)
         response = Response(DataExportDownloadUrlSerializer(payload).data)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response

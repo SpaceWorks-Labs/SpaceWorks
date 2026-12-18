@@ -1,0 +1,69 @@
+"""Retry state and legacy envelope keys for one deferred fan-out attempt."""
+
+from contextlib import contextmanager
+from contextvars import ContextVar
+from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
+
+_current = ContextVar("fanout_attempt", default=None)
+
+
+@contextmanager
+def attempt(envelope_id, job):
+    destinations = dict(job.get("destinations", {}))
+    recipients = {key: dict(value) for key, value in job.get("recipients", {}).items()}
+    current = {"id": envelope_id, "destinations": destinations, "recipients": recipients}
+    if job["attempts"] <= 1:
+        current["legacy_rooms"] = {}
+    token = _current.set(current)
+    try:
+        yield destinations
+    finally:
+        _current.reset(token)
+
+
+def current_envelope_id():
+    current = _current.get()
+    return current["id"] if current is not None else None
+
+
+def destination_outcomes():
+    current = _current.get()
+    return current["destinations"] if current is not None else None
+
+
+def recipient_outcomes():
+    current = _current.get()
+    return current["recipients"] if current is not None else {}
+
+
+def stable_event_key(destination_id):
+    """Reuse a room shell and its delivery markers on every replay."""
+    current = _current.get()
+    if current is None:
+        return uuid4()
+    if "legacy_rooms" not in current:
+        current["legacy_rooms"] = _legacy_room_keys(current["id"])
+    if destination_id in current["legacy_rooms"]:
+        return current["legacy_rooms"][destination_id]
+    return uuid5(NAMESPACE_URL, f"spaceworks:fanout:{current['id']}:destination:{destination_id}")
+
+
+def _legacy_room_keys(job_id):
+    """Recover existing ordinal shells by their stored tenant before minting new keys."""
+    from apps.tenant_rls.context import capability_context
+    from .models_contract import NotificationEnvelope
+
+    rooms = {}
+    batch_size = 32
+    with capability_context("notification_fanout", label="notification_fanout.legacy_room_keys"):
+        first = 1
+        while True:
+            keys = [f"legacy:{uuid5(NAMESPACE_URL, f'spaceworks:fanout:{job_id}:{index}')}"
+                    for index in range(first, first + batch_size)]
+            existing = list(NotificationEnvelope.objects.filter(dedup_key__in=keys).order_by("pk")
+                            .values_list("makerspace_id", "dedup_key"))
+            if not existing:
+                return rooms
+            for tenant_id, key in existing:
+                rooms.setdefault(tenant_id, UUID(key.removeprefix("legacy:")))
+            first += batch_size

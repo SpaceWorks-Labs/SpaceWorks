@@ -50,8 +50,8 @@ class EmailTemplateListItemSerializer(serializers.Serializer):
 
 class EmailTemplateUpdateSerializer(serializers.Serializer):
     subject = serializers.CharField(allow_blank=True, max_length=200)
-    text_body = serializers.CharField(allow_blank=True)
-    html_body = serializers.CharField(allow_blank=True)
+    text_body = serializers.CharField(allow_blank=True, max_length=50000)
+    html_body = serializers.CharField(allow_blank=True, max_length=200000)
     is_active = serializers.BooleanField()
 
     def validate(self, attrs):
@@ -66,13 +66,13 @@ class EmailTemplateUpdateSerializer(serializers.Serializer):
 
 
 class EmailTemplatePreviewRequestSerializer(serializers.Serializer):
-    stream = serializers.CharField()
-    audience = serializers.CharField()
-    key = serializers.CharField()
-    machine_type_id = serializers.IntegerField(required=False)
+    stream = serializers.CharField(max_length=64)
+    audience = serializers.CharField(max_length=64)
+    key = serializers.CharField(max_length=64)
+    machine_type_id = serializers.IntegerField(required=False, min_value=1, max_value=9223372036854775807)
     subject = serializers.CharField(allow_blank=True, max_length=200)
-    text_body = serializers.CharField(allow_blank=True)
-    html_body = serializers.CharField(allow_blank=True)
+    text_body = serializers.CharField(allow_blank=True, max_length=50000)
+    html_body = serializers.CharField(allow_blank=True, max_length=200000)
 
     def validate(self, attrs):
         try:

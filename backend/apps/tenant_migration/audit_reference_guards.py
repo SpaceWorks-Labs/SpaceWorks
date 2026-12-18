@@ -1,10 +1,14 @@
 """AST drift guard for id-bearing ``audit.record(..., meta=...)`` paths."""
 
 import ast
+import hashlib
+import json
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
 import apps
+from apps.audit import constants as audit_constants
 from apps.data_export.models import EXPORTED_MODELS
 
 from .audit_references import (
@@ -14,6 +18,7 @@ from .audit_references import (
 
 
 APPS_DIR = Path(apps.__file__).resolve().parent
+UNRESOLVED_ALLOWLIST = Path(__file__).with_name("audit_reference_unresolved.json")
 
 
 @dataclass(frozen=True)
@@ -21,6 +26,7 @@ class UnresolvableAuditCall:
     path: str
     line: int
     reason: str
+    fingerprint: str
 
 
 @dataclass(frozen=True)
@@ -47,6 +53,56 @@ def looks_like_audit_id(key, value):
     return name_match or pk_attribute or pk_values_list
 
 
+def audit_action_literals(tree):
+    """Resolve only explicit action imports from the audit constants module."""
+    bindings = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
+            bindings[node.id] = bindings.get(node.id, 0) + 1
+        elif isinstance(node, ast.arg):
+            bindings[node.arg] = bindings.get(node.arg, 0) + 1
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.ExceptHandler,
+                               ast.MatchAs, ast.MatchStar)):
+            bindings[node.name] = bindings.get(node.name, 0) + 1
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            for alias in node.names:
+                name = alias.asname or alias.name.split(".")[0]
+                bindings[name] = bindings.get(name, 0) + 1
+    return {
+        alias.asname or alias.name: value
+        for node in tree.body
+        if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module == "apps.audit.constants"
+        for alias in node.names
+        if alias.name.endswith("_ACTION")
+        and bindings[alias.asname or alias.name] == 1
+        and isinstance(value := getattr(audit_constants, alias.name, None), str)
+    }
+
+
+def literal_audit_action(node, action_literals):
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.Name):
+        return action_literals.get(node.id)
+    return None
+
+
+def _wrapper_actions(node, literals):
+    if isinstance(node, ast.IfExp):
+        left, right = _wrapper_actions(node.body, literals), _wrapper_actions(node.orelse, literals)
+        return left + right if left and right else ()
+    action = literal_audit_action(node, literals)
+    return (action,) if action is not None else ()
+
+
+def _is_context_audit(node):
+    return (
+        isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "audit"
+        and isinstance(node.func.value, ast.Name) and node.func.value.id == "ctx"
+    )
+
+
 def discover_audit_meta_references(apps_dir=APPS_DIR):
     actions, meta_paths, id_paths, unresolved = set(), set(), set(), []
     for path in sorted(Path(apps_dir).rglob("*.py")):
@@ -54,16 +110,25 @@ def discover_audit_meta_references(apps_dir=APPS_DIR):
             continue
         tree = ast.parse(path.read_text(encoding="utf-8-sig"))
         module_aliases, direct_names = _audit_record_imports(tree)
+        action_literals = audit_action_literals(tree)
         for node in ast.walk(tree):
+            if _is_context_audit(node):
+                names = _wrapper_actions(_argument(node, 0, "action"), action_literals)
+                if not names:
+                    unresolved.append(_unresolved(path, node, "dynamic context action"))
+                mapping = ast.Dict(
+                    keys=[ast.Constant(item.arg) if item.arg is not None else None for item in node.keywords
+                          if item.arg not in {"action", "row"}],
+                    values=[item.value for item in node.keywords if item.arg not in {"action", "row"}],
+                )
+                for action in names:
+                    actions.add(action)
+                    _discover_dict(action, mapping, "", meta_paths, id_paths, unresolved, path, node)
+                continue
             if not _is_record_call(node, module_aliases, direct_names):
                 continue
             action_node = _argument(node, 1, "action")
-            action = (
-                action_node.value
-                if isinstance(action_node, ast.Constant)
-                and isinstance(action_node.value, str)
-                else None
-            )
+            action = literal_audit_action(action_node, action_literals)
             meta = _argument(node, None, "meta")
             if action is None:
                 unresolved.append(_unresolved(path, node, "dynamic action"))
@@ -90,6 +155,19 @@ def validate_audit_meta_references(declarations=AUDIT_META_REFERENCES, *, discov
         raise ReferenceRegistryError(
             f"audit meta ID paths drifted; missing={sorted(missing)}"
         )
+    allowed = Counter({
+        (entry["path"], entry["reason"], entry["fingerprint"]): entry["count"]
+        for entry in json.loads(UNRESOLVED_ALLOWLIST.read_text(encoding="utf-8"))
+    })
+    unexpected = []
+    for item in discovery.unresolvable:
+        key = (item.path, item.reason, item.fingerprint)
+        if allowed[key] == 0:
+            unexpected.append(f"{item.path}:{item.line} ({item.reason})")
+        else:
+            allowed[key] -= 1
+    if unexpected:
+        raise ReferenceRegistryError(f"Unresolved audit meta calls: {', '.join(unexpected)}")
     for edge, declaration in declarations.items():
         if declaration.disposition is AuditReferenceDisposition.REMAP:
             if declaration.target_model_label not in EXPORTED_MODELS:
@@ -114,6 +192,11 @@ def _discover_dict(action, mapping, prefix, meta_paths, id_paths, unresolved, pa
             _discover_dict(action, value, current, meta_paths, id_paths, unresolved, path, call)
         elif isinstance(value, ast.DictComp) and _dict_key_looks_like_id(value.key):
             id_paths.add((action, f"{current}.<keys>"))
+        elif isinstance(value, (ast.List, ast.Tuple, ast.ListComp, ast.GeneratorExp)):
+            children = value.elts if isinstance(value, (ast.List, ast.Tuple)) else (value.elt,)
+            for child in children:
+                if isinstance(child, ast.Dict):
+                    _discover_dict(action, child, f"{current}[]", meta_paths, id_paths, unresolved, path, call)
 
 
 def _dict_key_looks_like_id(node):
@@ -136,7 +219,12 @@ def _audit_record_imports(tree):
                 for item in node.names
                 if item.name == "services"
             )
-        elif node.module == "apps.audit.services":
+        elif node.module in {
+            "apps.audit.services",
+            # Historical migration writer has the same action/meta positions and
+            # must pass the same portable-reference and presentation drift checks.
+            "apps.makerspaces.migration_support.fixed_roles_audit",
+        }:
             direct_names.update(
                 item.asname or item.name for item in node.names if item.name == "record"
             )
@@ -164,7 +252,8 @@ def _argument(call, position, keyword):
 
 def _unresolved(path, node, reason):
     try:
-        relative = str(path.relative_to(APPS_DIR))
+        relative = path.relative_to(APPS_DIR).as_posix()
     except ValueError:
         relative = str(path)
-    return UnresolvableAuditCall(relative, node.lineno, reason)
+    fingerprint = hashlib.sha256(ast.dump(node).encode()).hexdigest()
+    return UnresolvableAuditCall(relative, node.lineno, reason, fingerprint)

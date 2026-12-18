@@ -1,3 +1,4 @@
+from django.utils.translation import gettext
 from rest_framework import serializers
 
 from apps.integrations.models import NotificationChannel, NotificationFeature
@@ -44,17 +45,17 @@ class NotificationRulesResponseSerializer(serializers.Serializer):
 
 
 class NotificationRuleChangeSerializer(serializers.Serializer):
-    target = serializers.CharField()
-    stream = serializers.CharField()
-    event = serializers.CharField()
-    audience = serializers.CharField()
+    target = serializers.CharField(max_length=120)
+    stream = serializers.CharField(max_length=120)
+    event = serializers.CharField(max_length=120)
+    audience = serializers.CharField(max_length=120)
     muted = serializers.BooleanField()
 
 
 class StrictBooleanField(serializers.BooleanField):
     def to_internal_value(self, data):
         if type(data) is not bool:
-            raise serializers.ValidationError("Must be a valid boolean.")
+            raise serializers.ValidationError(gettext("Must be a valid boolean."))
         return data
 
 
@@ -65,12 +66,12 @@ class NotificationPreferenceChangeSerializer(serializers.Serializer):
 
 
 class NotificationRulesPatchSerializer(serializers.Serializer):
-    changes = NotificationRuleChangeSerializer(many=True, required=False)
-    preferences = NotificationPreferenceChangeSerializer(many=True, required=False)
+    changes = NotificationRuleChangeSerializer(many=True, required=False, max_length=2000)
+    preferences = NotificationPreferenceChangeSerializer(many=True, required=False, max_length=5000)
 
     def validate(self, attrs):
         if not attrs.get("changes") and not attrs.get("preferences"):
             raise serializers.ValidationError(
-                "At least one non-empty changes or preferences list is required."
+                gettext("At least one non-empty changes or preferences list is required.")
             )
         return attrs

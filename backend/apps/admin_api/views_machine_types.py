@@ -1,3 +1,4 @@
+from django.utils.translation import gettext
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
@@ -7,18 +8,20 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.lock_order import lock_makerspaces
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.serializers_machine_types import MachineTypeAccessSerializer
 from apps.audit import services as audit
 from apps.machines import access, role_scope
-from apps.machines.models import Machine, MachineType
+from apps.machines.metering import pool_unit_for_metering
+from apps.machines.models import Machine, MachineConsumablePool, MachineServiceRequest, MachineType
 from apps.machines.serializers import (
     MachineTypeCreateSerializer,
     MachineTypeSerializer,
     MachineTypeUpdateSerializer,
 )
-from apps.makerspaces.guards import require_module
+from apps.makerspaces.guards import require_module, require_module_locked
 
 
 class MachineTypeListCreateView(APIView):
@@ -86,26 +89,54 @@ class MachineTypeListCreateView(APIView):
             raise PermissionDenied()
         serializer = MachineTypeCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        slug = serializer.validated_data.get("slug")
-        if MachineType.objects.filter(makerspace_id=makerspace_id, slug=slug).exists():
-            raise ValidationError({"slug": "A machine type with this slug already exists."})
-        machine_type = MachineType.objects.create(
-            makerspace_id=makerspace_id,
-            is_builtin=False,
-            managing_action='',
-            **serializer.validated_data,
-        )
-        audit.record(
-            request.user,
-            'machine_type.created',
-            makerspace=machine_type.makerspace,
-            target=machine_type,
-            target_type='machine_type',
-        )
+        with transaction.atomic():
+            makerspace = require_module_locked(makerspace_id, "machines")
+            if not rbac.is_space_manager_identity(request.user, makerspace.pk):
+                raise PermissionDenied()
+            rows = MachineType.objects.filter(makerspace=makerspace)
+            if rows.filter(name__iexact=serializer.validated_data["name"]).exists():
+                raise ValidationError({"name": gettext("A machine type with this name already exists in this makerspace.")})
+            duplicate_slug = gettext("A machine type with this slug already exists.")
+            if rows.filter(slug=serializer.validated_data["slug"]).exists():
+                raise ValidationError({"slug": duplicate_slug})
+            try:
+                with transaction.atomic():
+                    machine_type = serializer.save(makerspace=makerspace, is_builtin=False, managing_action="")
+            except IntegrityError as exc:
+                if getattr(getattr(exc.__cause__, "diag", None), "constraint_name", None) != "uniq_lab_machinetype_slug":
+                    raise
+                raise ValidationError({"slug": duplicate_slug}) from exc
+            audit.record(
+                request.user, "machine_type.created", makerspace=makerspace, target=machine_type,
+            )
         return Response(
             MachineTypeSerializer(machine_type).data,
             status=status.HTTP_201_CREATED,
         )
+
+
+def _require_metering_unit_change_allowed(machine_type, unit):
+    pools = MachineConsumablePool.objects.filter(
+        makerspace_id=machine_type.makerspace_id, is_active=True,
+    ).filter(Q(machine_type=machine_type) | Q(machine__machine_type=machine_type))
+    locked_units = list(pools.select_for_update(of=("self",)).order_by("pk").values_list("unit", flat=True))
+    if any(pool_unit != pool_unit_for_metering(unit) for pool_unit in locked_units):
+        raise ValidationError({
+            "capability_config": gettext("Retire active pools in another unit before changing the metering unit."),
+            "code": "machine_type_pool_unit_conflict",
+        })
+    jobs = MachineServiceRequest.objects.filter(makerspace_id=machine_type.makerspace_id).filter(
+        Q(assigned_machine__machine_type=machine_type)
+        | Q(bucket__machine__machine_type=machine_type)
+        | Q(queue__machine_type=machine_type)
+    )
+    if jobs.filter(
+        Q(status=MachineServiceRequest.Status.IN_PROGRESS) | Q(reserved_grams__gt=0) | Q(reserved_quantity__gt=0),
+    ).exists():
+        raise ValidationError({
+            "capability_config": gettext("Finish jobs in progress or with reserved stock before changing the metering unit."),
+            "code": "machine_type_jobs_in_flight",
+        })
 
 
 class MachineTypeDetailView(APIView):
@@ -117,7 +148,7 @@ class MachineTypeDetailView(APIView):
         request=MachineTypeUpdateSerializer,
         responses={
             200: MachineTypeSerializer,
-            400: OpenApiResponse(description='Invalid or built-in machine type.'),
+            400: OpenApiResponse(description="Invalid or built-in machine type, machine_type_pool_unit_conflict, or machine_type_jobs_in_flight."),
             403: OpenApiResponse(description='Machine management permission required.'),
             404: OpenApiResponse(description='Machine type not found.'),
         },
@@ -126,23 +157,23 @@ class MachineTypeDetailView(APIView):
         require_module(makerspace_id, 'machines')
         if not rbac.is_space_manager_identity(request.user, makerspace_id):
             raise PermissionDenied()
-        machine_type = get_object_or_404(
-            MachineType.objects.filter(
-                Q(makerspace_id=makerspace_id) | Q(makerspace__isnull=True)
-            ),
-            pk=pk,
-        )
-        if machine_type.is_builtin or machine_type.makerspace_id is None:
-            raise ValidationError('Built-in machine types cannot be changed.')
-
-        serializer = MachineTypeUpdateSerializer(
-            machine_type,
-            data=request.data,
-            partial=True,
-        )
-        serializer.is_valid(raise_exception=True)
         try:
             with transaction.atomic():
+                lock_makerspaces((makerspace_id,), role="write", serialize=True)
+                machine_type = get_object_or_404(
+                    MachineType.objects.select_for_update(no_key=True).filter(
+                        Q(makerspace_id=makerspace_id) | Q(makerspace__isnull=True)
+                    ),
+                    pk=pk,
+                )
+                if machine_type.is_builtin or machine_type.makerspace_id is None:
+                    raise ValidationError(gettext('Built-in machine types cannot be changed.'))
+                serializer = MachineTypeUpdateSerializer(machine_type, data=request.data, partial=True)
+                serializer.is_valid(raise_exception=True)
+                if "capability_config" in serializer.validated_data:
+                    unit = serializer.validated_data["capability_config"]["metering_unit"]
+                    if unit != (machine_type.capability_config or {}).get("metering_unit"):
+                        _require_metering_unit_change_allowed(machine_type, unit)
                 machine_type = serializer.save()
                 audit.record(
                     request.user,
@@ -153,6 +184,6 @@ class MachineTypeDetailView(APIView):
                 )
         except IntegrityError:
             raise ValidationError(
-                'A machine type with this name or slug already exists in this makerspace.'
+                gettext('A machine type with this slug already exists.')
             )
         return Response(MachineTypeSerializer(machine_type).data)

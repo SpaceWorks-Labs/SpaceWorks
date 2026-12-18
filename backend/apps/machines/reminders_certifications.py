@@ -1,4 +1,4 @@
-"""One member expiry notice per grant and kind, rebuilt under the tenant boundary."""
+"""Legacy certification expiry notices, kept behind the retired feature gate."""
 
 from datetime import timedelta
 
@@ -24,8 +24,8 @@ def eligible_grants(makerspace):
              membership__status="active", membership__user__is_active=True,
              membership__user__access_status="active", revoked_at__isnull=True,
              expires_at__isnull=False)
-    # Any live grant satisfies the gate. Notify only the longest remaining window,
-    # so a short renewal cannot announce expiry while an older grant still covers use.
+    # Notify only the longest remaining certification window, so a short renewal
+    # cannot announce expiry while another certificate of the same type is still valid.
     covering = rbac.scope_for_scheduled_work(
         CertificationGrant.objects.all(), makerspace_id=makerspace.pk,
         field="certification_type__makerspace_id",
@@ -46,8 +46,8 @@ def reminder_time(makerspace, grant, kind):
 
 
 def discover(makerspace, now, limit, local_tz):
-    # The shared sweeper caps the entire generator, not each kind. Safety notices
-    # take priority so a stream of new advance notices cannot starve expired grants.
+    # The shared sweeper caps the entire generator. Process expired grants first so
+    # a stream of new advance notices cannot starve them.
     for kind in ("expired", "expiring"):
         rows = unfinished(eligible_grants(makerspace), makerspace, SOURCE, kind,
                           Cast("pk", CharField()))

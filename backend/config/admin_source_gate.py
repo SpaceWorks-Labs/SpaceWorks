@@ -1,6 +1,9 @@
 """Late source-gate resolution shared by every Django ModelAdmin."""
 
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
+from django.contrib.admin.options import IncorrectLookupParameters
+
+from config.admin_confirm import posted_action, selects_across
 
 
 class AdminSourceGateMixin:
@@ -18,12 +21,17 @@ class AdminSourceGateMixin:
         if request.method == "POST":
             from apps.tenant_migration.gate_policy import ADMIN_ACTION_EXEMPTIONS
 
-            action_target = (
-                f"{self.model._meta.label}.{request.POST.get('action', '')}"
-            )
+            action = posted_action(request)
+            action_target = f"{self.model._meta.label}.{action}"
             if action_target not in ADMIN_ACTION_EXEMPTIONS:
                 selected = request.POST.getlist(ACTION_CHECKBOX_NAME)
-                if selected:
+                if action and selects_across(self, request):
+                    try:
+                        queryset = self.get_changelist_instance(request).get_queryset(request)
+                    except IncorrectLookupParameters:
+                        queryset = self.get_queryset(request)
+                    self._assert_source_gate(request, queryset=queryset)
+                elif selected:
                     self._assert_source_gate(
                         request,
                         queryset=self.model._default_manager.filter(pk__in=selected),
@@ -32,6 +40,9 @@ class AdminSourceGateMixin:
 
     def _assert_source_gate(self, request, *, object_id=None, queryset=None):
         from apps.tenant_migration.gate_runtime import assert_write_allowed
+        from apps.space_controls.superadmin_bypass import confirm
+
+        confirm(request.user)  # #195: a superadmin's write in a paused/read-only space is audited
 
         lookup = self.resolve_hidden_lookup()
         if lookup is None:
@@ -39,10 +50,9 @@ class AdminSourceGateMixin:
         if queryset is None and object_id is not None:
             queryset = self.model._default_manager.filter(pk=object_id)
         if queryset is not None:
-            makerspace_ids = queryset.values_list(lookup, flat=True).distinct()
-            for makerspace_id in sorted(set(makerspace_ids)):
-                if makerspace_id is not None:
-                    assert_write_allowed(makerspace_id)
+            makerspace_ids = queryset.order_by().values_list(lookup, flat=True).distinct()
+            for makerspace_id in sorted({pk for pk in makerspace_ids if pk is not None}):
+                assert_write_allowed(makerspace_id)
             return
         parts = lookup.split("__")
         form_field = parts[0].removesuffix("_id")

@@ -6,10 +6,11 @@ import json
 from .tenant_dump_catalog import CATALOG_SCHEMA_SHA256
 from .tenant_dump_errors import TenantDumpVerificationError
 from .tenant_dump_manifest import verify_envelope_custody_manifest
+from apps.tenant_migration.constants import TENANT_DUMP_FORMAT
 
 
-FORMAT = "spaceworks-tenant-dump-v1"
-DERIVATION_POLICY_VERSION = 5
+# 6: one-shot tenant recipients; no request-time superadmin decision (P1b, #111 Q7).
+DERIVATION_POLICY_VERSION = 6
 
 
 def canonical_digest(value):
@@ -46,7 +47,7 @@ def object_ledger(entries):
 def derivation_policy_digest(*, source_encryption_mode):
     return canonical_digest(
         {
-            "format": FORMAT,
+            "format": TENANT_DUMP_FORMAT,
             "policy_version": DERIVATION_POLICY_VERSION,
             "catalog_digest": CATALOG_SCHEMA_SHA256,
             "source_encryption_mode": bool(source_encryption_mode),
@@ -56,7 +57,7 @@ def derivation_policy_digest(*, source_encryption_mode):
 
 
 def verify_artifact_lineage(capture, manifest):
-    if manifest.get("format") != FORMAT:
+    if manifest.get("format") != TENANT_DUMP_FORMAT:
         raise TenantDumpVerificationError("The Lane D artifact format is invalid.")
     if str(manifest.get("capture_id")) != str(capture.pk):
         raise TenantDumpVerificationError("The Lane D artifact names another capture.")

@@ -1,3 +1,4 @@
+import { uploadToPresigned } from "../events/programme/uploadPolicy";
 import { StructuredApiError } from "../../lib/api/errors";
 import { prepareReplay, executeReplay } from "./kioskReplayApi";
 import type { ReplayResult } from "./kioskReplayApi";
@@ -10,13 +11,13 @@ import type { LocalCommand, OfflineQueue } from "./offlineQueueTypes";
 export async function uploadReplayEvidence(upload: UploadResponse, photo: Blob) {
   let response: Response;
   if (upload.method === "PUT") {
-    response = await fetch(upload.upload_url, { method: "PUT", body: photo,
+    response = await uploadToPresigned(upload.upload_url, { method: "PUT", body: photo,
       headers: upload.headers, credentials: "omit", cache: "no-store", signal: AbortSignal.timeout(60_000) });
   } else {
     const form = new FormData();
     Object.entries(upload.fields).forEach(([key, value]) => form.append(key, value));
     form.append("file", photo, "evidence.jpg");
-    response = await fetch(upload.upload_url, { method: "POST", body: form,
+    response = await uploadToPresigned(upload.upload_url, { method: "POST", body: form,
       headers: upload.headers, credentials: "omit", cache: "no-store", signal: AbortSignal.timeout(60_000) });
   }
   // A storage 403 is an expired presign, not revoked Station authority. Prepare a

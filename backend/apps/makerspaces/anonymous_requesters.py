@@ -1,9 +1,16 @@
-"""One inert requester principal per makerspace for account-less loan requests."""
+"""One inert requester principal per makerspace for account-less loan requests.
+
+A space without the `member_accounts` module has accounts for staff only (owner decision
+#80), so a public borrower's request needs a durable `requester` that is not a person:
+this principal. The borrower's own name, phone and email live in the request's encrypted
+contact snapshot, never on this row.
+"""
 
 import uuid
 
 from django.db import transaction
 
+from apps.core.lock_order import lock_makerspace
 from apps.accounts.models import User
 from apps.makerspaces.models import Makerspace
 
@@ -38,7 +45,7 @@ def get_or_create_anonymous_requester(makerspace):
     from turning a concurrent identity operation into a deadlock.
     """
     with transaction.atomic():
-        locked_space = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        locked_space = lock_makerspace(makerspace.pk, role="write")
         if locked_space.anonymous_requester_id is not None:
             existing = User.objects.get(pk=locked_space.anonymous_requester_id)
             # The caller handed us its own instance and will keep using it. Without

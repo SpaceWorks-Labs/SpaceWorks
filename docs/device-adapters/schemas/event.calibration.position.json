@@ -1,0 +1,33 @@
+{
+  "$id": "https://spaceworks.invalid/schemas/device-adapter/v1/event.calibration.position.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "pose": {
+      "additionalProperties": {
+        "maxLength": 512,
+        "maximum": 1000000000,
+        "minimum": -1000000000,
+        "type": [
+          "string",
+          "number",
+          "boolean",
+          "null"
+        ]
+      },
+      "maxProperties": 20,
+      "type": "object"
+    },
+    "session_id": {
+      "format": "uuid",
+      "maxLength": 36,
+      "minLength": 36,
+      "type": "string"
+    }
+  },
+  "required": [
+    "session_id",
+    "pose"
+  ],
+  "type": "object"
+}

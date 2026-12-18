@@ -12,6 +12,7 @@ from .views_admin_space_detail import (
     _require_active,
     BookableSpaceDetailView,
     BookableSpaceDeactivateView,
+    BookableSpaceReactivateView,
     BookableSpaceImagePresignView,
     _cleanup_new_upload,
     BookableSpaceImageFinalizeView,

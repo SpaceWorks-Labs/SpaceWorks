@@ -1,3 +1,4 @@
+from django.utils.translation import gettext
 import hashlib
 
 from django.http import HttpResponse
@@ -13,6 +14,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.apiclients.throttling import ClientTierRateThrottle
+from apps.constants import PRIVATE_NO_STORE
 from apps.events.member_history import registrations_for_space
 from apps.events.models import Event
 from apps.events.serializers_calendar import (
@@ -39,7 +41,7 @@ from apps.makerspaces.editions import public_surface_available
 from apps.makerspaces.guards import require_module, require_module_for_servable
 from apps.makerspaces.lookup import get_public_makerspace
 from apps.makerspaces.member_activity_service import active_membership
-from apps.makerspaces.platform import module_enabled
+from apps.makerspaces.platform import feature_enabled, module_enabled
 
 
 CALENDAR_RESPONSE = OpenApiResponse(
@@ -70,12 +72,20 @@ def _calendar_response(payload, filename, request, *, private=False):
     return response
 
 
-def _member_membership(request, makerspace_id):
+def _member_membership(request, makerspace_id, *, conceal=False):
     membership = active_membership(request.user, makerspace_id)
     if membership is None:
-        raise PermissionDenied("Active membership is required.")
+        if conceal:
+            raise NotFound()
+        raise PermissionDenied(gettext("Active membership is required."))
     require_module(membership.makerspace, "events")
     return membership
+
+
+def _require_feed_switch(makerspace):
+    """Release 2 L18: `events.calendar_feed` (on by default) switches the private feed off."""
+    if not feature_enabled(makerspace, "events.calendar_feed"):
+        raise NotFound({"detail": gettext("The event calendar feed is turned off here."), "code": "feature_disabled"})
 
 
 class PublicEventCalendarView(APIView):
@@ -83,7 +93,7 @@ class PublicEventCalendarView(APIView):
     throttle_classes = [ClientTierRateThrottle]
     throttle_scope = "public_read"
 
-    @extend_schema(
+    @extend_schema(summary="Download a public event calendar entry",
         tags=["Public events"], auth=[], request=None,
         responses={**CALENDAR_SUCCESS, **CALENDAR_ERRORS},
     )
@@ -94,7 +104,7 @@ class PublicEventCalendarView(APIView):
             Event.objects.select_related("series").filter(
                 makerspace=makerspace,
                 public_token=public_token,
-                is_public=True,
+                is_public=True, page_state=Event.PageState.LIVE,
                 status__in=(
                     Event.Status.PUBLISHED, Event.Status.COMPLETED, Event.Status.CANCELLED,
                 ),
@@ -108,7 +118,7 @@ class PublicEventCalendarView(APIView):
 class MemberEventCalendarView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(
+    @extend_schema(summary="Download my event calendar",
         tags=["Member events"], request=None,
         responses={
             **CALENDAR_SUCCESS,
@@ -128,23 +138,25 @@ class MemberEventCalendarView(APIView):
 class MemberEventCalendarFeedView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(
+    @extend_schema(summary="Get my event calendar feed status",
         tags=["Member events"], request=None,
         responses={200: MemberCalendarFeedStateSerializer, 401: ErrorSerializer,
                    403: ErrorSerializer, 404: ErrorSerializer, 400: ErrorSerializer},
     )
     def get(self, request, makerspace_id):
         membership = _member_membership(request, makerspace_id)
+        _require_feed_switch(membership.makerspace)
         return Response(MemberCalendarFeedStateSerializer(feed_state(membership)).data)
 
-    @extend_schema(
+    @extend_schema(summary="Create or rotate my event calendar feed link",
         tags=["Member events"], request=MemberCalendarFeedIssueSerializer,
         responses={200: MemberCalendarFeedIssuedSerializer, 400: ErrorSerializer,
                    401: ErrorSerializer, 403: ErrorSerializer, 404: ErrorSerializer,
                    409: OpenApiResponse(ErrorSerializer, description="Concurrent rotation conflict.")},
     )
     def post(self, request, makerspace_id):
-        membership = _member_membership(request, makerspace_id)
+        membership = _member_membership(request, makerspace_id, conceal=True)
+        _require_feed_switch(membership.makerspace)
         serializer = MemberCalendarFeedIssueSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         feed, raw_token = issue_or_rotate_feed(membership, actor=request.user)
@@ -156,15 +168,16 @@ class MemberEventCalendarFeedView(APIView):
             "token_hint": feed.token_hint,
             "created_at": feed.created_at,
         }
-        return Response(MemberCalendarFeedIssuedSerializer(result).data)
+        return Response(MemberCalendarFeedIssuedSerializer(result).data,
+                        headers={"Cache-Control": PRIVATE_NO_STORE, "Referrer-Policy": "no-referrer"})
 
-    @extend_schema(
+    @extend_schema(summary="Revoke my event calendar feed link",
         tags=["Member events"], request=None,
         responses={204: None, 401: ErrorSerializer, 403: ErrorSerializer,
                    404: ErrorSerializer, 400: ErrorSerializer},
     )
     def delete(self, request, makerspace_id):
-        membership = _member_membership(request, makerspace_id)
+        membership = _member_membership(request, makerspace_id, conceal=True)
         revoke_feed(membership, actor=request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -173,7 +186,7 @@ class PublicMemberEventCalendarFeedView(APIView):
     permission_classes = [AllowAny]
     throttle_classes = [EventCalendarFeedTokenThrottle, EventCalendarFeedIpThrottle]
 
-    @extend_schema(
+    @extend_schema(summary="Read a member event calendar feed",
         tags=["Public events"], auth=[], request=None,
         responses={**CALENDAR_SUCCESS, 404: CALENDAR_ERRORS[404], 429: CALENDAR_ERRORS[429]},
     )
@@ -198,6 +211,8 @@ class PublicMemberEventCalendarFeedView(APIView):
             or not module_enabled(makerspace, "events")
             # A feed URL is a public route: an edition hiding `events` hides it too.
             or not public_surface_available("events")
+            # Release 2 L18: the switch off kills every live link at once (rows kept).
+            or not feature_enabled(makerspace, "events.calendar_feed")
         ):
             raise NotFound()
         rows = registrations_for_space(makerspace, membership.user)

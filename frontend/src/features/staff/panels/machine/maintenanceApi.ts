@@ -1,12 +1,17 @@
+import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../../../lib/api";
+import { imageUploadMime } from "../../../../components/ui/galleryUpload";
+import { loadDocumentInWindow } from "../../machineDocumentsApi";
 import { machineKeys } from "../../machinesApi";
 
 export type MaintenanceDocument = {
   id: number;
   log_id: number;
   object_key: string;
+  original_filename?: string;
+  content_type?: string;
   size_bytes: number;
   uploaded_by_id: number | null;
   created_at: string;
@@ -26,6 +31,8 @@ export type MaintenanceSchedule = {
   created_at: string;
   updated_at: string;
   overdue: boolean;
+  /** Lock the machine out (no job starts) while this schedule is overdue. */
+  blocks_use?: boolean;
 };
 export type MaintenanceLog = {
   id: number;
@@ -34,6 +41,7 @@ export type MaintenanceLog = {
   performed_at: string;
   summary: string;
   cost: string | null;
+  cost_currency?: string;
   parts_note: string;
   created_at: string;
   documents: MaintenanceDocument[];
@@ -52,11 +60,13 @@ export type ScheduleInput = {
   job_count?: number | null;
   anchor?: "completion" | "calendar";
   next_due: string;
+  blocks_use?: boolean;
 };
 export type LogInput = {
   summary: string;
   performed_at?: string;
   cost?: string | null;
+  cost_method?: string;
   parts_note?: string;
   set_idle?: boolean;
   schedule_id?: number;
@@ -70,6 +80,7 @@ export type UploadContract = {
     headers?: Record<string, string>;
   };
 };
+export type MaintenanceDocumentUpload = { object_key: string; original_filename: string };
 
 export const maintenanceKeys = {
   schedules: (machineId: number) => ["maintenance", "schedules", machineId] as const,
@@ -112,6 +123,7 @@ function useScheduleInvalidation(makerspaceId: number, machineId: number) {
     await Promise.all([
       client.invalidateQueries({ queryKey: maintenanceKeys.schedules(machineId) }),
       client.invalidateQueries({ queryKey: ["dashboard", makerspaceId] }),
+      client.invalidateQueries({ queryKey: ["machine-lockout", machineId] }),
     ]);
   };
 }
@@ -164,6 +176,8 @@ export function useLogMaintenance(makerspaceId: number, machineId: number) {
         client.invalidateQueries({ queryKey: machineKeys.detail(machineId) }),
         client.invalidateQueries({ queryKey: machineKeys.all }),
         client.invalidateQueries({ queryKey: ["dashboard", makerspaceId] }),
+        client.invalidateQueries({ queryKey: ["machine-lockout", machineId] }),
+        client.invalidateQueries({ queryKey: ["machine-downtime", machineId] }),
       ]);
     },
   });
@@ -177,7 +191,8 @@ export function usePresignMaintenanceDocument(logId: number) {
         method: "POST",
         body: JSON.stringify({
           filename: file.name,
-          content_type: file.type || "application/octet-stream",
+          size: file.size,
+          content_type: imageUploadMime(file) || "application/octet-stream",
         }),
       },
     ),
@@ -187,9 +202,9 @@ export function usePresignMaintenanceDocument(logId: number) {
 export function useFinalizeMaintenanceDocument(machineId: number, logId: number) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (objectKey: string) => staffRequest<MaintenanceDocument>(
+    mutationFn: (upload: MaintenanceDocumentUpload) => staffRequest<MaintenanceDocument>(
       `/admin/maintenance/logs/${logId}/documents/`,
-      { method: "POST", body: JSON.stringify({ object_key: objectKey }) },
+      { method: "POST", body: JSON.stringify(upload) },
     ),
     onSuccess: async () => {
       await Promise.all([
@@ -202,10 +217,9 @@ export function useFinalizeMaintenanceDocument(machineId: number, logId: number)
 
 export function useMaintenanceDocumentUrl() {
   return useMutation({
-    mutationFn: (id: number) => staffRequest<{ url: string }>(
-      `/admin/maintenance/log-documents/${id}/url/`,
+    mutationFn: ({ id, tab }: { id: number; tab: Window | null }) => loadDocumentInWindow(
+      tab, () => staffRequest<{ url: string }>(`/admin/maintenance/log-documents/${id}/url/`),
     ),
-    onSuccess: ({ url }) => window.open(url, "_blank", "noopener,noreferrer"),
   });
 }
 
@@ -229,12 +243,12 @@ export async function uploadToContract(file: File, contract: UploadContract) {
     const response = await fetch(contract.upload.url, {
       method: "PUT", body: file, headers: contract.upload.headers,
     });
-    if (!response.ok) throw new Error(`Storage upload failed (${response.status})`);
+    if (!response.ok) throw new Error(t`Storage upload failed (${response.status})`);
     return;
   }
   const body = new FormData();
   Object.entries(contract.upload.fields ?? {}).forEach(([key, value]) => body.append(key, value));
   body.append("file", file);
   const response = await fetch(contract.upload.url, { method: "POST", body });
-  if (!response.ok) throw new Error(`Storage upload failed (${response.status})`);
+  if (!response.ok) throw new Error(t`Storage upload failed (${response.status})`);
 }

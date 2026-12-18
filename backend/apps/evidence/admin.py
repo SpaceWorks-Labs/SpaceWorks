@@ -5,6 +5,7 @@ from unfold.admin import ModelAdmin
 from apps.evidence.models import EvidenceObjectRetentionState, EvidencePhoto
 from apps.evidence.storage import object_exists, presigned_get_url, staging_key
 from config.admin_access import SuperuserOnlyModelAdmin
+from django.utils.translation import gettext_lazy
 
 
 @admin.register(EvidencePhoto)
@@ -61,8 +62,10 @@ class EvidencePhotoAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
             # The list-view thumb deliberately skips this — one HEAD per row is a
             # worse trade than a missing thumbnail on an unconsumed upload.
             key = obj.object_key
-            if not object_exists(key) and object_exists(staging_key(key)):
+            if not object_exists(key):
                 key = staging_key(key)
+                if not object_exists(key):
+                    return "(image unavailable)"
             url = presigned_get_url(key)
         except Exception:
             return "(image unavailable)"
@@ -77,7 +80,7 @@ class EvidencePhotoAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
             url,
         )
 
-    photo_preview.short_description = "Photo"
+    photo_preview.short_description = gettext_lazy("Photo")
 
     def thumb(self, obj):
         if not obj or not getattr(obj, "object_key", ""):
@@ -92,7 +95,7 @@ class EvidencePhotoAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
             return "—"
         return format_html('<img src="{}" style="max-height:48px"/>', url)
 
-    thumb.short_description = "Preview"
+    thumb.short_description = gettext_lazy("Preview")
 
     def has_add_permission(self, request):
         return False

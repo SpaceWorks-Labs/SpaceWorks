@@ -1,8 +1,22 @@
-from celery import shared_task
-from django.utils import timezone
+from datetime import timedelta
 
+from apps.core.lock_order import lock_audited_rows, lock_makerspace, lock_makerspaces
+from apps.operations.cloud_jobs import bounded
+from celery import shared_task
+from django.conf import settings
+from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
+from django.utils.translation import gettext
+
+from apps.accounts import rbac
+from apps.audit import services as audit
+from apps.data_export import storage
 from apps.data_export.models import DataExportJob
-from apps.data_export.services import run_export_job
+from apps.data_export.services import _fail_job, run_export_job
+from apps.makerspaces import limits
+from apps.makerspaces.models import Makerspace
+from apps.space_controls.write_policy import retention_makerspaces
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
 from .subject_tasks import run_subject_export_task, sweep_subject_exports_task  # noqa: F401
 
@@ -14,11 +28,33 @@ def run_data_export_task(self, job_id):
 
 @shared_task(bind=True, max_retries=0)
 def purge_expired_exports_task(self):
-    expired = list(
-        DataExportJob.objects.filter(expires_at__lte=timezone.now()).order_by("pk")[:100]
-    )
+    now = timezone.now()
+    retention_jobs = DataExportJob.objects.filter(makerspace_id__in=retention_makerspaces(Makerspace.objects.all()))
+    jobs = rbac.scope_for_scheduled_work(DataExportJob.objects.all())
     counts = {"deleted": 0, "skipped": 0}
-    for job in expired:
+    stale_started = now - timedelta(seconds=settings.DATA_EXPORT_DEADLINE_SECONDS)
+    overdue = retention_jobs.filter(status=DataExportJob.Status.RUNNING).exclude(
+        fidelity="SUBJECT", expires_at__gt=now,
+    ).filter(
+        Q(deadline_at__lte=now)
+        | Q(deadline_at__isnull=True, started_at__lte=stale_started)
+        | Q(deadline_at__isnull=True, started_at__isnull=True, created_at__lte=stale_started)
+    ).filter(Q(expires_at__lte=now) | Q(pk__in=jobs.values("pk"))).order_by("deadline_at", "pk")
+    attempted = 0
+    for job in bounded.page(overdue, "overdue-export-recovery"):
+        operation = "expired_data_export_purge" if job.expires_at <= now else "expired_data_export_recovery"
+        with fanout_tenant_write(job.makerspace_id, operation=operation, counts=counts) as process:
+            if process:
+                recover_expired_job(retention_jobs.filter(makerspace_id=job.makerspace_id), job.pk)
+                attempted += 1
+        if attempted == 100 and not bounded.active():
+            break
+
+    expired = retention_jobs.filter(expires_at__lte=now).exclude(
+        status=DataExportJob.Status.RUNNING,
+    ).order_by("expires_at", "pk")
+    attempted = 0
+    for job in bounded.page(expired, "expired-export-purge"):
         with fanout_tenant_write(
             job.makerspace_id,
             operation="expired_data_export_purge",
@@ -26,6 +62,68 @@ def purge_expired_exports_task(self):
         ) as should_process:
             if not should_process:
                 continue
-            job.delete()
-            counts["deleted"] += 1
+            counts["deleted"] += _purge_expired_job(job, now)
+            attempted += 1
+            if attempted == 100 and not bounded.active():
+                break
     return counts
+
+
+@transaction.atomic
+def recover_expired_job(jobs, job_id):
+    candidates = jobs.filter(pk=job_id, status=DataExportJob.Status.RUNNING)
+    job = lock_audited_rows(candidates, role="write", skip_locked=True).first()
+    if job is None or storage.job_deadline(job) > timezone.now():
+        return False
+    return _fail_job(
+        job, DataExportJob.FailureCode.DEADLINE_EXCEEDED,
+        gettext("The export worker did not finish before its deadline."),
+        queryset=jobs, delete_on_commit=True, cleanup=job.expires_at > timezone.now(),
+    )
+
+
+def _purge_expired_job(job, now):
+    with storage.export_object_lock(job.object_key, blocking=False) as acquired:
+        if not acquired:
+            return False
+        jobs = DataExportJob.objects.filter(makerspace_id__in=retention_makerspaces(
+            Makerspace.objects.filter(pk=job.makerspace_id),
+        ))
+        with transaction.atomic():
+            lock_makerspaces((job.makerspace_id,), role="write")
+            locked = jobs.select_for_update(skip_locked=True).filter(
+                pk=job.pk, expires_at__lte=now,
+            ).exclude(status=DataExportJob.Status.RUNNING).first()
+            if locked is None:
+                return False
+            if locked.status == DataExportJob.Status.PENDING:
+                _fail_job(
+                    locked, DataExportJob.FailureCode.DEADLINE_EXCEEDED,
+                    gettext("The export expired before it could start."), queryset=jobs,
+                )
+        if not storage.delete_object(locked.object_key):
+            return False
+        return _retire_export(jobs, locked.pk)
+
+
+@transaction.atomic
+def _retire_export(jobs, job_id):
+    seed = jobs.filter(pk=job_id).first()
+    if seed is None:
+        return False
+    space = lock_makerspace(seed.makerspace_id, role="write", no_key=True)
+    locked = jobs.select_for_update(of=("self",)).filter(pk=job_id, makerspace=space).first()
+    if locked is None:
+        return False
+    before = space.storage_bytes_used
+    limits.free_storage(space, locked.accounted_size_bytes)
+    space.refresh_from_db(fields=("storage_bytes_used",))
+    audit.record(None, "data_export.expired", makerspace=space, target=locked, meta={
+        "status": locked.status,
+        "storage_bytes_before": before,
+        "storage_bytes_after": space.storage_bytes_used,
+        "storage_bytes_released": before - space.storage_bytes_used,
+    })
+    locked._archive_released = True
+    locked.delete()
+    return True

@@ -1,6 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../lib/api";
+import { invalidateRefundViews } from "./refunds/refundsApi";
 import { organizedEventKeys } from "./organizedEventsApi";
 import {
   ELIGIBLE_MEMBERS_PATH,
@@ -18,13 +19,28 @@ const REJECT_PATH = "/api/v1/admin/event-registrations/{id}/reject/";
 const PROMOTE_PATH = "/api/v1/admin/event-registrations/{id}/promote/";
 const CANCEL_PATH = "/api/v1/admin/event-registrations/{id}/cancel/";
 
-export function useEventRegistrations(eventId: number, page = 1) {
+/** Decision 242 (EB5): the roster's server-side filters; empty values are not sent. */
+export type RegistrationFilters = { status?: string; ticket_type?: string; q?: string; group?: "ticket_type" | "" };
+
+export function useEventRegistrations(eventId: number, page = 1, filters: RegistrationFilters = {}) {
+  const query = new URLSearchParams({ page: String(page) });
+  Object.entries(filters).forEach(([key, value]) => { if (value) query.set(key, value); });
   return useQuery({
-    queryKey: [...eventKeys.registrations(eventId), page],
+    queryKey: [...eventKeys.registrations(eventId), page, filters.status ?? "", filters.ticket_type ?? "", filters.q ?? "", filters.group ?? ""],
     queryFn: () => staffRequest<Paginated<EventRegistration>>(
-      `${staffPath(EVENT_REGISTRATIONS_PATH, { id: eventId })}?page=${page}`,
+      `${staffPath(EVENT_REGISTRATIONS_PATH, { id: eventId })}?${query}`,
     ),
   });
+}
+
+export const registrationQueueKey = (makerspaceId: number) => ["event-registration-queue", makerspaceId] as const;
+
+export function invalidateRegistrationViews(client: QueryClient, makerspaceId: number, eventId: number) {
+  invalidateRefundViews(client, makerspaceId);
+  return Promise.all([
+    eventKeys.registrations(eventId), eligibleMemberKey(eventId), eventKeys.detail(eventId),
+    eventKeys.list(makerspaceId), organizedEventKeys.all, ["events", "accessible"], registrationQueueKey(makerspaceId),
+  ].map(queryKey => client.invalidateQueries({ queryKey })));
 }
 
 function useRegistrationAction(
@@ -38,16 +54,7 @@ function useRegistrationAction(
       staffPath(path, { id: registrationId }),
       { method: "POST", body: JSON.stringify({}) },
     ),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: eventKeys.registrations(eventId) }),
-        queryClient.invalidateQueries({ queryKey: eligibleMemberKey(eventId) }),
-        queryClient.invalidateQueries({ queryKey: ["payments", makerspaceId] }),
-        queryClient.invalidateQueries({ queryKey: eventKeys.detail(eventId) }),
-        queryClient.invalidateQueries({ queryKey: eventKeys.list(makerspaceId) }),
-        queryClient.invalidateQueries({ queryKey: organizedEventKeys.all }),
-      ]);
-    },
+    onSuccess: () => invalidateRegistrationViews(queryClient, makerspaceId, eventId),
   });
 }
 
@@ -58,7 +65,7 @@ export function useMarkEventAttended(
 ) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (registrationId: number) => staffRequest<EventRegistration>(
+    mutationFn: (registrationId: number) => staffRequest<EventRegistration | Pick<EventRegistration, "id" | "event_id" | "name" | "status">>(
       staffPath(MARK_ATTENDED_PATH, { id: registrationId }),
       { method: "POST", body: JSON.stringify({ source }) },
     ),
@@ -68,6 +75,7 @@ export function useMarkEventAttended(
         queryClient.invalidateQueries({ queryKey: eventKeys.detail(eventId) }),
         queryClient.invalidateQueries({ queryKey: eventKeys.list(makerspaceId) }),
         queryClient.invalidateQueries({ queryKey: eventKeys.checkinHistory(eventId) }),
+        queryClient.invalidateQueries({ queryKey: ["events", "accessible"] }),
         queryClient.invalidateQueries({ queryKey: organizedEventKeys.all }),
       ]);
     },
@@ -115,14 +123,6 @@ export function useRegisterMemberForEvent(makerspaceId: number, eventId: number)
       staffPath(EVENT_REGISTRATIONS_PATH, { id: eventId }),
       { method: "POST", body: JSON.stringify(payload) },
     ),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: eventKeys.registrations(eventId) }),
-        queryClient.invalidateQueries({ queryKey: eligibleMemberKey(eventId) }),
-        queryClient.invalidateQueries({ queryKey: eventKeys.detail(eventId) }),
-        queryClient.invalidateQueries({ queryKey: eventKeys.list(makerspaceId) }),
-        queryClient.invalidateQueries({ queryKey: organizedEventKeys.all }),
-      ]);
-    },
+    onSuccess: () => invalidateRegistrationViews(queryClient, makerspaceId, eventId),
   });
 }

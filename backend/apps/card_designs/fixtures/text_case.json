@@ -1,0 +1,290 @@
+{
+ "cases": [
+  {
+   "expected": "",
+   "mode": "upper",
+   "text": ""
+  },
+  {
+   "expected": "",
+   "mode": "lower",
+   "text": ""
+  },
+  {
+   "expected": "",
+   "mode": "title",
+   "text": ""
+  },
+  {
+   "expected": "HELLO WORLD",
+   "mode": "upper",
+   "text": "hello world"
+  },
+  {
+   "expected": "hello world",
+   "mode": "lower",
+   "text": "hello world"
+  },
+  {
+   "expected": "Hello World",
+   "mode": "title",
+   "text": "hello world"
+  },
+  {
+   "expected": "HELLO WORLD",
+   "mode": "upper",
+   "text": "HELLO WORLD"
+  },
+  {
+   "expected": "hello world",
+   "mode": "lower",
+   "text": "HELLO WORLD"
+  },
+  {
+   "expected": "Hello World",
+   "mode": "title",
+   "text": "HELLO WORLD"
+  },
+  {
+   "expected": "ANNE-MARIE SMITH",
+   "mode": "upper",
+   "text": "Anne-Marie smith"
+  },
+  {
+   "expected": "anne-marie smith",
+   "mode": "lower",
+   "text": "Anne-Marie smith"
+  },
+  {
+   "expected": "Anne-Marie Smith",
+   "mode": "title",
+   "text": "Anne-Marie smith"
+  },
+  {
+   "expected": "O'BRIEN",
+   "mode": "upper",
+   "text": "o'brien"
+  },
+  {
+   "expected": "o'brien",
+   "mode": "lower",
+   "text": "o'brien"
+  },
+  {
+   "expected": "O'Brien",
+   "mode": "title",
+   "text": "o'brien"
+  },
+  {
+   "expected": "O'BRIEN",
+   "mode": "upper",
+   "text": "O'BRIEN"
+  },
+  {
+   "expected": "o'brien",
+   "mode": "lower",
+   "text": "O'BRIEN"
+  },
+  {
+   "expected": "O'Brien",
+   "mode": "title",
+   "text": "O'BRIEN"
+  },
+  {
+   "expected": "D\u2019ANGELO",
+   "mode": "upper",
+   "text": "d\u2019angelo"
+  },
+  {
+   "expected": "d\u2019angelo",
+   "mode": "lower",
+   "text": "d\u2019angelo"
+  },
+  {
+   "expected": "D\u2019Angelo",
+   "mode": "title",
+   "text": "d\u2019angelo"
+  },
+  {
+   "expected": "DON'T STOP",
+   "mode": "upper",
+   "text": "don't STOP"
+  },
+  {
+   "expected": "don't stop",
+   "mode": "lower",
+   "text": "don't STOP"
+  },
+  {
+   "expected": "Don't Stop",
+   "mode": "title",
+   "text": "don't STOP"
+  },
+  {
+   "expected": "ROCK'N'ROLL",
+   "mode": "upper",
+   "text": "rock'n'roll"
+  },
+  {
+   "expected": "rock'n'roll",
+   "mode": "lower",
+   "text": "rock'n'roll"
+  },
+  {
+   "expected": "Rock'n'roll",
+   "mode": "title",
+   "text": "rock'n'roll"
+  },
+  {
+   "expected": "\u00c9MILIE DUPONT-\u00c9TIENNE",
+   "mode": "upper",
+   "text": "\u00e9milie DUPONT-\u00c9TIENNE"
+  },
+  {
+   "expected": "\u00e9milie dupont-\u00e9tienne",
+   "mode": "lower",
+   "text": "\u00e9milie DUPONT-\u00c9TIENNE"
+  },
+  {
+   "expected": "\u00c9milie Dupont-\u00c9tienne",
+   "mode": "title",
+   "text": "\u00e9milie DUPONT-\u00c9TIENNE"
+  },
+  {
+   "expected": "\u00c0 LA CARTE",
+   "mode": "upper",
+   "text": "\u00e0 la carte"
+  },
+  {
+   "expected": "\u00e0 la carte",
+   "mode": "lower",
+   "text": "\u00e0 la carte"
+  },
+  {
+   "expected": "\u00c0 La Carte",
+   "mode": "title",
+   "text": "\u00e0 la carte"
+  },
+  {
+   "expected": "3RD FLOOR",
+   "mode": "upper",
+   "text": "3rd floor"
+  },
+  {
+   "expected": "3rd floor",
+   "mode": "lower",
+   "text": "3rd floor"
+  },
+  {
+   "expected": "3rd Floor",
+   "mode": "title",
+   "text": "3rd floor"
+  },
+  {
+   "expected": "MARY  JANE",
+   "mode": "upper",
+   "text": "mary  jane"
+  },
+  {
+   "expected": "mary  jane",
+   "mode": "lower",
+   "text": "mary  jane"
+  },
+  {
+   "expected": "Mary  Jane",
+   "mode": "title",
+   "text": "mary  jane"
+  },
+  {
+   "expected": "STRASSE",
+   "mode": "upper",
+   "text": "stra\u00dfe"
+  },
+  {
+   "expected": "stra\u00dfe",
+   "mode": "lower",
+   "text": "stra\u00dfe"
+  },
+  {
+   "expected": "Stra\u00dfe",
+   "mode": "title",
+   "text": "stra\u00dfe"
+  },
+  {
+   "expected": "\u0130STANBUL \u0130ZMIR",
+   "mode": "upper",
+   "text": "\u0130stanbul \u0130zmir"
+  },
+  {
+   "expected": "i\u0307stanbul i\u0307zmir",
+   "mode": "lower",
+   "text": "\u0130stanbul \u0130zmir"
+  },
+  {
+   "expected": "\u0130stanbul \u0130zmir",
+   "mode": "title",
+   "text": "\u0130stanbul \u0130zmir"
+  },
+  {
+   "expected": "IOANNIS (JOHN) / JO\u00c3O",
+   "mode": "upper",
+   "text": "ioannis (john) / jo\u00e3o"
+  },
+  {
+   "expected": "ioannis (john) / jo\u00e3o",
+   "mode": "lower",
+   "text": "ioannis (john) / jo\u00e3o"
+  },
+  {
+   "expected": "Ioannis (John) / Jo\u00e3o",
+   "mode": "title",
+   "text": "ioannis (john) / jo\u00e3o"
+  },
+  {
+   "expected": "A",
+   "mode": "upper",
+   "text": "A"
+  },
+  {
+   "expected": "a",
+   "mode": "lower",
+   "text": "A"
+  },
+  {
+   "expected": "A",
+   "mode": "title",
+   "text": "A"
+  },
+  {
+   "expected": "X-RAY 2-WAY",
+   "mode": "upper",
+   "text": "x-ray 2-way"
+  },
+  {
+   "expected": "x-ray 2-way",
+   "mode": "lower",
+   "text": "x-ray 2-way"
+  },
+  {
+   "expected": "X-Ray 2-Way",
+   "mode": "title",
+   "text": "x-ray 2-way"
+  },
+  {
+   "expected": "\u0391\u03a3 \u03a3\u03a3",
+   "mode": "upper",
+   "text": "\u0391\u03a3 \u03a3\u03a3"
+  },
+  {
+   "expected": "\u03b1\u03c2 \u03c3\u03c2",
+   "mode": "lower",
+   "text": "\u0391\u03a3 \u03a3\u03a3"
+  },
+  {
+   "expected": "\u0391\u03c3 \u03a3\u03c3",
+   "mode": "title",
+   "text": "\u0391\u03a3 \u03a3\u03a3"
+  }
+ ],
+ "description": "Golden strings for text_case (apps.card_designs.text_case.apply_case)."
+}

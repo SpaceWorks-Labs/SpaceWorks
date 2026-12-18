@@ -1,7 +1,9 @@
+from django.utils.translation import gettext_lazy
 from django import forms
 from django.contrib import admin
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.http import Http404
 from unfold.admin import ModelAdmin
 
 from apps.audit import services as audit
@@ -19,6 +21,13 @@ from apps.payments.models import (
 )
 from apps.separability.tombstones import app_is_tombstoned
 from config.admin_access import SuperuserOnlyModelAdmin
+
+
+def _lock_settings_row(model, object_id):
+    try:
+        model.objects.select_for_update().get(pk=object_id)
+    except (model.DoesNotExist, ValidationError, ValueError) as exc:
+        raise Http404 from exc
 
 
 class MakerspacePaymentSettingsAdminForm(forms.ModelForm):
@@ -55,10 +64,9 @@ class MakerspacePaymentSettingsAdminForm(forms.ModelForm):
         return settings
 
     def payment_setting_changes(self):
-        changes = {
-            "makerspace": self.cleaned_data["makerspace"],
-            "default_currency": self.cleaned_data["default_currency"],
-        }
+        changes = {"default_currency": self.cleaned_data["default_currency"]}
+        if self.instance._state.adding:
+            changes["makerspace"] = self.cleaned_data["makerspace"]
         for field in (
             "stripe_publishable_key",
             "stripe_secret_key",
@@ -97,16 +105,23 @@ class MakerspacePaymentSettingsAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
     list_filter = ("makerspace",)
     search_fields = ("makerspace__name", "makerspace__slug", "makerspace__public_code")
 
-    @admin.display(boolean=True, description="Configured")
+    @admin.display(boolean=True, description=gettext_lazy("Configured"))
     def configured(self, obj):
         return obj.is_configured
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = super().get_readonly_fields(request, obj)
+        return (*fields, "makerspace") if obj is not None else fields
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
     def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
         if request.method != "POST" or object_id is None:
             return super().changeform_view(request, object_id, form_url, extra_context)
         with transaction.atomic():
             # Hold the same settings-first lock across form validation and save.
-            self.model.objects.select_for_update().get(pk=object_id)
+            _lock_settings_row(self.model, object_id)
             return super().changeform_view(
                 request, object_id, form_url, extra_context
             )
@@ -209,7 +224,7 @@ class PlatformStripeConnectSettingsAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
             return super().changeform_view(request, object_id, form_url, extra_context)
         with transaction.atomic():
             # Hold the shared platform-first lock across form validation and save.
-            self.model.objects.select_for_update().get(pk=object_id)
+            _lock_settings_row(self.model, object_id)
             return super().changeform_view(
                 request, object_id, form_url, extra_context
             )
@@ -234,3 +249,6 @@ class PlatformStripeConnectSettingsAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
 if not app_is_tombstoned("payments_rail"):
     admin.site.register(MakerspacePaymentSettings, MakerspacePaymentSettingsAdmin)
     admin.site.register(PlatformStripeConnectSettings, PlatformStripeConnectSettingsAdmin)
+
+# The core ledger is listed read-only whatever happens to the rail (0.12.0, /control/ Money).
+from apps.payments import admin_ledger  # noqa: E402,F401

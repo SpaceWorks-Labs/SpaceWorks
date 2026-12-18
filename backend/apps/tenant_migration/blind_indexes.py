@@ -10,13 +10,16 @@ from apps.encryption.blind_index import (
 from apps.encryption.crypto import decrypt_with_key_loader
 from apps.encryption.models import PiiBlindIndex
 from apps.encryption.registry import all_fields
+from apps.encryption.search_keys import write_key
 from django.apps import apps
 
 from .insertion_errors import ImportVerificationError
+from apps.backup.capture_managers import every_row
 
 
 def rebuild_blind_indexes(target, *, batch_size=500):
     generation = active_generation()
+    key_version, key = write_key(target.pk)
     pending = []
     inserted = 0
     for mapped in all_fields():
@@ -25,7 +28,7 @@ def rebuild_blind_indexes(target, *, batch_size=500):
         model = apps.get_model(mapped.model_label)
         tenant_lookup = mapped.makerspace_path.replace(".", "__")
         field = model._meta.get_field(mapped.field_name)
-        rows = model.objects.filter(**{tenant_lookup: target.pk}).only(
+        rows = every_row(model).filter(**{tenant_lookup: target.pk}).only(
             model._meta.pk.name, mapped.field_name
         )
         for instance in rows.iterator(chunk_size=batch_size):
@@ -40,12 +43,14 @@ def rebuild_blind_indexes(target, *, batch_size=500):
                     object_id=instance.pk,
                     field_name=mapped.field_name,
                     search_generation=generation,
+                    space_key_version=key_version,
                     bloom_bits=bloom_bits(
                         plaintext,
                         generation=generation.generation,
                         makerspace_id=target.pk,
                         model_label=mapped.model_label,
                         field_name=mapped.field_name,
+                        key=key,
                     ),
                     exact_hash=(
                         exact_hash(
@@ -54,6 +59,7 @@ def rebuild_blind_indexes(target, *, batch_size=500):
                             makerspace_id=target.pk,
                             model_label=mapped.model_label,
                             field_name=mapped.field_name,
+                            key=key,
                         )
                         if mapped.index_kind == "bloom_exact"
                         else None

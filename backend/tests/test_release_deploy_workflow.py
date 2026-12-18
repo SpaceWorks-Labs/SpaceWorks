@@ -1,0 +1,132 @@
+"""The only server runner job consumes a published version without checking out code."""
+from pathlib import Path
+import re
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+GITHUB = ROOT / ".github"
+WORKFLOWS = GITHUB / "workflows"
+
+
+def workflow_files():
+    return sorted(path for path in WORKFLOWS.iterdir() if path.suffix in {".yml", ".yaml"})
+
+
+def action_files():
+    return sorted(path for path in GITHUB.rglob("action.*") if path.suffix in {".yml", ".yaml"})
+
+
+def test_release_job_is_opt_in_main_only_and_waits_for_publication():
+    workflow = yaml.safe_load((WORKFLOWS / "release.yml").read_text())
+    deploy = workflow["jobs"]["deploy"]
+    assert deploy["runs-on"] == ["self-hosted", "spaceworks-prod"]
+    assert deploy["if"] == "github.ref == 'refs/heads/main' && vars.SPACEWORKS_DEPLOY == 'true' && needs.promote-latest.outputs.eligible == 'true'"
+    assert set(deploy["needs"]) >= {"prepare", "publish", "github-release", "promote-latest"}
+    assert deploy["environment"] == "production"
+    assert deploy["permissions"] == {}
+    assert deploy["timeout-minutes"] >= 60
+    assert deploy["concurrency"] == {"group": "spaceworks-prod-deploy", "cancel-in-progress": False}
+    assert len(deploy["steps"]) == 1
+    for step in deploy["steps"]:
+        assert "uses" not in step
+        assert "${{" not in step["run"]
+        assert step["env"]["VERSION"] == "${{ needs.prepare.outputs.version }}"
+        assert 'bash "${SPACEWORKS_DIR:-/opt/spaceworks}/scripts/update.sh"' in step["run"]
+        assert '--force --no-module-changes --version "$VERSION"' in step["run"]
+
+
+def test_no_other_job_or_workflow_can_target_the_server_runner():
+    for path in WORKFLOWS.iterdir():
+        if path.suffix not in {".yml", ".yaml"}:
+            continue
+        document = yaml.safe_load(path.read_text())
+        for name, job in document["jobs"].items():
+            if path.name == "release.yml" and name == "deploy":
+                continue
+            assert "self-hosted" not in str(job)
+            assert "spaceworks-prod" not in str(job)
+
+
+def test_multiarchitecture_build_and_queued_deploy_rechecks_main():
+    workflow = yaml.safe_load((WORKFLOWS / "release.yml").read_text())
+    jobs = workflow["jobs"]
+    steps = jobs["publish"]["steps"]
+    assert any(re.fullmatch(r"docker/setup-qemu-action@[0-9a-f]{40}", step.get("uses", "")) for step in steps)
+    build = next(step for step in steps if re.fullmatch(r"docker/build-push-action@[0-9a-f]{40}", step.get("uses", "")))
+    assert build["with"]["platforms"] == "linux/amd64,linux/arm64"
+    assert jobs["promote-latest"]["outputs"]["eligible"] == "${{ steps.head.outputs.current }}"
+    deploy = jobs["deploy"]["steps"][0]["run"]
+    assert deploy.index("/commits/main") < deploy.index("scripts/update.sh")
+    assert '"${BASH_REMATCH[1]}" != "$GITHUB_SHA"' in deploy
+
+
+def _uses_nodes(node):
+    if isinstance(node, yaml.MappingNode):
+        for key, value in node.value:
+            if key.value == "uses":
+                yield value
+            else:
+                yield from _uses_nodes(value)
+    elif isinstance(node, yaml.SequenceNode):
+        for item in node.value:
+            yield from _uses_nodes(item)
+
+
+def test_every_release_github_action_is_pinned_to_a_commit_sha():
+    for path in workflow_files() + action_files():
+        source = path.read_text(encoding="utf-8")
+        lines = source.splitlines()
+        for node in _uses_nodes(yaml.compose(source)):
+            assert isinstance(node, yaml.ScalarNode), path
+            uses = node.value
+            if uses.startswith("./"):
+                continue
+            location = f"{path}:{node.start_mark.line + 1}: {uses}"
+            assert re.fullmatch(r"[\w.-]+/[\w./-]+@[0-9a-f]{40}", uses), location
+            comment = lines[node.end_mark.line][node.end_mark.column:].strip()
+            assert re.fullmatch(r"# v[0-9]+(?:\.[0-9]+)*", comment), location
+
+
+def test_workflow_scripts_use_environment_values_and_checkout_keeps_no_token():
+    for path in workflow_files() + action_files():
+        document = yaml.safe_load(path.read_text(encoding="utf-8"))
+        if "jobs" in document:
+            jobs = [job for job in document["jobs"].values() if "steps" in job]
+            for job in jobs:
+                assert job["timeout-minutes"] > 0, path
+        else:
+            jobs = [document["runs"]]
+        for job in jobs:
+            for step in job.get("steps", []):
+                assert "${{" not in step.get("run", ""), (path, step.get("name"))
+                if step.get("uses", "").startswith("actions/checkout@"):
+                    assert step["with"]["persist-credentials"] is False, path
+
+    promotion = yaml.safe_load((GITHUB / "actions/promote-release/action.yml").read_text(encoding="utf-8"))
+    verify = next(step for step in promotion["runs"]["steps"] if "verify-release-images.sh" in step.get("run", ""))
+    assert verify["env"]["VERSION"] == "${{ inputs.version }}"
+    assert verify["run"] == './scripts/verify-release-images.sh "$VERSION"'
+
+
+def test_release_write_permissions_are_granted_only_where_used():
+    workflow = yaml.safe_load((WORKFLOWS / "release.yml").read_text(encoding="utf-8"))
+    assert workflow["permissions"] == {}
+    assert {name: job["permissions"] for name, job in workflow["jobs"].items()} == {
+        "prepare": {"contents": "read"},
+        "publish": {"contents": "read", "packages": "write"},
+        "assets": {"contents": "read", "id-token": "write"},
+        "github-release": {"contents": "write"},
+        "promote-latest": {"contents": "write", "packages": "write"},
+        "deploy": {},
+        "frontend": {"contents": "read"},
+        "deployment-report": {"contents": "read"},
+    }
+
+
+def test_dependabot_groups_weekly_github_actions_updates():
+    document = yaml.safe_load((GITHUB / "dependabot.yml").read_text(encoding="utf-8"))
+    assert document["version"] == 2
+    update = next(row for row in document["updates"] if row["package-ecosystem"] == "github-actions")
+    assert update["directory"] == "/" and update["schedule"]["interval"] == "weekly"
+    assert update["groups"]["github-actions"]["patterns"] == ["*"]

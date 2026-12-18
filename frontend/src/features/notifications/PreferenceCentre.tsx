@@ -1,12 +1,21 @@
+import { t } from "@lingui/core/macro";
+import { useId } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { memberRequest } from "../../lib/api";
+import { ErrorBlock } from "../../components/ui";
 import { personalRecipientKey } from "./personalQueryKeys";
+import { channelKeys } from "./channelsApi";
+import { channelLabel } from "./channelCatalog";
+import { familyLabel } from "./notificationFamilies";
+import { notificationEventLabel } from "./notificationEventLabels";
+import { LogoLoader } from "../../components/LogoLoader";
 
 type Cell = { daily_digest?: boolean; feature: string; channel: string; enabled: boolean; available: boolean; mandatory_events: string[] };
 type Preferences = { cells: Cell[] };
 
 export function PreferenceCentre({ makerspaceId, digests = false }: { makerspaceId: number; digests?: boolean }) {
   const client = useQueryClient();
+  const digestId = useId();
   const key = ["notifications-preferences", makerspaceId, personalRecipientKey()];
   const path = `/notifications/preferences/${makerspaceId}`;
   const preferences = useQuery({ queryKey: key, queryFn: () => memberRequest<Preferences>(path) });
@@ -16,22 +25,29 @@ export function PreferenceCentre({ makerspaceId, digests = false }: { makerspace
       method: "PATCH", body: JSON.stringify({ feature: cell.feature, channel: cell.channel, enabled: cell.changeDigest ? cell.enabled : !cell.enabled, ...(cell.changeDigest ? { daily_digest: !cell.daily_digest } : {}) }),
     });
     return { data, recipientKey };
-  }, onSuccess: ({ data, recipientKey }) => client.setQueryData(recipientKey, data) });
+  }, onSuccess: ({ data, recipientKey }) => {
+    client.setQueryData(recipientKey, data);
+    return client.invalidateQueries({ queryKey: channelKeys.preferences(makerspaceId) });
+  } });
   const error = preferences.error ?? save.error;
   return <section className="desk-panel p-5">
-    <h2 className="title-panel">Communication preferences</h2>
-    <p className="mt-2 text-sm text-muted">Choose optional messages for each family and personal channel. Safety and account recovery emails always remain enabled. Makerspace channel switches still apply.</p>
-    {preferences.isLoading ? <p className="mt-3 text-sm text-muted">Loading preferences...</p> : null}
-    {error ? <p className="mt-3 text-sm text-danger" role="alert">{error.message}</p> : null}
-    <div className="mt-3 grid gap-3 sm:grid-cols-2">{preferences.data?.cells.map((cell) => <div key={`${cell.feature}:${cell.channel}`}
-      className="flex items-start gap-2 rounded-md border border-line p-3 text-sm">
-      <input type="checkbox" aria-label={`${cell.feature} ${cell.channel} messages`} checked={cell.enabled} disabled={save.isPending || (!cell.available && !cell.enabled)}
+    <h2 className="title-panel">{t`Communication preferences`}</h2>
+    <p className="mt-2 text-sm text-muted">{t`Choose optional messages for each family and personal channel. Safety and account recovery emails always remain enabled. Makerspace channel switches still apply.`}</p>
+    {preferences.isLoading ? <LogoLoader label={t`Loading preferences...`} size={48} className="min-h-16 py-3" /> : null}
+    {error ? <ErrorBlock error={error} onRetry={() => {
+      if (preferences.error) void preferences.refetch();
+      else if (save.variables) save.mutate(save.variables);
+    }} /> : null}
+    {/* Each card stacks its title over its switches at every width: a side-by-side
+        label/control row inside a half-width card squeezed both to a sliver on tablets. */}
+    <div className="mt-3 grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">{preferences.data?.cells.map((cell) => <fieldset key={`${cell.feature}:${cell.channel}`}
+      className="min-w-0 rounded-md border border-line p-3 text-sm">
+      <legend className="title-section float-left mb-1 w-full break-words"><span id={cell.channel === "email" ? `${digestId}-${cell.feature}-family` : undefined}>{familyLabel(cell.feature)}</span>{` · ${channelLabel(cell.channel)}`}</legend><label className="flex min-h-11 items-center gap-3"><input className="h-5 w-5 shrink-0" type="checkbox" aria-label={t`${familyLabel(cell.feature)} messages by ${channelLabel(cell.channel)}`} checked={cell.enabled} disabled={save.isPending || (!cell.available && !cell.enabled)}
         onChange={() => save.mutate(cell)} />
-      <span>{cell.feature.replace(/_/g, " ")} · {cell.channel === "in_app" ? "Inbox" : cell.channel.replace(/_/g, " ")}
-        {!cell.available ? <span className="block text-xs text-muted">Disabled by makerspace</span> : null}
-        {cell.mandatory_events.length ? <span className="block text-xs text-muted">Safety emails stay enabled: {cell.mandatory_events.map((event) => event.replace(/_/g, " ")).join(", ")}</span> : null}
-      </span>
-      {digests && cell.channel === "email" ? <label className="text-sm"><input type="checkbox" aria-label={`${cell.feature} daily digest`} checked={cell.daily_digest ?? false} disabled={save.isPending || !cell.enabled || !cell.available} onChange={() => save.mutate({ ...cell, changeDigest: true })} /> Daily digest for optional emails</label> : null}
-    </div>)}</div>
+      <span>{t`Send me these messages`}{!cell.available ? <span className="block text-xs text-muted">{t`Disabled by makerspace`}</span> : null}
+        {cell.mandatory_events.length ? <span className="block text-xs text-muted">{t`Safety emails stay enabled: ${cell.mandatory_events.map(notificationEventLabel).join(", ")}`}</span> : null}
+      </span></label>
+      {digests && cell.channel === "email" ? <label className="flex min-h-11 items-center gap-3 text-sm"><input className="h-5 w-5 shrink-0" type="checkbox" aria-labelledby={`${digestId}-${cell.feature}-family ${digestId}-${cell.feature}-label`} checked={cell.daily_digest ?? false} disabled={save.isPending || !cell.enabled || !cell.available} onChange={() => save.mutate({ ...cell, changeDigest: true })} /> <span id={`${digestId}-${cell.feature}-label`}>{t` Daily digest for optional emails`}</span></label> : null}
+    </fieldset>)}</div>
   </section>;
 }

@@ -8,6 +8,7 @@ export type MachineConsumable = {
   product: number | null;
   product_name: string | null;
   available: number | null;
+  can_log: boolean;
   remaining: string | null;
   label: string;
   low_threshold: string | null;

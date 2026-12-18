@@ -1,20 +1,28 @@
+from django.utils.translation import gettext_noop
 import uuid
 
 from django.conf import settings
 from django.db import models
 from apps.encryption.mappers import ScopedPiiModelMixin
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
+from apps.hardware_requests.constants import REQUEST_ISSUED, REQUEST_PARTIALLY_RETURNED
 
 
 class HardwareRequest(ScopedPiiModelMixin, models.Model):
     class Status(models.TextChoices):
-        DRAFT = "draft", "Draft"
-        PENDING_APPROVAL = "pending_approval", "Pending Approval"
-        REJECTED = "rejected", "Rejected"
-        ACCEPTED = "accepted", "Accepted"
-        ISSUED = "issued", "Issued"
-        PARTIALLY_RETURNED = "partially_returned", "Partially Returned"
-        RETURNED = "returned", "Returned"
-        CLOSED_WITH_ISSUE = "closed_with_issue", "Closed with Issue"
+        DRAFT = "draft", gettext_noop("Draft")
+        PENDING_APPROVAL = "pending_approval", gettext_noop("Pending Approval")
+        REJECTED = "rejected", gettext_noop("Rejected")
+        ACCEPTED = "accepted", gettext_noop("Accepted")
+        ISSUED = REQUEST_ISSUED, gettext_noop("Issued")
+        PARTIALLY_RETURNED = REQUEST_PARTIALLY_RETURNED, gettext_noop("Partially Returned")
+        RETURNED = "returned", gettext_noop("Returned")
+        CLOSED_WITH_ISSUE = "closed_with_issue", gettext_noop("Closed with Issue")
+        # Terminal exits from pending/accepted (inventory D1, #77): the borrower or staff
+        # withdrew it, or an accepted request was not collected in time. Both release any
+        # reservation through the availability module.
+        CANCELLED = "cancelled", gettext_noop("Cancelled")
+        EXPIRED = "expired", gettext_noop("Expired")
 
     makerspace = models.ForeignKey(
         "makerspaces.Makerspace",
@@ -31,6 +39,8 @@ class HardwareRequest(ScopedPiiModelMixin, models.Model):
     requester_contact_email = models.TextField(blank=True)
     requester_contact_phone = models.TextField(blank=True)
     requester_contact_verified = models.BooleanField(default=True)
+    submission_key_fingerprint = models.CharField(max_length=64, blank=True, default="")
+    submission_payload_fingerprint = models.CharField(max_length=64, blank=True, default="")
     anonymous_idempotency_key_fingerprint = models.CharField(
         max_length=64,
         blank=True,
@@ -56,6 +66,10 @@ class HardwareRequest(ScopedPiiModelMixin, models.Model):
         related_name="+",
     )
     accepted_at = models.DateTimeField(null=True)
+    # The pickup window (loans.reservations / loans.pickup_windows): when the borrower
+    # wants to collect, and the deadline after which an accepted request expires.
+    pickup_from = models.DateTimeField(null=True, blank=True)
+    pickup_until = models.DateTimeField(null=True, blank=True)
     assigned_box = models.ForeignKey(
         "boxes.Box",
         null=True,
@@ -71,6 +85,7 @@ class HardwareRequest(ScopedPiiModelMixin, models.Model):
     issued_at = models.DateTimeField(null=True)
     return_due_at = models.DateTimeField(null=True, blank=True, db_index=True)
     return_reminder_sent_at = models.DateTimeField(null=True, blank=True)
+    return_reminder_retry_at = models.DateTimeField(null=True, blank=True)
     renewal_count = models.PositiveIntegerField(default=0)
     issue_evidence = models.OneToOneField(
         "evidence.EvidencePhoto",
@@ -115,8 +130,13 @@ class HardwareRequest(ScopedPiiModelMixin, models.Model):
                 name="hwreq_return_reminder_due_idx",
                 condition=models.Q(
                     return_reminder_sent_at__isnull=True,
-                    status__in=["issued", "partially_returned"],
+                    status__in=list(ACTIVE_LOAN_STATUSES),
                 ),
+            ),
+            models.Index(
+                fields=["pickup_until", "id"],
+                name="hwreq_pickup_expiry_idx",
+                condition=models.Q(status="accepted", pickup_until__isnull=False),
             ),
             models.Index(
                 fields=["makerspace", "status"],
@@ -129,12 +149,14 @@ class HardwareRequest(ScopedPiiModelMixin, models.Model):
         ]
         constraints = [
             models.UniqueConstraint(
+                fields=["makerspace", "submission_key_fingerprint"],
+                condition=~models.Q(submission_key_fingerprint=""),
+                name="uniq_hwreq_submission_key",
+            ),
+            models.UniqueConstraint(
                 fields=["assigned_box"],
                 condition=models.Q(
-                    status__in=[
-                        "issued",
-                        "partially_returned",
-                    ]
+                    status__in=list(ACTIVE_LOAN_STATUSES)
                 ),
                 name="uniq_active_loan_per_box",
             ),
@@ -166,6 +188,8 @@ class HardwareRequestItem(models.Model):
     missing_quantity = models.PositiveIntegerField(default=0)
     # Units rejected as broken at handover (never issued; sent to the needs_fix bucket).
     needs_fix_quantity = models.PositiveIntegerField(default=0)
+    # Returned units held for an unresolved self-checkout problem report.
+    quarantined_quantity = models.PositiveIntegerField(default=0)
 
     class Meta:
         constraints = [
@@ -186,3 +210,4 @@ from apps.hardware_requests.self_checkout_models import (  # noqa: E402
     PublicToolLoan,
 )
 from .models_replay import ReplayCommand
+from .models_loans import LoanReservationPolicy, LoanWaitlistEntry  # noqa: E402,F401

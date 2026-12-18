@@ -1,0 +1,17 @@
+[
+ {
+  "node": "tests/inventory/test_cross_audit_qr_roles_cx9_wp1.py::test_qr_methods_and_unit_writers_enforce_each_roles_exact_action",
+  "routes": [
+   "qr-revoke POST",
+   "qr-scan POST"
+  ],
+  "reason": "The test builds the route name as reverse(f\"qr-{operation}\") over the operations list that includes scan and revoke, and asserts the exact allowed/refused status, code and audit for every catalogue role on web and native."
+ },
+ {
+  "node": "tests/operations/test_qr_control_census_cx9_wp1r3c.py::test_every_registered_control_action_obeys_saved_state_and_has_exact_audit_effect",
+  "routes": [
+   "control-action operations.qrprintbatch.mark_printed_selected"
+  ],
+  "reason": "The test loops over model_admin.actions and calls each action on a batch in every saved status; for mark_printed_selected it asserts the draft row is printed with one audit row and every other status is refused with one error message and no write."
+ }
+]

@@ -5,9 +5,11 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_audited_rows
 from apps.payments.models import MakerspacePaymentSettings, Payment
-from apps.payments.services_refund_webhooks import _record_once, _value
+from apps.payments.services_refund_webhooks import STRIPE_REFUND_EVENT_TYPES, _capture_match, _record_once, _value
 from apps.makerspaces.servability import is_servable
+from apps.space_controls.write_policy import ARCHIVED_SETTLEMENT, BOTH, permitted
 
 
 def apply_connect_webhook_event(event):
@@ -28,13 +30,16 @@ def apply_connect_webhook_event(event):
         _value(obj, "id") if str(event_type).startswith("checkout.session.") else None
     )
     intent_id = _value(obj, "payment_intent") or (
-        _value(obj, "id") if event_type == "payment_intent.succeeded" else None
+        # A failed native intent reaches the member's failure notice like a raw-key one.
+        _value(obj, "id") if event_type in {"payment_intent.succeeded", "payment_intent.payment_failed"} else None
     )
     identifiers = Q()
     if session_id:
         identifiers |= Q(stripe_checkout_session_id=session_id)
     if intent_id:
         identifiers |= Q(stripe_payment_intent_id=intent_id)
+        if event_type in STRIPE_REFUND_EVENT_TYPES:
+            identifiers |= _capture_match(Payment.Provider.STRIPE, intent_id)
     if not identifiers:
         return None
     payment = (
@@ -57,17 +62,14 @@ def apply_connect_webhook_event(event):
     )
 
 
+@permitted(BOTH | {ARCHIVED_SETTLEMENT})
 def _apply_account_event(event_id, event_type, account_id, *, event_created):
     from apps.payments.connect import refresh_connected_account, restrict_account_status
     from apps.payments.stripe_client import PaymentsUnavailable
 
     with transaction.atomic():
-        merchant = (
-            MakerspacePaymentSettings.objects.select_for_update(of=("self",))
-            .select_related("makerspace")
-            .filter(connect_account_id=account_id)
-            .first()
-        )
+        rows = MakerspacePaymentSettings.objects.select_related("makerspace").filter(connect_account_id=account_id)
+        merchant = lock_audited_rows(rows, role="write", of=("self",)).first()
         if merchant is None:
             return None
         if not is_servable(merchant.makerspace, allow_archived=True) or not _record_once(merchant.makerspace, event_id):

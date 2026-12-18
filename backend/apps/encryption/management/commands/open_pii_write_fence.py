@@ -1,9 +1,12 @@
+import logging
 from uuid import UUID
 
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 
-from apps.encryption.write_fence import reopen
+from apps.encryption.write_fence import PiiWriteFenced, reopen
+
+logger = logging.getLogger(__name__)
 
 
 class Command(BaseCommand):
@@ -25,6 +28,9 @@ class Command(BaseCommand):
             raise CommandError("--operation must be a UUID.") from exc
         try:
             reopen(operation_id, actor.id)
+        except PiiWriteFenced as exc:
+            raise CommandError(str(exc)) from exc
         except Exception as exc:
+            logger.exception("pii_write_fence_reopen_failed")
             raise CommandError("Could not reopen the PII write fence.") from exc
         self.stdout.write(str(operation_id))

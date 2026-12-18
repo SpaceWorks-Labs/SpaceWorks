@@ -1,3 +1,6 @@
+from collections.abc import Mapping
+
+from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -12,7 +15,6 @@ from apps.accounts.serializers_registration import (
     MemberSignUpSerializer,
 )
 from apps.accounts.services_registration import (
-    GENERIC_CONFIRM_ERROR,
     ChallengeCooldown,
     confirm_challenge,
     issue_challenge,
@@ -22,6 +24,7 @@ from apps.accounts.throttles import (
     MemberSignUpEmailThrottle,
     MemberVerificationEmailThrottle,
 )
+from apps.accounts.constants import INVALID_VERIFICATION_CODE
 
 GenericAckSerializer = inline_serializer(
     name="MemberVerificationAck", fields={"detail": serializers.CharField()}
@@ -30,10 +33,12 @@ GenericAckSerializer = inline_serializer(
 
 class MemberSignUpView(APIView):
     permission_classes = [AllowAny]
+    login_ip_guard = True  # S-C: platform IP rules, automatic blocks, Turnstile
     throttle_classes = [ScopedRateThrottle, MemberSignUpEmailThrottle]
     throttle_scope = "member_sign_up"
 
     @extend_schema(
+        summary="Create a member account",
         tags=["Auth"], auth=[], request=MemberSignUpSerializer,
         responses={
             200: GenericAckSerializer, 400: OpenApiResponse(description="Invalid details."),
@@ -43,7 +48,8 @@ class MemberSignUpView(APIView):
         },
     )
     def post(self, request):
-        if request.data.get("website"):
+        data = request.data
+        if isinstance(data, Mapping) and data.get("website"):
             return _generic_ack()
         # Two switches, two different questions: `accounts` says this deployment runs a
         # member-account ecosystem at all, `self_registration_enabled` says whether
@@ -61,16 +67,19 @@ class MemberSignUpView(APIView):
             email=data["email"],
             phone=data["phone"],
             password=data["password"],
+            handle=data.get("handle", ""),
         )
         return _generic_ack()
 
 
 class EmailVerificationResendView(APIView):
     permission_classes = [IsAuthenticated]
+    login_ip_guard = True  # S-C: platform IP rules, automatic blocks, Turnstile
     throttle_classes = [ScopedRateThrottle, MemberVerificationEmailThrottle]
     throttle_scope = "email_verification_resend"
 
     @extend_schema(
+        summary="Resend the email verification code",
         tags=["Auth"], request=None,
         responses={
             200: GenericAckSerializer, 400: OpenApiResponse(description="Invalid request."),
@@ -90,13 +99,15 @@ class EmailVerificationResendView(APIView):
 
 class EmailVerificationConfirmView(APIView):
     permission_classes = [IsAuthenticated]
+    login_ip_guard = True  # S-C: platform IP rules, automatic blocks, Turnstile
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "email_verification_confirm"
 
     @extend_schema(
+        summary="Confirm my email address",
         tags=["Auth"], request=EmailVerificationConfirmSerializer,
         responses={
-            200: GenericAckSerializer, 400: OpenApiResponse(description=GENERIC_CONFIRM_ERROR),
+            200: GenericAckSerializer, 400: OpenApiResponse(description=INVALID_VERIFICATION_CODE),
             401: OpenApiResponse(description="Authentication credentials were not provided."),
             403: OpenApiResponse(description="Permission denied."),
             429: OpenApiResponse(description="Request throttled."),
@@ -105,10 +116,10 @@ class EmailVerificationConfirmView(APIView):
     def post(self, request):
         serializer = EmailVerificationConfirmSerializer(data=request.data)
         if not serializer.is_valid():
-            raise serializers.ValidationError({"detail": GENERIC_CONFIRM_ERROR})
+            raise serializers.ValidationError({"detail": INVALID_VERIFICATION_CODE})
         confirm_challenge(request.user, **serializer.validated_data)
-        return Response({"detail": "Email verified."})
+        return Response({"detail": gettext("Email verified.")})
 
 
 def _generic_ack():
-    return Response({"detail": "If the details are valid, a verification email has been sent."})
+    return Response({"detail": gettext("If the details are valid, a verification email has been sent.")})

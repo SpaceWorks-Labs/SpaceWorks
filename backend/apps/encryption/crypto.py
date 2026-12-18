@@ -8,6 +8,7 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from apps.encryption.brokers.base import require_dek
+from .events_admission import EventsAdmissionRequired, require_envelope, strict_active
 
 _PREFIX = "pii:gcm:v1:"
 _NONCE_BYTES = 12
@@ -122,8 +123,9 @@ def encrypt(plaintext, dek, *, key_version, makerspace_id, table, pk, field):
     return f"{_PREFIX}{key_version}:{_encode(nonce)}:{_encode(ciphertext)}"
 
 
-def decrypt(envelope, dek, *, makerspace_id, table, pk, field):
+def decrypt(envelope, dek, *, makerspace_id, table, pk, field, event_id=None, _instance=None):
     """Authenticate and decrypt an envelope using the supplied version's DEK."""
+    require_envelope(tenant_id=makerspace_id, table=table, pk=pk, event_id=event_id, field=field, instance=_instance)
     if envelope == b"" or envelope == "":
         return envelope
     _, nonce, ciphertext = parse_envelope(envelope)
@@ -139,17 +141,24 @@ def decrypt(envelope, dek, *, makerspace_id, table, pk, field):
         raise PiiUnavailable() from exc
 
 
-def decrypt_with_key_loader(envelope, *, makerspace_id, table, pk, field, load_dek):
+def decrypt_with_key_loader(envelope, *, makerspace_id, table, pk, field, load_dek, event_id=None, _instance=None):
     """Decrypt an envelope after loading precisely the version it declares."""
+    require_envelope(tenant_id=makerspace_id, table=table, pk=pk, event_id=event_id, field=field, instance=_instance)
     if envelope == b"" or envelope == "":
         return envelope
     version, _, _ = parse_envelope(envelope)
     try:
         dek = load_dek(version)
+    except EventsAdmissionRequired as exc:
+        if strict_active():
+            raise
+        raise PiiKeyUnavailable() from exc
     except PiiUnavailable:
         raise
     except Exception as exc:
         raise PiiKeyUnavailable() from exc
+    if not strict_active():
+        return decrypt(envelope, dek, makerspace_id=makerspace_id, table=table, pk=pk, field=field)
     return decrypt(
-        envelope, dek, makerspace_id=makerspace_id, table=table, pk=pk, field=field
+        envelope, dek, makerspace_id=makerspace_id, table=table, pk=pk, field=field, event_id=event_id, _instance=_instance
     )

@@ -1,11 +1,37 @@
-from drf_spectacular.utils import extend_schema
+from ipaddress import ip_address
+
+from django.db import DatabaseError
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
+from rest_framework.exceptions import APIException
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
 
 from apps.openapi_errors import errors
 from apps.operations.serializers import GenericObjectSerializer, HealthSerializer, ReadinessSerializer
+from apps.operations.serializers_health import ReadinessFailureSerializer
+from config.client_ip import get_throttle_client_ip
+
+
+class ReadinessThrottle(SimpleRateThrottle):
+    scope = "readiness"
+    THROTTLE_RATES = {"readiness": "60/min"}
+
+    def get_cache_key(self, request, view):
+        meta = request.META
+        forwarded = any(meta.get(header) for header in (
+            "HTTP_FORWARDED", "HTTP_X_FORWARDED_FOR", "HTTP_X_FORWARDED_HOST",
+            "HTTP_X_FORWARDED_PROTO", "HTTP_X_REAL_IP",
+        ))
+        try:
+            loopback = ip_address(meta.get("REMOTE_ADDR", "")).is_loopback
+        except ValueError:
+            loopback = False
+        if loopback and not forwarded:
+            return None
+        return self.cache_format % {"scope": self.scope, "ident": get_throttle_client_ip(request)}
 
 
 class HealthView(APIView):
@@ -27,6 +53,7 @@ class HealthView(APIView):
 
 class ReadinessView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [ReadinessThrottle]
     serializer_class = GenericObjectSerializer
 
     @extend_schema(
@@ -35,30 +62,47 @@ class ReadinessView(APIView):
         request=None,
         responses={
             200: ReadinessSerializer,
-            **errors(
-                400, 401, 503,
-                e503="Not ready: host marker, database identity, migrations, fences or PII keys failed.",
-            ),
+            **errors(400, 401, 429),
+            503: OpenApiResponse(ReadinessFailureSerializer, description="A required deployment service is unavailable."),
         },
     )
     def get(self, request, *args, **kwargs):
         from django.conf import settings
         from apps.backup.host_readiness import HostReadinessError, assert_host_ready
+        from apps.backup.managed.admission import ManagedAdmissionError
+        from apps.encryption.crypto import PiiUnavailable
+        from apps.encryption.readiness import assert_ready
 
         try:
             assert_host_ready(settings.SPACEWORKS_HOST_MARKER_PATH)
-        except HostReadinessError as exc:
+            if settings.SPACEWORKS_DEPLOYMENT_MODE == "managed":
+                from .cloud_runtime import check, assert_scheduler_adapters_ready
+                check()
+                assert_scheduler_adapters_ready()
+            assert_ready()
+        except (HostReadinessError, ManagedAdmissionError, PiiUnavailable) as exc:
+            payload = {"status": "unavailable", "code": "readiness_unavailable"}
+            if _may_read_readiness_detail(request):
+                payload["detail"] = str(exc)
             return Response(
-                {"status": "unavailable", "detail": str(exc)},
+                payload, headers={"Cache-Control": "no-store"},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
-        from apps.encryption.readiness import assert_ready
-        from apps.backup.readiness import archive_custody_readiness
-        assert_ready()
-        return Response(
-            {
-                "status": "ready",
-                "database": "ok",
-                "archive_custody": archive_custody_readiness(),
-            }
-        )
+        return Response({"status": "ready", "database": "ok"})
+
+
+def _may_read_readiness_detail(request):
+    from apps.accounts.platform_authority import is_platform_superadmin
+    from apps.accounts.staff_identity import has_staff_role, require_staff_mfa
+    from apps.admin_api.permissions import active_user
+
+    actor = request.user
+    if not active_user(actor):
+        return False
+    try:
+        if not (is_platform_superadmin(actor) or has_staff_role(actor)):
+            return False
+        require_staff_mfa(actor, request.auth, route="readiness")
+    except (APIException, DatabaseError):
+        return False
+    return True

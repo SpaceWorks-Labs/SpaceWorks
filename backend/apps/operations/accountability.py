@@ -11,6 +11,7 @@ from apps.hardware_requests.models import (
     RequesterAccountability,
 )
 from apps.makerspaces.anonymous_requesters import anonymous_requester_ids
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 
 def _anonymous_accountability(makerspace_id, principals):
@@ -35,6 +36,7 @@ def accountability_data(makerspace_id, *, limit=200):
     repeat_offenders, repeat_truncated = _repeat_offenders(makerspace_id, limit, principals)
     overdue, overdue_truncated = _overdue_loans(makerspace_id, limit)
     problem_reports, problems_truncated = _problem_reports(makerspace_id, limit)
+    restrictions, restrictions_truncated = _restricted_requesters(makerspace_id, limit)
     return {
         "repeat_offenders": repeat_offenders,
         # The damage and loss that the excluded principal was carrying, kept as a total
@@ -42,43 +44,63 @@ def accountability_data(makerspace_id, *, limit=200):
         # account-less incident would be worse than one that named a fictional person.
         "anonymous_accountability": _anonymous_accountability(makerspace_id, principals),
         "overdue": overdue,
-        "restrictions": _restricted_requesters(makerspace_id),
+        "restrictions": restrictions,
         "problem_reports": problem_reports,
         "truncated": {
             "repeat_offenders": repeat_truncated,
             "overdue": overdue_truncated,
             "problem_reports": problems_truncated,
+            "restrictions": restrictions_truncated,
         },
     }
 
 
-def _problem_reports(makerspace_id, limit):
-    rows = list(
-        PublicProblemReport.objects.filter(
-            makerspace_id=makerspace_id, resolved_at__isnull=True
-        )
+def inventory_read_view(makerspace_id, *, limit=200):
+    """Decision 248 / IN8: the same overdue and repeat-damage rows for the Inventory Manager, read-only.
+
+    Restricted accounts and the reason text are the people page's (manage_members), so they are left out;
+    problem reports have their own inventory queue.
+    """
+    data = accountability_data(makerspace_id, limit=limit)
+    data["restrictions"], data["problem_reports"] = [], []
+    data["truncated"]["problem_reports"] = False
+    data["truncated"]["restrictions"] = False
+    for row in data["repeat_offenders"]:
+        row.pop("restriction_reason", None)
+    return data
+
+
+def open_problem_reports_queryset(makerspace_id):
+    """Unresolved problem reports, oldest first (``pk`` breaks ties so page boundaries are stable)."""
+    return (
+        PublicProblemReport.objects.filter(makerspace_id=makerspace_id, resolved_at__isnull=True)
         .select_related("requester", "loan", "request").prefetch_related("request__items__product")
-        .order_by("created_at")[: limit + 1]
+        .order_by("created_at", "pk")
     )
-    return [
-        {
-            "id": report.id,
-            "requester_username": report.requester.username,
-            "label": report.loan.target_label,
-            "note": report.note,
-            "created_at": report.created_at.isoformat(),
-            "items": [
-                {
-                    "id": item.id,
-                    "product_name": item.product.name,
-                    "issued_quantity": item.issued_quantity,
-                    "tracking_mode": item.product.tracking_mode,
-                }
-                for item in report.request.items.all()
-            ],
-        }
-        for report in rows[:limit]
-    ], len(rows) > limit
+
+
+def problem_report_row(report):
+    return {
+        "id": report.id,
+        "requester_username": report.requester.username,
+        "label": report.loan.target_label,
+        "note": report.note,
+        "created_at": report.created_at.isoformat(),
+        "items": [
+            {
+                "id": item.id,
+                "product_name": item.product.name,
+                "issued_quantity": item.issued_quantity,
+                "tracking_mode": item.product.tracking_mode,
+            }
+            for item in report.request.items.all()
+        ],
+    }
+
+
+def _problem_reports(makerspace_id, limit):
+    rows = list(open_problem_reports_queryset(makerspace_id)[: limit + 1])
+    return [problem_report_row(report) for report in rows[:limit]], len(rows) > limit
 
 
 def _repeat_offenders(makerspace_id, limit, principals):
@@ -99,7 +121,7 @@ def _repeat_offenders(makerspace_id, limit, principals):
             total_issues=Count("id"),
             total_quantity=Coalesce(Sum("quantity"), 0),
         )
-        .order_by("-total_issues", "-total_quantity")[: limit + 1]
+        .order_by("-total_issues", "-total_quantity", "requester_id")[: limit + 1]
     )
     return [
         {
@@ -137,10 +159,7 @@ def _overdue_requests(makerspace_id, now, limit):
     queryset = (
         HardwareRequest.objects.filter(
             makerspace_id=makerspace_id,
-            status__in=[
-                HardwareRequest.Status.ISSUED,
-                HardwareRequest.Status.PARTIALLY_RETURNED,
-            ],
+            status__in=list(ACTIVE_LOAN_STATUSES),
             return_due_at__lt=now,
             public_tool_loan__isnull=True,
         )
@@ -148,6 +167,7 @@ def _overdue_requests(makerspace_id, now, limit):
         .prefetch_related("items__product")
         .order_by("return_due_at")[: limit + 1]
     )
+    principals = set(anonymous_requester_ids([makerspace_id]))
     return [
         {
             "type": "request",
@@ -156,6 +176,8 @@ def _overdue_requests(makerspace_id, now, limit):
             # account-less overdue loan shows the email the borrower actually gave
             # instead of the principal's internal `member_<uuid>` username.
             "requester_username": requester_label(request),
+            # DEEP-UX-3: the member 360 link; None for the shared account-less principal (no one person).
+            "requester_id": None if request.requester_id in principals else request.requester_id,
             "label": _request_label(request),
             "due_at": request.return_due_at,
         }
@@ -169,11 +191,13 @@ def _overdue_direct_loans(makerspace_id, now, limit):
         status=PublicToolLoan.Status.CHECKED_OUT,
         due_at__lt=now,
     ).select_related("requester").order_by("due_at")[: limit + 1]
+    principals = set(anonymous_requester_ids([makerspace_id]))
     return [
         {
             "type": "direct",
             "reference_id": loan.id,
             "requester_username": loan.requester.username,
+            "requester_id": None if loan.requester_id in principals else loan.requester_id,
             "label": loan.target_label,
             "due_at": loan.due_at,
         }
@@ -189,19 +213,13 @@ def _request_label(request):
     return label
 
 
-def _restricted_requesters(makerspace_id):
+def _restricted_requesters(makerspace_id, limit):
     # The principal can never legitimately appear here -- restrict/restore both refuse it
     # via `refuse_anonymous_requester_access_mutation` -- but it is excluded anyway, so a
     # row created before that guard, or by a direct DB edit, cannot render as a person.
     principals = anonymous_requester_ids([makerspace_id])
-    return [
-        {
-            "requester_id": user.id,
-            "username": user.username,
-            "access_status": user.access_status,
-            "restriction_reason": user.restriction_reason,
-        }
-        for user in User.objects.exclude(pk__in=principals).filter(
+    rows = list(
+        User.objects.exclude(pk__in=principals).filter(
             accountability_records__makerspace_id=makerspace_id,
             access_status__in=[
                 User.AccessStatus.RESTRICTED,
@@ -209,5 +227,11 @@ def _restricted_requesters(makerspace_id):
             ],
         )
         .distinct()
-        .order_by("username")
-    ]
+        .order_by("username", "pk")[: limit + 1]
+    )
+    return [{
+        "requester_id": user.pk,
+        "username": user.username,
+        "access_status": user.access_status,
+        "restriction_reason": user.restriction_reason,
+    } for user in rows[:limit]], len(rows) > limit

@@ -1,11 +1,13 @@
 """Calendar-day safety reminders, one pair per schedule due-date occurrence."""
 
-from datetime import timedelta
+from django.utils.translation import gettext
+from datetime import date, timedelta
 
 from django.db.models import CharField, Value, Q
 from django.db.models.functions import Cast, Concat
 
 from apps.accounts import rbac
+from apps.core.ascii_int import ascii_int
 from apps.machines.reminder_policy import policy_values, policy_window
 from apps.makerspaces.local_time import local_day_bounds, to_local
 from apps.operations.reminder_consumer_queries import unfinished
@@ -51,21 +53,33 @@ def discover(makerspace, now, limit, local_tz):
                 yield ReminderSubject(schedule.reminder_subject, kind, due)
 
 
+def _reminder_schedule(makerspace, subject):
+    raw_pk, _, raw_day = subject.partition(":")
+    pk = ascii_int(raw_pk)
+    if pk is None:
+        return None
+    try:
+        day = date.fromisoformat(raw_day)
+    except ValueError:
+        return None
+    if day.isoformat() != raw_day:
+        return None
+    return schedules(makerspace).exclude(trigger="usage").filter(pk=pk, next_due=day).first()
+
+
 def build(makerspace, reminder, now, local_tz):
     if reminder.kind not in ("due_soon", "overdue") or reminder.offset_seconds != 0:
         return None
-    pk, day = reminder.subject.split(":", 1)
-    schedule = schedules(makerspace).exclude(trigger="usage").filter(pk=pk, next_due=day).first()
+    schedule = _reminder_schedule(makerspace, reminder.subject)
     if schedule is None or reminder_time(makerspace, schedule, reminder.kind) != reminder.due_at:
         return None
     if reminder.kind == "due_soon" and schedule.next_due < to_local(makerspace, now).date():
         return None
     return ReminderMessage(title=schedule.machine.name, event=reminder.kind,
-                           body=f"Maintenance due {schedule.next_due.isoformat()}")
+                           body=gettext('Maintenance due {value}').format(value=schedule.next_due.isoformat()))
 
 
 def dispatch(makerspace, reminder, message):
-    pk, day = reminder.subject.split(":", 1)
-    schedule = schedules(makerspace).exclude(trigger="usage").filter(pk=pk, next_due=day).first()
+    schedule = _reminder_schedule(makerspace, reminder.subject)
     if schedule:
         notify_maintenance_lifecycle(schedule, message.event)

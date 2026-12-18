@@ -1,11 +1,12 @@
 from django.http import Http404
-from django.shortcuts import get_object_or_404
+from apps.accounts.bare_lookup import get_or_bare_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.accounts.tenant_refusal import has_staff_standing
 from apps.admin_api.permissions import IsActiveStaff
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.machines import role_scope
@@ -14,11 +15,27 @@ from apps.payments.models import Payment
 from apps.payments.reconciliation import reconcile_payments
 from apps.payments.serializers import StaffPaymentSerializer
 from apps.payments.serializers_reconciliation import PaymentOfflineSerializer
-from apps.payments.services import mark_offline, waive  # noqa: F401
 
 
 def _manageable_payment(actor, pk):
-    payment = get_object_or_404(rbac.scope_by_action(actor, rbac.Action.MANAGE_MACHINES, Payment.objects.select_related("makerspace"), field="makerspace_id"), pk=pk)
+    payments = Payment.objects.select_related("makerspace")
+    try:
+        payment = get_or_bare_404(rbac.scope_by_action(actor, rbac.Action.MANAGE_MACHINES, payments), pk=pk)
+    except Http404:
+        space_id = Payment.objects.filter(pk=pk, subject_type__in=(
+            Payment.SubjectType.MACHINE_SERVICE_REQUEST, Payment.SubjectType.MACHINE_SESSION,
+        )).values_list("makerspace_id", flat=True).first()
+        if space_id is not None and has_staff_standing(actor, space_id):
+            raise PermissionDenied() from None
+        raise
+    if payment.subject_type == Payment.SubjectType.MACHINE_SESSION:
+        # Lane L23: a session charge follows its machine's scope, like a job's.
+        from apps.machines.models import MachineSession
+        session = MachineSession.objects.select_related("machine").filter(
+            pk=payment.subject_id, makerspace_id=payment.makerspace_id).first()
+        if session is None or not role_scope.covers_machine(actor, session.machine):
+            raise Http404()
+        return payment
     if payment.subject_type != Payment.SubjectType.MACHINE_SERVICE_REQUEST:
         raise PermissionDenied()
     # A charge carries what the job cost and who owed it, so it follows the same machine

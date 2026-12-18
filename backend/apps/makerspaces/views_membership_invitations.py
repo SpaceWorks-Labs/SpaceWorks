@@ -7,6 +7,7 @@ from rest_framework.views import APIView
 from apps.admin_api.permissions import active_user
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.membership_gating import is_staff_invitation
+from apps.makerspaces.membership_helpers import was_revoked_by_staff
 from apps.makerspaces.membership_services import claim_invitation, normalized_email
 from apps.makerspaces.models import MakerspaceMembership, MembershipRequest
 from apps.makerspaces.platform import module_enabled
@@ -19,7 +20,7 @@ from apps.makerspaces.serializers_admission import AdmissionAnswersSerializer
 
 
 ERRORS = {400: ErrorSerializer, 401: ErrorSerializer, 403: ErrorSerializer, 404: ErrorSerializer,
-          423: ErrorSerializer, 503: ErrorSerializer}
+          409: ErrorSerializer, 423: ErrorSerializer, 503: ErrorSerializer}
 
 
 def _claimable_invitations(user):
@@ -32,12 +33,12 @@ def _claimable_invitations(user):
     ), relation="makerspace").select_related("makerspace", "invited_by", "assigned_role")
 
 
-def _invitation_payload(invitation):
+def _invitation_payload(invitation, *, needs_staff_approval):
     return {
         "id": invitation.id,
         "makerspace": {"slug": invitation.makerspace.slug, "name": invitation.makerspace.name},
         "inviter": invitation.invited_by.display_name if invitation.invited_by_id else None,
-        "auto_activates": invitation.auto_activate_on_claim,
+        "auto_activates": invitation.auto_activate_on_claim and not needs_staff_approval,
         "role": invitation.assigned_role.name if invitation.assigned_role_id else None,
         "is_staff": is_staff_invitation(invitation),
     }
@@ -46,24 +47,35 @@ def _invitation_payload(invitation):
 class InvitationDiscoveryView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=["Memberships"], responses={200: InvitationListSerializer, **ERRORS})
+    @extend_schema(
+        summary="Find my membership invitations",
+        tags=["Memberships"], responses={200: InvitationListSerializer, **ERRORS})
     def get(self, request):
         if not active_user(request.user):
             from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied()
         # A community invitation or referral of a space that has since switched the
-        # module off is not claimable (the claim answers 400), so it is not offered.
+        # module off is not claimable (the claim answers 404), so it is not offered.
         invitations = [
             item for item in _claimable_invitations(request.user)
             if is_staff_invitation(item) or module_enabled(item.makerspace, "membership")
         ]
-        return Response({"invitations": [_invitation_payload(item) for item in invitations]})
+        memberships = MakerspaceMembership.objects.filter(
+            user=request.user, status="revoked",
+            makerspace_id__in={item.makerspace_id for item in invitations if item.auto_activate_on_claim},
+        ).only("status", "user_id", "revoked_by_id", "makerspace_id")
+        needs_review = {row.makerspace_id for row in memberships if was_revoked_by_staff(row)}
+        return Response({"invitations": [
+            _invitation_payload(item, needs_staff_approval=item.makerspace_id in needs_review) for item in invitations
+        ]})
 
 
 class InvitationClaimView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(request=AdmissionAnswersSerializer, tags=["Memberships"], responses={200: InvitationClaimOutcomeSerializer, **ERRORS})
+    @extend_schema(
+        summary="Claim a membership invitation",
+        request=AdmissionAnswersSerializer, tags=["Memberships"], responses={200: InvitationClaimOutcomeSerializer, **ERRORS})
     def post(self, request, pk):
         if not active_user(request.user):
             from rest_framework.exceptions import PermissionDenied

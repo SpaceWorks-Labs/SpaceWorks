@@ -1,17 +1,20 @@
+from django.utils.translation import gettext
 from datetime import timedelta
 
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 
+from apps.core.lock_order import lock_makerspace, lock_makerspace_rows
 from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.makerspaces.archive_request_notifications import (
     schedule_created,
     schedule_resolved,
 )
-from apps.makerspaces.models import Makerspace, MakerspaceArchiveRequest
+from apps.makerspaces.models import MakerspaceArchiveRequest
 from apps.makerspaces.servability import is_servable
+from .lifecycle_authority import require_platform_superadmin
 
 COOLDOWN = timedelta(hours=1)
 DIRECT_ARCHIVE_NOTE = "Approved automatically because a superadmin archived the makerspace directly."
@@ -36,37 +39,32 @@ class PendingArchiveRequestExists(ArchiveRequestConflict):
 def create(makerspace, actor, reason):
     reason = (reason or "").strip()
     if not reason:
-        raise ValidationError({"reason": "Explain why this makerspace should be archived."})
+        raise ValidationError({"reason": gettext("Explain why this makerspace should be archived.")})
     if len(reason) > 2000:
-        raise ValidationError({"reason": "Ensure this field has no more than 2000 characters."})
+        raise ValidationError({"reason": gettext("Ensure this field has no more than 2000 characters.")})
 
+    _require_archive_authority(actor, makerspace)
     try:
         with transaction.atomic():
-            locked = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+            # Preserve the archive conflict below if archival won the row lock.
+            locked = lock_makerspace_rows(
+                (makerspace.pk,), role="write", archived_cleanup=(makerspace.pk,),
+            ).get()
             _require_archive_authority(actor, locked)
             if not is_servable(locked):
                 raise ArchiveRequestConflict(
-                    "An unavailable makerspace cannot request archival.",
+                    gettext("An unavailable makerspace cannot request archival."),
                     "makerspace_already_archived",
                 )
-            if not locked.superadmin_access_enabled:
-                raise ArchiveRequestConflict(
-                    "Enable superadmin access before requesting archival.",
-                    "superadmin_access_disabled",
-                )
-
-            requests = list(
-                MakerspaceArchiveRequest.objects.select_for_update()
-                .filter(makerspace=locked)
-                .order_by("-requested_at", "-pk")
-            )
-            if any(item.status == MakerspaceArchiveRequest.Status.PENDING for item in requests):
+            # All archive-request writers acquire this makerspace row before touching a request.
+            requests = MakerspaceArchiveRequest.objects.filter(makerspace=locked)
+            if requests.filter(status=MakerspaceArchiveRequest.Status.PENDING).exists():
                 raise PendingArchiveRequestExists()
-            if requests and requests[0].requested_at > timezone.now() - COOLDOWN:
+            if requests.filter(requested_at__gt=timezone.now() - COOLDOWN).exists():
                 # Without a per-space cooldown, managers can withdraw and immediately
                 # recreate requests to fan governance mail out to every superadmin.
                 raise ArchiveRequestConflict(
-                    "Wait one hour after the previous archive request before creating another.",
+                    gettext("Wait one hour after the previous archive request before creating another."),
                     "archive_request_cooldown",
                 )
 
@@ -91,10 +89,9 @@ def create(makerspace, actor, reason):
 
 
 def withdraw(archive_request, actor):
+    _require_archive_authority(actor, archive_request.makerspace)
     with transaction.atomic():
-        locked_space = Makerspace.objects.select_for_update().get(
-            pk=archive_request.makerspace_id
-        )
+        locked_space = lock_makerspace(archive_request.makerspace_id, role="write")
         _require_archive_authority(actor, locked_space)
         locked_request = _lock_request(archive_request.pk, locked_space.pk)
         _require_pending(locked_request)
@@ -123,11 +120,10 @@ def withdraw(archive_request, actor):
 
 
 def approve(archive_request, actor, resolution_note=""):
+    require_platform_superadmin(actor)
     note = _optional_note(resolution_note)
     with transaction.atomic():
-        locked_space = Makerspace.objects.select_for_update().get(
-            pk=archive_request.makerspace_id
-        )
+        locked_space = lock_makerspace(archive_request.makerspace_id, role="lock_only")
         locked_request = _lock_request(archive_request.pk, locked_space.pk)
         _require_pending(locked_request)
         resolved_at = timezone.now()
@@ -153,17 +149,16 @@ def approve(archive_request, actor, resolution_note=""):
 
 
 def decline(archive_request, actor, resolution_note):
+    require_platform_superadmin(actor)
     note = (resolution_note or "").strip()
     if not note:
-        raise ValidationError({"resolution_note": "Explain why the request was declined."})
+        raise ValidationError({"resolution_note": gettext("Explain why the request was declined.")})
     if len(note) > 2000:
         raise ValidationError(
-            {"resolution_note": "Ensure this field has no more than 2000 characters."}
+            {"resolution_note": gettext("Ensure this field has no more than 2000 characters.")}
         )
     with transaction.atomic():
-        locked_space = Makerspace.objects.select_for_update().get(
-            pk=archive_request.makerspace_id
-        )
+        locked_space = lock_makerspace(archive_request.makerspace_id, role="lock_only")
         locked_request = _lock_request(archive_request.pk, locked_space.pk)
         _require_pending(locked_request)
         _resolve(
@@ -185,8 +180,9 @@ def decline(archive_request, actor, resolution_note):
 
 
 def direct_archive(makerspace, actor):
+    require_platform_superadmin(actor)
     with transaction.atomic():
-        locked_space = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        locked_space = lock_makerspace(makerspace.pk, role="lock_only")
         pending = (
             MakerspaceArchiveRequest.objects.select_for_update()
             .filter(
@@ -226,7 +222,7 @@ def _lock_request(request_id, makerspace_id):
         )
     except MakerspaceArchiveRequest.DoesNotExist as exc:
         raise ArchiveRequestConflict(
-            "Archive request does not belong to this makerspace.",
+            gettext("Archive request does not belong to this makerspace."),
             "archive_request_not_found",
         ) from exc
 
@@ -234,22 +230,15 @@ def _lock_request(request_id, makerspace_id):
 def _require_pending(archive_request):
     if archive_request.status != MakerspaceArchiveRequest.Status.PENDING:
         raise ArchiveRequestConflict(
-            "Only a pending archive request can make this transition.",
+            gettext("Only a pending archive request can make this transition."),
             "archive_request_not_pending",
         )
 
 
 def _require_archive_authority(actor, makerspace):
-    """Action-based, matching the views. `is_space_manager_identity` would be wrong here.
-
-    That helper documents itself as deliberately NOT inferring identity from actions, so it
-    refuses a custom role granted MANAGE_MAKERSPACE — and editable custom roles are the Part L
-    architecture this project runs on. A space that rebuilt or renamed its administrator role
-    would have been unable to file for its own archival. This gate is defence in depth behind
-    the view's identical check; both must agree, or one of them is decorative.
-    """
+    """Apply the same action check as the view to callers of the service."""
     if not rbac.can(actor, rbac.Action.MANAGE_MAKERSPACE, makerspace.pk):
-        raise PermissionDenied("Managing archive requests requires MANAGE_MAKERSPACE.")
+        raise PermissionDenied(gettext("Managing archive requests requires MANAGE_MAKERSPACE."))
 
 
 def _resolve(archive_request, *, status, actor, note, resolved_at):
@@ -272,6 +261,6 @@ def _optional_note(value):
     note = (value or "").strip()
     if len(note) > 2000:
         raise ValidationError(
-            {"resolution_note": "Ensure this field has no more than 2000 characters."}
+            {"resolution_note": gettext("Ensure this field has no more than 2000 characters.")}
         )
     return note

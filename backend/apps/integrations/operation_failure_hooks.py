@@ -1,0 +1,77 @@
+"""Adapters translate durable outcomes to redacted incidents, never provider errors."""
+from .operation_failure_policy import safely
+
+
+def delivery(row):
+    if row.historical or row.envelope.source_kind in {"migration.history", "operations.attention"}:
+        return
+    if row.channel in {"email", "in_app"}:
+        return  # EmailLog owns email failures; inbox is not an external integration.
+    if row.state not in {"failed", "accepted", "sent", "delivered", "read"}:
+        return  # Held/unknown outcomes are never treated as proven failures.
+    if row.state == "failed" and row.retryable:
+        return
+    if row.last_error == "quota_exceeded":
+        return  # the separate 80/100 out-of-band quota receipt owns this warning
+    safely(space=row.makerspace, integration=f"{row.channel}:{row.integration_identity}:{row.integration_generation}",
+        kind="delivery", source=row, recovered=row.state != "failed")
+
+
+def email(log):
+    if log.source_kind == "notification.envelope" and log.source_metadata.get("canonical_acceptance") in {"sending", "unknown"}:
+        return  # Unknown acceptance is reconciliation work, never a proven failure/recovery.
+    if log.source_kind == "operations.attention":
+        return
+    if log.source_kind == "notification.envelope":
+        from .models_contract import NotificationEnvelope
+        if NotificationEnvelope.objects.filter(pk=log.source_id, source_kind="operations.attention").exists():
+            return
+    if log.status not in {"failed", "sent"}:
+        return
+    # The broken provider is identified without its credentials, mailbox or error.
+    safely(space=log.makerspace, integration=f"email:{log.connection_kind}", kind="delivery",
+        source=log, recovered=log.status == "sent")
+
+
+def room(log):
+    if log.status not in {"failed", "sent"}:
+        return
+    safely(space=log.makerspace, integration=f"room:{log.channel}:{log.destination_id or 0}", kind="delivery",
+        source=log, recovered=log.status == "sent")
+
+
+def fanout(envelope):
+    state = envelope.context.get("fanout", {}).get("state")
+    if state not in {"dead", "done"}:
+        return
+    safely(space=envelope.makerspace, integration="notification_fanout", kind="fanout",
+        event="fanout_dead", source=envelope, recovered=state == "done")
+
+
+def backup(run):
+    if run.status not in {"failed", "complete", "available"}:
+        return
+    safely(integration="deployment_backup", kind="backup", event="backup_failed", source=run,
+        recovered=run.status != "failed")
+
+
+def tenant_import(job):
+    if job.status not in {"failed", "completed"}:
+        return
+    safely(integration="tenant_import", kind="import", event="tenant_import_failed", source=job,
+        recovered=job.status == "completed")
+
+
+def evidence(state, space, *, recovered=False):
+    safely(space=space, integration="evidence_storage", kind="cleanup", event="evidence_cleanup_failed",
+        source=state, recovered=recovered)
+
+
+def evidence_receipt(receipt, *, recovered=False):
+    from apps.makerspaces.models import Makerspace
+    from apps.makerspaces.servability import is_servable
+    space = Makerspace.objects.filter(pk=receipt.source_makerspace_id_snapshot).first()
+    if space and not is_servable(space):
+        space = None
+    safely(space=space, integration="evidence_receipt_storage", kind="cleanup", event="evidence_cleanup_failed",
+        source=receipt, recovered=recovered)

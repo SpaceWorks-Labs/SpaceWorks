@@ -6,12 +6,10 @@ from django.utils import timezone
 
 from apps.accounts.models import PasswordResetEnvelope, PasswordResetEnvelopeStatus
 from apps.accounts.password_reset_crypto import new_dummy_digest
-from apps.accounts.services_password_reset import MAX_ATTEMPTS
-
-DEFAULT_BATCH_SIZE = 50
+from apps.accounts.constants import PASSWORD_RESET_BATCH_SIZE, PASSWORD_RESET_MAX_ATTEMPTS
 
 
-def expire_delivery_leases(*, batch_size=DEFAULT_BATCH_SIZE, now=None):
+def expire_delivery_leases(*, batch_size=PASSWORD_RESET_BATCH_SIZE, now=None):
     """Fence uncertain SMTP outcomes terminally; never reclaim or re-send them."""
     expired_at = now or timezone.now()
     with transaction.atomic():
@@ -48,7 +46,7 @@ def expire_delivery_leases(*, batch_size=DEFAULT_BATCH_SIZE, now=None):
     return changed
 
 
-def discard_expired_issued(*, batch_size=DEFAULT_BATCH_SIZE, now=None):
+def discard_expired_issued(*, batch_size=PASSWORD_RESET_BATCH_SIZE, now=None):
     """Make expired or attempt-exhausted challenges terminal off the request path."""
     expired_at = now or timezone.now()
     with transaction.atomic():
@@ -57,7 +55,7 @@ def discard_expired_issued(*, batch_size=DEFAULT_BATCH_SIZE, now=None):
             .filter(status=PasswordResetEnvelopeStatus.ISSUED)
             .filter(
                 Q(expires_at__lte=expired_at)
-                | Q(attempts__gte=MAX_ATTEMPTS)
+                | Q(attempts__gte=PASSWORD_RESET_MAX_ATTEMPTS)
             )
             .order_by("expires_at", "pk")[:batch_size]
         )

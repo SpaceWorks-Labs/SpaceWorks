@@ -1,11 +1,12 @@
-from django.db import transaction
-from django.shortcuts import get_object_or_404
+from django.conf import settings
 from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import User
 from apps.accounts.principal_guards import refuse_anonymous_requester_access_mutation
+from apps.accounts.reauthentication import require_recent_reauth
+from apps.accounts.staff_account_lifecycle import lock_standing, restore_standing
 from apps.admin_api.permissions import (
     IsActiveStaff,
     IsActiveSuperAdmin,
@@ -19,46 +20,59 @@ from apps.admin_api.serializers_users import (
 )
 from apps.admin_api.services_user_access import reset_user_password
 from apps.audit import services as audit
-from apps.makerspaces import limits
+from apps.constants import PRIVATE_NO_STORE_HEADERS
 from apps.openapi import RESTRICT_USER_EXAMPLE
+from apps.openapi_errors import errors
 
 
-class RestrictUserView(APIView):
+class UserAccessMutationView(APIView):
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        if request.method == "POST" and getattr(settings, "ADMIN_USER_ACCESS_REAUTH_REQUIRED", False):
+            require_recent_reauth(request)
+
+
+class RestrictUserView(UserAccessMutationView):
     permission_classes = [IsActiveSuperAdmin]
 
     @extend_schema(
         tags=["Admin users"],
         summary="Restrict or suspend a user",
+        description="A changed access status queues a mandatory private security confirmation after commit.",
         request=RestrictUserSerializer,
-        responses={200: UserSerializer},
+        responses={200: UserSerializer, **errors(400, 401, 403, 404)},
         examples=[RESTRICT_USER_EXAMPLE],
     )
     def post(self, request, pk, *args, **kwargs):
-        user = get_object_or_404(User, pk=pk)
-        require_user_access_mutation(request.user, user)
-        refuse_anonymous_requester_access_mutation(user)
-        serializer = RestrictUserSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        user.access_status = serializer.validated_data["status"]
-        user.restriction_reason = serializer.validated_data["reason"]
-        user.save(update_fields=["access_status", "restriction_reason"])
-        audit.record(
-            request.user,
-            "user.access_restricted",
-            target=user,
-            meta={"status": user.access_status, "reason": user.restriction_reason},
-        )
-        return Response(UserSerializer(user).data)
+        with lock_standing(pk) as (user, _, _):
+            require_user_access_mutation(request.user, user)
+            refuse_anonymous_requester_access_mutation(user)
+            serializer = RestrictUserSerializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+            previous = {"from": user.access_status, "previous_reason": user.restriction_reason}
+            user.access_status = serializer.validated_data["status"]
+            user.restriction_reason = serializer.validated_data["reason"]
+            user.save(update_fields=["access_status", "restriction_reason"])
+            audit.record(
+                request.user,
+                "user.access_restricted",
+                target=user,
+                meta={**previous, "to": user.access_status, "status": user.access_status,
+                      "reason": user.restriction_reason},
+            )
+            from apps.card_designs.staff_card_hooks import after_user_access_changed  # O-B4: staff cards end with access
+            after_user_access_changed(request.user, user)
+        return Response(UserSerializer(user, context={"request": request}).data)
 
 
-class ResetUserPasswordView(APIView):
+class ResetUserPasswordView(UserAccessMutationView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(
         tags=["Admin users"],
-        summary="Reset a staff user's password (temp + force change)",
+        summary="Reset a person's password",
         request=ResetPasswordRequestSerializer,
-        responses={200: ResetPasswordResponseSerializer},
+        responses={200: ResetPasswordResponseSerializer, **errors(400, 401, 403, 404)},
     )
     def post(self, request, pk, *args, **kwargs):
         result = reset_user_password(
@@ -72,29 +86,18 @@ class ResetUserPasswordView(APIView):
                     "username": result.user.username,
                     "temporary_password": result.temporary_password,
                 }
-            ).data
+            ).data,
+            headers=PRIVATE_NO_STORE_HEADERS,
         )
 
 
-class RestoreUserAccessView(APIView):
+class RestoreUserAccessView(UserAccessMutationView):
     permission_classes = [IsActiveSuperAdmin]
 
-    @extend_schema(tags=["Admin users"], summary="Restore user access", request=None, responses={200: UserSerializer})
+    @extend_schema(tags=["Admin users"], summary="Restore user access", request=None,
+                   responses={200: UserSerializer, **errors(400, 401, 403, 404, 409)})
     def post(self, request, pk, *args, **kwargs):
-        with transaction.atomic():
-            user = get_object_or_404(User.objects.select_for_update(), pk=pk)
+        with lock_standing(pk) as (user, community_spaces, staff_spaces):
             require_user_access_mutation(request.user, user)
-            refuse_anonymous_requester_access_mutation(user)
-            if user.access_status != User.AccessStatus.ACTIVE and user.is_active:
-                memberships = user.makerspace_memberships.select_related(
-                    "makerspace"
-                ).order_by("makerspace_id")
-                for membership in memberships:
-                    limits.check_quota(
-                        membership.makerspace, "staff", adding=1
-                    )
-            user.access_status = User.AccessStatus.ACTIVE
-            user.restriction_reason = ""
-            user.save(update_fields=["access_status", "restriction_reason"])
-            audit.record(request.user, "user.access_restored", target=user)
-        return Response(UserSerializer(user).data)
+            restore_standing(request.user, user, community_spaces, staff_spaces)
+        return Response(UserSerializer(user, context={"request": request}).data)

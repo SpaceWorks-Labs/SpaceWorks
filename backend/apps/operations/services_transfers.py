@@ -1,11 +1,22 @@
+import hashlib
+import json
+
+from django.utils.translation import gettext
 from django.db import transaction
 from django.utils import timezone
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 
+from apps.core.lock_order import lock_makerspace_rows
+from apps.accounts import rbac
 from apps.audit import services as audit
+from apps.boxes.models import Box
 from apps.inventory import availability
-from apps.inventory.models import InventoryAsset, InventoryProduct, TrackingMode
+from apps.inventory.availability_types import MAX_STOCK_QUANTITY
+from apps.inventory.models import Category, InventoryAsset, InventoryProduct, TrackingMode
+from apps.makerspaces import limits
+from apps.makerspaces.guards import require_module
 from apps.makerspaces.models import Makerspace
+from apps.operations.exceptions import OperationsInvalidTransition
 from apps.operations.models import InventoryAdjustment, StockTransfer, StockTransferLine
 from apps.operations.services_shared import _container
 from apps.operations.services_transfer_splits import move_quantity_stock
@@ -14,13 +25,37 @@ from apps.operations.services_transfer_splits import move_quantity_stock
 def apply_stock_transfer(actor, makerspace, data):
     with transaction.atomic():
         destination_makerspace_id = data.get("destination_makerspace_id") or makerspace.id
+        # Fence both tenants before any product locks; opposite-direction moves
+        # acquire the same ordered locks and serialize with API product creators.
+        action = (rbac.Action.TRANSFER_STOCK if destination_makerspace_id != makerspace.pk
+                  else rbac.Action.EDIT_INVENTORY)
+        scoped_spaces = rbac.scope_by_action(actor, action, Makerspace.objects.all(), field="id")
+        spaces = list(lock_makerspace_rows((makerspace.pk, destination_makerspace_id), role="write", rows=scoped_spaces))
+        locked_spaces = {space.pk: space for space in spaces}
+        if {makerspace.pk, destination_makerspace_id} - locked_spaces.keys():
+            raise NotFound()
+        makerspace = locked_spaces[makerspace.pk]
+        # Both endpoints are locked: no credit into a disabled destination module.
+        for space in spaces:
+            require_module(space, "stock_transfers")
+        key_hash, request_hash = _transfer_fingerprints(actor, data, destination_makerspace_id)
+        if key_hash:
+            previous = StockTransfer.objects.filter(makerspace=makerspace, idempotency_key_hash=key_hash).first()
+            if previous is not None:
+                if previous.request_fingerprint != request_hash:
+                    raise OperationsInvalidTransition(
+                        gettext("This idempotency key was already used with a different payload."),
+                        code="idempotency_key_reused",
+                    )
+                return previous
+        from apps.managed_hosting.extra_quotas import check_extra_quota_locked
+        check_extra_quota_locked(makerspace, "stock_transfers_monthly")  # decision 328a: refuses only a NEW transfer
         is_cross = destination_makerspace_id != makerspace.id
-        source = _container(data.get("source_container_id"), makerspace.id)
-        # For a cross-makerspace move the destination container lives in the
-        # destination makerspace; intra-makerspace keeps it in the same one.
-        destination = _container(
+        source = _transfer_container(data.get("source_container_id"), makerspace.id, "source_container_id")
+        destination = _transfer_container(
             data.get("destination_container_id"),
             destination_makerspace_id if is_cross else makerspace.id,
+            "destination_container_id",
         )
         transfer = StockTransfer.objects.create(
             makerspace=makerspace,
@@ -31,6 +66,8 @@ def apply_stock_transfer(actor, makerspace, data):
             created_by=actor,
             reason=data["reason"],
             applied_at=timezone.now(),
+            idempotency_key_hash=key_hash,
+            request_fingerprint=request_hash,
         )
         for line_data in data["lines"]:
             if is_cross:
@@ -54,24 +91,90 @@ def apply_stock_transfer(actor, makerspace, data):
         return transfer
 
 
+def _transfer_fingerprints(actor, data, destination_makerspace_id):
+    if not (key := data.get("idempotency_key")):
+        return "", ""
+    payload = {
+        "destination_makerspace_id": destination_makerspace_id,
+        "source_container_id": data.get("source_container_id"),
+        "destination_container_id": data.get("destination_container_id"),
+        "reason": data["reason"],
+        "lines": [
+            {"quantity": 1, "from_status": "", "to_status": "", "notes": "", **line}
+            for line in data["lines"]
+        ],
+    }
+    key_hash = hashlib.sha256(f"{actor.pk}:{key}".encode()).hexdigest()
+    request_hash = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+    return key_hash, request_hash
+
+
+def _transfer_quantity(line_data):
+    quantity = line_data.get("quantity", 1)
+    if not 1 <= quantity <= MAX_STOCK_QUANTITY:
+        raise ValidationError({"detail": gettext("Transfer quantity is out of range."), "code": "quantity_out_of_range"})
+    return quantity
+
+
+def _transfer_container(container_id, makerspace_id, field):
+    try:
+        return _container(container_id, makerspace_id)
+    except Box.DoesNotExist:
+        raise ValidationError({field: gettext("Select a container in the right makerspace.")}) from None
+
+
+def _line_target(queryset, field, pk, makerspace):
+    """The line's product/asset in THIS makerspace, or a typed 400 (never a 500 for a foreign or unknown id)."""
+    try:
+        return queryset.get(pk=pk, makerspace=makerspace)
+    except queryset.model.DoesNotExist:
+        raise ValidationError({field: gettext("Select an item in this makerspace.")}) from None
+
+
+_LOAN_OWNED = (InventoryAsset.Status.ISSUED, InventoryAsset.Status.RESERVED)
+
+
+def _require_asset_transferable(asset):
+    from apps.boxes.asset_rebind import asset_has_active_public_loan, asset_has_open_reviewed_request
+
+    if asset.status in _LOAN_OWNED or asset_has_active_public_loan(asset) or asset_has_open_reviewed_request(asset):
+        raise ValidationError({
+            "code": "asset_on_loan",
+            "detail": gettext("An issued, reserved, or loaned unit cannot be transferred."),
+        })
+
+
 def _apply_intra_makerspace_line(actor, transfer, makerspace, source, destination, line_data):
     """Relocate a product/asset between containers within one makerspace."""
     product = None
     asset = None
     split_created = False
-    quantity = line_data.get("quantity") or 1
+    quantity = _transfer_quantity(line_data)
     if line_data.get("asset_id"):
-        asset = InventoryAsset.objects.select_for_update().select_related("product").get(
-            pk=line_data["asset_id"],
-            makerspace=makerspace,
+        asset = _line_target(
+            InventoryAsset.objects.select_for_update().select_related("product"),
+            "asset_id", line_data["asset_id"], makerspace,
         )
+        _require_asset_transferable(asset)
         if source and asset.box_id != source.id:
-            raise ValidationError({"asset_id": "Asset is not in the source container."})
+            raise ValidationError({"asset_id": gettext("Asset is not in the source container.")})
         from_status = line_data.get("from_status") or ""
         if from_status and asset.status != from_status:
-            raise ValidationError({"from_status": "Asset is not currently in this status."})
+            raise ValidationError({"from_status": gettext("Asset is not currently in this status.")})
         to_status = line_data.get("to_status") or ""
+        if asset.box_id == transfer.destination_container_id and (not to_status or to_status == asset.status):
+            raise ValidationError({"destination_container_id": gettext("Asset is already in the destination container.")})
         if to_status and to_status != asset.status:
+            if to_status in _LOAN_OWNED and asset.status != InventoryAsset.Status.RETIRED:
+                raise OperationsInvalidTransition(
+                    gettext("Assign issued or reserved status through the loan workflow."),
+                    code="asset_status_owned_by_loans",
+                )
+            if to_status == InventoryAsset.Status.LOST and asset.status != InventoryAsset.Status.RETIRED:
+                raise ValidationError({
+                    "code": "invalid_transfer_status",
+                    "detail": gettext("Report a unit as lost through the inventory loss workflow."),
+                })
             try:
                 availability.move_asset_status(asset, to_status)
             except availability.InsufficientStock as exc:
@@ -80,12 +183,13 @@ def _apply_intra_makerspace_line(actor, transfer, makerspace, source, destinatio
         asset.save(update_fields=["box", "updated_at"])
         product = asset.product
     else:
-        product = InventoryProduct.objects.select_for_update().get(
-            pk=line_data["product_id"],
-            makerspace=makerspace,
+        product = _line_target(
+            InventoryProduct.objects.select_for_update(), "product_id", line_data["product_id"], makerspace,
         )
         if source and product.box_id != source.id:
-            raise ValidationError({"product_id": "Product is not in the source container."})
+            raise ValidationError({"product_id": gettext("Product is not in the source container.")})
+        if product.box_id == transfer.destination_container_id:
+            raise ValidationError({"destination_container_id": gettext("Product is already in the destination container.")})
         destination_product, split_created = move_quantity_stock(
             product,
             destination,
@@ -100,9 +204,7 @@ def _apply_intra_makerspace_line(actor, transfer, makerspace, source, destinatio
         to_status=line_data.get("to_status", ""),
         notes=line_data.get("notes", ""),
     )
-    adjustment_product = product
-    if not asset and split_created:
-        adjustment_product = destination_product
+    adjustment_product = destination_product if split_created else product
     InventoryAdjustment.objects.create(
         makerspace=makerspace,
         transfer=transfer,
@@ -116,54 +218,49 @@ def _apply_intra_makerspace_line(actor, transfer, makerspace, source, destinatio
 def _apply_cross_makerspace_line(
     actor, transfer, source_makerspace, dest_makerspace_id, dest_container, line_data
 ):
-    """Actually move available quantity stock from one makerspace to another.
-
-    Quantity is decremented on the source product and credited to a find-or-create
-    product (matched by name) in the destination makerspace. Individual-tracked
-    products / explicit asset lines are rejected: relocating serialized units also
-    means re-scoping their asset rows + QR codes across tenants, which is out of
-    scope here — move quantity stock instead."""
+    """Credit available stock to a quantity item in the destination makerspace."""
     if line_data.get("asset_id"):
         raise ValidationError(
-            {"asset_id": "Individual asset units cannot be moved across makerspaces; transfer quantity stock instead."}
+            {"asset_id": gettext("Individual asset units cannot be moved across makerspaces; transfer quantity stock instead.")}
         )
-    quantity = line_data.get("quantity") or 1
-    src = InventoryProduct.objects.select_for_update().get(
-        pk=line_data["product_id"],
-        makerspace=source_makerspace,
+    quantity = _transfer_quantity(line_data)
+    src = _line_target(
+        InventoryProduct.objects.select_for_update(), "product_id", line_data["product_id"], source_makerspace,
     )
+    if transfer.source_container_id and src.box_id != transfer.source_container_id:
+        raise ValidationError({"product_id": gettext("Product is not in the source container.")})
     if src.tracking_mode == TrackingMode.INDIVIDUAL:
         raise ValidationError(
-            {"product_id": "Individual-tracked products cannot be moved across makerspaces yet."}
+            {"product_id": gettext("Individual-tracked products cannot be moved across makerspaces yet.")}
         )
     if quantity > src.available_quantity:
-        raise ValidationError({"quantity": "Cannot transfer more than the available stock."})
+        raise ValidationError({"quantity": gettext("Cannot transfer more than the available stock.")})
 
+    category = _destination_category(src.category, dest_makerspace_id)
     dest_queryset = InventoryProduct.objects.select_for_update().filter(
         makerspace_id=dest_makerspace_id,
         name__iexact=src.name,
-        category_id=src.category_id,
+        category=category,
         box=dest_container,
         is_archived=False,
     )
     dest = dest_queryset.first()
     if dest is not None and dest.tracking_mode == TrackingMode.INDIVIDUAL:
-        # Crediting quantity onto an individual-tracked product would create phantom
-        # units with no backing InventoryAsset/QR rows. Refuse instead of corrupting.
         raise ValidationError(
-            {"product_id": "Destination already has an individual-tracked product with this name."}
+            {"product_id": gettext("Destination already has an individual-tracked product with this name.")}
         )
     if dest is None:
+        destination_space = Makerspace.objects.get(pk=dest_makerspace_id)
+        limits.check_quota(destination_space, "products", adding=1)
         dest = InventoryProduct.objects.create(
             makerspace_id=dest_makerspace_id,
             name=src.name,
             description=src.description,
             tracking_mode=TrackingMode.QUANTITY,
+            category=category,
             box=dest_container,
             total_quantity=0,
             available_quantity=0,
-            # Don't auto-publish into the destination's public catalog; the
-            # receiving makerspace opts in explicitly.
             is_public=False,
         )
     availability.transfer_available_quantity(src, dest, quantity)
@@ -193,3 +290,11 @@ def _apply_cross_makerspace_line(
         reason=transfer.reason,
         created_by=actor,
     )
+
+
+def _destination_category(source_category, dest_makerspace_id):
+    if source_category is None:
+        return None
+    categories = Category.objects.filter(makerspace_id=dest_makerspace_id).order_by("pk")
+    return (categories.filter(slug=source_category.slug).first()
+            or categories.filter(name__iexact=source_category.name).first())

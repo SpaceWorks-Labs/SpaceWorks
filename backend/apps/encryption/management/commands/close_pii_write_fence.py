@@ -1,8 +1,12 @@
+import logging
+
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.encryption.models import PiiMakerspaceWriteFence
-from apps.encryption.write_fence import close_global, close_makerspace
+from apps.encryption.write_fence import PiiWriteFenced, close_global, close_makerspace
+
+logger = logging.getLogger(__name__)
 
 
 class Command(BaseCommand):
@@ -26,20 +30,16 @@ class Command(BaseCommand):
         ).first()
         if actor is None:
             raise CommandError("--actor-id must reference an active superuser.")
-        if options["makerspace"] is not None:
-            try:
-                operation_id = close_makerspace(
-                    options["makerspace"], options["operation_kind"], actor.id
-                )
-            except Exception as exc:
-                raise CommandError("Could not close the PII write fence.") from exc
-        else:
-            try:
+        try:
+            if options["makerspace"] is not None:
+                operation_id = close_makerspace(options["makerspace"], options["operation_kind"], actor.id)
+            else:
                 operation_id = close_global(
-                    options["operation_kind"],
-                    actor.id,
-                    all_makerspaces=options["all_makerspaces"],
+                    options["operation_kind"], actor.id, all_makerspaces=options["all_makerspaces"],
                 )
-            except Exception as exc:
-                raise CommandError("Could not close the PII write fence.") from exc
+        except PiiWriteFenced as exc:
+            raise CommandError(str(exc)) from exc
+        except Exception as exc:
+            logger.exception("pii_write_fence_close_failed")
+            raise CommandError("Could not close the PII write fence.") from exc
         self.stdout.write(str(operation_id))

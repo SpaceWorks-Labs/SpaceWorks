@@ -1,5 +1,6 @@
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+from apps.payments.money_fields import MoneyField
 from django.utils import timezone
 
 from apps.events.capacity import (
@@ -7,7 +8,7 @@ from apps.events.capacity import (
     effective_registration_cutoff,
     registration_is_open,
 )
-from apps.events.models import Event, EventCollaborator
+from apps.events.models import Event, EventCollaborator, EventRegistration
 from apps.events.serializers_public import (
     EventOrganizerSummarySerializer,
     PublicEventRegistrationInputSerializer,
@@ -19,8 +20,8 @@ from apps.makerspaces.models import MakerspaceWaiver
 
 class EventCollaboratorReplaceSerializer(serializers.Serializer):
     slugs = serializers.ListField(
-        child=serializers.SlugField(),
-        allow_empty=True,
+        child=serializers.SlugField(max_length=50),
+        allow_empty=True, max_length=100,
     )
 
 
@@ -89,8 +90,14 @@ class EventCollaborationInboxSerializer(serializers.ModelSerializer):
 from .serializers_ticketing_public import EventTicketingPublicSerializer
 
 
-class CollaborativeEventSerializer(EventTicketingPublicSerializer):
-    payment_amount = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+from .serializers_organization_audience import OrganizationAudienceFields
+
+
+class CollaborativeEventSerializer(OrganizationAudienceFields, EventTicketingPublicSerializer):
+    show_registration_count = serializers.BooleanField(read_only=True)
+    registration_count = serializers.SerializerMethodField()
+    get_registration_count = PublicEventSerializer.get_registration_count
+    payment_amount = MoneyField(max_digits=13, decimal_places=3, read_only=True)
     currency = serializers.SerializerMethodField()
     get_currency = PublicEventSerializer.get_currency
     id = serializers.IntegerField(read_only=True)
@@ -113,8 +120,18 @@ class CollaborativeEventSerializer(EventTicketingPublicSerializer):
     host_name = serializers.CharField(source="makerspace.name", read_only=True)
     host_slug = serializers.SlugField(source="makerspace.slug", read_only=True)
     host_waiver = serializers.SerializerMethodField()
+    consent_repair_required = serializers.SerializerMethodField()
+    my_registration_status = serializers.SerializerMethodField()
     organizers = EventOrganizerSummarySerializer(many=True, read_only=True)
     series = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.ChoiceField(choices=EventRegistration.Status.choices, allow_null=True))
+    def get_my_registration_status(self, obj):
+        return self.context.get("my_registration_statuses", {}).get(obj.pk)
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_consent_repair_required(self, obj):
+        return obj.pk in self.context.get("consent_repair_event_ids", set())
 
     @extend_schema_field(
         {"type": "string", "enum": ["Available", "Limited", "Full"]}

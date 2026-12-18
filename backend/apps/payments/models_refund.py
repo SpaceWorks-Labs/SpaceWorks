@@ -9,6 +9,7 @@ their (pending + succeeded) sum never exceeds the charge is enforced by the serv
 under the Payment row lock and re-checked in `clean()` as a last line of defence.
 """
 
+from django.utils.translation import gettext
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
@@ -18,6 +19,7 @@ from django.db.models import Sum
 from apps.payments.models_payment import Payment
 from apps.payments.models_settings import currency_validator
 from apps.payments.models_settlement import ManualSettlement
+from apps.payments.money_model import MoneyDecimalField
 
 
 class Refund(models.Model):
@@ -36,7 +38,7 @@ class Refund(models.Model):
     COUNTED_STATUSES = (Status.PENDING, Status.SUCCEEDED)
 
     payment = models.ForeignKey(Payment, on_delete=models.PROTECT, related_name="refunds")
-    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    amount = MoneyDecimalField(max_digits=13, decimal_places=3)
     currency = models.CharField(max_length=3, validators=[currency_validator])
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
     provider = models.CharField(max_length=16, choices=Provider.choices)
@@ -47,7 +49,14 @@ class Refund(models.Model):
     amends = models.OneToOneField(
         "self", null=True, blank=True, on_delete=models.CASCADE, related_name="amended_by",
     )
+    # Match attempts for one capture without storing a reusable provider handle.
+    capture_payment_key = models.CharField(max_length=64, blank=True, default="")
+    request_key_hash = models.CharField(max_length=64, blank=True, default="", editable=False)
     external_refund_id = models.CharField(max_length=255, null=True, blank=True)
+    # Legacy approvals are marked as possibly attempted at creation; recovery
+    # must look up the provider outcome before retrying within its key lifetime.
+    dispatch_requested = models.BooleanField(default=False, editable=False)
+    dispatch_attempted_at = models.DateTimeField(null=True, editable=False)
     # Staff-authored, short, shown on the receipt. Financial metadata: never a person's
     # contact details or free-form PII -- the same rule as `Payment.subject_label`.
     reason = models.CharField(max_length=255, blank=True, default="")
@@ -59,6 +68,10 @@ class Refund(models.Model):
 
     class Meta:
         ordering = ["-created_at", "-pk"]
+        indexes = [
+            models.Index(fields=["provider", "capture_payment_key"], condition=~models.Q(capture_payment_key=""),
+                         name="refund_capture_key_idx"),
+        ]
         constraints = [
             models.CheckConstraint(
                 condition=(
@@ -70,6 +83,10 @@ class Refund(models.Model):
                 name="refund_manual_receipt_required",
             ),
             models.CheckConstraint(condition=models.Q(amount__gt=0), name="refund_amount_positive"),
+            models.CheckConstraint(
+                condition=~models.Q(provider="manual") | models.Q(capture_payment_key=""),
+                name="refund_capture_online_only",
+            ),
             # Scoped by provider for the same reason as Payment's external ids: two
             # vendors are free to mint the same opaque id.
             models.UniqueConstraint(
@@ -77,15 +94,20 @@ class Refund(models.Model):
                 name="refund_external_once_per_provider",
                 condition=models.Q(external_refund_id__isnull=False),
             ),
+            models.UniqueConstraint(fields=["payment", "request_key_hash"], condition=~models.Q(request_key_hash=""),
+                                    name="refund_request_key_once"),
         ]
 
     def __str__(self):
         return f"Refund {self.pk} ({self.status}) on payment {self.payment_id}"
 
     @classmethod
-    def counted_total(cls, payment, *, exclude_pk=None, replacing=None):
+    def counted_total(cls, payment, *, capture=None, exclude_pk=None, replacing=None):
         """Sum of refunds that hold or have returned money on `payment`."""
         rows = cls.objects.filter(payment=payment, status__in=cls.COUNTED_STATUSES, amended_by__isnull=True)
+        from apps.payments.refund_policy import refund_capture_keys
+
+        rows = rows.filter(capture_payment_key__in=refund_capture_keys(payment, capture))
         if replacing is not None:
             rows = rows.exclude(pk=replacing)
         if exclude_pk is not None:
@@ -96,48 +118,59 @@ class Refund(models.Model):
         self.currency = (self.currency or "").lower()
         currency_validator(self.currency)
         if self.amount is None or self.amount <= 0:
-            raise ValidationError({"amount": "Refund amount must be positive."})
+            raise ValidationError({"amount": gettext("Refund amount must be positive.")})
         if self.provider == self.Provider.MANUAL:
             if not self.refunded_at or not self.settled_at or self.method not in ManualSettlement.Method.values:
-                raise ValidationError("A manual refund needs method and refund date.")
+                raise ValidationError(gettext("A manual refund needs method and refund date."))
             if self.status != self.Status.SUCCEEDED or self.external_refund_id is not None:
-                raise ValidationError("A manual refund records money already returned.")
+                raise ValidationError(gettext("A manual refund records money already returned."))
         if self.amends_id:
             previous = type(self).objects.filter(pk=self.amends_id).first()
             if (not previous or self.provider != self.Provider.MANUAL or
                     previous.provider != self.Provider.MANUAL or
                     previous.payment_id != self.payment_id or previous.amount != self.amount or
                     previous.currency != self.currency or self.amends_id == self.pk):
-                raise ValidationError("A correction must replace the same manual refund amount and currency.")
+                raise ValidationError(gettext("A correction must replace the same manual refund amount and currency."))
         if self.status in self.COUNTED_STATUSES and self.payment_id:
             payment = Payment.objects.filter(pk=self.payment_id).only("amount", "currency", "status").first()
             if payment and self.currency != payment.currency:
-                raise ValidationError({"currency": "A refund must match the payment currency."})
+                raise ValidationError({"currency": gettext("A refund must match the payment currency.")})
             if payment and self.provider == self.Provider.MANUAL and payment.status != Payment.Status.PAID_OFFLINE:
-                raise ValidationError("Only offline-settled payments accept manual refunds.")
-            if payment is not None and (
-                self.counted_total(payment, exclude_pk=self.pk, replacing=self.amends_id)
-                + self.amount > payment.amount
-            ):
-                raise ValidationError({"amount": "Refunds exceed the payment amount."})
+                raise ValidationError(gettext("Only offline-settled payments accept manual refunds."))
+            if payment is not None:
+                from apps.payments.refund_policy import capture_for_refund, refund_principal
+
+                capture = None
+                if self.capture_payment_key:
+                    capture = capture_for_refund(payment, self.capture_payment_key)
+                    if capture is None or self.provider != payment.provider:
+                        raise ValidationError(gettext("The refund must match a captured payment."))
+                total = self.counted_total(payment, capture=capture, exclude_pk=self.pk, replacing=self.amends_id)
+                if total + self.amount > refund_principal(payment, capture):
+                    raise ValidationError({"amount": gettext("Refunds exceed the payment amount.")})
 
     def save(self, *args, **kwargs):
         if self.pk:
             original = (
-                type(self).objects.filter(pk=self.pk).values("status", "amount", "payment_id", "provider").first()
+                type(self).objects.filter(pk=self.pk).values(
+                    "status", "amount", "payment_id", "provider", "capture_payment_key", "request_key_hash").first()
             )
             if original and original["provider"] == self.Provider.MANUAL:
-                raise ValidationError("Manual refunds are append-only.")
+                raise ValidationError(gettext("Manual refunds are append-only."))
             if original and original["status"] != self.Status.PENDING and (
                 original["status"] != self.status or original["amount"] != self.amount
             ):
-                raise ValidationError("Settled refunds are immutable.")
+                raise ValidationError(gettext("Settled refunds are immutable."))
+            if original and original["capture_payment_key"] != self.capture_payment_key:
+                raise ValidationError(gettext("A refund cannot move between captures."))
             if original and original["payment_id"] != self.payment_id:
-                raise ValidationError("A refund cannot move between payments.")
+                raise ValidationError(gettext("A refund cannot move between payments."))
+            if original and original["request_key_hash"] != self.request_key_hash:
+                raise ValidationError(gettext("A refund's request key cannot change."))
         self.full_clean()
         return super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
         if self.provider == self.Provider.MANUAL:
-            raise ValidationError("Manual refunds are append-only.")
+            raise ValidationError(gettext("Manual refunds are append-only."))
         return super().delete(*args, **kwargs)

@@ -14,6 +14,10 @@ class StripeWebhookSignatureError(Exception):
     """Raised only when Stripe rejects a webhook signature."""
 
 
+class StripeWebhookPayloadError(ValueError):
+    """The provider envelope could not be decoded safely."""
+
+
 def _stripe_module():
     return import_module("stripe")
 
@@ -110,10 +114,11 @@ def cancel_payment_intent(makerspace_or_settings, intent_id):
             if source.provider == "connect" and source.connected_account_id
             else None
         )
-        build_client(source).v1.payment_intents.cancel(
+        intent = build_client(source).v1.payment_intents.cancel(
             intent_id, **({"options": options} if options else {})
         )
-        return True
+        status = intent.get("status") if isinstance(intent, dict) else intent.status
+        return status == "canceled"
     except Exception:
         # Cancellation can race confirmation; retrieve before reporting failure.
         try:
@@ -135,10 +140,11 @@ def expire_checkout_session(makerspace_or_settings, session_id):
             if source.provider == "connect" and source.connected_account_id
             else None
         )
-        build_client(source).v1.checkout.sessions.expire(
+        session = build_client(source).v1.checkout.sessions.expire(
             session_id, **({"options": options} if options else {})
         )
-        return True
+        status = session.get("status") if isinstance(session, dict) else session.status
+        return status == "expired"
     except Exception:
         # Expiry can race natural closure; only an authoritative retrieve clears it.
         return checkout_session_is_closed(makerspace_or_settings, session_id)
@@ -182,8 +188,10 @@ def construct_event(payload, sig_header, webhook_secret):
         )
         if signature_errors and isinstance(exc, signature_errors):
             raise StripeWebhookSignatureError("Invalid Stripe webhook signature.") from exc
+        if isinstance(exc, (AttributeError, KeyError)):
+            raise StripeWebhookPayloadError("Invalid Stripe webhook payload.") from exc
         if isinstance(exc, TypeError):
             # The SDK compares signatures with compare_digest on str, which raises TypeError
-            # for a non-ASCII header: a forged signature, so reject it as one, not as a 500.
+            # for a non-ASCII header: reject it without leaking an SDK exception.
             raise StripeWebhookSignatureError("Invalid Stripe webhook signature.") from exc
         raise

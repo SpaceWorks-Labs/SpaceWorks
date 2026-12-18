@@ -1,13 +1,15 @@
 """Transactional reconciliation for every payment subject type."""
 
+from django.utils.translation import gettext
 import logging
 from decimal import Decimal
 
 from django.db import transaction
 from django.db.models import DecimalField, Q, Sum, Value
 from django.db.models.functions import Coalesce
-from rest_framework.exceptions import APIException, NotFound
+from rest_framework.exceptions import APIException, NotFound, ValidationError
 
+from apps.core.lock_order import lock_makerspace_rows, lock_makerspaces
 from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.payments.models import Payment
@@ -20,8 +22,11 @@ from apps.payments.reconciliation_authority import (  # noqa: F401
     _require_machine_scope,
     _require_record_authority,
     _require_subject_authority,
+    payment_list_action,
 )
 from apps.payments.reconciliation_rail import _expire_checkout_best_effort  # noqa: F401
+from apps.payments.reconciliation_settlement import _record_settlement, amend_settlement  # noqa: F401
+from apps.audit.constants import PAYMENT_PAID_OFFLINE_ACTION, PAYMENT_WAIVED_ACTION
 
 logger = logging.getLogger(__name__)
 
@@ -31,17 +36,19 @@ class PaymentConflict(APIException):
 
     def __init__(self, payment_ids):
         self.detail = {
-            "detail": "Only pending payments can be reconciled.",
+            "detail": gettext("Only pending payments can be reconciled."),
             "code": "payment_terminal",
             "payment_ids": list(payment_ids),
         }
 
 
 def list_payments(*, actor, makerspace_id, status=None, subject_type=None, for_recording=False, due_state=None):
+    # VIEW_FINANCE/RECORD_PAYMENT, or MANAGE_EVENTS for an event-registration listing.
+    action = payment_list_action(actor, makerspace_id, for_recording=for_recording, subject_type=subject_type)
     queryset = rbac.scope_by_action(
         actor,
-        rbac.Action.RECORD_PAYMENT if for_recording else rbac.Action.VIEW_FINANCE,
-        Payment.objects.select_related("makerspace"),
+        action,
+        Payment.objects.select_related("makerspace", "member"),
         field="makerspace_id",
     ).filter(makerspace_id=makerspace_id)
     if for_recording:
@@ -50,14 +57,15 @@ def list_payments(*, actor, makerspace_id, status=None, subject_type=None, for_r
         queryset = queryset.filter(status=status)
     if subject_type:
         queryset = queryset.filter(subject_type=subject_type)
+    from apps.payments.unit_payer_scope import narrow_payments
+    queryset = narrow_payments(queryset, actor, makerspace_id, action)  # parity O-B3: a unit lead's own members
     from apps.makerspaces.models import Makerspace
     from apps.payments.due_dates import filter_due, order_by_due
     makerspace = rbac.scope_by_action(
-        actor, rbac.Action.RECORD_PAYMENT if for_recording else rbac.Action.VIEW_FINANCE,
-        Makerspace.objects.all(), field="pk",
+        actor, action, Makerspace.objects.all(), field="pk",
     ).filter(pk=makerspace_id).first()
     if makerspace is None:
-        raise NotFound("Makerspace not found.")
+        raise NotFound(gettext("Makerspace not found."))
     return order_by_due(with_refunds(filter_due(queryset, makerspace, due_state)))
 
 
@@ -69,7 +77,7 @@ def with_refunds(queryset):
         refunded_amount=Coalesce(
             Sum("refunds__amount", filter=Q(refunds__status=Refund.Status.SUCCEEDED, refunds__amended_by__isnull=True)),
             Value(Decimal("0.00")),
-            output_field=DecimalField(max_digits=12, decimal_places=2),
+            output_field=DecimalField(max_digits=13, decimal_places=3),
         )
     )
 
@@ -97,20 +105,36 @@ def waive(payment, actor):
 
 
 @transaction.atomic
-def cancel_pending(*, makerspace, subject_type, subject_id, actor):
-    """Cancel a subject's pending charge without affecting its domain workflow."""
-    payment = (
-        Payment.objects.select_for_update()
-        .filter(
-            makerspace=makerspace,
-            subject_type=subject_type,
-            subject_id=subject_id,
-        )
-        .first()
+def cancel_pending(*, makerspace, subject_type, subject_id, actor, pending_only=False, payment_id=None,
+                   may_cancel=None, require_checkout_closed=False):
+    """Cancel a pending charge. Strict callers can retry if the rail cannot confirm closure."""
+    lock_makerspaces((makerspace.pk,), role="write")
+    charges = Payment.objects.select_for_update().filter(
+        makerspace=makerspace, subject_type=subject_type, subject_id=subject_id,
     )
+    if payment_id is not None:
+        charges = charges.filter(pk=payment_id)
+    if pending_only or subject_type == Payment.SubjectType.MAKERSPACE_MEMBERSHIP:
+        charges = charges.filter(status=Payment.Status.PENDING)
+    if subject_type in (Payment.SubjectType.TEAM_REGISTRATION, Payment.SubjectType.EVENT_DEPOSIT):
+        charges = charges.order_by("-programme_generation", "-pk")
+    payment = charges.first()
+    if payment is not None and may_cancel is not None and not may_cancel():
+        return None
     if payment is None or payment.status != Payment.Status.PENDING:
+        if payment is not None and payment.status == Payment.Status.CANCELED:
+            _restore_membership_credit(payment, actor)
         return payment
-    _expire_checkout_best_effort(payment)
+    closed = (_expire_checkout_best_effort(payment, require_remote_close=True)
+              if require_checkout_closed else _expire_checkout_best_effort(payment))
+    if require_checkout_closed and closed is not True:
+        return None
+    if closed is False and subject_type in (Payment.SubjectType.EVENT_REGISTRATION, Payment.SubjectType.BOOKING):
+        from apps.payments.refund_cancellation import record_release_failure
+
+        # Keep the local void even if the provider cannot close its page. Its handle
+        # stays attached so a capture that still arrives follows the late-capture path.
+        record_release_failure(payment, actor)
     payment.status = Payment.Status.CANCELED
     payment.save(
         update_fields=[
@@ -119,13 +143,16 @@ def cancel_pending(*, makerspace, subject_type, subject_id, actor):
             "updated_at",
         ]
     )
-    audit.record(
-        actor,
-        "payment.canceled",
-        makerspace=makerspace,
-        target=payment,
-    )
+    audit.record(actor, "payment.canceled", makerspace=makerspace, target=payment)
+    _restore_membership_credit(payment, actor)
     return payment
+
+
+def _restore_membership_credit(payment, actor):
+    if payment.subject_type in (Payment.SubjectType.MEMBERSHIP_TERM, Payment.SubjectType.MEMBERSHIP_TERM_START):
+        from apps.makerspaces.volunteer_credit import restore_applied
+
+        restore_applied(payment.makerspace, actor=actor, payment=payment)
 
 
 def _compat_reconcile(*, payment, actor, target_status, settlement=None):
@@ -163,6 +190,12 @@ def reconcile_payments(
         raise ValueError("Marking a payment paid offline requires settlement details.")
 
     requested_ids = list(payment_ids)
+    if not requested_ids:
+        raise ValidationError({"detail": gettext("This field is required."), "code": "payment_ids_required"})
+    if target_status == Payment.Status.PAID_OFFLINE:
+        list(lock_makerspace_rows((makerspace_id,), role="write").values_list("pk", flat=True))
+    else:
+        lock_makerspaces((makerspace_id,), role="write")
     locked = list(
         Payment.objects.select_for_update(of=("self",))
         .select_related("makerspace")
@@ -171,8 +204,13 @@ def reconcile_payments(
     )
     by_id = {payment.pk: payment for payment in locked}
     if len(by_id) != len(requested_ids):
-        raise NotFound("Payment not found.")
+        raise NotFound(gettext("Payment not found."))
 
+    from apps.payments.unit_payer_scope import payer_user_ids
+
+    payers = payer_user_ids(actor, makerspace_id, rbac.Action.RECORD_PAYMENT)
+    if payers is not None and any(payment.member_id not in payers for payment in locked):
+        raise NotFound(gettext("Payment not found."))  # parity O-B3: another unit's charge does not exist for you
     if target_status == Payment.Status.PAID_OFFLINE:
         _require_record_authority(actor, locked)
     else:
@@ -181,103 +219,38 @@ def reconcile_payments(
     if terminal_ids:
         raise PaymentConflict(terminal_ids)
 
-    action = (
-        "payment.paid_offline"
-        if target_status == Payment.Status.PAID_OFFLINE
-        else "payment.waived"
-    )
+    if target_status == Payment.Status.PAID_OFFLINE:
+        from apps.payments.maker_checker import propose, requires_confirmation
+        if requires_confirmation(locked[0].makerspace):
+            # Maker-checker (lane L5): record the proposal; the charge stays pending
+            # until a second person with RECORD_PAYMENT confirms it.
+            propose(locked, actor, settlement)
+            return [by_id[payment_id] for payment_id in requested_ids]
     for payment in locked:
-        _expire_checkout_best_effort(payment)
-        payment.status = target_status
-        payment.save(
-            update_fields=[
-                "status",
-                "stripe_checkout_session_expired_at",
-                "updated_at",
-            ]
-        )
-        meta = None
-        if settlement and target_status == Payment.Status.PAID_OFFLINE:
-            receipt = _record_settlement(payment, actor, settlement)
-            from apps.payments.documents import issue_receipt
-            issue_receipt(payment, actor=actor, settlement=receipt)
-            meta = {"method": receipt.method, "settlement_id": receipt.pk}
-        audit.record(
-            actor, action, makerspace=payment.makerspace, target=payment, meta=meta
-        )
-        resume_admission_after_settlement(payment)
-        if target_status == Payment.Status.PAID_OFFLINE:
-            from apps.payments.notifications import notify_payment
-            notify_payment(payment, "payment_received")
+        apply_reconciliation(payment, actor, target_status, settlement)
     return [by_id[payment_id] for payment_id in requested_ids]
 
 
-@transaction.atomic
-def amend_settlement(*, actor, makerspace_id, payment_id, settlement):
-    """Correct a receipt by APPENDING a replacement, never by editing one.
-
-    The payment itself is already terminal and stays untouched -- this corrects only the
-    record of how the money arrived, which is exactly the case the `amends` chain exists
-    for: a mistyped reference or the wrong method picked at the desk. Without this the
-    field was unreachable and a wrong receipt was permanent, since every reconciliation
-    endpoint refuses a terminal payment.
-    """
-    from apps.payments.models import ManualSettlement
-
-    payment = (
-        Payment.objects.select_for_update(of=("self",))
-        .select_related("makerspace")
-        .filter(makerspace_id=makerspace_id, pk=payment_id)
-        .first()
-    )
-    if payment is None or payment.status != Payment.Status.PAID_OFFLINE:
-        raise NotFound("Settled payment not found.")
-    _require_record_authority(actor, [payment])
-    current = ManualSettlement.effective_for(payment)
-    if current is None:
-        raise NotFound("This payment has no settlement to correct.")
-    receipt = ManualSettlement.objects.create(
-        payment=payment,
-        method=settlement["method"],
-        reference=settlement.get("reference", ""),
-        received_at=settlement["received_at"],
-        amount=payment.amount,
-        currency=payment.currency,
-        recorded_by=actor,
-        amends=current,
-    )
-    audit.record(
-        actor,
-        "payment.settlement_amended",
-        makerspace=payment.makerspace,
-        target=payment,
-        meta={
-            "settlement_id": receipt.pk,
-            "amends_id": current.pk,
-            "method": receipt.method,
-            "previous_method": current.method,
-        },
-    )
-    from apps.payments.documents import issue_receipt
-    issue_receipt(payment, actor=actor, settlement=receipt)
+def apply_reconciliation(payment, actor, target_status, settlement=None, *, recorded_by=None):
+    """Flip one LOCKED pending charge, writing its receipt in the same transaction."""
+    action = PAYMENT_PAID_OFFLINE_ACTION if target_status == Payment.Status.PAID_OFFLINE else PAYMENT_WAIVED_ACTION
+    _expire_checkout_best_effort(payment)
+    payment.status = target_status
+    payment.save(update_fields=["status", "stripe_checkout_session_expired_at", "updated_at"])
+    meta = None
+    receipt = None
+    if settlement and target_status == Payment.Status.PAID_OFFLINE:
+        receipt = _record_settlement(payment, recorded_by or actor, settlement)
+        from apps.payments.documents import issue_receipt
+        issue_receipt(payment, actor=actor, settlement=receipt)
+        meta = {"method": receipt.method, "settlement_id": receipt.pk}
+    if payment.subject_type in Payment.EVENT_SUBJECT_TYPES:
+        meta = {**(meta or {}), "amount": str(payment.amount), "currency": payment.currency, "proposed": False}
+    audit.record(actor, action, makerspace=payment.makerspace, target=payment, meta=meta)
+    from apps.payments.settlement_supersede import supersede_open_settlements
+    supersede_open_settlements(payment, actor=actor)
+    resume_admission_after_settlement(payment)
+    if target_status == Payment.Status.PAID_OFFLINE:
+        from apps.payments.notifications import notify_payment
+        notify_payment(payment, "payment_received")
     return receipt
-
-
-def _record_settlement(payment, actor, settlement):
-    """Append the cash-book row for one settled charge.
-
-    Amount and currency are taken from the PAYMENT, never from the caller: the receipt
-    describes the debt that was settled, and letting a client name its own figure would
-    let the books disagree with the ledger they are supposed to explain.
-    """
-    from apps.payments.models import ManualSettlement
-
-    return ManualSettlement.objects.create(
-        payment=payment,
-        method=settlement["method"],
-        reference=settlement.get("reference", ""),
-        received_at=settlement["received_at"],
-        amount=payment.amount,
-        currency=payment.currency,
-        recorded_by=actor,
-    )

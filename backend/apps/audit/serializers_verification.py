@@ -11,12 +11,8 @@ from rest_framework import serializers
 
 from apps.admin_api.serializers_audit import AuditLogFilterSerializer
 from apps.audit.models import AuditVerificationRunEvent
+from apps.audit.constants import VERIFICATION_COUNT_FIELDS
 
-COUNT_FIELDS = (
-    "row_count", "mac_valid_count", "unattested_count", "mac_invalid_count",
-    "mac_unavailable_count", "unbatched_count", "local_batch_verified_count",
-    "batch_invalid_count", "batch_unavailable_count", "externally_anchored_count",
-)
 DIAGNOSTIC_FIELDS = ("failure_code", "first_audit_log_id", "first_batch_seq")
 
 
@@ -104,7 +100,7 @@ def run_payload(run, event, *, superuser):
             "attempt": event.attempt,
             "chain_status": event.chain_status,
             "anchor_status": event.anchor_status,
-            **{name: getattr(event, name) for name in COUNT_FIELDS},
+            **{name: getattr(event, name) for name in VERIFICATION_COUNT_FIELDS},
         },
         "created_at": run.created_at,
         "updated_at": event.created_at,

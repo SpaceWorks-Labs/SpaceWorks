@@ -1,12 +1,29 @@
 """Superadmin-only structured capability controls for Makerspace admin."""
 
 from django import forms
+from django.contrib import messages
+from django.db import transaction
+from django.utils.translation import gettext
 
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.makerspaces.capabilities import FEATURE_DEFINITIONS, validate_capabilities
+from apps.makerspaces.capability_audit import switch_context
+from apps.makerspaces.capability_definitions import RETIRED_FEATURES
 from apps.makerspaces.admin_images import MakerspaceAdminForm as ImageMakerspaceAdminForm
-from apps.makerspaces.module_registry import MODULES
+from apps.makerspaces.admin_capability_sections import capability_sections
+from apps.makerspaces.admin_capability_completion import FEATURES, complete_selection, matrix_rules
+from apps.makerspaces.module_aliases import canonical_module_keys
+from apps.makerspaces.module_registry import BY_KEY, MODULES, module_available
 from apps.makerspaces.request_access import effective_policy
+from apps.makerspaces.admin_security import MakerspaceSecurityAdminMixin
+from apps.makerspaces.admin_capability_purge import MakerspaceCapabilityPurgeAdminMixin
+from apps.makerspaces.security_settings_registry import is_security_feature
+
+
+def _labels(keys):
+    return ", ".join(str(BY_KEY[key].label if key in BY_KEY else FEATURES[key].label if key in FEATURES else key)
+                     for key in keys)
 
 
 class CapabilityMatrixWidget(forms.CheckboxSelectMultiple):
@@ -14,13 +31,12 @@ class CapabilityMatrixWidget(forms.CheckboxSelectMultiple):
 
     def get_context(self, name, value, attrs):
         context = super().get_context(name, value, attrs)
-        # Authoritative parent map (feature option value -> parent module or None) so the
-        # client derives the disable rule from the real definition instead of guessing from
-        # the key. Parentless features (parent is None) must never be disabled: a disabled
-        # checkbox is omitted from POST, which would silently clear the capability on save.
-        context["feature_parents"] = {
-            f"feature:{item.key}": item.parent_module for item in FEATURE_DEFINITIONS
-        }
+        # The server's own completion rules as data, so the script ticks and unticks
+        # exactly what clean_capabilities would. No checkbox is ever disabled: a disabled
+        # checkbox is omitted from POST, which would silently clear it on save.
+        context["capability_rules"] = matrix_rules()
+        context["capability_sections"] = capability_sections(
+            [option for _group, options, _index in context["widget"]["optgroups"] for option in options])
         return context
 
 
@@ -43,6 +59,14 @@ def _feature_label(feature):
         return f"-> {feature.label}"
     return f"-> {feature.label} (requires {', '.join(requirements)})"
 
+
+def _choice_label(feature):
+    # Security keys are shown, never edited, here: they change only through the
+    # Security section (Space Manager/superadmin authority, step-up and audit).
+    if is_security_feature(feature.key):
+        return f"-> {feature.label} (read-only here; change it under Security)"
+    return _feature_label(feature)
+
 class MakerspaceAdminForm(ImageMakerspaceAdminForm):
     capabilities = forms.MultipleChoiceField(
         required=False,
@@ -55,6 +79,8 @@ class MakerspaceAdminForm(ImageMakerspaceAdminForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # A retired key still stored on an old row reads as its live key (`printing`, 340b).
+        stored_modules = canonical_module_keys(self.instance.enabled_modules)
         # Sourced from the registry, not "defaults + keys already on the row". That old
         # rule meant a module absent from the defaults could never be offered on a new
         # makerspace -- which is why `notifications` was enforced but unreachable.
@@ -66,19 +92,19 @@ class MakerspaceAdminForm(ImageMakerspaceAdminForm):
         known = {definition.key for definition in MODULES}
         choices.extend(
             (f"module:{key}", f"{key.replace('_', ' ').title()} (unrecognised)")
-            for key in (self.instance.enabled_modules or [])
+            for key in stored_modules
             if key not in known
         )
         choices.extend(
-            (f"feature:{item.key}", _feature_label(item))
-            for item in FEATURE_DEFINITIONS
+            (f"feature:{item.key}", _choice_label(item))
+            for item in FEATURE_DEFINITIONS if item.key not in RETIRED_FEATURES
         )
         self.fields["capabilities"].choices = choices
-        selected = [f"module:{key}" for key in self.instance.enabled_modules or []]
+        selected = [f"module:{key}" for key in stored_modules]
         selected.extend(f"feature:{key}" for key in self.instance.enabled_features or [])
         self.initial["capabilities"] = selected
         self.capability_before = {
-            "modules": sorted(set(self.instance.enabled_modules or [])),
+            "modules": sorted(set(stored_modules)),
             "features": sorted(set(self.instance.enabled_features or [])),
         }
         # Captured here, from the UNMODIFIED instance: `clean_capabilities` rewrites
@@ -88,12 +114,47 @@ class MakerspaceAdminForm(ImageMakerspaceAdminForm):
         # `anyone -> members` change from an `accounts -> members` one.
         self.request_access_before = effective_policy(self.instance)
 
+    def clean_frontend_domain(self):
+        from apps.admin_api.serializers_makerspace_domain import _HOSTNAME_RE
+        from apps.makerspaces.models import normalize_frontend_domain
+
+        raw = self.cleaned_data.get("frontend_domain")
+        try:
+            domain = normalize_frontend_domain(raw)
+        except ValueError:
+            domain = None
+        if (not domain and (raw or "").strip()) or (domain and not _HOSTNAME_RE.fullmatch(domain)):
+            raise forms.ValidationError(gettext("Enter a valid domain, e.g. alphamakerspace.com."), code="invalid")
+        if domain and self._meta.model.objects.filter(frontend_domain__iexact=domain).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError(gettext("A makerspace with this frontend domain already exists."), code="unique")
+        return domain
+
     def clean_capabilities(self):
         values = self.cleaned_data["capabilities"]
-        modules = [value.removeprefix("module:") for value in values if value.startswith("module:")]
-        features = [value.removeprefix("feature:") for value in values if value.startswith("feature:")]
+        modules = canonical_module_keys(
+            [value.removeprefix("module:") for value in values if value.startswith("module:")])
+        features = [value.removeprefix("feature:") for value in values if value.startswith("feature:")
+                    and not is_security_feature(value.removeprefix("feature:"))]
+        features += [key for key in self.capability_before["features"] if is_security_feature(key)]
+        # MP-28 / owner decisions #82 and #87: the same rules the page script applies
+        # (admin_capability_completion), so a save that bypasses the script lands in the
+        # same place and nothing is silently re-ticked.
+        result = complete_selection(self.capability_before["modules"], modules, features,
+                                    self.capability_before["features"])
+        unavailable = [key for key in result.added if not module_available(key)]
+        if unavailable:
+            raise forms.ValidationError(
+                gettext(
+                    "The ticked modules and features require %(keys)s, which this "
+                    "deployment does not ship (TOMBSTONED_APPS)."
+                ) % {"keys": ", ".join(unavailable)}
+            )
+        self.capability_dependencies_added = result.added
+        self.capability_turned_off = result.turned_off_modules + result.turned_off_features
         try:
-            modules, features = validate_capabilities(modules, features)
+            modules, features = validate_capabilities(
+                result.modules, result.features, dormant_defaults=self.capability_before["features"],
+            )
         except Exception as exc:
             raise forms.ValidationError(exc.messages) from exc
         self.instance.enabled_modules = modules
@@ -101,8 +162,35 @@ class MakerspaceAdminForm(ImageMakerspaceAdminForm):
         return values
 
 
-class MakerspaceCapabilityAdminMixin:
+class MakerspaceCapabilityAdminMixin(MakerspaceCapabilityPurgeAdminMixin, MakerspaceSecurityAdminMixin):
+    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        from django.contrib.admin.utils import unquote
+        from apps.space_controls.superadmin_bypass import confirm
+        from apps.tenant_migration.gate_runtime import boundary_tenant_write
+
+        if request.method == "POST" and object_id is not None:
+            obj = self.get_object(request, unquote(object_id))
+            if obj is not None and self.has_change_permission(request, obj):
+                confirm(request.user)
+                with boundary_tenant_write(obj.pk), transaction.atomic():
+                    lock_makerspace(obj.pk, role="lock_only", no_key=True)
+                    return super().changeform_view(request, object_id, form_url, extra_context)
+        return super().changeform_view(request, object_id, form_url, extra_context)
+
+    def require_capability_boundary(self, obj, form, change):
+        before = getattr(form, "capability_before", None)
+        before_access = getattr(form, "request_access_before", None)
+        if change and before is not None and (
+            before["modules"] != sorted(set(canonical_module_keys(obj.enabled_modules)))
+            or before["features"] != sorted(set(obj.enabled_features or []))
+            or before_access is not None and before_access != effective_policy(obj)
+        ):
+            from apps.tenant_migration.gate_runtime import require_held_tenant_boundary
+
+            require_held_tenant_boundary(obj.pk)
+
     def save_model(self, request, obj, form, change):
+        self.require_capability_boundary(obj, form, change)
         super().save_model(request, obj, form, change)
         before = getattr(form, "capability_before", {"modules": [], "features": []})
         after = {
@@ -115,8 +203,20 @@ class MakerspaceCapabilityAdminMixin:
             request_access_before is not None
             and request_access_before != request_access_after
         )
+        dependencies_added = getattr(form, "capability_dependencies_added", [])
+        turned_off = getattr(form, "capability_turned_off", [])
+        if dependencies_added:
+            self.message_user(request, f"Also enabled {_labels(dependencies_added)}: the modules "
+                              "and features you ticked require them.", messages.WARNING)
+        if turned_off:
+            self.message_user(request, f"Also turned off {_labels(turned_off)}: they need a module "
+                              "you unticked.", messages.WARNING)
         if change and (before != after or request_access_changed):
-            meta = {"before": before, "after": after}
+            meta = {"before": before, "after": after, **switch_context(request.user, "control")}
+            if dependencies_added:
+                meta["dependencies_added"] = dependencies_added
+            if turned_off:
+                meta["dependents_turned_off"] = turned_off
             if request_access_changed:
                 meta["request_access"] = {
                     "before": request_access_before,

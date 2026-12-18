@@ -1,10 +1,9 @@
-from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.bookings.serializers_admin import (
     BookableSpaceBookingRulesSerializer,
 )
@@ -18,13 +17,10 @@ from apps.hardware_requests.view_helpers import (
 from apps.makerspaces.guards import require_module
 
 
-# The rules serializer/service return DRF field-error maps (e.g.
-# {"max_booking_duration_minutes": [...]}), and require_module returns a
-# {"module": [...]} map — neither matches the {detail, code} HardwareRequestError
-# shape, so document 400 as a loose validation-error object (mirrors events).
+# The rules serializer and service return DRF field-error maps (mirrors events).
 RULES_ERROR_400 = OpenApiResponse(
     {'type': 'object', 'additionalProperties': {}},
-    description='Invalid booking-rule values or bookings module disabled.',
+    description='Invalid booking-rule values.',
 )
 
 
@@ -32,14 +28,12 @@ class BookableSpaceBookingRulesView(APIView):
     permission_classes = [IsActiveStaff]
 
     def _resolve(self, actor, pk):
-        space = get_object_or_404(
-            rbac.scope_by_action(
-                actor,
-                rbac.Action.MANAGE_MAKERSPACE,
-                BookableSpace.objects.select_related('makerspace'),
-                field='makerspace_id',
-            ),
+        space = gate_local_action(
+            actor,
+            rbac.Action.MANAGE_BOOKINGS,
+            BookableSpace.objects.select_related('makerspace'),
             pk=pk,
+            before=lambda space_id: require_module(space_id, 'bookings'),
         )
         require_module(space.makerspace, 'bookings')
         return space

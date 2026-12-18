@@ -1,0 +1,1067 @@
+{
+"admin-machine-consumables|POST|retired": [
+409,
+"machine_retired",
+false
+],
+"admin-machine-consumable-detail|DELETE|active": [
+204,
+null,
+true
+],
+"admin-machine-document-presign|POST|active": [
+201,
+null,
+true
+],
+"admin-machine-downtime|PATCH|active": [
+200,
+null,
+true
+],
+"admin-machine-image|DELETE|active": [
+200,
+null,
+true
+],
+"admin-machine-open-access|PATCH|active": [
+200,
+null,
+true
+],
+"admin-machine-operator-detail|DELETE|active": [
+204,
+null,
+true
+],
+"admin-machine-operator-detail|DELETE|retired": [
+409,
+"machine_retired",
+false
+],
+"admin-machine-operator-detail|PATCH|active": [
+200,
+null,
+true
+],
+"admin-machine-operator-detail|PATCH|retired": [
+409,
+"machine_retired",
+false
+],
+"admin-machine-publicity|PATCH|active": [
+200,
+null,
+true
+],
+"admin-machine-set-status|POST|active": [
+200,
+null,
+true
+],
+"admin-machine-set-status|POST|retired": [
+409,
+"machine_retired",
+false
+],
+"admin-machine-unretire|POST|active": [
+200,
+null,
+true
+],
+"admin-machine-unretire|POST|retired": [
+200,
+null,
+true
+],
+"admin-machine-tagout|POST|active": [
+201,
+null,
+true
+],
+"admin-machine-job-assign|POST|pending": [
+200,
+null,
+"pending"
+],
+"admin-machine-job-assign|POST|changes_requested": [
+409,
+"service_invalid_transition",
+"changes_requested"
+],
+"admin-machine-job-assign|POST|quoted": [
+409,
+"service_invalid_transition",
+"quoted"
+],
+"admin-machine-job-assign|POST|accepted": [
+200,
+null,
+"accepted"
+],
+"admin-machine-job-assign|POST|completed": [
+409,
+"service_invalid_transition",
+"completed"
+],
+"admin-machine-job-assign|POST|collected": [
+409,
+"service_invalid_transition",
+"collected"
+],
+"admin-machine-job-assign|POST|uncollected": [
+409,
+"service_invalid_transition",
+"uncollected"
+],
+"admin-machine-job-assign|POST|rejected": [
+409,
+"service_invalid_transition",
+"rejected"
+],
+"admin-machine-job-assign|POST|failed": [
+409,
+"service_invalid_transition",
+"failed"
+],
+"admin-machine-job-assign|POST|cancelled": [
+409,
+"service_invalid_transition",
+"cancelled"
+],
+"admin-machine-job-quote|POST|pending": [
+409,
+"service_invalid_transition",
+"pending"
+],
+"admin-machine-job-quote|POST|changes_requested": [
+409,
+"service_invalid_transition",
+"changes_requested"
+],
+"admin-machine-job-quote|POST|quoted": [
+409,
+"service_invalid_transition",
+"quoted"
+],
+"admin-machine-job-quote|POST|accepted": [
+409,
+"service_invalid_transition",
+"accepted"
+],
+"admin-machine-job-quote|POST|completed": [
+409,
+"service_invalid_transition",
+"completed"
+],
+"admin-machine-job-quote|POST|collected": [
+409,
+"service_invalid_transition",
+"collected"
+],
+"admin-machine-job-quote|POST|uncollected": [
+409,
+"service_invalid_transition",
+"uncollected"
+],
+"admin-machine-job-quote|POST|rejected": [
+409,
+"service_invalid_transition",
+"rejected"
+],
+"admin-machine-job-quote|POST|failed": [
+409,
+"service_invalid_transition",
+"failed"
+],
+"admin-machine-job-quote|POST|cancelled": [
+409,
+"service_invalid_transition",
+"cancelled"
+],
+"admin-machine-job-reorder|POST|pending": [
+409,
+"service_invalid_transition",
+"pending"
+],
+"admin-machine-job-reorder|POST|changes_requested": [
+409,
+"service_invalid_transition",
+"changes_requested"
+],
+"admin-machine-job-reorder|POST|quoted": [
+409,
+"service_invalid_transition",
+"quoted"
+],
+"admin-machine-job-reorder|POST|accepted": [
+200,
+null,
+"accepted"
+],
+"admin-machine-job-reorder|POST|completed": [
+409,
+"service_invalid_transition",
+"completed"
+],
+"admin-machine-job-reorder|POST|collected": [
+409,
+"service_invalid_transition",
+"collected"
+],
+"admin-machine-job-reorder|POST|uncollected": [
+409,
+"service_invalid_transition",
+"uncollected"
+],
+"admin-machine-job-reorder|POST|rejected": [
+409,
+"service_invalid_transition",
+"rejected"
+],
+"admin-machine-job-reorder|POST|failed": [
+409,
+"service_invalid_transition",
+"failed"
+],
+"admin-machine-job-reorder|POST|cancelled": [
+409,
+"service_invalid_transition",
+"cancelled"
+],
+"admin-machine-job-request-changes|POST|pending": [
+200,
+null,
+"changes_requested"
+],
+"admin-machine-job-request-changes|POST|changes_requested": [
+409,
+"service_invalid_transition",
+"changes_requested"
+],
+"admin-machine-job-request-changes|POST|quoted": [
+200,
+null,
+"changes_requested"
+],
+"admin-machine-job-request-changes|POST|accepted": [
+200,
+null,
+"changes_requested"
+],
+"admin-machine-job-request-changes|POST|completed": [
+409,
+"service_invalid_transition",
+"completed"
+],
+"admin-machine-job-request-changes|POST|collected": [
+409,
+"service_invalid_transition",
+"collected"
+],
+"admin-machine-job-request-changes|POST|uncollected": [
+409,
+"service_invalid_transition",
+"uncollected"
+],
+"admin-machine-job-request-changes|POST|rejected": [
+409,
+"service_invalid_transition",
+"rejected"
+],
+"admin-machine-job-request-changes|POST|failed": [
+409,
+"service_invalid_transition",
+"failed"
+],
+"admin-machine-job-request-changes|POST|cancelled": [
+409,
+"service_invalid_transition",
+"cancelled"
+],
+"admin-machine-job-uncollected|POST|pending": [
+409,
+"service_invalid_transition",
+"pending"
+],
+"admin-machine-job-uncollected|POST|changes_requested": [
+409,
+"service_invalid_transition",
+"changes_requested"
+],
+"admin-machine-job-uncollected|POST|quoted": [
+409,
+"service_invalid_transition",
+"quoted"
+],
+"admin-machine-job-uncollected|POST|accepted": [
+409,
+"service_invalid_transition",
+"accepted"
+],
+"admin-machine-job-uncollected|POST|completed": [
+200,
+null,
+"uncollected"
+],
+"admin-machine-job-uncollected|POST|collected": [
+409,
+"service_invalid_transition",
+"collected"
+],
+"admin-machine-job-uncollected|POST|uncollected": [
+409,
+"service_invalid_transition",
+"uncollected"
+],
+"admin-machine-job-uncollected|POST|rejected": [
+409,
+"service_invalid_transition",
+"rejected"
+],
+"admin-machine-job-uncollected|POST|failed": [
+409,
+"service_invalid_transition",
+"failed"
+],
+"admin-machine-job-uncollected|POST|cancelled": [
+409,
+"service_invalid_transition",
+"cancelled"
+],
+"admin-machine-service-request-accept|POST|pending": [
+200,
+null,
+"accepted"
+],
+"admin-machine-service-request-accept|POST|changes_requested": [
+409,
+"service_invalid_transition",
+"changes_requested"
+],
+"admin-machine-service-request-accept|POST|quoted": [
+409,
+"service_invalid_transition",
+"quoted"
+],
+"admin-machine-service-request-accept|POST|accepted": [
+409,
+"service_invalid_transition",
+"accepted"
+],
+"admin-machine-service-request-accept|POST|completed": [
+409,
+"service_invalid_transition",
+"completed"
+],
+"admin-machine-service-request-accept|POST|collected": [
+409,
+"service_invalid_transition",
+"collected"
+],
+"admin-machine-service-request-accept|POST|uncollected": [
+409,
+"service_invalid_transition",
+"uncollected"
+],
+"admin-machine-service-request-accept|POST|rejected": [
+409,
+"service_invalid_transition",
+"rejected"
+],
+"admin-machine-service-request-accept|POST|failed": [
+409,
+"service_invalid_transition",
+"failed"
+],
+"admin-machine-service-request-accept|POST|cancelled": [
+409,
+"service_invalid_transition",
+"cancelled"
+],
+"admin-machine-service-request-cancel|POST|pending": [
+200,
+null,
+"cancelled"
+],
+"admin-machine-service-request-cancel|POST|changes_requested": [
+200,
+null,
+"cancelled"
+],
+"admin-machine-service-request-cancel|POST|quoted": [
+200,
+null,
+"cancelled"
+],
+"admin-machine-service-request-cancel|POST|accepted": [
+200,
+null,
+"cancelled"
+],
+"admin-machine-service-request-cancel|POST|completed": [
+409,
+"service_invalid_transition",
+"completed"
+],
+"admin-machine-service-request-cancel|POST|collected": [
+409,
+"service_invalid_transition",
+"collected"
+],
+"admin-machine-service-request-cancel|POST|uncollected": [
+409,
+"service_invalid_transition",
+"uncollected"
+],
+"admin-machine-service-request-cancel|POST|rejected": [
+409,
+"service_invalid_transition",
+"rejected"
+],
+"admin-machine-service-request-cancel|POST|failed": [
+409,
+"service_invalid_transition",
+"failed"
+],
+"admin-machine-service-request-cancel|POST|cancelled": [
+200,
+null,
+"cancelled"
+],
+"admin-machine-service-request-collect|POST|pending": [
+409,
+"service_invalid_transition",
+"pending"
+],
+"admin-machine-service-request-collect|POST|changes_requested": [
+409,
+"service_invalid_transition",
+"changes_requested"
+],
+"admin-machine-service-request-collect|POST|quoted": [
+409,
+"service_invalid_transition",
+"quoted"
+],
+"admin-machine-service-request-collect|POST|accepted": [
+409,
+"service_invalid_transition",
+"accepted"
+],
+"admin-machine-service-request-collect|POST|completed": [
+200,
+null,
+"collected"
+],
+"admin-machine-service-request-collect|POST|collected": [
+409,
+"service_invalid_transition",
+"collected"
+],
+"admin-machine-service-request-collect|POST|uncollected": [
+409,
+"service_invalid_transition",
+"uncollected"
+],
+"admin-machine-service-request-collect|POST|rejected": [
+409,
+"service_invalid_transition",
+"rejected"
+],
+"admin-machine-service-request-collect|POST|failed": [
+409,
+"service_invalid_transition",
+"failed"
+],
+"admin-machine-service-request-collect|POST|cancelled": [
+409,
+"service_invalid_transition",
+"cancelled"
+],
+"admin-machine-service-request-complete|POST|pending": [
+409,
+"service_invalid_transition",
+"pending"
+],
+"admin-machine-service-request-complete|POST|changes_requested": [
+409,
+"service_invalid_transition",
+"changes_requested"
+],
+"admin-machine-service-request-complete|POST|quoted": [
+409,
+"service_invalid_transition",
+"quoted"
+],
+"admin-machine-service-request-complete|POST|accepted": [
+409,
+"service_invalid_transition",
+"accepted"
+],
+"admin-machine-service-request-complete|POST|completed": [
+409,
+"service_invalid_transition",
+"completed"
+],
+"admin-machine-service-request-complete|POST|collected": [
+409,
+"service_invalid_transition",
+"collected"
+],
+"admin-machine-service-request-complete|POST|uncollected": [
+409,
+"service_invalid_transition",
+"uncollected"
+],
+"admin-machine-service-request-complete|POST|rejected": [
+409,
+"service_invalid_transition",
+"rejected"
+],
+"admin-machine-service-request-complete|POST|failed": [
+409,
+"service_invalid_transition",
+"failed"
+],
+"admin-machine-service-request-complete|POST|cancelled": [
+409,
+"service_invalid_transition",
+"cancelled"
+],
+"admin-machine-service-request-fail|POST|pending": [
+409,
+"service_invalid_transition",
+"pending"
+],
+"admin-machine-service-request-fail|POST|changes_requested": [
+409,
+"service_invalid_transition",
+"changes_requested"
+],
+"admin-machine-service-request-fail|POST|quoted": [
+409,
+"service_invalid_transition",
+"quoted"
+],
+"admin-machine-service-request-fail|POST|accepted": [
+409,
+"service_invalid_transition",
+"accepted"
+],
+"admin-machine-service-request-fail|POST|completed": [
+409,
+"service_invalid_transition",
+"completed"
+],
+"admin-machine-service-request-fail|POST|collected": [
+409,
+"service_invalid_transition",
+"collected"
+],
+"admin-machine-service-request-fail|POST|uncollected": [
+409,
+"service_invalid_transition",
+"uncollected"
+],
+"admin-machine-service-request-fail|POST|rejected": [
+409,
+"service_invalid_transition",
+"rejected"
+],
+"admin-machine-service-request-fail|POST|failed": [
+409,
+"service_invalid_transition",
+"failed"
+],
+"admin-machine-service-request-fail|POST|cancelled": [
+409,
+"service_invalid_transition",
+"cancelled"
+],
+"admin-machine-service-request-reject|POST|pending": [
+200,
+null,
+"rejected"
+],
+"admin-machine-service-request-reject|POST|changes_requested": [
+200,
+null,
+"rejected"
+],
+"admin-machine-service-request-reject|POST|quoted": [
+200,
+null,
+"rejected"
+],
+"admin-machine-service-request-reject|POST|accepted": [
+409,
+"service_invalid_transition",
+"accepted"
+],
+"admin-machine-service-request-reject|POST|completed": [
+409,
+"service_invalid_transition",
+"completed"
+],
+"admin-machine-service-request-reject|POST|collected": [
+409,
+"service_invalid_transition",
+"collected"
+],
+"admin-machine-service-request-reject|POST|uncollected": [
+409,
+"service_invalid_transition",
+"uncollected"
+],
+"admin-machine-service-request-reject|POST|rejected": [
+409,
+"service_invalid_transition",
+"rejected"
+],
+"admin-machine-service-request-reject|POST|failed": [
+409,
+"service_invalid_transition",
+"failed"
+],
+"admin-machine-service-request-reject|POST|cancelled": [
+409,
+"service_invalid_transition",
+"cancelled"
+],
+"admin-machine-service-request-reprint|POST|pending": [
+409,
+"service_invalid_transition",
+"pending"
+],
+"admin-machine-service-request-reprint|POST|changes_requested": [
+409,
+"service_invalid_transition",
+"changes_requested"
+],
+"admin-machine-service-request-reprint|POST|quoted": [
+409,
+"service_invalid_transition",
+"quoted"
+],
+"admin-machine-service-request-reprint|POST|accepted": [
+409,
+"service_invalid_transition",
+"accepted"
+],
+"admin-machine-service-request-reprint|POST|completed": [
+200,
+null,
+"completed"
+],
+"admin-machine-service-request-reprint|POST|collected": [
+200,
+null,
+"collected"
+],
+"admin-machine-service-request-reprint|POST|uncollected": [
+409,
+"service_invalid_transition",
+"uncollected"
+],
+"admin-machine-service-request-reprint|POST|rejected": [
+409,
+"service_invalid_transition",
+"rejected"
+],
+"admin-machine-service-request-reprint|POST|failed": [
+200,
+null,
+"failed"
+],
+"admin-machine-service-request-reprint|POST|cancelled": [
+409,
+"service_invalid_transition",
+"cancelled"
+],
+"admin-machine-service-request-start|POST|pending": [
+409,
+"service_invalid_transition",
+"pending"
+],
+"admin-machine-service-request-start|POST|changes_requested": [
+409,
+"service_invalid_transition",
+"changes_requested"
+],
+"admin-machine-service-request-start|POST|quoted": [
+409,
+"service_invalid_transition",
+"quoted"
+],
+"admin-machine-service-request-start|POST|accepted": [
+409,
+"service_machine_unavailable",
+"accepted"
+],
+"admin-machine-service-request-start|POST|completed": [
+409,
+"service_invalid_transition",
+"completed"
+],
+"admin-machine-service-request-start|POST|collected": [
+409,
+"service_invalid_transition",
+"collected"
+],
+"admin-machine-service-request-start|POST|uncollected": [
+409,
+"service_invalid_transition",
+"uncollected"
+],
+"admin-machine-service-request-start|POST|rejected": [
+409,
+"service_invalid_transition",
+"rejected"
+],
+"admin-machine-service-request-start|POST|failed": [
+409,
+"service_invalid_transition",
+"failed"
+],
+"admin-machine-service-request-start|POST|cancelled": [
+409,
+"service_invalid_transition",
+"cancelled"
+],
+"admin-machine-session-confirm|POST|open": [
+409,
+"session_live",
+true
+],
+"admin-machine-session-confirm|POST|ended": [
+409,
+"session_final",
+false
+],
+"admin-machine-session-stop|POST|open": [
+200,
+null,
+false
+],
+"admin-machine-session-stop|POST|ended": [
+409,
+"session_closed",
+false
+],
+"admin-machine-consumption-log|POST|active": [
+200,
+null,
+true
+],
+"admin-machine-consumption-log|POST|retired": [
+409,
+"machine_retired",
+false
+],
+"admin-machine-document-detail|DELETE|active": [
+204,
+null,
+true
+],
+"admin-machine-error-logs|POST|active": [
+201,
+null,
+true
+],
+"admin-machine-error-logs|POST|retired": [
+409,
+"machine_retired",
+false
+],
+"admin-machine-image|POST|active": [
+201,
+null,
+true
+],
+"admin-machine-image|POST|retired": [
+409,
+"machine_retired",
+false
+],
+"admin-machine-service-file-presign|POST|cancelled": [
+409,
+"service_invalid_transition",
+"cancelled"
+],
+"admin-machine-service-file-presign|POST|collected": [
+409,
+"service_invalid_transition",
+"collected"
+],
+"admin-machine-service-file-presign|POST|completed": [
+409,
+"service_invalid_transition",
+"completed"
+],
+"admin-machine-service-file-presign|POST|failed": [
+409,
+"service_invalid_transition",
+"failed"
+],
+"admin-machine-service-file-presign|POST|rejected": [
+409,
+"service_invalid_transition",
+"rejected"
+],
+"admin-machine-service-file-presign|POST|uncollected": [
+409,
+"service_invalid_transition",
+"uncollected"
+],
+"admin-machine-job-queue-now|POST|accepted": [
+200,
+null,
+"accepted"
+],
+"admin-machine-job-queue-now|POST|cancelled": [
+409,
+"service_invalid_transition",
+"cancelled"
+],
+"admin-machine-job-queue-now|POST|changes_requested": [
+200,
+null,
+"changes_requested"
+],
+"admin-machine-job-queue-now|POST|collected": [
+409,
+"service_invalid_transition",
+"collected"
+],
+"admin-machine-job-queue-now|POST|completed": [
+409,
+"service_invalid_transition",
+"completed"
+],
+"admin-machine-job-queue-now|POST|failed": [
+409,
+"service_invalid_transition",
+"failed"
+],
+"admin-machine-job-queue-now|POST|pending": [
+200,
+null,
+"pending"
+],
+"admin-machine-job-queue-now|POST|quoted": [
+200,
+null,
+"quoted"
+],
+"admin-machine-job-queue-now|POST|rejected": [
+409,
+"service_invalid_transition",
+"rejected"
+],
+"admin-machine-job-queue-now|POST|uncollected": [
+409,
+"service_invalid_transition",
+"uncollected"
+],
+"admin-machine-service-printer-pool-detail|PATCH|active": [
+200,
+null,
+true
+],
+"admin-machine-service-printer-pool-detail|PATCH|inactive": [
+200,
+null,
+false
+],
+"admin-machine-session-amend|POST|ended": [
+409,
+"session_final",
+false
+],
+"admin-machine-session-amend|POST|open": [
+409,
+"session_live",
+true
+],
+"admin-machine-session-assign|POST|ended": [
+409,
+"session_final",
+false
+],
+"admin-machine-session-assign|POST|open": [
+409,
+"session_live",
+true
+],
+"admin-machine-type-job-settings|PUT|active": [
+200,
+null,
+true
+],
+"admin-machine-type-pricing-detail|PUT|active": [
+200,
+null,
+true
+],
+"admin-machine-usage|POST|active": [
+201,
+null,
+true
+],
+"admin-machine-usage|POST|retired": [
+409,
+"machine_retired",
+false
+],
+"machine-material-detail|DELETE|active": [
+204,
+null,
+null
+],
+"machine-material-detail|DELETE|inactive": [
+204,
+null,
+null
+],
+"machine-material-detail|PATCH|active": [
+200,
+null,
+true
+],
+"machine-material-detail|PATCH|inactive": [
+200,
+null,
+false
+],
+"machine-type-consumable-detail|DELETE|active": [
+200,
+null,
+null
+],
+"machine-type-document-detail|DELETE|active": [
+204,
+null,
+true
+],
+"machine-type-setup|PATCH|active": [
+200,
+null,
+true
+],
+"admin-machine-job-urgent|POST|accepted": [
+200,
+null,
+"accepted"
+],
+"admin-machine-job-urgent|POST|cancelled": [
+409,
+"service_invalid_transition",
+"cancelled"
+],
+"admin-machine-job-urgent|POST|changes_requested": [
+409,
+"service_invalid_transition",
+"changes_requested"
+],
+"admin-machine-job-urgent|POST|collected": [
+409,
+"service_invalid_transition",
+"collected"
+],
+"admin-machine-job-urgent|POST|completed": [
+409,
+"service_invalid_transition",
+"completed"
+],
+"admin-machine-job-urgent|POST|failed": [
+409,
+"service_invalid_transition",
+"failed"
+],
+"admin-machine-job-urgent|POST|pending": [
+200,
+null,
+"pending"
+],
+"admin-machine-job-urgent|POST|quoted": [
+409,
+"service_invalid_transition",
+"quoted"
+],
+"admin-machine-job-urgent|POST|rejected": [
+409,
+"service_invalid_transition",
+"rejected"
+],
+"admin-machine-job-urgent|POST|uncollected": [
+409,
+"service_invalid_transition",
+"uncollected"
+],
+"admin-machine-service-printer-pool-adjustments|POST|active": [
+200,
+null,
+true
+],
+"admin-machine-service-printer-pool-adjustments|POST|inactive": [
+200,
+null,
+false
+],
+"admin-machine-tagout-release|POST|active": [
+400,
+"not_tagged_out",
+true
+],
+"admin-machine-tagout-release|POST|retired": [
+400,
+"not_tagged_out",
+false
+],
+"admin-machine-type-session-settings|PUT|active": [
+200,
+null,
+true
+],
+"admin-machine-service-file-presign|POST|pending": [
+201,
+null,
+"pending"
+],
+"admin-machine-service-file-presign|POST|quoted": [
+201,
+null,
+"quoted"
+],
+"admin-machine-service-file-presign|POST|accepted": [
+201,
+null,
+"accepted"
+],
+"admin-machine-service-file-presign|POST|changes_requested": [
+201,
+null,
+"changes_requested"
+],
+"machine-type-consumable-detail|PATCH|active": [
+200,
+null,
+true
+],
+"machine-type-consumable-detail|PATCH|inactive": [
+200,
+null,
+false
+],
+"machine-type-consumable-detail|DELETE|inactive": [
+200,
+null,
+null
+],
+"admin-machine-consumables|POST|active": [
+201,
+null,
+true
+]
+}

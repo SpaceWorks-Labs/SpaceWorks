@@ -1,18 +1,36 @@
+from apps.core.lock_order import lock_makerspaces
 from apps.inventory.availability_stock import save_stock_change
 from django.db import connection, transaction
+from django.utils.translation import gettext
 
-from apps.inventory.models import InventoryProduct
-from apps.inventory.availability_types import InsufficientStock
+from apps.inventory.models import InventoryProduct, TrackingMode
+from apps.inventory.availability_types import (
+    MAX_STOCK_QUANTITY, MAX_STORED_STOCK_QUANTITY, InsufficientStock, StaleStockCount, UnitOwnedStock,
+)
+
+
+def check_expected_counts(product, expected_counts):
+    """Compare a client's counts with the product already held under the row lock."""
+    for bucket, expected in (expected_counts or {}).items():
+        if getattr(product, f"{bucket}_quantity") != expected:
+            raise StaleStockCount(gettext("Stock changed since it was displayed. Refresh and try again."))
 
 
 def adjust_quantities(
-    product, *, delta_available, delta_damaged, delta_lost, reason, actor
+    product, *, delta_available, delta_damaged, delta_lost, reason, actor,
+    expected_counts=None, _return_adjustment=False, require_quantity_tracking=False,
 ):
     """Apply signed deltas to a product's available/damaged/lost buckets, recompute
     total, record an InventoryAdjustment, and audit. Row-locked; refuses to make any
     bucket negative (raises InsufficientStock)."""
+    if any(abs(delta) > MAX_STOCK_QUANTITY for delta in (delta_available, delta_damaged, delta_lost)):
+        raise InsufficientStock(gettext("Quantity adjustment is out of range."))
     with transaction.atomic():
+        lock_makerspaces((product.makerspace_id,), role="write")
         locked = InventoryProduct.objects.select_for_update().get(pk=product.pk)
+        if require_quantity_tracking and locked.tracking_mode == TrackingMode.INDIVIDUAL:
+            raise UnitOwnedStock(gettext("Individually tracked items change through their units, not count adjustments."))
+        check_expected_counts(locked, expected_counts)
         available = locked.available_quantity + delta_available
         damaged = locked.damaged_quantity + delta_damaged
         lost = locked.lost_quantity + delta_lost
@@ -32,6 +50,8 @@ def adjust_quantities(
             + locked.lost_quantity
             + locked.needs_fix_quantity
         )
+        if locked.total_quantity > MAX_STORED_STOCK_QUANTITY:
+            raise InsufficientStock(gettext("The resulting stock total is too large."))
         save_stock_change(locked,
             update_fields=[
                 "available_quantity",
@@ -45,7 +65,7 @@ def adjust_quantities(
         from apps.audit import services as audit
         from apps.operations.models import InventoryAdjustment
 
-        InventoryAdjustment.objects.create(
+        adjustment = InventoryAdjustment.objects.create(
             makerspace=locked.makerspace,
             product=locked,
             delta_available=delta_available,
@@ -66,7 +86,7 @@ def adjust_quantities(
                 "reason": reason,
             },
         )
-    return locked
+    return (locked, adjustment) if _return_adjustment else locked
 
 
 def consume_available(product, quantity, reason, actor):
@@ -83,91 +103,13 @@ def consume_available(product, quantity, reason, actor):
     )
 
 
-def move_available_to_triage_bucket(product, quantity, *, outcome, reason, actor):
-    """Move returned public-report stock out of available after staff triage.
+def consume_available_with_adjustment(product, quantity, reason, actor):
+    """Use the same quantity owner and return its canonical adjustment for an idempotency receipt."""
+    if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity <= 0:
+        raise InsufficientStock("Consumption quantity must be a positive integer.")
+    return adjust_quantities(product, delta_available=-quantity, delta_damaged=0, delta_lost=0,
+                             reason=reason, actor=actor, _return_adjustment=True)
 
-    Public self-checkout returns place stock back into AVAILABLE before a public
-    problem report is reviewed. Triage is a later correction from available into
-    the staff-confirmed unavailable bucket.
-    """
-    quantity = int(quantity)
-    if quantity <= 0:
-        raise InsufficientStock("Triage quantity must be positive.")
-    if outcome == "damaged":
-        return adjust_quantities(
-            product,
-            delta_available=-quantity,
-            delta_damaged=quantity,
-            delta_lost=0,
-            reason=reason,
-            actor=actor,
-        )
-    if outcome == "missing":
-        return adjust_quantities(
-            product,
-            delta_available=-quantity,
-            delta_damaged=0,
-            delta_lost=quantity,
-            reason=reason,
-            actor=actor,
-        )
-    if outcome != "needs_fix":
-        raise InsufficientStock("Unsupported triage inventory outcome.")
-
-    if not connection.in_atomic_block:
-        raise RuntimeError(
-            "move_available_to_triage_bucket must be called inside transaction.atomic()."
-        )
-    locked = InventoryProduct.objects.select_for_update().get(pk=product.pk)
-    if locked.available_quantity < quantity:
-        raise InsufficientStock(
-            f"Cannot move {quantity}: only {locked.available_quantity} available."
-        )
-    locked.available_quantity -= quantity
-    locked.needs_fix_quantity += quantity
-    locked.total_quantity = (
-        locked.available_quantity
-        + locked.reserved_quantity
-        + locked.issued_quantity
-        + locked.damaged_quantity
-        + locked.lost_quantity
-        + locked.needs_fix_quantity
-    )
-    save_stock_change(locked,
-        update_fields=[
-            "available_quantity",
-            "needs_fix_quantity",
-            "total_quantity",
-            "updated_at",
-        ]
-    )
-
-    from apps.audit import services as audit
-    from apps.operations.models import InventoryAdjustment
-
-    InventoryAdjustment.objects.create(
-        makerspace=locked.makerspace,
-        product=locked,
-        delta_available=-quantity,
-        delta_damaged=0,
-        delta_lost=0,
-        reason=reason,
-        created_by=actor,
-    )
-    audit.record(
-        actor,
-        "inventory.quantity_adjusted",
-        makerspace=locked.makerspace,
-        target=locked,
-        meta={
-            "delta_available": -quantity,
-            "delta_damaged": 0,
-            "delta_lost": 0,
-            "target_bucket": "needs_fix",
-            "reason": reason,
-        },
-    )
-    return locked
 
 def issue_available(product, quantity):
     """Move `quantity` of a single product straight from available -> issued.
@@ -179,6 +121,8 @@ def issue_available(product, quantity):
     place instead of being open-coded in each workflow."""
     if not connection.in_atomic_block:
         raise RuntimeError("issue_available must be called inside transaction.atomic().")
+    if type(quantity) is not int or quantity < 0:
+        raise InsufficientStock(gettext("Issue quantity must be a nonnegative integer."))
     if product.available_quantity < quantity:
         raise InsufficientStock(
             f"Insufficient stock for product {product.pk}: "
@@ -196,6 +140,8 @@ def return_to_available(product, quantity):
     contract as above."""
     if not connection.in_atomic_block:
         raise RuntimeError("return_to_available must be called inside transaction.atomic().")
+    if type(quantity) is not int or quantity < 0:
+        raise InsufficientStock(gettext("Return quantity must be a nonnegative integer."))
     if product.issued_quantity < quantity:
         raise InsufficientStock(
             f"Insufficient issued stock for product {product.pk}: "

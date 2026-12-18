@@ -6,17 +6,23 @@ from contextvars import ContextVar
 from django.db import transaction
 from django.utils import timezone
 
+from apps.integrations import quiet_hours
+from apps.integrations.delivery_lease import LeaseLost, lease_save
 from apps.integrations.dispatch_policy import never_deferred
-from apps.integrations.quiet_hours import quiet_until
 
 logger = logging.getLogger(__name__)
 RELEASING = ContextVar('notification_timing_release', default=False)
 
 
+def quiet_until(space, channel, at):
+    # Resolve the policy at call time so a temporary replacement cannot outlive its scope.
+    return quiet_hours.quiet_until(space, channel, at)
+
+
 def defer_log(log, *, kind, now=None):
     # Redacted sync-only bodies may contain live credentials. They cannot be
     # reconstructed from an outbox row and must never enter a deferred digest.
-    if getattr(log, '_timing_ineligible', False):
+    if getattr(log, '_timing_ineligible', False) or getattr(log, '_quiet_hours_exempt', False):
         return False
     if RELEASING.get() or not log.makerspace_id or never_deferred(log.stream if kind == 'email' else log.feature, log.event):
         return False
@@ -24,7 +30,8 @@ def defer_log(log, *, kind, now=None):
         now = now or timezone.now()
         until = quiet_until(log.makerspace, 'email' if kind == 'email' else log.channel, now)
         digest = None
-        if kind == 'email' and log.event != 'daily_digest':
+        from .delivery_sources import digestible
+        if kind == 'email' and log.event != 'daily_digest' and digestible(log):
             from apps.integrations.digests import digest_due
             digest = digest_due(log.makerspace, log.recipient_id, log.feature, now)
             if digest:
@@ -42,8 +49,14 @@ def defer_log(log, *, kind, now=None):
                                subject=subject, kind=marker, due_at=until)
             log.error = f'deferred:{marker}:{until.isoformat()}'
             log.status = 'pending'
-            log.save(update_fields=['error', 'status', 'updated_at'])
+            lease_save(log, ['error', 'status', 'updated_at'])
         return True
+    except LeaseLost:
+        raise
     except Exception:
+        if getattr(log, 'source_kind', ''):
+            # Optional source-backed content must not escape quiet hours when
+            # its durable release claim could not be recorded.
+            raise
         logger.warning('notification_timing_failed_open', extra={'makerspace_id': log.makerspace_id})
         return False

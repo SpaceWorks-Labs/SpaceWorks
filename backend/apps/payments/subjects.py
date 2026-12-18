@@ -4,7 +4,20 @@ Snapshots preserve the title charged at creation even when live event and space 
 edited; the generic subject display is the final fallback after a purge or ownership mismatch.
 """
 
+from django.utils.translation import gettext
+
 from apps.payments.models import Payment
+
+RENEWAL_SNAPSHOT_PREFIX = "Membership renewal: "
+
+
+def render_renewal_snapshot(snapshot):
+    """Translate the system heading while preserving the frozen, space-authored plan name."""
+    if snapshot.startswith(RENEWAL_SNAPSHOT_PREFIX):
+        return gettext("Membership renewal: {plan}").format(plan=snapshot[len(RENEWAL_SNAPSHOT_PREFIX):])
+    if not snapshot or snapshot == "Membership renewal":
+        return gettext("Membership renewal")
+    return snapshot
 
 
 def resolve_subject_labels(payments):
@@ -61,8 +74,23 @@ def resolve_subject_labels(payments):
         Payment.SubjectType.MAKERSPACE_MEMBERSHIP: "Membership dues",
         Payment.SubjectType.MEMBERSHIP_TERM: "Membership renewal",
         Payment.SubjectType.MEMBERSHIP_REQUEST: "Membership admission",
+        Payment.SubjectType.MEMBERSHIP_TERM_START: "Membership term",
+        Payment.SubjectType.GUEST_PASS: "Day pass",
         Payment.SubjectType.LOAN_DEPOSIT: "Loan deposit",
         Payment.SubjectType.LOAN_LATE_FEE: "Late return fee",
+        Payment.SubjectType.LOAN_RENTAL: "Loan rental",
+        Payment.SubjectType.LOAN_DAMAGE: "Damage charge",
+        Payment.SubjectType.LOAN_LOST: "Lost item charge",
+        Payment.SubjectType.MACHINE_SESSION: "Machine session",
+        Payment.SubjectType.EVENT_ORDER: "Event tickets",
+        Payment.SubjectType.EVENT_VENUE_FEE: "Venue fee",
+        Payment.SubjectType.DONATION: "Donation",
+        Payment.SubjectType.SPONSORSHIP: "Sponsorship",
+        # Lane L21b (appended after L6).
+        Payment.SubjectType.SUBMISSION_FEE: "Project entry fee",
+        Payment.SubjectType.TEAM_REGISTRATION: "Team registration",
+        Payment.SubjectType.EVENT_DEPOSIT: "Event deposit",  # hack-money G10
+        Payment.SubjectType.SHOP_ORDER: "Shop order",
     }
     for payment in rows:
         label = fixed_labels.get(payment.subject_type)
@@ -77,6 +105,8 @@ def resolve_subject_labels(payments):
 
 
 def subject_label(payment, labels):
+    if payment.subject_type == Payment.SubjectType.MEMBERSHIP_TERM:
+        return render_renewal_snapshot(payment.subject_label)
     if payment.subject_label:
         return payment.subject_label
     resolved = labels.get((payment.subject_type, payment.subject_id))

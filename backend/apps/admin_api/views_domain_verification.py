@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers
@@ -40,6 +41,7 @@ class MakerspaceVerifyDomainView(APIView):
     permission_classes = [IsActiveStaff]
     http_method_names = ["post", "options"]
 
+    @transaction.atomic
     def post(self, request, makerspace_id, *args, **kwargs):
         makerspace = get_object_or_404(
             rbac.scope_by_visibility_or_action(
@@ -51,7 +53,7 @@ class MakerspaceVerifyDomainView(APIView):
             pk=makerspace_id,
         )
         require_action(request.user, rbac.Action.MANAGE_MAKERSPACE, makerspace.id)
-        status, verified_at, detail = verify_domain(makerspace)
+        status, verified_at, detail = verify_domain(makerspace, actor=request.user)
         audit.record(
             request.user,
             "makerspace.domain_verify_attempt",

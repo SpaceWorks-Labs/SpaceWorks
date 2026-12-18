@@ -24,6 +24,7 @@ class ExportProvenance:
     generated_by: str
     filters: dict
     generated_at: datetime
+    timezone: str = "UTC"
 
     def items(self):
         return (
@@ -39,7 +40,7 @@ class ExportProvenance:
         return "# " + " ".join(f"{key}={value}" for key, value in self.items())
 
 
-def build_provenance(report_key, *, version, makerspace_id, generated_by, filters=None, now=None):
+def build_provenance(report_key, *, version, makerspace_id, generated_by, filters=None, now=None, timezone_name=None):
     return ExportProvenance(
         report_key=report_key,
         report_version=int(version),
@@ -47,6 +48,7 @@ def build_provenance(report_key, *, version, makerspace_id, generated_by, filter
         generated_by=generated_by,
         filters=dict(filters or {}),
         generated_at=now or timezone.now(),
+        timezone=timezone_name or "UTC",
     )
 
 

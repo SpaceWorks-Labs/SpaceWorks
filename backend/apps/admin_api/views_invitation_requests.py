@@ -10,7 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.admin_api.views_roles import ERRORS
 from apps.admin_api.serializers_member_memberships import RoleIdSerializer
 from apps.admin_api.serializers_membership_plans import InvitationRequestSerializer
@@ -23,6 +23,9 @@ INVALID = OpenApiResponse(description="Invalid input or request already handled.
 
 
 def _row(actor, pk):
+    # 593(1): staff with standing but without MANAGE_MEMBERS get 403 (after the membership switch); no standing keeps 404.
+    gate_local_action(actor, rbac.Action.MANAGE_MEMBERS, InvitationRequest.objects.all(), pk=pk,
+                      before=lambda sid: require_module(sid, "membership"))
     row = get_object_or_404(
         rbac.scope_by_action(
             actor,

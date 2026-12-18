@@ -1,8 +1,8 @@
-from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_domain_parent
 from apps.events import services
 from apps.events.exceptions import EventInvalidTransition
 from apps.events.models import Event, EventSeries
@@ -11,26 +11,37 @@ from apps.events.services_recurrence import recurrence_exhausted
 from apps.events.services_calendar import calendar_series_changed
 from apps.makerspaces import limits
 from apps.makerspaces.guards import require_module_locked
+from .services_series_collaboration import accepted_series_tenant_ids, materialization_writes
+from .services_write_boundary import event_write
 
 
-@transaction.atomic
+def _publish_writes(series, _values):
+    if series.status != EventSeries.Status.DRAFT:
+        return set()
+    return materialization_writes(series, accepted_series_tenant_ids(series.pk), now=timezone.now())
+
+
+@event_write(permission="publish_schedule", extra_writes=_publish_writes)
 def publish_series(series, *, actor):
     from apps.events.services_series import _materialize_locked, _validate
 
-    locked = EventSeries.objects.select_for_update().get(pk=series.pk)
+    locked = lock_domain_parent((series.makerspace_id,), EventSeries.objects.all(), role="write", strength="update").get(pk=series.pk)
     if locked.status != EventSeries.Status.DRAFT:
         raise EventInvalidTransition("Only draft series can be published.")
     _validate(locked)
-    list(Event.objects.select_for_update().filter(series=locked).order_by("pk"))
+    list(lock_domain_parent((locked.makerspace_id,), Event.objects.filter(series=locked), role="write", strength="update"))
     require_module_locked(locked.makerspace_id, "events")
     _materialize_locked(locked, actor=actor, now=timezone.now())
     events = list(Event.objects.filter(
         series=locked, status=Event.Status.DRAFT, ends_at__gte=timezone.now()
     ).order_by("pk"))
-    limits.check_quota(locked.makerspace, "events", adding=len(events))
+    from apps.managed_hosting.extra_quota_counters import month_start
+    older = sum(1 for event in events if event.created_at < month_start())  # this month's drafts already count
+    limits.check_quota(locked.makerspace, "events", adding=len(events), monthly_adding=older)
     now = timezone.now()
     Event.objects.filter(pk__in=[event.pk for event in events]).update(
         status=Event.Status.PUBLISHED,
+        version=F("version") + 1,
         calendar_sequence=F("calendar_sequence") + 1,
         calendar_updated_at=now,
     )
@@ -45,14 +56,13 @@ def publish_series(series, *, actor):
     return locked, len(events)
 
 
-@transaction.atomic
+@event_write(permission="publish_schedule")
 def cancel_series(series, *, actor):
-    locked = EventSeries.objects.select_for_update().get(pk=series.pk)
+    locked = lock_domain_parent((series.makerspace_id,), EventSeries.objects.all(), role="write", strength="update").get(pk=series.pk)
     if locked.status != EventSeries.Status.PUBLISHED:
         raise EventInvalidTransition("Only a published series can be cancelled.")
-    events = list(Event.objects.select_for_update().filter(
-        series=locked, status=Event.Status.PUBLISHED, ends_at__gte=timezone.now()
-    ).order_by("pk"))
+    parents = Event.objects.filter(series=locked, status=Event.Status.PUBLISHED, ends_at__gte=timezone.now())
+    events = list(lock_domain_parent((locked.makerspace_id,), parents, role="write", strength="update"))
     require_module_locked(locked.makerspace_id, "events")
     for event in events:
         services.cancel(event, actor=actor, notify=False)
@@ -67,12 +77,12 @@ def cancel_series(series, *, actor):
     return locked, len(events)
 
 
-@transaction.atomic
+@event_write(permission="publish_schedule")
 def complete_series(series, *, actor):
-    locked = EventSeries.objects.select_for_update().get(pk=series.pk)
+    locked = lock_domain_parent((series.makerspace_id,), EventSeries.objects.all(), role="write", strength="update").get(pk=series.pk)
     if locked.status != EventSeries.Status.PUBLISHED:
         raise EventInvalidTransition("Only a published series can be completed.")
-    events = list(Event.objects.select_for_update().filter(series=locked).order_by("pk"))
+    events = list(lock_domain_parent((locked.makerspace_id,), Event.objects.filter(series=locked), role="write", strength="update"))
     require_module_locked(locked.makerspace_id, "events")
     if not recurrence_exhausted(locked, now=timezone.now()):
         raise EventInvalidTransition("The recurrence is unbounded or not yet exhausted.")

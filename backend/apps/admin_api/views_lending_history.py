@@ -1,9 +1,9 @@
-from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.admin_api.permissions import IsActiveStaff
+from apps.core.ascii_int import ascii_int
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.admin_api.serializers_lending_history import (
     LendingHistoryResponseSerializer,
 )
@@ -21,29 +21,49 @@ def _actor_payload(actor):
     }
 
 
+def _loan_payload(item):
+    if item is None:
+        return None
+    return {
+        "id": item.id,
+        "request_id": item.request_id,
+        "requester_id": item.request.requester_id,
+        "username": requester_label(item.request),
+        "issued_at": item.request.issued_at,
+        "quantity": item.issued_quantity,
+        "issued_by": _actor_payload(item.request.issued_by),
+        "accepted_by": _actor_payload(item.request.accepted_by),
+    }
+
+
+def _page(params):
+    def number(key, default, high):
+        raw = str(params.get(key, ""))
+        if raw and not raw.strip("0"):
+            return 0
+        value = ascii_int(raw)
+        return min(value, high) if value is not None else default
+
+    return max(number("limit", 3, 50), 1), number("offset", 0, 100000)
+
+
 class InventoryLendingHistoryView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(
         tags=["Admin inventory"],
-        summary="Per-item lending history (last borrower + last 3 lends)",
+        summary="Per-item loan history (last borrower + paged loans)",
+        description="`limit` (default 3, max 50) and `offset` page the loans, newest first.",
+        parameters=[OpenApiParameter("limit", int, required=False), OpenApiParameter("offset", int, required=False)],
         responses={200: LendingHistoryResponseSerializer},
     )
     def get(self, request, pk):
         from apps.accounts import rbac
 
-        # Product-first scoping 404s for non-audit roles / cross-tenant. The
-        # soft-hide also 404s a superadmin querying a makerspace that has opted
-        # out of superadmin access, since this exposes borrower PII (mirrors the
-        # audit/report soft-hide).
-        scoped = rbac.scope_by_action(
-            request.user,
-            rbac.Action.VIEW_AUDIT,
-            InventoryProduct.objects.all(),
-        )
-        scoped = rbac.hide_from_superadmin(request.user, scoped, "makerspace_id")
-        product = get_object_or_404(scoped, pk=pk)
-        items = (
+        # 593: no-standing and cross-tenant actors get 404; local staff without VIEW_AUDIT get 403.
+        product = gate_local_action(request.user, rbac.Action.VIEW_AUDIT, InventoryProduct.objects.all(), pk=pk)
+        limit, offset = _page(request.query_params)
+        all_items = (
             HardwareRequestItem.objects.filter(
                 product=product,
                 issued_quantity__gt=0,
@@ -56,25 +76,16 @@ class InventoryLendingHistoryView(APIView):
                 "request__issued_by",
                 "request__accepted_by",
             )
-            .order_by("-request__issued_at", "-request__id")[:3]
+            .order_by("-request__issued_at", "-request__id")
         )
-        recent = [
-            {
-                "id": item.id,
-                # Readable borrower label, never the internal checkin_<hash>.
-                "username": requester_label(item.request),
-                "issued_at": item.request.issued_at,
-                "quantity": item.issued_quantity,
-                "issued_by": _actor_payload(item.request.issued_by),
-                "accepted_by": _actor_payload(item.request.accepted_by),
-            }
-            for item in items
-        ]
-        last_borrower = recent[0] if recent else None
+        items = all_items[offset:offset + limit]
+        recent = [_loan_payload(item) for item in items]
+        last_borrower = _loan_payload(all_items.first()) if offset else (recent[0] if recent else None)
         return Response(
             {
                 "product_id": product.id,
                 "last_borrower": last_borrower,
                 "recent": recent,
+                "count": all_items.count(),
             }
         )

@@ -1,0 +1,69 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { accountStatusRefusal, apiError } from "../../lib/api/errors";
+import { AccountLimitedPage } from "./AccountLimitedPage";
+import { useConsoleSession } from "./useConsoleSession";
+
+// UX-D (1.0.0 audit, restricted and suspended accounts): a limited person signs in and is TOLD why the
+// staff console stays closed, with the way to what they owe, instead of falling back to the sign-in form.
+const api = vi.hoisted(() => ({
+  refreshAccessToken: vi.fn(), fetchMe: vi.fn(), clearAccessToken: vi.fn(), setAccessToken: vi.fn(),
+  addAuthExpiredListener: vi.fn(() => () => undefined), logout: vi.fn(), staffRequest: vi.fn(),
+}));
+vi.mock("../../lib/api", () => api);
+vi.mock("../../lib/tenant", () => ({ useTenant: () => ({ mode: "central", makerspaceId: null }) }));
+vi.mock("../../lib/useLiveUpdates", () => ({ useLiveUpdates: () => undefined }));
+vi.mock("./eventCheckInOfflineStore", () => ({ wipeOfflineScopes: () => Promise.resolve() }));
+vi.mock("./useSuperadminSpaceHint", () => ({ useSuperadminSpaceHint: () => undefined }));
+vi.mock("./panels/shared", () => ({ useStaffGet: () => ({ data: [] }) }));
+
+const restricted = () => apiError(401, { detail: "Your account is restricted. Contact the makerspace to restore access.", code: "account_restricted" });
+const client = new QueryClient();
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <QueryClientProvider client={client}><MemoryRouter initialEntries={["/m/a/admin"]}>{children}</MemoryRouter></QueryClientProvider>);
+
+beforeEach(() => { client.clear(); Object.values(api).forEach(mock => mock.mockReset()); api.addAuthExpiredListener.mockReturnValue(() => undefined); });
+
+describe("restricted and suspended staff accounts", () => {
+  it("reads the typed 401 apart from an expired session", () => {
+    expect(accountStatusRefusal(restricted())).toBe("restricted");
+    expect(accountStatusRefusal(apiError(401, { detail: "Your account is suspended.", code: "account_suspended" }))).toBe("suspended");
+    expect(accountStatusRefusal(apiError(401, { detail: "Token expired", code: "token_not_valid" }))).toBeNull();
+    expect(accountStatusRefusal(apiError(403, { code: "account_restricted" }))).toBeNull();
+  });
+
+  it("records the refusal when a sign-in lands on a restricted account", async () => {
+    api.refreshAccessToken.mockResolvedValue(false);
+    api.fetchMe.mockRejectedValue(restricted());
+    const { result } = renderHook(() => useConsoleSession(false), { wrapper });
+    await waitFor(() => expect(result.current.restoring).toBe(false));
+    await act(async () => { await result.current.personAuthenticated(); });
+    expect(result.current.accountLimited).toEqual({ state: "restricted", detail: "Your account is restricted. Contact the makerspace to restore access." });
+    expect(result.current.user).toBeNull();
+  });
+
+  it("records it on a session restore too, and sign-out clears it", async () => {
+    api.refreshAccessToken.mockResolvedValue(true);
+    api.fetchMe.mockRejectedValue(apiError(401, { detail: "Your account is suspended.", code: "account_suspended" }));
+    api.logout.mockResolvedValue(undefined);
+    const { result } = renderHook(() => useConsoleSession(false), { wrapper });
+    await waitFor(() => expect(result.current.accountLimited?.state).toBe("suspended"));
+    await act(async () => { await result.current.signOut(); });
+    expect(result.current.accountLimited).toBeNull();
+  });
+
+  it("explains the state and offers the member payments and sign-out", () => {
+    const signOut = vi.fn();
+    render(<MemoryRouter><AccountLimitedPage state="restricted" detail="Your account is restricted. Contact the makerspace to restore access."
+      memberHref="/m/a/member" onSignOut={signOut} /></MemoryRouter>);
+    expect(screen.getByRole("heading", { name: "Your account is restricted" })).toBeInTheDocument();
+    expect(screen.getByText(/Staff screens are closed while your account is limited/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open my payments" })).toHaveAttribute("href", "/m/a/member");
+    act(() => { screen.getByRole("button", { name: "Sign out" }).click(); });
+    expect(signOut).toHaveBeenCalled();
+  });
+});

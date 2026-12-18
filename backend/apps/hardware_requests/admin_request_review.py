@@ -18,9 +18,11 @@ from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 from django.urls import reverse
 
+from apps.accounts.pii_presentation import MASK
 from apps.hardware_requests.admin_workflow import WORKFLOW_EXCEPTIONS
 from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.request_workflow import accept_request, reject_request
+from apps.space_controls.superadmin_bypass import confirm
 
 
 class RequestReviewAdminMixin:
@@ -45,9 +47,8 @@ class RequestReviewAdminMixin:
         ]
 
     def _review_object(self, request, request_id):
-        # `self.get_queryset(request)` and NOT `HardwareRequest.objects`: the superadmin
-        # queryset excludes hard-hidden makerspaces, and reaching around it here would
-        # make this URL the one place that ignores the control-plane hidden-tenant rule.
+        # `self.get_queryset(request)` and NOT `HardwareRequest.objects`, so this URL
+        # honours the same admin scoping as the changelist.
         queryset = self.get_queryset(request).prefetch_related("items__product")
         obj = queryset.filter(pk=request_id).first()
         if obj is None:
@@ -60,15 +61,28 @@ class RequestReviewAdminMixin:
             raise Http404("No hardware request matches the given query.")
 
         if request.method == "POST":
+            confirm(request.user)
             return self._apply_review(request, obj)
 
+        visible = self.pii_row_visible(request.user, obj)
+        review = {
+            field: getattr(obj, field) if visible else MASK
+            for field in ("requester_name", "requester_contact_email", "requester_contact_phone")
+        }
+        review.update(
+            requester_contact_verified=obj.requester_contact_verified,
+            makerspace=obj.makerspace,
+            status=obj.status,
+            requested_for=obj.requested_for,
+            created_at=obj.created_at,
+        )
         return TemplateResponse(
             request,
             self.review_template,
             {
                 **self.admin_site.each_context(request),
                 "title": f"Review hardware request #{obj.pk}",
-                "hardware_request": obj,
+                "hardware_request": review,
                 "items": list(obj.items.all()),
                 "opts": self.model._meta,
                 "is_pending": obj.status == HardwareRequest.Status.PENDING_APPROVAL,
@@ -117,7 +131,7 @@ class RequestReviewAdminMixin:
         quantities = {}
         for item in obj.items.all():
             raw = request.POST.get(f"accepted_quantity_{item.pk}")
-            if raw is None or raw == "":
+            if raw is None:
                 continue
             try:
                 value = int(raw)

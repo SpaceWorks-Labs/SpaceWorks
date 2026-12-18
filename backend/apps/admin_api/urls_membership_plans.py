@@ -5,6 +5,7 @@ from apps.admin_api.views_invitation_requests import (
     InvitationRequestInviteView,
     InvitationRequestListView,
 )
+from apps.admin_api.views_membership_renewal_approval import MembershipTermApproveRenewalView
 from apps.admin_api.views_membership_plans import (
     MembershipPlanDetailView,
     MembershipPlanListCreateView,
@@ -33,6 +34,11 @@ urlpatterns = [
         "membership-terms/<int:pk>/cancel",
         MembershipTermCancelView.as_view(),
         name="admin-membership-term-cancel",
+    ),
+    path(
+        "membership-terms/<int:pk>/approve-renewal",
+        MembershipTermApproveRenewalView.as_view(),
+        name="admin-membership-term-approve-renewal",
     ),
     path(
         "makerspaces/<int:makerspace_id>/invitation-requests",

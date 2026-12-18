@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.events import event_authority
 from apps.admin_api.permissions import IsActiveStaff
 from apps.events import collaborator_services
 from apps.events.exceptions import UseSeriesCollaborators
@@ -30,6 +31,7 @@ COLLABORATION_ERRORS = {
     400: OpenApiResponse(ErrorSerializer, description="Invalid collaboration request."),
     403: OpenApiResponse(ErrorSerializer, description="Event management access denied."),
     404: OpenApiResponse(ErrorSerializer, description="Event collaboration not found."),
+    423: OpenApiResponse(ErrorSerializer, description="A makerspace being changed is frozen or read-only."),
 }
 
 
@@ -43,9 +45,7 @@ def _collaborator_makerspace(actor, makerspace_id):
         ),
         pk=makerspace_id,
     )
-    require_module(makerspace, "events")
-    if not rbac.can(actor, rbac.Action.MANAGE_EVENTS, makerspace.pk):
-        raise PermissionDenied()
+    event_authority.require_tenant(actor, makerspace)
     return makerspace
 
 
@@ -73,13 +73,7 @@ def _manageable_collaboration(actor, pk):
         ),
         pk=pk,
     )
-    require_module(collaborator.makerspace, "events")
-    if not rbac.can(
-        actor,
-        rbac.Action.MANAGE_EVENTS,
-        collaborator.makerspace_id,
-    ):
-        raise PermissionDenied()
+    event_authority.require_tenant(actor, collaborator.makerspace)
     return collaborator
 
 
@@ -150,9 +144,9 @@ class EventCollaborationRemoveView(APIView):
             .distinct(),
             pk=pk,
         )
+        _manageable_event(request.user, collaboration.event_id)
         if collaboration.source_series_collaboration_id:
             raise UseSeriesCollaborators()
-        _manageable_event(request.user, collaboration.event_id)
         collaborator_services.remove_collaborator(pk, actor=request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
 

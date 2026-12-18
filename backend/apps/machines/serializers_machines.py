@@ -1,10 +1,16 @@
 from decimal import Decimal
 
+from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.accounts.concealed_fields import ConcealedPrimaryKeyRelatedField
 from apps.inventory import public_image_storage
+from apps.core.input_bounds import MaxItemsValidator
 from apps.machines import services
+from apps.machines.public_detail_validation import validate_public_fields
 from apps.machines.models import (
     Machine,
     MachineDocument,
@@ -14,9 +20,11 @@ from apps.machines.models import (
     MachineUsageEntry,
 )
 from apps.machines.printer_capabilities import validate_machine_payload
+from apps.machines.service_errors import MachineRetired
 from apps.warranty.models import Warranty
 from apps.warranty.status import STATUS_UNKNOWN, warranty_status
 from apps.machines.serializers_machine_types import MachineTypeSerializer
+from apps.machines.service_queue_eta_serializers import MachineQueueSummarySerializer
 
 
 class MachineOperatorSerializer(serializers.ModelSerializer):
@@ -53,6 +61,8 @@ class MachineUsageEntrySerializer(serializers.ModelSerializer):
         fields = [
             'id',
             'hours',
+            'member',
+            'started_at',
             'source',
             'note',
             'logged_by_username',
@@ -96,8 +106,9 @@ class MachineErrorLogSerializer(serializers.ModelSerializer):
 
 class MachineSerializer(serializers.ModelSerializer):
     machine_type = MachineTypeSerializer(read_only=True)
-    machine_type_id = serializers.PrimaryKeyRelatedField(
-        queryset=MachineType.objects.all(),
+    # A missing id answers the same 404 as a foreign one (decision 733/1085), not a field-keyed 400.
+    machine_type_id = ConcealedPrimaryKeyRelatedField(
+        queryset=MachineType.objects.none(),  # scoped per request in __init__ (fail closed)
         source='machine_type',
         write_only=True,
     )
@@ -111,6 +122,7 @@ class MachineSerializer(serializers.ModelSerializer):
     can_unretire = serializers.SerializerMethodField()
     # Retained through Phase 0A because the current frontend still reads it.
     can_manage = serializers.SerializerMethodField()
+    service_queue_summary = serializers.SerializerMethodField()
 
     class Meta:
         model = Machine
@@ -132,6 +144,7 @@ class MachineSerializer(serializers.ModelSerializer):
             'warranty_status',
             'is_public',
             'is_active',
+            'open_to_all_members',
             'usage_hours',
             'can_operate',
             'can_edit',
@@ -139,6 +152,7 @@ class MachineSerializer(serializers.ModelSerializer):
             'can_retire',
             'can_unretire',
             'can_manage',
+            'service_queue_summary',
             'created_at',
             'updated_at',
         ]
@@ -148,9 +162,29 @@ class MachineSerializer(serializers.ModelSerializer):
             'status',
             'is_public',
             'is_active',
+            'open_to_all_members',
             'created_at',
             'updated_at',
         ]
+        extra_kwargs = {
+            'notes': {'max_length': 10000},
+            'public_fields': {'validators': [MaxItemsValidator(2), validate_public_fields]},
+            'type_payload': {'validators': [MaxItemsValidator(200)]},
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # The view hands in the types selectable in the addressed makerspace; without it, the machine's own
+        # makerspace (an update); with neither nothing is selectable. Missing and foreign ids both answer 404.
+        queryset = self.context.get("machine_types")
+        if queryset is None:
+            view = self.context.get("view")
+            space_id = (getattr(self.context.get("makerspace"), "pk", None) or self.context.get("makerspace_id")
+                        or getattr(view, "kwargs", {}).get("makerspace_id")
+                        or getattr(self.instance, "makerspace_id", None))
+            queryset = MachineType.objects.none() if space_id is None else MachineType.objects.filter(
+                Q(makerspace_id=space_id) | Q(makerspace__isnull=True))
+        self.fields["machine_type_id"].queryset = queryset
 
     def get_usage_hours(self, obj) -> Decimal:
         if hasattr(obj, 'usage_total'):
@@ -177,12 +211,31 @@ class MachineSerializer(serializers.ModelSerializer):
     def get_image_url(self, obj) -> str | None:
         return public_image_storage.public_url(obj.image_key) or None
 
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        machine = Machine.objects.select_for_update(no_key=True).get(
+            pk=instance.pk, makerspace_id=instance.makerspace_id,
+        )
+        if not machine.is_active:
+            raise MachineRetired()
+        validated_data.pop("machine_type", None)
+        if validated_data:
+            for field, value in validated_data.items():
+                setattr(machine, field, value)
+            machine.save(update_fields=[*validated_data, "updated_at"])
+        return machine
+
     def get_warranty_status(self, obj) -> str:
+        from apps.makerspaces.capability_eligibility import configuration_feature_enabled
+        # The machines parent's own warranty switch (#97): off shows nothing about warranties.
+        if not configuration_feature_enabled(obj.makerspace, "machines.warranty"):
+            return STATUS_UNKNOWN
         try:
             warranty = obj.warranty
         except Warranty.DoesNotExist:
             return STATUS_UNKNOWN
-        return warranty_status(warranty, timezone.localdate())
+        from apps.makerspaces.local_time import to_local
+        return warranty_status(warranty, to_local(obj.makerspace, timezone.now()).date())  # the space's own day
 
     def _capabilities(self, obj):
         from apps.machines import access
@@ -223,3 +276,8 @@ class MachineSerializer(serializers.ModelSerializer):
 
     def get_can_manage(self, obj) -> bool:
         return self._capabilities(obj)['can_edit']
+
+    @extend_schema_field(MachineQueueSummarySerializer(allow_null=True))
+    def get_service_queue_summary(self, obj):
+        # Context-only and permission-filtered by the view; absent means not authorized.
+        return (self.context.get('service_queue_summaries') or {}).get(obj.pk)

@@ -51,11 +51,15 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         if options["batch_size"] < 1:
             raise CommandError("--batch-size must be positive")
-        if not settings.PII_ENCRYPTION_ENABLED and not (options["dry_run"] or options["verify_only"]):
-            raise CommandError("PII_ENCRYPTION_ENABLED must be enabled before reindexing.")
+        if not settings.PII_ENCRYPTION_ENABLED:
+            if options["verify_only"]:
+                raise CommandError("PII_ENCRYPTION_ENABLED must be enabled to verify search indexes.")
+            if not options["dry_run"]:
+                raise CommandError("PII_ENCRYPTION_ENABLED must be enabled before reindexing.")
         generation = active_generation() if settings.PII_ENCRYPTION_ENABLED else None
         mutate = not (options["dry_run"] or options["verify_only"])
-        verify = options["verify_only"] and generation is not None
+        verify = options["verify_only"]
+        report_problems = not options["dry_run"] or verify
         model = apps.get_model(options["model"])
         checkpoint, count, problems = options["resume_after_pk"], 0, 0
         filters = {FILTERS[options["model"]]: options["makerspace"]}
@@ -79,8 +83,8 @@ class Command(BaseCommand):
                             elif verify:
                                 problems += _event_discrepancies(row, field, generation)
                     count += 1
-                checkpoint = rows[-1].pk
-            self.stdout.write(f"checkpoint={checkpoint} rows={count} problems={problems}")
-        self.stdout.write(f"rows={count} problems={problems}")
+                checkpoint = rows[-1].pk if rows else ids[-1]
+            self.stdout.write(f"checkpoint={checkpoint} rows={count} problems={problems if report_problems else 'n/a'}")
+        self.stdout.write(f"rows={count} problems={problems if report_problems else 'n/a'}")
         if verify and problems:
             raise CommandError(f"Reindex verification failed: {problems} missing or stale artifacts.")

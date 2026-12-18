@@ -1,13 +1,19 @@
+import { t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
-import type React from "react";
 
-import { Modal } from "../../components/ui/Modal";
+import { FlowLayout } from "../../components/layouts";
 import QrScanner from "../../components/ui/QrScanner";
 import { EvidenceUpload } from "./panels/EvidenceUpload";
+import { QuantityStepper } from "./QuantityStepper";
 import type { DirectLoan, DirectLoanReturnItem } from "./DirectLoanList";
 import { KitChecklistCapture, useKitChecklist, type KitCount } from "../inventory/KitChecklist";
 
 type AssetOutcome = "returned" | "damaged" | "missing";
+type PendingOutcome = AssetOutcome | "pending";
+
+function disposition(outcome: PendingOutcome = "returned", allowPartial: boolean): PendingOutcome {
+  return !allowPartial && outcome === "pending" ? "returned" : outcome;
+}
 type QuantityResolution = { item_id: number; returned: number; damaged: number; missing: number };
 type AssetResolution = QuantityResolution & { assets: { asset_id: number; outcome: AssetOutcome }[] };
 export type DirectLoanResolution = QuantityResolution | AssetResolution;
@@ -22,15 +28,15 @@ type DirectLoanReturnModalProps = {
   error: string;
   onEvidenceUploaded: (evidenceId: number | null) => void;
   onNotesChange: (notes: string) => void;
-  onQrPayloadChange: (payload: string) => void;
+  onQrPayloadChange: (payload: string, source: "manual" | "camera") => void;
   onCancel: () => void;
-  onSubmit: (resolutions: DirectLoanResolution[], kitChecklist?: KitCount[]) => void;
+  onSubmit: (resolutions: DirectLoanResolution[], kitChecklist?: KitCount[], allowPartial?: boolean) => void;
 };
 
 // Quantity buckets per item (non-individual): default everything to "returned".
 type QtyState = Record<number, { returned: number; damaged: number; missing: number }>;
 // Per-asset outcome for individual-tracked items.
-type AssetState = Record<number, Record<number, AssetOutcome>>;
+type AssetState = Record<number, Record<number, PendingOutcome>>;
 
 export function DirectLoanReturnModal({
   loan,
@@ -46,14 +52,16 @@ export function DirectLoanReturnModal({
   onCancel,
   onSubmit,
 }: DirectLoanReturnModalProps) {
+  const [step, setStep] = useState(0);
   const [showScanner, setShowScanner] = useState(false);
   const [qtyState, setQtyState] = useState<QtyState>({});
   const [assetState, setAssetState] = useState<AssetState>({});
   const returnItems: DirectLoanReturnItem[] = loan?.return_items ?? [];
-  const kits = useKitChecklist(`/admin/makerspace/${makerspaceId}/kit-checklist-preview`,
-    { loan_id: loan?.id, phase: "return" }, Boolean(loan?.has_kit_checklist));
+  const [allowPartial, setAllowPartial] = useState(false);
 
   useEffect(() => {
+    setStep(0);
+    setAllowPartial(false);
     if (!loan) return;
     const items = loan.return_items ?? [];
     // Default a clean return: quantity items pre-fill returned = remaining; individual
@@ -82,10 +90,10 @@ export function DirectLoanReturnModal({
     returnItems.map((item) => {
       if (item.tracking_mode === "individual") {
         const outcomes = assetState[item.item_id] ?? {};
-        const assets = item.assets.map((asset) => ({
-          asset_id: asset.asset_id,
-          outcome: outcomes[asset.asset_id] ?? ("returned" as AssetOutcome),
-        }));
+        const assets = item.assets.flatMap(({ asset_id }) => {
+          const outcome = disposition(outcomes[asset_id], allowPartial);
+          return outcome === "pending" ? [] : [{ asset_id, outcome }];
+        });
         return {
           item_id: item.item_id,
           returned: assets.filter((a) => a.outcome === "returned").length,
@@ -98,16 +106,22 @@ export function DirectLoanReturnModal({
       return { item_id: item.item_id, ...buckets };
     });
 
-  // Every outstanding unit must be resolved (direct loans have no partial state).
-  const fullyResolved = returnItems.every((item) => {
-    const r = buildResolutions().find((res) => res.item_id === item.item_id);
-    return r ? r.returned + r.damaged + r.missing === item.remaining_quantity : false;
+  const resolutions = buildResolutions();
+  const itemsValid = returnItems.every((item, index) => {
+    const { returned, damaged, missing } = resolutions[index];
+    const total = returned + damaged + missing;
+    return [returned, damaged, missing].every(value => Number.isInteger(value) && value >= 0)
+      && (allowPartial ? total <= item.remaining_quantity : total === item.remaining_quantity);
   });
+  const submitted = resolutions.filter(row => row.returned + row.damaged + row.missing > 0);
+  const canResolve = itemsValid && (!returnItems.length || submitted.length > 0);
+  const kits = useKitChecklist(`/admin/makerspace/${makerspaceId}/kit-checklist-preview`,
+    { loan_id: loan?.id, phase: "return", resolutions: submitted }, Boolean(loan?.has_kit_checklist && canResolve));
   const canSubmit =
     evidenceId !== null &&
     notes.trim().length > 0 &&
     (!scanRequired || qrPayload.trim().length > 0) &&
-    fullyResolved &&
+    canResolve &&
     kits.ready &&
     !pending;
 
@@ -117,39 +131,26 @@ export function DirectLoanReturnModal({
       [itemId]: { ...(current[itemId] ?? { returned: 0, damaged: 0, missing: 0 }), [key]: Number(value) || 0 },
     }));
   };
-  const updateAsset = (itemId: number, assetId: number, outcome: AssetOutcome) => {
+  const updateAsset = (itemId: number, assetId: number, outcome: PendingOutcome) => {
     setAssetState((current) => ({ ...current, [itemId]: { ...(current[itemId] ?? {}), [assetId]: outcome } }));
   };
 
-  return (
-    <Modal
-      open={Boolean(loan)}
-      onClose={() => {
-        if (!pending) onCancel();
-      }}
-      title={loan ? `Return ${loan.target_label}` : "Return direct handout"}
-      footer={
-        <div className="desk-actions flex flex-wrap justify-end gap-2">
-          <button className="desk-button" type="button" disabled={pending} onClick={onCancel}>
-            Cancel
-          </button>
-          <button className="desk-button" type="submit" form="direct-loan-return-form" disabled={!canSubmit}>
-            {pending ? "Returning..." : "Submit return"}
-          </button>
-        </div>
-      }
-    >
-      <form
-        id="direct-loan-return-form"
-        className="grid gap-3"
-        onSubmit={(event: React.FormEvent<HTMLFormElement>) => {
-          event.preventDefault();
-          if (canSubmit) onSubmit(buildResolutions(), kits.counts);
-        }}
-      >
+  return <FlowLayout presentation="dialog" open={Boolean(loan)} standalone={false}
+    title={loan ? t`Return ${loan.target_label}` : t`Return direct handout`}
+    subject="Check the tools, then record the return photo and notes."
+    state={{ status: "ready" }}
+    steps={[{ key: "items", label: t`Check items` }, { key: "evidence", label: t`Photo and QR` }, { key: "notes", label: t`Return notes` }].map((item, index) => ({ ...item, state: index < step ? "done" : index === step ? "current" : "todo" }))}
+    current={["items", "evidence", "notes"][step]}
+    onCancel={() => { if (!pending) onCancel(); }}
+    footer={{ back: step > 0 ? { label: t`Back`, disabled: pending, onClick: () => setStep(step - 1) } : undefined,
+      next: step < 2 ? { label: t`Next`, disabled: pending || (step === 0 ? !canResolve || !kits.ready : evidenceId === null || (scanRequired && !qrPayload.trim())), onClick: () => setStep(step + 1) }
+        : { label: t`Submit return`, disabled: !canSubmit, pending, pendingLabel: t`Returning…`, onClick: () => { if (canSubmit) { if (allowPartial) onSubmit(submitted, kits.counts, true); else onSubmit(submitted, kits.counts); } } } }}
+    error={error ? { size: "inline", tone: "danger", lead: error } : undefined}
+    work={<div className="@container grid gap-4">
+      <div hidden={step !== 1}>
         <div className="grid gap-1 text-sm">
-          <KitChecklistCapture checklist={kits} />
-          <span className="font-medium text-ink">Return photo</span>
+
+          <span className="font-medium text-ink">{t`Return photo`}</span>
           <EvidenceUpload
             makerspaceId={makerspaceId}
             evidenceType="return"
@@ -157,9 +158,16 @@ export function DirectLoanReturnModal({
             onUploaded={onEvidenceUploaded}
           />
         </div>
+      </div>
+      <div hidden={step !== 0}>
+        {returnItems.reduce((total, item) => total + item.remaining_quantity, 0) > 1 ? <label className="flex items-center gap-2">
+          <input type="checkbox" checked={allowPartial} disabled={pending} onChange={event => setAllowPartial(event.target.checked)} />
+          {t`Return only some items`}
+        </label> : null}
+        <KitChecklistCapture checklist={kits} />
         {returnItems.length ? (
           <div className="grid gap-2">
-            <p className="text-sm font-medium text-ink">Return outcomes</p>
+            <p className="text-sm font-medium text-ink">{t`Return outcomes`}</p>
             {returnItems.map((item) =>
               item.tracking_mode === "individual" ? (
                 <div key={item.item_id} className="rounded-md border border-line p-2">
@@ -168,18 +176,19 @@ export function DirectLoanReturnModal({
                     {item.assets.map((asset) => (
                       <label
                         key={asset.asset_id}
-                        className="grid gap-1 text-xs text-muted sm:grid-cols-[1fr_auto] sm:items-center"
+                        className="grid min-w-0 gap-1 text-xs text-muted @md:grid-cols-[minmax(0,1fr)_auto] @md:items-center"
                       >
-                        <span className="font-medium text-ink">{asset.asset_tag}</span>
+                        <span className="font-medium text-ink [overflow-wrap:anywhere]">{asset.asset_tag}</span>
                         <select
                           className="desk-input"
-                          value={(assetState[item.item_id] ?? {})[asset.asset_id] ?? "returned"}
+                          value={disposition(assetState[item.item_id]?.[asset.asset_id], allowPartial)}
                           disabled={pending}
-                          onChange={(event) => updateAsset(item.item_id, asset.asset_id, event.target.value as AssetOutcome)}
+                          onChange={(event) => updateAsset(item.item_id, asset.asset_id, event.target.value as PendingOutcome)}
                         >
-                          <option value="returned">Returned</option>
-                          <option value="damaged">Damaged</option>
-                          <option value="missing">Missing</option>
+                          <option value="returned">{t`Returned`}</option>
+                          <option value="damaged">{t`Damaged`}</option>
+                          <option value="missing">{t`Missing`}</option>
+                          {allowPartial ? <option value="pending">{t`Not returned now`}</option> : null}
                         </select>
                       </label>
                     ))}
@@ -190,18 +199,16 @@ export function DirectLoanReturnModal({
                   <p className="text-sm font-medium text-ink">
                     {item.product_name} <span className="text-xs text-muted">({item.remaining_quantity} out)</span>
                   </p>
-                  <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                  <div className="mt-2 grid gap-3 @xl:grid-cols-3">
                     {(["returned", "damaged", "missing"] as const).map((key) => (
-                      <label key={key} className="grid gap-1 text-xs text-muted">
-                        <span className="capitalize">{key}</span>
-                        <input
-                          className="desk-input min-w-0"
-                          type="number"
-                          min="0"
+                      <label key={key} className="grid min-w-0 gap-1 text-xs text-muted">
+                        <span>{key[0].toUpperCase() + key.slice(1)}</span>
+                        <QuantityStepper
+                          label={key}
                           max={item.remaining_quantity}
                           value={(qtyState[item.item_id] ?? { returned: 0, damaged: 0, missing: 0 })[key]}
                           disabled={pending}
-                          onChange={(event) => updateQty(item.item_id, key, event.target.value)}
+                          onValueChange={(value) => updateQty(item.item_id, key, value)}
                         />
                       </label>
                     ))}
@@ -209,27 +216,32 @@ export function DirectLoanReturnModal({
                 </div>
               ),
             )}
-            {!fullyResolved ? (
-              <p className="text-xs text-warn-ink">Resolve every outstanding unit before submitting.</p>
+            {!canResolve ? (
+              <p className="text-xs text-warn-ink">{allowPartial ? t`Resolve at least one unit within the quantities still on loan.` : t`Resolve every outstanding unit before submitting.`}</p>
             ) : null}
           </div>
         ) : null}
+      </div>
+      <div hidden={step !== 1}>
         <label className="grid gap-1 text-sm">
-          <span className="font-medium text-ink">Return QR scan{scanRequired ? "" : " (optional)"}</span>
-          <div className="flex flex-col gap-2 md:flex-row">
+          <span className="font-medium text-ink">{scanRequired ? t`Return QR scan` : t`Return QR scan (optional)`}</span>
+          <div className="flex flex-col gap-2 @lg:flex-row">
             <input
-              className="desk-input w-full font-mono text-sm"
+              className="desk-input w-full min-w-0"
+              autoComplete="off"
+              aria-label={t`Return QR scan`}
               value={qrPayload}
               disabled={pending}
-              onChange={(event) => onQrPayloadChange(event.target.value)}
+              onChange={(event) => onQrPayloadChange(event.target.value, "manual")}
             />
             <button className="desk-button" type="button" disabled={pending} onClick={() => setShowScanner(true)}>
-              Scan QR
-            </button>
+              {t`Scan QR`}</button>
           </div>
         </label>
+      </div>
+      <div hidden={step !== 2}>
         <label className="grid gap-1 text-sm">
-          <span className="font-medium text-ink">Return notes</span>
+          <span className="font-medium text-ink">{t`Return notes`}</span>
           <textarea
             className="desk-input min-h-24 w-full resize-y"
             value={notes}
@@ -237,17 +249,16 @@ export function DirectLoanReturnModal({
             onChange={(event) => onNotesChange(event.target.value)}
           />
         </label>
-        {error ? <p className="rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p> : null}
+      </div>
         {showScanner ? (
           <QrScanner
             onScan={(payload) => {
-              onQrPayloadChange(payload.trim());
+              onQrPayloadChange(payload.trim(), "camera");
               setShowScanner(false);
             }}
             onClose={() => setShowScanner(false)}
           />
         ) : null}
-      </form>
-    </Modal>
-  );
+    </div>}
+  />;
 }

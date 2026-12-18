@@ -1,3 +1,4 @@
+from django.utils import timezone
 from rest_framework import serializers
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
@@ -6,7 +7,7 @@ from apps.events.models import EventSeriesCollaborator
 
 
 class SeriesCollaboratorReplaceSerializer(serializers.Serializer):
-    slugs = serializers.ListField(child=serializers.SlugField(), allow_empty=True)
+    slugs = serializers.ListField(child=serializers.SlugField(max_length=50), allow_empty=True, max_length=100)
 
 
 class SeriesCollaborationRespondSerializer(serializers.Serializer):
@@ -47,5 +48,5 @@ class SeriesCollaborationInboxSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(OpenApiTypes.DATETIME)
     def get_next_occurrence_at(self, obj):
-        occurrence = obj.series.occurrences.filter(status="published").order_by("starts_at").first()
-        return occurrence.starts_at if occurrence else None
+        return (obj.series.occurrences.filter(status="published", starts_at__gte=timezone.now())
+                .order_by("starts_at", "pk").values_list("starts_at", flat=True).first())

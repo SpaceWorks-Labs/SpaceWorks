@@ -1,10 +1,14 @@
 """Voluntary departure and stopping future renewal, without changing a plan."""
 
+
+from django.utils.translation import gettext
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 
 from apps.accounts import rbac
+from apps.accounts.rbac_roles import additional_roles_prefetch
 from apps.audit import services as audit
 from apps.makerspaces.guards import require_feature_locked, require_module
 from apps.makerspaces.models import MakerspaceMembership, MembershipTerm
@@ -32,7 +36,9 @@ def cancel_renewal(actor, makerspace_id, reason):
         # debt should remain collectible after an explicit do-not-renew request.
         from apps.makerspaces.membership_plan_services import _cancel_pending_renewal
         terms = rbac.scope_by_makerspace(
-            actor, MembershipTerm.objects.filter(membership=membership, renewal_payment__isnull=False),
+            actor, MembershipTerm.objects.filter(membership=membership).filter(
+                Q(renewal_payment__isnull=False) | Q(renewal_covered_at__isnull=False),
+            ).select_for_update(),
             makerspace_field="membership__makerspace_id",
         )
         for term in terms:
@@ -40,20 +46,22 @@ def cancel_renewal(actor, makerspace_id, reason):
         audit.record(actor, "membership.renewal_cancelled", makerspace=makerspace,
                      target=membership, meta={"reason": reason})
         from apps.makerspaces.membership_renewal_notifications import notify_membership
-        transaction.on_commit(lambda: notify_membership(membership, "cancelled"))
+        notify_membership(membership, "cancelled")
     return membership
 
 
 @transaction.atomic
 def leave_makerspace(actor, makerspace_id, reason):
+    from apps.accounts.account_kind_guards import require_member_account
+    require_member_account(actor)
     makerspace, membership = _locked_membership(actor, makerspace_id)
     if rbac.Action.MANAGE_MAKERSPACE in rbac.actions_for_membership(membership):
         others = rbac.scope_by_makerspace(actor, MakerspaceMembership.objects.filter(
             makerspace=makerspace, status="active", user__is_active=True,
             user__access_status="active", user__is_tenant_dump_stub=False,
-        )).exclude(pk=membership.pk)
+        )).exclude(pk=membership.pk).select_related("assigned_role").prefetch_related(additional_roles_prefetch())
         if not any(rbac.Action.MANAGE_MAKERSPACE in rbac.actions_for_membership(row) for row in others):
-            raise PermissionDenied("Assign another makerspace manager before leaving.")
+            raise PermissionDenied(gettext("Assign another makerspace manager before leaving."))
     membership.renewal_cancelled_at = membership.renewal_cancelled_at or timezone.now()
     from apps.makerspaces.membership_revocation import _revoke_locked
     return _revoke_locked(actor, membership, makerspace, reason, self_leave=True)

@@ -79,6 +79,7 @@ def verify_and_persist_peer_receipt(pairing, envelope, expected_operation):
         signature = envelope["signature"]
     except KeyError as exc:
         raise ReceiptValidationError("The signed receipt envelope is incomplete.") from exc
+    pairing = MigrationPairing.objects.select_for_update().get(pk=pairing.pk)
     if signer_fingerprint != payload["signer_fingerprint"]:
         raise ReceiptValidationError("The receipt signer names do not match.")
     expected = _signer_fields(pairing, expected_operation)

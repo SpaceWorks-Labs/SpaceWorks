@@ -7,8 +7,9 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from apps.makerspaces.models import Makerspace
+from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
+from apps.makerspaces.guards import require_module_locked
 from apps.payments.models import (
     MakerspacePaymentSettings,
     Payment,
@@ -46,22 +47,23 @@ def account_has_pending_payments(account_id):
 
 
 def create_onboarding(makerspace, actor):
-    platform = PlatformStripeConnectSettings.load()
-    redirect_uri = str(settings.STRIPE_CONNECT_REDIRECT_URI or "").strip()
-    if not platform.is_configured or not redirect_uri:
-        raise PaymentsUnavailable("Stripe Connect is not configured.")
-    raw_state = secrets.token_urlsafe(32)
     with transaction.atomic():
         # Serialize onboarding generations with callback assignment. A callback
         # that already exchanged its code must re-check the latest state while
         # holding this same makerspace lock before it can assign an account.
-        Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        makerspace = require_module_locked(makerspace, "payments")
+        platform = PlatformStripeConnectSettings.load()
+        redirect_uri = str(settings.STRIPE_CONNECT_REDIRECT_URI or "").strip()
+        if not platform.is_configured or not redirect_uri:
+            raise PaymentsUnavailable("Stripe Connect is not configured.")
+        raw_state = secrets.token_urlsafe(32)
         StripeConnectOAuthState.objects.create(
             makerspace=makerspace,
             initiated_by=actor,
             state_digest=state_digest(raw_state),
             expires_at=timezone.now() + timedelta(minutes=10),
         )
+        audit.record(actor, "payments.connect_onboarding_started", makerspace=makerspace, target=makerspace)
     query = urlencode(
         {
             "response_type": "code",
@@ -122,6 +124,7 @@ def rollback_oauth_mapping(
         return False
 
     with transaction.atomic():
+        lock_makerspaces((makerspace.pk,), role="write")
         merchant = (
             MakerspacePaymentSettings.objects.select_for_update()
             .filter(makerspace=makerspace, connect_account_id=account_id)
@@ -145,6 +148,7 @@ def restrict_oauth_mapping(
     *, makerspace, actor, oauth_state, account_id, action="payments.connect_onboarding_failed"
 ):
     with transaction.atomic():
+        lock_makerspaces((makerspace.pk,), role="write")
         merchant = (
             MakerspacePaymentSettings.objects.select_for_update()
             .filter(makerspace=makerspace, connect_account_id=account_id)

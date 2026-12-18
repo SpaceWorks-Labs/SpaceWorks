@@ -9,7 +9,7 @@ import apps
 
 APPS_DIR = Path(apps.__file__).resolve().parent
 OBJECT_MUTATION_NAMES = frozenset({
-    "copy_object", "delete_archive", "delete_object", "delete_object_strict",
+    "copy_object", "delete_archive", "delete_failed_upload", "delete_object", "delete_object_strict",
     "delete_staged_file", "finalize_file",
     "finalize_receipt_upload", "finalize_upload", "presigned_upload",
     "put_bytes", "release_public_image_on_commit", "upload_archive",
@@ -38,7 +38,9 @@ def trees(apps_dir):
 
 def url_names(apps_dir):
     root = Path(apps_dir)
-    paths = set(root.rglob("urls*.py"))
+    # Sibling URL lists mounted by an app's urls.py (e.g. the WhatsApp provider
+    # webhooks in integrations/notification_wa_*_urls.py) declare real route names.
+    paths = set(root.rglob("urls*.py")) | set(root.rglob("*_urls.py"))
     config_urls = root.parent / "config" / "urls.py"
     if config_urls.exists():
         paths.add(config_urls)
@@ -111,6 +113,14 @@ def has_incompatible_task_base(node):
 
 
 def calls_gate(node):
+    for statement in ast.walk(node):
+        if isinstance(statement, ast.With) and any(
+            isinstance(item.context_expr, ast.Call)
+            and (getattr(item.context_expr.func, "id", None) or getattr(item.context_expr.func, "attr", None))
+            == "boundary_tenant_write"
+            for item in statement.items
+        ):
+            return True
     return any(
         isinstance(item, ast.Call)
         and (getattr(item.func, "id", None) or getattr(item.func, "attr", None))

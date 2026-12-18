@@ -1,25 +1,25 @@
+from django.utils.translation import gettext
 from django.db import transaction
 from rest_framework import serializers
 
+from apps.core.lock_order import lock_domain_parent
 from apps.bookings.models import BookableSpace
 
 
 def _locked_space(space_id):
-    return (
-        BookableSpace.objects.select_for_update()
-        .select_related('makerspace')
-        .get(pk=space_id)
-    )
+    seed = BookableSpace.objects.only("makerspace_id").get(pk=space_id)
+    parents = BookableSpace.objects.select_related("makerspace")
+    return lock_domain_parent((seed.makerspace_id,), parents, role="write", strength="update").get(pk=space_id)
 
 
 def validate_space_image_key(space, object_key, storage):
     if not storage.is_owned_object_key(space, object_key):
         raise serializers.ValidationError(
-            {'object_key': 'Image object key is outside this space.'}
+            {'object_key': gettext('Image object key is outside this space.')}
         )
     if not storage.has_allowed_extension(object_key):
         raise serializers.ValidationError(
-            {'object_key': 'Image object key has an unsupported extension.'}
+            {'object_key': gettext('Image object key has an unsupported extension.')}
         )
 
 
@@ -27,7 +27,7 @@ def _active_space(space_id):
     locked = _locked_space(space_id)
     if not locked.is_active:
         raise serializers.ValidationError(
-            {'space': 'Inactive spaces cannot have images changed.'}
+            {'space': gettext('Inactive spaces cannot have images changed.')}
         )
     return locked
 
@@ -42,14 +42,16 @@ def _assert_active(space):
     """
     if not space.is_active:
         raise serializers.ValidationError(
-            {'space': 'Inactive spaces cannot have images changed.'}
+            {'space': gettext('Inactive spaces cannot have images changed.')}
         )
 
 
 @transaction.atomic
 def cleanup_unattached_space_image(space, *, object_key, storage):
+    from .models_gallery import BookableSpacePhoto
     _locked_space(space.pk)
-    if not BookableSpace.objects.filter(image_key=object_key).exists():
+    if not (BookableSpace.objects.filter(image_key=object_key).exists()
+            or BookableSpacePhoto.objects.filter(object_key=object_key).exists()):
         storage.delete_object(object_key)
     staging_key = storage.staging_key(object_key)
     if staging_key != object_key:
@@ -73,10 +75,12 @@ def set_space_image(
     snapshot_key = space.image_key
     old_size = storage.object_size(snapshot_key) if snapshot_key else None
     locked = _active_space(space.pk)
+    from .booking_authority import require
+    require(actor, locked, "edit_details")
     validate_space_image_key(locked, object_key, storage)
     if storage.public_image_key_in_use(locked.makerspace_id, object_key):
         raise serializers.ValidationError(
-            {'object_key': 'This image is already in use.'}
+            {'object_key': gettext('This image is already in use.')}
         )
     old_key = locked.image_key
     # A concurrent replacement can move `image_key` between the unlocked snapshot and this
@@ -87,9 +91,9 @@ def set_space_image(
     # trading a rare race for lock contention on every slow bucket.
     if old_key and old_key == snapshot_key and old_size is None:
         raise serializers.ValidationError(
-            {'image': 'The existing image was not found in storage.'}
+            {'image': gettext('The existing image was not found in storage.')}
         )
-    limits.add_storage(locked.makerspace, size_bytes)
+    limits.charge_upload(locked.makerspace, size_bytes, object_key=object_key)
     locked.image_key = object_key
     locked.save(update_fields=['image_key', 'updated_at'])
     audit.record(
@@ -110,15 +114,17 @@ def remove_space_image(space, *, actor, audit, limits, storage):
     snapshot_key = space.image_key
     old_size = storage.object_size(snapshot_key) if snapshot_key else None
     locked = _active_space(space.pk)
+    from .booking_authority import require
+    require(actor, locked, "edit_details")
     if not locked.image_key:
-        raise serializers.ValidationError({'image': 'This space has no image.'})
+        raise serializers.ValidationError({'image': gettext('This space has no image.')})
     validate_space_image_key(locked, locked.image_key, storage)
     old_key = locked.image_key
     # Same reasoning as `set_space_image`: no re-HEAD under the lock. The size only feeds
     # the validation below, and the post-commit release HEADs the key it actually deletes.
     if old_key == snapshot_key and old_size is None:
         raise serializers.ValidationError(
-            {'image': 'The existing image was not found in storage.'}
+            {'image': gettext('The existing image was not found in storage.')}
         )
     locked.image_key = None
     locked.save(update_fields=['image_key', 'updated_at'])

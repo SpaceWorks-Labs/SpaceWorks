@@ -1,4 +1,6 @@
-﻿export type PublicPrintUploadItem = {
+﻿import { t } from "@lingui/core/macro";
+
+export type PublicPrintUploadItem = {
   file: File;
   kind: "stl" | "screenshot";
 };
@@ -21,10 +23,10 @@ export async function uploadPrintFilesBounded(
     while (nextIndex < items.length) {
       const index = nextIndex;
       nextIndex += 1;
-      setProgress(`Uploading ${completed + 1}/${items.length}`);
+      setProgress(t`Uploading ${completed + 1}/${items.length}`);
       fileIds[index] = await uploadOne(items[index]);
       completed += 1;
-      setProgress(`Uploaded ${completed}/${items.length}`);
+      setProgress(t`Uploaded ${completed}/${items.length}`);
     }
   }
 

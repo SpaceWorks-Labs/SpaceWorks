@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.events import event_authority
 from apps.admin_api.permissions import IsActiveStaff
 from apps.events.models import EventSeriesCollaborator
 from apps.events.serializers_series_collaboration import (
@@ -30,6 +31,7 @@ ERRORS = {
     403: OpenApiResponse(ErrorSerializer, description="Event management access denied."),
     404: OpenApiResponse(ErrorSerializer, description="Series collaboration not found."),
     409: OpenApiResponse(ErrorSerializer, description="Collaboration state conflict."),
+    423: OpenApiResponse(ErrorSerializer, description="A makerspace being changed is frozen or read-only."),
     429: OpenApiResponse(ErrorSerializer, description="Rate limit exceeded."),
 }
 
@@ -40,9 +42,7 @@ def _collaborator_space(actor, makerspace_id):
             actor, rbac.Action.MANAGE_EVENTS, Makerspace.objects.all(), field="id"
         ), pk=makerspace_id,
     )
-    require_module(space, "events")
-    if not rbac.can(actor, rbac.Action.MANAGE_EVENTS, space.pk):
-        raise PermissionDenied()
+    event_authority.require_tenant(actor, space)
     return space
 
 
@@ -56,16 +56,14 @@ def _manageable_invitation(actor, pk):
             field="makerspace_id",
         ), pk=pk,
     )
-    require_module(row.makerspace, "events")
-    if not rbac.can(actor, rbac.Action.MANAGE_EVENTS, row.makerspace_id):
-        raise PermissionDenied()
+    event_authority.require_tenant(actor, row.makerspace)
     return row
 
 
 class EventSeriesCollaboratorListView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin event series"], request=None, responses={200: SeriesCollaboratorSerializer(many=True), **ERRORS})
+    @extend_schema(summary="List event series collaborators", tags=["Admin event series"], request=None, responses={200: SeriesCollaboratorSerializer(many=True), **ERRORS})
     def get(self, request, pk):
         series = manageable_series(request.user, pk)
         rows = servable_queryset(
@@ -73,7 +71,7 @@ class EventSeriesCollaboratorListView(APIView):
         ).order_by("makerspace__slug", "pk")
         return Response(SeriesCollaboratorSerializer(rows, many=True).data)
 
-    @extend_schema(tags=["Admin event series"], request=SeriesCollaboratorReplaceSerializer, responses={200: SeriesCollaboratorSerializer(many=True), **ERRORS})
+    @extend_schema(summary="Set event series collaborators", tags=["Admin event series"], request=SeriesCollaboratorReplaceSerializer, responses={200: SeriesCollaboratorSerializer(many=True), **ERRORS})
     def put(self, request, pk):
         series = manageable_series(request.user, pk)
         serializer = SeriesCollaboratorReplaceSerializer(data=request.data)
@@ -87,7 +85,7 @@ class EventSeriesCollaboratorListView(APIView):
 class EventSeriesCollaborationRemoveView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin event series"], request=None, responses={204: None, **ERRORS})
+    @extend_schema(summary="Remove an event series collaborator", tags=["Admin event series"], request=None, responses={204: None, **ERRORS})
     def post(self, request, pk):
         venue = rbac.scope_by_visibility_or_action(
             request.user, rbac.Action.MANAGE_EVENTS,
@@ -107,7 +105,7 @@ class EventSeriesCollaborationRemoveView(APIView):
 class EventSeriesCollaborationInboxView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin event series"], request=None, responses={200: SeriesCollaborationInboxSerializer(many=True), **ERRORS})
+    @extend_schema(summary="List event series collaboration invitations", tags=["Admin event series"], request=None, responses={200: SeriesCollaborationInboxSerializer(many=True), **ERRORS})
     def get(self, request, makerspace_id):
         space = _collaborator_space(request.user, makerspace_id)
         rows = rbac.scope_by_action(
@@ -123,7 +121,7 @@ class EventSeriesCollaborationInboxView(APIView):
 class EventSeriesCollaborationRespondView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin event series"], request=SeriesCollaborationRespondSerializer, responses={200: SeriesCollaboratorSerializer, **ERRORS})
+    @extend_schema(summary="Respond to an event series collaboration invitation", tags=["Admin event series"], request=SeriesCollaborationRespondSerializer, responses={200: SeriesCollaboratorSerializer, **ERRORS})
     def post(self, request, pk):
         row = _manageable_invitation(request.user, pk)
         serializer = SeriesCollaborationRespondSerializer(data=request.data)

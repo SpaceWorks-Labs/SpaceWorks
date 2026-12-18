@@ -1,3 +1,4 @@
+from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
 from rest_framework import generics
@@ -33,7 +34,7 @@ _FORBIDDEN = OpenApiResponse(description="The actor lacks manage_makerspace here
         },
     ),
 )
-class ApiIntegrationSettingsView(generics.RetrieveUpdateAPIView):
+class ApiIntegrationSettingsView(RecentReauthenticationMixin, generics.RetrieveUpdateAPIView):
     serializer_class = ApiIntegrationSettingsSerializer
     permission_classes = [IsActiveStaff]
     http_method_names = ["get", "patch", "head", "options"]
@@ -55,6 +56,14 @@ class ApiIntegrationSettingsView(generics.RetrieveUpdateAPIView):
         return makerspace
 
     def perform_update(self, serializer):
+        from django.db import transaction
+        from apps.core.lock_order import lock_makerspace
+
+        with transaction.atomic():
+            serializer.instance = lock_makerspace(serializer.instance.pk, role="write", no_key=True)
+            self._update_and_audit(serializer)
+
+    def _update_and_audit(self, serializer):
         requested = set(serializer.validated_data)
         before = settings_audit.snapshot(serializer.instance, requested)
         instance = serializer.save()

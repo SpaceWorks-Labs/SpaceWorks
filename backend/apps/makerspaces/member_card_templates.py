@@ -5,8 +5,10 @@ lives in `branding_config["member_card_template"]` so no schema change is needed
 travels with the branding it belongs to). Presets are the two things a card printer wants:
 one CR80 card, or an A4/Letter sheet of ten.
 """
-from math import floor
+from math import floor, isfinite
 
+from django.db import transaction
+from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
 CR80_WIDTH_MM = 85.6
@@ -36,22 +38,24 @@ def normalize_template(value):
     template = dict(DEFAULT_TEMPLATE)
     template.update({k: v for k, v in (value or {}).items() if k in DEFAULT_TEMPLATE})
     errors = {}
-    if template["page"] not in PAGE_SIZES_MM:
+    if not isinstance(template["page"], str) or template["page"] not in PAGE_SIZES_MM:
         errors["page"] = f"Choose one of {', '.join(PAGE_SIZES_MM)}."
     if template["orientation"] not in ("portrait", "landscape"):
         errors["orientation"] = "portrait or landscape."
     for key in ("card_width_mm", "card_height_mm", "margin_mm", "gap_mm"):
         try:
             template[key] = float(template[key])
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             errors[key] = "A number of millimetres."
             continue
-        if template[key] < 0 or template[key] > 400:
+        if not isfinite(template[key]) or not 0 <= template[key] <= 400:
             errors[key] = "Between 0 and 400 mm."
+        elif key in ("card_width_mm", "card_height_mm") and template[key] == 0 and template["page"] != "cr80":
+            errors[key] = gettext("Must be greater than zero.")
     for key in ("name_font_size_pt", "font_size_pt"):
         try:
             template[key] = int(template[key])
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             errors[key] = "A whole number of points."
             continue
         if not 5 <= template[key] <= 40:
@@ -87,9 +91,11 @@ def template_for(makerspace):
     return normalize_template((makerspace.branding_config or {}).get(BRANDING_KEY))
 
 
+@transaction.atomic
 def save_template(makerspace, value):
     template = normalize_template(value)
-    branding = dict(makerspace.branding_config or {})
+    current = type(makerspace).objects.select_for_update().only("branding_config").get(pk=makerspace.pk)
+    branding = dict(current.branding_config or {})
     branding[BRANDING_KEY] = template
     makerspace.branding_config = branding
     makerspace.save(update_fields=["branding_config", "updated_at"])

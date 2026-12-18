@@ -2,14 +2,17 @@ from datetime import timedelta
 
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import serializers, status
+from rest_framework.exceptions import NotFound
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.accounts.tenant_refusal import has_staff_standing
+from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.integrations.models import EmailLog
 from apps.integrations.services import EmailRetryError, retry_email_log
 from apps.makerspaces.servability import servable_queryset
@@ -60,15 +63,10 @@ class EmailLogListView(APIView):
     pagination_class = EmailLogPagination
 
     def get(self, request, makerspace_id, *args, **kwargs):
-        makerspace = get_object_or_404(
-            rbac.scope_by_action(
-                request.user,
-                rbac.Action.MANAGE_MAKERSPACE,
-                servable_queryset(),
-                field="id",
-            ),
-            pk=makerspace_id,
-        )
+        if not has_staff_standing(request.user, makerspace_id):
+            raise NotFound()
+        require_action(request.user, rbac.Action.MANAGE_MAKERSPACE, makerspace_id)
+        makerspace = get_object_or_404(servable_queryset(), pk=makerspace_id)
         queryset = rbac.scope_by_action(request.user, rbac.Action.MANAGE_MAKERSPACE, EmailLog.objects.all()).filter(makerspace=makerspace).order_by("-created_at")
         filters = EmailLogQuerySerializer(data=request.query_params)
         filters.is_valid(raise_exception=True)
@@ -79,7 +77,7 @@ class EmailLogListView(APIView):
             valid_statuses = {choice for choice, _ in EmailLog.Status.choices}
             if status_filter not in valid_statuses:
                 return Response(
-                    {"status": "Invalid status filter."},
+                    {"status": gettext("Unknown status.")},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             queryset = queryset.filter(status=status_filter)

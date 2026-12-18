@@ -1,25 +1,33 @@
-class InvalidTransition(Exception):
-    pass
+class WorkflowRefusal(Exception):
+    default_code = None
+
+    def __init__(self, message, code=None, *, replay_code=None):
+        super().__init__(message)
+        self.code = self.default_code if code is None else code
+        self.replay_code = replay_code
+
+
+class InvalidTransition(WorkflowRefusal):
+    default_code = "invalid_transition"
 
 
 class RequesterBlocked(Exception):
     pass
 
 
-class RequestValidationError(Exception):
-    pass
+class RequestValidationError(WorkflowRefusal):
+    default_code = "validation_error"
 
 
-class AnonymousRequestIdempotencyConflict(Exception):
-    pass
+class KitCountError(RequestValidationError):
+    """A refused kit-component count; `code` lets a client map it to its own copy."""
+
+    def __init__(self, message, code):
+        super().__init__(message, code)
 
 
-class AnonymousRequestOutstandingLimit(Exception):
-    pass
-
-
-class ReturnValidationError(Exception):
-    pass
+class ReturnValidationError(WorkflowRefusal):
+    default_code = "return_validation_error"
 
 
 class BoxValidationError(Exception):

@@ -1,19 +1,29 @@
 """Download-token and retained-byte lifecycle for completed archives."""
+from django.utils.translation import gettext
+from apps.core.lock_order import lock_audited_rows, lock_makerspaces
+from apps.operations.cloud_jobs import bounded
+
 
 import hashlib
 import hmac
 import secrets
+from contextlib import nullcontext
 from datetime import timedelta
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Exists, OuterRef
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
 from apps.backup import storage
 from apps.backup.artifact_ledger import mark_managed_bytes_deleted
-from apps.backup.models import BackupArchive, BackupArtifactLedger
+from apps.backup.models import (
+    BackupArchive, BackupArtifactLedger, MakerspaceRestoreOperation, RestoreOperation,
+)
+from apps.backup.restore_services import TERMINAL_RESTORE_STAGES
+from apps.tenant_migration.gate_runtime import http_boundary_tenant_write
 
 
 class DownloadTokenError(RuntimeError):
@@ -22,13 +32,14 @@ class DownloadTokenError(RuntimeError):
 
 @transaction.atomic
 def issue_download_token(archive, actor):
+    lock_makerspaces((archive.makerspace_id,), role="lock_only")
     locked = BackupArchive.objects.select_for_update().get(pk=archive.pk)
     if (
         locked.status != BackupArchive.Status.AVAILABLE
         or locked.expires_at is None
         or locked.expires_at <= timezone.now()
     ):
-        raise ValidationError("This backup archive is not available for download.")
+        raise ValidationError(gettext("This backup archive is not available for download."))
     raw = secrets.token_urlsafe(32)
     locked.download_token_digest = hashlib.sha256(raw.encode()).hexdigest()
     locked.download_token_expires_at = timezone.now() + timedelta(
@@ -46,12 +57,40 @@ def issue_download_token(archive, actor):
     return raw, locked.download_token_expires_at
 
 
-@transaction.atomic
+def open_download(archive_id, raw):
+    return _claim_download(archive_id, raw, storage.open_archive)
+
+
 def consume_download_token(archive_id, raw):
-    archive = BackupArchive.objects.select_for_update().filter(pk=archive_id).first()
-    now = timezone.now()
+    return _claim_download(archive_id, raw, None)[0]
+
+
+def _claim_download(archive_id, raw, opener):
     expected = hashlib.sha256(raw.encode()).hexdigest()
-    valid = bool(
+    query = BackupArchive.objects.filter(pk=archive_id)
+    archive = query.first()
+    _validate_token(archive, expected, timezone.now())
+    gate = http_boundary_tenant_write(archive.makerspace_id) if archive.makerspace_id else nullcontext()
+    with gate, transaction.atomic():
+        lock_makerspaces((archive.makerspace_id,), role="lock_only")
+        archive = query.select_for_update().first()
+        now = timezone.now()
+        _validate_token(archive, expected, now)
+        try:
+            body = opener(archive.object_key) if opener else None
+        except storage.BackupStorageError as exc:
+            failure = exc
+            audit.record(None, "backup.download_open_failed", makerspace=archive.makerspace, target=archive)
+        else:
+            archive.download_token_consumed_at = now
+            archive.save(update_fields=("download_token_consumed_at", "updated_at"))
+            audit.record(None, "backup.downloaded", makerspace=archive.makerspace, target=archive)
+            return archive, body
+    raise failure
+
+
+def _validate_token(archive, expected, now):
+    if not (
         archive
         and archive.status == BackupArchive.Status.AVAILABLE
         and archive.expires_at
@@ -59,13 +98,17 @@ def consume_download_token(archive_id, raw):
         and archive.download_token_digest and archive.download_token_consumed_at is None
         and archive.download_token_expires_at and archive.download_token_expires_at > now
         and hmac.compare_digest(archive.download_token_digest, expected)
-    )
-    if not valid:
+    ):
         raise DownloadTokenError("The backup download is invalid, expired, or already used.")
-    archive.download_token_consumed_at = now
-    archive.save(update_fields=("download_token_consumed_at", "updated_at"))
-    audit.record(None, "backup.downloaded", makerspace=archive.makerspace, target=archive)
-    return archive
+
+
+def invalidate_download_tokens_after_restore(*, using="default"):
+    """Restore hook: copied archive bearers must never be usable; the download is anonymous."""
+    return BackupArchive.objects.using(using).exclude(download_token_digest="").update(
+        download_token_digest="",
+        download_token_expires_at=None,
+        download_token_consumed_at=None,
+    )
 
 
 def purge_expired_archives(limit=100):
@@ -75,54 +118,69 @@ def purge_expired_archives(limit=100):
     re-selecting them every run let 100 of them starve every newer expired archive of
     pruning forever. Non-terminal rows are never pruned underneath a running build.
     """
-    archives = list(
-        BackupArchive.objects.filter(
-            expires_at__lte=timezone.now(),
-            status__in=(BackupArchive.Status.AVAILABLE, BackupArchive.Status.FAILED),
-        ).order_by("expires_at", "pk")[:limit]
+    archives = _prunable_archives().order_by("expires_at", "pk")[:limit]
+    return sum(_purge_archive(archive.pk) for archive in bounded.page(archives, "expired-archives"))
+
+
+def archives_without_active_restores():
+    pending_restore = RestoreOperation.objects.filter(archive_id=OuterRef("pk")).exclude(
+        stage__in=TERMINAL_RESTORE_STAGES,
     )
-    deleted = 0
-    for archive in archives:
-        if not storage.delete_archive(archive.object_key):
-            continue
-        # Single archives use a per-attempt directory; compound artifacts use one
-        # file. Keep the row retryable until both staging layouts are gone.
-        if not storage.delete_archive_prefix(f"backup-archives/staging/{archive.pk}/"):
-            continue
-        if not storage.delete_archive(storage.staging_locator(archive.pk)):
-            continue
-        if archive.staging_object_key and not storage.delete_archive(archive.staging_object_key):
-            continue
-        ledger = BackupArtifactLedger.objects.filter(pk=archive.pk).first()
-        if ledger and ledger.staging_locator and not storage.delete_archive(ledger.staging_locator):
-            continue
-        if ledger and ledger.state in {
-            BackupArtifactLedger.State.AVAILABLE,
-            BackupArtifactLedger.State.SUPERSEDED,
-        }:
-            mark_managed_bytes_deleted(ledger.artifact_id)
-        kept = archive.restores.exists()
-        audit.record(
-            None,
-            "backup.archive_pruned",
-            makerspace=archive.makerspace,
-            target=archive,
-            meta={
-                "scope": archive.scope,
-                "row_kept_for_restore_history": kept,
-                "archives_outside_purge_guarantee": True,
-            },
-        )
-        if kept:
-            archive.status = BackupArchive.Status.EXPIRED
-            archive.size_bytes = 0
-            archive.download_token_digest = ""
-            archive.download_token_expires_at = None
-            archive.save(update_fields=(
-                "status", "size_bytes", "download_token_digest",
-                "download_token_expires_at", "updated_at",
-            ))
-        else:
-            archive.delete()
-        deleted += 1
-    return deleted
+    pending_space_restore = MakerspaceRestoreOperation.objects.filter(archive_id=OuterRef("pk")).exclude(
+        stage__in=MakerspaceRestoreOperation.TERMINAL,
+    )
+    return BackupArchive.objects.filter(
+        ~Exists(pending_restore), ~Exists(pending_space_restore),
+    )
+
+
+def _prunable_archives():
+    return archives_without_active_restores().filter(
+        expires_at__lte=timezone.now(),
+        status__in=(BackupArchive.Status.AVAILABLE, BackupArchive.Status.FAILED),
+    )
+
+
+@transaction.atomic
+def _purge_archive(archive_id):
+    archive = lock_audited_rows(_prunable_archives().filter(pk=archive_id), role="lock_only", skip_locked=True).first()
+    if archive is None or not _prunable_archives().filter(pk=archive_id).exists():
+        return False
+    if not storage.delete_archive(archive.object_key):
+        return False
+    # Keep the locator retryable until both staging layouts are gone.
+    if not storage.delete_archive_prefix(f"backup-archives/staging/{archive.pk}/"):
+        return False
+    if not storage.delete_archive(storage.staging_locator(archive.pk)):
+        return False
+    if archive.staging_object_key and not storage.delete_archive(archive.staging_object_key):
+        return False
+    ledger = BackupArtifactLedger.objects.filter(pk=archive.pk).first()
+    if ledger and ledger.staging_locator and not storage.delete_archive(ledger.staging_locator):
+        return False
+    if ledger and ledger.state in {
+        BackupArtifactLedger.State.AVAILABLE,
+        BackupArtifactLedger.State.SUPERSEDED,
+    }:
+        mark_managed_bytes_deleted(ledger.artifact_id)
+    kept = archive.restores.exists() or archive.space_restores.exists()
+    audit.record(
+        None, "backup.archive_pruned", makerspace=archive.makerspace, target=archive,
+        meta={
+            "scope": archive.scope, "row_kept_for_restore_history": kept,
+            "size_bytes_before": archive.size_bytes, "size_bytes_after": 0,
+            "archives_outside_purge_guarantee": True,
+        },
+    )
+    if kept:
+        archive.status = BackupArchive.Status.EXPIRED
+        archive.size_bytes = 0
+        archive.download_token_digest = ""
+        archive.download_token_expires_at = None
+        archive.save(update_fields=(
+            "status", "size_bytes", "download_token_digest",
+            "download_token_expires_at", "updated_at",
+        ))
+    else:
+        archive.delete()
+    return True

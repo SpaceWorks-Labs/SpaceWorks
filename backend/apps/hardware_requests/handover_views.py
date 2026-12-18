@@ -1,16 +1,14 @@
-from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema
+from django.http import Http404
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.admin_api.permissions import IsActiveStaff, deny_local
 from apps.hardware_requests import workflow
-from apps.hardware_requests.permissions import (
-    CanAssignBox,
-    CanIssueRequest,
-    CanReviewRequest,
-    CanReturnRequest,
-)
+from apps.hardware_requests.exceptions import ErrorSerializer
+from apps.hardware_requests.models import HardwareRequest
+from apps.hardware_requests.workflow_errors import InvalidTransition
 from apps.hardware_requests.serializers import (
     AdminRequestSerializer,
     AssignBoxSerializer,
@@ -25,16 +23,18 @@ from apps.hardware_requests.view_helpers import (
     request_queryset,
 )
 from apps.makerspaces.guards import require_module
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 
 class AssignBoxView(APIView):
-    permission_classes = [CanAssignBox]
+    permission_classes = [IsActiveStaff]
 
     @extend_schema(
         tags=["Admin requests"],
         summary="Assign box to accepted request",
         request=AssignBoxSerializer,
-        responses={200: AdminRequestSerializer, **ACTION_ERROR_RESPONSES},
+        responses={200: AdminRequestSerializer, **ACTION_ERROR_RESPONSES,
+                   409: OpenApiResponse(ErrorSerializer, description="box_unavailable or invalid_transition.")},
     )
     def post(self, request, pk, *args, **kwargs):
         hardware_request = _scoped_action_request(
@@ -49,17 +49,22 @@ class AssignBoxView(APIView):
             hardware_request,
             serializer.validated_data["box_code"],
         )
-        return Response(AdminRequestSerializer(updated).data)
+        return Response(AdminRequestSerializer(updated, context={"request": request}).data)
 
 
 class IssueRequestView(APIView):
-    permission_classes = [CanIssueRequest]
+    permission_classes = [IsActiveStaff]
 
     @extend_schema(
         tags=["Admin requests"],
         summary="Issue accepted request",
         request=IssueRequestSerializer,
-        responses={200: AdminRequestSerializer, **ACTION_ERROR_RESPONSES, 503: ERROR_503},
+        responses={
+            200: AdminRequestSerializer, **ACTION_ERROR_RESPONSES, 503: ERROR_503,
+            400: OpenApiResponse(ErrorSerializer, description="Invalid scans or quantities, nothing_to_issue, short_reason_required, or invalid_issue_quantity."),
+            403: OpenApiResponse(ErrorSerializer, description="Permission denied or requester_blocked."),
+            409: OpenApiResponse(ErrorSerializer, description="Workflow conflict, including box_unavailable for a changed, inactive, or revoked box."),
+        },
     )
     def post(self, request, pk, *args, **kwargs):
         hardware_request = _scoped_action_request(
@@ -77,12 +82,15 @@ class IssueRequestView(APIView):
             asset_qr_payloads=serializer.validated_data["asset_qr_payloads"],
             rejects=serializer.validated_data["rejects"],
             kit_checklist=serializer.validated_data["kit_checklist"],
+            issue_quantities=serializer.validated_data.get("issue_quantities"),
+            short_reason=serializer.validated_data.get("short_reason", ""),
+            expected_box_id=serializer.validated_data.get("expected_box_id"),
         )
-        return Response(AdminRequestSerializer(updated).data)
+        return Response(AdminRequestSerializer(updated, context={"request": request}).data)
 
 
 class ReturnRequestView(APIView):
-    permission_classes = [CanReturnRequest]
+    permission_classes = [IsActiveStaff]
 
     @extend_schema(
         tags=["Admin requests"],
@@ -96,6 +104,7 @@ class ReturnRequestView(APIView):
             pk,
             rbac.Action.RETURN_REQUEST,
         )
+        _require_status(hardware_request, _ON_LOAN, "return")
         serializer = ReturnRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         updated = workflow.return_items(
@@ -105,17 +114,19 @@ class ReturnRequestView(APIView):
             serializer.validated_data["remark"],
             serializer.validated_data["box_code"],
             serializer.validated_data["resolutions"],
+            capture_source=serializer.validated_data["capture_source"],
             kit_checklist=serializer.validated_data["kit_checklist"],
         )
-        return Response(AdminRequestSerializer(updated).data)
+        return Response(AdminRequestSerializer(updated, context={"request": request}).data)
 
 
 class SetReturnDueView(APIView):
-    permission_classes = [CanReviewRequest]
+    permission_classes = [IsActiveStaff]
 
     @extend_schema(
         tags=["Admin requests"],
         summary="Set request return due time",
+        description="A changed effective deadline updates the linked direct loan, resets reminder eligibility and sends one optional borrower notice with old/new local times. An unchanged effective deadline is a no-op.",
         request=ReturnDueSerializer,
         responses={200: AdminRequestSerializer, **ACTION_ERROR_RESPONSES},
     )
@@ -132,7 +143,17 @@ class SetReturnDueView(APIView):
             hardware_request,
             serializer.validated_data["return_due_at"],
         )
-        return Response(AdminRequestSerializer(updated).data)
+        return Response(AdminRequestSerializer(updated, context={"request": request}).data)
+
+
+_ON_LOAN = set(ACTIVE_LOAN_STATUSES)
+
+
+def _require_status(hardware_request, allowed, verb):
+    """State first (decision 1139): a request that cannot take this command is a 409 invalid_transition before its
+    payload is validated, so staff never see a misleading field error (e.g. about quantities) for the wrong state."""
+    if hardware_request.status not in allowed:
+        raise InvalidTransition(f"Cannot {verb} hardware request with status {hardware_request.status}.")
 
 
 def _scoped_action_request(request, pk, action):
@@ -143,7 +164,14 @@ def _scoped_action_request(request, pk, action):
     `issue` and `return` for every actor including a full Space Manager, so a core-only
     install could accept a request and then never fulfil it.
     """
+    module = handover_surface_module(request)
     scoped = rbac.scope_by_action(request.user, action, request_queryset())
-    hardware_request = get_object_or_404(scoped, pk=pk)
-    require_module(hardware_request.makerspace, handover_surface_module(request))
+    hardware_request = scoped.filter(pk=pk).first()
+    if hardware_request is None:
+        # The fallback can only select a refusal (593). Keep the action-scoped lookup for admission.
+        space_id = HardwareRequest.objects.filter(pk=pk).values_list("makerspace_id", flat=True).first()
+        if space_id is not None and not rbac.can(request.user, action, space_id):
+            deny_local(request.user, space_id, before=lambda space: require_module(space, module))
+        raise Http404
+    require_module(hardware_request.makerspace, module)
     return hardware_request

@@ -1,4 +1,6 @@
 """Celery and beat-less recovery for personal exports."""
+from apps.operations.cloud_jobs import bounded
+
 
 from celery import shared_task
 from django.db import transaction
@@ -6,6 +8,7 @@ from django.utils import timezone
 
 from apps.accounts import rbac
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
 from . import services
@@ -26,7 +29,7 @@ def sweep_subject_exports_task():
         status__in=(DataExportJob.Status.PENDING, DataExportJob.Status.RUNNING),
         expires_at__gt=timezone.now(),
     )).order_by("created_at")[:20]
-    for job in jobs:
+    for job in bounded.page(jobs, "subject-exports"):
         with fanout_tenant_write(job.makerspace_id, operation="subject_export_recovery",
                                 counts=counts) as process:
             if not process:
@@ -34,12 +37,14 @@ def sweep_subject_exports_task():
             if job.status == DataExportJob.Status.RUNNING:
                 if job.deadline_at and job.deadline_at < timezone.now():
                     with transaction.atomic():
+                        lock_makerspaces((job.makerspace_id,), role="write")
                         locked = rbac.scope_for_scheduled_work(
                             DataExportJob.objects.all(), makerspace_id=job.makerspace_id,
                         ).select_for_update().get(pk=job.pk)
                         if locked.status == "running" and locked.deadline_at < timezone.now():
                             services._fail_job(locked, DataExportJob.FailureCode.DEADLINE_EXCEEDED,
                                                "The personal export worker deadline expired.",
+                                               delete_on_commit=True,
                                                queryset=rbac.scope_for_scheduled_work(
                                                    DataExportJob.objects.all(), makerspace_id=job.makerspace_id,
                                                ))

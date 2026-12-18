@@ -3,7 +3,7 @@
 cleanup_run_once_jobs() {
   local service cid state
   source "${UPDATE_SCRIPT_DIR:-${RESTORE_SCRIPT_DIR:-$ROOT/scripts}}/compose-deployment.sh"
-  deployment_services
+  deployment_services || return $?
   for service in "${RUN_ONCE_SERVICES[@]}"; do
     cid="$("${COMPOSE[@]}" ps -a -q "$service")" || return 1
     [[ -n "$cid" ]] || continue
@@ -12,6 +12,10 @@ cleanup_run_once_jobs() {
       printf 'Keeping %s for inspection (state: %s).\n' "$service" "$state" >&2
       return 1
     }
+    if [[ "$service" == migrate && "${1:-}" == report-migration-repairs ]]; then
+      (set -o pipefail; "${COMPOSE[@]}" logs --no-color --no-log-prefix migrate 2>&1 \
+        | awk '/^SpaceWorks pre-1\.0 repair: /') || return 1
+    fi
   done
   "${COMPOSE[@]}" rm -f -s "${RUN_ONCE_SERVICES[@]}"
 }

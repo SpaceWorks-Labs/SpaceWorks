@@ -5,15 +5,17 @@ read-only everywhere. ``kind`` is set once at creation. Unknown fields are rejec
 rather than ignored, so a client cannot believe it changed something it did not.
 """
 
+from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
 
 from apps.devices.models import Device, DeviceEnrollment
+from apps.devices.serializers_input import StorableSerializer
 
 MAX_OFFLINE_THRESHOLD_SECONDS = 7 * 24 * 3600
 
 
-class StrictSerializer(serializers.Serializer):
+class StrictSerializer(StorableSerializer):
     def validate(self, attrs):
         unknown = set(getattr(self, "initial_data", {}) or {}) - set(self.fields)
         if unknown:
@@ -55,7 +57,7 @@ class DeviceUpdateSerializer(StrictSerializer):
     def validate(self, attrs):
         attrs = super().validate(attrs)
         if not attrs:
-            raise serializers.ValidationError("Provide name or offline_threshold_seconds.")
+            raise serializers.ValidationError(gettext("Provide name or offline_threshold_seconds."))
         return attrs
 
 

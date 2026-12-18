@@ -1,7 +1,10 @@
+import { invalidateRefundViews } from "./refunds/refundsApi";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 
 import type { ApiPath } from "../../generated/api";
 import { staffRequest } from "../../lib/api";
+import { isRetryable } from "../../lib/api/errors";
 import { organizedEventKeys } from "./organizedEventsApi";
 import {
   CHECK_IN_RESOLVE_PATH,
@@ -13,21 +16,21 @@ import {
   EVENT_PUBLISH_PATH,
   eventKeys,
   staffPath,
+  type EventCreatePayload,
   type EventPatch,
-  type EventPayload,
-  type EventRegistrationStatus,
   type Paginated,
   type StaffEvent,
 } from "./eventsApiTypes";
+import { venueKeys, type VenueOffer } from "./eventVenueApi";
 
 export {
   eligibleMemberKey,
   eventKeys,
+  type EventCreatePayload,
   type EventPatch,
   type EventPayload,
   type EventRegistration,
   type EventRegistrationCounts,
-  type EventRegistrationStatus,
   type EventStatus,
   type Paginated,
   type StaffEvent,
@@ -46,7 +49,7 @@ export {
 
 export function useEvents(makerspaceId: number, page = 1, query = "") {
   return useQuery({ queryKey: [...eventKeys.list(makerspaceId), page, query], queryFn: () =>
-    staffRequest<Paginated<StaffEvent>>(
+    staffRequest<Paginated<StaffEvent> & { default_registration_audience?: "members" | "accounts" | "invite" | "participating_organizations" }>(
       `${staffPath(EVENT_LIST_PATH, { makerspace_id: makerspaceId })}?${query || `page=${page}`}`,
     ) });
 }
@@ -60,10 +63,19 @@ export function useEventInvalidation(makerspaceId: number, eventId?: number) {
   const queryClient = useQueryClient();
   return async () => {
     await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["event-website", makerspaceId] }),
+      queryClient.invalidateQueries({ queryKey: ["event-discover"] }),
       queryClient.invalidateQueries({ queryKey: eventKeys.list(makerspaceId) }),
       queryClient.invalidateQueries({ queryKey: organizedEventKeys.all }),
+      queryClient.invalidateQueries({ queryKey: ["events", "accessible"] }),
       ...(eventId === undefined ? [] : [
         queryClient.invalidateQueries({ queryKey: eventKeys.detail(eventId) }),
+        queryClient.invalidateQueries({ queryKey: venueKeys.panel(makerspaceId, eventId) }),
+      queryClient.invalidateQueries({ queryKey: eventKeys.registrations(eventId) }),
+      queryClient.invalidateQueries({ queryKey: ["event", eventId, "eligible-members"] }),
+      queryClient.invalidateQueries({ queryKey: ["event-organization-eligibility"] }),
+      queryClient.invalidateQueries({ queryKey: ["public-events"] }),
+      queryClient.invalidateQueries({ queryKey: ["public-event"] }),
       ]),
     ]);
   };
@@ -71,30 +83,38 @@ export function useEventInvalidation(makerspaceId: number, eventId?: number) {
 
 export function useCreateEvent(makerspaceId: number) {
   const queryClient = useQueryClient();
+  const pendingKeys = useRef(new Map<string, string>());
   return useMutation({
-    mutationFn: (payload: EventPayload) => staffRequest<StaffEvent>(
-      staffPath(EVENT_LIST_PATH, { makerspace_id: makerspaceId }),
-      { method: "POST", body: JSON.stringify(payload) },
-    ), onSuccess: async (created) => { await Promise.all([
+    mutationFn: async (payload: EventCreatePayload) => {
+      const body = JSON.stringify(payload);
+      const path = staffPath(EVENT_LIST_PATH, { makerspace_id: makerspaceId });
+      const intent = JSON.stringify([path, body]);
+      const key = pendingKeys.current.get(intent) ?? crypto.randomUUID();
+      pendingKeys.current.set(intent, key);
+      try {
+        const draft = await staffRequest<StaffEvent>(path, { method: "POST", body, headers: { "Idempotency-Key": key } });
+        pendingKeys.current.delete(intent);
+        return draft;
+      } catch (error) {
+        if (!isRetryable(error)) pendingKeys.current.delete(intent);
+        throw error;
+      }
+    }, onSuccess: async (created) => { await Promise.all([
       queryClient.invalidateQueries({ queryKey: eventKeys.list(makerspaceId) }),
       queryClient.invalidateQueries({ queryKey: eventKeys.detail(created.id) }),
       queryClient.invalidateQueries({ queryKey: organizedEventKeys.all }),
+      queryClient.invalidateQueries({ queryKey: ["events", "accessible"] }),
     ]); },
   });
 }
 
 export function useUpdateEvent(makerspaceId: number, eventId: number) {
-  const queryClient = useQueryClient();
+  const invalidate = useEventInvalidation(makerspaceId, eventId);
   return useMutation({
-    mutationFn: (payload: EventPatch) => staffRequest<StaffEvent>(
+    mutationFn: (payload: EventPatch) => staffRequest<EventWithOffers>(
       staffPath(EVENT_DETAIL_PATH, { id: eventId }),
       { method: "PATCH", body: JSON.stringify(payload) },
-    ), onSuccess: async () => { await Promise.all([
-      queryClient.invalidateQueries({ queryKey: eventKeys.registrations(eventId) }),
-      queryClient.invalidateQueries({ queryKey: eventKeys.detail(eventId) }),
-      queryClient.invalidateQueries({ queryKey: eventKeys.list(makerspaceId) }),
-      queryClient.invalidateQueries({ queryKey: organizedEventKeys.all }),
-    ]); },
+    ), onSuccess: invalidate,
   });
 }
 
@@ -107,8 +127,14 @@ export function useReplaceEventOrganizers(makerspaceId: number, eventId: number)
     ),
     onSuccess: async () => Promise.all([
       queryClient.invalidateQueries({ queryKey: eventKeys.detail(eventId) }),
+      queryClient.invalidateQueries({ queryKey: eventKeys.registrations(eventId) }),
+      queryClient.invalidateQueries({ queryKey: ["event", eventId, "eligible-members"] }),
+      queryClient.invalidateQueries({ queryKey: ["event-organization-eligibility"] }),
+      queryClient.invalidateQueries({ queryKey: ["public-events"] }),
+      queryClient.invalidateQueries({ queryKey: ["public-event"] }),
       queryClient.invalidateQueries({ queryKey: eventKeys.list(makerspaceId) }),
       queryClient.invalidateQueries({ queryKey: organizedEventKeys.all }),
+      queryClient.invalidateQueries({ queryKey: ["events", "accessible"] }),
       queryClient.invalidateQueries({ queryKey: ["public-organization"] }),
     ]),
   });
@@ -121,29 +147,35 @@ function useLifecycle(makerspaceId: number, eventId: number, path: ApiPath) {
   }), onSuccess: invalidate });
 }
 
+/** Decision 223 (g): `publish_without_room` overrides a rejected, cancelled or missing room booking (audited). */
+export type PublishOptions = { publish_website?: boolean; website_revision?: number; publish_without_room?: boolean };
+/** Decision 223 (m): a cancel or a schedule change answers with offers; nothing was changed on the room. */
+export type EventWithOffers = StaffEvent & { venue_offers?: VenueOffer[] };
+
 export function usePublishEvent(makerspaceId: number, eventId: number) {
-  return useLifecycle(makerspaceId, eventId, EVENT_PUBLISH_PATH);
+  const invalidate = useEventInvalidation(makerspaceId, eventId);
+  return useMutation({ mutationFn: (options: PublishOptions | undefined) => staffRequest<StaffEvent>(staffPath(EVENT_PUBLISH_PATH, { id: eventId }), { method: "POST", body: JSON.stringify(options ?? {}) }),
+    onSuccess: invalidate });
 }
 export function useCancelEvent(makerspaceId: number, eventId: number) {
-  return useLifecycle(makerspaceId, eventId, EVENT_CANCEL_PATH);
+  const client = useQueryClient();
+  const invalidate = useEventInvalidation(makerspaceId, eventId);
+  return useMutation({ mutationFn: () => staffRequest<EventWithOffers>(staffPath(EVENT_CANCEL_PATH, { id: eventId }), {
+    method: "POST", body: JSON.stringify({}),
+  }), onSuccess: () => {
+    invalidateRefundViews(client, makerspaceId);
+    return Promise.all([invalidate(), client.invalidateQueries({ queryKey: ["event-id-cards", eventId] })]);
+  } });
 }
 export function useCompleteEvent(makerspaceId: number, eventId: number) {
   return useLifecycle(makerspaceId, eventId, EVENT_COMPLETE_PATH);
 }
 
-export type EventCheckInResolution = {
-  registration_id: number;
-  name: string;
-  status: EventRegistrationStatus;
-  // Null when the event is free or no charge was raised. Shown to the staffer, never
-  // used to block: cash is taken at the door and reconciled later.
-  payment_status: string | null;
-  // Reported, never enforced -- someone with missing evidence is exactly who the host wants
-  // to hand a waiver to at the desk; not_required means the host has no active waiver.
-  host_waiver_state: "not_required" | "on_file" | "missing";
-  event_status: string;
-  confirmable: boolean;
-};
+export type EventCheckInResolution = import('../../generated/api').EventCheckInResolveResponse;
+export function checkInInput(value: string): import('../../generated/api').EventCheckInResolveRequest {
+  return /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value)
+    ? { checkin_token: value } : { credential: value };
+}
 
 export function useResolveEventCheckIn(eventId: number) {
   // No invalidation: resolving is read-only by design. It turns a scanned token into a
@@ -152,7 +184,7 @@ export function useResolveEventCheckIn(eventId: number) {
   return useMutation({
     mutationFn: (checkinToken: string) => staffRequest<EventCheckInResolution>(
       staffPath(CHECK_IN_RESOLVE_PATH, { id: eventId }),
-      { method: "POST", body: JSON.stringify({ checkin_token: checkinToken }) },
+      { method: "POST", body: JSON.stringify(checkInInput(checkinToken)) },
     ),
   });
 }

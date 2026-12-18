@@ -9,10 +9,16 @@ to notice through the provider, never invented locally.
 
 import logging
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 
+from apps.core.ascii_int import ascii_int
+from apps.core.lock_order import lock_makerspace
+from apps.space_controls.write_policy import ARCHIVED_SETTLEMENT, BOTH, permitted
 from apps.payments.models import Payment, ProcessedStripeEvent, Refund
 from apps.payments.money import to_minor_units
+from apps.payments.refund_policy import capture_payment_key, original_capture_id
 from apps.payments.services_refunds import settle_refund
 
 logger = logging.getLogger(__name__)
@@ -46,6 +52,21 @@ def _record_once(makerspace, event_id, provider=Payment.Provider.STRIPE):
     return True
 
 
+def claim_razorpay_event(makerspace, event):
+    """Claim a verified Razorpay delivery by its id AND by its signed body (PAY-REVIEW 0.12.0).
+
+    `X-Razorpay-Event-Id` is outside the HMAC, so a captured body replayed under a fresh id
+    passed the id check. Settlement was already state-idempotent; this closes the rest (a
+    repeated failure notice). A second claim that collides aborts the caller's transaction,
+    which then returns without writing, so the id claim rolls back with it.
+    """
+    if not _record_once(makerspace, event.event_id, Payment.Provider.RAZORPAY):
+        return False
+    digest = getattr(event, "body_sha256", "")
+    return not digest or _record_once(makerspace, f"sha256:{digest}", Payment.Provider.RAZORPAY)
+
+
+@permitted(BOTH | {ARCHIVED_SETTLEMENT})
 def apply_stripe_refund_event(makerspace, event, *, provider, connected_account_id=None):
     event_id, event_type = _value(event, "id"), _value(event, "type")
     obj = _value(_value(event, "data") or {}, "object") or {}
@@ -54,49 +75,50 @@ def apply_stripe_refund_event(makerspace, event, *, provider, connected_account_
     if not event_id or not intent_id or not entries:
         return None
     with transaction.atomic():
+        makerspace = lock_makerspace(makerspace.pk, role="write")
         payments = Payment.objects.select_for_update().filter(
             makerspace=makerspace,
             provider=Payment.Provider.STRIPE,
             stripe_provider=provider,
-            stripe_payment_intent_id=intent_id,
-        )
+        ).filter(Q(stripe_payment_intent_id=intent_id) | _capture_match(Payment.Provider.STRIPE, intent_id))
         if connected_account_id is not None:
             payments = payments.filter(stripe_connected_account_id=connected_account_id)
         payment = payments.first()
         if payment is None or not _record_once(makerspace, event_id):
             return None
-        return _settle_entries(payment, entries)
+        return _settle_entries(payment, entries, capture_id=intent_id)
 
 
+@permitted(BOTH | {ARCHIVED_SETTLEMENT})
 def apply_razorpay_refund_event(makerspace, event):
     """`event` is a providers.base.WebhookEvent carrying a refund id."""
     if not event.event_id or not event.refund_id or not event.payment_id:
         return None
     with transaction.atomic():
+        makerspace = lock_makerspace(makerspace.pk, role="write")
         payment = (
             Payment.objects.select_for_update()
             .filter(
                 makerspace=makerspace,
                 provider=Payment.Provider.RAZORPAY,
-                external_payment_id=event.payment_id,
             )
+            .filter(Q(external_payment_id=event.payment_id) | _capture_match(Payment.Provider.RAZORPAY, event.payment_id))
             .first()
         )
-        if payment is None or not _record_once(
-            makerspace, event.event_id, Payment.Provider.RAZORPAY
-        ):
+        if payment is None or not claim_razorpay_event(makerspace, event):
             return None
         status = {
             "succeeded": Refund.Status.SUCCEEDED,
             "failed": Refund.Status.FAILED,
         }.get(event.refund_status, Refund.Status.PENDING)
         return _settle_entries(
-            payment, [(event.refund_id, status, event.refund_amount_minor)]
+            payment, [(event.refund_id, status, event.refund_amount_minor, event.refund_metadata)],
+            capture_id=event.payment_id,
         )
 
 
 def _stripe_refund_entries(event_type, obj):
-    """(external id, normalised status, amount in minor units) for each refund in the event."""
+    """External refund id, status, minor amount and refund metadata for each event entry."""
     if event_type == "charge.refunded":
         refunds = _value(_value(obj, "refunds") or {}, "data") or []
     elif event_type in STRIPE_REFUND_EVENT_TYPES:
@@ -109,14 +131,20 @@ def _stripe_refund_entries(event_type, obj):
         if not refund_id:
             continue
         status = _STRIPE_STATUSES.get(_value(refund, "status") or "", Refund.Status.PENDING)
-        entries.append((refund_id, status, int(_value(refund, "amount") or 0)))
+        entries.append((refund_id, status, int(_value(refund, "amount") or 0), _value(refund, "metadata")))
     return entries
 
 
-def _settle_entries(payment, entries):
+def _capture_match(provider, capture_id):
+    return Q(pk__in=Refund.objects.filter(
+        provider=provider, capture_payment_key=capture_payment_key(capture_id),
+    ).values("payment_id"))
+
+
+def _settle_entries(payment, entries, *, capture_id):
     settled = []
-    for external_id, status, amount_minor in entries:
-        row = _match_refund(payment, external_id, amount_minor)
+    for external_id, status, amount_minor, metadata in entries:
+        row = _match_refund(payment, external_id, amount_minor, capture_id=capture_id, metadata=metadata)
         if row is None:
             logger.warning(
                 "payment_refund_unmatched",
@@ -129,14 +157,27 @@ def _settle_entries(payment, entries):
     return settled or None
 
 
-def _match_refund(payment, external_id, amount_minor):
-    """Our row for the provider's refund: by bound id first, else the oldest unbound
-    PENDING refund of the same amount, which the settlement then binds."""
+def _match_refund(payment, external_id, amount_minor, *, capture_id=None, metadata=None):
+    """Prefer a bound provider id, then the local refund and payment ids returned by the rail."""
     rows = Refund.objects.select_for_update().filter(payment=payment, provider=payment.provider)
+    if capture_id:
+        anchors = [capture_payment_key(capture_id)]
+        if capture_id == original_capture_id(payment):
+            anchors.append("")
+        rows = rows.filter(capture_payment_key__in=anchors)
     bound = rows.filter(external_refund_id=external_id).first()
     if bound is not None:
         return bound
     unbound = rows.filter(external_refund_id__isnull=True, status=Refund.Status.PENDING)
+    local_id = _value(metadata, "refund_id")
+    local_payment_id = _value(metadata, "payment_id")
+    if local_id is not None or local_payment_id is not None:
+        if ascii_int(local_payment_id) != payment.pk or (refund_pk := ascii_int(local_id)) is None:
+            return None
+        row = unbound.filter(pk=refund_pk).first()
+        return row if row is not None and to_minor_units(row.amount, row.currency) == amount_minor else None
+    if getattr(settings, "PAYMENTS_STRICT_REFUND_WEBHOOK_BINDING", False):
+        return None
     if amount_minor:
         unbound = [
             row for row in unbound.order_by("created_at", "pk")

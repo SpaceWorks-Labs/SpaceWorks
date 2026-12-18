@@ -1,21 +1,21 @@
-from django.shortcuts import get_object_or_404
+from django.utils.translation import gettext
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import ValidationError
 from rest_framework.views import APIView
 
 from apps.admin_api.exports import csv_response, xlsx_response
-from apps.admin_api.permissions import IsActiveStaff
-from apps.makerspaces.guards import require_module
-from apps.makerspaces.models import Makerspace
+from apps.admin_api.permissions import IsActiveStaff, gate_local_any_action
+from apps.accounts.rbac import Action
+from apps.makerspaces.servability import servable_queryset
 from apps.procurement import access
 from apps.procurement.models import ToBuyItem
 from apps.procurement.serializers import ToBuyItemSerializer
 from apps.procurement.views_common import (
-    MODULE_KEY,
     PROCUREMENT_ERROR_RESPONSES,
     STATUS_PARAM,
     apply_status_filter,
+    require_tobuy,
 )
 
 
@@ -39,12 +39,14 @@ class ToBuyExportView(APIView):
         },
     )
     def get(self, request, makerspace_id, *args, **kwargs):
-        require_module(get_object_or_404(Makerspace, pk=makerspace_id), MODULE_KEY)
-        if not access.viewable_kinds(request.user, makerspace_id):
-            raise PermissionDenied()
+        space = gate_local_any_action(
+            request.user, (Action.EDIT_INVENTORY, Action.MANAGE_PRINTING, Action.MANAGE_MAKERSPACE),
+            servable_queryset(), field="pk", pk=makerspace_id, before=require_tobuy,
+        )
+        require_tobuy(space)
         fmt = request.query_params.get("format", "csv")
         if fmt not in {"csv", "xlsx"}:
-            raise ValidationError({"format": "Use csv or xlsx."})
+            raise ValidationError({"format": gettext("Use csv or xlsx.")})
         items = access.scope_items(ToBuyItem.objects.all(), request.user, makerspace_id)
         items = (
             apply_status_filter(items, request)
@@ -53,7 +55,7 @@ class ToBuyExportView(APIView):
         )
         rows = [[
             "kind", "machine_type", "name", "quantity", "link", "status",
-            "estimated_unit_cost", "vendor_name", "actual_unit_cost", "purchaser",
+            "estimated_unit_cost", "estimated_currency", "vendor_name", "actual_unit_cost", "actual_currency", "purchaser",
             "ordered_at", "received_at", "added_by", "created_at",
         ]]
         for item in items:
@@ -65,8 +67,10 @@ class ToBuyExportView(APIView):
                 item.link,
                 item.status,
                 item.estimated_unit_cost if item.estimated_unit_cost is not None else "",
+                item.estimated_currency,
                 item.vendor_name,
                 item.actual_unit_cost if item.actual_unit_cost is not None else "",
+                item.actual_currency,
                 item.purchaser.username if item.purchaser else "",
                 item.ordered_at.isoformat() if item.ordered_at else "",
                 item.received_at.isoformat() if item.received_at else "",

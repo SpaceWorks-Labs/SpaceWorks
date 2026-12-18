@@ -1,0 +1,143 @@
+"""Capture and verify release rollback watermarks against the proven database."""
+
+import gzip
+import json
+import os
+from pathlib import Path
+from shutil import copyfileobj
+import sys
+from tempfile import TemporaryDirectory
+from urllib.parse import quote
+import uuid
+
+from rollback_watermarks import PostUpdateActivity, arm, compare, snapshot
+
+
+def prove_owner(cursor, name, oid, uuid):
+    cursor.execute("SELECT current_database(), oid::text, current_user = pg_get_userbyid(datdba) "
+                   "FROM pg_database WHERE datname = current_database()")
+    if cursor.fetchone() != (name, oid, True):
+        raise ValueError("Wrong rollback database or owner")
+    if uuid:
+        cursor.execute("SELECT database_uuid::text FROM public.backup_deploymentdatabaseidentity WHERE id = 1")
+        if cursor.fetchone() != (uuid,):
+            raise ValueError("Wrong rollback database UUID")
+
+
+def configure_owner(name):
+    from urllib.parse import urlsplit, urlunsplit
+
+    outside = os.environ.get("SW_ROLLBACK_OWNER_URL")
+    if outside:
+        os.environ["DATABASE_URL"] = outside
+        return
+    user = quote(os.environ["SW_ROLLBACK_OWNER_USER"], safe="")
+    password = quote(os.environ["SW_ROLLBACK_OWNER_PASSWORD"], safe="")
+    os.environ["DATABASE_URL"] = urlunsplit(("postgresql", f"{user}:{password}@db:5432", f"/{name}", "", ""))
+
+
+def dump_with_snapshot(cursor, spec, backup, *, major=None):
+    from apps.backup.postgres_client import run_client
+
+    cursor.execute("SELECT pg_export_snapshot()")
+    snapshot_id = cursor.fetchone()[0]
+    state = snapshot(cursor, backup)
+    destination = Path("/rollback-backup")
+    if backup.endswith(".sql.gz"):
+        with TemporaryDirectory() as work:
+            raw = Path(work) / "backup.sql"
+            run_client("pg_dump", [f"--snapshot={snapshot_id}", f"--file={raw}"], spec=spec, major=major)
+            with raw.open("rb") as source, gzip.open(destination, "wb") as target:
+                copyfileobj(source, target)
+    elif backup.endswith(".dump"):
+        run_client("pg_dump", [f"--snapshot={snapshot_id}", "--format=custom", f"--file={destination}"],
+                   spec=spec, major=major)
+    else:
+        raise ValueError("Invalid rollback archive format")
+    print(json.dumps(state))
+
+
+def rotate_session_authority(cursor, backup):
+    from django.apps import apps
+    from django.contrib.sessions.models import Session
+    from apps.audit.models import AuditLog
+    from apps.audit.services import record
+
+    from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+
+    action = "rollback.session_authority_rotated"
+    if AuditLog.objects.filter(action=action, meta__backup=backup).exists():
+        return
+    recovery = apps.get_model("backup", "DeploymentRecoveryState").load()
+    recovery.auth_generation = uuid.uuid4()
+    recovery.save(update_fields=["auth_generation"])
+    Session.objects.all().delete()
+    BlacklistedToken.objects.bulk_create(
+        [BlacklistedToken(token_id=token_id) for token_id in OutstandingToken.objects.values_list("pk", flat=True)],
+        ignore_conflicts=True,
+    )
+    cursor.execute("SELECT to_regclass('public.accounts_devicegrant')")
+    if cursor.fetchone()[0]:
+        cursor.execute("UPDATE accounts_devicegrant SET status = 'revoked', revoked_at = now() WHERE status = 'active'")
+        cursor.execute("UPDATE accounts_devicerefreshfamily SET revoked_at = now() WHERE revoked_at IS NULL")
+    record(None, action, meta={"backup": backup})
+
+
+def main(action, name, oid, identity, backup):
+    configure_owner(name)
+    sys.path.insert(0, "/app")
+    if action in {"backup", "compare-backup", "compare"}:
+        # In the 0.9.3 transition the selected image connects to the old schema
+        # without loading Django settings from the legacy environment.
+        from config.cloud_database.connection import connect_database, database_spec
+
+        if not identity and (os.environ.get("SW_ROLLBACK_OWNER_URL") or not backup.startswith("pre-h1-")):
+            raise ValueError("Legacy rollback requires the bundled database")
+        spec = database_spec(
+            os.environ["DATABASE_URL"],
+            managed=os.environ.get("SPACEWORKS_DEPLOYMENT_MODE") == "managed",
+            statement_timeout_ms=3600000,
+        )
+        with connect_database(spec, autocommit=False) as database, database.cursor() as cursor:
+            cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            prove_owner(cursor, name, oid, identity)
+            cursor.execute("SET LOCAL row_security = off; SET LOCAL TIME ZONE 'UTC'; SET LOCAL DateStyle = 'ISO, YMD'")
+            if action == "backup":
+                dump_with_snapshot(cursor, spec, backup, major=database.server_version // 10000)
+            else:
+                baseline = json.loads(Path("/rollback-input.json").read_text(encoding="utf-8"))
+                if action == "compare":
+                    compare(cursor, baseline["checkpoint"], backup, guarded=True)
+                else:
+                    compare(cursor, baseline, backup)
+        return
+
+    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+    import django
+    django.setup()
+    from django.apps import apps
+    from django.db import connection, transaction
+
+    with transaction.atomic(), connection.cursor() as cursor:
+        prove_owner(cursor, name, oid, identity)
+        cursor.execute("SET LOCAL row_security = off")
+        if action == "arm":
+            cursor.execute("SET LOCAL lock_timeout = '5s'; SET LOCAL TIME ZONE 'UTC'; SET LOCAL DateStyle = 'ISO, YMD'")
+            state = arm(cursor, backup, apps)
+        elif action == "rotate":
+            rotate_session_authority(cursor, backup)
+        else:
+            raise ValueError("Unknown rollback state action")
+    if action == "arm":
+        print(json.dumps(state))
+
+
+if __name__ == "__main__":
+    try:
+        main(*sys.argv[1:])
+    except PostUpdateActivity:
+        print("rollback_post_update_activity: Post-update activity exists. Roll forward with a fixed release instead.",
+              file=sys.stderr)
+        sys.exit(65)
+    except Exception:
+        sys.exit("rollback_state_unverified: Could not verify the database rollback state.")

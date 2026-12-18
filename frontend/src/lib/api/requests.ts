@@ -1,14 +1,18 @@
+import { freezeBeforeAuthMutation } from "./authFreeze";
+import { t } from "@lingui/core/macro";
+import { currentSessionContext, type SessionContext } from "./sessionContext";
 import { API_URL, API_V1_URL, authHeaders, publicHeaders, staffFetch } from "./client";
-import { apiError, messageForStatus } from "./errors";
+import { apiError, guardNetwork } from "./errors";
+import { withOptionalSession } from "./optionalSession";
 import type { StaffAuthUser } from "./types";
 
 export async function fetchJson<T>(url: string): Promise<T> {
-  const response = await fetch(url, {
+  const response = await guardNetwork(fetch(url, {
     headers: await publicHeaders(),
-  });
+  }));
 
   if (!response.ok) {
-    throw new Error(`${messageForStatus(response.status)} (${response.status})`);
+    throw apiError(response.status, await response.json().catch(() => ({})), response.headers);
   }
 
   return (await response.json()) as T;
@@ -23,25 +27,44 @@ export async function publicV1Request<T>(
   options: RequestInit = {},
   publishableKey?: string,
 ): Promise<T> {
-  const response = await fetch(`${API_V1_URL}${path}`, {
+  if ((options.method ?? "GET").toUpperCase() === "GET") {
+    const headers = { ...(await publicHeaders(publishableKey)), ...(options.headers ?? {}) };
+    return withOptionalSession(
+      () => memberRequest<T>(path, { ...options, headers }),
+      () => publicV1Json<T>(path, { ...options, headers: { ...headers, Authorization: "" } }, publishableKey),
+    );
+  }
+  // Mutations keep their existing auth requirements and are never retried anonymously.
+  return publicV1Json<T>(path, options, publishableKey);
+}
+
+/** Anonymous public GET for reads that never depend on identity (the tenant bootstrap).
+ * Sending a member's bearer there only earns a staff-route 403 and an anonymous retry. */
+export async function publicAnonymousRequest<T>(path: string, publishableKey?: string): Promise<T> {
+  return publicV1Json<T>(path, { headers: { Authorization: "" } }, publishableKey);
+}
+
+async function publicV1Json<T>(path: string, options: RequestInit, publishableKey?: string): Promise<T> {
+  await freezeBeforeAuthMutation(path, options.method ?? "GET");
+  const response = await guardNetwork(fetch(`${API_V1_URL}${path}`, {
     ...options,
     headers: {
       "Content-Type": "application/json",
       ...(await publicHeaders(publishableKey)),
-      ...authHeaders(),
+      ...authHeaders("person"),
       ...(options.headers ?? {}),
     },
-  });
+  }));
 
   if (!response.ok) {
-    throw apiError(response.status, await response.json().catch(() => ({})));
+    throw apiError(response.status, await response.json().catch(() => ({})), response.headers);
   }
 
   return (await response.json()) as T;
 }
 
-export async function fetchMe(): Promise<StaffAuthUser> {
-  return staffRequest<StaffAuthUser>("/auth/me");
+export async function fetchMe(context = currentSessionContext()): Promise<StaffAuthUser> {
+  return staffRequest<StaffAuthUser>("/auth/me", {}, context);
 }
 
 /** Fetch a binary/non-JSON authenticated resource as a Blob.
@@ -53,21 +76,75 @@ export async function staffRequestBlob(
   path: string,
   options: RequestInit = {},
 ): Promise<Blob> {
+  return (await staffRequestBlobWithHeaders(path, options)).blob;
+}
+
+export async function staffRequestBlobWithHeaders(path: string, options: RequestInit = {}) {
   const response = await staffFetch(path, options);
   if (!response.ok) {
-    throw apiError(response.status, await response.json().catch(() => ({})));
+    throw apiError(response.status, await response.json().catch(() => ({})), response.headers);
   }
-  return await response.blob();
+  return { blob: await response.blob(), headers: response.headers };
+}
+
+const EXTENSIONS: Record<string, string> = {
+  "application/pdf": ".pdf",
+  "application/zip": ".zip",
+  "image/heic": ".heic",
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+  "video/mp4": ".mp4",
+  "video/webm": ".webm",
+};
+
+function staffDownloadName(disposition: string, mime: string, fallback: string) {
+  const encoded = /(?:^|;)\s*filename\*=UTF-8'[^']*'([^;]+)/i.exec(disposition);
+  let name: string | undefined;
+  if (encoded) {
+    try { name = decodeURIComponent(encoded[1].trim()); } catch { /* Fall back to filename. */ }
+  }
+  const plain = /(?:^|;)\s*filename=(?:"([^"]+)"|([^;]+))/i.exec(disposition);
+  const basename = (name ?? plain?.[1] ?? plain?.[2] ?? "").split(/[/\\]/).pop()
+    ?.replace(/[\u0000-\u001f\u007f]/g, "").trim();
+  const normalized = basename?.normalize("NFKC") ?? "";
+  const filename = basename && normalized.replace(/[. ]/g, "") && normalized !== "stage-file"
+    && !/[/\\:\p{C}]/u.test(basename + normalized) ? basename : fallback;
+  return /\.[^.]+$/.test(filename) ? filename : filename + (EXTENSIONS[mime.split(";")[0]] ?? "");
+}
+
+export async function saveStaffDownload(path: string, fallback: string, options: RequestInit = {}) {
+  const { blob, headers } = await staffRequestBlobWithHeaders(path, options);
+  if (options.signal?.aborted) return;
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = staffDownloadName(headers.get("Content-Disposition") ?? "", blob.type, fallback);
+  anchor.click();
+  window.setTimeout(URL.revokeObjectURL.bind(URL, url), 1000);
+}
+
+type StaffWriteGuard = (path: string, method: string) => boolean;
+let staffWriteGuard: StaffWriteGuard | null = null;
+
+/** #195: the superadmin console asks before writing in a paused or read-only space (null clears). */
+export function setStaffWriteGuard(guard: StaffWriteGuard | null) {
+  staffWriteGuard = guard;
 }
 
 export async function staffRequest<T>(
   path: string,
   options: RequestInit = {},
+  context: SessionContext = currentSessionContext(),
 ): Promise<T> {
-  const response = await staffFetch(path, options);
+  const method = (options.method ?? "GET").toUpperCase();
+  if (staffWriteGuard && !["GET", "HEAD", "OPTIONS"].includes(method) && !staffWriteGuard(path, method)) {
+    throw apiError(409, { detail: t`Cancelled. Nothing was changed.`, code: "superadmin_write_cancelled" });
+  }
+  const response = await staffFetch(path, options, false, context);
 
   if (!response.ok) {
-    throw apiError(response.status, await response.json().catch(() => ({})));
+    throw apiError(response.status, await response.json().catch(() => ({})), response.headers);
   }
   // 204 No Content (e.g. DRF destroy) has an empty body - parsing it as JSON
   // would throw and surface a successful mutation as a failure.
@@ -81,26 +158,28 @@ export async function memberRequest<T>(
   path: string,
   options: RequestInit = {},
 ): Promise<T> {
-  const response = await staffFetch(path, options, true);
+  const response = await staffFetch(path, options, true, "person");
   if (!response.ok) {
-    throw apiError(response.status, await response.json().catch(() => ({})));
+    throw apiError(response.status, await response.json().catch(() => ({})), response.headers);
   }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
 
-export async function memberRequestBlob(path: string): Promise<Blob> {
-  const response = await staffFetch(path, {}, true);
-  if (!response.ok) throw apiError(response.status, await response.json().catch(() => ({})));
-  return response.blob();
+export async function memberRequestBlob(path: string, options: RequestInit = {}): Promise<Blob> {
+  return (await memberRequestBlobWithHeaders(path, options)).blob;
+}
+
+export async function memberRequestBlobWithHeaders(path: string, options: RequestInit = {}) {
+  const response = await staffFetch(path, options, true, "person");
+  if (!response.ok) throw apiError(response.status, await response.json().catch(() => ({})), response.headers);
+  return { blob: await response.blob(), headers: response.headers };
 }
 
 export async function downloadStaffFile(path: string, filename: string) {
-  const response = await fetch(`${API_V1_URL}${path}`, {
-    headers: authHeaders(),
-  });
+  const response = await staffFetch(path);
   if (!response.ok) {
-    throw new Error(`Download failed (${response.status})`);
+    throw new Error(t`Download failed (${response.status})`);
   }
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);

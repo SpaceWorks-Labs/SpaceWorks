@@ -1,6 +1,7 @@
 """Staff refund endpoint. Gated exactly like waive: same subject-authority helper."""
 
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from django.utils.translation import gettext
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -29,12 +30,15 @@ class PaymentRefundView(APIView):
             "succeeded refunds can never exceed the payment amount. The Payment row itself "
             "is immutable -- refund state lives on the Refund rows returned in `refunds`."
         ),
+        parameters=[OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER,
+                                     description="Reuse the same key when retrying the same refund.")],
         request=PaymentRefundRequestSerializer,
         responses={
             200: PaymentReconciliationSerializer,
             400: OpenApiResponse(ErrorSerializer, description="Refund not allowed or over the balance."),
             403: OpenApiResponse(ErrorSerializer, description="Permission denied."),
             404: OpenApiResponse(ErrorSerializer, description="Payment or makerspace not found."),
+            409: OpenApiResponse(ErrorSerializer, description="idempotency_key_reused for a different refund."),
             502: OpenApiResponse(ErrorSerializer, description="The provider rejected the refund."),
         },
     )
@@ -47,13 +51,18 @@ class PaymentRefundView(APIView):
             .first()
         )
         if payment is None:
-            raise NotFound("Payment not found.")
+            raise NotFound(gettext("Payment not found."))
         _require_subject_authority(request.user, [payment])
+        from apps.payments.donations.refunds import refuse_direct_refund  # lane L18: gifts only via a case
+        from apps.shop.refunds import refuse_direct_refund as refuse_shop_refund  # lane L22: shop sales only via a case
+        refuse_shop_refund(payment)
+        refuse_direct_refund(payment)
         refund_payment(
             payment,
             amount=payload.validated_data["amount"],
             reason=payload.validated_data.get("reason", ""),
             actor=request.user,
+            idempotency_key=request.headers.get("Idempotency-Key", ""),
         )
         payment = Payment.objects.prefetch_related("refunds").get(pk=payment.pk)
         context = {"payment_subject_labels": resolve_subject_labels([payment])}

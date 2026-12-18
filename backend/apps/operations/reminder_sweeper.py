@@ -1,4 +1,7 @@
 """One UTC sweeper for explicit reminder sources, with isolated tenant failures."""
+from apps.operations.cloud_jobs import bounded
+from apps.operations.cloud_jobs.contracts import JobsUnavailable
+
 
 import logging
 from dataclasses import asdict
@@ -40,18 +43,25 @@ def run_reminder_sweep(*, now=None, limit=None, tz_resolver=None, source_keys=No
     if transaction.get_connection().in_atomic_block or not transaction.get_autocommit():
         raise RuntimeError("Reminder sweeps require autocommit.")
     now = utc_time(timezone.now() if now is None else now)
-    limit = settings.REMINDER_SWEEP_BATCH_SIZE if limit is None else limit
+    limit = bounded.limit(settings.REMINDER_SWEEP_BATCH_SIZE if limit is None else limit)
     if type(limit) is not int or limit < 1:
         raise ValueError("Reminder sweep batch size must be a positive integer.")
+    counts = {"dispatched": 0, "skipped": 0, "failed": 0}
     if source_keys is None:
         # Global retention belongs to F1, not the legacy loan-only sweep.
         from apps.notifications.retention import run_notification_retention
-        run_notification_retention(now=now, limit=limit)
+        try:
+            result = run_notification_retention(now=now, limit=limit)
+            if isinstance(result, dict):
+                counts["failed"] += result.get("failed", 0)
+        except JobsUnavailable:
+            raise
+        except Exception as exc:
+            _record_failure(counts, "retention", exc)
     if not sources:
-        return {"dispatched": 0, "skipped": 0, "failed": 0}
-    counts = {"dispatched": 0, "skipped": 0, "failed": 0}
+        return counts
     tenants = rbac.scope_for_scheduled_work(Makerspace.objects.all(), field="pk").order_by("pk")
-    for makerspace in tenants.iterator(chunk_size=100):
+    for makerspace in bounded.page(tenants, "reminder-tenants"):
         try:
             with fanout_tenant_write(
                 makerspace.pk, operation="reminder_sweep", counts=counts,
@@ -64,17 +74,28 @@ def run_reminder_sweep(*, now=None, limit=None, tz_resolver=None, source_keys=No
                     raise ValueError("Reminder timezone resolver must return a timezone.")
                 # Validate custom resolvers without converting any stored timestamp.
                 now.astimezone(local_tz)
-                for source in sources:
+                for source in bounded.items(sources):
                     if not _source_enabled(makerspace, source):
                         counts["skipped"] += 1
                         continue
-                    _run_source(makerspace, source, now, local_tz, limit, counts)
-        except Exception as exc:  # one gate/source/timezone failure never stops other tenants
-            counts["failed"] += 1
-            logger.error("reminder_tenant_failed", extra={
-                "makerspace_id": makerspace.pk, "failure_type": type(exc).__name__,
-            })
+                    try:
+                        _run_source(makerspace, source, now, local_tz, limit, counts)
+                    except JobsUnavailable:
+                        raise
+                    except Exception as exc:
+                        _record_failure(counts, source.key, exc, makerspace.pk)
+        except JobsUnavailable:
+            raise
+        except Exception as exc:  # one gate or timezone failure never stops other tenants
+            _record_failure(counts, "tenant", exc, makerspace.pk)
     return counts
+
+
+def _record_failure(counts, source, exc, makerspace_id=None):
+    counts["failed"] += 1
+    logger.error("reminder_sweep_failed", extra={
+        "source": source, "failure_type": type(exc).__name__, "makerspace_id": makerspace_id,
+    })
 
 
 def _source_enabled(makerspace, source):
@@ -93,11 +114,16 @@ def _current_tenant(makerspace):
 
 
 def _run_source(makerspace, source, now, local_tz, limit, counts):
-    for subject in islice(source.discover(makerspace, now, limit, local_tz), limit):
-        schedule_reminders(
-            makerspace=makerspace, source=source.key, subject=subject.subject,
-            kind=subject.kind, due_at=subject.due_at, offsets=subject.offsets,
-        )
+    for subject in bounded.items(islice(source.discover(makerspace, now, limit, local_tz), limit)):
+        try:
+            schedule_reminders(
+                makerspace=makerspace, source=source.key, subject=subject.subject,
+                kind=subject.kind, due_at=subject.due_at, offsets=subject.offsets,
+            )
+        except JobsUnavailable:
+            raise
+        except Exception as exc:
+            _record_failure(counts, source.key, exc, makerspace.pk)
     # Discovery can be long-running; do not claim using an old module/feature
     # snapshot after staff disabled this source during discovery.
     current = _current_tenant(makerspace)
@@ -105,7 +131,8 @@ def _run_source(makerspace, source, now, local_tz, limit, counts):
         counts["skipped"] += 1
         return
     makerspace = current
-    for row in claim_reminders(makerspace=makerspace, source=source.key, now=now, limit=limit):
+    for row in bounded.items(claim_reminders(makerspace=makerspace, source=source.key, now=now, limit=limit,
+                              normalize_claim=source.normalize_claim)):
         failed = False
         try:
             message = source.build(makerspace, row, now, local_tz)
@@ -120,7 +147,7 @@ def _run_source(makerspace, source, now, local_tz, limit, counts):
                 else:
                     result = source.dispatch(current, row, message, now, local_tz)
                     failed = bool(result and result.failed_counts)
-                    if result is None or result.delivered_counts:
+                    if result is None or result.delivered_counts or result.scheduled:
                         counts["dispatched"] += 1
                     elif not failed:
                         counts["skipped"] += 1

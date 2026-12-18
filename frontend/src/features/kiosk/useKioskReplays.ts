@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 import { staffRequest } from "../../lib/api";
 import { invalidateRequestQueues } from "../staff/panels/QueuesInvalidation";
 import type { ReplayEnvelope } from "./kioskReplayApi";
@@ -35,7 +36,8 @@ export function useReplayDetail(id: string | null) {
 
 export function useResolveReplay(makerspaceId: number) {
   const client = useQueryClient();
-  return useMutation({
+  const resolving = useRef(false);
+  const mutation = useMutation({
     mutationFn: ({ id, ...body }: { id: string; resolution_code: ReplayResolutionCode; replacement_command_id?: string }) =>
       staffRequest<RecoveryReplay>(`${recoveryPath(id)}resolve/`, { method: "POST", body: JSON.stringify(body) }),
     onSuccess: (row) => {
@@ -44,5 +46,12 @@ export function useResolveReplay(makerspaceId: number) {
       invalidateRequestQueues(client, makerspaceId, { inventory: true, needsFix: true, ledger: true });
       void client.invalidateQueries({ queryKey: ["direct-loans", makerspaceId] });
     },
+    onSettled: () => { resolving.current = false; },
   });
+  const mutate: typeof mutation.mutate = (input, options) => {
+    if (resolving.current) return;
+    resolving.current = true;
+    mutation.mutate(input, options);
+  };
+  return { ...mutation, mutate };
 }

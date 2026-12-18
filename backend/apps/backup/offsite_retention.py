@@ -6,11 +6,14 @@ window: the newest verified deployment copy, and the newest verified copy of eac
 tenant's run-produced archive, are never pruned from a destination. If backups stop
 running, retention must not quietly empty the only offsite copy left.
 """
+from apps.operations.cloud_jobs import bounded
+
 
 import logging
+from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import Max
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
 from apps.audit import services as audit
@@ -21,63 +24,71 @@ from apps.backup.models import BackupArchive, BackupDestinationUpload
 logger = logging.getLogger(__name__)
 
 
-def protected_upload_ids():
-    """The newest verified copy per destination and per (destination, tenant)."""
-    verified = BackupDestinationUpload.objects.filter(
-        state=BackupDestinationUpload.State.BYTES_VERIFIED
-    )
-    protected = set()
-    newest = (
-        verified.values("destination_id", "scope_snapshot", "makerspace_id_snapshot")
-        .annotate(latest=Max("archive_completed_at_snapshot"))
-    )
-    for group in newest:
-        row = (
-            verified.filter(
-                destination_id=group["destination_id"],
-                scope_snapshot=group["scope_snapshot"],
-                makerspace_id_snapshot=group["makerspace_id_snapshot"],
-                archive_completed_at_snapshot=group["latest"],
-            )
-            .order_by("-pk")
-            .values_list("pk", flat=True)
-            .first()
-        )
-        if row is not None:
-            protected.add(row)
-    return protected
-
-
 def prune_offsite_copies(limit=100):
-    protected = protected_upload_ids()
-    rows = list(
-        BackupDestinationUpload.objects.select_related("destination")
-        .filter(
-            state=BackupDestinationUpload.State.BYTES_VERIFIED,
-            expires_at__lte=timezone.now(),
+    now = timezone.now()
+    verified = BackupDestinationUpload.objects.filter(state=BackupDestinationUpload.State.BYTES_VERIFIED)
+    retired = verified.filter(destination__retired_at__isnull=False).order_by("pk")[:bounded.limit(limit)]
+    for row in bounded.page(retired, "offsite-orphans"):
+        verified.filter(pk=row.pk).update(
+            state=BackupDestinationUpload.State.ABANDONED,
+            last_error_code="destination_retired", updated_at=now,
         )
-        .exclude(pk__in=protected)
-        .order_by("expires_at", "pk")[:limit]
+    newer = verified.filter(
+        destination_id=OuterRef("destination_id"), scope_snapshot=OuterRef("scope_snapshot"),
+    ).filter(
+        Q(makerspace_id_snapshot=OuterRef("makerspace_id_snapshot"))
+        | Q(makerspace_id_snapshot__isnull=True, scope_snapshot=BackupArchive.Scope.DEPLOYMENT)
+    ).filter(
+        Q(archive_completed_at_snapshot__gt=OuterRef("archive_completed_at_snapshot"))
+        | Q(archive_completed_at_snapshot=OuterRef("archive_completed_at_snapshot"), pk__gt=OuterRef("pk"))
+    )
+    rows = (
+        verified.filter(Exists(newer), expires_at__lte=now, next_attempt_at__lte=now,
+                        destination__retired_at__isnull=True)
+        .select_related("destination").order_by("pk")[:bounded.limit(limit)]
     )
     pruned = 0
-    for row in rows:
-        destination = row.destination
-        try:
-            s3 = offsite_client.destination_client(destination)
-            offsite_client.delete_remote(s3, destination.bucket, row.remote_locator)
-        except offsite_client.OffsiteDestinationError as exc:
-            BackupDestinationUpload.objects.filter(pk=row.pk).update(
-                last_error_code=exc.code[:64]
-            )
-            logger.warning(
-                "backup_offsite_prune_failed",
-                extra={"upload_id": row.pk, "destination_id": destination.pk,
-                       "error_code": exc.code},
-            )
-            continue
-        if _mark_deleted(row.pk):
-            pruned += 1
+    for row in bounded.page(rows, "offsite-retention"):
+        pruned += _prune_if_redundant(row, now)
     return pruned
+
+
+@transaction.atomic
+def _prune_if_redundant(candidate, now):
+    # Hold a newer verified witness through deletion. Reverification locks the
+    # same row before it can invalidate the proof that a newer copy exists.
+    verified = BackupDestinationUpload.objects.filter(state=BackupDestinationUpload.State.BYTES_VERIFIED)
+    siblings = verified.filter(
+        destination_id=candidate.destination_id,
+        scope_snapshot=candidate.scope_snapshot,
+        makerspace_id_snapshot=candidate.makerspace_id_snapshot,
+    ).filter(
+        Q(archive_completed_at_snapshot__gt=candidate.archive_completed_at_snapshot)
+        | Q(archive_completed_at_snapshot=candidate.archive_completed_at_snapshot, pk__gt=candidate.pk)
+    )
+    locked = verified.select_for_update(of=("self",), skip_locked=True)
+    if siblings.select_for_update(skip_locked=True).order_by("pk").first() is None:
+        return False
+    row = locked.select_related("destination").filter(
+        pk=candidate.pk, expires_at__lte=now, next_attempt_at__lte=now,
+        destination__retired_at__isnull=True,
+    ).first()
+    if row is None:
+        return False
+    destination = row.destination
+    try:
+        s3 = offsite_client.destination_client(destination)
+        offsite_client.delete_remote(s3, destination.bucket, row.remote_locator)
+    except offsite_client.OffsiteDestinationError as exc:
+        verified.filter(pk=row.pk).update(
+            last_error_code=exc.code[:64], next_attempt_at=now + timedelta(hours=6),
+        )
+        logger.warning(
+            "backup_offsite_prune_failed",
+            extra={"upload_id": row.pk, "destination_id": destination.pk, "error_code": exc.code},
+        )
+        return False
+    return _mark_deleted(row.pk)
 
 
 @transaction.atomic

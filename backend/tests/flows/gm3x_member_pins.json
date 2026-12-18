@@ -1,0 +1,430 @@
+{
+ "observed": {
+  "browser-alert-subscriptions|DELETE": {
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "live": [
+    404,
+    "feature_disabled"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "browser-alert-subscriptions|POST": {
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "live": [
+    404,
+    "feature_disabled"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "browser-firebase-challenge|DELETE": {
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "live": [
+    404,
+    "feature_disabled"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "browser-firebase-challenge|POST": {
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "live": [
+    404,
+    "feature_disabled"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "browser-firebase-confirm|POST": {
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "live": [
+    404,
+    "feature_disabled"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "browser-firebase-may-resume|POST": {
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "live": [
+    404,
+    "feature_disabled"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "member-account-renewal-photo|POST": {
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "live": [
+    404,
+    "feature_disabled"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "member-account-renewal|POST": {
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "live": [
+    404,
+    "feature_disabled"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "member-admission-file-complete|POST": {
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "live": [
+    400,
+    null
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "member-admission-file-presign|POST": {
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "live": [
+    400,
+    null
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "member-admission-file|DELETE": {
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "live": [
+    404,
+    "not_found"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "member-admission-photo|POST": {
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "live": [
+    400,
+    null
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "member-card-photo|DELETE": {
+   "archived": [
+    403,
+    "membership_required"
+   ],
+   "live": [
+    404,
+    "not_found"
+   ],
+   "unknown": [
+    403,
+    "membership_required"
+   ]
+  },
+  "member-card-photo|POST": {
+   "archived": [
+    403,
+    "membership_required"
+   ],
+   "live": [
+    404,
+    "not_found"
+   ],
+   "unknown": [
+    403,
+    "membership_required"
+   ]
+  },
+  "member-card-photo|PUT": {
+   "archived": [
+    403,
+    "membership_required"
+   ],
+   "live": [
+    404,
+    "not_found"
+   ],
+   "unknown": [
+    403,
+    "membership_required"
+   ]
+  },
+  "member-guest-pass-waiver|POST": {
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "live": [
+    404,
+    "feature_disabled"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "member-membership-consents|DELETE": {
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "live": [
+    404,
+    "feature_disabled"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "member-membership-consents|POST": {
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "live": [
+    404,
+    "feature_disabled"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "member-profile-image|DELETE": {
+   "archived": [
+    403,
+    "membership_required"
+   ],
+   "live": [
+    200,
+    null
+   ],
+   "unknown": [
+    403,
+    "membership_required"
+   ]
+  },
+  "member-profile-image|POST": {
+   "archived": [
+    403,
+    "membership_required"
+   ],
+   "live": [
+    400,
+    null
+   ],
+   "unknown": [
+    403,
+    "membership_required"
+   ]
+  },
+  "member-profile-image|PUT": {
+   "archived": [
+    403,
+    "membership_required"
+   ],
+   "live": [
+    400,
+    null
+   ],
+   "unknown": [
+    403,
+    "membership_required"
+   ]
+  },
+  "member-profile-project-import|POST": {
+   "archived": [
+    403,
+    "membership_required"
+   ],
+   "live": [
+    400,
+    null
+   ],
+   "unknown": [
+    403,
+    "membership_required"
+   ]
+  },
+  "member-profile|PATCH": {
+   "archived": [
+    403,
+    "membership_required"
+   ],
+   "live": [
+    200,
+    null
+   ],
+   "unknown": [
+    403,
+    "membership_required"
+   ]
+  },
+  "member-profile|PUT": {
+   "archived": [
+    403,
+    "membership_required"
+   ],
+   "live": [
+    200,
+    null
+   ],
+   "unknown": [
+    403,
+    "membership_required"
+   ]
+  },
+  "member-referrals|POST": {
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "live": [
+    400,
+    null
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "member-sponsored-guest-revoke|POST": {
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "live": [
+    404,
+    "feature_disabled"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "member-sponsored-guests|POST": {
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "live": [
+    404,
+    "feature_disabled"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "member-volunteer-hours|POST": {
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "live": [
+    404,
+    "feature_disabled"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "member-waiver-accept|POST": {
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "live": [
+    200,
+    null
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  }
+ },
+ "skipped": [
+  "browser-firebase-global-may-resume|POST",
+  "member-global-profile|PATCH",
+  "member-global-profile|PUT",
+  "member-global-profile-image|DELETE",
+  "member-global-profile-image|POST",
+  "member-global-profile-image|PUT",
+  "member-global-profile-project-import|POST",
+  "member-project-banner|DELETE",
+  "member-project-banner|PUT",
+  "member-project-block|DELETE",
+  "member-project-gallery|POST",
+  "member-project-gallery-image|DELETE",
+  "member-project-invite|DELETE",
+  "member-project-invite|POST",
+  "member-project-notices|POST",
+  "membership-invitation-claim|POST",
+  "membership-invitation-claim-legacy|POST",
+  "membership-request-resubmit|PATCH"
+ ]
+}

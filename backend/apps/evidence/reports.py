@@ -1,10 +1,7 @@
 from collections import defaultdict
-from datetime import timedelta
-
-from django.db.models import Count, Sum
 from django.utils import timezone
 
-from apps.evidence.models import EvidencePhoto
+from apps.evidence.models import EvidenceObjectRetentionState, EvidencePhoto
 from apps.operations.models import ReportMetricRollup, ReportRollupCursor
 from apps.operations.report_rollups import METRICS, REPORT_KEY, SOURCE_MODULE, _attached_ids
 from apps.operations.report_types import ReportResult
@@ -63,7 +60,7 @@ def _rolled_buckets(space_id, date_range, cursor):
     buckets = defaultdict(dict)
     for (bucket, _dimension, metric), row in latest.items():
         evidence_type = row.dimensions["evidence_type"]
-        buckets[(bucket.date(), evidence_type)][metric] = row.value
+        buckets[(timezone.localtime(bucket).date(), evidence_type)][metric] = row.value
     return buckets
 
 
@@ -78,21 +75,25 @@ def _live_buckets(space_id, date_range, live_start):
         if end:
             qs = qs.filter(created_at__lt=end)
     rows = defaultdict(lambda: defaultdict(int))
-    for evidence in qs.only("id", "evidence_type", "created_at", "size_bytes").iterator(chunk_size=200):
-        key = (evidence.created_at.date(), evidence.evidence_type)
+    photos = qs.values_list("created_at", "evidence_type", "size_bytes", "object_retention_state__status")
+    for created_at, evidence_type, size_bytes, retention_status in photos.iterator(chunk_size=200):
+        key = (timezone.localtime(created_at).date(), evidence_type)
         rows[key]["created_count"] += 1
-        rows[key]["object_live_count"] += 1
+        state_metric = (
+            "object_expired_count" if retention_status == EvidenceObjectRetentionState.Status.EXPIRED
+            else "object_live_count"
+        )
+        rows[key][state_metric] += 1
         rows[key]["metadata_retained_count"] += 1
-        rows[key]["bytes"] += evidence.size_bytes or 0
+        rows[key]["bytes"] += size_bytes or 0
     ids = qs.values_list("id", flat=True)
     attached = _attached_ids(space_id, ids)
     for evidence_type, attached_ids in attached.items():
-        dates = dict(EvidencePhoto.objects.filter(id__in=attached_ids).values_list("id", "created_at"))
-        for created_at in dates.values():
-            rows[(created_at.date(), evidence_type)]["attached_count"] += 1
+        dates = qs.filter(id__in=attached_ids).values_list("created_at", flat=True)
+        for created_at in dates.iterator(chunk_size=200):
+            rows[(timezone.localtime(created_at).date(), evidence_type)]["attached_count"] += 1
     for values in rows.values():
         values["unattached_count"] = values["created_count"] - values["attached_count"]
-        values["object_expired_count"] = 0
     return rows
 
 

@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 
 import { ConfirmDialog } from "../../../../components/ui";
@@ -8,6 +9,7 @@ import {
   useMaintenanceDocumentUrl,
   usePresignMaintenanceDocument,
   type MaintenanceDocument,
+  type MaintenanceDocumentUpload,
 } from "./maintenanceApi";
 
 export function MaintenanceDocuments({
@@ -21,7 +23,8 @@ export function MaintenanceDocuments({
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
-  const [pendingKey, setPendingKey] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [pendingUpload, setPendingUpload] = useState<MaintenanceDocumentUpload | null>(null);
   const [uploadError, setUploadError] = useState<Error | null>(null);
   const [deleteDocumentId, setDeleteDocumentId] = useState<number | null>(null);
   const presign = usePresignMaintenanceDocument(logId);
@@ -29,65 +32,69 @@ export function MaintenanceDocuments({
   const view = useMaintenanceDocumentUrl();
   const remove = useDeleteMaintenanceDocument(machineId, logId);
 
-  const finish = async (key: string) => {
-    await finalize.mutateAsync(key);
-    setPendingKey("");
+  const finish = async (upload: MaintenanceDocumentUpload) => {
+    await finalize.mutateAsync(upload);
+    setPendingUpload(null);
     setFile(null);
     if (input.current) input.current.value = "";
   };
   const upload = async () => {
-    if (!file) return;
+    if (!file || uploading || finalize.isPending) return;
+    setUploading(true);
     setUploadError(null);
     try {
       const contract = await presign.mutateAsync(file);
       await uploadToContract(file, contract);
-      setPendingKey(contract.object_key);
-      await finish(contract.object_key);
+      const uploaded = { object_key: contract.object_key, original_filename: file.name };
+      setPendingUpload(uploaded);
+      await finish(uploaded);
     } catch (caught) {
-      setUploadError(caught instanceof Error ? caught : new Error("Unable to upload document."));
+      setUploadError(caught instanceof Error ? caught : new Error(t`Unable to upload document.`));
+    } finally {
+      setUploading(false);
     }
   };
   const retryFinalize = async () => {
+    if (!pendingUpload || uploading || finalize.isPending) return;
     setUploadError(null);
     try {
-      await finish(pendingKey);
+      await finish(pendingUpload);
     } catch (caught) {
-      setUploadError(caught instanceof Error ? caught : new Error("Unable to finalize document."));
+      setUploadError(caught instanceof Error ? caught : new Error(t`Unable to finalize document.`));
     }
   };
   const error = uploadError ?? presign.error ?? finalize.error ?? view.error ?? remove.error;
 
   return (
     <div className="mt-3 grid gap-2 border-t border-line pt-3">
-      <h4 className="title-section">Attachments</h4>
+      <h4 className="title-section">{t`Attachments`}</h4>
       {documents.map((document) => (
         <div key={document.id} className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="min-w-0 flex-1 text-muted">
-            Attachment #{document.id} · {formatBytes(document.size_bytes)}
+          <span className="min-w-0 flex-1 break-words text-muted">
+            {document.original_filename ? <>{document.original_filename} · {formatBytes(document.size_bytes)}</>
+              : t`Attachment #${document.id} · ${formatBytes(document.size_bytes)}`}
           </span>
-          <button className="desk-button-ghost" type="button" onClick={() => view.mutate(document.id)}>
-            Download
-          </button>
+          <button className="desk-button-ghost" type="button" disabled={view.isPending} onClick={() => view.mutate({ id: document.id, tab: window.open("", "_blank") })}>
+            {t`Download`}</button>
           {canDelete && !retired ? (
             <button
               className="desk-button-danger"
               type="button"
               onClick={() => setDeleteDocumentId(document.id)}
             >
-              Delete
-            </button>
+              {t`Delete`}</button>
           ) : null}
         </div>
       ))}
-      {!documents.length ? <span className="text-xs text-muted">No attachments.</span> : null}
+      {!documents.length ? <span className="text-xs text-muted">{t`No attachments.`}</span> : null}
       {!retired ? (
         <div className="flex flex-wrap items-end gap-2">
           <label className="eyebrow grid min-w-0 flex-1 gap-1">
-            Add supporting document
-            <input
+            {t`Add supporting document`}<input
               ref={input}
               className="desk-input"
               type="file"
+              disabled={uploading || finalize.isPending}
               accept=".pdf,.jpg,.jpeg,.png,.webp,.stl,.3mf,.step,.stp,.obj,.amf,.ply,.gcode,.gco,.iges,.igs,.dxf"
               onChange={(event) => {
                 setFile(event.target.files?.[0] ?? null);
@@ -98,15 +105,14 @@ export function MaintenanceDocuments({
           <button
             className="desk-button-primary"
             type="button"
-            disabled={!file || presign.isPending || finalize.isPending}
+            disabled={!file || uploading || finalize.isPending}
             onClick={() => void upload()}
           >
-            {presign.isPending || finalize.isPending ? "Uploading..." : "Upload"}
+            {uploading || finalize.isPending ? t`Uploading...` : t`Upload`}
           </button>
-          {pendingKey && finalize.isError ? (
-            <button className="desk-button-primary" type="button" onClick={() => void retryFinalize()}>
-              Retry finalize
-            </button>
+          {pendingUpload && finalize.isError ? (
+            <button className="desk-button-primary" type="button" disabled={uploading} onClick={() => void retryFinalize()}>
+              {t`Retry finalize`}</button>
           ) : null}
         </div>
       ) : null}
@@ -115,11 +121,11 @@ export function MaintenanceDocuments({
       ) : null}
       <ConfirmDialog
         open={deleteDocumentId !== null}
-        title="Delete maintenance attachment?"
-        message="Permanently delete this maintenance attachment?"
-        confirmLabel="Delete attachment"
+        title={t`Delete maintenance attachment?`}
+        message={t`Permanently delete this maintenance attachment?`}
+        confirmLabel={t`Delete attachment`}
         tone="danger"
-        pending={remove.isPending}
+        pending={remove.isPending} error={remove.error}
         onConfirm={() => {
           if (deleteDocumentId !== null) {
             remove.mutate(deleteDocumentId, { onSuccess: () => setDeleteDocumentId(null) });

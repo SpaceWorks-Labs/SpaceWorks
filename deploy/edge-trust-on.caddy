@@ -1,0 +1,8 @@
+# Mounted by docker/compose.cloudflared.yml only. Caddy then trusts the cloudflared connector (a private
+# Compose address) and reads the visitor address from the header Cloudflare sets, so the backend's
+# X-Forwarded-For carries the real client. Imported inside the global options block of deploy/Caddyfile
+# via `import /etc/caddy/edge-trust/*.caddy` (a glob that matches nothing when this overlay is off).
+servers {
+    trusted_proxies static private_ranges
+    client_ip_headers Cf-Connecting-Ip X-Forwarded-For
+}

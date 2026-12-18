@@ -1,9 +1,11 @@
 from django.db import transaction
 
+from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 from apps.payments import stripe_client
+from apps.payments.checkout_subject import require_payable_subject
 from apps.payments.connect import refresh_connected_account
-from apps.payments.money import to_minor_units
+from apps.payments.money import AmountNotCapturable, to_provider_minor_units
 from apps.payments.models import (
     MakerspacePaymentSettings,
     Payment,
@@ -12,12 +14,19 @@ from apps.payments.models import (
 from apps.payments.resolution import source_for_payment
 from apps.payments.services import PaymentRailConflict
 from apps.payments.services_checkout import _claim_provider
+from apps.payments.checkout_coordination import PaymentSettlementPending, settlement_in_progress
+from apps.payments.services_mobile_razorpay import create_mobile_order
 
 
 def create_mobile_intent(payment_id, *, actor):
+    from apps.makerspaces.membership_plan_payment_mode import assert_rail_allowed
+    # REVIEW-960 F1: the plan's hand_only / free rule covers the native Stripe and Razorpay paths too.
+    assert_rail_allowed(payment_id)
     snapshot = Payment.objects.only(
-        'makerspace_id', 'stripe_provider', 'provider'
+        "makerspace_id", "stripe_provider", "provider", "subject_type", "subject_id", "status"
     ).get(pk=payment_id)
+    if snapshot.status == Payment.Status.PENDING:
+        require_payable_subject(snapshot)
     with transaction.atomic():
         # An unclaimed row's rail is unknown until the source resolves and may turn out
         # to be Connect, so the platform lock is taken speculatively to preserve the
@@ -34,6 +43,7 @@ def create_mobile_intent(payment_id, *, actor):
                 raise stripe_client.PaymentsUnavailable(
                     'Stripe Connect is not configured.'
                 )
+        lock_makerspaces((snapshot.makerspace_id,), role="write")
         merchant = (
             MakerspacePaymentSettings.objects.select_for_update()
             .filter(makerspace_id=snapshot.makerspace_id)
@@ -46,10 +56,13 @@ def create_mobile_intent(payment_id, *, actor):
         )
         if payment.status != Payment.Status.PENDING:
             raise Payment.DoesNotExist
+        require_payable_subject(payment)
         if payment.online_rail == Payment.OnlineRail.CHECKOUT:
             raise PaymentRailConflict(
                 'The payment already uses the Checkout payment rail.'
             )
+        if settlement_in_progress(payment):
+            raise PaymentSettlementPending('An offline payment of this charge is waiting for staff.')
         # Claim the rail before creating a provider object, exactly as hosted checkout
         # does. Without this a cash-raised charge could settle online while still stamped
         # `unclaimed`, which would misreport it and leave refunds with no vendor to
@@ -57,14 +70,21 @@ def create_mobile_intent(payment_id, *, actor):
         if payment.provider == Payment.Provider.UNCLAIMED:
             _claim_provider(payment)
         source = source_for_payment(payment)
-        # The native PaymentSheet is Stripe-only. A Razorpay source carries the Razorpay
-        # key secret in `secret_key`, so without the vendor check below this sent that
-        # secret to Stripe as an API key. Raising here also rolls back the claim above.
-        if source is None or source.vendor != Payment.Provider.STRIPE or not source.publishable_key:
+        if source is None or not source.publishable_key:
             raise stripe_client.PaymentsUnavailable(
                 'Mobile payments are not configured.'
             )
+        if source.vendor == Payment.Provider.RAZORPAY:
+            return create_mobile_order(payment, source, actor=actor)
+        if source.vendor != Payment.Provider.STRIPE:
+            raise stripe_client.PaymentsUnavailable('Unsupported mobile payment vendor.')
         _validate_connect_source(payment, merchant)
+        if payment.stripe_provider == Payment.StripeProvider.CONNECT and not payment.stripe_payment_intent_id:
+            from apps.managed_hosting.platform_limits import rail_refusal
+            from apps.payments.checkout_coordination import PlatformRailLimitReached
+            refusal = rail_refusal(payment.makerspace, payment)
+            if refusal:
+                raise PlatformRailLimitReached(refusal)
 
         if payment.stripe_payment_intent_id:
             intent = stripe_client.retrieve_payment_intent(
@@ -92,10 +112,12 @@ def create_mobile_intent(payment_id, *, actor):
         if payment.stripe_payment_intent_id is None:
             payment.online_rail = Payment.OnlineRail.NATIVE_PAYMENT_INTENT
             payment.stripe_payment_intent_id = intent_id
+            payment.stripe_checkout_session_expired_at = None
             payment.save(
                 update_fields=[
                     'online_rail',
                     'stripe_payment_intent_id',
+                    'stripe_checkout_session_expired_at',
                     'updated_at',
                 ]
             )
@@ -107,6 +129,7 @@ def create_mobile_intent(payment_id, *, actor):
                 meta={'stripe_provider': payment.stripe_provider},
             )
         return {
+            'vendor': 'stripe',
             'payment_id': payment.pk,
             'client_secret': client_secret,
             'publishable_key': source.publishable_key,
@@ -133,9 +156,16 @@ def _validate_connect_source(payment, merchant):
         )
 
 
+def _minor(payment):
+    try:
+        return to_provider_minor_units(payment.amount, payment.currency)
+    except AmountNotCapturable as exc:
+        raise stripe_client.PaymentsUnavailable("The charge amount is finer than Stripe can capture.") from exc
+
+
 def _intent_params(payment):
     params = {
-        'amount': to_minor_units(payment.amount, payment.currency),
+        'amount': _minor(payment),
         'currency': payment.currency,
         'automatic_payment_methods': {'enabled': True},
         'metadata': {

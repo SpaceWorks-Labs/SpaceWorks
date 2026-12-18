@@ -9,11 +9,11 @@ authority on its own -- the lease intersects it with the user's current RBAC.
 from dataclasses import dataclass
 
 from apps.accounts.rbac_actions import Action
+from apps.makerspaces.constants import KIOSK_FEATURE
 
 
 SCANNER = "scanner"
 HANDOVER = "handover"
-KIOSK_FEATURE = "inventory.kiosk"
 
 
 @dataclass(frozen=True)

@@ -10,17 +10,17 @@ on:
       - main
   workflow_dispatch:
 
-permissions:
-  contents: write
-  packages: write
+permissions: {}
+concurrency: { group: release-publication, queue: max }
 
 jobs:
-  # The test suite is kept out of the public repository and runs locally
-  # (./scripts/dev.sh test) before main is pushed; this workflow no longer gates on it.
   prepare:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {contents: read}
     outputs:
+      revision: ${{ github.sha }}
       base: ${{ steps.release.outputs.base }}
       version: ${{ steps.release.outputs.version }}
       tag: ${{ steps.release.outputs.tag }}
@@ -29,81 +29,56 @@ jobs:
       registry_owner: ${{ steps.release.outputs.registry_owner }}
       release: ${{ steps.release.outputs.release }}
     steps:
-      - uses: actions/checkout@v4
-
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: Build release identifiers
         id: release
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-
-          base="$(tr -d '[:space:]' < VERSION)"
-          if ! [[ "$base" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error file=VERSION::VERSION must be a semantic version like 1.0.0 (got '$base')"
-            exit 1
-          fi
-
-          series="${base%.*}"
-          short_sha="${GITHUB_SHA:0:12}"
-          registry_owner="$(printf '%s' "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
-          version="${base}-main.${GITHUB_RUN_NUMBER}.${short_sha}"
-
-          # A GitHub Release is cut only when VERSION changed in this push (or on a
-          # manual run). Every other push still builds and promotes images.
-          release=false
-          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
-            release=true
-          else
-            before="${{ github.event.before }}"
-            previous=""
-            if [[ ! "$before" =~ ^0+$ ]]; then
-              previous="$(gh api "repos/${GITHUB_REPOSITORY}/contents/VERSION?ref=${before}" --jq .content 2>/dev/null | base64 -d | tr -d '[:space:]' || true)"
-            fi
-            [[ "$previous" != "$base" ]] && release=true
-          fi
-
-          echo "release=$release" >> "$GITHUB_OUTPUT"
-          echo "base=$base" >> "$GITHUB_OUTPUT"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "tag=v$version" >> "$GITHUB_OUTPUT"
-          echo "series=$series" >> "$GITHUB_OUTPUT"
-          echo "short_sha=$short_sha" >> "$GITHUB_OUTPUT"
-          echo "registry_owner=$registry_owner" >> "$GITHUB_OUTPUT"
-          echo "Preparing $version"
+          BEFORE: ${{ github.event.before }}
+        run: bash scripts/ci/prepare-release.sh
 
   publish:
     needs: prepare
     runs-on: ubuntu-latest
+    permissions: {contents: read, packages: write}
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
+          # Exactly two published images (owner decision #75a). The one backend image
+          # runs every deployment profile, selected at start-up by
+          # SPACEWORKS_DEPLOYMENT_MODE / SPACEWORKS_DEPLOYMENT_PROFILE.
           - context: backend
             dockerfile: backend/Dockerfile
             image: spaceworks-backend
+            target: release
           - context: frontend
             dockerfile: frontend/Dockerfile
             image: spaceworks-frontend
-          # The single-box image (Dockerfile.allinone) builds from the repo root because it
-          # needs both trees.
-          - context: .
-            dockerfile: Dockerfile.allinone
-            image: spaceworks-allinone
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # The frontend image's build context is ./frontend; /docs reads docs/ through this copy.
+      - name: Snapshot docs into the frontend build context
+        if: matrix.image == 'spaceworks-frontend'
+        run: node frontend/scripts/docs-snapshot.mjs
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
 
-      - uses: docker/login-action@v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: docker/metadata-action@v5
+      - uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
         id: meta
         with:
           images: ghcr.io/${{ needs.prepare.outputs.registry_owner }}/${{ matrix.image }}
@@ -112,26 +87,85 @@ jobs:
             type=raw,value=sha-${{ needs.prepare.outputs.short_sha }}
 
       - name: Build and publish ${{ matrix.image }}
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: ./${{ matrix.context }}
           file: ./${{ matrix.dockerfile }}
+          target: ${{ matrix.target }}
+          build-contexts: cloud_tooling=.
+          build-args: |
+            POSTGRESQL_CLIENT_MAJOR=17
+            POSTGRESQL_LOCAL_SERVER_MAJOR=16
+            BUILD_GIT_SHA=${{ github.sha }}
+            BUILD_GIT_DESCRIBE=${{ needs.prepare.outputs.version }}
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
 
+      - name: Verify the published backend image and architecture metadata
+        if: matrix.context == 'backend'
+        shell: bash
+        env:
+          IMAGE: ghcr.io/${{ needs.prepare.outputs.registry_owner }}/${{ matrix.image }}:${{ needs.prepare.outputs.version }}
+        run: bash scripts/ci/verify-published-backend.sh
+
+  # Installer assets include keyless signing of SHA256SUMS through GitHub OIDC (decision 232).
+  assets:
+    needs: prepare
+    if: needs.prepare.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: {contents: read, id-token: write}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: sigstore/cosign-installer@dc72c7d5c4d10cd6bcb8cf6e3fd625a9e5e537da # v3.7.0
+        with:
+          cosign-release: v2.4.1
+
+      - name: Build and sign the installer assets
+        shell: bash
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          bash scripts/release-assets.sh "$VERSION" "$GITHUB_SHA" release-assets
+          cd release-assets
+          cosign sign-blob --yes --output-signature SHA256SUMS.sig --output-certificate SHA256SUMS.pem SHA256SUMS
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-assets
+          path: release-assets/*
+          if-no-files-found: error
+
   github-release:
     needs:
       - prepare
       - publish
+      - assets
+    # `assets` is skipped (not failed) on pushes that cut no release.
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.publish.result == 'success' && (needs.assets.result == 'success' || needs.assets.result == 'skipped') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {contents: write}
     steps:
+      - name: Download installer assets
+        if: needs.prepare.outputs.release == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-assets
+          path: release-assets
+
       - name: Create GitHub Release
         if: needs.prepare.outputs.release == 'true'
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
         with:
+          files: release-assets/*
           tag_name: ${{ needs.prepare.outputs.tag }}
           target_commitish: ${{ github.sha }}
           # Product name then version, e.g. "SpaceWorks 0.7.5". The immutable `tag_name`
@@ -144,10 +178,8 @@ jobs:
             Continuous release from `main` at `${{ github.sha }}`.
 
             Docker images:
-
             - `ghcr.io/${{ needs.prepare.outputs.registry_owner }}/spaceworks-backend:${{ needs.prepare.outputs.version }}`
             - `ghcr.io/${{ needs.prepare.outputs.registry_owner }}/spaceworks-frontend:${{ needs.prepare.outputs.version }}`
-            - `ghcr.io/${{ needs.prepare.outputs.registry_owner }}/spaceworks-allinone:${{ needs.prepare.outputs.version }}` (single-box)
 
   promote-latest:
     needs:
@@ -155,142 +187,27 @@ jobs:
       - publish
       - github-release
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions: {contents: write, packages: write}
+    outputs:
+      eligible: ${{ steps.head.outputs.current }}
     concurrency:
       group: main-release-promotion
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Check whether this is still the main branch head
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Promote the current release
         id: head
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          current_sha="$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)"
-          if [[ "$current_sha" == "$GITHUB_SHA" ]]; then
-            echo "current=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "current=false" >> "$GITHUB_OUTPUT"
-            echo "A newer main commit exists; leaving rolling tags unchanged."
-          fi
-
-      - if: steps.head.outputs.current == 'true'
-        uses: docker/setup-buildx-action@v3
-
-      - if: steps.head.outputs.current == 'true'
-        uses: docker/login-action@v3
+        uses: ./.github/actions/promote-release
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Promote images to rolling tags
-        if: steps.head.outputs.current == 'true'
-        shell: bash
-        env:
-          OWNER: ${{ needs.prepare.outputs.registry_owner }}
-          VERSION: ${{ needs.prepare.outputs.version }}
-          SERIES: ${{ needs.prepare.outputs.series }}
-        run: |
-          set -euo pipefail
-          for package in spaceworks-backend spaceworks-frontend spaceworks-allinone; do
-            image="ghcr.io/${OWNER}/${package}"
-            docker buildx imagetools create \
-              --tag "${image}:${SERIES}" \
-              --tag "${image}:main" \
-              --tag "${image}:latest" \
-              "${image}:${VERSION}"
-          done
-
-      - name: Mark this GitHub Release as latest
-        if: steps.head.outputs.current == 'true' && needs.prepare.outputs.release == 'true'
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: ${{ needs.prepare.outputs.tag }}
-          make_latest: true
-
-      - name: Prune superseded container versions (release history is kept forever)
-        if: steps.head.outputs.current == 'true'
-        continue-on-error: true
-        shell: bash
-        env:
-          GH_REPO: ${{ github.repository }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CURRENT_TAG: ${{ needs.prepare.outputs.tag }}
-          OWNER: ${{ needs.prepare.outputs.registry_owner }}
-          VERSION: ${{ needs.prepare.outputs.version }}
-          SERIES: ${{ needs.prepare.outputs.series }}
-          SHORT_SHA: ${{ needs.prepare.outputs.short_sha }}
-        run: |
-          set -euo pipefail
-
-          retry() {
-            local attempt
-            for attempt in 1 2 3 4; do
-              if "$@"; then
-                return 0
-              fi
-              if [[ "$attempt" == 4 ]]; then
-                return 1
-              fi
-              echo "GitHub API call failed (attempt ${attempt}/4); retrying." >&2
-              sleep $((attempt * 2))
-            done
-          }
-
-          if ! release_tags="$(retry gh release list --limit 1000 --json tagName --jq '.[].tagName')"; then
-            echo "::warning::Could not list releases after retries; cleanup will run again on the next release."
-            exit 0
-          fi
-          # RELEASE HISTORY IS PERMANENT (owner decision 2026-09-03). Every published
-          # GitHub Release and its Git tag is kept forever -- this step deletes neither,
-          # and must not be "restored" to doing so. Container versions are a separate
-          # question and are still pruned below, because images consume real registry
-          # storage while a release row does not.
-          #
-          # `gh release list` returns newest first, so the first tag that is not the
-          # current one is the immediately previous release. That value is still needed:
-          # ghcr-retention.py keeps the previous version's images so the installer's
-          # rollback-to-previous-release path has something to fall back to.
-          previous_release_tag=""
-          while IFS= read -r tag; do
-            [[ -z "$tag" || "$tag" == "$CURRENT_TAG" ]] && continue
-            previous_release_tag="$tag"
-            break
-          done <<< "$release_tags"
-          previous_version="${previous_release_tag#v}"
-
-          python3 scripts/ghcr-retention.py \
-            --owner "$OWNER" \
-            --package spaceworks-backend \
-            --package spaceworks-frontend \
-            --package spaceworks-allinone \
-            --version "$VERSION" \
-            --sha-tag "sha-${SHORT_SHA}" \
-            --series "$SERIES" \
-            --previous-version "$previous_version"
-
-          for package in osmm-backend osmm-frontend; do
-            if output="$(retry gh api --method DELETE \
-              "orgs/${OWNER}/packages/container/${package}" 2>&1)"; then
-              echo "Removed legacy package ${package}."
-            elif [[ "$output" == *"HTTP 404"* ]]; then
-              echo "Legacy package ${package} is already absent."
-            else
-              echo "::warning::Could not remove legacy package ${package}: ${output}"
-            fi
-          done
-
-      # Gated like every other step here: a superseded run must not fail because a
-      # newer run's retention has already aged this version out.
-      - name: Verify immutable release images are pullable
-        if: steps.head.outputs.current == 'true'
-        shell: bash
-        env:
-          GHCR_OWNER: ${{ needs.prepare.outputs.registry_owner }}
-        run: ./scripts/verify-release-images.sh "${{ needs.prepare.outputs.version }}"
+          registry_owner: ${{ needs.prepare.outputs.registry_owner }}
+          version: ${{ needs.prepare.outputs.version }}
+          series: ${{ needs.prepare.outputs.series }}
+          short_sha: ${{ needs.prepare.outputs.short_sha }}
+          tag: ${{ needs.prepare.outputs.tag }}
+          release: ${{ needs.prepare.outputs.release }}
 
   # SECURITY: GitHub recommends self-hosted runners only for private repositories.
   # This public repo's runner controls Docker (effectively host root).
@@ -301,17 +218,83 @@ jobs:
   # SPACEWORKS_DEPLOY is opt-in so repos without a runner never queue this job.
   deploy:
     needs: [prepare, publish, github-release, promote-latest]
-    if: github.ref == 'refs/heads/main' && vars.SPACEWORKS_DEPLOY == 'true'
+    if: github.ref == 'refs/heads/main' && vars.SPACEWORKS_DEPLOY == 'true' && needs.promote-latest.outputs.eligible == 'true'
     runs-on: [self-hosted, spaceworks-prod]
     environment: production
     concurrency: { group: spaceworks-prod-deploy, cancel-in-progress: false }
     permissions: {}
     timeout-minutes: 60
+    outputs:
+      verified: ${{ steps.deploy.outputs.verified }}
     steps:
-      - name: Deploy the published release
+      - name: Deploy and verify the published release
+        id: deploy
         shell: bash
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           set -euo pipefail
+          # Recheck after the runner/environment queue: promotion eligibility can age.
+          head_json="$(curl --fail --silent --show-error --location --connect-timeout 10 --max-time 30 \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/commits/main")"
+          [[ "$head_json" =~ \"sha\"[[:space:]]*:[[:space:]]*\"([0-9a-f]{40})\" ]] || exit 1
+          if [[ "${BASH_REMATCH[1]}" != "$GITHUB_SHA" ]]; then
+            echo 'A newer main commit exists; skipping superseded deployment.'
+            exit 0
+          fi
           bash "${SPACEWORKS_DIR:-/opt/spaceworks}/scripts/update.sh" --force --no-module-changes --version "$VERSION"
+
+          # Use the installed verifier after the update, including when it was already current.
+          ROOT="$(cd "${SPACEWORKS_DIR:-/opt/spaceworks}" && pwd)"
+          export SPACEWORKS_UPDATE_INSTALL_DIR="$ROOT"
+          UPDATE_SCRIPT_DIR="$ROOT/scripts"
+          VERSION_FILE="$ROOT/.spaceworks-version"
+          COMPOSE=("$UPDATE_SCRIPT_DIR/spaceworks-compose.sh" bundled)
+          APP_SERVICE=backend
+          BUNDLE_STAGE=""
+          source "$UPDATE_SCRIPT_DIR/installer/update-backup.sh"
+          if [[ "$(release_revision "$VERSION")" != "$GITHUB_SHA" ]] ||
+             ! verify_running_release "$VERSION" 12 installed; then
+            echo "::error::Installed release revision or private backend readiness could not be verified."
+            exit 1
+          fi
+          echo "verified=true" >> "$GITHUB_OUTPUT"
+
+  frontend:
+    needs: [prepare, promote-latest]
+    if: github.ref == 'refs/heads/main' && vars.PRODUCTION_FRONTEND_URL != '' && needs.promote-latest.outputs.eligible == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.prepare.outputs.revision }}
+          persist-credentials: false
+      - name: Verify the hosted frontend revision
+        env:
+          EXPECTED_SHA: ${{ needs.prepare.outputs.revision }}
+          PRODUCTION_FRONTEND_URL: ${{ vars.PRODUCTION_FRONTEND_URL }}
+        run: python3 scripts/check-frontend-deployment.py --expected-revision "$EXPECTED_SHA" --url "$PRODUCTION_FRONTEND_URL"
+
+  deployment-report:
+    if: always() && github.ref == 'refs/heads/main'
+    needs: [deploy, frontend]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Report deployment verification
+        env:
+          SERVER_RESULT: ${{ needs.deploy.result }}
+          SERVER_VERIFIED: ${{ needs.deploy.outputs.verified }}
+          SERVER_CONFIGURED: ${{ vars.SPACEWORKS_DEPLOY == 'true' }}
+          FRONTEND_RESULT: ${{ needs.frontend.result }}
+          FRONTEND_CONFIGURED: ${{ vars.PRODUCTION_FRONTEND_URL != '' }}
+        run: python3 scripts/ci/report-deployment.py

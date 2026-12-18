@@ -1,3 +1,5 @@
+from django.utils import timezone
+from django.utils.translation import gettext
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone as dt_timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -26,7 +28,7 @@ def _timezone(name):
         return ZoneInfo(name)
     except (ZoneInfoNotFoundError, ValueError, TypeError) as exc:
         raise serializers.ValidationError(
-            {"recurrence_timezone": "Use a valid IANA timezone name."},
+            {"recurrence_timezone": gettext("Use a valid IANA timezone name.")},
             code="invalid_recurrence_timezone",
         ) from exc
 
@@ -37,13 +39,13 @@ def normalize_rule(value):
         text = text[6:]
     if not text or "\n" in text or "\r" in text:
         raise serializers.ValidationError(
-            {"recurrence_rule": "Provide one RFC 5545 RRULE body."},
+            {"recurrence_rule": gettext("Provide one RFC 5545 RRULE body.")},
             code="invalid_recurrence_rule",
         )
     names = {part.partition("=")[0] for part in text.split(";")}
     if names & FORBIDDEN_PARTS or any("=" not in part for part in text.split(";")):
         raise serializers.ValidationError(
-            {"recurrence_rule": "DTSTART, RDATE, and EXDATE are not allowed."},
+            {"recurrence_rule": gettext("DTSTART, RDATE, and EXDATE are not allowed.")},
             code="invalid_recurrence_rule",
         )
     return text
@@ -64,7 +66,7 @@ def parsed_rule(*, rule, local_date, local_time, timezone_name):
         parsed = rrulestr(normalized, dtstart=anchor, forceset=False)
     except (TypeError, ValueError, OverflowError) as exc:
         raise serializers.ValidationError(
-            {"recurrence_rule": "This recurrence rule is invalid."},
+            {"recurrence_rule": gettext("This recurrence rule is invalid.")},
             code="invalid_recurrence_rule",
         ) from exc
     return normalized, parsed, anchor
@@ -80,13 +82,15 @@ def validate_series_recurrence(series):
     first = parsed.after(anchor, inc=True)
     if first is None:
         raise serializers.ValidationError(
-            {"recurrence_rule": "The rule does not produce an occurrence."},
+            {"recurrence_rule": gettext("The rule does not produce an occurrence.")},
             code="empty_recurrence_rule",
         )
+    duration = _duration(series.duration_minutes, now=timezone.now(), zone=anchor.tzinfo)
+    _ends_at(first.astimezone(dt_timezone.utc), duration)
     buffer = list(parsed.xafter(anchor, count=MAX_FUTURE_OCCURRENCES + 1, inc=True))
     if len(buffer) > MAX_FUTURE_OCCURRENCES and buffer[-1] - buffer[0] < MIN_EXTENSION_BUFFER:
         raise serializers.ValidationError(
-            {"recurrence_rule": "This rule is too dense for the hourly extension window."},
+            {"recurrence_rule": gettext("This rule is too dense for the hourly extension window.")},
             code="recurrence_too_dense",
         )
     return normalized
@@ -97,6 +101,28 @@ def _is_real_wall_time(value, zone):
     return round_trip.replace(tzinfo=None) == value.replace(tzinfo=None)
 
 
+def _duration_error():
+    return serializers.ValidationError({
+        "duration_minutes": gettext("This duration is outside the supported date range."),
+    }, code="invalid")
+
+
+def _duration(minutes, *, now, zone):
+    try:
+        duration = timedelta(minutes=minutes)
+        (now - duration).astimezone(zone)
+    except OverflowError as exc:
+        raise _duration_error() from exc
+    return duration
+
+
+def _ends_at(start, duration):
+    try:
+        return start + duration
+    except OverflowError as exc:
+        raise _duration_error() from exc
+
+
 def occurrences(series, *, now):
     normalized, rule, _anchor = parsed_rule(
         rule=series.recurrence_rule,
@@ -105,7 +131,7 @@ def occurrences(series, *, now):
         timezone_name=series.recurrence_timezone,
     )
     zone = _timezone(series.recurrence_timezone)
-    duration = timedelta(minutes=series.duration_minutes)
+    duration = _duration(series.duration_minutes, now=now, zone=zone)
     lower_utc = now - duration
     upper_utc = now + timedelta(days=HORIZON_DAYS)
     lower_local = lower_utc.astimezone(zone)
@@ -115,19 +141,19 @@ def occurrences(series, *, now):
         candidates += 1
         if candidates > MAX_CANDIDATES:
             raise serializers.ValidationError(
-                {"recurrence_rule": "The recurrence is too dense to expand safely."},
+                {"recurrence_rule": gettext("The recurrence is too dense to expand safely.")},
                 code="recurrence_candidate_limit",
             )
         local_value = local_value.astimezone(zone).replace(fold=0)
         start_utc = local_value.astimezone(dt_timezone.utc)
         if start_utc > upper_utc:
             break
-        if not _is_real_wall_time(local_value, zone):
+        if start_utc < lower_utc or not _is_real_wall_time(local_value, zone):
             continue
         if start_utc >= now and sum(row.starts_at >= now for row in results) >= MAX_FUTURE_OCCURRENCES:
             break
         key = f"{series.revision}:{local_value.strftime('%Y%m%dT%H%M%S')}"
-        results.append(Occurrence(key, local_value, start_utc, start_utc + duration))
+        results.append(Occurrence(key, local_value, start_utc, _ends_at(start_utc, duration)))
     series.recurrence_rule = normalized
     return results
 

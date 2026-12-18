@@ -2,6 +2,7 @@ from dataclasses import dataclass, replace
 
 from django.utils import timezone
 
+from apps.accounts.staff_identity import is_person
 from apps.accounts.claim_sessions import claim_context
 from apps.accounts.models import User
 from apps.makerspaces.models import MakerspaceMembership, MakerspaceWaiver
@@ -34,6 +35,8 @@ class ActiveMemberPresence:
     accepted_waiver: MakerspaceWaiver | None
     # Also None for the identity-only request path; no current caller reads it there.
     session: PresenceSession | None
+    # Decision 223: the live guest pass that admitted a non-member, else None.
+    guest_pass: object | None = None
 
 
 def require_active_account(user, makerspace):
@@ -48,7 +51,7 @@ def require_active_account(user, makerspace):
     return ActiveMemberPresence(None, None, None)
 
 
-def require_active_member(user, makerspace):
+def require_active_member(user, makerspace, *, return_only=False):
     """Identity, membership and waiver -- the half that is not about being here.
 
     Split out of `require_active_member_presence` for the flows where physical presence
@@ -65,7 +68,7 @@ def require_active_member(user, makerspace):
     Keeping it as the single implementation of the membership and waiver rules is the
     point: two copies would drift, and the copy that drifted would be an auth rule.
     """
-    _require_active_identity(user, makerspace)
+    _require_active_identity(user, makerspace, return_only=return_only)
     membership = MakerspaceMembership.objects.filter(
         user=user, makerspace=makerspace, status="active"
     ).select_related("accepted_waiver").first()
@@ -82,18 +85,35 @@ def require_active_member(user, makerspace):
     return ActiveMemberPresence(membership, waiver, None)
 
 
-def _require_active_identity(user, makerspace):
+def require_active_principal(user, makerspace):
+    """`require_active_account` for any account kind (events programme surfaces).
+
+    Staged forms, reimbursements and payouts serve staff and finance reviewers as well
+    as members, so they cannot use the member-only identity check; the account
+    lifecycle refusals are the same.
+    """
+    _require_active_identity(user, makerspace, any_kind=True)
+    return ActiveMemberPresence(None, None, None)
+
+
+def _require_active_identity(user, makerspace, *, any_kind=False, return_only=False):
     if not is_servable(makerspace) or not (
         user
         and user.is_authenticated
         and user.pk
+        and (any_kind or is_person(user))
         and user.is_active
-        and user.access_status == User.AccessStatus.ACTIVE
+        and (user.access_status == User.AccessStatus.ACTIVE
+             or (return_only and user.access_status == User.AccessStatus.RESTRICTED))
+        and not user.is_tenant_dump_stub
+        and not user.retired_at
+        and not user.deletion_requested_at
+        and not user.account_purged_at
     ):
         raise MemberPresenceRequired()
 
 
-def require_active_member_presence(user, makerspace):
+def require_active_member_presence(user, makerspace, *, return_only=False):
     """Membership, then waiver, then an open check-in session.
 
     **The session requirement is skipped when `apps.presence` is tombstoned, and only
@@ -122,8 +142,10 @@ def require_active_member_presence(user, makerspace):
     "is this member here right now" is the whole question; registering for a future event
     is not.
     """
-    active = require_active_member(user, makerspace)
-    if not runtime_active("presence"):
+    active = (require_active_member(user, makerspace, return_only=True) if return_only
+              else require_active_member(user, makerspace))
+    from apps.makerspaces.platform import module_enabled
+    if not runtime_active("presence") or not module_enabled(makerspace, "presence"):
         return active
     session = PresenceSession.objects.filter(
         member=user, makerspace=makerspace, ended_at__isnull=True,

@@ -1,5 +1,6 @@
+from django.db import transaction
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -14,7 +15,9 @@ from apps.backup.serializers import (
     RestoreDecisionSerializer,
     RestoreOperationSerializer,
 )
-from apps.backup.views_common import AUTH_ERRORS, NOT_FOUND, VALIDATION_ERROR
+from apps.backup.views_common import (
+    AUTH_ERRORS, NOT_FOUND, REAUTH_ERRORS, VALIDATION_ERROR, RecentRecoveryReauthentication,
+)
 
 
 class PlatformBackupSettingsView(APIView):
@@ -24,24 +27,32 @@ class PlatformBackupSettingsView(APIView):
     def get(self, request):
         return Response(PlatformBackupSettingsSerializer(PlatformBackupSettings.load()).data)
 
-    @extend_schema(tags=["Backup"], summary="Update deployment backup settings", request=PlatformBackupSettingsSerializer, responses={200: PlatformBackupSettingsSerializer, 400: VALIDATION_ERROR, **AUTH_ERRORS})
+    @extend_schema(tags=["Backup"], summary="Update deployment backup settings", request=PlatformBackupSettingsSerializer, responses={200: PlatformBackupSettingsSerializer, 409: OpenApiResponse(description="Managed deployment schedules are unavailable."), 400: VALIDATION_ERROR, **AUTH_ERRORS})
+    @transaction.atomic
     def patch(self, request):
-        row = PlatformBackupSettings.load()
+        from .cloud_operations import require_host
+        require_host("deployment_backup_requires_host_supervisor")
+        row = PlatformBackupSettings.objects.select_for_update().get(pk=PlatformBackupSettings.load().pk)
         serializer = PlatformBackupSettingsSerializer(row, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
+        before = {field: getattr(row, field) for field in serializer.validated_data}
+        if before == serializer.validated_data:
+            return Response(PlatformBackupSettingsSerializer(row).data)
         row = serializer.save()
-        audit.record(request.user, "backup.settings_updated", target=row, meta=serializer.validated_data)
+        audit.record(request.user, "backup.settings_updated", target=row, meta={
+            "before": before, "after": dict(serializer.validated_data),
+        })
         return Response(PlatformBackupSettingsSerializer(row).data)
 
 
 class RestoreOperationListCreateView(APIView):
-    permission_classes = [IsActiveSuperAdmin]
+    permission_classes = [IsActiveSuperAdmin, RecentRecoveryReauthentication]
 
     @extend_schema(tags=["Backup"], summary="List deployment restore operations", responses={200: RestoreOperationSerializer(many=True), **AUTH_ERRORS})
     def get(self, request):
         return Response(RestoreOperationSerializer(RestoreOperation.objects.all()[:20], many=True).data)
 
-    @extend_schema(tags=["Backup"], summary="Record restore intent for the privileged host supervisor", request=RestoreCreateSerializer, responses={202: RestoreOperationSerializer, 400: VALIDATION_ERROR, **AUTH_ERRORS})
+    @extend_schema(tags=["Backup"], summary="Record restore intent for the privileged host supervisor", request=RestoreCreateSerializer, responses={202: RestoreOperationSerializer, 409: OpenApiResponse(description="Deployment restore requires a supervised host."), 400: VALIDATION_ERROR, **REAUTH_ERRORS})
     def post(self, request):
         serializer = RestoreCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -58,9 +69,13 @@ class RestoreOperationView(APIView):
 
 
 class RestoreDecisionView(APIView):
-    permission_classes = [IsActiveSuperAdmin]
+    permission_classes = [IsActiveSuperAdmin, RecentRecoveryReauthentication]
+    allow_abort_without_reauth = True
 
-    @extend_schema(tags=["Backup"], summary="Decide a quiesced in-place restore", request=RestoreDecisionSerializer, responses={200: RestoreOperationSerializer, 400: VALIDATION_ERROR, 404: NOT_FOUND, **AUTH_ERRORS})
+    @extend_schema(tags=["Backup"], summary="Decide a quiesced in-place restore", request=RestoreDecisionSerializer,
+                   responses={200: RestoreOperationSerializer, 400: OpenApiResponse(
+                       description="Invalid decision or a different decision already recorded (restore_decision_recorded)."
+                   ), 404: NOT_FOUND, **REAUTH_ERRORS})
     def post(self, request, restore_id):
         serializer = RestoreDecisionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

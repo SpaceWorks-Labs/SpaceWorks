@@ -20,6 +20,7 @@ class MemberReferralView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
+        summary="Create a membership referral",
         tags=["Memberships"],
         request=ReferralCreateSerializer,
         responses={201: ReferralOutcomeSerializer, **ERRORS},

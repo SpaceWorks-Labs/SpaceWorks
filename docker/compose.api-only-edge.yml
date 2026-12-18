@@ -7,4 +7,4 @@ services:
       backend:
         condition: service_healthy
       api-edge:
-        condition: service_started
+        condition: service_healthy

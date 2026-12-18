@@ -1,6 +1,7 @@
 """Per-scope audit signing keys, wrapped by the row-MAC master KEK."""
 
 import struct
+from itertools import batched
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
@@ -206,22 +207,15 @@ def validate_genesis_database(row):
         ) from exc
     if len(expected) != len(stored):
         raise AuditSigningKeyUnavailable("The activation repeats an audit row id.")
-    current = {
-        audit_row.pk: audit_row
-        for audit_row in AuditLog.objects.filter(
-            makerspace_id=row.makerspace_id
-        )
-    }
-    for audit_log_id, entry in expected.items():
-        audit_row = current.get(audit_log_id)
-        if audit_row is None or genesis_entry(audit_row) != entry:
+    rows = AuditLog.objects.filter(makerspace_id=row.makerspace_id)
+    for ids in batched(expected, 500):
+        current = list(rows.filter(pk__in=ids).order_by())
+        if len(current) != len(ids) or any(genesis_entry(item) != expected[item.pk] for item in current):
             raise AuditSigningKeyUnavailable(
                 "The database differs from the signed activation snapshot."
             )
-    if any(
-        audit_row.row_mac is None and audit_row.pk not in expected
-        for audit_row in current.values()
-    ):
+    unmaced_ids = rows.filter(row_mac__isnull=True).order_by().values_list("pk", flat=True)
+    if any(pk not in expected for pk in unmaced_ids.iterator(chunk_size=500)):
         raise AuditSigningKeyUnavailable(
             "A new un-MAC'd row is outside the signed activation snapshot."
         )

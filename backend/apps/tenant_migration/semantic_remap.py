@@ -1,11 +1,14 @@
 """Consume the non-FK reference registries during final-row construction."""
 
+import json
 import re
 import uuid
 
 from django.apps import apps
 
-from .audit_references import AuditReferenceDisposition
+from .audit_references import AuditReferenceDisposition, SOURCE_ID_PREFIX
+from .audit_references_targets import UNRESOLVED_SOURCE_ID
+from .insertion_errors import PrimaryKeyMapUnavailable
 from .references import (
     AUDIT_META_REFERENCES,
     AUDIT_TARGET_DISPOSITIONS,
@@ -17,15 +20,46 @@ from .references import (
 
 
 def remap_semantic_references(label, source, row, pk_map, references):
+    from .semantic_events_programme import remap_programme
+    remap_programme(label, source, row, lambda target, value: pk_map.lookup(apps.get_model(target), value))
+    from .semantic_reimbursements import remap as remap_reimbursement
+    remap_reimbursement(label, source, row, lambda target, value: pk_map.lookup(apps.get_model(target), value))
+    from .semantic_equipment_proposals import remap as remap_equipment
+    remap_equipment(label, source, row, lambda target, value: pk_map.lookup(apps.get_model(target), value))
+    if label == "makerspaces.GuestPass":
+        from apps.data_export.classification_guest_passes import INTENT_REFERENCE_MODELS, intent_user_edges
+        intent_user_edges(row)  # Validate typed IDs before resolving any target identity.
+        intent = dict(row.get("issuing_intent", {}))
+        for field, target in INTENT_REFERENCE_MODELS.items():
+            if intent.get(field) is not None:
+                intent[field] = pk_map.lookup(apps.get_model(target), intent[field])
+        row["issuing_intent"] = intent
     if label in {edge[0] for edge in DISCRIMINATOR_REFERENCES}:
         _remap_discriminator(label, source, row, pk_map, references)
+    if label in {"payments.Payment", "payments.LedgerEntry"}:
+        from .semantic_finance import remap_event_snapshot
+        remap_event_snapshot(row, pk_map)
     if label == "payments.Payment":
         if references.get(label, source["id"], "subject_id"):
             return False
         target = apps.get_model(PAYMENT_SUBJECT_REFERENCES[row["subject_type"]])
         row["subject_id"] = pk_map.lookup(target, row["subject_id"])
+    elif label == "machines.ConsumableCostRecord":
+        from .tracking_references import COST_SOURCE_MODELS
+        target = apps.get_model(COST_SOURCE_MODELS[row["source_kind"]])
+        row["source_id"] = pk_map.lookup(target, row["source_id"])
+    elif label == "payments.LedgerEntry":
+        from .semantic_finance import remap_ledger_source
+        remap_ledger_source(row, pk_map)
+    elif label == "payments.RefundCase":
+        from .semantic_finance import remap_refund_snapshot
+        row["policy_snapshot"] = remap_refund_snapshot(row["policy_snapshot"], pk_map)
     elif label == "audit.AuditLog":
-        _remap_audit(row, pk_map)
+        references.unresolved_audit_meta_ids += _remap_audit(row, pk_map)
+        if not row["target_id"] and "id" in source:
+            _preserve_deleted_audit_target(row, references.get(label, source["id"], "target_type+target_id"))
+    elif label == "forms_quiz.FormVersion":
+        row["form_key"] = remap_quiz_form_key(row["form_key"], pk_map)
     elif label == "notifications.Notification":
         row["url_path"] = _remap_notification_url(row["url_path"], pk_map)
     elif label == "hardware_requests.PublicToolLoan":
@@ -66,33 +100,79 @@ def _remap_audit(row, pk_map):
     ):
         model = apps.get_model(disposition.target_model_label)
         row["target_id"] = str(pk_map.lookup(model, row["target_id"]))
-    row["meta"] = _remap_audit_dict(row["action"], row["meta"], pk_map, "")
+    unresolved = 0
+
+    def count_unresolved():
+        nonlocal unresolved
+        unresolved += 1
+
+    row["meta"] = _remap_audit_dict(row["action"], row["meta"], pk_map, "", count_unresolved)
+    return unresolved
 
 
-def _remap_audit_dict(action, value, pk_map, prefix):
+def _preserve_deleted_audit_target(row, reference):
+    if not reference or reference["kind"] not in {
+        "audit_deleted_or_out_of_scope_target", "audit_deleted_destination_target",
+    }:
+        return
+    detail = reference["detail"]
+    label = detail.get("target_model_label")
+    source_id = detail.get("source_target_id")
+    if not isinstance(source_id, str) or not 1 <= len(source_id) <= 100:
+        return
+    target_type = normalize_audit_target_type(detail.get("source_target_type", ""))
+    disposition = AUDIT_TARGET_DISPOSITIONS.get(target_type)
+    if disposition is None or disposition.target_model_label != label:
+        return
+    if isinstance(row["meta"], dict):
+        row["meta"]["source_target_provenance"] = {
+            "id": f"{SOURCE_ID_PREFIX}{source_id}", "model": label,
+        }
+
+
+def _remap_audit_dict(action, value, pk_map, prefix, count_unresolved=lambda: None):
+    if isinstance(value, list):
+        return [_remap_audit_dict(action, child, pk_map, f"{prefix}[]", count_unresolved) for child in value]
     if not isinstance(value, dict):
         return value
     output = {}
     key_rule = AUDIT_META_REFERENCES.get((action, f"{prefix}.<keys>")) if prefix else None
     for key, child in value.items():
-        output_key = _remap_audit_value(key_rule, key, pk_map) if key_rule else key
+        output_key = key
+        if key_rule:
+            if isinstance(key, str) and key.startswith(f'{{"{UNRESOLVED_SOURCE_ID}":'):
+                count_unresolved()
+            else:
+                output_key = _remap_audit_value(key_rule, key, pk_map, count_unresolved)
+                if isinstance(output_key, dict):
+                    output_key = json.dumps(output_key, separators=(",", ":"))
         path = f"{prefix}.{key}" if prefix else str(key)
         rule = AUDIT_META_REFERENCES.get((action, path))
         if rule:
-            child = _remap_audit_value(rule, child, pk_map)
-        elif isinstance(child, dict):
-            child = _remap_audit_dict(action, child, pk_map, path)
+            child = _remap_audit_value(rule, child, pk_map, count_unresolved)
+        elif isinstance(child, (dict, list)):
+            child = _remap_audit_dict(action, child, pk_map, path, count_unresolved)
         output[str(output_key)] = child
     return output
 
 
-def _remap_audit_value(rule, value, pk_map):
+def _remap_audit_value(rule, value, pk_map, count_unresolved=lambda: None):
     if rule.disposition is not AuditReferenceDisposition.REMAP or value is None:
+        return value
+    if (rule.accepts_legacy_source_id and isinstance(value, str)
+            and re.fullmatch(rf"{SOURCE_ID_PREFIX}[0-9]+", value)):
         return value
     model = apps.get_model(rule.target_model_label)
     if isinstance(value, list):
-        return [_json_pk(pk_map.lookup(model, item)) for item in value]
-    return _json_pk(pk_map.lookup(model, value))
+        return [_remap_audit_value(rule, item, pk_map, count_unresolved) for item in value]
+    if isinstance(value, dict) and set(value) == {UNRESOLVED_SOURCE_ID}:
+        count_unresolved()
+        return value
+    try:
+        return _json_pk(pk_map.lookup(model, value))
+    except PrimaryKeyMapUnavailable:
+        count_unresolved()
+        return {UNRESOLVED_SOURCE_ID: value}
 
 
 def _json_pk(value):
@@ -103,6 +183,19 @@ def _json_pk(value):
     not JSON serializable".
     """
     return str(value) if isinstance(value, uuid.UUID) else value
+
+
+def remap_quiz_form_key(value, pk_map):
+    match = re.fullmatch(r"quiz:([1-9][0-9]*)", value)
+    if not match:
+        return value
+    try:
+        quiz_id = pk_map.lookup(apps.get_model("forms_quiz.Quiz"), match[1])
+    except PrimaryKeyMapUnavailable:
+        # A version may outlive its deleted quiz. Preserve the history without
+        # letting its source id match a different quiz on the target.
+        return f"source:{value}"
+    return f"quiz:{quiz_id}"
 
 
 def _remap_notification_url(value, pk_map):

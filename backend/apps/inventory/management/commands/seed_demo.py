@@ -1,9 +1,10 @@
+from ._seed_demo_fixtures import seed_machine_service, seed_staff, seed_user
+
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
-from decimal import Decimal
+from django.db import transaction
 
 from apps.accounts.models import User
-from apps.backup.custody import initialize_custody_state
 from apps.apiclients.models import ApiClient
 from apps.boxes.models import Box
 from apps.inventory.categories import ensure_default_categories
@@ -14,11 +15,10 @@ from apps.inventory.models import (
     PublicAvailabilityMode,
     TrackingMode,
 )
-from apps.makerspaces.models import Makerspace, MakerspaceMembership
+from apps.makerspaces.models import Makerspace
 from apps.makerspaces.module_install import apply_profile
 from apps.makerspaces.module_profiles import EVERYTHING
-from apps.machines.models import Machine, MachineConsumablePool, MachineServiceRequest, MachineType
-from apps.machines.service_workflow import submit as submit_service_request
+from apps.operations.seed_handles import claim_seeded_handles
 
 
 DEMO_SPACES = [
@@ -27,21 +27,18 @@ DEMO_SPACES = [
         "name": "Alpha Robotics Lab",
         "location": "Main Campus - Room A12",
         "manager": "alpha_manager",
-        "superadmin_access_enabled": True,
     },
     {
         "slug": "beta-workshop",
         "name": "Beta Woodshop",
         "location": "North Wing - Woodshop",
         "manager": "beta_manager",
-        "superadmin_access_enabled": True,
     },
     {
         "slug": "gamma-fab",
         "name": "Gamma Fabrication Studio",
         "location": "Downtown Fab Studio",
         "manager": "gamma_manager",
-        "superadmin_access_enabled": True,
     },
 ]
 
@@ -73,7 +70,18 @@ class Command(BaseCommand):
             raise CommandError(
                 "seed_demo requires DEBUG=True or the explicit --allow-production-demo flag."
             )
-        password = options["password"]
+        fresh_only = getattr(settings, "DEMO_SEED_FRESH_ONLY", False)
+        if fresh_only:
+            users = {"superadmin", *(spec["manager"] for spec in DEMO_SPACES),
+                     *(f"{spec['slug']}_member" for spec in DEMO_SPACES)}
+            slugs = {spec["slug"] for spec in DEMO_SPACES}
+            if User.objects.filter(username__in=users).exists() or Makerspace.objects.filter(slug__in=slugs).exists():
+                raise CommandError("Demo seed refused because a demo account or space already exists.")
+            with transaction.atomic():
+                return self._seed(options["password"], fresh_only=True)
+        return self._seed(options["password"])
+
+    def _seed(self, password, *, fresh_only=False):
         superadmin = self._user(
             "superadmin",
             "superadmin@makerspace.local",
@@ -81,24 +89,27 @@ class Command(BaseCommand):
             User.Role.SUPERADMIN,
             is_staff=True,
             is_superuser=True,
+            fresh_only=fresh_only,
         )
 
         spaces_created = 0
         products_written = 0
         assets_written = 0
         machine_services_written = 0
+        people = []
+        write_space = Makerspace.objects.get_or_create if fresh_only else Makerspace.objects.update_or_create
         for spec in DEMO_SPACES:
-            makerspace, created = Makerspace.objects.update_or_create(
+            makerspace, created = write_space(
                 slug=spec["slug"],
                 defaults={
                     "name": spec["name"],
                     "location": spec["location"],
                     "public_inventory_enabled": True,
-                    "superadmin_access_enabled": spec["superadmin_access_enabled"],
                     "created_by": superadmin,
                 },
             )
-            initialize_custody_state(makerspace.pk)
+            if fresh_only and not created:
+                raise CommandError(f"Demo seed refused because space {spec['slug']!r} already exists.")
             spaces_created += int(created)
             # Modules are opt-in, so a freshly created makerspace starts core-only and
             # the machine-service seed below would hit `require_module` and abort the
@@ -108,23 +119,23 @@ class Command(BaseCommand):
             if created:
                 apply_profile(makerspace, EVERYTHING, actor=superadmin)
             ensure_default_categories(makerspace)
-            manager = self._user(
-                spec["manager"],
-                f"{spec['manager']}@makerspace.local",
-                password,
-                User.Role.SPACE_MANAGER,
-            )
-            MakerspaceMembership.objects.update_or_create(
-                makerspace=makerspace,
-                user=manager,
-                defaults={"role": MakerspaceMembership.Role.SPACE_MANAGER},
-            )
+            staff = seed_staff(makerspace, superadmin, spec["manager"], password, fresh_only=fresh_only)
+            member = self._user(f"{makerspace.slug}_member", f"{makerspace.slug}-member@makerspace.local",
+                                password, User.Role.REQUESTER, fresh_only=fresh_only)
+            people.extend((staff, member))
             box = self._box(makerspace, "Starter Inventory", spec["location"])
             products_written += self._products(makerspace, box)
             assets_written += self._assets(makerspace, box)
-            machine_services_written += self._machine_service(makerspace, manager)
+            machine_services_written += self._machine_service(makerspace, member)
 
-        self._sync_legacy_hmac_client()
+        if fresh_only:
+            from apps.makerspaces.public_profile_handles import claim_for_signup
+
+            for person in people:
+                claim_for_signup(person)
+        else:
+            self._sync_legacy_hmac_client()
+            claim_seeded_handles()
         self.stdout.write(
             self.style.SUCCESS(
                 "Seeded demo data: "
@@ -135,33 +146,10 @@ class Command(BaseCommand):
                 "Accounts: superadmin, alpha_manager, beta_manager, gamma_manager."
             )
         )
-        self.stdout.write(self.style.WARNING(f"Demo password for all accounts: {password}"))
+        if not fresh_only:
+            self.stdout.write(self.style.WARNING(f"Demo password for all accounts: {password}"))
 
-    def _user(self, username, email, password, role, **flags):
-        user, created = User.objects.get_or_create(username=username, defaults={"email": email})
-        # CLI access already overrides application rules; this assertion makes an
-        # improbable collision loud instead of silently changing a person record.
-        if not created and user.is_walk_in:
-            raise CommandError(f"Cannot seed {username!r}: the existing user is a walk-in.")
-        user.email = email
-        user.role = role
-        user.access_status = User.AccessStatus.ACTIVE
-        user.must_change_password = False
-        user.is_staff = flags.get("is_staff", role == User.Role.SUPERADMIN)
-        user.is_superuser = flags.get("is_superuser", role == User.Role.SUPERADMIN)
-        user.set_password(password)
-        user.save(
-            update_fields=[
-                "email",
-                "role",
-                "access_status",
-                "must_change_password",
-                "is_staff",
-                "is_superuser",
-                "password",
-            ]
-        )
-        return user
+    _user = staticmethod(seed_user)
 
     def _box(self, makerspace, label, location):
         box, _ = Box.objects.update_or_create(
@@ -239,55 +227,8 @@ class Command(BaseCommand):
             )
         return 3
 
-    def _machine_service(self, makerspace, requester):
-        printer_type = MachineType.objects.get(makerspace__isnull=True, slug="3d_printer")
-        machine, _ = Machine.objects.update_or_create(
-            makerspace=makerspace,
-            name="Demo 3D Printer",
-            defaults={
-                "machine_type": printer_type,
-                "location": "Fabrication Bench",
-                "notes": "Seeded kernel machine-service printer.",
-                "is_public": True,
-                "type_payload": {"model": "Prusa MK4"},
-                "created_by": requester,
-            },
-        )
-        MachineConsumablePool.objects.get_or_create(
-            makerspace=makerspace,
-            machine=machine,
-            material="PLA",
-            color="Black",
-            brand="Demo",
-            lot_code="DEMO-PLA",
-            defaults={
-                "initial_grams": Decimal("1000.00"),
-                "remaining_grams": Decimal("1000.00"),
-                "low_threshold_grams": Decimal("200.00"),
-                "created_by": requester,
-            },
-        )
-        if MachineServiceRequest.objects.filter(
-            makerspace=makerspace, title="Demo 3D print request"
-        ).exists():
-            return 0
-        submit_service_request(
-            machine,
-            requester,
-            actor=requester,
-            requester_name=requester.username,
-            contact_email=requester.email,
-            contact_phone="",
-            title="Demo 3D print request",
-            description="Seeded machine-service sample.",
-            capability_payload={
-                "requested_material": "PLA",
-                "requested_color": "Black",
-                "quantity": 1,
-                "estimated_grams": "25.00",
-            },
-        )
-        return 1
+    _machine_service = staticmethod(seed_machine_service)
+
     def _sync_legacy_hmac_client(self):
         if not settings.HMAC_CLIENT_ID or not settings.HMAC_SECRET:
             return

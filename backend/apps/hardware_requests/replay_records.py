@@ -12,6 +12,7 @@ from apps.hardware_requests.kiosk_online_commands import channel_meta
 from apps.hardware_requests.models import HardwareRequest, PublicToolLoan
 from apps.hardware_requests.replay_failures import ReplayFailure
 from apps.hardware_requests.replay_fingerprint import fingerprint
+from apps.makerspaces.member_unit_scope import narrow_user_queryset
 
 
 def ownership(command, identity, envelope):
@@ -43,6 +44,7 @@ def scoped_targets(station, user, envelope):
             queryset = rbac.scope_by_action(user, action, model.objects.all()).filter(makerspace_id=station.makerspace_id)
             if model is PublicToolLoan:
                 queryset = queryset.filter(source=PublicToolLoan.Source.ADMIN_DIRECT)
+                queryset = narrow_user_queryset(queryset, user, station.makerspace_id, "requester_id", action)
             target = queryset.filter(pk=payload[key]).first()
             if target is None:
                 raise ReplayFailure("target_missing")

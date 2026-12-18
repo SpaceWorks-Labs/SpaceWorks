@@ -3,13 +3,15 @@
 import hashlib
 import hmac
 from pathlib import Path, PurePosixPath
+from apps.storage_capabilities.constants import OBJECT_STREAM_CHUNK_BYTES
 
 
-CHUNK_SIZE = 1024 * 1024
+DEPLOYMENT_FORMAT_WITH_RESTORE_FACTS = "spaceworks-phase5a-v4"
 SUPPORTED_ARCHIVE_FORMATS = frozenset({
     "spaceworks-phase5a-v1",
     "spaceworks-phase5a-v2",
     "spaceworks-phase5a-v3",
+    DEPLOYMENT_FORMAT_WITH_RESTORE_FACTS,
 })
 
 
@@ -20,7 +22,7 @@ class ArchiveDigestError(RuntimeError):
 def sha256_file(path):
     digest = hashlib.sha256()
     with Path(path).open("rb") as handle:
-        while chunk := handle.read(CHUNK_SIZE):
+        while chunk := handle.read(OBJECT_STREAM_CHUNK_BYTES):
             digest.update(chunk)
     return digest.hexdigest()
 
@@ -29,8 +31,8 @@ def sha256_bytes(value):
     """Hash an in-memory archive member without first persisting it."""
     digest = hashlib.sha256()
     view = memoryview(value)
-    for offset in range(0, len(view), CHUNK_SIZE):
-        digest.update(view[offset : offset + CHUNK_SIZE])
+    for offset in range(0, len(view), OBJECT_STREAM_CHUNK_BYTES):
+        digest.update(view[offset : offset + OBJECT_STREAM_CHUNK_BYTES])
     return digest.hexdigest()
 
 

@@ -1,16 +1,34 @@
+from collections import defaultdict
+
+from django.utils.translation import gettext
+from apps.admin_api.serializers_role_sets import MembershipRoleSetMixin
 from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_field, inline_serializer
 from apps.accounts import rbac
 
 from apps.admin_api.serializers_payment_summary import PaymentSummaryMixin
-from apps.makerspaces.models import MakerspaceMembership, MembershipRequest
+from apps.makerspaces.models import MakerspaceMembership, MembershipRequest, MembershipVouch
 from apps.makerspaces.waiver_state import active_waiver_for, current_acceptance
 from apps.makerspaces.serializers_admission import AdmissionPaymentSerializer, VouchSerializer
 from apps.makerspaces.membership_admission_forms import answers_for
 
 
+def _active_vouches(actor, makerspace_id, user_ids):
+    rows = rbac.scope_by_action(actor, rbac.Action.MANAGE_MEMBERS, MembershipVouch.objects.all())
+    return rows.filter(
+        makerspace_id=makerspace_id, request__user_id__in=user_ids, request__state="active",
+    ).select_related("voucher")
+
+
+def roster_vouches(actor, makerspace_id, user_ids):
+    by_user = defaultdict(list)
+    for row in _active_vouches(actor, makerspace_id, user_ids).select_related("request"):
+        by_user[row.request.user_id].append(row)
+    return by_user
+
+
 class RoleIdSerializer(serializers.Serializer):
-    role_id = serializers.IntegerField()
+    role_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
 
 
 class InvitationSerializer(RoleIdSerializer):
@@ -19,18 +37,18 @@ class InvitationSerializer(RoleIdSerializer):
 
 class ApproveRequestSerializer(RoleIdSerializer):
     # Optional: approving with a plan opens the membership's first term in the same call.
-    plan_id = serializers.IntegerField(required=False, allow_null=True)
+    plan_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
 
 
 class RevokeSerializer(serializers.Serializer):
-    reason = serializers.CharField(required=False, allow_blank=True)
+    reason = serializers.CharField(required=False, allow_blank=True, max_length=2000)
 
 
 class WitnessWaiverRequestSerializer(serializers.Serializer):
     def to_internal_value(self, data):
         if not isinstance(data, dict) or data:
             raise serializers.ValidationError(
-                {"detail": "This endpoint does not accept request fields."}
+                {"detail": gettext("This endpoint does not accept request fields.")}
             )
         return {}
 
@@ -42,7 +60,7 @@ class WitnessWaiverResponseSerializer(serializers.Serializer):
     witnessed_at = serializers.DateTimeField()
 
 
-class AdminMembershipSerializer(PaymentSummaryMixin, serializers.ModelSerializer):
+class AdminMembershipSerializer(MembershipRoleSetMixin, PaymentSummaryMixin, serializers.ModelSerializer):
     user = serializers.SerializerMethodField()
     payment = serializers.SerializerMethodField()
     assigned_role = serializers.SerializerMethodField()
@@ -50,18 +68,20 @@ class AdminMembershipSerializer(PaymentSummaryMixin, serializers.ModelSerializer
     waiver_required = serializers.SerializerMethodField()
     vouches = serializers.SerializerMethodField()
 
+    role_ids = serializers.SerializerMethodField()
+    roles = serializers.SerializerMethodField()
+
     class Meta:
         model = MakerspaceMembership
-        fields = ("id", "status", "user", "assigned_role", "can_refer", "can_verify", "verified_at", "activated_at", "revoked_at", "revocation_reason", "waiver_accepted_at", "waiver_version_accepted", "waiver_current", "waiver_required", "payment", "vouches")
+        fields = ("id", "status", "user", "assigned_role", "role_ids", "roles", "can_refer", "can_verify", "verified_at", "activated_at", "revoked_at", "revocation_reason", "waiver_accepted_at", "waiver_version_accepted", "waiver_current", "waiver_required", "payment", "vouches")
 
     @extend_schema_field(VouchSerializer(many=True))
     def get_vouches(self, obj):
-        from apps.makerspaces.models import MembershipVouch
-        actor = self.context.get("actor")
-        rows = rbac.scope_by_action(actor, rbac.Action.MANAGE_MEMBERS, MembershipVouch.objects.all())
-        return VouchSerializer(rows.filter(
-            makerspace=obj.makerspace, request__user=obj.user, request__state="active",
-        ).select_related("voucher"), many=True).data
+        if "vouches_by_user" in self.context:
+            rows = self.context["vouches_by_user"].get(obj.user_id, ())
+        else:
+            rows = _active_vouches(self.context.get("actor"), obj.makerspace_id, [obj.user_id])
+        return VouchSerializer(rows, many=True).data
 
     @extend_schema_field(inline_serializer("AdminMembershipUser", {
         "id": serializers.IntegerField(),
@@ -110,7 +130,7 @@ class MembershipCapabilitiesSerializer(serializers.Serializer):
 
     def validate(self, attrs):
         if not attrs:
-            raise serializers.ValidationError("Provide at least one capability.")
+            raise serializers.ValidationError(gettext("Provide at least one capability."))
         return attrs
 
 
@@ -124,7 +144,9 @@ class MembershipRequestSerializer(serializers.ModelSerializer):
     class Meta:
         model = MembershipRequest
         fields = ("id", "kind", "state", "invite_email", "user", "assigned_role", "decision_note", "created_at", "decided_at",
-                  "application_answers", "vouches", "admission_payment", "expires_at")
+                  "application_answers", "vouches", "admission_payment", "expires_at",
+                  "changes_note", "changes_requested_at", "changes_rounds",
+                  "form_due_at", "form_completed_at", "hold_note", "hold_until", "via_invite")
 
     @extend_schema_field(AdmissionPaymentSerializer(allow_null=True))
     def get_admission_payment(self, obj):

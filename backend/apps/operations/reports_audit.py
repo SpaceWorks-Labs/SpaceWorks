@@ -8,6 +8,7 @@ cannot flatten audit rows without their tenant.
 
 import json
 
+from apps.audit.area_scope import scope_audit_rows
 from apps.audit.models import AuditLog
 from apps.audit.presentation import project
 from apps.operations.report_types import ReportResult
@@ -18,11 +19,14 @@ FIELDS = ("created_at", "actor", "action", "action_label", "target_type", "targe
 
 def build_audit_trail(
     makerspace_id, *, limit=None, date_range=None, action=None, target_type=None,
-    target_id=None, actor=None,
+    target_id=None, actor=None, viewer=None, stream=False,
 ):
     if not makerspace_id:
         raise ValueError("The audit-trail report is tenant-only.")
     rows = AuditLog.objects.filter(makerspace_id=makerspace_id).select_related("actor")
+    if viewer is not None:
+        # #219e: the file holds the same rows the reader's audit list does.
+        rows = scope_audit_rows(viewer, rows)
     if date_range:
         start, end = date_range
         if start:
@@ -35,11 +39,19 @@ def build_audit_trail(
     ):
         if value not in (None, ""):
             rows = rows.filter(**{lookup: value})
-    records = []
-    for row in rows.order_by("-created_at", "-pk")[:MAX_AUDIT_EXPORT_ROWS]:
+    rows = rows.order_by("-created_at", "-pk")
+    if stream:
+        if limit is not None:
+            rows = rows[:limit]
+        return ReportResult(FIELDS, _audit_records(rows.iterator(chunk_size=1000)))
+    return ReportResult(FIELDS, list(_audit_records(rows[:MAX_AUDIT_EXPORT_ROWS])), {"row_cap": MAX_AUDIT_EXPORT_ROWS})
+
+
+def _audit_records(rows):
+    for row in rows:
         projection = project(row)
         actor_obj = row.actor
-        records.append({
+        yield {
             "created_at": row.created_at,
             "actor": (actor_obj.get_full_name() or actor_obj.get_username()) if actor_obj else "",
             "action": row.action,
@@ -47,5 +59,4 @@ def build_audit_trail(
             "target_type": row.target_type,
             "target_id": row.target_id,
             "meta": json.dumps(projection.meta, sort_keys=True, separators=(",", ":")),
-        })
-    return ReportResult(FIELDS, records, {"row_cap": MAX_AUDIT_EXPORT_ROWS})
+        }

@@ -1,16 +1,18 @@
 """Admission boundary and read schemas shared by staff and applicant routes."""
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+from apps.payments.money_fields import MoneyField
 
 from apps.forms_schema.serializers import CustomFormSchemaField
 from apps.makerspaces.membership_admission_forms import answers_for
 from apps.makerspaces.membership_admission_settings import RECIPES
 from apps.makerspaces.models import MakerspaceMembershipSettings, MembershipPlan, MembershipRequest, MembershipVouch
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class AdmissionSettingsSerializer(serializers.ModelSerializer):
     recipe = serializers.ChoiceField(choices=tuple(RECIPES), required=False, write_only=True)
-    application_schema = CustomFormSchemaField(required=False, allow_null=True)
+    application_schema = CustomFormSchemaField(required=False, allow_null=True, schema_context="application")
     default_plan = serializers.PrimaryKeyRelatedField(queryset=MembershipPlan.objects.none(), required=False, allow_null=True)
     vouches_required = serializers.IntegerField(min_value=1, max_value=5, required=False)
     voucher_pending_limit = serializers.IntegerField(min_value=1, max_value=100, required=False)
@@ -18,12 +20,23 @@ class AdmissionSettingsSerializer(serializers.ModelSerializer):
     vouch_expiry_days = serializers.IntegerField(min_value=1, max_value=365, required=False)
     request_expiry_days = serializers.IntegerField(min_value=1, max_value=365, required=False)
     joining_fee_currency = serializers.RegexField(r"^[A-Za-z]{3}$", required=False)
+    # Release 2 (L4): rejoin days, member-number pattern (X12) and the consent ledger (X10).
+    rejoin_after_days = serializers.IntegerField(min_value=1, max_value=3650, required=False, allow_null=True)
+    consent_purposes = serializers.JSONField(required=False, validators=[MaxItemsValidator(50)])
+    # Decision 975: when the form is asked, and the typed auto-approval conditions (validated by the service).
+    form_due_days = serializers.IntegerField(min_value=1, max_value=90, required=False)
+    auto_approval_conditions = serializers.JSONField(
+        required=False, validators=[MaxItemsValidator(12)],
+        help_text="Allow-listed conditions [{type, ...}]: form_complete, verified_email, verified_phone, age_range "
+                  "{min,max}, smart_group {smart_group_id}, payment_received, invite_code, unit {unit_id}.")
 
     class Meta:
         model = MakerspaceMembershipSettings
         fields = ("configured", "join_mode", "vouches_required", "voucher_min_tenure_days", "voucher_pending_limit",
                   "vouch_expiry_days", "vouch_replaces_approval", "payment_timing", "application_schema",
-                  "default_plan", "joining_fee", "joining_fee_currency", "rejoin_dues_rule", "request_expiry_days", "recipe")
+                  "default_plan", "joining_fee", "joining_fee_currency", "rejoin_dues_rule", "request_expiry_days", "recipe",
+                  "rejoin_after_days", "member_number_pattern", "privacy_notice_version", "consent_purposes",
+                  "join_order", "form_due_days", "auto_approve", "auto_approval_conditions")
         read_only_fields = ("configured",)
 
     def __init__(self, *args, **kwargs):
@@ -35,15 +48,30 @@ class AdmissionSettingsSerializer(serializers.ModelSerializer):
     def validate_joining_fee_currency(self, value):
         return value.lower()
 
+    def validate_member_number_pattern(self, value):
+        from apps.makerspaces.membership_number import validate_pattern
+        return validate_pattern(value)
+
+    def validate_consent_purposes(self, value):
+        from apps.makerspaces.membership_consent import validate_purposes
+        return validate_purposes(value)
+
 
 class PublicAdmissionSerializer(serializers.Serializer):
     join_mode = serializers.CharField()
     vouches_required = serializers.IntegerField()
     application_schema = serializers.JSONField(allow_null=True)
     default_plan = serializers.DictField(allow_null=True)
-    joining_fee = serializers.DecimalField(max_digits=12, decimal_places=2)
+    joining_fee = MoneyField(max_digits=13, decimal_places=3)
     joining_fee_currency = serializers.CharField()
     payment_timing = serializers.CharField()
+    join_order = serializers.CharField(required=False)
+    invite_only = serializers.BooleanField(required=False, help_text="True when only people holding an invite link may apply: show 'Invite only', no apply action.")
+    accepts_applications = serializers.BooleanField(required=False, help_text="False for invite-only and closed spaces: the join page offers no apply action.")
+    join_fields = serializers.DictField(child=serializers.CharField(), required=False)
+    groupings = serializers.ListField(
+        child=serializers.DictField(), required=False,
+        help_text="Decision 960: dimensions the join form asks, each {id, name, kind, required, values:[{id, name, parent_id}]}. Send the answers as `grouping_values`.")
 
 
 class VouchSerializer(serializers.ModelSerializer):
@@ -58,7 +86,7 @@ class VouchSerializer(serializers.ModelSerializer):
 class AdmissionPaymentSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     status = serializers.CharField()
-    amount = serializers.DecimalField(max_digits=12, decimal_places=2)
+    amount = MoneyField(max_digits=13, decimal_places=3)
     currency = serializers.CharField()
 
 
@@ -69,11 +97,33 @@ class AdmissionRequestSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = MembershipRequest
-        fields = ("id", "state", "application_answers", "vouches", "admission_payment", "expires_at")
+        fields = ("id", "state", "application_answers", "vouches", "admission_payment", "expires_at",
+                  "changes_note", "changes_requested_at", "changes_rounds", "edit_schema", "join_fields",
+                  "form_due_at", "form_completed_at", "hold_note", "hold_until")
+
+    # Parity O-F2: what the applicant edits while a request is sent back for changes -- the form the
+    # application was made with (staff-only questions removed, as on the join page) and the plan's
+    # join-form extras. Null in every other state, so nothing new is exposed outside the edit window.
+    edit_schema = serializers.SerializerMethodField()
+    join_fields = serializers.SerializerMethodField()
 
     @extend_schema_field(serializers.JSONField(allow_null=True))
     def get_application_answers(self, obj):
         return answers_for(obj)
+
+    @extend_schema_field(serializers.JSONField(allow_null=True))
+    def get_edit_schema(self, obj):
+        if obj.state != MembershipRequest.State.CHANGES_REQUESTED:
+            return None
+        from apps.makerspaces.membership_plan_policy import public_schema
+        return public_schema(obj.application_schema)
+
+    @extend_schema_field(serializers.DictField(child=serializers.CharField(), allow_null=True))
+    def get_join_fields(self, obj):
+        if obj.state != MembershipRequest.State.CHANGES_REQUESTED:
+            return None
+        from apps.makerspaces.membership_join_fields import modes
+        return modes(obj.makerspace, obj.selected_plan)
 
 
 class AdmissionExportSerializer(serializers.Serializer):
@@ -88,4 +138,4 @@ class AdmissionVouchOutcomeSerializer(serializers.ModelSerializer):
 
 
 class AdmissionAnswersSerializer(serializers.Serializer):
-    application_answers = serializers.JSONField(required=False, allow_null=True)
+    application_answers = serializers.JSONField(required=False, allow_null=True, validators=[MaxItemsValidator(200)])

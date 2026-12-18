@@ -2,8 +2,9 @@
 
 from apps.makerspaces.local_time import local_day_bounds
 from apps.makerspaces.models import Makerspace
+from apps.accounts import rbac
 from apps.operations.report_scope import scoped_ids
-from apps.operations.report_date_ranges import CalendarDateRange
+from apps.operations.report_date_ranges import CalendarDateRange, range_days
 from apps.payments.models import ManualSettlement, Payment, PaymentDocument, Refund
 
 
@@ -12,13 +13,11 @@ def finance_window(space, date_range):
         return None, None
     # Report request/schedule parsing supplies calendar midnights. Reinterpret those
     # calendar labels in the tenant zone, rather than filtering local days in UTC.
-    start, end = date_range
-    def bound(value):
-        if value is None:
-            return None
-        # Rolling schedules supply precise instants, rather than calendar midnights.
-        return local_day_bounds(space, value.date())[0] if isinstance(date_range, CalendarDateRange) else value
-    return bound(start), bound(end)
+    if isinstance(date_range, CalendarDateRange):
+        first, end_day = range_days(date_range)
+        return tuple(None if day is None else local_day_bounds(space, day)[0] for day in (first, end_day))
+    start, end = date_range  # rolling schedules supply precise instants, rather than calendar midnights
+    return start, end
 
 
 def in_window(at, bounds):
@@ -26,10 +25,13 @@ def in_window(at, bounds):
     return at is not None and (start is None or at >= start) and (end is None or at < end)
 
 
-def finance_sources(makerspace_id, *, date_range=None, subject_type=None, status=None):
+def finance_sources(makerspace_id, *, date_range=None, subject_type=None, status=None, actor=None):
     ids = scoped_ids(makerspace_id)
     spaces = {space.pk: space for space in Makerspace.objects.filter(pk__in=ids)}
-    payments = Payment.objects.filter(makerspace_id__in=ids).order_by("pk")
+    payments = Payment.objects.filter(makerspace_id__in=ids)
+    if actor is not None:
+        payments = rbac.scope_by_action(actor, rbac.Action.VIEW_FINANCE, payments)
+    payments = payments.order_by("pk")
     if subject_type:
         payments = payments.filter(subject_type=subject_type)
     if status:

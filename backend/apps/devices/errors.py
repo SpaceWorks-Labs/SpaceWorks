@@ -28,3 +28,8 @@ class DeviceKeyConflict(APIException):
 
 class DeviceErrorSerializer(serializers.Serializer):
     detail = serializers.CharField()
+
+
+class DeviceReportErrorSerializer(DeviceErrorSerializer):
+    code = serializers.CharField()
+    errors = serializers.ListField(child=serializers.CharField(), required=False)

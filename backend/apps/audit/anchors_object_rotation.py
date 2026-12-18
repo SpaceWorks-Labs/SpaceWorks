@@ -5,6 +5,7 @@ import json
 from datetime import timedelta
 
 from botocore.exceptions import BotoCoreError, ClientError
+from botocore.parsers import ResponseParserError
 from django.utils import timezone
 
 from .anchors_base import (
@@ -132,7 +133,7 @@ class ObjectStorageRotationMixin:
             raise classify_storage_error(
                 exc, "The object rotation anchor could not be persisted."
             ) from exc
-        except BotoCoreError as exc:
+        except (BotoCoreError, ResponseParserError) as exc:
             raise classify_storage_error(
                 exc, "The object rotation anchor could not be persisted."
             ) from exc

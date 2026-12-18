@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro";
 import { StructuredApiError, staffRequest } from "../../../lib/api";
 import type { NotificationDestination } from "../notificationDestinationTypes";
 
@@ -47,11 +48,21 @@ export type ReportScheduleInput = {
   recipient_actions?: string[];
 };
 
-export const CADENCES: [ReportSchedule["cadence"], string][] = [
-  ["daily", "Daily"],
-  ["weekly", "Weekly"],
-  ["monthly", "Monthly"],
+export const cadences = (): [ReportSchedule["cadence"], string][] => [
+  ["daily", t`Daily`],
+  ["weekly", t`Weekly`],
+  ["monthly", t`Monthly`],
 ];
+
+export const comparisonOptions = [["gt", ">"], ["gte", "≥"], ["lt", "<"], ["lte", "≤"], ["eq", "="]];
+
+export function deliveryStatusLabel(status: string) {
+  switch (status) {
+    case "sent": return t`Sent`;
+    case "failed": return t`Failed`;
+    default: return t`Unknown status`;
+  }
+}
 
 export const MAX_RECIPIENT_EMAILS = 10;
 
@@ -98,7 +109,7 @@ export function parseRecipientEmails(raw: string) {
 
 export function scheduleErrorText(error: unknown, fallback: string) {
   if (error instanceof StructuredApiError) {
-    if (error.code === "report_schedule_skipped") return "The schedule is inactive or was skipped, so nothing was generated.";
+    if (error.code === "report_schedule_skipped") return t`The schedule is inactive or was skipped, so nothing was generated.`;
     return error.message || fallback;
   }
   return error instanceof Error ? error.message : fallback;

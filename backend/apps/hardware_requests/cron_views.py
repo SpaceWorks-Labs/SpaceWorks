@@ -26,6 +26,7 @@ class ReturnReminderCronView(APIView):
 
     @extend_schema(
         tags=["Health"],
+        summary="Run return reminders",
         auth=[],
         request=None,
         responses={

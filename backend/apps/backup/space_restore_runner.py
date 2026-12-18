@@ -1,0 +1,200 @@
+"""The two heavy steps of a per-space restore, run by Celery.
+
+Preview opens the archive, computes the read-only preview and stores it with the live
+fingerprint. Apply takes a mandatory safety backup of the live space first (Q16; a
+failed safety backup refuses the restore), closes the space's source gate, re-checks the
+fingerprint and runs ``apply_space_restore`` in ONE transaction. It reopens the gate,
+then restores object bytes, audits and notifies (Q15). The deployment must be NORMAL.
+"""
+
+import logging
+import uuid
+
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+from django.utils.translation import gettext
+
+from .models import BackupArchive, DeploymentRecoveryState, MakerspaceRestoreOperation as Op
+from .space_restore_plan import SpaceRestoreError
+from apps.core.lock_order import lock_makerspace
+from apps.audit import services as audit
+
+from .space_restore_services import fail, transition
+
+logger = logging.getLogger(__name__)
+
+
+def run_preview(op_id):
+    op = transition(op_id, (Op.Stage.REQUESTED,), Op.Stage.STAGING, progress={"step": "preview", "percent": 10})
+    if op is None:
+        return None
+    from .space_restore_preview import compute_preview, live_fingerprint
+    from .space_restore_staging import opened_space_archive
+    try:
+        with opened_space_archive(op.archive, op.makerspace) as archive:
+            preview = compute_preview(op.makerspace, archive)
+            fingerprint = live_fingerprint(op.makerspace)
+    except Exception as exc:
+        logger.exception("space_restore_preview_failed", extra={"restore_id": str(op_id)})
+        return fail(op_id, (Op.Stage.STAGING,), _typed(exc))
+    op = transition(op_id, (Op.Stage.STAGING,), Op.Stage.PREVIEW_READY, preview=preview,
+                    preview_fingerprint=fingerprint, preview_ready_at=timezone.now(),
+                    progress={"step": "preview_ready", "percent": 20})
+    if op is not None:
+        audit.record(op.requested_by, "backup.space_restore_preview_ready", makerspace=op.makerspace, target=op,
+                     meta={"restore_id": str(op.pk), "removed_rows": preview["totals"]["removed_rows"],
+                           "added_rows": preview["totals"]["added_rows"],
+                           "blocking_count": preview["blocking_count"],
+                           "money_after_restore_point": len(preview["money_after_restore_point"])})
+    return op
+
+
+def run_apply(op_id):
+    op = Op.objects.select_related("makerspace", "archive").get(pk=op_id)
+    claimed = Op.objects.filter(pk=op_id, stage=Op.Stage.APPLYING, applied_at__isnull=True).update(
+        applied_at=timezone.now(),
+    )
+    if not claimed:
+        op.refresh_from_db()
+        return op
+    op.refresh_from_db()
+    try:
+        if op.report.get("objects_pending"):
+            report = _retry_object_copy(op)
+        else:
+            safety = _safety_backup(op)
+            _progress(op_id, "restoring", 50, safety_archive=safety)
+            report = _apply_and_restore_objects(op)
+    except Exception as exc:
+        logger.exception("space_restore_apply_failed", extra={"restore_id": str(op_id)})
+        op.refresh_from_db(fields=("report",))
+        error = objects_incomplete() if op.report.get("objects_pending") else _typed(exc)
+        return fail(op_id, (Op.Stage.APPLYING,), error, actor=op.confirmed_by)
+    report.pop("objects_pending", None)
+    done = transition(op_id, (Op.Stage.APPLYING,), Op.Stage.COMPLETED, report=report,
+                      finished_at=timezone.now(), progress={"step": "completed", "percent": 100})
+    if done is not None:
+        audit.record(done.confirmed_by, "backup.space_restore_completed", makerspace=done.makerspace,
+                     target=done, meta={
+                         "restore_id": str(done.pk), "archive_id": str(done.archive_id),
+                         "safety_archive_id": str(done.safety_archive_id),
+                         "removed_rows": sum(report["removed"].values()),
+                         "restored_rows": sum(report["restored"].values()),
+                         "money_after_restore_point": len(report["money_after_restore_point"]),
+                         "objects_restored": report.get("objects_restored", 0)})
+        from .space_restore_notifications import notify_outcome
+        notify_outcome(done)
+    return done
+
+
+def _safety_backup(op):
+    """A fresh archive of the live space; the restore refuses if it does not complete."""
+    from .services import create_archive, run_archive
+    archive = create_archive(op.confirmed_by, scope=BackupArchive.Scope.MAKERSPACE,
+                             makerspace=op.makerspace, trigger=BackupArchive.Trigger.SAFETY)
+    _progress(op.pk, "safety_backup", 30, safety_archive=archive)
+    result = run_archive(archive.pk)
+    if result is None or result.status != BackupArchive.Status.AVAILABLE:
+        raise SpaceRestoreError("safety_backup_failed", "The safety backup of the live space did not complete.")
+    return result
+
+
+def _apply_and_restore_objects(op):
+    """ONE transaction inside the closed source gate, then the bytes after it commits."""
+    from apps.tenant_migration.source_gate import quiesced_snapshot, reopen_after_verified_abort
+    from .space_restore_apply import apply_space_restore
+    from .space_restore_objects import delete_unreferenced, referenced_keys, restore_objects
+    from .space_restore_plan import MONEY_LABELS
+    from .space_restore_preview import live_fingerprint, rows_after_restore_point
+    from .space_restore_staging import opened_space_archive
+
+    space = op.makerspace
+    owner_id = uuid.uuid4()
+    with opened_space_archive(op.archive, space) as archive:
+        try:
+            with quiesced_snapshot(space, op.confirmed_by, owner_id=owner_id):
+                state = DeploymentRecoveryState.load()
+                if state.mode != DeploymentRecoveryState.Mode.NORMAL or state.active_restore_id:
+                    raise SpaceRestoreError("deployment_busy", "A whole-platform restore or quiescence is active.")
+                locked = lock_makerspace(space.pk, role="lock_only")
+                if live_fingerprint(locked) != op.preview_fingerprint:
+                    raise SpaceRestoreError("live_drift", "The space changed after the preview; preview it again.")
+                money = rows_after_restore_point(locked, MONEY_LABELS, op.snapshot_at)
+                keys_before = referenced_keys(space.pk)
+                report = apply_space_restore(locked, archive)
+                from apps.data_export.loan_context_integrity import validate_loan_context_import
+                validate_loan_context_import(locked.pk)
+                from apps.makerspaces.loan_context_generations import rotate
+                rotate(locked)
+                from .station_revocation import revoke_station_credentials
+                report["station_credentials_revoked"] = revoke_station_credentials(
+                    makerspace=locked, actor=op.confirmed_by)
+                report.update(money_after_restore_point=money, rows_restored=True, objects_pending=True)
+                if not _progress(op.pk, "objects", 80, report=report):
+                    raise SpaceRestoreError("stage_conflict", gettext("The restore is no longer applying."))
+        finally:
+            # Reopen only the gate THIS restore closed, never another migration's.
+            from apps.tenant_migration.models_source_gate import SourceMigrationGate
+            if SourceMigrationGate.objects.filter(makerspace=space, owner_id=owner_id).exists():
+                reopen_after_verified_abort(space, op.confirmed_by)
+        restored = restore_objects(archive, op.pk)
+        archived = restored.pop("archived")
+        report.update(restored)
+        report.update(delete_unreferenced(keys_before, referenced_keys(space.pk), archived))
+    return report
+
+
+def objects_incomplete():
+    return SpaceRestoreError("objects_incomplete", gettext(
+        "The database rows were restored, but stored files may be incomplete. "
+        "Ask the platform operator to retry the file restore."
+    ))
+
+
+def retry_space_objects(op_id):
+    op = Op.objects.select_related("archive", "makerspace").get(pk=op_id)
+    if not op.applied_at or op.stage != Op.Stage.FAILED or op.error_code != "objects_incomplete":
+        raise SpaceRestoreError("stage_conflict", gettext("This restore has no incomplete file copy to retry."))
+    try:
+        with transaction.atomic():
+            lock_makerspace(op.makerspace_id, role="lock_only")
+            if Op.objects.filter(makerspace=op.makerspace, applied_at__gt=op.applied_at).exists():
+                raise SpaceRestoreError("newer_restore", gettext("A newer restore has already started for this makerspace."))
+            moved = Op.objects.filter(pk=op.pk, stage=Op.Stage.FAILED, error_code="objects_incomplete",
+                                      report__objects_pending=True).update(
+                stage=Op.Stage.APPLYING, applied_at=None, finished_at=None, error_code="", error_detail="",
+                progress={"step": "objects", "percent": 80}, updated_at=timezone.now(),
+            )
+            if not moved:
+                raise SpaceRestoreError("stage_conflict", gettext("This restore has no incomplete file copy to retry."))
+            audit.record(None, "backup.space_restore_objects_retried", makerspace=op.makerspace, target=op)
+    except IntegrityError:
+        raise SpaceRestoreError("restore_in_progress", gettext("Another restore is in progress.")) from None
+    return run_apply(op.pk)
+
+
+def _retry_object_copy(op):
+    from apps.tenant_migration.gate_runtime import http_boundary_tenant_write
+    from .space_restore_objects import referenced_keys, restore_objects
+    from .space_restore_staging import opened_space_archive
+
+    with http_boundary_tenant_write(op.makerspace_id):
+        state = DeploymentRecoveryState.load()
+        if state.mode != DeploymentRecoveryState.Mode.NORMAL or state.active_restore_id:
+            raise SpaceRestoreError("deployment_busy", gettext("A whole-platform restore or quiescence is active."))
+        with opened_space_archive(op.archive, op.makerspace) as archive:
+            restored = restore_objects(archive, op.pk, allowed_keys=referenced_keys(op.makerspace_id))
+    restored.pop("archived")
+    return {**op.report, **restored}
+
+
+def _progress(op_id, step, percent, **fields):
+    return Op.objects.filter(pk=op_id, stage=Op.Stage.APPLYING).update(
+        progress={"step": step, "percent": percent}, **fields,
+    )
+
+
+def _typed(exc):
+    if isinstance(exc, SpaceRestoreError):
+        return exc
+    return SpaceRestoreError("restore_failed", "The restore could not complete; nothing was changed.")

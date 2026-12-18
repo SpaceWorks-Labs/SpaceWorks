@@ -1,22 +1,62 @@
 """Copy-on-write object restore with an external, fsynced swap journal."""
 
-from datetime import timedelta
+from contextlib import closing, contextmanager
+from datetime import datetime, timedelta
+import hashlib
+import hmac
 import json
+import logging
 import os
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 from botocore.exceptions import ClientError
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from apps.audit import services as audit
 from apps.backup import object_restore_versions, storage
+from apps.backup.digests import sha256_file
+from apps.backup.import_preflight import verified_restore_objects
+from apps.backup.import_preflight_bundle import read_json_file
 from apps.backup.models import RestoreOperation, RestoreRollbackObject
 from apps.backup.object_restore_versions import ObjectRestoreError
+from apps.backup.object_restore_validation import safe_restore_key as _safe_key
 from apps.makerspaces import limits
 from apps.makerspaces.models import Makerspace
 from apps.object_storage import delete_all_versions
+
+
+@contextmanager
+def audit_object_attempt(restore, *, rollback=False):
+    try:
+        yield
+    except Exception:
+        _record_object_attempt(restore, "failed", rollback=rollback)
+        raise
+    else:
+        _record_object_attempt(restore, "succeeded", rollback=rollback)
+
+
+def _record_object_attempt(restore, outcome, *, rollback):
+    if rollback:
+        audit.record(restore.requested_by, "backup.rollback_objects_attempted", target=restore,
+                     meta={"outcome": outcome})
+    else:
+        audit.record(restore.requested_by, "backup.restore_objects_attempted", target=restore,
+                     meta={"outcome": outcome})
+
+
+def authenticated_restore_objects(restore, bundle_root, manifest_path):
+    manifest = read_json_file(manifest_path, "manifest")
+    if manifest != restore.archive.manifest:
+        raise ObjectRestoreError("The restored manifest differs from the selected archive.")
+    return {"storage": {"objects": verified_restore_objects(manifest, bundle_root)}}
+
+
 def restore_objects(restore, bundle_root, manifest, journal_path):
+    from .cloud_operations import require_host
+    require_host("deployment_restore_requires_host_supervisor")
     root = Path(bundle_root).resolve()
     journal = Path(journal_path)
     restored = []
@@ -30,6 +70,10 @@ def restore_objects(restore, bundle_root, manifest, journal_path):
         source = (root / "objects" / kind / key).resolve()
         if root not in source.parents or not source.is_file():
             raise ObjectRestoreError(f"Archive object is missing or unsafe: {key}")
+        if source.stat().st_size != item["size"] or not hmac.compare_digest(
+            sha256_file(source), item["sha256"],
+        ):
+            raise ObjectRestoreError("Extracted object bytes differ from the signed facts.")
         rollback = _prepare_rollback(restore, item, journal)
         try:
             replacement_version = _upload_replacement(item, source)
@@ -114,11 +158,28 @@ def _upload_replacement(item, source):
     kind, key = item["bucket_kind"], _safe_key(item["key"])
     bucket = _bucket(kind)
     extra = {"Metadata": item.get("metadata") or {}, **(item.get("headers") or {})}
+    if isinstance(extra.get("Expires"), str):
+        extra["Expires"] = datetime.fromisoformat(extra["Expires"])
     if item.get("content_type") and "ContentType" not in extra:
         extra["ContentType"] = item["content_type"]
+    client = storage.client()
     with source.open("rb") as handle:
-        storage.client().upload_fileobj(handle, bucket, key, ExtraArgs=extra)
-    return (_head(storage.client(), bucket, key) or {}).get("VersionId", "")
+        client.upload_fileobj(handle, bucket, key, ExtraArgs=extra)
+    response = client.get_object(Bucket=bucket, Key=key)
+    digest = hashlib.sha256()
+    size = 0
+    with closing(response["Body"]) as body:
+        while chunk := body.read(1024 * 1024):
+            size += len(chunk)
+            digest.update(chunk)
+    if (
+        size != item["size"] or response.get("ContentLength") != size
+        or not hmac.compare_digest(digest.hexdigest(), item["sha256"])
+        or any(response.get(field, {} if field == "Metadata" else None) != value
+               for field, value in extra.items())
+    ):
+        raise ObjectRestoreError("Restored object readback differs from the signed facts.")
+    return response.get("VersionId", "")
 
 
 def rollback_objects(restore):
@@ -156,68 +217,7 @@ def rollback_objects(restore):
             )
 
 
-def cleanup_rollback_objects(restore):
-    client = storage.client()
-    for row in restore.rollback_objects.select_related("makerspace"):
-        if row.copy_key:
-            delete_all_versions(
-                client, bucket=_bucket(row.bucket_kind), key=row.copy_key
-            )
-        elif row.source_version_id:
-            client.delete_object(
-                Bucket=_bucket(row.bucket_kind),
-                Key=row.source_key,
-                VersionId=row.source_version_id,
-            )
-        if row.makerspace_id and row.size_bytes:
-            limits.free_storage(row.makerspace, row.size_bytes)
-        row.delete()
-
-
-def cleanup_expired_rollback_objects(limit=100):
-    """Remove expired failed-restore copies without deleting a live source version."""
-    rows = list(
-        RestoreRollbackObject.objects.select_related("makerspace", "restore")
-        .filter(expires_at__lte=timezone.now())
-        .order_by("pk")[:limit]
-    )
-    cleaned = 0
-    for row in rows:
-        if row.copy_key:
-            try:
-                delete_all_versions(
-                    storage.client(),
-                    bucket=_bucket(row.bucket_kind),
-                    key=row.copy_key,
-                )
-            except Exception:
-                continue
-        elif row.source_version_id and row.restore.stage in {
-            RestoreOperation.Stage.COMPLETED,
-            RestoreOperation.Stage.RESTORED_QUARANTINED,
-        }:
-            try:
-                storage.client().delete_object(
-                    Bucket=_bucket(row.bucket_kind),
-                    Key=row.source_key,
-                    VersionId=row.source_version_id,
-                )
-            except Exception:
-                continue
-        with transaction.atomic():
-            # No select_related: FOR UPDATE across nullable `makerspace` crashed this sweep.
-            locked = (
-                RestoreRollbackObject.objects.select_for_update()
-                .filter(pk=row.pk, expires_at__lte=timezone.now())
-                .first()
-            )
-            if locked is None:
-                continue
-            if locked.makerspace_id and locked.size_bytes:
-                limits.free_storage(locked.makerspace, locked.size_bytes)
-            locked.delete()
-            cleaned += 1
-    return cleaned
+from .object_restore_cleanup import cleanup_expired_rollback_objects, cleanup_rollback_objects
 
 
 def reconcile_rollback_journal(restore, journal_path):
@@ -226,8 +226,14 @@ def reconcile_rollback_journal(restore, journal_path):
     if not path.exists():
         return 0
     intents = {}
-    for line in path.read_text(encoding="utf-8").splitlines():
-        event = json.loads(line)
+    for line in path.read_bytes().splitlines(keepends=True):
+        try:
+            event = json.loads(line)
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            if line.endswith(b"\n"):
+                raise
+            logging.getLogger(__name__).warning("restore_rollback_journal_torn_tail")
+            break
         row_id = event.get("row_id")
         if event.get("effect") == "rollback_intent":
             intents[row_id] = event
@@ -283,13 +289,6 @@ def _journal(path, payload):
         handle.write(json.dumps({"at": timezone.now().isoformat(), **payload}, sort_keys=True) + "\n")
         handle.flush()
         os.fsync(handle.fileno())
-
-
-def _safe_key(value):
-    path = PurePosixPath(str(value))
-    if path.is_absolute() or not path.parts or ".." in path.parts:
-        raise ObjectRestoreError("Archive contains an unsafe object key.")
-    return path.as_posix()
 
 
 def _bucket(kind):

@@ -1,23 +1,27 @@
+from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.accounts.pii_presentation import mask_data, pii_visible
+from apps.boxes.models import ScanCaptureSource
 from apps.hardware_requests.self_checkout_serializers import PublicToolLoanSerializer
 from apps.hardware_requests.serializers import ReturnItemResolutionSerializer
+from apps.hardware_requests.return_helpers import remaining_quantity
 from apps.inventory.models import InventoryAsset, TrackingMode
 from apps.inventory.kit_serializers import KitCountsField
 
 
 class DirectLoanItemSerializer(serializers.Serializer):
-    product_id = serializers.IntegerField()
+    product_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
     quantity = serializers.IntegerField(min_value=1, max_value=2147483647)
 
 
 class DirectLoanIssueSerializer(serializers.Serializer):
     kit_checklist = KitCountsField(required=False, default=list)
-    borrower_id = serializers.IntegerField()
-    evidence_id = serializers.IntegerField()
-    remark = serializers.CharField(required=False, allow_blank=True)
-    container_id = serializers.IntegerField(required=False, allow_null=True)
+    borrower_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
+    evidence_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
+    remark = serializers.CharField(required=False, allow_blank=True, max_length=2000)
+    container_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
     qr_payloads = serializers.ListField(
         child=serializers.CharField(max_length=64),
         required=False,
@@ -33,20 +37,21 @@ class DirectLoanIssueSerializer(serializers.Serializer):
             and attrs.get("container_id") is None
         ):
             raise serializers.ValidationError(
-                "Provide qr_payloads, items, or a container."
+                gettext("Provide qr_payloads, items, or a container.")
             )
         return attrs
 
 
 class DirectLoanReturnSerializer(serializers.Serializer):
     kit_checklist = KitCountsField(required=False, default=list)
-    evidence_id = serializers.IntegerField()
-    notes = serializers.CharField()
+    evidence_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
+    notes = serializers.CharField(max_length=2000)
     qr_payload = serializers.CharField(max_length=64, required=False, allow_blank=True)
-    # Optional + may be empty: a container-only direct loan carries no request
-    # items, so a return resolves nothing. Loans WITH outstanding units still
-    # require full resolution, enforced in return_direct_loan.
-    resolutions = ReturnItemResolutionSerializer(many=True, required=False, default=list)
+    capture_source = serializers.ChoiceField(
+        choices=[ScanCaptureSource.MANUAL, ScanCaptureSource.CAMERA], required=False, default="")
+    allow_partial = serializers.BooleanField(required=False, default=False)
+    # A container-only direct loan carries no request items to resolve.
+    resolutions = ReturnItemResolutionSerializer(many=True, required=False, default=list, max_length=500)
 
     def validate(self, attrs):
         # Duplicate item_ids would each be applied by availability.return_items
@@ -55,7 +60,7 @@ class DirectLoanReturnSerializer(serializers.Serializer):
         item_ids = [resolution["item_id"] for resolution in attrs.get("resolutions") or []]
         if len(item_ids) != len(set(item_ids)):
             raise serializers.ValidationError(
-                {"resolutions": "Duplicate item_id values are not allowed."}
+                {"resolutions": gettext("Duplicate item_id values are not allowed.")}
             )
         return attrs
 
@@ -71,15 +76,41 @@ class DirectLoanReturnAssetSerializer(serializers.Serializer):
 
 
 class DirectLoanReturnItemSerializer(serializers.Serializer):
-    item_id = serializers.IntegerField()
+    item_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
     product_name = serializers.CharField()
     remaining_quantity = serializers.IntegerField()
     tracking_mode = serializers.CharField()
     assets = DirectLoanReturnAssetSerializer(many=True)
 
 
+def _issued_assets(makerspace_ids, asset_ids):
+    return InventoryAsset.objects.filter(
+        pk__in=asset_ids, makerspace_id__in=makerspace_ids, status=InventoryAsset.Status.ISSUED,
+    ).only("id", "asset_tag", "product_id", "makerspace_id").order_by("pk")
+
+
+def _asset_ids(loan):
+    return {int(asset_id) for asset_id in (loan.asset_ids or [])}
+
+
+class DirectLoanListSerializer(serializers.ListSerializer):
+    def to_representation(self, data):
+        loans = list(data)
+        asset_ids = {asset_id for loan in loans for asset_id in _asset_ids(loan)}
+        self.issued_assets = {
+            (asset.makerspace_id, asset.pk): asset
+            for asset in _issued_assets({loan.makerspace_id for loan in loans}, asset_ids)
+        }
+        return super().to_representation(loans)
+
+
 class DirectLoanSerializer(PublicToolLoanSerializer):
+    class Meta:
+        list_serializer_class = DirectLoanListSerializer
+
     id = serializers.IntegerField(read_only=True)
+    # Lane L15: the loan's request, which every loan-charge route is addressed by.
+    request_id = serializers.IntegerField(read_only=True)
     target_type = serializers.CharField(read_only=True)
     target_label = serializers.CharField(read_only=True)
     container_id = serializers.IntegerField(read_only=True)
@@ -99,7 +130,7 @@ class DirectLoanSerializer(PublicToolLoanSerializer):
 
     @extend_schema_field(serializers.BooleanField())
     def get_return_scan_required(self, obj) -> bool:
-        return bool(obj.qr_ids) or obj.container_id is not None
+        return bool(obj.qr_ids or obj.qr_code_id or obj.container_id)
 
     @extend_schema_field(DirectLoanReturnItemSerializer(many=True))
     def get_return_items(self, obj) -> list[dict[str, object]]:
@@ -112,22 +143,20 @@ class DirectLoanSerializer(PublicToolLoanSerializer):
             items = list(
                 obj.request.items.select_related("product").order_by("product__name")
             )
-        asset_ids = [int(asset_id) for asset_id in (obj.asset_ids or [])]
+        asset_ids = _asset_ids(obj)
+        cached = getattr(self.parent, "issued_assets", None)
+        if cached is None:
+            assets = _issued_assets([obj.makerspace_id], asset_ids)
+        else:
+            assets = [cached[(obj.makerspace_id, pk)] for pk in sorted(asset_ids) if (obj.makerspace_id, pk) in cached]
         assets_by_product: dict[int, list[dict[str, object]]] = {}
-        if asset_ids:
-            for asset in InventoryAsset.objects.filter(
-                pk__in=asset_ids,
-                makerspace_id=obj.makerspace_id,
-                status=InventoryAsset.Status.ISSUED,
-            ).only("id", "asset_tag", "product_id"):
-                assets_by_product.setdefault(asset.product_id, []).append(
-                    {"asset_id": asset.id, "asset_tag": asset.asset_tag}
-                )
+        for asset in assets:
+            assets_by_product.setdefault(asset.product_id, []).append(
+                {"asset_id": asset.id, "asset_tag": asset.asset_tag}
+            )
         result = []
         for item in items:
-            remaining = item.issued_quantity - (
-                item.returned_quantity + item.damaged_quantity + item.missing_quantity
-            )
+            remaining = remaining_quantity(item)
             if remaining <= 0:
                 continue
             is_individual = item.product.tracking_mode == TrackingMode.INDIVIDUAL
@@ -155,8 +184,26 @@ class DirectLoanSerializer(PublicToolLoanSerializer):
 
 
 class DirectLoanMemberSerializer(serializers.Serializer):
-    membership_id = serializers.IntegerField(source="id", read_only=True)
+    membership_id = serializers.IntegerField(source="id", read_only=True, allow_null=True,
+                                             help_text="Null for a guest-pass holder, who has no membership.")
     user_id = serializers.IntegerField(source="user.id", read_only=True)
     display_name = serializers.CharField(source="user.display_name", read_only=True)
     username = serializers.CharField(source="user.username", read_only=True)
     is_walk_in = serializers.BooleanField(source="user.is_walk_in", read_only=True)
+    is_guest_pass = serializers.SerializerMethodField()
+    pass_valid_until = serializers.SerializerMethodField()
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        view = self.context.get("view")
+        if view is not None and not pii_visible(view.request.user, view.kwargs["makerspace_id"], subject=instance.user):
+            mask_data(data, ("display_name",))
+        return data
+
+    def get_is_guest_pass(self, obj) -> bool:
+        return bool(getattr(obj, "is_guest_pass", False))
+
+    @extend_schema_field({"type": "string", "format": "date-time", "nullable": True})
+    def get_pass_valid_until(self, obj):
+        value = getattr(obj, "pass_valid_until", None)
+        return value.isoformat() if value else None

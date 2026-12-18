@@ -5,7 +5,6 @@ import hmac
 import logging
 import secrets
 import uuid
-from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
@@ -16,22 +15,23 @@ from rest_framework import serializers
 
 from apps.accounts import audit_events
 from apps.accounts.models import EmailVerificationChallenge, User
+from apps.accounts.staff_identity import PERSON_KIND, is_person, person_q
 from apps.integrations.email import send_email_verification_otp
 from apps.makerspaces.limits import reserve_platform_otp_quota
+from apps.accounts.constants import INVALID_VERIFICATION_CODE, VERIFICATION_CHALLENGE_MAX_ATTEMPTS
+from apps.accounts.constants import EMAIL_VERIFICATION_RESEND_COOLDOWN, EMAIL_VERIFICATION_TTL
+
+from .services_registration_release import (
+    SELF_REGISTRATION_HOLD_TTL as SELF_REGISTRATION_HOLD_TTL,
+    _normalize_email, _release_self_registration, _self_registration_is_releasable,
+)
 
 logger = logging.getLogger(__name__)
-RESEND_COOLDOWN = timedelta(seconds=60)
-CHALLENGE_TTL = timedelta(minutes=10)
-SELF_REGISTRATION_HOLD_TTL = timedelta(hours=24)
-GENERIC_CONFIRM_ERROR = "Invalid or expired verification code."
+
 
 
 class ChallengeCooldown(Exception):
     pass
-
-
-def _normalize_email(email):
-    return email.strip().lower()
 
 
 def _generate_otp():
@@ -46,34 +46,45 @@ def _digest(code):
     ).hexdigest()
 
 
-def issue_challenge(user):
-    """Persist a fresh challenge and attempt delivery without exposing delivery state."""
+def issue_challenge(user, requested_handle=None):
+    """Persist a fresh challenge and attempt delivery without exposing delivery state.
+
+    `requested_handle` is the username a NEW sign-up chose (M14); a resend carries the last one over.
+    """
     now = timezone.now()
     with transaction.atomic():
-        locked_user = User.objects.select_for_update().get(pk=user.pk)
-        # Staff typed this address as contact data; it is not identity proof. Returning
-        # quietly preserves the endpoint's account-enumeration-safe acknowledgement.
-        if locked_user.is_walk_in:
+        locked_user = User.objects.select_for_update().filter(pk=user.pk).first()
+        # Only the live, unverified owner gets a code. Returning quietly preserves the generic acknowledgement.
+        if not is_person(locked_user) or not locked_user.is_active or locked_user.is_walk_in or (
+            locked_user.is_tenant_dump_stub or locked_user.deletion_requested_at or locked_user.email_verified_at
+        ):
             return None
         email = _normalize_email(locked_user.email)
+        if not email:
+            return None
         if EmailVerificationChallenge.objects.filter(
-            user=locked_user, email=email, last_sent_at__gte=now - RESEND_COOLDOWN
+            user=locked_user, email=email, last_sent_at__gte=now - EMAIL_VERIFICATION_RESEND_COOLDOWN
         ).exists():
             raise ChallengeCooldown
         EmailVerificationChallenge.objects.filter(
             user=locked_user,
             email=email,
             consumed_at__isnull=True,
-            failed_attempts__lt=5,
+            failed_attempts__lt=VERIFICATION_CHALLENGE_MAX_ATTEMPTS,
             expires_at__gt=now,
         ).update(consumed_at=now)
+        if requested_handle is None:
+            requested_handle = (EmailVerificationChallenge.objects.filter(user=locked_user)
+                                .order_by("-created_at", "-pk").values_list("requested_handle", flat=True)
+                                .first() or "")
         code = _generate_otp()
         challenge = EmailVerificationChallenge.objects.create(
             user=locked_user,
             email=email,
             code_digest=_digest(code),
-            expires_at=now + CHALLENGE_TTL,
+            expires_at=now + EMAIL_VERIFICATION_TTL,
             last_sent_at=now,
+            requested_handle=requested_handle,
         )
         quota_reserved = reserve_platform_otp_quota()
     sent = False
@@ -108,6 +119,8 @@ def confirm_challenge(user, code):
     refused_walk_in = False
     with transaction.atomic():
         locked_user = User.objects.select_for_update().get(pk=user.pk)
+        if not is_person(locked_user):
+            raise serializers.ValidationError({"detail": INVALID_VERIFICATION_CODE})
         email = _normalize_email(locked_user.email)
         # Resolve ONLY the caller's own newest usable challenge for their current email.
         # A foreign user has no matching row, so guessing IDs cannot burn a victim's attempts.
@@ -117,7 +130,7 @@ def confirm_challenge(user, code):
                 user=locked_user,
                 email=email,
                 consumed_at__isnull=True,
-                failed_attempts__lt=5,
+                failed_attempts__lt=VERIFICATION_CHALLENGE_MAX_ATTEMPTS,
                 expires_at__gt=now,
             )
             .order_by("-created_at")
@@ -149,6 +162,10 @@ def confirm_challenge(user, code):
                     consumed_at__isnull=True,
                 ).update(consumed_at=now)
                 user.email_verified_at = now
+                if locked_user.self_registered_at is not None:
+                    # M14: the sign-up's username is claimed only now that the address is proven.
+                    from apps.makerspaces.public_profile_handles import claim_requested_handle
+                    claim_requested_handle(locked_user, challenge.requested_handle)
                 audit_events.record_auth_event(
                     locked_user,
                     "member.email_verified",
@@ -158,14 +175,14 @@ def confirm_challenge(user, code):
     # The refusal consumed a valid challenge and wrote an audit row. Raising inside the
     # atomic block would roll both state changes back and silently reopen the attempt.
     if failed or refused_walk_in:
-        raise serializers.ValidationError({"detail": GENERIC_CONFIRM_ERROR})
+        raise serializers.ValidationError({"detail": INVALID_VERIFICATION_CODE})
     from apps.makerspaces.import_adoption import adopt_pending_memberships_for_user
 
     adopt_pending_memberships_for_user(user)
     return challenge
 
 
-def register_member(display_name, email, phone, password):
+def register_member(display_name, email, phone, password, handle=""):
     """Create a global member or quietly resend verification for an existing one."""
     email = _normalize_email(email)
     # Validate the password BEFORE the existence lookup so a weak password always
@@ -175,12 +192,22 @@ def register_member(display_name, email, phone, password):
     try:
         validate_password(password)
     except DjangoValidationError as exc:
-        raise serializers.ValidationError({"password": list(exc.messages)}) from exc
+        from apps.accounts.password_breach import error_body
+        raise serializers.ValidationError(error_body("password", exc)) from exc
+    # The chosen username's GRAMMAR is checked here, before the lookup, for the same reason; whether
+    # it is free is decided only when the email is confirmed (M14), so this request never claims it.
+    from apps.makerspaces.public_profile_handles import normalize_handle
+    handle = normalize_handle(handle) if handle else ""
+    created = False
     now = timezone.now()
+    from apps.accounts.authority_notice_signals import lock_access_user
+
     with transaction.atomic():
-        user = (
-            User.objects.select_for_update().filter(email__iexact=email).first()
-        )
+        candidates = User.objects.filter(person_q(), email__iexact=email)
+        user_id = candidates.values_list("pk", flat=True).first()
+        user = lock_access_user(user_id, no_key=False) if user_id is not None else None
+        if user is not None and not candidates.filter(pk=user.pk).exists():
+            user = None
         if _self_registration_is_releasable(user, now):
             _release_self_registration(user, now)
             user = None
@@ -191,6 +218,7 @@ def register_member(display_name, email, phone, password):
                 with transaction.atomic():
                     user = User(
                         username=f"member_{uuid.uuid4().hex}",
+                        account_kind=PERSON_KIND,
                         display_name=display_name,
                         email=email,
                         phone=phone,
@@ -200,10 +228,14 @@ def register_member(display_name, email, phone, password):
                     )
                     user.set_password(password)
                     user.save()
+                    created = True
+                    # Decision 308 asks for the username at sign-up; SECURITY-REVIEW M14 moves the CLAIM
+                    # to email confirmation. Claiming it here would let anyone learn whether an address
+                    # is registered: "taken" afterwards only for a brand-new account.
             except IntegrityError:
                 user = (
                     User.objects.select_for_update()
-                    .filter(email__iexact=email)
+                    .filter(person_q(), email__iexact=email)
                     .first()
                 )
 
@@ -220,56 +252,7 @@ def register_member(display_name, email, phone, password):
     )
     if user and user.is_active and user.email_verified_at is None:
         try:
-            issue_challenge(user)
+            issue_challenge(user, handle if created else None)
         except ChallengeCooldown:
             pass
     return user
-
-
-def _self_registration_is_releasable(user, now):
-    """Whether a stale unverified signup may be discarded so its email is reusable.
-
-    An unproven email is not on its own proof that the record is abandoned. Releasing
-    DEACTIVATES the account, so it must be refused whenever the row carries any other
-    credential or authority -- a linked social identity, a verified phone number, or a
-    makerspace membership somebody granted. Post-P3-ii an unverified session is
-    verification-only and cannot reach the link endpoints, but migration 0022 stamps
-    `self_registered_at` onto pre-existing rows, and those predate that restriction. This
-    is the walk-in lesson in reverse: enumerate every signal that the record is a real
-    account BEFORE discarding it, rather than closing each path as someone points at it.
-    """
-    if not (
-        user
-        and user.self_registered_at is not None
-        and user.email_verified_at is None
-        and user.self_registered_at <= now - SELF_REGISTRATION_HOLD_TTL
-    ):
-        return False
-    from apps.accounts.models_social import SocialIdentity
-    from apps.makerspaces.models import MakerspaceMembership
-
-    if user.phone_e164 and user.phone_verified_at is not None:
-        return False
-    if SocialIdentity.objects.filter(user=user).exists():
-        return False
-    if MakerspaceMembership.objects.filter(user=user).exists():
-        return False
-    return True
-
-
-def _release_self_registration(user, now):
-    """Deactivate a stale unverified signup so its unproven email can be reused."""
-    email = _normalize_email(user.email)
-    EmailVerificationChallenge.objects.filter(
-        user=user, consumed_at__isnull=True
-    ).update(consumed_at=now)
-    user.email = ""
-    user.is_active = False
-    user.set_unusable_password()
-    user.save(update_fields=["email", "is_active", "password"])
-    audit_events.record_auth_event(
-        user,
-        "member.signup_expired",
-        target=user,
-        meta={"email_hash": audit_events.fingerprint(email)},
-    )

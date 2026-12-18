@@ -1,0 +1,98 @@
+"""Inject the gate change after preflight and before the target row-lock recheck."""
+
+from contextlib import nullcontext
+from dataclasses import dataclass
+from datetime import timedelta
+from typing import Callable
+
+from django.db import connection
+from django.urls import resolve
+from django.utils import timezone
+
+from apps.core import lock_order
+from apps.space_controls.models import SpaceControlState
+from apps.tenant_migration.models_source_gate import SourceMigrationGate
+from apps.tenant_rls.context import tenant_context
+from tests.census.guard_census_D07 import auth_telemetry, capability_audit
+from tests.census.inventory_census_D07 import answer
+from tests.modules.test_switch_matrix_objects_rest_support import _no_write
+
+
+STATES = [("open", None), ("read_only", "space_read_only"), ("quiesced", "tenant_migration_quiesced")]
+READ_ONLY_EXPORTS = {"data-export-list-create", "data-export-download-url", "finance-event-payout-export"}
+
+
+@dataclass(frozen=True)
+class AdmissionRequest:
+    actor: object
+    path: str
+    body: object
+    tenant_id: int
+    success_status: int
+    send: Callable
+    failed_id: int | None = None
+
+
+def change_state(tenant_id, state):
+    now = timezone.now()
+    with tenant_context(tenant_id, label="tests.write_admission_race"):
+        if state == "read_only":
+            SpaceControlState.objects.update_or_create(makerspace_id=tenant_id, defaults={
+                "read_only_at": now, "read_only_source": SpaceControlState.ReadOnlySource.MANUAL,
+            })
+        else:
+            SourceMigrationGate.objects.update_or_create(makerspace_id=tenant_id, defaults={
+                "state": SourceMigrationGate.State.QUIESCED, "owner_id": SourceMigrationGate.new_owner_id(),
+                "heartbeat_at": now, "lease_expires_at": now + timedelta(hours=1),
+            })
+
+
+def assert_admission(request, state, code, monkeypatch):
+    name = resolve(request.path).url_name
+    expected_success = (request.success_status, None)
+    if state == "open":
+        response = request.send()
+        assert answer(response) == expected_success, (request.path, response.content)
+        return
+
+    fired, switching = False, False
+    attempts = []
+    acquire = lock_order._acquire_rows
+
+    def race(rows, *, writes, **kwargs):
+        nonlocal fired, switching
+        if request.tenant_id in writes and not fired:
+            assert connection.in_atomic_block
+            fired = switching = True
+            try:
+                change_state(request.tenant_id, state)
+            finally:
+                switching = False
+        return acquire(rows, writes=writes, **kwargs)
+
+    def no_domain_writes(execute, sql, params, many, context):
+        if switching or auth_telemetry(sql) or capability_audit(sql, params, many, name):
+            return execute(sql, params, many, context)
+        try:
+            return _no_write(execute, sql, params, many, context)
+        except AssertionError:
+            attempts.append(sql[:160])
+            raise
+
+    # Export creation and token issuance deliberately remain usable in read-only
+    # mode. They still take a write role and must refuse source quiescence.
+    permits_write = state == "read_only" and name in READ_ONLY_EXPORTS
+    with monkeypatch.context() as patch:
+        patch.setattr(lock_order, "_acquire_rows", race)
+        with nullcontext() if permits_write else connection.execute_wrapper(no_domain_writes):
+            response = request.send()
+    assert not attempts, (request.path, attempts)
+    assert fired, (request.path, request.tenant_id, response.status_code, response.content)
+    if permits_write:
+        assert answer(response) == expected_success, (request.path, response.content)
+    elif request.failed_id is None:
+        assert answer(response) == (423, code), (request.path, response.content)
+    else:
+        assert answer(response) == (409, "bulk_failed"), (request.path, response.content)
+        data = response.json()
+        assert (data["failed_id"], data["cause"]["code"]) == (request.failed_id, code)

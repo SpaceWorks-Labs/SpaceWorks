@@ -1,23 +1,23 @@
 """Canonical, PII-free reporting rows for machine service work."""
 
 from collections import defaultdict
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal
 
 from django.db.models import Count, DecimalField, ExpressionWrapper, F, FloatField, IntegerField, OuterRef, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
-
 from apps.machines import role_scope
+from apps.machines.report_actor_scope import actor_machine_scope as _actor_machine_scope
 from apps.machines.models import Machine, MachineServiceRequest, MachineUsageEntry, ServiceRequestConsumption
 from apps.machines.printer_capabilities import resolve_global_printer_type
+from apps.machines.usage_totals import COMPLETED
 from apps.payments.models import Payment
 from apps.operations.report_registry import ReportResult
 from apps.operations.report_scope import scoped_ids
+from apps.payments.money import trim_money
+from apps.payments.constants import PAID_PAYMENT_STATUSES
 
-
-CENT = Decimal("0.01")
-COMPLETED = (MachineServiceRequest.Status.COMPLETED, MachineServiceRequest.Status.COLLECTED)
 FIELDS = (
-    "row_kind", "submitted", "accepted", "in_progress", "completed", "collected", "rejected", "failed",
+    "row_kind", "submitted", "accepted", "in_progress", "completed", "collected", "rejected", "failed", "cancelled",
     "machine_id", "machine_name", "machine_type", "request_count", "completed_count", "failed_count",
     "completed_hours", "failed_partial_hours", "total_recorded_service_hours", "failure_rate",
     "measurement", "product_id", "product_label", "completed_amount", "failed_partial_amount", "total_used",
@@ -28,24 +28,16 @@ FIELDS = (
 def _request_scope_q(machine_scope, prefix=""):
     """Scope Q for a MachineServiceRequest, optionally reached through a relation.
 
-    Mirrors `role_scope.SERVICE_REQUEST_*_PATHS`, prefixed for callers that reach the
+    Uses the request's dispatch scope, prefixed for callers that reach the
     request through a FK (the consumption ledger). `None` means "no actor to scope by"
     -- the report registry and the superadmin aggregate -- and matches everything.
     """
     if machine_scope is None:
         return Q()
-    return role_scope.scope_q_for(
-        machine_scope,
-        machine_id_paths=tuple(
-            f"{prefix}{path}" for path in role_scope.SERVICE_REQUEST_MACHINE_PATHS
-        ),
-        type_id_paths=tuple(
-            f"{prefix}{path}" for path in role_scope.SERVICE_REQUEST_TYPE_PATHS
-        ),
-    )
+    return role_scope.service_request_scope_q(machine_scope, prefix)
 
 
-def build_machine_service_report(makerspace_id, *, limit=None, date_range=None, machine_scope=None):
+def build_machine_service_report(makerspace_id, *, limit=None, date_range=None, machine_scope=None, actor=None):
     """Build flat rows so registry JSON/export consumers share one report source.
 
     ``machine_scope`` is a resolved `role_scope` scope for a staff caller whose
@@ -53,6 +45,8 @@ def build_machine_service_report(makerspace_id, *, limit=None, date_range=None, 
     report registry and the superadmin aggregate, where there is no single actor to scope
     by -- and an exempt actor resolves to an empty Q, so their report is unchanged.
     """
+    if machine_scope is None:
+        machine_scope = _actor_machine_scope(actor, makerspace_id)
     aggregate = makerspace_id is None
     ids = scoped_ids(makerspace_id, "machine_service")
     status_rows = _status_rows(ids, aggregate, date_range, machine_scope)
@@ -68,13 +62,15 @@ def build_machine_service_report(makerspace_id, *, limit=None, date_range=None, 
     return ReportResult(fields, records)
 
 
-def build_printer_service_report(makerspace_id, *, limit=None, date_range=None, machine_scope=None):
+def build_printer_service_report(makerspace_id, *, limit=None, date_range=None, machine_scope=None, actor=None):
     """Type-pack projection for printer hours, filament and payment snapshots.
 
     It is intentionally a report-registry builder seam, not a printer endpoint:
     the generic service report remains unchanged for non-printer machines.
     """
-    ids = scoped_ids(makerspace_id, "printing")
+    if machine_scope is None:
+        machine_scope = _actor_machine_scope(actor, makerspace_id)
+    ids = scoped_ids(makerspace_id, "machine_service")
     aggregate = makerspace_id is None
     terminal = Q(status__in=COMPLETED) | Q(status=MachineServiceRequest.Status.FAILED)
     printer_type = resolve_global_printer_type()
@@ -87,17 +83,22 @@ def build_printer_service_report(makerspace_id, *, limit=None, date_range=None, 
         ).filter(_request_scope_q(machine_scope)).filter(terminal).order_by()
     if date_range:
         requests = requests.filter(_date_filter("completed_at", date_range) | _date_filter("failed_at", date_range))
-    payment_totals = defaultdict(lambda: [Decimal("0.00"), Decimal("0.00")])
+    payment_totals = defaultdict(lambda: defaultdict(lambda: [Decimal("0.000"), Decimal("0.000")]))
     request_machines = {
-        request_id: ((space_id, machine_id) if aggregate else machine_id)
-        for request_id, space_id, machine_id in requests.values_list("id", "makerspace_id", "assigned_machine_id")
+        (space_id, request_id): (space_id, machine_id, model)
+        for request_id, space_id, machine_id, model in requests.values_list(
+            "id", "makerspace_id", "assigned_machine_id", "run_machine_model",
+        )
     }
-    for payment in Payment.objects.filter(makerspace_id__in=ids, subject_type=Payment.SubjectType.MACHINE_SERVICE_REQUEST, subject_id__in=request_machines):
-        key = request_machines[payment.subject_id]
+    for payment in Payment.objects.filter(makerspace_id__in=ids, subject_type=Payment.SubjectType.MACHINE_SERVICE_REQUEST,
+                                           subject_id__in=requests.values("pk")).iterator():
+        key = request_machines.get((payment.makerspace_id, payment.subject_id))
+        if key is None:
+            continue
         if payment.status == Payment.Status.PENDING:
-            payment_totals[key][0] += payment.amount
-        elif payment.status in {Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE}:
-            payment_totals[key][1] += payment.amount
+            payment_totals[key][payment.currency][0] += payment.amount
+        elif payment.status in set(PAID_PAYMENT_STATUSES):
+            payment_totals[key][payment.currency][1] += payment.amount
     values = ["assigned_machine_id", "assigned_machine__name", "run_machine_model"]
     if aggregate:
         values.insert(0, "makerspace_id")
@@ -105,8 +106,6 @@ def build_printer_service_report(makerspace_id, *, limit=None, date_range=None, 
         completed_minutes=Coalesce(Sum("actual_minutes", filter=Q(status__in=COMPLETED)), Value(0)),
         failed_minutes=Coalesce(Sum(ExpressionWrapper(F("actual_minutes") * F("fail_percent_complete") / Value(100.0), output_field=FloatField()), filter=Q(status=MachineServiceRequest.Status.FAILED)), Value(0.0)),
         grams=Coalesce(Sum("actual_consumed_grams"), Value(Decimal("0.00"), output_field=DecimalField(max_digits=12, decimal_places=2))),
-        payment_due=Coalesce(Sum("payment_amount", filter=Q(payment_status="pending")), Value(Decimal("0.00"), output_field=DecimalField(max_digits=12, decimal_places=2))),
-        payment_paid=Coalesce(Sum("payment_amount", filter=Q(payment_status="paid")), Value(Decimal("0.00"), output_field=DecimalField(max_digits=12, decimal_places=2))),
     )
     if printer_type is None:
         manual = MachineUsageEntry.objects.none()
@@ -115,7 +114,7 @@ def build_printer_service_report(makerspace_id, *, limit=None, date_range=None, 
             machine__makerspace_id__in=ids,
             machine__machine_type=printer_type,
             source=MachineUsageEntry.Source.TYPED_MANUAL,
-        ).order_by()
+        ).filter(role_scope.scope_q_for(machine_scope, machine_id_paths=("machine_id",), type_id_paths=("machine__machine_type_id",)) if machine_scope is not None else Q()).order_by()
     if date_range:
         manual = manual.filter(_date_filter("created_at", date_range))
     manual_values = ["machine_id"] + (["machine__makerspace_id"] if aggregate else [])
@@ -126,11 +125,18 @@ def build_printer_service_report(makerspace_id, *, limit=None, date_range=None, 
     records = []
     for row in rows:
         key = (row["makerspace_id"], row["assigned_machine_id"]) if aggregate else row["assigned_machine_id"]
+        totals = payment_totals[(row.get("makerspace_id", makerspace_id), row["assigned_machine_id"], row["run_machine_model"])]
+        by_currency = {currency: {"due": _amount(due), "paid": _amount(paid)}
+                       for currency, (due, paid) in sorted(totals.items())}
+        currency = next(iter(by_currency)) if len(by_currency) == 1 else None
+        combined = by_currency.get(currency, {"due": None if by_currency else _amount(0),
+                                              "paid": None if by_currency else _amount(0)})
         record = {
             "machine_id": row["assigned_machine_id"], "machine_name": row["assigned_machine__name"], "model": row["run_machine_model"],
             "completed_hours": _hours(row["completed_minutes"]), "failed_partial_hours": _hours(row["failed_minutes"]),
             "manual_hours": float(manual_hours.get(key, Decimal("0"))), "consumed_grams": _amount(row["grams"]),
-            "payment_due": _amount(payment_totals[key][0]), "payment_paid": _amount(payment_totals[key][1]),
+            "payment_due": combined["due"], "payment_paid": combined["paid"],
+            "payment_currency": currency, "payments_by_currency": by_currency,
         }
         if aggregate:
             record["makerspace_id"] = row["makerspace_id"]
@@ -139,7 +145,7 @@ def build_printer_service_report(makerspace_id, *, limit=None, date_range=None, 
     if limit is not None:
         records = records[:limit]
     fields = ("makerspace_id",) if aggregate else ()
-    return ReportResult(fields + ("machine_id", "machine_name", "model", "completed_hours", "failed_partial_hours", "manual_hours", "consumed_grams", "payment_due", "payment_paid"), records)
+    return ReportResult(fields + ("machine_id", "machine_name", "model", "completed_hours", "failed_partial_hours", "manual_hours", "consumed_grams", "payment_due", "payment_paid", "payment_currency", "payments_by_currency"), records)
 
 
 def report_sections(result):
@@ -168,6 +174,7 @@ def _status_rows(ids, aggregate, date_range, machine_scope=None):
         collected=Count("id", filter=created & Q(status=MachineServiceRequest.Status.COLLECTED)),
         rejected=Count("id", filter=created & Q(status=MachineServiceRequest.Status.REJECTED)),
         failed=Count("id", filter=created & Q(status=MachineServiceRequest.Status.FAILED)),
+        cancelled=Count("id", filter=created & Q(status=MachineServiceRequest.Status.CANCELLED)),
     )
     return [_record("status", row, aggregate) for row in rows]
 
@@ -254,7 +261,7 @@ def _failed_usage(rows):
 def _record(kind, row, aggregate):
     makerspace_id = row.get("makerspace_id", row.get("service_request__makerspace_id"))
     if kind == "status":
-        record = {"row_kind": kind, **{key: row[key] for key in FIELDS[1:8]}}
+        record = {"row_kind": kind, **{key: row[key] for key in FIELDS[1:9]}}
     elif kind == "machine":
         completed_hours, failed_hours = _hours(row["completed_minutes"]), _hours(row["failed_minutes"])
         denominator = row["completed_count"] + row["failed_count"]
@@ -284,7 +291,7 @@ def _hours(minutes):
 
 
 def _amount(value):
-    return Decimal(value or 0).quantize(CENT, rounding=ROUND_HALF_UP)
+    return trim_money(Decimal(value or 0))
 
 
 def _sort_key(row, aggregate):

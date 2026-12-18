@@ -1,0 +1,40 @@
+"""Shared retention backoff for adapter media and its named downloads."""
+from datetime import timedelta
+
+from django.db import transaction
+from django.db.models import Q
+
+from apps.audit.services import record
+from apps.core.lock_order import lock_makerspaces
+
+PURGE_RETRY_DELAY = timedelta(hours=1)
+
+ARTIFACT_EXTENSIONS = {
+    "video/mp4": "mp4", "video/webm": "webm",
+    "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp",
+    "application/gzip": "gz", "application/zip": "zip", "text/plain": "txt",
+    "audio/ogg": "ogg", "audio/webm": "webm", "audio/mpeg": "mp3", "audio/wav": "wav",
+}
+
+
+def artifact_filename(row):
+    extension = ARTIFACT_EXTENSIONS.get(row.content_type, "bin")
+    return f"{row.kind}-{row.pk}.{extension}"
+
+
+def eligible_retries(rows, field, now):
+    return rows.filter(Q(**{f"{field}__isnull": True}) | Q(**{f"{field}__lte": now - PURGE_RETRY_DELAY}))
+
+
+def record_delete_failure(rows, row, *, field, action, id_field, now):
+    with transaction.atomic():
+        lock_makerspaces((row.makerspace_id,), role="write")
+        locked = rows.select_for_update().filter(pk=row.pk, makerspace_id=row.makerspace_id).first()
+        if locked is None:
+            return
+        first = getattr(locked, field) is None
+        setattr(locked, field, now)
+        locked.save(update_fields=[field])
+        if first:
+            record(None, action, makerspace=locked.makerspace, target=locked.binding,
+                   meta={id_field: str(locked.pk)})

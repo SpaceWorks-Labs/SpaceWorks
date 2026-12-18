@@ -17,6 +17,7 @@ from apps.payments.models import Payment
 
 from .views_admin_booking_actions import _BookingPagination, VALIDATED_ERROR_RESPONSES
 from .views_admin_booking_create import StaffBookingCreateMixin
+from .serializers_reservation import with_admin_booking_details
 
 
 class SpaceBookingListView(StaffBookingCreateMixin, APIView):
@@ -33,15 +34,10 @@ class SpaceBookingListView(StaffBookingCreateMixin, APIView):
         },
     )
     def get(self, request, pk, *args, **kwargs):
-        space = manageable_space(request.user, pk)
+        space = manageable_space(request.user, pk, "manage_reservations")
         filters = BookingListFilterSerializer(data=request.query_params)
         filters.is_valid(raise_exception=True)
-        queryset = rbac.scope_by_action(
-            request.user,
-            rbac.Action.MANAGE_BOOKINGS,
-            Booking.objects.filter(space=space),
-            field='space__makerspace_id',
-        )
+        queryset = with_admin_booking_details(Booking.objects.filter(space=space))
         data = filters.validated_data
         if data.get('booking_id'):
             queryset = queryset.filter(pk=data['booking_id'])
@@ -60,6 +56,8 @@ class SpaceBookingListView(StaffBookingCreateMixin, APIView):
             Payment.SubjectType.BOOKING,
             [booking.pk for booking in page],
         )
+        from .event_labels import event_labels
+        context['event_labels'] = event_labels(request.user, space.makerspace, [booking.pk for booking in page])
         return Response(
             {
                 'count': paginator.page.paginator.count,

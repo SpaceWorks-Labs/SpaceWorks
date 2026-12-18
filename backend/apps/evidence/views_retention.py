@@ -37,7 +37,6 @@ def _manageable_makerspace(actor, makerspace_id):
         Makerspace.objects.all(),
         field="id",
     )
-    queryset = rbac.hide_from_superadmin(actor, queryset, field="id")
     makerspace = get_object_or_404(queryset, pk=makerspace_id)
     require_module(makerspace, "evidence_uploads")
     if not rbac.can(actor, rbac.Action.MANAGE_MAKERSPACE, makerspace.pk):
@@ -88,7 +87,7 @@ class EvidenceRetentionPreviewView(APIView):
         request=EvidenceRetentionPreviewRequestSerializer,
         responses={
             200: EvidenceRetentionPreviewResponseSerializer,
-            400: OpenApiResponse(description="Preview limit is invalid."),
+            400: OpenApiResponse(description="Preview limit or draft object retention days are invalid."),
             **AUTH_ERRORS,
         },
     )
@@ -96,8 +95,5 @@ class EvidenceRetentionPreviewView(APIView):
         makerspace = _manageable_makerspace(request.user, makerspace_id)
         serializer = EvidenceRetentionPreviewRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        payload = preview_object_expiry(
-            makerspace,
-            limit=serializer.validated_data["limit"],
-        )
+        payload = preview_object_expiry(makerspace, **serializer.validated_data)
         return Response(EvidenceRetentionPreviewResponseSerializer(payload).data)

@@ -56,12 +56,13 @@ export function useEvidenceRetentionPreview(
   makerspaceId: number,
   effectiveDays: number,
   enabled: boolean,
+  draftDays?: number,
 ) {
   return useQuery({
-    queryKey: evidenceRetentionKeys.preview(makerspaceId, effectiveDays),
+    queryKey: evidenceRetentionKeys.preview(makerspaceId, draftDays ?? effectiveDays),
     queryFn: () => staffRequest<EvidenceRetentionPreview>(
       `${pathFor(makerspaceId)}/preview`,
-      { method: "POST", body: JSON.stringify({ limit: 100 }) },
+      { method: "POST", body: JSON.stringify({ limit: 100, object_retention_days: draftDays }) },
     ),
     enabled,
   });

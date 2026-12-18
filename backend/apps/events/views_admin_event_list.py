@@ -1,14 +1,19 @@
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from django.utils.translation import gettext
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import status
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.events import event_authority
 from apps.admin_api.permissions import IsActiveStaff
 from apps.events import services
 from apps.events.models import Event
-from apps.events.serializers_admin import EventAdminSerializer, EventListResponseSerializer, EventWriteSerializer
+from apps.events.serializers_admin import EventAdminSerializer, EventCreateSerializer, EventListWithDefaultsSerializer
+from apps.events.serializers_event_authority import event_list_context
 from apps.inventory.search import apply_q
+from apps.tenant_rls.context import tenant_context
 from .views_admin_event_detail import (
     _visible_makerspace,
     _annotate_registration_counts,
@@ -31,20 +36,19 @@ class EventListCreateView(APIView):
             *LIST_PARAMETERS,
             OpenApiParameter("status", str, enum=Event.Status.values),
         ],
-        responses={200: EventListResponseSerializer, **{code: ErrorSerializer for code in (400, 401, 403, 404)}},
+        responses={200: EventListWithDefaultsSerializer, **{code: ErrorSerializer for code in (400, 401, 403, 404)}},
     )
     def get(self, request, makerspace_id, *args, **kwargs):
         makerspace = _visible_makerspace(request.user, makerspace_id)
-        queryset = rbac.scope_by_action(
+        queryset = event_authority.events_for(
             request.user,
-            rbac.Action.MANAGE_EVENTS,
+            None,
             Event.objects.filter(makerspace=makerspace),
-            field='makerspace_id',
         )
         queryset = (
             _annotate_registration_counts(queryset)
             .select_related('series')
-            .prefetch_related('organizers__organization')
+            .prefetch_related('organizers__organization', 'audience_organizations__organization')
             .order_by('starts_at', 'id')
         )
         query = request.query_params.get('q', '')
@@ -56,31 +60,62 @@ class EventListCreateView(APIView):
         queryset = order_list(queryset, request.query_params, {"starts_at", "title", "status", "created_at"}, "starts_at")
         paginator = _EventPagination()
         page = paginator.paginate_queryset(queryset, request, view=self)
-        return _paginated_response(paginator, page, EventAdminSerializer)
+        context = event_list_context(request, page)
+        response = _paginated_response(
+            paginator, page,
+            lambda rows, many: EventAdminSerializer(rows, many=many, context=context),
+        )
+        response.data["default_registration_audience"] = makerspace.event_default_registration_audience
+        return response
 
     @extend_schema(
         tags=['Admin events'],
         summary='Create a draft event',
-        request=EventWriteSerializer,
+        description=(
+            "Optional organization_ids (the actor's own organizations), "
+            'audience_organization_ids (from the organization directory) and '
+            'collaborator_slugs (partner makerspaces to invite) are applied in the same '
+            'transaction as the event; any refusal creates nothing.'
+        ),
+        request=EventCreateSerializer,
+        parameters=[OpenApiParameter(
+            "Idempotency-Key", {"type": "string", "maxLength": 64}, OpenApiParameter.HEADER,
+            description="Optional. Replays the original draft for the same actor, host and payload.",
+        )],
         responses={
             201: EventAdminSerializer,
             400: EVENT_ERROR_400,
-            **{code: ErrorSerializer for code in (401, 403, 404)},
+            **{code: ErrorSerializer for code in (401, 403, 404, 423, 503)},
+            409: OpenApiResponse(
+                ErrorSerializer, description="idempotency_key_reused or idempotent_draft_unavailable.",
+            ),
         },
     )
     def post(self, request, makerspace_id, *args, **kwargs):
         makerspace = _visible_makerspace(request.user, makerspace_id)
-        serializer = EventWriteSerializer(data=request.data)
+        key = request.headers.get("Idempotency-Key", "")
+        if len(key) > 64 or any(not 33 <= ord(char) <= 126 for char in key):
+            raise ValidationError({
+                "code": "invalid_idempotency_key",
+                "detail": gettext("Idempotency-Key must contain up to 64 visible ASCII characters."),
+            })
+        serializer = EventCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         values = dict(serializer.validated_data)
         values.pop('inherit_fields', None)
-        event = services.create_event(
-            makerspace=makerspace,
-            actor=request.user,
-            **values,
-        )
-        return Response(
-            EventAdminSerializer(event).data,
-            status=status.HTTP_201_CREATED,
-        )
-
+        host_id = values.pop('host_makerspace_id', None)
+        if host_id is not None and host_id != makerspace.pk:
+            from .directories import require_host
+            with tenant_context(host_id, label="events.draft_host"):
+                makerspace = require_host(request.user, request, host_id)
+        with tenant_context(makerspace.pk, label="events.draft_host"):
+            event = services.create_event(
+                makerspace=makerspace,
+                actor=request.user,
+                draft_intent=(key, dict(request.data)) if key else None,
+                **values,
+            )
+            return Response(
+                EventAdminSerializer(event, context={"request": request}).data,
+                status=status.HTTP_201_CREATED,
+            )

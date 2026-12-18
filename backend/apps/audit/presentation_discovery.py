@@ -21,6 +21,8 @@ from apps.tenant_migration.audit_reference_guards import (
     _argument,
     _audit_record_imports,
     _is_record_call,
+    audit_action_literals,
+    literal_audit_action,
 )
 
 
@@ -31,12 +33,14 @@ class DynamicAuditSite:
     actions: frozenset[str]  # literal/resolved actions; empty for a wrapper
 
 
-def _constants(node):
+def _constants(node, action_literals):
     """Every string a constant-only expression can evaluate to, or None."""
-    if isinstance(node, ast.Constant) and isinstance(node.value, str):
-        return {node.value}
+    literal = literal_audit_action(node, action_literals)
+    if literal is not None:
+        return {literal}
     if isinstance(node, ast.IfExp):
-        body, orelse = _constants(node.body), _constants(node.orelse)
+        body = _constants(node.body, action_literals)
+        orelse = _constants(node.orelse, action_literals)
         return None if body is None or orelse is None else body | orelse
     return None
 
@@ -50,7 +54,7 @@ def _enclosing_function(tree, call):
     return found
 
 
-def _resolve_name(function, name):
+def _resolve_name(function, name, action_literals):
     if function is None:
         return None
     arguments = function.args
@@ -65,7 +69,7 @@ def _resolve_name(function, name):
         if isinstance(node, ast.Assign) and any(
             isinstance(target, ast.Name) and target.id == name for target in node.targets
         ):
-            resolved = _constants(node.value)
+            resolved = _constants(node.value, action_literals)
             if resolved is None:
                 return None
             values |= resolved
@@ -83,18 +87,34 @@ def discover_dynamic_audit_sites(apps_dir=APPS_DIR):
             continue
         tree = ast.parse(path.read_text(encoding="utf-8-sig"))
         module_aliases, direct_names = _audit_record_imports(tree)
+        action_literals = audit_action_literals(tree)
+        relative = _relative(path, apps_dir)
+        page_finish_names = {"finish"} if relative == "makerspaces/public_page_services.py" else set()
+        for item in ast.walk(tree):
+            if isinstance(item, ast.ImportFrom) and item.module in {
+                "public_page_services", "apps.makerspaces.public_page_services",
+            }:
+                page_finish_names.update(alias.asname or alias.name for alias in item.names if alias.name == "finish")
         for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and getattr(node.func, "id", None) in page_finish_names:
+                # This reviewed wrapper accepts action as its fifth positional
+                # argument. Enumerate its call sites; a parameter/new expression
+                # cannot silently expand the staff audit vocabulary.
+                actions = _constants(node.args[4], action_literals) if len(node.args) > 4 else None
+                if actions is None:
+                    raise ValueError("Public page audit wrapper action must be a closed literal expression")
+                sites.append(DynamicAuditSite(relative, "exact", frozenset(actions)))
+                continue
             if not _is_record_call(node, module_aliases, direct_names):
                 continue
-            relative = _relative(path, apps_dir)
             action_node = _argument(node, 1, "action")
             meta = _argument(node, None, "meta")
-            literal = _constants(action_node) if isinstance(action_node, ast.Constant) else None
+            literal = literal_audit_action(action_node, action_literals)
             if literal is None:
-                resolved = _constants(action_node)
+                resolved = _constants(action_node, action_literals)
                 if resolved is None and isinstance(action_node, ast.Name):
                     resolved = _resolve_name(
-                        _enclosing_function(tree, node), action_node.id
+                        _enclosing_function(tree, node), action_node.id, action_literals
                     )
                 if resolved is None:
                     sites.append(DynamicAuditSite(relative, "wrapper", frozenset()))
@@ -107,7 +127,7 @@ def discover_dynamic_audit_sites(apps_dir=APPS_DIR):
                     not isinstance(key, ast.Constant) for key in _all_dict_keys(meta)
                 )
             ):
-                sites.append(DynamicAuditSite(relative, "non_literal_meta", frozenset(literal)))
+                sites.append(DynamicAuditSite(relative, "non_literal_meta", frozenset({literal})))
     return sites
 
 

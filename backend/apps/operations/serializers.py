@@ -1,3 +1,5 @@
+from django.utils.translation import gettext
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.operations.serializers_health import (
@@ -11,10 +13,10 @@ from apps.operations.serializers_health import (
 
 from apps.boxes.models import Box, QrCode
 from apps.boxes.serializers import BoxSerializer, QrCodeSerializer
+from apps.inventory.availability_types import MAX_STOCK_QUANTITY
 from apps.inventory.models import InventoryAsset, InventoryProduct
 from apps.inventory.kit_serializers import KitDefinitionField
 from apps.operations.models import (
-    InventoryAdjustment,
     QrPrintBatch,
     QrPrintBatchItem,
     StockTransfer,
@@ -52,10 +54,13 @@ class AnalyticsSummarySerializer(serializers.Serializer):
     issued_quantity = serializers.IntegerField()
     damaged_quantity = serializers.IntegerField()
     missing_quantity = serializers.IntegerField()
-
-
-class ReportRowsSerializer(serializers.Serializer):
-    rows = serializers.ListField(child=serializers.ListField(child=serializers.CharField(allow_blank=True, allow_null=True)))
+    asset_available = serializers.IntegerField()
+    asset_reserved = serializers.IntegerField()
+    asset_issued = serializers.IntegerField()
+    asset_damaged = serializers.IntegerField()
+    asset_lost = serializers.IntegerField()
+    asset_maintenance = serializers.IntegerField()
+    asset_retired = serializers.IntegerField()
 
 
 class LedgerUnitSerializer(serializers.Serializer):
@@ -80,6 +85,9 @@ class LedgerRowSerializer(serializers.Serializer):
     makerspace_id = serializers.IntegerField()
     reference_id = serializers.IntegerField()
     status = serializers.CharField()
+    request_id = serializers.IntegerField(allow_null=True, required=False)
+    product_id = serializers.IntegerField(allow_null=True, required=False)
+    holder_id = serializers.IntegerField(allow_null=True, required=False)
 
 
 class LedgerResponseSerializer(serializers.Serializer):
@@ -96,8 +104,8 @@ class AssetGenerateItemSerializer(serializers.Serializer):
 
 
 class AssetGenerateResultSerializer(serializers.Serializer):
-    assets = AssetGenerateItemSerializer(many=True)
-    print_batch_id = serializers.IntegerField(allow_null=True)
+    assets = AssetGenerateItemSerializer(many=True, max_length=1000)
+    print_batch_id = serializers.IntegerField(allow_null=True, min_value=1, max_value=9223372036854775807)
 
 
 class QrPrintBatchItemResultSerializer(serializers.Serializer):
@@ -105,25 +113,29 @@ class QrPrintBatchItemResultSerializer(serializers.Serializer):
 
 
 class StockTransferLineInputSerializer(serializers.Serializer):
-    product_id = serializers.IntegerField(required=False)
-    asset_id = serializers.IntegerField(required=False)
-    quantity = serializers.IntegerField(min_value=1, default=1)
+    product_id = serializers.IntegerField(required=False, min_value=1, max_value=9223372036854775807)
+    asset_id = serializers.IntegerField(required=False, min_value=1, max_value=9223372036854775807)
+    quantity = serializers.IntegerField(min_value=1, max_value=MAX_STOCK_QUANTITY, default=1)
     from_status = serializers.ChoiceField(choices=InventoryAsset.Status.choices, required=False, allow_blank=True)
     to_status = serializers.ChoiceField(choices=InventoryAsset.Status.choices, required=False, allow_blank=True)
-    notes = serializers.CharField(required=False, allow_blank=True)
+    notes = serializers.CharField(required=False, allow_blank=True, max_length=2000)
 
     def validate(self, attrs):
         if bool(attrs.get("product_id")) == bool(attrs.get("asset_id")):
-            raise serializers.ValidationError("Provide exactly one of product_id or asset_id.")
+            raise serializers.ValidationError(gettext("Provide exactly one of product_id or asset_id."))
         return attrs
 
 
 class StockTransferCreateSerializer(serializers.Serializer):
-    source_container_id = serializers.IntegerField(required=False, allow_null=True)
-    destination_container_id = serializers.IntegerField(required=False, allow_null=True)
-    destination_makerspace_id = serializers.IntegerField(required=False, allow_null=True)
-    reason = serializers.CharField(allow_blank=False)
-    lines = StockTransferLineInputSerializer(many=True, allow_empty=False)
+    idempotency_key = serializers.RegexField(
+        r"\A[\x21-\x7e]+\Z", required=False, max_length=128, trim_whitespace=False,
+        help_text="A client-generated key scoped to the caller and source makerspace. Reuse for an identical retry.",
+    )
+    source_container_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
+    destination_container_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
+    destination_makerspace_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
+    reason = serializers.CharField(allow_blank=False, max_length=2000)
+    lines = StockTransferLineInputSerializer(many=True, allow_empty=False, max_length=500)
 
 
 class StockTransferLineSerializer(serializers.ModelSerializer):
@@ -134,6 +146,11 @@ class StockTransferLineSerializer(serializers.ModelSerializer):
 
 class StockTransferSerializer(serializers.ModelSerializer):
     lines = StockTransferLineSerializer(many=True, read_only=True)
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data["lines"].sort(key=lambda line: line["id"])
+        return data
 
     class Meta:
         model = StockTransfer
@@ -163,39 +180,24 @@ from .serializers_stocktake import (
 )
 
 
-class InventoryAdjustmentSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = InventoryAdjustment
-        fields = [
-            "id",
-            "makerspace",
-            "stocktake",
-            "transfer",
-            "product",
-            "asset",
-            "delta_available",
-            "delta_damaged",
-            "delta_lost",
-            "reason",
-            "created_by",
-            "created_at",
-        ]
-
-
 class ContainerMoveSerializer(serializers.Serializer):
+    expected_updated_at = serializers.DateTimeField(
+        required=False, help_text="The updated_at value from when the edit form opened.",
+    )
     kit_components = KitDefinitionField(required=False)
-    parent_id = serializers.IntegerField(required=False, allow_null=True)
-    label = serializers.CharField(required=False)
-    location = serializers.CharField(required=False, allow_blank=True)
-    description = serializers.CharField(required=False, allow_blank=True)
+    parent_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
+    label = serializers.CharField(required=False, max_length=200)
+    location = serializers.CharField(required=False, allow_blank=True, max_length=200)
+    description = serializers.CharField(required=False, allow_blank=True, max_length=10000)
     is_active = serializers.BooleanField(required=False)
 
 
 class AssetGenerateSerializer(serializers.Serializer):
     count = serializers.IntegerField(min_value=1, max_value=200)
-    name_prefix = serializers.CharField(required=False, allow_blank=True)
-    serial_numbers = serializers.ListField(child=serializers.CharField(), required=False)
-    print_batch_id = serializers.IntegerField(required=False, allow_null=True)
+    add_units = serializers.BooleanField(default=False, help_text="Create exactly count new units and label them.")
+    name_prefix = serializers.CharField(required=False, allow_blank=True, max_length=100)
+    serial_numbers = serializers.ListField(child=serializers.CharField(max_length=100), required=False, max_length=200)
+    print_batch_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
     create_print_batch = serializers.BooleanField(default=False)
 
 
@@ -206,7 +208,13 @@ class QrPrintBatchSerializer(serializers.ModelSerializer):
 
 
 class QrPrintBatchItemSerializer(serializers.ModelSerializer):
-    qr_code = QrCodeSerializer(read_only=True)
+    qr_code = serializers.SerializerMethodField()
+
+    @extend_schema_field(QrCodeSerializer(allow_null=True))
+    def get_qr_code(self, item):
+        if item.qr_code.status != QrCode.Status.ACTIVE:
+            return None
+        return QrCodeSerializer(item.qr_code, context=self.context).data
 
     class Meta:
         model = QrPrintBatchItem
@@ -221,10 +229,10 @@ class QrPrintBatchDetailSerializer(QrPrintBatchSerializer):
 
 
 class QrPrintBatchCreateSerializer(serializers.Serializer):
-    title = serializers.CharField()
+    title = serializers.CharField(max_length=200)
 
 
 class QrPrintBatchItemCreateSerializer(serializers.Serializer):
-    qr_code_id = serializers.IntegerField()
-    label_text = serializers.CharField(required=False, allow_blank=True)
-    sort_order = serializers.IntegerField(min_value=0, required=False)
+    qr_code_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
+    label_text = serializers.CharField(required=False, allow_blank=True, max_length=255)
+    sort_order = serializers.IntegerField(min_value=0, max_value=2147483647, required=False)

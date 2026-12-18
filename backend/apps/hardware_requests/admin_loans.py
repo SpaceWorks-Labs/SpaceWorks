@@ -1,6 +1,7 @@
 from django.contrib import admin
 from unfold.admin import ModelAdmin
 
+from apps.accounts.admin_pii_masking import PiiMaskingAdminMixin
 from apps.hardware_requests.asset_link_models import HardwareRequestItemAsset
 from apps.hardware_requests.return_models import RequesterAccountability, ReturnEvent
 from apps.hardware_requests.self_checkout_models import (
@@ -9,10 +10,14 @@ from apps.hardware_requests.self_checkout_models import (
 )
 from config.admin_access import SuperuserOnlyModelAdmin
 from apps.encryption.admin_search import ScopedPiiAdminSearchMixin
+from django.utils.translation import gettext_lazy
 
 
 @admin.register(PublicToolLoan)
-class PublicToolLoanAdmin(ScopedPiiAdminSearchMixin, SuperuserOnlyModelAdmin, ModelAdmin):
+class PublicToolLoanAdmin(
+    PiiMaskingAdminMixin, ScopedPiiAdminSearchMixin, SuperuserOnlyModelAdmin, ModelAdmin
+):
+    pii_extra_fields = ("requester",)
     list_display = (
         "id",
         "makerspace",
@@ -60,7 +65,10 @@ class PublicToolLoanAdmin(ScopedPiiAdminSearchMixin, SuperuserOnlyModelAdmin, Mo
         return False
 
 @admin.register(PublicProblemReport)
-class PublicProblemReportAdmin(ScopedPiiAdminSearchMixin, SuperuserOnlyModelAdmin, ModelAdmin):
+class PublicProblemReportAdmin(
+    PiiMaskingAdminMixin, ScopedPiiAdminSearchMixin, SuperuserOnlyModelAdmin, ModelAdmin
+):
+    pii_extra_fields = ("requester",)
     list_display = (
         "id",
         "makerspace",
@@ -86,20 +94,20 @@ class PublicProblemReportAdmin(ScopedPiiAdminSearchMixin, SuperuserOnlyModelAdmi
         "requester",
         "note",
         "created_at",
-    )
-    fields = (
-        "makerspace",
-        "loan",
-        "request",
-        "requester",
-        "note",
-        "created_at",
         "resolved_at",
         "resolved_by",
     )
+    fields = readonly_fields
 
     def has_add_permission(self, request):
         return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
 
 @admin.register(ReturnEvent)
 class ReturnEventAdmin(ScopedPiiAdminSearchMixin, SuperuserOnlyModelAdmin, ModelAdmin):
@@ -138,7 +146,10 @@ class ReturnEventAdmin(ScopedPiiAdminSearchMixin, SuperuserOnlyModelAdmin, Model
 
 
 @admin.register(RequesterAccountability)
-class RequesterAccountabilityAdmin(ScopedPiiAdminSearchMixin, SuperuserOnlyModelAdmin, ModelAdmin):
+class RequesterAccountabilityAdmin(
+    PiiMaskingAdminMixin, ScopedPiiAdminSearchMixin, SuperuserOnlyModelAdmin, ModelAdmin
+):
+    pii_extra_fields = ("requester",)
     list_display = (
         "id",
         "makerspace",
@@ -184,6 +195,7 @@ class RequesterAccountabilityAdmin(ScopedPiiAdminSearchMixin, SuperuserOnlyModel
 
 @admin.register(HardwareRequestItemAsset)
 class HardwareRequestItemAssetAdmin(ScopedPiiAdminSearchMixin, SuperuserOnlyModelAdmin, ModelAdmin):
+    list_select_related = ("request_item", "asset__makerspace")
     list_display = (
         "id",
         "request_item",
@@ -213,7 +225,7 @@ class HardwareRequestItemAssetAdmin(ScopedPiiAdminSearchMixin, SuperuserOnlyMode
     )
     fields = readonly_fields
 
-    @admin.display(description="Makerspace", ordering="asset__makerspace")
+    @admin.display(description=gettext_lazy("Makerspace"), ordering="asset__makerspace")
     def asset_makerspace(self, obj):
         return obj.asset.makerspace if obj.asset_id else "-"
 

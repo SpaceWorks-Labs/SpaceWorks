@@ -15,6 +15,8 @@ from botocore.exceptions import (
     PartialCredentialsError,
 )
 
+from botocore.parsers import ResponseParserError
+
 from .anchors_base import (
     MALFORMED_EVIDENCE_ERRORS,
     AnchorConfigurationError,
@@ -66,7 +68,7 @@ def read_json_object(client, bucket, key, validate, budget):
         if is_not_found(exc):
             return None
         raise classify_storage_error(exc, "The object anchor could not be fetched.") from exc
-    except (BotoCoreError, OSError) as exc:
+    except (BotoCoreError, ResponseParserError, OSError) as exc:
         raise classify_storage_error(exc, "The object anchor could not be fetched.") from exc
     try:
         return validate(json.loads(raw.decode("utf-8")))
@@ -86,7 +88,7 @@ def iter_object_keys(client, bucket, prefix, budget, message):
         consume(budget)
         try:
             page = client.list_objects_v2(**params)
-        except (BotoCoreError, ClientError, OSError) as exc:
+        except (BotoCoreError, ClientError, ResponseParserError, OSError) as exc:
             raise classify_storage_error(exc, message) from exc
         for item in page.get("Contents", []):
             yield item["Key"]

@@ -20,6 +20,31 @@ def validate_event_audience(event):
         raise ValidationError({"registration_audience": [gettext("Enable this event audience feature first.")]})
 
 
+def effective_default_audience(makerspace):
+    """Decision 2150: without the membership module a `members` space default reads as `accounts`.
+
+    Only while account registration is on: with it off no audience works by default, so a draft
+    keeps the stored default and publish refuses it with `audience_requires_membership` as before.
+    """
+    audience = makerspace.event_default_registration_audience
+    if audience == "members" and not module_enabled(makerspace, "membership") \
+            and feature_enabled(makerspace, "events.account_registration"):
+        return "accounts"
+    return audience
+
+
+def refuse_members_audience(makerspace, audience, previous=None):
+    """Decision 2150: a members-only audience is refused on save while the membership module is off.
+
+    `previous` is the audience the row already holds, so an untouched legacy row still saves.
+    """
+    from .audience_default import CODE
+    if audience == "members" and previous != "members" and not module_enabled(makerspace, "membership"):
+        raise ValidationError({"registration_audience": [gettext(
+            "Membership is off in this space, so nobody can register as a member. Choose another audience.")],
+            "code": CODE})
+
+
 def require_registration_access(event, member, *, staff=False, collaborative=False, via=None):
     from .organization_audience import require_organization_audience
     require_organization_audience(event, member)

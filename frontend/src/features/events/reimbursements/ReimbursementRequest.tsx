@@ -20,12 +20,15 @@ export function ReimbursementRequest({ scope, onDirtyChange, backHref }: { scope
     {isRetryable(query.error) ? <button type="button" className="desk-button" onClick={() => void query.refetch()}>{t`Retry`}</button> : null}
     {backHref ? <a className="desk-button" href={backHref}>{t`Back to travel support`}</a> : null}</div>
     : <LogoLoader label={t`Loading support request…`} size={48} className="min-h-16 py-3" />;
-  if (submitted || !query.data.available || !query.data.request_context) return <div className="grid gap-4">
-    <PageHeader title={t`Request reimbursement support`} back={back} />
-    <p role="status">{submitted ? t`Your request was submitted.` : t`Travel support is unavailable for this event.`}</p>
+  const closed = submitted || !query.data.available || !query.data.request_context;
+  // line-web-02-r6 F1 (WCAG 4.1.3): the status node is mounted with the editor, so "Your request was submitted." is announced.
+  return <div className={closed ? "grid gap-4" : undefined}>
+    {closed ? <PageHeader title={t`Request reimbursement support`} back={back} /> : null}
+    <p role="status" className={submitted ? undefined : "sr-only"}>{submitted ? t`Your request was submitted.` : null}</p>
+    {submitted ? null : closed ? <p>{t`Travel support is unavailable for this event.`}</p>
+      : <RequestEditor key={query.data.request?.version ?? 0} scope={scope} overview={query.data} onDirtyChange={onDirtyChange}
+        backHref={backHref} onSubmitted={() => setSubmitted(true)} />}
   </div>;
-  return <RequestEditor key={query.data.request?.version ?? 0} scope={scope} overview={query.data} onDirtyChange={onDirtyChange}
-    backHref={backHref} onSubmitted={() => setSubmitted(true)} />;
 }
 function RequestEditor({ scope, overview, onDirtyChange, backHref, onSubmitted }: {
   scope: ReimbursementScope; overview: ReimbursementOverview; onDirtyChange?: (dirty: boolean) => void;

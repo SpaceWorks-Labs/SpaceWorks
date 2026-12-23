@@ -4,6 +4,7 @@ import { useFontEpoch } from "../../../../components/card-designer/studioMeasure
 import type { Layer, LayerDocument } from "../layout";
 import { CanvasLayer, layerLabel } from "./CanvasLayer";
 import { compatTextValue, fitCompat, keepOnPage, resizeFromCorner, rotationFrom, snapMove, type Box, type Corner, type Guide } from "./geometry";
+import { LiveStatus } from "../../../../components/ui/LiveStatus";
 
 export const MM_PX = 96 / 25.4;
 export type Zoom = "fit" | 1 | 1.5 | 2;
@@ -89,10 +90,10 @@ export function DesignCanvas({ document, selectedId, zoom, values, signatures, o
   }
 
   return <div ref={holder} className="w-full overflow-auto rounded-control border border-line bg-panel p-3">
-    {refused.length ? <ul role="status" className="mb-3 space-y-1 rounded-control border border-warn bg-warn-soft p-3 text-sm text-warn-ink">
+    {refused.length ? <LiveStatus as="ul" className="mb-3 space-y-1 rounded-control border border-warn bg-warn-soft p-3 text-sm text-warn-ink">
       {refused.map((layer) => <li key={layer.id}>{layerLabel(layer)}. {plans.get(layer.id)?.error === "too_long"
         ? t`Merged text exceeds 1000 characters.` : t`Text does not fit at a legible size. Enlarge its box.`}</li>)}
-    </ul> : null}
+    </LiveStatus> : null}
     <div ref={surface} className="relative mx-auto touch-none select-none shadow-sm" role="group" aria-label={t`Design canvas`}
       // The canvas shows printed paper, so it stays white in both themes.
       style={{ width: page.width * scale, height: page.height * scale, background: "#FFFFFF" }}

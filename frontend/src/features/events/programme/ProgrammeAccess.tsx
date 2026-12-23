@@ -38,7 +38,7 @@ function AccountScreen({ slug, children, onAuthenticated }: { slug: string; chil
   return <AppShell variant="member" compactNav="drawer" activeKey="programme" nav={[{ key: 'events', items: [
     { key: 'programme', label: t`Events`, href: `${home}/events`, icon: CalendarDays },
     { key: 'saved-details', label: t`Saved details`, href: `${home}/member/account/saved-details`, icon: UserRound },
-  ] }]} user={{ menu: [{ label: t`Account`, href: `${home}/member/account` }], name: account.data?.display_name || account.data?.username || 'Your account',
+  ] }]} user={{ menu: [{ label: t`Account`, href: `${home}/member/account` }], name: account.data?.display_name || account.data?.username || t`Your account`,
     onSignOut: () => { void logout().finally(onAuthenticated) } }}>
     <div className="mb-4 flex justify-end"><ProgrammeMakerToggle /></div>
     {denied ? <MemberAuthPanel makerspaceSlug={slug} onAuthenticated={onAuthenticated} /> : account.isPending

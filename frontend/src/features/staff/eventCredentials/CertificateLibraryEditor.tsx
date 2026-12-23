@@ -1,4 +1,5 @@
 import { LogoLoader } from "../../../components/LogoLoader";
+import { uploadToStorage } from "../../../lib/storageUpload";
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -6,6 +7,7 @@ import { staffRequest } from "../../../lib/api";
 import type { LayerDocument } from "./layout";
 import type { CardDocument } from "../../../components/card-designer/cardTypes";
 import { eventErrorText } from "../eventUi";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 type Template = { id: number; name: string; version: number; archived: boolean };
 type Upload = { id: number; upload_url: string; headers: Record<string, string> };
@@ -30,7 +32,7 @@ export function CertificateLibraryEditor({ makerspaceId, templateId, document }:
     }
     const reserved = await staffRequest<Upload>(`${base}artwork/`, { method: "POST",
       body: JSON.stringify({ content_type: file.type, content_length: file.size }) });
-    const response = await fetch(reserved.upload_url, { method: "PUT", headers: reserved.headers, body: file });
+    const response = await uploadToStorage(reserved.upload_url, { method: "PUT", headers: reserved.headers, body: file });
     if (!response.ok) throw new Error(t`Artwork upload failed. Select the image to try again.`);
     return staffRequest<{ id: number; resource_id: string }>(`${base}artwork/${reserved.id}/finalize/`, { method: "POST", body: JSON.stringify({}) });
   }, onSuccess: (row) => setArtwork(row.id) });
@@ -49,11 +51,11 @@ export function CertificateLibraryEditor({ makerspaceId, templateId, document }:
     <label className="grid gap-1 text-sm">{t`Background artwork for this template`}
       <input className="desk-input" type="file" accept="image/png,image/jpeg" disabled={upload.isPending}
         onChange={(event) => { const file = event.target.files?.[0]; if (file) upload.mutate(file); event.target.value = ""; }} /></label>
-    {upload.isPending ? <p role="status" className="text-sm text-muted">{t`Uploading artwork…`}</p> : null}
-    {artwork ? <p role="status" className="text-sm text-muted">{t`Artwork ready. It is used when you save the next revision.`}</p> : null}
+    {upload.isPending ? <LiveStatus className="text-sm text-muted">{t`Uploading artwork…`}</LiveStatus> : null}
+    {artwork ? <LiveStatus className="text-sm text-muted">{t`Artwork ready. It is used when you save the next revision.`}</LiveStatus> : null}
     <button type="button" className="desk-button justify-self-start" disabled={!value.trim() || save.isPending || upload.isPending} onClick={() => save.mutate()}>
       {t`Save draft layout as a new template revision`}</button>
-    {save.isSuccess ? <p role="status" className="text-sm text-success-ink">{t`Template updated. Earlier revisions and event copies are unchanged.`}</p> : null}
+    {save.isSuccess ? <LiveStatus className="text-sm text-success-ink">{t`Template updated. Earlier revisions and event copies are unchanged.`}</LiveStatus> : null}
     {error ? <p role="alert" className="text-sm text-danger">{eventErrorText(error)}</p> : null}
   </fieldset>;
 }

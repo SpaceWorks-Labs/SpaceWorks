@@ -6,6 +6,17 @@ export const listLabel = (key: string) => ({
   guests: t`Guests`, teams: t`Teams`, submissions: t`Submissions`, results: t`Results`, progress: t`Judging progress`,
 } as Record<string, string>)[key] ?? key;
 
+/** Whole sentences per list, so no translation is lowercased or spliced into another one. */
+export const listSearchLabel = (key: string) => ({
+  guests: t`Search guests`, teams: t`Search teams`, submissions: t`Search submissions`, results: t`Search results`,
+  progress: t`Search judging progress`,
+} as Record<string, string>)[key] ?? key;
+
+export const listLoadingLabel = (key: string) => ({
+  guests: t`Loading guests…`, teams: t`Loading teams…`, submissions: t`Loading submissions…`, results: t`Loading results…`,
+  progress: t`Loading judging progress…`,
+} as Record<string, string>)[key] ?? key;
+
 export const filterLabel = (key: string) => ({
   status: t`Status`, state: t`State`, triage: t`Eligibility`, below_target: t`Below the review target`,
   reply: t`Still coming?`, list: t`Check-in list`, collected: t`Collected`,

@@ -45,6 +45,7 @@ describe("ticket claim page", () => {
     mocks.request.mockResolvedValue({ ...preview, email_matches: false });
     show("transfer");
     expect(await screen.findByText(/different email address/)).toBeVisible();
-    expect(screen.getByRole("button", { name: "Accept the ticket" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Accept the ticket" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Accept the ticket" })).toHaveAccessibleDescription("Sign in with the address the ticket was sent to.");
   });
 });

@@ -9,7 +9,7 @@ from django.db import close_old_connections, connection, connections
 from apps.events.models import EventCheckoutHold
 from tests.events.orders_helpers import place, ticketed_event, verified
 
-pytestmark = pytest.mark.django_db(transaction=True)
+pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.usefixtures("events_rail")]
 
 
 def test_concurrent_holds_have_one_winner():

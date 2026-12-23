@@ -1,5 +1,6 @@
-import { formatDateTime } from "../../../lib/format";
-import { plural, t } from "@lingui/core/macro";
+import { formatTime } from "../../../lib/format";
+import { formatEventDateTime } from "../formatEventDateTime";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from 'react'
 import { ListLayout } from '../../../components/layouts'
 import { ActionControl, Card } from '../../../components/ui'
@@ -21,8 +22,8 @@ export function ShiftBrowser({ scope, assignments }: { scope: EventScope; assign
         const assignment = assignments.find(x => x.posting_id === row.posting_id && ['approved', 'applied'].includes(x.state))
         const signupState = row.signup ? contributionStateLabel(row.signup.state) : null
         return <Card key={row.id}><div className="flex flex-wrap items-center justify-between gap-4"><div>
-          <h2 className="title-section">{row.task}</h2><p className="text-sm text-muted">{formatDateTime(row.starts_at)} – {formatDateTime(row.ends_at)}</p>
-          <p className="text-sm text-muted">{row.zone}{row.available === null ? t` · Places available` : plural(row.available, { one: ' · # place available', other: ' · # places available' })}</p>
+          <h2 className="title-section">{row.task}</h2><p className="text-sm text-muted">{formatEventDateTime(row.starts_at, row.timezone_name)} – {formatTime(row.ends_at, { timeStyle: "short", timeZone: row.timezone_name })}</p>
+          <p className="text-sm text-muted">{row.zone ? <>{row.zone}{" · "}</> : null}{row.available === null ? t`Places available` : plural(ph({ available: row.available }), { one: '# place available', other: '# places available' })}</p>
           {signupState ? <p className="mt-2 text-sm">{t`Your signup: ${signupState}`}</p> : null}</div>
           {!row.signup ? <ActionControl action={{ label: t`Apply to shift`, pending: command.isPending,
             disabled: !assignment, disabledReason: !assignment ? t`Apply to this volunteer role first.` : undefined,

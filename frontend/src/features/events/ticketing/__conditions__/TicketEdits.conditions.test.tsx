@@ -51,7 +51,7 @@ async function confirmChange() {
   const select = await screen.findByLabelText("New ticket type");
   fireEvent.change(select, { target: { value: "3" } });
   const button = screen.getByRole("button", { name: "Change my ticket" });
-  await waitFor(() => expect(button).toBeEnabled());
+  await waitFor(() => { expect(button).toBeEnabled(); expect(button).not.toHaveAttribute("aria-disabled"); });
   fireEvent.click(button);
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm ticket change" }));
   return select;
@@ -153,7 +153,7 @@ describe("claim or accept a ticket link", () => {
     mocks.member.mockResolvedValue({ ...preview, email_matches: false });
     claim("transfer");
     expect(await screen.findByText("You are signed in with a different email address than the one this ticket was sent to.")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Accept the ticket" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Accept the ticket" })).toHaveAttribute("aria-disabled", "true");
   });
   it("accepts once while the request is in flight", async () => {
     let finish: (value: unknown) => void = () => undefined;

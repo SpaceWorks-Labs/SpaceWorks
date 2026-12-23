@@ -1,5 +1,5 @@
 import { formatDate, formatLocale } from "../../../lib/format";
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
@@ -7,6 +7,7 @@ import { sessionScope, useClearDeniedQuery } from "./sessionScope";
 import { StageFunnel, type StageFunnelRow } from "./StageFunnel";
 import { ColumnChart, dayLabel, windowLabel, WrittenAnswers } from "./AnalyticsColumns";
 import { LogoLoader } from "../../../components/LogoLoader";
+import { ScrollRegion } from "../../../components/ui/ScrollRegion";
 
 type Count = { label: string; count: number };
 export type AnalyticsExtras = {
@@ -53,23 +54,23 @@ export function EventAnalyticsExtras({ makerspaceId, eventId }: { makerspaceId: 
     <h4 className="font-semibold">{t`Arrivals, answers and reach`}</h4>
     <div className="grid gap-6 lg:grid-cols-2">
       <ColumnChart title={t`Sign-ups over time`} columns={signups.map(row => ({ key: row.day, label: dayLabel(row.day), count: row.count }))}
-        summary={t`${signedUp} sign-ups over ${signups.length} days, counted in the event's time zone.`} empty={t`No sign-ups yet.`} />
-      <ColumnChart title={t`Arrivals in ${windowLabel(data.window_minutes)} windows`} columns={data.arrivals.map(row => ({ key: row.window_start, label: time(row.window_start, data.timezone_name), count: row.count }))}
-        summary={arrived ? t`${arrived} people checked in; the busiest window started at ${time(busiest.window_start, data.timezone_name)} with ${busiest.count}.` : ""} empty={t`Nobody has checked in yet.`} />
+        summary={t`${signedUp} sign-ups over ${ph({ signupsCount: signups.length })} days, counted in the event's time zone.`} empty={t`No sign-ups yet.`} />
+      <ColumnChart title={t`Arrivals in ${ph({ windowLabel: windowLabel(data.window_minutes) })} windows`} columns={data.arrivals.map(row => ({ key: row.window_start, label: time(row.window_start, data.timezone_name), count: row.count }))}
+        summary={arrived ? t`${arrived} people checked in; the busiest window started at ${ph({ time: time(busiest.window_start, data.timezone_name) })} with ${ph({ busiestCount: busiest.count })}.` : ""} empty={t`Nobody has checked in yet.`} />
       <Bars title={t`How people checked in`} rows={data.checkin_methods.map(row => ({ label: METHOD()[row.method] ?? row.method, count: row.count }))}
         summary={data.checkin_methods.length ? data.checkin_methods.map(row => `${METHOD()[row.method] ?? row.method}: ${row.count}`).join(" · ") : t`No check-ins to split yet.`} />
     </div>
     {data.answers.map(chart => <Bars key={chart.question_id} title={chart.label || t`Feedback question`} rows={chart.answers}
-      summary={t`${chart.total} answers. Only choice questions are charted; written answers never are.`} />)}
+      summary={t`${ph({ chartTotal: chart.total })} answers. Only choice questions are charted; written answers never are.`} />)}
     <WrittenAnswers rows={data.written_answers ?? []} />
     <dl className="grid gap-3 text-sm sm:grid-cols-3">
       <div><dt className="text-muted">{t`Joined the waitlist`}</dt><dd className="text-xl font-semibold tabular-nums">{data.waitlist.ever_waitlisted}</dd></div>
       <div><dt className="text-muted">{t`Got a place from it`}</dt><dd className="text-xl font-semibold tabular-nums">{data.waitlist.promoted}</dd></div>
       <div><dt className="text-muted">{t`Conversion`}</dt><dd className="text-xl font-semibold tabular-nums">{data.waitlist.conversion_percent === null ? "—" : `${data.waitlist.conversion_percent}%`}</dd></div>
     </dl>
-    {data.series.length > 1 ? <div className="overflow-x-auto"><table className="w-full text-left text-sm"><caption className="mb-2 text-left font-semibold">{t`Turnout across the series`}</caption>
+    {data.series.length > 1 ? <ScrollRegion label={t`Turnout across the series`}><table className="w-full text-left text-sm"><caption className="mb-2 text-left font-semibold">{t`Turnout across the series`}</caption>
       <thead><tr><th scope="col" className="p-2">{t`Date`}</th><th scope="col" className="p-2">{t`Going`}</th><th scope="col" className="p-2">{t`Came`}</th></tr></thead>
-      <tbody>{data.series.map(row => <tr key={row.event_id}><th scope="row" className="p-2 font-normal">{formatDate(row.starts_at)}</th><td className="p-2 tabular-nums">{row.registered}</td><td className="p-2 tabular-nums">{row.attended}</td></tr>)}</tbody></table></div> : null}
+      <tbody>{data.series.map(row => <tr key={row.event_id}><th scope="row" className="p-2 font-normal">{formatDate(row.starts_at)}</th><td className="p-2 tabular-nums">{row.registered}</td><td className="p-2 tabular-nums">{row.attended}</td></tr>)}</tbody></table></ScrollRegion> : null}
     {data.submission_stages?.length ? <StageFunnel rows={data.submission_stages} /> : null}
     {data.short_link_visits ? <p className="text-sm">{plural(visits, { one: "Short link: # visit in the last 30 days. Only a daily count is kept, never who visited.", other: "Short link: # visits in the last 30 days. Only a daily count is kept, never who visited." })}</p> : null}
   </section></Card>;

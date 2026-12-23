@@ -43,8 +43,10 @@ describe("member ticket page by registration state", () => {
     fireEvent.click(button);
     await waitFor(() => expect(screen.getByRole("button", { name: "Preparing ticket…" })).toBeDisabled());
     fireEvent.click(screen.getByRole("button", { name: "Preparing ticket…" }));
-    expect(mocks.blob).toHaveBeenCalledTimes(1);
-    expect(String(mocks.blob.mock.calls[0][0])).toBe("/member/makerspaces/7/event-registrations/4/ticket.png");
+    // The on-page check-in QR (persona-fx-public F4) is its own read; count the PNG downloads only.
+    const downloads = () => mocks.blob.mock.calls.filter(([path]) => String(path).endsWith("ticket.png"));
+    expect(downloads()).toHaveLength(1);
+    expect(String(downloads()[0][0])).toBe("/member/makerspaces/7/event-registrations/4/ticket.png");
     finish(new Blob(["x"]));
     await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1));
   });
@@ -60,7 +62,9 @@ describe("member ticket page by registration state", () => {
     showTicket(ticket());
     fireEvent.click(await screen.findByRole("button", { name: "Download ticket PNG" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/busy|try again|unavailable/i);
-    expect(screen.getByRole("button", { name: "Download ticket PNG" })).toBeEnabled();
+    const retry = screen.getByRole("button", { name: "Download ticket PNG" });
+    expect(retry).toBeEnabled();
+    expect(retry).not.toHaveAttribute("aria-disabled");
   });
   it("a failed registration calendar download is a plain sentence", async () => {
     mocks.blob.mockRejectedValue(new StructuredApiError(500, { detail: "boom" }));

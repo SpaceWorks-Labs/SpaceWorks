@@ -165,7 +165,7 @@ def owner_envelope(event, event_name, registration, intent):
     if registration is None or not registration.member_id:
         return None
     space = registration.registered_via_makerspace or event.makerspace
-    from .notices_r2_l2 import join_url_value, removal_envelope, staff_removal, with_join_url
+    from .notices_r2_l2 import join_url_value, removal_envelope, staff_removal, with_join_url, with_payment_due
     if event_name == "registration_cancelled" and staff_removal(registration):
         # Undoable for five minutes: the member hears once the removal has stuck (G7).
         if not eligible_owner(space, registration.member_id):
@@ -181,6 +181,7 @@ def owner_envelope(event, event_name, registration, intent):
                                        _owner_link(space, registration)), event_name, registration)
     from .registration_invites import with_links  # #169 (lane L6): add-to-calendar links, no join link
     rendered = with_links(rendered, event_name, registration)
+    rendered = with_payment_due(rendered, event_name, registration)
     return _emit(space, registration.member, audience="requester", event_name=event_name,
                  source_kind=LIFECYCLE_SOURCE, source_id=f"r{registration.pk}", intent=intent,
                  event=event, registration=registration, rendered=rendered)

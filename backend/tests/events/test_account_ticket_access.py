@@ -9,7 +9,7 @@ pytestmark = pytest.mark.django_db
 
 
 def test_account_ticket_ownership_survives_audience_edits_without_opening_member_history():
-    space = event_space()
+    space = event_space(membership=True)  # decision 2150: `members` is refused on save without Membership
     staff, user, outsider = make_staff(space), account(), account("outsider")
     event = open_event(space)
     assert signup(event, user).status_code == 201

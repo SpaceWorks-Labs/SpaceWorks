@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useCallback, useState } from "react";
 import { Plus, Redo2, Undo2 } from "lucide-react";
 import { SegmentedControl } from "../../../components/ui/SegmentedControl";
@@ -11,8 +11,9 @@ import { LayerList } from "./designer/LayerList";
 
 const addLayerLabel = (type: string) => ({ text: t`Add text`, image: t`Add image`, logo: t`Add logo`, photo: t`Add photo`,
   certificate_qr: t`Add verification QR`, certificate_id: t`Add certificate ID`, event_credential_qr: t`Add check-in QR`,
-  signature: t`Add signature` } as Record<string, string>)[type] ?? t`Add ${type.replace(/_/g, " ")}`;
+  signature: t`Add signature` } as Record<string, string>)[type] ?? t`Add ${ph({ type: type.replace(/_/g, " ") })}`;
 import { alignToPage, hasNameTag, keepOnPage, measurablePaper } from "./designer/geometry";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 const SLOTS: Partial<Record<Layer["type"], string>> = { logo: "logo", certificate_qr: "certificate_verification_qr",
   event_credential_qr: "event_credential_qr", photo: "selected_member_photo" };
@@ -63,7 +64,7 @@ export function LayerEditor({ document, onChange, disabled = false, kind = "cert
     : ["text", "logo", "signature", "certificate_qr", "certificate_id"];
   const canvasValues = values ?? (kind === "badge" ? badgeSampleValues(longNames) : undefined);
   return <fieldset className="grid min-w-0 gap-4" disabled={disabled}>
-    <legend className="font-semibold text-ink">{t`Layers (${document.layers.length}/20)`}</legend>
+    <legend className="font-semibold text-ink">{t`Layers (${ph({ layersCount: document.layers.length })}/20)`}</legend>
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" className="desk-button" disabled={!history.canUndo} onClick={history.undo} aria-keyshortcuts="Control+Z Meta+Z">
         <Undo2 size={16} aria-hidden="true" />{t`Undo`}</button>
@@ -75,8 +76,8 @@ export function LayerEditor({ document, onChange, disabled = false, kind = "cert
         <input type="checkbox" className="h-5 w-5" checked={longNames} onChange={(event) => setLongNames(event.target.checked)} />
         {t`Preview a long name`}</label> : null}
     </div>
-    {!hasNameTag(document) ? <p role="status" className="rounded-control border border-warn bg-warn-soft p-3 text-sm text-warn-ink">
-      {t`No visible layer prints ${"{{name}}"}, so every copy would look the same. Add the recipient's name.`}</p> : null}
+    {!hasNameTag(document) ? <LiveStatus className="rounded-control border border-warn bg-warn-soft p-3 text-sm text-warn-ink">
+      {t`No visible layer prints ${ph({ nameToken: "{{name}}" })}, so every copy would look the same. Add the recipient's name.`}</LiveStatus> : null}
     <div className="flex flex-wrap items-center justify-between gap-2">
       <SegmentedControl label={t`Zoom`} value={String(zoom)} options={ZOOMS} onChange={(value) => setZoom(value === "fit" ? "fit" : Number(value) as Zoom)} />
       <p className="text-xs text-muted">{t`Drag to move (snaps to the centre and other layers; hold Alt to place freely). Corners resize (Shift stretches pictures). The top handle rotates (Shift: 15° steps).`}</p>

@@ -25,7 +25,7 @@ export function PrizeClaimForm({ templates, askPan, pending, onSubmit, onCancel 
   const [pan, setPan] = useState('');
   const template = choice >= 0 ? templates[choice] : undefined;
   if (!templates.length) {
-    return <p className="text-sm text-muted" role="status">{t`This space has not chosen how it pays winners yet. Ask the organisers.`}</p>;
+    return <p className="text-sm text-muted">{t`This space has not chosen how it pays winners yet. Ask the organisers.`}</p>;
   }
   const missing = !template || template.fields.some(field => field.required && !(details[field.key] ?? '').trim());
   const panValue = pan.trim().toUpperCase();

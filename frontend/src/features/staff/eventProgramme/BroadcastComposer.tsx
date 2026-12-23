@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
 import { Card, ConfirmDialog } from "../../../components/ui";
 import { eventErrorText } from "../eventUi";
@@ -90,7 +90,7 @@ export function BroadcastComposer({ makerspaceId, eventId, initial, existing, on
     <ConfirmDialog open={pending !== null} tone={pending?.kind === "discard" ? "danger" : "default"} pending={discard.isPending}
       title={pending?.kind === "discard" ? t`Discard this draft?` : t`Replace your draft?`}
       message={pending?.kind === "discard" ? t`Your subject, message, design and audience are removed and the composer starts empty. This cannot be undone.`
-        : pending ? t`Loading the “${pending.template.label}” template replaces what you have written. Your saved draft is updated with the template.` : ""}
+        : pending ? t`Loading the “${ph({ templateLabel: pending.template.label })}” template replaces what you have written. Your saved draft is updated with the template.` : ""}
       confirmLabel={pending?.kind === "discard" ? t`Discard draft` : t`Replace draft`} cancelLabel={t`Keep my draft`}
       onCancel={() => setPending(null)} onConfirm={confirmPending} />
   </Card>;

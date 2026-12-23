@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ActionControl, Card, EmptyState, ErrorText, PagePager, StatusPill } from "../../../components/ui";
@@ -8,6 +8,7 @@ import type { Paginated } from "../eventsApiTypes";
 import { eventErrorText } from "../eventUi";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { isRetryable } from "../../../lib/api/errors";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 type SeriesInvite = { id: number; expires_at: string | null; revoked_at: string | null; created_at: string };
 const MAX_BATCH = 200;
@@ -38,7 +39,7 @@ export function SeriesInvitesPanel({ seriesId, disabled = false }: { seriesId: n
       { method: "POST", body: JSON.stringify({ emails, ...(expires ? { expires_at: new Date(expires).toISOString() } : {}) }) }),
     onSuccess: data => {
       setText("");
-      setResult(`${plural(data.created.length, { one: "# address added.", other: "# addresses added." })}${data.skipped ? ` ${plural(data.skipped, { one: "# was already on the list.", other: "# were already on the list." })}` : ""}`);
+      setResult(`${plural(ph({ createdCount: data.created.length }), { one: "# address added.", other: "# addresses added." })}${data.skipped ? ` ${plural(ph({ skipped: data.skipped }), { one: "# was already on the list.", other: "# were already on the list." })}` : ""}`);
       void client.invalidateQueries({ queryKey: key });
     },
   });
@@ -57,19 +58,19 @@ export function SeriesInvitesPanel({ seriesId, disabled = false }: { seriesId: n
           placeholder={t`One per line, or separated by commas`} /></label>
       <label className="grid gap-1 text-sm font-semibold sm:max-w-xs">{t`Invitation ends (optional)`}
         <input className="desk-input font-normal" type="datetime-local" value={expires} disabled={disabled} onChange={event => setExpires(event.target.value)} /></label>
-      <p className="text-sm text-muted" aria-live="polite">{parsed.valid.length ? plural(parsed.valid.length, { one: "# address ready to add.", other: "# addresses ready to add." }) : t`Paste the addresses to invite.`}
-        {parsed.invalid.length ? ` ${t`Not an address: ${parsed.invalid.slice(0, 3).join(", ")}`}` : ""}</p>
+      <p className="text-sm text-muted" aria-live="polite">{parsed.valid.length ? plural(ph({ validCount: parsed.valid.length }), { one: "# address ready to add.", other: "# addresses ready to add." }) : t`Paste the addresses to invite.`}
+        {parsed.invalid.length ? ` ${t`Not an address: ${ph({ invalid: parsed.invalid.slice(0, 3).join(", ") })}`}` : ""}</p>
       {tooMany ? <p role="alert" className="text-sm text-danger">{t`Add at most ${MAX_BATCH} addresses at a time.`}</p> : null}
       <button type="submit" className="desk-button-primary justify-self-start" disabled={disabled || add.isPending || !parsed.valid.length || tooMany}>{add.isPending ? <><BoxArt size={16} mono />{t`Adding…`}</> : t`Add to the list`}</button>
-      {result ? <p role="status" className="text-sm text-success-ink">{result}</p> : null}
+      {result ? <LiveStatus className="text-sm text-success-ink">{result}</LiveStatus> : null}
       {add.error ? <p role="alert" className="text-sm text-danger">{eventErrorText(add.error)}</p> : null}
     </form></Card>
     {rows.error ? <ErrorText message={eventErrorText(rows.error)} onRetry={isRetryable(rows.error) ? () => { void rows.refetch(); } : undefined} /> : null}
     {rows.data && !rows.data.results.length ? <EmptyState message={t`Nobody is on the list yet.`} /> : null}
     {rows.data?.results.length ? <ul className="grid gap-2" aria-label={t`Allowlist entries`}>{rows.data.results.map(row => <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel p-3">
-      <div className="min-w-0 text-sm"><p className="font-semibold text-ink">{t`Entry ${row.id}`}</p>
-        <p className="tabular-nums text-muted">{t`Added ${formatDateTime(row.created_at)}`}{row.expires_at ? ` · ${t`ends ${formatDateTime(row.expires_at)}`}` : ""}</p></div>
-      {row.revoked_at ? <StatusPill label={t`Removed`} /> : <ActionControl action={{ label: t`Remove entry ${row.id}`, tone: "danger",
+      <div className="min-w-0 text-sm"><p className="font-semibold text-ink">{t`Entry ${ph({ id: row.id })}`}</p>
+        <p className="tabular-nums text-muted">{t`Added ${ph({ createdAt: formatDateTime(row.created_at) })}`}{row.expires_at ? ` · ${t`ends ${ph({ expiresAt: formatDateTime(row.expires_at) })}`}` : ""}</p></div>
+      {row.revoked_at ? <StatusPill label={t`Removed`} /> : <ActionControl action={{ label: t`Remove entry ${ph({ id: row.id })}`, tone: "danger",
         disabled: disabled || revoke.isPending, pending: revoke.isPending && revoke.variables === row.id,
         confirm: { title: t`Remove this entry?`, message: t`This person can no longer register through the series list. Add them again if you change your mind.`, confirmLabel: t`Remove entry` },
         onClick: () => revoke.mutate(row.id) }} />}

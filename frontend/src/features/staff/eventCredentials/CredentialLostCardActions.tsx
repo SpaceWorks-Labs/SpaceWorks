@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ActionControl } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
 import { eventErrorText } from "../eventUi";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 type Result = { id: number; event_id: number; version: number; state: "applied"; credential_generation?: number | null };
 
@@ -31,7 +32,7 @@ export function CredentialLostCardActions({ eventId, registrationId, version }: 
     <ActionControl action={{ label: t`Disable QR`, tone: "danger", pending: command.isPending && command.variables === "revoke", disabled: noVersion, disabledReason: reason,
       confirm: { title: t`Disable this guest's QR?`, message: t`Their ticket and badge QR stop working until a new one is issued at the desk.` },
       onClick: () => command.mutate("revoke") }} />
-    {command.isSuccess ? <span role="status" className="text-xs text-muted">{command.variables === "rotate" ? t`New QR issued.` : t`QR disabled.`}</span> : null}
+    {command.isSuccess ? <LiveStatus as="span" className="text-xs text-muted">{command.variables === "rotate" ? t`New QR issued.` : t`QR disabled.`}</LiveStatus> : null}
     {command.error ? <p role="alert" className="text-xs text-danger">{eventErrorText(command.error)}</p> : null}
   </>;
 }

@@ -1,5 +1,5 @@
 import { LogoLoader } from "../../../components/LogoLoader";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { registrationStatusLabel } from "../../members/registrationLabels";
 import { LayoutTemplate } from "lucide-react";
 import type { UseQueryResult } from "@tanstack/react-query";
@@ -24,7 +24,7 @@ export function BroadcastTemplateGallery({ templates, onPick }: { templates: Use
       <button type="button" className="grid h-full w-full gap-1 rounded-2xl border border-line bg-panel p-4 text-left transition-colors hover:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-reduce:transition-none" onClick={() => onPick(template)}>
         <span className="font-semibold text-ink">{template.label}</span>
         <span className="text-sm text-muted">{template.description}</span>
-        <span className="mt-1 text-xs text-muted">{t`Audience: ${audienceText(template)}`}</span>
+        <span className="mt-1 text-xs text-muted">{t`Audience: ${ph({ audienceText: audienceText(template) })}`}</span>
       </button>
     </li>)}</ul>
   </section>;

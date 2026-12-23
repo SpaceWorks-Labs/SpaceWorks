@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -10,6 +10,7 @@ import { SettlementDialog } from "../SettlementDialog";
 import type { Settlement } from "../paymentsApi";
 import { donationStaffApi, invalidateFundraising } from "./staffDonationsApi";
 import { fundraisingError, sponsorApi, sponsorPaymentStatusLabel, sponsorKeys, type Charge, type ChargeInput } from "./staffSponsorsApi";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /** Hack-money G8: the body for "record as owed"; a prize-pool earmark always names its event. */
 export function chargeBody(amount: string, description: string, eventId: string, prizePool: boolean): ChargeInput {
@@ -68,15 +69,15 @@ export function SponsorCharges({ makerspaceId, sponsorId, canRecord, moneyOn = t
   return <section className="grid gap-3" aria-label={t`Sponsorship money`}>
     <h3 className="title-section">{t`Sponsorship money`}</h3>
     <p className="text-sm text-muted">{t`What the sponsor agreed to pay. Each amount is recorded as owed, then settled with a receipt.`}</p>
-    {charges.isLoading ? <p className="text-sm text-muted" role="status">{t`Loading sponsorship money…`}</p> : null}
+    {charges.isLoading ? <LiveStatus className="text-sm text-muted">{t`Loading sponsorship money…`}</LiveStatus> : null}
     {charges.error ? <p role="alert" className="text-sm text-danger">{fundraisingError(charges.error)}</p> : null}
     {charges.data?.length ? <ul className="grid gap-2">{charges.data.map(charge => <li key={charge.id}
       className="flex flex-wrap items-center gap-3 text-sm">
       <span className="font-semibold tabular-nums text-ink">{formatMoney(charge.amount, charge.currency)}</span>
       <span className="text-muted">{charge.description}</span>
       {charge.event ? <span className="text-xs">{charge.earmark === "prize_pool"
-        ? t`${charge.event_title || titles.get(charge.event) || t`Event #${charge.event}`} · prize pool`
-        : charge.event_title || titles.get(charge.event) || t`Event #${charge.event}`}</span> : null}
+        ? t`${ph({ eventTitle: charge.event_title || titles.get(charge.event) || t`Event #${ph({ event: charge.event })}` })} · prize pool`
+        : charge.event_title || titles.get(charge.event) || t`Event #${ph({ event: charge.event })}`}</span> : null}
       <span className="ml-auto text-xs">{sponsorPaymentStatusLabel(charge.payment_status)}</span>
       {canRecord && charge.payment_status === "pending" && charge.payment_id ? <button type="button"
         className="desk-button" onClick={() => { received.reset(); setSettling(charge.payment_id); }}>
@@ -136,7 +137,7 @@ export function SponsorEventLinks({ makerspaceId, sponsorId, canRecord }: { make
   return <section className="grid gap-3" aria-label={t`Linked events`}>
     <h3 className="title-section">{t`Events`}</h3>
     {links.data?.length ? <ul className="grid gap-2">{links.data.map(row => <li key={row.id} className="flex items-center gap-3 text-sm">
-      <span className="text-ink">{row.event_title}</span><span className="text-muted">{t`as “${row.label}”`}</span>
+      <span className="text-ink">{row.event_title}</span><span className="text-muted">{t`as “${ph({ label: row.label })}”`}</span>
       {canRecord ? <button type="button" className="desk-button-ghost ml-auto" disabled={unlink.isPending}
         onClick={() => unlink.mutate(row.id)}>{t`Unlink`}</button> : null}</li>)}</ul>
       : <p className="text-sm text-muted">{t`Not linked to an event. Add the sponsor on the event first, then link it here.`}</p>}
@@ -144,7 +145,7 @@ export function SponsorEventLinks({ makerspaceId, sponsorId, canRecord }: { make
       <label className="grid gap-1 text-sm font-semibold text-ink">{t`Event sponsor`}<select className="desk-input" required
         value={eventSponsor} onChange={event => setEventSponsor(event.target.value)}>
         <option value="">{t`Choose an event sponsor`}</option>
-        {open.map(row => <option key={row.id} value={row.id}>{t`${row.event_title}: ${row.label}`}</option>)}
+        {open.map(row => <option key={row.id} value={row.id}>{t`${ph({ eventTitle: row.event_title })}: ${ph({ label: row.label })}`}</option>)}
       </select></label>
       <button type="submit" className="desk-button" disabled={link.isPending || !eventSponsor}>{link.isPending ? t`Linking…` : t`Link`}</button>
     </form> : null}

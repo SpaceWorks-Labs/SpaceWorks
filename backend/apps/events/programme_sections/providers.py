@@ -8,7 +8,7 @@ from django.http import Http404
 from apps.events.judging.models_definitions import HackathonPrize
 from apps.events.judging.ports import runtime
 from apps.events.submissions.gallery_models import GalleryEntry
-from apps.events.submissions.gallery_projection import project_entry, public_event, public_results
+from apps.events.submissions.gallery_projection import project_entry, public_event, public_person_card, public_results
 
 KINDS = ("prizes", "judges", "mentors", "project_gallery", "results")
 
@@ -73,8 +73,8 @@ def project_public(*, event_id, section_id, request_context):
                    "award_count": p.award_count} for p in rows[:options["limit"]]]
     elif section.kind in ("judges", "mentors"):
         # The E/C adapter returns only live-public cards; project explicit keys again.
-        values = [{key: card[key] for key in ("display_name", "profile_url", "photo_url") if key in card}
-                  for card in _pages.role_cards(event_id=event_id, role="judge" if section.kind == "judges" else "mentor")]
+        cards = _pages.role_cards(event_id=event_id, role="judge" if section.kind == "judges" else "mentor")
+        values = [card for card in map(public_person_card, cards) if card is not None]
     elif section.kind == "results":
         values = public_results(event)["awards"]
     else:

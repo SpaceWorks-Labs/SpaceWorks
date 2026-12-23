@@ -1,5 +1,5 @@
 import { LogoLoader } from "../../../components/LogoLoader";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from 'react';
 import { ConfirmDialog, ErrorBlock, Field } from '../../../components/ui';
 import { useLeaderTeam } from './api';
@@ -18,7 +18,7 @@ export function PrizeSplitEditor({ makerspaceId, eventId, actorId, pending, curr
   if (team.isLoading) return <LogoLoader label={t`Loading your team…`} />;
   if (team.error) return <ErrorBlock error={team.error} onRetry={isRetryable(team.error) ? () => void team.refetch() : undefined} />;
   const members = team.data?.members ?? [];
-  if (!members.length) return <p className="text-sm text-muted" role="status">{t`Your team roster is not available here.`}</p>;
+  if (!members.length) return <p className="text-sm text-muted">{t`Your team roster is not available here.`}</p>;
   const rows = members.map(member => ({ member_id: member.member_id, amount: (amounts[member.member_id] ?? '').trim() }))
     .filter(row => (moneyToMilli(row.amount) ?? 0n) > 0n);
   // Exact thousandths: shares add up without float drift, and a share below 0.01 is fine where the currency allows it.
@@ -39,14 +39,14 @@ export function PrizeSplitEditor({ makerspaceId, eventId, actorId, pending, curr
     <fieldset className="grid gap-3" disabled={pending}>
       <legend className="font-semibold">{t`Split the prize`}</legend>
       <p className="text-sm text-muted">{t`Enter each member's share. Leave a member empty to give them none. Your own share is confirmed now; the others confirm theirs.`}</p>
-      {members.map(member => <Field key={member.member_id}
-        label={member.profile?.display_name || (member.member_id === actorId ? t`You` : t`Member ${member.member_id}`)}>
+      {members.map((member, index) => <Field key={member.member_id}
+        label={member.profile?.display_name || (member.member_id === actorId ? t`You` : t`Teammate ${ph({ ordinal: index + 1 })}`)}>
         <input className="desk-input min-h-11" inputMode="decimal" value={amounts[member.member_id] ?? ''}
           onChange={event => setAmounts(value => ({ ...value, [member.member_id]: event.target.value }))} />
       </Field>)}
-      <p className="text-sm" role="status">{maximum === null ? t`Total ${formatted(total)}`
-        : t`Total ${formatted(total)} of ${formatted(maximum)}`}</p>
-      {remaining !== null && remaining > 0n ? <p className="text-sm text-warn-ink">{t`${formatted(remaining)} unallocated. This amount will stay with the space.`}</p> : null}
+      <p className="text-sm" role="status">{maximum === null ? t`Total ${ph({ total: formatted(total) })}`
+        : t`Total ${ph({ total: formatted(total) })} of ${ph({ maximum: formatted(maximum) })}`}</p>
+      {remaining !== null && remaining > 0n ? <p className="text-sm text-warn-ink">{t`${ph({ remaining: formatted(remaining) })} unallocated. This amount will stay with the space.`}</p> : null}
       {remaining !== null && remaining < 0n ? <p className="text-sm text-danger">{t`The proposed shares exceed the prize amount.`}</p> : null}
       <div className="flex flex-wrap gap-2">
         <button type="submit" className="desk-button-primary min-h-11" disabled={invalid}>{t`Propose split`}</button>

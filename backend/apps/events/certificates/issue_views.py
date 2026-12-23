@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.admin_api.permissions import IsActiveStaff
-from apps.events import event_authority
+from apps.events import event_authority, unit_scope
 from apps.events.credentials.views import ERRORS
 from apps.events.models_certificates import EventAttendanceCertificate
 from apps.events.profile_photos.views import private
@@ -38,6 +38,7 @@ class IssuedCertificatesView(APIView):
     def get(self, request, pk):
         event = event_authority.get_event(request.user, pk, None)
         rows = EventAttendanceCertificate.objects.filter(event=event).select_related("award").order_by("-issued_at", "-pk")
+        rows = unit_scope.narrow(rows, request.user, event.makerspace_id, "recipient_member_id")
         for key in ("kind", "status"):
             if request.query_params.get(key):
                 rows = rows.filter(**{key: request.query_params[key]})
@@ -67,6 +68,7 @@ class IssuedCertificatePngView(APIView):
         from .outputs import certificate_png
         event = event_authority.get_event(request.user, pk, None)
         row = get_object_or_404(EventAttendanceCertificate, pk=certificate_id, event=event)
+        unit_scope.require(request.user, event.makerspace_id, row.recipient_member_id)
         if row.status != "active":
             raise NotFound()
         content = certificate_png(row)

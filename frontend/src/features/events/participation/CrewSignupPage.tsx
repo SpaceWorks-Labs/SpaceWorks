@@ -61,12 +61,12 @@ export function CrewSignupPage() {
       <label className="grid gap-1 text-sm text-ink">{t`Dietary needs (only counted for catering, never shown with your name)`}<input className="desk-input" maxLength={300} value={dietary} onChange={e => setDietary(e.target.value)} /></label>
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className="desk-button" disabled={prefill.isPending} onClick={() => prefill.mutate()}>{t`Use my Saved details`}</button>
-        {prefillNote ? <p role="status" className="text-sm text-muted">{prefillNote}</p> : null}
+        <p role="status" className={prefillNote ? "text-sm text-muted" : "sr-only"}>{prefillNote || ""}</p>
       </div>
       <label className="grid gap-1 text-sm text-ink">{t`Anything else the organisers should know`}<textarea className="desk-input min-h-20" maxLength={1000} value={notes} onChange={e => setNotes(e.target.value)} /></label>
       <label className="flex min-h-11 items-center gap-3 text-sm text-ink"><input type="checkbox" checked={shown}
         onChange={e => setShown(e.target.checked)} />{t`Show me in the event's public crew section (needs a public profile)`}</label>
-      <p className="text-sm text-muted">{data.approval_required ? t`The organisers review each sign-up.` : t`You join straight away.`} {t` Your crew place is free.`}</p>
+      <p className="text-sm text-muted">{data.approval_required ? t`The organisers review each sign-up.` : t`You join straight away.`} {t`Your crew place is free.`}</p>
       <button type="submit" className="desk-button justify-self-start" disabled={signup.isPending}>{t`Sign up`}</button>
     </form></Card> : null}
   </div>;

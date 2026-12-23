@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { memberFormInput } from '../../forms/conditions'
 import { formSchema } from '../programme/formBridge'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -61,7 +61,7 @@ function FormContent({ scope, posting, application, bridge, onSaved, sponsorCons
       {conflict ? <div role="alert" className="mb-4 grid gap-3"><p>{t`Your application changed. Your draft is preserved. Review the current form before reapplying it.`}</p><button className="desk-button" onClick={() => { setBaseVersion(application?.version ?? 0); setValue(previous => previous ? { ...previous, coc: previous.coc ? { ...previous.coc, accepted: false } : undefined } : previous) }}>{t`Review and keep my draft`}</button></div> : null}
       {command.error ? <p role="alert" className="mb-4 text-danger">{errorText(command.error)}</p> : null}
       {application?.answer_review?.date_review_required && posting.form?.event_context ? <div className="mb-4">
-        <p className="mb-2 text-sm">{t`The event start date changed to ${posting.form.event_context.as_of_date}. Review this date before submitting.`}</p>
+        <p className="mb-2 text-sm">{t`The event start date changed to ${ph({ asOfDate: posting.form.event_context.as_of_date })}. Review this date before submitting.`}</p>
         <ActionControl action={{ label: t`Confirm updated event date`, pending: command.isPending,
           onClick: () => {
             const context = posting.form?.event_context
@@ -85,7 +85,7 @@ function FormContent({ scope, posting, application, bridge, onSaved, sponsorCons
           {application ? <ActionControl action={{ label: application.state === 'applied' ? t`Save changes` : t`Save draft`, pending: command.isPending, disabled: conflict, onClick: () => submit('draft') }} /> : null}
         </div> : <p className="mt-4 text-sm text-muted">{t`Your submitted answers are locked.`}</p>}
       </form> : null}
-      {application?.save_intent ? <div className="mt-4" role="status">{bridge.savedDetailsStatus(application.save_intent)}</div> : null}
+      <div className={application?.save_intent ? "mt-4" : "sr-only"} role="status">{application?.save_intent ? bridge.savedDetailsStatus(application.save_intent) : null}</div>
       {application ? <RoleOwnerActions scope={scope} row={application} completionReady={completionReady} onSaved={onSaved} /> : null}
     </Card>{sponsorConsent}</div>} />
 }

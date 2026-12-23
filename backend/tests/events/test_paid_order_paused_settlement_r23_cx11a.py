@@ -34,7 +34,7 @@ from tests.modules.switch_matrix_object_helpers import response_pair
 from tests.modules.test_switch_matrix_objects_ev_support import no_writes
 from tests.modules.test_switch_matrix_objects_ev_world import domain_snapshot
 
-pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_events]
+pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_events, pytest.mark.usefixtures("events_rail")]
 
 
 def paid_order(kind, *, full=False):

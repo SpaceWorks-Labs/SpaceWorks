@@ -1,5 +1,5 @@
 import { formatDateTime } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -36,7 +36,13 @@ export function TicketManageActions({ makerspaceId, makerspaceSlug, registration
 function TransferCard({ makerspaceId, registrationId }: { makerspaceId: number; registrationId: number }) {
   const [email, setEmail] = useState("");
   const sending = useRef(false);
-  const transfer = useMutation({ mutationFn: () => transferTicket(makerspaceId, registrationId, email.trim()),
+  // line-web-02-r3 F1: one key per address, reused on retry, so a lost response never makes a second offer.
+  const attempt = useRef<{ email: string; key: string } | null>(null);
+  const transfer = useMutation({ mutationFn: () => {
+      const address = email.trim();
+      if (attempt.current?.email !== address) attempt.current = { email: address, key: crypto.randomUUID() };
+      return transferTicket(makerspaceId, registrationId, address, attempt.current.key);
+    },
     onError: () => { sending.current = false; } });
   return <Card><form className="grid gap-3" onSubmit={e => {
     e.preventDefault();
@@ -49,7 +55,7 @@ function TransferCard({ makerspaceId, registrationId }: { makerspaceId: number; 
     <Field label={t`Their email address`}><input className="desk-input" type="email" required value={email} disabled={transfer.isPending || transfer.isSuccess}
       onChange={e => setEmail(e.target.value)} autoComplete="email" /></Field>
     {transfer.error ? <ErrorText message={errorMessage(transfer.error)} /> : null}
-    {transfer.data ? <p role="status" className="text-sm text-ink"><time dateTime={transfer.data.expires_at}>{t`Offer sent. It expires ${formatDateTime(transfer.data.expires_at)}.`}</time></p> : null}
+    <p role="status" className={transfer.data ? "text-sm text-ink" : "sr-only"}>{transfer.data ? <time dateTime={transfer.data.expires_at}>{t`Offer sent. It expires ${ph({ dateTime: formatDateTime(transfer.data.expires_at) })}.`}</time> : null}</p>
     <button type="submit" className="desk-button justify-self-start" disabled={transfer.isPending || transfer.isSuccess || !email.trim()}>
       {transfer.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send the transfer offer`}</button>
   </form></Card>;
@@ -100,6 +106,9 @@ function ChangeTypeCard({ makerspaceId, makerspaceSlug, registrationId, publicTo
   const amount = quote?.currency ? money(Math.abs(difference).toString(), quote.currency) : "";
   const terms = difference > 0 ? t`You pay ${amount} to finish the change.`
     : difference < 0 ? t`Staff will review a refund of up to ${amount}.` : t`There is no price difference.`;
+  // line-web-02-r5 F2: one always-mounted status node per card carries the terms, the result or the pending step.
+  const status = pending ? (result?.status === "payment_pending" ? t`A payment must be settled before you can change this ticket.`
+    : t`Pay the difference to finish the change.`) : result?.status === "changed" ? t`Your ticket type is changed.` : quote ? terms : "";
   return <Card><form className="grid gap-3" onSubmit={e => { e.preventDefault(); if (quote?.digest && !pending && !change.isPending) setConfirming(true); }}>
     <h2 className="title-section">{t`Change ticket type`}</h2>
     {!pending && options.length ? <Field label={t`New ticket type`}><select className="desk-input" value={choice} required disabled={change.isPending} onChange={e => {
@@ -108,17 +117,12 @@ function ChangeTypeCard({ makerspaceId, makerspaceSlug, registrationId, publicTo
       <option value={0} disabled>{t`Choose a ticket type`}</option>
       {options.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
     </select></Field> : null}
-    {quote && !pending ? <p role="status">{terms}</p> : null}
+    <p role="status" className={!status ? "sr-only" : status === terms ? undefined : "text-sm text-ink"}>{status}</p>
     {availability.error || preview.error ? <ErrorText message={errorMessage(availability.error ?? preview.error)} /> : null}
     {change.error ? <ErrorText message={errorMessage(change.error)} /> : null}
-    {result?.status === "changed" ? <p role="status" className="text-sm text-ink">{t`Your ticket type is changed.`}</p> : null}
-    {pending ? <div role="status" className="grid gap-2 text-sm text-ink">
-      <p>{result?.status === "payment_pending" ? t`A payment must be settled before you can change this ticket.`
-        : t`Pay the difference to finish the change.`}</p>
-      <div className="flex flex-wrap gap-2">
-        {checkout ? <a className="desk-button" href={checkout}>{t`Pay the difference`}</a> : null}
-        {result?.order ? <a className="desk-button" href={tenantPath(`member/orders/${result.order.id}`)}>{t`View the order`}</a> : null}
-      </div>
+    {pending ? <div className="flex flex-wrap gap-2">
+      {checkout ? <a className="desk-button" href={checkout}>{t`Pay the difference`}</a> : null}
+      {result?.order ? <a className="desk-button" href={tenantPath(`member/orders/${result.order.id}`)}>{t`View the order`}</a> : null}
     </div> : null}
     {!pending && options.length ? <button type="submit" className="desk-button justify-self-start" disabled={change.isPending || preview.isFetching || !quote?.digest}>
       {change.isPending ? <><BoxArt size={16} mono />{t`Changing…`}</> : t`Change my ticket`}</button> : null}

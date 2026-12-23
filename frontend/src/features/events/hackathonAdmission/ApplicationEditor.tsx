@@ -54,7 +54,7 @@ export function ApplicationEditor({ context, application, Fields, prefill, pendi
     cancel={editingSubmitted ? undefined : { label: t`Save draft`, disabled: pending || conflict, onClick: () => save(true) }}
     form={<div className="grid gap-6">
       <AdmissionArtwork kind="hackathon" />
-      {dirty ? <p className="rounded-xl border border-line bg-panel p-3 text-sm text-ink" role="status">{t`You have unsaved changes.`}</p> : null}
+      <p className={dirty ? "rounded-xl border border-line bg-panel p-3 text-sm text-ink" : "sr-only"} role="status">{dirty ? t`You have unsaved changes.` : ""}</p>
       {conflict ? <div role="alert" className="grid gap-3 rounded-xl border border-line p-4"><p>{t`The application changed. Your draft is preserved. Review the current questions before reapplying your answers.`}</p>
         <button className="desk-button" type="button" onClick={() => { setBaseVersion(application.version); setCoc(false) }}>{t`Keep my draft and review the new version`}</button>
         <button className="desk-button" type="button" onClick={() => { setValue({ answers: Object.fromEntries(application.answers.filter(answer => typeof answer.id === 'string' && answer.type !== 'age_at_event' && 'value' in answer).map(answer => [answer.id as string, answer.value])), derivations: {}, save_choices: {}, saved_detail_versions: {} }); setBaseVersion(application.version); setDirty(false); setCoc(false) }}>{t`Reload server answers`}</button>

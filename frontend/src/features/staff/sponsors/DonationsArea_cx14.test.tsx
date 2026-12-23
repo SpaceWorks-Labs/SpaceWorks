@@ -82,7 +82,9 @@ describe("standalone Fundraising money journeys", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Roof sponsor/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Record payment" }));
     fireEvent.change(screen.getByLabelText("Received"), { target: { value: "" } });
-    expect(screen.getByRole("button", { name: "Save receipt" })).toBeDisabled();
+    // Blocked with its reason: focusable (aria-disabled), and a click settles nothing.
+    expect(screen.getByRole("button", { name: "Save receipt" })).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Save receipt" }));
     expect(staffRequest.mock.calls.filter(([path]) => path.endsWith("/mark-offline"))).toHaveLength(0);
     fireEvent.change(screen.getByLabelText("Method"), { target: { value: "bank_transfer" } });
     fireEvent.change(screen.getByLabelText("Reference"), { target: { value: "ROOF-RECEIPT" } });
@@ -124,9 +126,13 @@ describe("standalone Fundraising money journeys", () => {
     expect(staffRequest.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
     fireEvent.click(open);
     if (decision === "approve") {
-      expect(screen.getByRole("button", { name: "Save decision" })).toBeDisabled();
+      // Each step is blocked with its reason (aria-disabled, focusable) and a click writes nothing.
+      expect(screen.getByRole("button", { name: "Save decision" })).toHaveAttribute("aria-disabled", "true");
+      fireEvent.click(screen.getByRole("button", { name: "Save decision" }));
       fireEvent.click(screen.getByRole("radio", { name: "Approve" }));
-      expect(screen.getByRole("button", { name: /Record.*returned/ })).toBeDisabled();
+      expect(screen.getByRole("button", { name: /Record.*returned/ })).toHaveAttribute("aria-disabled", "true");
+      fireEvent.click(screen.getByRole("button", { name: /Record.*returned/ }));
+      expect(staffRequest.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
       fireEvent.change(screen.getByLabelText("Amount to refund"), { target: { value: "25.00" } });
       fireEvent.change(screen.getByLabelText("Refund reference (optional)"), { target: { value: "RETURN-SLIP" } });
       fireEvent.click(screen.getByRole("button", { name: /Record.*25\.00 returned/ }));

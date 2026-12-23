@@ -12,6 +12,7 @@ from django.utils.translation import gettext
 
 from apps.makerspaces.platform import feature_enabled
 
+from . import unit_scope
 from .models_checkin_lists import EventCheckInList, EventCheckInListScan
 from .models_registration import EventRegistration
 
@@ -69,7 +70,7 @@ def annotate(event, chunk, extra):
         yield row, (reply.answer or "waiting") if reply is not None else "", extras
 
 
-def presets(event):
+def presets(event, actor):
     """Ready-made guest filters with their counts, in one aggregate query."""
     status = EventRegistration.Status
     spec = [("all", gettext("Everyone"), {}, Q()),
@@ -81,7 +82,8 @@ def presets(event):
     if feature_enabled(event.makerspace, "events.attendance_confirmation"):
         spec += [("waiting_reply", gettext("Not replied yet"), {"reply": "waiting"}, REPLIES["waiting"]),
                  ("not_coming", gettext("Said they are not coming"), {"reply": "no"}, REPLIES["no"])]
-    counts = EventRegistration.objects.filter(event=event).aggregate(
+    rows = unit_scope.narrow(EventRegistration.objects.filter(event=event), actor, event.makerspace_id, "member_id")
+    counts = rows.aggregate(
         **{key: Count("pk", filter=condition, distinct=True) for key, _label, _filters, condition in spec})
     return [{"key": key, "label": label, "filters": {k: str(v) for k, v in filters.items()}, "count": counts[key]}
             for key, label, filters, _condition in spec]

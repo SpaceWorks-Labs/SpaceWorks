@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro";
 import { CustomFormFields } from '../../forms/CustomFormFields'
 import type { CustomAnswers, CustomFormQuestion } from '../../forms/customFormTypes'
 import { FEEDBACK_WORDS, WordFeedbackRating } from '../../staff/eventProgramme/WordFeedbackRating'
@@ -12,7 +13,7 @@ export function EventFeedbackFields({ schema, answers, onChange, errors = {}, ye
 }) {
   return <div className="grid gap-5">{schema.map(question => isWordRating(question) ? <div key={question.id}>
     <WordFeedbackRating schemaVersion={1} id={question.id} label={question.label} required={question.required}
-      values={{ Excellent: 'Excellent', Good: 'Good', Okay: 'Okay', Poor: 'Poor' }}
+      values={{ Excellent: t`Excellent`, Good: t`Good`, Okay: t`Okay`, Poor: t`Poor` }}
       value={typeof answers[question.id] === 'string' ? answers[question.id] as string : undefined}
       onChange={value => onChange({ ...answers, [question.id]: value })} />
     {errors[question.id] ? <p role="alert" className="mt-2 text-sm text-danger">{errors[question.id]}</p> : null}

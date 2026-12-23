@@ -183,7 +183,9 @@ def _materialize_locked(series, *, actor, now):
 def create_series(*, makerspace, actor, **values):
     locked_space = lock_makerspace(makerspace.pk, role="write")
     require_module_locked(locked_space, "events")
-    values.setdefault("registration_audience", locked_space.event_default_registration_audience)
+    from .registration_access import effective_default_audience, refuse_members_audience
+    refuse_members_audience(locked_space, values.get("registration_audience"))  # decision 2150: an explicit choice only
+    values.setdefault("registration_audience", effective_default_audience(locked_space))
     templates = values.pop("ticket_types", [])
     unknown = set(values) - SERIES_FIELDS
     if unknown:

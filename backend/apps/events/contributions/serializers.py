@@ -121,6 +121,7 @@ class ShiftSerializer(AggregateSerializer):
     available = serializers.IntegerField(allow_null=True)
     mentor_card = serializers.JSONField(allow_null=True)
     signup = serializers.JSONField(allow_null=True)
+    timezone_name = serializers.CharField(required=False, help_text="IANA zone of the event, for formatting its times (line-web-02-r4 F2).")
 
 
 class SignupSerializer(AggregateSerializer):
@@ -134,6 +135,7 @@ class SignupSerializer(AggregateSerializer):
     member_id = serializers.IntegerField(required=False)
     assignment_id = serializers.IntegerField(required=False)
     member_name = serializers.CharField(required=False, help_text="Staff scope only: the volunteer's display name.")
+    timezone_name = serializers.CharField(required=False, help_text="IANA zone of the event, for formatting its times (line-web-02-r4 F2).")
 
 
 class AdminShiftSerializer(ShiftSerializer):

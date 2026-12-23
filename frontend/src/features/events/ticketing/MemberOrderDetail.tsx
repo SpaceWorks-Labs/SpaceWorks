@@ -1,5 +1,5 @@
 import { safeExternalUrl } from "../../../lib/urlSafety";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Users } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -62,7 +62,7 @@ export function MemberOrderDetail({ makerspaceId, orderId, makerspaceSlug }: { m
       // Decision 588: only an outage offers Retry; a refusal keeps the "My orders" way back.
       onRetry: isRetryable(order.error) ? () => { void order.refetch(); } : undefined } : { status: "ready" }}
     status={current ? <StatusPill label={ORDER_STATUS[current.status].label} tone={ORDER_STATUS[current.status].tone} /> : null}
-    meta={current ? [t`Order #${current.id}`, money(current.total, current.currency)] : []}
+    meta={current ? [t`Order #${ph({ id: current.id })}`, money(current.total, current.currency)] : []}
     banner={current?.payment_disputed ? { size: "banner", tone: "warn", lead: t`This payment is disputed with the card provider.` } : undefined}
     actions={current?.status === "pending" ? {
       // UIUX-AUDIT-1.0.0 (UX-A): with no online rail the order is recorded as money owed; say where to pay, never a dead end.

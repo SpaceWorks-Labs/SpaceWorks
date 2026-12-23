@@ -1,5 +1,6 @@
 import { t } from "@lingui/core/macro";
 import type * as Api from "../../generated/api";
+import { API_V1_URL } from "../../lib/api/client";
 
 // Input-derived local rows also represent new unsaved sections/sessions without output-only fields.
 // Programme sections (prizes, judges, mentors, gallery, results) carry typed display options.
@@ -74,8 +75,22 @@ export type EventWebsite = Omit<Api.Website, "sections" | "sessions" | "editoria
   sections: WebsiteSection[]; sessions: WebsiteSession[];
   editorial_document?: import("../publicPages/pageTypes").PageDocument | null;
   section_enabled?: Partial<Api.WebsiteGroupVisibility>;
+  /** The event's (or a series') zone (line-web-02-r4 F2); optional until the generated client is regenerated. */
+  timezone_name?: string;
 };
 export type WebsiteTarget = { kind: "events" | "event-series"; id: number; makerspaceId: number };
+
+/** line-web-04 P6-F9: a private website image, read through the configured API origin (never a hardcoded "/api/v1"). */
+export const websiteAssetUrl = (target: Pick<WebsiteTarget, "kind" | "id">, assetId: number) =>
+  `${API_V1_URL}/admin/${target.kind}/${target.id}/website/assets/${assetId}`;
+
+/** line-web-04 P6-F8: `${prefix}-n` for the first n no existing row uses, so removing a row never makes Add collide. */
+export function firstUnusedSlug(prefix: string, slugs: readonly string[]) {
+  const taken = new Set(slugs);
+  let n = 1;
+  while (taken.has(`${prefix}-${n}`)) n += 1;
+  return `${prefix}-${n}`;
+}
 export type PublicEventWebsiteData = Api.PublicWebsite;
 
 export const markdownMode = (policy?: Api.BodyRenderingEnum) => policy === "legacy_literal_v1" ? "legacy_literal" : "restricted";

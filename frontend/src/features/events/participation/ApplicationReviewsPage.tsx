@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { memberRequest } from "../../../lib/api";
@@ -42,7 +42,7 @@ export function ApplicationReviewsPage() {
     {current ? <StageWorkspace stage={current} onBack={() => setCurrent(null)} /> : <ul className="grid gap-2">
       {stages.data?.map(stage => <li key={stage.id}><Card><div className="flex flex-wrap items-center justify-between gap-3">
         <div><p className="font-semibold text-ink">{stage.event_title} · {stage.name}</p>
-          <p className="text-sm text-muted">{t`${stage.assigned ?? 0} to review, ${stage.submitted ?? 0} done`}{stage.blind ? t` · blind` : ""}</p></div>
+          <p className="text-sm text-muted">{t`${ph({ assigned: stage.assigned ?? 0 })} to review, ${ph({ submitted: stage.submitted ?? 0 })} done`}{stage.blind ? <>{" · "}{t`blind`}</> : null}</p></div>
         <button type="button" className="desk-button" onClick={() => setCurrent(stage)}>{t`Open`}</button>
       </div></Card></li>)}</ul>}
   </div>;

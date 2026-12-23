@@ -26,7 +26,7 @@ from apps.admin_api.serializers_payment_summary import scoped_payment_context
 from apps.events import services
 from apps.events.serializers_venue_offers import EventAdminWithOffersSerializer, with_offers
 from apps.events.models import Event, EventRegistration
-from apps.events import event_authority
+from apps.events import event_authority, unit_scope
 from apps.events.event_permissions import EDIT_DETAILS, PUBLISH_SCHEDULE, VIEW
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import require_module
@@ -84,6 +84,7 @@ def _manageable_registration(actor, pk, permission=None):
         ), pk=pk,
     )
     event_authority.require(actor, registration.event, permission)
+    unit_scope.require(actor, registration.event.makerspace_id, registration.member_id)
     return registration
 
 

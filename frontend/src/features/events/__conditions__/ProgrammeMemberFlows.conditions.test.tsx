@@ -41,7 +41,8 @@ describe("ordinary event registration", () => {
     mocks.request.mockResolvedValue({ status: "pending_approval" });
     register();
     send();
-    expect(await screen.findByRole("status")).toHaveTextContent("Registration received");
+    // The page layout keeps its own polite live region, so find the confirmation by its words and check its role.
+    expect(await screen.findByText(/^Registration received/)).toHaveAttribute("role", "status");
     const [path, init] = posts()[0];
     expect(path).toBe("/public/workshop/events/11111111-2222-4333-8444-555555555555/register/");
     expect(init.headers["Idempotency-Key"]).toBe(JSON.parse(init.body).operation_id);
@@ -58,7 +59,9 @@ describe("ordinary event registration", () => {
     register();
     send();
     expect(await screen.findByRole("alert")).toHaveTextContent("This event is full.");
-    expect(screen.getByRole("button", { name: "Register" })).toBeEnabled();
+    const retry = screen.getByRole("button", { name: "Register" });
+    expect(retry).toBeEnabled();
+    expect(retry).not.toHaveAttribute("aria-disabled");
   });
   it("a field error from the server lands on its own field", async () => {
     mocks.request.mockRejectedValue(new StructuredApiError(400, { detail: "Check the form.", code: "invalid", fields: { institution: "Tell us your school." } }));
@@ -187,7 +190,7 @@ describe("review-panel workspace", () => {
     const radios = screen.getAllByRole("radio");
     fireEvent.click(radios[2]); fireEvent.click(radios[9]);
     fireEvent.change(screen.getByLabelText("Private notes"), { target: { value: "Strong." } });
-    expect(submit).toBeEnabled();
+    expect(submit).toBeEnabled(); expect(submit).not.toHaveAttribute("aria-disabled");
     fireEvent.click(submit);
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(posts()[0][0]).toBe("/admin/events/5/application-stages/3/my-reviews/21/");

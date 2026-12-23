@@ -49,12 +49,28 @@ def accept_url(token):
     return f"{base}/member/ticket-transfers/{token}"
 
 
-@event_write
 def offer_transfer(registration, *, actor, to_email):
+    return offer_transfer_once(registration, actor=actor, to_email=to_email)[0]
+
+
+@event_write
+def offer_transfer_once(registration, *, actor, to_email, key=None):
+    """Offer the ticket; returns `(transfer, replayed)`. With an Idempotency-Key (`SubmissionKey`), a
+    retry returns the first transfer and sends no second email (line-web-02-r3 F1)."""
     from django.core.validators import validate_email
+    from apps.audit.models import AuditLog
+    from apps.hardware_requests.submission_idempotency import IdempotencyKeyReused
     row = EventRegistration.objects.select_for_update(of=("self",)).select_related("event__makerspace").get(pk=registration.pk)
     if row.member_id != actor.pk:
         raise OrderRefused("transfer_not_allowed", gettext("Only the ticket holder can transfer it."))
+    if key is not None:
+        prior = AuditLog.objects.filter(makerspace=row.event.makerspace, actor=actor,
+                                        action="event.ticket_transfer_offered",
+                                        meta__idempotency_key_fingerprint=key.key).first()
+        if prior is not None:
+            if prior.meta.get("idempotency_payload_fingerprint") != key.payload:
+                raise IdempotencyKeyReused()
+            return EventTicketTransfer.objects.get(pk=prior.meta["transfer_id"], registration=row), True
     require_transfers(row)
     email = (to_email or "").strip().lower()
     validate_email(email)
@@ -68,9 +84,11 @@ def offer_transfer(registration, *, actor, to_email):
         makerspace=row.event.makerspace, registration=row, from_member=actor, to_email=email,
         token_digest=token_digest(token), expires_at=min(now + timedelta(days=OFFER_DAYS), row.event.starts_at))
     record(actor, "event.ticket_transfer_offered", makerspace=row.event.makerspace, target=row,
-           meta={"registration_id": row.pk, "transfer_id": transfer.pk})
+           meta={"registration_id": row.pk, "transfer_id": transfer.pk,
+                 "idempotency_key_fingerprint": key.key if key else None,
+                 "idempotency_payload_fingerprint": key.payload if key else None})
     send_offer(transfer, token)
-    return transfer
+    return transfer, False
 
 
 def send_offer(transfer, token):

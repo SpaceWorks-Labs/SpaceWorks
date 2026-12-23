@@ -10,9 +10,10 @@ import { useTenant, useTenantPath } from "../../lib/tenant";
 import { useTenantBootstrap } from "../inventory/usePublicInventory";
 import { MemberAuthPanel } from "../members/MemberAuthPanel";
 import { EventHistoryLists } from "./EventHistoryLists";
-import { useMemberEventHistory } from "./eventHistoryApi";
+import { useMemberEventHistoryPage, type HistoryCursor } from "./eventHistoryApi";
 import { JoinButton } from "../community/member/JoinButton";
 import { isRetryable } from "../../lib/api/errors";
+import { MyCertificates } from "../members/certificates/MyCertificates";
 
 /**
  * `member/events/history`: the events this account registered for or spoke at here. It sits
@@ -27,14 +28,16 @@ export function MemberEventHistoryPage() {
   const bootstrap = useTenantBootstrap(makerspaceSlug, tenant.mode === "central");
   const makerspaceId = tenant.mode === "single" ? tenant.makerspaceId : bootstrap.data?.makerspace.id;
   const space = tenant.mode === "single" ? tenant.bootstrap : bootstrap.data;
-  const spaceName = space?.branding?.display_name || space?.makerspace.name || "Makerspace";
+  const spaceName = space?.branding?.display_name || space?.makerspace.name || t`Makerspace`;
   const [restoring, setRestoring] = useState(!getAccessToken());
   // eslint-disable-next-line react-hooks/exhaustive-deps -- restoring is read only as its mount-time value: one token restore per mount, and re-running after setRestoring(false) would refresh the token again
   useEffect(() => { if (restoring) refreshAccessToken().finally(() => setRestoring(false)); }, []);
   const identity = useQuery({ queryKey: ["member", "history-account"], queryFn: () => memberRequest<{ id: number }>("/auth/me"),
     enabled: !restoring, retry: false, staleTime: 0, gcTime: 0, refetchOnMount: "always" });
-  const history = useMemberEventHistory(makerspaceId ?? undefined, identity.data?.id, !restoring && Boolean(identity.data?.id));
-  const attended = history.data?.registrations.find((row) => row.status === "attended");
+  // line-web-02-r3 F3: page through each list instead of stopping at the newest 50.
+  const [cursor, setCursor] = useState<HistoryCursor>({ list: "registrations", page: 1 });
+  const history = useMemberEventHistoryPage(makerspaceId ?? undefined, identity.data?.id, !restoring && Boolean(identity.data?.id), cursor);
+  const attended = history.data?.registrations.results?.find((row) => row.status === "attended");
   const error = identity.error || history.error;
   const status = error instanceof StructuredApiError ? error.status : undefined;
   if (status === 401) return <MemberAuthPanel makerspaceSlug={makerspaceSlug}
@@ -52,7 +55,12 @@ export function MemberEventHistoryPage() {
       {makerspaceId && attended && space?.features?.includes("membership.join_funnel") ? <section className="desk-panel grid gap-2 p-5" aria-label={t`Become a member`}>
         <h2 className="title-panel">{t`Become a member`}</h2><p className="text-sm text-muted">{t`Enjoyed the event? Join to use the space and borrow between events.`}</p>
         <JoinButton makerspaceId={makerspaceId} source={{ registration_id: attended.registration_id }} memberHref={tenantPath("member")} /></section> : null}
-      {history.data ? <EventHistoryLists history={history.data} emptyMessage={t`No event history here yet. Events you register for or speak at will appear here.`} /> : null}
+      {history.data ? <EventHistoryLists history={history.data} paging={history.isFetching}
+        pages={{ registrations: cursor.list === "registrations" ? cursor.page : 1, speaking: cursor.list === "speaking" ? cursor.page : 1 }}
+        onPage={(list, page) => setCursor({ list, page })} emptyMessage={t`No event history here yet. Events you register for or speak at will appear here.`} /> : null}
+      {/* persona-fx-public F3: an account-only guest's certificates live here, not only in the membership dashboard. */}
+      {makerspaceId && identity.data?.id ? <section className="grid gap-3" aria-labelledby="history-certificates"><h2 id="history-certificates" className="title-panel">{t`Certificates`}</h2>
+        <MyCertificates makerspaceId={makerspaceId} /></section> : null}
     </div>}
     primary={{ label: t`See events`, href: tenantPath("events") }} />;
 }

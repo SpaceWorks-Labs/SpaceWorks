@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { PAGE_PRESETS, pagePreset, resizePage, type LayerDocument, type PagePreset } from "../layout";
 import { CERTIFICATE_KINDS, SAMPLE_NAMES, type CertificateKind } from "./samples";
+import { LiveStatus } from "../../../../components/ui/LiveStatus";
 
 /** Page size: A4 and US Letter in both orientations, or a custom size from 100 to 420 mm. */
 export function PageSizeFields({ document, onChange }: { document: LayerDocument; onChange: (value: LayerDocument) => void }) {
@@ -44,8 +45,8 @@ export function KindPicker({ value, ownDesigns, usesDefault, onChange }: { value
         {CERTIFICATE_KINDS.map((kind) => <option key={kind.value} value={kind.value}>
           {kind.label}{ownDesigns.includes(kind.value) ? t` (own design)` : ""}</option>)}
       </select></label>
-    {value && usesDefault ? <p role="status" className="text-sm text-muted">
-      {t`This kind uses the default design. Saving here gives `}{CERTIFICATE_KINDS.find((kind) => kind.value === value)?.label.toLowerCase()} {t` certificates their own design.`}</p> : null}
+    {value && usesDefault ? <LiveStatus className="text-sm text-muted">
+      {t`This kind uses the default design. Saving here gives `}{CERTIFICATE_KINDS.find((kind) => kind.value === value)?.label.toLowerCase()} {t` certificates their own design.`}</LiveStatus> : null}
   </div>;
 }
 

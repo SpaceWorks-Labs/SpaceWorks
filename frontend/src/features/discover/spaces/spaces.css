@@ -5,21 +5,21 @@
 /* Compact teal hero: the page's one bold moment (Unbounded line + the orange/yellow facets). */
 .sw-spaces-hero { position: relative; overflow: hidden; border-radius: 20px; margin-bottom: 12px; padding: 24px 20px 28px; }
 .sw-spaces-hero-copy { position: relative; z-index: 1; display: grid; gap: 12px; max-width: 42rem; }
-.sw-spaces-hero-copy > p { padding-right: 64px; }
+.sw-spaces-hero-copy > p { padding-inline-end: 64px; }
 .sw-spaces-hero-title { font-family: "Unbounded", "Outfit", ui-sans-serif, system-ui, sans-serif; font-weight: 600;
   font-size: 28px; line-height: 36px; letter-spacing: -0.02em; text-wrap: balance; }
-.sw-spaces-hero-facets { position: absolute; right: -28px; bottom: -36px; width: 112px; height: auto; }
+.sw-spaces-hero-facets { position: absolute; inset-inline-end: -28px; bottom: -36px; width: 112px; height: auto; }
 @media (min-width: 640px) {
   .sw-spaces-hero { border-radius: 28px; margin-bottom: 16px; padding: 36px 40px 40px; }
-  .sw-spaces-hero-copy { padding-right: 160px; }
-  .sw-spaces-hero-copy > p { padding-right: 0; }
+  .sw-spaces-hero-copy { padding-inline-end: 160px; }
+  .sw-spaces-hero-copy > p { padding-inline-end: 0; }
   .sw-spaces-hero-title { font-size: 36px; line-height: 44px; }
-  .sw-spaces-hero-facets { right: -32px; bottom: -64px; width: 200px; }
+  .sw-spaces-hero-facets { inset-inline-end: -32px; bottom: -64px; width: 200px; }
 }
 @media (min-width: 1280px) {
   .sw-spaces-hero { padding: 40px 56px 44px; }
   .sw-spaces-hero-title { font-size: 44px; line-height: 52px; }
-  .sw-spaces-hero-facets { right: -36px; bottom: -84px; width: 248px; }
+  .sw-spaces-hero-facets { inset-inline-end: -36px; bottom: -84px; width: 248px; }
 }
 
 /* Search sticks on every width, just under the 73px hub bar (72px + its hairline); the edge appears only once it is stuck. */
@@ -58,7 +58,7 @@
 .sw-space-field { position: relative; flex-shrink: 0; height: 132px; overflow: hidden; container-type: inline-size; background: rgb(var(--color-surface)); }
 .sw-space-field[data-tile] { background: rgb(var(--sw-field)); }
 /* Sized to the field's width (cqi) so a four-character code always fits across and is cropped only at the foot. */
-.sw-space-stencil { position: absolute; right: 5cqi; bottom: -0.26em; font-family: "Gilroy", "Outfit", ui-sans-serif, system-ui, sans-serif;
+.sw-space-stencil { position: absolute; inset-inline-end: 5cqi; bottom: -0.26em; font-family: "Gilroy", "Outfit", ui-sans-serif, system-ui, sans-serif;
   font-weight: 800; font-size: 112px; font-size: min(34cqi, 168px); line-height: 1; letter-spacing: -0.03em; white-space: nowrap; user-select: none;
   color: rgb(var(--sw-stencil)); transition: color 120ms ease; }
 /* Painted from data-text, not from text in the tree: the tone-on-tone letters are decoration, so a contrast checker must not read them as copy. */
@@ -78,7 +78,7 @@
 .sw-space-place { display: flex; gap: 6px; align-items: flex-start; font-size: 14px; line-height: 20px; color: rgb(var(--color-muted)); overflow-wrap: anywhere; }
 /* What the space offers: quiet, labelled chips (icon + word), never colour alone. */
 .sw-space-offers { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 0; padding: 0; list-style: none; }
-.sw-space-offer { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 2px 10px 2px 8px;
+.sw-space-offer { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding-block: 2px; padding-inline: 8px 10px;
   border: 1px solid rgb(var(--color-line)); border-radius: 999px; background: rgb(var(--color-surface));
   font-size: 13px; line-height: 18px; font-weight: 600; color: rgb(var(--color-ink)); }
 .sw-space-offer svg { color: rgb(var(--color-accent-ink)); }
@@ -98,7 +98,7 @@
   border-radius: 10px; font-size: 13px; font-weight: 600; color: rgb(var(--color-accent-ink)); }
 .sw-space-map:hover { text-decoration: underline; text-underline-offset: 3px; }
 .sw-space-map:focus-visible { outline: 2px solid rgb(var(--color-focus)); outline-offset: 2px; }
-.sw-space-go { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; gap: 8px; min-width: 40px; height: 40px; margin-left: auto; white-space: nowrap;
+.sw-space-go { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; gap: 8px; min-width: 40px; height: 40px; margin-inline-start: auto; white-space: nowrap;
   padding: 0 10px; border-radius: 999px; background: rgb(var(--color-accent-soft)); color: rgb(var(--color-accent-ink));
   font-size: 15px; font-weight: 600; transition: background-color 120ms ease, color 120ms ease; }
 .sw-space-go { border: 1px solid transparent; }

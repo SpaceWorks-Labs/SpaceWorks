@@ -58,7 +58,9 @@ def working_document(page):
     from .website_projection import project_page
     document = project_page(page.event or page.series, page, snapshot=False)
     document.pop("assets", None)
-    for key in ("revision", "released", "inherited", "draft_revision_id", "published_revision_id", "delay_targets"):
+    # timezone_name is read-side context (line-web-02-r4 F2), never part of a snapshot document or its digest.
+    for key in ("revision", "released", "inherited", "draft_revision_id", "published_revision_id", "delay_targets",
+                "timezone_name"):
         document.pop(key, None)
     for group in ("sections", "sessions"):
         for row in document[group]:

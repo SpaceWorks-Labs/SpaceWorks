@@ -63,7 +63,7 @@ def test_staff_picker_ignores_null_members_but_excludes_registered_accounts(null
     response = client_for(manager).get(reverse("admin-event-eligible-members", args=[event.pk]))
 
     assert response.status_code == 200, response.data
-    ids = [row["member_id"] for row in response.data]
+    ids = [row["member_id"] for row in response.data["results"]]
     assert set(ids) == {available.pk, cancelled.pk}
     assert manager.pk not in ids  # Staff use a separate member account to participate.
     assert len(ids) == len(set(ids))

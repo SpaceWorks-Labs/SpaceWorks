@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { formatLocale } from "../../../lib/format";
 
 type Column = { key: string; label: string; count: number };
@@ -33,7 +33,7 @@ export function ColumnChart({ title, columns, summary, empty }: { title: string;
 /** "15-minute" or "2-hour": the arrival window the server picked for how spread out check-ins were. */
 export function windowLabel(minutes: number) {
   if (minutes < 60 || minutes % 60) return plural(minutes, { one: "#-minute", other: "#-minute" });
-  return plural(minutes / 60, { one: "#-hour", other: "#-hour" });
+  return plural(ph({ hours: minutes / 60 }), { one: "#-hour", other: "#-hour" });
 }
 
 export const dayLabel = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(formatLocale(), { day: "numeric", month: "short" });
@@ -45,7 +45,7 @@ export function WrittenAnswers({ rows }: { rows: { question_id: string; label: s
     <h5 className="font-semibold">{t`Written answers`}</h5>
     <ul className="grid gap-1 text-sm">{rows.map(row => <li key={row.question_id} className="flex flex-wrap justify-between gap-2 border-b border-line py-1.5">
       <span className="min-w-0 [overflow-wrap:anywhere]">{row.label || t`Feedback question`}</span>
-      <span className="tabular-nums text-muted">{plural(row.answered, { one: "# person wrote an answer", other: "# people wrote an answer" })}</span>
+      <span className="tabular-nums text-muted">{plural(ph({ answered: row.answered }), { one: "# person wrote an answer", other: "# people wrote an answer" })}</span>
     </li>)}</ul>
     <p className="text-xs text-muted">{t`Read the answers themselves in Feedback; only counts are shown here.`}</p>
   </section>;

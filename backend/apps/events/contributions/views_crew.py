@@ -13,7 +13,7 @@ from rest_framework.response import Response
 
 from apps.accounts.models import User
 from apps.admin_api.permissions import IsActiveStaff
-from apps.events import event_authority
+from apps.events import event_authority, unit_scope
 from apps.events.hackathons.api_base import ProgrammeCommandThrottle, ProgrammeView
 from apps.events.hackathons.api_schema import ERRORS
 from apps.events.models import Event
@@ -45,6 +45,10 @@ class CrewStaffView(ProgrammeView):
         crew_workflow.require_feature(event)
         return event
 
+    def require_person(self, request, event, crew_id):
+        member_id = EventCrewMember.objects.filter(event=event, pk=crew_id).values_list("member_id", flat=True).first()
+        unit_scope.require(request.user, event.makerspace_id, member_id)
+
 
 class CrewRosterView(CrewStaffView):
     @extend_schema(summary="List event crew",
@@ -54,6 +58,7 @@ class CrewRosterView(CrewStaffView):
     def get(self, request, pk):
         event = self.target(request, pk)
         rows = crew_reads.roster(event, kind=request.query_params.get("kind"))
+        rows = unit_scope.narrow(rows, request.user, event.makerspace_id, "member_id")
         return Response([masked(request, event, crew_reads.project_staff(row)) for row in rows])
 
     @extend_schema(tags=TAGS, request=CrewAddInput, responses={201: CrewRowSerializer, **ERRORS},
@@ -62,6 +67,7 @@ class CrewRosterView(CrewStaffView):
         event = self.target(request, pk)
         data = CrewAddInput(data=request.data)
         data.is_valid(raise_exception=True)
+        unit_scope.require(request.user, event.makerspace_id, data.validated_data["member_id"])
         member = get_object_or_404(User, pk=data.validated_data["member_id"], is_active=True)
         crew = crew_workflow.add(event, actor=request.user, member=member, crew_role=data.validated_data["crew_role"],
                                  kind=data.validated_data["kind"])
@@ -75,6 +81,7 @@ class CrewDecisionView(CrewStaffView):
         event = self.target(request, pk)
         data = CrewDecisionInput(data=request.data)
         data.is_valid(raise_exception=True)
+        self.require_person(request, event, crew_id)
         crew = crew_workflow.decide(event, actor=request.user, crew_id=crew_id, **data.validated_data)
         return Response(masked(request, event, crew_reads.project_staff(crew)))
 
@@ -88,6 +95,7 @@ class CrewDetailView(CrewStaffView):
         event = self.target(request, pk)
         data = CrewUpdateInput(data=request.data)
         data.is_valid(raise_exception=True)
+        self.require_person(request, event, crew_id)
         crew = crew_workflow.update(event, actor=request.user, crew_id=crew_id, **data.validated_data)
         return Response(masked(request, event, crew_reads.project_staff(crew)))
 
@@ -100,7 +108,8 @@ class CrewReorderView(CrewStaffView):
         data = CrewReorderInput(data=request.data)
         data.is_valid(raise_exception=True)
         crew_workflow.reorder(event, actor=request.user, ids=data.validated_data["ids"])
-        return Response([masked(request, event, crew_reads.project_staff(row)) for row in crew_reads.roster(event)])
+        shown = unit_scope.narrow(crew_reads.roster(event), request.user, event.makerspace_id, "member_id")
+        return Response([masked(request, event, crew_reads.project_staff(row)) for row in shown])
 
 
 class CrewRemoveView(CrewStaffView):
@@ -108,6 +117,7 @@ class CrewRemoveView(CrewStaffView):
                    tags=TAGS, request=None, responses={200: CrewRowSerializer, **ERRORS})
     def post(self, request, pk, crew_id):
         event = self.target(request, pk)
+        self.require_person(request, event, crew_id)
         crew = crew_workflow.end(event, actor=request.user, crew_id=crew_id, own=False)
         return Response(masked(request, event, crew_reads.project_staff(crew)))
 

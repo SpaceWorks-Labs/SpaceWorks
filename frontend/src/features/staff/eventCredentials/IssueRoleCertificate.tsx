@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Modal } from '../../../components/ui'
@@ -6,6 +6,7 @@ import { staffRequest } from '../../../lib/api'
 import type { BulkIssue, CertificateEligibility, CertificateSubject } from '../../../generated/api'
 import type { RoleApplication } from '../../events/contributions/types'
 import { sessionScope } from '../eventProgramme/sessionScope'
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 export function IssueRoleCertificate({ eventId, role }: { eventId: number; role: RoleApplication }) {
   const [open, setOpen] = useState(false), [publish, setPublish] = useState(false)
@@ -22,11 +23,11 @@ export function IssueRoleCertificate({ eventId, role }: { eventId: number; role:
   if (!kind || role.state !== 'completed') return null
   return <div className="mt-4 grid gap-3">
     <button className="desk-button" onClick={() => setOpen(true)}>{t`Issue thank-you certificate`}</button>
-    {issue.isSuccess ? <p role="status">{t`Certificate issuance queued. Its original contribution evidence will be verified before issuing.`}</p> : null}
+    {issue.isSuccess ? <LiveStatus>{t`Certificate issuance queued. Its original contribution evidence will be verified before issuing.`}</LiveStatus> : null}
     <Modal open={open} title={t`Issue this contribution certificate?`} onClose={() => setOpen(false)}
       footer={<div className="flex flex-wrap gap-3"><button className="desk-button" onClick={() => setOpen(false)}>{t`Cancel`}</button><button className="desk-button-primary"
         disabled={!eligibility.data || Boolean(eligibility.error) || issue.isPending} onClick={() => issue.mutate()}>{t`Confirm issue`}</button></div>}>
-      <div className="grid gap-3"><p>{t`Issue one certificate for this completed ${role.role} contribution. Contribution evidence and eligibility are checked again.`}</p>
+      <div className="grid gap-3"><p>{t`Issue one certificate for this completed ${ph({ role: role.role })} contribution. Contribution evidence and eligibility are checked again.`}</p>
         <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={publish} onChange={event => { setPublish(event.target.checked); operation.current = crypto.randomUUID() }} />{t`Enable public event, date and certificate status verification`}</label>
         {eligibility.error || issue.error ? <p role="alert" className="text-danger">{eligibility.error?.message || issue.error?.message}</p> : null}
       </div>

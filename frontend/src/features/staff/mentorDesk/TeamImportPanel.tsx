@@ -1,5 +1,5 @@
 import { formatTime } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useRef, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { staffRequestBlob } from '../../../lib/api'
@@ -7,6 +7,7 @@ import { DetailLayout } from '../../../components/layouts'
 import { ActionControl, Card, Field, StatusPill } from '../../../components/ui'
 import { basePath, errorText, requestFor, useProgrammeCommand } from '../../events/contributions/api'
 import type { Aggregate, EventScope } from '../../events/contributions/types'
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 interface ImportPreview extends Aggregate { preview_token: string; mapping_sha256: string; expires_at: string; practice_run_id: string | null; mapping_count: number }
 export function TeamImportPanel({ scope, canExport = false }: { scope: EventScope; canExport?: boolean }) {
@@ -40,8 +41,8 @@ export function TeamImportPanel({ scope, canExport = false }: { scope: EventScop
     }} />{t`Practice session`}</label>
     <p className="mb-4 text-sm text-muted">{t`Practice data cannot send notifications, enter production analytics, publish results, or issue certificates.`}</p>
     {(preview.error || commit.error || download.error) ? <p role="alert" className="mb-4 text-danger">{errorText(preview.error ?? commit.error ?? download.error)}</p> : null}
-    {preview.data ? <div role="status" className="mb-4"><StatusPill label={preview.data.practice_run_id ? t`Practice` : t`Production`} tone="info" />
-      <p>{t`${preview.data.mapping_count} validated mappings · Preview expires ${formatTime(preview.data.expires_at)}`}</p></div> : null}
+    {preview.data ? <LiveStatus as="div" className="mb-4"><StatusPill label={preview.data.practice_run_id ? t`Practice` : t`Production`} tone="info" />
+      <p>{t`${ph({ mappingCount: preview.data.mapping_count })} validated mappings · Preview expires ${ph({ expiresAt: formatTime(preview.data.expires_at) })}`}</p></LiveStatus> : null}
     <div className="flex flex-wrap gap-3"><ActionControl action={{ label: t`Validate and preview`, pending: preview.isPending, disabled: !file,
       disabledReason: !file ? t`Select a mapping file first.` : undefined, onClick: () => preview.mutate() }} />
       {preview.data ? <ActionControl primary action={{ label: t`Commit import`, pending: commit.isPending,
@@ -49,7 +50,7 @@ export function TeamImportPanel({ scope, canExport = false }: { scope: EventScop
         onClick: () => { if (preview.data) commit.mutate({ path: '/teams-import/commit/', version: preview.data.version,
           fields: { preview_token: preview.data.preview_token, mapping_sha256: preview.data.mapping_sha256 } }, { onSuccess: () => preview.reset() }) } }} /> : null}
     </div>
-    {canExport ? <div className="mt-6 flex flex-wrap gap-3" aria-label={t`Export explicit team mappings`}>
+    {canExport ? <div className="mt-6 flex flex-wrap gap-3" role="group" aria-label={t`Export explicit team mappings`}>
       <ActionControl action={{ label: t`Export CSV`, pending: download.isPending, onClick: () => download.mutate('csv') }} />
       <ActionControl action={{ label: t`Export XLSX`, pending: download.isPending, onClick: () => download.mutate('xlsx') }} />
     </div> : null}

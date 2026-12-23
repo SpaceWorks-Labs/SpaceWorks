@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState, type ReactNode } from 'react';
 import { ErrorText, Field, Modal } from '../../../components/ui';
 import { commandErrorText } from '../../events/programmeCommandErrors';
@@ -21,7 +21,7 @@ export function RenameTeamDialog({ team, pending, error, onCancel, onSave }: { t
   onCancel: () => void; onSave: (name: string) => void }) {
   const [name, setName] = useState(team.name);
   const valid = name.trim() && name.trim() !== team.name;
-  return <Modal open onClose={() => !pending && onCancel()} title={t`Rename ${team.name}`}
+  return <Modal open onClose={() => !pending && onCancel()} title={t`Rename ${ph({ teamName: team.name })}`}
     footer={<Footer pending={pending} disabled={!valid} label={pending ? t`Saving…` : t`Rename team`} onCancel={onCancel} onConfirm={() => onSave(name.trim())} />}>
     <Body error={error}><Field label={t`Team name`} hint={t`Each team in this event needs its own name.`}>
       <input className="desk-input min-h-11" maxLength={100} value={name} onChange={e => setName(e.target.value)} autoComplete="off" /></Field></Body>
@@ -36,8 +36,8 @@ export function MoveMemberDialog({ eventId, team, targets, pending, error, onCan
   const open = targets.filter(row => row.id !== team.id && row.state === 'forming');
   const chosen = open.find(row => String(row.id) === target);
   const label = (row: { member_id: number; display_name: string; is_leader: boolean }) =>
-    `${row.display_name || t`Member ${row.member_id}`}${row.is_leader ? t` (leader)` : ''}`;
-  return <Modal open onClose={() => !pending && onCancel()} title={t`Move a member of ${team.name}`}
+    `${row.display_name || t`Member ${ph({ memberId: row.member_id })}`}${row.is_leader ? t` (leader)` : ''}`;
+  return <Modal open onClose={() => !pending && onCancel()} title={t`Move a member of ${ph({ teamName: team.name })}`}
     footer={<Footer pending={pending} disabled={!member || !chosen} label={pending ? t`Moving…` : t`Move member`} onCancel={onCancel}
       onConfirm={() => chosen && onMove(Number(member), chosen)} />}>
     <Body error={error ?? members.error}>
@@ -48,7 +48,7 @@ export function MoveMemberDialog({ eventId, team, targets, pending, error, onCan
       <Field label={t`Move to`} hint={open.length ? t`Only teams still forming are listed.` : t`No other team on this page is still forming.`}>
         <select className="desk-input min-h-11" value={target} onChange={e => setTarget(e.target.value)}>
           <option value="">{t`Choose a team`}</option>
-          {open.map(row => <option key={row.id} value={row.id}>{t`${row.name} · ${row.member_count} members`}</option>)}</select></Field>
+          {open.map(row => <option key={row.id} value={row.id}>{t`${ph({ name: row.name })} · ${ph({ memberCount: row.member_count })} members`}</option>)}</select></Field>
       <p className="text-xs text-muted">{t`If the leader moves, the longest-standing member who stays becomes leader. The moved member is notified.`}</p>
     </Body>
   </Modal>;

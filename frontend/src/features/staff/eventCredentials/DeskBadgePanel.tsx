@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Printer, Upload, Download } from "lucide-react";
@@ -57,7 +57,7 @@ export function DeskBadgePanel({ eventId, eventVersion, registrationIds, canEdit
         {side === "width" ? t`Width (mm)` : t`Height (mm)`}<input className="desk-input" type="number" min={CUSTOM_RANGE_MM[0]} max={CUSTOM_RANGE_MM[1]} step={0.1}
           value={custom[side]} onChange={(event) => { const next = { ...custom, [side]: Number(event.target.value) }; setCustom(next); setRevision(null);
             if (document) setDocument({ ...document, page_width_mm: next.width, page_height_mm: next.height }); }} /></label>)}
-        {!customValid ? <p role="alert" className="text-sm text-danger sm:col-span-2">{t`Use ${CUSTOM_RANGE_MM[0]}–${CUSTOM_RANGE_MM[1]} mm on each side, in 0.1 mm steps.`}</p> : null}</div> : null}
+        {!customValid ? <p role="alert" className="text-sm text-danger sm:col-span-2">{t`Use ${ph({ customRangeMm: CUSTOM_RANGE_MM[0] })}–${ph({ number: CUSTOM_RANGE_MM[1] })} mm on each side, in 0.1 mm steps.`}</p> : null}</div> : null}
       <label className="grid gap-1 text-sm">{t`Design theme`}<select className="desk-input" value={theme} onChange={(event) => setTheme(event.target.value)}><option value="light">{t`Light`}</option><option value="dark">{t`Dark`}</option></select></label>
       {isSeedable(stock) ? <SeedPicker eventId={eventId} version={version} kind="badge" stock={stock} onInstall={(value) => {
         setDocument(value.document); setRevision(value.id); setVersion(value.event_version);
@@ -93,9 +93,9 @@ export function DeskBadgePanel({ eventId, eventVersion, registrationIds, canEdit
       <button className="desk-button-primary" type="button" disabled={!canGenerate || print.isPending} onClick={() => {
         if (revision && version !== undefined) print.mutate({ registration_ids: registrationIds, expected_version: version,
           template_revision: revision, stock, include_photo: includePhoto }, { onSuccess: (result) => { setPreview(URL.createObjectURL(result.blob)); setFailures(result.failures); } });
-      }}><Printer size={16} aria-hidden="true" />{t`Prepare ${registrationIds.length} ID cards`}</button></div> : null}
+      }}><Printer size={16} aria-hidden="true" />{t`Prepare ${ph({ registrationIdsCount: registrationIds.length })} ID cards`}</button></div> : null}
     {preview ? <><iframe src={preview} className="mt-3 h-96 w-full border border-line" title={t`Print-ready event ID cards`} /><a className="desk-button mt-2" href={preview} download="event-id-cards.pdf">{t`Download print PDF`}</a></> : null}
-    {failures.length ? <p role="alert" className="mt-2 text-sm text-warn-ink">{t`Cards were not printed for registrations ${failures.map((row) => `#${row.registration_id}`).join(", ")}. Review their current eligibility before trying again.`}</p> : null}
+    {failures.length ? <p role="alert" className="mt-2 text-sm text-warn-ink">{t`Cards were not printed for registrations ${ph({ failures: failures.map((row) => `#${row.registration_id}`).join(", ") })}. Review their current eligibility before trying again.`}</p> : null}
     {error || importError ? <p role="alert" className="mt-2 text-sm text-danger">{importError || eventErrorText(error)}</p> : null}
   </details>;
 }

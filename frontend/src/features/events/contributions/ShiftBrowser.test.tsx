@@ -25,8 +25,8 @@ it('labels a waitlisted signup and explains why an unassigned member cannot appl
 
   expect(await screen.findByText('Your signup: Waitlisted')).toBeVisible();
   expect(request).toHaveBeenCalledWith('/member/makerspaces/9/events/42/shifts/?page=1');
-  expect(screen.getByText('· 1 place available')).toBeVisible();
+  expect(screen.getByText('1 place available')).toBeVisible();
   const apply = screen.getByRole('button', { name: 'Apply to shift' });
-  expect(apply).toBeDisabled();
+  expect(apply).toHaveAttribute('aria-disabled', 'true');
   expect(apply).toHaveAccessibleDescription('Apply to this volunteer role first.');
 });

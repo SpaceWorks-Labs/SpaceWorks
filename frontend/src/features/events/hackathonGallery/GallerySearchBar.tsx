@@ -26,7 +26,7 @@ export function GallerySearchBar({ value, onChange, unavailable, filters = [] }:
     <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={value.awards === 'only'}
       onChange={e => onChange({ ...value, awards: e.target.checked ? 'only' : undefined })} />{t`Award winners only`}</label>
     <button type="submit" className="desk-button min-h-11">{t`Search`}</button>
-    {unavailable ? <p role="status" className="text-sm text-muted">{t`Search is not available for this gallery. `}<button type="button" className="min-h-11 underline underline-offset-4"
-      onClick={() => { setText(''); onChange({}); }}>{t`Show every project`}</button></p> : null}
+    <p role="status" className={unavailable ? "text-sm text-muted" : "sr-only"}>{unavailable ? <>{t`Search is not available for this gallery.`}{" "}<button type="button" className="min-h-11 underline underline-offset-4"
+      onClick={() => { setText(''); onChange({}); }}>{t`Show every project`}</button></> : null}</p>
   </form>;
 }

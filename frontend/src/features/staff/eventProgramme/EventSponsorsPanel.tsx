@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { ActionControl, Card, ConfirmDialog, ErrorBlock, Field, Pagination } from "../../../components/ui";
 import { LogoLoader } from "../../../components/LogoLoader";
@@ -29,7 +29,7 @@ export function EventSponsorsPanel({ scope, programme }: { scope: EventScope; pr
         <span className="break-words font-semibold">{sponsor.label}
           {!sponsor.active ? <span className="ml-2 text-sm font-normal text-muted">{t`Inactive`}</span> : null}
         </span>
-        <ActionControl action={{ label: t`Edit ${sponsor.label}`, onClick: () => setEditing(sponsor) }} />
+        <ActionControl action={{ label: t`Edit ${ph({ sponsorLabel: sponsor.label })}`, onClick: () => setEditing(sponsor) }} />
       </li>)}
     </ul>
     {sponsors.data && sponsors.data.count > 24 ? <Pagination page={page} pageSize={24} count={sponsors.data.count}
@@ -88,7 +88,7 @@ function SponsorEditor({ scope, sponsor, programme, onClose, onDeleted }: {
       </div>
     </form>
     {sponsor && <ConfirmDialog open={deleting} title={t`Delete sponsor`} tone="danger"
-      message={t`Delete ${sponsor.label} and its event track links?`} confirmLabel={t`Delete sponsor`}
+      message={t`Delete ${ph({ sponsorLabel: sponsor.label })} and its event track links?`} confirmLabel={t`Delete sponsor`}
       pending={command.isPending} error={command.error ? new Error(errorText(command.error)) : undefined}
       onCancel={() => { command.reset(); setDeleting(false); }}
       onConfirm={() => command.mutate({ path: `${path}?expected_version=${version}`, version, method: "DELETE" },

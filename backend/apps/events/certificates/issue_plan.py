@@ -6,6 +6,7 @@ from django.utils.translation import gettext
 from django.http import Http404
 from rest_framework.exceptions import APIException, NotFound, ValidationError
 
+from apps.events import unit_scope
 from apps.events.credentials.boundary import event_command
 from apps.events.models_certificates import EventAttendanceCertificate
 from .merge import KIND_TITLES, issuance_merge
@@ -91,11 +92,14 @@ def plan(event, *, actor, groups):
     if not subjects:
         return {"event_version": event.version, "recipients": [], "skipped": [], "counts": {}}
     prepared = prepare_issuance(event.pk, subjects, for_issue=False, actor=actor)
+    allowed = unit_scope.allowed_ids(actor, event.makerspace_id)
     recipients, skipped = [], []
     with event_command(event.pk, actor=actor, account_ids=prepared.account_ids,
                        revalidate=prepared.revalidate, command="certificates.issue_plan.plan") as (locked, _actor):
         for item in subjects:
             person = prepared.recipient(item["subject_kind"], item["subject_id"])
+            if allowed is not None and person.member_id not in allowed:
+                continue
             row = {**item, "award_id": item.get("award_id"), "result_revision_id": item.get("result_revision_id"),
                    "name": person.name, "kind_title": KIND_TITLES[item["kind"]]}
             if _live(item):
@@ -151,6 +155,7 @@ def sample_context(event, *, actor, subject, layout=None):
         person = prepared.recipient(subject["subject_kind"], subject["subject_id"])
     except APIException as exc:
         raise NotFound() from exc
+    unit_scope.require(actor, event.makerspace_id, person.member_id)
     now = timezone.now()
     snapshot = layout if layout is not None else issuance_layout(selected_template(event, kind))
     snapshot["merge"] = issuance_merge(event_id=event.pk, kind=kind, member_id=person.member_id,

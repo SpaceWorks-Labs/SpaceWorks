@@ -42,3 +42,13 @@ it("offers the payment step after registering for a priced ticket", async () => 
   fireEvent.click(screen.getByRole("button", { name: "Register" }));
   expect(await screen.findByRole("link", { name: "Payments" })).toHaveAttribute("href", "/member/payments");
 });
+
+it("announces the registration in the status node mounted before Register (line-web-02-r6 F1)", async () => {
+  memberRequest.mockResolvedValue({ status: "registered" });
+  render(<QueryClientProvider client={new QueryClient()}><OrdinaryProgrammeRegistration context={context} accountId={4} /></QueryClientProvider>);
+  const before = screen.getAllByRole("status");
+  fireEvent.click(screen.getByRole("button", { name: "Register" }));
+  const received = await screen.findByText(/^Registration received: /);
+  expect(received).toHaveAttribute("role", "status");
+  expect(before).toContain(received);
+});

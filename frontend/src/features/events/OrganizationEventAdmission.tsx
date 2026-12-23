@@ -30,11 +30,21 @@ export function OrganizationEventAdmission({ event, makerspaceSlug, organisation
       </button></div>;
 }
 
-function OrganizationAdmissionCheck({ event, makerspaceSlug, organisation }: AdmissionProps) {
+function OrganizationAdmissionCheck(props: AdmissionProps) {
+  const [repaired, setRepaired] = useState(false);
+  // line-web-02-r5 F2 (WCAG 4.1.3): the status node is mounted before the repair finishes, so its message is announced.
+  return <>
+    <div role="status" className={repaired ? undefined : "sr-only"}>
+      {repaired ? <Callout size="inline" tone="success" lead={t`Your registration consent has been updated.`} /> : null}
+    </div>
+    {repaired ? null : <AdmissionCheckBody {...props} onRepaired={() => setRepaired(true)} />}
+  </>;
+}
+
+function AdmissionCheckBody({ event, makerspaceSlug, organisation, onRepaired }: AdmissionProps & { onRepaired: () => void }) {
   const queryClient = useQueryClient();
   const [restoring, setRestoring] = useState(!getAccessToken());
   const [open, setOpen] = useState(false);
-  const [repaired, setRepaired] = useState(false);
   useEffect(() => {
     if (!restoring) return;
     void refreshAccessToken().then(async restored => {
@@ -68,10 +78,9 @@ function OrganizationAdmissionCheck({ event, makerspaceSlug, organisation }: Adm
   }} />;
   if (account.error || eligibility.error) return <ErrorText message={[account.error, eligibility.error].filter(Boolean).some(isRetryable) ? t`Unable to check organization eligibility.` : (account.error ?? eligibility.error)?.message ?? t`This content is no longer available for your access.`}
     onRetry={[account.error, eligibility.error].filter(Boolean).some(isRetryable) ? () => { void account.refetch(); void eligibility.refetch(); } : undefined} />;
-  if (repaired) return <div role="status"><Callout size="inline" tone="success" lead={t`Your registration consent has been updated.`} /></div>;
   if (eligibility.data?.consent_repair_required && eligibility.data.host_waiver) return <EventConsentRepairForm
     makerspaceSlug={makerspaceSlug} publicToken={event.public_token} waiver={eligibility.data.host_waiver}
-    onRepaired={() => setRepaired(true)} />;
+    onRepaired={onRepaired} />;
   if (eligibility.data?.reason === "registration_closed" || !event.registration_open) return <p className={note}>{t`Registration is closed.`}</p>;
   if (!eligibility.data?.eligible) return <p className={note}>{eligibility.data?.reason === "organization_audience_not_ready" ? t`Staff must review this event’s local audience before registration opens.` : t`Registration requires active membership in a participating organization or one of its owned makerspaces.`}</p>;
   return <div className="grid gap-4">

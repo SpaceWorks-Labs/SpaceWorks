@@ -9,7 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.admin_api.permissions import IsActiveStaff
-from apps.events import event_authority
+from apps.events import event_authority, unit_scope
 from apps.events.event_permissions import EDIT_DETAILS, CHECK_IN
 from apps.events.badge_rendering import render_badges_pdf
 from apps.events.exceptions import EventInvalidTransition
@@ -81,6 +81,7 @@ class EventBadgePdfView(APIView):
                 from rest_framework.exceptions import PermissionDenied
                 raise PermissionDenied()
             values['include_attended'] = True
+        unit_scope.require_registrations(request.user, event, serializer.validated_data['registration_ids'])
         try:
             template, snapshots = prepare_badges(
                 event, actor=request.user, **serializer.validated_data

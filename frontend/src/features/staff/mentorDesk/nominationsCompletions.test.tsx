@@ -29,7 +29,11 @@ it('nominates a visited team through the round nominations route with the round 
   await waitFor(() => expect(request).toHaveBeenCalledWith('/admin/events/42/mentor-rounds/5/nominations/', expect.anything()))
   const call = request.mock.calls.find(([path]) => path === '/admin/events/42/mentor-rounds/5/nominations/')!
   expect(JSON.parse(call[1].body)).toMatchObject({ team_id: 21, expected_version: 3 })
-  expect(await screen.findByRole('button', { name: 'Nominated' })).toBeDisabled()
+  // Done and blocked with its reason: focusable (aria-disabled), and a second click sends nothing more.
+  const nominated = await screen.findByRole('button', { name: 'Nominated' })
+  expect(nominated).toHaveAttribute('aria-disabled', 'true')
+  fireEvent.click(nominated)
+  expect(request.mock.calls.filter(([path]) => path === '/admin/events/42/mentor-rounds/5/nominations/')).toHaveLength(1)
 })
 
 it('records a second-person requirement completion for an approved role', async () => {

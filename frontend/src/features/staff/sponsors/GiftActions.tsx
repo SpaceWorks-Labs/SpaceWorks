@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -8,6 +8,7 @@ import { SETTLEMENT_METHODS } from "../paymentsApi";
 import { GIFT_STATUS, donationStaffApi, invalidateFundraising, type StaffDonation } from "./staffDonationsApi";
 import { fundraisingError } from "./staffSponsorsApi";
 import { StructuredApiError } from "../../../lib/api/errors";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 type Mode = "cancel" | "return" | "received" | null;
 // The receipt's received time defaults to now, in the browser's local wall clock for the datetime-local input.
@@ -47,7 +48,7 @@ export function GiftActions({ makerspaceId, gift, canRecord, taxOn }: {
   const pending = gift.status === "pending";
   return <div className="grid justify-items-end gap-2">
     <StatusPill label={GIFT_STATUS[gift.status].label} tone={GIFT_STATUS[gift.status].tone} />
-    {gift.open_claim ? <p className="text-xs text-muted">{t`Giver says they paid: reference ${gift.open_claim.reference} on ${formatDate(`${gift.open_claim.paid_on}T00:00:00`)}`}</p> : null}
+    {gift.open_claim ? <p className="text-xs text-muted">{t`Giver says they paid: reference ${ph({ reference: gift.open_claim.reference })} on ${ph({ paidOn: formatDate(`${gift.open_claim.paid_on}T00:00:00`) })}`}</p> : null}
     <div className="flex flex-wrap justify-end gap-2">
       {taxOn && gift.tax_receipt_number ? <button type="button" className="desk-button-ghost" disabled={pdf.isPending}
         onClick={() => pdf.mutate()}>{t`Tax receipt`}</button> : null}
@@ -84,8 +85,8 @@ export function GiftActions({ makerspaceId, gift, canRecord, taxOn }: {
       <button type="submit" className="desk-button" disabled={cancel.isPending || back.isPending}>
         {mode === "cancel" ? t`Cancel gift` : t`Open refund case`}</button>
     </form> : null}
-    {back.isSuccess ? <p role="status" className="text-xs text-muted">{t`Refund case opened. Decide it under Refunds.`}</p> : null}
-    {reissue.isSuccess ? <p role="status" className="text-xs text-muted">{t`Receipt sent again.`}</p> : null}
+    {back.isSuccess ? <LiveStatus className="text-xs text-muted">{t`Refund case opened. Decide it under Refunds.`}</LiveStatus> : null}
+    {reissue.isSuccess ? <LiveStatus className="text-xs text-muted">{t`Receipt sent again.`}</LiveStatus> : null}
     {error ? <p role="alert" className="text-xs text-danger">{fundraisingError(error)}</p> : null}
   </div>;
 }

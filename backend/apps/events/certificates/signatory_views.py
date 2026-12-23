@@ -14,6 +14,7 @@ from apps.events.profile_photos.views import private
 from apps.events.throttles import CredentialRenderThrottle
 from . import signatory_commands as commands
 from .owner_queries import require_member_space
+from apps.events import unit_scope
 from .signatories import approval_required, current_designs, design_status, released
 from .signatory_serializers import (CertificateApprovalResultSerializer, CertificateApproveSerializer, CertificatePendingApprovalSerializer,
                                     CertificateSignatoryCandidateSerializer, CertificateSignatoryPolicySerializer,
@@ -116,7 +117,8 @@ class SignatoryCandidatesView(APIView):
                 makerspace_memberships__makerspace_id=event.makerspace_id,
                 makerspace_memberships__status="active").filter(
                 Q(display_name__icontains=term) | Q(first_name__icontains=term) | Q(last_name__icontains=term)
-                | Q(username__icontains=term)).distinct().order_by("display_name", "pk")[:10]
+                | Q(username__icontains=term)).distinct().order_by("display_name", "pk")
+            rows = unit_scope.narrow(rows, request.user, event.makerspace_id, "pk")[:10]
         data = [{"id": row.pk, "name": row.display_name or row.get_full_name() or row.username} for row in rows]
         context = {"request": request, "makerspace_id": event.makerspace_id}
         return private(Response(CertificateSignatoryCandidateSerializer(data, many=True, context=context).data))

@@ -8,6 +8,7 @@ import { Card } from '../../../components/ui'
 import { commandErrorText } from '../../events/programmeCommandErrors'
 import type { EventScope } from '../../events/contributions/types'
 import { BoxArt } from '../../../components/BoxSpinner'
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 type Room = { id: number; label: string; channel: 'telegram' | 'slack' | 'discord' | 'mattermost'; is_active: boolean }
 type Routes = { rooms: Room[]; destination_ids: number[] }
@@ -36,7 +37,7 @@ export function MentorAlertRooms({ scope }: { scope: EventScope }) {
       <span>{room.label} · {CHANNEL[room.channel]}{room.is_active ? '' : t` (switched off)`}</span></label>)}</fieldset>
       : <p className="text-sm">{t`This space has no chat rooms yet. Add one in notification settings first.`}</p>}
     {save.error ? <p role="alert" className="text-sm text-danger">{commandErrorText(save.error)}</p> : null}
-    {save.isSuccess ? <p role="status" className="text-sm">{t`Rooms saved.`}</p> : null}
+    {save.isSuccess ? <LiveStatus className="text-sm">{t`Rooms saved.`}</LiveStatus> : null}
     {rooms.length ? <button type="button" className="desk-button justify-self-start" disabled={save.isPending} onClick={() => save.mutate(chosen)}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save rooms`}</button> : null}
   </section></Card>
 }

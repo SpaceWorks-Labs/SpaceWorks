@@ -1,9 +1,10 @@
 import { formatDate, localDateIn } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { fundraisingError, sponsorApi, sponsorKeys, type Perk } from "./staffSponsorsApi";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 const day = (value: string) => formatDate(value.length === 10 ? `${value}T00:00:00` : value);
 
@@ -21,8 +22,8 @@ function PerkRow({ makerspaceId, perk, canRecord }: { makerspaceId: number; perk
       <span className={perk.fulfilled_at ? "text-muted line-through" : "text-ink"}>{perk.description}</span>
     </label>
     <span className={`text-xs ${overdue ? "text-danger" : "text-muted"}`}>
-      {perk.fulfilled_at ? (perk.fulfilled_by_name ? t`Done ${day(perk.fulfilled_at)} by ${perk.fulfilled_by_name}` : t`Done ${day(perk.fulfilled_at)}`)
-        : perk.due_on ? (overdue ? t`Overdue since ${day(perk.due_on)}` : t`Due ${day(perk.due_on)}`) : t`No due date`}</span>
+      {perk.fulfilled_at ? (perk.fulfilled_by_name ? t`Done ${ph({ day: day(perk.fulfilled_at) })} by ${ph({ fulfilledByName: perk.fulfilled_by_name })}` : t`Done ${ph({ day: day(perk.fulfilled_at) })}`)
+        : perk.due_on ? (overdue ? t`Overdue since ${ph({ day: day(perk.due_on) })}` : t`Due ${ph({ day: day(perk.due_on) })}`) : t`No due date`}</span>
     {tick.error ? <span role="alert" className="text-xs text-danger">{fundraisingError(tick.error)}</span> : null}
   </li>;
 }
@@ -39,7 +40,7 @@ export function SponsorPerks({ makerspaceId, sponsorId, canRecord }: { makerspac
   });
   return <section className="grid gap-3" aria-label={t`Perks`}>
     <h3 className="title-section">{t`Perks`}</h3>
-    {perks.isLoading ? <p className="text-sm text-muted" role="status">{t`Loading perks…`}</p> : null}
+    {perks.isLoading ? <LiveStatus className="text-sm text-muted">{t`Loading perks…`}</LiveStatus> : null}
     {perks.error ? <p role="alert" className="text-sm text-danger">{fundraisingError(perks.error)}</p> : null}
     {perks.data?.length ? <ul>{perks.data.map(perk => <PerkRow key={perk.id} makerspaceId={makerspaceId} perk={perk}
       canRecord={canRecord} />)}</ul> : perks.data ? <p className="text-sm text-muted">{t`No perks yet.`}</p> : null}

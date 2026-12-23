@@ -57,7 +57,7 @@ export function ProgrammeRolePage({ scope, context, postingId, applicationId, ba
         </section> : null}
       </fieldset>
     },
-    savedDetailsStatus: intent => <SaveIntentNotice actorId={scope.accountId} operationId={intent.operation_id} />,
+    savedDetailsStatus: intent => <SaveIntentNotice actorId={scope.accountId} operationId={intent.operation_id} live={false} />,
   }), [scope.accountId, scope.eventId, scope.makerspaceId, context, application.data?.form, posting.data])
   const error = application.error || posting.error
   if (error) return <QueryErrors queries={[application, posting]} />

@@ -106,7 +106,9 @@ def _record_registration(event, actor, registration, status):
     if status == EventRegistration.Status.REGISTERED:
         from apps.events.service_payments import create_for_registered_registration
 
-        create_for_registered_registration(registration, actor)
+        from apps.events import pay_window
+
+        pay_window.open_for(registration, create_for_registered_registration(registration, actor), actor)
     return services._refresh(registration)
 
 

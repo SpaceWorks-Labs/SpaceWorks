@@ -9,7 +9,7 @@ from apps.admin_api.permissions import IsActiveStaff, deny_local
 from apps.hardware_requests.view_helpers import PUBLIC_ERROR_RESPONSES
 from apps.makerspaces.guards import require_module
 
-from . import event_authority, event_permissions, machine_use_costs
+from . import event_authority, event_permissions, machine_use_costs, unit_scope
 from .machine_use_summary import rows_for, totals_for
 from .models import Event
 from .models_machine_use import MachineEventCostApproval
@@ -83,6 +83,9 @@ class EventMachineUseView(APIView):
         event = _event(request, makerspace_id, event_id, event_permissions.MANAGE_REGISTRATIONS)
         rows = rows_for(event)
         totals = totals_for(rows)
+        allowed = unit_scope.allowed_ids(request.user, event.makerspace_id)
+        if allowed is not None:  # the totals stay event-wide: they name nobody
+            rows = [row for row in rows if row["person_id"] in allowed]
         for row in rows:
             row.pop("approved_cost")
         decide = machine_use_costs.finance_on(event.makerspace) and event_authority.can(
@@ -100,6 +103,9 @@ class EventMachineUseCostView(APIView):
         event = _event(request, makerspace_id, event_id, event_permissions.EDIT_DETAILS)
         data = CostDecisionWrite(data=request.data)
         data.is_valid(raise_exception=True)
+        if unit_scope.allowed_ids(request.user, event.makerspace_id) is not None:
+            person = next((row["person_id"] for row in rows_for(event) if row["link_id"] == link_id), None)
+            unit_scope.require(request.user, event.makerspace_id, person)
         machine_use_costs.decide(request.user, event, link_id, data.validated_data["decision"],
                                  data.validated_data["note"])
         return Response(status=204)

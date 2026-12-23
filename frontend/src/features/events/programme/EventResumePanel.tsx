@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ActionControl, ErrorBlock, Field, Pagination } from '../../../components/ui'
@@ -81,13 +81,13 @@ export function EventResumePanel({ scope }: { scope: EventScope }) {
     {download.error ? <p role="alert" className="text-sm text-danger">{t`The résumé could not be downloaded.`}</p> : null}
     {rows.isPending ? <LogoLoader label={t`Loading event résumés…`} size={48} className="min-h-16 py-3" /> : null}
     {rows.data?.results.map(row => <article key={row.asset_id} className="grid gap-3 rounded-xl border border-line bg-panel p-4">
-      <p>{row.filename || t`Résumé ${row.asset_id}`} · <span role="status">{resumeStateLabel(row.state)}</span></p>
+      <p>{row.filename || t`Résumé ${ph({ assetId: row.asset_id })}`} · <span role="status">{resumeStateLabel(row.state)}</span></p>
       <div className="flex flex-wrap gap-3"><button className="desk-button" disabled={row.state !== 'ready' || download.isPending} onClick={() => download.mutate(row.asset_id)}>{t`Download my résumé`}</button><ActionControl action={{ label: t`Delete event copy`, tone: 'danger', disabled: mutate.isPending || !row.allowed_actions.includes('delete'),
         confirm: { title: t`Delete this event's copy of your résumé?`, message: t`Organisers and sponsors of this event can no longer see it. Your saved résumé is not affected. This cannot be undone.`, confirmLabel: t`Delete event copy` },
         onClick: () => mutate.mutate(row) }} /></div>
     </article>)}
     <Pagination page={page} count={rows.data?.count ?? 0} pageSize={24} totalPages={Math.ceil((rows.data?.count ?? 0) / 24)} onChange={setPage} />
     <ResumeSharing scope={{ ...scope, actorId: scope.accountId }} readyResumes={(rows.data?.results ?? []).filter(row => row.state === 'ready')
-      .map(row => ({ id: row.asset_id, label: row.filename || t`Résumé ${row.asset_id}` }))} />
+      .map(row => ({ id: row.asset_id, label: row.filename || t`Résumé ${ph({ assetId: row.asset_id })}` }))} />
   </section>
 }

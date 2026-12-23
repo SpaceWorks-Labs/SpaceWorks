@@ -1,3 +1,6 @@
+import { t } from "@lingui/core/macro";
+
+import { formatList } from "../../lib/format";
 import type { WebsiteSession as ProjectedSession } from "../../generated/api";
 import type { WebsiteSession } from "./websiteTypes";
 
@@ -23,10 +26,11 @@ export function programmeWarnings(sessions: WebsiteSession[]) {
   const warnings: string[] = [];
   sessions.forEach((session, index) => sessions.slice(index + 1).forEach((other) => {
     if (!(Date.parse(session.starts_at) < Date.parse(other.ends_at) && Date.parse(other.starts_at) < Date.parse(session.ends_at))) return;
-    const reasons = [session.track === other.track ? "track" : "",
-      session.room && session.room === other.room ? "room" : "",
-      (session.speakers ?? []).some((speaker) => (other.speakers ?? []).includes(speaker)) ? "speaker" : ""].filter(Boolean);
-    if (reasons.length) warnings.push(`${session.title || session.slug} overlaps ${other.title || other.slug}: shared ${reasons.join(", ")}.`);
+    const reasons = [session.track === other.track ? t`track` : "",
+      session.room && session.room === other.room ? t`room` : "",
+      (session.speakers ?? []).some((speaker) => (other.speakers ?? []).includes(speaker)) ? t`speaker` : ""].filter(Boolean);
+    const first = session.title || session.slug, second = other.title || other.slug, shared = formatList(reasons);
+    if (reasons.length) warnings.push(t`${first} overlaps ${second}: shared ${shared}.`);
   }));
   return warnings;
 }

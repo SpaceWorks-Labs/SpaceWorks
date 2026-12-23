@@ -97,6 +97,16 @@ def _lines(order, priced):
                                       line_total=quote_line.net)
 
 
+def _has_live_rail(makerspace):
+    """Decision 2144: a seat hold only makes sense when the buyer can actually pay online inside it.
+
+    With no live events payment rail the order stays pending, as money owed to be paid at the space, so it takes
+    no hold and the expiry sweep never cancels it. Same test as the checkout itself (`online_payments_enabled`).
+    """
+    from apps.payments.availability import online_payments_enabled
+    return online_payments_enabled(makerspace, "events")
+
+
 @event_write
 def place_order(event, *, member, actor, request, digest=None, operation_id=None):
     """Create a pending (or, when free, paid) order for `member`. Returns `(order, payment)`."""
@@ -156,7 +166,7 @@ def place_order(event, *, member, actor, request, digest=None, operation_id=None
         settle_locked(order, actor=actor)
         return order, None
     payment = _payment(order, actor)
-    if priced.seats and feature_enabled(event.makerspace, "events.seat_holds"):
+    if priced.seats and feature_enabled(event.makerspace, "events.seat_holds") and _has_live_rail(event.makerspace):
         EventCheckoutHold.objects.create(makerspace=event.makerspace, order=order, event=event, seats=priced.seats,
                                          expires_at=timezone.now() + timedelta(minutes=HOLD_MINUTES))
     _schedule_checkout(payment)

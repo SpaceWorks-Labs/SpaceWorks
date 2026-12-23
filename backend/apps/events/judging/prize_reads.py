@@ -77,6 +77,7 @@ def my_prizes(actor, makerspace_id):
                          "total": award.prize.amount_per_winner if is_leader and award.prize.kind == "cash" else None,
                          "my_share": _share(share), "my_payout": _payout(payout),
                          "claim": claim_projection(claim) if claim else None, "claim_deadline": claim_deadline(event),
+                         "timezone_name": event.timezone_name,
                          "is_leader": is_leader, "allowed_actions": actions,
                          "tax_id_requested": tax_settings(event.makerspace).prize_tds_enabled,
                          "payee_templates": template_descriptors(makerspace_id) if "claim" in actions else []})

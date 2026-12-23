@@ -102,6 +102,42 @@ def with_join_url(rendered, event_name, registration):
     return rendered
 
 
+def payment_due(registration):
+    """persona-fx-public F5: a confirmed place whose fee is recorded (or about to be) and not yet settled.
+
+    Decided from the price, not from the Payment row, because the lifecycle notice is built
+    before `create_for_registered_registration` records the charge in the same transaction.
+    """
+    from decimal import Decimal
+
+    from apps.payments.availability import charge_tracking_enabled
+    from apps.payments.constants import PAID_OR_WAIVED_PAYMENT_STATUSES
+    from apps.payments.models import Payment
+
+    from .service_payments import registration_amount
+    if registration.status != "registered" or not registration.member_id or registration.is_crew:
+        return False
+    event = registration.event
+    if Decimal(registration_amount(registration) or 0) <= 0 or not charge_tracking_enabled(event.makerspace, "events"):
+        return False
+    return not Payment.objects.filter(makerspace=event.makerspace, subject_type="event_registration",
+                                      subject_id=registration.pk,
+                                      status__in=PAID_OR_WAIVED_PAYMENT_STATUSES).exists()
+
+
+def with_payment_due(rendered, event_name, registration, *, due=None):
+    """The confirmation mail must not read "see you there" alone while the place is still owed."""
+    if event_name not in CONFIRMATION_EVENTS or not (payment_due(registration) if due is None else due):
+        return rendered
+    import html
+    line = gettext("Payment is still due. Pay from Payments in your member area, online or at the space.")
+    rendered = dict(rendered)
+    rendered["text"] = rendered.get("text", "").rstrip() + "\n\n" + line + "\n"
+    if rendered.get("html"):
+        rendered["html"] += f"<p>{html.escape(line)}</p>"
+    return rendered
+
+
 def _address_hash(user):
     return sha256((user.email or "").strip().lower().encode()).hexdigest()
 

@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SubmissionEditor } from "./SubmissionEditor";
 import { useSubmission, useSubmissionCommand } from "./api";
 
-vi.mock("./api", () => ({ useSubmission: vi.fn(), useSubmissionCommand: vi.fn() }));
+// Keep the real query keys (the asset list scopes its cache by them); stub only the hooks that talk to the server.
+vi.mock("./api", async importOriginal => ({ ...await importOriginal<typeof import("./api")>(), useSubmission: vi.fn(), useSubmissionCommand: vi.fn() }));
 const scope = { accountId: 18, makerspaceId: 9, eventId: 42, teamId: 7 };
 const mutateAsync = vi.fn();
 
@@ -50,5 +51,13 @@ describe("maker project draft", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
     await waitFor(() => expect(mutateAsync).toHaveBeenCalled());
     expect(mutateAsync.mock.calls[0][0].project.tech_tags).toEqual(["machine learning", "cad"]);
+  });
+  it("announces unsaved changes in a status node that existed before the edit (line-web-02-r4 F3)", () => {
+    page();
+    const before = screen.getAllByRole("status").find(node => node.textContent === "" && node.className === "sr-only");
+    expect(before).toBeDefined();
+    fireEvent.change(screen.getByRole("textbox", { name: "Project title" }), { target: { value: "Workshop sensor" } });
+    const after = screen.getByText("You have unsaved changes.");
+    expect(after).toBe(before);
   });
 });

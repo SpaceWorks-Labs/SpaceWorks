@@ -8,6 +8,7 @@ import { financeError } from "../../finance/financeApi";
 import { donationStaffApi, donationStaffKeys, type DonationSettings } from "./staffDonationsApi";
 import { TaxExemptionsEditor } from "./TaxExemptionsEditor";
 import { LogoLoader } from "../../../components/LogoLoader";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 function settingsError(error: unknown) {
   if (error instanceof StructuredApiError && error.status === 403 && error.code === "setting_not_delegated") {
@@ -85,7 +86,7 @@ export function DonationSettingsForm({ makerspaceId, taxOn, canEdit = true }: {
         </> : null}
       </fieldset>
       {save.error ? <p role="alert" className="text-sm text-danger">{settingsError(save.error)}</p> : null}
-      {save.isSuccess ? <p role="status" className="text-sm text-muted">{t`Saved.`}</p> : null}
+      {save.isSuccess ? <LiveStatus className="text-sm text-muted">{t`Saved.`}</LiveStatus> : null}
       {canEdit ? <button type="submit" className="desk-button justify-self-start" disabled={save.isPending}>{t`Save settings`}</button> : null}
     </fieldset>
   </form></Card>;

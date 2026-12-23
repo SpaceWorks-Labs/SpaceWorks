@@ -1,4 +1,4 @@
-import { t as tr } from "@lingui/core/macro";
+import { ph, t as tr, plural } from "@lingui/core/macro";
 import { useParams } from 'react-router-dom'
 import { useChargesOn } from '../../../lib/charges'
 import type { AdmissionRequirements, AdmissionSelection } from './types'
@@ -14,7 +14,7 @@ export function AdmissionFields({ requirements: r, value, onChange, disabled }: 
     {r.ticket_selection_required || r.ticket_types.length ? <label className="grid gap-1 text-sm text-ink">{tr`Ticket`}<select className="desk-input" required={r.ticket_selection_required} value={value.ticket_type_id ?? ''}
         onChange={e => set({ ticket_type_id: e.target.value ? Number(e.target.value) : undefined })}>
         <option value="">{tr`Choose a ticket`}</option>{r.ticket_types.map(t => <option key={t.id} value={t.id}>
-          {t.name}{showPrice ? ` · ${r.currency} ${t.amount}` : ''}{t.spots_left === null ? '' : ' · ' + t.spots_left + ' places'}</option>)}
+          {t.name}{showPrice ? ` · ${r.currency} ${t.amount}` : ''}{t.spots_left === null ? '' : ` · ${plural(ph({ spotsLeft: t.spots_left }), { one: '# place', other: '# places' })}`}</option>)}
       </select></label> : null}
     {r.contact_requirements.email.fallback_required ? <label className="grid gap-1 text-sm text-ink">{tr`Contact email`}<input required type="email" maxLength={254} autoComplete="email" className="desk-input" value={value.email ?? ''} onChange={e => set({ email: e.target.value })} /></label> : null}
     {r.contact_requirements.phone.fallback_required ? <label className="grid gap-1 text-sm text-ink">{tr`Contact phone`}<input required type="tel" maxLength={64} autoComplete="tel" className="desk-input" value={value.phone ?? ''} onChange={e => set({ phone: e.target.value })} /></label> : null}

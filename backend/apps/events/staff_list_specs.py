@@ -8,6 +8,8 @@ holds exactly the rows the filtered list shows. Guest rows carry PII and are mas
 
 from dataclasses import dataclass
 
+from .registration_provenance import came_via
+
 CHUNK = 500
 
 
@@ -26,13 +28,15 @@ def _search(params):
 
 
 def _guests(event, params):
-    from . import staff_list_guests
+    from . import staff_list_guests, unit_scope
     from .models_registration import EventRegistration
     masked = params.get("_mask_pii", False)
     query = _search(params)
     if masked and query:
         return
-    rows = EventRegistration.objects.filter(event=event).select_related("ticket_type").order_by("pk")
+    rows = EventRegistration.objects.filter(event=event).select_related("ticket_type", "registered_via_makerspace").order_by("pk")
+    if params.get("_actor") is not None:
+        rows = unit_scope.narrow(rows, params["_actor"], event.makerspace_id, "member_id")
     if params.get("status"):
         rows = rows.filter(status=params["status"])
     rows = staff_list_guests.filter_rows(event, rows, params)
@@ -47,7 +51,7 @@ def _guests(event, params):
             yield {"id": row.pk, "name": "" if masked else row.name, "email": "" if masked else row.email,
                    "phone": "" if masked else row.phone, "status": row.status,
                    "ticket": row.ticket_type.name if row.ticket_type_id else "", "registered_at": row.created_at,
-                   "reply": reply, **extras}
+                   "came_via": came_via(row, event.makerspace_id), "reply": reply, **extras}
         last = chunk[-1].pk
 
 
@@ -129,7 +133,7 @@ def _keyset(rows, project):
 
 SPECS = {
     "guests": (Spec("guests", "manage_registrations", frozenset({"status", "q", "reply", "list", "collected"}),
-                    ("id", "name", "email", "phone", "status", "ticket", "registered_at", "reply"),
+                    ("id", "name", "email", "phone", "status", "ticket", "registered_at", "came_via", "reply"),
                     ("name", "email", "phone"),
                     _guest_extra),
                _guests),

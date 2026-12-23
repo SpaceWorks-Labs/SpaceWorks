@@ -77,6 +77,8 @@ class SpeakerClaimEventSerializer(serializers.Serializer):
     title = serializers.CharField()
     starts_at = serializers.DateTimeField()
     ends_at = serializers.DateTimeField()
+    # line-web-02-r3 F4: the zone the event's times are shown in.
+    timezone_name = serializers.CharField()
 
 
 class SpeakerClaimResponseSerializer(serializers.Serializer):
@@ -114,6 +116,27 @@ class EventHistorySerializer(serializers.Serializer):
     counts = HistoryCountsSerializer()
     registrations = HistoryRegistrationSerializer(many=True)
     speaking = HistorySpeakingSerializer(many=True)
+
+
+class _HistoryPage(serializers.Serializer):
+    count = serializers.IntegerField()
+    next = serializers.URLField(allow_null=True)
+    previous = serializers.URLField(allow_null=True)
+
+
+class HistoryRegistrationPageSerializer(_HistoryPage):
+    results = HistoryRegistrationSerializer(many=True)
+
+
+class HistorySpeakingPageSerializer(_HistoryPage):
+    results = HistorySpeakingSerializer(many=True)
+
+
+class EventHistoryPagedSerializer(serializers.Serializer):
+    """`?paged=1` (line-web-02-r3 F3): each list as a standard page of 24."""
+    counts = HistoryCountsSerializer()
+    registrations = HistoryRegistrationPageSerializer()
+    speaking = HistorySpeakingPageSerializer()
 
 
 class TicketPatchSerializer(serializers.ModelSerializer):

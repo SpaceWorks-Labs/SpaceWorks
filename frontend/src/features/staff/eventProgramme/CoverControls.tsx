@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useId, type ReactNode } from "react";
 import { FlipHorizontal2, FlipVertical2, RotateCcw, RotateCw } from "lucide-react";
 import { LOOK_ORDER, MAX_ZOOM, RANGES, SHAPE_ORDER, SHAPES, type CoverEdits, type CoverLook, type CoverShape } from "./coverMath";
@@ -42,7 +42,7 @@ export function CoverCropControls({ edits, update }: { edits: CoverEdits; update
       extra={shape => <span className="tabular-nums text-xs text-muted">{SHAPES[shape].ratio}{shape === "banner" ? t` · best` : ""}</span>} />
     <Slider label={t`Zoom`} value={edits.zoom} min={1} max={MAX_ZOOM} step={0.01} text={`${Math.round(edits.zoom * 100)}%`} onChange={zoom => update({ zoom })} />
     <Slider label={t`Straighten`} value={edits.straighten} min={RANGES.straighten[0]} max={RANGES.straighten[1]} step={0.5}
-      text={t`${edits.straighten}°`} onChange={straighten => update({ straighten })} />
+      text={t`${ph({ straighten: edits.straighten })}°`} onChange={straighten => update({ straighten })} />
     <div className="flex flex-wrap gap-2">
       <button type="button" className="desk-button" onClick={() => turn(-90)}><RotateCcw size={18} aria-hidden="true" />{t`Rotate left`}</button>
       <button type="button" className="desk-button" onClick={() => turn(90)}><RotateCw size={18} aria-hidden="true" />{t`Rotate right`}</button>

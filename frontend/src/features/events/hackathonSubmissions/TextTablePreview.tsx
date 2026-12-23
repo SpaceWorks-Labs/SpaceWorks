@@ -1,6 +1,7 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
 import { ActionControl } from "../../../components/ui";
+import { ScrollRegion } from "../../../components/ui/ScrollRegion";
 
 const LIMIT = 5 * 1024 ** 2;
 
@@ -61,11 +62,11 @@ export function TextTablePreview({ bytes, table, load, download }: {
   return <section aria-label={table ? t`Table preview` : t`Source preview`} className="grid gap-3">
     {bytes > LIMIT ? <p className="text-sm text-muted">{t`This file is too large for an inline text preview. Download the original to inspect it.`}</p> :
       <ActionControl action={{ label: table ? t`Preview table` : t`Preview text`, pending, onClick: () => void preview() }} />}
-    {error ? <p role="status">{t`Preview unavailable. The original remains available.`}</p> : null}
+    <p role="status" className={error ? undefined : "sr-only"}>{error ? t`Preview unavailable. The original remains available.` : ""}</p>
     {text !== null ? <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-line bg-panel p-4 text-sm text-ink" style={{ fontFamily: "inherit" }}>{text}</pre> : null}
-    {rows ? <div className="max-h-96 overflow-auto"><table className="w-full text-left text-sm text-ink"><caption className="text-muted">{t`First ${rows.length} rows; values are displayed as text.`}</caption>
-      <thead><tr>{rows[0].map((cell, i) => <th key={i} scope="col" className="border-b border-line p-2">{cell || t`Column ${i + 1}`}</th>)}</tr></thead>
-      <tbody>{rows.slice(1).map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j} className="border-b border-line p-2">{cell}</td>)}</tr>)}</tbody></table></div> : null}
+    {rows ? <ScrollRegion label={t`First ${ph({ length: rows.length })} rows; values are displayed as text.`} className="max-h-96 overflow-auto"><table className="w-full text-left text-sm text-ink"><caption className="text-muted">{t`First ${ph({ length: rows.length })} rows; values are displayed as text.`}</caption>
+      <thead><tr>{rows[0].map((cell, i) => <th key={i} scope="col" className="border-b border-line p-2">{cell || t`Column ${ph({ number: i + 1 })}`}</th>)}</tr></thead>
+      <tbody>{rows.slice(1).map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j} className="border-b border-line p-2">{cell}</td>)}</tr>)}</tbody></table></ScrollRegion> : null}
     <div className="flex flex-wrap gap-3"><ActionControl action={{ label: t`Download original`, onClick: download }} />
       {rows ? <ActionControl action={{ label: t`Export displayed table safely`, onClick: exportCsv }} /> : null}</div>
   </section>;

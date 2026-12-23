@@ -128,6 +128,8 @@ def update_series(series, *, actor, effective_from=None, **changes):
     old_revision = locked.revision
     old_audience = locked.registration_audience
     if "registration_audience" in changes:
+        from .registration_access import refuse_members_audience
+        refuse_members_audience(locked.makerspace, changes["registration_audience"], old_audience)  # decision 2150
         from . import event_authority
         from .event_permissions import EDIT_DETAILS
         # Tenant and programme locks precede authority rows.

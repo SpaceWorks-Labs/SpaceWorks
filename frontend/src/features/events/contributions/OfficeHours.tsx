@@ -1,5 +1,6 @@
-import { formatDateTime, formatTime } from "../../../lib/format";
-import { plural, t } from "@lingui/core/macro";
+import { formatTime } from "../../../lib/format";
+import { formatEventDateTime } from "../formatEventDateTime";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from 'react'
 import { ListLayout } from '../../../components/layouts'
 import { ActionControl, Card } from '../../../components/ui'
@@ -27,14 +28,14 @@ export function OfficeHours({ scope, teamId }: { scope: EventScope; teamId?: num
     pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: setPage }}
     body={{ kind: 'rows', rows: <>{command.error ? <p role="alert" className="text-danger">{errorText(command.error)}</p> : null}
       {tab === 'slots' ? slots.data?.results.map(row => <Card key={row.id}><div className="flex flex-wrap justify-between gap-4"><div>
-        <h2 className="title-section">{row.task}</h2><p className="text-sm text-muted">{formatDateTime(row.starts_at)} – {formatTime(row.ends_at)}</p>
-        <p className="text-sm text-muted">{row.available === null ? t`Places available` : plural(row.available, { one: '# place available', other: '# places available' })}</p></div>
+        <h2 className="title-section">{row.task}</h2><p className="text-sm text-muted">{formatEventDateTime(row.starts_at, row.timezone_name)} – {formatTime(row.ends_at, { timeStyle: "short", timeZone: row.timezone_name })}</p>
+        <p className="text-sm text-muted">{row.available === null ? t`Places available` : plural(ph({ available: row.available }), { one: '# place available', other: '# places available' })}</p></div>
         <ActionControl action={{ label: who === 'team' ? t`Book for our team` : t`Book a place`, pending: command.isPending, disabled: row.available === 0,
           disabledReason: row.available === 0 ? t`This slot is full.` : undefined,
           onClick: () => command.mutate({ path: `/office-hours/${row.id}/bookings/`, version: row.version, fields: teamId ? { team_id: teamId } : {} }) }} />
       </div></Card>) : bookings.data?.results.map(row => <Card key={row.id}><div className="flex flex-wrap justify-between gap-4"><div>
         <h2 className="title-section">{row.slot_task || t`Office hours`}</h2>
-        {row.slot_starts_at && row.slot_ends_at ? <p className="text-sm text-muted">{formatDateTime(row.slot_starts_at)} – {formatTime(row.slot_ends_at)}</p> : null}
+        {row.slot_starts_at && row.slot_ends_at ? <p className="text-sm text-muted">{formatEventDateTime(row.slot_starts_at, row.timezone_name)} – {formatTime(row.slot_ends_at, { timeStyle: "short", timeZone: row.timezone_name })}</p> : null}
         <p className="text-sm text-muted">{officeHoursBookingStateLabel(row.state)}</p></div>
         {row.allowed_actions.includes('cancel') ? <ActionControl action={{ label: who === 'team' ? t`Cancel team booking` : t`Cancel booking`, pending: command.isPending,
           confirm: { title: who === 'team' ? t`Cancel your team’s booking?` : t`Cancel your booking?`, message: t`The place will be available to others.` },

@@ -1,5 +1,5 @@
 import { formatDateTime, formatTime } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { t, ph } from "@lingui/core/macro";
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { DetailLayout } from '../../../components/layouts'
@@ -40,8 +40,10 @@ export function HelpDetail({ scope, helpId, surface = 'member', onClose }: {
     status={row ? <StatusPill label={helpStateLabel(row.state)} tone={row.state === 'resolved' ? 'success' : 'neutral'} /> : undefined}
     state={query.isPending ? { status: 'loading' } : query.isError ? { status: 'error', error: errorText(query.error), onRetry: isRetryable(query.error) ? () => { void query.refetch() } : undefined } : { status: 'ready' }}
     main={<div className="grid gap-4"><Card><p className="whitespace-pre-wrap break-words">{row?.summary}</p>
-      <p className="mt-3 text-sm text-muted">{row?.team_alias}{row?.zone?.table ? t` · Table ${row.zone.table}` : ''}</p>
-      {row?.claim_expires_at ? <p role="status" className="mt-3 text-sm text-muted">{t`Claim expires ${formatTime(row.claim_expires_at)}`}</p> : null}
+      <p className="mt-3 text-sm text-muted">{row?.zone?.table ? t`${ph({ alias: row?.team_alias ?? "" })} · Table ${ph({ table: row.zone.table })}` : row?.team_alias}</p>
+      {/* line-web-02-r4 F2/F3: the event's zone, in a status node that exists before its text. */}
+      <p role="status" className={row?.claim_expires_at ? "mt-3 text-sm text-muted" : "sr-only"}>{row?.claim_expires_at
+        ? t`Claim expires ${ph({ time: formatTime(row.claim_expires_at, { timeStyle: "short", timeZone: row.timezone_name }) })}` : ""}</p>
       {row?.organizer_contact_action ? <p className="mt-3 whitespace-pre-wrap text-sm">{row.organizer_contact_action}</p> : null}</Card>
       {command.error ? <p role="alert" className="text-danger">{errorText(command.error)}</p> : null}
       {(['resolve', 'reopen'] as const).filter(action => row?.allowed_actions.includes(action)).map(action =>

@@ -194,7 +194,8 @@ def transition_locked(*, application_id, registration_id, transition, actor, rea
     if target == "registered":
         from .service_payments import create_for_registered_registration
         from .credentials.workflow import issue_locked
-        create_for_registered_registration(row, actor)
+        from . import pay_window
+        pay_window.open_for(row, create_for_registered_registration(row, actor), actor)
         from .credentials.preparation import prepared_issue
         issue_locked(event, row, actor=actor, prepared=prepared_issue(event.pk, row.pk))
     if target in ("cancelled", "rejected"):

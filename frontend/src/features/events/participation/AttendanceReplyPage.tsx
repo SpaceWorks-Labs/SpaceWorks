@@ -44,7 +44,7 @@ export function AttendanceReplyPage() {
     <h1 className="font-display text-2xl text-ink">{t`Are you still coming?`}</h1>
     <p className="text-ink">{data.event_title}, {formatDateTime(data.starts_at)}</p>
     {reply.error ? <ErrorText message={reply.error.message} /> : null}
-    {data.answer ? <p role="status" className="text-ink">{data.answer === "yes" ? t`You answered: still coming.` : t`You answered: not coming.`}</p> : null}
+    <p role="status" className={data.answer ? "text-ink" : "sr-only"}>{data.answer ? data.answer === "yes" ? t`You answered: still coming.` : t`You answered: not coming.` : ""}</p>
     {settled ? <Card><p className="text-sm text-ink">{EFFECTS()[data.effect]}</p></Card> : <Card><div className="grid gap-3">
       <label className="grid gap-1 text-sm text-ink">{t`A note for the organisers (optional)`}<textarea className="desk-input min-h-20" maxLength={1000} value={note} onChange={e => setNote(e.target.value)} /></label>
       {data.free_on_no ? <p className="text-sm text-muted">{t`If you answer No, your place goes to someone else.`}</p> : null}

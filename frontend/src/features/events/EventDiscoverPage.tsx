@@ -1,6 +1,6 @@
 import { QueryErrors } from "../../components/ui/QueryErrors";
-import { formatDateTime } from "../../lib/format";
-import { plural, t } from "@lingui/core/macro";
+import { formatEventDateTime } from "./formatEventDateTime";
+import { ph, plural, t } from "@lingui/core/macro";
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -15,7 +15,11 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { SearchField } from "../../components/ui/SearchField";
 import { isRetryable } from "../../lib/api/errors";
 
-type Results = import("../../generated/api").Discovery;
+/** `starts_at`/`timezone_name` (line-web-02-r3 F10/F4) are optional until the generated types are refreshed. */
+type Card = import("../../generated/api").DiscoveryCard & { starts_at?: string | null; timezone_name?: string };
+type Results = Omit<import("../../generated/api").Discovery, "results"> & { results: Card[] };
+/** The event's local time with its zone when the server sends it, else the pre-formatted `date` as before. */
+const cardWhen = (row: Card) => row.starts_at ? formatEventDateTime(row.starts_at, row.timezone_name || undefined) : formatEventDateTime(row.date);
 const field = "grid min-w-0 flex-1 basis-40 gap-1 text-sm font-semibold sm:flex-none";
 
 type Organizer = { slug: string; name: string };
@@ -88,18 +92,18 @@ export function EventDiscoverPage() {
       <QueryErrors queries={[organizers]} />
     <DiscoverChips filters={filters} organizers={organizers.data ?? []} onRemove={key => { const next = { ...filters, [key]: "" }; commit(next, 1); }} />
       {query.isLoading ? <LogoLoader label={t`Loading events`} size={48} className="min-h-20 py-3" /> : null}
-      {query.error ? <ErrorText message={t`Unable to discover events. Check your dates and try again.`} onRetry={isRetryable(query.error) ? () => { void query.refetch(); } : undefined} /> : null}
+      {query.error ? <ErrorText message={isRetryable(query.error) ? t`Unable to discover events. Check your dates and try again.` : t`This content is no longer available for your access.`} onRetry={isRetryable(query.error) ? () => { void query.refetch(); } : undefined} /> : null}
       {!query.error && query.data ? <section aria-labelledby="discover-events-results" className="grid gap-3">
-        <h2 id="discover-events-results" className="title-panel">{plural(query.data.count, { one: "# event", other: "# events" })}</h2>
+        <h2 id="discover-events-results" className="title-panel">{plural(ph({ count: query.data.count }), { one: "# event", other: "# events" })}</h2>
         {query.data.results.map((row) => <ListRow key={row.url} href={row.url} title={row.title}
           identity={row.image_url ? undefined : { kind: "date", date: row.date }}
           identityContent={row.image_url ? <DiscoveryEventImage url={row.image_url} alt={row.image_alt || row.title} /> : undefined}
-          meta={<><span>{[row.makerspace_name, formatDateTime(row.date), row.location].filter(Boolean).join(" · ")}</span>
+          meta={<><span>{[row.makerspace_name, cardWhen(row), row.location].filter(Boolean).join(" · ")}</span>
             {row.description ? <span className="mt-1 block line-clamp-2">{row.description}</span> : null}</>}
           right={<div className="flex flex-wrap items-center gap-2">
             {row.audience_label ? <StatusPill label={row.audience_label} tone="info" /> : null}
             {availabilityLabels[row.availability] ? <StatusPill label={availabilityLabels[row.availability]} tone={row.availability === "Full" ? "warn" : "success"} /> : null}
-            {row.registration_count != null ? <span className="text-sm tabular-nums text-muted">{plural(row.registration_count, { one: "# registered", other: "# registered" })}</span> : null}
+            {row.registration_count != null ? <span className="text-sm tabular-nums text-muted">{plural(ph({ registrationCount: row.registration_count }), { one: "# registered", other: "# registered" })}</span> : null}
           </div>} />)}
         {!query.data.results.length ? <EmptyState message={t`No events match. Try another search or date, or check back soon.`} /> : null}
         <PagePager page={page} setPage={next => commit(filters, next)} next={query.data.next} />
@@ -111,7 +115,7 @@ export function EventDiscoverPage() {
 /** The active tag and organiser filters as removable chips, so a link-applied filter is visible and easy to drop. */
 function DiscoverChips({ filters, organizers, onRemove }: { filters: Filters; organizers: Organizer[]; onRemove: (key: "tag" | "organization") => void }) {
   const organiser = organizers.find(row => row.slug === filters.organization)?.name ?? filters.organization;
-  const chips = ([["tag", t`Tag: ${filters.tag}`], ["organization", t`Organiser: ${organiser}`]] as const).filter(([key]) => filters[key]);
+  const chips = ([["tag", t`Tag: ${ph({ tag: filters.tag })}`], ["organization", t`Organiser: ${organiser}`]] as const).filter(([key]) => filters[key]);
   if (!chips.length) return null;
   return <ul className="flex flex-wrap gap-2" aria-label={t`Active filters`}>{chips.map(([key, label]) => <li key={key}>
     <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line bg-panel px-4 text-sm font-semibold text-ink hover:border-brand-boundary"

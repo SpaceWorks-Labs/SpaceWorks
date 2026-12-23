@@ -1,5 +1,5 @@
 import { QueryErrors } from "../../../components/ui/QueryErrors";
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { sessionScope } from '../../staff/eventProgramme/sessionScope'
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -51,7 +51,7 @@ export function TeamFinderPage({ context, accountId }: { context: ProgrammeConte
         {cards.data?.results.map(card => <Card key={card.kind + card.id}>
           <div className="grid gap-2"><h2 className="title-section">{card.name || card.profile?.display_name || t`Participant seeking a team`}</h2>
             <p className="whitespace-pre-wrap break-words text-sm text-ink">{card.intro}</p>
-            <p className="text-sm text-muted">{card.skills.join(' · ')}{card.slots !== undefined ? ' · ' + plural(card.slots, { one: '# open place', other: '# open places' }) : ''}</p>
+            <p className="text-sm text-muted">{card.skills.join(' · ')}{card.slots !== undefined ? ' · ' + plural(ph({ slots: card.slots }), { one: '# open place', other: '# open places' }) : ''}</p>
             {card.profile?.url ? <a className="min-h-11 py-3 text-sm text-brand-ink underline" href={card.profile.url}>{t`Public profile`}</a> : null}
             {card.kind === 'team' ? <button className="desk-button justify-self-start" type="button" disabled={action.isPending || card.slots === 0}
               onClick={() => action.mutate({ suffix: '/teams/' + card.id + '/join-request/', body: { expected_version: card.version } })}>{t`Request to join`}</button> : null}

@@ -1,5 +1,6 @@
 import { LogoLoader } from "../../../components/LogoLoader";
 import { LayoutFrame } from "../../../components/layouts/LayoutFrame";
+import { ErrorBlock } from "../../../components/ui";
 import { t } from "@lingui/core/macro";
 import { Route, Routes, useNavigate, useParams } from "react-router-dom";
 import { useTenant } from "../../../lib/tenant";
@@ -21,7 +22,13 @@ function useMakerspace() {
   const bootstrap = useTenantBootstrap(makerspaceSlug, tenant.mode === "central" && Boolean(makerspaceSlug));
   const makerspaceId = tenant.mode === "single" ? tenant.makerspaceId : bootstrap.data?.makerspace.id ?? null;
   const modules = (tenant.mode === "single" ? tenant.bootstrap : bootstrap.data)?.modules;
-  return { slug: makerspaceSlug, makerspaceId, modules, loading: tenant.loading || bootstrap.isLoading };
+  return { slug: makerspaceSlug, makerspaceId, modules, loading: tenant.loading || bootstrap.isLoading,
+    error: bootstrap.data ? null : bootstrap.error, refetch: () => { void bootstrap.refetch(); } };
+}
+
+/** line-web-03-r3 F7: a failed central bootstrap is the page's error, with Retry, not "unavailable here". */
+function SpaceFailed({ space }: { space: ReturnType<typeof useMakerspace> }) {
+  return <LayoutFrame standalone width="narrow"><ErrorBlock error={space.error} onRetry={space.refetch} /></LayoutFrame>;
 }
 
 type AddonKind = "reimbursement" | "stages" | "response";
@@ -40,6 +47,7 @@ function EventAddonPage({ kind }: { kind: AddonKind }) {
   const responseId = positiveId(params.responseId);
   const stageFormId = positiveId(params.stageFormId);
   if (space.loading) return <LogoLoader label={t`Loading…`} />;
+  if (space.error) return <SpaceFailed space={space} />;
   const reimbursementOff = kind === "reimbursement" && !space.modules?.includes("event_reimbursements");
   if (!space.makerspaceId || !eventId || (kind === "response" && !responseId) || (params.stageFormId && !stageFormId) || reimbursementOff) return <LayoutFrame standalone width="narrow"><p role="alert">{t`This event page is unavailable here.`}</p></LayoutFrame>;
   const makerspaceId = space.makerspaceId;
@@ -76,6 +84,7 @@ function EventPayoutPage() {
 function PrizesPage() {
   const space = useMakerspace();
   if (space.loading) return <LogoLoader label={t`Loading…`} />;
+  if (space.error) return <SpaceFailed space={space} />;
   const makerspaceId = space.makerspaceId;
   if (!makerspaceId) return <LayoutFrame standalone width="narrow"><p role="alert">{t`Prizes are unavailable here.`}</p></LayoutFrame>;
   return <ProgrammeAccess slug={space.slug}>{user => <MyPrizes scope={{ makerspaceId, actorId: user.id }} />}</ProgrammeAccess>;

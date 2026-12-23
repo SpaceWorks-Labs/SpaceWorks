@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { FormPageLayout } from '../../../components/layouts'
@@ -47,14 +47,18 @@ export function OrdinaryProgrammeRegistration({ context, accountId }: { context:
         ...(digest ? { quote_digest: digest } : {}) }),
     })
   } })
-  if (registration.data) return <div className="grid gap-4"><p role="status">{t`Registration received: ${registrationStatusLabel(registration.data.status)}.`}</p>
-    {chargesOn && (owes ?? pricedTicket) && registration.data.status === 'registered'
+  const received = registration.data
+  // line-web-02-r6 F1 (WCAG 4.1.3): one status node stays mounted while the form swaps for the result, so "Registration received" is announced.
+  const status = <p role="status" className={received ? undefined : 'sr-only'}>
+    {received ? t`Registration received: ${ph({ registrationStatusLabel: registrationStatusLabel(received.status) })}.` : null}</p>
+  if (received) return <div className="grid gap-4">{status}
+    {chargesOn && (owes ?? pricedTicket) && received.status === 'registered'
       ? <PayNextStep paymentsHref={tenantPath(mode, context.makerspace.slug, 'member/payments')} /> : null}
-    {registration.data.save_intent ? <SaveIntentNotice actorId={accountId} operationId={registration.data.save_intent.operation_id} /> : null}
+    {received.save_intent ? <SaveIntentNotice actorId={accountId} operationId={received.save_intent.operation_id} /> : null}
     <a className="desk-button" href={tenantPath(mode, context.makerspace.slug, 'member/events/history')}>{t`Tickets and certificates`}</a>
   </div>
   const errors = registration.error instanceof StructuredApiError ? registration.error.body.fields as Record<string, unknown> : {}
-  return <FormPageLayout header={{ title: t`Register for this event`, subtitle: t`Review what you share and what you save privately.` }} state={{ status: 'ready' }}
+  return <div>{status}<FormPageLayout header={{ title: t`Register for this event`, subtitle: t`Review what you share and what you save privately.` }} state={{ status: 'ready' }}
     submit={{ label: t`Register`, pending: registration.isPending, onClick: () => registration.mutate() }} form={<div className="grid gap-5">
       {isPriceChanged(registration.error) ? <PriceChangedNotice makerspaceSlug={context.makerspace.slug} error={registration.error} />
         : <ErrorBlock error={registration.error || prefill.error} />}
@@ -68,5 +72,5 @@ export function OrdinaryProgrammeRegistration({ context, accountId }: { context:
         onOwes={setOwes} onDigest={setDigest} /> : null}
       {schema ? <ProgrammeFields schema={schema} value={value} prefill={prefill.data} savedDetailsAvailable={context.saved_details.readiness === 'ready'}
         errors={errors ?? {}} disabled={registration.isPending} onChange={next => { setValue(next); operation.current = crypto.randomUUID() }} /> : null}
-    </div>} />
+    </div>} /></div>
 }

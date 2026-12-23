@@ -55,8 +55,10 @@ export default function MeshCanvas({ meshes, label = t`Project model preview` }:
     }).catch(() => setFailed(true));
     return () => { disposed = true; cleanup(); };
   }, [meshes]);
-  if (failed) return <p role="status">{t`This device cannot display the model. Download the original to view it.`}</p>;
-  return <div className="grid gap-3">
+  // line-web-02-r4 F3: the status node exists before a failure, so the failure is announced.
+  const status = <p role="status" className={failed ? undefined : "sr-only"}>{failed ? t`This device cannot display the model. Download the original to view it.` : ""}</p>;
+  if (failed) return <div className="grid gap-3">{status}</div>;
+  return <div className="grid gap-3">{status}
     <div ref={host} className="min-h-80 overflow-hidden rounded-xl border border-line bg-panel" role="img" aria-label={label} />
     <div className="flex gap-3"><ActionControl action={{ label: t`Rotate left`, onClick: () => turn.current(-Math.PI / 8) }} />
       <ActionControl action={{ label: t`Rotate right`, onClick: () => turn.current(Math.PI / 8) }} /></div>

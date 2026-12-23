@@ -65,11 +65,14 @@ HISTORY_LIMIT = 50
 
 def _history_event(event):
     return {"id": event.pk, "title": event.title, "starts_at": event.starts_at, "ends_at": event.ends_at,
-            "location": event.location, "status": event.status}
+            "location": event.location, "status": event.status, "timezone_name": event.timezone_name}
 
 
-def history_for_space(makerspace, user):
+def history_for_space(makerspace, user, *, paged=None):
     """Registrations, attendance and speaking for one person in one space (newest first).
+
+    Without `paged` each list is the newest `HISTORY_LIMIT` rows (the shape older clients read).
+    `paged(name, rows, serialize)` turns each list into a standard page instead (line-web-02-r3 F3).
 
     Shared by the member's own event history and the staff member drawer so the two can
     never disagree. Registrations reuse `registrations_for_space` (provenance, host
@@ -88,15 +91,18 @@ def history_for_space(makerspace, user):
         cancelled=Count("pk", filter=Q(status=EventRegistration.Status.CANCELLED)),
     )
     speaking = list(contributions_for(user, makerspace))
-    return {
-        "counts": {**{key: value or 0 for key, value in counts.items()}, "speaking": len(speaking)},
-        "registrations": [
-            {"registration_id": row.pk, "status": row.status, "event": _history_event(row.event)}
-            for row in registrations.order_by("-event__starts_at", "-pk")[:HISTORY_LIMIT]
-        ],
-        "speaking": [
-            {"speaker_id": row.speaker_id, "role": row.role, "occurred_at": row.occurred_at,
-             "event": _history_event(row.event)}
-            for row in speaking[:HISTORY_LIMIT]
-        ],
-    }
+    registration_rows = registrations.order_by("-event__starts_at", "-pk")
+
+    def registration(row):
+        return {"registration_id": row.pk, "status": row.status, "event": _history_event(row.event)}
+
+    def talk(row):
+        return {"speaker_id": row.speaker_id, "role": row.role, "occurred_at": row.occurred_at,
+                "event": _history_event(row.event)}
+
+    counts = {**{key: value or 0 for key, value in counts.items()}, "speaking": len(speaking)}
+    if paged is not None:
+        return {"counts": counts, "registrations": paged("registrations", registration_rows, registration),
+                "speaking": paged("speaking", speaking, talk)}
+    return {"counts": counts, "registrations": [registration(row) for row in registration_rows[:HISTORY_LIMIT]],
+            "speaking": [talk(row) for row in speaking[:HISTORY_LIMIT]]}

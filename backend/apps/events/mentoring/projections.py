@@ -21,7 +21,8 @@ def help_request(row, *, actor, event, detail=False, member=False):
         allowed = ["release", "resolve", "comment", "renew"] if own_claim else ["claim"] if row.state == "open" else []
     data = {**envelope(row, allowed), "origin": row.origin,
         "team_alias": policy.request_alias(row, event),
-        "category": row.type.label, "priority": row.priority, "zone": row.structured_zone}
+        "category": row.type.label, "priority": row.priority, "zone": row.structured_zone,
+        "timezone_name": event.timezone_name}
     if deadline(row, event) <= timezone.now():
         data["allowed_actions"] = []
     if detail or own_claim:
@@ -59,7 +60,8 @@ def comment(row):
 
 def booking(row):
     return {**envelope(row, ["cancel"] if row.state == "booked" else []), "slot_id": row.slot_id, "team_id": row.team_id,
-            "slot_task": row.slot.task, "slot_starts_at": row.slot.starts_at, "slot_ends_at": row.slot.ends_at}
+            "slot_task": row.slot.task, "slot_starts_at": row.slot.starts_at, "slot_ends_at": row.slot.ends_at,
+            "timezone_name": row.event.timezone_name}
 
 
 def lease(row):

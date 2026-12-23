@@ -13,7 +13,7 @@ from tests.modules.switch_matrix_object_helpers import response_pair, rolled_bac
 from tests.modules.test_switch_matrix_objects_ev_support import disable
 from tests.modules.test_switch_matrix_objects_ev_world import domain_snapshot, world
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("events_rail")]
 
 
 @pytest.mark.parametrize("native", [False, True])

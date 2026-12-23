@@ -81,6 +81,10 @@ class MemberEventTicketView(APIView):
         data["join_url"] = join_url_for(registration)
         data["map_url"] = map_url(registration.event)
         data["pay_by"] = registration.pay_by.isoformat() if registration.pay_by else None
+        # persona-fx-public F3: an account-only guest cancels from the ticket, not the membership dashboard.
+        from .cancellation_policy import cancellation_cutoff, member_can_cancel
+        data["can_cancel"] = member_can_cancel(registration)
+        data["cancellation_cutoff_at"] = cancellation_cutoff(registration.event).isoformat()
         response = Response(data)
         response["Cache-Control"] = PRIVATE_NO_STORE
         return response

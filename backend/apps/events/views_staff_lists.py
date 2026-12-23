@@ -68,6 +68,7 @@ class EventStaffList(PrivateView):
         masked = spec.pii and not pii_visible(request.user, event.makerspace_id)
         if masked:
             params = {**params, "_mask_pii": True}
+        params = {**params, "_actor": request.user}
         values = [{**row, **({name: MASK for name in spec.pii} if masked else {})} for row in rows(event, params)]
         return paginated(request, values, None, columns=columns_for(spec, event),
                          **({"pii_masked": True} if masked else {}))
@@ -79,7 +80,7 @@ class EventStaffListPresets(PrivateView):
     def get(self, request, pk, list_key):
         from .staff_list_guests import presets
         event, spec, _rows, _params = resolve(request, pk, list_key)
-        return Response({"results": presets(event) if spec.key == "guests" else []})
+        return Response({"results": presets(event, request.user) if spec.key == "guests" else []})
 
 
 class EventStaffListExport(PrivateView):
@@ -96,6 +97,7 @@ class EventStaffListExport(PrivateView):
             record(request.user, "event.export.csv", makerspace=event.makerspace, target=event,
                    meta={"event_id": event.pk, "list": spec.key, "filters": sorted(params)})
         from .staff_list_stream import admitted_batches
+        params = {**params, "_actor": request.user}
         lines = admitted_batches(event, request.user, spec.permission, _lines(columns_for(spec, event), rows(event, params)))
         response = StreamingCsvResponse(lines, content_type="text/csv; charset=utf-8")
         response["Content-Disposition"] = f'attachment; filename="event-{event.pk}-{spec.key}.csv"'

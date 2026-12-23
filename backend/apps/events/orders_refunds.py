@@ -71,7 +71,9 @@ def policy_share(order, share, *, cancelled_at):
     fee_currency = _space_currency(order.makerspace)
     fee = Decimal(policy.cancellation_fee) if fee_currency == order.currency else Decimal("0")
     due = quantize_money(max(gross - fee, Decimal("0")), order.currency, ROUND_DOWN)
+    # r2 F8: the percentage rides along so the decision dialog can say "50%" rather than "part of the amount".
     return due, {"rule": "policy", "band": band, "minutes_before_start": minutes, "share": str(share),
+                 "partial_percent": policy.partial_percent,
                  "cancellation_fee": str(policy.cancellation_fee), "fee_currency": fee_currency,
                  "fee_applied": str(fee)}
 

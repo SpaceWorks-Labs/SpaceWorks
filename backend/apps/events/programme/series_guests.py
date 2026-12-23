@@ -13,7 +13,7 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
-from apps.events import event_authority
+from apps.events import event_authority, unit_scope
 from apps.events.event_permissions import CHECK_IN, MANAGE_REGISTRATIONS, VIEW
 from apps.events.models import Event, EventRegistration
 
@@ -67,6 +67,7 @@ def authorized_registrations(series, actor, filters):
     if events.count() > 200:
         raise ValidationError({"event_id": gettext("Choose an occurrence for a series with over 200 authorized occurrences.")})
     rows = EventRegistration.objects.filter(event__in=events)
+    rows = unit_scope.narrow(rows, actor, series.makerspace_id, "member_id")
     if "status" in filters:
         rows = rows.filter(status=filters["status"])
     if filters.get("attendance") == "attended":

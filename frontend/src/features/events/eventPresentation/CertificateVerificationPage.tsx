@@ -54,7 +54,9 @@ export function CertificateVerificationPage() {
         </dl>
         {!data.recipient_name ? <p className="text-sm text-muted">{t`The holder has not chosen to show their name here.`}</p> : null}
         <CertificateFileCheck expected={data.sha256} />
-      </div> : failed ? <ErrorText message={isRetryable(query.error) ? t`Certificate checking is unavailable. Try again.` : query.error?.message ?? t`This certificate is not available for public checking.`} onRetry={isRetryable(query.error) ? () => { void query.refetch(); } : undefined} /> : missing ? <p role="status" className="text-sm text-muted">{t`Unknown, private and unfinished certificates all give this same answer.`}</p> : null}
+      </div> : <>{failed ? <ErrorText message={isRetryable(query.error) ? t`Certificate checking is unavailable. Try again.` : query.error?.message ?? t`This certificate is not available for public checking.`} onRetry={isRetryable(query.error) ? () => { void query.refetch(); } : undefined} /> : null}
+        {/* line-web-02-r4 F3: present while loading, so the answer is announced when it arrives. */}
+        <p role="status" className={missing && !failed ? "text-sm text-muted" : "sr-only"}>{missing && !failed ? t`Unknown, private and unfinished certificates all give this same answer.` : ""}</p></>}
       primary={{ label: t`Space Works home`, href: "/" }} />
   </AppShell>;
 }

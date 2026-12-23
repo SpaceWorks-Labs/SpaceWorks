@@ -54,7 +54,7 @@ describe("live member ticket", () => {
     show();
     expect(await screen.findByText("Ready for event check-in")).toBeInTheDocument();
     expect(ticketState()).toHaveAttribute("data-ticket-state", "intact");
-    expect(screen.getByText("Your check-in code is on the downloadable ticket.")).toBeInTheDocument();
+    expect(screen.getByText("Show this code at event check-in. The downloadable ticket carries the same code.")).toBeInTheDocument();
     const before = ticketReads();
     await advance(5100);
     expect(await screen.findByText("Checked in")).toBeInTheDocument();

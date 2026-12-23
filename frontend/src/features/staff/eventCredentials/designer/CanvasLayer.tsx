@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import type { KeyboardEvent, PointerEvent } from "react";
 import { Image, Lock, PenLine, QrCode } from "lucide-react";
 import { rgbCss } from "../../../../components/card-designer/studioMath";
@@ -10,8 +10,8 @@ const CORNER_STYLE: Record<Corner, string> = { nw: "-left-2 -top-2 cursor-nwse-r
   sw: "-bottom-2 -left-2 cursor-nesw-resize", se: "-bottom-2 -right-2 cursor-nwse-resize" };
 
 export function layerLabel(layer: Layer) {
-  if (layer.type === "text") return layer.text?.trim() ? t`Text "${layer.text.slice(0, 40)}"` : t`Empty text`;
-  if (layer.type === "signature") return t`Signature ${layer.signature_slot ?? 1}`;
+  if (layer.type === "text") return layer.text?.trim() ? t`Text "${ph({ layerText: layer.text.slice(0, 40) })}"` : t`Empty text`;
+  if (layer.type === "signature") return t`Signature ${ph({ signatureSlot: layer.signature_slot ?? 1 })}`;
   if (layer.type === "certificate_qr") return t`Verification QR`;
   if (layer.type === "certificate_id") return t`Certificate ID`;
   if (layer.type === "event_credential_qr") return t`Check-in QR`;
@@ -42,7 +42,7 @@ export function CanvasLayer({ layer, scale, selected, textPlan, signature, onPoi
     style={{ left: layer.x_mm * scale, top: layer.y_mm * scale, width: layer.width_mm * scale, height: layer.height_mm * scale,
       transform: `rotate(${layer.rotation}deg)`, opacity: layer.opacity ?? 1 }}>
     <div role="button" tabIndex={0} aria-pressed={selected}
-      aria-label={layer.locked ? t`${layerLabel(layer)}, locked` : t`${layerLabel(layer)}. Arrow keys move, Ctrl+arrows resize, [ and ] rotate, Delete removes.`}
+      aria-label={layer.locked ? t`${ph({ layerLabel: layerLabel(layer) })}, locked` : t`${ph({ layerLabel: layerLabel(layer) })}. Arrow keys move, Ctrl+arrows resize, [ and ] rotate, Delete removes.`}
       className={`h-full w-full overflow-hidden outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${selected ? "ring-2 ring-focus" : "ring-1 ring-line/60 hover:ring-outline"}`}
       onPointerDown={(event) => { onSelect(); if (!layer.locked) onPointerDown(event, "move"); }}
       onFocus={onSelect} onKeyDown={onKeyDown}>

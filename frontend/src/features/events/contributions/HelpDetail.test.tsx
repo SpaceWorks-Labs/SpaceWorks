@@ -28,16 +28,21 @@ it('shows translated help status and actions, with an accessible reason when a n
 
   expect(await screen.findByText(pseudo('Claimed'))).toBeVisible();
   expect(screen.getByRole('button', { name: pseudo('Release request') })).toBeEnabled();
+  expect(screen.getByRole('button', { name: pseudo('Release request') })).not.toHaveAttribute('aria-disabled');
   expect(screen.getByRole('button', { name: pseudo('Renew claim') })).toBeEnabled();
+  expect(screen.getByRole('button', { name: pseudo('Renew claim') })).not.toHaveAttribute('aria-disabled');
   expect(screen.getByRole('button', { name: pseudo('Cancel help request') })).toBeEnabled();
+  expect(screen.getByRole('button', { name: pseudo('Cancel help request') })).not.toHaveAttribute('aria-disabled');
   const resolve = screen.getByRole('button', { name: pseudo('Resolve request') });
   const reopen = screen.getByRole('button', { name: pseudo('Reopen request') });
-  expect(resolve).toBeDisabled();
-  expect(reopen).toBeDisabled();
+  // A blocked action stays focusable with its reason (aria-disabled), so its reason can be read.
+  expect(resolve).toHaveAttribute('aria-disabled', 'true');
+  expect(reopen).toHaveAttribute('aria-disabled', 'true');
   expect(resolve).toHaveAccessibleDescription(pseudo('Add a short note first.'));
   fireEvent.change(screen.getByLabelText('Resolution note'), { target: { value: 'Connector checked.' } });
   expect(resolve).toBeEnabled();
-  expect(reopen).toBeDisabled();
+  expect(resolve).not.toHaveAttribute('aria-disabled');
+  expect(reopen).toHaveAttribute('aria-disabled', 'true');
   expect(await screen.findByText('No messages yet')).toBeVisible();
 });
 
@@ -55,5 +60,5 @@ it('clears the resolution note on success and requires a fresh reopening reason'
   fireEvent.change(await screen.findByLabelText('Resolution note'), { target: { value: 'Connector checked.' } });
   fireEvent.click(screen.getByRole('button', { name: 'Resolve request' }));
   expect(await screen.findByLabelText('Reason for reopening')).toHaveValue('');
-  expect(screen.getByRole('button', { name: 'Reopen request' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Reopen request' })).toHaveAttribute('aria-disabled', 'true');
 });

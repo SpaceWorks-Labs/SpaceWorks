@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { memberRequest } from '../../../lib/api'
@@ -40,7 +40,7 @@ export function MentorWorkspace({ scope, manager, roundsEnabled, ownAssignmentId
     queryFn: () => memberRequest<{ results: { key: string; label: string }[] }>(`/member/makerspaces/${scope.makerspaceId}/events/${scope.eventId}/help-topics/`) })
   const readiness = useProgrammeQuery<Readiness>(scope.eventId, 'readiness')
   const teams = manager ? (availableTeams.data?.results ?? []).map(row => ({ id: row.id, label: row.name })) : [...new Set(assignments.data?.results.map(row => row.team_id) ?? [])].map(id => ({ id, label: t`Team ${id}` }))
-  const mentors = (roles.data?.results ?? []).filter(row => row.role === 'mentor' && row.state === 'approved').map(row => ({ id: row.id, label: row.member_name ?? t`Mentor ${row.id}` }))
+  const mentors = (roles.data?.results ?? []).filter(row => row.role === 'mentor' && row.state === 'approved').map(row => ({ id: row.id, label: row.member_name ?? t`Mentor ${ph({ id: row.id })}` }))
   const error = roles.error || assignments.error || categories.error || rounds.error || availableTeams.error || memberCategories.error
   return <div className="grid gap-5">
     {error ? <ErrorBlock error={error} onRetry={[roles.error, assignments.error, categories.error, rounds.error].filter(Boolean).some(isRetryable) ? () => { if (manager) { void roles.refetch(); void assignments.refetch() }; void categories.refetch(); if (roundsEnabled) void rounds.refetch() } : undefined} /> : null}

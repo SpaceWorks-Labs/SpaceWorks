@@ -1,5 +1,5 @@
 import { LogoLoader } from "../../../components/LogoLoader";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from 'react'
 import { ErrorBlock, Pagination } from '../../../components/ui'
 import { AdmissionPanel } from '../hackathonAdmission/AdmissionPanel'
@@ -23,7 +23,7 @@ export function AdmissionWorkspace({ event, canManage }: { event: StaffEvent; ca
   if (canManage && !config.data) return <LogoLoader label={t`Loading admission settings…`} />
   return <div className="grid gap-5">
     <AdmissionPanel makerspaceId={event.makerspace_id} eventId={event.id} configVersion={config.data?.version ?? 0} canManage={canManage} reviewers={(grants.data?.results ?? [])
-      .filter(row => row.permissions.includes('review_applications')).map(row => ({ id: row.user, label: t`Reviewer ${row.user}` }))} onReview={openReview}
+      .filter(row => row.permissions.includes('review_applications')).map(row => ({ id: row.user, label: t`Reviewer ${ph({ user: row.user })}` }))} onReview={openReview}
       onSelectApplication={canManage ? setSubject : undefined} />
     {grants.error ? <ErrorBlock error={grants.error} onRetry={isRetryable(grants.error) ? () => void grants.refetch() : undefined} /> : null}
     {/* Pages the eligible-reviewer list above, not the applications (those page inside the queue). */}

@@ -1,4 +1,5 @@
-import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
+import { t, ph } from "@lingui/core/macro";
 import { useState, type DragEvent } from "react";
 import { FileCheck2, FileX2, Upload } from "lucide-react";
 import { BoxSpinner } from "../../../components/BoxSpinner";
@@ -28,15 +29,15 @@ export function CertificateFileCheck({ expected }: { expected: string }) {
     <label onDragOver={(event) => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={drop}
       className={`grid min-h-28 cursor-pointer place-items-center gap-2 rounded-control border-2 border-dashed p-4 text-center text-sm focus-within:outline-2 focus-within:outline-focus ${dragging ? "border-focus bg-panel" : "border-line"}`}>
       <Upload size={20} aria-hidden="true" className="text-muted" />
-      <span className="text-ink">{t`Drop the PDF here or `}<span className="font-semibold underline">{t`choose a file`}</span></span>
+      <span className="text-ink"><Trans>Drop the PDF here or <span className="font-semibold underline">choose a file</span></Trans></span>
       <input type="file" accept="application/pdf,.pdf" className="sr-only" onChange={(event) => { void check(event.target.files?.[0]); event.target.value = ""; }} />
     </label>
     <div aria-live="polite">
-      {state.status === "checking" ? <BoxSpinner label={`${t`Checking `}${state.name}…`} /> : null}
+      {state.status === "checking" ? <BoxSpinner label={t`Checking ${ph({ name: state.name ?? "" })}…`} /> : null}
       {state.status === "match" ? <p className="flex items-start gap-2 rounded-control border border-success bg-success-soft p-3 text-sm text-success-ink">
-        <FileCheck2 size={18} aria-hidden="true" className="mt-0.5 shrink-0" /><span><strong>{t`This file matches the issued certificate.`}</strong> {t` It has not been changed since it was issued.`}</span></p> : null}
+        <FileCheck2 size={18} aria-hidden="true" className="mt-0.5 shrink-0" /><span><strong>{t`This file matches the issued certificate.`}</strong> {t`It has not been changed since it was issued.`}</span></p> : null}
       {state.status === "mismatch" ? <p className="flex items-start gap-2 rounded-control border border-danger-line bg-panel p-3 text-sm text-danger">
-        <FileX2 size={18} aria-hidden="true" className="mt-0.5 shrink-0" /><span><strong>{t`This file does not match.`}</strong> {t` It is not the PDF that was issued for this certificate, or it was changed afterwards.`}</span></p> : null}
+        <FileX2 size={18} aria-hidden="true" className="mt-0.5 shrink-0" /><span><strong>{t`This file does not match.`}</strong> {t`It is not the PDF that was issued for this certificate, or it was changed afterwards.`}</span></p> : null}
       {state.status === "error" ? <p className="text-sm text-danger">{t`This browser could not read the file. Try another browser.`}</p> : null}
     </div>
   </section>;

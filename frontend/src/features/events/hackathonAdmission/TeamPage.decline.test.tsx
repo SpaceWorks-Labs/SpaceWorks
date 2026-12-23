@@ -25,7 +25,7 @@ describe('join requests', () => {
   it('lets the leader decline a request, sending the request id with the team version', () => {
     state.team = team(['leave', 'comment', 'accept', 'decline']);
     page();
-    fireEvent.click(screen.getByRole('button', { name: 'Decline join request' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Decline join request: Ravi' }));
     expect(mutate).toHaveBeenCalledWith({ suffix: '/teams/4/decline-request/', body: { expected_version: 7, request_id: 21 }, method: 'POST' },
       expect.anything());
   });
@@ -33,7 +33,15 @@ describe('join requests', () => {
   it('offers no decline when the server does not grant it', () => {
     state.team = team(['leave', 'comment']);
     page();
-    expect(screen.queryByRole('button', { name: 'Decline join request' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Decline join request/ })).toBeNull();
+  });
+
+  it('gives unnamed requesters distinct, id-free button names (line-web-02-r3 F5)', () => {
+    state.team = { ...team(['accept', 'decline']), join_requests: [{ id: 21, profile: null }, { id: 22, profile: null }] };
+    page();
+    expect(screen.getByRole('button', { name: 'Accept join request: Participant 1' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Decline join request: Participant 2' })).toBeVisible();
+    expect(screen.queryByText(/Member \d/)).toBeNull();
   });
 
   it('shows the team state in words, not the raw code', () => {

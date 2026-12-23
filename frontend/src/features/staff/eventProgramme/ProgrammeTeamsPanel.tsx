@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { staffRequest } from "../../../lib/api";
@@ -54,8 +54,8 @@ function ProjectCard({ eventId, row, onReinstate }: { eventId: number; row: Proj
     void client.invalidateQueries({ queryKey: ["hackathon-judging"] });
     void client.invalidateQueries({ queryKey: ["refund-cases"] });
   } });
-  return <article className="grid gap-3 rounded-control border border-line p-4"><h4 className="font-semibold">{row.title || t`Untitled draft`} · {row.team_name}</h4><p>{t`${submissionStateLabel(row.state)} · revision ${row.version}`}</p>
-    <ul>{row.assets.map(asset => <li key={asset.id}>{assetKindLabel(asset.kind)}: {assetStateLabel(asset.state)} ({t`${asset.bytes} bytes`})</li>)}</ul>
+  return <article className="grid gap-3 rounded-control border border-line p-4"><h4 className="font-semibold">{row.title || t`Untitled draft`} · {row.team_name}</h4><p>{t`${ph({ submissionStateLabel: submissionStateLabel(row.state) })} · revision ${ph({ version: row.version })}`}</p>
+    <ul>{row.assets.map(asset => <li key={asset.id}>{assetKindLabel(asset.kind)}: {assetStateLabel(asset.state)} ({t`${ph({ bytes: asset.bytes })} bytes`})</li>)}</ul>
     {row.allowed_actions.includes("triage") && row.triage !== "ineligible" ? <><label className="grid gap-1">{t`Eligibility`}<select className="desk-input" value={triage} onChange={e => setTriage(e.target.value)}>{["pending", "eligible", "ineligible", "hidden"].map(value => <option key={value} value={value}>{triageLabel(value)}</option>)}</select></label>
       <label className="grid gap-1">{t`Reason`}<textarea className="desk-input" maxLength={1000} value={reason} onChange={e => setReason(e.target.value)} /></label><button className="desk-button" disabled={!reason.trim() || save.isPending} onClick={() => { if (triage === "ineligible" || triage === "hidden") setConfirming(true); else save.mutate(); }}>{t`Save project review`}</button></> : null}
     <ConfirmDialog open={confirming} tone="danger" pending={save.isPending}

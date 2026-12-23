@@ -11,6 +11,9 @@ from apps.accounts import rbac
 from apps.events import event_authority
 from apps.admin_api.permissions import IsActiveStaff
 from apps.events import collaborator_services
+from apps.events.collaboration_notices import (
+    ACCEPTED, DECLINED, INVITED, LEFT, REMOVED, collaboration_notice,
+)
 from apps.events.exceptions import UseSeriesCollaborators
 from apps.events.organizer_authority import organizer_event_q
 from apps.events.models import Event, EventCollaborator
@@ -31,6 +34,8 @@ COLLABORATION_ERRORS = {
     400: OpenApiResponse(ErrorSerializer, description="Invalid collaboration request."),
     403: OpenApiResponse(ErrorSerializer, description="Event management access denied."),
     404: OpenApiResponse(ErrorSerializer, description="Event collaboration not found."),
+    409: OpenApiResponse(ErrorSerializer, description="Collaboration state conflict: `collaboration_already_answered` "
+                                                      "(only an open invitation is answered) or `scope_changed`."),
     423: OpenApiResponse(ErrorSerializer, description="A makerspace being changed is frozen or read-only."),
 }
 
@@ -107,11 +112,21 @@ class EventCollaboratorListView(APIView):
             raise UseSeriesCollaborators()
         serializer = EventCollaboratorReplaceSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        before = dict(EventCollaborator.objects.filter(event=event).values_list("pk", "makerspace_id"))
         collaborators = collaborator_services.invite_collaborators(
             event,
             actor=request.user,
             slugs=serializer.validated_data["slugs"],
+            expected_slugs=serializer.validated_data.get("expected_slugs"),
         )
+        # F13: the partner's event managers hear of a new invitation and of a removal.
+        after = {row.pk: row.makerspace_id for row in collaborators}
+        for pk, partner_id in after.items():
+            if pk not in before:
+                collaboration_notice(event, INVITED, partner_id=partner_id, collaboration_id=pk)
+        for pk, partner_id in before.items():
+            if pk not in after:
+                collaboration_notice(event, REMOVED, partner_id=partner_id, collaboration_id=pk)
         return Response(EventCollaboratorSerializer(collaborators, many=True).data)
 
 
@@ -136,7 +151,7 @@ class EventCollaborationRemoveView(APIView):
             field="event__makerspace_id",
         )
         collaboration = get_object_or_404(
-            EventCollaborator.objects.only("id", "event_id")
+            EventCollaborator.objects.only("id", "event_id", "makerspace_id", "source_series_collaboration_id")
             .filter(
                 Q(pk__in=venue_scoped.values("pk"))
                 | organizer_event_q(request.user, event_prefix="event__")
@@ -147,7 +162,8 @@ class EventCollaborationRemoveView(APIView):
         _manageable_event(request.user, collaboration.event_id)
         if collaboration.source_series_collaboration_id:
             raise UseSeriesCollaborators()
-        collaborator_services.remove_collaborator(pk, actor=request.user)
+        event = collaborator_services.remove_collaborator(pk, actor=request.user)
+        collaboration_notice(event, REMOVED, partner_id=collaboration.makerspace_id, collaboration_id=pk)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -190,6 +206,10 @@ class EventCollaborationRespondView(APIView):
     @extend_schema(
         tags=["Admin events"],
         summary="Accept or decline an event collaboration",
+        description="`accept: false` on an accepted collaboration is the partner leaving it "
+                    "(audited as `event.collaboration_left`); the host's event managers are told. Accept and decline "
+                    "answer only an open invitation: anything else is a 409 `collaboration_already_answered` "
+                    "(the host invites again to restart).",
         request=EventCollaborationRespondSerializer,
         responses={200: EventCollaboratorSerializer, **COLLABORATION_ERRORS},
     )
@@ -202,4 +222,9 @@ class EventCollaborationRespondView(APIView):
             actor=request.user,
             accept=serializer.validated_data["accept"],
         )
+        notice = (ACCEPTED if serializer.validated_data["accept"]
+                  else LEFT if getattr(collaboration, "previous_status", None) == EventCollaborator.Status.ACCEPTED
+                  else DECLINED)
+        collaboration_notice(collaboration.event, notice, partner_id=collaboration.makerspace_id,
+                             collaboration_id=collaboration.pk, stamp=collaboration.responded_at.isoformat())
         return Response(EventCollaboratorSerializer(collaboration).data)

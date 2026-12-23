@@ -1,5 +1,5 @@
 import { LogoLoader } from "../../../components/LogoLoader";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 
 import { EmptyState, ListRow } from "../../../components/ui";
@@ -18,7 +18,7 @@ export function DonorsList({ makerspaceId }: { makerspaceId: number }) {
     {donors.data.map(donor => <ListRow key={donor.key} title={donor.name || t`Anonymous`}
       identity={{ kind: "icon", icon: "Info", tone: "neutral" }}
       meta={[donor.email, donor.is_guest ? t`Guest` : t`Member`,
-        donor.gift_count === 1 ? t`1 gift` : t`${donor.gift_count} gifts`,
+        donor.gift_count === 1 ? t`1 gift` : t`${ph({ giftCount: donor.gift_count })} gifts`,
         Object.entries(donor.totals).map(([currency, total]) => formatMoney(total, currency)).join(", "),
         donor.recurring ? t`Gives every period` : "", donor.recognize_publicly ? t`Named publicly` : ""]
         .filter(Boolean).join(" · ")} />)}

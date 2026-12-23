@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from 'react';
 import { DetailLayout } from '../../../components/layouts';
 import { EmptyState, Field } from '../../../components/ui';
@@ -28,10 +28,10 @@ export function ResultsPage({ makerspaceSlug, publicToken, eventTitle, peoplesCh
         <h2 className="title-section">{t`Finalists`}</h2>
         <ul className="grid gap-2">{finalists.map((row, index) => <li key={index} className="font-semibold">{row.title}</li>)}</ul>
       </section> : null}
-      {!query.data?.awards.length ? searching ? <EmptyState title={t`Nothing matches “${search.trim()}”`} description={t`Try another project title or prize name.`} />
+      {!query.data?.awards.length ? searching ? <EmptyState title={t`Nothing matches “${ph({ search: search.trim() })}”`} description={t`Try another project title or prize name.`} />
         : <EmptyState title={t`No public awards`} description={t`Award cards appear here only after the organizer announces them and the team opts in.`} /> : null}
       {!query.isError && query.data?.awards.map((award, index) => <article key={index} className="rounded-xl border border-line bg-panel p-5">
-        <p className="text-sm text-muted">{t`${award.prize} · Rank ${award.rank}`}</p><h2 className="title-section mt-2">{award.title}</h2>
+        <p className="text-sm text-muted">{t`${ph({ prize: award.prize })} · Rank ${ph({ rank: award.rank })}`}</p><h2 className="title-section mt-2">{award.title}</h2>
       </article>)}
     </div>} />;
 }

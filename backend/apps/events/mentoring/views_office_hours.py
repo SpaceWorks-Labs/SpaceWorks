@@ -27,7 +27,7 @@ class OfficeHoursListView(ProgrammeView):
             # A drop-in attendee of an event without teams (#128 C-36, E2-f); refuses everyone else.
             from .help_workflow import _attendee
             _attendee(request.user, event)
-        rows = EventShift.objects.filter(event_id=pk, kind="office_hours", state="open").order_by("starts_at", "pk")
+        rows = EventShift.objects.filter(event_id=pk, kind="office_hours", state="open").select_related("event").order_by("starts_at", "pk")
         return paginated(request, rows, shift)
 
 
@@ -38,7 +38,7 @@ class OfficeHoursBookingListView(ProgrammeView):
             standing=lambda event: collection_standing(event, request.user))
         own = ports().teams.own_ids(actor_id=request.user.pk, event_id=pk)
         return paginated(request, OfficeHoursBooking.objects.filter(event_id=pk).filter(
-            Q(team_id__in=own) | Q(team__isnull=True, booked_by=request.user)).select_related("slot").order_by("pk"), booking)
+            Q(team_id__in=own) | Q(team__isnull=True, booked_by=request.user)).select_related("slot", "event").order_by("pk"), booking)
 
 
 class OfficeHoursBookingCreateView(ProgrammeView):

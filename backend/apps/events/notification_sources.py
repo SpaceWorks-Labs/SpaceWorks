@@ -192,6 +192,9 @@ def register_event_sources():
     # Decision 628: opening the feedback survey tells the attendees.
     from .feedback_notices import register as register_feedback_notices
     register_feedback_notices()
+    # persona-fx-events F13: collaboration invite, answer, leave and removal tell the other space's managers.
+    from .collaboration_notices import register as register_collaboration_notices
+    register_collaboration_notices()
     # r2-idcards-best C4: a signatory is asked to approve a certificate design that prints them.
     from .certificates.signatory_notifications import SOURCE as SIGNATURE_SOURCE, eligible as signature_eligible
     register_source(SIGNATURE_SOURCE, NotificationSource(signature_eligible))

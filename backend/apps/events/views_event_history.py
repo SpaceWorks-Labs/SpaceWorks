@@ -7,12 +7,14 @@ an account-only borrower to their own debt. If a membership exists its status de
 REVOKED member is still refused.
 """
 
+from django.core.paginator import Paginator
 from django.utils.translation import gettext
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema
-from rest_framework.exceptions import NotFound, PermissionDenied
+from drf_spectacular.utils import OpenApiParameter, PolymorphicProxySerializer, extend_schema
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.utils.urls import replace_query_param
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
@@ -22,9 +24,39 @@ from apps.makerspaces.models import Makerspace, MakerspaceMembership
 from apps.makerspaces.servability import servable_queryset
 
 from .member_history import history_for_space, registrations_for_space
-from .serializers_speakers import EventHistorySerializer
+from .serializers_speakers import EventHistoryPagedSerializer, EventHistorySerializer
 from .speaker_history import speaking_rows
 from .views_invites import ERRORS
+
+
+HISTORY_PAGE_SIZE = 24
+HISTORY_LISTS = ("registrations", "speaking")
+PAGED_PARAMETERS = [
+    OpenApiParameter("paged", str, enum=["1"], description="`1` answers each list as a standard page of 24."),
+    OpenApiParameter("list", str, enum=list(HISTORY_LISTS), description="With `paged=1`: the list `page` applies to."),
+    OpenApiParameter("page", int, description="With `paged=1`: the page of `list`; the other list is on page 1."),
+]
+HISTORY_RESPONSE = PolymorphicProxySerializer(
+    component_name="EventHistoryResponse", serializers=[EventHistorySerializer, EventHistoryPagedSerializer],
+    resource_type_field_name=None)
+
+
+def _history(request, makerspace, user):
+    """The default shape, or with `?paged=1` each list as a page (line-web-02-r3 F3)."""
+    if request.query_params.get("paged") != "1":
+        return EventHistorySerializer(history_for_space(makerspace, user)).data
+    chosen = request.query_params.get("list", "registrations")
+    if chosen not in HISTORY_LISTS:
+        raise ValidationError({"list": gettext("Choose registrations or speaking.")})
+
+    def paged(name, rows, serialize):
+        page = Paginator(rows, HISTORY_PAGE_SIZE).get_page(request.query_params.get("page") if name == chosen else 1)
+        url = replace_query_param(request.build_absolute_uri(), "list", name)
+        return {"count": page.paginator.count, "results": [serialize(row) for row in page.object_list],
+                "next": replace_query_param(url, "page", page.next_page_number()) if page.has_next() else None,
+                "previous": (replace_query_param(url, "page", page.previous_page_number())
+                             if page.has_previous() else None)}
+    return EventHistoryPagedSerializer(history_for_space(makerspace, user, paged=paged)).data
 
 
 def _owns_history(makerspace, user):
@@ -45,7 +77,8 @@ def member_may_see_own_event_history(user, makerspace):
 class MemberEventHistoryView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(summary="Get my event history", tags=["Member events"], responses={200: EventHistorySerializer, **ERRORS},
+    @extend_schema(summary="Get my event history", tags=["Member events"], parameters=PAGED_PARAMETERS,
+                   responses={200: HISTORY_RESPONSE, **ERRORS},
                    description="The caller's own registrations, attendance and speaking in this makerspace. "
                                "Account-only attendees are admitted; the membership module is not required.")
     def get(self, request, makerspace_id):
@@ -53,13 +86,14 @@ class MemberEventHistoryView(APIView):
         require_module(makerspace, "events")
         if not member_may_see_own_event_history(request.user, makerspace):
             raise PermissionDenied(gettext("No event history is available for this account here."))
-        return Response(EventHistorySerializer(history_for_space(makerspace, request.user)).data)
+        return Response(_history(request, makerspace, request.user))
 
 
 class StaffMemberEventHistoryView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(summary="Get a member's event history", tags=["Admin events"], responses={200: EventHistorySerializer, **ERRORS},
+    @extend_schema(summary="Get a member's event history", tags=["Admin events"], parameters=PAGED_PARAMETERS,
+                   responses={200: HISTORY_RESPONSE, **ERRORS},
                    description="One person's registrations, attendance and speaking in this makerspace, for the "
                                "staff member drawer. Requires manage_events or manage_members here.")
     def get(self, request, makerspace_id, user_id):
@@ -78,4 +112,4 @@ class StaffMemberEventHistoryView(APIView):
         if user is None or not (MakerspaceMembership.objects.filter(makerspace=makerspace, user=user).exists()
                                 or _owns_history(makerspace, user)):
             raise NotFound(gettext("No such person in this makerspace."))
-        return Response(EventHistorySerializer(history_for_space(makerspace, user)).data)
+        return Response(_history(request, makerspace, user))

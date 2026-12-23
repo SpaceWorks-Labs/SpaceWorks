@@ -1,5 +1,5 @@
 import { formatDateTime } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { FormPageLayout } from "../../../components/layouts";
 import { ActionControl, Callout, Field } from "../../../components/ui";
@@ -67,11 +67,11 @@ export function SubmissionEditor({ scope, uploadOrigins, formats, tracks = [], p
   const locked = !["draft", "submitted"].includes(query.data?.state ?? "draft") || !query.data?.allowed_actions.includes("save");
   const form = <div className="grid gap-6">
     <p className="text-sm text-muted">{t`Build your project draft, then submit a frozen version for judging. Files stay private until you choose gallery sharing and the organizer publishes it.`}</p>
-    {query.data?.snapshot_id ? <p role="status" className="rounded-xl border border-line bg-success-soft p-3 text-sm text-success-ink">{t`Frozen submission receipt: ${query.data.snapshot_id}. Judging uses this submitted version.`}</p> : null}
+    {query.data?.snapshot_id ? <p className="rounded-xl border border-line bg-success-soft p-3 text-sm text-success-ink">{t`Frozen submission receipt: ${ph({ snapshotId: query.data.snapshot_id })}. Judging uses this submitted version.`}</p> : null}
     {stages.length ? <StageTracker stages={stages} activeId={active?.id ?? null} timezone={requirements?.timezone ?? "UTC"} /> : null}
-    {requirements ? <p className="text-sm text-muted">{stages.length ? "" : <>{t`Submit by ${formatDateTime(requirements.deadline)}.`}{" "}</>}{requirements.budget.remaining_bytes === null ? t`Storage is metered by your host.` : t`${Math.floor(requirements.budget.remaining_bytes / 1024 / 1024)} MiB remaining; ${Math.ceil(requirements.budget.reserved_bytes / 1024 / 1024)} MiB reserved.`}</p> : null}
+    {requirements ? <p className="text-sm text-muted">{stages.length ? "" : <>{t`Submit by ${ph({ dateTime: formatDateTime(requirements.deadline) })}.`}{" "}</>}{requirements.budget.remaining_bytes === null ? t`Storage is metered by your host.` : t`${ph({ floor: Math.floor(requirements.budget.remaining_bytes / 1024 / 1024) })} MiB remaining; ${ph({ ceil: Math.ceil(requirements.budget.reserved_bytes / 1024 / 1024) })} MiB reserved.`}</p> : null}
     {query.data?.id ? <ProgrammeCharges scope={scope} isLeader={Boolean(query.data.allowed_actions.includes("submit"))} /> : null}
-    {dirty ? <p role="status" className="text-sm font-semibold text-ink">{t`You have unsaved changes.`}</p> : null}
+    <p role="status" className={dirty ? "text-sm font-semibold text-ink" : "sr-only"}>{dirty ? t`You have unsaved changes.` : ""}</p>
     {mutation.isError ? <Callout size="panel" tone="danger" lead={t`Your changes were not saved.`}
       body={submissionErrorMessage(mutation.error, active)} action={{ label: t`Reload server version`, onClick: () => { setDirty(false); setTagDraft(undefined); void query.refetch(); } }} /> : null}
     <fieldset disabled={locked || mutation.isPending} className="grid gap-4">
@@ -107,8 +107,8 @@ export function SubmissionEditor({ scope, uploadOrigins, formats, tracks = [], p
       onRemove={id => change({ asset_ids: project.asset_ids.filter(v => v !== id), public_asset_ids: project.public_asset_ids.filter(v => v !== id) })}
       onConsent={(id, checked) => change({ public_asset_ids: checked ? [...new Set([...project.public_asset_ids, id])] : project.public_asset_ids.filter(v => v !== id) })} />
     {active ? <StageChecklist stage={active} project={project} /> : null}
-    {project.asset_ids.length && fileIssue ? <p className="text-sm text-danger" role="status">{fileIssue}</p> : null}
-    <div className="flex flex-wrap gap-3"><ActionControl action={{ label: active ? t`Submit ${active.name}` : t`Submit project`, disabled: dirty || locked || Boolean(active?.blocked) || uploading || (project.asset_ids.length > 0 && !filesReady) || !project.title.trim() || !query.data?.allowed_actions.includes("submit"),
+    <p className={project.asset_ids.length && fileIssue ? "text-sm text-danger" : "sr-only"} role="status">{project.asset_ids.length && fileIssue ? fileIssue : ""}</p>
+    <div className="flex flex-wrap gap-3"><ActionControl action={{ label: active ? t`Submit ${ph({ name: active.name })}` : t`Submit project`, disabled: dirty || locked || Boolean(active?.blocked) || uploading || (project.asset_ids.length > 0 && !filesReady) || !project.title.trim() || !query.data?.allowed_actions.includes("submit"),
       disabledReason: uploading ? t`Wait for the upload to finish.` : !filesReady && project.asset_ids.length ? (fileIssue || t`Wait for every file to pass validation.`) : dirty ? t`Save your draft before submitting.` : undefined, pending: mutation.isPending, onClick: () => void command("submit"),
       confirm: { title: t`Submit this version?`, message: t`This captures your current project, team and ready files for judging.` } }} />
       <ActionControl action={{ label: t`Withdraw submission`, tone: "danger", disabled: uploading || !query.data?.allowed_actions.includes("withdraw"), pending: mutation.isPending,

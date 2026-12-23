@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { EmptyState, ErrorText } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
@@ -38,7 +38,7 @@ export function EventInsightsCard({ path, onOpenEvent }: { path: string; onOpenE
             <span aria-hidden="true" className="h-1.5 rounded-full bg-surface"><span className="block h-1.5 rounded-full bg-brand" style={{ width: `${(row.attended / most) * 100}%` }} /></span>
             <span className="text-xs text-muted">{formatDate(row.starts_at)}</span>
           </span>
-          <span className="tabular-nums font-semibold">{plural(row.attended, { one: "# came", other: "# came" })}</span>
+          <span className="tabular-nums font-semibold">{plural(ph({ attended: row.attended }), { one: "# came", other: "# came" })}</span>
         </li>)}</ol> : <EmptyState message={t`No events with check-ins in this period yet.`} />}
       </div>
       <div className="grid content-start gap-1 rounded-xl border border-line bg-panel p-4">
@@ -46,7 +46,7 @@ export function EventInsightsCard({ path, onOpenEvent }: { path: string; onOpenE
         {returning.suppressed || returning.returning_percent === null
           ? <p className="text-sm text-muted">{plural(k, { one: "Shown once at least # person has attended, so nobody can be singled out.", other: "Shown once at least # people have attended, so nobody can be singled out." })}</p>
           : <><p className="order-first text-3xl font-semibold tabular-nums text-ink">{returning.returning_percent.toLocaleString(formatLocale(), { maximumFractionDigits: 1 })}%</p>
-            <p className="text-sm text-muted">{plural(returning.attendees ?? 0, { one: "of # attendee came to more than one event.", other: "of # attendees came to more than one event." })}</p></>}
+            <p className="text-sm text-muted">{plural(ph({ attendees: returning.attendees ?? 0 }), { one: "of # attendee came to more than one event.", other: "of # attendees came to more than one event." })}</p></>}
       </div>
     </div>
   </section>;

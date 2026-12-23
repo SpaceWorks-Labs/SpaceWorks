@@ -114,7 +114,10 @@ def command(*, actor, event_id, team_id, operation_id, expected_version, action,
         meta = {"version": project.version, "snapshot_id": project.current_snapshot_id}
         if action in {"submit", "amend"}:
             meta.update(stage_id=stage.pk, stage_snapshot_id=stage_snapshot, late=late)
-        record(actor, f"event.submission_{action}", makerspace=context.event.makerspace, target=project, meta=meta)
+        # A staff lock is the same act as the deadline lock (deadlines.py), so it shares its past-tense action;
+        # rows written before were `event.submission_lock`, still labelled in presentation_catalog_programme.py.
+        audit_action = "event.submission_locked" if action == "lock" else f"event.submission_{action}"
+        record(actor, audit_action, makerspace=context.event.makerspace, target=project, meta=meta)
         from .notifications import enqueue_locked
         enqueue_locked(project=project, action=action)
         result = _projection(project)

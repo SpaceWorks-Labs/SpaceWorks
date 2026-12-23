@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { Card } from "../../../components/ui";
 import { eventErrorText } from "../eventUi";
@@ -65,7 +65,7 @@ export function EventPublishingPanel({ eventId, uploadsPending = false }: { even
     </div></Card> : null}
     {row ? <ShortLinkCard eventId={eventId} published={published && row.is_public} /> : null}
     <DirtySaveBar dirty={Boolean(draft) || release || signupsDirty} pending={save.isPending || updateEvent.isPending} blocked={uploadsPending}
-      error={save.error ? t`${eventErrorText(save.error)} Your edits are preserved. Reload and review the current version before retrying a conflict.` : updateEvent.error ? eventErrorText(updateEvent.error) : undefined}
+      error={save.error ? t`${ph({ eventErrorText: eventErrorText(save.error) })} Your edits are preserved. Reload and review the current version before retrying a conflict.` : updateEvent.error ? eventErrorText(updateEvent.error) : undefined}
       onDiscard={() => { setDraft(null); setRelease(false); setSignups(null); save.reset(); updateEvent.reset(); }} onSave={submit} />
   </section>;
 }

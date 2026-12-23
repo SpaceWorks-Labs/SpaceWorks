@@ -38,7 +38,7 @@ function MemberContent({ publicToken, accountId }: { publicToken: string; accoun
   const scope = { accountId, eventId: current.event.id, makerspaceId: current.makerspace.id }
   const choices = availableJourneys(current)
   const active = location.pathname.split('/programme/')[1]?.split('/')[0] || 'application'
-  if (!current.eligibility.eligible) return <p role="status">{t`This account does not currently meet the event admission requirements.`}</p>
+  if (!current.eligibility.eligible) return <p>{t`This account does not currently meet the event admission requirements.`}</p>
   return <div className="grid gap-6">
     <Tabs label={t`Event programme`} tabs={choices.map(row => ({ key: row.suffix, label: row.label, href: `${base}/${row.suffix}` })).concat([
         { key: 'history', label: t`Tickets and certificates`, href: tenantPath(mode, current.makerspace.slug, 'member/events/history') },
@@ -73,7 +73,7 @@ function MemberContent({ publicToken, accountId }: { publicToken: string; accoun
       <Route path="sponsor" element={<ContributorDesk scope={scope} context={current} kind="sponsor_rep" />} />
       <Route path="sponsor/:sponsorId" element={<ContributorDesk scope={scope} context={current} kind="sponsor_rep" />} />
       {current.programme.capabilities['events.volunteering'] ? <Route path="shifts" element={<ContributorShifts scope={scope} />} /> : null}
-      <Route path="presentation" element={<PhotoChoice makerspaceId={scope.makerspaceId} eventId={scope.eventId} eventName="this event" actorId={accountId} />} />
+      <Route path="presentation" element={<PhotoChoice makerspaceId={scope.makerspaceId} eventId={scope.eventId} eventName={t`this event`} actorId={accountId} />} />
       <Route path="resume" element={<EventResumePanel scope={scope} />} />
       <Route path="*" element={<p role="status">{t`This part of the programme is unavailable. Choose an available step above.`}</p>} />
     </Routes>

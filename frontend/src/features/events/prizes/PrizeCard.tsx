@@ -1,5 +1,6 @@
-import { formatLocale } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { formatCalendarDate } from "../../../lib/format";
+import { formatEventDateTime } from "../formatEventDateTime";
+import { t, ph } from "@lingui/core/macro";
 import { formatMoney, paymentMethodLabel } from "../../../lib/money";
 import { useState } from 'react';
 import { ActionControl, StatusPill } from '../../../components/ui';
@@ -9,9 +10,6 @@ import { PrizeSplitEditor } from './PrizeSplitEditor';
 
 type Mode = 'idle' | 'split' | 'claim';
 
-function when(value: string | null) {
-  return value ? new Date(value).toLocaleString(formatLocale(), { dateStyle: 'medium', timeStyle: 'short' }) : '';
-}
 
 /** One award in "My prizes": status, my share, my payout (gross, tax, net) and my masked claim. */
 export function PrizeCard({ prize, makerspaceId, actorId, pending, send }: {
@@ -25,23 +23,25 @@ export function PrizeCard({ prize, makerspaceId, actorId, pending, send }: {
     send({ eventId: prize.event_id, suffix, version, fields }, () => setMode('idle'));
   const deadline = prize.claim_deadline ? new Date(prize.claim_deadline) : null;
   const closed = deadline !== null && deadline <= new Date();  // the server refuses a late claim too
+  // line-web-02-r3 F4: the deadline in the event's zone; `paid_on` is a calendar day and never shifts.
+  const when = (value: string | null) => value ? formatEventDateTime(value, prize.timezone_name) : '';
   return <article className="grid gap-3 rounded-xl border border-line bg-panel p-4" aria-label={`${prize.prize_name}, ${prize.event_title}`}>
     <div className="flex flex-wrap items-start justify-between gap-2">
-      <div><p className="font-semibold">{t`${prize.prize_name} · rank ${prize.rank}`}</p>
+      <div><p className="font-semibold">{t`${ph({ prizeName: prize.prize_name })} · rank ${ph({ rank: prize.rank })}`}</p>
         <p className="text-sm text-muted">{prize.event_title} · {kindLabel(prize.kind)}{prize.value_text ? ` · ${prize.value_text}` : ''}</p></div>
       <StatusPill label={statusLabel(prize.status)} tone={statusTone(prize.status)} />
     </div>
-    {share ? <p className="text-sm">{t`Your share: `}<strong>{formatMoney(share.amount, prize.currency ?? '')}</strong> · {shareLabel(share.state)}</p> : null}
+    {share ? <p className="text-sm">{t`Your share:`}{" "}<strong>{formatMoney(share.amount, prize.currency ?? '')}</strong> · {shareLabel(share.state)}</p> : null}
     {payout ? <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4" aria-label={t`Your payout`}>
       <div><dt className="text-muted">{t`Prize (gross)`}</dt><dd>{formatMoney(payout.gross, payout.currency)}</dd></div>
       <div><dt className="text-muted">{t`Tax deducted`}</dt><dd>{formatMoney(payout.tds, payout.currency)}</dd></div>
       <div><dt className="text-muted">{t`Paid to you`}</dt><dd>{formatMoney(payout.net, payout.currency)}</dd></div>
-      <div><dt className="text-muted">{t`Paid on`}</dt><dd>{payout.paidOn}</dd></div>
+      <div><dt className="text-muted">{t`Paid on`}</dt><dd>{payout.paidOn ? formatCalendarDate(payout.paidOn) : ''}</dd></div>
     </dl> : null}
-    {claim && claim.state !== 'not_given' ? <p className="text-sm">{(claim.masked_details ? t`Payee details: ${claim.country} · ${paymentMethodLabel(claim.method)} · ${claim.masked_details}` : t`Payee details: ${claim.country} · ${paymentMethodLabel(claim.method)}`)}{claim.pan_masked ? t` · PAN ${claim.pan_masked}` : ''}
+    {claim && claim.state !== 'not_given' ? <p className="text-sm">{(claim.masked_details ? t`Payee details: ${ph({ country: claim.country })} · ${ph({ paymentMethodLabel: paymentMethodLabel(claim.method) })} · ${ph({ maskedDetails: claim.masked_details })}` : t`Payee details: ${ph({ country: claim.country })} · ${ph({ paymentMethodLabel: paymentMethodLabel(claim.method) })}`)}{claim.pan_masked ? <>{" · "}{t`PAN ${ph({ pan: claim.pan_masked })}`}</> : null}
       {' · '}{claim.verified ? t`verified by finance` : t`waiting for finance to check`}</p> : null}
-    {deadline && !payout ? <p className="text-sm text-muted">{deadline > new Date() ? t`Claim by ${when(prize.claim_deadline)}.`
-      : t`The claim window closed on ${when(prize.claim_deadline)}.`}</p> : null}
+    {deadline && !payout ? <p className="text-sm text-muted">{deadline > new Date() ? t`Claim by ${ph({ when: when(prize.claim_deadline) })}.`
+      : t`The claim window closed on ${ph({ when: when(prize.claim_deadline) })}.`}</p> : null}
     {mode === 'split' ? <PrizeSplitEditor makerspaceId={makerspaceId} eventId={prize.event_id} actorId={actorId} pending={pending} currency={prize.currency ?? ''} awardTotal={prize.total}
       onCancel={() => setMode('idle')} onSubmit={shares => run(`prize-awards/${prize.award_id}/split/`, 0, { shares })} /> : null}
     {mode === 'claim' ? <PrizeClaimForm templates={prize.payee_templates} askPan={prize.tax_id_requested} pending={pending}

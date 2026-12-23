@@ -9,6 +9,9 @@ from rest_framework.views import APIView
 from apps.accounts import rbac
 from apps.events import event_authority
 from apps.admin_api.permissions import IsActiveStaff
+from apps.events.collaboration_notices import (
+    ACCEPTED, DECLINED, INVITED, LEFT, REMOVED, collaboration_notice,
+)
 from apps.events.models import EventSeriesCollaborator
 from apps.events.serializers_series_collaboration import (
     SeriesCollaborationInboxSerializer,
@@ -76,9 +79,19 @@ class EventSeriesCollaboratorListView(APIView):
         series = manageable_series(request.user, pk)
         serializer = SeriesCollaboratorReplaceSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        before = dict(series.collaborators.values_list("pk", "makerspace_id"))
         rows = services_series_collaboration.invite_collaborators(
-            series, actor=request.user, slugs=serializer.validated_data["slugs"]
+            series, actor=request.user, slugs=serializer.validated_data["slugs"],
+            expected_slugs=serializer.validated_data.get("expected_slugs"),
         )
+        # r2 F7: the series partner hears of a new invitation and of a removal, as on a single event.
+        after = {row.pk: row.makerspace_id for row in rows}
+        for key, partner_id in after.items():
+            if key not in before:
+                collaboration_notice(series, INVITED, partner_id=partner_id, collaboration_id=key)
+        for key, partner_id in before.items():
+            if key not in after:
+                collaboration_notice(series, REMOVED, partner_id=partner_id, collaboration_id=key)
         return Response(SeriesCollaboratorSerializer(rows, many=True).data)
 
 
@@ -93,12 +106,13 @@ class EventSeriesCollaborationRemoveView(APIView):
             field="series__makerspace_id",
         )
         row = get_object_or_404(
-            EventSeriesCollaborator.objects.only("id", "series_id").filter(
+            EventSeriesCollaborator.objects.only("id", "series_id", "makerspace_id").filter(
                 Q(pk__in=venue.values("pk")) | organizer_series_q(request.user, prefix="series__")
             ).distinct(), pk=pk,
         )
-        manageable_series(request.user, row.series_id)
+        series = manageable_series(request.user, row.series_id)
         services_series_collaboration.remove_collaborator(pk, actor=request.user)
+        collaboration_notice(series, REMOVED, partner_id=row.makerspace_id, collaboration_id=pk)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -121,12 +135,21 @@ class EventSeriesCollaborationInboxView(APIView):
 class EventSeriesCollaborationRespondView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(summary="Respond to an event series collaboration invitation", tags=["Admin event series"], request=SeriesCollaborationRespondSerializer, responses={200: SeriesCollaboratorSerializer, **ERRORS})
+    @extend_schema(summary="Respond to an event series collaboration invitation", tags=["Admin event series"],
+                   description="`accept: false` on an accepted series collaboration is the partner leaving it (audited "
+                               "as `event.series_collaboration_left` with `left: true`); the host's event managers "
+                               "are told. Answering anything but an open invitation (or leaving an accepted one) is a "
+                               "409 `collaboration_already_answered`.",
+                   request=SeriesCollaborationRespondSerializer, responses={200: SeriesCollaboratorSerializer, **ERRORS})
     def post(self, request, pk):
         row = _manageable_invitation(request.user, pk)
         serializer = SeriesCollaborationRespondSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        row = services_series_collaboration.respond(
-            row, actor=request.user, accept=serializer.validated_data["accept"]
-        )
+        accept = serializer.validated_data["accept"]
+        row = services_series_collaboration.respond(row, actor=request.user, accept=accept)
+        notice = (ACCEPTED if accept
+                  else LEFT if getattr(row, "previous_status", None) == EventSeriesCollaborator.Status.ACCEPTED
+                  else DECLINED)
+        collaboration_notice(row.series, notice, partner_id=row.makerspace_id, collaboration_id=row.pk,
+                             stamp=row.responded_at.isoformat())
         return Response(SeriesCollaboratorSerializer(row).data)

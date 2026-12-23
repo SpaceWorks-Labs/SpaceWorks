@@ -68,6 +68,8 @@ def card(event: Event, *, audience_label=None, cover_assets=None) -> PublicCard:
         url=public_url(event.makerspace, "events", event.public_token),
         image_url=image_url, image_alt=image_alt,
         date=DateTimeField().to_representation(event.starts_at), location=event.location,
+        starts_at=DateTimeField().to_representation(event.starts_at),
+        timezone_name=event.timezone_name or event.makerspace.timezone,
         availability=availability_label(event, reservations=False), audience_label=audience_label,
         registration_count=confirmed_occupancy(event) if event.show_registration_count else None,
         makerspace_name=event.makerspace.name,

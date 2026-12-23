@@ -1,7 +1,7 @@
 import { formatDate } from "../../../lib/format";
 import { formatMoney } from "../../../lib/money";
 import { fieldErrors } from "../../../lib/api/errors";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -67,8 +67,8 @@ export function CampaignsEditor({ makerspaceId, campaigns, canRecord }: {
     {canRecord ? <button type="button" className="desk-button justify-self-start" onClick={() => setEditing("new")}>{t`New campaign`}</button> : null}
     {!campaigns.length ? <EmptyState message={t`No campaigns yet. Gifts go to the space in general.`} /> : null}
     {campaigns.map(row => <ListRow key={row.id} title={row.name} identity={{ kind: "icon", icon: "Info", tone: "neutral" }}
-      meta={[row.kind === "fund" ? t`Fund` : t`Campaign`, row.goal_amount ? t`Goal ${formatMoney(row.goal_amount, row.currency)}` : "",
-        row.ends_at ? t`Closes ${formatDate(row.ends_at)}` : ""].filter(Boolean).join(" · ")}
+      meta={[row.kind === "fund" ? t`Fund` : t`Campaign`, row.goal_amount ? t`Goal ${ph({ goalAmount: formatMoney(row.goal_amount, row.currency) })}` : "",
+        row.ends_at ? t`Closes ${ph({ endsAt: formatDate(row.ends_at) })}` : ""].filter(Boolean).join(" · ")}
       right={<div className="flex items-center gap-2"><StatusPill label={row.is_active ? t`Open` : t`Closed`} tone={row.is_active ? "success" : "neutral"} />
         {canRecord ? <button type="button" className="desk-button-ghost" onClick={() => setEditing(row)}>{t`Edit`}</button> : null}</div>} />)}
     {editing ? <CampaignForm makerspaceId={makerspaceId} campaign={editing === "new" ? undefined : editing}

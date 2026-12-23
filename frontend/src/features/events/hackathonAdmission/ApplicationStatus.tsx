@@ -1,5 +1,5 @@
 import { formatDateTime } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from '@tanstack/react-query'
 import { Clock, Users } from 'lucide-react'
 import { useParams } from 'react-router-dom'
@@ -34,7 +34,7 @@ export function ApplicationStatus({ application, pending, error, onAction, onRep
         <p className="mt-1 text-sm text-muted">{offered ? t`Reply before the deadline. Offers can exceed the number of confirmed seats; a seat is reserved when your RSVP completes.`
           : application.state === 'submitted' ? t`Your application is with the event team. A decision appears here after it is released.`
           : application.state === 'waitlisted' ? t`You are on the waitlist. We will let you know when a place can be offered.` : t`Your latest application state is shown above.`}</p>
-        {application.rsvp_due_at ? <p className="mt-2 text-sm">{t`Reply by ${formatDateTime(application.rsvp_due_at)}.`}</p> : null}
+        {application.rsvp_due_at ? <p className="mt-2 text-sm">{t`Reply by ${ph({ dateTime: formatDateTime(application.rsvp_due_at) })}.`}</p> : null}
       </div></div></Card>
       <AnswerDateReview application={application} pending={pending} onReview={onDateReview} />
       <HostConsentRepair application={application} pending={pending} onRepair={onRepair} />
@@ -56,8 +56,8 @@ export function ApplicationStatus({ application, pending, error, onAction, onRep
       {application.allowed_actions.includes('withdraw') ? <span className="justify-self-start"><ActionControl action={{ label: t`Withdraw application`, tone: 'danger', disabled: pending,
         confirm: { title: t`Withdraw your application?`, message: t`The organisers stop reviewing it and any place offered to you is released. This cannot be undone.`, confirmLabel: t`Withdraw application` },
         onClick: () => onAction('withdraw') }} /></span> : null}
-      {showPrice && application.admission.quote ? <p className="text-sm text-ink">{t`Ticket quote: ${formatMoney(application.admission.quote.amount, application.admission.quote.currency)}. Charges are recorded when your place is confirmed.`}</p> : null}
-      {application.save_intent ? <p role="status" className="text-sm text-muted">{t`Saved details: ${intent.data?.state ?? application.save_intent.state}.`}{['conflict', 'failed'].includes(intent.data?.state ?? '') ? t` Your application succeeded. Review your Saved details to resolve the separate save.` : ''}</p> : null}
+      {showPrice && application.admission.quote ? <p className="text-sm text-ink">{t`Ticket quote: ${ph({ money: formatMoney(application.admission.quote.amount, application.admission.quote.currency) })}. Charges are recorded when your place is confirmed.`}</p> : null}
+      <p role="status" className={application.save_intent ? "text-sm text-muted" : "sr-only"}>{application.save_intent ? <>{t`Saved details: ${ph({ state: intent.data?.state ?? application.save_intent.state })}.`}{['conflict', 'failed'].includes(intent.data?.state ?? '') ? <>{" "}{t`Your application succeeded. Review your Saved details to resolve the separate save.`}</> : null}</> : null}</p>
       {intent.error ? <ErrorText message={t`Your application succeeded. Saved-detail status is temporarily unavailable.`} /> : null}
     </div>} />
 }

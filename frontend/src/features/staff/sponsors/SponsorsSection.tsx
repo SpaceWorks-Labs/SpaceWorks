@@ -1,7 +1,7 @@
 import { formatDate } from "../../../lib/format";
 import { isRetryable } from "../../../lib/api/errors";
 import { LogoLoader } from "../../../components/LogoLoader";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -32,7 +32,7 @@ function SponsorDrawer({ makerspaceId, sponsor, canRecord, moneyOn, onEdit, onCl
       <button type="button" className="desk-button" onClick={onEdit}>{t`Edit`}</button>
       <button type="button" className="desk-button-ghost" disabled={archive.isPending} onClick={() => sponsor.archived_at ? archive.mutate() : setConfirmArchive(true)}>
         {archive.isPending ? t`Saving…` : sponsor.archived_at ? t`Restore` : t`Archive`}</button></div> : null}
-    <ConfirmDialog open={confirmArchive} title={t`Archive ${sponsor.name}?`} confirmLabel={t`Archive sponsor`}
+    <ConfirmDialog open={confirmArchive} title={t`Archive ${ph({ sponsorName: sponsor.name })}?`} confirmLabel={t`Archive sponsor`}
       message={t`The sponsor leaves the list and the public sponsor wall. Its perks, money and history are kept, and you can restore it from "Include archived".`}
       onCancel={() => setConfirmArchive(false)} onConfirm={() => { setConfirmArchive(false); archive.mutate(); }} />
     {archive.error ? <p role="alert" className="text-sm text-danger">{fundraisingError(archive.error)}</p> : null}
@@ -63,8 +63,8 @@ function SponsorsList({ makerspaceId, canRecord, moneyOn }: { makerspaceId: numb
     {sponsors.data && !sponsors.data.length ? <EmptyState message={t`No sponsors yet.`} /> : null}
     {sponsors.data?.map(row => <ListRow key={row.id} title={row.name} onClick={() => setOpenId(row.id)}
       identity={row.logo_url ? { kind: "image", src: row.logo_url } : { kind: "avatar", name: row.name, seed: String(row.id) }}
-      meta={[row.tier_name, row.ends_on ? t`Until ${formatDate(`${row.ends_on}T00:00:00`)}` : ""].filter(Boolean).join(" · ")}
-      right={<div className="flex flex-wrap gap-2">{row.perks_open ? <StatusPill label={t`${row.perks_open} perks open`} tone="warn" /> : null}
+      meta={[row.tier_name, row.ends_on ? t`Until ${ph({ endsOn: formatDate(`${row.ends_on}T00:00:00`) })}` : ""].filter(Boolean).join(" · ")}
+      right={<div className="flex flex-wrap gap-2">{row.perks_open ? <StatusPill label={t`${ph({ perksOpen: row.perks_open })} perks open`} tone="warn" /> : null}
         {row.archived_at ? <StatusPill label={t`Archived`} tone="neutral" /> : null}</div>} />)}
     {open ? <SponsorDrawer makerspaceId={makerspaceId} sponsor={open} canRecord={canRecord} moneyOn={moneyOn} onClose={() => setOpenId(null)}
       onEdit={() => setEditing(open)} /> : null}

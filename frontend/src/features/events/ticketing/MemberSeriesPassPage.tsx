@@ -1,5 +1,6 @@
 import { formatDateTime } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
+import { formatEventDateTime } from "../formatEventDateTime";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
@@ -57,6 +58,8 @@ export function MemberSeriesPassPage() {
   const offSale = (error instanceof StructuredApiError && [400, 404].includes(error.status)) || !id;
   const rows: PassType[] = (passes.data ?? []).filter(row => row.is_active);
   const selected = choice || rows[0]?.id || 0;
+  // Persona F1: say which dates the pass buys before the member pays (every pass of a series covers the same dates).
+  const covered = rows.find(row => row.id === selected)?.covered_dates ?? [];
   return <CenteredCardLayout width={480} eyebrow={t`Series pass`} title={t`Buy a series pass`}
     state={restoring || space.loading || passes.isLoading ? { status: "loading" } : { status: "ready" }}
     body={offSale || (!error && passes.data && !rows.length) ? t`Passes for this series are not on sale.`
@@ -70,12 +73,16 @@ export function MemberSeriesPassPage() {
           <input type="radio" name="pass" value={row.id} checked={selected === row.id} onChange={() => setChoice(row.id)} />
           <span className="grid gap-0.5"><span className="font-semibold">{row.name}</span>
             <span className="text-muted">{chargesOn && Number(row.amount) ? formatPrice(row.amount, row.currency) : t`Free`}</span>
-            {row.sales_end_at ? <span className="text-muted">{t`On sale until ${formatDateTime(row.sales_end_at)}`}</span> : null}</span>
+            {row.sales_end_at ? <span className="text-muted">{t`On sale until ${ph({ dateTime: formatDateTime(row.sales_end_at) })}`}</span> : null}</span>
         </label>)}
       </fieldset> : null}
+      {covered.length ? <section className="grid gap-1 text-sm text-ink" aria-labelledby="pass-covered-dates">
+        <h2 id="pass-covered-dates" className="font-semibold">{plural(ph({ coveredCount: covered.length }), { one: "Covers # date", other: "Covers # dates" })}</h2>
+        <ul className="grid gap-0.5 text-muted">{covered.map(row => <li key={row.starts_at}><time dateTime={row.starts_at}>{formatEventDateTime(row.starts_at, row.timezone_name)}</time></li>)}</ul>
+      </section> : null}
       {buy.error ? <ErrorText message={errorMessage(buy.error)} /> : null}
     </div>}
-    primary={{ label: buy.isPending ? t`Working…` : t`Buy this pass`, onClick: () => buy.mutate(selected),
-      disabled: !selected || buy.isPending || buy.isSuccess, disabledReason: t`Choose a pass first.` }}
+    primary={{ label: t`Buy this pass`, pending: buy.isPending, pendingLabel: t`Working…`, onClick: () => buy.mutate(selected),
+      disabled: !selected || buy.isSuccess, disabledReason: !selected ? t`Choose a pass first.` : undefined }}
     escape={{ label: t`All events`, href: tenantPath("events") }} />;
 }

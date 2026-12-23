@@ -83,7 +83,7 @@ def signup(row, *, owner=True):
     data = {**envelope(row, actions), "shift_id": row.shift_id, "shift_task": row.shift.task,
         "shift_starts_at": row.shift.starts_at, "shift_ends_at": row.shift.ends_at,
         "attendance": attendance.state if attendance else None,
-        "verified_minutes": hours.minutes if hours else None}
+        "verified_minutes": hours.minutes if hours else None, "timezone_name": row.event.timezone_name}
     if not owner:
         # EV-30: staff see who the volunteer is, never just the id (the staff scope is the only caller).
         data.update(member_id=row.member_id, assignment_id=row.assignment_id,
@@ -93,16 +93,17 @@ def signup(row, *, owner=True):
 
 def shift(row, *, actor=None):
     booked = row.bookings.filter(state="booked").count() if row.kind == "office_hours" else row.signups.filter(state="approved").count()
-    own = EventShiftSignup.objects.filter(shift=row, member=actor).first() if actor else None
+    own = (EventShiftSignup.objects.select_related("shift", "event").filter(shift=row, member=actor).first()
+           if actor else None)
     return {**envelope(row), "posting_id": row.posting_id, "kind": row.kind,
         "starts_at": row.starts_at, "ends_at": row.ends_at, "task": row.task, "zone": row.zone,
         "capacity": row.capacity, "available": None if row.capacity == 0 else max(0, row.capacity - booked),
-        "signup": signup(own) if own else None, "mentor_card": None}
+        "signup": signup(own) if own else None, "mentor_card": None, "timezone_name": row.event.timezone_name}
 
 
 def admin_shift(row, actor):
     items = []
-    for item in row.signups.select_related("member").order_by("queue_at", "pk"):
+    for item in row.signups.select_related("member", "event").order_by("queue_at", "pk"):
         data = signup(item, owner=False)
         if item.state in ("applied", "waitlisted"):
             data["allowed_actions"].extend(["approve", "withdraw"])

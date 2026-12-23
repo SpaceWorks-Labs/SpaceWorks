@@ -1,5 +1,5 @@
 import { formatDateTime } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ListLayout } from '../../../components/layouts'
@@ -27,8 +27,8 @@ function ShiftSignups({ scope, shiftId }: { scope: EventScope; shiftId: number }
     <Field label={t`Corrected minutes`} hint={t`For an already verified shift. Another organizer must verify your own hours.`}><input className="desk-input" type="number" min={0} max={1440} value={minutes} onChange={event => setMinutes(event.target.value)} /></Field>
     <Field label={t`Correction reason`}><textarea className="desk-input" maxLength={2000} value={reason} onChange={event => setReason(event.target.value)} /></Field>
     {query.data?.signups.map(row => <Card key={row.id}><div className="flex flex-wrap items-center justify-between gap-3"><div>
-      <h3 className="title-section">{row.member_name ? t`${row.member_name} · Application ${row.assignment_id}` : t`Member ${row.member_id} · Application ${row.assignment_id}`}</h3>
-      <p className="text-sm text-muted">{row.attendance ? shiftAttendanceLabel(row.attendance) : contributionStateLabel(row.state)}{row.verified_minutes !== null ? t` · ${row.verified_minutes} verified minutes` : ''}</p></div>
+      <h3 className="title-section">{row.member_name ? t`${ph({ memberName: row.member_name })} · Application ${ph({ assignmentId: row.assignment_id })}` : t`Member ${ph({ memberId: row.member_id })} · Application ${ph({ assignmentId: row.assignment_id })}`}</h3>
+      <p className="text-sm text-muted">{row.attendance ? shiftAttendanceLabel(row.attendance) : contributionStateLabel(row.state)}{row.verified_minutes !== null ? t` · ${ph({ verifiedMinutes: row.verified_minutes })} verified minutes` : ''}</p></div>
       <div className="flex flex-wrap gap-2">{row.allowed_actions.map(action => <ActionControl key={action} action={{ label: shiftActionLabel(action), pending: command.isPending,
         disabled: action === 'adjust-hours' && (!reason.trim() || minutes === ''),
         disabledReason: action === 'adjust-hours' && (!reason.trim() || minutes === '') ? t`Enter corrected minutes and a reason.` : undefined,
@@ -60,10 +60,10 @@ export function VolunteerManager({ scope, setupTools, renderRoleTools }: {
     pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: setPage }}
     body={{ kind: 'rows', rows: <>{command.error ? <p role="alert" className="text-danger">{errorText(command.error)}</p> : null}
       {tab === 'roles' ? <SegmentedControl label={t`Application queue`} value={queue} onChange={changeQueue}
-        options={ROLE_QUEUES.map(row => { const count = roleQueueCount(counts, row.key); return { value: row.key, label: count === undefined ? roleQueueLabel(row.key) : t`${roleQueueLabel(row.key)} (${count})` }; })} /> : null}
+        options={ROLE_QUEUES.map(row => { const count = roleQueueCount(counts, row.key); return { value: row.key, label: count === undefined ? roleQueueLabel(row.key) : t`${ph({ roleQueueLabel: roleQueueLabel(row.key) })} (${count})` }; })} /> : null}
       {tab === 'roles' && roles.data && !roles.data.results.length ? <p className="text-sm text-muted">{roleQueueEmpty(queue)}</p> : null}
       {tab === 'setup' ? setupTools : tab === 'roles' ? roles.data?.results.map(row => <Card key={row.id}><div className="flex flex-wrap items-center justify-between gap-3">
-        <div><h2 className="title-section">{row.member_name ? t`${row.member_name} · ${contributionRoleLabel(row.role)}` : t`Application ${row.id} · ${contributionRoleLabel(row.role)}`}</h2><StatusPill label={contributionStateLabel(row.state)} tone="neutral" /></div>
+        <div><h2 className="title-section">{row.member_name ? t`${ph({ memberName: row.member_name })} · ${ph({ contributionRoleLabel: contributionRoleLabel(row.role) })}` : t`Application ${ph({ id: row.id })} · ${ph({ contributionRoleLabel: contributionRoleLabel(row.role) })}`}</h2><StatusPill label={contributionStateLabel(row.state)} tone="neutral" /></div>
         <div className="flex gap-2">{['applied', 'proposed'].includes(row.state) ? <ActionControl action={{ label: t`Approve`, pending: command.isPending,
           onClick: () => command.mutate({ path: `/roles/${row.id}/approve/`, version: row.version }) }} /> : null}
           {['approved', 'applied', 'proposed'].includes(row.state) ? <ActionControl action={{ label: t`Revoke role`, pending: command.isPending,
@@ -71,7 +71,7 @@ export function VolunteerManager({ scope, setupTools, renderRoleTools }: {
             onClick: () => command.mutate({ path: `/roles/${row.id}/revoke/`, version: row.version }) }} /> : null}</div>
       </div>{renderRoleTools?.(row)}</Card>) : shifts.data?.results.map(row => <Card key={row.id}><div className="flex flex-wrap items-center justify-between gap-3"><div>
         <h2 className="title-section">{row.task}</h2><p className="text-sm text-muted">{formatDateTime(row.starts_at)} · {row.kind === 'office_hours' ? t`Office hours` : t`Volunteer shift`}</p>
-        {row.available !== null ? <StatusPill label={row.available === 0 ? t`Full · ${row.capacity} places` : t`${row.capacity - row.available} of ${row.capacity} places taken`} tone={row.available === 0 ? 'success' : 'neutral'} /> : null}</div>
+        {row.available !== null ? <StatusPill label={row.available === 0 ? t`Full · ${ph({ capacity: row.capacity })} places` : t`${ph({ capacity: row.capacity - row.available })} of ${ph({ rowCapacity: row.capacity })} places taken`} tone={row.available === 0 ? 'success' : 'neutral'} /> : null}</div>
         <ActionControl action={{ label: t`View signups and hours`, onClick: () => setSelectedShift(selectedShift === row.id ? null : row.id) }} /></div>
         {selectedShift === row.id ? <ShiftSignups scope={scope} shiftId={row.id} /> : null}</Card>)}
     </> }} />

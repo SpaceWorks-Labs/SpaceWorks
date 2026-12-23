@@ -125,7 +125,7 @@ class ShiftListView(ProgrammeView):
     def get(self, request, pk, makerspace_id):
         self.event(request, pk, makerspace_id)
         ids = ports().visible_posting_ids(actor_id=request.user.pk, event_id=pk)
-        rows = EventShift.objects.filter(event_id=pk, posting_id__in=ids, kind="volunteer").order_by("starts_at", "pk")
+        rows = EventShift.objects.filter(event_id=pk, posting_id__in=ids, kind="volunteer").select_related("event").order_by("starts_at", "pk")
         return paginated(request, rows, lambda row: projections.shift(row, actor=request.user))
 
 
@@ -148,7 +148,7 @@ class SignupListView(ShiftListView):
     def get(self, request, pk, makerspace_id):
         self.event(request, pk, makerspace_id)
         return paginated(request, EventShiftSignup.objects.filter(event_id=pk, member=request.user)
-                         .select_related("shift").order_by("pk"), projections.signup)
+                         .select_related("shift", "event").order_by("pk"), projections.signup)
 
 
 class SignupDetailView(SignupListView):

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
@@ -58,7 +58,7 @@ function TicketOrders({ space }: { space: ReturnType<typeof useMemberSpace> }) {
       return <a key={order.id} href={tenantPath(`member/orders/${order.id}`)}
         className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line p-4 hover:border-ink focus-visible:outline-2 focus-visible:outline-focus">
         <span className="grid gap-0.5"><span className="font-semibold text-ink">{order.event_title}</span>
-          <span className="text-sm text-muted">{t`Order #${order.id} · ${money(order.total, order.currency)} · ${claimed} of ${live} places claimed`}</span></span>
+          <span className="text-sm text-muted">{t`Order #${ph({ id: order.id })} · ${ph({ money: money(order.total, order.currency) })} · ${claimed} of ${live} places claimed`}</span></span>
         <StatusPill label={ORDER_STATUS[order.status].label} tone={ORDER_STATUS[order.status].tone} />
       </a>;
     }) }} />;

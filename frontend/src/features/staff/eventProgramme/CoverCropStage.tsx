@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { clamp, cssFilter, dragPan, filterOps, guidesFor, MAX_ZOOM, placement, SHAPES, type CoverEdits, type CropGuideId } from "./coverMath";
 
@@ -93,7 +93,7 @@ export function CoverCropStage({ src, natural, edits, guides, onBegin, onLive }:
   const transform = `rotate(${place.angle}rad) translate(${place.panX * k}px, ${place.panY * k}px) scale(${place.flipX * place.scale * k}, ${place.flipY * place.scale * k})`;
   return <div className="grid gap-2">
     <div ref={frame} tabIndex={0} role="group" aria-roledescription={t`crop area`} aria-describedby={helpId}
-      aria-label={t`Cover crop, ${SHAPES[edits.shape].ratio}. Zoom ${Math.round(edits.zoom * 100)} percent.`}
+      aria-label={t`Cover crop, ${ph({ ratio: SHAPES[edits.shape].ratio })}. Zoom ${ph({ zoom: Math.round(edits.zoom * 100) })} percent.`}
       className={`relative w-full touch-none select-none overflow-hidden rounded-xl border border-line bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${dragging ? "cursor-grabbing" : "cursor-grab"}`}
       style={{ aspectRatio: `${W} / ${H}` }} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key}>
       {k ? <img src={src} alt="" draggable={false} className="pointer-events-none absolute left-1/2 top-1/2 max-w-none origin-center"

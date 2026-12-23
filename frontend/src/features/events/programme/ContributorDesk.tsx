@@ -21,7 +21,7 @@ export function ContributorDesk({ scope, context, kind }: { scope: EventScope; c
   if (assignmentId ? detail.isPending : roles.isPending) return <LogoLoader label={t`Loading your event assignment…`} />
   const own = (assignmentId ? detail.data ? [detail.data] : [] : roles.data?.results ?? []).find(row => row.role === kind && row.state === 'approved' && row.entitlement_active
     && (kind !== 'mentor' || row.id === Number(assignmentId)))
-  if (!own) return <div className="grid gap-3"><p role="status">{t`No active assignment is available on this page for your account.`}</p>{!assignmentId ? <Pagination page={page} count={roles.data?.count ?? 0} pageSize={24} totalPages={Math.ceil((roles.data?.count ?? 0) / 24)} onChange={setPage} /> : null}</div>
+  if (!own) return <div className="grid gap-3"><p>{t`No active assignment is available on this page for your account.`}</p>{!assignmentId ? <Pagination page={page} count={roles.data?.count ?? 0} pageSize={24} totalPages={Math.ceil((roles.data?.count ?? 0) / 24)} onChange={setPage} /> : null}</div>
   if (kind === 'mentor') return <MentorWorkspace scope={scope} manager={false} roundsEnabled={context.programme.capabilities['events.mentor_rounds']} ownAssignmentId={own.id} />
   return <JudgingWorkspace scope={{ ...scope, actorId: scope.accountId, context: currentSessionContext() }} timezone={context.event.timezone_name}
     manager={false} judge={kind === 'judge'} sponsor={kind === 'sponsor_rep'} galleryEnabled={false}

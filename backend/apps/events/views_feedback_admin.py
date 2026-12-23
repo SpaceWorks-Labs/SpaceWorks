@@ -18,7 +18,7 @@ from apps.constants import PRIVATE_NO_STORE_HEADERS
 from apps.events import services
 from apps.events.certificate_storage import CertificateStorageUnavailable
 from apps.events.models import Event, EventAttendanceCertificate, EventFeedbackSurvey
-from apps.events import event_authority
+from apps.events import event_authority, unit_scope
 from apps.events.event_permissions import EDIT_DETAILS, MANAGE_REGISTRATIONS, CHECK_IN
 from apps.events.serializers_admin import EmptyActionSerializer
 from apps.events.serializers_feedback import (
@@ -54,6 +54,7 @@ def _manageable_certificate(actor, pk):
         ), pk=pk,
     )
     event_authority.require(actor, certificate.event, None)
+    unit_scope.require(actor, certificate.event.makerspace_id, certificate.recipient_member_id)
     return certificate
 
 
@@ -120,6 +121,9 @@ class EventFeedbackResponseListView(APIView):
         event = _manageable_event(request.user, pk, MANAGE_REGISTRATIONS)
         survey = get_object_or_404(EventFeedbackSurvey, event=event)
         queryset = survey.responses.select_related("registration").prefetch_related("certificates").order_by("created_at", "id")
+        allowed = unit_scope.allowed_ids(request.user, event.makerspace_id)
+        if allowed is not None:  # anonymous responses name nobody and stay listed
+            queryset = queryset.filter(Q(registration__isnull=True) | Q(registration__member_id__in=allowed))
         paginator = PageNumberPagination()
         page = paginator.paginate_queryset(queryset, request, view=self)
         return paginator.get_paginated_response(FeedbackResponseSerializer(page, many=True).data)

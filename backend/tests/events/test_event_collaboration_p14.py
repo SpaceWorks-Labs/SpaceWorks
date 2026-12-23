@@ -236,3 +236,23 @@ def test_adding_a_partner_does_not_reopen_another_partners_refusal():
     assert EventCollaborator.objects.get(
         event=event, makerspace=fresh
     ).status == EventCollaborator.Status.INVITED
+
+
+def test_line_web_04_p5_f11_a_stale_full_set_cannot_remove_a_partner_added_meanwhile():
+    """Two managers invite different partners from one stale list: the second is refused, not applied."""
+    from apps.events.collaborator_services import invite_collaborators
+    from apps.events.credentials.errors import ProgrammeConflict
+
+    host = make_space("host")
+    first, second = make_space("first"), make_space("second")
+    event = make_event(host, is_public=False)
+    staff = make_staff(host)
+
+    invite_collaborators(event, actor=staff, slugs=[first.slug], expected_slugs=[])
+    with pytest.raises(ProgrammeConflict) as refused:
+        invite_collaborators(event, actor=staff, slugs=[second.slug], expected_slugs=[])
+    assert refused.value.get_codes() == "stale_collaborators"
+    assert set(EventCollaborator.objects.filter(event=event).values_list("makerspace__slug", flat=True)) == {first.slug}
+
+    invite_collaborators(event, actor=staff, slugs=[first.slug, second.slug], expected_slugs=[first.slug])
+    assert set(EventCollaborator.objects.filter(event=event).values_list("makerspace__slug", flat=True)) == {first.slug, second.slug}

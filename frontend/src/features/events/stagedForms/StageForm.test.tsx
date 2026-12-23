@@ -30,17 +30,18 @@ describe("applicant stage editor", () => {
   it("blocks submission while scanner checks are pending and when permission is absent", () => {
     mocked.response = response(); mocked.busy = true;
     const { unmount } = render(<StageForm scope={scope} responseId={111} />);
-    expect(screen.getByRole("button", { name: "Submit form" })).toBeDisabled(); unmount();
+    expect(screen.getByRole("button", { name: "Submit form" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Submit form" })).toHaveAccessibleDescription("Wait for files to finish checking."); unmount();
     mocked.busy = false; mocked.response = { ...response(), allowed_actions: [] };
     render(<StageForm scope={scope} responseId={111} />);
     expect(screen.getByRole("button", { name: "Save draft" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Submit form" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Submit form" })).toHaveAttribute("aria-disabled", "true");
   });
   it("keeps cancelled assignments read-only and preserves submitted history", () => {
     const row = response(); mocked.response = { ...row, selected_revision: 1, assignment: { ...row.assignment, state: "cancelled" } };
     render(<StageForm scope={scope} responseId={111} />);
     expect(screen.getByText(/read-only/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Resubmit form" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Resubmit form" })).toHaveAttribute("aria-disabled", "true");
   });
   it("preserves independent per-form Saved-details status after submission", () => {
     mocked.response = response();

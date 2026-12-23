@@ -14,10 +14,10 @@ describe('member team moderation (C3/C4)', () => {
     const handover = vi.fn(), remove = vi.fn();
     render(<TeamRoster team={team} pending={false} onHandover={handover} onRemove={remove} />);
     expect(screen.getAllByRole('button', { name: /Make leader/ })).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Make leader…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Make leader: Ravi' }));
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Hand over' }));
     expect(handover).toHaveBeenCalledWith(11);
-    fireEvent.click(screen.getByRole('button', { name: 'Remove…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove: Ravi' }));
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove member' }));
     expect(remove).toHaveBeenCalledWith(11);
   });

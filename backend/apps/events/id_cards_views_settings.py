@@ -16,6 +16,7 @@ from apps.audit import services as audit
 from apps.openapi_errors import errors
 
 from .id_cards_openapi import CardExtrasRowSerializer, EventCardSettingsRequestSerializer, EventCardSettingsSerializer
+from . import unit_scope
 from .id_cards_views import organiser_event
 from .models import EventCardSettings, EventRegistration
 from apps.constants import PRIVATE_NO_STORE
@@ -94,6 +95,7 @@ class EventCardExtrasView(APIView):
         require_pii_access(request.user, event.makerspace_id)
         rows = CardHolderExtras.objects.filter(event_card__event=event, consent_at__isnull=False).select_related(
             "event_card")
+        rows = unit_scope.narrow(rows, request.user, event.makerspace_id, "event_card__registration__member_id")
         with makerspace_write_boundary((event.makerspace_id,), role="write", pii_tenants=()):
             audit.record(request.user, "event_card.extras_viewed", makerspace=event.makerspace, target=event,
                          meta={"event_id": event.pk, "count": rows.count()})

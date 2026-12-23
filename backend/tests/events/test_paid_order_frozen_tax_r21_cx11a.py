@@ -21,7 +21,7 @@ from tests.events.orders_helpers import l6_space, make_staff, settle_offline, ti
 from tests.events.test_series_passes import _series
 from tests.modules.test_switch_matrix_objects_ev_world import domain_snapshot
 
-pytestmark = [pytest.mark.django_db, pytest.mark.area_events]
+pytestmark = [pytest.mark.django_db, pytest.mark.area_events, pytest.mark.usefixtures("events_rail")]
 
 
 @pytest.mark.parametrize("kind", ["pass", "tickets"])

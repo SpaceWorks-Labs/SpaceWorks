@@ -10,6 +10,7 @@ from apps.accounts.models import User
 from apps.admin_api.permissions import IsActiveStaff
 from apps.hardware_requests.exceptions import ErrorSerializer
 
+from . import unit_scope
 from .event_permissions import CHECK_IN
 from .models import EventCheckInEvent, EventRegistration
 from .views_admin_event_detail import _manageable_event
@@ -85,7 +86,8 @@ class EventCheckInHistoryView(APIView):
     def get(self, request, pk):
         event = _manageable_event(request.user, pk, CHECK_IN)
         paginator = _CheckInPagination()
-        rows = paginator.paginate_queryset(checked_in(event), request, view=self)
+        rows = unit_scope.narrow(checked_in(event), request.user, event.makerspace_id, "member_id")
+        rows = paginator.paginate_queryset(rows, request, view=self)
         names = _actor_names(rows)
         for row in rows:
             row.source = SOURCE_LABELS.get(row.checkin_source, "legacy")

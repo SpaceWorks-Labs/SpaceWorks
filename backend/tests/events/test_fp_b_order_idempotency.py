@@ -7,7 +7,7 @@ from apps.payments.models import MakerspacePaymentSettings, Payment
 from tests.events.collab_helpers import client_for
 from tests.events.orders_helpers import order_url, quote, ticketed_event, verified
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("events_rail")]
 KEY = "52cd196b-b550-40c1-a1da-ceb405390838"
 
 

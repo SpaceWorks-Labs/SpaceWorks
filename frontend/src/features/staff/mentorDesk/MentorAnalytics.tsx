@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from '@tanstack/react-query'
 import { ListLayout } from '../../../components/layouts'
 import { Card } from '../../../components/ui'
@@ -10,7 +10,7 @@ import { formatNumber } from "../../../lib/format";
 interface Distribution { n: number; average_seconds: number | null; median_seconds: number | null; p90_seconds: number | null }
 interface Analytics { completed_checkins: number; open_help: number; first_response: Distribution; help_duration: Distribution; visit_duration: Distribution; expired_leases: number; scope: 'own' | 'event' }
 const minutes = (value: number | null) => value === null ? t`No data yet`
-  : t`${formatNumber(value / 60, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} min`
+  : t`${ph({ minutes: formatNumber(value / 60, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })} min`
 
 export function MentorAnalytics({ scope }: { scope: EventScope }) {
   const query = useQuery({ queryKey: [...programmeKey(scope, 'admin'), 'mentor-analytics'], retry: false,

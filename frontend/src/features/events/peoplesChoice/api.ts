@@ -4,7 +4,8 @@ import { memberRequest, tenantPublicRequest } from '../../../lib/api';
 import type { PeoplesChoiceBallotRead, PeoplesChoicePublicRead } from '../../../generated/api';
 import { command } from '../hackathonGallery/types';
 
-export type PeoplesChoicePublic = PeoplesChoicePublicRead;
+/** `timezone_name` (line-web-02-r3 F4) is optional until the generated types are refreshed. */
+export type PeoplesChoicePublic = PeoplesChoicePublicRead & { timezone_name?: string };
 export type PeoplesChoiceBallot = PeoplesChoiceBallotRead;
 export type BallotScope = { makerspaceId: number; eventId: number };
 
@@ -25,6 +26,7 @@ export function parsePublic(value: unknown): PeoplesChoicePublic {
   return { event_id: Number(row.event_id), state: row.state as PeoplesChoicePublic['state'],
     audience: row.audience === 'attendees' ? 'attendees' : 'members',
     opens_at: typeof row.opens_at === 'string' ? row.opens_at : null, closes_at: typeof row.closes_at === 'string' ? row.closes_at : null,
+    ...(typeof row.timezone_name === 'string' && row.timezone_name ? { timezone_name: row.timezone_name } : {}),
     award: award ? { prize_name: String(award.prize_name), total_votes: Number(award.total_votes), published_at: String(award.published_at),
       winners: (award.winners as unknown[]).map(item => { const winner = object(item);
         return { title: String(winner.title), votes: Number(winner.votes),

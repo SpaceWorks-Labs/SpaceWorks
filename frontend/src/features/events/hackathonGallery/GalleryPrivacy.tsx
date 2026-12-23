@@ -64,7 +64,7 @@ function GalleryPrivacyForm({ scope, teamId, snapshotId, leader, items = [] }: {
           onChange={e => setSelection({ ...current, keys: e.target.checked ? [...current.keys, key] : current.keys.filter(value => value !== key) })} />
           <span>{item.label} <span className="text-sm text-muted">{publicKeys.includes(key) ? t`Approved for publication` : t`Private`}</span></span></label>;
       })}
-      {removed.length ? <p role="status" className="text-sm text-warn-ink">{t`Saving will make the unchecked items private.`}</p> : null}
+      <p role="status" className={removed.length ? "text-sm text-warn-ink" : "sr-only"}>{removed.length ? t`Saving will make the unchecked items private.` : ""}</p>
       <label className="flex min-h-11 items-start gap-3"><input className="mt-1" type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />{t`I approve this frozen project and only the chosen files and links for public publication.`}</label>
       <button type="button" className="desk-button-primary min-h-11" disabled={!current.metadata || !consent} onClick={() => run('grant')}>{t`Save public selection`}</button>
       <p className="text-sm text-muted">{t`Regranting consent does not restore an old public URL. The organizer must publish an explicit amendment.`}</p>

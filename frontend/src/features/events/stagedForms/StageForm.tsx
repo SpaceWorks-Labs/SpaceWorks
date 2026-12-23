@@ -1,6 +1,6 @@
 import { formatDateTime } from "../../../lib/format";
 import { ConfirmDialog } from "../../../components/ui";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useMemo, useState } from "react";
 import { FormPageLayout } from "../../../components/layouts";
 import { FormV2Fields } from "../../forms/FormV2Fields";
@@ -56,24 +56,25 @@ function StageEditor({ scope, response, uploadFiles, onSaved, onDirtyChange }: {
   const blocked = closed || uploads.busy;
   const canSave = response.allowed_actions?.some(action => action === "save" || action === "stage_save") === true;
   const canSubmit = response.allowed_actions?.some(action => action === "submit" || action === "stage_submit") === true;
-  return <FormPageLayout header={{ title: response.assignment.title, subtitle: t`Due ${formatDateTime(response.assignment.due_at)}` }}
+  return <FormPageLayout header={{ title: response.assignment.title, subtitle: t`Due ${ph({ dateTime: formatDateTime(response.assignment.due_at) })}` }}
     state={{ status: "ready" }} submit={{ label: response.selected_revision ? t`Resubmit form` : t`Submit form`, onClick: () => submit(true), pending: mutation.isPending,
       disabled: blocked || !canSubmit, disabledReason: uploads.busy ? t`Wait for files to finish checking.` : t`Submission is unavailable. Ask the organizer if you need an extension.` }}
     form={<div className="grid gap-5">
-      {closed ? <p role="status">{t`This form is read-only. Your previous submissions remain available.`}</p> : null}
-      {response.selected_revision ? <p role="status">{t`Submitted revision ${response.selected_revision}. A new submission preserves your earlier answers.`}</p> : null}
+      {closed ? <p>{t`This form is read-only. Your previous submissions remain available.`}</p> : null}
+      {response.selected_revision ? <p>{t`Submitted revision ${ph({ selectedRevision: response.selected_revision })}. A new submission preserves your earlier answers.`}</p> : null}
       {!closed ? <div className="grid gap-2"><p className="text-sm text-muted">{t`Saved details are suggestions. Review them before submitting. Saving sensitive details is optional.`}</p>
-        {prefill.isPending ? <LogoLoader label={t`Loading saved suggestions…`} size={48} className="min-h-16 py-3" /> : prefill.error ? <p role="status">{t`Saved suggestions are unavailable. You can fill in this form yourself.`}</p> : null}
+        {prefill.isPending ? <LogoLoader label={t`Loading saved suggestions…`} size={48} className="min-h-16 py-3" /> : null}
+        <p role="status" className={prefill.error ? undefined : "sr-only"}>{prefill.error ? t`Saved suggestions are unavailable. You can fill in this form yourself.` : ""}</p>
         {prefill.data ? <button type="button" className="desk-button min-h-11" onClick={() => change(applyStageSuggestions(response.schema, value, prefill.data!))}>{t`Use saved details for empty answers`}</button> : null}</div> : null}
       <fieldset disabled={closed || !canSave || mutation.isPending} className="grid min-w-0 gap-4"><legend className="sr-only">{t`Stage answers`}</legend>
         <FormV2Fields schema={response.schema} value={value} onChange={change} context="stage" uploadFiles={uploadFiles ?? uploads.upload}
           openFile={reference => openStageFile(filePath, reference)} />
       </fieldset>
-      {dirty ? <p role="status">{t`You have unsaved answers.`}</p> : null}
+      <p role="status" className={dirty || mutation.isSuccess ? undefined : "sr-only"}>{dirty ? t`You have unsaved answers.` : mutation.isSuccess ? t`Your form was saved.` : ""}</p>
       <div className="flex flex-wrap gap-3"><button type="button" className="desk-button min-h-11" disabled={blocked || !canSave || mutation.isPending} onClick={() => submit(false)}>{t`Save draft`}</button>
         <button type="button" className="desk-button" disabled={!dirty || mutation.isPending || uploads.busy} onClick={() => setDiscarding(true)}>{t`Discard changes`}</button></div>
       <ConfirmDialog open={discarding} tone="danger" title={t`Discard changes?`} message={t`Discard unsaved answers?`} confirmLabel={t`Discard`}
         onCancel={() => setDiscarding(false)} onConfirm={() => { setDiscarding(false); setValue(initial); setDirty(false); }} />
-      {mutation.error ? <p role="alert">{commandError(mutation.error)}</p> : mutation.isSuccess ? <p role="status">{t`Your form was saved.`}</p> : null}
+      {mutation.error ? <p role="alert">{commandError(mutation.error)}</p> : null}
     </div>} />;
 }

@@ -65,7 +65,8 @@ class EventListCreateView(APIView):
             paginator, page,
             lambda rows, many: EventAdminSerializer(rows, many=many, context=context),
         )
-        response.data["default_registration_audience"] = makerspace.event_default_registration_audience
+        from .registration_access import effective_default_audience  # decision 2150
+        response.data["default_registration_audience"] = effective_default_audience(makerspace)
         return response
 
     @extend_schema(

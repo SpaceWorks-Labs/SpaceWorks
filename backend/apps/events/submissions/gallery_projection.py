@@ -79,6 +79,25 @@ def _link(value):
         return False
 
 
+HANDLE = r"[a-z0-9][a-z0-9._-]{1,28}[a-z0-9]"
+CARD_PHOTO = r"/api/v1/public/event-programmes/[a-f0-9-]{36}/member-cards/[a-f0-9-]{36}/photo/"
+
+
+def public_person_card(card):
+    """A mentor or judge card under the gallery member rule (line-web-02-r3 F5): a `/handle` profile path
+    on this deployment and this deployment's card-photo path, or the link is dropped. Never a
+    `javascript:` or off-site URL."""
+    if not isinstance(card, dict) or not isinstance(card.get("display_name"), str):
+        return None
+    out = {"display_name": card["display_name"][:200]}
+    profile, photo = card.get("profile_url"), card.get("photo_url")
+    if isinstance(profile, str) and re.fullmatch("/" + HANDLE, profile):
+        out["profile_url"] = profile
+    if isinstance(photo, str) and re.fullmatch(CARD_PHOTO, photo):
+        out["photo_url"] = photo
+    return out
+
+
 def _member_cards(snapshot):
     cards = []
     for member in snapshot.member_ids:

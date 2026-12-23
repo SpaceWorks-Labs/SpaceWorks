@@ -15,7 +15,7 @@ from rest_framework.views import APIView
 
 from apps.admin_api.permissions import IsActiveStaff
 
-from . import event_authority
+from . import event_authority, unit_scope
 from .event_permissions import MANAGE_REGISTRATIONS
 from .feature_gates import require_feature
 from .models import Event, EventAddon, EventAddonVariant, EventOrder, EventOrderSeat, EventSalesSettings
@@ -133,6 +133,8 @@ class EventOrderListView(APIView):
             visible_seats |= Q(order__kind=EventOrder.Kind.PASS, event__series_id=event.series_id,
                                event__makerspace_id=event.makerspace_id)
         seats = seats.filter(visible_seats)
+        rows = unit_scope.narrow(rows, request.user, event.makerspace_id, "buyer_id")
+        seats = unit_scope.narrow(seats, request.user, event.makerspace_id, "registration__member_id")
         rows = rows.select_related("buyer", "event", "series").prefetch_related("lines", Prefetch("seats", queryset=seats))
         return paginated(request, rows.order_by("-created_at", "-pk"), StaffOrderSerializer,
                          context={"request": request})
@@ -169,6 +171,8 @@ class EventOrderDetailView(APIView):
         if event.makerspace_id != order.makerspace_id:
             raise NotFound()
         require_feature(event, "events.orders")
+        unit_scope.require(request.user, order.makerspace_id, order.buyer_id)
+        seats = unit_scope.narrow(seats, request.user, order.makerspace_id, "registration__member_id")
         if not series_allowed:
             seats = seats.filter(event=event)
         prefetch_related_objects([order], "lines", Prefetch("seats", queryset=seats.select_related("line")))

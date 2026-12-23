@@ -148,6 +148,7 @@ class MyPrizeRead(ClosedSerializer):
     my_payout = serializers.DictField(allow_null=True, help_text="gross, tds, net, currency, paid_on of my payout.")
     claim = ClaimRead(allow_null=True)
     claim_deadline = serializers.DateTimeField(allow_null=True)
+    timezone_name = serializers.CharField(help_text="The event's zone; show the deadline in it (line-web-02-r3 F4).")
     is_leader = serializers.BooleanField()
     allowed_actions = serializers.ListField(child=serializers.CharField())
     tax_id_requested = serializers.BooleanField(help_text="The space records prize tax (#181): ask for a PAN.")

@@ -2,7 +2,7 @@
 // Layers, Background, Brand, Page, Checks, History), canvas tools, inspector sections, colour tools, brand kit and keyboard as
 // member and event cards, but ONE page (no back, no side switch, no duplex) on A4/Letter/A5 paper. Edits a v3 document held by
 // the caller; saving, approval, publication and bulk issue stay with the surrounding screen. The built-in looks come from the server.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Redo2, Undo2 } from "lucide-react";
 import { useCallback, useMemo, useRef, useState } from "react";
 
@@ -146,10 +146,10 @@ export function CertificateStudio({ document, onChange, disabled = false, values
         {host ? <CertificateExportMenu eventId={host.eventId} document={document} artworkId={host.artworkId} kind={host.kind}
           sampleName={host.sampleName} recipient={recipient} onShortcuts={() => setShortcuts(true)} checks={issueCount(issues)}
           onChecks={() => setPanel("checks")} /> : <button type="button" className="desk-button-ghost min-h-11" onClick={() => setShortcuts(true)}>{t`Keyboard shortcuts`}</button>}
-        <span className="ml-auto text-sm text-muted" role="status">{issueCount(issues) ? t`${issueCount(issues)} check(s) to look at` : t`All checks passed`}</span>
+        <span className="ml-auto text-sm text-muted" role="status">{issueCount(issues) ? t`${ph({ issueCount: issueCount(issues) })} check(s) to look at` : t`All checks passed`}</span>
         {lookError ? <p role="alert" className="basis-full text-sm text-danger">{lookError}</p> : null}
         <ConfirmDialog open={pendingLook !== null} title={t`Replace this design?`} confirmLabel={t`Use this look`}
-          message={pendingLook ? t`Replace this design with the ${pendingLook.name} look? You can undo it.` : ""}
+          message={pendingLook ? t`Replace this design with the ${ph({ pendingLookName: pendingLook.name })} look? You can undo it.` : ""}
           onCancel={() => setPendingLook(null)} onConfirm={() => { const key = pendingLook?.key; setPendingLook(null); if (key) void applyLook(key); }} />
         {recipient && recipientValues.isError ? <p role="alert" className="basis-full text-sm text-danger">{t`This recipient's values couldn't be loaded; the page shows the sample.`}</p> : null}
       </header>
@@ -172,7 +172,7 @@ export function CertificateStudio({ document, onChange, disabled = false, values
                 selection={chosen} gridMm={view.gridMm} showGrid={view.showGrid} zoom={zoom} readOnly={disabled} guides={document.guides} sideName="front" onZoom={setZoom}
                 handTool={handTool} showRulers={Boolean(view.showRulers)} onAddGuide={(axis, at_mm) => update((current) => addRulerLine(current, axis, at_mm))}
                 onGuides={setRulers} onSelect={select} onPatch={editing.patch} onCheckpoint={() => history.record(latest.current)}
-                label={t`Certificate page, ${side.page_width_mm} by ${side.page_height_mm} mm`} />
+                label={t`Certificate page, ${ph({ pageWidthMm: side.page_width_mm })} by ${ph({ pageHeightMm: side.page_height_mm })} mm`} />
             </div>
           </div>
         </div>

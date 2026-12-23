@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -38,7 +38,33 @@ describe("member event history", () => {
     expect(await screen.findByText("Lightning talks")).toBeVisible();
     expect(screen.getByRole("heading", { name: "Spoke at" })).toBeVisible();
     expect(screen.getByText("Open night")).toBeVisible();
-    expect(mocks.request).toHaveBeenCalledWith("/member/makerspaces/7/event-history/");
+    expect(mocks.request).toHaveBeenCalledWith("/member/makerspaces/7/event-history/?paged=1&list=registrations&page=1");
+  });
+
+  it("pages registrations past the first 24 (line-web-02-r3 F3)", async () => {
+    const page = (path: string) => {
+      const second = path.includes("list=registrations&page=2");
+      const rows = second ? [{ registration_id: 99, status: "attended", event: event(99, "Oldest night") }]
+        : Array.from({ length: 24 }, (_, index) => ({ registration_id: index + 1, status: "registered", event: event(index + 1, `Night ${index + 1}`) }));
+      return { counts: { registered: 25, attended: 1, cancelled: 0, speaking: 0 },
+        registrations: { count: 25, next: second ? null : "/n", previous: second ? "/p" : null, results: rows },
+        speaking: { count: 0, next: null, previous: null, results: [] } };
+    };
+    mocks.request.mockImplementation((path: string) => Promise.resolve(path === "/auth/me" ? { id: 19 } : page(path)));
+    show();
+    expect(await screen.findByText("Night 1")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Oldest night")).toBeVisible();
+    expect(mocks.request).toHaveBeenCalledWith("/member/makerspaces/7/event-history/?paged=1&list=registrations&page=2");
+  });
+
+  it("shows each event in its own zone, not the viewer's (line-web-02-r3 F4)", async () => {
+    historyResult = () => Promise.resolve({ counts: { registered: 1, attended: 0, cancelled: 0, speaking: 0 },
+      registrations: [{ registration_id: 3, status: "registered", event: { ...event(1, "Zoned night"), timezone_name: "Asia/Kolkata" } }],
+      speaking: [] });
+    show();
+    expect(await screen.findByText("Zoned night")).toBeVisible();
+    expect(screen.getByText(/3:30\sPM GMT\+5:30|3:30\sPM IST/)).toBeVisible();
   });
 
   it("answers a 403 with a friendly empty state, not an error", async () => {

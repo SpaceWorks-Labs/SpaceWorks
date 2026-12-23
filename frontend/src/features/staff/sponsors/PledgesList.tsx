@@ -2,7 +2,7 @@ import { LogoLoader } from "../../../components/LogoLoader";
 import { formatDate } from "../../../lib/format";
 import { isRetryable } from "../../../lib/api/errors";
 import { formatMoney } from "../../../lib/money";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useState } from "react";
@@ -39,9 +39,9 @@ export function PledgesList({ makerspaceId, canRecord }: { makerspaceId: number;
   if (pledges.isLoading) return <LogoLoader label={t`Loading pledges…`} size={48} className="min-h-16 py-3" />;
   if (!pledges.data?.length) return <EmptyState message={t`No pledges yet.`} />;
   return <div className="grid gap-3">{pledges.data.map(pledge => <ListRow key={pledge.id}
-    title={t`${formatMoney(pledge.amount, pledge.currency)} ${pledgePeriodLabel(pledge.interval)} · ${pledge.donor_name || t`Guest`}`}
+    title={t`${ph({ pledgeAmount: formatMoney(pledge.amount, pledge.currency) })} ${ph({ pledgePeriodLabel: pledgePeriodLabel(pledge.interval) })} · ${ph({ donorName: pledge.donor_name || t`Guest` })}`}
     identity={{ kind: "date", date: pledge.next_due_on }}
-    meta={[pledge.campaign_name, pledge.status === "active" ? t`Next on ${formatDate(`${pledge.next_due_on}T00:00:00`)}` : "",
+    meta={[pledge.campaign_name, pledge.status === "active" ? t`Next on ${ph({ nextDueOn: formatDate(`${pledge.next_due_on}T00:00:00`) })}` : "",
       pledge.wants_tax_receipt ? "80G" : ""].filter(Boolean).join(" · ")}
     right={<div className="grid justify-items-end gap-2"><StatusPill label={pledgeStatusLabel(pledge.status)}
       tone={TONE[pledge.status]} />{canRecord ? <PledgeActions makerspaceId={makerspaceId} pledge={pledge} /> : null}</div>} />)}</div>;

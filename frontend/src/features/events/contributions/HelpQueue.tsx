@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from 'react'
 import { LifeBuoy } from 'lucide-react'
 import { ListLayout } from '../../../components/layouts'
@@ -29,8 +29,8 @@ export function HelpQueue({ scope, surface = 'member', onOpen }: {
       {query.data?.results.map(row => <Card key={row.id}><div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 gap-3"><LifeBuoy aria-hidden="true" className="size-5 shrink-0 text-muted" />
           <div><h2 className="title-section">{row.category ?? t`Help request`}{row.team_alias ? ` · ${row.team_alias}` : ''}</h2>
-            <p className="text-sm text-muted">{row.zone?.table ? t`Table ${row.zone.table}` : row.zone?.zone ?? ''}</p>
-            {row.position != null ? <p className="text-sm text-muted">{t`Queue position: ${row.position}`}</p> : null}
+            <p className="text-sm text-muted">{row.zone?.table ? t`Table ${ph({ table: row.zone.table })}` : row.zone?.zone ?? ''}</p>
+            {row.position != null ? <p className="text-sm text-muted">{t`Queue position: ${ph({ position: row.position })}`}</p> : null}
             {row.wait_estimate ? <p className="text-sm text-muted">{row.wait_estimate}</p> : null}</div></div>
         <div className="flex flex-wrap items-center gap-2"><StatusPill label={helpStateLabel(row.state)} tone={row.state === 'claimed' ? 'info' : 'neutral'} />
           {row.allowed_actions.includes('claim') ? <ActionControl primary action={{ label: t`Claim request`, pending: command.isPending,

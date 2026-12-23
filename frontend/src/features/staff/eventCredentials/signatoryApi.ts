@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { uploadToStorage } from "../../../lib/storageUpload";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { memberRequest, staffRequest, staffRequestBlob } from "../../../lib/api";
 
@@ -39,7 +40,7 @@ export function useUploadSignature(eventId: number) {
     const upload = await staffRequest<{ id: number; upload_url: string; headers: Record<string, string> }>(
       `/admin/events/${eventId}/certificate-artwork/`, { method: "POST",
         body: JSON.stringify({ content_type: file.type, content_length: file.size, purpose: "signature" }) });
-    const response = await fetch(upload.upload_url, { method: "PUT", headers: upload.headers, body: file });
+    const response = await uploadToStorage(upload.upload_url, { method: "PUT", headers: upload.headers, body: file });
     if (!response.ok) throw new Error(t`The signature upload failed. Choose the image to try again.`);
     return staffRequest<{ id: number }>(`/admin/events/${eventId}/certificate-artwork/${upload.id}/finalize/`, { method: "POST", body: JSON.stringify({}) });
   } });

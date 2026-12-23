@@ -18,6 +18,7 @@ from apps.tenant_rls.context import tenant_context
 from .capacity import confirmed_occupancy
 from .exceptions import CapacityConflict, EventInvalidTransition
 from .models import Event
+from .registration_access import effective_default_audience
 from .services_core import (EVENT_FIELDS, INHERITABLE_FIELDS, _locked_event, _validate,
                        _canonical_form, _audit, _refresh, _may_promote)
 from .services_registration_state import promote_automatically
@@ -86,7 +87,7 @@ def create_event(
         check_space_quota(locked_space, "events_monthly", adding=1)
         event = Event(
             makerspace=locked_space,
-            registration_audience=registration_audience or locked_space.event_default_registration_audience, category_id=category_id, tags=tags or [],
+            registration_audience=registration_audience or effective_default_audience(locked_space), category_id=category_id, tags=tags or [],
             created_by=actor,
             accent_preset=accent_preset,
             show_registration_count=show_registration_count,
@@ -113,7 +114,8 @@ def create_event(
             require_capability(locked_space, FEATURE)
             cleaned = validate_join_url(join_url)
             event.join_url_encrypted = encrypt_value(cleaned) if cleaned else ""
-        from .registration_access import validate_event_audience
+        from .registration_access import refuse_members_audience, validate_event_audience
+        refuse_members_audience(locked_space, registration_audience)  # decision 2150: an explicit choice only
         validate_event_audience(event)
         _validate(event)
         event.save()
@@ -125,8 +127,9 @@ def create_event(
             from .services_audience_organizations import replace_audience_organizations
             replace_audience_organizations(event, actor=actor, organization_ids=audience_organization_ids)
         if collaborator_slugs:
+            from .collaboration_notices import notify_invited  # r2 F6: the partners hear after the commit
             from .collaborator_services import invite_collaborators
-            invite_collaborators(event, actor=actor, slugs=collaborator_slugs)
+            notify_invited(event, invite_collaborators(event, actor=actor, slugs=collaborator_slugs))
         return _refresh(event)
 
 
@@ -202,7 +205,8 @@ def update_event(event, *, actor, inherit_fields=(), **changes):
     old_capacity, old_ends_at, old_image_key = locked.capacity, locked.ends_at, locked.image_key
     for field, value in changes.items():
         setattr(locked, field, value)
-    from .registration_access import validate_event_audience
+    from .registration_access import refuse_members_audience, validate_event_audience
+    refuse_members_audience(locked.makerspace, locked.registration_audience, old_audience)  # decision 2150
     validate_event_audience(locked)
     _validate(locked)
 

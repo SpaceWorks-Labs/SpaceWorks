@@ -28,7 +28,7 @@ from .id_cards_openapi import (
     CardRoleRequestSerializer, CardScanRequestSerializer, CardScanResultSerializer, IssueResultSerializer,
 )
 
-from . import id_cards
+from . import id_cards, unit_scope
 from .event_permissions import CHECK_IN, EDIT_DETAILS
 from .models import Event, EventIdCard
 from apps.constants import PRIVATE_NO_STORE
@@ -53,6 +53,7 @@ def organiser_card(actor, pk):
     if card is None:
         raise Http404
     organiser_event(actor, card.event_id)
+    unit_scope.require(actor, card.event.makerspace_id, card.registration.member_id)
     return card
 
 
@@ -110,7 +111,8 @@ class EventIdCardListView(APIView):
                    responses={200: EventIdCardSerializer(many=True), **errors(401, 403, 404)})
     def get(self, request, pk):
         event = organiser_event(request.user, pk)
-        rows = EventIdCard.objects.filter(event=event).order_by("-issued_at")[:1000]
+        rows = EventIdCard.objects.filter(event=event).order_by("-issued_at")
+        rows = unit_scope.narrow(rows, request.user, event.makerspace_id, "registration__member_id")[:1000]
         return Response(EventIdCardSerializer(rows, many=True, context={"request": request}).data)
 
     @extend_schema(tags=TAGS, summary="Issue cards now to every confirmed registrant", request=None,
@@ -195,7 +197,7 @@ class EventCardJobView(APIView):
         values = data.validated_data
         from .id_cards_preview import event_card_ids
         params = {"explicit": False} if values["kind"] == "email" else job_params(values)
-        targets = event_card_ids(event, values)
+        targets = event_card_ids(event, values, actor=request.user)
         job, created = enqueue(request.user, event.makerspace, values["kind"], scope="event", scope_id=event.pk,
                                targets=targets, params=params,
                                revision=list(event.card_designs.values_list("published_revision", flat=True)))

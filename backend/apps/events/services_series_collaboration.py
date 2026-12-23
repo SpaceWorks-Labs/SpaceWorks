@@ -88,7 +88,8 @@ def _project(source):
         )
 
 
-def invite_collaborators(series, *, actor, slugs):
+def invite_collaborators(series, *, actor, slugs, expected_slugs=None):
+    """Replace the partner set. `expected_slugs` works as on a single event (screens-01a F1)."""
     normalized = sorted({str(slug).strip().lower() for slug in slugs if str(slug).strip()})
     spaces = list(servable_queryset(
         Makerspace.objects.filter(slug__in=normalized), relation=None
@@ -114,7 +115,12 @@ def invite_collaborators(series, *, actor, slugs):
         existing = {row.makerspace_id: row for row in locked.collaborators.all()}
         if existing.keys() != current_ids:
             raise ProgrammeConflict("scope_changed", gettext("Event participants changed. Retry the command."))
-        removed = [existing[pk].pk for pk in current_ids - requested_ids]
+        removable = current_ids - requested_ids
+        if expected_slugs is not None:
+            from .collaborator_services import require_seen_partners
+            require_seen_partners(locked_spaces.values(), current_ids, expected_slugs)
+            removable = {pk for pk in removable if locked_spaces[pk].slug in expected_slugs}
+        removed = [existing[pk].pk for pk in removable]
         if removed:
             EventCollaborator.objects.filter(source_series_collaboration_id__in=removed).delete()
             EventSeriesCollaborator.objects.filter(pk__in=removed).delete()
@@ -172,6 +178,11 @@ def respond(collaborator, *, actor, accept):
             from apps.admin_api.permissions import deny_local
             deny_local(actor, space.pk)
         event_authority.require_tenant(actor, space)
+        from .collaborator_services import require_answerable
+        require_answerable(row.status, accept)  # r2 F9: only an open invitation is answered; leaving is the rest
+        # r2 F7: declining an ACCEPTED series row is the partner leaving; the caller tells the host which.
+        row.previous_status = row.status
+        left = not accept and row.previous_status == EventSeriesCollaborator.Status.ACCEPTED
         row.status = (
             EventSeriesCollaborator.Status.ACCEPTED
             if accept else EventSeriesCollaborator.Status.DECLINED
@@ -185,7 +196,8 @@ def respond(collaborator, *, actor, accept):
             EventCollaborator.objects.filter(source_series_collaboration=row).delete()
         audit.record(
             actor,
-            "event.series_collaboration_accepted" if accept else "event.series_collaboration_declined",
-            makerspace=space, target=row, meta={"series_id": series.pk},
+            "event.series_collaboration_accepted" if accept
+            else "event.series_collaboration_left" if left else "event.series_collaboration_declined",  # r3 F4
+            makerspace=space, target=row, meta={"series_id": series.pk, "left": left},
         )
         return row

@@ -9,9 +9,10 @@ import { ListViewControls } from '../ListViewControls';
 import type { ListPreset } from '../SavedViewsMenu';
 import { useStaffQuery, type CheckInList } from '../eventParticipation/api';
 import { sessionScope } from './sessionScope';
-import { columnLabel, filterLabel, listLabel, optionLabel } from './staffListLabels';
+import { columnLabel, filterLabel, listLabel, listLoadingLabel, listSearchLabel, optionLabel } from './staffListLabels';
 import { LogoLoader } from '../../../components/LogoLoader';
 import { isRetryable } from "../../../lib/api/errors";
+import { ScrollRegion } from "../../../components/ui/ScrollRegion";
 
 /** Each list: its saved-view entity and the filters the server allows (anything else answers 400). */
 export const LISTS = {
@@ -81,18 +82,18 @@ function StaffList({ eventId, makerspaceId, list, canSaveViews, features }: { ev
   return <div className="grid gap-3">
     <ListViewControls state={state} makerspaceId={makerspaceId} entity={spec.entity} sorts={[]} savedViews={canSaveViews}
       viewOptions={{ eventId: perEvent ? eventId : undefined, presets: presets.data?.results ?? [], linkPrefix: `${list}-` }}
-      search={SEARCHABLE.includes(list)} searchLabel={t`Search ${label.toLowerCase()}`}
+      search={SEARCHABLE.includes(list)} searchLabel={listSearchLabel(list)}
       controls={<>{shown.map(key => <Field key={key} label={filterLabel(key)}>
         <select className="desk-input min-h-11" value={(state.values as Record<string, string>)[key] ?? ''} onChange={e => state.setFilter(key, e.target.value)}>
           <option value="">{t`Any`}</option>{options(key).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></Field>)}
         <button type="button" className="desk-button min-h-11" disabled={exportCsv.isPending} onClick={() => exportCsv.mutate()}>{t`Export these rows as CSV`}</button></>} />
     {guests && state.values.list && !state.values.collected ? <p className="text-sm text-muted">{t`Choose whether they collected from this list to filter by it.`}</p> : null}
     <ErrorBlock error={rows.error || exportCsv.error} onRetry={isRetryable(rows.error) ? () => void rows.refetch() : undefined} />
-    {rows.isLoading ? <LogoLoader label={t`Loading ${label.toLowerCase()}…`} size={48} className="min-h-16 py-3" /> : null}
-    {rows.data ? <div className="overflow-x-auto"><table className="w-full text-left text-sm"><caption className="sr-only">{label}</caption>
+    {rows.isLoading ? <LogoLoader label={listLoadingLabel(list)} size={48} className="min-h-16 py-3" /> : null}
+    {rows.data ? <ScrollRegion label={label}><table className="w-full text-left text-sm"><caption className="sr-only">{label}</caption>
       <thead><tr>{columns.map(column => <th key={column} scope="col">{columnLabel(column)}</th>)}</tr></thead>
       <tbody>{rows.data.results.map((row, index) => <tr key={String(row.id ?? index)}>{columns.map(column =>
-        <td key={column}>{column === 'reply' ? optionLabel('reply', String(row[column] || 'not_asked')) : String(row[column] ?? '')}</td>)}</tr>)}</tbody></table></div> : null}
+        <td key={column}>{column === 'reply' ? optionLabel('reply', String(row[column] || 'not_asked')) : String(row[column] ?? '')}</td>)}</tr>)}</tbody></table></ScrollRegion> : null}
     {rows.data && !rows.data.count ? <p className="text-sm text-muted">{t`No rows match these filters.`}</p> : null}
     <Pagination page={state.page} count={rows.data?.count ?? 0} pageSize={24} totalPages={Math.ceil((rows.data?.count ?? 0) / 24)} onChange={state.setPage} />
   </div>;

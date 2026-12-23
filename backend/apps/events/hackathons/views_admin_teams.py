@@ -4,6 +4,7 @@ from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.response import Response
+from apps.events import unit_scope
 from . import team_moderation
 from .api_base import AdminView, ProgrammeCommandThrottle, paginated
 from .serializers_commands import TeamMoveInput, TeamRenameInput
@@ -61,13 +62,15 @@ class OrganizerTeamDetailSerializer(OrganizerTeamSerializer):
     members = OrganizerTeamMemberSerializer(many=True)
 
 
-def project_detail(row):
+def project_detail(row, *, actor=None):
     """E-F4: the active roster for "move member". Names come only from the member's own team profile."""
     from .team_projection import profile
     members = list(row.memberships.filter(state="active").order_by("joined_at", "pk"))
+    shown = unit_scope.narrow(row.memberships.filter(state="active"), actor, row.event.makerspace_id, "member_id")
+    shown = set(shown.values_list("member_id", flat=True))
     return {**project(row, member_count=len(members)), "members": [{"member_id": m.member_id, "is_leader": m.member_id == row.leader_id,
                                          "display_name": (profile(row.event_id, m.member_id) or {}).get("display_name", "")}
-                                        for m in members]}
+                                        for m in members if m.member_id in shown]}
 
 
 class OrganizerTeamDetailView(AdminView):
@@ -76,7 +79,8 @@ class OrganizerTeamDetailView(AdminView):
     @extend_schema(summary="Read an event team roster", tags=["Event programme teams"], responses={200: OrganizerTeamDetailSerializer, **ERRORS})
     def get(self, request, pk, team_id):
         event, _ = self.team_admin_target(request, pk)
-        return Response(project_detail(get_object_or_404(HackathonTeam, event=event, pk=team_id)))
+        team = get_object_or_404(HackathonTeam.objects.select_related("event"), event=event, pk=team_id)
+        return Response(project_detail(team, actor=request.user))
 
 
 class OrganizerTeamCommandView(AdminView):
@@ -87,8 +91,10 @@ class OrganizerTeamCommandView(AdminView):
 
     def post(self, request, pk, team_id):
         event, _ = self.team_admin_target(request, pk)
-        team = self.service(event_id=event.pk, team_id=team_id, actor=request.user,
-                            data=self.command_data(request, self.serializer))
+        data = self.command_data(request, self.serializer)
+        if "member_id" in data:
+            unit_scope.require(request.user, event.makerspace_id, data["member_id"])
+        team = self.service(event_id=event.pk, team_id=team_id, actor=request.user, data=data)
         return Response(project(team))
 
 

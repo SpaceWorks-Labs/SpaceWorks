@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from 'react'
 import { ListLayout } from '../../../components/layouts'
 import { ActionControl, Card } from '../../../components/ui'
@@ -33,7 +33,7 @@ export function ContributorSetupPanel({ scope, renderFormBuilder }: { scope: Eve
           : shift.error ? <p role="alert">{errorText(shift.error)}</p> : <LogoLoader label={t`Loading shift…`} size={48} className="min-h-16 py-3" /> : null}
       {query.data?.results.map(row => <Card key={row.id}><div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="title-section">{'title' in row ? row.title : row.task}</h2>
-        <ActionControl action={{ label: t`Edit ${'title' in row ? row.title : row.task}`, onClick: () => setSelected(row.id) }} />
+        <ActionControl action={{ label: t`Edit ${ph({ title: 'title' in row ? row.title : row.task })}`, onClick: () => setSelected(row.id) }} />
       </div></Card>)}
     </> }} />
 }

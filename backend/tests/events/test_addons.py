@@ -14,6 +14,7 @@ from tests.events.orders_helpers import l6_space, place, quote, ticketed_event, 
 pytestmark = pytest.mark.django_db
 
 
+@pytest.mark.usefixtures("events_rail")  # the pending order must hold its seat (decision 2144)
 def test_addon_stock_and_variants():
     space, event, staff, ticket = ticketed_event(amount=10)
     lunch = create_addon(event, actor=staff, name="Lunch", kind="meal", amount=Decimal(6), stock=1)

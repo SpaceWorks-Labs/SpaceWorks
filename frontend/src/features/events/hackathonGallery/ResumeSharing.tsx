@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { t, ph } from "@lingui/core/macro";
 import { useState } from 'react';
 import { ErrorBlock, Field, Pagination, StatusPill } from '../../../components/ui';
 import { useSharing, type MemberScope } from './api';
@@ -32,13 +32,14 @@ function ResumeSharingForm({ scope, readyResumes }: { scope: MemberScope; readyR
         <option value="">{t`Choose your résumé`}</option>{readyResumes.map(row => <option key={row.id} value={row.id}>{row.label}</option>)}</select></Field>
       {!readyResumes.length ? <p className="text-sm text-muted">{t`Upload an event résumé and wait for it to be ready before sharing it.`}</p> : null}
       <label className="flex min-h-11 items-start gap-3"><input className="mt-1" type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />
-        <span>{t`I explicitly allow `}{sponsor?.name ?? t`the selected sponsor`} {t` to read this résumé for recruiting. I can revoke access at any time.`}</span></label>
+        <span>{sponsor?.name ? t`I explicitly allow ${ph({ sponsor: sponsor.name })} to read this résumé for recruiting. I can revoke access at any time.`
+          : t`I explicitly allow the selected sponsor to read this résumé for recruiting. I can revoke access at any time.`}</span></label>
       <button type="submit" className="desk-button-primary min-h-11" disabled={mutate.isPending || consents.isPlaceholderData || !consent || !sponsor || !assetId}>{t`Grant recruiting access`}</button>
     </form>
     <ul className="grid gap-3">{consents.data?.results.map(row => <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-3">
       <div><p className="font-semibold">{row.sponsor_name}</p><p className="break-all text-sm text-muted">{row.filename ||
         readyResumes.find(resume => resume.id === row.asset_id)?.label || t`Résumé`}</p><StatusPill label={row.state === 'granted' ? t`Access granted` : t`Access revoked`} tone={row.state === 'granted' ? 'success' : 'neutral'} /></div>
-      {row.state === 'granted' ? <button type="button" className="desk-button min-h-11" disabled={mutate.isPending || consents.isPlaceholderData} onClick={() => { setMessage(''); mutate.mutate({ suffix: `resume-consents/${row.id}/revoke/`, version: row.version }, { onSuccess: () => setMessage(t`Sponsor access was revoked.`) }); }}>{t`Revoke ${row.sponsor_name} access`}</button> : null}
+      {row.state === 'granted' ? <button type="button" className="desk-button min-h-11" disabled={mutate.isPending || consents.isPlaceholderData} onClick={() => { setMessage(''); mutate.mutate({ suffix: `resume-consents/${row.id}/revoke/`, version: row.version }, { onSuccess: () => setMessage(t`Sponsor access was revoked.`) }); }}>{t`Revoke ${ph({ sponsorName: row.sponsor_name })} access`}</button> : null}
     </li>)}</ul>
     <Pagination page={page} count={consents.data?.count ?? 0} pageSize={24} totalPages={Math.ceil((consents.data?.count ?? 0) / 24)} onChange={setPage} disabled={mutate.isPending} />
     <ErrorBlock error={mutate.error} /><p role="status" className="text-sm text-muted">{message}</p>

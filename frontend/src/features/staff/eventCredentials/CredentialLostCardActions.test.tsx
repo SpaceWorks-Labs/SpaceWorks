@@ -28,6 +28,12 @@ describe("CredentialLostCardActions", () => {
 
   it("is disabled until the event version is known", () => {
     show(undefined);
-    expect(screen.getByRole("button", { name: "Disable QR" })).toBeDisabled();
+    // Blocked with its reason: focusable (aria-disabled), and a click opens no confirmation and sends nothing.
+    const disable = screen.getByRole("button", { name: "Disable QR" });
+    expect(disable).toHaveAttribute("aria-disabled", "true");
+    expect(disable).toHaveAccessibleDescription("Reload the event first.");
+    fireEvent.click(disable);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(staffRequest).not.toHaveBeenCalled();
   });
 });

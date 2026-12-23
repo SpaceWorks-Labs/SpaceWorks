@@ -4,12 +4,13 @@ from uuid import UUID
 
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext
-from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiResponse
+from drf_spectacular.utils import extend_schema, extend_schema_field, OpenApiParameter, OpenApiResponse
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from apps.hardware_requests.exceptions import ErrorSerializer
+from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER
 from apps.payments.money_fields import MoneyField
 from .models import Event, EventPassType, EventRegistration, EventSeries
 from .serializers_ticketing_orders import (
@@ -78,9 +79,14 @@ class TransferResultSerializer(serializers.Serializer):
 
 class TicketTransferOfferView(MemberOrderView):
     @extend_schema(tags=["Member events"], summary="Offer my ticket to someone else (they accept by email link)",
-                   request=TransferInputSerializer, responses={201: TransferResultSerializer, **ERRORS})
+                   description="Send an `Idempotency-Key` to make retries safe: a replay answers 200 with the "
+                               "first transfer and sends no second email; the same key for another address is 409.",
+                   request=TransferInputSerializer, parameters=[IDEMPOTENCY_HEADER],
+                   responses={201: TransferResultSerializer, 200: TransferResultSerializer, **KEY_ERRORS,
+                              409: OpenApiResponse(ErrorSerializer, description="`idempotency_key_reused`.")})
     def post(self, request, makerspace_id, pk):
-        from .transfers import offer_transfer
+        from .transfers import offer_transfer_once
+        from apps.hardware_requests.submission_idempotency import SubmissionKey
         from apps.makerspaces.models import Makerspace
         from apps.makerspaces.servability import servable_queryset
         registration = get_object_or_404(EventRegistration, pk=pk, member=request.user,
@@ -88,8 +94,14 @@ class TicketTransferOfferView(MemberOrderView):
         self.space(makerspace_id)
         body = TransferInputSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        transfer = offer_transfer(registration, actor=request.user, to_email=body.validated_data["email"])
-        return Response({"id": transfer.pk, "status": transfer.status, "expires_at": transfer.expires_at}, status=201)
+        key = SubmissionKey.parse(request.headers.get("Idempotency-Key", "").strip(), actor=request.user,
+                                  operation="ticket_transfer_offer", payload={
+                                      "registration": registration.pk,
+                                      "email": body.validated_data["email"].strip().lower()})
+        transfer, replayed = offer_transfer_once(registration, actor=request.user,
+                                                 to_email=body.validated_data["email"], key=key)
+        return Response({"id": transfer.pk, "status": transfer.status, "expires_at": transfer.expires_at},
+                        status=200 if replayed else 201)
 
 
 class TicketTransferAcceptView(MemberOrderView):
@@ -205,17 +217,28 @@ class TicketTypeChangeView(MemberOrderView):
         return Response(result)
 
 
+class CoveredDateSerializer(serializers.Serializer):
+    starts_at = serializers.DateTimeField()
+    timezone_name = serializers.CharField()
+
+
 class PassTypeSerializer(serializers.ModelSerializer):
     currency = serializers.SerializerMethodField()
+    # Persona F1: the dates one pass covers today (public, published, ahead), the same for every pass of the series.
+    covered_dates = serializers.SerializerMethodField()
 
     class Meta:
         model = EventPassType
         fields = ("id", "name", "amount", "currency", "capacity", "occurrence_refund_amount", "sales_end_at",
-                  "is_active")
+                  "is_active", "covered_dates")
 
     def get_currency(self, obj) -> str:
         from .serializers_ticketing_staff import space_currency
         return space_currency(obj)
+
+    @extend_schema_field(CoveredDateSerializer(many=True))
+    def get_covered_dates(self, obj):
+        return self.context.get("covered_dates", [])
 
 
 class PassBuySerializer(serializers.Serializer):
@@ -231,10 +254,13 @@ class MemberSeriesPassView(MemberOrderView):
     @extend_schema(tags=["Member events"], summary="Passes on sale for a series", request=None,
                    responses={200: PassTypeSerializer(many=True), **ERRORS})
     def get(self, request, makerspace_id, series_id):
-        from .passes import _require_feature
+        from .passes import _require_feature, covered_occurrences
         series = self.series(makerspace_id, series_id)
         _require_feature(series)
-        return Response(PassTypeSerializer(series.pass_types.filter(is_active=True), many=True).data)
+        covered = [{"starts_at": event.starts_at, "timezone_name": event.timezone_name}
+                   for event in covered_occurrences(series)]
+        context = {"covered_dates": CoveredDateSerializer(covered, many=True).data}
+        return Response(PassTypeSerializer(series.pass_types.filter(is_active=True), many=True, context=context).data)
 
     @extend_schema(tags=["Member events"], summary="Buy a pass covering every upcoming occurrence",
                    request=PassBuySerializer, parameters=[KEY], responses={201: OrderPlacedSerializer, **KEY_ERRORS,

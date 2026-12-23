@@ -125,7 +125,7 @@ describe("series pass purchase", () => {
   it("nothing on sale says so and offers no buy", async () => {
     pass([]);
     expect(await screen.findByText("Passes for this series are not on sale.")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Buy this pass" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Buy this pass" })).toHaveAttribute("aria-disabled", "true");
   });
   it("with no checkout address the buyer lands on the order, never on a dead link", async () => {
     pass();

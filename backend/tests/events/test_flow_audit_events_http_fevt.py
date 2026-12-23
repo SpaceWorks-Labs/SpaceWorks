@@ -48,6 +48,7 @@ def test_ticket_detail_edit_role_and_tenancy_matrix():
     assert ticket.name == "Renamed"
 
 
+@pytest.mark.usefixtures("events_rail")  # the pending order must hold its seat (decision 2144)
 def test_ticket_detail_edit_is_refused_by_state_once_an_order_line_references_it():
     space, event, staff, ticket = ticketed_event(space=_space("fevt-tk2"), amount=10, capacity=5, ticket_capacity=5)
     place(verified("tk2-buyer"), event, [{"ticket_type_id": ticket.pk, "quantity": 2}])

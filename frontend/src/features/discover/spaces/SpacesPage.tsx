@@ -11,9 +11,10 @@ import { placesOf } from "./spacesFilter";
 import { isRetryable } from "../../../lib/api/errors";
 
 function SpacesHero({ total, places }: { total?: number; places: number }) {
-  const summary = total ? places > 1
-    ? `${plural(total, { one: "# makerspace", other: "# makerspaces" })} · ${plural(places, { one: "# place", other: "# places" })}`
-    : plural(total, { one: "# makerspace", other: "# makerspaces" }) : null;
+  // Two counts in one message with named parts, not joined in English (line-web-02-r2 F7, P2-F21).
+  const spaces = total ? plural(total, { one: "# makerspace", other: "# makerspaces" }) : null;
+  const placeCount = plural(places, { one: "# place", other: "# places" });
+  const summary = spaces && places > 1 ? t`${spaces} · ${placeCount}` : spaces;
   return <section aria-labelledby="spaces-title" className="sw-field-teal sw-spaces-hero">
     <div className="sw-spaces-hero-copy">
       <h1 id="spaces-title" className="sw-spaces-hero-title">{t`Find a makerspace near you`}</h1>
@@ -29,7 +30,8 @@ export function SpacesPage() {
   const query = usePublicMakerspaces();
   const hosting = useHostingConfig().data === true;
   const places = useMemo(() => placesOf(query.data ?? []).length, [query.data]);
-  return <div className="sw-hub"><HubHeader /><main className="sw-layout sw-layout-wide py-8 md:py-12">
+  return <div className="sw-hub"><a href="#hub-main" className="skip-link">{t`Skip to content`}</a><HubHeader />
+    <main id="hub-main" tabIndex={-1} className="sw-layout sw-layout-wide py-8 outline-none md:py-12">
     <SpacesHero total={query.data?.length} places={places} />
     <SpacesDirectory spaces={query.data} loading={query.isLoading} error={query.isError} retrying={query.isFetching}
       onRetry={isRetryable(query.error) ? () => { void query.refetch(); } : undefined} hosting={hosting} />

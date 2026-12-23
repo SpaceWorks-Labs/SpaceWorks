@@ -18,6 +18,7 @@ def _t(ticket, quantity=1, **extra):
     return {"ticket_type_id": ticket.pk, "quantity": quantity, **extra}
 
 
+@pytest.mark.usefixtures("events_rail")  # the pending order must hold its seat (decision 2144)
 def test_tier_chain_opens_next_tier_on_sell_out(django_capture_on_commit_callbacks):
     space, event, staff, early = ticketed_event(amount=5, ticket_capacity=1, tier_group="main", tier_rank=0)
     regular = create_ticket(event, actor=staff, name="Regular", amount=Decimal(9), tier_group="main", tier_rank=1)

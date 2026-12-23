@@ -13,6 +13,7 @@ from apps.card_designs.views_jobs import job_params
 from apps.card_designs.views_sheet_preview import DESCRIPTION
 from apps.openapi_errors import errors
 
+from . import unit_scope
 from .id_cards_views import organiser_event
 from .models import EventIdCard
 
@@ -33,9 +34,10 @@ def _status_set(rows, status_set, roles):
     return rows
 
 
-def event_card_ids(event, values):
+def event_card_ids(event, values, *, actor=None):
     """The active cards a bulk job or its preview prints, narrowed by ids, a status set, roles and check-in."""
     rows = EventIdCard.objects.filter(event=event, status="active")
+    rows = unit_scope.narrow(rows, actor, event.makerspace_id, "registration__member_id")
     if values.get("status_set"):
         rows = _status_set(rows, values["status_set"], values.get("roles"))
     if "card_ids" in values:
@@ -63,6 +65,6 @@ class EventCardSheetPreviewView(APIView):
         data = SheetPreviewRequestSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         values = data.validated_data
-        return Response(sheet_preview.preview(request.user, event.makerspace, "event_card", event_card_ids(event, values),
+        return Response(sheet_preview.preview(request.user, event.makerspace, "event_card", event_card_ids(event, values, actor=request.user),
                                               job_params(values),
                                               scope="event"))

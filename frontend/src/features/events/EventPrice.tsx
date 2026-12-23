@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { formatMoney, formatPrice } from "../../lib/money";
 import type { EventTicket } from "./eventTicketTypes";
 
@@ -10,7 +10,7 @@ export function EventPrice({ amount, currency, tickets = [], ticketRequired = fa
   const price = formatPrice(lowest, currency);
   // A free tier beside paid ones reads as a range ("Free – ₹25.00"), never "From Free".
   const label = highest === lowest ? price
-    : lowest <= 0 ? t`Free – ${formatMoney(highest, currency)}` : t`From ${price}`;
+    : lowest <= 0 ? t`Free – ${ph({ money: formatMoney(highest, currency) })}` : t`From ${price}`;
   const text = ticketRequired && !tickets.length ? t`No tickets available` : label;
   if (inline) return <span className="tabular-nums font-semibold text-ink">{text}</span>;
   return <dl><dt className="eyebrow">{t`Price`}</dt><dd className="tabular-nums font-semibold text-ink">{text}</dd></dl>;

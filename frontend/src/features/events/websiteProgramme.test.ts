@@ -42,7 +42,7 @@ describe("programmeWarnings", () => {
   it("is silent for back-to-back sessions", () => expect(programmeWarnings([s({ ...base }), s({ slug: "b", ...next })])).toEqual([]));
   it("names every shared resource of an overlap", () => expect(programmeWarnings([
     s({ ...base, room: "r1", speakers: ["ann"] }), s({ ...base, slug: "b", title: "B", room: "r1", speakers: ["ann", "bob"] })]))
-    .toEqual(["A overlaps B: shared track, room, speaker."]));
+    .toEqual(["A overlaps B: shared track, room, and speaker."]));
   it("falls back to the slug when a title is empty", () => expect(programmeWarnings([
     s({ ...base, title: "" }), s({ ...base, slug: "b", title: "" })])).toEqual(["a overlaps b: shared track."]));
   it("does not treat two missing rooms as a shared room", () => expect(programmeWarnings([

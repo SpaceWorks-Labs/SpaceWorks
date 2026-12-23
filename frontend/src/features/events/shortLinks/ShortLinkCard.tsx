@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { Copy, Download, Link, QrCode, RefreshCw } from "lucide-react";
 import writerWasmUrl from "zxing-wasm/writer/zxing_writer.wasm?url";
@@ -47,6 +47,7 @@ export function ShortLinkCard({ eventId, published }: { eventId: number; publish
   const [message, setMessage] = useState("");
   const link = query.data;
   const qr = useQrImage(link?.url ?? null, qrOpen);
+  const recent = link?.visits_30d.reduce((sum, day) => sum + day.count, 0) ?? 0, total = link?.total_visits ?? 0;
   const error = create.error ?? regenerate.error ?? query.error;
   // Off for this space (events.short_links): the card is not offered at all.
   if (query.error instanceof StructuredApiError && query.error.status === 404) return null;
@@ -67,13 +68,13 @@ export function ShortLinkCard({ eventId, published }: { eventId: number; publish
       </div>
       <p role="status" className="text-sm text-muted">{message}</p>
       {qrOpen ? <div className="grid justify-items-start gap-2">
-        {qr.image ? <><img src={qr.image} alt={t`QR code for ${link.url}`} width={200} height={200} className="max-w-full" />
+        {qr.image ? <><img src={qr.image} alt={t`QR code for ${ph({ url: link.url })}`} width={200} height={200} className="max-w-full" />
           <a className="desk-button" href={qr.image} download="event-short-link-qr.png"><Download size={20} aria-hidden="true" />{t`Download QR PNG`}</a></>
-          : qr.error ? <p role="alert" className="text-sm text-danger">{qr.error}</p> : <p role="status">{t`Creating QR code…`}</p>}
+          : qr.error ? <p role="alert" className="text-sm text-danger">{qr.error}</p> : <p>{t`Creating QR code…`}</p>}
       </div> : null}
       <div className="flex flex-wrap items-center gap-3">
         <VisitSparkline days={link.visits_30d} />
-        <p className="text-sm"><span className="font-semibold tabular-nums">{link.visits_30d.reduce((sum, day) => sum + day.count, 0)}</span> {t` visits in the last 30 days · `}<span className="tabular-nums">{link.total_visits}</span> {t` in total`}</p>
+        <p className="text-sm tabular-nums">{plural(recent, { one: `# visit in the last 30 days · ${total} in total`, other: `# visits in the last 30 days · ${total} in total` })}</p>
       </div>
       <p className="text-xs text-muted">{t`Visits are counted without storing who visited.`}</p>
     </div> : null}

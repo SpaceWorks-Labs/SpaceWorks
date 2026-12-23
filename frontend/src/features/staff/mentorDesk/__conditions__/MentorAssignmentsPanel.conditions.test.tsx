@@ -25,7 +25,12 @@ beforeEach(() => { api.staffRequest.mockReset(); });
 describe("mentor assignments", () => {
   it("preview is disabled with no team selected and says why", () => {
     show();
-    expect(screen.getByRole("button", { name: "Preview assignments" })).toBeDisabled();
+    // Blocked with its reason: focusable (aria-disabled), described by why, and a click sends nothing.
+    const previewButton = screen.getByRole("button", { name: "Preview assignments" });
+    expect(previewButton).toHaveAttribute("aria-disabled", "true");
+    expect(previewButton).toHaveAccessibleDescription(/.+/);
+    fireEvent.click(previewButton);
+    expect(api.staffRequest).not.toHaveBeenCalled();
   });
   it("previews the chosen teams and shows who is covered and who still needs a mentor", async () => {
     api.staffRequest.mockResolvedValue(preview);

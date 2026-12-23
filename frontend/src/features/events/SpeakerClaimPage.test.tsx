@@ -66,6 +66,6 @@ describe("speaker claim", () => {
     window.history.replaceState(null, "", "/m/lab/member/speaker-claim");
     show();
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/missing its token/));
-    expect(screen.getByRole("button", { name: "Claim speaker invitation" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Claim speaker invitation" })).toHaveAttribute("aria-disabled", "true");
   });
 });

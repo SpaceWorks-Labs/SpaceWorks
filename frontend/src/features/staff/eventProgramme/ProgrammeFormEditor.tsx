@@ -12,6 +12,7 @@ import { DirtySaveBar } from "./DirtySaveBar";
 import { useOperationId } from "./useOperationId";
 import { isProtectedDenial, sessionScope, useClearDeniedQuery } from "./sessionScope";
 import { LogoLoader } from "../../../components/LogoLoader";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 type FormDocument = { version: number; schema: VersionedCustomFormSchema };
 type Selector = { posting_id?: number; round_id?: number; track_id?: number };
@@ -41,7 +42,7 @@ export function ProgrammeFormEditor({ eventId, formKey, selector = {} }: { event
     {row ? <>{row.schema && !Array.isArray(row.schema) ? <FormBuilderV2 value={row.schema} onChange={schema => { setDraft({ ...row, schema }); validation.reset(); }} errors={customAnswerErrors(validation.data?.errors)} /> : <><CustomFormBuilder value={row.schema} onChange={schema => setDraft({ ...row, schema })} /><button className="desk-button justify-self-start" type="button" onClick={() => setDraft({ ...row, schema: upgradeLegacyForm(row.schema as import("../../forms/customFormTypes").CustomFormSchema, `${formKey}-${eventId}`) })}>{t`Upgrade draft to form v2`}</button><p className="text-sm text-muted">{t`Upgrading changes new submissions to stable option IDs and enables conditions. Existing answer snapshots keep their original revision.`}</p></>}
       <div className="flex flex-wrap gap-2"><button className="desk-button" type="button" aria-expanded={preview} onClick={() => setPreview(!preview)}>{t`Preview questions`}</button><button className="desk-button" type="button" disabled={validation.isPending} onClick={() => validation.mutate()}>{t`Validate sample`}</button></div>
       {preview ? row.schema && !Array.isArray(row.schema) ? <FormV2Fields schema={row.schema} value={sample} onChange={setSample} /> : <CustomFormFields schema={row.schema} answers={sample.answers as CustomAnswers} onChange={answers => setSample({ ...sample, answers })} /> : null}
-      {validation.data ? <p role="status" className="text-sm">{validation.data.valid ? t`Sample is valid.` : t`Review sample answers and conditions.`}</p> : null}
+      {validation.data ? <LiveStatus className="text-sm">{validation.data.valid ? t`Sample is valid.` : t`Review sample answers and conditions.`}</LiveStatus> : null}
       {validation.error ? <p role="alert" className="text-sm text-danger">{eventErrorText(validation.error)}</p> : null}
       <DirtySaveBar dirty={Boolean(draft)} pending={save.isPending} error={save.error ? eventErrorText(save.error) : undefined} onDiscard={() => { setDraft(null); save.reset(); }} onSave={() => save.mutate({ operation_id: operationId(row), expected_version: row.version, schema: editorSchema(row.schema) })} />
     </> : null}

@@ -48,7 +48,7 @@ export function PublicWebsiteDetailPage({ view }: { view: "schedule" | "session"
   const visible = allowed && page && page.section_enabled?.[view === "speaker" ? "SPEAKERS" : "SCHEDULE"] !== false && (view === "schedule" || (view === "speaker" ? speaker : session));
   const title = view === "schedule" ? t`Event schedule` : speaker?.title ?? session?.title ?? t`Event website`;
   const image = (url: string, alt: string) => <PublicWebsiteImage makerspaceSlug={makerspaceSlug} url={url} alt={alt} />;
-  const name = bootstrap?.branding.display_name || bootstrap?.makerspace.name || formatSlug(makerspaceSlug) || "Makerspace";
+  const name = bootstrap?.branding.display_name || bootstrap?.makerspace.name || formatSlug(makerspaceSlug) || t`Makerspace`;
   const failed = !allowed || (page && !visible) || query.error;
   const state = query.isLoading && allowed ? { status: "loading" as const } : failed ? { status: "error" as const,
     error: query.error && !(query.error instanceof StructuredApiError && query.error.status === 404) ? (isRetryable(query.error) ? t`Unable to load this event website.` : query.error.message) : t`Page not found.`,

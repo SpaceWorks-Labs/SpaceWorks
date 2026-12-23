@@ -52,7 +52,8 @@ export function AssetList({ scope, assetIds, publicIds, onConsent, onRemove, dis
         void download(id, asset).catch(() => setDownloadFailure({ scope: scopeKey, id }));
       };
       return <Card key={id}><div className="grid gap-3">
-      <p className="break-all text-sm text-ink">{name} · {queries[index].isError ? <span role="status">{t`Status unavailable`}</span> : asset?.state ? <span role="status">{assetStateLabel(asset.state)}</span> : <BoxSpinner label={t`Loading…`} size={16} />}</p>
+      <p className="break-all text-sm text-ink">{name} · <span role="status">{queries[index].isError ? t`Status unavailable` : asset?.state ? assetStateLabel(asset.state) : ""}</span>
+        {!queries[index].isError && !asset?.state ? <BoxSpinner label={t`Loading…`} size={16} /> : null}</p>
       {queries[index].isError ? <ActionControl action={{ label: t`Refresh file status`, onClick: () => void queries[index].refetch() }} /> : null}
       {downloadFailure?.scope === scopeKey && downloadFailure.id === id ? <p role="alert" className="text-sm text-danger">{t`The file could not be downloaded.`}</p> : null}
       <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" disabled={disabled} checked={publicIds.includes(id)}

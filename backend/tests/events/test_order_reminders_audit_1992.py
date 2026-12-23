@@ -8,7 +8,7 @@ from apps.events.reminders_payments import expire, remind
 from tests.events.orders_helpers import place, ticketed_event, verified
 from tests.events.test_notice_workers_admission_evn import _due_order
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("events_rail")]
 
 
 def test_order_expiry_keeps_a_live_hold_and_pending_payment():

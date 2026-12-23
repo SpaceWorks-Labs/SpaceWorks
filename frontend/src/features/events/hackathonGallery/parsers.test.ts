@@ -15,7 +15,10 @@ describe('canonical D provider/consumer contracts', () => {
     expect(value.assets[0]).not.toHaveProperty('object_key');
   });
   it.each(['javascript:alert(1)', 'https://member:secret@example.test/private'])('refuses unsafe external links: %s', url => {
-    expect(() => galleryEntry({ ...fixtures.gallery_entry, links: [{ kind: 'repo', url }] })).toThrow();
+    // An unsafe link is dropped rather than rendered; the rest of the entry still shows.
+    const value = galleryEntry({ ...fixtures.gallery_entry, links: [{ kind: 'repo', url }, { kind: 'demo', url: 'https://demo.example.test/' }] });
+    expect(value.links).toEqual([{ kind: 'demo', url: 'https://demo.example.test/' }]);
+    expect(JSON.stringify(value)).not.toContain(url);
   });
   it('refuses object-store URLs and an unknown file state', () => {
     expect(() => galleryEntry({ ...fixtures.gallery_entry, assets: [{ ...fixtures.gallery_entry.assets[0], download_url: 'https://storage.test/private' }] })).toThrow();

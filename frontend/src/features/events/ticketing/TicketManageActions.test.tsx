@@ -114,6 +114,31 @@ describe("ticket transfer and type change", () => {
     expect(await screen.findByText("This ticket cannot be transferred.")).toBeVisible();
   });
 
+  it("retries a failed offer with the same Idempotency-Key and a new address with a new one (line-web-02-r3 F1)", async () => {
+    const offers: RequestInit[] = [];
+    mocks.member.mockImplementation(async (path: string, init: RequestInit) => {
+      if (!path.endsWith("/transfer/")) return { status: "available" };
+      offers.push(init);
+      if (offers.length < 3) throw new TypeError("Failed to fetch");
+      return { id: 9, status: "pending", expires_at: "2026-12-01T10:00:00Z" };
+    });
+    show();
+    const button = () => screen.getByRole("button", { name: "Send the transfer offer" });
+    fireEvent.change(screen.getByLabelText("Their email address"), { target: { value: "friend@example.com" } });
+    for (const sent of [1, 2]) {
+      fireEvent.click(button());
+      await waitFor(() => expect(offers).toHaveLength(sent));
+      await waitFor(() => expect(button()).toBeEnabled());
+    }
+    fireEvent.change(screen.getByLabelText("Their email address"), { target: { value: "other@example.com" } });
+    fireEvent.click(button());
+    await waitFor(() => expect(offers).toHaveLength(3));
+    const keys = offers.map(init => (init.headers as Record<string, string>)["Idempotency-Key"]);
+    expect(keys[0]).toBeTruthy();
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
+  });
+
   it("offers nothing for a past event or an unconfirmed place", () => {
     show({ status: "pending_approval" });
     expect(screen.queryByText("Transfer this ticket")).toBeNull();

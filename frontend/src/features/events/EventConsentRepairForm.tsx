@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -54,7 +54,7 @@ export function EventConsentRepairForm({ makerspaceSlug, publicToken, waiver, on
       <p className="whitespace-pre-wrap text-sm leading-6">{waiver.body}</p>
       <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={accepted}
         disabled={repair.isPending} onChange={e => setAccepted(e.target.checked)} />
-        {t`I accept this host waiver (version ${waiver.version}).`}</label>
+        {t`I accept this host waiver (version ${ph({ version: waiver.version })}).`}</label>
       {validation ? <p role="alert" className="text-sm text-danger">{validation}</p> : null}
     </fieldset>
     {repair.error ? <p role="alert" className="text-sm text-danger">{repair.error instanceof StructuredApiError

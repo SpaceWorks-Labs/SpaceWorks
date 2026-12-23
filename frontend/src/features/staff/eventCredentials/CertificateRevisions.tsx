@@ -1,6 +1,6 @@
 // Version history for a certificate design: the last saved revisions of this kind. Revisions are immutable (issued certificates
 // keep the one they were issued with), so "Use this version" loads it into the draft; saving then makes it a NEW revision.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import type { CardDocument } from "../../../components/card-designer/cardTypes";
@@ -27,7 +27,7 @@ export function CertificateRevisions({ eventId, kind, revisions, currentId, disa
     <p className="text-xs text-muted">{t`Newest first. Issued certificates keep the design they were issued with.`}</p>
     <ul className="grid gap-1">
       {revisions.map((row) => <li key={row.id} className="flex items-center justify-between gap-2 rounded-control border border-line px-2 py-1">
-        <span className="min-w-0 text-sm text-ink">{t`Revision ${row.id}`}{row.id === currentId ? <span className="text-muted">{t` (current)`}</span> : null}
+        <span className="min-w-0 text-sm text-ink">{t`Revision ${ph({ id: row.id })}`}{row.id === currentId ? <span className="text-muted">{t` (current)`}</span> : null}
           <span className="block text-xs text-muted"><RelativeTime date={row.created_at} /></span></span>
         <button type="button" className="desk-button-ghost min-h-11" disabled={disabled || busy !== null || row.id === currentId} onClick={() => setAsking(row)}>
           {busy === row.id ? t`Loading…` : t`Use this version`}</button>
@@ -35,7 +35,7 @@ export function CertificateRevisions({ eventId, kind, revisions, currentId, disa
     </ul>
     {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
     <ConfirmDialog open={asking !== null} title={t`Load this revision?`} confirmLabel={t`Load revision`}
-      message={asking ? t`Load saved revision ${asking.id} into your draft? Your unsaved changes are replaced; you can undo it.` : ""}
+      message={asking ? t`Load saved revision ${ph({ askingId: asking.id })} into your draft? Your unsaved changes are replaced; you can undo it.` : ""}
       onCancel={() => setAsking(null)} onConfirm={() => { const row = asking; setAsking(null); if (row) void use(row); }} />
   </div>;
 }

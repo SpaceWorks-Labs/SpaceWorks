@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 
 import { Field } from "../../../components/ui";
 import { TAX_SCHEMES, type TaxExemption } from "./staffDonationsApi";
@@ -13,7 +13,7 @@ export function TaxExemptionsEditor({ rows, onChange }: { rows: TaxExemption[]; 
     <legend className="text-sm font-semibold text-ink">{t`Tax-exemption registrations`}</legend>
     <p className="text-sm text-muted">{t`Givers can ask for a tax receipt while at least one of these is valid. India 12A alone does not allow tax receipts; add your 80G registration too.`}</p>
     {rows.map((row, index) => <div key={index} className="grid gap-3 rounded-md border border-line p-3 sm:grid-cols-2"
-      role="group" aria-label={t`Registration ${index + 1}`}>
+      role="group" aria-label={t`Registration ${ph({ number: index + 1 })}`}>
       <Field label={t`Scheme`}><select className="desk-input" value={row.scheme}
         onChange={event => update(index, { scheme: event.target.value })}>
         {Object.entries(TAX_SCHEMES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></Field>

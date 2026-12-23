@@ -3,6 +3,7 @@ import hashlib
 import json
 from django.shortcuts import get_object_or_404
 
+from apps.events import unit_scope
 from apps.events.credentials.boundary import advance, event_command, require_version
 from apps.events.credentials.errors import ProgrammeConflict
 from apps.events.credentials.models import EventCredentialCommand
@@ -18,7 +19,9 @@ def change_certificate(event_id, certificate_id, *, actor, action, operation_id,
     actor = fresh_actor(actor)
     event_authority.get_event(actor, event_id, None)
     digest = hashlib.sha256(json.dumps(["certificate", action, certificate_id, expected_version, reason]).encode()).hexdigest()
-    identity = get_object_or_404(EventAttendanceCertificate, pk=certificate_id, event_id=event_id)
+    identity = get_object_or_404(EventAttendanceCertificate.objects.select_related("event"),
+                                 pk=certificate_id, event_id=event_id)
+    unit_scope.require(actor, identity.event.makerspace_id, identity.recipient_member_id)
     prepared = certificate_preparation(identity, for_issue=action == "reissue", actor=actor)
     with event_command(event_id, actor=actor, account_ids=prepared.account_ids,
                        revalidate=prepared.revalidate, command="certificates.commands.change_certificate") as (event, actor):

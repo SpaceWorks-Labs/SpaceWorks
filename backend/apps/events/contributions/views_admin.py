@@ -1,6 +1,7 @@
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework.response import Response
+from apps.events import unit_scope
 from .api_common import AdminView, paginated, page_schema
 from .models_roles import EventRoleAssignment, EventRolePosting
 from .models_shifts import EventShift, EventShiftSignup
@@ -11,6 +12,12 @@ from .serializers_management import (AdminRoleSerializer, PostingWriteSerializer
                                      AdminAttendanceSerializer)
 
 
+def require_person(request, event, model, pk):
+    """A unit-limited organiser may not act on another unit's contributor (same 404 as a missing row)."""
+    member_id = model.objects.filter(event_id=event.pk, pk=pk).values_list("member_id", flat=True).first()
+    unit_scope.require(request.user, event.makerspace_id, member_id)
+
+
 class RolesView(AdminView):
     permission = "manage_team"
     feature = None
@@ -18,8 +25,9 @@ class RolesView(AdminView):
     @extend_schema(summary="List event contributor roles",
                    parameters=role_queue.PARAMETERS, responses={200: role_queue.page_schema(RoleSerializer), **ERRORS})
     def get(self, request, pk):
-        self.event(request, pk)
-        rows, counts = role_queue.filtered(request, EventRoleAssignment.objects.filter(event_id=pk).select_related("member").order_by("pk"))
+        event = self.event(request, pk)
+        rows = EventRoleAssignment.objects.filter(event_id=pk).select_related("member").order_by("pk")
+        rows, counts = role_queue.filtered(request, unit_scope.narrow(rows, request.user, event.makerspace_id, "member_id"))
         response = paginated(request, rows, role_queue.staff_role)
         response.data["state_counts"] = counts
         return response
@@ -39,13 +47,15 @@ class RoleDetailView(RolesView):
     def get(self, request, pk, assignment_id):
         event = self.event(request, pk)
         from apps.events import event_authority
-        return Response(projections.role(get_object_or_404(EventRoleAssignment, pk=assignment_id, event_id=pk),
-            detail=event_authority.can(request.user, event, None), actor=request.user))
+        row = get_object_or_404(EventRoleAssignment, pk=assignment_id, event_id=pk)
+        unit_scope.require(request.user, event.makerspace_id, row.member_id)
+        return Response(projections.role(row, detail=event_authority.can(request.user, event, None),
+            actor=request.user))
 
     @extend_schema(summary="Update a contributor role",
                    request=AdminRoleSerializer, responses={200: RoleSerializer, **ERRORS})
     def patch(self, request, pk, assignment_id):
-        self.event(request, pk)
+        require_person(request, self.event(request, pk), EventRoleAssignment, assignment_id)
         result = management_workflow.save_role(actor=request.user, event_id=pk, assignment_id=assignment_id,
             payload=self.input(request, AdminRoleSerializer))
         return Response(projections.role(result.row))
@@ -58,7 +68,7 @@ class RoleApproveView(RolesView):
     @extend_schema(summary="Approve a contributor role",
                    request=CommandSerializer, responses={200: RoleSerializer, **ERRORS})
     def post(self, request, pk, assignment_id):
-        self.event(request, pk)
+        require_person(request, self.event(request, pk), EventRoleAssignment, assignment_id)
         result = role_workflow.transition(actor=request.user, event_id=pk, assignment_id=assignment_id,
             payload=self.input(request, CommandSerializer), action=self.action)
         return Response(projections.role(result.row))
@@ -128,7 +138,7 @@ class ShiftsView(AdminView):
             kinds.append("volunteer")
         if event_authority.can(request.user, event, "manage_team"):
             kinds.append("office_hours")
-        return paginated(request, EventShift.objects.filter(event_id=pk, kind__in=kinds).order_by("starts_at", "pk"), projections.shift)
+        return paginated(request, EventShift.objects.filter(event_id=pk, kind__in=kinds).select_related("event").order_by("starts_at", "pk"), projections.shift)
 
     @extend_schema(summary="Create an event shift",
                    request=ShiftWriteSerializer, responses={201: ShiftSerializer, **ERRORS})
@@ -148,7 +158,11 @@ class ShiftDetailView(ShiftsView):
         row = get_object_or_404(EventShift, pk=shift_id, event_id=pk)
         from apps.events import event_authority
         event_authority.require(request.user, event, "manage_team" if row.kind == "office_hours" else "manage_volunteers")
-        return Response(projections.admin_shift(row, request.user))
+        data = projections.admin_shift(row, request.user)
+        allowed = unit_scope.allowed_ids(request.user, event.makerspace_id)
+        if allowed is not None:
+            data["signups"] = [item for item in data["signups"] if item["member_id"] in allowed]
+        return Response(data)
 
     @extend_schema(summary="Update an event shift",
                    request=ShiftWriteSerializer, responses={200: ShiftSerializer, **ERRORS})
@@ -167,7 +181,7 @@ class SignupApproveView(AdminView):
     @extend_schema(summary="Approve a shift signup",
                    request=CommandSerializer, responses={200: SignupSerializer, **ERRORS})
     def post(self, request, pk, signup_id):
-        self.event(request, pk)
+        require_person(request, self.event(request, pk), EventShiftSignup, signup_id)
         result = shift_workflow.transition(actor=request.user, event_id=pk, signup_id=signup_id,
             payload=self.input(request, CommandSerializer), action="approve")
         return Response(projections.signup(result.row, owner=False))
@@ -177,7 +191,7 @@ class SignupWithdrawView(SignupApproveView):
     @extend_schema(summary="Withdraw a shift signup",
                    request=CommandSerializer, responses={200: SignupSerializer, **ERRORS})
     def post(self, request, pk, signup_id):
-        self.event(request, pk)
+        require_person(request, self.event(request, pk), EventShiftSignup, signup_id)
         result = shift_workflow.transition(actor=request.user, event_id=pk, signup_id=signup_id,
             payload=self.input(request, CommandSerializer), action="withdraw", staff=True)
         return Response(projections.signup(result.row, owner=False))
@@ -189,7 +203,7 @@ class SignupAttendanceView(SignupApproveView):
     @extend_schema(summary="Check someone in for a shift",
                    request=AdminAttendanceSerializer, responses={200: SignupSerializer, **ERRORS})
     def post(self, request, pk, signup_id):
-        self.event(request, pk)
+        require_person(request, self.event(request, pk), EventShiftSignup, signup_id)
         result = attendance_workflow.command(actor=request.user, event_id=pk, signup_id=signup_id,
             payload=self.input(request, AdminAttendanceSerializer), action=self.action, staff=True)
         return Response(projections.signup(result.row, owner=False))
@@ -206,7 +220,7 @@ class SignupVerifyHoursView(SignupAttendanceView):
     @extend_schema(summary="Verify contribution hours",
                    request=CommandSerializer, responses={200: SignupSerializer, **ERRORS})
     def post(self, request, pk, signup_id):
-        self.event(request, pk)
+        require_person(request, self.event(request, pk), EventShiftSignup, signup_id)
         result = attendance_workflow.command(actor=request.user, event_id=pk, signup_id=signup_id,
             payload=self.input(request, CommandSerializer), action=self.action, staff=True)
         return Response(projections.signup(result.row, owner=False))
@@ -221,7 +235,7 @@ class SignupAdjustHoursView(SignupAttendanceView):
     @extend_schema(summary="Adjust verified contribution hours",
                    request=HoursAdjustSerializer, responses={200: SignupSerializer, **ERRORS})
     def post(self, request, pk, signup_id):
-        self.event(request, pk)
+        require_person(request, self.event(request, pk), EventShiftSignup, signup_id)
         result = attendance_workflow.command(actor=request.user, event_id=pk, signup_id=signup_id,
             payload=self.input(request, HoursAdjustSerializer), action="adjust_hours", staff=True)
         return Response(projections.signup(result.row, owner=False))

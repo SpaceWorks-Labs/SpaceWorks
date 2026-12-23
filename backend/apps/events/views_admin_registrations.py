@@ -76,7 +76,7 @@ class EventRegistrationListView(APIView):
     def get(self, request, pk, *args, **kwargs):
         event = _manageable_event(request.user, pk, MANAGE_REGISTRATIONS)
         queryset = annotate_registration_restore_history(
-            EventRegistration.objects.filter(event=event).select_related('ticket_type').order_by('created_at', 'id')
+            EventRegistration.objects.filter(event=event).select_related('ticket_type', 'event', 'registered_via_makerspace').order_by('created_at', 'id')
         )
         queryset = _filtered_registrations(queryset, request.query_params)
         # Decision 963: a unit/grouping-limited events manager reads only the registrations of in-scope members.

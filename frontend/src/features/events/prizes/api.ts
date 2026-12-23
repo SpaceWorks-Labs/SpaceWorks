@@ -8,7 +8,9 @@ import type { MyPrizeRead, MyPrizeReadPage, PublicPrizeRead, Team } from '../../
 import { command, type Page } from '../hackathonGallery/types';
 
 /** `currency` is the space currency every amount on the prize is in (regenerated types will carry it). */
-export type MyPrize = Omit<MyPrizeRead, "total"> & { currency?: string; total?: string | null };
+export type MyPrize = Omit<MyPrizeRead, "total"> & { currency?: string; total?: string | null;
+  /** The event zone (line-web-02-r3 F4); optional until the generated types are refreshed. */
+  timezone_name?: string };
 export type PrizeScope = { makerspaceId: number; actorId: number };
 export type PrizeCommand = { eventId: number; suffix: string; version: number; fields?: Record<string, unknown> };
 

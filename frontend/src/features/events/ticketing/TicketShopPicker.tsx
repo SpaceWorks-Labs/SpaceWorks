@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { t, ph } from "@lingui/core/macro";
 import { Minus, Plus, Ticket } from "lucide-react";
 import { money, type ShopAddon, type ShopTicket } from "./ticketingApi";
 
@@ -43,19 +43,19 @@ export function TicketShopPicker({ tickets, addons, currency, orderMax, basket, 
           <div className="grid gap-0.5">
             <span className="flex items-center gap-2 font-semibold text-ink"><Ticket aria-hidden="true" size={18} />{ticket.name}</span>
             <span className="text-sm text-muted">
-              {free ? t`Free` : ticket.pricing_mode === "pwyw" ? t`Pay what you want, from ${money(ticket.min_amount, currency)}` : money(ticket.amount, currency)}
-              {ticket.seats_per_ticket > 1 ? t` · admits ${ticket.seats_per_ticket}` : ""}
-              {ticket.min_quantity > 1 ? t` · at least ${ticket.min_quantity}` : ""}
-              {ticket.spots_left != null && !ticket.sold_out ? t` · ${ticket.spots_left} left` : ""}
+              {free ? t`Free` : ticket.pricing_mode === "pwyw" ? t`Pay what you want, from ${ph({ money: money(ticket.min_amount, currency) })}` : money(ticket.amount, currency)}
+              {ticket.seats_per_ticket > 1 ? <>{" · "}{t`admits ${ph({ seats: ticket.seats_per_ticket })}`}</> : null}
+              {ticket.min_quantity > 1 ? <>{" · "}{t`at least ${ph({ minimum: ticket.min_quantity })}`}</> : null}
+              {ticket.spots_left != null && !ticket.sold_out ? <>{" · "}{t`${ph({ left: ticket.spots_left })} left`}</> : null}
             </span>
-            {ticket.next_tier && !free ? <span className="text-xs text-muted">{t`Next: ${ticket.next_tier.name} at ${money(ticket.next_tier.amount, currency)}`}</span> : null}
+            {ticket.next_tier && !free ? <span className="text-xs text-muted">{t`Next: ${ph({ name: ticket.next_tier.name })} at ${ph({ money: money(ticket.next_tier.amount, currency) })}`}</span> : null}
           </div>
           {ticket.sold_out ? <span className="text-sm font-semibold text-muted">{t`Sold out`}</span>
             : <Stepper label={ticket.name} value={basket.tickets[ticket.id] ?? 0} max={ticketMax(ticket, orderMax)}
               onChange={next => setTicket(ticket.id, next)} />}
         </div>
         {!free && ticket.pricing_mode === "pwyw" && (basket.tickets[ticket.id] ?? 0) > 0 ? <label className="grid gap-1 text-sm font-semibold">
-          {t`Amount per ticket (${currency.toUpperCase()})`}<input className="desk-input" inputMode="decimal" value={basket.amounts[ticket.id] ?? ticket.amount}
+          {t`Amount per ticket (${ph({ currency: currency.toUpperCase() })})`}<input className="desk-input" inputMode="decimal" value={basket.amounts[ticket.id] ?? ticket.amount}
             onChange={event => onChange({ ...basket, amounts: { ...basket.amounts, [ticket.id]: event.target.value } })} />
         </label> : null}
       </li>)}
@@ -70,7 +70,7 @@ export function TicketShopPicker({ tickets, addons, currency, orderMax, basket, 
           {addon.sold_out ? <span className="text-sm font-semibold text-muted">{t`Sold out`}</span> : <div className="flex items-center gap-2">
             {addon.variants.length ? <label className="text-sm">{t`Option`}<select className="desk-input ml-2" value={current.variantId ?? ""} onChange={event => setAddon(addon.id, { variantId: event.target.value ? Number(event.target.value) : null })}>
                 <option value="">{t`Choose`}</option>
-                {addon.variants.map(variant => <option key={variant.id} value={variant.id} disabled={variant.sold_out}>{variant.label}{variant.sold_out ? t` (sold out)` : ""}</option>)}
+                {addon.variants.map(variant => <option key={variant.id} value={variant.id} disabled={variant.sold_out}>{variant.label}{variant.sold_out ? ` ${t`(sold out)`}` : ""}</option>)}
               </select></label> : null}
             <Stepper label={addon.name} value={current.quantity} max={addon.per_order_limit || 10} onChange={next => setAddon(addon.id, { quantity: next })} />
           </div>}

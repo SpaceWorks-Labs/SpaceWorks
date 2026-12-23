@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { staffRequest } from "../../../lib/api";
@@ -56,7 +56,7 @@ export function draftStatusText(state: AutosaveState, dirty: boolean, hasDraft: 
   if (state.saving) return t`Saving…`;
   if (state.failed && dirty) return t`Couldn't save`;
   if (dirty) return t`Unsaved changes`;
-  if (hasDraft && state.savedAt) return t`Draft saved · ${formatTime(state.savedAt)}`;
+  if (hasDraft && state.savedAt) return t`Draft saved · ${ph({ savedAt: formatTime(state.savedAt) })}`;
   if (hasDraft) return t`Draft saved`;
   return t`Changes are saved as a draft automatically.`;
 }

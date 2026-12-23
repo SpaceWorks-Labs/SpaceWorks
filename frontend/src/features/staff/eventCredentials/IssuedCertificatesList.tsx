@@ -1,10 +1,11 @@
 import { formatDate } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { FileText, Image as ImageIcon, RotateCcw, Ban } from "lucide-react";
 import { ConfirmDialog, StatusPill } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
+import { requireUrl, safeStorageUrl } from "../../../lib/urlSafety";
 import { CERTIFICATE_KINDS } from "./designer/samples";
 import { savePng, useIssued, type IssuedRow } from "./issueApi";
 import { EventPanelPager } from "../EventPanelPager";
@@ -22,15 +23,15 @@ function Row({ row, eventId, onChanged }: { row: IssuedRow; eventId: number; onC
     if (action === "png") return savePng(eventId, row);
     if (action === "download") {
       const result = await staffRequest<{ url: string }>(`/admin/event-certificates/${row.id}/download/`);
-      window.location.assign(result.url); return;
+      window.location.assign(requireUrl(safeStorageUrl(result.url), t`The download address is invalid.`)); return;
     }
     await staffRequest(`/admin/event-certificates/${row.id}/${action}/`, { method: "POST", body: JSON.stringify(action === "revoke" ? { reason } : {}) });
   }, onSuccess: (_value, action) => { if (action === "revoke" || action === "reissue" || action === "download") onChanged(); } });
   return <li className="grid gap-2 rounded-control border border-line p-3">
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div className="min-w-0"><p className="font-semibold text-ink">{row.recipient_name}</p>
-        <p className="text-sm text-muted">{row.award ? t`${row.kind_title} · ${row.award} · issued ${formatDate(row.issued_at)} · revision ${row.revision}`
-          : t`${row.kind_title} · issued ${formatDate(row.issued_at)} · revision ${row.revision}`}</p></div>
+        <p className="text-sm text-muted">{row.award ? t`${ph({ kindTitle: row.kind_title })} · ${ph({ award: row.award })} · issued ${ph({ issuedAt: formatDate(row.issued_at) })} · revision ${ph({ revision: row.revision })}`
+          : t`${ph({ kindTitle: row.kind_title })} · issued ${ph({ issuedAt: formatDate(row.issued_at) })} · revision ${ph({ revision: row.revision })}`}</p></div>
       <StatusPill label={row.status === "revoked" ? t`Revoked` : row.status === "active" ? t`Issued` : row.status === "failed" ? t`Failed` : t`Preparing`} tone={TONES[row.status] ?? "neutral"} />
     </div>
     <div className="flex flex-wrap items-center gap-2">
@@ -38,7 +39,7 @@ function Row({ row, eventId, onChanged }: { row: IssuedRow; eventId: number; onC
         <FileText size={16} aria-hidden="true" />{row.status === "active" ? "PDF" : t`Prepare PDF`}</button> : null}
       {row.status === "active" ? <button type="button" className="desk-button" disabled={act.isPending} onClick={() => act.mutate("png")}><ImageIcon size={16} aria-hidden="true" />PNG</button> : null}
       {row.status === "active" ? <>
-        <label className="sr-only" htmlFor={`reason-${row.id}`}>{t`Reason for revoking ${row.recipient_name}'s certificate`}</label>
+        <label className="sr-only" htmlFor={`reason-${row.id}`}>{t`Reason for revoking ${ph({ recipientName: row.recipient_name })}'s certificate`}</label>
         <select id={`reason-${row.id}`} className="desk-input min-h-11 w-auto" value={reason} onChange={(event) => setReason(event.target.value)}>
           {REASONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select>
         <button type="button" className="desk-button-danger" disabled={act.isPending} onClick={() => setConfirming(true)}>
@@ -47,7 +48,7 @@ function Row({ row, eventId, onChanged }: { row: IssuedRow; eventId: number; onC
     </div>
     {act.error ? <p role="alert" className="text-sm text-danger">{eventErrorText(act.error)}</p> : null}
     <ConfirmDialog open={confirming} tone="danger" title={t`Revoke this certificate?`} confirmLabel={t`Revoke`}
-      message={t`Revoke ${row.recipient_name}'s certificate? The verification page will show it as withdrawn.`}
+      message={t`Revoke ${ph({ recipientName: row.recipient_name })}'s certificate? The verification page will show it as withdrawn.`}
       onCancel={() => setConfirming(false)} onConfirm={() => { setConfirming(false); act.mutate("revoke"); }} />
   </li>;
 }
@@ -60,7 +61,7 @@ export function IssuedCertificatesList({ eventId }: { eventId: number }) {
   const query = useIssued(eventId, page, kind);
   return <section className="grid gap-3" aria-labelledby="issued-certificates">
     <div className="flex flex-wrap items-end justify-between gap-2">
-      <h4 id="issued-certificates" className="font-semibold text-ink">{query.data ? t`Issued certificates (${query.data.count})` : t`Issued certificates`}</h4>
+      <h4 id="issued-certificates" className="font-semibold text-ink">{query.data ? t`Issued certificates (${ph({ count: query.data.count })})` : t`Issued certificates`}</h4>
       <label className="grid gap-1 text-sm">{t`Kind`}<select className="desk-input" value={kind} onChange={(event) => { setKind(event.target.value); setPage(1); }}>
         <option value="">{t`All kinds`}</option>{CERTIFICATE_KINDS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
     </div>

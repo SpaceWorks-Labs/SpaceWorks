@@ -13,14 +13,19 @@ export function venueMapHref(venue: Venue) {
 
 export const hasVenueDetails = (venue: Venue) => Boolean(venue.venue_address?.trim() || venue.venue_map_url?.trim());
 
+/** persona-fx-public F7: the space's accessibility notes apply only when the event is held at the space itself. */
+export const spaceAccessibilityNotes = (venue: Venue, notes?: string) => hasVenueDetails(venue) ? "" : notes?.trim() ?? "";
+
 /** The "Where" block on the public event page (parity E-F3, E-B7 venue fields). Renders nothing without details. */
-export function EventVenueDetails({ venue }: { venue: Venue }) {
-  if (!hasVenueDetails(venue)) return null;
+export function EventVenueDetails({ venue, accessibilityNotes }: { venue: Venue; accessibilityNotes?: string }) {
+  const notes = spaceAccessibilityNotes(venue, accessibilityNotes);
+  if (!hasVenueDetails(venue) && !notes) return null;
   const href = venueMapHref(venue);
   return <div className="grid gap-2">
     {venue.location ? <p className="font-semibold text-ink">{venue.location}</p> : null}
     {venue.venue_address ? <p className="whitespace-pre-line text-muted">{venue.venue_address}</p> : null}
     {href ? <a className="inline-flex min-h-11 w-fit items-center gap-2 font-semibold text-brand-ink underline-offset-4 hover:underline" href={href} target="_blank" rel="noopener noreferrer">
-      <MapPin size={18} aria-hidden="true" />{t`Get directions`}<span className="sr-only">{t` (opens in a new tab)`}</span></a> : null}
+      <MapPin size={18} aria-hidden="true" />{t`Get directions`}<span className="sr-only">{" "}{t`(opens in a new tab)`}</span></a> : null}
+    {notes ? <div className="grid gap-1"><h3 className="text-sm font-semibold text-ink">{t`Accessibility`}</h3><p className="whitespace-pre-line text-muted">{notes}</p></div> : null}
   </div>;
 }

@@ -4,6 +4,8 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import fixtures from '../hackathonGallery/domain-fixtures.test.json'
 import { PublicProgrammePage } from './PublicProgrammePage'
+import { i18n } from '@lingui/core'
+import { generateMessageId } from '@lingui/message-utils/generateMessageId'
 
 const { tenantPublicRequest, tenantPublicRequestBlobWithHeaders } = vi.hoisted(() => ({ tenantPublicRequest: vi.fn(), tenantPublicRequestBlobWithHeaders: vi.fn() }))
 vi.mock('../../../lib/api', async () => ({ ...await vi.importActual<typeof import('../../../lib/api')>('../../../lib/api'),
@@ -11,6 +13,7 @@ vi.mock('../../../lib/api', async () => ({ ...await vi.importActual<typeof impor
   bootstrapTenant: async () => ({ makerspace: { id: 1, name: 'Forge Lab' }, branding: {}, theme: {}, modules: ['events'], features: ['events.project_gallery'] }) }))
 vi.mock('../../../lib/tenant', () => ({
   useTenant: () => ({ mode: 'central', slug: 'forge' }),
+  useOptionalTenant: () => ({ mode: 'central', slug: 'forge' }),
   useTenantPath: (slug: string) => (part = '') => `/m/${slug}${part ? `/${part}` : ''}`,
 }))
 
@@ -68,4 +71,15 @@ describe('public project gallery (DY-03)', () => {
     expect(screen.getByRole('link', { name: 'Sign in' })).toBeInTheDocument()
     expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByText('Results')).toBeInTheDocument()
   })
+})
+
+// line-web-02-r4 F1: the gallery title's fallback event name is translated, not the English literal "Event".
+it('translates the fallback event name in the gallery heading', async () => {
+  const locale = i18n.locale
+  try {
+    i18n.loadAndActivate({ locale: 'de', messages: { [generateMessageId('Event')]: 'Veranstaltung' } })
+    tenantPublicRequest.mockResolvedValue({ count: 1, next: null, previous: null, results: [entry] })
+    show('/m/forge/events/tok/gallery')
+    expect(await screen.findByRole('heading', { level: 1, name: /Veranstaltung/ })).toBeVisible()
+  } finally { i18n.activate(locale) }
 })

@@ -32,6 +32,13 @@ function renderPage(state: Partial<QueryState>) {
 const search = () => screen.getByRole("searchbox", { name: "Search spaces" });
 const cardLinks = () => screen.getAllByRole("link").filter(link => link.getAttribute("href")?.startsWith("/m/"));
 
+// aud-a11y F3: /spaces had no skip link, so a keyboard user tabbed through the whole header on every visit.
+it("offers a skip link to a focusable main region", () => {
+  renderPage({ data: spaces });
+  expect(screen.getByRole("link", { name: "Skip to content" })).toHaveAttribute("href", "#hub-main");
+  expect(document.getElementById("hub-main")).toHaveAttribute("tabindex", "-1");
+});
+
 afterEach(() => {
   document.documentElement.classList.remove("dark");
   hosting.value = { data: false };

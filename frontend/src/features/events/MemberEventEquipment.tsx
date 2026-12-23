@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 
 import { ErrorBlock, StatusBadge, StatusPill } from "../../components/ui";
@@ -46,7 +46,7 @@ export function MemberEventEquipment({ makerspaceId, registrationId, requestHref
       <span className="flex flex-wrap items-center gap-2"><StatusBadge status={row.status} label={requestStatusLabel(row.status)} />{row.overdue ? <StatusPill tone="danger" label={t`Overdue`} /> : null}</span>
       <span className="[overflow-wrap:anywhere]">{row.items.map(item => `${item.product_name} × ${quantity(item, row.status)}`).join(", ")}</span>
       {row.return_due_at && ["issued", "partially_returned"].includes(row.status)
-        ? <span className="text-sm">{t`Return by ${formatEventDateTime(row.return_due_at, timeZone)}`}</span> : null}
+        ? <span className="text-sm">{t`Return by ${ph({ eventDateTime: formatEventDateTime(row.return_due_at, timeZone) })}`}</span> : null}
     </li>)}</ul> : <p className="text-sm">{t`Equipment can be borrowed for this event. Inventory staff review each request.`}</p>}
     <div className="flex flex-wrap gap-2">
       {canRequest ? <RouteLink className="desk-button" href={requestHref}>{t`Request equipment`}</RouteLink> : null}

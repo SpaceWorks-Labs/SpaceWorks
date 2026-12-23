@@ -10,6 +10,7 @@ from apps.admin_api.permissions import IsActiveStaff
 from apps.constants import PRIVATE_NO_STORE
 
 from . import speaker_identity as speakers
+from . import unit_scope
 from .event_permissions import EDIT_DETAILS
 from .models import Event, EventSpeaker
 from .serializers_admin import EmptyActionSerializer
@@ -87,7 +88,8 @@ class EventSpeakerCandidateView(APIView):
                                "and this event's registrants) matching name or username. Needs at least 2 characters.")
     def get(self, request, pk):
         event = _manageable_event(request.user, pk, EDIT_DETAILS)
-        accounts = list(speakers.candidate_accounts(event, request.query_params.get("search"))[:20])
+        candidates = speakers.candidate_accounts(event, request.query_params.get("search"))
+        accounts = list(unit_scope.narrow(candidates, request.user, event.makerspace_id, "pk")[:20])
         member_ids = set(event.makerspace.memberships.filter(user__in=accounts, status="active")
                          .values_list("user_id", flat=True))
         staff_ids = set(event.eventstaffgrant_rows.filter(user__in=accounts, revoked_at__isnull=True)
@@ -113,4 +115,4 @@ class MemberSpeakerClaimView(APIView):
         event = get_object_or_404(Event, pk=row.event_id)
         return Response({"speaker_id": row.pk, "display_name": row.display_name,
                          "event": {"id": event.pk, "title": event.title, "starts_at": event.starts_at,
-                                   "ends_at": event.ends_at}})
+                                   "ends_at": event.ends_at, "timezone_name": event.timezone_name}})

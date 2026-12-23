@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { ArrowRight } from "lucide-react";
 import { RouteLink } from "../../../components/ui/RouteLink";
 import { useHostingConfig } from "../../hosting/hostingApi";
@@ -38,7 +38,7 @@ export function SpacesSection({ limit = 6, heading = t`Find a makerspace near yo
         {description ? <p className="text-[17px] leading-7 text-muted">{description}</p> : null}
       </div>
       {seeAllHref && spaces.length > shown.length ? <RouteLink href={seeAllHref} className="desk-button gap-2">
-        {t`See all ${spaces.length} makerspaces`}<ArrowRight aria-hidden="true" size={18} />
+        {plural(ph({ spacesCount: spaces.length }), { one: "See all # makerspace", other: "See all # makerspaces" })}<ArrowRight aria-hidden="true" size={18} />
       </RouteLink> : null}
     </div>
     {body}

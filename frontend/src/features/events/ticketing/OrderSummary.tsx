@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t, plural } from "@lingui/core/macro";
 import { ShoppingBag } from "lucide-react";
 import { money, policyLine, type OrderQuote } from "./ticketingApi";
 
@@ -19,8 +19,7 @@ export function OrderSummary({ quote }: { quote: OrderQuote }) {
         <dt>{t`Total`}</dt><dd className="tabular-nums">{free ? t`Free` : money(total, currency)}</dd>
       </div>
     </dl>
-    <p className="text-sm text-muted">{quote.seats === 1 ? t`1 place` : `${quote.seats} places`}. Places for other
-      people are held until each person signs in and claims theirs.</p>
-    <p className="text-sm text-muted"><span className="font-semibold text-ink">{t`Refund policy: `}</span>{policyLine(quote.policy)}</p>
+    <p className="text-sm text-muted">{plural(ph({ seats: quote.seats }), { one: "# place.", other: "# places." })}{" "}{t`Places for other people are held until each person signs in and claims theirs.`}</p>
+    <p className="text-sm text-muted"><span className="font-semibold text-ink">{t`Refund policy:`}</span>{" "}{policyLine(quote.policy)}</p>
   </section>;
 }

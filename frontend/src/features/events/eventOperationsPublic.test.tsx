@@ -37,11 +37,12 @@ describe("pay window (E-B5)", () => {
 
 describe("discover filters (A14)", () => {
   it("applies tag and organiser from the link and shows them as removable chips", async () => {
-    window.history.replaceState(null, "", "/discover/events?tag=robotics&organization=makers-guild");
     vi.mocked(publicV1Request).mockImplementation(async path => String(path).startsWith("/discover/events/organizers/")
       ? { next: null, results: [{ slug: "makers-guild", name: "Makers Guild" }, { slug: "gear-club", name: "Gear Club" }] }
       : { count: 0, next: null, previous: null, results: [] });
-    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><EventDiscoverPage /></MemoryRouter></QueryClientProvider>);
+    // The filters live in the router's search params, so a shared link restores them.
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={["/discover/events?tag=robotics&organization=makers-guild"]}>
+      <EventDiscoverPage /></MemoryRouter></QueryClientProvider>);
     const listCalls = () => vi.mocked(publicV1Request).mock.calls.map(([path]) => String(path)).filter(path => path.startsWith("/discover/events/?"));
     await waitFor(() => expect(listCalls().length).toBeGreaterThan(0));
     expect(listCalls()[0]).toContain("tag=robotics");

@@ -14,7 +14,7 @@ from tests.events.orders_helpers import l6_space, make_staff, settle_offline, ve
 from tests.events.test_series_passes import _series
 from tests.modules.test_switch_matrix_objects_ev_support import no_writes
 
-pytestmark = [pytest.mark.django_db, pytest.mark.area_events]
+pytestmark = [pytest.mark.django_db, pytest.mark.area_events, pytest.mark.usefixtures("events_rail")]
 
 
 @pytest.mark.parametrize("key", ["events.series_passes", "events.orders", "both"])

@@ -20,3 +20,6 @@ class ProgrammeTicketSerializer(MemberEventTicketSerializer):
     map_url = serializers.URLField(allow_null=True, read_only=True)
     # Parity E-B5/E-F3: pay by this time or the place is released (null without an open pay window).
     pay_by = serializers.DateTimeField(allow_null=True, read_only=True)
+    # persona-fx-public F3: the same cancel rule the member activity uses (`cancellation_policy`).
+    can_cancel = serializers.BooleanField(read_only=True)
+    cancellation_cutoff_at = serializers.DateTimeField(read_only=True)

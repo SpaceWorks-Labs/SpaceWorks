@@ -161,7 +161,8 @@ def place_pass_order(series, *, member, actor, pass_type_id, digest=None, operat
         from .orders_settlement import settle_locked
         return settle_locked(order, actor=actor), None
     payment = _payment(order, actor)
-    if feature_enabled(series.makerspace, "events.seat_holds"):
+    from .orders_checkout import _has_live_rail
+    if feature_enabled(series.makerspace, "events.seat_holds") and _has_live_rail(series.makerspace):
         EventCheckoutHold.objects.create(makerspace=series.makerspace, order=order, event=occurrences[0],
                                          seats=len(occurrences),
                                          expires_at=timezone.now() + timedelta(minutes=HOLD_MINUTES))

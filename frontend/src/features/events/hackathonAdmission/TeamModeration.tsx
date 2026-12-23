@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from 'react';
 import { Crown, LogOut, UserMinus } from 'lucide-react';
 import { ConfirmDialog, Modal } from '../../../components/ui';
@@ -35,7 +35,7 @@ export function TeamRoster({ team, pending, onHandover, onRemove }: { team: Team
       </li>; })}</ul>
     <ConfirmDialog open={!!confirm} pending={pending} onCancel={() => setConfirm(null)}
       tone={confirm?.kind === 'remove' ? 'danger' : 'default'}
-      title={confirm?.kind === 'remove' ? t`Remove ${confirm.name} from the team?` : t`Make ${confirm?.name ?? ""} the leader?`}
+      title={confirm?.kind === 'remove' ? t`Remove ${ph({ name: confirm.name })} from the team?` : t`Make ${ph({ name: confirm?.name ?? "" })} the leader?`}
       message={confirm?.kind === 'remove' ? t`They leave the team but keep their place at the event, and can join another team.`
         : t`They take over the team's invitations, roster and submission. You stay on the team as a member. They are notified.`}
       confirmLabel={confirm?.kind === 'remove' ? t`Remove member` : t`Hand over`}
@@ -53,7 +53,7 @@ export function LeaveTeamButton({ team, pending, onLeave }: { team: Team; pendin
   return <>
     <button className="desk-button-danger-outline inline-flex items-center gap-2" type="button" disabled={pending} onClick={() => setOpen(true)}>
       <LogOut aria-hidden="true" className="size-4" />{t`Leave team…`}</button>
-    <Modal open={open} onClose={() => !pending && setOpen(false)} title={t`Leave ${team.name}?`} footer={<div className="desk-actions flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+    <Modal open={open} onClose={() => !pending && setOpen(false)} title={t`Leave ${ph({ name: team.name })}?`} footer={<div className="desk-actions flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
       <button type="button" className="desk-button w-full sm:w-auto" disabled={pending} onClick={() => setOpen(false)}>{t`Stay on the team`}</button>
       <button type="button" className="desk-button-danger w-full sm:w-auto" disabled={pending} onClick={() => { onLeave(cancel); setOpen(false); }}>
         {cancel ? t`Leave and cancel my registration` : t`Leave team`}</button></div>}>

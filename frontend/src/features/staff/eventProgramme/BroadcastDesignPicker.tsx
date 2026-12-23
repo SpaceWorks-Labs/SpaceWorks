@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import type { CSSProperties } from "react";
 import { BROADCAST_DESIGNS, type BroadcastDesign } from "./broadcastApi";
 
@@ -39,7 +39,7 @@ export function BroadcastDesignPicker({ value, extended, onChange }: { value: Br
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{designs.map(design => <label key={design} className={`grid cursor-pointer gap-2 rounded-2xl border p-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand ${value === design ? "border-brand bg-brand-soft" : "border-line bg-panel"}`}>
       <span className="flex items-center gap-2"><input type="radio" name="broadcast-design" value={design} checked={value === design} onChange={() => onChange(design)} /><span className="font-semibold">{DESIGN_LABELS[design].label}</span></span>
       <span className="flex gap-2"><Sample design={design} dark={false} /><Sample design={design} dark /></span>
-      <span className="text-xs text-muted">{t`${DESIGN_LABELS[design].hint} · light and dark`}</span>
+      <span className="text-xs text-muted">{t`${ph({ hint: DESIGN_LABELS[design].hint })} · light and dark`}</span>
     </label>)}</div>
   </fieldset>;
 }

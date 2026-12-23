@@ -53,6 +53,7 @@ class HelpSerializer(AggregateSerializer):
     claim_expires_at = serializers.DateTimeField(allow_null=True, required=False)
     expires_at = serializers.DateTimeField(required=False)
     organizer_contact_action = serializers.CharField(required=False)
+    timezone_name = serializers.CharField(required=False, help_text="IANA zone of the event, for formatting its times (line-web-02-r4 F2).")
 
 
 class CommentSerializer(serializers.Serializer):
@@ -76,6 +77,7 @@ class BookingSerializer(AggregateSerializer):
     slot_task = serializers.CharField()
     slot_starts_at = serializers.DateTimeField()
     slot_ends_at = serializers.DateTimeField()
+    timezone_name = serializers.CharField(required=False, help_text="IANA zone of the event, for formatting its times (line-web-02-r4 F2).")
 
 
 class ManualAssignmentSerializer(StrictSerializer):

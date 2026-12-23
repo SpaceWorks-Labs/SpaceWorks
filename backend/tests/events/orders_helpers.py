@@ -3,6 +3,7 @@
 from datetime import timedelta
 from decimal import Decimal
 
+import pytest
 from django.urls import reverse
 from django.utils import timezone
 
@@ -15,6 +16,25 @@ from tests.events.ticketing_helpers import account, event_space, open_event
 
 L6_FEATURES = ["events.orders", "events.seat_holds", "events.addons", "events.series_passes", "events.transfers",
                "events.desk_collect", "events.refund_override", "events.venue_fees"]
+#: Decision 2144: a seat hold exists only with a live events rail. Off, like a space with no gateway; the opt-in
+#: `events_rail` fixture turns it on for one test, and `l6_space` then switches the space's rail on.
+LIVE_RAIL = False
+
+
+def live_rail(space, monkeypatch):
+    """The real events rail on `space`: the payments module, `payments.enabled`, `payments.events` and a test
+    provider whose credentials resolve (`resolve_payment_source`); the hosted checkout is a Mock, nothing leaves."""
+    from tests.money_modes.helpers import ONLINE, fake_provider, set_mode
+    fake_provider(monkeypatch)
+    return set_mode(space, "events", ONLINE)
+
+
+@pytest.fixture
+def events_rail(monkeypatch):
+    """Opt-in: every `l6_space` this test builds has a live events rail, so orders take seat holds."""
+    from tests.money_modes.helpers import fake_provider
+    monkeypatch.setattr("tests.events.orders_helpers.LIVE_RAIL", True)
+    return fake_provider(monkeypatch)
 
 
 def make_staff(space, username="staff"):
@@ -26,6 +46,9 @@ def l6_space(slug="orders", *, features=None, membership=False):
     space = event_space(slug, membership=membership)
     space.enabled_features = sorted(set(space.enabled_features) | set(L6_FEATURES if features is None else features))
     space.save(update_fields=["enabled_features"])
+    if LIVE_RAIL:
+        from tests.money_modes.helpers import ONLINE, set_mode
+        space = set_mode(space, "events", ONLINE)
     return space
 
 
@@ -59,7 +82,8 @@ def quote(user, event, tickets, **body):
 
 
 def order_payment(order):
-    return Payment.objects.filter(subject_type="event_order", subject_id=order.pk).first()
+    return Payment.objects.filter(makerspace_id=order.makerspace_id, subject_type="event_order",
+                                  subject_id=order.pk).first()
 
 
 def settle_offline(payment, actor):

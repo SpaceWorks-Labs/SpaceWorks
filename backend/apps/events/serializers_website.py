@@ -121,6 +121,8 @@ class WebsiteSerializer(WebsitePageFields):
     sessions = WebsiteSessionSerializer(many=True)
     assets = WebsiteAssetSerializer(many=True, required=False)
     programme_sections = ProgrammeSectionSerializer(many=True, required=False)
+    timezone_name = serializers.CharField(required=False,
+        help_text="IANA zone the programme times are authored in: the event's, or a series' recurrence zone.")
 
 
 class PublicWebsiteSerializer(WebsiteSerializer):

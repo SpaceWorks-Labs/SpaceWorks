@@ -25,6 +25,7 @@ class EventRegistrationAdminSerializer(PaymentSummaryMixin, serializers.ModelSer
     # Lane L21a: the crew flag and the "still coming?" reply (X43), in the guest list and at the desk.
     is_crew = serializers.BooleanField(read_only=True)
     attendance_reply = serializers.SerializerMethodField()
+    came_via = serializers.SerializerMethodField(help_text="The partner space this person registered through, or null for the host's own.")
 
     class Meta:
         model = EventRegistration
@@ -32,9 +33,15 @@ class EventRegistrationAdminSerializer(PaymentSummaryMixin, serializers.ModelSer
             'no_longer_eligible', 'id', 'event_id', 'name', 'email', 'phone', 'custom_answers',
             'status', 'created_at', 'payment', 'ticket_type_id', 'ticket_type_name', 'quoted_amount', 'discount_amount',
             'cancelled_at', 'status_before_cancel', 'restore_until', 'is_crew', 'attendance_reply',
+            'came_via',
             'pay_by',  # Parity E-B5/E-F3: the end of an open pay window, shown beside the guest.
         )
         read_only_fields = fields
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_came_via(self, obj):
+        from apps.events.registration_provenance import came_via
+        return came_via(obj)
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_ticket_type_name(self, obj):

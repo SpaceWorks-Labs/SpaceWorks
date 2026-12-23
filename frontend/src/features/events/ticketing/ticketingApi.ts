@@ -1,5 +1,5 @@
 import { formatPrice } from "../../../lib/money";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { memberRequest, tenantPublicRequest } from "../../../lib/api";
 
 /** Release 2 L6: paid ticketing v2 -- the public shop, member orders, claims and transfers. */
@@ -94,9 +94,9 @@ export function money(amount: string | number, currency: string) {
 export function policyLine(policy: RefundPolicySummary) {
   if (!policy.terms) return policy.text || t`Refunds are decided by the organisers case by case.`;
   const hours = (minutes: string) => Math.round(Number(minutes) / 60);
-  const parts = [t`Full refund until ${hours(policy.terms.full_before_minutes)} h before the start`];
+  const parts = [t`Full refund until ${ph({ hours: hours(policy.terms.full_before_minutes) })} h before the start`];
   if (Number(policy.terms.partial_percent) > 0) {
-    parts.push(t`${policy.terms.partial_percent}% until ${hours(policy.terms.partial_before_minutes)} h before`);
+    parts.push(t`${ph({ partialPercent: policy.terms.partial_percent })}% until ${ph({ hours: hours(policy.terms.partial_before_minutes) })} h before`);
   }
   return [parts.join(", ") + ".", policy.text].filter(Boolean).join(" ");
 }

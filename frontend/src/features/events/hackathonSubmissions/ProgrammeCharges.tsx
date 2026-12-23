@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
@@ -46,7 +46,7 @@ export function ProgrammeCharges({ scope, isLeader }: { scope: SubmissionScope; 
   const row = (label: string, charge: ProgrammeChargeRead, action?: ReactNode) => charge.required ? <li className="grid gap-1">
     <span className="font-semibold">{label}: {formatPrice(charge.amount, charge.currency)}</span>
     <span className="text-sm text-muted">{PAID.includes(charge.status) ? t`Settled.` : charge.status === 'not_raised' ? t`Not charged yet.` : t`Waiting for payment.`}</span>
-    {beforeStage(charge) > 1 ? <span className="text-sm text-muted">{t`Due before you submit stage ${beforeStage(charge)}; earlier stages are free.`}</span> : null}
+    {beforeStage(charge) > 1 ? <span className="text-sm text-muted">{t`Due before you submit stage ${ph({ beforeStage: beforeStage(charge) })}; earlier stages are free.`}</span> : null}
     {!PAID.includes(charge.status) ? action : null}</li> : null;
   const payAction = (id: number, label: string) => online && !offline.includes(id)
     ? <button type="button" className="desk-button min-h-11 justify-self-start" disabled={pay.isPending}

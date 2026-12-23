@@ -1,5 +1,5 @@
-import { formatLocale } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { formatEventDateTime } from "../formatEventDateTime";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from 'react';
 import { Heart } from 'lucide-react';
 import { ErrorBlock } from '../../../components/ui';
@@ -9,7 +9,6 @@ import { PeoplesChoiceAward } from './PeoplesChoiceAward';
 import { REFUSAL_COPY, useBallot, usePublicPeoplesChoice } from './api';
 
 export type PeoplesChoiceSpace = { makerspaceId: number };
-const when = (value: string | null) => value ? new Date(value).toLocaleString(formatLocale(), { dateStyle: 'medium', timeStyle: 'short' }) : '';
 
 /** Restores a member session once, and only where People's choice is on (no refresh call otherwise). */
 function useVoterSession(enabled: boolean) {
@@ -43,9 +42,13 @@ export function PeoplesChoiceBanner({ voting, slug, projectHref }: { voting: Peo
   if (!pub) return null;
   if (pub.award) return <PeoplesChoiceAward award={pub.award} projectHref={projectHref} />;
   const audience = pub.audience === 'attendees' ? t`Checked-in attendees` : t`Signed-in members`;
-  const timing = pub.state === 'scheduled' ? t`Voting opens ${when(pub.opens_at)}.`
-    : pub.state === 'open' ? (pub.closes_at ? t`Voting is open until ${when(pub.closes_at)}.` : t`Voting is open.`)
+  // line-web-02-r3 F4: the window in the event's zone, not the viewer's.
+  const when = (value: string | null) => value ? formatEventDateTime(value, pub.timezone_name) : '';
+  const timing = pub.state === 'scheduled' ? t`Voting opens ${ph({ when: when(pub.opens_at) })}.`
+    : pub.state === 'open' ? (pub.closes_at ? t`Voting is open until ${ph({ when: when(pub.closes_at) })}.` : t`Voting is open.`)
       : t`Voting has closed. The result appears here once the organisers publish it.`;
+  const notes = [ballot && !ballot.can_vote && ballot.refusal && ballot.refusal !== 'closed' ? REFUSAL_COPY[ballot.refusal] : null,
+    ballot?.entry_public_id ? t`You have voted. Choose another project to change your vote.` : null].filter(Boolean);
   return <section className="grid gap-3 rounded-xl border border-line bg-panel p-5" aria-label={t`People's choice`}>
     <div className="flex items-start gap-3"><Heart className="mt-1 text-accent-ink" aria-hidden="true" /><div className="grid gap-1">
       <h2 className="title-section">{t`People’s choice`}</h2>
@@ -55,8 +58,8 @@ export function PeoplesChoiceBanner({ voting, slug, projectHref }: { voting: Peo
       ? <MemberAuthPanel embedded makerspaceSlug={slug} context={<p className="text-sm text-muted">{t`Sign in to vote.`}</p>}
         onAuthenticated={() => { setSignIn(false); voting.setSession('authenticated'); }} />
       : <button type="button" className="desk-button min-h-11 justify-self-start" onClick={() => setSignIn(true)}>{t`Sign in to vote`}</button>) : null}
-    {ballot && !ballot.can_vote && ballot.refusal && ballot.refusal !== 'closed' ? <p className="text-sm" role="status">{REFUSAL_COPY[ballot.refusal]}</p> : null}
-    {ballot?.entry_public_id ? <p className="text-sm" role="status">{t`You have voted. Choose another project to change your vote.`}</p> : null}
+    {/* line-web-02-r4 F3: one status node that exists before its text, so the change is announced. */}
+    <p className={notes.length ? "text-sm" : "sr-only"} role="status">{notes.join(" ")}</p>
     <ErrorBlock error={voting.ballotError || voting.vote.error} />
   </section>;
 }

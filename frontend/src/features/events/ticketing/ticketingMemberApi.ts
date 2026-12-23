@@ -12,6 +12,8 @@ export type TypeChangeResult = {
 export type PassType = {
   id: number; name: string; amount: string; currency: string; capacity: number | null; occurrence_refund_amount: string;
   sales_end_at: string | null; is_active: boolean;
+  /** Persona F1: the public, published dates still ahead that one pass covers (the same for every pass). */
+  covered_dates?: { starts_at: string; timezone_name: string }[];
 };
 
 const post = (body: unknown, operationId?: string): RequestInit => ({ method: "POST", body: JSON.stringify(body),
@@ -21,8 +23,9 @@ const registrationPath = (makerspaceId: number, registrationId: number) =>
 const passPath = (makerspaceId: number, seriesId: number) =>
   `/member/makerspaces/${makerspaceId}/event-series/${seriesId}/passes/`;
 
-export const transferTicket = (makerspaceId: number, registrationId: number, email: string) =>
-  memberRequest<TransferOffer>(`${registrationPath(makerspaceId, registrationId)}/transfer/`, post({ email }));
+/** `key` is the Idempotency-Key: a retry with the same key returns the first offer and sends no second email (F1). */
+export const transferTicket = (makerspaceId: number, registrationId: number, email: string, key?: string) =>
+  memberRequest<TransferOffer>(`${registrationPath(makerspaceId, registrationId)}/transfer/`, post({ email }, key));
 export const previewTicketChange = (makerspaceId: number, registrationId: number, ticketTypeId?: number) =>
   memberRequest<TypeChangeResult>(`${registrationPath(makerspaceId, registrationId)}/change-type/`,
     post({ preview: true, ticket_type_id: ticketTypeId }));

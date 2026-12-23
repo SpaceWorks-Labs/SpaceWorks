@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -27,7 +27,7 @@ export function SponsorForm({ makerspaceId, sponsor, tiers, onClose }: {
   const problems = fieldErrors(save.error);
   const placed = ["name", "tier", "website_url", "starts_on", "ends_on", "blurb", "contact_name", "contact_email", "contact_phone"];
   const general = save.error && !placed.some(key => problems[key]) ? fundraisingError(save.error) : "";
-  return <Modal open onClose={onClose} title={sponsor ? t`Edit ${sponsor.name}` : t`Add a sponsor`}>
+  return <Modal open onClose={onClose} title={sponsor ? t`Edit ${ph({ sponsorName: sponsor.name })}` : t`Add a sponsor`}>
     <form className="grid gap-3" onSubmit={event => { event.preventDefault(); save.mutate(); }}>
       <Field label={t`Name`} error={problems.name}><input className="desk-input" required maxLength={150} value={form.name}
         onChange={event => set({ name: event.target.value })} /></Field>

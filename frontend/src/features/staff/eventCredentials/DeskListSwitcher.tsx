@@ -1,7 +1,7 @@
 // D22: the check-in desk can switch from "Entry" to an extra list (swag, a meal, a workshop) with `?list=<id>`
 // in the address, so a desk can be bookmarked or shared. In list mode a scan collects from that list instead of
 // recording entry; the collection can be undone for 60 seconds, and a waitlisted guest needs an explicit override.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 
@@ -37,7 +37,7 @@ export async function collectFromList(eventId: number, list: CheckInList, regist
       body: JSON.stringify({ operation_id: crypto.randomUUID(), registration_id: registrationId, ...(override ? { override: true } : {}) }) });
     deskFeedback(true);
     const left = value.undo_until ? new Date(value.undo_until).getTime() - Date.now() : 0;
-    toast(t`${name} collected from ${list.name}.`, left > 1000 && value.scan_id ? { duration: Math.min(left, 60_000), undoKey: `checkin-list-scan-${value.scan_id}`,
+    toast(t`${name} collected from ${ph({ listName: list.name })}.`, left > 1000 && value.scan_id ? { duration: Math.min(left, 60_000), undoKey: `checkin-list-scan-${value.scan_id}`,
       undo: async () => { await staffRequest(`${adminBase(eventId)}/checkin-lists/${list.id}/scan/${value.scan_id}/undo/`, { method: "POST", body: "{}" }); } } : {});
     return null;
   } catch (cause) {

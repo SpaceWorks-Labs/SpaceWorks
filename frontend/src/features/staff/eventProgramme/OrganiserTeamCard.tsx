@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowRightLeft, Pencil, Trash2 } from 'lucide-react';
@@ -18,14 +18,14 @@ export function OrganiserTeamCard({ eventId, team, teams, moderation }: { eventI
   const close = () => { command.reset(); setDialog(null); };
   const remove = () => command.mutate({ team, command: 'delete' }, { onSuccess: deleted => {
     setDialog(null);
-    toast(t`${team.name} deleted. You can undo this for five minutes.`, { duration: UNDO_WINDOW_MS, undoKey: `event-team-${team.id}`,
+    toast(t`${ph({ teamName: team.name })} deleted. You can undo this for five minutes.`, { duration: UNDO_WINDOW_MS, undoKey: `event-team-${team.id}`,
       undo: () => restoreTeam(client, eventId, deleted).catch(error => { throw new Error(commandErrorText(error)); }) });
   } });
   const live = team.state !== 'disbanded';
   return <article className="grid gap-3 rounded-control border border-line bg-panel p-4">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="grid gap-1"><h4 className="font-semibold text-ink">{team.name}</h4>
-        <p className="text-sm text-muted">{plural(team.member_count, { one: '# member', other: '# members' })}</p></div>
+        <p className="text-sm text-muted">{plural(ph({ memberCount: team.member_count }), { one: '# member', other: '# members' })}</p></div>
       <StatusPill label={stateLabel(team.state)} tone={team.state === 'locked' ? 'success' : team.state === 'disbanded' ? 'neutral' : 'accent'} />
     </div>
     {team.eligibility_issue ? <p className="text-sm text-warn-ink">{t`Review this team's eligibility.`}</p> : null}
@@ -41,8 +41,8 @@ export function OrganiserTeamCard({ eventId, team, teams, moderation }: { eventI
       onSave={name => command.mutate({ team, command: 'rename', body: { name } }, { onSuccess: () => { setDialog(null); toast(t`Team renamed to ${name}.`); } })} /> : null}
     {dialog === 'move' ? <MoveMemberDialog eventId={eventId} team={team} targets={teams} pending={command.isPending} error={command.error} onCancel={close}
       onMove={(memberId, target) => command.mutate({ team, command: 'move-member', body: { member_id: memberId, to_team_id: target.id } },
-        { onSuccess: () => { setDialog(null); toast(t`Member moved to ${target.name}.`); } })} /> : null}
-    <ConfirmDialog open={dialog === 'delete'} tone="danger" title={t`Delete ${team.name}?`} confirmLabel={t`Delete team`} pending={command.isPending}
+        { onSuccess: () => { setDialog(null); toast(t`Member moved to ${ph({ name: target.name })}.`); } })} /> : null}
+    <ConfirmDialog open={dialog === 'delete'} tone="danger" title={t`Delete ${ph({ teamName: team.name })}?`} confirmLabel={t`Delete team`} pending={command.isPending}
       message={command.error ? commandErrorText(command.error) : t`Every member leaves the team and its invitation links stop working. You can undo this for five minutes. A team with a project submission cannot be deleted.`}
       onCancel={close} onConfirm={remove} />
   </article>;

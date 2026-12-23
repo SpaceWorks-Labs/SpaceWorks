@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
@@ -45,11 +45,11 @@ export function GiftsList({ makerspaceId, campaigns, canRecord, taxOn, moneyOn =
     {gifts.error ? <ErrorBlock error={new Error(fundraisingError(gifts.error))} resource={t`Gifts`}
       onRetry={isRetryable(gifts.error) ? () => void gifts.refetch() : undefined} /> : null}
     {gifts.data && !gifts.data.length ? <EmptyState message={t`No gifts yet. Share your donation page, or record one received in person.`} /> : null}
-    {gifts.data?.map(gift => <ListRow key={gift.id} title={t`${formatMoney(gift.amount, gift.currency)} · ${gift.donor_name || t`Anonymous`}`}
+    {gifts.data?.map(gift => <ListRow key={gift.id} title={t`${ph({ giftAmount: formatMoney(gift.amount, gift.currency) })} · ${ph({ donorName: gift.donor_name || t`Anonymous` })}`}
       identity={{ kind: "date", date: gift.created_at }}
       meta={[SOURCE_LABELS[gift.source], gift.campaign_name, gift.is_guest ? t`Guest` : "",
         gift.recognize_publicly ? t`Named on the campaign page` : "",
-        gift.wants_tax_receipt ? (gift.donor_pan_masked ? t`Tax receipt asked · PAN ${gift.donor_pan_masked}` : t`Tax receipt asked`) : ""]
+        gift.wants_tax_receipt ? (gift.donor_pan_masked ? t`Tax receipt asked · PAN ${ph({ donorPanMasked: gift.donor_pan_masked })}` : t`Tax receipt asked`) : ""]
         .filter(Boolean).join(" · ")}
       right={<GiftActions makerspaceId={makerspaceId} gift={gift} canRecord={canRecord} taxOn={taxOn} />} />)}
     {recording ? <DeskGiftForm makerspaceId={makerspaceId} campaigns={campaigns} taxOn={taxOn} onClose={() => setRecording(false)} /> : null}

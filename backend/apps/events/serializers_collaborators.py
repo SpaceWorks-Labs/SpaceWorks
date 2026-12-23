@@ -23,6 +23,13 @@ class EventCollaboratorReplaceSerializer(serializers.Serializer):
         child=serializers.SlugField(max_length=50),
         allow_empty=True, max_length=100,
     )
+    # line-web-04 P5-F11: the partner slugs the caller last saw. When sent, a set that changed since
+    # is refused with 409 `stale_collaborators` instead of silently dropping a partner added meanwhile.
+    expected_slugs = serializers.ListField(
+        child=serializers.SlugField(max_length=50),
+        allow_empty=True, max_length=100, required=False,
+        help_text="Optional. The current partner slugs as the caller saw them; a mismatch answers 409 stale_collaborators.",
+    )
 
 
 class EventCollaborationRespondSerializer(serializers.Serializer):

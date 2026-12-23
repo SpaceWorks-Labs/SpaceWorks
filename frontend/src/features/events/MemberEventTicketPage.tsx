@@ -28,11 +28,15 @@ import { EventMerchLink } from "../shop/EventShopOffers";
 import { MemberEventEquipment, memberEventEquipmentEnabled } from "./MemberEventEquipment";
 import { safeExternalUrl } from "../../lib/urlSafety";
 import { PayByNotice } from "./PayByNotice";
+import { MemberEventCancel } from "../members/MemberEventCancel";
+import { TicketCheckInQr } from "./TicketCheckInQr";
 
 export type MemberEventTicket = Omit<import('../../generated/api').ProgrammeTicket, 'event'> & {
   event: CalendarFields & { id?: number; public_token: string; timezone_name: string; status: string };
   // L1 (G3, X1): the join link only for a confirmed registrant, and the venue map link.
   delivery_mode?: "in_person" | "online" | "hybrid" | null; join_url?: string | null; map_url?: string | null; pay_by?: string | null;
+  // persona-fx-public F3: the cancel rule, so an account-only guest cancels here rather than from a membership dashboard.
+  can_cancel?: boolean; cancellation_cutoff_at?: string;
 };
 
 const confirmed = (status: string) => ["registered", "attended"].includes(status);
@@ -45,7 +49,7 @@ export function MemberEventTicketPage() {
   const bootstrap = useTenantBootstrap(makerspaceSlug, tenant.mode === "central");
   const makerspaceId = tenant.mode === "single" ? tenant.makerspaceId : bootstrap.data?.makerspace.id;
   const space = tenant.mode === "single" ? tenant.bootstrap : bootstrap.data;
-  const spaceName = space?.branding?.display_name || space?.makerspace.name || "Makerspace";
+  const spaceName = space?.branding?.display_name || space?.makerspace.name || t`Makerspace`;
   const [restoring, setRestoring] = useState(!getAccessToken());
   // eslint-disable-next-line react-hooks/exhaustive-deps -- restoring is read only as its mount-time value: one token restore per mount, and re-running after setRestoring(false) would refresh the token again
   useEffect(() => { if (restoring) refreshAccessToken().finally(() => setRestoring(false)); }, []);
@@ -59,7 +63,8 @@ export function MemberEventTicketPage() {
     queryFn: () => memberRequest<MemberEventTicket>(`${base}/ticket/`),
     enabled: !restoring && !identity.error && Boolean(identity.data?.id && makerspaceId) && /^\d+$/.test(registrationId),
     retry: false, staleTime: 0, gcTime: 0, refetchOnMount: "always",
-    refetchInterval: (query) => !query.state.error && query.state.data?.status === "registered" && query.state.data.event.status === "published" ? 5000 : false,
+    // An attended ticket keeps polling: the desk can undo a check-in (checkin_lists.undo), and the ticket must follow it back.
+    refetchInterval: (query) => !query.state.error && query.state.data && confirmed(query.state.data.status) && query.state.data.event.status === "published" ? 5000 : false,
     refetchOnWindowFocus: true,
   });
   const download = useMutation({ mutationFn: async () => {
@@ -84,6 +89,9 @@ export function MemberEventTicketPage() {
   const mapUrl = safeExternalUrl(current?.map_url);
   const joinUrl = safeExternalUrl(current?.join_url);
   const canDownload = Boolean(current && eventHasTickets && current.ticket_png_available && confirmed(current.status));
+  const showQr = canDownload && current?.status === "registered";
+  const mark = <div className={`grid h-full place-items-center rounded-xl ${canDownload ? "bg-success-soft text-success-ink" : "bg-warn-soft text-warn-ink"}`}>
+    <Icon name={canDownload ? "CheckCircle" : "Clock"} className="h-16 w-16" /></div>;
   const allEvents = { label: t`All events`, href: tenantPath("events") };
   return <AppShell variant="member" compactNav="drawer" activeKey="ticket" nav={[{ key: 'events', items: [
     { key: 'events', label: t`Events`, href: tenantPath('events'), icon: CalendarDays },
@@ -107,21 +115,22 @@ export function MemberEventTicketPage() {
             { label: t`When`, value: <time dateTime={current.event.starts_at}>{formatDateTime(current.event.starts_at, { dateStyle: "medium", timeStyle: "short", timeZone: current.event.timezone_name || undefined })}</time> },
             ...(current.event.location || mapUrl ? [{ label: t`Where`, value: <span className="grid gap-1">
               {current.event.location ? <span>{current.event.location}</span> : null}
-              {mapUrl ? <a className="text-brand-ink underline" href={mapUrl} target="_blank" rel="noopener noreferrer">{t`Open the map`}<span className="sr-only"> {t` (opens in a new tab)`}</span></a> : null}
+              {mapUrl ? <a className="text-brand-ink underline" href={mapUrl} target="_blank" rel="noopener noreferrer">{t`Open the map`}<span className="sr-only">{" "}{t`(opens in a new tab)`}</span></a> : null}
             </span> }] : []),
             ...(joinUrl ? [{ label: t`Join online`, value: <a className="break-all text-brand-ink underline" href={joinUrl} target="_blank" rel="noopener noreferrer">{joinUrl}</a> }] : []),
             { label: t`Status`, value: <StatusBadge status={current.status} label={registrationStatusLabel(current.status)} /> },
             { label: t`Registration`, value: `#${current.registration_id}` },
           ]}
-          qr={<div className={`grid h-full place-items-center rounded-xl ${canDownload ? "bg-success-soft text-success-ink" : "bg-warn-soft text-warn-ink"}`}>
-            <Icon name={canDownload ? "CheckCircle" : "Clock"} className="h-16 w-16" /></div>}
-          caption={canDownload ? t`Your check-in code is on the downloadable ticket.` : eventHasTickets ? t`Your check-in code appears once the makerspace confirms your place.` : t`Ticket downloads are closed.`} />} />
+          qr={showQr && makerspaceId ? <TicketCheckInQr makerspaceId={makerspaceId} registrationId={current.registration_id} eventTitle={current.event.title} fallback={mark} /> : mark}
+          caption={showQr ? t`Show this code at event check-in. The downloadable ticket carries the same code.` : canDownload ? t`Your check-in code is on the downloadable ticket.` : eventHasTickets ? t`Your check-in code appears once the makerspace confirms your place.` : t`Ticket downloads are closed.`} />} />
         <div className="flex flex-wrap gap-2">
           {confirmed(current.status) && eventHasTickets ? <a className="desk-button flex-1" href={googleCalendarUrl(current.event)} target="_blank" rel="noopener noreferrer">{t`Add to Google Calendar`}</a> : null}
           <button className="desk-button flex-1" type="button" disabled={calendar.isPending} onClick={() => calendar.mutate()}>{t`Download registration calendar`}</button>
         </div>
         {makerspaceId ? <TicketManageActions makerspaceId={makerspaceId} makerspaceSlug={makerspaceSlug} registrationId={current.registration_id} status={current.status} event={current.event}
           currentTicketTypeId={current.ticket_type_id ?? null} /> : null}
+        {makerspaceId ? <MemberEventCancel makerspaceId={makerspaceId} makerspaceSlug={makerspaceSlug} registrationId={current.registration_id} status={current.status}
+          canCancel={current.can_cancel} cutoffAt={current.cancellation_cutoff_at} /> : null}
         {/* Decision 214: a confirmed registrant's own event equipment; hidden unless the space lends for events. */}
         {confirmed(current.status) && makerspaceId && memberEventEquipmentEnabled(space) ? <MemberEventEquipment makerspaceId={makerspaceId} registrationId={current.registration_id}
           timeZone={current.event.timezone_name} requestHref={tenantPath("inventory")} historyHref={tenantPath("member/loans/history")} /> : null}

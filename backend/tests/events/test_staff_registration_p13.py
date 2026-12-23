@@ -227,7 +227,7 @@ def test_the_roster_excludes_people_already_registered():
     client = authed(staff)
     client.post(register_url(event), {"member_id": signed_up.pk}, format="json")
 
-    rows = client.get(roster_url(event)).data
+    rows = client.get(roster_url(event)).data["results"]
     ids = [row["member_id"] for row in rows]
     assert free.pk in ids
     assert signed_up.pk not in ids

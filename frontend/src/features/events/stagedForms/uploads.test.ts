@@ -1,11 +1,13 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { memberRequest } from "../../../lib/api";
 import { prepareInlineUpload, uploadPrivateFile, type UploadAsset } from "./uploads";
 vi.mock("../../../lib/api", () => ({ memberRequest: vi.fn() }));
 const path = "/member/makerspaces/2/events/41/stage-forms/11/files/";
 const asset: UploadAsset = { asset_id: 91, version: 1, generation: 2, sha256: "", state: "initiated",
   upload: { method: "POST", url: "https://storage.example.test/staging", fields: { key: "staging/opaque", policy: "signed" }, expires_at: "2099-12-01T10:00:00Z" } };
-afterEach(() => { vi.clearAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); });
+// Presigned uploads go only to the deployment's allowlisted storage origins (uploadPolicy.uploadToPresigned).
+beforeEach(() => { vi.stubEnv("VITE_EVENT_UPLOAD_ORIGINS", "https://storage.example.test"); });
+afterEach(() => { vi.clearAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.useRealTimers(); });
 describe("private stage and receipt upload transport", () => {
   it("binds the stage revision and question, sends credentials only to the API, and returns a scanner-ready reference", async () => {
     const storage = vi.fn().mockResolvedValue({ ok: true }); vi.stubGlobal("fetch", storage);
@@ -59,6 +61,13 @@ describe("private stage and receipt upload transport", () => {
     expect(JSON.parse(String(vi.mocked(memberRequest).mock.calls[0][1]?.body))).toMatchObject({ mime, filename });
     expect((storage.mock.calls[0][1].body as FormData).get("file")).toMatchObject({ type: mime });
   });
+  it("refuses a presigned destination outside the storage allowlist without sending the file", async () => {
+    const storage = vi.fn().mockResolvedValue({ ok: true }); vi.stubGlobal("fetch", storage);
+    vi.mocked(memberRequest).mockResolvedValueOnce({ ...asset, upload: { ...asset.upload!, url: "https://attacker.example.test/drop" } });
+    await expect(uploadPrivateFile(path, new File(["x"], "x.pdf"), { claim_uuid: "claim" }, new AbortController().signal))
+      .rejects.toThrow("Upload unavailable");
+    expect(storage).not.toHaveBeenCalled();
+  });
   it("never returns a reference for failed scanning or an invalid trusted hash", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true }));
     for (const terminal of [{ state: "failed", sha256: "" }, { state: "ready", sha256: "bad" }]) {
@@ -73,8 +82,10 @@ describe("private stage and receipt upload transport", () => {
       .mockResolvedValueOnce({ ...asset, state: "validating" })
       .mockResolvedValueOnce({ ...asset, state: "ready", sha256: "b".repeat(64) });
     const promise = uploadPrivateFile(path, new File(["x"], "x.pdf"), { claim_uuid: "claim" }, new AbortController().signal);
+    // Attach the expectation before the clock moves, so an early refusal fails this test instead of escaping as unhandled.
+    const ready = expect(promise).resolves.toMatchObject({ generation: 2, sha256: "b".repeat(64) });
     await vi.advanceTimersByTimeAsync(1000);
-    await expect(promise).resolves.toMatchObject({ generation: 2, sha256: "b".repeat(64) });
+    await ready;
     vi.mocked(memberRequest).mockResolvedValueOnce(asset).mockResolvedValueOnce({ state: "uploaded" })
       .mockResolvedValueOnce({ ...asset, state: "validating" });
     const controller = new AbortController();

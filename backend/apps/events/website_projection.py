@@ -20,6 +20,11 @@ def window(target):
     return target.starts_at.astimezone(timezone.utc), target.ends_at.astimezone(timezone.utc)
 
 
+def zone_of(target):
+    """The zone the target's times are authored in: a series' recurrence zone, else the event's (line-web-02-r4 F2)."""
+    return target.recurrence_timezone if isinstance(target, EventSeries) else target.timezone_name
+
+
 def project(target, *, public=False, image_url=None, request_context=None):
     if public:
         page = visible_page(target)
@@ -33,7 +38,8 @@ def project(target, *, public=False, image_url=None, request_context=None):
 def project_page(target, page, *, public=False, image_url=None, snapshot=True, request=None, request_context=None):
     request = request or request_context
     request_context = request_context or request
-    empty = {**page_defaults(), "revision": 0, "released": False, "inherited": False, "sections": [], "sessions": [], "assets": []}
+    empty = {**page_defaults(), "revision": 0, "released": False, "inherited": False, "sections": [], "sessions": [], "assets": [],
+             "timezone_name": zone_of(target)}
     if page is None:
         return empty
     if public:
@@ -43,6 +49,7 @@ def project_page(target, page, *, public=False, image_url=None, snapshot=True, r
             # Programme sections (admission, teams, results) are live, never snapshotted.
             from .contracts.pages_registration import project_sections
             result["programme_sections"] = project_sections(event_id=target.pk, request_context=request_context)
+        result["timezone_name"] = zone_of(target)
         return result
     sections = list(page.sections.filter(is_working=True).select_related("asset"))
     by_id = {row.pk: row for row in sections}
@@ -79,7 +86,7 @@ def project_page(target, page, *, public=False, image_url=None, snapshot=True, r
         })
     result = {**{key: getattr(page, key) for key in PAGE_FIELDS},
               "revision": page.revision, "released": page.released, "inherited": inherited,
-              "sections": section_rows, "sessions": session_rows}
+              "sections": section_rows, "sessions": session_rows, "timezone_name": zone_of(target)}
     result["assets"] = list(page.assets.values("id", "alt_text", "size_bytes"))
     pinned = set(page.revisions.values_list("asset_references__asset_id", flat=True))
     for row in result["assets"]:

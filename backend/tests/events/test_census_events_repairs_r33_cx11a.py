@@ -76,6 +76,7 @@ def test_order_refund_facts_keep_the_fee_currency_and_applied_amount(currency, f
     assert amount == Decimal(due)
     # Decision 268: MoneyDecimalField trims database padding on reads.
     assert facts == {"rule": "policy", "band": "full", "minutes_before_start": 120, "share": "10",
+                     "partial_percent": 0,  # r2 F8: the percentage is recorded on every band
                      "cancellation_fee": "3.00", "fee_currency": "usd", "fee_applied": fee}
     assert list(AuditLog.objects.order_by("pk").values()) == before
 

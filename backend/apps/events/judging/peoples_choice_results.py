@@ -126,7 +126,8 @@ def public_projection(event):
     config, result = config_for(event), result_for(event)
     award = None if result is None else {"prize_name": result.prize_name, "total_votes": result.total_votes,
                                          "published_at": result.published_at, "winners": _public_winners(event, result)}
-    return {"event_id": event.pk, "state": state(config, result), **window(config), "award": award}
+    return {"event_id": event.pk, "state": state(config, result), **window(config), "award": award,
+            "timezone_name": event.timezone_name}
 
 
 def winning_snapshot_ids(event):

@@ -11,7 +11,7 @@ export function EventTicketPicker({ tickets, value, onChange, currency, disabled
   return <label className="grid gap-1 text-sm font-semibold">{t`Ticket type`}<select className="desk-input" required value={value ?? ""} disabled={disabled} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}>
       <option value="">{t`Choose a ticket`}</option>
       {tickets.map((ticket) => <option key={ticket.id} value={ticket.id}>
-        {ticket.name}{showPrice ? ` · ${formatPrice(ticket.amount, currency)}` : ""}{ticket.spots_left === 0 ? t` · Waitlist` : ""}
+        {ticket.name}{showPrice ? ` · ${formatPrice(ticket.amount, currency)}` : ""}{ticket.spots_left === 0 ? <>{" · "}{t`Waitlist`}</> : null}
       </option>)}
     </select>
   </label>;

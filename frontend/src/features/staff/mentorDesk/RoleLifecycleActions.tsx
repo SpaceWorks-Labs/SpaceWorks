@@ -1,8 +1,9 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from 'react'
 import { ActionControl, Field } from '../../../components/ui'
 import type { EventScope, RoleApplication } from '../../events/contributions/types'
 import { errorText, useProgrammeCommand } from '../../events/contributions/api'
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /** G mounts after registering the C2 completion contracts. */
 export function RoleLifecycleActions({ scope, row }: { scope: EventScope; row: RoleApplication & { imported_inert?: boolean } }) {
@@ -23,29 +24,29 @@ export function RoleLifecycleActions({ scope, row }: { scope: EventScope; row: R
     reject: t`Decline application`,
   }
   return <div className="mt-4 grid gap-3">
-    <Field label={t`Reason for application ${row.id}`}><textarea className="desk-input" maxLength={2000} value={reason} onChange={event => setReason(event.target.value)} /></Field>
+    <Field label={t`Reason for application ${ph({ id: row.id })}`}><textarea className="desk-input" maxLength={2000} value={reason} onChange={event => setReason(event.target.value)} /></Field>
     <div className="flex flex-wrap gap-2">{actions.map(action => <ActionControl key={action} action={{ label: labels[action] ?? t`Role action`,
       pending: command.isPending, disabled: !reason.trim(), disabledReason: !reason.trim() ? t`Add a reason first.` : undefined,
       onClick: () => command.mutate({ path: `/roles/${row.id}/${action}/`, version: row.version, fields: { reason } }) }} />)}</div>
     <details><summary className="min-h-11 cursor-pointer py-3 font-semibold">{t`Training or briefing exception`}</summary>
       <p className="mb-3 text-sm text-muted">{t`Waiver and code-of-conduct evidence remain required.`}</p>
-      <Field label={t`Exception kind for application ${row.id}`}><select className="desk-input min-h-11" value={kind} onChange={event => setKind(event.target.value)}><option value="training">{t`Training`}</option><option value="briefing">{t`Briefing`}</option></select></Field>
-      <Field label={t`Requirement ID for application ${row.id}`}><input className="desk-input" type="number" min={1} value={reference} onChange={event => setReference(event.target.value)} /></Field>
+      <Field label={t`Exception kind for application ${ph({ id: row.id })}`}><select className="desk-input min-h-11" value={kind} onChange={event => setKind(event.target.value)}><option value="training">{t`Training`}</option><option value="briefing">{t`Briefing`}</option></select></Field>
+      <Field label={t`Requirement ID for application ${ph({ id: row.id })}`}><input className="desk-input" type="number" min={1} value={reference} onChange={event => setReference(event.target.value)} /></Field>
       <ActionControl action={{ label: t`Record requirement exception`, pending: command.isPending, disabled: !reason.trim() || !reference,
         onClick: () => command.mutate({ path: `/roles/${row.id}/requirement-overrides/`, version: row.version, fields: { reason, kind, reference_id: Number(reference) } }) }} />
     </details>
     {row.state === 'approved' && !row.imported_inert ? <details><summary className="min-h-11 cursor-pointer py-3 font-semibold">{t`Verify a completed training or briefing`}</summary>
       <p className="mb-3 text-sm text-muted">{t`A second organizer confirms the contributor finished it. You cannot verify your own role.`}</p>
-      <Field label={t`Completed kind for application ${row.id}`}><select className="desk-input min-h-11" value={doneKind} onChange={event => setDoneKind(event.target.value)}><option value="training">{t`Training`}</option><option value="briefing">{t`Briefing`}</option></select></Field>
-      <Field label={t`Completed requirement ID for application ${row.id}`}><input className="desk-input" type="number" min={1} value={doneReference} onChange={event => setDoneReference(event.target.value)} /></Field>
+      <Field label={t`Completed kind for application ${ph({ id: row.id })}`}><select className="desk-input min-h-11" value={doneKind} onChange={event => setDoneKind(event.target.value)}><option value="training">{t`Training`}</option><option value="briefing">{t`Briefing`}</option></select></Field>
+      <Field label={t`Completed requirement ID for application ${ph({ id: row.id })}`}><input className="desk-input" type="number" min={1} value={doneReference} onChange={event => setDoneReference(event.target.value)} /></Field>
       <ActionControl action={{ label: t`Record completion`, pending: command.isPending, disabled: !doneReference,
         onClick: () => command.mutate({ path: `/roles/${row.id}/requirement-completions/`, version: row.version, fields: { kind: doneKind, reference_id: Number(doneReference) } },
           { onSuccess: () => { setVerified(doneReference); setDoneReference('') } }) }} />
-      {verified ? <p role="status" className="text-sm text-muted">{t`Completion of requirement ${verified} recorded.`}</p> : null}
+      {verified ? <LiveStatus className="text-sm text-muted">{t`Completion of requirement ${verified} recorded.`}</LiveStatus> : null}
     </details> : null}
     {row.state === 'approved' && !row.imported_inert ? <details><summary className="min-h-11 cursor-pointer py-3 font-semibold">{t`Admit with a contributor ticket`}</summary>
-      <Field label={t`Contributor ticket type for application ${row.id}`}><input className="desk-input" type="number" min={1} value={ticket} onChange={event => setTicket(event.target.value)} /></Field>
-      <Field label={t`Capacity policy for application ${row.id}`}><select className="desk-input min-h-11" value={capacityPolicy} onChange={event => setCapacityPolicy(event.target.value)}><option value="event_capacity">{t`Count against event capacity`}</option><option value="reserved_contributor_capacity">{t`Use configured contributor capacity`}</option></select></Field>
+      <Field label={t`Contributor ticket type for application ${ph({ id: row.id })}`}><input className="desk-input" type="number" min={1} value={ticket} onChange={event => setTicket(event.target.value)} /></Field>
+      <Field label={t`Capacity policy for application ${ph({ id: row.id })}`}><select className="desk-input min-h-11" value={capacityPolicy} onChange={event => setCapacityPolicy(event.target.value)}><option value="event_capacity">{t`Count against event capacity`}</option><option value="reserved_contributor_capacity">{t`Use configured contributor capacity`}</option></select></Field>
       <ActionControl action={{ label: t`Admit contributor`, pending: command.isPending, disabled: !ticket,
         onClick: () => command.mutate({ path: `/roles/${row.id}/admit/`, version: row.version, fields: { ticket_type_id: Number(ticket), capacity_policy: capacityPolicy } }) }} />
     </details> : null}

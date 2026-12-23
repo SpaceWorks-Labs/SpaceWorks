@@ -4,6 +4,7 @@ import { Card, Field } from '../../../components/ui'
 import type { EventScope } from '../../events/contributions/types'
 import { errorText, useProgrammeCommand } from '../../events/contributions/api'
 import { SetupText } from './setupFields'
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 export function MentorConflictForm({ scope, assignmentId, initial }: { scope: EventScope; assignmentId: number; initial?: { team_id: number; kind: string; version: number; reason: string } }) {
   const command = useProgrammeCommand(scope, 'admin')
@@ -18,7 +19,7 @@ export function MentorConflictForm({ scope, assignmentId, initial }: { scope: Ev
     <Field label={t`Private conflict reason`}><textarea className="desk-input" maxLength={2000} required value={reason} onChange={event => setReason(event.target.value)} /></Field>
     {initial ? <Field label={t`Conflict state`}><select className="desk-input min-h-11" value={String(active)} onChange={event => setActive(event.target.value === 'true')}><option value="true">{t`Active conflict`}</option><option value="false">{t`End declared conflict`}</option></select></Field> : null}
     {command.error ? <p role="alert" className="text-danger">{errorText(command.error)}</p> : null}
-    {command.isSuccess ? <p role="status">{t`Conflict declaration saved.`}</p> : null}
+    {command.isSuccess ? <LiveStatus>{t`Conflict declaration saved.`}</LiveStatus> : null}
     <button type="submit" className="desk-button-primary min-h-11" disabled={command.isPending}>{t`Save conflict declaration`}</button>
   </form></Card>
 }

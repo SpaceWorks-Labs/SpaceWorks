@@ -132,6 +132,7 @@ class PeoplesChoicePublicRead(ClosedSerializer):
     opens_at = serializers.DateTimeField(allow_null=True)
     closes_at = serializers.DateTimeField(allow_null=True)
     award = PeoplesChoiceAwardRead(allow_null=True, help_text="Only after staff publish; there are no counts before then.")
+    timezone_name = serializers.CharField(required=False, help_text="The event's zone for the window (line-web-02-r3 F4).")
 
 
 class PeoplesChoicePayableWinnerRead(ClosedSerializer):

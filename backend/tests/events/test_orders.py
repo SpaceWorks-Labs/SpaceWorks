@@ -13,7 +13,7 @@ from tests.events.orders_helpers import (
     l6_space, order_payment, place, quote, settle_offline, ticketed_event, verified,
 )
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("events_rail")]
 
 
 def _claim(user, token):

@@ -1,3 +1,4 @@
+import { Trans } from "@lingui/react/macro";
 import { formatDateTime } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
@@ -43,10 +44,12 @@ export function TicketClaimPage({ kind }: { kind: "claim" | "transfer" }) {
     return <MemberAuthPanel makerspaceSlug={makerspaceSlug} onAuthenticated={() => { void preview.refetch(); }} />;
   }
   const data = preview.data;
+  const from = data?.from_name ?? "", title = data?.event_title ?? "", when = data ? formatDateTime(data.starts_at) : "", type = data?.ticket_type ?? "";
   const done = accept.data;
   return <CenteredCardLayout width={480} eyebrow={t`Event ticket`} title={copy.title}
     state={restoring || preview.isLoading ? { status: "loading" } : { status: "ready" }}
-    body={done ? copy.done : data ? <>{t`${data.from_name} has a ${data.ticket_type ? `${data.ticket_type} ` : ""}ticket for you to`}<strong className="text-ink"> {data.event_title}</strong> on {formatDateTime(data.starts_at)}.</>
+    body={done ? copy.done : data ? (type ? <Trans>{from} has a {type} ticket for you to <strong className="text-ink">{title}</strong> on {when}.</Trans>
+      : <Trans>{from} has a ticket for you to <strong className="text-ink">{title}</strong> on {when}.</Trans>)
       : t`This ticket link could not be opened.`}
     content={<div className="grid gap-3">
       {preview.error ? <ErrorText message={errorText(preview.error)} onRetry={isRetryable(preview.error) ? () => { void preview.refetch(); } : undefined} /> : null}
@@ -54,7 +57,8 @@ export function TicketClaimPage({ kind }: { kind: "claim" | "transfer" }) {
       {accept.error ? <ErrorText message={errorText(accept.error)} /> : null}
     </div>}
     primary={done ? { label: t`View my ticket`, href: tenantPath(`member/events/${done.registration_id}/ticket`) }
-      : { label: accept.isPending ? t`Working…` : copy.verb, onClick: () => accept.mutate(),
-        disabled: !data || !data.email_matches || accept.isPending, disabledReason: t`Sign in with the address the ticket was sent to.` }}
+      : { label: copy.verb, pending: accept.isPending, pendingLabel: t`Working…`, onClick: () => accept.mutate(),
+        disabled: !data || !data.email_matches,
+        disabledReason: data && !data.email_matches ? t`Sign in with the address the ticket was sent to.` : undefined }}
     escape={{ label: t`All events`, href: tenantPath("events") }} />;
 }

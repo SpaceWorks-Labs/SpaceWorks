@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from 'react'
 import { DetailLayout } from '../../../components/layouts'
 import { Card, Field } from '../../../components/ui'
@@ -6,6 +6,7 @@ import type { Aggregate, EventScope } from '../../events/contributions/types'
 import { errorText, useProgrammeCommand, useProgrammeDetail } from '../../events/contributions/api'
 import { SetupText, tags, iso, localDate, edited } from './setupFields'
 import { isRetryable } from "../../../lib/api/errors";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 interface Profile extends Aggregate { assignment_id: number; skills: string[]; availability: Array<{ starts_at: string; ends_at: string }>; affiliation: string; max_active_teams: number }
 function ProfileEditor({ scope, row }: { scope: EventScope; row: Profile }) {
@@ -25,14 +26,14 @@ function ProfileEditor({ scope, row }: { scope: EventScope; row: Profile }) {
     <SetupText label={t`Maximum active teams (1–100)`} type="number" value={capacity} onChange={setCapacity} />
     <fieldset className="grid gap-3"><legend className="mb-2 font-semibold">{t`Availability windows`}</legend>
       {windows.map((window, index) => <div key={index} className="grid gap-2 sm:grid-cols-3">
-        <SetupText label={t`Window ${index + 1} starts (local time)`} type="datetime-local" value={window.starts_at} onChange={value => setWindows(windows.map((item, i) => i === index ? { ...item, starts_at: value } : item))} required />
-        <SetupText label={t`Window ${index + 1} ends (local time)`} type="datetime-local" value={window.ends_at} onChange={value => setWindows(windows.map((item, i) => i === index ? { ...item, ends_at: value } : item))} required />
-        <button type="button" className="desk-button min-h-11" onClick={() => setWindows(windows.filter((_, i) => i !== index))}>{t`Remove window ${index + 1}`}</button>
+        <SetupText label={t`Window ${ph({ number: index + 1 })} starts (local time)`} type="datetime-local" value={window.starts_at} onChange={value => setWindows(windows.map((item, i) => i === index ? { ...item, starts_at: value } : item))} required />
+        <SetupText label={t`Window ${ph({ number: index + 1 })} ends (local time)`} type="datetime-local" value={window.ends_at} onChange={value => setWindows(windows.map((item, i) => i === index ? { ...item, ends_at: value } : item))} required />
+        <button type="button" className="desk-button min-h-11" onClick={() => setWindows(windows.filter((_, i) => i !== index))}>{t`Remove window ${ph({ number: index + 1 })}`}</button>
       </div>)}
       <button type="button" className="desk-button min-h-11" disabled={windows.length >= 50} onClick={() => setWindows([...windows, { starts_at: '', ends_at: '' }])}>{t`Add availability window`}</button>
     </fieldset>
     {error || command.error ? <p role="alert" className="text-danger">{errorText(error ?? command.error)}</p> : null}
-    {command.isSuccess ? <p role="status">{t`Mentor settings saved.`}</p> : null}
+    {command.isSuccess ? <LiveStatus>{t`Mentor settings saved.`}</LiveStatus> : null}
     <button type="submit" className="desk-button-primary min-h-11" disabled={command.isPending}>{t`Save mentor settings`}</button>
   </form>
 }
@@ -63,7 +64,7 @@ export function HelpCategoryEditor({ scope, initial }: { scope: EventScope; init
     <SetupText label={t`Request expiry minutes (15–10080)`} type="number" value={expiry} onChange={setExpiry} />
     <Field label={t`Private organizer contact action`}><textarea className="desk-input" maxLength={300} value={contact} onChange={event => setContact(event.target.value)} /></Field>
     {command.error ? <p role="alert" className="text-danger">{errorText(command.error)}</p> : null}
-    {command.isSuccess ? <p role="status">{t`Help category saved.`}</p> : null}
+    {command.isSuccess ? <LiveStatus>{t`Help category saved.`}</LiveStatus> : null}
     <button type="submit" className="desk-button-primary min-h-11" disabled={command.isPending}>{t`Save help category`}</button>
   </form></Card>
 }

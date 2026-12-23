@@ -14,6 +14,8 @@ beforeEach(() => {
   request.mockReset();
   fetchMock.mockReset().mockResolvedValue({ ok: true });
   vi.stubGlobal("fetch", fetchMock);
+  // line-web-02-r3 F6: uploads go through uploadToStorage, which only sends to a configured storage origin.
+  vi.stubGlobal("__TENANT__", { storageOrigins: ["https://storage.test"] });
   request.mockImplementation(async (path: string, init?: RequestInit) => {
     if (path === base && !init) return { id: 5, name: "Workshop", version: 3, archived: false };
     if (path === `${base}artwork/`) return { id: 11, upload_url: "https://storage.test/put", headers: { "Content-Type": "image/png" } };
@@ -32,7 +34,8 @@ it("uploads template-owned artwork and saves a renamed revision with the current
   const file = new File(["png"], "bg.png", { type: "image/png" });
   fireEvent.change(screen.getByLabelText("Background artwork for this template"), { target: { files: [file] } });
   expect(await screen.findByText("Artwork ready. It is used when you save the next revision.")).toBeInTheDocument();
-  expect(fetchMock).toHaveBeenCalledWith("https://storage.test/put", { method: "PUT", headers: { "Content-Type": "image/png" }, body: file });
+  expect(fetchMock).toHaveBeenCalledWith("https://storage.test/put", { method: "PUT", headers: { "Content-Type": "image/png" }, body: file,
+    credentials: "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer" });
   fireEvent.click(screen.getByRole("button", { name: "Save draft layout as a new template revision" }));
   await waitFor(() => expect(request.mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(true));
   const patch = request.mock.calls.find(([, init]) => init?.method === "PATCH")!;

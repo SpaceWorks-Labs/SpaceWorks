@@ -47,13 +47,15 @@ export function TeamPage({ context, accountId, inviteUrl }: { context: Programme
             onClick: () => send('cancel/', { reason_code: 'team_disbanded' }) }} /> : null}
         </div>
         {invite ? <label className="grid gap-1 text-sm text-ink">{t`Private invitation link`}<input readOnly className="desk-input" value={invite} onFocus={e => e.target.select()} /></label> : null}
-        {team.join_requests.length ? <section aria-label={t`Join requests`} className="grid gap-2"><h2 className="title-section">{t`Join requests`}</h2>{team.join_requests.map(request =>
-          <div key={request.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-3 text-sm text-ink">
-            <span>{request.profile?.display_name || t`Participant`}</span><span className="flex flex-wrap gap-2">
-              <button className="desk-button" type="button" disabled={action.isPending}
+        {team.join_requests.length ? <section aria-label={t`Join requests`} className="grid gap-2"><h2 className="title-section">{t`Join requests`}</h2>{team.join_requests.map((request, index) => {
+          // line-web-02-r3 F5: each row and its buttons carry a distinct name, never an account id.
+          const ordinal = index + 1, name = request.profile?.display_name || t`Participant ${ordinal}`;
+          return <div key={request.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-3 text-sm text-ink">
+            <span>{name}</span><span className="flex flex-wrap gap-2">
+              <button className="desk-button" type="button" disabled={action.isPending} aria-label={t`Accept join request: ${name}`}
                 onClick={() => send('accept/', { request_id: request.id })}>{t`Accept join request`}</button>
               {team.allowed_actions.includes('decline') ? <button className="desk-button-danger-outline" type="button" disabled={action.isPending}
-                onClick={() => send('decline-request/', { request_id: request.id })}>{t`Decline join request`}</button> : null}</span></div>)}</section> : null}
+                aria-label={t`Decline join request: ${name}`} onClick={() => send('decline-request/', { request_id: request.id })}>{t`Decline join request`}</button> : null}</span></div>; })}</section> : null}
         <TeamComments base={context.routes.member_base} team={team} pending={action.isPending} onSend={(body, onDone) => send('comments/', { body }, 'POST', onDone)} />
       </>}
     </div>} />

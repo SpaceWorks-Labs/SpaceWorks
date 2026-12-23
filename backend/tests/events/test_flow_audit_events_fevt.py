@@ -14,7 +14,7 @@ from apps.events.ticketing import create_ticket
 from apps.events.ticketing_edit import ReferencedConflict, delete_ticket, update_ticket
 from tests.events.orders_helpers import place, ticketed_event, verified
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("events_rail")]
 
 
 def _hold(event, ticket, quantity=2, name="holder"):

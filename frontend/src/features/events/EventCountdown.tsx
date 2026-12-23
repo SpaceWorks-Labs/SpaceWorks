@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 
 export function countdownText(startsAt: string, endsAt: string, now: number) {
@@ -7,8 +7,8 @@ export function countdownText(startsAt: string, endsAt: string, now: number) {
   if (now >= ends) return t`Event ended`;
   if (now >= starts) return t`Happening now`;
   const minutes = Math.ceil((starts - now) / 60_000);
-  if (minutes >= 1440) return t`Starts in ${Math.floor(minutes / 1440)}d ${Math.floor((minutes % 1440) / 60)}h`;
-  if (minutes >= 60) return t`Starts in ${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+  if (minutes >= 1440) return t`Starts in ${ph({ days: Math.floor(minutes / 1440) })}d ${ph({ hours: Math.floor((minutes % 1440) / 60) })}h`;
+  if (minutes >= 60) return t`Starts in ${ph({ hours: Math.floor(minutes / 60) })}h ${ph({ minutes: minutes % 60 })}m`;
   return t`Starts in ${minutes}m`;
 }
 

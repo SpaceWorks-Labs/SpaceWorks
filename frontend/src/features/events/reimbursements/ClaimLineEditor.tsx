@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Field } from "../../../components/ui/Field";
 import { MinorAmountInput } from "../../forms/MinorAmountInput";
@@ -20,7 +20,7 @@ export function ClaimLineEditor({ line, categories, onChange, upload, onRemove, 
   return <fieldset disabled={readOnly} className="grid min-w-0 gap-4 rounded-2xl border border-line bg-panel p-5"><legend className="px-1 font-semibold">{t`Expense`}</legend>
     <Field label={t`Category`}><select className="desk-input" value={line.category} onChange={event => onChange({ ...line, category: event.target.value as Category })}>{categories.map(category => <option key={category} value={category}>{travelCategoryLabel(category)}</option>)}</select></Field>
     <div className="grid gap-4 md:grid-cols-2">{text("vendor", t`Vendor`)}{text("traveller", t`Traveller`, "text", 200)}{text("description", t`Expense description`, "text", 2000)}{text("expense_date", t`Expense date`, "date")}</div>
-    <Field label={t`Original amount (${line.original_currency})`} hint={t`For example 12.50, as printed on the receipt.`}><MinorAmountInput required currency={line.original_currency} value={line.original_amount_minor || null} onChange={minor => onChange({ ...line, original_amount_minor: minor ?? Number.NaN })} /></Field>
+    <Field label={t`Original amount (${ph({ originalCurrency: line.original_currency })})`} hint={t`For example 12.50, as printed on the receipt.`}><MinorAmountInput required currency={line.original_currency} value={line.original_amount_minor || null} onChange={minor => onChange({ ...line, original_amount_minor: minor ?? Number.NaN })} /></Field>
     <Field label={t`Original currency`} hint={t`Use the currency printed on the receipt.`}><input className="desk-input" required pattern="[A-Z]{3}" maxLength={3} value={line.original_currency} onChange={event => onChange({ ...line, original_currency: event.target.value.toUpperCase() })} /></Field>
     <div className="grid gap-4 md:grid-cols-2"><Field label={t`FX rate to award currency`} hint={t`Award currency units per original currency unit. Use 1 for the same currency.`}><input className="desk-input" inputMode="decimal" required pattern="(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,12})?" value={line.fx_rate} onChange={event => onChange({ ...line, fx_rate: event.target.value })} /></Field>
       {text("rate_date", t`Exchange-rate date`, "date")}
@@ -30,7 +30,7 @@ export function ClaimLineEditor({ line, categories, onChange, upload, onRemove, 
       <Field label={t`Lodging ends`}><input className="desk-input" required type="date" value={line.lodging_ends_on ?? ""} onChange={event => onChange({ ...line, lodging_ends_on: event.target.value })} /></Field>
       <Field label={t`Nights`}><input className="desk-input" required type="number" min={1} max={365} value={line.lodging_nights ?? ""} onChange={event => onChange({ ...line, lodging_nights: event.target.valueAsNumber })} /></Field></div>
       : <ItineraryInput question={{ id: `route-${line.line_uuid}`, type: "itinerary", label: t`Expense route`, itinerary: { modes: ["rail", "air", "bus", "car", "other"] } }} value={line.route} onChange={route => onChange({ ...line, route: route as ClaimLine["route"] })} />}
-    <Field label={t`Receipt total (${line.original_currency})`} hint={t`Enter the full receipt total, even when claiming only a portion.`}><MinorAmountInput required currency={line.original_currency} value={total || null} onChange={minor => {
+    <Field label={t`Receipt total (${ph({ originalCurrency: line.original_currency })})`} hint={t`Enter the full receipt total, even when claiming only a portion.`}><MinorAmountInput required currency={line.original_currency} value={total || null} onChange={minor => {
       const next = minor ?? Number.NaN; setTotal(next); if (line.receipt) onChange({ ...line, receipt: { ...line.receipt, receipt_total_minor: next } });
     }} /></Field>
     <FileInput question={{ id: `receipt-${line.line_uuid}`, type: "file", label: t`Receipt`, required: true, sensitive: true,

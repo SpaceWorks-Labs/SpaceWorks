@@ -34,9 +34,22 @@ def validate_partner_slugs(host, slugs, resolved):
         })
 
 
+def require_seen_partners(spaces, current_ids, expected_slugs):
+    """Refuse a full-set replace built from a list that is not the current one (screens-01a F1)."""
+    if {space.slug for space in spaces if space.pk in current_ids and is_servable(space)} != set(expected_slugs):
+        raise ProgrammeConflict(
+            "stale_collaborators",
+            gettext("Partner makerspaces changed since you loaded them. Review the list and try again."),
+        )
+
+
 @transaction.atomic
-def invite_collaborators(event, *, actor, slugs):
-    """Replace an event's invited makerspaces while preserving accepted rows."""
+def invite_collaborators(event, *, actor, slugs, expected_slugs=None):
+    """Replace an event's invited makerspaces while preserving accepted rows.
+
+    `expected_slugs` (optional) is the set the caller last saw; a different set under the lock
+    refuses with 409 so a stale full-set PUT cannot remove a partner added meanwhile. Archived
+    partners are left out of the list a caller reads, so they are neither compared nor removed."""
     requested_slugs = set(slugs)
     candidates = dict(servable_queryset(Makerspace.objects.filter(slug__in=requested_slugs))
                       .values_list("slug", "pk"))
@@ -58,6 +71,8 @@ def invite_collaborators(event, *, actor, slugs):
         "makerspace_id", flat=True,
     )) != current_ids:
         raise ProgrammeConflict("scope_changed", gettext("Event participants changed. Retry the command."))
+    if expected_slugs is not None:
+        require_seen_partners(locked_spaces, current_ids, expected_slugs)
     host = next(row for row in locked_spaces if row.pk == locked_event.makerspace_id)
     # The view's `_manageable_event` module check is unlocked. Re-check it now that the
     # host row is held, so a concurrent uninstall cannot slip in and leave collaborator
@@ -74,9 +89,10 @@ def invite_collaborators(event, *, actor, slugs):
         raise ProgrammeConflict("scope_changed", gettext("Event participants changed. Retry the command."))
 
     requested_ids = {row.pk for row in resolved.values()}
-    EventCollaborator.objects.filter(event=locked_event).exclude(
-        makerspace_id__in=requested_ids
-    ).delete()
+    dropped = EventCollaborator.objects.filter(event=locked_event).exclude(makerspace_id__in=requested_ids)
+    if expected_slugs is not None:
+        dropped = dropped.filter(makerspace__slug__in=expected_slugs)
+    dropped.delete()
     existing = {
         row.makerspace_id: row
         for row in EventCollaborator.objects.filter(
@@ -160,6 +176,18 @@ def remove_collaborator(collaborator_id, *, actor):
     return locked_event
 
 
+def require_answerable(status, accept):
+    """r2 F9: accept and decline answer an open invitation; `accept: false` on an accepted row is leaving.
+
+    Anything else (re-accepting after declining or leaving, answering twice) is a 409: the host invites again
+    to restart. Shared by the series answer (`services_series_collaboration.respond`).
+    """
+    allowed = {EventCollaborator.Status.INVITED} | (set() if accept else {EventCollaborator.Status.ACCEPTED})
+    if status not in allowed:
+        raise ProgrammeConflict("collaboration_already_answered", gettext(
+            "This invitation was already answered. Ask the host to invite your makerspace again."))
+
+
 @transaction.atomic
 def respond_to_invitation(collaborator, *, actor, accept: bool):
     from . import event_authority
@@ -188,7 +216,11 @@ def respond_to_invitation(collaborator, *, actor, accept: bool):
     makerspace = require_module_locked(makerspace.pk, "events")
     actor = fresh_actor(actor)
     event_authority.require_tenant(actor, makerspace)
+    require_answerable(locked.status, accept)
     locked.makerspace = makerspace
+    # Declining an ACCEPTED row is the partner leaving (F13): audited as such, and the
+    # caller tells the host which of the three answers it was.
+    locked.previous_status = locked.status
     locked.status = (
         EventCollaborator.Status.ACCEPTED
         if accept
@@ -200,6 +232,8 @@ def respond_to_invitation(collaborator, *, actor, accept: bool):
     action = (
         "event.collaboration_accepted"
         if accept
+        else "event.collaboration_left"
+        if locked.previous_status == EventCollaborator.Status.ACCEPTED
         else "event.collaboration_declined"
     )
     audit.record(

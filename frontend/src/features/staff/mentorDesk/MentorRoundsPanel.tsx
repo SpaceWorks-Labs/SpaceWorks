@@ -1,5 +1,5 @@
 import { formatTime } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState, type ReactNode } from 'react'
 import { ListLayout } from '../../../components/layouts'
 import { mentorVisitStateLabel } from '../lifecycleLabels'
@@ -8,6 +8,7 @@ import type { Aggregate, EventScope } from '../../events/contributions/types'
 import { errorText, useProgrammeCommand, useProgrammeDetail } from '../../events/contributions/api'
 import { clearRoundDrafts, readRoundDraft, saveRoundDraft } from './roundDrafts'
 import { isRetryable } from "../../../lib/api/errors";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 interface Lease extends Aggregate { lease_uuid: string; generation: number; expires_at: string; team_id: number }
 interface TeamVisit { team_id: number; team_alias: string; visit_state: string; lease: Lease | null; prior_notes: Array<{ round_id: number; notes: Record<string, unknown>; away: boolean }> }
@@ -73,7 +74,7 @@ export function MentorRoundsPanel({ scope, roundId, sessionId, renderForm }: {
     body={{ kind: 'rows', rows: <>
       {(command.error || draftError) ? <p role="alert" className="text-danger">{errorText(command.error ?? draftError)}</p> : null}
       {selected && row ? <Card><h2 className="title-section">{selected.team_alias}</h2>
-        <p role="status" className="my-2 text-sm text-muted">{liveLease ? t`Visit active until ${formatTime(lease.expires_at)}` : t`Claim a visit before submitting. Your saved text stays here.`}</p>
+        <LiveStatus className="my-2 text-sm text-muted">{liveLease ? t`Visit active until ${ph({ expiresAt: formatTime(lease.expires_at) })}` : t`Claim a visit before submitting. Your saved text stays here.`}</LiveStatus>
         {selected.prior_notes.map(note => <div key={note.round_id} className="my-3 text-sm text-muted">{Object.entries(note.notes).map(([key, value]) => <p key={key}>{key}: {String(value)}</p>)}</div>)}
         <Field label={t`Reason for a fresh-eyes or conflict exception`} hint={t`Only used when the organizer permits this exception.`}><textarea className="desk-input" maxLength={2000} value={reason} onChange={event => setReason(event.target.value)} /></Field>
         {renderForm({ schema: row.form_schema, answers, onChange: setAnswers, disabled: command.isPending })}
@@ -87,7 +88,7 @@ export function MentorRoundsPanel({ scope, roundId, sessionId, renderForm }: {
           <ActionControl action={{ label: t`Save draft on this device`, onClick: () => { void saveRoundDraft(draftScope, selected.team_id, row.closes_at, answers).catch(setDraftError) } }} />
         </div></Card> : null}
       {row?.teams?.map(team => <Card key={team.team_id}><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="title-section">{team.team_alias}</h2><StatusPill label={mentorVisitStateLabel(team.visit_state)} tone="neutral" />
-        {team.visit_state === 'done' && row ? <ActionControl action={{ label: nominated.includes(team.team_id) ? t`Nominated` : t`Nominate ${team.team_alias}`,
+        {team.visit_state === 'done' && row ? <ActionControl action={{ label: nominated.includes(team.team_id) ? t`Nominated` : t`Nominate ${ph({ teamAlias: team.team_alias })}`,
           pending: command.isPending, disabled: nominated.includes(team.team_id), disabledReason: nominated.includes(team.team_id) ? t`You nominated this team in this round.` : undefined,
           onClick: () => command.mutate({ path: `/mentor-rounds/${roundId}/nominations/`, version: row.version, fields: { team_id: team.team_id } },
             { onSuccess: () => setNominated(ids => [...ids, team.team_id]) }) }} /> : null}

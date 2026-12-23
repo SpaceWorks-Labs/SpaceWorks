@@ -65,6 +65,14 @@ def test_non_empty_ignores_header_and_currency_threshold_never_sums_currencies()
     assert condition_matches({**condition, "currency": "eur"}, rows) is True
 
 
+def test_currency_threshold_ignores_the_case_a_source_stored():
+    """backend-B09 suspicion 2: procurement keeps the currency as typed."""
+    condition = {"metric": "estimated_total", "operator": "gt", "value": "20", "currency": "inr"}
+    rows = [["currency", "estimated_total"], ["INR", "15"], ["inr", "10"]]
+    assert condition_matches(condition, rows) is True
+    assert condition_matches({**condition, "currency": ""}, rows) is True
+
+
 @pytest.mark.parametrize("value", [[], {"metric": "times_lent"}, {"metric": "product_name", "operator": "gt", "value": "1"}, {"metric": "times_lent", "operator": "exec", "value": "1"}, {"metric": "times_lent", "operator": "gt", "value": "NaN"}, {"sql": "select"}])
 def test_condition_contract_rejects_invalid_or_non_numeric_metrics(value):
     with pytest.raises(ValidationError):

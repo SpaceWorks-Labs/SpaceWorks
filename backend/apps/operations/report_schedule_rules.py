@@ -80,9 +80,11 @@ def condition_matches(condition, rows):
     metric = header.index(condition["metric"])
     if "currency" in header:
         currency_index = header.index("currency")
+        # Some sources keep the code as typed ("INR"), the condition is always lowercase.
         if condition.get("currency"):
-            records = [row for row in records if row[currency_index] == condition["currency"]]
-        elif len({row[currency_index] for row in records}) > 1:
+            wanted = condition["currency"].casefold()
+            records = [row for row in records if str(row[currency_index] or "").casefold() == wanted]
+        elif len({str(row[currency_index] or "").casefold() for row in records}) > 1:
             raise ValueError("A multi-currency threshold requires a currency.")
     total = Decimal(0)
     for row in records:

@@ -1,8 +1,9 @@
 """Decision 223 serializers. Each audience gets its own shape so privacy is structural.
 
 * Holder (`HolderPassSerializer`): their own pass, what it allows, the waiver step, the join prompt.
-* Sponsor (`SponsorGuestSerializer`): the guest's DISPLAY NAME, the pass date, status and whether
-  items are outstanding. Never the guest's contact details, other history or payments.
+* Sponsor (`SponsorGuestSerializer`): the masked e-mail address until the guest accepts or uses the pass,
+  then the DISPLAY NAME they chose (never the account's legal name); the pass date, status and whether
+  items are outstanding. Never the guest's other contact details, history or payments.
 * Staff (`StaffPassSerializer`): the roster row for manage_members holders.
 """
 from django.utils import timezone
@@ -35,6 +36,21 @@ def payment_status(row):
     from apps.payments.models import Payment
     return Payment.objects.filter(makerspace_id=row.makerspace_id, subject_id=row.pk,
                                   subject_type=Payment.SubjectType.GUEST_PASS).values_list("status", flat=True).first()
+
+
+def masked_email(address):
+    """`a***@example.test`: enough for the member who typed the address to recognise it."""
+    local, at, domain = (address or "").partition("@")
+    return f"{local[:1]}***@{domain}" if at and local else ""
+
+
+def _guest_took_part(row):
+    """The guest accepted the waiver, joined, or was checked in here while the pass ran."""
+    if row.waiver_accepted_at or row.status in (GuestPass.Status.ACTIVE, GuestPass.Status.CONVERTED):
+        return True
+    from apps.presence.models import PresenceSession
+    return PresenceSession.objects.filter(makerspace_id=row.makerspace_id, member_id=row.holder_id,
+                                          started_at__gte=row.valid_from, started_at__lt=row.valid_until).exists()
 
 
 class _PassBase(serializers.Serializer):
@@ -97,7 +113,7 @@ class SponsorGuestSerializer(serializers.Serializer):
     items_outstanding = serializers.SerializerMethodField()
 
     def get_guest_name(self, row) -> str:
-        return user_name(row.holder, include_username=False)
+        return row.holder.display_name if _guest_took_part(row) else masked_email(row.holder.email)
 
     def get_status(self, row) -> str:
         return effective_status(row)

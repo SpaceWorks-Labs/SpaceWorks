@@ -34,6 +34,7 @@ from apps.makerspaces.serializers_guest_passes import (
     SponsorInputSerializer, SponsorResultSerializer, WaiverAcceptSerializer, WaiverChangedSerializer,
 )
 from apps.makerspaces.servability import servable_queryset
+from apps.makerspaces.throttles import SponsorGuestInviteThrottle
 from apps.payments.money import minor_unit_exponent
 
 MEMBER_TAG, PUBLIC_TAG = "Member guest passes", "Public guest passes"
@@ -108,12 +109,13 @@ SPONSOR_GUESTS_RESPONSE = PolymorphicProxySerializer(
 
 class SponsoredGuestsView(APIView):
     permission_classes = [IsAuthenticated]
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [ScopedRateThrottle, SponsorGuestInviteThrottle]
     throttle_scope = "member_card_resolve"  # m17: people lookups share the card-resolve budget
 
     @extend_schema(tags=[MEMBER_TAG], summary="Guests you brought",
                    description="Name, date, status and whether items are outstanding. Nothing else about "
-                               "the guest. With `?page` the standard `{count, next, previous, results}` page "
+                               "the guest. Until the guest accepts or uses the pass, `guest_name` is the masked "
+                               "e-mail address; afterwards it is the display name they chose. With `?page` the standard `{count, next, previous, results}` page "
                                "(24 a page, the `SponsorGuestPage` member of the `oneOf`); without it the newest "
                                "100 as a bare list (the array member), as before. "
                                "Needs membership.guest_passes.",
@@ -132,7 +134,8 @@ class SponsoredGuestsView(APIView):
                    description="You must be an active member of the required tenure, checked in on site when "
                                "the space asks for it, eligible to sponsor, and within the guest limits. "
                                "Once sponsor admission passes, guest-side refusals and unknown e-mails "
-                               "receive the same 202 response as a successful issue.",
+                               "receive the same 202 response as a successful issue. "
+                               "At most 10 invitations an hour (429).",
                    request=SponsorInputSerializer, responses={202: SponsorResultSerializer, **ERRORS,
                        409: OpenApiResponse(response=AccountFailureSerializer,
                            description="operation_id_reused: the operation ID names different issuing details.")})

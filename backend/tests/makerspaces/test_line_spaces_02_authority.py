@@ -60,7 +60,7 @@ def test_guest_and_sponsor_see_names_without_exposing_logins(has_name):
     now = timezone.now()
     GuestPass.objects.create(
         makerspace=space, holder=guest, sponsor=sponsor.user, sponsor_membership=sponsor,
-        kind="sponsored", valid_from=now, valid_until=now + timedelta(hours=1), pass_date=now.date(),
+        kind="sponsored", status="active", valid_from=now, valid_until=now + timedelta(hours=1), pass_date=now.date(),
     )
 
     hosted = authenticated_client(sponsor.user).get(reverse("member-sponsored-guests", args=[space.pk]))

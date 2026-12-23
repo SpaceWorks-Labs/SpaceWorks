@@ -7,10 +7,12 @@ import { ActionDialog, actionFieldErrors } from "./ActionDialog";
 import { formatMoney, useInvoiceAction, type HostingInvoice } from "./plansApi";
 import { healthKey, listSpaceHealth } from "./spacesApi";
 import { currencyExponent, minorToDecimal } from "../../../lib/money";
+import { localDateIn } from "../../../lib/format";
 import { useDebouncedValue } from "../../../lib/useDebouncedValue";
 import { SearchField } from "../../../components/ui/SearchField";
 
-const today = () => new Date().toISOString().slice(0, 10);
+// The person's own calendar day: the UTC day is still yesterday in India until 05:30 (screens-04 F21).
+const today = () => localDateIn();
 const METHODS = () => [["bank_transfer", t`Bank transfer`], ["cash", t`Cash`], ["cheque", t`Cheque`], ["card_offline", t`Card (offline)`], ["other", t`Other`]];
 const MAX_AMOUNT_MINOR = 2_147_483_647;
 const CREATE_FIELDS = ["makerspace_id", "amount_minor", "currency", "due_on", "period_start", "period_end", "description"];

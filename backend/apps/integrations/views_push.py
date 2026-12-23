@@ -5,6 +5,7 @@ import logging
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
@@ -16,6 +17,7 @@ from rest_framework.views import APIView
 from apps.integrations.reminder_routing import lock_notification_makerspaces
 from apps.audit import services as audit
 from apps.openapi_errors import errors
+from apps.accounts.models_devices import DeviceGrant, DeviceRefreshToken
 from apps.accounts.views_device import IsDeviceAccessToken
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.integrations.models_push import PushDevice
@@ -46,6 +48,23 @@ def _fingerprint(provider, environment, raw):
         raise RuntimeError("push token fingerprinting is not configured")
     value = f"{provider}\0{environment}\0{raw}".encode()
     return hmac.new(key.encode(), value, hashlib.sha256).hexdigest()
+
+
+def _has_live_session(device):
+    """Whether the account that registered this phone can still use it: an active grant on it
+    (that grant, or a later sign-in of the same app install) holding an unexpired refresh token."""
+    grant = device.device_grant
+    if grant is None:
+        return False
+    return DeviceRefreshToken.objects.filter(
+        Q(family__grant_id=grant.pk)
+        | Q(family__grant__attestation_subject_fingerprint=grant.attestation_subject_fingerprint),
+        family__grant__user_id=device.user_id,
+        family__grant__status=DeviceGrant.Status.ACTIVE,
+        family__revoked_at__isnull=True,
+        blacklisted_at__isnull=True,
+        expires_at__gt=timezone.now(),
+    ).exists()
 
 
 def _retire(device):
@@ -100,7 +119,8 @@ class PushDeviceListCreateView(APIView):
                 ).first()
                 retired = None
                 if device is not None and device.user_id != request.user.pk:
-                    if device.active:
+                    # A session that simply lapsed must not hold the phone forever.
+                    if device.active and _has_live_session(device):
                         return Response(
                             {
                                 'detail': gettext('The push token is owned by another account.'),

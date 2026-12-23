@@ -108,3 +108,25 @@ def test_a_token_left_by_an_unregistered_account_moves_to_the_next_one_and_cance
     assert new.user_id == other.pk and new.active and new.get_token() == BODY["token"]
     audit = AuditLog.objects.filter(action="push.device_registered", makerspace=space).order_by("-pk").first()
     assert audit.meta["replaced_device_id"] == old_id
+
+
+def test_a_lapsed_session_does_not_hold_the_phone_and_a_later_sign_in_still_does():
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.accounts.models_devices import DeviceRefreshToken
+
+    space, me, client = _world("fm-push-lapsed")
+    old_id = client.post(URL, BODY, format="json").data["id"]
+    other = push_member("fm-push-lapsed-other", space)
+    other_client, _ = device_client(other, space)
+    mine = DeviceRefreshToken.objects.filter(family__user=me)
+    mine.update(expires_at=timezone.now() - timedelta(seconds=1))
+    device_client(me, space)  # signed in again on the same install, push not yet re-registered
+    assert other_client.post(URL, BODY, format="json").status_code == 409
+    mine.update(expires_at=timezone.now() - timedelta(seconds=1))
+    taken = other_client.post(URL, BODY, format="json")
+    assert taken.status_code == 201
+    old = PushDevice.objects.get(pk=old_id)
+    assert not old.active and old.token_ciphertext == ""

@@ -24,7 +24,7 @@ beforeEach(() => {
   api.logout.mockResolvedValue(undefined);
   Object.defineProperty(window, "location", { configurable: true, value: { ...window.location, reload } });
 });
-afterEach(() => { vi.useRealTimers(); reload.mockReset(); api.logout.mockReset(); });
+afterEach(() => { vi.useRealTimers(); reload.mockReset(); api.logout.mockReset(); sessionStorage.clear(); });
 
 const show = () => render(<MemoryRouter><PublicDeskKioskPage slug="lab" /></MemoryRouter>);
 

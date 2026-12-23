@@ -15,6 +15,7 @@ import { CenteredCardLayout } from "./components/layouts";
 import { PausedSpacePage } from "./features/platformNotices/PausedSpacePage";
 import { isAccountUtilityPath } from "./lib/accountUtilityPaths";
 import { useTenant } from "./lib/tenant";
+import { PublicDeskIdleReset } from "./features/kiosk/PublicDeskIdleReset";
 import { LandingGate } from "./features/hub/LandingGate";
 // The hub front page is its own chunk: single-tenant installs never download it.
 const HubLandingPage = lazy(() => import("./features/hub/HubLandingPage").then(m => ({ default: m.HubLandingPage })));
@@ -24,7 +25,12 @@ const KioskStationPage = lazy(() => import("./features/kiosk/KioskStationPage").
 const ChartTestPage = import.meta.env.DEV && import.meta.env.MODE === "chart-test"
   ? lazy(() => import("./features/staff/panels/charts/ChartTestPage")) : null;
 
+// Outside every route branch: a person who left the shared desk for any page is still signed out when idle.
 export default function App() {
+  return <><PublicDeskIdleReset /><AppContent /></>;
+}
+
+function AppContent() {
   const tenant = useTenant();
   const { pathname } = useLocation();
   if (pathname === "/firebase-alerts/setup") return <Suspense fallback={<LogoLoader label={t`Loading notifications…`} />}><FirebaseBridgePage /></Suspense>;

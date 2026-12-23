@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useLocation, useParams } from "react-router-dom";
 import { KioskLayout } from "../../components/layouts";
 import { MakerspaceMapLink } from "../../components/MakerspaceMapLink";
 import { SupportContact } from "../../components/SupportContact";
@@ -15,15 +15,7 @@ import { useTenantBootstrap } from "../inventory/usePublicInventory";
 import { publicErrorState } from "../inventory/publicErrorState";
 import { useStationConnection } from "./useStationConnection";
 import { useIdleReset } from "./kioskSession";
-import { logout } from "../../lib/api";
-
-/** Forget the last person at a shared screen: their sign-in, cart and half-typed request. */
-export function resetPublicDesk() {
-  return logout("person").catch(() => undefined).finally(() => {
-    try { window.sessionStorage.clear(); } catch { /* storage blocked */ }
-    window.location.reload();
-  });
-}
+import { markPublicDesk, markPublicDeskUsed, publicDeskUsed, resetPublicDesk } from "./publicDesk";
 
 // The catalogue owns its data and cart; the desk supplies the makerspace identity, programme links,
 // support contact and a two-column stage: products on the left, the request panel on the right.
@@ -42,9 +34,12 @@ export function PublicDeskKioskPage({ slug: slugProp }: { slug?: string } = {}) 
   const programme = publicPageChrome(makerspaceSlug, name, path, bootstrap).nav.filter(link => link.href !== path("inventory"));
   // UIUX-AUDIT-1.0.0 (UX-A, P1): this is a shared screen. Once someone has used it, a few idle minutes
   // (with a 10-second warning) sign them out and clear their cart and contact details for the next person.
-  const [used, setUsed] = useState(false);
+  // Coming back from another page of this desk still counts as used (screens-09 F3).
+  const [used, setUsed] = useState(publicDeskUsed);
+  const { pathname } = useLocation();
+  useEffect(() => { markPublicDesk(pathname); }, [pathname]);
   useEffect(() => {
-    const mark = () => setUsed(true);
+    const mark = () => { markPublicDeskUsed(); setUsed(true); };
     window.addEventListener("pointerdown", mark, { once: true });
     window.addEventListener("keydown", mark, { once: true });
     return () => { window.removeEventListener("pointerdown", mark); window.removeEventListener("keydown", mark); };

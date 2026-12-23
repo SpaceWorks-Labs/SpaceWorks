@@ -6,7 +6,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.core import signing
 from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import APIException, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
@@ -114,6 +114,16 @@ class ChatOAuthCallbackView(APIView):
         return response
 
 
+def mattermost_token_valid(request, expected):
+    """The shared token sits in the body, so an unreadable body is a wrong signature (decision 1119(c))."""
+    from django.utils.crypto import constant_time_compare
+    try:
+        data = request.data
+    except (APIException, ValueError, UnicodeError):
+        return False
+    return hasattr(data, "get") and bool(expected) and constant_time_compare(expected, data.get("token") or "")
+
+
 class ChatInboundView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
@@ -160,9 +170,7 @@ class ChatInboundView(APIView):
             from .notification_discord import signed_request
             valid = signed_request(request, creds.get("public_key", ""))
         else:
-            from django.utils.crypto import constant_time_compare
-            valid = (hasattr(request.data, "get") and bool(creds.get("webhook_token"))
-                     and constant_time_compare(creds["webhook_token"], request.data.get("token", "")))
+            valid = mattermost_token_valid(request, creds.get("webhook_token"))
         if not valid:
             return self.refused()
         # Slack and Discord payload parsing happens only after authenticity verification.

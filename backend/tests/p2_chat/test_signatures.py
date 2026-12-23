@@ -75,3 +75,19 @@ def test_discord_signed_ping(chat):
         HTTP_X_SIGNATURE_ED25519=key.sign(timestamp.encode() + body).hex())
     response = ChatInboundView.as_view(channel="discord")(request, makerspace_id=c.space.pk)
     assert response.status_code == 200 and response.data == {"type": 1}
+
+
+@pytest.mark.parametrize("body,content_type", [
+    (b"{bad", "application/json"), (b"token=x", "text/plain"), (b'["token"]', "application/json"), (b"", "application/json")])
+def test_an_unreadable_mattermost_body_reads_like_an_unconfigured_space(monkeypatch, body, content_type):
+    """aud-security F8: a parse error may not tell a configured space from the rest."""
+    from apps.integrations import notification_slack_views as views
+    configured = SimpleNamespace(get_credentials=lambda: {"webhook_token": "mm-secret"})
+    monkeypatch.setattr(ChatInboundView, "throttle_classes", [])
+    answers = []
+    for config in (lambda *_args: configured, lambda *_args: (_ for _ in ()).throw(LookupError())):
+        monkeypatch.setattr(views, "configuration", config)
+        request = APIRequestFactory().post("/inbound", body, content_type=content_type)
+        response = ChatInboundView.as_view(channel="mattermost")(request, makerspace_id=1)
+        answers.append((response.status_code, response.data))
+    assert answers[0] == answers[1] and answers[0][0] == 403

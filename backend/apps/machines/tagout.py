@@ -12,6 +12,8 @@ for staff and the member banner; nothing here ever unlocks a machine by itself.
   note stay in the raw audit row (the presentation catalogue lists ids and kind only).
 `downtime.track` leaves an open tag-out alone, so a status change cannot silently end it.
 """
+from datetime import timedelta
+
 from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext
@@ -110,6 +112,9 @@ def tag_out(machine, actor, reason):
                                          reason=reason[:300], started_by=actor)
     record(actor, "machine_downtime.started", makerspace=machine.makerspace, target=machine,
            meta={"downtime_id": row.pk, "kind": KIND, "reason": reason[:300]})
+    # Unsafe means unsafe now: live sessions stop here, flagged so staff confirm the charge.
+    from .out_of_service import stop_open_sessions
+    stop_open_sessions(machine, actor, cause="machine_tagged_out")
     _notify(machine, "tagged_out", row)
     return row
 
@@ -132,8 +137,14 @@ def release(machine, actor, note):
     record(actor, "machine_downtime.ended", makerspace=machine.makerspace, target=machine,
            meta={"downtime_id": row.pk, "kind": KIND, "note": note[:300]})
     if machine.status in ("maintenance", "offline"):  # still down: keep the ledger honest
+        # Carry over why and until when from the period the tag-out closed, so the repair window stays.
+        closed = MachineDowntime.objects.filter(
+            machine=machine, ended_at__lte=row.started_at, ended_at__gte=row.started_at - timedelta(seconds=5),
+        ).exclude(kind=KIND).order_by("-ended_at", "-pk").first()
         reopened = MachineDowntime.objects.create(makerspace_id=machine.makerspace_id, machine=machine,
-                                                  kind=machine.status, started_by=actor)
+                                                  kind=machine.status, started_by=actor,
+                                                  reason=closed.reason if closed else "",
+                                                  expected_back_at=closed.expected_back_at if closed else None)
         record(actor, "machine_downtime.started", makerspace=machine.makerspace, target=machine,
                meta={"downtime_id": reopened.pk, "kind": machine.status})
     _notify(machine, "released", row)

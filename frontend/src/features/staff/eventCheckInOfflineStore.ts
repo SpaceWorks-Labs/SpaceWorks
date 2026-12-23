@@ -30,80 +30,126 @@ function openDatabase() {
   ]);
 }
 
-async function write(scope: string, state: OfflineCheckInState) {
+/** Check-ins or badge prints that only exist on this device until they are synchronized. */
+export function unsentCount(state: OfflineCheckInState | null) {
+  return (state?.operations.length ?? 0) + (state?.badgeReceipts?.length ?? 0);
+}
+
+/** A new roster was refused because this device still holds work recorded under the old one. */
+export class UnsentCheckInsError extends Error {
+  constructor(readonly state: OfflineCheckInState) {
+    super(i18n._({ id: "offline.unsent_first", message: "Synchronize first. Check-ins saved on this device have not been sent yet." }));
+  }
+}
+
+function blobIn(db: IDBDatabase, scope: string) {
+  return requestValue(db.transaction(BLOB_STORE).objectStore(BLOB_STORE).get(scope)) as Promise<StoredBlob | undefined>;
+}
+
+/** Undefined when the key is gone or the encrypted expiry disagrees with the pruning metadata. */
+async function decode(db: IDBDatabase, scope: string, blob: StoredBlob): Promise<OfflineCheckInState | undefined> {
+  const key = await requestValue(db.transaction(KEY_STORE).objectStore(KEY_STORE).get(scope)) as CryptoKey | undefined;
+  if (!key) return undefined;
+  const state = JSON.parse(new TextDecoder().decode(await decryptBytes(key, blob))) as OfflineCheckInState;
+  return state.roster.expires_at === blob.expiresAt ? state : undefined;
+}
+
+const sameBlob = (left?: StoredBlob, right?: StoredBlob) =>
+  !left || !right ? left === right : String(new Uint8Array(left.iv)) === String(new Uint8Array(right.iv));
+
+/**
+ * Store `state` only if nobody replaced the blob it was made from. Encryption cannot run inside an IndexedDB
+ * transaction, so a second tab may write between our read and our write; every write has a fresh IV, which
+ * makes the IV a version number.
+ */
+async function replace(db: IDBDatabase, scope: string, state: OfflineCheckInState, previous?: StoredBlob) {
+  const key = await keyFor(db, scope);
+  const encrypted = await encryptBytes(key, new TextEncoder().encode(JSON.stringify(state)).buffer);
+  const transaction = db.transaction(BLOB_STORE, "readwrite");
+  const done = transactionDone(transaction);
+  const store = transaction.objectStore(BLOB_STORE);
+  const request = store.get(scope) as IDBRequest<StoredBlob | undefined>;
+  let written = false;
+  request.onsuccess = () => {
+    if (!sameBlob(request.result, previous)) return;
+    store.put({ scope, expiresAt: state.roster.expires_at, ...encrypted } satisfies StoredBlob);
+    written = true;
+  };
+  await done;
+  return written;
+}
+
+/** Read, change and write back as one step, repeated when another tab wrote in between. Null when nothing is stored. */
+async function update(scope: string, change: (state: OfflineCheckInState) => void): Promise<OfflineCheckInState | null> {
   const db = await openDatabase();
   try {
-    const key = await keyFor(db, scope);
-    const cleartext = new TextEncoder().encode(JSON.stringify(state));
-    const encrypted = await encryptBytes(key, cleartext.buffer);
-    const transaction = db.transaction(BLOB_STORE, "readwrite");
-    transaction.objectStore(BLOB_STORE).put({
-      scope, expiresAt: state.roster.expires_at, ...encrypted,
-    } satisfies StoredBlob);
-    await transactionDone(transaction);
+    for (;;) {
+      const blob = await blobIn(db, scope);
+      const state = blob && !isExpired(blob.expiresAt) ? await decode(db, scope, blob) : undefined;
+      if (!state) return null;
+      change(state);
+      if (await replace(db, scope, state, blob)) return state;
+    }
   } finally { db.close(); }
 }
 
+/**
+ * Store a downloaded roster. Queued check-ins are only valid with the lease they were recorded under (the
+ * server refuses a time before the lease was issued), so while any are unsent the old roster and its queue
+ * stay and `UnsentCheckInsError` is thrown (screens-01b F2).
+ */
 export async function saveOfflineRoster(scope: string, roster: OfflineRoster) {
-  const state: OfflineCheckInState = { roster, operations: [], conflicts: [], lastSyncedAt: null };
-  await write(scope, state);
-  return state;
+  const next: OfflineCheckInState = { roster, operations: [], conflicts: [], lastSyncedAt: null };
+  const db = await openDatabase();
+  try {
+    for (;;) {
+      const blob = await blobIn(db, scope);
+      const stored = blob && !isExpired(blob.expiresAt) ? await decode(db, scope, blob) : undefined;
+      if (stored && unsentCount(stored)) throw new UnsentCheckInsError(stored);
+      if (await replace(db, scope, next, blob)) return next;
+    }
+  } finally { db.close(); }
 }
 
 export async function loadOfflineState(scope: string): Promise<OfflineCheckInState | null> {
   const db = await openDatabase();
   try {
-    const blob = await requestValue(
-      db.transaction(BLOB_STORE).objectStore(BLOB_STORE).get(scope),
-    ) as StoredBlob | undefined;
+    const blob = await blobIn(db, scope);
     if (!blob) return null;
-    if (isExpired(blob.expiresAt)) {
-      db.close();
-      await wipeOfflineState(scope);
-      return null;
+    if (!isExpired(blob.expiresAt)) {
+      const key = await requestValue(db.transaction(KEY_STORE).objectStore(KEY_STORE).get(scope));
+      if (!key) return null;
+      const state = await decode(db, scope, blob);
+      if (state) return state;
     }
-    const key = await requestValue(
-      db.transaction(KEY_STORE).objectStore(KEY_STORE).get(scope),
-    ) as CryptoKey | undefined;
-    if (!key) return null;
-    const cleartext = await decryptBytes(key, blob);
-    const state = JSON.parse(new TextDecoder().decode(cleartext)) as OfflineCheckInState;
-    if (state.roster.expires_at !== blob.expiresAt || isExpired(state.roster.expires_at)) {
-      db.close();
-      await wipeOfflineState(scope);
-      return null;
-    }
-    return state;
-  } finally { if (db.name) db.close(); }
+  } finally { db.close(); }
+  await wipeOfflineState(scope);
+  return null;
 }
 
+const rosterExpired = () => new Error(i18n._({ id: "offline.dc24a771fe3d", message: "The offline roster expired. Download it again." }));
+
 export async function queueOfflineCheckIn(scope: string, operation: QueuedCheckIn) {
-  const state = await loadOfflineState(scope);
-  if (!state) throw new Error(i18n._({ id: "offline.dc24a771fe3d", message: "The offline roster expired. Download it again." }));
-  state.operations.push(operation);
-  await write(scope, state);
+  const state = await update(scope, current => { current.operations.push(operation); });
+  if (!state) throw rosterExpired();
   return state;
 }
 
 export async function queueBadgeReceipt(scope: string, receipt: BadgeReceipt) {
-  const state = await loadOfflineState(scope);
-  if (!state) throw new Error(i18n._({ id: "offline.dc24a771fe3d", message: "The offline roster expired. Download it again." }));
-  state.badgeReceipts = [...(state.badgeReceipts ?? []), receipt];
-  await write(scope, state);
+  const state = await update(scope, current => { current.badgeReceipts = [...(current.badgeReceipts ?? []), receipt]; });
+  if (!state) throw rosterExpired();
   return state;
 }
 
 export async function applySyncResults(scope: string, outcomes: SyncOutcome[], recordedAt: string, sentReceipts: BadgeReceipt[] = []) {
-  const state = await loadOfflineState(scope);
-  if (!state) return null;
   const completed = new Set(outcomes.map((item) => item.operation_id));
-  state.operations = state.operations.filter((item) => !completed.has(item.operation_id));
   const sent = new Set(sentReceipts.map((item) => item.operation_id));
-  state.badgeReceipts = (state.badgeReceipts ?? []).filter((item) => !sent.has(item.operation_id));
-  state.conflicts = outcomes.filter((item) => !["applied", "duplicate_operation"].includes(item.outcome));
-  state.lastSyncedAt = recordedAt;
-  await write(scope, state);
-  return state;
+  return update(scope, state => {
+    state.operations = state.operations.filter((item) => !completed.has(item.operation_id));
+    state.badgeReceipts = (state.badgeReceipts ?? []).filter((item) => !sent.has(item.operation_id));
+    state.conflicts = outcomes.filter((item) => !["applied", "duplicate_operation"].includes(item.outcome));
+    state.lastSyncedAt = recordedAt;
+  });
 }
 
 export async function wipeOfflineState(scope: string) {

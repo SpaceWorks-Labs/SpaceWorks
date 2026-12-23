@@ -2,7 +2,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { installMemoryIndexedDb } from "../../test/memoryIndexedDb";
 import { openEncryptedDatabase, transactionDone, encryptBytes, requestValue } from "../../lib/encryptedIndexedDb";
-import { loadOfflineState, queueBadgeReceipt, queueOfflineCheckIn, applySyncResults, wipeOfflineScopes, pruneExpiredOfflineStates, saveOfflineRoster } from "./eventCheckInOfflineStore";
+import { UnsentCheckInsError, loadOfflineState, queueBadgeReceipt, queueOfflineCheckIn, applySyncResults, wipeOfflineScopes, pruneExpiredOfflineStates, saveOfflineRoster } from "./eventCheckInOfflineStore";
 import type { OfflineRoster } from "./eventCheckInOfflineApi";
 
 const roster: OfflineRoster = {
@@ -74,5 +74,44 @@ describe("offline badge receipts", () => {
     expect((await loadOfflineState("staff:9:1"))?.badgeReceipts).toEqual([receipt]);
     const synced = await applySyncResults("staff:9:1", [], "2026-10-10T02:00:00Z", [receipt]);
     expect(synced?.badgeReceipts).toEqual([]);
+  });
+});
+
+describe("unsent check-ins (screens-01b F2)", () => {
+  const scope = "staff:3:7";
+  const op = (id: string) => ({ operation_id: id, checkin_token: "private-qr", reported_occurred_at: "2026-10-10T01:00:00Z" });
+  const newer = { ...roster, lease_token: "new-lease" };
+  const ids = async () => (await loadOfflineState(scope))?.operations.map(item => item.operation_id).sort();
+
+  it("a roster refresh keeps the queue and the lease it was recorded under, until it is sent", async () => {
+    await saveOfflineRoster(scope, roster);
+    await queueOfflineCheckIn(scope, op("a"));
+    await expect(saveOfflineRoster(scope, newer)).rejects.toBeInstanceOf(UnsentCheckInsError);
+    // Read again from storage, as a reloaded page does.
+    expect(await loadOfflineState(scope)).toMatchObject({ roster: { lease_token: "legacy-lease" }, operations: [op("a")] });
+    await applySyncResults(scope, [{ operation_id: "a", outcome: "applied" }], "2026-10-10T02:00:00Z");
+    expect((await saveOfflineRoster(scope, newer)).roster.lease_token).toBe("new-lease");
+  });
+
+  it("unsent badge prints block a refresh too", async () => {
+    await saveOfflineRoster(scope, roster);
+    await queueBadgeReceipt(scope, { operation_id: "r", registration_id: 1, method: "offline", printed_at: "2026-10-10T01:00:00Z" });
+    await expect(saveOfflineRoster(scope, newer)).rejects.toBeInstanceOf(UnsentCheckInsError);
+  });
+
+  it("two tabs queueing at the same moment both keep their check-in", async () => {
+    await saveOfflineRoster(scope, roster);
+    await Promise.all(["a", "b", "c", "d"].map(id => queueOfflineCheckIn(scope, op(id))));
+    expect(await ids()).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("a sync or a refresh in one tab does not drop what a second tab queues meanwhile", async () => {
+    await saveOfflineRoster(scope, roster);
+    await queueOfflineCheckIn(scope, op("a"));
+    await Promise.all([applySyncResults(scope, [{ operation_id: "a", outcome: "applied" }], "2026-10-10T02:00:00Z"), queueOfflineCheckIn(scope, op("b"))]);
+    expect(await ids()).toEqual(["b"]);
+    await applySyncResults(scope, [{ operation_id: "b", outcome: "applied" }], "2026-10-10T02:00:00Z");
+    await Promise.allSettled([saveOfflineRoster(scope, newer), queueOfflineCheckIn(scope, op("c"))]);
+    expect(await ids()).toEqual(["c"]);
   });
 });

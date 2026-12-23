@@ -7,7 +7,8 @@ import type { OfflineCheckInState } from "./eventCheckInOfflineStore";
 
 // The encrypted store is covered by its own tests; here it is a plain in-memory map keyed by scope.
 const { store, record } = vi.hoisted(() => ({ store: new Map<string, unknown>(), record: vi.fn() }));
-vi.mock("./eventCheckInOfflineStore", () => ({
+vi.mock("./eventCheckInOfflineStore", async () => ({
+  ...await vi.importActual<typeof import("./eventCheckInOfflineStore")>("./eventCheckInOfflineStore"),
   pruneExpiredOfflineStates: async () => undefined,
   loadOfflineState: async (scope: string) => store.get(scope) ?? null,
   saveOfflineRoster: async (scope: string, roster: OfflineRoster) => { const s = { roster, operations: [], conflicts: [], lastSyncedAt: null, badgeReceipts: [] }; store.set(scope, s); return s; },
@@ -181,6 +182,24 @@ describe("scanning", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Synchronize first, then refresh the roster to include people added since it was downloaded.");
     expect(download).not.toHaveBeenCalled();
   });
+  it("does not refresh the roster over unsent check-ins and says why (screens-01b F2)", async () => {
+    seed({ operations: [{ operation_id: "o", checkin_token: "TOKEN-ONE", reported_occurred_at: "2026-11-01T00:00:00Z" }] });
+    await mount();
+    const button = await screen.findByRole("button", { name: "Refresh roster" });
+    expect(button).toHaveAccessibleDescription("Synchronize first. Check-ins saved on this device have not been sent yet.");
+    fireEvent.click(button);
+    expect(download).not.toHaveBeenCalled();
+    expect((store.get(SCOPE) as OfflineCheckInState).operations).toHaveLength(1);
+  });
+  it("notices check-ins queued by a second tab when Refresh is pressed", async () => {
+    seed();
+    await mount();
+    seed({ operations: [{ operation_id: "o", checkin_token: "TOKEN-ONE", reported_occurred_at: "2026-11-01T00:00:00Z" }] });
+    fireEvent.click(screen.getByRole("button", { name: "Refresh roster" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Synchronize first.");
+    expect(download).not.toHaveBeenCalled();
+    expect((store.get(SCOPE) as OfflineCheckInState).operations).toHaveLength(1);
+  });
   it("Done closes the scanner", async () => {
     seed();
     await mount();
@@ -203,6 +222,15 @@ describe("confirming attendance", () => {
     await waitFor(() => expect(screen.getByText(/Expires/)).toHaveTextContent("· 1 queued"));
     expect(screen.queryByText("Asha Rao")).toBeNull();
     expect(screen.queryByText(/print sheet/)).toBeNull();
+  });
+  it("a double tap queues one check-in (screens-01b F18)", async () => {
+    seed();
+    await mount();
+    await scan("TOKEN-ONE");
+    const button = await screen.findByRole("button", { name: "Confirm attendance" });
+    fireEvent.click(button); fireEvent.click(button);
+    await waitFor(() => expect(screen.queryByText("Asha Rao")).toBeNull());
+    expect((store.get(SCOPE) as OfflineCheckInState).operations).toHaveLength(1);
   });
   it("is refused once the scan window has closed", async () => {
     seed({}, { scan_closes_at: "2000-01-01T00:00:00Z" });
@@ -273,7 +301,7 @@ describe("synchronize", () => {
     const onSynchronized = vi.fn();
     await mount({ onSynchronized });
     fireEvent.click(screen.getByRole("button", { name: "Synchronize" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("1 synchronization conflicts");
+    expect(await screen.findByRole("alert")).toHaveTextContent("1 synchronization conflict");
     expect(screen.getByText("Registration changed since the roster was downloaded")).toBeInTheDocument();
     expect(synchronize.mock.calls[0][1]).toEqual([queued]);
     expect(synchronize.mock.calls[0][2]).toHaveLength(1);
@@ -286,7 +314,7 @@ describe("synchronize", () => {
     synchronize.mockRejectedValue(new StructuredApiError(status as number, { detail: "Lease unavailable", code: code as string }));
     await mount();
     fireEvent.click(screen.getByRole("button", { name: "Synchronize" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Lease unavailable");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Lease unavailable 1 check-in that was not sent was removed from this device.");
     expect(store.has(SCOPE)).toBe(false);
   });
   it("a 400 on sync keeps the queue and shows the message", async () => {

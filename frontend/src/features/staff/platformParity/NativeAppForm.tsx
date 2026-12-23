@@ -1,6 +1,6 @@
 import { ph, t } from "@lingui/core/macro";
 import { useState, type FormEvent } from "react";
-import { Field } from "../../../components/ui";
+import { ConfirmDialog, Field } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
 import { actionErrorText } from "../platformSpaces/ActionDialog";
 import { useSaveNativeApp, type NativeApp, type NativeAppBody } from "./nativeAppsApi";
@@ -21,9 +21,16 @@ export function NativeAppForm({ row, onDone }: { row?: NativeApp; onDone?: () =>
   const set = <K extends keyof NativeAppBody>(name: K, value: NativeAppBody[K]) => setForm(current => ({ ...current, [name]: value }));
   const valid = form.app_id.trim() && form.verifier_config_key.trim() && signers.trim();
   const general = save.error && !FIELDS.some(name => fieldError(save.error, name)) ? actionErrorText(save.error) : "";
+  // Revoking ends every sign-in the app issued and approving it again does not bring them back, so it asks first.
+  const [confirmRevoke, setConfirmRevoke] = useState(false);
+  const revoking = Boolean(row) && form.status === "revoked" && row?.status !== "revoked";
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!valid || save.isPending) return;
+    if (revoking) setConfirmRevoke(true); else send();
+  };
+  const send = () => {
+    setConfirmRevoke(false);
     save.mutate({ ...form, app_id: form.app_id.trim(), min_supported_version: form.min_supported_version?.trim() || null,
       signing_identities: signers.split(/\s+/).filter(Boolean) }, { onSuccess: () => {
       toast(row ? t`App saved.` : t`App registered.`);
@@ -62,5 +69,8 @@ export function NativeAppForm({ row, onDone }: { row?: NativeApp; onDone?: () =>
         {save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : row ? t`Save app` : t`Register app`}</button>
       {row ? <button type="button" className="desk-button w-full sm:w-fit" disabled={save.isPending} onClick={onDone}>{t`Cancel`}</button> : null}
     </div>
+    <ConfirmDialog open={confirmRevoke} tone="danger" title={t`Revoke ${ph({ appId: row?.app_id ?? "" })}?`} confirmLabel={t`Revoke app`}
+      message={t`Everyone signed in through this app is signed out for good. Approving the app again does not bring those sign-ins back; people have to sign in again.`}
+      onCancel={() => setConfirmRevoke(false)} onConfirm={send} />
   </form>;
 }

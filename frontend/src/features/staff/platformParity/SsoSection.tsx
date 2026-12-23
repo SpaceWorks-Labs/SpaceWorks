@@ -1,5 +1,6 @@
 import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
+import { Trans } from "@lingui/react/macro";
 import { CollapsibleSection, EmptyState, ErrorText, ListRow, Pagination, RelativeTime, StatusPill } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
 import { ActionDialog } from "../platformSpaces/ActionDialog";
@@ -37,6 +38,7 @@ export function SsoSection() {
   const [page, setPage] = useState(1);
   const [adding, setAdding] = useState(false);
   const [toggling, setToggling] = useState<OidcProvider | null>(null);
+  const [editing, setEditing] = useState<number | null>(null);
   const [clearing, setClearing] = useState<OidcProvider | null>(null);
   const list = useOidcProviders(page);
   const rows = list.data?.results ?? [];
@@ -47,19 +49,20 @@ export function SsoSection() {
     {list.isLoading ? <LogoLoader size={48} className="min-h-24 py-3" />
       : list.isError ? <ErrorText resource={t`sign-on providers`} onRetry={isRetryable(list.error) ? () => { void list.refetch(); } : undefined} />
       : !rows.length ? <EmptyState message={t`No single sign-on providers yet.`} />
-      : <div className="grid gap-3">{rows.map(provider => <ListRow key={provider.id} title={provider.display_name}
+      : <div className="grid gap-3">{rows.map(provider => <div key={provider.id} className="grid gap-2"><ListRow title={provider.display_name}
         meta={<>{t`${ph({ providerSlug: provider.slug })} · ${ph({ issuer: provider.issuer })} · client ${ph({ clientId: provider.client_id })}`}
-          {provider.allow_auto_link ? t` · links verified emails` : t` · never links by email`}
-          {t` · changed `}<RelativeTime date={provider.updated_at} exact /></>}
+          {" · "}{provider.allow_auto_link ? t`links verified emails` : t`never links by email`}
+          {" · "}<Trans>changed <RelativeTime date={provider.updated_at} exact /></Trans></>}
         right={<div className="flex flex-wrap items-center gap-2">
-          {provider.kind === "clerk" && provider.client_secret_set
-            ? <button type="button" className="desk-button" aria-label={t`Clear the secret of ${ph({ providerDisplayName: provider.display_name })}`}
-              onClick={() => setClearing(provider)}>{t`Clear secret…`}</button> : null}
+          <button type="button" className="desk-button" aria-expanded={editing === provider.id} aria-label={t`Edit ${ph({ providerDisplayName: provider.display_name })}`}
+            onClick={() => setEditing(editing === provider.id ? null : provider.id)}>{t`Edit`}</button>
           <StatusPill label={provider.is_enabled ? t`On` : t`Off`} tone={provider.is_enabled ? "success" : "neutral"} />
           <button type="button" className={provider.is_enabled ? "desk-button-danger-outline" : "desk-button"}
             aria-label={provider.is_enabled ? t`Turn off ${ph({ providerDisplayName: provider.display_name })}` : t`Turn on ${ph({ providerDisplayName: provider.display_name })}`}
             onClick={() => setToggling(provider)}>{provider.is_enabled ? t`Turn off…` : t`Turn on…`}</button>
-        </div>} />)}</div>}
+        </div>} />
+        {editing === provider.id ? <SsoProviderForm key={provider.updated_at} row={provider} onDone={() => setEditing(null)} onClearSecret={() => setClearing(provider)} /> : null}
+      </div>)}</div>}
     <Pagination page={page} totalPages={Math.max(1, Math.ceil((list.data?.count ?? 0) / PAGE_SIZE))} onChange={setPage}
       count={list.data?.count} pageSize={PAGE_SIZE} disabled={list.isFetching} />
     {toggling ? <ToggleDialog provider={toggling} onClose={() => setToggling(null)} /> : null}

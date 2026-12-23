@@ -18,7 +18,7 @@ function AppMeta({ row }: { row: NativeApp }) {
   const when = <RelativeTime date={row.updated_at} exact />;
   const approver = row.approved_by;
   return <>{row.platform === "apple" ? t`Apple` : t`Android`} · {environmentLabel(row.environment)} · {row.makerspace ? t`space #${ph({ makerspace: row.makerspace })}` : t`whole deployment`}
-    <Trans> · changed {when}</Trans>{approver ? t` · approved by ${approver}` : ""}</>;
+    {" · "}<Trans>changed {when}</Trans>{approver ? <> · {t`approved by ${approver}`}</> : null}</>;
 }
 
 /** The Space Works mobile app identities this server accepts attested sign-ins from. Never deleted: revoke instead. */

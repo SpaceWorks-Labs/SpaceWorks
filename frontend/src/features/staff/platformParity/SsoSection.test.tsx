@@ -36,10 +36,25 @@ describe("SsoSection", () => {
     const clerk = { ...provider, id: 9, slug: "clerk", display_name: "Clerk", kind: "clerk", client_secret_set: true };
     request.mockImplementation(async (_path, init) => (init?.method ? clerk : { count: 1, next: null, previous: null, results: [clerk] }) as never);
     renderSection();
-    fireEvent.click(await screen.findByRole("button", { name: "Clear the secret of Clerk" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit Clerk" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear the secret of Clerk" }));
     fireEvent.click(screen.getByRole("button", { name: "Clear secret" }));
     await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/platform/oidc-providers/9",
       { method: "PATCH", body: JSON.stringify({ clear_client_secret: true }) }, "platform"));
+  });
+
+  it("replaces a Clerk secret and corrects a mistyped detail, sending only what changed (screens-04 F10)", async () => {
+    const clerk = { ...provider, id: 9, slug: "clerk", display_name: "Clerk", kind: "clerk", hosted_project: "https://clerk.example.com", client_secret_set: true };
+    request.mockImplementation(async (_path, init) => (init?.method ? clerk : { count: 1, next: null, previous: null, results: [clerk] }) as never);
+    renderSection();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit Clerk" }));
+    expect(screen.getByRole("button", { name: "Save provider" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/Replace the client secret/), { target: { value: "rotated" } });
+    fireEvent.change(screen.getByRole("textbox", { name: /Client ID/ }), { target: { value: "right-id" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save provider" }));
+    await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/platform/oidc-providers/9",
+      { method: "PATCH", body: JSON.stringify({ client_id: "right-id", client_secret: "rotated" }) }, "platform"));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Save provider" })).toBeNull());
   });
 
   it("offers no clear-secret control without a stored secret or for other kinds", async () => {

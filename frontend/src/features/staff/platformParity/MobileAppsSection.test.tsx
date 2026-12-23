@@ -26,6 +26,10 @@ describe("MobileAppsSection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit org.spaceworks.app" }));
     fireEvent.change(screen.getByLabelText("Status"), { target: { value: "revoked" } });
     fireEvent.click(screen.getByRole("button", { name: "Save app" }));
+    // screens-04 F11: nothing is sent before the consequence is confirmed.
+    expect(screen.getByRole("dialog", { name: "Revoke org.spaceworks.app?" })).toBeVisible();
+    expect(request.mock.calls.filter(([, init]) => init?.method)).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Revoke app" }));
     await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/platform/native-apps/3",
       expect.objectContaining({ method: "PATCH", body: expect.stringContaining("\"status\":\"revoked\"") }), "platform"));
   });

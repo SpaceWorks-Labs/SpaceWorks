@@ -4,6 +4,8 @@ Same rules for each: the profile is always the caller's own (never an id in the 
 is locked, capped and audited, and audit metadata names the fields touched, never their content.
 """
 
+from datetime import timedelta
+from datetime import timezone as dt_timezone
 from urllib.parse import urlsplit
 
 from django.db import transaction
@@ -125,14 +127,12 @@ class AchievementSerializer(serializers.ModelSerializer):
         return value
 
     def validate_achieved_on(self, value):
-        now = timezone.now()
-        space = self.context.get("makerspace")
-        if space is not None:
-            from apps.makerspaces.local_time import to_local
-            today = to_local(space, now).date()
-        else:
-            today = timezone.localdate(now, timezone.get_default_timezone())
-        if value and value > today:
+        # The member's own day is the limit (decision 2236), but the server does not know their zone: an account
+        # profile spans spaces, and a member may sit east of the space. So refuse only a day that has not begun
+        # anywhere yet: today in UTC+14, the earliest zone. UTC+14 keeps no daylight saving, so a clock change
+        # cannot move it. The date picker keeps the person's exact day (line-web-04a-r2 F1).
+        latest_today = (timezone.now().astimezone(dt_timezone.utc) + timedelta(hours=14)).date()
+        if value and value > latest_today:
             raise serializers.ValidationError(gettext("The date cannot be in the future."))
         return value
 

@@ -12,7 +12,7 @@ import type {
   ImportJob as GeneratedImportJob,
   ImportRun,
   MigrationExportCreate,
-  MigrationExportJob,
+  MigrationExportJob as GeneratedMigrationExportJob,
   Pairing,
   PairingCreate,
   PendingClosure,
@@ -25,7 +25,6 @@ export type {
   CutoverOutcome,
   DeploymentIdentity,
   ImportIdentityDecision,
-  MigrationExportJob,
   Pairing,
   PendingClosure,
   ReceiptEnvelope,
@@ -39,10 +38,18 @@ export type ImportJob = Omit<GeneratedImportJob, "status" | "upload_total_bytes"
   upload_received_bytes: number;
 };
 
+// Compatible both before and after the write-freeze fields are regenerated.
+export type MigrationExportJob = Omit<GeneratedMigrationExportJob, "source_freeze" | "source_freeze_seconds_left"> & {
+  /** held, expired, stale or migrated_out; null until the export is available. */
+  source_freeze?: string | null;
+  source_freeze_seconds_left?: number | null;
+};
+
 export const tenantMigrationKeys = {
   all: ["tenant-migration"] as const,
   deploymentIdentity: ["tenant-migration", "deployment-identity"] as const,
   pairings: ["tenant-migration", "pairings"] as const,
+  movedOut: ["tenant-migration", "moved-out"] as const,
   imports: ["tenant-migration", "imports"] as const,
   import: (jobId: string) => ["tenant-migration", "imports", jobId] as const,
   identities: (jobId: string) => ["tenant-migration", "imports", jobId, "identities"] as const,

@@ -4,8 +4,10 @@ A run that fails ends its freeze itself, in the step that records the failure. A
 records nothing, so the artifact sweep looks behind every closed gate for the run that owns it:
 a console export's job, a self-host move's attempt or a dump capture, all of which use their own
 id as the gate owner. A live run holds the space's exclusive lock and is skipped. A finished
-export keeps its freeze for cutover, and a freeze with no known run (the command line, a space
-restore) is left for the operator's ``recover_source_migration_gate``.
+export keeps its freeze for cutover, and a freeze with no known run (the command line) is left
+for the operator's ``recover_source_migration_gate``. A space restore also owns its gate by its
+own id, but the restore sweep (``apps.backup.tasks_space_restore``) reopens that one, once the
+lease has run out.
 """
 
 from django.db import transaction

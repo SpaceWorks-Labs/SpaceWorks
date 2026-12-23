@@ -216,11 +216,16 @@ def approve_automatically(row, policy, passed):
 
 
 def decide_after_form(row, policy):
-    """The decision once the request-first form is in: conditions when configured, else open mode approves."""
+    """The decision once the request-first form is in: vouches that replace approval, else the configured
+    conditions, else open mode approves."""
     from apps.makerspaces.membership_helpers import staff_revoked
 
     if staff_revoked(row.makerspace, row.user_id):
         return None
+    if (row.state == "requested" and policy.vouch_replaces_approval and vouching_on(row.makerspace, policy)):
+        from apps.makerspaces.membership_vouching import valid_vouches
+        if valid_vouches(row, policy).count() >= policy.vouches_required:
+            return approve_automatically(row, policy, ["vouches"])
     if _conditions_for(row, policy, effective_order(row.makerspace, policy), STAGE_APPROVE) is None:
         return approve_automatically(row, policy, ["open"]) if policy.join_mode == "open" else None
     return decide_automatically(row, policy, STAGE_APPROVE)

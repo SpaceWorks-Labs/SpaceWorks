@@ -166,3 +166,23 @@ it("uses the current fixed machine type if the target changes before submission"
     method: "POST", body: JSON.stringify({ member_ids: [5], expires_at: null, note: "", machine_type_id: 3 }),
   }));
 });
+
+describe("finding members to give access (screens-09 F12)", () => {
+  it("does not give access when Enter is pressed in the search, and says when nobody matches", async () => {
+    api.staffRequest.mockResolvedValue({ results: [] });
+    wrap(<MachineAccessGrantForm makerspaceId={4} targets={targets} fixed="machine:9" preselected={[{ user_id: 3, name: "Asha" } as never]} />);
+    const search = screen.getByRole("searchbox", { name: "Find members" });
+    fireEvent.change(search, { target: { value: "Zed" } });
+    // fireEvent returns false when the key press was cancelled, which is what stops the browser submitting the form.
+    expect(fireEvent.keyDown(search, { key: "Enter" })).toBe(false);
+    expect(await screen.findByText('No members match "Zed".')).toBeVisible();
+  });
+
+  it("shows a failed search instead of an empty list", async () => {
+    api.staffRequest.mockRejectedValue(new Error("Search is down"));
+    wrap(<MachineAccessGrantForm makerspaceId={4} targets={targets} fixed="machine:9" />);
+    fireEvent.change(screen.getByRole("searchbox", { name: "Find members" }), { target: { value: "Ash" } });
+    expect(await screen.findByText("Search is down")).toBeVisible();
+    expect(screen.queryByText(/No members match/)).toBeNull();
+  });
+});

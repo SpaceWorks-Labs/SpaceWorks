@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { accessKeys, findCandidates, grantAccess, type Candidate } from "./api";
 import { BoxArt } from "../../components/BoxSpinner";
+import { QueryErrors } from "../../components/ui/QueryErrors";
 import { SearchField } from "../../components/ui/SearchField";
 import { accessEndIso } from "./accessEnd";
 
@@ -47,8 +48,12 @@ export function MachineAccessGrantForm({ makerspaceId, targets, fixed, preselect
         <optgroup label={t`One machine`}>{targets.machines.map(row => <option key={`m${row.id}`} value={`machine:${row.id}`}>{row.name}</option>)}</optgroup>
       </select></label>}
     <label className="grid gap-1 text-sm">{t`Find members`}
-      <SearchField className="desk-input" value={search} onChange={event => setSearch(event.target.value)} placeholder={t`Search by name`} /></label>
-    {search.trim() && candidates.data ? <ul className="flex flex-wrap gap-2" aria-label={t`Matching members`}>{candidates.data.results.map(row =>
+      <SearchField className="desk-input" value={search} onChange={event => setSearch(event.target.value)} placeholder={t`Search by name`}
+        // Enter here searches; it must never give the people already chosen their access.
+        onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }} /></label>
+    <QueryErrors queries={[candidates]} />
+    {search.trim() && candidates.data?.results.length === 0 ? <p className="text-sm text-muted">{t`No members match "${ph({ search: search.trim() })}".`}</p> : null}
+    {search.trim() && candidates.data?.results.length ? <ul className="flex flex-wrap gap-2" aria-label={t`Matching members`}>{candidates.data.results.map(row =>
       <li key={row.user_id}><button type="button" className="desk-button-ghost min-h-11" onClick={() => add(row)}>{t`Add ${ph({ name: row.name })}`}</button></li>)}</ul> : null}
     {chosen.length ? <ul className="flex flex-wrap gap-2" aria-label={t`Members to give access`}>{chosen.map(row =>
       <li key={row.user_id} className="flex items-center gap-1 rounded-full border border-line px-3 py-1 text-sm">{row.name}

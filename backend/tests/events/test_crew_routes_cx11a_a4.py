@@ -184,6 +184,11 @@ def test_crew_signup_is_an_active_account_link_without_host_membership(native, k
     from tests.events.ticketing_helpers import account
     space, _, _, rows = world(native)
     event = rows["event"]
+    # The link serves whoever could register (aud-security-3 LES-F1); an accounts event admits non-members.
+    space.enabled_features = sorted({*space.enabled_features, "events.account_registration"})
+    space.save(update_fields=["enabled_features"])
+    event.registration_audience = "accounts"
+    event.save(update_fields=["registration_audience"])
     apps.get_model("events", "EventParticipationSettings").objects.update_or_create(event=event,
         defaults={"makerspace": space, "crew_signup_open": True, "crew_approval_required": True})
     user, peer = account("a4-crew-prospect"), account("a4-crew-unrelated")

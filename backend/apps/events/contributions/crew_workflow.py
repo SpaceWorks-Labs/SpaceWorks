@@ -6,8 +6,10 @@ participant registration keeps it as it is; their crew role still shows on their
 Being on the crew grants NO event staff authority.
 """
 from django.utils.translation import gettext
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from rest_framework.exceptions import APIException
 
 from apps.audit import services as audit
 from apps.makerspaces.platform import feature_enabled
@@ -23,6 +25,24 @@ LIVE_REGISTRATION = ("registered", "attended", "pending_approval", "waitlisted")
 
 def require_feature(event):
     if not feature_enabled(event.makerspace, FEATURE):
+        fail("not_found", gettext("Not found."), status=404)
+
+
+def require_reach(event, actor):
+    """Who may use an event's crew link: people with a tie to it, and anyone who could register for it.
+
+    The link holds a guessable event number, so everyone else gets the 404 a missing event gets. A person
+    already on the crew keeps their own row (to read it or withdraw) whatever the audience becomes later.
+    """
+    from apps.events.member_standing import has_event_standing
+    from apps.events.registration_access import require_registration_access
+    from apps.presence.guard import MemberPresenceRequired, WaiverAcceptanceRequired
+
+    if has_event_standing(actor, event) or EventCrewMember.objects.filter(event=event, member=actor).exists():
+        return
+    try:
+        require_registration_access(event, actor)
+    except (APIException, Http404, MemberPresenceRequired, WaiverAcceptanceRequired):
         fail("not_found", gettext("Not found."), status=404)
 
 
@@ -102,6 +122,7 @@ def signup(event, *, actor, crew_role="", answers="{}", dietary="", show_publicl
     from apps.events.models_participation import EventParticipationSettings
     require_feature(event)
     require_member(actor)
+    require_reach(event, actor)
     settings = EventParticipationSettings.for_event(event)
     if not settings.crew_signup_open:
         fail("not_found", gettext("Not found."), status=404)

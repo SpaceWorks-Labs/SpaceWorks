@@ -11,12 +11,12 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from apps.accounts.models import User
 from apps.admin_api.permissions import IsActiveStaff
-from apps.events import event_authority, unit_scope
+from apps.events import event_authority, person_admission, unit_scope
 from apps.events.hackathons.api_base import ProgrammeCommandThrottle, ProgrammeView
 from apps.events.hackathons.api_schema import ERRORS
 from apps.events.models import Event
+from apps.makerspaces.servability import servable_queryset
 from apps.events.serializers_participation import (
     CateringSerializer, CrewAddInput, CrewDecisionInput, CrewOwnSerializer, CrewReorderInput, CrewRowSerializer,
     CrewSignupInput, CrewSignupStateSerializer, CrewUpdateInput, PublicCrewSerializer,
@@ -68,7 +68,7 @@ class CrewRosterView(CrewStaffView):
         data = CrewAddInput(data=request.data)
         data.is_valid(raise_exception=True)
         unit_scope.require(request.user, event.makerspace_id, data.validated_data["member_id"])
-        member = get_object_or_404(User, pk=data.validated_data["member_id"], is_active=True)
+        member = person_admission.crew_account(event, data.validated_data["member_id"])
         crew = crew_workflow.add(event, actor=request.user, member=member, crew_role=data.validated_data["crew_role"],
                                  kind=data.validated_data["kind"])
         return Response(masked(request, event, crew_reads.project_staff(crew)), status=201)
@@ -134,12 +134,14 @@ class CrewSignupView(ProgrammeView):
     throttle_classes = [ProgrammeCommandThrottle]
 
     def event(self, pk):
-        # One body for a missing id and a foreign one (decisions 733, 1169): never "No Event matches".
-        event = Event.objects.select_related("makerspace").filter(pk=pk, status="published").first()
+        # One body for a missing id, a foreign one and one this person cannot reach (decisions 733, 1169).
+        event = servable_queryset(Event.objects.select_related("makerspace"), relation="makerspace").filter(
+            pk=pk, status="published").first()
         if event is None:
             from apps.events.hackathons.admission_errors import fail
             fail("not_found", gettext("Not found."), status=404)
         crew_workflow.require_feature(event)
+        crew_workflow.require_reach(event, self.request.user)
         return event
 
     def state(self, request, event):
@@ -150,7 +152,7 @@ class CrewSignupView(ProgrammeView):
             from apps.events.hackathons.admission_errors import fail
             fail("not_found", gettext("Not found."), status=404)
         return {"event_id": event.pk, "event_title": event.title, "starts_at": event.starts_at,
-                "open": settings.crew_signup_open, "approval_required": settings.crew_approval_required,
+                "timezone_name": event.timezone_name, "open": settings.crew_signup_open, "approval_required": settings.crew_approval_required,
                 "crew": crew_reads.project_own(own) if own else None}
 
     @extend_schema(summary="Read event crew signup details",
@@ -195,7 +197,6 @@ class PublicCrewView(ProgrammeView):
         from apps.events.website_visibility import public_q
         from apps.makerspaces.editions import require_public_surface
         from apps.makerspaces.platform import feature_enabled
-        from apps.makerspaces.servability import servable_queryset
 
         require_public_surface("events")
         events = servable_queryset(Event.objects.select_related("makerspace"), relation="makerspace")

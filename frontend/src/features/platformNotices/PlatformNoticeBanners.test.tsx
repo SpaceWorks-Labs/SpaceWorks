@@ -17,6 +17,8 @@ describe("PlatformNoticeBanners", () => {
   it("shows every-space announcements and the read-only banner with its reason for this space", () => {
     render(<PlatformNoticeBanners data={NOTICES} space={{ id: 7 }} />);
     expect(screen.getByText("Maintenance on Sunday")).toBeInTheDocument();
+    // screens-06 F24: the kind of notice is visible text, not only a colour.
+    expect(screen.getByText("Planned maintenance").closest(".sr-only")).toBeNull();
     expect(screen.queryByText("South Lab moves")).not.toBeInTheDocument();
     expect(screen.getByText(READ_ONLY_LEAD)).toBeInTheDocument();
     expect(screen.getByText(/Trial ended on 1 November\./)).toBeInTheDocument();

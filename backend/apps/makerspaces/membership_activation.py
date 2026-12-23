@@ -132,11 +132,17 @@ def _activate_membership(actor, makerspace, user, role, *, request=None, source,
                 reason=source, fresh_lifecycle=True,
             )
 
+        # An e-mail claims only a row no account owns yet: a blank address matches nobody (walk-ins often have
+        # none), and a row linked to another account stays theirs even if the address has since moved.
+        theirs = Q(user=user)
+        email = (user.email or "").strip().lower()
+        if email:
+            theirs |= Q(user__isnull=True, invite_email=email)
         open_requests = list(MembershipRequest.objects.select_for_update().filter(
             makerspace=makerspace,
             state__in=["requested", "invited", "awaiting_vouches", "awaiting_payment", "changes_requested",
                       "accepted_awaiting_form", "held"],
-        ).filter(Q(user=user) | Q(invite_email=(user.email or "").strip().lower())))
+        ).filter(theirs))
         for item in open_requests:
             item.state = MembershipRequest.State.ACTIVE
             item.decided_by = actor

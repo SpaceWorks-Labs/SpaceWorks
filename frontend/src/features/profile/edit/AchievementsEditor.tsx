@@ -24,7 +24,7 @@ function AchievementForm({ entry, pending, error, onCancel, onSave }: {
   const badUrl = draft.url.trim() !== "" && !/^https:\/\//i.test(draft.url.trim());
   const ready = draft.title.trim() !== "" && !badUrl;
   const errors = placeFieldErrors(error, ["title", "issuer", "achieved_on", "url", "description"]);
-  return <Modal open onClose={onCancel} title={entry ? t`Edit achievement` : t`Add an achievement`} footer={
+  return <Modal open onClose={onCancel} busy={pending} title={entry ? t`Edit achievement` : t`Add an achievement`} footer={
     <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
       <button type="button" className="desk-button w-full sm:w-auto" disabled={pending} onClick={onCancel}>{t`Cancel`}</button>
       <button type="submit" form="achievement-form" className="desk-button-primary w-full sm:w-auto" disabled={!ready || pending}>{pending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save`}</button>

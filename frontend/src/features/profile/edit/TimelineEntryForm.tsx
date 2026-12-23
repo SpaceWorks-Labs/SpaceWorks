@@ -30,7 +30,7 @@ export function TimelineEntryForm({ entry, kind, pending, error, onCancel, onSav
   const placeholder = placeholders()[kind];
   const errors = placeFieldErrors(error, ["title", "organization", "location", "start", "end", "description"]);
   const submit = () => { if (ready && !pending) onSave({ ...draft, title: draft.title.trim(), end: draft.end || null }); };
-  return <Modal open onClose={onCancel} title={entry ? copy.edit : copy.add} footer={
+  return <Modal open onClose={onCancel} busy={pending} title={entry ? copy.edit : copy.add} footer={
     <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
       <button type="button" className="desk-button w-full sm:w-auto" disabled={pending} onClick={onCancel}>{t`Cancel`}</button>
       <button type="submit" form="timeline-entry-form" className="desk-button-primary w-full sm:w-auto" disabled={!ready || pending}>{pending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save`}</button>

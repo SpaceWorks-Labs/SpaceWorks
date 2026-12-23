@@ -1,4 +1,8 @@
-"""A disabled NFC tag or PIN value can be assigned again: digests are unique among live rows only."""
+"""A disabled NFC tag or PIN value can be assigned again: digests are unique among live rows only.
+
+Not reversible once used: after a disabled value has been assigned again, the old constraint refuses
+those rows and the rollback stops part way. Restore the pre-upgrade backup instead; keep the rows.
+"""
 from django.db import migrations, models
 
 

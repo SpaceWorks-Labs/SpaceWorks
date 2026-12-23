@@ -144,6 +144,8 @@ Installations coming from 0.9.2 or 0.9.3 additionally apply every migration adde
 
 Because `audit.0011` is non-atomic, an interrupted run can leave an invalid `audit_venue_fee_payment_idx`. Before retrying, check `pg_index.indisvalid` for that index and, if it is invalid, drop it with `DROP INDEX CONCURRENTLY` and rerun the migrations. Several new migrations add database guards or data steps with no-op reverses, so they are not reversed by an application-image rollback.
 
+`payments.0061` (a moved booking's replacement charge) and `devices.0017` (a disabled NFC tag or PIN assigned again) cannot be migrated backwards once either has been used: the older constraint refuses those rows and the rollback stops part way. Restore the pre-upgrade backup instead.
+
 ### Repair for earlier 1.0 source builds
 
 Keep the standard pre-update backup. During forward PostgreSQL migration, Django checks databases that

@@ -2,6 +2,9 @@
 
 The cancelled charge keeps its generation, so a late capture on it can never collide with the
 replacement under `payment_one_per_subject`.
+
+Not reversible once used: after one booking has been re-priced, the old constraint refuses that row
+and the rollback stops part way. Restore the pre-upgrade backup instead; do not delete payments.
 """
 from django.db import migrations, models
 

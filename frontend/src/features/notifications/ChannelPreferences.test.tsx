@@ -3,7 +3,8 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { ChannelPreferences } from "./ChannelPreferences";
-import type { Selection } from "./channelsApi";
+import type { EventChoice, Selection } from "./channelsApi";
+import { PlatformNoticeChoices } from "./PlatformNoticeChoices";
 
 const { memberRequest } = vi.hoisted(() => ({ memberRequest: vi.fn() }));
 vi.mock("../../lib/api", () => ({ memberRequest, staffRequest: vi.fn(), getAccessToken: () => null }));
@@ -85,4 +86,15 @@ it("hides App push preferences when mobile.push is unavailable", () => {
     ? { ...row, available_channels: ["in_app", "native_push"] } : row);
   mount();
   expect(presence().getByRole("checkbox", { name: "Presence: App push" })).toBeChecked();
+});
+
+it("reads out why a choice is blocked (screens-08 F24)", () => {
+  preferences = [{ category: "events", channels: ["email"], email_fallback: true, available_channels: ["email", "telegram"] }];
+  const view = mount();
+  expect(screen.getByRole("checkbox", { name: "Events: Telegram" })).toHaveAccessibleDescription(/connect first/);
+  expect(screen.getByRole("checkbox", { name: "Events: Email" })).not.toHaveAccessibleDescription();
+  view.unmount();
+  render(<QueryClientProvider client={new QueryClient()}><PlatformNoticeChoices makerspaceId={8} member
+    events={[{ key: "auth.password_changed", enabled: true, mandatory: true, reason: "Protects your account." } as EventChoice]} /></QueryClientProvider>);
+  expect(screen.getByRole("checkbox")).toHaveAccessibleDescription("Required Protects your account.");
 });

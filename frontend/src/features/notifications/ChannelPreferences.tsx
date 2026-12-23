@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { categoryLabel, channelLabel, CONNECTABLE } from "./channelCatalog";
 import { useSavePreferences, type ChannelKey, type Selection } from "./channelsApi";
@@ -18,6 +18,7 @@ export function ChannelPreferences({ makerspaceId, preferences, connected, membe
   makerspaceId: number; preferences: Selection[]; connected: ReadonlySet<ChannelKey>; member?: boolean;
 }) {
   const [draft, setDraft] = useState(preferences);
+  const reasonId = useId();
   const save = useSavePreferences(makerspaceId, member);
   const shown = draft.filter(row => row.available_channels?.length);
   const edited = shown.filter(row => {
@@ -49,9 +50,10 @@ export function ChannelPreferences({ makerspaceId, preferences, connected, membe
             return <label key={channel} className="flex min-h-11 items-center gap-2 text-sm">
               <input className="h-4 w-4" type="checkbox" checked={checked} disabled={save.isPending || (needsConnection && !checked)}
                 aria-label={`${name}: ${channelLabel(channel)}`}
+                aria-describedby={needsConnection ? `${reasonId}-${row.category}-${channel}` : undefined}
                 onChange={event => update(row.category, { channels: event.target.checked
                   ? [...row.channels, channel] : row.channels.filter(item => item !== channel) })} />
-              <span>{channelLabel(channel)}{needsConnection ? <span className="text-muted"> ({channel === "sms" ? t`allow SMS first` : t`connect first`})</span> : null}</span>
+              <span>{channelLabel(channel)}{needsConnection ? <span className="text-muted" id={`${reasonId}-${row.category}-${channel}`}> ({channel === "sms" ? t`allow SMS first` : t`connect first`})</span> : null}</span>
             </label>;
           })}
         </div>
@@ -66,9 +68,10 @@ export function ChannelPreferences({ makerspaceId, preferences, connected, membe
           <div className="grid gap-1">{row.events.map(event => <label key={event.key} className="flex min-h-11 items-center gap-2 text-sm">
             <input type="checkbox" className="h-4 w-4" disabled={save.isPending || event.mandatory}
               checked={event.mandatory || (row.event_overrides?.[event.key] ?? event.enabled)}
-              aria-label={`${name}: ${notificationEventLabel(event.key)}`} onChange={change => update(row.category,
+              aria-label={`${name}: ${notificationEventLabel(event.key)}`}
+              aria-describedby={event.reason ? `${reasonId}-${event.key}` : undefined} onChange={change => update(row.category,
                 { event_overrides: { ...row.event_overrides, [event.key]: change.target.checked } })} />
-            <span>{notificationEventLabel(event.key)}{event.reason ? <span className="block text-muted">{event.reason}</span> : null}
+            <span>{notificationEventLabel(event.key)}{event.reason ? <span className="block text-muted" id={`${reasonId}-${event.key}`}>{event.reason}</span> : null}
               <EventSupport event={event} /></span>
           </label>)}</div>
         </details> : null}

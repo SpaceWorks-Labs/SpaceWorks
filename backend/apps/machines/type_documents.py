@@ -9,12 +9,12 @@ member-visible and they hold an active membership of the space.
 from django.conf import settings
 from django.db import transaction
 from django.utils.translation import gettext
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import APIException, NotFound, ValidationError
 
 from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.makerspaces import limits
-from apps.makerspaces.guards import require_module_locked
+from apps.makerspaces.guards import require_module, require_module_locked
 from apps.makerspaces.storage_reservations import claimed_receipt, deletion_claim, object_operation
 
 from . import storage
@@ -31,27 +31,43 @@ def presign(space, content_type, filename, size=None):
     return object_key, storage.presigned_upload(object_key, content_type, **({"exact_bytes": size} if size is not None else {}))
 
 
-@transaction.atomic
 def attach(actor, space, machine_type, *, object_key, title, original_filename, member_visible=True):
+    """Storage work runs outside the tenant lock; a refused attach leaves no object behind."""
     if machine_type.makerspace_id not in (None, space.pk):
         raise NotFound()
     storage.assert_machine_object_key_for_makerspace(object_key, space.pk)
-    space = require_module_locked(space.pk, "machines")
-    if storage.document_key_attached(object_key, space.pk):
-        raise ValidationError({"object_key": gettext("This upload is already attached.")})
+    require_module(space, "machines")
+    _require_unattached(object_key, space.pk)
     title = str(title or original_filename or "").strip()[:200]
     if not title:
         raise ValidationError({"title": gettext("Give the document a title.")})
-    storage.finalize_upload(object_key, settings.MACHINE_DOC_MAX_BYTES)
-    result = storage.validate_machine_object(object_key)
-    limits.charge_upload(space, result.size, object_key=object_key)
-    row = MachineTypeDocument.objects.create(
-        makerspace=space, machine_type=machine_type, title=title, object_key=object_key,
-        original_filename=str(original_filename or "")[:255], content_type=result.content_type,
-        size_bytes=result.size, member_visible=bool(member_visible))
-    audit.record(actor, "machine_type_document.added", makerspace=space, target=machine_type,
-                 meta={"title": title, "size_bytes": row.size_bytes})
-    return row
+    with object_operation(object_key):
+        try:
+            storage.finalize_upload(object_key, settings.MACHINE_DOC_MAX_BYTES)
+            result = storage.validate_machine_object(object_key)
+            with transaction.atomic():
+                locked = require_module_locked(space.pk, "machines")
+                _require_unattached(object_key, locked.pk)
+                limits.charge_upload(locked, result.size, object_key=object_key)
+                row = MachineTypeDocument.objects.create(
+                    makerspace=locked, machine_type=machine_type, title=title, object_key=object_key,
+                    original_filename=str(original_filename or "")[:255], content_type=result.content_type,
+                    size_bytes=result.size, member_visible=bool(member_visible))
+                audit.record(actor, "machine_type_document.added", makerspace=locked, target=machine_type,
+                             meta={"title": title, "size_bytes": row.size_bytes})
+                return row
+        except APIException as refused:
+            # A refusal is final (bad file, no room): drop the bytes. Storage trouble
+            # (StorageUnavailable, not an APIException) keeps them for a retry.
+            if not storage.document_key_attached(object_key, space.pk):
+                storage.delete_object(object_key)
+                storage.delete_object(storage.staging_key(object_key))
+            raise
+
+
+def _require_unattached(object_key, space_id):
+    if storage.document_key_attached(object_key, space_id):
+        raise ValidationError({"object_key": gettext("This upload is already attached.")})
 
 
 def remove(actor, row):

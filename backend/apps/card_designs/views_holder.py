@@ -1,4 +1,5 @@
 """The holder's "My cards" (SPEC §8): list, download, email me, check-link and extras opt-ins."""
+from django.utils import timezone
 from django.utils.translation import gettext
 from django.db import transaction
 from django.http import HttpResponse
@@ -17,6 +18,7 @@ from .serializers_openapi import CheckLinkSerializer, QueuedSerializer
 
 from . import extras, tokens
 from .holder_access import my_cards, own_card
+from .holders import registered
 from .lifecycle import public_verify_on
 from .render_memo import render_scope
 from apps.constants import PRIVATE_NO_STORE
@@ -151,13 +153,32 @@ class MyCardDownloadView(APIView):
         return response
 
 
+def _email_refusal(outcome, kind, card):
+    """Why nothing was sent, in words the holder can act on (only "recently emailed" is worth waiting out)."""
+    from .email import EXPLICIT_COOLDOWN
+    spec = registered().get(kind)
+    card = type(card).objects.get(pk=card.pk)
+    standing = spec.standing(card)
+    if standing == "revoked":
+        return gettext("This card was revoked, so it can't be emailed.")
+    if standing == "expired":
+        return gettext("This card has expired, so it can't be emailed.")
+    if not spec.email(card):
+        return gettext("There is no email address for this card. Add one to your account, then try again.")
+    if outcome == "capped":
+        return gettext("This space has reached today's limit for card emails. Try again tomorrow.")
+    if card.last_emailed_at and card.last_emailed_at > timezone.now() - EXPLICIT_COOLDOWN:
+        return gettext("Your card was emailed a few minutes ago. Try again later.")
+    return gettext("Your card could not be emailed. Ask the space staff for help.")
+
+
 class MyCardEmailView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(tags=TAGS, summary="Email me my card (PDF, or PNG images of each side)", request=CardEmailSerializer,
                    responses={202: QueuedSerializer, **errors(400, 401, 404)})
     def post(self, request, kind, card_id):
-        from .email import blocked, send_card_email
+        from .email import blocked, card_email_outcome
         _spec, card = own_card(request.user, kind, card_id)
         if blocked(card.makerspace):
             from apps.makerspaces.guards import module_off
@@ -165,8 +186,9 @@ class MyCardEmailView(APIView):
         data = CardEmailSerializer(data=request.data or {})
         data.is_valid(raise_exception=True)
         _remember_format(request.user, kind, card, data.validated_data.get("format"))
-        if not send_card_email(kind, card, actor=request.user, explicit=True):
-            raise ValidationError({"detail": gettext("Your card was emailed a few minutes ago. Try again later.")})
+        outcome = card_email_outcome(kind, card, actor=request.user, explicit=True)
+        if outcome != "queued":
+            raise ValidationError({"detail": _email_refusal(outcome, kind, card)})
         return Response({"queued": True}, status=202)
 
 

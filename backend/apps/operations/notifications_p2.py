@@ -159,6 +159,26 @@ def fanout(*, row, space, feature, stream, event, source_kind, revision,
     return NotificationResult(bool(envelopes))
 
 
+def _record_failed_mail(values, exc):
+    """A mail that could not even be queued stays on the space's mail log as failed, never only in the logs."""
+    from apps.integrations.dispatch_outbox import _create_email_log
+    from apps.integrations.models import EmailLog
+    from apps.integrations.smtp_validation import sanitize_email_error
+    from apps.integrations.transient_mail import fail_email
+
+    space, error = values["makerspace"], sanitize_email_error(exc)
+    written = scoped(EmailLog, space.pk).filter(
+        source_metadata__p2_direct=values["source_metadata"]["p2_direct"], status=EmailLog.Status.PENDING).first()
+    if written is not None:
+        fail_email(written.pk, error, pending_only=True)
+        return
+    kept = {name: values[name] for name in ("makerspace", "to_email", "subject", "stream", "event", "audience",
+                                             "feature", "recipient_id", "source_kind", "source_id",
+                                             "source_metadata")}
+    _create_email_log(**kept, text_body="", html_body="", connection_kind="makerspace",
+                      status=EmailLog.Status.FAILED, error=error, email_retryable=False)
+
+
 def direct_mail_unless_routed(*, space, source_kind, row, revision, event, owner, to_email,
                               subject, text, stream, audience, feature, sync=False, persist_body=True,
                               address_owner=True, document_reference=None, document_initial=False):
@@ -218,12 +238,18 @@ def direct_mail_unless_routed(*, space, source_kind, row, revision, event, owner
         if document_intent:
             # This callback may reserve only the generation observed by its producer.
             metadata["document_generation"] = document_generation
-        dispatch_email(makerspace=space, to_email=address, subject=subject, text_body=text,
-            stream=stream, event=event, audience=audience, feature=feature, sync=sync,
+        # A body that is never stored can only be handed over in-process (the worker gets it sealed).
+        values = dict(makerspace=space, to_email=address, subject=subject, text_body=text,
+            stream=stream, event=event, audience=audience, feature=feature, sync=sync or not persist_body,
             persist_body=persist_body, recipient_id=owner.pk if owner and address_owner else None,
             source_kind="notification.direct" if envelope else "payments.document" if document_reference else "",
             source_id=envelope.pk if envelope else row.pk if document_reference else None,
             source_metadata=metadata)
+        try:
+            dispatch_email(**values)
+        except Exception as exc:
+            logger.exception("direct_mail_dispatch_failed", extra={"makerspace_id": space.pk, "event": event})
+            _record_failed_mail(values, exc)
 
     if source_kind == "events.linked_booking_notice_guest":
         def send_linked_notice():

@@ -10,7 +10,8 @@ from apps.audit.constants import PAYMENT_PAID_OFFLINE_ACTION
 
 R = AuditReferenceDisposition.REMAP
 
-_REFUND_ACTIONS = ("payment.refund_requested", "payment.refunded", "payment.refund_failed", "payment.refund_recorded", "payment.refund_amended")
+_REFUND_ACTIONS = ("payment.refund_requested", "payment.refunded", "payment.refund_failed", "payment.refund_recorded", "payment.refund_amended",
+                   "payment.refund_reversed_by_provider")
 _LOAN_ACTIONS = ("loan.deposit_raised", "loan.late_fee_raised")
 
 
@@ -34,6 +35,7 @@ PAYMENT_AUDIT_EDGES = {
     **_edges("hardware_requests.HardwareRequest", [("account.obligation_after_deletion", "request_id")]),
     **_edges("payments.Payment", [("account.obligation_after_deletion", "payment_id")]),
     **_edges("payments.Refund", [("payment.refund_amended", "amends_id")]),
+    **_edges("payments.Refund", [("payment.refund_reversed_by_provider", "correction_id")]),
     **_edges(
         "payments.ManualSettlement",
         [(action, "settlement_id") for action in _SETTLEMENT_ACTIONS],

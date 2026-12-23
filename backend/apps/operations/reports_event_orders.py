@@ -44,7 +44,7 @@ def _row(order, payment):
     live = payment if payment is not None and payment.status in PAID_PAYMENT_STATUSES and not payment_is_test(payment) else None
     test = payment if payment is not None and payment.status in PAID_PAYMENT_STATUSES and payment_is_test(payment) else None
     lines = list(order.lines.all())
-    refunds = list(payment.refunds.all()) if live is not None else []
+    refunds = [r for r in payment.refunds.all() if not hasattr(r, "amended_by")] if live is not None else []
     dispute = next(iter(payment.disputes.all()), None) if payment is not None else None
     return {
         "order_id": order.pk, "placed_at": order.created_at, "status": order.status, "kind": order.kind,
@@ -85,7 +85,7 @@ def build_event_orders(makerspace_id, *, subject_kind, subject_id, limit=None, d
         chunk = ids[index:index + BATCH]
         payments = {payment.subject_id: payment for payment in Payment.objects.filter(
             makerspace_id=makerspace_id, subject_type=Payment.SubjectType.EVENT_ORDER, subject_id__in=chunk
-        ).prefetch_related("refunds", "disputes")}
+        ).prefetch_related("refunds__amended_by", "disputes")}
         batch = (EventOrder.objects.filter(pk__in=chunk).select_related("buyer", "event", "promo_code")
                  .prefetch_related("lines", "seats").order_by("pk"))
         records.extend(_row(order, payments.get(order.pk)) for order in batch)

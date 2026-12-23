@@ -95,6 +95,8 @@ class RefundCase(models.Model):
         # Hack-money G10: a staff-approved deposit settlement returns an attendee's deposit.
         DEPOSIT_RETURNED = "deposit_returned", gettext_noop("Deposit returned after the event")
         LOAN_NOT_COLLECTED = "loan_not_collected", gettext_noop("Loan closed before pickup")
+        #: A refund recorded as sent that the provider later reported as failed (decision 2198).
+        PROVIDER_REFUND_FAILED = "provider_refund_failed", gettext_noop("Refund failed at the provider")
 
     payment = models.ForeignKey(Payment, on_delete=models.PROTECT, related_name="refund_cases")
     kind = models.CharField(max_length=16, choices=Kind.choices)

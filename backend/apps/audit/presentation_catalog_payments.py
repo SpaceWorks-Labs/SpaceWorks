@@ -34,6 +34,10 @@ ENTRIES = (
     P(PAYMENT_PAID_OFFLINE_ACTION, gettext_noop("Payment paid offline")),
     P("payment.paid_online", gettext_noop("Payment paid online")),  # metadata is denied: the emitter builds meta at runtime
     P("payment.refund_failed", gettext_noop("Payment refund failed")),
+    P("payment.currency_change_confirmed", gettext_noop("Currency changed with stored prices"),
+      ("affected_count", "currency_from", "currency_to")),
+    P("payment.refund_reversed_by_provider", gettext_noop("Payment refund failed after it was recorded as sent"),
+      ("amount", "correction_id", "currency", "payment_id", "refund_id")),
     P("payment.refund_policy_updated", gettext_noop("Payment refund policy updated"),
       ("area", "fields", "plan_id", "removed")),
     P("payment.refund_requested", gettext_noop("Payment refund requested"),

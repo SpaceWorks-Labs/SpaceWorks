@@ -16,7 +16,9 @@ from apps.payments.exceptions_refunds import RefundCaseConflict, RefundNotAllowe
 from apps.payments.models import Payment, Refund
 from apps.payments.money import AmountNotCapturable, quantize_money, to_provider_minor_units
 from apps.payments.providers import PaymentsUnavailable, RefundRequest, get_provider
+from apps.payments.refund_reversal import record_late_failure
 from apps.payments.resolution import source_for_payment
+from apps.payments.unit_payer_scope import require_payer_in_scope
 from apps.tenant_migration.gate_errors import SourceMigrationGateError
 logger = logging.getLogger(__name__)
 DISPATCH_LEASE = timedelta(minutes=5)
@@ -107,6 +109,7 @@ def _open_refund(payment, *, amount, reason, actor, idempotency_key=""):
         lock_makerspaces((payment.makerspace_id,), role="write")
         locked = (Payment.objects.select_for_update(of=("self",)).select_related("makerspace")
                   .get(pk=payment.pk, makerspace_id=payment.makerspace_id))
+        require_payer_in_scope(actor, locked)
         if key_hash:
             prior = locked.refunds.filter(request_key_hash=key_hash).first()
             if prior is not None:
@@ -133,9 +136,7 @@ def open_refund_locked(locked, *, amount, reason, actor, capture=None, request_k
         # Audit 0.12.0 C-2: JPY 0.50 passed the two-place check and was sent as 1 yen.
         raise RefundNotAllowed(gettext("Refund amount is invalid for this currency."), "refund_amount_invalid")
     if amount > refundable_balance(locked, capture=capture):
-        raise RefundNotAllowed(
-            gettext("Refund exceeds the refundable balance."), "refund_exceeds_balance"
-        )
+        raise RefundNotAllowed(gettext("Refund exceeds the refundable balance."), "refund_exceeds_balance")
     refund = Refund.objects.create(
         payment=locked,
         amount=amount,
@@ -264,14 +265,15 @@ def settle_refund(refund, *, external_refund_id, status, actor, only_current_att
         if locked.status != Refund.Status.PENDING:
             if fields:
                 locked.save(update_fields=fields)
+            if status == Refund.Status.FAILED and locked.status == Refund.Status.SUCCEEDED:
+                record_late_failure(locked, cases, actor=actor)
             return locked
         if status == Refund.Status.PENDING:
             if not fields:
                 return locked
             locked.save(update_fields=fields)
             audit.record(
-                actor, "payment.refund_requested",
-                makerspace=locked.payment.makerspace, target=locked.payment,
+                actor, "payment.refund_requested", makerspace=locked.payment.makerspace, target=locked.payment,
                 meta={"payment_id": locked.payment_id, "refund_id": locked.pk, "amount": str(locked.amount)},
             )
             notify_approved(cases)  # the provider accepted it; settlement follows by webhook
@@ -281,8 +283,7 @@ def settle_refund(refund, *, external_refund_id, status, actor, only_current_att
         locked.save(update_fields=[*fields, "status", "settled_at"])
         action = "payment.refunded" if status == Refund.Status.SUCCEEDED else "payment.refund_failed"
         audit.record(
-            actor, action,
-            makerspace=locked.payment.makerspace, target=locked.payment,
+            actor, action, makerspace=locked.payment.makerspace, target=locked.payment,
             meta={"payment_id": locked.payment_id, "refund_id": locked.pk, "amount": str(locked.amount),
                   "currency": locked.currency},
         )

@@ -55,6 +55,14 @@ def issue_receipt(payment, *, actor=None, settlement=None, received_amount=None)
                   amount=payment.amount if received_amount is None else received_amount)
 
 
+def reverse_credit_note(payment, refund_id, *, actor=None):
+    """Offset the credit note of a refund that was replaced or never arrived. Caller holds the locks."""
+    previous = PaymentDocument.objects.filter(payment=payment, refund_id=refund_id, reverses__isnull=True).first()
+    if previous:
+        _issue(payment, kind="receipt", actor=actor, reverses=previous, money_at=previous.money_at,
+               method=previous.settlement_method, reference=previous.settlement_reference, amount=previous.amount)
+
+
 @transaction.atomic
 def issue_credit_note(refund, *, actor=None):
     with permitted({ARCHIVED_SETTLEMENT}):
@@ -64,11 +72,7 @@ def issue_credit_note(refund, *, actor=None):
     if refund.status != Refund.Status.SUCCEEDED:
         raise ValueError("Only succeeded refunds receive a credit note.")
     if refund.amends_id:
-        previous = PaymentDocument.objects.filter(payment=payment, refund_id=refund.amends_id, reverses__isnull=True).first()
-        if previous:
-            _issue(payment, kind="receipt", actor=actor,
-                   reverses=previous, money_at=previous.money_at, method=previous.settlement_method,
-                   reference=previous.settlement_reference, amount=previous.amount)
+        reverse_credit_note(payment, refund.amends_id, actor=actor)
     return _issue(payment, kind="credit_note", actor=actor,
                   refund=refund, money_at=refund.refunded_at or refund.settled_at,
                   method=refund.method or refund.provider, reference=refund.reference, amount=refund.amount)

@@ -126,11 +126,12 @@ class Refund(models.Model):
                 raise ValidationError(gettext("A manual refund records money already returned."))
         if self.amends_id:
             previous = type(self).objects.filter(pk=self.amends_id).first()
-            if (not previous or self.provider != self.Provider.MANUAL or
-                    previous.provider != self.Provider.MANUAL or
+            if (not previous or previous.provider != self.provider or
                     previous.payment_id != self.payment_id or previous.amount != self.amount or
-                    previous.currency != self.currency or self.amends_id == self.pk):
-                raise ValidationError(gettext("A correction must replace the same manual refund amount and currency."))
+                    previous.currency != self.currency or self.amends_id == self.pk or
+                    (self.provider != self.Provider.MANUAL and  # only a late provider failure (decision 2198)
+                     (self.status != self.Status.FAILED or previous.status != self.Status.SUCCEEDED))):
+                raise ValidationError(gettext("A correction must replace the same refund amount and currency."))
         if self.status in self.COUNTED_STATUSES and self.payment_id:
             payment = Payment.objects.filter(pk=self.payment_id).only("amount", "currency", "status").first()
             if payment and self.currency != payment.currency:

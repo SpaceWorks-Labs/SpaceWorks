@@ -26,7 +26,7 @@ export const CASE_STATUS_LABELS: Record<RefundCaseStatusEnum, string> = {
   declined: t`Declined`, withdrawn: t`Withdrawn`, void: t`Closed`,
 };
 
-export const REASON_LABELS: Record<RefundCase["reason_code"] | "capture_flagged" | "loan_not_collected", string> = {
+export const REASON_LABELS: Record<RefundCase["reason_code"] | "capture_flagged" | "loan_not_collected" | "provider_refund_failed", string> = {
   event_cancelled: t`Event cancelled by the space`, registration_cancelled: t`Registration cancelled`,
   booking_cancelled: t`Booking cancelled`, staff_cancelled: t`Cancelled by staff`,
   membership_cancelled: t`Membership term cancelled`,
@@ -50,6 +50,7 @@ export const REASON_LABELS: Record<RefundCase["reason_code"] | "capture_flagged"
   not_shortlisted: t`Team not shortlisted`,
   deposit_returned: t`Deposit returned after the event`,
   loan_not_collected: t`Loan closed before pickup`,
+  provider_refund_failed: t({ id: "payments.refunds.reason_provider_refund_failed", message: "Refund failed at the provider" }),
 };
 
 export function caseTone(status: RefundCaseStatusEnum): "success" | "warn" | "danger" | "neutral" {

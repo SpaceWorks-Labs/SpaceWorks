@@ -4,78 +4,33 @@
 > crossed the harness's memory-file size warning; nothing was dropped in the move. It has no
 > `AGENTS.md`-style twin — both names of that document point at this one path, so edit it in place.
 >
-> Read it before starting a build on this program: it carries the current program state, who does the
-> work (Claude agents; Codex is off), the worktree/test-harness conventions and the dev stack and isolated test runner. The
-> non-negotiable one-liners are quoted in `CLAUDE.md`; everything else — the *why*, and every trap
-> that has already cost a session — is here.
+> Read it before starting a build: it carries who does the work, the worktree and test-harness
+> conventions, the dev stack and the isolated test runner. The non-negotiable one-liners are quoted in
+> `CLAUDE.md`; everything else (the *why*, and every trap that has already cost a session) is here.
 
-## Current work — FabLab expansion (branch `dev`)
+## Where the program stands
 
-Active multi-part program built on `dev`. It began as a **Codex-driven workflow**; since owner decision
-#119 (2026-10-27) Claude agents write, review and fix everything, in parallel worktrees where files do
-not collide, and a staging agent merges and verifies. **What has shipped is listed
-in `docs/PROJECT-HISTORY.md`** — do not maintain a second copy of that list here.
-
-**Programs already shipped on `dev`**, each with its rules in `docs/INVARIANTS.md` and its dated entry in
-`docs/PROJECT-HISTORY.md`: the FabLab modules (Events, Bookings, Maintenance, Analytics/reports, Machine
-Manager role, public self-booking + shared custom forms, the notification matrix, scoped PII encryption
-H1–H4, historical custom editable roles L, replaced by seven fixed built-ins on 2026-10-16); **Phase C** (capabilities toggles, Stripe payments, advisory geofenced
-check-in, custom machine-type config, per-space pricing, Stripe Connect, reconciliation, native device
-sessions + push + PaymentSheet, social sign-in); machine-scoped `MANAGE_MACHINES`; deployment-removable
-`payments` + install profiles + `suggest_tombstones`; generic OIDC providers; phone + SMS login;
-one module key per notification channel; **Notifications v2**; the **module-architecture program**
-(operator-facing module groups, the `payments`/`accounts`/`mobile` keys, Razorpay behind a
-provider seam, a superadmin modules console, cloud/full deploy profiles and a beat-less scheduler, the
-**account-less identity seam + staff-created walk-in members**, **four platform login-method switches**,
-**opt-in maker profiles and a member directory**, **staff-side event registration** — its security and
-loophole audit is **done and pushed**, `a465a2d`); the **events program** (presence split out of
-registration, opt-in attended-events on the maker profile, QR event check-in, cross-makerspace
-collaborative events with a host-waiver acceptance); **phases 8, 7, 4 and 5A** (emailed-OTP recovery,
-account-less member surfaces, Space-Manager data export, deployment backup/restore); and the
-**audit-attestation / API-scope / organizations program** of 2026-08-19 (per-row audit MACs plus signed
-Merkle batches, organizations conferring actions across their makerspaces, and a frozen registry of every
-protected route behind a `legacy:v1` cutover) — its rules are the two newest sections of
-`docs/INVARIANTS.md`.
-
-**Codex is OFF; Claude agents do all the work (owner decision #119, 2026-10-27).** The owner briefly
-switched implementation to Codex (#118) and reversed it the same day: every build, plan review, code
-review and fix is done by Claude agents, and no Codex run is started unless the owner asks for it
-again. Where the global config sends Stage 1, 2 or 4 to `/run-codex`, a Claude agent does that stage.
-If Codex is turned back on, check `codex doctor` first; the earlier note that the gates were "LIVE"
-went stale for weeks without anyone editing it.
-
-**The commit-trailer rule is attribution, not ceremony:** name Codex in a `Co-Authored-By` trailer only on
-work Codex actually wrote. A Codex trailer on work it did not write is false attribution, and that overrides
-the unconditional three-trailer rule in the global config — so the trailer set is decided per commit by who
-really wrote the code, never by the branch or the program.
-
-Per owner direction, the **single user QA is deferred to the very end** (after all Parts) — no per-Part QA
-gate. Commits sit **local and unpushed on
-`dev`**; **pushing is the owner's call alone.** Ask `git rev-list --count origin/dev..dev` rather than
-trusting any number written here.
-
-**Phase 5B (per-makerspace tenant migration, managed → self-host) is BUILT on `dev`.** All three review
-lenses approved `2026-08-16-phase5b-plan-v13.md` after thirteen adversarial rounds, the owner signed off,
-and every part is merged. Its load-bearing conclusions are under **Backup, restore and tenant migration** in
-`docs/INVARIANTS.md`. The one deferred end-to-end owner QA is still outstanding.
-
-**Review prompts must be scoped to the DELTA once a plan is large.** Two round-13 reviewers ran **6h11m**
-(against a normal 5–10 min) still grepping migrations, because they were handed the full ~900-line
-cumulative plan plus the standing "verify every claim against the real code" instruction — unbounded when
-the document carries hundreds of `file:line` citations. Re-running them against a 48-line `diff -u v12 v13`
-plus their prior verdict returned both approvals in minutes.
+- **What has shipped** is in [PROJECT-HISTORY.md](PROJECT-HISTORY.md), and what exists today is in
+  [PROJECT-STATUS.md](PROJECT-STATUS.md). Do not keep a second copy of either list here.
+- **Commits, pushes and merges.** Work lands on `dev`. Pushing and merging are the owner's call, as
+  `CLAUDE.md` states. Ask `git rev-list --count origin/dev..dev` for the unpushed count.
+- **Who does the work (Claude or Codex) is stated in one place:** "Working in this repo — the standing rules"
+  in `CLAUDE.md`. Run `codex doctor` before relying on Codex.
+- **Commit trailers are attribution, not ceremony.** Name Codex in a `Co-Authored-By` trailer only on work
+  Codex wrote. This overrides the three-trailer rule in the global config.
+- **Scope a review prompt to the delta once a plan is large.** Two reviewers handed a full 900-line plan with
+  "verify every claim" ran for over six hours. The same reviewers approved a 48-line diff in minutes.
 
 ## Standing build conventions for this program
 
-- **The Codex notes below apply only if the owner turns Codex back on (#119).**
-- **Parallel Codex via git worktree.** A second track runs in a sibling worktree (e.g. `../IM-nbuild` on its
-  own branch) with a dedicated test DB, so two Codex builds don't collide on shared files (`rbac.py`,
+- **Parallel work via git worktree.** A second track runs in a sibling worktree (e.g. `../IM-nbuild` on its
+  own branch) with a dedicated test DB, so two builds don't collide on shared files (`rbac.py`,
   `origin_scope.py`, `admin_api/urls.py`, `openapi-schema.json`, `api.ts`). Worktrees are fresh checkouts →
   **gitignored files (e.g. `backend/.env`) must be copied in**. Cap at 2 heavy builds. At the end, prepare
   and verify the proposed merge, report exactly what would land, then hand it to the owner. **Only the
   owner merges and pushes.** Keep the worktree until the owner has merged; remove it and its dedicated
   test DB only after that handoff is complete.
-- **Codex gotchas.** Run Codex with skill-free prompts that skip reading this file, in the **background**
+- **Codex gotchas (only when Codex is in use).** Run Codex with skill-free prompts that skip reading this file, in the **background**
   (`run_in_background:true`) — the 10-min foreground ceiling is too short. Stage-4 = `codex exec review
   --uncommitted` (no `--sandbox`, no custom prompt; findings at the literal tail). If Codex dies with
   Windows `-1073741502` / "host exited during handshake", it's desktop-heap exhaustion — kill **only** codex
@@ -87,28 +42,26 @@ plus their prior verdict returned both approvals in minutes.
 - **Test harness.** Run `./scripts/dev.sh test [pytest args]`: every invocation creates a unique
   network and disposable Postgres 16 (tmpfs), Redis and MinIO, with no host ports or shared ops mounts.
   The current repository is mounted at `/workspace`, with pytest in `/workspace/backend`; explicit
-  test environment values override any mounted `backend/.env`, and two Fernet keys are generated
+  test environment values override any mounted `backend/.env`, and three Fernet keys are generated
   inside `spaceworks-backend`. The runner rebuilds that image only when `backend/Dockerfile`,
   `requirements.txt` or the font/runtime build scripts change (label `spaceworks.test-deps`;
   force with `SPACEWORKS_TEST_REBUILD=1`), because the source itself is bind-mounted.
   Cleanup removes all run-labelled containers and the network, including on interruption.
   **Never run two `pytest` procs against one DB** (TRUNCATE-FK teardown races + false concurrency
   failures) and **never run the full suite concurrently with `codex review`** (it runs its own pytest).
-  If a background full-suite is killed by the environment, run it as **foreground chunks**
-  (`./scripts/dev.sh test tests/<subdirs>`, `tests/test_[a-l]*.py`, `tests/test_[m-z]*.py`).
+  If the full suite is too much for one run, split it by area: `./scripts/dev.sh test --area <name>`,
+  or `--area-affected <ref>` for the areas a change touches ([Testing by area](TESTING-BY-AREA.md)).
   **The baseline is ZERO reds** —
-  the seven long-standing failures were fixed on 2026-08-12, so any red is a NEW regression, not background
-  noise. This bullet once exempted `test_machine_image_presign_finalize_delete_and_audit` as a permitted
-  MinIO-host-port failure; that test no longer exists in the tree and the exemption went with it. Do not
-  reintroduce a "known failures" allowance without naming the test and the date it was granted.
+  any red is a NEW regression, not background noise. Do not introduce a "known failures" allowance without
+  naming the test and the date it was granted.
 - **Affected tests for small changes; the full suite is the release gate.** `./scripts/dev.sh
   affected [backend|frontend]` runs only what the change since `AFFECTED_BASE` can reach (default:
   the branch upstream, else the previous commit; never `origin/dev`, which can sit hundreds of
   commits behind a release branch). `scripts/affected_tests.py` selects the pytest files that import a
   changed module or one of its direct importers (model/migration/view/URL/serializer changes widen
   to the whole app; settings, requirements or conftest changes run everything), and the frontend
-  uses `vitest related`. Edited test files are gitignored, so pass them explicitly. Run the full
-  backend and frontend suites once before a release.
+  uses `vitest related`. Run the full backend and frontend
+  suites once before a release.
 - **Pre-push hook.** `./scripts/dev.sh hooks` enables `.githooks/pre-push`: repository rules on
   every push, `tsc -b` + ESLint on changed files + related vitest for frontend changes, affected
   pytest for backend changes. A push to `main` is refused unless `SPACEWORKS_FULL_SUITE_PASSED=1`
@@ -118,7 +71,7 @@ plus their prior verdict returned both approvals in minutes.
   committed dev layer bind-mounts `./backend` and `./frontend`, runs Django with autoreload and
   `DEBUG=True`, and serves Vite with HMR. Frontend :5000; backend, `/control/` and `/docs/` :8000.
   Secrets come from Compose interpolation (`.env` or exported variables). No host virtualenv is needed.
-  The infrastructure-only / host backend / host frontend topology has been removed.
+  First-run keys and the Linux/macOS way to run the parts directly are in `.github/DEVELOPMENT.md`.
   Production-shaped Docker still uses `docker compose up -d --build` (gunicorn + nginx serving the
   baked `dist`); code changes there need a rebuild.
 
@@ -141,33 +94,24 @@ plus their prior verdict returned both approvals in minutes.
     instant tell is the port: the dev stage is `FROM deps` (no source), so without the dev layer's
     `./frontend:/app` mount there is no `vite.config.ts` and Vite falls back to its default **:5173**
     instead of the configured **:5000**.
-- **Migration heads drift.** Specs quote stale migration numbers; every Codex prompt must
+- **Migration heads drift.** Specs quote stale migration numbers; always
   `ls backend/apps/<app>/migrations/` and chain off the **actual** leaf, not the spec number. A new
   migration whose dep is a rewound app can break migration-executor tests (rewind the full graph forward in
   the test's `finally`).
 
-## Local test lanes and memory limits (1.0.0 final wave, decisions 609, 610, 617-619)
+## Running tests on a small machine
 
-The laptop is memory-limited (15.7 GB; Docker VM capped at 7.8 GB). These limits hold for every agent and the orchestrator:
+The full stack, a backend test run and a frontend run together need more memory than a 16 GB laptop has.
 
-- **No work-in-progress snapshot is pushed for remote testing; all testing stays local** (617). Only reviewed, green work is
-  pushed to `dev` (600).
-- **Two local backend test lanes:** slot 2 (`qrun.sh`) and slot 4 (`qrun4.sh`). A second run adds no Windows memory because the
-  VM already holds its cap (618). At most 10 test files per run, never a bare directory such as `tests`.
-- **Never wrap `testlock.sh` in `timeout`, and never kill its client:** that releases the slot lock while pytest keeps running
-  in the container on that slot's database, voiding every other run on the slot (594, 597).
-- Frontend vitest runs with `--maxWorkers=2`; never a frontend full census while a backend run or another frontend pass is
-  running; no dev stack while tests run (609).
-- At most two Codex/agent passes that run tests at once; code-only passes may run as an extra lane when free RAM is above
-  3 GB (609, 610). Close Android Studio and other heavy tools before big runs (610).
-- **Under decision 619 code-writing agents do NOT run tests.** They write the code and report the exact test files to run;
-  the orchestrator runs everything through the two lanes. A fresh-context Claude review stands in for the Codex review
-  gate; commits carry the Claude trailer only for Claude-written code (619).
-- A watchdog ends a test-database session only when it has been idle in transaction for 15 minutes and another session is
-  waiting on a lock (the self-deadlock signature); a test must never hold the tenant-migration gate lock across a request on
-  another connection (613, 615).
+- Run one backend test run at a time, with the dev stack down. Give it named files or an area, not the
+  whole `tests` folder.
+- Run Vitest with `--maxWorkers=2` or lower, and not beside a backend run.
+- Do not kill the client of a running test command to stop it: pytest can keep running inside the container
+  and hold its database. Let `dev.sh test` clean up after an interrupt.
+- A test must never hold the tenant-migration gate lock across a request on another connection. The two
+  sessions then wait for each other.
 
-## Runtime lock and write-admission trackers (rounds 44–66, decision 1959)
+## Runtime lock and write-admission trackers
 
 - Both trackers are autouse in `backend/conftest.py` and enforce by default. `lock_order_tracker.py`
   observes PostgreSQL lock acquisitions and implicit DML locks at application transaction and
@@ -181,7 +125,7 @@ The laptop is memory-limited (15.7 GB; Docker VM capped at 7.8 GB). These limits
   test behavior, with a nonempty reason naming the operation. The migration exemption applies only to
   the actual migration-driving test. Keep production exemptions in the tracker registry scoped to an
   exact file, function, SQL operation and table, with a reason for each entry.
-- Keep the **1,257-case write-admission race census** and the route-exercise guard
+- Keep the **write-admission race census** and the route-exercise guard
   (`test_write_admission_race_census.py`, `test_write_admission_route_exercise.py`). Every mounted API
   mutation route/method needs a race case, an existing HTTP test observed by the tracker or a reviewed,
   route-specific exclusion with a registered reason and supporting test where required. The guard
@@ -221,8 +165,8 @@ whole story:
 
 `tests/backup` and `tests/tenant_migration` are **Docker-only in practice**: they need a PostgreSQL
 client whose major equals the server's (16), which `postgres_client.client_binary` looks for under
-`/usr/lib/postgresql/{major}/bin` or `/usr/pgsql-{major}/bin`. Neither path exists on Arch, so on the
-host they all refuse with `PostgresClientUnavailable` — the environment, not a regression. The backend
+`/usr/lib/postgresql/{major}/bin` or `/usr/pgsql-{major}/bin`. On a host with neither path
+they all refuse with `PostgresClientUnavailable` — the environment, not a regression. The backend
 image installs client 16 *and* 17 on purpose (`pg_dump` must be >= every supported source server;
 `pg_restore` must be <= the target, because 17+ emits a `transaction_timeout` GUC that 16 rejects).
 
@@ -250,8 +194,7 @@ and the path-pinned guard tests depend on it.
 
 Cross-cutting suites also live there by purpose rather than by app (`limits_0120/`, `completeness/`,
 `parity_0120/`, `open_items_0120/`, `modules/`, `legacy_worktree_imports/`, …). Some small apps are covered
-only by those suites and have no folder of their own yet (for example `boxes`, `card_designs`,
-`id_programmes`, `managed_hosting`, `printing`, `space_controls`, `storage_capabilities`): a new test for one
+only by those suites and have no folder of their own yet (`boxes`, `printing` and `storage_capabilities`, for example): a new test for one
 of them starts its `backend/tests/<app>/` package.
 
 A test that cannot pass in this release because its feature is not in this release is **skip-marked with a
@@ -275,8 +218,7 @@ selection, frontend area runs and the optional CI input, see [Testing by area](T
 The release waits until no mutant survives in the core: the request workflow (`hardware_requests/*workflow*`,
 `request_lifecycle`), inventory availability math, `accounts/rbac*`, the payments ledger and charge seams,
 evidence consumption/finalization, the module gates, and the frontend gate/permission helpers. A surviving mutant is
-a condition no test pins; it gets an exact-assertion test, or a written equivalence argument in
-`handover/reports/MUTATION-0.12.0.md`.
+a condition no test pins; it gets an exact-assertion test, or a written argument that it is equivalent.
 
 - **Backend:** `scripts/mutation/mutate.py` runs in the isolated test runner (`TEST_ENTRYPOINT=python bash
   scripts/dev.sh test /workspace/scripts/mutation/mutate.py --name <n> --files <paths under backend/> --test-dirs
@@ -332,12 +274,11 @@ colour contrast; `e2e/a11y.spec.ts` covers that in Chromium).
 Run tests locally before pushing (`.githooks/pre-push`; `./scripts/dev.sh hooks` enables it):
 `./scripts/dev.sh affected` for everyday changes, and `./scripts/dev.sh test`, `npm test` and
 `./scripts/dev.sh e2e` as the full regression before a release. GitHub Actions also runs the committed
-suites (decision 244): `.github/workflows/tests.yml` runs the backend suite in 24 shards (each must fit
+suites: `.github/workflows/tests.yml` runs the backend suite in 24 shards (each must fit
 GitHub's 4-hour job limit; 8 did not), the migration-rewind tests one file per job (three per process were
 OOM-killed), the two slowest census files (role matrix D07, factory D02) one per job (decision 1589), and the tombstone profile, all through the same isolated `scripts/dev.sh test` runner, plus the
 whole vitest suite, on PRs into `main`/`dev`, pushes to `dev`
-and by hand (Playwright e2e stays local: it needs the dev stack). Otherwise GitHub Actions runs basic
-checks: it builds/publishes backend/frontend images, creates the GitHub Release, promotes rolling
+and by hand (Playwright e2e stays local: it needs the dev stack). The release workflow builds/publishes backend/frontend images, creates the GitHub Release, promotes rolling
 tags and optionally deploys through the self-hosted runner; `security-audit.yml` runs `pip-audit`
 when the requirements change and weekly.
 
@@ -357,7 +298,7 @@ in the separate **Tests** workflow (`tests.yml`, decision 244). Its four jobs ar
   `npm run build:bundle` (Vite + the PWA verify script; `npm run build` would type-check again).
 - **`backend`** — Python 3.12 from `.github/actions/backend-python` (a virtualenv cached by the
   `requirements.txt` hash), `scripts/ci/lint_backend.sh` (ruff, errors only: syntax, undefined names,
-  redefinitions, repeated dict keys; style rules stay in the gitignored local `ruff.toml`),
+  redefinitions, repeated dict keys; style rules are not enforced),
   `manage.py check`, `manage.py makemigrations --check --dry-run`. Settings
   get dummy values plus keys from `scripts/ci/throwaway_keys.py` (`SECRET_KEY` and the
   Fernet keys, including the mandatory `PII_MASTER_KEY`); no database or service is started.
@@ -372,7 +313,7 @@ in the separate **Tests** workflow (`tests.yml`, decision 244). Its four jobs ar
   folders and note names it refuses, help articles excepted, and `.gitignore` carries the same patterns).
 
 Run the rules locally with `python scripts/ci/check_rules.py` from anywhere in the repo; it measures
-tracked files only, so local test trees never affect it. The backend and contracts commands need Linux
+tracked files only. The backend and contracts commands need Linux
 (`apps/backup` imports `fcntl`), so run them in a `python:3.12-slim` container or the backend image
 rather than a Windows venv, with the same dummy env the workflow sets.
 

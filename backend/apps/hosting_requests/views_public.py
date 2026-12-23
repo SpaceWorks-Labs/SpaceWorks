@@ -193,8 +193,10 @@ class HostingRequestResubmitView(APIView):
                     "changes email. Edits the space details, keeps the review history, and returns "
                     "the request to review (X31). 404 when resubmission is switched off.",
         request=HostingResubmitSerializer,
-        responses={200: HostingRequestStatusSerializer, **errors(400, 404, 409, 429, 503,
-                                                               e404="Unknown, expired or no longer available link.")},
+        responses={200: HostingRequestStatusSerializer, **errors(400, 404, 409, 410, 429, 503,
+                                                               e404="Unknown or no longer available link.",
+                                                               e410="The link has expired (`link_expired`); the platform "
+                                                                    "team can send a new one.")},
     )
     def post(self, request):
         require_public_available()

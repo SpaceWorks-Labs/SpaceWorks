@@ -14,8 +14,8 @@ from apps.hosting_requests import authority, notifications, tokens
 from apps.hosting_requests.applicant import (
     apply_applicant_fields, clean_reason, invitation_row, require_superadmin,
 )
-from apps.hosting_requests.exceptions import HostingRequestConflict
-from apps.hosting_requests.models import HostingRequest
+from apps.hosting_requests.exceptions import HostingLinkExpired, HostingRequestConflict
+from apps.hosting_requests.models import HostingRequest, HostingRequestRevision
 from apps.hosting_requests.open_cap import find_open_invitation, lock_invitation_scope
 from apps.hosting_requests.verification import rotate_access_token
 
@@ -242,7 +242,6 @@ def link_created_makerspace(actor, request_id, makerspace):
 @transaction.atomic
 def request_changes(actor, row_id, note):
     """X31: ask the applicant for changes; a fresh status link goes to them (#47: control only)."""
-    from apps.hosting_requests.models import HostingRequestRevision
     require_superadmin(actor)
     note = clean_reason(note)
     row = _locked(pk=row_id)
@@ -276,12 +275,13 @@ def resend_link(actor, row_id):
 def resubmit(raw_access_token, data, note=""):
     """The applicant's edit after a request for changes; back to review, history kept."""
     from django.conf import settings
-    from apps.hosting_requests.models import HostingRequestRevision
     if not getattr(settings, "HOSTING_REQUEST_RESUBMIT_ENABLED", True):
         raise Http404()
     row = _locked(access_token_digest=tokens.digest(raw_access_token))
     if row.status != S.CHANGES_REQUESTED:
         raise HostingRequestConflict()
+    if row.verification_expires_at is not None and row.verification_expires_at <= timezone.now():
+        raise HostingLinkExpired()
     changed = []
     for name in RESUBMIT_FIELDS:
         if name in data:

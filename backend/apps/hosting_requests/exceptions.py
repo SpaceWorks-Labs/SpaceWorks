@@ -18,3 +18,14 @@ class HostingRequestConflict(APIException):
         super().__init__(
             {"detail": detail or self.default_detail, "code": code or self.default_code}
         )
+
+
+class HostingLinkExpired(APIException):
+    """The applicant's private link is past its window; the platform team can send a fresh one (`resend_link`)."""
+
+    status_code = 410
+    default_detail = gettext_lazy("This link has expired. Ask the platform team to send you a new one.")
+    default_code = "link_expired"
+
+    def __init__(self):
+        super().__init__({"detail": self.default_detail, "code": self.default_code})

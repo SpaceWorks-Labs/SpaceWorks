@@ -1,10 +1,18 @@
 """Retry state and legacy envelope keys for one deferred fan-out attempt."""
 
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
+from django.db import transaction
+
 _current = ContextVar("fanout_attempt", default=None)
+
+
+def job_transaction(function):
+    """One transaction per job, except one marked ``fanout_autonomous``: that job commits its own steps
+    and is safe to repeat, so it can call a provider with no lock held."""
+    return nullcontext() if getattr(function, "fanout_autonomous", False) else transaction.atomic()
 
 
 @contextmanager

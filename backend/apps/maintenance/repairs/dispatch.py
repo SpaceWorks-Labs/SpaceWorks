@@ -3,8 +3,8 @@
 Staff tick one or several technicians (the area's defaults come pre-ticked). Each one is
 sent the issue over email plus every chat channel they chose AND opted in to; asking
 for a channel without consent refuses the whole send (`technician_no_consent`) before
-anything goes out. Every single send is an append-only `TechnicianDispatch` row
-(delivered / failed, provider message id) shown on the issue history. The technicians
+anything goes out. Every single send is a `TechnicianDispatch` row shown on the issue
+history: waiting, sending, delivered or failed. Only its outcome is ever updated. The technicians
 are assigned to the issue; an in-house Technician then sees it under "My jobs".
 """
 
@@ -16,12 +16,13 @@ from apps.audit import services as audit
 
 from apps.integrations.fanout_jobs import defer_enabled, maybe_defer, register
 
-from . import areas, channels, errors, history
+from . import areas, authority, channels, errors, history
 from .notify import subject_label
 from .services_issues import _expect, _require_manager
 
 MAX_CONTACTS = 10
 CHANNELS = ("email", "telegram", "whatsapp", "sms")
+OPEN_STATES = ("triaged", "assigned", "in_progress")
 
 
 def _validate_selection(contact_ids, channel_names):
@@ -61,65 +62,113 @@ def message(issue, note=""):
     return "\n".join(lines)
 
 
-def send_planned(actor, issue, *, contact_ids, channel_names=None, note=""):
-    """Validate, send over every planned channel, record the append-only rows. Runs in the Celery worker
-    (or inline where none exists): provider calls never block the staff request."""
+def _plan_rows(actor, issue, *, contact_ids, channel_names=None, note=""):
+    """Validate and record one waiting row per send. Short transaction, no provider call."""
     from apps.maintenance.models import IssueAssignment, TechnicianContact, TechnicianDispatch
     _validate_selection(contact_ids, channel_names)
     with transaction.atomic():
         issue = history.lock(issue)
         _require_manager(actor, issue)
         areas.require(issue.makerspace, areas.REPAIRS[issue.area])
-        _expect(issue, "triaged", "assigned", "in_progress")
+        _expect(issue, *OPEN_STATES)
         contacts = list(TechnicianContact.objects.select_for_update(of=("self",)).select_related("person").filter(
             makerspace_id=issue.makerspace_id, pk__in=contact_ids, is_archived=False).order_by("pk"))
         if len(contacts) != len(set(contact_ids)):
             raise ValidationError({"contact_ids": gettext("Choose technicians of this makerspace.")})
-        plan = _plan(contacts, channel_names)
-        text, subject = message(issue, note), f"Repair request: {issue.title}"
-        rows = []
-        for contact, wanted in plan:
+        ids = []
+        for contact, wanted in _plan(contacts, channel_names):
             IssueAssignment.objects.get_or_create(issue=issue, contact=contact)
             for channel in wanted:
-                with transaction.atomic():
-                    outcome = channels.send(issue.makerspace, contact, channel, subject, text,
-                                            f"repair-{issue.pk}-{contact.pk}-{channel}")
-                rows.append(TechnicianDispatch.objects.create(
-                    issue=issue, contact=contact, channel=channel, sent_by=actor,
-                    status="delivered" if outcome.delivered else "failed", failure_code=outcome.failure_code,
-                    provider_message_id=outcome.message_id))
-            history.step(issue, "dispatched", actor, "dispatch.sent", contact=contact, note=note, meta={
-                "contact_id": contact.pk, "channels": wanted,
-                "delivered": sum(1 for row in rows if row.contact_id == contact.pk and row.status == "delivered")})
+                ids.append(TechnicianDispatch.objects.create(
+                    issue=issue, contact=contact, channel=channel, sent_by=actor, status="queued").pk)
+            history.step(issue, "dispatched", actor, "dispatch.sent", contact=contact, note=note,
+                         meta={"contact_id": contact.pk, "channels": wanted})
         if issue.state == "triaged":
             issue.state = "assigned"
             issue.save(update_fields=["state", "updated_at"])
         audit.record(actor, "issue.dispatched", makerspace=issue.makerspace, target=issue, meta={
-            "issue_id": issue.pk, "machine_id": issue.machine_id, "contacts": len(plan), "sends": len(rows),
-            "failed": sum(1 for row in rows if row.status == "failed")})
-    return rows
+            "issue_id": issue.pk, "machine_id": issue.machine_id, "contacts": len(contacts), "sends": len(ids)})
+    return issue, ids
 
 
+def _claim(issue, pk):
+    """Take one waiting row (it can be taken once) and re-check the send is still wanted."""
+    from apps.maintenance.models import TechnicianDispatch
+    with transaction.atomic():
+        issue = history.lock(issue)
+        row = TechnicianDispatch.objects.select_for_update(of=("self",)).select_related(
+            "contact__person", "sent_by").filter(pk=pk, issue=issue, status="queued", provider_message_id="").first()
+        if row is None:
+            return None
+        blocked = ""
+        if issue.state not in OPEN_STATES or not areas.on(issue.makerspace, areas.REPAIRS[issue.area]):
+            blocked = "issue_not_open"
+        elif row.contact.is_archived or not channels.consented(row.contact, row.channel):
+            blocked = "consent_withdrawn"
+        elif row.sent_by is None or not authority.manages_issue(row.sent_by, issue):
+            blocked = "sender_not_allowed"
+        row.status, row.failure_code = ("failed", blocked) if blocked else ("sending", "")
+        TechnicianDispatch.objects.filter(pk=pk).update(status=row.status, failure_code=blocked)
+    row.issue = issue
+    return row
+
+
+def send_rows(issue, dispatch_ids, *, note=""):
+    """Send each waiting row with no transaction or lock open, then record what happened to it.
+
+    A row is claimed before its provider call, so a repeated job never sends it twice: a worker that
+    died in between leaves it "sending", which staff see as not confirmed.
+    """
+    from apps.maintenance.models import TechnicianDispatch
+    totals = {"delivered": 0, "queued": 0, "failed": 0}
+    actor = None
+    for pk in dispatch_ids:
+        row = _claim(issue, pk)
+        if row is None:
+            continue
+        actor = row.sent_by
+        if row.status == "sending":
+            outcome = channels.send(row.issue.makerspace, row.contact, row.channel, f"Repair request: {row.issue.title}",
+                                    message(row.issue, note), f"repair-{row.issue_id}-{row.contact_id}-{row.channel}",
+                                    dispatch_id=pk)
+            row.status = "delivered" if outcome.delivered else "queued" if outcome.queued else "failed"
+            # A mail worker may already have recorded the final answer; never write over it.
+            TechnicianDispatch.objects.filter(pk=pk, status="sending").update(
+                status=row.status, failure_code=outcome.failure_code, provider_message_id=outcome.message_id)
+        totals[row.status] += 1
+    if any(totals.values()):
+        with transaction.atomic():
+            locked = history.lock(issue)
+            audit.record(actor, "dispatch.finished", makerspace=locked.makerspace, target=locked,
+                         meta={"issue_id": locked.pk, "delivered": totals["delivered"],
+                               "queued": totals["queued"], "failed": totals["failed"]})
+    return totals
+
+
+def send_planned(actor, issue, *, contact_ids, channel_names=None, note=""):
+    """Plan and send in one go, where no worker exists (and for jobs queued before the two steps were split)."""
+    from apps.maintenance.models import TechnicianDispatch
+    issue, ids = _plan_rows(actor, issue, contact_ids=contact_ids, channel_names=channel_names, note=note)
+    send_rows(issue, ids, note=note)
+    return list(TechnicianDispatch.objects.filter(pk__in=ids).order_by("pk"))
+
+
+# Provider calls must not sit inside the job's transaction, which would hold the makerspace lock.
+send_rows.fanout_autonomous = send_planned.fanout_autonomous = True
+register(send_rows)
 register(send_planned)
 
 
 def dispatch(actor, issue, *, contact_ids, channel_names=None, note=""):
-    """Request entry: refuse a bad send immediately, then hand the sending to a worker job (ids only)."""
+    """Request entry: refuse a bad send immediately, record the waiting rows, then let a worker job send them."""
+    _validate_selection(contact_ids, channel_names)
     if not defer_enabled():
         return send_planned(actor, issue, contact_ids=contact_ids, channel_names=channel_names, note=note)
-    from apps.maintenance.models import TechnicianContact
-    _validate_selection(contact_ids, channel_names)
-    with transaction.atomic():  # permission, area, state and consent errors surface here, not in the worker
-        locked = history.lock(issue)
-        _require_manager(actor, locked)
-        areas.require(locked.makerspace, areas.REPAIRS[locked.area])
-        _expect(locked, "triaged", "assigned", "in_progress")
-        contacts = list(TechnicianContact.objects.select_related("person").filter(
-            makerspace_id=locked.makerspace_id, pk__in=contact_ids, is_archived=False))
-        if len(contacts) != len(set(contact_ids)):
-            raise ValidationError({"contact_ids": gettext("Choose technicians of this makerspace.")})
-        _plan(contacts, channel_names)
-        if maybe_defer(send_planned, (actor, locked), {"contact_ids": contact_ids, "channel_names": channel_names,
-                                                       "note": note}, feature="maintenance", event="repair_dispatch"):
-            return []
-    return send_planned(actor, issue, contact_ids=contact_ids, channel_names=channel_names, note=note)
+    from apps.maintenance.models import TechnicianDispatch
+    with transaction.atomic():  # the rows and the job that sends them commit together
+        locked, ids = _plan_rows(actor, issue, contact_ids=contact_ids, channel_names=channel_names, note=note)
+        deferred = maybe_defer(send_rows, (locked, ids), {"note": note}, feature="maintenance",
+                               event="repair_dispatch")
+    if not deferred:
+        send_rows(locked, ids, note=note)
+    return list(TechnicianDispatch.objects.filter(pk__in=ids).order_by("pk"))

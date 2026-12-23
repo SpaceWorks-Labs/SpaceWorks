@@ -13,6 +13,8 @@ from .presentation_catalog_types import P
 
 ENTRIES = (
     P("issue.dispatched", gettext_noop("Issue sent to technicians"), ("issue_id", "contacts", "sends", "failed")),
+    P("dispatch.finished", gettext_noop("Messages to technicians handled"),
+      ("issue_id", "delivered", "queued", "failed")),
     P("service_state.changed", gettext_noop("Service state changed"), ()),
     P("technician.created", gettext_noop("Technician added"), ("contact_id", "kind")),
     P("technician.updated", gettext_noop("Technician changed"), ("contact_id", "fields")),

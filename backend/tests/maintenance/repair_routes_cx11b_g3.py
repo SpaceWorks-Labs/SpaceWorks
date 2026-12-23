@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from apps.maintenance.models import IssueAssignment, IssueEvent, IssueReport, RepairPart, TechnicianDispatch, WorkOrder
 from apps.maintenance.repairs import areas, services_issues as svc
+from apps.maintenance.repairs.channels import Outcome
 from apps.payments.models_ledger_entries import LedgerEntry
 from tests.maintenance.l16_helpers import external, world
 from tests.maintenance.route_support_cx11b_g3 import foreign_client, foreign_refusal, isolation, prove, send
@@ -71,7 +72,7 @@ def run(op, area, key, native, monkeypatch, settings):
     elif op == "dispatch":
         settings.NOTIFICATION_FANOUT_VIA_CELERY = False
         monkeypatch.setattr("apps.maintenance.repairs.channels._email", lambda *a, **k:
-                            SimpleNamespace(delivered=True, failure_code="", message_id="g3-email"))
+                            Outcome(True, "", "g3-email"))
         body, audit, event_kind = {"contact_ids": [contact.pk], "channels": ["email"], "note": "Urgent"}, \
             "issue.dispatched", "dispatched"
     elif op == "start":
@@ -177,7 +178,7 @@ def run(op, area, key, native, monkeypatch, settings):
     if op == "assign":
         audits["work_order.assigned"] = 1
     if op == "dispatch":
-        audits["dispatch.sent"] = 1
+        audits["dispatch.sent"] = audits["dispatch.finished"] = 1
     if op == "parts":
         audits["inventory.quantity_adjusted"] = 1
     if op == "payout":

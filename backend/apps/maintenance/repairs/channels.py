@@ -15,6 +15,7 @@ from types import SimpleNamespace
 from apps.makerspaces.platform import module_enabled
 
 logger = logging.getLogger(__name__)
+MAIL_SOURCE = "maintenance.repair_dispatch"
 
 
 @dataclass(frozen=True)
@@ -22,6 +23,7 @@ class Outcome:
     delivered: bool
     failure_code: str = ""
     message_id: str = ""
+    queued: bool = False  # accepted by the mail outbox, which reports the final answer later
 
 
 def consented(contact, channel):
@@ -32,17 +34,44 @@ def consented(contact, channel):
     return channel in ("whatsapp", "sms") and bool(getattr(contact, f"{channel}_opted_in_at") and contact.phone)
 
 
-def _email(space, contact, subject, text):
+def _mail_outcome(log):
+    from apps.integrations.transient_mail import accepted
+    if log.status == log.Status.SENT:
+        return Outcome(True, "", f"email:{log.pk}")
+    if accepted(log):  # the mail leaves after commit: waiting is not a failure
+        return Outcome(False, "", f"email:{log.pk}", queued=True)
+    return Outcome(False, "email_not_sent", f"email:{log.pk}")
+
+
+def _email(space, contact, subject, text, dispatch_id=None):
     from apps.integrations.dispatch import dispatch_email
     to = contact.email or getattr(contact.person, "email", "")
-    log = dispatch_email(to_email=to, subject=subject[:200], text_body=text, makerspace=space, stream="maintenance",
-                         event="repair_dispatched", audience="staff", feature="maintenance",
-                         recipient_id=contact.person_id)
-    if log.status in (log.Status.PENDING, log.Status.SENDING):
-        return Outcome(False, "email_pending", f"email:{log.pk}")
-    if log.status != log.Status.SENT:
-        return Outcome(False, "email_not_sent", f"email:{log.pk}")
-    return Outcome(True, "", f"email:{log.pk}")
+    return _mail_outcome(dispatch_email(
+        to_email=to, subject=subject[:200], text_body=text, makerspace=space, stream="maintenance",
+        event="repair_dispatched", audience="staff", feature="maintenance", recipient_id=contact.person_id,
+        source_kind=MAIL_SOURCE if dispatch_id else "", source_id=dispatch_id))
+
+
+def _mail_finished(log):
+    """The mail outbox knows the answer (a later retry included): put it on the technician's row."""
+    from apps.maintenance.models import TechnicianDispatch
+    if log.status not in (log.Status.SENT, log.Status.FAILED, log.Status.SKIPPED):
+        return
+    outcome = _mail_outcome(log)
+    TechnicianDispatch.objects.filter(
+        pk=log.source_id, channel="email", issue__makerspace_id=log.makerspace_id,
+    ).update(status="delivered" if outcome.delivered else "failed", failure_code=outcome.failure_code,
+             provider_message_id=outcome.message_id)
+
+
+def register_mail():
+    from apps.integrations.delivery_sources import DeliverySource, register
+    # Its own mail, never folded into a daily digest: a summary has no per-send answer to report back.
+    register(MAIL_SOURCE, DeliverySource(prepare=_mail_ready, finished=_mail_finished, digestible=False))
+
+
+def _mail_ready(log):
+    return True  # the stored text is final; consent and state were checked when the row was claimed
 
 
 def _telegram(space, contact, text):
@@ -81,10 +110,10 @@ def _messaging(space, contact, channel, text, reference):
     return Outcome(False, (result.error_code or "send_failed")[:64])
 
 
-def send(space, contact, channel, subject, text, reference):
+def send(space, contact, channel, subject, text, reference, *, dispatch_id=None):
     try:
         if channel == "email":
-            return _email(space, contact, subject, text)
+            return _email(space, contact, subject, text, dispatch_id)
         if channel == "telegram":
             return _telegram(space, contact, text)
         return _messaging(space, contact, channel, text, reference)

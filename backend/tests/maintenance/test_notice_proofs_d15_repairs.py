@@ -53,7 +53,7 @@ def test_repair_dispatched_emails_each_chosen_technician_once_and_a_refused_send
     assert refused.value.detail["code"] == "technician_no_consent"
     assert logs.count() == 0 and not TechnicianDispatch.objects.filter(issue=issue).exists()
     rows = dispatching.dispatch(w.manager, issue, contact_ids=[contact.pk])
-    assert [(row.contact_id, row.channel, row.status) for row in rows] == [(contact.pk, "email", "delivered")]
+    assert [(row.contact_id, row.channel, row.status) for row in rows] == [(contact.pk, "email", "queued")]
     assert [(log.to_email, log.audience, log.stream, log.feature) for log in logs] == [
         ("ravi@example.test", "staff", "maintenance", "maintenance")]
     # A closed issue refuses a further dispatch, and nothing more is mailed.

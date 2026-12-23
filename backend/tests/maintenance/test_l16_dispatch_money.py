@@ -32,15 +32,18 @@ def opened(w, subject_type="inventory_product", subject=None):
                           title="Broken handle")
 
 
-def test_dispatch_emails_records_each_send_and_assigns_the_technicians():
+def test_dispatch_emails_records_each_send_and_assigns_the_technicians(django_capture_on_commit_callbacks):
     w = world("l16-disp")
     issue, contact = opened(w), external(w)
-    response = authenticated_client(w.manager).post(f"/api/v1/admin/issues/{issue.pk}/dispatch",
-                                                    {"contact_ids": [contact.pk], "note": "Urgent"}, format="json")
+    with django_capture_on_commit_callbacks(execute=True):
+        response = authenticated_client(w.manager).post(f"/api/v1/admin/issues/{issue.pk}/dispatch",
+                                                        {"contact_ids": [contact.pk], "note": "Urgent"}, format="json")
     assert response.status_code == 200, response.content
     row = TechnicianDispatch.objects.get(issue=issue)
     assert (row.channel, row.status, row.sent_by_id) == ("email", "delivered", w.manager.pk)
     assert row.provider_message_id.startswith("email:")
+    # The mail leaves after commit, so the answer says waiting and the outbox reports the delivery back.
+    assert response.json()["dispatches"][0]["status"] == "queued"
     assert response.json()["state"] == "assigned" and response.json()["dispatches"][0]["contact_name"] == contact.name
     assert "ravi@example.test" not in response.content.decode()
 

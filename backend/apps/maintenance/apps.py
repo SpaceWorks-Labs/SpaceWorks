@@ -13,6 +13,10 @@ class MaintenanceConfig(AppConfig):
         from .repairs.notify import register
 
         register()
+        # The mail outbox reports a technician email's final answer back to its dispatch row.
+        from .repairs.channels import register_mail as register_dispatch_mail
+
+        register_dispatch_mail()
         # persona-fx-machines F1: the booking staff summary when a machine goes out of service.
         from .repairs.machine_outage_notices import register as register_machine_outage
 

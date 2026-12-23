@@ -1187,7 +1187,7 @@ def test_technician_email_outbox_does_not_claim_pending_delivery(monkeypatch):
     monkeypatch.setattr(dispatch, "dispatch_email", lambda **_: SimpleNamespace(pk=2, status="pending", Status=EmailLog.Status))
     contact = SimpleNamespace(email="contractor@example.test", person_id=None)
     outcome = channels._email(object(), contact, "Repair", "Text")
-    assert (outcome.delivered, outcome.failure_code, outcome.message_id) == (False, "email_pending", "email:2")
+    assert (outcome.delivered, outcome.queued, outcome.failure_code, outcome.message_id) == (False, True, "", "email:2")
 
 
 def test_technician_consent_replay_does_not_rewrite_the_original_grant(monkeypatch):

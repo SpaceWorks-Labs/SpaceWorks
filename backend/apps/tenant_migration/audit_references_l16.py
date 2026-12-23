@@ -6,8 +6,8 @@ R = AuditReferenceDisposition.REMAP
 
 _ISSUE_ACTIONS = (
     "issue.reported", "issue.opened", "issue.triaged", "issue.rejected", "issue.assigned", "issue.unassigned",
-    "issue.dispatched", "issue.closed", "dispatch.sent", "repair.started", "repair.fixed", "repair.visit_logged",
-    "repair.remark_logged", "repair.parts_used", "repair.parts_needed", "repair.quote_recorded",
+    "issue.dispatched", "issue.closed", "dispatch.sent", "dispatch.finished", "repair.started", "repair.fixed",
+    "repair.visit_logged", "repair.remark_logged", "repair.parts_used", "repair.parts_needed", "repair.quote_recorded",
     "repair.quote_approved", "repair.quote_declined", "repair.payout_recorded", "service_state.changed",
     "repair.loan_handoff",
 )

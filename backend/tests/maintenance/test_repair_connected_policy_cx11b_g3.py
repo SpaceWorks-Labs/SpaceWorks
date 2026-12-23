@@ -47,7 +47,7 @@ def test_dispatch_records_channel_off_failure_and_restored_send(channel, native,
     for index, disabled in enumerate((False, True, False), 1):
         original = switch(w.space, channel) if disabled else None
         calls = provider.call_count
-        with audit_delta(w.space, {"issue.dispatched": 1, "dispatch.sent": 1}):
+        with audit_delta(w.space, {"issue.dispatched": 1, "dispatch.sent": 1, "dispatch.finished": 1}):
             response = send(client, "admin-issue-dispatch", [row.pk], "post",
                             {"contact_ids": [contact.pk], "channels": [channel], "note": "Repair request"})
         assert response_pair(response) == (200, None)
@@ -55,7 +55,7 @@ def test_dispatch_records_channel_off_failure_and_restored_send(channel, native,
         assert dispatches.count() == index
         saved = dispatches.last()
         assert (saved.contact_id, saved.channel, saved.status, saved.failure_code) == (
-            contact.pk, channel, "failed" if disabled else "delivered",
+            contact.pk, channel, "failed" if disabled else "queued" if channel == "email" else "delivered",
             ("email_not_sent" if channel == "email" else channel + "_off") if disabled else "")
         assert IssueAssignment.objects.filter(issue=row, contact=contact).count() == 1
         if channel == "email":

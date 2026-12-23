@@ -90,7 +90,10 @@ class IssuePhoto(AppendOnly):
 
 
 class TechnicianDispatch(AppendOnly):
-    """One send of an issue to one technician over one channel (#98, C-4). Outbound only."""
+    """One send of an issue to one technician over one channel (#98, C-4). Outbound only.
+
+    The row is written before the message leaves; only its outcome (status, failure code, provider
+    id) is filled in afterwards, by ``repairs/dispatch.py`` and the mail outbox."""
 
     class Channel(models.TextChoices):
         EMAIL = "email", "Email"
@@ -99,6 +102,8 @@ class TechnicianDispatch(AppendOnly):
         SMS = "sms", "SMS"
 
     class Status(models.TextChoices):
+        QUEUED = "queued", gettext_noop("Waiting to be sent")
+        SENDING = "sending", gettext_noop("Being sent")
         DELIVERED = "delivered", "Delivered"
         FAILED = "failed", "Failed"
 

@@ -14,7 +14,7 @@ from apps.audit import services as audit
 from apps.core.lock_order import lock_audited_rows, lock_makerspaces
 from apps.integrations.dispatch import dispatch_email
 from apps.integrations.dispatch_destination import deliver_text_to_destination
-from apps.integrations.models import EmailLog
+from apps.integrations.transient_mail import accepted
 from apps.makerspaces.platform import feature_enabled, module_enabled
 from apps.operations import reports
 from apps.operations.models_report_schedules import ReportDelivery, ReportSchedule, advance_next_run
@@ -287,7 +287,7 @@ def _send(schedule, definition, url, delivery=None):
         except Exception as exc:  # noqa: BLE001 - SMTP/fence failures are per-recipient facts
             errors.append(f"email:{type(exc).__name__}")
             continue
-        if log.status != EmailLog.Status.SENT:
+        if not accepted(log):  # a mail held for quiet hours is waiting, not failed
             # SKIPPED means the `email` module is off for this makerspace; that leg did
             # not deliver, and the row must say so rather than count a silent skip as sent.
             errors.append(f"email:{log.status}")

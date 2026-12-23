@@ -335,9 +335,7 @@ rows inside a request or job bound to a makerspace, but views must still scope e
   (`python scripts/ci/check_rules.py` locally) over tracked, non-migration, non-test, non-generated files in
   `backend/apps`, `backend/config` and `frontend/src`. Django loads `config.settings`, which assembles
   the domain settings sections in order. The line-ceiling allowlist is empty.
-  **Worktree census (2026-12-14).** With the CI source types and exclusions, `backend/apps/` has 0
-  files over 300 lines and `frontend/src/` has 0. The over-ceiling file list is empty in both trees.
-  `backend/tests/` is exempt from the ceiling.
+  No backend or frontend source file may exceed 300 lines. `backend/tests/` is exempt from the ceiling.
   **Split an over-ceiling file in its own commit before adding to it**, and when splitting one that other
   modules import from, check for guards pinned to its path: `tests/makerspaces/test_tenant_servability_guard.py`
   pins two function *bodies* to `accounts/rbac.py` by `(path, function)`, and
@@ -606,6 +604,16 @@ because none are quoted here — this index is a router, not a summary.
 | **Container / deployment invariants** | `Dockerfile`, the compose files, Celery beat, MinIO/CORS, browser-facing storage URLs, production compose defaults, the opt-in `/control/` proxy route and SSH-tunnel listener (`CONTROL_PLANE_*`, `scripts/apply-settings.sh`) |
 | **Refusals, admission fences, notifications and control-plane coverage** | the events runtime admission fence (`events_admission_required`), refusal status codes (403/404/409 `invalid_transition`/503 `storage_unavailable`), the Retry rule, any notification producer or default (mandatory security mail, quiet hours, failure alerts), `/control/` ModelAdmin coverage, README/landing/`/docs` split (decisions 571-623) |
 | **Card engine: one document, one renderer, certificates included** | `apps/card_designs/` layout, rendering, templates and fonts, the certificate layers and the v2 compat renderer (`certificate_compile.py`, `rendering_certificate.py`, `events/certificates/shared_render.py`), `CERTIFICATE_SHARED_RENDERER`, the golden fixtures and the TS twin |
+| **Unit scope reaches money and reports**, **Member groupings and grouping-scoped staff**, **Who can use** | `apps/groupings/`, staff limited to some groups or units, narrowing in money and reports, the who-can-use policy |
+| **Guest passes**, **Guest-pass integration**, **Minors, volunteer credit, the join funnel and organization bookings** | guest and day passes, borrowing on a pass, guardian consent, volunteer hours, joining a space |
+| **Durable member answers**, **Tests / quizzes on the form engine**, **Member skills and projects** | `apps/member_answers/`, `apps/forms_quiz/`, the skills directory and showcase |
+| **Account profile photo and member card photo review**, **Account-owned activity history** | profile and card photos and their review, what an account keeps of its own history |
+| **Membership pause, space notice board and lost and found**, **Community workflow additions** | membership freezes, notices, lost and found |
+| **Machine access** | who may use a machine: grants, quizzes and open-to-all |
+| **Addressed messaging channels**, **Public pages, shared handles and owner builders** | SMS, WhatsApp and device push to a person; public pages, handles and the page builder |
+| **Explicit managed and free deployment boundaries**, **Quotas never block settling or recording money** | managed and free profiles, limits and quotas |
+
+Every section is listed in the table of contents at the top of `docs/INVARIANTS.md`; look there when no row here fits.
 
 Two rules are repeated here because they bite outside their own area: **a new model must be classified in
 `apps/data_export` and have its `accounts.User` FKs decided, or the drift guards refuse the build**, and

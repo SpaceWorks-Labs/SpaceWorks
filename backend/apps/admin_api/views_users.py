@@ -16,6 +16,7 @@ from apps.admin_api.serializers_audit import (
     apply_audit_filters,
 )
 from apps.audit.area_scope import area_q, scope_audit_rows, scope_audit_tenants
+from apps.audit.member_scope import scope_audit_members
 from apps.admin_api.serializers_users import (
     StaffCreateSerializer,
     StaffMembershipSerializer,
@@ -148,6 +149,8 @@ class AuditLogListView(generics.ListAPIView):
         # BEFORE user filters.
         queryset = scope_audit_tenants(self.request.user, queryset)
         queryset = scope_audit_rows(self.request.user, queryset)
+        # Staff limited to a member unit read the same people here as in the activity feed.
+        queryset = scope_audit_members(self.request.user, queryset)
         if filters.validated_data.get("area"):
             queryset = queryset.filter(area_q({filters.validated_data["area"]}))
         archived = rbac.archived_makerspace_ids()

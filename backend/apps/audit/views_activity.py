@@ -14,7 +14,6 @@ Scope, all applied BEFORE the filters:
 Rows use the audit presentation catalogue (`action_label`, the projected `meta`, `target_link`); `member_id` is the
 member the entry is about so the page can link to their detail.
 """
-from django.db.models import Q
 from django.http import Http404
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, serializers
@@ -26,11 +25,10 @@ from apps.admin_api.serializers_audit import (
     AuditLogListFilterSerializer, AuditLogSerializer, apply_audit_filters,
 )
 from apps.audit.area_scope import area_q, scope_audit_rows, scope_audit_tenants
+from apps.audit.member_scope import MEMBERSHIP_TARGET, about_members, scope_audit_members
 from apps.audit.models import AuditLog
 from apps.hardware_requests.exceptions import ErrorSerializer
 from rest_framework.pagination import PageNumberPagination
-
-MEMBERSHIP_TARGET = "makerspaces.makerspacemembership"
 
 
 class ActivityPagination(PageNumberPagination):
@@ -62,12 +60,6 @@ class ActivitySerializer(AuditLogSerializer):
             cache[member_id] = MakerspaceMembership.all_tracks.filter(
                 pk=member_id, makerspace_id=row.makerspace_id).values_list("user_id", flat=True).first()
         return cache[member_id]
-
-
-def _about_members(ids):
-    ids = list(ids)
-    return (Q(target_type=MEMBERSHIP_TARGET, target_id__in=[str(i) for i in ids])
-            | Q(meta__membership_id__in=ids))
 
 
 @extend_schema(
@@ -103,15 +95,9 @@ class ActivityListView(generics.ListAPIView):
         if not has_staff_standing(self.request.user, space_id):
             # 593: a reader of space A asking about space B has no standing there, so B does not exist for them.
             raise Http404
-        from apps.makerspaces.member_unit_scope import allowed_member_ids
-        allowed = allowed_member_ids(self.request.user, space_id, rbac.Action.MANAGE_MEMBERS)
-        if allowed is not None:
-            # The viewer's own actions stay visible only when they name no member: one about a member who has since
-            # left their scope must not keep exposing that member.
-            names_member = Q(target_type=MEMBERSHIP_TARGET) | Q(meta__membership_id__isnull=False)
-            queryset = queryset.filter(_about_members(allowed) | (Q(actor_id=self.request.user.pk) & ~names_member))
+        queryset = scope_audit_members(self.request.user, queryset, makerspace_id=space_id)
         if data.get("area"):
             queryset = queryset.filter(area_q({data["area"]}))
         if data.get("member"):
-            queryset = queryset.filter(_about_members([data["member"]]))
+            queryset = queryset.filter(about_members([data["member"]]))
         return apply_audit_filters(queryset, {k: v for k, v in data.items() if k not in ("member", "area", "makerspace")})

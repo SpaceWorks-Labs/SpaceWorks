@@ -51,6 +51,11 @@ def test_scoped_viewer_only_sees_entries_about_members_in_scope():
     data = feed(authenticated_client(lead), space).data["results"]
     assert {r["member_id"] for r in data if r["member_id"]} <= {rows["n"].pk}
     assert not any(r["action"].startswith("grouping.dimension") for r in data)
+    # The audit list answers the same reader with the same rows: nothing about the other group's member.
+    listed = authenticated_client(lead).get(f"/api/v1/admin/audit-logs?makerspace={space.pk}").data["results"]
+    assert {r["id"] for r in listed} == {r["id"] for r in data}
+    everyone = authenticated_client(admin).get(f"/api/v1/admin/audit-logs?makerspace={space.pk}").data["results"]
+    assert str(rows["s"].pk) in str(everyone) and len(everyone) > len(listed)
     unscoped = feed(authenticated_client(admin), space, f"?member={rows['s'].pk}").data["results"]
     assert unscoped and all(r["member_id"] == rows["s"].pk for r in unscoped)
 

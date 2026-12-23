@@ -23,6 +23,8 @@ def test_revoked_survivor_staff_slot_keeps_source_role_on_shell():
             "makerspace": {"id": tenant.pk, "slug": tenant.slug, "name": tenant.name},
             "roles": ["inventory_manager"],
         }],
+        "roles_withheld": [],
+        "authority_withheld": False,
     }
     assert preview["grace_opens"] is False
     assert {"model": "makerspaces.MakerspaceMembership", "field": "user_id", "kept_on_shell": 1} in preview["conflicts"]

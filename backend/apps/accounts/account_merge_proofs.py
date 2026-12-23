@@ -23,18 +23,21 @@ from datetime import timedelta
 from django.db import connection, transaction
 from django.utils import timezone
 
-from apps.accounts import login_codes
+from apps.accounts import login_codes, secret_guess
 from apps.accounts.account_merge_eligibility import (
     FACTOR_ENROLMENT_REQUIRED, PROOF_EXPIRED, PROOF_FAILED, MergeRefused, identifier_digest,
     require_survivor, resolve_source, source_email,
 )
 from apps.audit import services as audit
 from apps.accounts.models_account_merge import AccountMergeIntent as Intent
+from apps.accounts.secret_guess import MERGE_PROOF_FAILED
 
 logger = logging.getLogger(__name__)
 TTL = timedelta(minutes=10)
 MAX_RESENDS = 3
 SURVIVOR, SOURCE = "account_merge:survivor", "account_merge:source"
+_WRONG = {Intent.Method.CREDENTIALS: "The account details are wrong.",
+          Intent.Method.EMAIL_CODES: "One or both codes are wrong."}
 OPEN = (Intent.State.STARTED, Intent.State.PROVED)
 
 
@@ -122,13 +125,21 @@ def prove(survivor, intent_id, data, request=None):
                 intent.save(update_fields=["state", "proved_at", "expires_at", "survivor_code_digest",
                                            "source_code_digest", "survivor_code_verified_at",
                                            "source_code_verified_at"])
+                audit.record(survivor, "account.merge_proved", target=survivor, meta={"method": intent.method})
                 return intent
-            count_failure(survivor, intent, now)
+            count_failure(survivor, intent, now, request)
     raise MergeRefused(*failure)
 
 
-def count_failure(survivor, intent, now):
-    """One wrong proof: counted toward the intent's attempts and audited (committed by the caller)."""
+def count_failure(survivor, intent, now, request=None):
+    """One wrong proof: counted toward the intent's attempts and audited (committed by the caller).
+
+    It also counts against the guessed account itself, whoever is guessing: throwaway accounts share one hourly
+    budget per target, and its owner's unusual-sign-in checks see it (aud-security P2-F5).
+    """
+    if intent.source is not None:
+        from apps.accounts.security_signals import send_login_refused
+        send_login_refused(request, intent.source, MERGE_PROOF_FAILED)
     intent.attempts += 1
     if login_codes.attempts_exhausted(intent.attempts):
         _close(intent, Intent.State.EXPIRED, now)
@@ -138,6 +149,8 @@ def count_failure(survivor, intent, now):
 
 
 def _check(intent, data, now, request=None):
+    if guesses_spent(intent.source):
+        return PROOF_FAILED, _WRONG[intent.method]
     if intent.method == Intent.Method.CREDENTIALS:
         if data.get("passkey"):
             from apps.accounts.account_merge_passkey import check_passkey
@@ -147,9 +160,14 @@ def _check(intent, data, now, request=None):
     source_ok = intent.source is not None and login_codes.verify(
         intent.source_code_digest, data.get("source_code"), SOURCE, intent.pk)
     if not (survivor_ok and source_ok):
-        return PROOF_FAILED, "One or both codes are wrong."
+        return PROOF_FAILED, _WRONG[intent.method]
     intent.survivor_code_verified_at = intent.source_code_verified_at = now
     return None
+
+
+def guesses_spent(source):
+    """True when this account already took its hourly share of wrong proofs; the answer is an ordinary refusal."""
+    return source is not None and secret_guess.exhausted(secret_guess.MERGE, source.username)
 
 
 def check_password(source, password):

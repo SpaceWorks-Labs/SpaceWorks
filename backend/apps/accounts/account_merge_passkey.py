@@ -46,7 +46,8 @@ def passkey_options(request, intent_id, password):
         if intent.method != Intent.Method.CREDENTIALS or not proofs._live(intent, now):
             failure = (PROOF_EXPIRED, "This link request expired. Start again.")
         else:
-            failure = proofs.check_password(intent.source, password)
+            spent = proofs.guesses_spent(intent.source)
+            failure = proofs.check_password(None if spent else intent.source, password)
             if failure is None:
                 if not _has_passkey_here(request, intent.source):
                     failure = NO_PASSKEY
@@ -54,7 +55,7 @@ def passkey_options(request, intent_id, password):
                     from apps.accounts.passkeys.assertion import begin_proof
                     return begin_proof(request, intent.source)
             else:
-                proofs.count_failure(survivor, intent, now)
+                proofs.count_failure(survivor, intent, now, request)
     raise MergeRefused(*failure)
 
 

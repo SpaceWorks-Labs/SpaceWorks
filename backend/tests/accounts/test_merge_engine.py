@@ -15,16 +15,17 @@ from apps.audit.verification import classify_audit_row
 from apps.makerspaces.models import MakerspaceMembership
 from tests.accounts.merge_helpers import (  # noqa: F401 -- fixtures
     client_for, confirm, converted, feed, keys_and_clean_cache, make_membership, outbox, person,
-    proved_by_codes, space, url,
+    proved_by_codes, proved_by_factor, space, url,
 )
 from tests.accounts.mfa_helpers import enrolled
 
 pytestmark = pytest.mark.django_db
 
 
-def _merge(outbox, survivor, source):
+def _merge(outbox, survivor, source, *, secret=None):
     client = client_for(survivor)
-    intent = proved_by_codes(client, outbox, survivor, source.email, source.username)
+    intent = proved_by_factor(client, source, secret) if secret else proved_by_codes(
+        client, outbox, survivor, source.email, source.username)
     preview, done = confirm(client, intent)
     return client, intent, preview, done
 
@@ -42,9 +43,9 @@ def test_merge_walks_every_disposition(outbox, django_capture_on_commit_callback
     b.save(update_fields=["created_by"])
     history = audit.record(source, "makerspace.updated", makerspace=a, target=a)  # KEEP_ON_SHELL
     status = classify_audit_row(history)
-    _row, _secret = enrolled(source)
+    _row, secret = enrolled(source)  # an account with a factor moves its staff roles only when the factor is proven
     with django_capture_on_commit_callbacks(execute=True):
-        _client, intent, preview, done = _merge(outbox, survivor, source)
+        _client, intent, preview, done = _merge(outbox, survivor, source, secret=secret)
     assert done.status_code == 200, done.data
     source.refresh_from_db()
     b.refresh_from_db()
@@ -69,10 +70,10 @@ def test_merge_walks_every_disposition(outbox, django_capture_on_commit_callback
     assert UserMFA.objects.filter(user=source).exists() and not UserMFA.objects.filter(user=survivor).exists()
     record = AccountMergeRecord.objects.get(decision="merged", source=source)
     assert record.target_id == survivor.pk and record.state == "completed" and record.snapshot_ciphertext
-    assert record.proof_method == "email_codes"
+    assert record.proof_method == "credentials"
     assert done.data["roles_gained"][0]["makerspace"]["id"] == a.pk
     entry = AuditLog.objects.get(action="account.merged", actor=survivor)
-    assert entry.meta["source_id"] == source.pk and entry.meta["proof_method"] == "email_codes"
+    assert entry.meta["source_id"] == source.pk and entry.meta["proof_method"] == "credentials"
     assert AccountMergeIntent.objects.get(pk=intent).state == "consumed"
     assert merge_registry.problems() == {"unclassified_relations": [], "unclassified_columns": [],
                                          "stale_relations": [], "stale_columns": []}

@@ -1,8 +1,8 @@
 """Account-merge endpoints: a person links a former staff account into the signed-in one.
 
 Member-only routes (``ACCOUNT_MERGE_ROUTES``), never reachable from a claim session.
-``start`` sits behind the login IP guard (``login_ip_guard``; S-C) and per-person
-throttles; proofs and confirm have their own budget. Confirm also needs recent
+The three steps that name or prove another account sit behind the login IP guard
+(``login_ip_guard``; S-C) and the shared wrong-guess budget (``secret_guess``); proofs and confirm have their own budget. Confirm also needs recent
 re-authentication, and staff MFA when the person already holds elevated authority.
 """
 
@@ -18,6 +18,7 @@ from rest_framework.views import APIView
 
 from apps.accounts import account_merge, account_merge_proofs as proofs
 from apps.accounts.account_merge_eligibility import PROOF_EXPIRED, MergeRefused, require_survivor
+from apps.accounts.secret_guess import SecretGuessThrottle
 from apps.accounts.serializers_account_merge import (
     MergeConfirmRequestSerializer, MergeConfirmResponseSerializer, MergeErrorSerializer, MergeIntentSerializer,
     MergePasskeyOptionsRequestSerializer, MergePreviewSerializer, MergeProveRequestSerializer,
@@ -51,12 +52,12 @@ def _no_store(data, status=200):
 
 class _MergeView(APIView):
     permission_classes = [IsAuthenticated]
-    throttle_classes = [AccountMergeProveThrottle]
+    throttle_classes = [AccountMergeProveThrottle, SecretGuessThrottle]
 
 
 class AccountMergeStartView(_MergeView):
-    throttle_classes = [AccountMergeStartThrottle]
-    login_ip_guard = True  # S-C's login IP guard; a no-op until it lands.
+    throttle_classes = [AccountMergeStartThrottle, SecretGuessThrottle]
+    login_ip_guard = True  # S-C: platform IP rules and automatic blocks; it takes guesses at another account
 
     @extend_schema(summary="Start an account merge", tags=["Accounts"], request=MergeStartRequestSerializer,
                    responses={201: MergeIntentSerializer, 403: _REFUSED, **errors(400, 401, 429)},
@@ -72,6 +73,8 @@ class AccountMergeStartView(_MergeView):
 
 
 class AccountMergeProveView(_MergeView):
+    login_ip_guard = True  # S-C: platform IP rules and automatic blocks; it takes guesses at another account
+
     @extend_schema(summary="Prove ownership of the other account", tags=["Accounts"], request=MergeProveRequestSerializer,
                    responses={200: MergeIntentSerializer, 400: _REFUSED, 409: _REFUSED, 410: _REFUSED,
                               **errors(401, 404, 429)},
@@ -86,6 +89,8 @@ class AccountMergeProveView(_MergeView):
 
 
 class AccountMergePasskeyOptionsView(_MergeView):
+    login_ip_guard = True  # S-C: platform IP rules and automatic blocks; it takes guesses at another account
+
     @extend_schema(summary="Get passkey options for account merge", tags=["Accounts"], request=MergePasskeyOptionsRequestSerializer,
                    responses={200: PasskeyOptionsSerializer, 400: _REFUSED, 409: _REFUSED, 410: _REFUSED,
                               **errors(401, 404, 429)},
@@ -115,8 +120,11 @@ class AccountMergePreviewView(_MergeView):
     @extend_schema(summary="Preview an account merge", tags=["Accounts"], responses={200: MergePreviewSerializer, 403: _REFUSED, 410: _REFUSED,
                                                  **errors(401, 404, 429)},
                    description="What linking will do: staff roles gained per makerspace, records that move or stay, "
-                               "one-per-person conflicts and whether the staff two-step grace opens.")
+                               "one-per-person conflicts and whether the staff two-step grace opens. Emailed codes "
+                               "alone leave staff roles and grants behind when the other account has a second factor "
+                               "(`privilege_diff.authority_withheld`); prove it with `credentials` to move them.")
     def get(self, request, intent_id):
+        from apps.accounts import account_merge_authority
         from apps.accounts.account_merge_preview import build
         from apps.accounts.models_account_merge import AccountMergeIntent as Intent
         from django.utils import timezone
@@ -126,7 +134,8 @@ class AccountMergePreviewView(_MergeView):
             intent = proofs.locked_intent(request.user, intent_id)
             if intent.state != Intent.State.PROVED or timezone.now() >= intent.expires_at or intent.source is None:
                 raise MergeRefused(PROOF_EXPIRED, gettext("Prove the other account again."))
-            body = build(request.user, intent.source)
+            body = build(request.user, intent.source,
+                         withheld=account_merge_authority.withheld(intent, intent.source))
             intent.preview_sha256 = body["preview_sha256"]
             intent.save(update_fields=["preview_sha256"])
         return _no_store({**body, "expires_at": intent.expires_at})

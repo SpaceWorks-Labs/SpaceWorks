@@ -2,7 +2,8 @@
 
 - ``privilege_diff``: the staff roles the survivor gains per makerspace (a source staff row
   moves only where the survivor has none; a duplicate staff row stays on the shell,
-  revoked), and whether the survivor's 3-day staff-MFA grace opens (#128 C-1).
+  revoked; ``roles_withheld``: the roles emailed codes alone cannot move from an account with a
+  second factor, ``account_merge_authority``), and whether the survivor's 3-day staff-MFA grace opens (#128 C-1).
 - ``moves``: per disposition, how many rows move to the survivor and how many stay on the
   shell; ``conflicts``: the UNIQUE_RESOLVE slots the survivor already holds.
 
@@ -29,17 +30,18 @@ def _role_slugs(row):
     return sorted(role.slug for role in membership_roles(row))
 
 
-def privilege_diff(survivor, source):
+def privilege_diff(survivor, source, *, withheld=False):
     from apps.makerspaces.models import MakerspaceMembership
 
     # Revoked rows still occupy the unique makerspace/user/staff slot.
     held = set(MakerspaceMembership.staff_tracks.filter(user=survivor).values_list("makerspace_id", flat=True))
-    gained, kept_on_shell = [], []
+    gained, kept_on_shell, left_behind = [], [], []
     for row in _staff_rows(source):
         entry = {"makerspace": {"id": row.makerspace_id, "slug": row.makerspace.slug, "name": row.makerspace.name},
                  "roles": _role_slugs(row)}
-        (kept_on_shell if row.makerspace_id in held else gained).append(entry)
-    return {"roles_gained": gained, "duplicate_staff_rows": kept_on_shell}
+        (left_behind if withheld else kept_on_shell if row.makerspace_id in held else gained).append(entry)
+    return {"roles_gained": gained, "duplicate_staff_rows": kept_on_shell, "roles_withheld": left_behind,
+            "authority_withheld": withheld}
 
 
 def has_factor(user):
@@ -60,13 +62,14 @@ def grace_opens(survivor, source, diff):
     return not StaffMfaGrace.objects.filter(user_id__in=[survivor.pk, source.pk]).exists()
 
 
-def moves(survivor, source):
-    plan = walk.plan(source.pk, survivor.pk)
+def moves(survivor, source, *, withheld=False):
+    plan = walk.plan(source.pk, survivor.pk, withheld=withheld)
     totals = {walk.REPOINT: 0, walk.KEEP_ON_SHELL: 0, walk.UNIQUE_RESOLVE: 0}
     conflicts = []
     pending_charges = {}
     for (label, column), entry in sorted(plan.items()):
         totals[entry["disposition"]] += entry["rows"]
+        totals[walk.KEEP_ON_SHELL] += entry["withheld"]
         if entry["disposition"] == walk.UNIQUE_RESOLVE and entry["keep"]:
             conflicts.append({"model": label, "field": column, "kept_on_shell": entry["keep"]})
         pending_charges.update({charge["id"]: charge for charge in entry.get("pending_charge_cancellations", [])})
@@ -79,9 +82,9 @@ def moves(survivor, source):
     return by_disposition, conflicts, [pending_charges[key] for key in sorted(pending_charges)]
 
 
-def build(survivor, source):
-    diff = privilege_diff(survivor, source)
-    by_disposition, conflicts, pending_charges = moves(survivor, source)
+def build(survivor, source, *, withheld=False):
+    diff = privilege_diff(survivor, source, withheld=withheld)
+    by_disposition, conflicts, pending_charges = moves(survivor, source, withheld=withheld)
     body = {
         "source": {"id": source.pk, "username": source.username, "display_name": source.display_name},
         "privilege_diff": diff,

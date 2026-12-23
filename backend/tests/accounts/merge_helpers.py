@@ -105,6 +105,19 @@ def proved_by_codes(client, outbox, survivor, source_address, identifier):
     return intent
 
 
+def proved_by_factor(client, source, secret):
+    """The source's password and its authenticator: the only proof that moves staff authority past a second factor."""
+    import time
+
+    from apps.accounts.mfa_crypto import totp
+
+    intent = start(client, source.username, "credentials").data["intent_id"]
+    proved = client.post(url(intent, "prove"), {"password": PASSWORD, "otp": totp(secret, int(time.time() // 30))},
+                         format="json")
+    assert proved.status_code == 200, proved.data
+    return intent
+
+
 def confirm(client, intent):
     preview = client.get(url(intent, "preview"))
     assert preview.status_code == 200, preview.data
@@ -120,4 +133,4 @@ def feed(makerspace, user):
 
 
 __all__ = ["PASSWORD", "client_for", "codes_to", "confirm", "converted", "feed", "keys_and_clean_cache",
-           "make_membership", "outbox", "person", "proved_by_codes", "space", "start", "url"]
+           "make_membership", "outbox", "person", "proved_by_codes", "proved_by_factor", "space", "start", "url"]

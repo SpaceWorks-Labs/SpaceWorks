@@ -57,6 +57,10 @@ class _PrivilegeDiff(serializers.Serializer):
     roles_gained = _RoleEntry(many=True, help_text="Staff roles this account gains, per makerspace.")
     duplicate_staff_rows = _RoleEntry(many=True, help_text="Spaces where both accounts are staff: this account's "
                                                            "roles win; the other account's stay behind, revoked.")
+    roles_withheld = _RoleEntry(many=True, help_text="Staff roles emailed codes cannot move: they end with the other "
+                                                     "account. Prove it with its password and second factor to keep them.")
+    authority_withheld = serializers.BooleanField(help_text="The other account has a second factor that was not proven, "
+                                                            "so no staff role, grant or API client moves.")
 
 
 class _Rows(serializers.Serializer):

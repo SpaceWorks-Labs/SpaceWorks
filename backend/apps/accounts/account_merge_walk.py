@@ -16,6 +16,7 @@ from django.db import models
 from django.db.models import UniqueConstraint
 from django.utils import timezone
 
+from apps.accounts import account_merge_authority as authority
 from apps.accounts import merge_registry
 from apps.accounts.merge_registry_types import KEEP_ON_SHELL, REPOINT, UNIQUE_RESOLVE
 
@@ -85,17 +86,23 @@ def conflicts(model, column, row, survivor_id):
     return False
 
 
-def plan(source_id, survivor_id):
-    """Counts per reference: ``{(label, column): {"disposition", "rows", "move", "keep"}}``."""
+def plan(source_id, survivor_id, *, withheld=False):
+    """Counts per reference: ``{(label, column): {"disposition", "rows", "move", "keep"}}``.
+
+    ``withheld`` leaves the source's authority rows out of the reference's own disposition and counts them
+    under ``"withheld"`` (they stay on the shell, ``account_merge_authority``).
+    """
     from apps.makerspaces.models import MakerspaceMembership
 
     result = {}
     for model, column, disposition in references():
         found = rows(model, column, source_id)
-        count = found.count()
-        if not count:
+        kept = authority.rows(model, column, source_id) if withheld else found.none()
+        found = found.exclude(pk__in=kept.values("pk"))
+        count, kept_count = found.count(), kept.count()
+        if not count and not kept_count:
             continue
-        entry = {"disposition": disposition, "rows": count, "move": 0, "keep": 0}
+        entry = {"disposition": disposition, "rows": count, "move": 0, "keep": 0, "withheld": kept_count}
         if disposition == REPOINT:
             entry["move"] = count
         elif disposition == KEEP_ON_SHELL:

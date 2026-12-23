@@ -6,8 +6,11 @@ from apps.apiclients.throttling import ClientTierRateThrottle
 from apps.makerspaces.station_throttles import (
     StationActorThrottle,
     StationIpThrottle,
+    StationSessionThrottle,
     StationTokenThrottle,
 )
+
+from .checkin_tokens import STATION_COOKIE_NAME, STATION_COOKIE_SALT
 
 
 class CredentialRenderThrottle(SimpleRateThrottle):
@@ -133,8 +136,10 @@ class EventStationPinIpThrottle(StationIpThrottle):
     scope = "event_station_pin_ip"
 
 
-class EventStationSessionThrottle(EventStationPinTokenThrottle):
+class EventStationSessionThrottle(StationSessionThrottle):
     scope = "event_station_session"
+    cookie_name = STATION_COOKIE_NAME
+    cookie_salt = STATION_COOKIE_SALT
 
 
 class EventStationRevealThrottle(StationActorThrottle):
@@ -154,4 +159,12 @@ class PublicFeedbackRateThrottle(ClientTierRateThrottle):
 
     def allow_request(self, request, view):
         view.throttle_scope = "public_read" if request.method == "GET" else "event_register"
+        return super().allow_request(request, view)
+
+
+class TicketShopThrottle(ClientTierRateThrottle):
+    """Reading the ticket shop is an ordinary public read; trying access codes on it is guessing a credential."""
+
+    def allow_request(self, request, view):
+        view.throttle_scope = "event_access_code" if request.method == "POST" else "public_read"
         return super().allow_request(request, view)

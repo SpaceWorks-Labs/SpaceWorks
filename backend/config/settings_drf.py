@@ -127,7 +127,10 @@ REST_FRAMEWORK = {
         "request_submit": env("THROTTLE_REQUEST_SUBMIT", default="10/min"),
         "request_status": env("THROTTLE_REQUEST_STATUS", default="60/min"),
         "public_read": env("THROTTLE_PUBLIC_READ", default="120/min"),
+        "sitemap": env("THROTTLE_SITEMAP", default="10/min"),
         "event_register": env("THROTTLE_EVENT_REGISTER", default="10/hour"),
+        # Guesses of hidden-ticket access codes on the public ticket shop; its plain reads stay on public_read.
+        "event_access_code": env("THROTTLE_EVENT_ACCESS_CODE", default="20/hour"),
         "event_registration_retry": env(
             "THROTTLE_EVENT_REGISTRATION_RETRY", default="30/hour"
         ),

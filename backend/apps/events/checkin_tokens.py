@@ -9,6 +9,7 @@ from apps.makerspaces.station_sessions import read_session, sign_session
 
 LEASE_SALT = "spaceworks.events.checkin-lease.v1"
 STATION_COOKIE_SALT = "spaceworks.events.station-cookie.v1"
+STATION_COOKIE_NAME = "sw_event_station"
 
 
 def build_lease(event, *, kind, actor_id=None, session_id=None, station_version=None):

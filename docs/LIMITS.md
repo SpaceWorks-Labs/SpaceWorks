@@ -1430,6 +1430,8 @@ they do not prove that every admin form/API serializer maps the failure to a typ
 | `THROTTLE_REQUEST_STATUS` | `default='60/min'` | operator env | `backend/config/settings_drf.py:124` |
 | `THROTTLE_PUBLIC_READ` | `default='120/min'` | operator env | `backend/config/settings_drf.py:125` |
 | `THROTTLE_EVENT_REGISTER` | `default='10/hour'` | operator env | `backend/config/settings_drf.py:126` |
+| `THROTTLE_SITEMAP` | `default='10/min'` | operator env | `backend/config/settings_drf.py` |
+| `THROTTLE_EVENT_ACCESS_CODE` | `default='20/hour'` | operator env | `backend/config/settings_drf.py` |
 | `THROTTLE_EVENT_REGISTRATION_RETRY` | `default='30/hour'` | operator env | `backend/config/settings_drf.py:127` |
 | `THROTTLE_EVENT_CHECKIN_RESOLVE` | `default='60/min'` | operator env | `backend/config/settings_drf.py:130` |
 | `THROTTLE_EVENT_OFFLINE_ROSTER` | `default='10/hour'` | operator env | `backend/config/settings_drf.py:133` |

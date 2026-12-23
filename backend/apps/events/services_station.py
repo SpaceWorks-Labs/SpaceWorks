@@ -10,9 +10,10 @@ from rest_framework.exceptions import PermissionDenied
 
 from apps.events import event_authority
 from apps.events.checkin_policy import window_for
-from apps.events.checkin_tokens import STATION_COOKIE_SALT, sign_station_cookie
+from apps.events.checkin_tokens import STATION_COOKIE_NAME, STATION_COOKIE_SALT, sign_station_cookie  # noqa: F401
 from apps.events.services_core import lock_event_parent
 from apps.events.models import Event, EventStationBinding
+from apps.events.programme.commands import ProgrammeConflict
 from apps.events.staff_grant_locks import lock_authority
 from apps.makerspaces.guards import require_feature, require_feature_locked
 from apps.makerspaces.models import Station, StationCredential
@@ -32,7 +33,6 @@ from apps.makerspaces.station_sessions import resolve_session as resolve_shared_
 
 
 STATION_REFUSAL = gettext_lazy("Invalid station request.")
-STATION_COOKIE_NAME = "sw_event_station"
 
 
 def station_url(event, public_token):
@@ -100,10 +100,13 @@ def _managed_station_event(event, actor):
 
 
 @transaction.atomic
-def rotate(event, *, actor):
+def rotate(event, *, actor, create_only=False):
     from apps.events import services
 
     locked, actor = _managed_station_event(event, actor)
+    # screens-01a F2: replacing a live PIN signs out every door station, so "create" never does it.
+    if create_only and credential_for_event(locked) is not None:
+        raise ProgrammeConflict("station_pin_exists", gettext("This station already has a PIN. Rotate it to replace it."))
     binding = binding_for_event(locked, lock=True, create=True, actor=actor)
     credential, pin = rotate_credential(
         binding.station,
@@ -127,11 +130,7 @@ def reveal(event, *, actor, current_password):
     binding = binding_for_event(locked, lock=True)
     if binding is None:
         raise PasswordStepUpUnavailable(gettext("Rotate a station PIN before revealing it."))
-    credential, pin = reveal_credential(
-        binding.station,
-        actor=actor,
-        current_password=current_password,
-    )
+    credential, pin = reveal_credential(binding.station, actor=actor, current_password=current_password)
     services._audit(
         locked,
         actor,

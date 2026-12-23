@@ -15,7 +15,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.apiclients.throttling import ClientTierRateThrottle
+from apps.events.throttles import TicketShopThrottle
 from apps.makerspaces.guards import require_module_for_servable
 from apps.makerspaces.lookup import get_public_makerspace
 from apps.makerspaces.platform import feature_enabled
@@ -113,7 +113,7 @@ def _addons(event):
 
 class PublicEventTicketShopView(APIView):
     permission_classes = [AllowAny]
-    throttle_classes = [ClientTierRateThrottle]
+    throttle_classes = [TicketShopThrottle]
     throttle_scope = "public_read"
 
     @extend_schema(summary="Get the event ticket shop", tags=["Public events"], auth=[], request=None, responses={200: TicketShopSerializer})

@@ -34,3 +34,20 @@ describe("summariseHours", () => {
     expect(summary.week.find((row) => row.day === "Saturday")?.hours).toBe("10:00–16:00");
   });
 });
+
+describe("dated changes (screens-07 F9)", () => {
+  const read = (exceptions: Record<string, { start: string; end: string }[]>) => summariseHours({ weekly, exceptions }, "Asia/Kolkata", instant)!;
+
+  it("shows today's real hours in today's row", () => {
+    const row = read({ "2026-10-19": [] }).week.find((day) => day.isToday)!;
+    expect(row).toMatchObject({ day: "Monday", hours: "Closed", special: true });
+    expect(read({}).week.find((day) => day.isToday)).toMatchObject({ hours: "09:00–13:00, 14:00–18:00", special: false });
+  });
+
+  it("lists the next two weeks in date order, without today, the past or later dates", () => {
+    const { upcoming } = read({ "2026-10-19": [], "2026-11-03": [], "2026-11-02": [], "2026-10-24": [{ start: "12:00", end: "14:00" }], "2026-10-01": [] });
+    expect(upcoming.map((row) => row.hours)).toEqual(["12:00–14:00", "Closed"]);
+    expect(upcoming[0].day).toContain("24");
+    expect(upcoming[1].day).toContain("2");
+  });
+});

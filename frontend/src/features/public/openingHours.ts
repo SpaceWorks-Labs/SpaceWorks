@@ -1,5 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
-import { formatLocale } from "../../lib/format";
+import { formatDate, formatLocale } from "../../lib/format";
 import type { Interval, OpeningHours } from "../staff/makerspaceProfileForm";
 
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
@@ -8,8 +8,12 @@ type Weekday = (typeof WEEKDAYS)[number];
 export type HoursSummary = {
   /** One line for today, in the makerspace's own time zone ("Open today 09:00–17:00", "Closed today"). */
   today: string;
-  week: { day: string; hours: string; isToday: boolean }[];
+  /** Today's row shows today's real hours, with `special` when they differ from the usual ones. */
+  week: { day: string; hours: string; isToday: boolean; special?: boolean }[];
+  /** Dated changes in the coming two weeks, today excluded: holidays and special hours. */
+  upcoming: { day: string; hours: string }[];
 };
+const UPCOMING_DAYS = 14;
 
 function ranges(intervals: Interval[] | undefined) {
   return intervals?.length ? intervals.map((slot) => `${slot.start}–${slot.end}`).join(", ") : t`Closed`;
@@ -35,14 +39,18 @@ export function summariseHours(hours: OpeningHours | undefined, timeZone?: strin
   const exceptions = (hours && "exceptions" in hours ? hours.exceptions : {}) ?? {};
   const { weekday, date } = zoned(now, timeZone);
   const todays = exceptions[date] ?? weekly[weekday];
+  const last = new Date(Date.parse(`${date}T00:00:00Z`) + UPCOMING_DAYS * 86_400_000).toISOString().slice(0, 10);
   const weekdayNames = new Intl.DateTimeFormat(formatLocale(), { weekday: "long", timeZone: "UTC" });
   return {
     today: todays?.length ? t`Open today ${ph({ ranges: ranges(todays) })}` : t`Closed today`,
     week: WEEKDAYS.map((key, index) => ({
       // January 5, 2026 was a Monday. The fixed week only supplies weekday names.
       day: weekdayNames.format(Date.UTC(2026, 0, 5 + index)),
-      hours: ranges(weekly[key]),
+      hours: ranges(key === weekday ? todays : weekly[key]),
       isToday: key === weekday,
+      special: key === weekday && date in exceptions,
     })),
+    upcoming: Object.keys(exceptions).filter(day => day > date && day <= last).sort()
+      .map(day => ({ day: formatDate(`${day}T00:00:00Z`, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }), hours: ranges(exceptions[day]) })),
   };
 }

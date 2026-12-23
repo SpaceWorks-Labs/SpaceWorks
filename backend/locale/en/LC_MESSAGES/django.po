@@ -31661,3 +31661,9 @@ msgstr ""
 
 msgid "If these attempts were not yours, someone may know or be guessing your password, so change it. Recovery codes and passkeys still work."
 msgstr ""
+
+msgid "This deny rule covers the address you are using now and would lock you out. Add an allow rule for your own address first."
+msgstr ""
+
+msgid "This allow rule is what lets the address you are using now past a deny rule. Removing it, or letting it end, would lock you out."
+msgstr ""

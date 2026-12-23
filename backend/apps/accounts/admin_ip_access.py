@@ -9,11 +9,13 @@ address (an unblock names the block's HMAC key). Automatic blocks never email an
 
 from django import forms
 from django.contrib import admin, messages
+from django.db import transaction
 from django.utils import timezone
 from unfold.admin import ModelAdmin
 
 from apps.accounts import ip_rules
-from apps.accounts.ip_rule_edits import ALLOW_LOCKOUT_MESSAGE, LOCKOUT_MESSAGE, unblock, would_lock_out
+from apps.accounts.ip_rule_edits import lockout_message, unblock
+from apps.accounts.login_security_contract import IP_ALLOW
 from apps.accounts.models import IPAccessRule, IPAutoBlock
 from apps.audit import services as audit
 from config.admin_access import SuperuserOnlyModelAdmin
@@ -41,9 +43,12 @@ class IPAccessRuleForm(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
-        replacing = self.instance.cidr if self.instance.pk else None
-        if would_lock_out(self.editor_address, cleaned.get("cidr"), cleaned.get("action"), replacing_cidr=replacing):
-            raise forms.ValidationError(LOCKOUT_MESSAGE)
+        cidr, action = cleaned.get("cidr"), cleaned.get("action")
+        if cidr and action:
+            message = lockout_message(self.editor_address, removed=[self.instance.pk] if self.instance.pk else [],
+                                      saved=(cidr, action, cleaned.get("expires_at")))
+            if message:
+                raise forms.ValidationError(message)
         return cleaned
 
 
@@ -71,25 +76,27 @@ class IPAccessRuleAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
             "changed_fields": sorted(form.changed_data or ())})
 
     def has_delete_permission(self, request, obj=None):
-        if obj is not None and self._delete_locks_out(request, obj):
+        if obj is not None and self._delete_refusal(request, [obj]):
             return False
         return super().has_delete_permission(request, obj)
 
-    def _delete_locks_out(self, request, obj):
+    def _delete_refusal(self, request, objs):
         from config.client_ip import get_throttle_client_ip
 
         address = ip_rules.parse_address(get_throttle_client_ip(request))
-        return would_lock_out(address, replacing_cidr=obj.cidr)
+        return lockout_message(address, removed=[obj.pk for obj in objs])
 
     def delete_model(self, request, obj):
         self._record_delete(request, obj)
         super().delete_model(request, obj)
 
+    @transaction.atomic
     def delete_queryset(self, request, queryset):
-        kept = [obj.pk for obj in queryset if self._delete_locks_out(request, obj)]
-        if kept:
-            self.message_user(request, ALLOW_LOCKOUT_MESSAGE, level="error")
-            queryset = queryset.exclude(pk__in=kept)
+        # Judged on what is left after ALL the selected rules go, not one rule at a time.
+        message = self._delete_refusal(request, list(queryset))
+        if message:
+            self.message_user(request, message, level="error")
+            queryset = queryset.exclude(action=IP_ALLOW)  # removing deny rules never locks anyone out
         for obj in queryset:
             self._record_delete(request, obj)
         super().delete_queryset(request, queryset)

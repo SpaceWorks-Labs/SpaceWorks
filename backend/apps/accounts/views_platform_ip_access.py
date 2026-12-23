@@ -17,7 +17,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import ip_rules
-from apps.accounts.ip_rule_edits import ALLOW_LOCKOUT_MESSAGE, LOCKOUT_MESSAGE, unblock, would_lock_out
+from apps.accounts.ip_rule_edits import lockout_message, unblock
 from apps.accounts.models import IPAccessRule, IPAutoBlock
 from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
 from apps.admin_api.permissions import IsActiveSuperAdmin
@@ -55,11 +55,12 @@ class IPAccessRuleSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(gettext("Enter an IP address or a network in CIDR form.")) from None
 
     def validate(self, attrs):
-        cidr = attrs.get("cidr", getattr(self.instance, "cidr", None))
-        action = attrs.get("action", getattr(self.instance, "action", None))
-        if would_lock_out(self.context.get("editor_address"), cidr, action,
-                          replacing_cidr=getattr(self.instance, "cidr", None)):
-            raise serializers.ValidationError({"cidr": LOCKOUT_MESSAGE})
+        cidr, action, expires = (attrs[name] if name in attrs else getattr(self.instance, name, None)
+                                 for name in ("cidr", "action", "expires_at"))
+        message = lockout_message(self.context.get("editor_address"),
+                                  removed=[self.instance.pk] if self.instance else [], saved=(cidr, action, expires))
+        if message:
+            raise serializers.ValidationError({"cidr": message})
         return attrs
 
 
@@ -133,8 +134,9 @@ class IPAccessRuleDetailView(RecentReauthenticationMixin, APIView):
     @transaction.atomic
     def delete(self, request, pk):
         rule = get_object_or_404(IPAccessRule.objects.select_for_update(), pk=pk)
-        if would_lock_out(_editor_address(request), replacing_cidr=rule.cidr):
-            raise serializers.ValidationError({"cidr": ALLOW_LOCKOUT_MESSAGE})
+        message = lockout_message(_editor_address(request), removed=[rule.pk])
+        if message:
+            raise serializers.ValidationError({"cidr": message})
         audit.record(request.user, "platform.ip_rule_deleted", target=rule,
                      meta={"via": "console", "action": rule.action})
         rule.delete()  # post_delete clears the cached rule set

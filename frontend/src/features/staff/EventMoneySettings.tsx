@@ -11,9 +11,9 @@ import { LiveStatus } from "../../components/ui/LiveStatus";
 type Draft = { prize_tds_enabled: boolean; prize_tds_rate: string; prize_tds_threshold: string; payee_templates: string[] };
 
 const pairKey = (pair: string[]) => pair.join(":");
-const METHOD_LABELS: Record<string, string> = {
+const methodLabels = (): Record<string, string> => ({
   bank_transfer: t`Bank transfer`, upi: "UPI", paypal: t`PayPal`, wise: t`Wise`, cash: t`Cash`, cheque: t`Cheque`, other: t`Other`,
-};
+});
 
 export function draftFrom(data: EventMoneySettingsRead): Draft {
   return { prize_tds_enabled: data.prize_tds_enabled, prize_tds_rate: data.prize_tds_rate,
@@ -66,7 +66,7 @@ export function EventMoneySettings({ makerspaceId }: { makerspaceId: number }) {
             {data.available_payee_templates.map(pair => { const id = pairKey(pair);
               return <label key={id} className="flex min-h-11 items-center gap-3">
                 <input type="checkbox" checked={draft.payee_templates.includes(id)} onChange={() => togglePair(id)} />
-                {pair[0]} · {METHOD_LABELS[pair[1]] ?? pair[1]}</label>; })}
+                {pair[0]} · {methodLabels()[pair[1]] ?? pair[1]}</label>; })}
           </div> : <LiveStatus className="text-sm text-muted">{t`This deployment offers no payee options to choose from.`}</LiveStatus>}
         </fieldset>
         <SettingsEditorActions dirty={dirty} onDiscard={() => setDraft(draftFrom(data))} pending={save.isPending} disabled={save.isPending} />

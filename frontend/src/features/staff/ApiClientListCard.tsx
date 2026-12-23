@@ -86,11 +86,11 @@ export function ApiClientListCard({
   </div>;
 }
 
-const CONFIRM = {
+const confirmCopy = () => ({
   rotate: { title: t`Rotate client secret?`, message: t`The current secret keeps working for 24 hours. Copy the replacement after rotating.`, label: t`Rotate secret` },
   revoke: { title: t`Revoke API client?`, message: t`Tools using this client stop working at once. You can reactivate it later.`, label: t`Revoke` },
   delete: { title: t`Delete API client?`, message: t`Tools using this client lose access, and the client is gone for good.`, label: t`Delete` },
-} as const;
+});
 
 function ApiClientRow({ client, scopeOptions, scopesLoading, updatePending, updateError, scopesError, onRetryScopes, deletePending, rotatePending, activePending, onSetActive, onDelete, onRotate, onScopesUpdate }: {
   client: ApiClient;
@@ -149,9 +149,9 @@ function ApiClientRow({ client, scopeOptions, scopesLoading, updatePending, upda
       main={<div className="grid gap-4">{hasLegacy ? <Callout size="card" tone="warn" lead={t`Legacy v1 access`} body={t`Select explicit replacement scopes and save. Viewing this client never changes its access.`} /> : null}
         <ApiClientScopePicker options={clientScopeOptions} selected={selected} onChange={setSelected} disabled={updatePending} />
         {updateError || scopesError ? <ErrorBlock error={(updateError ?? scopesError)!} /> : null}</div>} /> : null}
-    <ConfirmDialog open={confirm !== null} title={CONFIRM[confirm ?? "rotate"].title}
-      message={CONFIRM[confirm ?? "rotate"].message}
-      confirmLabel={CONFIRM[confirm ?? "rotate"].label} tone={confirm === "rotate" ? "default" : "danger"}
+    <ConfirmDialog open={confirm !== null} title={confirmCopy()[confirm ?? "rotate"].title}
+      message={confirmCopy()[confirm ?? "rotate"].message}
+      confirmLabel={confirmCopy()[confirm ?? "rotate"].label} tone={confirm === "rotate" ? "default" : "danger"}
       pending={deletePending || rotatePending || activePending} onCancel={() => setConfirm(null)}
       onConfirm={() => {
         if (confirm === "delete") onDelete(client.id);

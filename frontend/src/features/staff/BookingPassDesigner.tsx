@@ -9,18 +9,18 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
-const FIELDS = { name: t`Display name`, resource: t`Resource`, booking_window: t`Booking window`, reference: t`Booking reference` };
-const DESCRIPTION = t`Passes show only display name, resource, booking window and an optional booking reference. Sample preview uses fictional data. Staff print a pass after recording arrival.`;
+const passFields = () => ({ name: t`Display name`, resource: t`Resource`, booking_window: t`Booking window`, reference: t`Booking reference` });
+const description = () => t`Passes show only display name, resource, booking window and an optional booking reference. Sample preview uses fictional data. Staff print a pass after recording arrival.`;
 type SizeKey = "page_width_mm" | "page_height_mm" | "card_width_mm" | "card_height_mm" | "margin_mm" | "gap_mm";
 // [min, max, value shown when the template has none]
 const RANGES: Record<SizeKey, [number, number, number | null]> = {
   page_width_mm: [100, 500, null], page_height_mm: [100, 500, null], card_width_mm: [40, 150, 40],
   card_height_mm: [30, 120, 30], margin_mm: [0, 40, 0], gap_mm: [0, 30, 0],
 };
-const SIZE_LABELS: Record<SizeKey, string> = {
+const sizeLabels = (): Record<SizeKey, string> => ({
   page_width_mm: t`Page width (mm)`, page_height_mm: t`Page height (mm)`, card_width_mm: t`Card width (mm)`,
   card_height_mm: t`Card height (mm)`, margin_mm: t`Page margin (mm)`, gap_mm: t`Card gap (mm)`,
-};
+});
 
 export function BookingPassDesigner({ makerspaceId, spaceId }: { makerspaceId: number; spaceId: number }) {
   const { query, save, preview } = useBookingPassDesigner(makerspaceId, spaceId);
@@ -50,7 +50,7 @@ export function BookingPassDesigner({ makerspaceId, spaceId }: { makerspaceId: n
     else setSaved(false);
   }
   return <section aria-label={t`Booking pass designer`} className="grid gap-4">
-    <SettingsSection title={t`Printable passes`} description={DESCRIPTION}>
+    <SettingsSection title={t`Printable passes`} description={description()}>
       <div className="grid gap-4 py-5">
         {error ? <ErrorText message={error.message} /> : null}
         {saved ? <LiveStatus className="text-sm text-success-ink">{t`Pass layout saved.`}</LiveStatus> : null}
@@ -63,12 +63,12 @@ export function BookingPassDesigner({ makerspaceId, spaceId }: { makerspaceId: n
             <Field label={t`Orientation`}><select className="desk-input w-full" value={draft.orientation} onChange={(e) => change({ ...draft, orientation: e.target.value as BookingPassTemplate["orientation"] })}>
               <option value="portrait">{t`Portrait`}</option><option value="landscape">{t`Landscape`}</option>
             </select></Field>
-            {sizeKeys.map((key) => <Field key={key} label={SIZE_LABELS[key]} error={fieldError(key) ?? ""}>
+            {sizeKeys.map((key) => <Field key={key} label={sizeLabels()[key]} error={fieldError(key) ?? ""}>
               <input className="desk-input w-full" type="number" inputMode="numeric" min={RANGES[key][0]} max={RANGES[key][1]} step="1"
                 value={text(key)} onChange={(e) => changeSize(key, e.target.value)} /></Field>)}
           </div>
           <fieldset className="grid gap-1"><legend className="mb-1 text-sm font-semibold text-ink">{t`Fields on the pass`}</legend>
-            <div className="flex flex-wrap gap-x-6">{Object.entries(FIELDS).map(([field, label]) => <label key={field} className="flex min-h-11 items-center gap-2 text-sm text-ink">
+            <div className="flex flex-wrap gap-x-6">{Object.entries(passFields()).map(([field, label]) => <label key={field} className="flex min-h-11 items-center gap-2 text-sm text-ink">
               <input type="checkbox" checked={elements.some((item) => item.field === field)} onChange={() => {
                 const fields = elements.map((item) => item.field);
                 const next = fields.includes(field) ? fields.filter((item) => item !== field) : [...fields, field];
@@ -80,7 +80,7 @@ export function BookingPassDesigner({ makerspaceId, spaceId }: { makerspaceId: n
       </div>
       <div className="min-w-0 py-5">
         <PositionedLayoutEditor widthMm={width} heightMm={height} gridMm={draft.grid_mm ?? 1} elements={elements}
-          labels={FIELDS} disabled={busy} onGridChange={(grid_mm) => change({ ...draft, grid_mm })}
+          labels={passFields()} disabled={busy} onGridChange={(grid_mm) => change({ ...draft, grid_mm })}
           onChange={(next) => change({ ...draft, elements: next as BookingPassTemplate["elements"] })} />
       </div>
       <div className="flex flex-wrap justify-end gap-2 pt-5">

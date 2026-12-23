@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { Card, DateChip, StatusPill } from "../../components/ui";
 import type { EventFormValues } from "./EventFormFields";
 import type { SeriesFormValues } from "./EventSeriesForm";
@@ -16,7 +16,7 @@ export function EventCreatePreview({ values, currency }: { values: EventFormValu
     <div className="flex items-start gap-4">{date ? <DateChip date={date} draft /> : null}<div className="min-w-0"><StatusPill label={t`Draft`} tone="neutral" /><h2 className="title-panel mt-3 break-words">{values.title || t`Your event title`}</h2></div></div>
     <p className="mt-4 text-sm text-muted">{values.location || t`Location to be confirmed`}</p>
     {values.description ? <p className="mt-4 whitespace-pre-wrap text-sm">{values.description}</p> : null}
-    <p className="mt-4 text-sm">{capacity ? t`${capacity} places` : t`Unlimited places`}{chargesOn ? ` · ${price}` : ""}</p>
+    <p className="mt-4 text-sm">{capacity ? plural(ph({ placeCount: Number(capacity) }), { one: "# place", other: "# places" }) : t`Unlimited places`}{chargesOn ? ` · ${price}` : ""}</p>
     <p className="mt-4 text-xs text-muted">{values.is_public ? t`This event will appear on your public events page after publishing.` : t`This event stays private after publishing.`}</p>
   </Card>;
 }

@@ -9,14 +9,14 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
 const fieldLabel = "grid gap-1 text-sm font-semibold text-ink";
-const STATE_LABELS: Record<BookingCampaign["statuses"][number], string> = { confirmed: t`Confirmed`, pending: t`Pending` };
+const stateLabels = (): Record<BookingCampaign["statuses"][number], string> => ({ confirmed: t`Confirmed`, pending: t`Pending` });
 type Pending = { row: BookingCampaign; action: "queue" | "cancel" };
 const when = (value: string) => new Date(value).toLocaleString(formatLocale());
 
 /** P4-F3: sending is an irreversible mass email, so both actions name the broadcast and ask first. */
 function confirmCopy({ row, action }: Pending) {
   const subject = row.subject;
-  const states = row.statuses.map((status) => STATE_LABELS[status]).join(", ");
+  const states = row.statuses.map((status) => stateLabels()[status]).join(", ");
   const from = when(row.window_start);
   const to = when(row.window_end);
   return action === "queue"
@@ -62,7 +62,7 @@ export function BookingBroadcastsPanel({ makerspaceId, spaceId }: { makerspaceId
       <p className="text-xs text-muted">{t`Dates use your device timezone. Choose a future window ending within 366 days.`}</p>
       <fieldset className="grid min-w-0 gap-x-4 sm:grid-cols-3"><legend className="mb-1 text-sm font-semibold text-ink">{t`Reservation states`}</legend>
         {(["confirmed", "pending"] as const).map((status) => <label key={status} className="flex min-h-11 items-center gap-3 text-sm text-ink">
-          <input type="checkbox" checked={statuses.includes(status)} onChange={(event) => setStatuses(event.target.checked ? [...statuses, status] : statuses.filter((value) => value !== status))} />{STATE_LABELS[status]}
+          <input type="checkbox" checked={statuses.includes(status)} onChange={(event) => setStatuses(event.target.checked ? [...statuses, status] : statuses.filter((value) => value !== status))} />{stateLabels()[status]}
         </label>)}
       </fieldset>
       <div className="flex justify-end"><button className="desk-button-primary" type="submit" disabled={compose.isPending || !statuses.length}>{compose.isPending ? t`Saving…` : t`Save draft`}</button></div>
@@ -71,7 +71,7 @@ export function BookingBroadcastsPanel({ makerspaceId, spaceId }: { makerspaceId
     {error ? <ErrorText message={error.message} /> : null}
     {history.data?.results.length ? <ul className="grid gap-3" aria-label={t`Sent and draft broadcasts`}>{history.data.results.map((row) => <li key={row.id} className="grid min-w-0 gap-3 rounded-2xl border border-line bg-panel p-4">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2"><p className="title-section min-w-0 break-words">{row.subject}</p><StatusBadge status={row.status} label={opsStatusLabel(row.status)} /></div>
-      <p className="text-xs text-muted">{when(row.window_start)} – {when(row.window_end)} · {row.statuses.map((status) => STATE_LABELS[status]).join(", ")}</p>
+      <p className="text-xs text-muted">{when(row.window_start)} – {when(row.window_end)} · {row.statuses.map((status) => stateLabels()[status]).join(", ")}</p>
       <div className="flex flex-wrap gap-2"><button type="button" className="desk-button" aria-expanded={preview === row.id} onClick={() => setPreview(preview === row.id ? null : row.id)}>{t`Preview message`}</button>
         {row.status === "draft" ? <button type="button" className="desk-button-primary" disabled={action.isPending} onClick={() => { action.reset(); setConfirming({ row, action: "queue" }); }}>{t`Send broadcast`}</button> : null}
         {["draft", "queued", "sending"].includes(row.status) ? <button type="button" className="desk-button-danger-outline" disabled={action.isPending} onClick={() => { action.reset(); setConfirming({ row, action: "cancel" }); }}>{t`Cancel broadcast`}</button> : null}

@@ -543,3 +543,18 @@ def test_anonymous_station_roster_and_sync_create_no_user():
     assert history.actor_id is None
     assert history.station_version == payload["version"]
     assert User.objects.count() == user_count
+
+
+def test_screens_01a_f2_create_only_never_replaces_a_live_pin():
+    space = make_space("station-create-only")
+    enable_offline(space)
+    event, staff = make_event(space), make_staff(space)
+    client = client_for(staff)
+
+    created = client.post(rotate_url(event), {"create_only": True}, format="json")
+    assert created.status_code == 200
+    refused = client.post(rotate_url(event), {"create_only": True}, format="json")
+    assert refused.status_code == 409
+    assert refused.data["code"] == "station_pin_exists"
+    assert credential_for_event(event).version == created.data["version"]
+    assert client.post(rotate_url(event), {}, format="json").data["version"] == created.data["version"] + 1

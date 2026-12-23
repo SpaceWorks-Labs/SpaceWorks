@@ -2,7 +2,8 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
-import { donationsApi, giveError } from "./donationsApi";
+import { Field } from "../../components/ui";
+import { donationsApi, giveFieldErrors } from "./donationsApi";
 import { localDateIn } from "../../lib/format";
 
 /** "I've paid": a guest tells the space they paid offline (UPI reference); staff confirm or reject it. */
@@ -11,6 +12,7 @@ export function GuestPaidClaim({ token, onClaimed }: { token: string; onClaimed?
   // The giver's own calendar date: a UTC date is tomorrow west of UTC in the evening, which the server refuses.
   const [paidOn, setPaidOn] = useState(() => localDateIn());
   const claim = useMutation({ mutationFn: () => donationsApi.claim(token, { reference, paid_on: paidOn }), onSuccess: () => onClaimed?.() });
+  const errors = giveFieldErrors(claim.error, ["reference", "paid_on"]);
   // line-web-02-r7 F1 (WCAG 2.2 SC 4.1.3): the status node is child 0 and exists, empty and sr-only, before "Tell the
   // space". The thanks that replaces the form is then a change inside a live region, so it is announced once.
   return <>
@@ -19,13 +21,13 @@ export function GuestPaidClaim({ token, onClaimed }: { token: string; onClaimed?
     {claim.isSuccess ? null : <form className="grid gap-3" aria-label={t`Tell the space you paid`} onSubmit={event => { event.preventDefault(); claim.mutate(); }}>
       <h3 className="title-section">{t`Already paid?`}</h3>
       <div className="flex flex-wrap items-end gap-2">
-        <label className="grid gap-1 text-sm font-semibold text-ink">{t`Transaction reference (UTR)`}<input className="desk-input min-h-11" required maxLength={64} value={reference}
-            onChange={event => setReference(event.target.value)} /></label>
-        <label className="grid gap-1 text-sm font-semibold text-ink">{t`Paid on`}<input className="desk-input min-h-11" type="date" required value={paidOn}
-            onChange={event => setPaidOn(event.target.value)} /></label>
+        <Field label={t`Transaction reference (UTR)`} error={errors.on("reference")}><input className="desk-input min-h-11" required maxLength={64} value={reference}
+            onChange={event => setReference(event.target.value)} /></Field>
+        <Field label={t`Paid on`} error={errors.on("paid_on")}><input className="desk-input min-h-11" type="date" required value={paidOn}
+            onChange={event => setPaidOn(event.target.value)} /></Field>
         <button type="submit" className="desk-button min-h-11" disabled={claim.isPending}>{t`Tell the space`}</button>
       </div>
-      {claim.error ? <p role="alert" className="text-sm text-danger">{giveError(claim.error)}</p> : null}
+      {errors.general ? <p role="alert" className="text-sm text-danger">{errors.general}</p> : null}
     </form>}
   </>;
 }

@@ -12,6 +12,7 @@ import { GuestClaimNotice } from "./GuestClaimNotice";
 import { GiftStatusView } from "./GiftStatusView";
 import { GuestPaidClaim } from "./GuestPaidClaim";
 import { isRetryable } from "../../lib/api/errors";
+import { usePageRestored } from "../../lib/usePageRestored";
 
 /** A guest's own gift, reached only by the signed link they were given (or emailed with the receipt). */
 export function GuestGiftPage() {
@@ -32,6 +33,8 @@ export function GuestGiftPage() {
       else client.setQueryData(donationKeys.gift(token), result);
     },
   });
+  // Back from the hosted checkout: the button works again, and the gift is read again in case it was paid (screens-07 F16).
+  usePageRestored(() => { pay.reset(); void gift.refetch(); });
   if (gift.error instanceof StructuredApiError && gift.error.status === 404) {
     return <DonationShell title={t`Your gift`} state={{ status: "ready" }}>
       <Card><p className="text-sm">{t`This link isn't valid any more. Check the latest email from the space.`}</p></Card>

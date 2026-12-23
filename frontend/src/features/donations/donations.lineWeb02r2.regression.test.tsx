@@ -41,7 +41,9 @@ it("P2-F19 defaults to the featured campaign and keeps a deliberate choice acros
 it("P2-F10 shows translated copy for donor errors, never raw server field text", () => {
   const raw = new StructuredApiError(400, { donor_email: ["Enter a valid email address."], detail: "IntegrityError at /donations" });
   const shown = giveError(raw);
-  expect(shown).toBe("Something went wrong. Try again.");
-  expect(shown).not.toMatch(/email address|IntegrityError/);
+  // screens-07 F3: a refused field gets our own translated sentence for that field, still never the server's text.
+  expect(shown).toMatch(/^Enter a valid email address, like name@/);
+  expect(shown).not.toMatch(/IntegrityError/);
+  expect(giveError(new StructuredApiError(400, { unknown_field: ["Raw text."], detail: "IntegrityError" }))).toBe("Something went wrong. Try again.");
   expect(giveError(new TypeError("Failed to fetch"))).toBe("Something went wrong. Try again.");
 });

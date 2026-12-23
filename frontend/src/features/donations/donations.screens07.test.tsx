@@ -1,0 +1,100 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { beforeEach, expect, it, vi } from "vitest";
+
+import { StructuredApiError } from "../../lib/api";
+import { DonatePage } from "./DonatePage";
+import { giveError, type DonationPage, type GiftStatus } from "./donationsApi";
+import { GuestGiftPage } from "./GuestGiftPage";
+import { GuestPaidClaim } from "./GuestPaidClaim";
+
+const api = vi.hoisted(() => ({ page: vi.fn(), sendCode: vi.fn(), give: vi.fn(), gift: vi.fn(), checkout: vi.fn(), claim: vi.fn(),
+  taxReceiptUrl: () => "/tax.pdf" }));
+vi.mock("./donationsApi", async () => ({ ...await vi.importActual<typeof import("./donationsApi")>("./donationsApi"), donationsApi: api }));
+vi.mock("../members/MemberPaymentOffline", () => ({ useUpiQr: () => null }));
+vi.mock("./DonationShell", () => ({
+  useDonationSpace: () => ({ slug: "lab", bootstrap: undefined, path: (part = "") => `/m/lab/${part}`, error: null, refetch: vi.fn() }),
+  DonationShell: ({ children }: { children: ReactNode }) => <main>{children}</main>,
+}));
+
+const page = { makerspace: "The Lab", intro: "", currency: "inr", minimum_amount: "10.00", suggested_amounts: ["500"], campaigns: [],
+  online_available: true, recurring_available: false, tax_receipts_available: false, tax_registration_number: "", guest_allowed: true,
+  tax_schemes: [], tax_receipt_needs_pan: true, receipt_note: "",
+  nonprofit: { is_nonprofit: false, legal_name: "", registration_number: "", exemptions: [] } } as unknown as DonationPage;
+const pending = { id: 7, amount: "750.00", currency: "inr", makerspace: "The Lab", campaign: "", status: "pending", payment_status: "pending",
+  created_at: "2026-11-01T10:00:00Z", paid_at: null, receipt_number: "", receipt_note: "", donor_pan_masked: "", tax_receipt_number: "",
+  checkout_url: "", status_token: "", online_available: true, offline: null } as unknown as GiftStatus;
+const wrap = (node: ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{node}</QueryClientProvider>);
+const backFromCache = () => {
+  const event = new Event("pageshow");
+  Object.defineProperty(event, "persisted", { value: true });
+  act(() => { window.dispatchEvent(event); });
+};
+
+beforeEach(() => {
+  Object.values(api).forEach(fn => { if ("mockReset" in fn) fn.mockReset(); });
+  api.page.mockResolvedValue(page);
+  api.sendCode.mockResolvedValue(undefined);
+  Object.defineProperty(window, "location", { configurable: true, value: { ...window.location, assign: vi.fn() } });
+});
+
+async function fillGuest() {
+  wrap(<MemoryRouter><DonatePage /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole("button", { name: "₹500.00" }));
+  fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Grace" } });
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "grace@example.test" } });
+  fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
+  fireEvent.change(await screen.findByLabelText("Code from the email"), { target: { value: "111111" } });
+}
+
+// F3: the commonest slip of a guest giver used to end in "Something went wrong. Try again."
+it("says on the code box that the code is wrong, and puts the giver there", async () => {
+  await fillGuest();
+  api.give.mockRejectedValue(new StructuredApiError(400, { email_code: ["This code is invalid or expired."] }));
+  fireEvent.click(screen.getByRole("button", { name: "Continue to payment" }));
+  const code = screen.getByLabelText("Code from the email");
+  await waitFor(() => expect(code).toHaveAccessibleDescription("That code is wrong or has expired. Check the newest email, or send a new code."));
+  expect(code).toHaveFocus();
+  expect(screen.queryByText("Something went wrong. Try again.")).toBeNull();
+});
+
+it.each([["claim_exists", "Transaction reference (UTR)", /already been reported/], ["claim_reference_invalid", "Transaction reference (UTR)", /Enter the transaction reference/],
+  ["claim_date_invalid", "Paid on", /can't be in the future/]])("puts a %s refusal on its input", async (code, label, words) => {
+  api.claim.mockRejectedValue(new StructuredApiError(409, { code, detail: "raw" }));
+  wrap(<GuestPaidClaim token="tok" />);
+  fireEvent.change(screen.getByLabelText("Transaction reference (UTR)"), { target: { value: "UTR1" } });
+  fireEvent.click(screen.getByRole("button", { name: "Tell the space" }));
+  await waitFor(() => expect(screen.getByLabelText(label)).toHaveAccessibleDescription(words));
+});
+
+it("keeps the general sentence for a refusal it does not know", () => {
+  expect(giveError(new StructuredApiError(400, { surprise: ["raw"] }))).toBe("Something went wrong. Try again.");
+});
+
+// F16: Back restored the page with the button still disabled.
+it("lets a giver try again after coming back from the hosted checkout", async () => {
+  await fillGuest();
+  api.give.mockResolvedValue({ ...pending, checkout_url: "https://pay.example/s" });
+  fireEvent.click(screen.getByRole("button", { name: "Continue to payment" }));
+  await waitFor(() => expect(window.location.assign).toHaveBeenCalledWith("https://pay.example/s"));
+  expect(screen.getByRole("button", { name: "Continue to payment" })).toBeDisabled();
+  backFromCache();
+  await waitFor(() => expect(screen.getByRole("button", { name: "Continue to payment" })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "Continue to payment" }));
+  await waitFor(() => expect(api.give).toHaveBeenCalledTimes(2));
+  // The same gift: its key replays it on the server, so nobody pays twice.
+  expect(api.give.mock.calls[1][2]).toBe(api.give.mock.calls[0][2]);
+});
+
+it("reads the gift again and offers Pay online after coming back", async () => {
+  api.gift.mockResolvedValue(pending);
+  api.checkout.mockResolvedValue({ ...pending, checkout_url: "https://pay.example/s" });
+  wrap(<MemoryRouter initialEntries={["/gift/tok"]}><Routes><Route path="/gift/:token" element={<GuestGiftPage />} /></Routes></MemoryRouter>);
+  fireEvent.click(await screen.findByRole("button", { name: "Pay online" }));
+  await waitFor(() => expect(window.location.assign).toHaveBeenCalled());
+  backFromCache();
+  await waitFor(() => expect(screen.getByRole("button", { name: "Pay online" })).toBeEnabled());
+  expect(api.gift).toHaveBeenCalledTimes(2);
+});

@@ -1,5 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -12,7 +12,7 @@ import { chargesOn } from "../../lib/charges";
 import { AmountPicker, CampaignHero, CampaignPicker } from "./AmountPicker";
 import { DonationShell, useDonationSpace } from "./DonationShell";
 import {
-  DonationClientError, INTERVAL_LABELS, donationKeys, donationsApi, giveError, signedIn, type GiftStatus, type GiverFields, type Interval,
+  DonationClientError, INTERVAL_LABELS, donationKeys, donationsApi, giveFieldErrors, signedIn, type GiftStatus, type GiverFields, type Interval,
   type PledgeStatus,
 } from "./donationsApi";
 import { GiftStatusView } from "./GiftStatusView";
@@ -20,6 +20,7 @@ import { GuestIdentity, TaxReceiptFields } from "./GiverFieldsets";
 import { NonprofitNote } from "./NonprofitNote";
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
+import { usePageRestored } from "../../lib/usePageRestored";
 
 type Frequency = "once" | Interval;
 
@@ -91,6 +92,13 @@ export function DonatePage() {
       setDone(result);
     },
   });
+  // Back from the hosted checkout can show this page with its state intact: the button must work again (screens-07 F16).
+  usePageRestored(() => { inFlight.current = false; give.reset(); });
+  const needsPan = page.data?.tax_receipt_needs_pan ?? true;
+  const errors = giveFieldErrors(give.error, [...(member ? [] : ["donor_email", "email_code"]),
+    ...(giver.wants_tax_receipt && needsPan ? ["donor_pan", "donor_address"] : [])]);
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => { if (give.error) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(); }, [give.error]);
   // The central portal's /donate has no selected space: say where giving happens, never "isn't taking donations".
   if (!slug) {
     return <DonationShell title={t`Support this space`} state={{ status: "ready" }}>
@@ -117,7 +125,7 @@ export function DonatePage() {
     {badCheckout ? <p role="alert" className="text-sm text-danger">{t`The payment page could not be opened.`}</p> : null}
     {!done && featured ? <CampaignHero campaign={featured} /> : null}
     {!done && data && campaignSlug && !featured ? <p className="text-sm text-muted">{t`That campaign isn't taking gifts right now. You can still give to the space.`}</p> : null}
-    {done ? <GiftStatusView gift={done} /> : data ? <Card><form className="grid gap-6" aria-label={t`Give to this space`}
+    {done ? <GiftStatusView gift={done} /> : data ? <Card><form ref={form} className="grid gap-6" aria-label={t`Give to this space`}
       onSubmit={event => { event.preventDefault(); if (normalizedAmount === null || inFlight.current || give.isSuccess) return; inFlight.current = true; give.mutate(); }}>
       {data.recurring_available ? <div className="grid gap-2">
         <span className="text-sm font-semibold text-ink" aria-hidden="true">{t`How often`}</span>
@@ -135,12 +143,12 @@ export function DonatePage() {
       {frequency === "once" ? <Field label={t`A note for the space (optional)`}><textarea className="desk-input" rows={2}
         maxLength={500} value={note} onChange={event => setNote(event.target.value)} /></Field> : null}
       {member ? <p className="text-sm text-muted">{t`You're signed in, so this gift is recorded on your account.`}</p>
-        : <GuestIdentity slug={slug} value={giver} onChange={patch => setGiver(current => ({ ...current, ...patch }))} />}
+        : <GuestIdentity slug={slug} value={giver} errorOn={errors.on} onChange={patch => setGiver(current => ({ ...current, ...patch }))} />}
       {data.tax_receipts_available ? <TaxReceiptFields registration={data.tax_registration_number} schemes={data.tax_schemes}
-        needsPan={data.tax_receipt_needs_pan ?? true} value={giver}
+        needsPan={needsPan} value={giver} errorOn={errors.on}
         onChange={patch => setGiver(current => ({ ...current, ...patch }))} /> : null}
       <NonprofitNote page={data} />
-      {give.error ? <p role="alert" className="text-sm text-danger">{giveError(give.error)}</p> : null}
+      {errors.general ? <p role="alert" className="text-sm text-danger">{errors.general}</p> : null}
       <div className="grid gap-2">
         <button type="submit" className="desk-button-primary justify-self-start" disabled={give.isPending || give.isSuccess || normalizedAmount === null}>
           {give.isPending ? <><BoxArt size={16} mono />{t`Working…`}</> : frequency === "once" ? (data.online_available ? t`Continue to payment` : t`Give`)

@@ -104,15 +104,38 @@ export function giveError(error: unknown) {
     pan_invalid: t`Enter a valid 10-character PAN, like ABCDE1234F.`,
     address_required: t`An 80G receipt needs your postal address.`,
     feature_disabled: t`Giving is turned off here.`,
+    email_code_wrong: t`That code is wrong or has expired. Check the newest email, or send a new code.`,
+    email_invalid: t`Enter a valid email address, like name@example.com.`,
+    claim_reference_invalid: t`Enter the transaction reference from your bank or payment app.`,
+    claim_exists: t`This payment has already been reported and is waiting for the space, or the reference was used before. Check the reference, or ask the space.`,
+    claim_date_invalid: t`Enter the date you paid. It can't be in the future.`,
   };
   if (error.status === 429) return t`Too many tries. Wait a minute and try again.`;
   const code = errorCode(error);
   return (code && messages[code]) || t`Something went wrong. Try again.`;
 }
 
+/** Refusals about one input: the code, and the input it belongs to (screens-07 F3). */
+const FIELD_OF_CODE: Record<string, string> = {
+  email_code_wrong: "email_code", email_invalid: "donor_email", pan_invalid: "donor_pan", address_required: "donor_address",
+  claim_reference_invalid: "reference", claim_exists: "reference", claim_date_invalid: "paid_on",
+};
+/** Some refusals name only the field (`{ email_code: [...] }`), with no code. */
+const CODE_OF_FIELD: Record<string, string> = {
+  email_code: "email_code_wrong", donor_email: "email_invalid", reference: "claim_reference_invalid", paid_on: "claim_date_invalid",
+};
+
+/** The same words as `giveError`, on the input they are about when that input is on screen (`shown`), else under the form. */
+export function giveFieldErrors(error: unknown, shown: readonly string[]) {
+  const field = FIELD_OF_CODE[errorCode(error) ?? ""];
+  const placed = field && shown.includes(field) ? field : undefined;
+  return { on: (name: string) => name === placed ? giveError(error) : undefined, general: error && !placed ? giveError(error) : "" };
+}
+
 /** DRF wraps a field-error dict's `code` in a list; a plain APIException carries it as a string. */
 export function errorCode(error: unknown) {
   if (!(error instanceof StructuredApiError)) return undefined;
   const raw = error.body.code;
-  return error.code ?? (Array.isArray(raw) && typeof raw[0] === "string" ? raw[0] : undefined);
+  return error.code ?? (Array.isArray(raw) && typeof raw[0] === "string" ? raw[0]
+    : error.status === 400 ? CODE_OF_FIELD[Object.keys(CODE_OF_FIELD).find(field => field in error.body) ?? ""] : undefined);
 }

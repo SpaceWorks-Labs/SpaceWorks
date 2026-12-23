@@ -12,6 +12,7 @@ import { StructuredApiError } from "../../lib/api";
 import { useEventEligibleMembers, useRegisterMemberForEvent, type EventEligibleMember, type StaffEvent } from "./eventsApi";
 import { BoxArt } from "../../components/BoxSpinner";
 import { AsyncSearchPicker } from "./AsyncSearchPicker";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /**
  * Register a member for an event from the roster — the desk counterpart to public
@@ -36,7 +37,7 @@ export function EventRegisterMember({
   visible = true,
   customForm,
   disabled,
-  audience = "members", ticketsEnabled = false, promosEnabled = false,
+  audience = "members", ticketsEnabled = false, promosEnabled = false, currency,
 }: {
   makerspaceId: number;
   eventId: number;
@@ -44,6 +45,8 @@ export function EventRegisterMember({
   customForm: StaffEvent["custom_form"];
   disabled: boolean;
   audience?: "members" | "accounts" | "invite" | "participating_organizations"; ticketsEnabled?: boolean; promosEnabled?: boolean;
+  /** The event's currency, so the ticket picker shows formatted prices. */
+  currency?: string;
 }) {
   const [promoCode, setPromoCode] = useState("");
   const [inviteCode, setInviteCode] = useState("");
@@ -63,11 +66,15 @@ export function EventRegisterMember({
   const members = useEventEligibleMembers(eventId, term, !disabled && audience === "members");
   const rows = members.data?.results ?? [];
   const register = useRegisterMemberForEvent(makerspaceId, eventId);
+  const [registered, setRegistered] = useState("");
   const selectAccount = (value: string) => {
     setMemberId(value);
     setPhone(""); setNeedsPhone(false);
     setEmail(""); setNeedsEmail(false);
     setTicketId(""); setInviteCode(""); setPromoCode("");
+    // screens-01a F8: answers can be about someone's health or access needs, so they never pass to another person.
+    setAnswers({}); setAnswerErrors({});
+    setRegistered(""); register.reset();
   };
 
   if (disabled || !visible) return null;
@@ -95,6 +102,7 @@ export function EventRegisterMember({
       },
       {
         onSuccess: () => {
+          setRegistered(picked?.display_name || t`Account #${ph({ memberId })}`);
           setMemberId(""); setPicked(null); setTicketId(""); setInviteCode(""); setPromoCode("");
           setPhone("");
           setNeedsPhone(false);
@@ -158,7 +166,7 @@ export function EventRegisterMember({
       </div>
       {audience === "invite" ? <label className="grid gap-1 text-sm">{t`Invitation code`}<input className="desk-input" maxLength={128} value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} /></label> : null}
       {promosEnabled ? <label className="grid gap-1 text-sm">{t`Promo code (optional)`}<input className="desk-input" maxLength={128} value={promoCode} onChange={(e) => setPromoCode(e.target.value)} /></label> : null}
-      {ticketsEnabled ? <EventStaffTicketPicker eventId={eventId} value={ticketId} onChange={setTicketId} /> : null}
+      {ticketsEnabled ? <EventStaffTicketPicker eventId={eventId} value={ticketId} onChange={setTicketId} currency={currency} /> : null}
       {customForm?.length ? (
         <div className="mt-3">
           <CustomFormFields
@@ -201,6 +209,7 @@ export function EventRegisterMember({
             {t`This member's account has no address on file.`}</p>
         </div>
       ) : null}
+      {registered ? <LiveStatus className="mt-2 text-sm text-success-ink">{t`${ph({ name: registered })} is registered.`}</LiveStatus> : null}
       {register.error ? (
         <p className="mt-2 text-sm text-danger" role="alert">
           {register.error instanceof Error ? register.error.message : t`Could not register.`}

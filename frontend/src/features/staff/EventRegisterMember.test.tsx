@@ -100,3 +100,20 @@ describe("EventRegisterMember", () => {
     });
   });
 });
+
+it("screens-01a F8: one person's answers never reach the next person's registration", async () => {
+  staffRequest.mockImplementation((path: string) => Promise.resolve(path.includes("eligible-members") ? MEMBERS : { id: 1 }));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const form = [{ key: "dietary", label: "Dietary needs", type: "text", required: false }] as never;
+  render(<QueryClientProvider client={client}><EventRegisterMember makerspaceId={7} eventId={3} customForm={form} disabled={false} /></QueryClientProvider>);
+  await pick("Walk In A");
+  fireEvent.change(screen.getByLabelText(/Dietary needs/), { target: { value: "nut allergy" } });
+  fireEvent.click(screen.getByRole("button", { name: /Remove Walk In A|Clear/ }));
+  await pick("Walk In B");
+  expect(screen.getByLabelText(/Dietary needs/)).toHaveValue("");
+  fireEvent.click(screen.getByRole("button", { name: "Register" }));
+  expect(await screen.findByText("Walk In B is registered.")).toBeInTheDocument();
+  const post = staffRequest.mock.calls.find(([, init]) => init?.method === "POST")!;
+  expect(JSON.parse(post[1].body)).toMatchObject({ member_id: 22 });
+  expect(post[1].body).not.toContain("nut allergy");
+});

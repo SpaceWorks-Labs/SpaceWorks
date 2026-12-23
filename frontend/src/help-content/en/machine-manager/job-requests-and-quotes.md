@@ -15,9 +15,9 @@ modules: machine_service
 
 ## Work the queue
 
-1. Open **Service queue** on the type.
-2. For each request: **Accept job**, **Send quote**, **Ask for changes** or **Reject job**.
-3. **Assign to a machine** and **Start job**. **Mark urgent** moves it up.
+1. Open **Service queue** on the type to accept, start, complete or fail jobs. To **Send quote**, **Ask for changes**, **Assign to a machine** or **Mark urgent**, open **Queue board** on the type (the Service queue links there).
+2. For each request: **Accept job**, **Send quote** (on the Queue board), **Ask for changes** (on the Queue board) or **Reject job**.
+3. **Assign to a machine** and **Start job**. **Mark urgent** (on the Queue board) moves it up.
 4. When done, press **Complete job**, with the actual minutes and where to collect it. If it went wrong, **Mark job failed** and say what happened and whose fault it was.
 
 ![Screenshot: the Service queue with job actions](screenshot:mm-service-queue)

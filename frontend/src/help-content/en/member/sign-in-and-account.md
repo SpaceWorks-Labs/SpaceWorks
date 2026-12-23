@@ -8,11 +8,10 @@ One Space Works account works at every space you join on this site.
 
 ## Create an account
 
-1. Open your member area (`/member`) and choose **Sign in to your account**.
-2. Switch to **Create account**.
-3. Fill in your name, email, a **username** and a password. A phone number is optional. The username is pre-filled with a suggestion and tells you as you type whether it is taken or reserved.
-4. Press **Create account**, then open the email we send and verify your address.
-5. Sign in. If you are asked to **Verify your email**, type the code from the email and press **Verify email**.
+1. Press **Join now** or **Request to join** on the space's page; it opens **Create account** straight away. (From your member area (`/member`) you can also switch to **Create account** yourself.)
+2. Fill in your name, email, a **username** and a password. A phone number is optional. The username is pre-filled with a suggestion and tells you as you type whether it is taken or reserved.
+3. Press **Create account**. The screen says "We sent a 6-digit code to your email. Sign in, then type the code." and keeps your email filled in.
+4. Sign in with your password. When you are asked to **Verify your email**, type the 6-digit code from the email and press **Verify email**. There is no link to follow.
 
 Some spaces also offer Google, Apple or GitHub buttons (for example **Continue with GitHub**). Which of these appear is chosen by the platform operator and needs the provider's keys to be set up first. GitHub signs you in only when your GitHub account has a verified primary email. If self sign-up is closed, the screen asks you to ask a staff member to add you.
 

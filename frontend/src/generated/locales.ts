@@ -2,7 +2,7 @@
 // Do not edit by hand.
 
 // i18n-ignore: each label is that language's own name, shown untranslated in the switcher.
-export const SUPPORTED_LOCALES = [{"code":"en","label":"English"}] as const;
+export const SUPPORTED_LOCALES = [{"code":"en","label":"English"},{"code":"de","label":"Deutsch"}] as const;
 
 export type LocaleCode = (typeof SUPPORTED_LOCALES)[number]["code"];
 

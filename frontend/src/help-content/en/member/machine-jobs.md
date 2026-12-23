@@ -25,4 +25,4 @@ Open **My machine jobs** from Home. Each job shows where it is in the queue and 
 
 Collect within 14 days, or the item becomes the space's. If a run fails through the space's fault, it's re-run for free.
 
-> **Who can do this:** active members who are checked in and have accepted the waiver. Where the space requires training, you need a valid certification for that machine type; see [Your certifications](help:member/certifications).
+> **Who can do this:** active members who have accepted the waiver, from anywhere: you do not need to be checked in to send a job, only to run a machine yourself. A guest pass holder sends jobs while checked in. Where the space requires training, you need a valid certification for that machine type; see [Your certifications](help:member/certifications).

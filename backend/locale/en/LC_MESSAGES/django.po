@@ -31449,3 +31449,199 @@ msgstr ""
 
 msgid "The image is missing or exceeds the allowed size."
 msgstr ""
+
+#, python-format
+msgid "Use 0 to turn conversion off, or at least %(minimum)s minutes per credit."
+msgstr ""
+
+msgid "Pinned notice not announced: its poster can no longer manage members"
+msgstr ""
+
+msgid "Space restore object copy retried"
+msgstr ""
+
+msgid "Event reimbursement appeal expired"
+msgstr ""
+
+msgid "Event reimbursement attendance attested"
+msgstr ""
+
+msgid "Event reimbursement award accepted"
+msgstr ""
+
+msgid "Event reimbursement claim appealed"
+msgstr ""
+
+msgid "Event reimbursement claim decided"
+msgstr ""
+
+msgid "Event reimbursement claim decision corrected"
+msgstr ""
+
+msgid "Event reimbursement claim draft saved"
+msgstr ""
+
+msgid "Event reimbursement claim expired"
+msgstr ""
+
+msgid "Event reimbursement claim extended"
+msgstr ""
+
+msgid "Event reimbursement claim finalized"
+msgstr ""
+
+msgid "Event reimbursement claim opened"
+msgstr ""
+
+msgid "Event reimbursement claim screened"
+msgstr ""
+
+msgid "Event reimbursement claim submitted"
+msgstr ""
+
+msgid "Event reimbursement claim withdrawn"
+msgstr ""
+
+msgid "Event reimbursement crew pool created"
+msgstr ""
+
+msgid "Event reimbursement direct booking cancelled"
+msgstr ""
+
+msgid "Event reimbursement direct booking recorded"
+msgstr ""
+
+msgid "Event reimbursement forfeited"
+msgstr ""
+
+msgid "Event reimbursement programme configured"
+msgstr ""
+
+msgid "Event reimbursement programme initialized"
+msgstr ""
+
+msgid "Event reimbursement receipt override"
+msgstr ""
+
+msgid "Event reimbursement request decided"
+msgstr ""
+
+msgid "Event reimbursement request draft created"
+msgstr ""
+
+msgid "Event reimbursement request expired"
+msgstr ""
+
+msgid "Event reimbursement request withdrawn"
+msgstr ""
+
+msgid "Event reimbursement waitlist preview available"
+msgstr ""
+
+msgid "Event stage file initiated"
+msgstr ""
+
+msgid "Event stage file uploaded"
+msgstr ""
+
+msgid "Event stage form activation requested"
+msgstr ""
+
+msgid "Event stage form configured"
+msgstr ""
+
+msgid "Event stage form draft created"
+msgstr ""
+
+msgid "Event stage form published"
+msgstr ""
+
+msgid "Event stage form retired"
+msgstr ""
+
+msgid "Event stage form shortlist command"
+msgstr ""
+
+msgid "Event stage form shortlist published"
+msgstr ""
+
+msgid "Event stage form shortlist withdrawn"
+msgstr ""
+
+msgid "Showcase demo account created"
+msgstr ""
+
+msgid "emails this month"
+msgstr ""
+
+msgid "SMS messages this month"
+msgstr ""
+
+msgid "WhatsApp messages this month"
+msgstr ""
+
+msgid "new events this month"
+msgstr ""
+
+msgid "This space has used the {what} included in its plan ({limit})."
+msgstr ""
+
+msgid "The Space Manager invitation could not be issued (Email could not be turned on for the space). Nothing was created."
+msgstr ""
+
+msgid "How you sign in to your account changed"
+msgstr ""
+
+msgid "How you sign in to your Space Works account just changed: a phone number or sign-in provider was linked, or an authenticator, a passkey or the recovery codes were added, removed or reset."
+msgstr ""
+
+msgid "This allow rule is what lets the address you are using now past a deny rule. Removing it would lock you out."
+msgstr ""
+
+msgid "Social sign-in is unavailable."
+msgstr ""
+
+msgid "Social sign-in could not be verified."
+msgstr ""
+
+msgid "Sign in with an existing credential to link this account."
+msgstr ""
+
+msgid "An existing staff account is required."
+msgstr ""
+
+msgid "That provider identity is linked to another account."
+msgstr ""
+
+msgid "A different identity from that provider is already linked."
+msgstr ""
+
+msgid "Add another sign-in method before removing this one."
+msgstr ""
+
+msgid "That provider is not linked."
+msgstr ""
+
+msgid "Account registration is not available."
+msgstr ""
+
+msgid "Restart device sign-in with a fresh nonce and attestation challenge."
+msgstr ""
+
+msgid "That identity belongs to another account."
+msgstr ""
+
+msgid "This provider does not allow automatic account linking."
+msgstr ""
+
+msgid "Staff access is required."
+msgstr ""
+
+msgid "That number is already linked to another account."
+msgstr ""
+
+msgid "Device attestation is unavailable. Restart with a new code and challenge."
+msgstr ""
+
+msgid "Restart phone sign-in with a new code and attestation challenge."
+msgstr ""

@@ -7,9 +7,11 @@ keywords: qr, labels, print, batch, reprint, scanner, scan, revoke, sticker, ass
 ## Print labels
 
 1. Open **QR Tools** (the page is **QR labels**) and press **New batch**.
-2. Give it a title, a label type and a prefix. Press **Create batch**.
-3. Press **Add labels**, pick an item and how many units.
+2. Give it a title and press **Create batch**.
+3. Under **Add labels**, choose the **Label type** (**Item**, **Units**, **Add units**, **Reprint a unit** or **Container**), type to find the item or container, and add it. For units you also set how many and a label prefix.
 4. Press **Download all (ZIP)** and print.
+
+To label many items at once, select them in **Inventory** and press **Add to label batch** in the bar that appears. A container's own label can also be shown and printed from its page: **Show label**, then **Print label**.
 
 ![Screenshot: a QR print batch with labels added](screenshot:im-qr-batch)
 

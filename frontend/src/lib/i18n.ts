@@ -74,6 +74,14 @@ const catalog = (code: LocaleCode): Messages => CATALOGS[`../locales/${code}/mes
 
 for (const code of CODES as LocaleCode[]) i18n.load(code, catalog(code));
 i18n.activate(startup);
+applyDocumentLocale(startup);
+
+/** `<html lang dir>` follows the rendered language, so screen readers pronounce it correctly (WCAG 3.1.1). */
+function applyDocumentLocale(code: LocaleCode) {
+  if (typeof document === "undefined") return;
+  document.documentElement.lang = code;
+  document.documentElement.dir = new Set(["ar", "fa", "he", "ur"]).has(code.split("-")[0]) ? "rtl" : "ltr";
+}
 
 function recompute() {
   const next = resolveLocale();
@@ -83,6 +91,7 @@ function recompute() {
   writeStorage(EFFECTIVE_KEY, next.code);
   if (next.code !== i18n.locale) {
     i18n.activate(next.code);
+    applyDocumentLocale(next.code);
     if (next.code !== startup && typeof window !== "undefined" && import.meta.env.MODE !== "test") window.location.reload();
   }
   listeners.forEach((listener) => listener());

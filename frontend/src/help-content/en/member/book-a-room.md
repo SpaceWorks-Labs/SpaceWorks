@@ -14,7 +14,7 @@ modules: bookings
 
 ![Screenshot: a resource page with Choose a time](screenshot:member-book-slot)
 
-Times show in your device's time zone. A priced booking is charged once it's confirmed.
+Times are in the space's own time zone, which the form names above the start and end (for example "Times are in the space's time zone (Europe/Berlin)"). Only a space that has not set its zone falls back to your device's time zone. A priced booking is charged once it's confirmed.
 
 ## Your confirmation and arrival QR
 

@@ -159,12 +159,13 @@ def test_sf18_apns_failure_keeps_voided_pass_retryable(monkeypatch):
     monkeypatch.setattr("httpx.Client", http)
     assert service.sweep_changed(limit=1) == 0
     row.refresh_from_db()
-    assert (row.generation, row.content_digest) == (5, "old")
-    assert _audit(w.space, "wallet_pass.push_failed").get().meta == {"pass_id": row.pk, "platform": "apple"}
+    assert row.generation == 6 and row.content_digest != "old"  # published before the push
+    assert _audit(w.space, "wallet_pass.push_failed").get().meta == {
+        "pass_id": row.pk, "platform": "apple", "attempts": 1, "gave_up": False, "void_open": False}
     assert service.sweep_changed(limit=1) == 1
     row.refresh_from_db()
     assert row.generation == 6
-    assert push.call_count == 4
+    assert push.call_count == 3  # only the device that had not been reached
 
 
 def test_sf19_failed_wallet_pass_does_not_block_next_row(monkeypatch):

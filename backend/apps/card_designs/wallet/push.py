@@ -2,13 +2,15 @@
 
 The new content tag is committed BEFORE any push, so a device that asks the moment it is
 woken gets the new pass. Delivery is recorded separately: each Apple device on its own,
-retried by the sweep at most `MAX_PUSH_ATTEMPTS` times. A newer publish supersedes the
-results of an older push.
+retried by the sweep at most `MAX_PUSH_ATTEMPTS` times. A void is never abandoned: while the
+provider has not confirmed it (or said the pass is gone) it is retried every `RETRY_VOID_EVERY`
+after those attempts. A newer publish supersedes the results of an older push.
 """
 import logging
+from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Q
 from django.utils import timezone
 
 from apps.audit import services as audit
@@ -19,6 +21,19 @@ from .content import content_digest
 
 logger = logging.getLogger(__name__)
 MAX_PUSH_ATTEMPTS = 5
+RETRY_VOID_EVERY = timedelta(days=1)
+
+
+def backed_off_voids(now):
+    """Voided passes past the quick attempts, tried less than a day ago."""
+    return Q(voided_at__isnull=False, push_attempts__gte=MAX_PUSH_ATTEMPTS,
+             last_push_failed_at__gt=now - RETRY_VOID_EVERY)
+
+
+def open_revocations(makerspace):
+    """Revoked passes a provider has not confirmed after at least one try (shown to staff)."""
+    return WalletPass.objects.filter(makerspace=makerspace, voided_at__isnull=False,
+                                     last_push_failed_at__isnull=False, push_attempts__gte=1).count()
 
 
 @transaction.atomic
@@ -40,8 +55,9 @@ def deliver(row, content, generation):
     result, sent = None, False
     try:
         if row.platform == "apple":
-            from .apple_push import notify
-            result = notify(row)
+            from .apple_push import PushResult, notify
+            answer = notify(row)
+            result = answer if isinstance(answer, PushResult) else None
             sent = result is None or not result.failed
         else:
             from .google import push_update
@@ -56,7 +72,7 @@ def _record(row, generation, result, sent):
     lock_makerspaces((row.makerspace_id,), role="write")
     current = WalletPass.objects.select_for_update().get(pk=row.pk)
     if current.generation != generation:
-        return False  # a newer publish marked every device again; its own push records them
+        return sent  # a newer publish marked every device again; its own push records them
     meta = {"pass_id": row.pk, "platform": row.platform}
     devices = WalletDeviceRegistration.objects.filter(wallet_pass_id=row.pk)
     if result is not None:
@@ -67,14 +83,18 @@ def _record(row, generation, result, sent):
                          meta={**meta, "reason": "push_gone", "count": removed})
     rows = WalletPass.objects.filter(pk=row.pk)
     if not sent:
-        attempts = current.push_attempts + 1
-        gave_up = attempts >= MAX_PUSH_ATTEMPTS
+        attempts = min(current.push_attempts + 1, MAX_PUSH_ATTEMPTS + 1)
+        # Only a single dead Apple device (another device of the pass was reached, so the provider
+        # works) is given up on for a voided pass; a void nobody received is retried for good.
+        reached = result is not None and devices.filter(push_pending=False).exists()
+        void_open = bool(current.voided_at) and not reached
+        gave_up = attempts >= MAX_PUSH_ATTEMPTS and not void_open
         if gave_up:
             devices.update(push_pending=False)
         rows.update(push_attempts=attempts, last_push_failed_at=None if gave_up else timezone.now())
         logger.warning("wallet_pass_update_failed", extra={"pass_id": row.pk})
         audit.record(None, "wallet_pass.push_failed", makerspace=row.makerspace, target=row,
-                     meta={**meta, "attempts": attempts, "gave_up": gave_up})
+                     meta={**meta, "attempts": attempts, "gave_up": gave_up, "void_open": void_open})
         return False
     rows.update(push_attempts=0, last_push_failed_at=None)
     audit.record(None, "wallet_pass.voided" if current.voided_at else "wallet_pass.updated",

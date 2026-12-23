@@ -23,6 +23,7 @@ from apps.openapi_errors import errors
 from . import credential_service as service
 from .serializers import (SpaceWalletCredentialsSerializer, WalletCredentialsInputSerializer,
                           WalletCredentialsSerializer)
+from .push import open_revocations
 
 TAG = "Wallet passes"
 SPACE_ERRORS = errors(400, 401, 403, 404)
@@ -37,6 +38,10 @@ def _wallet_space(user, makerspace_id):
         if module_enabled(space, "events") and feature_enabled(space, "events.wallet_passes"):
             return space
         raise
+
+
+def _space_status(space):
+    return {**service.describe_space(space), "revocations_open": open_revocations(space)}
 
 
 @extend_schema_view(
@@ -58,7 +63,7 @@ class SpaceWalletCredentialsView(APIView):
 
     def get(self, request, makerspace_id):
         space = _wallet_space(request.user, makerspace_id)
-        return Response(service.describe_space(space))
+        return Response(_space_status(space))
 
     def patch(self, request, makerspace_id):
         from apps.tenant_migration.gate_runtime import assert_write_allowed
@@ -68,7 +73,7 @@ class SpaceWalletCredentialsView(APIView):
         data.is_valid(raise_exception=True)
         row = service.save(request.user, service.space_row(space, create=True), data.validated_data, scope="space",
                            makerspace=space)
-        return Response({**service.describe_space(space), "reissue_needed": row.reissue_needed})
+        return Response({**_space_status(space), "reissue_needed": row.reissue_needed})
 
 
 @extend_schema_view(

@@ -82,4 +82,6 @@ def push_update(wallet_pass, content):
     if response.status_code == 404:
         httpx.post(f"{API}/genericClass", json={"id": creds.class_id}, headers=headers, timeout=15)
         response = httpx.post(f"{API}/genericObject", json=body, headers=headers, timeout=15)
+    if response.status_code == 410 and wallet_pass.voided_at:
+        return True  # Google says the pass is gone: nothing is left to revoke
     return response.is_success

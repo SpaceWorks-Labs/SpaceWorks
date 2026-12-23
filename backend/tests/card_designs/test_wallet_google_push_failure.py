@@ -14,7 +14,7 @@ from tests.card_designs.flow_cd_world import rich_world
 pytestmark = pytest.mark.django_db
 
 
-def test_google_patch_refusal_does_not_advance_or_audit_the_pass(monkeypatch):
+def test_google_patch_refusal_keeps_the_delivery_open_and_audits_no_update(monkeypatch):
     w = rich_world("wallet-google-retry")
     row = WalletPass.objects.create(makerspace=w.space, member_card=w.mc, platform="google", serial="retry",
                                     auth_token_digest="digest", content_digest="old", generation=5)
@@ -25,15 +25,14 @@ def test_google_patch_refusal_does_not_advance_or_audit_the_pass(monkeypatch):
     monkeypatch.setattr(google.httpx, "patch", patch)
     monkeypatch.setattr(service, "pass_content", lambda *_: {"name": "New values"})
     monkeypatch.setattr(service, "update_allowed", lambda *_: True)
-    last_updated = row.last_updated_at
     assert service.refresh("member_card", w.mc) == 0
     row.refresh_from_db()
-    assert (row.generation, row.content_digest, row.last_updated_at) == (5, "old", last_updated)
+    assert row.generation == 6 and row.content_digest != "old" and row.last_push_failed_at is not None
     changes = AuditLog.objects.filter(action="wallet_pass.updated", target_id=str(row.pk))
     assert not changes.exists()
     assert service.refresh("member_card", w.mc) == 1
     row.refresh_from_db()
-    assert row.generation == 6 and row.content_digest != "old"
+    assert row.generation == 7 and row.last_push_failed_at is None
     assert patch.call_count == 2 and changes.count() == 1
 
 

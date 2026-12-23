@@ -162,11 +162,14 @@ def enqueue_update(kind, card_id):
 def sweep_changed(*, limit=100):
     """Refresh passes whose content changed (renewals, expiry) since they were last sent."""
     from ..switches import live_holder_q
-    # A pass is refreshed only while its card kind is on (#183B); with the wallet switch off only an
-    # ending (revoked/expired) reaches it (decision 329).
+    from .push import backed_off_voids
+    # A live pass is refreshed only while its card kind is on (#183B); with the wallet switch off only an
+    # ending (revoked/expired) reaches it (decision 329). A void is delivered with the kind off too.
     pending_void = Q(last_updated_at__lt=F("voided_at"))
     retry = Q(last_push_failed_at__isnull=False)
-    rows = WalletPass.objects.filter(live_holder_q(), Q(voided_at__isnull=True) | pending_void | retry).order_by(
+    live = live_holder_q() & Q(voided_at__isnull=True)
+    ending = Q(voided_at__isnull=False, makerspace__archived_at__isnull=True) & (pending_void | retry)
+    rows = WalletPass.objects.filter(live | ending).exclude(backed_off_voids(timezone.now())).order_by(
         Coalesce("last_push_failed_at", "last_updated_at"), "pk")[:limit]
     refreshed = 0
     for row in rows:

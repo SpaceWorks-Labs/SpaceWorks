@@ -62,6 +62,8 @@ class SpaceWalletCredentialsSerializer(WalletCredentialsSerializer):
         help_text="Decision 281: the platform's certificates may sign this space's passes when it has none.")
     effective = EffectiveSourceSerializer(
         help_text="Which credentials sign this space's passes: its own, the platform's, or null (wallet off).")
+    revocations_open = serializers.IntegerField(help_text=(
+        "Revoked passes the wallet provider has not confirmed yet. They are retried daily."))
 
 
 class GuestPassWalletSerializer(serializers.Serializer):

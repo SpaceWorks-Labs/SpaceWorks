@@ -3,6 +3,7 @@ of times; a device Apple reports as gone is removed."""
 import time
 
 import pytest
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.audit.models import AuditLog
@@ -87,3 +88,20 @@ def test_one_pass_cannot_collect_unbounded_devices():
     assert devices.register_device(row, "d0", "bb") is False  # a known device may still refresh its token
     with pytest.raises(ValidationError):
         devices.register_device(row, "one-more", "aa")
+
+
+def test_a_revoked_google_pass_is_retried_daily_until_google_confirms_it(monkeypatch, settings):
+    _card, row = _revoked_pass("b17-void-outage")
+    WalletPass.objects.filter(pk=row.pk).update(platform="google")
+    answers = [False] * push.MAX_PUSH_ATTEMPTS + [True]
+    sent = []
+    monkeypatch.setattr("apps.card_designs.wallet.google.push_update",
+                        lambda wallet_pass, content: sent.append(bool(wallet_pass.voided_at)) or answers.pop(0))
+    for _ in range(push.MAX_PUSH_ATTEMPTS + 3):
+        service.sweep_changed()
+    assert len(sent) == push.MAX_PUSH_ATTEMPTS and all(sent)  # then it waits a day
+    assert push.open_revocations(row.makerspace) == 1
+    WalletPass.objects.filter(pk=row.pk).update(last_push_failed_at=timezone.now() - push.RETRY_VOID_EVERY)
+    assert service.sweep_changed() == 1
+    row.refresh_from_db()
+    assert row.last_push_failed_at is None and push.open_revocations(row.makerspace) == 0

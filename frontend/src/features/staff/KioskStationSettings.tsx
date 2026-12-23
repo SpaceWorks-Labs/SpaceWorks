@@ -1,7 +1,8 @@
 import { ph, t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { SettingsQueryState } from "./SettingsQueryState";
 import { SettingsRow } from "../../components/ui";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { StatusPill as Badge, ConfirmDialog, ListRow, OverflowMenu, EmptyState, ErrorBlock, ErrorText, Field } from "../../components/ui";
@@ -38,6 +39,12 @@ export function KioskStationSettings({ makerspace }: { makerspace: Makerspace })
   const [revealFor, setRevealFor] = useState<KioskStation | null>(null);
   const [rotateFor, setRotateFor] = useState<KioskStation | null>(null);
   const [password, setPassword] = useState("");
+  // screens-01a F22: a shown PIN leaves the screen after a minute, as on the event station.
+  useEffect(() => {
+    if (!secret?.pin) return;
+    const timer = window.setTimeout(() => setSecret(null), 60_000);
+    return () => window.clearTimeout(timer);
+  }, [secret]);
   const refresh = () => queryClient.invalidateQueries({ queryKey: key });
 
   const create = useMutation({
@@ -84,7 +91,7 @@ export function KioskStationSettings({ makerspace }: { makerspace: Makerspace })
     </form>
     {createErrors.general ? <ErrorText message={createErrors.general} onRetry={canCreate && isRetryable(create.error) ? createStation : undefined} /> : null}
     {secret?.pin ? <LiveStatus as="div" className="mt-4 rounded-md border border-line p-3">
-      <p className="text-sm">{t`PIN for `}<strong>{secret.name}</strong> {t` (shown once): `}<span className="tabular-nums text-lg tracking-widest">{secret.pin}</span></p>
+      <p className="text-sm"><Trans>PIN for <strong>{ph({ stationName: secret.name })}</strong> (shown once): <span className="tabular-nums text-lg tracking-widest">{ph({ pin: secret.pin })}</span></Trans></p>
       {secret.station_url ? <p className="mt-1 break-all code-text text-xs text-muted">{secret.station_url}</p> : null}
     </LiveStatus> : null}
 

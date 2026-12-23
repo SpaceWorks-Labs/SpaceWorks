@@ -1,5 +1,6 @@
 import { formatLocale } from "../../lib/format";
 import { ph, t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { SettingsQueryState } from "./SettingsQueryState";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -93,8 +94,8 @@ function AuthorizedArchiveRequestPanel({ makerspaceId }: { makerspaceId: number 
           </div>
           <p className="mt-3 whitespace-pre-wrap text-sm text-ink">{pending.reason}</p>
           <p className="mt-2 text-xs text-muted">
-            {t`Filed by `}{pending.requested_by_username ?? t`a staff member`} on{" "}
-            <time dateTime={pending.requested_at}>{formatDateTime(pending.requested_at)}</time>
+            {/* P7-F6: one sentence with placeholders, so each language orders it its own way. */}
+            <Trans>Filed by {ph({ requestedByUsername: pending.requested_by_username ?? t`a staff member` })} on <time dateTime={pending.requested_at}>{ph({ requestedAt: formatDateTime(pending.requested_at) })}</time></Trans>
           </p>
         </div>
       ) : null}

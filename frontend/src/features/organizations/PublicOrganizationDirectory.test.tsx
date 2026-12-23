@@ -50,6 +50,16 @@ describe("PublicOrganizationDirectory", () => {
     expect(await screen.findByRole("link", { name: "Harbour Makers" })).toBeInTheDocument();
   });
 
+  it("sends one request for a quickly typed word (screens-08 F16)", async () => {
+    publicV1Request.mockResolvedValue(page([org("Harbour Makers", "harbour-makers")]));
+    show();
+    await screen.findByRole("link", { name: "Harbour Makers" });
+    const box = screen.getByRole("searchbox", { name: "Search organizations" });
+    for (let end = 1; end <= 8; end++) fireEvent.change(box, { target: { value: "robotics".slice(0, end) } });
+    await waitFor(() => expect(publicV1Request.mock.calls.filter(([path]) => String(path).includes("search="))).toHaveLength(1));
+    expect(publicV1Request).toHaveBeenLastCalledWith("/public/organizations/?page=1&search=robotics", { cache: "no-store" });
+  });
+
   it("says when nothing is listed yet", async () => {
     publicV1Request.mockResolvedValue(page([]));
     show();

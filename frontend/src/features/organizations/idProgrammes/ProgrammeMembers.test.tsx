@@ -165,7 +165,10 @@ describe("row actions by status", () => {
     mount();
     await openMenu("Asha Rao");
     fireEvent.click(screen.getByRole("menuitem", { name: "Reject…" }));
-    const submit = await screen.findByRole("button", { name: "Reject 1" });
+    // screens-08 F7: the dialog names the person and takes focus, wherever the row is.
+    const dialog = await screen.findByRole("dialog", { name: "Reject Asha Rao's request?" });
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    const submit = within(dialog).getByRole("button", { name: "Reject" });
     expect(submit).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Reason (staff only)"), { target: { value: " No ID " } });
     expect(submit).toBeEnabled();
@@ -178,8 +181,10 @@ describe("row actions by status", () => {
     mount();
     await openMenu("Bo Lee");
     fireEvent.click(screen.getByRole("menuitem", { name: "Revoke…" }));
-    expect(await screen.findByRole("button", { name: "Revoke 1" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    const dialog = await screen.findByRole("dialog", { name: "Revoke Bo Lee's card?" });
+    expect(within(dialog).getByRole("button", { name: "Revoke" })).toBeDisabled();
+    expect(screen.queryByRole("region", { name: "Selected cards" })).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByLabelText("Reason (staff only)")).toBeNull();
   });
   it("shows the decision error", async () => {
@@ -254,13 +259,17 @@ describe("bulk selection", () => {
     await waitFor(() => expect(writes[0].body).toMatchObject({ action: "renew", ids: [2] }));
     await waitFor(() => expect(screen.queryByRole("region", { name: "Selected cards" })).toBeNull());
     fireEvent.click(screen.getByLabelText("Select Bo Lee"));
-    fireEvent.click(screen.getByRole("button", { name: "Email" }));
+    fireEvent.click(screen.getByRole("button", { name: "Email…" }));
+    expect(screen.getByRole("dialog", { name: "Email 1 person their card?" })).toBeVisible();
+    expect(writes).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Send emails" }));
     await waitFor(() => expect(writes[1].body).toEqual({ kind: "email", card_ids: [2] }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "All cards (ZIP)" })).toBeEnabled());
-    fireEvent.click(screen.getByRole("button", { name: "All cards (ZIP)" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Selected cards (ZIP)" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Selected cards (ZIP)" }));
     await waitFor(() => expect(writes[2].body).toEqual({ kind: "zip", card_ids: [2] }));
     fireEvent.click(screen.getByRole("button", { name: "Revoke…" }));
     expect(await screen.findByLabelText("Reason (staff only)")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     fireEvent.click(screen.getByRole("button", { name: "Print sheet…" }));
     expect(screen.getByText(/sheet dialog: Print sheet: 1 selected cards \{"card_ids":\[2\]\}/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
@@ -289,6 +298,19 @@ it("clears the visible selection and pending revoke when search changes", async 
   expect(writes).toHaveLength(0);
 });
 
+it("says a filter matched nobody and clears it, without a request per letter (screens-08 F7, F16)", async () => {
+  mount();
+  await screen.findByText("Asha Rao");
+  const before = request.mock.calls.length;
+  rows = []; total = 0;
+  const box = screen.getByRole("searchbox", { name: "Search by ID number or exact email" });
+  for (const value of ["r", "ro", "rob", "robo", "robot"]) fireEvent.change(box, { target: { value } });
+  expect(await screen.findByText("No one matches this search or status.")).toBeVisible();
+  expect(request.mock.calls.length - before).toBe(1);
+  fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+  expect(box).toHaveValue("");
+});
+
 it("allows only one in-flight card email job and sends its idempotency key", async () => {
   const implementation = request.getMockImplementation()!;
   let complete!: (result: unknown) => void;
@@ -296,8 +318,10 @@ it("allows only one in-flight card email job and sends its idempotency key", asy
     ? new Promise(resolve => { complete = resolve; }) : implementation(path, init));
   mount();
   fireEvent.click(await screen.findByLabelText("Select Bo Lee"));
-  const email = screen.getByRole("button", { name: "Email" });
-  act(() => { fireEvent.click(email); fireEvent.click(email); });
+  const email = screen.getByRole("button", { name: "Email…" });
+  fireEvent.click(email);
+  const send = screen.getByRole("button", { name: "Send emails" });
+  act(() => { fireEvent.click(send); fireEvent.click(send); });
   await waitFor(() => {
     expect(email).toBeDisabled();
     const jobs = request.mock.calls.filter(([path, init]) => path.endsWith("/card-jobs") && init?.method === "POST");

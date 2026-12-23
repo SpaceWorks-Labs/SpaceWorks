@@ -89,6 +89,8 @@ export function useProgrammeDesign(id: number) {
 export function useProgrammeCards(id: number, status: string, search: string, page: number) {
   const params = new URLSearchParams({ page: String(page), ...(status ? { status } : {}), ...(search ? { search } : {}) });
   return useQuery({ queryKey: keys.cards(id, status, search, page),
+    // Keep the last rows while a search or page loads, but never another programme's people.
+    placeholderData: (previous, previousQuery) => previousQuery?.queryKey[1] === id ? previous : undefined,
     queryFn: () => staffRequest<{ count: number; results: ProgrammeCard[] }>(`/admin/id-programmes/${id}/cards?${params}`) });
 }
 

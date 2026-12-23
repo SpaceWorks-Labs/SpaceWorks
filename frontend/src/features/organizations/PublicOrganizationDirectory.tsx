@@ -1,5 +1,5 @@
 import { plural, t } from "@lingui/core/macro";
-import { useDeferredValue, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { PublicLayout } from "../../components/layouts";
 import { PageMetadata } from "../../components/PageMetadata";
 import { ThemeToggle } from "../../components/ThemeToggle";
@@ -11,6 +11,7 @@ import { NotFoundPage } from "../NotFoundPage";
 import { DirectoryError, DirectoryState, OrganizationCard } from "./OrganizationDirectoryParts";
 import { isDirectoryOff, usePublicOrganizationDirectory } from "./publicDirectoryApi";
 import { isRetryable } from "../../lib/api/errors";
+import { useDebouncedValue } from "../../lib/useDebouncedValue";
 
 /**
  * `/organizations` (PP1): the opt-in public directory. An organization is listed only when the
@@ -21,7 +22,7 @@ export function PublicOrganizationDirectory() {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const top = useRef<HTMLElement>(null);
-  const search = useDeferredValue(query.trim().slice(0, 100));
+  const search = useDebouncedValue(query.trim().slice(0, 100), 300);
   const list = usePublicOrganizationDirectory(page, search);
   if (isDirectoryOff(list.error)) return <NotFoundPage />;
   const rows = list.data?.results ?? [];
@@ -55,7 +56,7 @@ export function PublicOrganizationDirectory() {
         <p className="min-h-5 text-sm font-semibold tabular-nums">{list.data ? plural(total, { one: "# organization", other: "# organizations" }) : null}</p>
       </div>
     </section>}
-    footer={{ credit: "Space Works · Made for shared workshops", links: [{ label: t`Spaces`, href: "/spaces" }, { label: t`About`, href: "/about" },
+    footer={{ credit: t`Space Works · Made for shared workshops`, links: [{ label: t`Spaces`, href: "/spaces" }, { label: t`About`, href: "/about" },
       { label: t`License`, href: LICENSE_URL, external: true }, { label: t`Platform sign-in`, href: "/admin" }] }}>
     <PageMetadata title={t`Organizations`} description={t`Organizations that run or support makerspaces on Space Works.`} path="/organizations" />
     <section ref={top} aria-labelledby="organizations-directory-title" className="sw-spaces-directory">

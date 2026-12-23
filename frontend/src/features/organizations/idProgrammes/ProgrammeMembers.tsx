@@ -6,8 +6,9 @@ import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { Badge, ConfirmDialog, ErrorBlock, ErrorText, OverflowMenu, PagePager } from "../../../components/ui";
+import { ActionDialog } from "../../staff/platformSpaces/ActionDialog";
 import { useJobSubmissionKey } from "../../machine-jobs/useJobSubmissionKey";
-import { JOB_LABELS, useStartCardJob } from "../../cards/cardJobs";
+import { useStartCardJob } from "../../cards/cardJobs";
 import { SheetPreviewDialog } from "../../cards/SheetPreviewDialog";
 import { StaffPhotoDialog } from "../../cards/StaffPhotoDialog";
 import { downloadProgrammeCard, programmeJobsPath, useAddProgrammeCard, useDecide, useDeleteProgrammeCard, useProgrammeCards,
@@ -15,6 +16,7 @@ import { downloadProgrammeCard, programmeJobsPath, useAddProgrammeCard, useDecid
 import { LogoLoader } from "../../../components/LogoLoader";
 import { SearchField } from "../../../components/ui/SearchField";
 import { isRetryable } from "../../../lib/api/errors";
+import { useDebouncedValue } from "../../../lib/useDebouncedValue";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { ScrollRegion } from "../../../components/ui/ScrollRegion";
 
@@ -22,19 +24,28 @@ const STATUS: Record<ProgrammeCardStatus, { label: string; tone: "warn" | "succe
   pending: { label: t`Waiting for approval`, tone: "warn" }, approved: { label: t`Approved`, tone: "success" },
   rejected: { label: t`Not approved`, tone: "neutral" }, revoked: { label: t`Revoked`, tone: "danger" },
 };
-const NEEDS_REASON = new Set(["reject", "revoke"]);
+type ReasonedDecision = { action: "reject" | "revoke"; ids: number[]; name?: string };
+const needsReason = (action: string): action is ReasonedDecision["action"] => action === "reject" || action === "revoke";
+
+/** Names the one person, or says how many cards, so nobody decides about the wrong card (screens-08 F7). */
+function reasonedCopy({ action, ids, name }: ReasonedDecision) {
+  const count = ids.length;
+  if (action === "reject") return { confirm: t`Reject`, title: name ? t`Reject ${name}'s request?` : plural(count, { one: "Reject # request?", other: "Reject # requests?" }) };
+  return { confirm: t`Revoke`, title: name ? t`Revoke ${name}'s card?` : plural(count, { one: "Revoke # card?", other: "Revoke # cards?" }) };
+}
 
 export function ProgrammeMembers({ programme }: { programme: Programme }) {
   const [status, setStatus] = useState<"" | ProgrammeCardStatus>("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [selectedIds, setSelected] = useState<number[]>([]);
-  const [pendingAction, setPendingAction] = useState<string | null>(null);
-  const [reason, setReason] = useState("");
+  const [deciding, setDeciding] = useState<ReasonedDecision | null>(null);
+  const [emailing, setEmailing] = useState(false);
   const [photoFor, setPhotoFor] = useState<ProgrammeCard | null>(null);
   const [sheetFor, setSheetFor] = useState<number[] | null>(null);
   const client = useQueryClient();
-  const cards = useProgrammeCards(programme.id, status, search.trim(), page);
+  const query = useDebouncedValue(search.trim(), 300);
+  const cards = useProgrammeCards(programme.id, status, query, page);
   const decide = useDecide(programme.id);
   const remove = useDeleteProgrammeCard(programme.id);
   const [deleting, setDeleting] = useState<ProgrammeCard | null>(null);
@@ -44,7 +55,8 @@ export function ProgrammeMembers({ programme }: { programme: Programme }) {
   const manage = programme.can_manage;
   const rows = cards.data?.results ?? [];
   const selected = rows.filter(row => selectedIds.includes(row.id)).map(row => row.id);
-  const clearSelection = () => { setSelected([]); setPendingAction(null); setReason(""); setSheetFor(null); };
+  const clearSelection = () => { setSelected([]); setDeciding(null); setEmailing(false); setSheetFor(null); };
+  const clearFilters = () => { setStatus(""); setSearch(""); setPage(1); clearSelection(); };
   function queueJob(kind: "email" | "zip") {
     if (starting.current || !selected.length) return;
     starting.current = true;
@@ -54,7 +66,10 @@ export function ProgrammeMembers({ programme }: { programme: Programme }) {
     });
   }
   const run = (action: string, ids: number[], why = "") => decide.mutate({ action, ids, ...(why ? { reason: why } : {}) },
-    { onSuccess: () => { setSelected([]); setPendingAction(null); setReason(""); } });
+    { onSuccess: () => { setSelected([]); setDeciding(null); } });
+  const ask = (next: ReasonedDecision) => { decide.reset(); setDeciding(next); };
+  const only = selected.length === 1 ? rows.find(row => row.id === selected[0])?.name : undefined;
+  const reasoned = deciding ? reasonedCopy(deciding) : null;
   const chips: { value: "" | ProgrammeCardStatus; label: string; count: number }[] = [
     { value: "", label: t`All`, count: programme.counts.all }, { value: "pending", label: t`Waiting`, count: programme.counts.pending },
     { value: "approved", label: t`Approved`, count: programme.counts.approved }, { value: "rejected", label: t`Not approved`, count: programme.counts.rejected },
@@ -75,22 +90,15 @@ export function ProgrammeMembers({ programme }: { programme: Programme }) {
     {manage && selected.length ? <div className="flex flex-wrap items-center gap-2 rounded-control border border-line bg-surface p-2 text-sm" role="region" aria-label={t`Selected cards`}>
       <span className="font-semibold text-ink">{plural(ph({ count: selected.length }), { one: "# selected on this page", other: "# selected on this page" })}</span>
       {["approve", "reject", "revoke", "renew"].map((action) => <button key={action} type="button" className="desk-button min-h-11"
-        disabled={decide.isPending} onClick={() => (NEEDS_REASON.has(action) ? setPendingAction(action) : run(action, selected))}>
+        disabled={decide.isPending} onClick={() => (needsReason(action) ? ask({ action, ids: selected, name: only }) : run(action, selected))}>
         {action === "approve" ? t`Approve` : action === "reject" ? t`Reject…` : action === "revoke" ? t`Revoke…` : t`Renew`}</button>)}
-      <button type="button" className="desk-button-ghost min-h-11" disabled={startJob.isPending} onClick={() => queueJob("email")}>{t`Email`}</button>
-      <button type="button" className="desk-button-ghost min-h-11" disabled={startJob.isPending} onClick={() => queueJob("zip")}>{JOB_LABELS.zip}</button>
+      <button type="button" className="desk-button-ghost min-h-11" disabled={startJob.isPending} onClick={() => setEmailing(true)}>{t`Email…`}</button>
+      <button type="button" className="desk-button-ghost min-h-11" disabled={startJob.isPending} onClick={() => queueJob("zip")}>{t`Selected cards (ZIP)`}</button>
       <button type="button" className="desk-button-ghost min-h-11" onClick={() => setSheetFor(selected)}>{t`Print sheet…`}</button>
       <button type="button" className="desk-button-ghost min-h-11" onClick={clearSelection}>{t`Clear`}</button>
     </div> : null}
-    {pendingAction && selected.length ? <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); run(pendingAction, selected, reason.trim()); }}>
-      <label className="grid flex-1 gap-1 text-xs font-semibold text-muted"><span>{t`Reason (staff only)`}</span>
-        <input className="desk-input min-h-11" value={reason} maxLength={300} onChange={(event) => setReason(event.target.value)} /></label>
-      <button type="submit" className="desk-button-danger min-h-11" disabled={decide.isPending || reason.trim().length < 3}>
-        {pendingAction === "reject" ? t`Reject` : t`Revoke`} {selected.length}</button>
-      <button type="button" className="desk-button min-h-11" onClick={() => setPendingAction(null)}>{t`Cancel`}</button>
-    </form> : null}
     {startJob.isSuccess ? <LiveStatus className="text-sm text-success-ink">{t`Card job queued.`}</LiveStatus> : null}
-    {decide.error || startJob.error || remove.error ? <ErrorBlock error={decide.error ?? startJob.error ?? remove.error} /> : null}
+    {(!deciding && decide.error) || startJob.error || remove.error ? <ErrorBlock error={(deciding ? null : decide.error) ?? startJob.error ?? remove.error} /> : null}
     {cards.isError ? <ErrorBlock error={cards.error} resource={t`programme cards`} onRetry={isRetryable(cards.error) ? () => void cards.refetch() : undefined} /> : null}
     <ScrollRegion label={t`Programme cards`} className="rounded-card border border-line">
       <table className="w-full text-left text-sm">
@@ -100,23 +108,33 @@ export function ProgrammeMembers({ programme }: { programme: Programme }) {
           <th className="p-2"><span className="sr-only">{t`Actions`}</span></th></tr></thead>
         <tbody>
           {cards.isLoading ? <tr><td className="p-3 text-muted" colSpan={6}><LogoLoader size={48} className="min-h-16 py-3" /></td></tr> : null}
-          {cards.isSuccess && !rows.length ? <tr><td className="p-3 text-muted" colSpan={6}>{t`No one here yet.`}</td></tr> : null}
+          {cards.isSuccess && !rows.length ? <tr><td className="p-3 text-muted" colSpan={6}>{status || query
+            ? <span className="flex flex-wrap items-center gap-3">{t`No one matches this search or status.`}
+              <button type="button" className="desk-button min-h-11" onClick={clearFilters}>{t`Clear filters`}</button></span>
+            : t`No one here yet.`}</td></tr> : null}
           {rows.map((card) => <MemberRow key={card.id} card={card} manage={manage} selected={selected.includes(card.id)}
             onToggle={(on) => setSelected((current) => on ? [...current, card.id] : current.filter((id) => id !== card.id))}
             onPhoto={() => setPhotoFor(card)}
-            onAction={(action) => (action === "delete" ? setDeleting(card) : NEEDS_REASON.has(action)
-              ? (setSelected([card.id]), setPendingAction(action)) : run(action, [card.id]))} />)}
+            onAction={(action) => (action === "delete" ? setDeleting(card) : needsReason(action)
+              ? ask({ action, ids: [card.id], name: card.name }) : run(action, [card.id]))} />)}
         </tbody>
       </table>
     </ScrollRegion>
     <SheetPreviewDialog open={sheetFor !== null} onClose={() => setSheetFor(null)} jobsPath={programmeJobsPath(programme.id)}
       previewPath={`${programmeJobsPath(programme.id)}/preview`} filter={sheetFor?.length ? { card_ids: sheetFor } : {}}
       title={sheetFor?.length ? t`Print sheet: ${ph({ sheetForCount: sheetFor.length })} selected cards` : t`Print sheet: all approved cards`} />
+    {deciding && reasoned ? <ActionDialog title={reasoned.title} confirmLabel={reasoned.confirm} tone="danger"
+      message={deciding.action === "reject" ? t`No card is issued.` : t`The card stops working straight away. You can reinstate it later.`}
+      reason={{ label: t`Reason (staff only)`, min: 3, max: 300 }} pending={decide.isPending} error={decide.error}
+      onCancel={() => { decide.reset(); setDeciding(null); }} onSubmit={why => run(deciding.action, deciding.ids, why)} /> : null}
+    <ConfirmDialog open={emailing && selected.length > 0} title={plural(ph({ count: selected.length }), { one: "Email # person their card?", other: "Email # people their cards?" })}
+      message={t`Each person gets their card at the email address on it.`} confirmLabel={t`Send emails`}
+      onCancel={() => setEmailing(false)} onConfirm={() => { setEmailing(false); queueJob("email"); }} />
     <ConfirmDialog open={deleting !== null} tone="danger" pending={remove.isPending} title={t`Delete ${ph({ deletingName: deleting?.name ?? "" })}'s request?`}
       message={t`This card was never issued, so the request and its photo are deleted for good. Issued cards are revoked instead.`}
       confirmLabel={t`Delete`} onCancel={() => setDeleting(null)}
       onConfirm={() => { if (deleting) remove.mutate(deleting.id, { onSettled: () => setDeleting(null) }); }} />
-    <StaffPhotoDialog holderName={photoFor?.name ?? null} photoPath={`/admin/id-programme-cards/${photoFor?.id}/photo`}
+    <StaffPhotoDialog holderName={photoFor?.name ?? null} photoPath={`/admin/id-programme-cards/${photoFor?.id}/photo`} photoSet={photoFor?.photo_set}
       onClose={() => setPhotoFor(null)} onSaved={() => { setPhotoFor(null); void client.invalidateQueries({ queryKey: ["id-programme-cards", programme.id] }); }} />
     {cards.data ? <PagePager page={page} setPage={next => { setPage(next); clearSelection(); }} count={cards.data.count} /> : null}
   </div>;

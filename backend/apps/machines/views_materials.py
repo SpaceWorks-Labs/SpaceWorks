@@ -147,7 +147,7 @@ class PublicTypeIntakeView(APIView):
         require_module_for_servable(space, "machine_service")
         from apps.makerspaces.editions import require_public_surface
         require_public_surface("machines")
-        if not space.public_inventory_enabled:
+        if not space.public_site_enabled:
             raise ValidationError({"detail": gettext("Public site is disabled.")})
         machine_type = type_for(space, type_id)
         from .models import Machine

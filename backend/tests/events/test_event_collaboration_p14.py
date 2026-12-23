@@ -241,7 +241,7 @@ def test_adding_a_partner_does_not_reopen_another_partners_refusal():
 def test_line_web_04_p5_f11_a_stale_full_set_cannot_remove_a_partner_added_meanwhile():
     """Two managers invite different partners from one stale list: the second is refused, not applied."""
     from apps.events.collaborator_services import invite_collaborators
-    from apps.events.credentials.errors import ProgrammeConflict
+    from apps.events.programme.commands import ProgrammeConflict
 
     host = make_space("host")
     first, second = make_space("first"), make_space("second")
@@ -251,8 +251,35 @@ def test_line_web_04_p5_f11_a_stale_full_set_cannot_remove_a_partner_added_meanw
     invite_collaborators(event, actor=staff, slugs=[first.slug], expected_slugs=[])
     with pytest.raises(ProgrammeConflict) as refused:
         invite_collaborators(event, actor=staff, slugs=[second.slug], expected_slugs=[])
-    assert refused.value.get_codes() == "stale_collaborators"
+    assert refused.value.detail["code"] == "stale_collaborators"
     assert set(EventCollaborator.objects.filter(event=event).values_list("makerspace__slug", flat=True)) == {first.slug}
 
     invite_collaborators(event, actor=staff, slugs=[first.slug, second.slug], expected_slugs=[first.slug])
     assert set(EventCollaborator.objects.filter(event=event).values_list("makerspace__slug", flat=True)) == {first.slug, second.slug}
+
+
+def test_screens_01a_f1_an_empty_unread_list_cannot_remove_accepted_partners():
+    """A PUT built while the partner list was still loading is a typed 409; accepted partners stay."""
+    host = make_space("host")
+    first, second, archived = make_space("first"), make_space("second"), make_space("archived")
+    event = make_event(host, is_public=False)
+    staff = make_staff(host)
+    for partner in (first, archived):
+        EventCollaborator.objects.create(
+            event=event, makerspace=partner, invited_by=staff, status=EventCollaborator.Status.ACCEPTED,
+        )
+    archived.archived_at = timezone.now()
+    archived.save(update_fields=["archived_at"])
+    url = reverse("admin-event-collaborators", kwargs={"pk": event.pk})
+    client = client_for(staff)
+
+    refused = client.put(url, {"slugs": [second.slug], "expected_slugs": []}, format="json")
+    assert refused.status_code == 409
+    assert refused.data["code"] == "stale_collaborators"
+    assert EventCollaborator.objects.filter(event=event).count() == 2
+
+    # The list a manager reads leaves an archived partner out: it is neither "stale" nor removed.
+    allowed = client.put(url, {"slugs": [first.slug, second.slug], "expected_slugs": [first.slug]}, format="json")
+    assert allowed.status_code == 200
+    assert set(EventCollaborator.objects.filter(event=event).values_list("makerspace_id", flat=True)) == {
+        first.pk, second.pk, archived.pk}

@@ -85,7 +85,7 @@ describe("series partners", () => {
     fireEvent.click(screen.getByRole("button", { name: "Invite" }));
     await waitFor(() => expect(writes()).toHaveLength(1));
     expect(writes()[0][1].method).toBe("PUT");
-    expect(JSON.parse(writes()[0][1].body)).toEqual({ slugs: ["north", "east"] });
+    expect(JSON.parse(writes()[0][1].body)).toEqual({ slugs: ["north", "east"], expected_slugs: ["north"] });
     await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(5));
   });
   it("Invite stays off until a slug is typed", async () => {

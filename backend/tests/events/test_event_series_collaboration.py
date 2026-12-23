@@ -365,3 +365,24 @@ def test_series_detail_does_not_leak_across_tenants():
 
     assert response.status_code == 404
     assert EventSeriesCollaborator.objects.count() == 0
+
+
+def test_screens_01a_f1_an_unread_partner_list_cannot_remove_an_accepted_series_partner():
+    host, visitor, third = make_space("f1-host"), make_space("f1-visitor"), make_space("f1-third")
+    manager, visitor_manager = make_manager(host, "f1-manager"), make_manager(visitor, "f1-visitor-manager")
+    series, _ = make_series(host, manager)
+    invitation = services_series_collaboration.invite_collaborators(
+        series, actor=manager, slugs=[visitor.slug]).get()
+    services_series_collaboration.respond(invitation, actor=visitor_manager, accept=True)
+    url = reverse("admin-event-series-collaborators", kwargs={"pk": series.pk})
+    client = client_for(manager)
+
+    refused = client.put(url, {"slugs": [third.slug], "expected_slugs": []}, format="json")
+    assert refused.status_code == 409
+    assert refused.data["code"] == "stale_collaborators"
+    assert EventSeriesCollaborator.objects.get(series=series).makerspace_id == visitor.pk
+    assert EventCollaborator.objects.filter(event__series=series, makerspace=visitor).exists()
+
+    allowed = client.put(url, {"slugs": [visitor.slug, third.slug], "expected_slugs": [visitor.slug]}, format="json")
+    assert allowed.status_code == 200
+    assert EventSeriesCollaborator.objects.filter(series=series).count() == 2

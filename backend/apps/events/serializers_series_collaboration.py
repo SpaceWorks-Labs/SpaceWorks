@@ -8,6 +8,10 @@ from apps.events.models import EventSeriesCollaborator
 
 class SeriesCollaboratorReplaceSerializer(serializers.Serializer):
     slugs = serializers.ListField(child=serializers.SlugField(max_length=50), allow_empty=True, max_length=100)
+    expected_slugs = serializers.ListField(
+        child=serializers.SlugField(max_length=50), allow_empty=True, max_length=100, required=False,
+        help_text="Optional. The current partner slugs as the caller saw them; a mismatch answers 409 stale_collaborators.",
+    )
 
 
 class SeriesCollaborationRespondSerializer(serializers.Serializer):

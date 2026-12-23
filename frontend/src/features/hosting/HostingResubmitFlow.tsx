@@ -1,5 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
+import { useUnsavedChanges } from "../events/stagedForms/UnsavedChanges";
 import { FlowLayout } from "../../components/layouts";
 import { Field } from "../../components/ui";
 import { fieldErrors, placeFieldErrors } from "../../lib/api/errors";
@@ -24,7 +25,10 @@ export function HostingResubmitFlow({ token, request, onDone }: { token: string;
   const [value, setValue] = useState<HostingResubmitBody>({ space_name: request.space_name, location: request.location ?? "",
     space_website_url: request.space_website_url ?? "", description: request.description ?? "", note: "",
     proposed_slug: request.proposed_slug ?? "", ...(!organization ? { new_organization_name: request.new_organization_name ?? "" } : {}) });
+  const [original] = useState(value);
   const resubmit = useResubmitHostingRequest();
+  const dirty = !resubmit.isSuccess && JSON.stringify(value) !== JSON.stringify(original);
+  useUnsavedChanges(dirty);
   // UX-D (decision 1100): a refused field is shown on that field, back on the edit step where it can be fixed.
   const fields = FIELDS(organization);
   const errors = placeFieldErrors(resubmit.error, [...fields.map(field => field.key), "note"]);
@@ -39,7 +43,7 @@ export function HostingResubmitFlow({ token, request, onDone }: { token: string;
   return <FlowLayout title={t`Update your hosting request`} subject={request.space_name} state={{ status: "ready" }} current={step}
     steps={[{ key: "edit", label: t`Make the changes`, state: step === "edit" ? "current" : "done", required: true },
       { key: "review", label: t`Send it back for review`, state: step === "review" ? "current" : "todo", required: true }]}
-    onCancel={onDone}
+    onCancel={onDone} leaveGuard={dirty ? t`Your changes to this request are not sent. They will be lost.` : undefined}
     footer={step === "edit"
       ? { next: { label: t`Review changes`, disabled: Boolean(disabledReason), disabledReason, onClick: () => setStep("review") } }
       : { back: { label: t`Back`, onClick: () => setStep("edit") },

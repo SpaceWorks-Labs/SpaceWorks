@@ -57,3 +57,10 @@ it("an organization request edits its address without offering a second organiza
   expect(screen.getByLabelText("Suggested web address (optional)")).toHaveValue("old-name");
   expect(screen.queryByLabelText("Organization name (optional)")).toBeNull();
 });
+
+it("asks before Cancel throws away edits (screens-07 X1)", async () => {
+  show("makerspace");
+  fireEvent.change(screen.getByLabelText("Makerspace name"), { target: { value: "New name" } });
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(await screen.findByRole("dialog", { name: "Leave this task?" })).toBeVisible();
+});

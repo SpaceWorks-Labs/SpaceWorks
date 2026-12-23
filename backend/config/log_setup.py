@@ -12,6 +12,8 @@ import json
 import logging
 from datetime import UTC, datetime
 
+from celery._state import get_current_task
+
 from config.request_id import get_request_id
 
 # Attributes every LogRecord carries. Anything else on the record came from ``extra=`` and
@@ -31,6 +33,10 @@ class RequestIdFilter(logging.Filter):
 
     def filter(self, record):
         record.request_id = get_request_id() or "-"
+        # Beat-started tasks have no request id; the task's own id is what traces them.
+        task = get_current_task()
+        if task is not None and task.request.id:
+            record.task_id, record.task_name = task.request.id, task.name
         # Django logs 4xx responses inside the handler, before middleware unwinds
         # and replaces request.path for Gunicorn. Cover those earlier records too.
         from apps.events.middleware import redact_bearer_uri

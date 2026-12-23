@@ -20,6 +20,7 @@ SCOPED_MEMBER_REPORT_KEYS = frozenset({
     "machine-usage-members", "certification-holders", "event-machine-use", "roster-export",
     "guest-passes-export", "volunteer-hours-export", "minors-consent-export", "membership-renewal-forecast",
     "membership-approval-times", "membership-unit-league", "membership-level-league",
+    "booking-reservations", "booking-answers", "event-registrations",
 })
 
 

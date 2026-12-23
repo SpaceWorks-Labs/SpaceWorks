@@ -33,11 +33,11 @@ NO_PEOPLE_REPORT_KEYS = frozenset("""
 """.split())
 
 SPACE_ONLY_REPORT_KEYS = frozenset("""
-    audit-activity audit-activity-hours audit-top-actors audit-trail booking-answers booking-equipment
-    booking-loan-timeline booking-reservations card-studio-activity certification-coverage channel-usage
+    audit-activity audit-activity-hours audit-top-actors audit-trail booking-equipment
+    booking-loan-timeline card-studio-activity certification-coverage channel-usage
     documents-register donations-campaign-progress donations-pledges donations-sponsor-perks event-attendance
     event-attendance-pdf event-certificates-issued event-checkin-times event-equipment event-feedback
-    event-feedback-scores event-finance event-funnel event-loan-timeline event-orders event-registrations
+    event-feedback-scores event-finance event-funnel event-loan-timeline event-orders
     event-revenue event-signups fablab-health finance-bookings finance-donations finance-events
     finance-inventory finance-machines finance-shop gstr1 gstr3b income-spending incidents-register
     loan-purpose-summary machine-access-grants mobile-auth mobile-devices organization-membership

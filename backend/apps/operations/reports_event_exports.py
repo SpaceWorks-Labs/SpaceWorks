@@ -1,6 +1,7 @@
 """PII reads go through model accessors (including encrypted feedback snapshots)."""
 
 import json
+from apps.events import unit_scope
 from apps.events.models import EventRegistration, EventFeedbackResponse
 from .report_definitions_events import REGISTRATION_FIELDS, FEEDBACK_FIELDS
 from .report_types import ReportResult
@@ -12,10 +13,12 @@ def _reply(row):
     return reply.answer or "asked" if reply is not None else ""
 
 
-def build_registrations(makerspace_id, *, subject_kind, subject_id, limit=None, date_range=None):
+def build_registrations(makerspace_id, *, subject_kind, subject_id, limit=None, date_range=None, actor=None):
     rows = EventRegistration.objects.filter(
         event_id=subject_id, event__makerspace_id=makerspace_id,
     ).select_related("event", "attendance_reply").order_by("pk")
+    if actor is not None:  # decision 2219: a unit-limited reader's file holds their unit's members only
+        rows = unit_scope.narrow(rows, actor, makerspace_id, "member_id")
     if date_range:
         start, end = date_range
         if start:

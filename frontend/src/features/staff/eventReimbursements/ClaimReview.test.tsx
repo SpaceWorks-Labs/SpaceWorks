@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { clearToasts, toastStore } from "../../../components/ui/toastStore";
 import { ClaimReview } from "./ClaimReview";
 import { decisionBody } from "./ClaimDecision";
 import type { ClaimReviewDetail } from "./types";
@@ -28,7 +29,7 @@ describe("reviewer and finance decision boundaries", () => {
     fireEvent.submit(screen.getByRole("button", { name: "Submit recommendation" }).closest("form")!);
     expect(mocked.mutate).toHaveBeenCalledWith({ path: "/admin/events/41/reimbursements/claims/9/review/", body: {
       expected_version: 3, claim_revision_id: 7, mode: "recommend", recommendation: "request_info", reason_code: "information_required", note: "Please review.",
-    } });
+    } }, expect.anything());
   });
   it("shows finance entry points only when returned by the server", () => {
     mocked.row = row(["claim_decide", "receipt_read", "attendance_attest", "receipt_override", "claim_extend"]);
@@ -44,5 +45,27 @@ describe("reviewer and finance decision boundaries", () => {
     expect(body).toMatchObject({ mode: "decide", expected_version: 3, claim_revision_id: 7, expected_pool_version: 4,
       expected_decision_sequence: 0, expected_obligation_version: null, eligibility_revision: 2 });
     expect(() => decisionBody(detail, "approved", [{ line_uuid: "rail-line", approved_minor: 175000, reason_code: "full" }], "full", "Full", "")).toThrow(/accepted cap/);
+  });
+  it("fills the amounts from the outcome: approving takes the whole claim, rejecting none (F19)", () => {
+    mocked.row = row(["claim_decide"]);
+    render(<ClaimReview scope={scope} claimId={9} onReceipt={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText("Outcome"), { target: { value: "approved" } });
+    expect(screen.getByLabelText(/Approved amount for expense 1/)).toHaveDisplayValue("1750.00");
+    expect(screen.getByLabelText("Reason for expense 1")).toHaveValue("approved");
+    fireEvent.change(screen.getByLabelText(/Approved amount for expense 1/), { target: { value: "1500" } });
+    expect(screen.getByLabelText("Reason for expense 1")).toHaveValue("");
+    fireEvent.change(screen.getByLabelText("Outcome"), { target: { value: "rejected" } });
+    expect(screen.getByLabelText(/Approved amount for expense 1/)).toHaveDisplayValue("0.00");
+    expect(screen.getByLabelText("Reason for expense 1")).toHaveValue("declined");
+  });
+  it("still says the recommendation was saved after the claim reloads with a new version (F32)", () => {
+    clearToasts();
+    mocked.mutate.mockImplementation((_command, options) => options.onSuccess());
+    mocked.row = row(["claim_recommend"]);
+    const { rerender } = render(<ClaimReview scope={scope} claimId={9} onReceipt={vi.fn()} />);
+    fireEvent.submit(screen.getByRole("button", { name: "Submit recommendation" }).closest("form")!);
+    mocked.row = { ...row(["claim_recommend"]), version: 4 };
+    rerender(<ClaimReview scope={scope} claimId={9} onReceipt={vi.fn()} />);
+    expect(toastStore.snapshot().map(item => item.message)).toEqual(["Recommendation saved."]);
   });
 });

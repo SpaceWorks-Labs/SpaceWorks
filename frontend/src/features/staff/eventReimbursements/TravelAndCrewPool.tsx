@@ -1,6 +1,6 @@
 import { ph, t } from "@lingui/core/macro";
 import { localDateIn } from "../../../lib/format";
-import { formatMinorMoney } from "../../../lib/money";
+import { formatMinorMoney, paymentMethodLabel } from "../../../lib/money";
 import { useState } from "react";
 import { Field } from "../../../components/ui/Field";
 import { Modal } from "../../../components/ui/Modal";
@@ -20,8 +20,7 @@ type BookingCommand = { expected_version: number; expected_pool_version: number;
   vendor: string; booked_on: string; method: string; reference: string };
 type CancelCommand = { expected_version: number; expected_pool_version: number; reason: string };
 
-const METHODS = [["bank_transfer", "Bank transfer"], ["upi", "UPI"], ["card", "Card"], ["cash", "Cash"], ["cheque", "Cheque"],
-  ["online", "Online"], ["other", "Other"]] as const;
+const METHODS = ["bank_transfer", "upi", "card", "cash", "cheque", "online", "other"] as const;
 
 export const isBookedTravel = (row: ScreeningRow) => row.award?.state === "closed" && row.award.reason_code === "direct_booking";
 export const canBookTravel = (row: ScreeningRow) => ["requested", "waitlisted", "awarded"].includes(row.state)
@@ -88,7 +87,7 @@ function BookingModal({ scope, row, cancel, onClose }: { scope: EventScope; row:
             value={vendor} onChange={event => setVendor(event.target.value)} /></Field>
           <Field label={t`Booked on`}><input className="desk-input" type="date" required value={bookedOn} onChange={event => setBookedOn(event.target.value)} /></Field>
           <Field label={t`Paid by`}><select className="desk-input" value={method} onChange={event => setMethod(event.target.value)}>
-            {METHODS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
+            {METHODS.map(value => <option key={value} value={value}>{paymentMethodLabel(value)}</option>)}</select></Field>
           <Field label={t`Booking reference (optional)`}><input className="desk-input" maxLength={64} value={reference} onChange={event => setReference(event.target.value)} /></Field></>}
         <button type="submit" className="desk-button-primary">{pending ? <><BoxArt size={16} mono />{t`Saving…`}</> : cancel ? t`Cancel booking` : t`Record booking`}</button>
       </fieldset>

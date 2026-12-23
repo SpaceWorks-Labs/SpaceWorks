@@ -13,7 +13,7 @@ import type { ClaimReviewDetail } from "./types";
 import { ReasonSelect, reasonLabel } from "./reasonCodes";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { isRetryable } from "../../../lib/api/errors";
-import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { toast } from "../../../components/ui/toastStore";
 
 export function ClaimReview({ scope, claimId, onReceipt, onDirtyChange }: { scope: EventScope; claimId: number;
   onReceipt: (assetId: number) => void; onDirtyChange?: (dirty: boolean) => void }) {
@@ -36,7 +36,9 @@ export function ClaimReview({ scope, claimId, onReceipt, onDirtyChange }: { scop
         <p>{t`${ph({ travelCategoryLabel: travelCategoryLabel(line.category) })} · ${ph({ originalAmountMinor: formatMinorMoney(line.original_amount_minor, line.original_currency) })} · converted ${ph({ convertedMinor: formatMinorMoney(line.converted_minor, row.currency) })}`}</p>
         <p>{line.receipt_present ? t`Receipt present` : t`Receipt missing`}{line.duplicate_receipt ? t` · Duplicate allocation needs finance review` : ""}</p>
         {line.vendor ? <p>{line.vendor} · {line.expense_date} · {line.description}</p> : null}
-        {row.allowed_actions.includes("receipt_read") && line.receipt_asset_id ? <button type="button" className="desk-button" onClick={() => onReceipt(line.receipt_asset_id!)}>{t`Open receipt in finance viewer`}</button> : null}</li>)}</ul>
+        {row.allowed_actions.includes("receipt_read") && line.receipt_asset_id ? <button type="button" className="desk-button" onClick={() => onReceipt(line.receipt_asset_id!)}>{t`Open receipt in finance viewer`}</button> : null}
+        {row.allowed_actions.includes("receipt_override") ? <p className="break-all text-xs text-muted">{t`Expense reference: ${ph({ reference: line.line_uuid })}`}</p> : null}</li>)}</ul>
+      {row.allowed_actions.includes("receipt_override") ? <p className="break-all text-xs text-muted">{t`Claim reference, for a receipt shared with another event: ${ph({ reference: row.uuid })}`}</p> : null}
     </section>
       {row.allowed_actions.includes("claim_recommend") ? <Recommendation key={`${row.id}:${row.version}`} scope={scope} row={row} onDirtyChange={recommendationDirty} /> : null}
       {row.allowed_actions.includes("claim_decide") ? <ClaimDecision key={`decision:${row.version}`} scope={scope} row={row} onDirtyChange={decisionDirty} /> : null}
@@ -57,12 +59,12 @@ function Recommendation({ scope, row, onDirtyChange }: { scope: EventScope; row:
   return <form className="grid gap-4 rounded-2xl border border-line bg-panel p-5" onSubmit={event => { event.preventDefault(); mutation.mutate({
     path: `${reimbursementAdminPath(scope)}claims/${row.id}/review/`, body: { expected_version: row.version, claim_revision_id: row.claim_revision_id,
       mode: "recommend", recommendation, reason_code: reason, note: note.trim() },
-  }); }}><h2 className="title-section">{t`Screening recommendation`}</h2><p>{t`Your recommendation goes to finance for the final decision.`}</p>
+  }, { onSuccess: () => { toast(t`Recommendation saved.`); } }); }}><h2 className="title-section">{t`Screening recommendation`}</h2><p>{t`Your recommendation goes to finance for the final decision.`}</p>
     <fieldset disabled={mutation.isPending || mutation.isSuccess} className="grid gap-4"><legend className="sr-only">{t`Recommendation`}</legend>
       <Field label={t`Recommendation`}><select className="desk-input" value={recommendation} onChange={event => setRecommendation(event.target.value)}><option value="approve">{t`Approve`}</option><option value="partial">{t`Partially approve`}</option><option value="reject">{t`Reject`}</option><option value="request_info">{t`Request more information`}</option></select></Field>
       <Field label={t`Reason`}><ReasonSelect value={reason} onChange={setReason} /></Field>
       <Field label={t`Screening note`}><textarea className="desk-input" required rows={4} maxLength={5000} value={note} onChange={event => setNote(event.target.value)} /></Field>
       <button type="submit" className="desk-button-primary">{mutation.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Submit recommendation`}</button></fieldset>
-    {mutation.error ? <p role="alert">{commandError(mutation.error)}</p> : mutation.isSuccess ? <LiveStatus>{t`Recommendation saved.`}</LiveStatus> : null}
+    {mutation.error ? <p role="alert">{commandError(mutation.error)}</p> : null}
   </form>;
 }

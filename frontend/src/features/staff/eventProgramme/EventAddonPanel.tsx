@@ -29,10 +29,10 @@ export function EventAddonPanel({ event, makerspaceId, section, access, staffCla
 }) {
   const account = useQuery({ queryKey: ["event-addon-actor", ...sessionScope()], queryFn: () => staffRequest<AuthUserPayload>("/auth/me"),
     gcTime: 0, retry: false });
-  if (account.error) return <ErrorBlock error={account.error} />;
+  if (account.error) return <ErrorBlock error={account.error} onRetry={() => void account.refetch()} />;
   if (!account.data) return <LogoLoader label={t`Loading your event access…`} />;
   const scope = { actorId: account.data.id, makerspaceId, eventId: event.id };
-  return section === "stage-forms" ? <StagePanel scope={scope} event={event} access={access} /> : <SupportPanel scope={scope} staffClaims={staffClaims} />;
+  return section === "stage-forms" ? <StagePanel scope={scope} event={event} access={access} /> : <SupportPanel scope={scope} currency={event.currency} staffClaims={staffClaims} />;
 }
 
 type Scope = { actorId: number; makerspaceId: number; eventId: number };
@@ -73,7 +73,7 @@ function supportViewFrom(params: URLSearchParams): SupportView {
   return kind === "claims" || kind === "programme" || kind === "staff-claim" ? { kind } : { kind: "requests" };
 }
 
-function SupportPanel({ scope, staffClaims }: { scope: Scope; staffClaims: boolean }) {
+function SupportPanel({ scope, currency, staffClaims }: { scope: Scope; currency?: string; staffClaims: boolean }) {
   // The view and the open claim live in the URL (`?support=claims&claim=12`) so a queue or claim has a stable link.
   const [params, setParams] = useSearchParams();
   const view = supportViewFrom(params);
@@ -98,7 +98,7 @@ function SupportPanel({ scope, staffClaims }: { scope: Scope; staffClaims: boole
     {view.kind === "claim" ? <ClaimReview scope={scope} claimId={view.id} onReceipt={setReceipt} /> : null}
     {view.kind === "claim" && receipt !== null
       ? <ClaimReceiptPreview key={receipt} scope={scope} assetId={receipt} onClose={() => setReceipt(null)} /> : null}
-    {view.kind === "programme" ? <ReimbursementProgramme scope={scope} /> : null}
+    {view.kind === "programme" ? <ReimbursementProgramme scope={scope} currency={currency} /> : null}
     {view.kind === "staff-claim" && staffClaims ? <StaffClaimForm scope={scope} onFiled={() => setView({ kind: "requests" })} /> : null}
   </div>;
 }

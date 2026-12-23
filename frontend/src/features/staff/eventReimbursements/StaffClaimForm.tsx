@@ -2,7 +2,7 @@ import { LogoLoader } from "../../../components/LogoLoader";
 import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Field, SegmentedControl } from "../../../components/ui";
+import { ErrorBlock, Field, SegmentedControl } from "../../../components/ui";
 import { staffRequest, StructuredApiError } from "../../../lib/api";
 import { formatMinorMoney } from "../../../lib/money";
 import { travelCategoryLabel } from "../../events/reimbursements/labels";
@@ -48,6 +48,7 @@ export function StaffClaimForm({ scope, onFiled }: { scope: EventScope; onFiled:
   const currency = programme.data?.currency ?? "";
   const categories = programme.data?.settings?.allowed_categories ?? [];
   if (programme.isPending) return <LogoLoader label={t`Loading the reimbursement programme…`} />;
+  if (programme.error) return <ErrorBlock error={programme.error} resource={t`The reimbursement programme`} onRetry={() => void programme.refetch()} />;
   if (!programme.data?.initialized) return <p className="text-sm text-muted">{t`Set up the reimbursement programme and its budget before filing claims.`}</p>;
   const people = (registrations.data?.results ?? []).filter(row => !row.status || LIVE.has(row.status));
   // Staff claims draw on the crew pool when the event has one, else the participants' pool (server rule).

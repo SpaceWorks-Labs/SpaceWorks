@@ -1,4 +1,6 @@
 import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { eventOptions } from "../eventTicketingApi";
 import { privateKey, usePrivateCommand, usePrivateQuery, type EventScope } from "../../events/stagedForms/privateQueries";
 import type { Page } from "../../events/stagedForms/types";
 import { toClaimReview, toClaimRow, toProgramme, toRequestRow } from "./adapters";
@@ -28,6 +30,11 @@ export function useRequestQueue(scope: EventScope, page: number, states: readonl
 export function useClaimQueue(scope: EventScope, page: number, states: readonly string[] = []) {
   return useAdapted<Counted<Parameters<typeof toClaimRow>[0]>, Counted<ClaimQueueRow>>([...reimbursementAdminKey(scope), "claims", page, states.join(",")],
     `${reimbursementAdminPath(scope)}claims/${listQuery(page, states)}`, claimPage);
+}
+/** Every claim of the event, for choosing one by its person. */
+export function useClaimChoices(scope: EventScope) {
+  return useQuery({ queryKey: [...reimbursementAdminKey(scope), "claim-choices"], gcTime: 0, retry: false,
+    queryFn: async () => (await eventOptions<Parameters<typeof toClaimRow>[0]>(`${reimbursementAdminPath(scope)}claims/`)).map(toClaimRow) });
 }
 export function useClaimReview(scope: EventScope, id: number) {
   return useAdapted<Parameters<typeof toClaimReview>[0], ClaimReviewDetail>([...reimbursementAdminKey(scope), "claim", id],

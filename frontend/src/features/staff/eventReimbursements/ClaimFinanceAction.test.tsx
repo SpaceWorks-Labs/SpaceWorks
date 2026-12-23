@@ -6,7 +6,9 @@ import type { ClaimReviewDetail } from "./types";
 
 const mocked = vi.hoisted(() => ({ mutate: vi.fn(), pending: false, error: null as unknown }));
 vi.mock("./api", () => ({ reimbursementAdminPath: () => "/admin/events/41/reimbursements/",
-  useClaimReviewCommand: () => ({ mutate: mocked.mutate, isPending: mocked.pending, isSuccess: false, error: mocked.error }) }));
+  useClaimReviewCommand: () => ({ mutate: mocked.mutate, isPending: mocked.pending, isSuccess: false, error: mocked.error }),
+  useClaimChoices: () => ({ data: [{ id: 9, owner_label: "Maker", claimed_minor: 175000, currency: "INR" }, { id: 12, owner_label: "Asha Rao", claimed_minor: 60000, currency: "INR" }], error: null, refetch: vi.fn() }),
+  useClaimReview: (_scope: unknown, id: number) => ({ data: { id, uuid: `uuid-of-${id}`, lines: [{ line_uuid: "asha-bus", category: "bus", original_amount_minor: 50000, original_currency: "INR" }] }, error: null, isPending: false, refetch: vi.fn() }) }));
 
 const scope = { actorId: 1, makerspaceId: 2, eventId: 41 };
 const detail = (over: Partial<ClaimReviewDetail> = {}): ClaimReviewDetail => ({ id: 9, uuid: "claim-uuid", version: 3, state: "submitted", owner_label: "Maker", currency: "INR", claimed_minor: 175000,
@@ -33,7 +35,7 @@ describe("extend deadline", () => {
   it("titles the dialog and posts the new UTC due time pinned to the claim and due revisions", () => {
     show("extend");
     expect(screen.getByRole("heading", { name: "Extend claim deadline" })).toBeInTheDocument();
-    fill("New due time (your local time)", future());
+    fill("New due time", future());
     fill("Reason", "deadline_extension");
     fill("Finance note", "  Illness  ");
     submit();
@@ -44,7 +46,7 @@ describe("extend deadline", () => {
   });
   it("refuses a past deadline and does not call the server", () => {
     show("extend");
-    fill("New due time (your local time)", "2020-01-01T10:00");
+    fill("New due time", "2020-01-01T10:00");
     fill("Reason", "deadline_extension"); fill("Finance note", "x");
     submit();
     expect(screen.getByRole("alert")).toHaveTextContent("Choose a future deadline.");
@@ -57,7 +59,7 @@ describe("extend deadline", () => {
   });
   it("closes when the command succeeds", () => {
     const { onClose } = show("extend");
-    fill("New due time (your local time)", future()); fill("Reason", "deadline_extension"); fill("Finance note", "ok");
+    fill("New due time", future()); fill("Reason", "deadline_extension"); fill("Finance note", "ok");
     submit();
     lastCall()[1].onSuccess();
     expect(onClose).toHaveBeenCalled();
@@ -68,7 +70,7 @@ describe("attendance attestation", () => {
   it("posts the registration, attendance revision, time and trimmed evidence references", () => {
     show("attendance-attestations");
     expect(screen.getByRole("heading", { name: "Exceptional attendance attestation" })).toBeInTheDocument();
-    fill("Attended at (your local time)", "2026-11-01T10:00");
+    fill("Attended at", "2026-11-01T10:00");
     fill("Venue evidence references", " door:1, badge_2 ,, scan-3 ");
     fill("Reason", "attendance_exception"); fill("Finance note", "Seen on CCTV");
     submit();
@@ -84,7 +86,7 @@ describe("attendance attestation", () => {
     ["a reference longer than 128 characters", "a".repeat(129)],
   ])("rejects %s", (_name, evidence) => {
     show("attendance-attestations");
-    fill("Attended at (your local time)", "2026-11-01T10:00"); fill("Venue evidence references", evidence);
+    fill("Attended at", "2026-11-01T10:00"); fill("Venue evidence references", evidence);
     fill("Reason", "attendance_exception"); fill("Finance note", "x");
     submit();
     expect(screen.getByRole("alert")).toHaveTextContent("Enter up to 20 evidence references (letters, digits, colon, dash or underscore).");
@@ -92,7 +94,7 @@ describe("attendance attestation", () => {
   });
   it("refuses a claim with no registration", () => {
     show("attendance-attestations", detail({ registration_id: null }));
-    fill("Attended at (your local time)", "2026-11-01T10:00"); fill("Venue evidence references", "door:1");
+    fill("Attended at", "2026-11-01T10:00"); fill("Venue evidence references", "door:1");
     fill("Reason", "attendance_exception"); fill("Finance note", "x");
     submit();
     expect(screen.getByRole("alert")).toHaveTextContent("This claim has no registration to attest.");
@@ -104,7 +106,7 @@ describe("receipt allocation override", () => {
   it("lets the finance reviewer pick the receipt line and shows no time field", () => {
     show("receipt-allocation-overrides");
     expect(screen.getByRole("heading", { name: "Receipt allocation override" })).toBeInTheDocument();
-    expect(screen.queryByLabelText("New due time (your local time)")).toBeNull();
+    expect(screen.queryByLabelText("New due time")).toBeNull();
     expect(screen.getByLabelText("Receipt from claim expense")).toHaveValue("rail-line");
     expect(screen.getByLabelText("Full receipt total (INR)")).toBeInTheDocument();
   });
@@ -112,32 +114,45 @@ describe("receipt allocation override", () => {
     show("receipt-allocation-overrides");
     fill("Full receipt total (INR)", "1750");
     fireEvent.click(screen.getByRole("button", { name: "Add allocation" }));
-    fill("Claim UUID for allocation 1", "other-claim");
-    fill("Line UUID for allocation 1", "other-line");
+    fill("Claim for allocation 1", "12");
+    expect(screen.getByRole("option", { name: /^Asha Rao/ })).toBeInTheDocument();
+    fill("Expense for allocation 1", "asha-bus");
     fill("Original amount for allocation 1 (INR)", "500");
     fill("Reason", "receipt_shared"); fill("Finance note", "Shared receipt");
     submit();
     const [call] = lastCall();
     expect(call.path).toBe("/admin/events/41/reimbursements/claims/9/receipt-allocation-overrides/");
     expect(call.body).toMatchObject({ asset_id: 91, expected_receipt_use_version: 2, receipt_total_minor: 175000, original_currency: "INR", reason_code: "receipt_shared",
-      allocations: [{ claim_uuid: "other-claim", line_uuid: "other-line", original_amount_minor: 50000 }] });
+      allocations: [{ claim_uuid: "uuid-of-12", line_uuid: "asha-bus", original_amount_minor: 50000 }] });
   });
   it("switching the receipt line clears allocations and uses that line's receipt", () => {
     show("receipt-allocation-overrides");
     fill("Full receipt total (INR)", "50");
     fireEvent.click(screen.getByRole("button", { name: "Add allocation" }));
     fill("Receipt from claim expense", "bus-line");
-    expect(screen.queryByLabelText("Claim UUID for allocation 1")).toBeNull();
+    expect(screen.queryByLabelText("Claim for allocation 1")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Add allocation" }));
     fill("Reason", "receipt_shared"); fill("Finance note", "x");
     submit();
     expect(lastCall()[0].body).toMatchObject({ asset_id: 92, expected_receipt_use_version: 3, allocations: [{ claim_uuid: "claim-uuid", line_uuid: "bus-line", original_amount_minor: 5000 }] });
   });
+  it("takes the printed references for a claim of another event, and refuses a share with no expense", () => {
+    show("receipt-allocation-overrides");
+    fill("Full receipt total (INR)", "100");
+    fireEvent.click(screen.getByRole("button", { name: "Add allocation" }));
+    fill("Claim for allocation 1", "other-event");
+    fill("Reason", "receipt_shared"); fill("Finance note", "x");
+    submit();
+    expect(screen.getByRole("alert")).toHaveTextContent("Choose the claim and the expense of every allocation.");
+    fill("Claim reference for allocation 1", "far-claim"); fill("Expense reference for allocation 1", "far-line");
+    submit();
+    expect(lastCall()[0].body.allocations).toEqual([{ claim_uuid: "far-claim", line_uuid: "far-line", original_amount_minor: 175000 }]);
+  });
   it("removes an allocation", () => {
     show("receipt-allocation-overrides");
     fireEvent.click(screen.getByRole("button", { name: "Add allocation" }));
     fireEvent.click(screen.getByRole("button", { name: "Remove allocation" }));
-    expect(screen.queryByLabelText("Claim UUID for allocation 1")).toBeNull();
+    expect(screen.queryByLabelText("Claim for allocation 1")).toBeNull();
   });
   it("requires a total and at least one allocation", () => {
     show("receipt-allocation-overrides");
@@ -206,7 +221,7 @@ describe("explanatory text per action", () => {
   });
   it("shows the attestation time field and the evidence field only for attendance, and the receipt currency from the chosen line", () => {
     show("attendance-attestations");
-    expect(screen.getByLabelText("Attended at (your local time)")).toBeInTheDocument();
+    expect(screen.getByLabelText("Attended at")).toBeInTheDocument();
     expect(screen.getByLabelText("Venue evidence references")).toBeInTheDocument();
     expect(screen.queryByLabelText("Full receipt total (INR)")).toBeNull();
   });

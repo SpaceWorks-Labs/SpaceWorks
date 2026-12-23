@@ -8,6 +8,7 @@ import { StatusBadge } from "../../../components/ui";
 import { Field } from "../../../components/ui/Field";
 import { Modal } from "../../../components/ui/Modal";
 import { commandError, type EventScope } from "../../events/stagedForms/privateQueries";
+import { EventTimeInput } from "../../events/EventTimeInput";
 import { utcInstant } from "../../events/stagedForms/formPayload";
 import { reimbursementAdminPath, useAwardCommand, useRequestQueue } from "./api";
 import type { AwardCommand, RequestReviewRow } from "./types";
@@ -63,7 +64,7 @@ function AwardDecision({ scope, row, onClose }: { scope: EventScope; row: Reques
         <Field label={t`Outcome`}><select className="desk-input" value={outcome} onChange={event => setOutcome(event.target.value as AwardCommand["outcome"])}><option value="waitlist">{t`Waitlist`}</option><option value="decline">{t`Decline`}</option><option value="award">{t`Offer award`}</option></select></Field>
         {outcome === "award" ? <><Field label={t`Award cap (${ph({ currency: row.currency })})`}><MinorAmountInput required currency={row.currency} value={amount} onChange={setAmount} /></Field>
           {row.tiers.length ? <Field label={t`Policy tier`}><select className="desk-input" required value={tier} onChange={event => { setTier(event.target.value); const selected = row.tiers.find(item => item.key === event.target.value); if (selected) setAmount(selected.amount_minor); }}><option value="">{t`Choose a tier`}</option>{row.tiers.map(item => <option key={item.key} value={item.key}>{item.label} · {formatMinorMoney(item.amount_minor, row.currency)}</option>)}</select></Field> : null}
-          <Field label={t`Accept by (your local time)`}><input className="desk-input" type="datetime-local" required value={due} onChange={event => setDue(event.target.value)} /></Field></> : null}
+          <EventTimeInput label={t`Accept by`} required value={due || null} onChange={next => setDue(next ?? "")} /></> : null}
         <Field label={t`Decision reason`}><ReasonSelect value={reason} onChange={setReason} /></Field>
         <button type="submit" className="desk-button-primary">{mutation.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Confirm decision`}</button></fieldset>
       {error || mutation.error ? <p role="alert">{error || commandError(mutation.error)}</p> : null}

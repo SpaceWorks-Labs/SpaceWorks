@@ -8,17 +8,17 @@ export function SettingsResetAction({ label, consequence, pending, disabled, onC
   onConfirm: () => Promise<unknown>;
 }) {
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<unknown>(null);
   const confirm = async () => {
-    setError("");
+    setError(null);
     try { await onConfirm(); setOpen(false); }
-    catch (failure) { setError(failure instanceof Error ? failure.message : t`Couldn't clear these settings. Try again.`); }
+    catch (failure) { setError(failure instanceof Error ? failure : new Error(t`Couldn't clear these settings. Try again.`)); }
   };
   return <>
     <DangerZone title={label} consequence={consequence} action={{ label,
-      onClick: () => { setError(""); setOpen(true); }, pending, disabled,
+      onClick: () => { setError(null); setOpen(true); }, pending, disabled,
       disabledReason: disabled ? t`No saved configuration is available to clear, or another update is in progress.` : undefined }} />
-    <ConfirmDialog open={open} title={`${label}?`} message={error ? `${consequence} ${error}` : consequence}
+    <ConfirmDialog open={open} title={t`${label}?`} message={consequence} error={error}
       confirmLabel={label} tone="danger" pending={pending} onConfirm={() => { void confirm(); }}
       onCancel={() => { if (!pending) setOpen(false); }} />
   </>;

@@ -1,6 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
 import { Heading, Image as ImageIcon, Text, Trash2 } from "lucide-react";
 
+import { ownImage } from "./FormSectionHeading";
 import type { FormSection, Question } from "./types";
 
 /**
@@ -40,12 +41,12 @@ export function SectionHeadingEditor({ section, questions, onChange, onRemove }:
         <input className="desk-input" type="url" required pattern="https://.*" maxLength={2048} value={section.image_url ?? ""} onChange={event => update({ image_url: event.target.value })} /></label>
       <label className="grid gap-1 text-sm">{t`Describe the image for screen readers`}
         <input className="desk-input" required maxLength={200} value={section.alt ?? ""} onChange={event => update({ alt: event.target.value })} /></label>
+      {section.image_url && !ownImage(section.image_url) ? <p className="text-sm text-muted sm:col-span-2">{t`This image is on another site, so people see a link to it instead of the picture.`}</p> : null}
     </div> : null}
     <label className="grid gap-1 text-sm">{kind === "image" ? t`Caption (optional)` : t`Help text (optional)`}
       <textarea className="desk-input min-h-16" maxLength={1000} value={section.help ?? ""}
         onChange={event => update({ help: event.target.value || undefined })} />
     </label>
-    {kind === "heading" ? <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={section.page_break ?? false}
-      onChange={event => update({ page_break: event.target.checked || undefined })} />{t`Start a new page here`}</label> : null}
+    {/* `page_break` is stored but no form screen splits into pages yet, so there is no control for it (screens-07 F12). */}
   </div>;
 }

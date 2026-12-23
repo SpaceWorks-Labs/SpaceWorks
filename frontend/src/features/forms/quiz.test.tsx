@@ -32,7 +32,7 @@ beforeEach(() => { vi.mocked(memberRequest).mockReset(); vi.mocked(staffRequest)
 describe("renderer for the new question types", () => {
   const schema: FormSchemaV2 = { schema_version: 2, form_id: "f", revision: 1, sections: [
     { id: "d1", before: "scale", heading: "", kind: "description", body: "Read carefully." },
-    { id: "i1", before: "scale", heading: "", kind: "image", image_url: "https://example.test/a.png", alt: "A laser" },
+    { id: "i1", before: "scale", heading: "", kind: "image", image_url: `${window.location.origin}/a.png`, alt: "A laser" },
   ], questions: [
     { id: "scale", type: "linear_scale", label: "Rate it", scale: { min: 1, max: 5, min_label: "Bad", max_label: "Good" } },
     { id: "star", type: "rating", label: "Stars", scale: { max: 4 } },
@@ -61,7 +61,7 @@ describe("renderer for the new question types", () => {
     expect(JSON.parse(screen.getByTestId("answers").textContent ?? "{}")).toEqual({
       scale: 4, pick: { option_id: "y" }, grid: { r1: "c2" }, multi: { r1: ["c1"] }, when: "14:30", sign: { typed_name: "Ada L", agreed: true } });
     expect(screen.getByText("Read carefully.")).toBeInTheDocument();
-    expect(screen.getByAltText("A laser")).toHaveAttribute("src", "https://example.test/a.png");
+    expect(screen.getByAltText("A laser")).toHaveAttribute("src", `${window.location.origin}/a.png`);
     await expectNoA11yViolations(container);
   });
 

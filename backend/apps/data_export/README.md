@@ -1,32 +1,81 @@
-# Tenant export disposition registry
+# data_export
 
-This package is the security contract shared by the readable `REDACTED` export and
-the future `PORTABLE` migration archive. It intentionally contains no job model,
-runner, API, storage code, or console.
+## Owns
 
-The readable export's global-user closure emits exactly `id` and `username`.
-This is a new intentional disclosure: the current staff audit API returns only the
-numeric actor ID and the frontend does not show the actor. Usernames are included so
-an operator can interpret actor and creator references, but they are identifying data
-and can correlate the same person across exports. The portable projection is the
-literal migration allowlist in `fields.py`; neither projection carries credentials,
-global authority, verified identities, groups, or permissions.
+What happens to every stored field when data leaves the system. It classifies each model and field, runs the space
+export and the member's own export, and serves the finished archives.
 
-**What `REDACTED` redacts, stated positively — the name invites the wrong inference.** It redacts
-**audit metadata and free-text custom-form answers**; it does **not** redact member PII. Every field
-that is not explicitly dispositioned falls through to `Emitted()` (`fields.py:139`), and that includes
-the scoped-PII mapped fields — the requester and attendee names, emails and phone numbers stored on
-makerspace-owned rows (`encryption/registry.py` covers `HardwareRequest`, `EventRegistration`,
-`Booking`, `MachineServiceRequest`, `MachineUsageEntry`, `EmailLog`). Phase 4's projection decrypts
-them and writes plaintext into the archive. That is deliberate, shipped and tested — a Space Manager
-exporting their own makerspace's records is entitled to the contact details members gave them — but
-"REDACTED" must never be read as "PII-free".
+Entry points for other apps: the classification registry (every new model must be added to it).
 
-The one PII narrowing that IS real: the **global-user closure** emits only `id` and `username`, so
-platform account email and phone do not travel at this fidelity. That is what distinguishes it from
-`PORTABLE`, which emits them.
+Two fidelities share one registry:
 
-At `REDACTED`, every audit `meta` object is replaced and the five operator-authored
-JSON configuration fields are omitted. At `PORTABLE`, the delta-chain contract keeps
-those configuration values for migration, while deployment credentials remain
-omitted at both fidelities.
+- **`REDACTED`** is the readable export. It replaces audit metadata and leaves out free-text form answers and
+  operator-written JSON settings. It does **not** remove member details: the names, emails and phone numbers stored on
+  the space's own rows are exported in plain text, because a Space Manager may read them. Tax numbers, payee
+  details and prize-claim details are left out. Never treat it as free of personal data.
+- **`PORTABLE`** is the archive a space move uses. It keeps those settings and the account email and phone.
+
+Neither carries credentials, platform authority, groups or permissions. For accounts outside the space's own rows,
+`REDACTED` gives only `id` and `username`. A field nobody classified falls through to `Emitted()`, so classify every new
+one.
+
+## Main models
+
+`DataExportJob`.
+
+## API routes and permission actions
+
+| Route group | Routes | Actions its views check |
+| --- | --- | --- |
+| `/api/v1/admin/makerspace/{makerspace_id}/data-exports` | 3 | `MANAGE_MAKERSPACE` |
+| `/api/v1/member/makerspaces/{makerspace_id}/account` | 3 | no staff action named in the view |
+| `/api/v1/data-exports/download` | 1 | no staff action named in the view |
+
+The full list, with request and response shapes, is the OpenAPI schema at `/schema/`. A route without a staff action
+is public, belongs to the signed-in person, is superadmin-only, or checks its authority deeper in a service: read the
+view.
+
+## Background tasks and schedules
+
+| Scheduled task | When |
+| --- | --- |
+| `purge_expired_exports_task` | daily at 03:45 UTC |
+| `sweep_subject_exports_task` | hourly at minute 15 |
+
+Started on demand by the app: `run_subject_export_task`, `run_data_export_task`.
+
+How each one behaves is in [background jobs](../../../docs/architecture/background-jobs.md).
+
+## Signals sent and received
+
+Sends none of its own. Receives `post_delete` of `DataExportJob`.
+
+## Settings, module and capability keys
+
+- Module keys: none of its own.
+- Settings read: `CELERY_BEAT_SCHEDULE`, `DATA_EXPORT_CONCEAL_FORBIDDEN`, `DATA_EXPORT_DEADLINE_SECONDS`,
+`DATA_EXPORT_DOWNLOAD_TTL_SECONDS`, `DATA_EXPORT_PAGE_SIZE`, `DATA_EXPORT_RETENTION_SECONDS`; also the shared `AWS_`
+storage settings. Meanings are in the [environment reference](../../../docs/environment-reference.md).
+
+## Constants
+
+Its limits: `MAX_PORTABLE_CSV_FIELD_CHARS` (67,108,864).
+
+## Calls
+
+`accounts`, `admin_api`, `audit`, `backup`, `core`, `encryption`, `hardware_requests`, `makerspaces`, `operations`,
+`presence`, `separability`, `space_controls`, `tenant_migration`.
+
+## Called by
+
+`accounts`, `admin_api`, `backup`, `makerspaces`, `operations`, `tenant_migration`, `tenant_rls`.
+
+## When its module is off
+
+The app cannot be left out of a deployment (the classification registry every model must join).
+
+## Tests
+
+`backend/tests/data_export/`.
+
+Run them with `./scripts/dev.sh test --area data_export`.

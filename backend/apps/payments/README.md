@@ -1,0 +1,98 @@
+# payments
+
+## Owns
+
+The permanent money ledger: what is owed, offline settlements and their receipts, refunds and refund cases, pricing
+and tax, bills, donations and sponsors, payouts and finance reports. Money owed is recorded whether or not online
+payment exists.
+
+Entry points for other apps: `pricing.quote`, `ledger_api.record_expense`, `availability.charge_tracking_enabled`,
+`availability.online_payments_enabled`, `services_refund_decisions.approve_case`.
+
+## Main models
+
+`Payment`, `EventPayoutObligation`, `EventPayeeRevision`, `ManualSettlement`, `PaymentDocument`, `Refund`,
+`RefundCase`, `Sponsor`, `DonationCampaign`, `ReceiptUse`, `SponsorTier`, `DonationPledge`. The app has 56 models in
+all; these are the ones other tables refer to most.
+
+## API routes and permission actions
+
+| Route group | Routes | Actions its views check |
+| --- | --- | --- |
+| `/api/v1/admin/makerspace/{makerspace_id}/payments` | 18 | `ISSUE_REQUEST`, `MANAGE_EVENTS`, `MANAGE_MEMBERS`, `RECORD_PAYMENT`, `VIEW_FINANCE` |
+| `/api/v1/admin/makerspace/{makerspace_id}/sponsors` | 15 | `MANAGE_DONATIONS`, `RECORD_PAYMENT`, `VIEW_FINANCE` |
+| `/api/v1/admin/makerspaces/{makerspace_id}/event-payouts` | 15 | `RECORD_REIMBURSEMENT_PAYOUT`, `VIEW_FINANCE` |
+| `/api/v1/admin/makerspace/{makerspace_id}/donations` | 14 | `MANAGE_DONATIONS`, `RECORD_PAYMENT`, `VIEW_FINANCE` |
+| `/api/v1/admin/makerspace/{makerspace_id}/finance` | 12 | `MANAGE_EVENTS`, `RECORD_PAYMENT`, `VIEW_FINANCE` |
+| `/api/v1/admin/makerspace/{makerspace_id}/pricing` | 8 | `MANAGE_MAKERSPACE`, `MANAGE_MEMBERS`, `VIEW_FINANCE` |
+| `/api/v1/member/event-payouts` | 7 | `RECORD_REIMBURSEMENT_PAYOUT`, `VIEW_FINANCE` |
+| `/api/v1/admin/makerspace/{makerspace_id}/billing` | 6 | `RECORD_PAYMENT`, `VIEW_FINANCE` |
+| `/api/v1/admin/makerspace/{makerspace_id}/refund-cases` | 4 | `VIEW_FINANCE` |
+| `/api/v1/admin/makerspace/{makerspace_id}/requests` | 4 | `RETURN_REQUEST` |
+| `/api/v1/public/donation-links` | 4 | no staff action named in the view |
+| `/api/v1/public/{makerspace_slug}/donations` | 4 | no staff action named in the view |
+
+37 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at
+`/schema/`. A route without a staff action is public, belongs to the signed-in person, is superadmin-only, or checks
+its authority deeper in a service: read the view.
+
+## Background tasks and schedules
+
+| Scheduled task | When |
+| --- | --- |
+| `issue_missing_bills_task` | every 5 minutes |
+| `raise_pledges_task` | hourly at minute 7 |
+| `rebuild_refund_cases_task` | hourly at minute 17 |
+| `recover_finance_work_task` | every 5 minutes |
+| `remind_perks_task` | daily at 06:17 UTC |
+| `run_gateway_poll_task` | every 5 minutes |
+| `sweep_retention_task` | daily at 03:55 UTC |
+
+Started on demand by the app: `run_due_retention_task`.
+
+How each one behaves is in [background jobs](../../../docs/architecture/background-jobs.md).
+
+## Signals sent and received
+
+Sends none of its own. Receives none.
+
+## Settings, module and capability keys
+
+- Module keys: none of its own.
+- Settings read: `EVENT_ASSET_CLAMAV_HOST`, `EVENT_ASSET_CLAMAV_PORT`, `EVENT_ASSET_SCAN_BACKEND`,
+`EVENT_PAYOUT_TEMPLATE_CEILING`, `EVENT_PAYOUT_TENANT_POLICIES`, `EVENT_REIMBURSEMENT_EVENT_STORAGE_BYTES`,
+`EVENT_REIMBURSEMENT_FILE_MAX_BYTES`, `EVENT_REIMBURSEMENT_MEMBER_STORAGE_BYTES`,
+`EVENT_REIMBURSEMENT_PAYEE_PURGE_DAYS`, `EVENT_REIMBURSEMENT_RECEIPT_RETENTION_DAYS`, `EVIDENCE_MAX_BYTES`,
+`PAYMENTS_STRICT_REFUND_WEBHOOK_BINDING`, `PUBLIC_APP_BASE_URL`, `PUBLIC_IMAGE_BUCKET`, `STRIPE_CONNECT_REDIRECT_URI`;
+also the shared `AWS_` storage settings. Meanings are in the [environment
+reference](../../../docs/environment-reference.md).
+
+## Constants
+
+Some of its limits: `DEFAULT_DAYS` (14), `MAX_BILLING_PDF_BYTES` (5,242,880), `MAX_BYTES` (10,485,760),
+`MAX_EXEMPTIONS` (10), `MAX_LENGTH` (16), `MAX_LOGO_BYTES` (262,144), `MAX_MINOR` (9,000,000,000,000,000), `MAX_ROWS`
+(200), `MAX_SOURCE_BYTES` (5,242,880), `ABANDONED_HOURS` (24).
+
+## Calls
+
+`accounts`, `admin_api`, `apiclients`, `audit`, `backup`, `bookings`, `core`, `encryption`, `event_reimbursements`,
+`events`, `evidence`, `hardware_requests`, `integrations`, `inventory`, `machines`, `makerspaces`, `managed_hosting`,
+`notifications`, `operations`, `organizations`, `payments_rail`, `procurement`, `separability`, `shop`,
+`space_controls`, `tenant_migration`, `tenant_rls`.
+
+## Called by
+
+`accounts`, `admin_api`, `bookings`, `encryption`, `event_reimbursements`, `events`, `evidence`, `forms_schema`,
+`hardware_requests`, `integrations`, `inventory`, `machines`, `maintenance`, `makerspaces`, `managed_hosting`,
+`operations`, `payments_rail`, `presence`, `procurement`, `shop`, `tenant_migration`.
+
+## When its module is off
+
+The app cannot be left out of a deployment (the money LEDGER must stay readable and settleable (donations live here as
+a capability)).
+
+## Tests
+
+`backend/tests/payments/`.
+
+Run them with `./scripts/dev.sh test --area payments_ledger`.

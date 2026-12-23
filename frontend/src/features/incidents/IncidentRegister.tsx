@@ -1,4 +1,4 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useUrlListState } from "../../lib/useUrlListState";
 import { SavedViewsMenu } from "../staff/SavedViewsMenu";
@@ -95,7 +95,7 @@ function IncidentRow({ incident, onOpen }: { incident: Incident; onOpen: () => v
   return <ListRow title={incident.title} onClick={onOpen}
     identity={{ kind: "icon", icon: incident.kind === "near_miss" ? "ShieldAlert" : "TriangleAlert", tone: severityTone(incident.severity) }}
     meta={[KIND_LABELS[incident.kind], AREA_LABELS[incident.area], formatDate(incident.occurred_at),
-      openActions ? t`${openActions} open follow-ups` : ""].filter(Boolean).join(" · ")}
+      openActions ? plural(openActions, { one: "# open follow-up", other: "# open follow-ups" }) : ""].filter(Boolean).join(" · ")}
     right={<span className="flex flex-wrap gap-1.5">
       <StatusPill tone={statusTone(incident.status)} label={STATUS_LABELS[incident.status]} />
       <StatusPill tone={severityTone(incident.severity)} label={SEVERITY_LABELS[incident.severity]} />

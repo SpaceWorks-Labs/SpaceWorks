@@ -1,5 +1,5 @@
 import { LogoLoader } from "../../components/LogoLoader";
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState, type ReactNode } from "react";
 
 import { ConfirmDialog, StatusPill } from "../../components/ui";
@@ -44,7 +44,7 @@ export function SupervisedSessionManager({ sessionId, picker }: {
     </div>
     {session.is_open ? <SuperviseeAdd sessionId={session.id} pending={steps.add.isPending} picker={picker} onAdd={(userId, done) => steps.add.mutate(userId, { onSuccess: done })} /> : null}
     {error ? <p role="alert" className="text-sm text-danger">{supervisedErrorMessage(error)}</p> : null}
-    <p className="text-xs text-muted">{t`${ph({ usesCount: session.uses.length })} uses recorded in this session.`}</p>
+    <p className="text-xs text-muted">{plural(ph({ usesCount: session.uses.length }), { one: "# use recorded in this session.", other: "# uses recorded in this session." })}</p>
     {session.is_open ? <button type="button" className="desk-button-danger-outline justify-self-start" disabled={busy}
       onClick={() => setClosing(true)}>{t`Close session`}</button> : null}
     <ConfirmDialog open={closing} title={t`Close this supervised session?`} tone="danger" confirmLabel={t`Close session`}
@@ -62,7 +62,7 @@ function Supervisee({ session, userId, name, busy, steps }: {
   return <li className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-line p-3">
     <div className="min-w-0 flex-1 basis-40">
       <p className="break-words text-sm font-semibold">{name} <span className="font-normal text-muted">#{userId}</span></p>
-      <p className="text-xs text-muted">{live ? t`Using the machine since ${ph({ startedAt: formatTime(live.started_at) })}` : t`${count} uses so far`}</p>
+      <p className="text-xs text-muted">{live ? t`Using the machine since ${ph({ startedAt: formatTime(live.started_at) })}` : plural(count, { one: "# use so far", other: "# uses so far" })}</p>
     </div>
     {session.is_open ? <div className="flex flex-wrap gap-2">
       {live ? <button type="button" className="desk-button" disabled={busy} aria-label={t`End use for ${name}`}

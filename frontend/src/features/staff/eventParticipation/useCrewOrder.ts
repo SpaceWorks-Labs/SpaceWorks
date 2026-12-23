@@ -17,7 +17,7 @@ export function useCrewOrder(rows: CrewRow[], commit: (ids: number[]) => Promise
     if (to < 0 || to >= live.length || from === to) return;
     const ids = live.map(row => row.id); const [id] = ids.splice(from, 1); ids.splice(to, 0, id);
     setPending(ids);
-    setAnnouncement(t`${ph({ byIdName: byId.get(id)?.name ?? "" })} moved to position ${ph({ to: to + 1 })} of ${ph({ idsCount: ids.length })}.`);
+    setAnnouncement(t`${ph({ crewName: byId.get(id)?.name ?? "" })} moved to position ${ph({ to: to + 1 })} of ${ph({ idsCount: ids.length })}.`);
     commit(ids).catch(() => setAnnouncement(t`The order could not be saved, so the earlier order is back.`)).finally(() => setPending(null));
   };
   const handles = (row: CrewRow, index: number) => ({

@@ -79,7 +79,7 @@ export function CsvMergeDialog({ design, open, onClose }: { design: CardDesign; 
         {report.images.length ? <p className="text-xs text-muted">{t`The first cards, drawn from the published version exactly as the PDF prints them.`}</p> : null}
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label={t`First cards`}>
           {report.images.map((image, index) => <li key={index} className="grid gap-1">
-            <img src={image} alt={t`Card for ${ph({ indexName: report.preview[index]?.name || t`row ${ph({ number: index + 1 })}` })}`} className="w-full rounded-control border border-line" />
+            <img src={image} alt={t`Card for ${ph({ holderName: report.preview[index]?.name || t`row ${ph({ number: index + 1 })}` })}`} className="w-full rounded-control border border-line" />
             <span className="truncate text-xs text-muted">{report.preview[index]?.name || t`Card ${ph({ number: index + 1 })}`}</span>
           </li>)}
         </ul>

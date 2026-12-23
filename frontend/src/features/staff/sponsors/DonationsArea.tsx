@@ -61,7 +61,7 @@ function CampaignProgress({ campaigns }: { campaigns: StaffCampaign[] }) {
     const goal = Number(row.goal_amount ?? 0);
     return <li key={row.id} className="grid gap-1 rounded-md border border-line p-3">
       <span className="font-semibold text-ink">{row.name}</span>
-      {goal > 0 ? <ProgressBar value={Math.min(raised / goal, 1)} label={t`${ph({ name: row.name })}: ${ph({ raised: Math.round((raised / goal) * 100) })} percent of the goal raised`} /> : null}
+      {goal > 0 ? <ProgressBar value={Math.min(raised / goal, 1)} label={t`${ph({ name: row.name })}: ${ph({ raisedPercent: Math.round((raised / goal) * 100) })} percent of the goal raised`} /> : null}
       <span className="text-sm text-muted tabular-nums">{goal > 0
         ? t`${ph({ raisedAmount: formatMoney(row.raised_amount ?? "0", row.currency) })} of ${ph({ goalAmount: formatMoney(row.goal_amount ?? "0", row.currency) })}`
         : t`${ph({ raisedAmount: formatMoney(row.raised_amount ?? "0", row.currency) })} raised`}</span>

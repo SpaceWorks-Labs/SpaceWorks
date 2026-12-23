@@ -30,7 +30,7 @@ export function KioskLayout({ context, connection, progress, headerActions, mode
         <AnimatedLogoMark variant="symbol" size={48} />
         <div className="min-w-0 flex-1 [&>header]:mb-0"><PageHeader title={context.title} subtitle={context.subtitle} identity={context.identity}
         meta={<div className="flex flex-wrap items-center gap-4">
-          {progress ? <span className="font-display text-2xl tabular-nums">{t`${ph({ done: progress.done })} / ${ph({ of: progress.of })} ${ph({ progressLabel: progress.label })}`}</span> : null}
+          {progress ? <span className="font-display text-2xl tabular-nums">{t`${ph({ done: progress.done })} / ${ph({ total: progress.of })} ${ph({ progressLabel: progress.label })}`}</span> : null}
           <StatusPill label={connectionLabel} tone={connection.online ? "success" : "warn"} />
         </div>} /></div>
       </div>

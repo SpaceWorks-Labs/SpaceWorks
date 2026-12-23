@@ -41,7 +41,7 @@ export function StocktakeShelfGuide({ makerspaceId, products, counted }: { maker
       <button type="button" className="desk-button" onClick={() => setOn(true)}>{t`Guide with the pointer`}</button></div>
       : step ? <>
         <div className="flex flex-wrap items-center gap-2"><strong className="text-ink">{step.location}</strong>
-          <span className="text-sm text-muted">{t`${ph({ rowsCount: step.rows.filter(row => !counted.has(row.id)).length })} to count · ${ph({ orderCount: order.length - left.length + 1 })} of ${ph({ orderLength: order.length })}`}</span>
+          <span className="text-sm text-muted">{t`${ph({ rowsCount: step.rows.filter(row => !counted.has(row.id)).length })} to count · ${ph({ position: order.length - left.length + 1 })} of ${ph({ total: order.length })}`}</span>
           {covered.has(step.location) ? <StatusPill tone="success" label={t`Pointer is on it`} /> : <StatusPill tone="warn" label={t`No pointer position saved - find it by eye`} />}</div>
         <p className="text-sm text-muted">{step.rows.filter(row => !counted.has(row.id)).map(row => row.name).join(", ")}</p>
         <div className="flex flex-wrap gap-2">

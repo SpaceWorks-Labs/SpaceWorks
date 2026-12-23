@@ -18,7 +18,7 @@ export function artifactKindLabel(kind: ArtifactKind | string): string {
     default: return kind;
   }
 }
-const sizeLabel = (bytes: number) => bytes >= 1_048_576 ? t`${ph({ bytes: (bytes / 1_048_576).toFixed(1) })} MB` : t`${ph({ bytes: Math.max(1, Math.round(bytes / 1024)) })} KB`;
+const sizeLabel = (bytes: number) => bytes >= 1_048_576 ? t`${ph({ megabytes: (bytes / 1_048_576).toFixed(1) })} MB` : t`${ph({ kilobytes: Math.max(1, Math.round(bytes / 1024)) })} KB`;
 
 /** The private bytes of one artifact through a short-lived URL: images and video inline, audio with controls, bundles as a download. */
 function ArtifactPlayer({ row, getUrl }: { row: Artifact; getUrl: (id: string) => Promise<ArtifactUrl> }) {

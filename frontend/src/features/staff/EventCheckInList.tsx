@@ -17,7 +17,7 @@ export function EventCheckInList({ eventId, visible = true }: { eventId: number;
   const rows = useEventCheckIns(eventId, page, visible);
   if (!visible) return null;
   return <section aria-labelledby="event-checked-in-title" className="grid min-w-0 content-start gap-3">
-    <h4 id="event-checked-in-title" className="title-section mt-3">{t`Checked in${ph({ data: rows.data ? ` (${rows.data.count})` : "" })}`}</h4>
+    <h4 id="event-checked-in-title" className="title-section mt-3">{t`Checked in${ph({ checkedInCount: rows.data ? ` (${rows.data.count})` : "" })}`}</h4>
     {rows.isLoading ? <LogoLoader size={48} className="min-h-20 py-3" /> : null}
     {rows.error ? <ErrorBlock error={rows.error} resource={t`the check-in list`} onRetry={isRetryable(rows.error) ? () => void rows.refetch() : undefined} /> : null}
     {rows.data && !rows.data.count ? <EmptyState message={t`No one has checked in yet. Scanned attendees appear here.`} /> : null}

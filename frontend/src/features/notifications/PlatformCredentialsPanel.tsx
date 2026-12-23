@@ -18,8 +18,8 @@ const USAGE_KEY: Record<PlatformSwitch, string> = { email: "platform_email_month
 /** Platform use this month in words: "12 of 500" or "12 · no limit". */
 function usageText(row?: UsageRow) {
   if (!row || row.used === null) return null;
-  return row.limit === null ? t`Platform use this month: ${ph({ limitAmount: limitAmount(row, row.used) })} · no limit`
-    : t`Platform use this month: ${ph({ limitAmount: limitAmount(row, row.used) })} of ${ph({ row: limitAmount(row, row.limit) })}`;
+  return row.limit === null ? t`Platform use this month: ${ph({ usedAmount: limitAmount(row, row.used) })} · no limit`
+    : t`Platform use this month: ${ph({ usedAmount: limitAmount(row, row.used) })} of ${ph({ limit: limitAmount(row, row.limit) })}`;
 }
 
 /**

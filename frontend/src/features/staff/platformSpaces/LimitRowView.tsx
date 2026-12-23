@@ -41,7 +41,7 @@ export function LimitUsage({ row, showSource = false }: { row: UnifiedLimit; sho
     {!row.amounts.length ? <p className="text-xs text-muted">{t`Limit: ${ph({ limitAmount: limitAmount(row, row.limit) })}`}</p> : null}
   </>;
   const text = row.used === null ? (row.limit === null ? t`No limit` : t`Limit: ${ph({ limitAmount: limitAmount(row, row.limit) })}`)
-    : row.limit === null ? t`Using ${ph({ limitAmount: limitAmount(row, row.used) })} · no limit` : t`Using ${ph({ limitAmount: limitAmount(row, row.used) })} of ${ph({ row: limitAmount(row, row.limit) })}`;
+    : row.limit === null ? t`Using ${ph({ usedAmount: limitAmount(row, row.used) })} · no limit` : t`Using ${ph({ usedAmount: limitAmount(row, row.used) })} of ${ph({ limit: limitAmount(row, row.limit) })}`;
   return <>
     <p className="text-xs tabular-nums text-muted">{text}{source}{row.percent !== null ? ` · ${Math.round(row.percent)}%` : ""}</p>
     {row.percent !== null ? <ProgressBar value={row.percent / 100} label={t`${label} used`}

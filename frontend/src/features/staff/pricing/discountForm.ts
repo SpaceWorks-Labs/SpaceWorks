@@ -67,7 +67,7 @@ export function toBody(form: DiscountForm): Partial<PriceDiscount> {
 /** One-line summary for the list: how much, for whom, where. */
 export function describeDiscount(rule: PriceDiscount, currency: string) {
   const off = currency ? formatMoney(rule.amount_off ?? "0", currency) : rule.amount_off ?? "0";
-  const amount = rule.percent_bps ? t`${ph({ percentBps: rule.percent_bps / 100 })}% off` : t`${off} off`;
+  const amount = rule.percent_bps ? t`${ph({ percent: rule.percent_bps / 100 })}% off` : t`${off} off`;
   const who = rule.audience === "plan" ? (rule.plan_name ? t`Members on ${ph({ planName: rule.plan_name })}` : t`Members on a plan`)
     : rule.audience === "member" ? rule.member_name ?? t`One member` : t`All members`;
   const where = rule.components?.length ? rule.components.map(componentLabel).join(", ")

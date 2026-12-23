@@ -79,7 +79,7 @@ export function submissionErrorMessage(error: unknown, stage?: ParticipantStage)
     submission_files_disabled: t`This stage takes links only. Remove the files from this submission.`,
     submission_links_disabled: t`This stage takes files only. Remove the links from this submission.`,
     submission_file_type_not_accepted: t`This stage accepts only these file types: ${ph({ fileTypes: list(body.families, assetKindLabel) })}.`,
-    submission_file_too_large: t`Each file must be at most ${ph({ round: Math.round(limit / MB) })} MB for this stage.`,
+    submission_file_too_large: t`Each file must be at most ${ph({ maxMegabytes: Math.round(limit / MB) })} MB for this stage.`,
     submission_video_host_not_allowed: t`Video links must be hosted on: ${ph({ videoHosts: list(body.hosts, videoHostLabel) })}.`,
     submission_field_required: t`Answer these questions first: ${ph({ labels: labels(body.fields) })}.`,
     submission_field_invalid: t`Check your answers to: ${ph({ labels: labels(body.fields) })}.`,

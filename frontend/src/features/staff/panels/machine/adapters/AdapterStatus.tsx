@@ -20,7 +20,7 @@ export function eta(status: BindingStatus): string {
   const seconds = status.eta_seconds;
   if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds < 0) return "";
   const minutes = Math.round(seconds / 60);
-  return minutes < 1 ? t`under a minute left` : minutes < 90 ? t`about ${minutes} min left` : t`about ${ph({ minutes: Math.round(minutes / 6) / 10 })} hours left`;
+  return minutes < 1 ? t`under a minute left` : minutes < 90 ? t`about ${minutes} min left` : t`about ${ph({ hours: Math.round(minutes / 6) / 10 })} hours left`;
 }
 /** Interlocks that are NOT safe, in words. */
 export function openInterlocks(status: BindingStatus): string[] {

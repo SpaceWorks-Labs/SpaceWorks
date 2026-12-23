@@ -1,7 +1,7 @@
 // Controls for a vector pattern (K5): kind, colour, scale, thickness, angle (lines and crosshatch), opacity. Used for a side
 // (Elements panel) and for a shape or band (inspector section). The scale is held above the server's primitive budget for the
 // area, so a pattern too fine for the size cannot be saved by mistake.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 
 import type { Pattern, PatternKind } from "./cardTypes";
 import { ColourInput, NumberInput, SelectInput, Toggle } from "./inspectorFields";
@@ -36,7 +36,7 @@ export function PatternControls({ value, onChange, width, height, disabled, labe
         <NumberInput label={t`Pattern opacity`} unit="%" value={value.opacity_pct ?? 100} min={5} max={100} step={5} disabled={disabled}
           onChange={(opacity_pct) => set({ opacity_pct })} />
       </div>
-      {floor > 1.5 ? <p className="text-xs text-muted">{t`The finest spacing for this size is ${floor} mm.`}</p> : null}
+      {floor > 1.5 ? <p className="text-xs text-muted">{t`The finest spacing for this size is ${ph({ finestSpacing: floor })} mm.`}</p> : null}
     </div> : null}
   </div>;
 }

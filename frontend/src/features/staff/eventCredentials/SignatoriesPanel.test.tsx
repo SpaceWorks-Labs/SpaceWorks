@@ -56,6 +56,9 @@ describe('SignatoriesPanel (EP-46)', () => {
     mount(state());
     open();
     fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+    expect(await screen.findByRole('dialog', { name: 'Remove this signatory?' })).toHaveTextContent('Dr Rao');
+    expect(vi.mocked(staffRequest).mock.calls.some(([, options]) => options?.method === 'DELETE')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove signatory' }));
     await waitFor(() => expect(vi.mocked(staffRequest)).toHaveBeenCalledWith('/admin/events/42/certificates/signatories/1/', { method: 'DELETE' }));
   });
 
@@ -82,5 +85,7 @@ describe('SignatoriesPanel (EP-46)', () => {
     mount(new Error('Signatories are unavailable.'));
     open();
     expect((await screen.findByRole('alert')).textContent).toContain('Signatories are unavailable.');
+    // Decision 2194: blank forms would save over people who are there but did not load.
+    expect(screen.queryByRole('button', { name: /^Save signatory/ })).toBeNull();
   });
 });

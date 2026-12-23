@@ -1,30 +1,33 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { BadgePercent } from "lucide-react";
-import { Card } from "../../../components/ui";
+import { LogoLoader } from "../../../components/LogoLoader";
+import { Card, ErrorBlock } from "../../../components/ui";
+import { toast } from "../../../components/ui/toastStore";
 import { StructuredApiError } from "../../../lib/api";
 import { panelField, panelInput } from "../eventPanelStyles";
 import { useRefundPolicy, type RefundPolicyInput } from "./staffTicketingApi";
 
-const blank: RefundPolicyInput = { enabled: false, full_before_minutes: 1440, partial_before_minutes: 0, partial_percent: 0,
-  cancellation_fee: "0.00", policy_text: "" };
+type SavedPolicy = NonNullable<ReturnType<typeof useRefundPolicy>["policy"]["data"]>;
+const formValues = (data: SavedPolicy): RefundPolicyInput => ({ enabled: data.overridden, policy_text: data.text,
+  full_before_minutes: Number(data.terms?.full_before_minutes ?? 1440), partial_before_minutes: Number(data.terms?.partial_before_minutes ?? 0),
+  partial_percent: Number(data.terms?.partial_percent ?? 0), cancellation_fee: data.terms?.cancellation_fee ?? "0.00" });
 
 /** G34: this event's own refund policy. Once anything is sold it may only become more generous. */
 export function EventRefundPolicyForm({ eventId, disabled = false }: { eventId: number; disabled?: boolean }) {
   const { policy, save } = useRefundPolicy(eventId);
-  const [values, setValues] = useState(blank);
-  useEffect(() => {
-    const data = policy.data;
-    if (!data) return;
-    setValues({ enabled: data.overridden, policy_text: data.text,
-      full_before_minutes: Number(data.terms?.full_before_minutes ?? 1440), partial_before_minutes: Number(data.terms?.partial_before_minutes ?? 0),
-      partial_percent: Number(data.terms?.partial_percent ?? 0), cancellation_fee: data.terms?.cancellation_fee ?? "0.00" });
-  }, [policy.data]);
+  // Decision 2194: without the saved policy there is no form, so blank terms can never replace it.
+  if (!policy.data) return <Card>{policy.error ? <ErrorBlock error={policy.error} onRetry={() => void policy.refetch()} /> : <LogoLoader label={t`Loading the refund policy…`} size={48} className="min-h-24 py-3" />}</Card>;
+  return <RefundPolicyForm key={JSON.stringify(policy.data)} saved={policy.data} save={save} disabled={disabled} />;
+}
+
+function RefundPolicyForm({ saved, save, disabled }: { saved: SavedPolicy; save: ReturnType<typeof useRefundPolicy>["save"]; disabled: boolean }) {
+  const [values, setValues] = useState(() => formValues(saved));
   const set = <K extends keyof RefundPolicyInput>(key: K, value: RefundPolicyInput[K]) => setValues(current => ({ ...current, [key]: value }));
   const refused = save.error instanceof StructuredApiError && save.error.code === "policy_less_generous";
-  return <Card><form className="grid gap-4" aria-label={t`Refund policy`} onSubmit={event => { event.preventDefault(); save.mutate(values); }}>
+  return <Card><form className="grid gap-4" aria-label={t`Refund policy`} onSubmit={event => { event.preventDefault(); save.mutate(values, { onSuccess: () => toast(t`Refund policy saved.`) }); }}>
     <h3 className="title-section flex items-center gap-2"><BadgePercent aria-hidden="true" size={18} />{t`Refund policy for this event`}</h3>
-    {policy.data?.locked ? <p className="text-sm text-muted">{t`Tickets have been sold, so this policy can only become more generous.`}</p> : null}
+    {saved.locked ? <p className="text-sm text-muted">{t`Tickets have been sold, so this policy can only become more generous.`}</p> : null}
     <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={values.enabled} disabled={disabled}
       onChange={event => set("enabled", event.target.checked)} />{t`Use this event's own policy instead of the space's`}</label>
     {values.enabled ? <>

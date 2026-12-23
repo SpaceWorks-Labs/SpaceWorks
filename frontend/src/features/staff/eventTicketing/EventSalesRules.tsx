@@ -1,20 +1,24 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Repeat } from "lucide-react";
-import { Card } from "../../../components/ui";
+import { LogoLoader } from "../../../components/LogoLoader";
+import { Card, ErrorBlock } from "../../../components/ui";
+import { toast } from "../../../components/ui/toastStore";
 import { panelField, panelInput } from "../eventPanelStyles";
 import { useSalesSettings, type SalesSettings } from "./staffTicketingApi";
-
-const DEFAULTS: SalesSettings = { booking_fee_fixed: "0.00", booking_fee_bps: 0, max_tickets_per_order: 10,
-  transfers_allowed: false, type_changes_allowed: false, transfer_cutoff_hours: 0 };
 
 /** Booking fee, order size and the transfer / type-change switches for one event. */
 export function EventSalesRules({ eventId, transfers, disabled = false }: { eventId: number; transfers: boolean; disabled?: boolean }) {
   const { settings, save } = useSalesSettings(eventId);
-  const [values, setValues] = useState<SalesSettings>(DEFAULTS);
-  useEffect(() => { if (settings.data) setValues(settings.data); }, [settings.data]);
+  // Decision 2194: without the saved values there is no form, so defaults can never be saved over them.
+  if (!settings.data) return <Card>{settings.error ? <ErrorBlock error={settings.error} onRetry={() => void settings.refetch()} /> : <LogoLoader label={t`Loading sales rules…`} size={48} className="min-h-24 py-3" />}</Card>;
+  return <SalesRulesForm key={JSON.stringify(settings.data)} saved={settings.data} save={save} transfers={transfers} disabled={disabled} />;
+}
+
+function SalesRulesForm({ saved, save, transfers, disabled }: { saved: SalesSettings; save: ReturnType<typeof useSalesSettings>["save"]; transfers: boolean; disabled: boolean }) {
+  const [values, setValues] = useState(saved);
   const set = <K extends keyof SalesSettings>(key: K, value: SalesSettings[K]) => setValues(current => ({ ...current, [key]: value }));
-  return <Card><form className="grid gap-4" aria-label={t`Sales rules`} onSubmit={event => { event.preventDefault(); save.mutate(values); }}>
+  return <Card><form className="grid gap-4" aria-label={t`Sales rules`} onSubmit={event => { event.preventDefault(); save.mutate(values, { onSuccess: () => toast(t`Sales rules saved.`) }); }}>
     <h3 className="title-section">{t`Sales rules`}</h3>
     <label className={panelField}>{t`Booking fee, fixed per order`}<input className={panelInput} type="number" min="0" step="any" value={values.booking_fee_fixed} disabled={disabled}
         onChange={event => set("booking_fee_fixed", event.target.value)} /></label>

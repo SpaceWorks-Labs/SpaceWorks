@@ -1,9 +1,11 @@
 import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
-import { CheckCircle2, Clock, PenLine, Trash2, Upload } from "lucide-react";
+import { CheckCircle2, Clock, PenLine, Upload } from "lucide-react";
 import { eventErrorText } from "../eventUi";
 import { CERTIFICATE_KINDS } from "./designer/samples";
 import { useSignatories, useSignatoryCandidates, useUploadSignature, type Signatory, type SignatoryInput } from "./signatoryApi";
+import { ActionControl, ErrorBlock } from "../../../components/ui";
+import { LogoLoader } from "../../../components/LogoLoader";
 import { SearchField } from "../../../components/ui/SearchField";
 
 function SignatoryForm({ eventId, slot, row, approvalRequired, onSave, onRemove, busy }: { eventId: number; slot: number;
@@ -25,7 +27,7 @@ function SignatoryForm({ eventId, slot, row, approvalRequired, onSave, onRemove,
       <label className="grid gap-1 text-sm">{t`Title`}<input className="desk-input" maxLength={120} value={draft.title} placeholder={t`Director`} onChange={(event) => setDraft({ ...draft, title: event.target.value })} /></label>
     </div>
     <div className="grid gap-2">
-      <span className="text-sm">{t`Approving account`}{approvalRequired ? t` (required while approval is on)` : " (optional)"}</span>
+      <span className="text-sm">{t`Approving account`}{approvalRequired ? t` (required while approval is on)` : t` (optional)`}</span>
       {account ? <div className="flex flex-wrap items-center gap-2"><span className="font-semibold text-ink">{account}</span>
         <button type="button" className="desk-button min-h-11" onClick={() => { setAccount(null); setDraft({ ...draft, member_id: null }); }}>{t`Change account`}</button></div>
         : <><SearchField className="desk-input" aria-label={t`Find the account for signatory ${slot}`} placeholder={t`Name of a member or staff`} value={term} onChange={(event) => setTerm(event.target.value)} />
@@ -42,7 +44,9 @@ function SignatoryForm({ eventId, slot, row, approvalRequired, onSave, onRemove,
     {upload.error ? <p role="alert" className="text-sm text-danger">{eventErrorText(upload.error)}</p> : null}
     <div className="flex flex-wrap gap-2">
       <button type="button" className="desk-button-primary" disabled={busy || !draft.name.trim() || upload.isPending} onClick={() => onSave(draft)}>{t`Save signatory ${slot}`}</button>
-      {row ? <button type="button" className="desk-button-danger" disabled={busy} onClick={onRemove}><Trash2 size={16} aria-hidden="true" />{t`Remove`}</button> : null}
+      {row ? <ActionControl action={{ label: t`Remove`, tone: "danger", disabled: busy, onClick: onRemove,
+        confirm: { title: t`Remove this signatory?`, confirmLabel: t`Remove signatory`,
+          message: t`${ph({ name: row.name })} no longer signs new certificates, and their approvals of the designs are lost. Certificates already issued keep the signature.` } }} /> : null}
     </div>
   </fieldset>;
 }
@@ -51,7 +55,7 @@ function SignatoryForm({ eventId, slot, row, approvalRequired, onSave, onRemove,
 export function SignatoriesPanel({ eventId }: { eventId: number }) {
   const { query, save, remove, policy } = useSignatories(eventId);
   const busy = save.isPending || remove.isPending || policy.isPending;
-  const error = query.error || save.error || remove.error || policy.error;
+  const error = save.error || remove.error || policy.error;
   const state = query.data;
   const kindLabel = (kind: string) => kind ? CERTIFICATE_KINDS.find((row) => row.value === kind)?.label ?? kind : t`Default design`;
   return <details className="rounded-control border border-line p-3">
@@ -61,8 +65,9 @@ export function SignatoriesPanel({ eventId }: { eventId: number }) {
       {state ? <label className="flex min-h-11 items-start gap-3 text-sm">
         <input type="checkbox" className="mt-1 h-5 w-5" checked={state.approval_required} disabled={busy} onChange={(event) => policy.mutate(event.target.checked)} />
         <span><span className="font-semibold text-ink">{t`Signatories must approve the design.`}</span> {t` Certificates that print a signature wait until that signatory approves the design they appear on. Each signatory gets a notice and approves from their member area.`}</span></label> : null}
-      {[1, 2, 3].map((slot) => <SignatoryForm key={slot} eventId={eventId} slot={slot} row={state?.signatories.find((row) => row.slot === slot)}
-        approvalRequired={Boolean(state?.approval_required)} busy={busy} onSave={(input) => save.mutate(input)} onRemove={() => remove.mutate(slot)} />)}
+      {!state ? query.error ? <ErrorBlock error={query.error} onRetry={() => void query.refetch()} /> : <LogoLoader label={t`Loading signatories…`} size={48} className="min-h-24 py-3" />
+        : [1, 2, 3].map((slot) => <SignatoryForm key={slot} eventId={eventId} slot={slot} row={state.signatories.find((row) => row.slot === slot)}
+        approvalRequired={state.approval_required} busy={busy} onSave={(input) => save.mutate(input)} onRemove={() => remove.mutate(slot)} />)}
       {state?.approval_required && state.designs.length ? <section aria-label={t`Design approvals`} className="grid gap-2">
         <h4 className="font-semibold text-ink">{t`Approvals`}</h4>
         <ul className="grid gap-2">{state.designs.map((design) => <li key={design.template_revision_id} className="rounded-control border border-line p-3 text-sm">

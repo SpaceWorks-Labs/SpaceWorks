@@ -1,3 +1,4 @@
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework.permissions import IsAuthenticated
@@ -26,7 +27,9 @@ ERRORS = {400: ErrorSerializer, 401: ErrorSerializer, 403: ErrorSerializer, 404:
 def _claimable_invitations(user):
     if not user.email_verified_at or not user.email:
         return MembershipRequest.objects.none()
+    # A row linked to another account is theirs even after the address has moved to this one.
     return servable_queryset(MembershipRequest.objects.filter(
+        Q(user__isnull=True) | Q(user=user),
         kind=MembershipRequest.Kind.INVITE,
         state=MembershipRequest.State.INVITED,
         invite_email=normalized_email(user.email),

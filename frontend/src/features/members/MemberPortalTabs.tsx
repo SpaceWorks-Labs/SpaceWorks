@@ -6,6 +6,9 @@ import { useLocation } from "react-router-dom";
 import { ThemeToggle } from "../../components/ThemeToggle";
 import { ErrorText } from "../../components/ui";
 import { isRetryable } from "../../lib/api/errors";
+import { memberRequest } from "../../lib/api";
+import { accountLanguageInit } from "../../lib/accountLanguage";
+import { hasClaimSession } from "./MemberClaimSession";
 import { PlatformNoticeBanners } from "../platformNotices/PlatformNoticeBanners";
 import { PausedSpacePage } from "../platformNotices/PausedSpacePage";
 import { spaceNotice, usePlatformNotices } from "../platformNotices/platformNoticesApi";
@@ -74,7 +77,8 @@ export function MemberPortalTabs({ modules, features, active, children, workspac
   }
   return <AppShell variant="member" compactNav="bottom-tabs" workspace={workspace} activeKey={active}
     nav={[{ key: "member", items }]} footerLinks={workspace ? [{ label: t`View public page ↗`, href: base.startsWith("/m/") ? base.replace(/\/member$/, "") : "/" }] : []}
-    user={{ ...user, avatarUrl: user.avatarUrl ?? photo.data?.url }}>
+    user={{ ...user, avatarUrl: user.avatarUrl ?? photo.data?.url,
+      saveLanguage: user.onSignOut && !hasClaimSession() ? code => memberRequest("/auth/me", accountLanguageInit(code)) : undefined }}>
     {/* Below lg the shell pins a bottom tab bar. Sticky save bars sit above it, and a field
         scrolled into view for the on-screen keyboard keeps clear of it. A list row's text keeps
         at least 12rem, so on a phone its status/amount/actions drop under the title instead of

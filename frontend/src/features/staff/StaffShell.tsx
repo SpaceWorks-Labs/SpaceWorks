@@ -6,7 +6,8 @@ import { setDelightSpaceFeatures } from "../../components/delight/spaceDelight";
 import { Navigate, useLocation } from "react-router-dom";
 import { Cog } from "lucide-react";
 import { AppShell, JobTrayPill, type ShellWorkspace } from "../../components/shell";
-import type { StaffAuthUser } from "../../lib/api";
+import { staffRequest, type StaffAuthUser } from "../../lib/api";
+import { accountLanguageInit } from "../../lib/accountLanguage";
 import type { Makerspace } from "./panels/shared";
 import { CommandPalette } from "./CommandPalette";
 import { sidebarSections } from "./sidebarSections";
@@ -142,7 +143,8 @@ export function StaffShell(props: Props) {
         ...(space && tabs.includes("channels") ? [{ label: t`My notification channels`, href: path("channels") }] : []),
         ...(screenPrivacy && !props.isSuperadmin ? [{ label: t`My screen privacy`, onClick: () => setPrivacySpaceId(screenPrivacy.id) }] : []),
         // #196: platform accounts cannot hold personal tokens, so only people get the link.
-        ...(props.isSuperadmin ? [] : [{ label: t`API access & connected apps`, href: "/account/api-access" }]), ...(!singleTenantLocked && props.isSuperadmin && props.makerspaces.length === 1 ? [{ label: switchLabel, onClick: () => props.setSelected(null) }] : [])], onSignOut: () => void props.signOut() }}>
+        ...(props.isSuperadmin ? [] : [{ label: t`API access & connected apps`, href: "/account/api-access" }]), ...(!singleTenantLocked && props.isSuperadmin && props.makerspaces.length === 1 ? [{ label: switchLabel, onClick: () => props.setSelected(null) }] : [])], onSignOut: () => void props.signOut(),
+        saveLanguage: code => staffRequest("/auth/me", accountLanguageInit(code)) }}>
       {/* Below lg the sidebar (and its job pill) lives in the drawer, so running jobs surface here.
           Both pills share the job-status query keys, so this adds no polling. */}
       {makerspaceTools ? <div className="mb-4 empty:hidden lg:hidden"><JobTrayPill makerspaceId={space.id} /></div> : null}

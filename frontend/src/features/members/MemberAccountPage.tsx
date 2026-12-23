@@ -25,6 +25,7 @@ import { useMergeSuggested } from "./accountLink/accountLinkApi";
 import { LanguageSwitcher } from "../../components/shell/LanguageSwitcher";
 import { ThemeChoice } from "../../components/ThemeChoice";
 import { memberRequest } from "../../lib/api/requests";
+import { accountLanguageInit } from "../../lib/accountLanguage";
 import { isRetryable } from "../../lib/api/errors";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
@@ -96,7 +97,7 @@ export function MemberAccountPage() {
           {privacyOn && section === "privacy" ? <MemberPrivacy key={`privacy-${data.makerspace.id}`} makerspaceId={data.makerspace.id} consentOn={lifecycleOn("consent")} erasureOn={lifecycleOn("erasure")} /> : null}
           {selfExport && section === "data" ? <MemberAccountExports key={`exports-${data.makerspace.id}`} makerspaceId={data.makerspace.id} /> : null}
         </> : null}
-      </> }, ...(!restoring && !signIn && !hasClaimSession() && section === (tabs[0]?.key || "profile") ? [{ id: "your-organizations", title: t`Organization memberships`, rows: <OwnOrganizations /> }] : []), ...(showSelfCreation ? [{ id: "create-organization", title: t`Create your organization`, rows: <OrganizationSelfCreation /> }] : []), ...(!restoring && !signIn && !hasClaimSession() && section === defaultSection ? [{ id: "language", title: t`Language`, rows: <LanguageSwitcher variant="select" onPersist={(code) => memberRequest("/auth/me", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ preferred_locale: code }) })} /> }] : []),
+      </> }, ...(!restoring && !signIn && !hasClaimSession() && section === (tabs[0]?.key || "profile") ? [{ id: "your-organizations", title: t`Organization memberships`, rows: <OwnOrganizations /> }] : []), ...(showSelfCreation ? [{ id: "create-organization", title: t`Create your organization`, rows: <OrganizationSelfCreation /> }] : []), ...(!restoring && !signIn && !hasClaimSession() && section === defaultSection ? [{ id: "language", title: t`Language`, rows: <LanguageSwitcher variant="select" onPersist={(code) => memberRequest("/auth/me", accountLanguageInit(code))} /> }] : []),
         // Parity A3: Light / Dark / System. A device choice, so it needs no account write.
         ...(!restoring && !signIn && section === defaultSection ? [{ id: "appearance", title: t`Appearance`, rows: <ThemeChoice /> }] : [])]} /></MemberSectionNavigation>
   </MemberPortalTabs>;

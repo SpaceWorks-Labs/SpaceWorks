@@ -32,9 +32,11 @@ export function LanguageSwitcher({ variant = "menu", onPersist }: Props) {
   const selected = source === "explicit" || !onPersist || SUPPORTED_LOCALES.length === 1 ? code : null;
   const choose = async (next: LocaleCode | null) => {
     setError("");
-    setExplicitLocale(next);
     try {
-      await onPersist?.(next);
+      // Started before the switch: applying another language reloads the page.
+      const saving = onPersist?.(next);
+      setExplicitLocale(next);
+      await saving;
     } catch {
       setError(t`Your language could not be saved to your account. It still applies in this browser.`);
     }

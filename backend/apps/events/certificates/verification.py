@@ -12,6 +12,7 @@ from drf_spectacular.utils import extend_schema
 from apps.events.models_certificates import EventAttendanceCertificate
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.account_profile import public_display_name_for_snapshot
+from apps.makerspaces.account_profile_minors import minor_without_consent
 from apps.makerspaces.platform import module_enabled
 from apps.makerspaces.servability import is_servable
 from .models import EventCertificatePublicationPolicy
@@ -64,7 +65,13 @@ def public_holder_name(row, *, public=True):
     with read_boundary(row.event, actor=None, command="certificates.verification.public_holder_name",
                        revalidate=standing):
         name = row.recipient_name
-        return public_display_name_for_snapshot(name, row.recipient_member) if public else name
+        if not public:
+            return name  # the holder's own download keeps their name
+        name = public_display_name_for_snapshot(name, row.recipient_member)
+    # Outside the events read admission: a guardian's consent is not an events row. Decision 2233.
+    if row.recipient_member is not None and minor_without_consent(row.recipient_member):
+        return gettext("Name withheld")
+    return name
 
 
 def verified_row(verification_id, request=None):

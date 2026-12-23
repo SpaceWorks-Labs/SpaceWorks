@@ -52,6 +52,19 @@ def guardian_consented(user):
     return all(current_consent(row) is not None for row in minor_rows(user))
 
 
+def minor_without_consent(user):
+    """The one rule for withholding a child from the public: a recorded minor lacking a guardian's consent."""
+    return is_minor_account(user) and not guardian_consented(user)
+
+
+def minors_without_consent(user_ids):
+    """The batch form of `minor_without_consent`; only recorded minors cost a query of their own."""
+    from apps.accounts.models import User
+
+    return {user.pk for user in User.objects.filter(pk__in=minor_account_ids(user_ids))
+            if not guardian_consented(user)}
+
+
 def open_web_profiles():
     """Account profiles flagged with ``recorded_minor``, so an adult costs no extra query."""
     from .models import MinorProfile

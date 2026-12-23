@@ -2,7 +2,7 @@
 
 The public routes take the token in the path, show only what is owed and to whom (the
 space, the charge label, the amount) and never who owes it. They answer 404 for an
-unknown, expired, revoked or settled link, and while the space's `billing.pay_links`
+unknown, expired or revoked link, and while the space's `billing.pay_links`
 switch is off. Paying online lives in `apps.payments_rail.views_pay_link_checkout`.
 """
 
@@ -87,8 +87,9 @@ class PublicPayLinkView(APIView):
 
     @extend_schema(tags=["Payments"], summary="Read what a pay link asks for", auth=[],
                    description="Public. Shows the space (name and slug), the charge label and the amount only; `reference` "
-                               "names a settled charge and is null before. 404 "
-                               "`pay_link_invalid` for an unknown, expired, revoked or settled link.",
+                               "names a settled charge and is null before. A settled "
+                               "charge still answers 200 with its `status`, so the payer sees it is done. 404 "
+                               "`pay_link_invalid` for an unknown, expired or revoked link.",
                    responses={200: PublicPayLinkSerializer, 404: OpenApiResponse(ErrorSerializer),
                               429: OpenApiResponse(ErrorSerializer)})
     def get(self, request, token):

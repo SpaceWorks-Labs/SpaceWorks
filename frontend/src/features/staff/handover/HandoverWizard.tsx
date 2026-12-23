@@ -18,6 +18,7 @@ import { DamageChargeStep, needsDamageCharges } from "../loanCharges/DamageCharg
 import { issueErrorMessage } from "../issueErrors";
 import { invalidateRequestQueues } from "../panels/QueuesInvalidation";
 import { isStaleLendingConflict } from "../lendingRefusals";
+import { scannedToolName, type QrResolveResponse } from "../DirectLoansTypes";
 import { DeclareLostDialog } from "../panels/DeclareLostDialog";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 
@@ -36,6 +37,7 @@ export function HandoverWizard({ row, makerspace, mode, canScanCards = false, on
   const [remark, setRemark] = useState("");
   const [resolutions, setResolutions] = useState(() => initialResolutions(row));
   const [assets, setAssets] = useState<string[]>([]);
+  const [scanned, setScanned] = useState<Record<string, string>>({});
   const [scanner, setScanner] = useState(false);
   const [assetInput, setAssetInput] = useState("");
   const [scanError, setScanError] = useState("");
@@ -71,10 +73,11 @@ export function HandoverWizard({ row, makerspace, mode, canScanCards = false, on
   async function scanAsset(payload: string) {
     const clean = payload.trim(); if (!clean || assets.includes(clean)) return;
     try {
-      const result = await staffRequest<{ qr: { makerspace: number }; target: { type: string; status?: string } }>("/admin/qr/resolve", { method: "POST", body: JSON.stringify({ payload: clean }) });
+      const result = await staffRequest<{ qr: { makerspace: number }; target: QrResolveResponse["target"] }>("/admin/qr/resolve", { method: "POST", body: JSON.stringify({ payload: clean }) });
       if (result.qr?.makerspace !== makerspace.id) throw new Error(t`Scan an asset from this makerspace.`);
       if (result.target.type !== "asset") throw new Error(t`Scan an individual asset QR.`);
       if (result.target.status !== "available") throw new Error(t`This asset is unavailable for issue.`);
+      setScanned(previous => ({ ...previous, [clean]: scannedToolName(result.target, clean) }));
       setAssets(previous => previous.includes(clean) ? previous : [...previous, clean]); setScanError("");
     } catch (cause) { setScanError(cause instanceof Error ? cause.message : t`Asset QR could not be checked.`); }
   }
@@ -115,7 +118,7 @@ export function HandoverWizard({ row, makerspace, mode, canScanCards = false, on
       {(compact || step === 2) ? <><HandoverItems row={row} mode={mode} resolutions={resolutions} onChange={setResolutions} />{mode === "issue" && requiredAssets > 0 ? <>
         <p>{t`Individual assets: ${ph({ assetsCount: assets.length })} / ${requiredAssets}`}</p><button className="desk-button" type="button" onClick={() => setScanner(true)}>{t`Scan items continuously`}</button>
         <label className="grid gap-1">{t`Asset QR payload`}<input className="desk-input w-full" autoComplete="off" value={assetInput} onChange={event => setAssetInput(event.target.value)} /></label><button className="desk-button" disabled={!assetInput.trim()} type="button" onClick={() => void scanAsset(assetInput)}>{t`Check asset QR`}</button>
-        <ul>{assets.map(payload => <li key={payload} className="flex flex-wrap items-center gap-2 [overflow-wrap:anywhere]">{payload}<button className="desk-button-ghost" type="button" onClick={() => setAssets(assets.filter(value => value !== payload))}>{t`Remove`}</button></li>)}</ul>{scanError ? <p role="alert">{scanError}</p> : null}
+        <ul>{assets.map(payload => <li key={payload} className="flex flex-wrap items-center gap-2 [overflow-wrap:anywhere]">{scanned[payload] ?? payload}<button className="desk-button-ghost" type="button" aria-label={t`Remove ${ph({ name: scanned[payload] ?? payload })}`} onClick={() => setAssets(assets.filter(value => value !== payload))}>{t`Remove`}</button></li>)}</ul>{scanError ? <p role="alert">{scanError}</p> : null}
       </> : null}{!itemsReady ? <LiveStatus>{t`Check all quantities and required asset scans before continuing.`}</LiveStatus> : null}</> : null}
       {(compact || step === 3) ? <><EvidenceUpload makerspaceId={makerspace.id} evidenceType={mode} onUploaded={setEvidence} />{evidence ? <p>{t`Uploaded photo #${evidence}`}</p> : null}<label className="grid gap-1">{mode === "return" ? t`Return remark (required)` : t`Issue remark`}<textarea className="desk-input" value={remark} onChange={event => setRemark(event.target.value)} /></label><KitChecklistCapture checklist={kits} /><p className="[overflow-wrap:anywhere]">{t`Request #${ph({ id: row.id })} · Container ${boxCode}. Confirm only after checking the photo and all items.`}</p></> : null}
       {step === 4 ? <LiveStatus as="div"><h3 className="title-section">{mode === "issue" ? t`Issue recorded` : t`Return recorded`}</h3><p>{t`Request #${ph({ id: row.id })} · ${receiptAt}`}</p><p>{t`Evidence photo #`}{evidence} {t` · Container ${boxCode}`}</p>{row.items.map(item => {
@@ -124,7 +127,6 @@ export function HandoverWizard({ row, makerspace, mode, canScanCards = false, on
       })}{remark ? <p>{remark}</p> : null}</LiveStatus> : null}
     </fieldset>
     {scanner ? <QrScanner feedback={<><LiveStatus>{t`Individual assets: ${ph({ assetsCount: assets.length })} / ${requiredAssets}`}</LiveStatus>{scanError ? <p role="alert">{scanError}</p> : null}</>} onScan={payload => void scanAsset(payload)} onClose={() => setScanner(false)} /> : null}
-      {mutation.error ? <p className="sr-only" role="alert">{issueErrorMessage(mutation.error)}</p> : null}
     </>} />
     {mode === "return" ? <DeclareLostDialog row={row} open={declaring} makerspaceId={makerspace.id} onClose={() => setDeclaring(false)}
       onDone={() => { setDeclaring(false); onClose(); }} /> : null}</>;

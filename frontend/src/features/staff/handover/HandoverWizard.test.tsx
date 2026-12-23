@@ -97,9 +97,11 @@ it("shows continuous scan progress and refusal feedback while the camera stays o
   fireEvent.click(camera.getByText("Read asset"));
   expect(await camera.findByRole("alert")).toHaveTextContent("This asset is unavailable for issue.");
   expect(camera.getByRole("status")).toHaveTextContent("0 / 1");
-  request.mockResolvedValue({ qr: { makerspace: 1 }, target: { type: "asset", status: "available" } });
+  request.mockResolvedValue({ qr: { makerspace: 1 }, target: { type: "asset", id: 5, product: "Drill", asset_tag: "DR-05", status: "available" } });
   fireEvent.click(camera.getByText("Read asset"));
   await waitFor(() => expect(camera.getByRole("status")).toHaveTextContent("1 / 1"));
+  // screens-04 F31: the tool is named, so the desk can check it against what is in hand.
+  expect(screen.getByRole("button", { name: "Remove Drill · DR-05" }).closest("li")).toHaveTextContent("Drill · DR-05");
   open(screen.getByText("Next"));
 });
 
@@ -109,7 +111,7 @@ it("explains a stale issue in plain words and offers Close instead of a retry th
   request.mockImplementation((path: string) => path.endsWith("/issue") ? Promise.reject(new StructuredApiError(409, { code: "invalid_transition", detail: "Invalid request transition." }))
     : Promise.resolve(path === "/admin/qr/resolve" ? { qr: { makerspace: 1 }, target: { type: "box", code: "BX01" } } : {}));
   mount("issue"); await advanceToPhoto(); fireEvent.click(screen.getByText("Upload photo")); fireEvent.click(screen.getByText("Confirm issue"));
-  expect((await screen.findAllByText(/already moved on/)).length).toBeGreaterThan(0);
+  expect(await screen.findAllByText(/already moved on/)).toHaveLength(1); // screens-04 F31: said once, not twice
   expect(screen.queryByText(/Invalid request transition/)).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Retry issue" })).not.toBeInTheDocument();
   // The callout action renders its label with an arrow; the dialog's own X is "Close dialog".

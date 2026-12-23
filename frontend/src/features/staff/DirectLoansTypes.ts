@@ -32,6 +32,13 @@ export type QrResolveResponse = {
     | { type: "box"; id: number; label: string; code: string };
 };
 
+/** A scanned tool as staff know it: its name, and its tag when it is one of several. */
+export function scannedToolName(target: QrResolveResponse["target"], fallback: string) {
+  if (target.type === "product") return target.name || fallback;
+  if (target.type === "asset") return [target.product, target.asset_tag].filter(Boolean).join(" · ") || fallback;
+  return target.label || target.code || fallback;
+}
+
 // P5-F3: one translated message per kind, with the asset status through the shared status labels.
 export function labelForTarget(target: QrResolveResponse["target"], fallback: string) {
   if (target.type === "product") return t`Item: ${ph({ name: target.name || fallback })}`;

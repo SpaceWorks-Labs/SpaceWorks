@@ -150,3 +150,19 @@ it("remembers the compact view for the next handout", () => {
   expect(screen.getByText("Counter form")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Guided view" }));
 });
+
+it("names each scanned tool in the list and on the receipt, and warns before losing the photo (screens-04 F31)", async () => {
+  request.mockImplementation(async (path: string) => path === "/admin/qr/resolve"
+    ? { qr: { makerspace: 1 }, target: { type: "asset", id: 5, product: "Drill", asset_tag: "DR-05", status: "available" }, allowed_actions: ["direct_handout"] } : { id: 12 });
+  mount();
+  await chooseBorrower("Ada"); fireEvent.click(screen.getByText("Next"));
+  fireEvent.change(screen.getByLabelText("Tool QR payload"), { target: { value: "QR:9f3c" } }); fireEvent.click(screen.getByText("Check tool QR"));
+  expect((await screen.findByRole("button", { name: "Remove Drill · DR-05" })).closest("li")).toHaveTextContent("Drill · DR-05");
+  fireEvent.click(screen.getByText("Next")); fireEvent.click(screen.getByText("Upload photo"));
+  fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
+  expect(await screen.findByText("Leave handover? Your uploaded photo will stay unattached until you confirm a handover.")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Keep working" }));
+  fireEvent.click(screen.getByText("Confirm handout")); await screen.findByText("Handout #12 recorded");
+  expect(screen.getByText("Drill · DR-05")).toBeInTheDocument();
+  expect(screen.queryByText(/QR:9f3c/)).toBeNull();
+});

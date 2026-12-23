@@ -17,6 +17,8 @@ export type MemberUnitDetail = MemberUnit & {
 export type LevelTemplate = { key: string; label: string; levels: string[] };
 export type MemberUnitList = {
   levels: string[]; templates: LevelTemplate[]; units: MemberUnit[]; limit: number | null; used: number; scoped: boolean;
+  /** Active staff a unit limit confines now; null for a unit-scoped caller, absent on an older server. */
+  limited_staff?: number | null;
 };
 export type UnitInput = { name?: string; parent_id?: number | null; code?: string; payment_instructions?: string; sort_order?: number };
 export type UnitAssignment = { membership_id: number; unit: MemberUnit | null };

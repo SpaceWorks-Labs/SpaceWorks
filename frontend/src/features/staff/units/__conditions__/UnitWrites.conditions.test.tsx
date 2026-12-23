@@ -109,14 +109,18 @@ it("keeps the removed-level draft but offers no Retry when the level is in use",
 });
 
 it("retries unit switch outages and leaves the saved switches checked on refusal", async () => {
-  request.mockResolvedValueOnce({ features_version: "v1" }).mockRejectedValueOnce(outage)
-    .mockResolvedValueOnce({ features_version: "v1" }).mockRejectedValueOnce(permission);
+  const refusals = [outage, permission];
+  request.mockImplementation(async (path, init) => {
+    if (init?.method) throw refusals.shift();
+    return path === `${base}/member-units` ? tree : { features_version: "v1" };
+  });
   const { cache, invalidate } = mount(<UnitSwitchesSettings space={{ id: 7, enabled_features: ["other", "membership.units", "membership.unit_scoped_staff"] }} />);
   const toggle = screen.getByRole("checkbox", { name: "Use member units" });
   fireEvent.click(toggle);
+  fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Switch off" }));
   expect(await screen.findByText("Unit settings are temporarily unavailable.")).toBeVisible();
   expect(cache.getMutationCache().getAll()[0].state.error).toMatchObject({ status: 503, code: "service_unavailable" });
-  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Switch off" }));
   expect(await screen.findByText("You do not have permission to perform this action.")).toBeVisible();
   expect(cache.getMutationCache().getAll()[1].state.error).toMatchObject({ status: 403, code: "permission_denied" });
   expect(toggle).toBeChecked();

@@ -36,6 +36,8 @@ class MemberUnitListSerializer(serializers.Serializer):
     limit = serializers.IntegerField(allow_null=True, help_text="`member_units` allowance, null when unlimited.")
     used = serializers.IntegerField(help_text="Active (non-archived) units.")
     scoped = serializers.BooleanField(help_text="True when the list is narrowed to the caller's own unit subtree.")
+    limited_staff = serializers.IntegerField(allow_null=True, help_text="Active staff a unit limit confines now (0 while "
+                                             "`membership.unit_scoped_staff` is off); null for a unit-scoped caller.")
 
 
 class MemberUnitCreateSerializer(serializers.Serializer):

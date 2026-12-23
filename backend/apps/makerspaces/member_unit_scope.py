@@ -71,6 +71,13 @@ def unit_paths_for(actor, makerspace_id, action=None):
     return sorted({row.unit.path for row in scopes if row.unit.path})
 
 
+def limited_staff_count(space):
+    """How many active staff a unit limit confines now: what switching the limits off would widen."""
+    if not (membership_feature_on(space, "units") and membership_feature_on(space, "unit_scoped_staff")):
+        return 0
+    return StaffUnitScope.objects.filter(makerspace=space, membership__status="active").count()
+
+
 def _prefix_q(lookup, prefixes):
     query = Q(pk__in=[])
     for prefix in prefixes:

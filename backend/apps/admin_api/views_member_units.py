@@ -69,7 +69,8 @@ class MemberUnitListView(APIView):
         return Response({"levels": member_units.level_names(space), "templates": [
             {**item, "levels": list(item["levels"])} for item in member_units.LEVEL_TEMPLATES],
             "units": rows, "limit": quota_limit(space, "member_units"),
-            "used": extra_used(space, "member_units"), "scoped": prefixes is not None})
+            "used": extra_used(space, "member_units"), "scoped": prefixes is not None,
+            "limited_staff": scope.limited_staff_count(space) if prefixes is None else None})
 
     @extend_schema(tags=[TAG], summary="Create a member unit",
                    description="Requires manage_member_units. The code is generated from the name when omitted. "

@@ -60,14 +60,14 @@ export function JobTray({ makerspaceId, presentation = "details" }: { makerspace
   if (presentation === "pill") return <>
     {jobs.map(job => <JobPoller key={job.key} job={job} />)}
     <button type="button" className="desk-button w-full rounded-full text-sm" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-      <LoaderCircle aria-hidden="true" size={24} />{t`Background jobs (${running} running)`}</button>
+      <LoaderCircle aria-hidden="true" size={24} />{running ? t`Background jobs (${running} running)` : t`Background jobs`}</button>
     {open ? createPortal(<Modal open title={t`Background jobs`} onClose={() => setOpen(false)}>
       <LiveStatus aria-live="polite" className="text-sm">{jobs.map(row => t`${ph({ label: row.label })}: ${ph({ jobStatusLabel: jobStatusLabel(row.status) })}`).join(". ")}</LiveStatus>
       <ul>{jobs.map(job => <JobStatus key={job.key} job={job} poll={false} />)}</ul>
     </Modal>, document.body) : null}
   </>;
   return <details className="mx-5 my-3 rounded-xl border border-line bg-panel">
-    <summary className="min-h-11 cursor-pointer p-3">{t`Background jobs (${running} running)`}</summary>
+    <summary className="min-h-11 cursor-pointer p-3">{running ? t`Background jobs (${running} running)` : t`Background jobs`}</summary>
     <p role="status" aria-live="polite" className="px-3 text-sm">{jobs.map(row => t`${ph({ label: row.label })}: ${ph({ jobStatusLabel: jobStatusLabel(row.status) })}`).join(". ")}</p>
     <ul>{jobs.map(job => <JobStatus key={job.key} job={job} />)}</ul>
   </details>;

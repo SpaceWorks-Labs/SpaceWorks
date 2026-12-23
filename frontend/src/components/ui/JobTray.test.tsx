@@ -56,3 +56,9 @@ it("pill keeps polling while closed and unmounts its dialog controls", async () 
   fireEvent.keyDown(document, { key: "Escape" });
   expect(screen.queryByRole("button", { name: "Dismiss Export" })).toBeNull();
 });
+
+it("does not count finished jobs as \"0 running\" (screens-06 S6)", () => {
+  trackJob({ key: "done", makerspaceId: 1, label: "Export", endpoint: "/exports", status: "available" }); mount();
+  expect(screen.getByText("Background jobs")).toBeInTheDocument();
+  expect(screen.queryByText(/0 running/)).toBeNull();
+});

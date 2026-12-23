@@ -1,4 +1,4 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useDeferredValue, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -41,7 +41,7 @@ export function ShelfChecksPanel({ makerspaceId }: { makerspaceId: number }) {
     <ul className="grid gap-2">{rows.map(row => { const current = marks[row.location];
       return <li key={row.location} className="grid gap-2 rounded-md border border-line p-3">
         <div className="flex flex-wrap items-center justify-between gap-2"><div className="min-w-0"><strong className="text-ink [overflow-wrap:anywhere]">{row.location}</strong>
-          <span className="ms-2 text-xs text-muted">{t`${ph({ itemCount: row.item_count })} items`}</span></div>
+          <span className="ms-2 text-xs text-muted">{plural(ph({ count: row.item_count }), { one: "# item", other: "# items" })}</span></div>
           {current ? <StatusPill tone={current.status === "ok" ? "success" : "warn"} label={current.status === "ok" ? t`OK` : t`Needs attention`} /> : null}</div>
         <ShowOnShelf makerspaceId={makerspaceId} targetType="storage_location" targetId={row.location} covered={row.covered} />
         <div className="flex flex-wrap gap-2" role="group" aria-label={t`Finding for ${ph({ location: row.location })}`}>

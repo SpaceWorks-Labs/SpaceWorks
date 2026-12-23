@@ -1,4 +1,4 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 
 import { StatusPill } from "../../../components/ui";
 import { RouteLink } from "../../../components/ui/RouteLink";
@@ -65,17 +65,17 @@ function AreaBlock({ block, userId }: { block: MemberActivityBlock; userId: numb
     block.open ? t`${ph({ open: block.open })} out now` : "",
     block.pending ? t`${ph({ pending: block.pending })} unpaid` : "",
     ...Object.entries(block.owed ?? {}).map(([currency, amount]) => t`${ph({ amount: formatMoney(amount, currency) })} owed`),
-    block.guest_passes ? t`${ph({ guestPasses: block.guest_passes })} guest passes` : "",
-    block.volunteer_entries ? t`${ph({ volunteerEntries: block.volunteer_entries })} volunteer entries` : "",
-    block.machine_access ? t`${ph({ machineAccess: block.machine_access })} machine access grants` : "",
+    block.guest_passes ? plural(ph({ count: block.guest_passes }), { one: "# guest pass", other: "# guest passes" }) : "",
+    block.volunteer_entries ? plural(ph({ count: block.volunteer_entries }), { one: "# volunteer entry", other: "# volunteer entries" }) : "",
+    block.machine_access ? plural(ph({ count: block.machine_access }), { one: "# machine access grant", other: "# machine access grants" }) : "",
     block.plan ? t`Plan: ${ph({ plan: block.plan })}` : "",
     block.paused ? t`Membership paused` : "",
     block.card ? t`ID card issued` : "",
-    block.groupings ? t`${ph({ groupings: block.groupings })} groupings` : "",
-    block.certifications ? t`${ph({ certifications: block.certifications })} certifications` : "",
-    block.quizzes_passed ? t`${ph({ quizzesPassed: block.quizzes_passed })} tests passed` : "",
-    block.lost_found_claims ? t`${ph({ lostFoundClaims: block.lost_found_claims })} lost-and-found claims` : "",
-    block.projects ? t`${ph({ projects: block.projects })} published projects` : "",
+    block.groupings ? plural(ph({ count: block.groupings }), { one: "# grouping", other: "# groupings" }) : "",
+    block.certifications ? plural(ph({ count: block.certifications }), { one: "# certification", other: "# certifications" }) : "",
+    block.quizzes_passed ? plural(ph({ count: block.quizzes_passed }), { one: "# test passed", other: "# tests passed" }) : "",
+    block.lost_found_claims ? plural(ph({ count: block.lost_found_claims }), { one: "# lost-and-found claim", other: "# lost-and-found claims" }) : "",
+    block.projects ? plural(ph({ count: block.projects }), { one: "# published project", other: "# published projects" }) : "",
   ].filter(Boolean);
   return <li className="grid min-w-0 gap-2 rounded-control border border-line bg-panel p-3">
     <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2">

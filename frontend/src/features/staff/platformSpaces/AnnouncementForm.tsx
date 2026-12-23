@@ -1,4 +1,4 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useRef, useState, type FormEvent } from "react";
 import { ConfirmDialog, Field } from "../../../components/ui";
 import { placeFieldErrors } from "../../../lib/api/errors";
@@ -29,7 +29,9 @@ export function AnnouncementForm() {
   // UX-D (decision 1100): an email to staff cannot be recalled, so publishing with it asks first; 400s sit on their fields.
   const [confirmEmail, setConfirmEmail] = useState(false);
   const errors = placeFieldErrors(create.error, ["title", "body", "starts_at", "ends_at", "makerspace_ids"], actionErrorText(create.error));
-  const audience = form.audience === "all_spaces" ? t`every space` : t`${ph({ selectedIdsCount: selectedIds.length })} selected spaces`;
+  const emailedNow = form.audience === "all_spaces" ? t`The announcement is emailed now to the staff of every space.`
+    : plural(ph({ count: selectedIds.length }), { one: "The announcement is emailed now to the staff of # selected space.",
+      other: "The announcement is emailed now to the staff of # selected spaces." });
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!valid || create.isPending) return;
@@ -77,7 +79,7 @@ export function AnnouncementForm() {
       {create.isPending ? <><BoxArt size={16} mono />{t`Publishing…`}</> : t`Publish announcement`}
     </button>
     <ConfirmDialog open={confirmEmail} title={t`Publish and email the staff?`} confirmLabel={t`Publish and send email`}
-      message={t`The announcement is emailed now to the staff of ${audience}. An email cannot be recalled: cancelling the announcement later removes the banner but not the email.`}
+      message={[emailedNow, t`An email cannot be recalled: cancelling the announcement later removes the banner but not the email.`].join(" ")}
       pending={create.isPending} error={create.error} onConfirm={publish} onCancel={() => setConfirmEmail(false)} />
   </form>;
 }

@@ -1,4 +1,4 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useEffect, useMemo, useState } from "react";
 import { SegmentedControl } from "../../../components/ui";
 import type { StaffRole } from "../panels/rolesApi";
@@ -57,7 +57,7 @@ export function ModulesBody({ areas, roles, switches }: { areas: AreaModel[]; ro
     </div> : null}
     {view === "role" && !roles.length ? <LiveStatus className="text-sm text-muted">{t`Roles could not be loaded, so switches are shown by area.`}</LiveStatus> : null}
     {switches.error ? <p role="alert" className="text-sm text-danger">{switches.error}</p> : null}
-    <p role="status" aria-live="polite" className="sr-only">{t`${shownCount} areas shown`}</p>
+    <p role="status" aria-live="polite" className="sr-only">{plural(ph({ count: shownCount }), { one: "# area shown", other: "# areas shown" })}</p>
     {visible.length === 0 ? <p className="rounded-control border border-line bg-panel p-4 text-sm text-muted">{searching ? t`Nothing matches this search and filter.` : t`Nothing here yet.`}</p> : null}
     {visible.map(({ area, cards }) => <AreaSection key={area.key} area={area} cards={cards.map(item => item.card)} actions={actions} names={names}
       opened={new Set([...opened, ...(searching ? viaFeature : [])])} onOpen={toggleOpen}

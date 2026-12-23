@@ -63,7 +63,7 @@ export function ShopCashUp({ makerspaceId, canManage, onLeave }: { makerspaceId:
         inputMode="decimal" value={counted} onChange={event => setCounted(event.target.value)} /></Field>
       <Field label={t`Note (optional)`} hint={t`Explain any difference.`}><textarea className="desk-input" rows={2} value={note}
         onChange={event => setNote(event.target.value)} /></Field>
-    </> : <p>{current.note ? t`Note: ${ph({ note: current.note })}. ` : ""}{t`A different staff member checks the count and confirms it.`}{canManage ? "" : t` You cannot confirm your own count.`}</p>}
+    </> : <p>{current.note ? <>{t`Note: ${ph({ note: current.note })}.`}{" "}</> : null}{t`A different staff member checks the count and confirms it.`}{canManage ? null : <>{" "}{t`You cannot confirm your own count.`}</>}</p>}
   </div> : null;
   const next = step === "open"
     ? { label: t`Open the drawer`, onClick: () => open.mutate(), pending: open.isPending, disabled: !floatValid, disabledReason: floatValid ? undefined : t`Enter the opening float.` }

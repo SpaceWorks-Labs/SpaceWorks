@@ -84,7 +84,7 @@ describe("F10: deciding every refund of one event", () => {
     expect(screen.getByRole("button", { name: "Show all refunds" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Approve all 30…" }));
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Approve all" }));
-    await waitFor(() => expect(screen.getByText("Done: 29 decided, 1 skipped.")).toBeVisible());
+    await waitFor(() => expect(screen.getByText("29 refunds decided. 1 refund skipped.")).toBeVisible());
   });
 
   it("links a cancelled event to its refunds only for people who can open the Refunds tab", () => {

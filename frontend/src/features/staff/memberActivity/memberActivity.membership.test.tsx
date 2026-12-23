@@ -22,7 +22,7 @@ describe("member 360 membership and profile area (decision 977)", () => {
       <MemoryRouter initialEntries={["/m/lab/admin/members"]}><AllowedTabsContext.Provider value={["members"]}>
         <MemberActivitySection makerspaceId={4} userId={21} /></AllowedTabsContext.Provider></MemoryRouter></QueryClientProvider>);
     const block = (await screen.findByRole("heading", { name: /Membership and profile/ })).closest("li")!;
-    for (const fact of ["Plan: Standard", "Membership paused", "ID card issued", "2 groupings", "1 certifications", "1 tests passed", "1 lost-and-found claims", "3 published projects"]) {
+    for (const fact of ["Plan: Standard", "Membership paused", "ID card issued", "2 groupings", "1 certification", "1 test passed", "1 lost-and-found claim", "3 published projects"]) {
       expect(within(block).getByText(new RegExp(fact))).toBeVisible();
     }
     expect(within(block).getByRole("link", { name: /Green cap/ })).toHaveAttribute("href", "/m/lab/admin/members?section=lostfound");

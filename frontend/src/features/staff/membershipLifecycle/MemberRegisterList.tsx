@@ -1,5 +1,5 @@
 import { formatCalendarDate } from "../../../lib/format";
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState, type Key } from "react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -80,7 +80,7 @@ export function MemberRegisterList({ makerspaceId, initialStanding = "", feature
     </div>
     <div className="flex flex-wrap items-center justify-between gap-3">
       <p className="text-sm text-muted" role="status">{register.isSuccess
-        ? rows.length >= ROW_CAP ? t`Showing the first ${ROW_CAP} members. Narrow the filters, or export the full register.` : t`${ph({ rowsCount: rows.length })} members`
+        ? rows.length >= ROW_CAP ? t`Showing the first ${ROW_CAP} members. Narrow the filters, or export the full register.` : plural(ph({ count: rows.length }), { one: "# member", other: "# members" })
         : ""}</p>
       <button className="desk-button" type="button" onClick={() => reportExport.open("member-register", "csv", t`Member register`)}>
         {t`Export CSV`}</button>

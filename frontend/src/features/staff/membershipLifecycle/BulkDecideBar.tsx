@@ -36,12 +36,14 @@ export function BulkDecideBar({ makerspaceId, rows, onDone }: { makerspaceId: nu
     </Field>
     <div className="flex flex-wrap gap-2">
       <button className="desk-button-primary" type="button" disabled={!selected.length || decide.isPending} onClick={() => decide.mutate("approve")}>
-        {t`Approve ${ph({ count: selected.length || "" })}`}</button>
+        {selected.length ? t`Approve ${ph({ count: selected.length })}` : t`Approve`}</button>
       <button className="desk-button" type="button" disabled={!selected.length || decide.isPending} onClick={() => setConfirmReject(true)}>
-        {t`Reject ${ph({ count: selected.length || "" })}`}</button>
+        {selected.length ? t`Reject ${ph({ count: selected.length })}` : t`Reject`}</button>
     </div>
     {decide.data ? <LiveStatus className="text-sm text-muted">
-      {t`Done: ${ph({ changedCount: decide.data.length - refused.length })}. `}{refused.length ? t`Not changed: ${ph({ refusedCount: refused.length })} (${ph({ reasons: [...new Set(refused.map((item) => rowResultLabel(item.code)))].join("; ") })}).` : ""}</LiveStatus> : null}
+      {plural(ph({ count: decide.data.length - refused.length }), { one: "# request decided.", other: "# requests decided." })}
+      {refused.length ? <>{" "}{plural(ph({ count: refused.length }), { one: "# request was not changed:", other: "# requests were not changed:" })}{" "}
+        {[...new Set(refused.map((item) => rowResultLabel(item.code)))].join("; ")}</> : null}</LiveStatus> : null}
     {decide.error && !confirmReject ? <p role="alert" className="text-sm text-danger">{errorText(decide.error)}</p> : null}
     <ConfirmDialog open={confirmReject} tone="danger" confirmLabel={t`Reject`} pending={decide.isPending} error={decide.error}
       title={plural(ph({ count: selected.length }), { one: "Reject # join request?", other: "Reject # join requests?" })}

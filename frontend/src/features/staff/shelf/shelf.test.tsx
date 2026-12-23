@@ -42,6 +42,14 @@ describe("ShowOnShelf", () => {
 });
 
 describe("ShelfChecksPanel", () => {
+  it("counts one item in the singular (screens-04 F20)", async () => {
+    staffRequest.mockImplementation(async (path: string) => path.includes("/shelf-pointer/locations")
+      ? [{ location: "Shelf A", item_count: 2, covered: true }, { location: "Shelf B", item_count: 1, covered: false }] : { count: 0, next: null, previous: null, results: [] });
+    wrap(<ShelfChecksPanel makerspaceId={1} />);
+    expect(await screen.findByText("1 item")).toBeInTheDocument();
+    expect(screen.getByText("2 items")).toBeInTheDocument();
+  });
+
   it("marks locations and saves one shelf check with notes", async () => {
     staffRequest.mockImplementation(async (path: string, init?: { method?: string }) => {
       if (path.includes("/shelf-pointer/locations")) return [{ location: "Shelf A", item_count: 2, covered: true }, { location: "Shelf B", item_count: 1, covered: false }];

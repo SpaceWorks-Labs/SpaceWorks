@@ -1,4 +1,4 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ListRow } from "../../../components/ui";
@@ -29,7 +29,7 @@ export function PlatformSearch({ spaceNames }: { spaceNames: Record<number, stri
       aria-describedby={`${id}-hint`} />
     <p id={`${id}-hint`} className="text-xs text-muted">{t`Type at least 3 characters. Results show which space a match belongs to, never its records.`}</p>
     <div role="status" aria-live="polite" className="text-sm text-muted">
-      {ready && search.isFetching ? t`Searching…` : ready && search.isSuccess ? t`${ph({ hitsCount: hits.length })} matches` : ""}
+      {ready && search.isFetching ? t`Searching…` : ready && search.isSuccess ? plural(ph({ count: hits.length }), { one: "# match", other: "# matches" }) : ""}
     </div>
     {ready && search.isError ? <p role="alert" className="text-sm text-danger">{t`Search didn't work: ${ph({ errorMessage: search.error.message })}`}</p> : null}
     {ready && search.isSuccess && !hits.length ? <p className="text-sm text-muted">{t`No space, person or receipt matches that.`}</p> : null}

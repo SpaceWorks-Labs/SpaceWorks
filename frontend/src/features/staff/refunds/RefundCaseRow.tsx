@@ -3,7 +3,17 @@ import { ListRow, RelativeTime, StatusPill } from "../../../components/ui";
 import { formatMoney } from "../paymentsApi";
 import { CASE_STATUS_LABELS, REASON_LABELS, caseTone, formatDuration, refundCaseCurrency, type RefundCase } from "./refundsApi";
 
-/** One plain sentence explaining how the due figure was reached. */
+function refundedPart(value: Record<string, string | number | undefined>): string {
+  switch (value.band) {
+    case "full": case "never_started": return t`The policy refunds the full amount.`;
+    // Ticket-order shares record the percentage since r2 F8; an older snapshot without it names the band only.
+    case "partial": return value.partial_percent != null ? t`The policy refunds ${ph({ percent: value.partial_percent })}% of the amount.` : t`The policy refunds part of the amount.`;
+    case "pro_rata": return t`The policy refunds the unused part of the term.`;
+    default: return t`The policy refunds nothing.`;
+  }
+}
+
+/** Plain sentences explaining how the due figure was reached. */
 export function policySentence(snapshot: unknown): string | null {
   if (!snapshot || typeof snapshot !== "object") return null;
   const difference = differenceSentence(snapshot as { shares?: unknown });
@@ -17,21 +27,14 @@ export function policySentence(snapshot: unknown): string | null {
     case "no_policy_area": return t`Refunds here have no automatic policy. Decide the amount yourself.`;
     case "nothing_left": return t`Nothing is left to refund on this charge.`;
     case "policy": {
-      const percent = value.partial_percent;
-      const feeAmount = value.fee_applied;
-      // Ticket-order shares record the percentage since r2 F8; an older snapshot without it names the band only.
-      const partial = percent != null ? `${percent}%` : t`part of the amount`;
-      const band = value.band === "full" || value.band === "never_started" ? t`the full amount` : value.band === "partial"
-        ? partial : value.band === "pro_rata" ? t`the unused part of the term` : t`nothing`;
-      const fee = feeAmount != null && Number(feeAmount) > 0 ? t`, minus a ${feeAmount} cancellation fee` : "";
-      if (value.area === "membership") {
-        if (value.band === "never_started") return t`The renewal paid for a term that never started: the policy refunds the full amount${fee}.`;
-        return t`Membership term cancelled: the policy refunds ${band}${fee}.`;
-      }
+      // Whole sentences, never a phrase dropped into another: each one can be translated on its own.
       const minutes = Number(value.minutes_before_start ?? 0);
-      const duration = formatDuration(minutes);
-      return minutes > 0 ? t`Cancelled ${duration} before the start: the policy refunds ${band}${fee}.`
-        : t`Cancelled after the start: the policy refunds ${band}${fee}.`;
+      const when = value.area === "membership"
+        ? value.band === "never_started" ? t`The renewal paid for a term that never started.` : t`Membership term cancelled.`
+        : minutes > 0 ? t`Cancelled ${ph({ duration: formatDuration(minutes) })} before the start.` : t`Cancelled after the start.`;
+      const feeAmount = value.fee_applied;
+      const fee = feeAmount != null && Number(feeAmount) > 0 ? t`A cancellation fee of ${feeAmount} is taken off.` : "";
+      return [when, refundedPart(value), fee].filter(Boolean).join(" ");
     }
     default: return null;
   }

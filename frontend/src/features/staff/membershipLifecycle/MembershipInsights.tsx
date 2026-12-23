@@ -1,4 +1,4 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -11,6 +11,15 @@ type Row = Record<string, unknown>;
 const num = (value: unknown) => Number(value ?? 0) || 0;
 const sum = (rows: Row[], key: string) => rows.reduce((total, row) => total + num(row[key]), 0);
 const pct = (part: number, whole: number) => (whole ? `${Math.round((part * 100) / whole)}%` : "—");
+
+const DIMENSION = (): Record<string, string> => ({ plan: t`Plan`, join_source: t`How they joined`, tenure: t`Time as a member`, record_gaps: t`Missing details` });
+/** The report's own fixed words; a plan name is the space's text and stays as typed. */
+const VALUE = (): Record<string, string> => ({ "No plan": t`No plan`, unknown: t`Unknown`, "under 1 year": t`Under 1 year`, "1-2 years": t`1–2 years`,
+  "2-5 years": t`2–5 years`, "5+ years": t`5 years or more`, "no member number": t`No member number`, "no term": t`No term`, "no state code": t`No state code` });
+const breakdownText = (row: Row) => {
+  const [dimension, value] = [String(row.dimension), String(row.value)];
+  return t`${ph({ dimension: DIMENSION()[dimension] ?? dimension })}: ${ph({ value: VALUE()[value] ?? value })} (${ph({ members: num(row.members) })})`;
+};
 
 function useReport(makerspaceId: number, key: string, params: Record<string, string> | null) {
   return useQuery({
@@ -63,19 +72,19 @@ export function MembershipInsights({ makerspaceId }: { makerspaceId: number }) {
     ]}
     main={[
       { title: t`Membership bridge`, empty: { message: t`No membership activity in this year.` }, isEmpty: !bridgeRows.length,
-        content: <p className="text-sm text-ink">{t`Start ${ph({ num: num(bridgeRows[0]?.start) })} + joined ${ph({ sum: sum(bridgeRows, "joined") })} + came back ${ph({ cameBackSum: sum(bridgeRows, "came_back") })}− lapsed ${ph({ lapsedSum: sum(bridgeRows, "lapsed") })} − revoked ${ph({ revokedSum: sum(bridgeRows, "revoked") })} = end ${ph({ bridgeRowEnd: num(bridgeRows.at(-1)?.end) })}`}</p> },
+        content: <p className="text-sm text-ink">{t`Start ${ph({ startCount: num(bridgeRows[0]?.start) })} + joined ${ph({ joinedCount: sum(bridgeRows, "joined") })} + came back ${ph({ cameBackSum: sum(bridgeRows, "came_back") })} − lapsed ${ph({ lapsedSum: sum(bridgeRows, "lapsed") })} − revoked ${ph({ revokedSum: sum(bridgeRows, "revoked") })} = end ${ph({ bridgeRowEnd: num(bridgeRows.at(-1)?.end) })}`}</p> },
       { title: t`Renewals: forecast and actual`, empty: { message: t`No terms ended in this year.` }, isEmpty: !renewalRows.length,
         content: <ul className="grid gap-1 text-sm">{renewalRows.map((row) => <li key={`${row.period}-${row.currency}`}>
           {t`${ph({ period: String(row.period) })}: forecast ${ph({ forecastAmount: formatMoney(String(row.forecast_amount ?? 0), String(row.currency ?? "")) })} · collected ${ph({ actualAmount: formatMoney(String(row.actual_amount ?? 0), String(row.currency ?? "")) })}`}</li>)}</ul> },
       { title: t`Applications`, empty: { message: t`No join requests in this year.` }, isEmpty: !funnelRows.length,
-        content: <p className="text-sm text-ink">{t`Submitted ${ph({ sum: sum(funnelRows, "submitted") })}, approved ${ph({ approvedSum: sum(funnelRows, "approved") })}, rejected ${ph({ rejectedSum: sum(funnelRows, "rejected") })}.`}{waits.length ? t` Median wait about ${ph({ waitTotal: Math.round(waits.reduce((a, b) => a + b, 0) / waits.length) })} hours.` : ""}</p> },
+        content: <p className="text-sm text-ink">{t`Submitted ${ph({ submittedCount: sum(funnelRows, "submitted") })}, approved ${ph({ approvedSum: sum(funnelRows, "approved") })}, rejected ${ph({ rejectedSum: sum(funnelRows, "rejected") })}.`}{waits.length ? <>{" "}{plural(ph({ count: Math.round(waits.reduce((a, b) => a + b, 0) / waits.length) }), { one: "Median wait about # hour.", other: "Median wait about # hours." })}</> : null}</p> },
       { title: t`Expiring in the next 13 weeks`, empty: { message: t`No terms end in the next 13 weeks.` },
         isEmpty: !calendarRows.some((row) => num(row.terms_ending)),
         content: <ul className="grid gap-1 text-sm">{calendarRows.filter((row) => num(row.terms_ending)).map((row) =>
-          <li key={`${row.week_start}-${row.currency}`}>{t`Week of ${ph({ weekStart: formatCalendarDate(String(row.week_start)) })}: ${ph({ num: num(row.terms_ending) })} ending`}</li>)}</ul> },
+          <li key={`${row.week_start}-${row.currency}`}>{t`Week of ${ph({ weekStart: formatCalendarDate(String(row.week_start)) })}: ${ph({ endingCount: num(row.terms_ending) })} ending`}</li>)}</ul> },
       { title: t`Breakdowns`, empty: { message: t`No active members yet.` }, isEmpty: !breakdownRows.length,
         content: <ul className="grid gap-1 text-sm">{breakdownRows.map((row) =>
-          <li key={`${row.dimension}-${row.value}`}>{String(row.dimension).replace("_", " ")}: {String(row.value)} — {num(row.members)}</li>)}</ul> },
+          <li key={`${row.dimension}-${row.value}`}>{breakdownText(row)}</li>)}</ul> },
       { title: t`Win-back list`, empty: { message: t`Nobody lapsed in the last 180 days.` }, isEmpty: !winBackRows.length,
         action: { label: t`Open lapsed members`, href: drill("lapsed") },
         content: <ul className="grid gap-1 text-sm">{winBackRows.slice(0, 10).map((row) =>

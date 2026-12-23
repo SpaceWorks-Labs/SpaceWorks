@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { ErrorText, KeyValueCard } from "../../../components/ui";
 import { openSpaceTab } from "../platformConsole/openSpaceTab";
@@ -27,7 +27,7 @@ export function SpaceSnapshotSection({ makerspaceId }: { makerspaceId: number })
         : [{ label: t`Queues`, value: t`Nothing waiting` }]),
     ]} />
     <KeyValueCard title={t`Usage`} items={resources.length ? resources.map(row => ({ label: limitLabel(row.key ?? row.label, row.label),
-      value: `${resourceUsed(row)}${row.limit !== null ? ` ${t`of`} ${usageAmount(row.limit, row.unit ?? "count")}` : ` · ${t`no limit`}`}` }))
+      value: row.limit !== null ? t`${ph({ used: resourceUsed(row) })} of ${ph({ limit: usageAmount(row.limit, row.unit ?? "count") })}` : t`${ph({ used: resourceUsed(row) })} · no limit` }))
       : [{ label: t`Usage`, value: t`No usage recorded yet` }]} />
     <button type="button" className="desk-button min-h-11 w-fit" onClick={() => openSpaceTab(data.id, "/admin/dashboard")}>{t`Open this space's dashboard`}</button>
   </div>;

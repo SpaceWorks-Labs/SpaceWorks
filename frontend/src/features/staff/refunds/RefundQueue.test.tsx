@@ -128,9 +128,9 @@ describe("RefundQueue", () => {
   it("explains figures and errors in plain words", () => {
 
     expect(policySentence({ rule: "policy", band: "partial", partial_percent: 50, minutes_before_start: 1500,
-      fee_applied: "2.00" })).toBe("Cancelled 25 hours before the start: the policy refunds 50%, minus a 2.00 cancellation fee.");
+      fee_applied: "2.00" })).toBe("Cancelled 25 hours before the start. The policy refunds 50% of the amount. A cancellation fee of 2.00 is taken off.");
     expect(policySentence({ rule: "policy", area: "membership", band: "pro_rata", fee_applied: "0.00" }))
-      .toBe("Membership term cancelled: the policy refunds the unused part of the term.");
+      .toBe("Membership term cancelled. The policy refunds the unused part of the term.");
     expect(policySentence({ rule: "staff_cancelled_full" })).toMatch(/Staff cancelled this booking/);
     expect(formatWindow(2880)).toBe("2 days before");
     expect(formatWindow(0)).toBe("until the start");

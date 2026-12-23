@@ -1,5 +1,5 @@
 import { QueryErrors } from "../../../components/ui/QueryErrors";
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import type React from "react";
 import { useState } from "react";
 import { AsyncSearchPicker } from "../AsyncSearchPicker";
@@ -21,7 +21,7 @@ const targetLabel = (type: string, id: number) => type === "asset" ? t`Unit #${i
 export function QrTools({ makerspace }: { makerspace: Makerspace }) {
  const {
    batchId, setBatchId, batchModalOpen, setBatchModalOpen, batchTitle,
-   setBatchTitle, batches, createBatch, batch, batchItems,
+   setBatchTitle, batches, batchPage, setBatchPage, createBatch, batch, batchItems,
    downloadZip, labelMode, setLabelMode, productId, setProductId, selectProduct,
    productOptions, hasBatch, products, selectedProduct, selectedIsIndividual,
    assetUnitsEnabled, assetCount, setAssetCount, assetPrefix, setAssetPrefix,
@@ -40,8 +40,9 @@ export function QrTools({ makerspace }: { makerspace: Makerspace }) {
   if (!batchId) return <ListLayout header={{ title: t`QR labels`, subtitle: t`Print labels for items, units and boxes.`, primary: { label: t`New batch`, onClick: () => setBatchModalOpen(true) } }}
     state={inventoryQueryState(batches, "label batches")} isEmpty={!batches.data?.results.length}
     empty={{ message: t`No label batches yet. Start one to print QR labels.`, action: { label: t`New batch`, onClick: () => setBatchModalOpen(true) } }}
+    pagination={batches.data?.count != null ? { page: batchPage, pageSize: 24, count: batches.data.count, onChange: setBatchPage } : undefined}
     body={{ kind: "rows", rows: batches.data?.results.map(item => <ListRow key={item.id} title={item.title} identity={{ kind: "date", date: item.created_at }} meta={<RelativeTime date={item.created_at} />} onClick={() => setBatchId(String(item.id))} />) }} detail={createDialog} />;
-  return <DetailLayout title={batch.data?.title ?? t`QR labels`} back={{ label: t`All batches`, onClick: () => setBatchId("") }} state={inventoryQueryState(batch, "this label batch")} meta={[t`${ph({ batchItemsCount: batchItems.length })} labels`]}
+  return <DetailLayout title={batch.data?.title ?? t`QR labels`} back={{ label: t`All batches`, onClick: () => setBatchId("") }} state={inventoryQueryState(batch, "this label batch")} meta={[plural(ph({ batchItemsCount: batchItems.length }), { one: "# label", other: "# labels" })]}
     actions={{ primary: { label: t`Download all (ZIP)`, pending: downloadZip.isPending, pendingLabel: t`Preparing…`, disabled: !batchItems.length, disabledReason: t`Add a label to this batch first.`, onClick: () => downloadZip.mutate() },
       secondary: { label: t`New batch`, icon: "Plus", onClick: () => setBatchModalOpen(true) } }}
     main={<div className="grid gap-6">
@@ -106,7 +107,7 @@ export function QrTools({ makerspace }: { makerspace: Makerspace }) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="title-section">{t`Labels in this batch`}</h3>
-              <p className="text-sm text-muted">{t`${ph({ batchItemsCount: batchItems.length })} QR labels accumulated`}</p>
+              <p className="text-sm text-muted">{plural(ph({ batchItemsCount: batchItems.length }), { one: "# QR label in this batch", other: "# QR labels in this batch" })}</p>
             </div>
 
           </div>

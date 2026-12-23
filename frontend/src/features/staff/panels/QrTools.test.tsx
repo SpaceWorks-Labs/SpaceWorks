@@ -110,3 +110,13 @@ it("filters the item picker by what is typed", async () => {
   await waitFor(() => expect(screen.queryByRole("option", { name: /Drill/ })).toBeNull());
   expect(screen.getByRole("option", { name: /Screws/ })).toBeVisible();
 });
+
+it("opens batches after the first page (screens-02a F11)", async () => {
+  const batch = (id: number) => ({ id, title: `Batch ${id}`, status: "draft", created_at: "2026-12-01T10:00:00Z" });
+  request.mockImplementation(async (path: string) => path.includes("/qr-print-batches")
+    ? path.includes("page=2") ? { count: 25, results: [batch(1)] } : { count: 25, results: [batch(25)] } : { count: 0, results: [] });
+  render(<MemoryRouter initialEntries={["/admin/qr-tools?page=2"]}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QrTools makerspace={{ id: 7, enabled_modules: ["qr_print_batches"] } as Makerspace} /></QueryClientProvider></MemoryRouter>);
+  expect(await screen.findByText("Batch 1")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Previous" })).toBeEnabled();
+});

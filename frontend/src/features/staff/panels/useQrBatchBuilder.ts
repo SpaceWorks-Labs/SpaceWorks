@@ -7,7 +7,7 @@ import { downloadStaffFile, staffRequest } from "../../../lib/api";
 import { type Makerspace, type Product, useStaffGet } from "./shared";
 import { invalidateInventoryViews, invalidateQrViews } from "../queryInvalidation";
 
-type ListResponse<T> = { results: T[] };
+type ListResponse<T> = { count?: number; results: T[] };
 type QrCode = { id: number; payload: string; target_type: string; target_id: number };
 type AssetRow = { id: number; asset_tag: string; serial_number: string; status: string; box_label: string | null; qr_code_id: number | null; qr_payload: string | null };
 type Batch = { id: number; title: string; status: string; created_at: string };
@@ -19,6 +19,8 @@ export function useQrBatchBuilder({ makerspace }: { makerspace: Makerspace }) {
   const [params, setParams] = useSearchParams();
   const batchId = params.get("batch") ?? "";
   const setBatchId = (id: string, replace = false) => setParams(current => { if (id) current.set("batch", id); else current.delete("batch"); return current; }, { replace });
+  const batchPage = Math.max(1, Number(params.get("page")) || 1);
+  const setBatchPage = (page: number) => setParams(current => { if (page > 1) current.set("page", String(page)); else current.delete("page"); return current; });
   const [requestedLabelMode, setLabelMode] = useState("item");
   const assetUnitsEnabled = makerspace.enabled_modules?.includes("asset_units") ?? true;
   const containersEnabled = makerspace.enabled_modules?.includes("containers") ?? false;
@@ -32,11 +34,11 @@ export function useQrBatchBuilder({ makerspace }: { makerspace: Makerspace }) {
   const [assetPrefix, setAssetPrefix] = useState("");
   const generationAttempt = useRef<{ url: string; body: string; key: string } | null>(null);
   const [batchModalOpen, setBatchModalOpen] = useState(false);
-  const batches = useStaffGet<ListResponse<Batch>>(["qr-batches", makerspace.id], `/admin/makerspace/${makerspace.id}/qr-print-batches`);
+  const batches = useStaffGet<ListResponse<Batch>>(["qr-batches", makerspace.id, batchPage], `/admin/makerspace/${makerspace.id}/qr-print-batches${batchPage > 1 ? `?page=${batchPage}` : ""}`);
   const products = useStaffGet<ListResponse<Product>>(["inventory", makerspace.id], `/admin/makerspace/${makerspace.id}/inventory?page_size=1000`, Boolean(batchId));
   // Opening QR labels continues the most recent batch, as before the revamp. Only once per visit, so
   // "All batches" still shows the list instead of bouncing straight back into a batch.
-  const autoSelected = useRef(Boolean(batchId));
+  const autoSelected = useRef(Boolean(batchId) || batchPage > 1);
   const latestBatchId = batches.data?.results?.[0]?.id;
   useEffect(() => {
     if (autoSelected.current || latestBatchId === undefined) return;
@@ -173,7 +175,7 @@ export function useQrBatchBuilder({ makerspace }: { makerspace: Makerspace }) {
 
   return {
     batchId, setBatchId, batchModalOpen, setBatchModalOpen, batchTitle,
-    setBatchTitle, batches, createBatch, batch, batchItems,
+    setBatchTitle, batches, batchPage, setBatchPage, createBatch, batch, batchItems,
     downloadZip, labelMode, setLabelMode, productId, setProductId, selectProduct,
     productOptions, hasBatch, products, selectedProduct, selectedIsIndividual,
     assetUnitsEnabled, assetCount, setAssetCount, assetPrefix, setAssetPrefix,

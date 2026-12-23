@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { StatusPill as Badge } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
+import { CommitSelect } from "./CommitSelect";
 import { MakerspacePublicSiteSettings } from "./MakerspacePublicSiteSettings";
 import type { Makerspace } from "./panels/shared";
 import { SUPPORTED_LOCALES } from "../../generated/locales";
@@ -66,10 +67,10 @@ export function MakerspaceGeneralSettings({ makerspace, settings, loading }: Pro
   return <>
     <SettingsRow label={t`Default language`} helper={t`Shared notices, the space feed and members without their own choice use this language.`}>
       <div className="grid gap-2">
-        <select aria-label={t`Default language`} className="min-h-11 rounded-control border border-line bg-panel px-3 text-ink"
-          value={defaultLocale} disabled={loading || updateLocale.isPending} onChange={event => updateLocale.mutate(event.target.value)}>
+        <CommitSelect aria-label={t`Default language`} className="min-h-11 rounded-control border border-line bg-panel px-3 text-ink"
+          value={defaultLocale} disabled={loading || updateLocale.isPending} onCommit={locale => updateLocale.mutate(locale)}>
           {SUPPORTED_LOCALES.map(locale => <option key={locale.code} value={locale.code} lang={locale.code}>{locale.label}</option>)}
-        </select>
+        </CommitSelect>
         {updateLocale.error ? <p role="alert" className="text-sm text-danger">{updateLocale.error.message}</p> : null}
       </div>
     </SettingsRow>

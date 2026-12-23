@@ -9,6 +9,7 @@ import { StatusPill as Badge } from "../../components/ui";
 import type { Makerspace as MakerspaceContract, MembershipPolicyEnum } from "../../generated/api";
 import { staffRequest } from "../../lib/api";
 import type { Makerspace } from "./StaffPanels";
+import { CommitSelect } from "./CommitSelect";
 import { MembershipAdmissionSettings } from "./MembershipAdmissionSettings";
 
 export function MakerspaceMembershipSettings({ makerspace, settings, loading }: {
@@ -84,9 +85,9 @@ export function MakerspaceMembershipSettings({ makerspace, settings, loading }: 
 
           {updateMembershipPolicy.error ? <p className="text-sm text-danger" role="alert">{updateMembershipPolicy.error.message}</p> : null}
         </div>
-        <select aria-label={t`Membership joining policy`} className="desk-input w-full" value={membershipPolicy} disabled={loading || updateMembershipPolicy.isPending} onChange={(event) => updateMembershipPolicy.mutate(event.target.value as MembershipPolicyEnum)}>
+        <CommitSelect aria-label={t`Membership joining policy`} className="desk-input min-w-0 flex-1" value={membershipPolicy} disabled={loading || updateMembershipPolicy.isPending} onCommit={(policy) => updateMembershipPolicy.mutate(policy as MembershipPolicyEnum)}>
           <option value="open">{t`Join instantly`}</option><option value="request">{t`Request approval`}</option><option value="invite_only">{t`Invite-only`}</option>
-        </select>
+        </CommitSelect>
       </div>
     </div></SettingsRow>}
     <SettingsRow label={t`Member referrals`} helper={t`Allow eligible active members to invite someone. Individual referral permission is managed in the member roster.`}><div className="@container grid min-w-0 gap-4">
@@ -132,5 +133,5 @@ export function MakerspaceMembershipSettings({ makerspace, settings, loading }: 
 }
 
 function membershipPolicyLabel(policy: MembershipPolicyEnum) {
-  return { open: "Join instantly", request: "Request approval", invite_only: "Invite-only" }[policy];
+  return { open: t`Join instantly`, request: t`Request approval`, invite_only: t`Invite-only` }[policy];
 }

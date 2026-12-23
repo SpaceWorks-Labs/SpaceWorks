@@ -5,6 +5,7 @@ import { useTransitionNavigate } from "../../lib/motion";
 import { useState, type MouseEvent } from "react";
 
 import { useLayoutMedia } from "../../components/layouts/useLayoutMedia";
+import { CommitSelect } from "./CommitSelect";
 import { settingsGroups, type SettingsGroup } from "./settingsSections";
 import { SearchField } from "../../components/ui/SearchField";
 import { useSettingDeepLink } from "./settingsDeepLink";
@@ -50,13 +51,13 @@ export function SettingsSectionNav({ titles, links = {}, active, href, canLeave,
   const target = (id: string) => links[id]?.href ?? href(id);
   if (phone) return <nav aria-label={t`Settings pages`} className="sw-settings-nav min-w-0">
     <label className="grid gap-2"><span className="text-sm font-semibold text-ink">{t`Settings page`}</span>
-      <select className="desk-input w-full" value={active} onChange={event => {
-        if (event.target.value !== active && canLeave(target(event.target.value))) navigate(target(event.target.value));
+      <CommitSelect className="desk-input min-w-0 flex-1" value={active} commitLabel={t`Open this page`} onCommit={page => {
+        if (page !== active && canLeave(target(page))) navigate(target(page));
       }}>
         {groups.map(group => <optgroup key={group.key} label={group.label}>
           {group.items.map(id => <option key={id} value={id}>{titles[id] ?? t`${ph({ linkTitle: links[id].title })} (own page)`}</option>)}
         </optgroup>)}
-      </select>
+      </CommitSelect>
     </label>
   </nav>;
   const guard = (id: string) => (event: MouseEvent) => { if (id !== active && !canLeave(target(id))) event.preventDefault(); };

@@ -36,6 +36,7 @@ import { MakerspaceSubdomainSettings } from "./MakerspaceSubdomainSettings";
 import { MakerspaceWebhookSettings } from "./MakerspaceWebhookSettings";
 import { EventDefaultsSettings } from "./EventDefaultsSettings";
 import { BorrowRequestAccessSettings } from "./BorrowRequestAccessSettings";
+import { CommitSelect } from "./CommitSelect";
 import { NotificationTimingSettings } from "./NotificationTimingSettings";
 import { NotificationDestinations } from "./NotificationDestinations";
 import { SpaceChatTemplates } from "./SpaceChatTemplates";
@@ -133,11 +134,11 @@ export function useMakerspaceSettingsSections({ makerspace, settings, loading, i
   </SettingsRow>;
   const printRecovery = <SettingsRow label={t`Public print status recovery`} helper={t`Choose how people recover a public print request when they lose their status link.`}>
     <div className="@container grid gap-3"><StatusPill label={statusLookupLabel(publicPrintStatusLookupPolicy)} tone={publicPrintStatusLookupPolicy === "token_only" ? "neutral" : "success"} />
-      <Field label={t`Public print status lookup policy`}><select className="desk-input w-full" value={publicPrintStatusLookupPolicy}
+      <Field label={t`Public print status lookup policy`}><CommitSelect className="desk-input min-w-0 flex-1" value={publicPrintStatusLookupPolicy}
         disabled={loading || updatePrintStatusLookupPolicy.isPending}
-        onChange={event => updatePrintStatusLookupPolicy.mutate(event.target.value as Makerspace["public_print_status_lookup_policy"])}>
+        onCommit={policy => updatePrintStatusLookupPolicy.mutate(policy as Makerspace["public_print_status_lookup_policy"])}>
         <option value="token_only">{t`Token only`}</option><option value="email_unverified">{t`Email lookup`}</option>
-      </select></Field>
+      </CommitSelect></Field>
       {updatePrintStatusLookupPolicy.error ? <p role="alert" className="text-sm text-danger">{updatePrintStatusLookupPolicy.error.message}</p> : null}
     </div>
   </SettingsRow>;
@@ -172,7 +173,7 @@ export function useMakerspaceSettingsSections({ makerspace, settings, loading, i
       {enabledModules.includes("request_workflow") ? <MakerspaceLoanPolicySettings makerspaceId={makerspace.id} enabledFeatures={features} enabledModules={enabledModules} canManageMakerspace={canManageMakerspace} /> : null}
       {enabledModules.includes("request_workflow") && ["loans.pickup_windows", "loans.reservations", "loans.waitlist"].some(key => features.includes(key)) ? <LoanReservationPolicySettings makerspaceId={makerspace.id} /> : null}
       <MakerspaceReminderSettings {...shared} />
-      {canManageMakerspace && (settings?.enabled_features ?? []).includes("inventory.kiosk") ? <KioskStationSettings makerspace={makerspace} /> : null}
+      {canManageMakerspace && (settings?.enabled_features ?? []).includes("inventory.kiosk") ? <KioskStationSettings key={makerspace.id} makerspace={makerspace} /> : null}
     </> }] : []),
     // #183B: a section for a module that is off is not shown at all, not shown empty.
     ...(enabledModules.includes("membership") || enabledModules.includes("presence") ? [{ id: "membership", title: t`Membership`, rows: <>
@@ -207,7 +208,7 @@ export function useMakerspaceSettingsSections({ makerspace, settings, loading, i
     ...(capabilityOn(settings ?? makerspace, "charges.pricing") ? [{ id: "pricing", title: t`Pricing`,
       rows: <PricingSettings key={makerspace.id} makerspace={settings ?? makerspace} /> }] : []),
     { id: "notifications", title: t`Notification settings`, rows: <>{staffEmail}
-      {canManageMakerspace && enabledModules.includes("notifications") ? <NotificationTimingSettings key={makerspace.id} makerspaceId={makerspace.id} /> : null}
+      {canManageMakerspace && enabledModules.includes("notifications") ? <NotificationTimingSettings key={makerspace.id} makerspaceId={makerspace.id} modules={enabledModules} /> : null}
       <NotificationMuteMatrix makerspaceId={makerspace.id} /><NotificationRecipientPicker makerspaceId={makerspace.id} />
       <NotificationDestinations availableChannels={enabledModules} makerspaceId={makerspace.id} />
       {canManageMakerspace ? <SpaceChatTemplates makerspace={makerspace} /> : null}

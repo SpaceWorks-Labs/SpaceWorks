@@ -25,3 +25,14 @@ it("shows a pending event hold as Tentative with no name, beside a named confirm
   expect(rows[1].className).toContain("bg-warn-soft");
   expect(within(rows[1]).queryByText("Asha")).toBeNull();
 });
+
+// screens-07 F2: a taken time without a published name was a green box with nothing but the hours in it.
+it("says Booked on a confirmed booking whose booker is not named", () => {
+  vi.mocked(usePublicAvailability).mockReturnValue({ data: { public_token: "bench", timezone: "UTC", opening_intervals: [],
+    availability: [{ starts_at: "2026-10-16T10:00:00Z", ends_at: "2026-10-16T12:00:00Z", booker_name: null }] },
+    isLoading: false, error: null } as unknown as ReturnType<typeof usePublicAvailability>);
+  render(<AvailabilityCalendar makerspaceSlug="lab" publicToken="bench" />);
+  const row = screen.getByRole("listitem");
+  expect(within(row).getByText("Booked")).toBeVisible();
+  expect(row.className).not.toContain("success");
+});

@@ -14,6 +14,7 @@ from drf_spectacular.utils import OpenApiParameter
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
+from apps.accounts.pii_presentation import pii_visible
 from apps.admin_api.views_machine_service_common import _query_int
 from apps.hardware_requests.workflow_errors import RequestValidationError
 from apps.machines.models import MachineServiceRequest
@@ -89,10 +90,13 @@ def _search(rows, term, makerspace_id=None, request=None):
         raise ValidationError({"q": gettext("Search is too long.")})
     if not term:
         return rows
-    name_match = _requester_name_match(rows, term, makerspace_id, request)
-    rows = rows.annotate(requester_full_name_search=Concat("requester__first_name", Value(" "), "requester__last_name"))
-    match = (Q(title__icontains=term) | name_match
-             | Q(requester__username__icontains=term) | Q(requester_full_name_search__icontains=term))
+    match = Q(title__icontains=term) | Q(requester__username__icontains=term)
+    # Names are hidden from a superadmin without an open window, so a search must not confirm them either.
+    if request is None or pii_visible(request.user, makerspace_id):
+        rows = rows.annotate(
+            requester_full_name_search=Concat("requester__first_name", Value(" "), "requester__last_name"))
+        match |= (_requester_name_match(rows, term, makerspace_id, request)
+                  | Q(requester_full_name_search__icontains=term))
     number = term.removeprefix("#")
     if number.isdigit() and len(number) <= 18:
         match |= Q(pk=int(number))

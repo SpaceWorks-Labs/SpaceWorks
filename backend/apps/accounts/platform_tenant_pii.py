@@ -27,9 +27,15 @@ requester_contact_email requester_contact_phone contact_name contact_email conta
 to_email printed_name recipient_name member_name member_display_name member_email
 user_email user_display_name booker_name inviter_name invite_email applicant_email
 applicant_phone client_email payout_email anonymous_contact_email candidate_destination
-answers_snapshot profile_snapshot application_answers custom_answers form_answers
+answers_snapshot profile_snapshot application_answers custom_answers form_answers person_display
+user_name requester_display borrower_display holder_name holder_email guest_name guest_email payer_name
+reporter_name reporter_email involved_name involved_note donor_name donor_email donor_note buyer_name buyer_email
+attendee_name attendee_email collected_by_name collector_name claimed_by_name claim_requested_by_name claim_note
+guardian_name guardian_email guardian_phone guardian_account_name dependent_name signed_name
+emergency_contact_name emergency_contact_phone voter_name invitee_email sent_to_email member_note
 """.split())
-GENERIC_KEYS = frozenset("name note notes subject text_body html_body body remark".split())
+# `sponsor_name` is a company on an event and a member next to a guest's name, so it is only a person in company.
+GENERIC_KEYS = frozenset("name note notes subject text_body html_body body remark sponsor_name".split())
 _SPACES_ATTR = "_platform_tenant_spaces"
 _JSON = "application/json"
 # The mask arrives either as raw UTF-8 or as JSON \u escapes.
@@ -112,6 +118,8 @@ class _Masker:
 
     def mask_row(self, row, space):
         direct = [key for key in row if key in DIRECT_KEYS and _filled(row[key])]
+        if "username" in row and _filled(row.get("display")):  # `{id, username, display}`: a person by another key
+            direct.append("display")
         if not direct or self.visible(space):
             return
         for key in (*direct, *(key for key in row if key in GENERIC_KEYS and _filled(row[key]))):

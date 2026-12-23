@@ -47,7 +47,7 @@ it("offers only Telegram and email if the technician has no phone", async () => 
   // Blocked with a visible reason: aria-disabled, described, and a click sends nothing.
   const agree = screen.getByRole("button", { name: "I agree" });
   expect(agree).toHaveAttribute("aria-disabled", "true");
-  expect(agree).toHaveAccessibleDescription("Choose a channel you have not agreed to yet.");
+  expect(agree).toHaveAccessibleDescription("WhatsApp and SMS need a phone number. Ask the space to add yours.");
   fireEvent.click(agree);
   expect(request).toHaveBeenCalledExactlyOnceWith(path);
 });

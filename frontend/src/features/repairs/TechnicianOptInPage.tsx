@@ -64,5 +64,5 @@ export function TechnicianOptInPage() {
       {errors.general ? <ErrorText message={errors.general} onRetry={canAgree && isRetryable(accept.error) ? agree : undefined} /> : null}
     </div> : null}
     primary={{ label: t`I agree`, pending: accept.isPending, disabled: !canAgree,
-      disabledReason: t`Choose a channel you have not agreed to yet.`, onClick: agree }} />;
+      disabledReason: data && !data.has_phone ? t`WhatsApp and SMS need a phone number. Ask the space to add yours.` : t`Choose a channel you have not agreed to yet.`, onClick: agree }} />;
 }

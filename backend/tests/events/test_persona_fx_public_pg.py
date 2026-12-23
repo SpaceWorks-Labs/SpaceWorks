@@ -58,3 +58,23 @@ def test_accessibility_notes_are_edited_audited_and_public_only_when_set():
     assert "accessibility_notes" in str(entry.meta)
     too_long = client.patch(f"/api/v1/admin/makerspaces/{space.pk}", {"accessibility_notes": "x" * 1001}, format="json")
     assert too_long.status_code == 400
+
+
+def test_pay_link_names_the_space_and_gives_a_reference_only_once_settled():
+    """persona-fx-public F10: a way back to the space, and a receipt reference after payment, never before."""
+    from apps.payments.models import Payment
+    from apps.payments.pay_links import create_link
+    from apps.payments.reconciliation import mark_offline
+    from tests.l5_local.helpers import accountless, setup
+    from tests.return_helpers import settlement_details
+
+    space, manager, _ = setup("fx-public-paylink", "billing.pay_links")
+    payment = accountless(space, manager)
+    _link, token = create_link(actor=manager, makerspace_id=space.pk, payment_id=payment.pk)
+    pending = APIClient().get(f"/api/v1/public/pay/{token}")
+    assert pending.status_code == 200, pending.data
+    assert pending.data["makerspace_slug"] == space.slug and pending.data["reference"] is None
+    mark_offline(Payment.objects.get(pk=payment.pk), manager, settlement_details())
+    settled = APIClient().get(f"/api/v1/public/pay/{token}")
+    assert settled.status_code == 200, settled.data
+    assert settled.data["reference"] == f"#{payment.pk}"

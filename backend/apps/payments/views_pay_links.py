@@ -86,7 +86,8 @@ class PublicPayLinkView(APIView):
     throttle_classes = [PayLinkThrottle]
 
     @extend_schema(tags=["Payments"], summary="Read what a pay link asks for", auth=[],
-                   description="Public. Shows the space, the charge label and the amount only. 404 "
+                   description="Public. Shows the space (name and slug), the charge label and the amount only; `reference` "
+                               "names a settled charge and is null before. 404 "
                                "`pay_link_invalid` for an unknown, expired, revoked or settled link.",
                    responses={200: PublicPayLinkSerializer, 404: OpenApiResponse(ErrorSerializer),
                               429: OpenApiResponse(ErrorSerializer)})

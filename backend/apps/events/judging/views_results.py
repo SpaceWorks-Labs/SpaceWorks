@@ -9,6 +9,7 @@ from .api_common import PrivateView, admin_event, schema
 from .models_definitions import JudgingRound
 from .models_results import EventResultRevision, ResultPublicationState, SponsorWinnerProposal
 from .ports import runtime
+from .prize_lineage import result_awards
 from .serializers import PublishResultInput, ResultsInput, validated
 from .serializers_read import PreviewInput, PreviewRead, ResultRead
 
@@ -47,6 +48,7 @@ class ResultState(PrivateView):
             "state": "published" if published else "finalized" if result else "draft",
             "allowed_actions": (["correct", "publish"] if not published else ["correct", "unpublish"]) if result else ["finalize"],
             "aggregates": result.aggregates if result else {},
+            "current_awards": result_awards(result) if result else [],
             "sponsor_proposals": list(SponsorWinnerProposal.objects.filter(event=event).order_by("pk")
                                        .values("id", "prize_id", "submission_snapshot_id", "created_at"))})
 

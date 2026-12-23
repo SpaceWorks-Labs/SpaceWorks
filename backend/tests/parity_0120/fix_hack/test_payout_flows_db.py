@@ -86,6 +86,27 @@ def test_a_correction_that_keeps_the_team_never_re_opens_the_paid_prize(paid):
     assert prize_reads.prize_pool(world.event)["owed"] == Decimal("0.00")
 
 
+def test_a_correction_starts_from_named_awards_that_say_what_was_paid(paid):
+    from apps.events.judging.prize_lineage import result_awards
+    world, award, members, row = paid
+    entry = next(item for item in result_awards(award.result) if item["prize_id"] == award.prize_id)
+    assert entry["paid"] is True and entry["snapshot_id"] == award.submission_snapshot_id
+    assert entry["title"] and entry["prize_name"] == award.prize_name
+
+
+def test_the_money_lists_name_the_person_and_the_prize(paid):
+    world, award, members, row = paid
+    winner = user(members[0])
+    name = winner.display_name or winner.username
+    listed, awards = payouts.listing(world.event.pk, actor=world.manager)
+    assert next(item for item in listed if item["id"] == row["id"])["recipient_name"] == name
+    assert {share["member_name"] for item in awards for share in item["shares"]} == {name}
+    team = next(item for item in awards if item["id"] == award.pk)["members"]
+    assert name in {person["member_name"] for person in team} and all(person["member_name"] for person in team)
+    claim, = prize_reads.staff_claims(world.event, actor=world.manager)
+    assert (claim["member_name"], claim["prize_name"]) == (name, award.prize_name)
+
+
 def test_a_correction_that_drops_the_paid_team_opens_a_recovery_and_tells_the_winner(
         paid, monkeypatch, django_capture_on_commit_callbacks):
     world, award, members, row = paid

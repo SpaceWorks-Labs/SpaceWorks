@@ -182,6 +182,9 @@ class ResultsInput(CommandInput):
     awards = AwardInput(many=True, default=list, max_length=1000)
     integrity_reviewed = serializers.BooleanField(default=False)
     reason = serializers.CharField(max_length=2000, required=False)
+    no_awards = serializers.BooleanField(required=False, help_text=(
+        "Corrections only: state that every award of the previous result is taken away. Without it, a correction "
+        "with an empty award list is refused while the previous result has awards."))
 
 
 class PublishResultInput(CommandInput):

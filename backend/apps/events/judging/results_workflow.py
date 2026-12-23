@@ -55,6 +55,9 @@ def finalize(event_id, *, actor, data, correction=False):
                 invalid(gettext("Create a correction to preserve finalized history."))
             if correction and (not previous or not values.get("reason")):
                 raise ValidationError({"reason": gettext("A correction requires the previous result and a reason.")})
+            if correction and not values["awards"] and not values.get("no_awards") and previous.awards.exists():
+                raise ValidationError({"awards": gettext("This correction would take away every award. "
+                    "Send the awards to keep, or confirm that no prize is awarded.")})
             if not values["integrity_reviewed"]:
                 raise ValidationError({"integrity_reviewed": gettext("Review integrity flags before finalization.")})
             rounds = list(JudgingRound.objects.select_for_update().filter(

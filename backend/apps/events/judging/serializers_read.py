@@ -30,6 +30,7 @@ class PrizeRead(TrackRead):
 
 class CalculationRow(ClosedSerializer):
     snapshot_id = serializers.IntegerField()
+    title = serializers.CharField(required=False, allow_blank=True, help_text="The frozen project's title.")
     n = serializers.IntegerField()
     rank = serializers.IntegerField()
     score = serializers.CharField(allow_null=True)
@@ -74,8 +75,24 @@ class RoundRead(ResultEnvelope, CalculationRead):
     judge_reminders = serializers.BooleanField(required=False)
 
 
+class JudgeChoice(ClosedSerializer):
+    judge_role_assignment_id = serializers.IntegerField()
+    name = serializers.CharField(allow_blank=True, help_text="Empty when the viewer may not be shown this person.")
+    active = serializers.BooleanField(help_text="Whether this judge can be given projects now.")
+    track_ids = serializers.ListField(child=serializers.IntegerField(), help_text="Empty means every track.")
+
+
+class JudgingRoundPage(serializers.Serializer):
+    count = serializers.IntegerField()
+    next = serializers.URLField(allow_null=True)
+    previous = serializers.URLField(allow_null=True)
+    results = RoundRead(many=True)
+    judges = JudgeChoice(many=True)
+
+
 class AssignmentRead(ResultEnvelope):
     round_id = serializers.IntegerField()
+    round_key = serializers.CharField(required=False, help_text="The round's name.")
     snapshot_id = serializers.IntegerField()
     title = serializers.CharField()
     description = serializers.CharField()
@@ -109,7 +126,20 @@ class PreviewInput(CommandInput):
     round_ids = IdList(allow_empty=False)
 
 
+class CurrentAwardRead(ClosedSerializer):
+    prize_id = serializers.IntegerField()
+    prize_name = serializers.CharField()
+    snapshot_id = serializers.IntegerField()
+    title = serializers.CharField(allow_blank=True)
+    rank = serializers.IntegerField()
+    public_requested = serializers.BooleanField()
+    tie_reason = serializers.CharField(allow_blank=True)
+    paid = serializers.BooleanField(help_text="A payout to this team for this prize stands. A correction without "
+                                              "the award opens a recovery when it is announced.")
+
+
 class ResultRead(ResultEnvelope):
+    current_awards = CurrentAwardRead(many=True, required=False)
     content_sha256 = serializers.CharField(required=False)
     aggregates = serializers.DictField(required=False)
     result_revision_id = serializers.IntegerField(required=False)

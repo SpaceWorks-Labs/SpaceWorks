@@ -79,3 +79,48 @@ def test_invalidating_one_ranked_view_invalidates_its_whole_ballot_exposure(monk
     assert ballot_invalidation.invalidate_peers_locked(event=object(), actor=object(), assignment=assignment, locks=object()) == 1
     assert peer.state == "invalidated" and peer.version == 5
     assert notification.call_args.args[1:] == ("assignment_invalidated", 82, 5)
+
+
+def _correction_world(monkeypatch, *, had_awards):
+    event, previous = SimpleNamespace(pk=42, makerspace_id=1), SimpleNamespace(pk=7, version=3, awards=Mock())
+    previous.awards.exists.return_value = had_awards
+    model = Mock()
+    model.objects.filter.return_value.order_by.return_value.first.return_value = previous
+
+    @contextmanager
+    def mutation(*args, **kwargs):
+        yield event, object()
+    monkeypatch.setattr(workflow, "mutation", mutation)
+    monkeypatch.setattr(workflow, "command", lambda *args, run, **kwargs: run())
+    monkeypatch.setattr(workflow, "EventResultRevision", model)
+    passed = RuntimeError("past the award check")
+    monkeypatch.setattr(workflow, "JudgingRound", Mock(objects=Mock(select_for_update=Mock(side_effect=passed))))
+
+
+def _correct(**fields):
+    return workflow.finalize(42, actor=SimpleNamespace(pk=17), correction=True, data={"operation_id": str(uuid4()),
+        "expected_version": 3, "round_ids": [5], "integrity_reviewed": True, "reason": "Typo", **fields})
+
+
+def test_a_correction_never_takes_away_every_award_unasked(monkeypatch):
+    from rest_framework.exceptions import ValidationError
+    _correction_world(monkeypatch, had_awards=True)
+    with pytest.raises(ValidationError) as refused:
+        _correct(awards=[])
+    assert "awards" in refused.value.detail
+    with pytest.raises(RuntimeError, match="past the award check"):
+        _correct(awards=[], no_awards=True)
+
+
+def test_a_correction_of_a_result_without_awards_needs_no_statement(monkeypatch):
+    _correction_world(monkeypatch, had_awards=False)
+    with pytest.raises(RuntimeError, match="past the award check"):
+        _correct(awards=[])
+
+
+def test_titles_are_for_the_screen_and_never_enter_the_frozen_calculation(monkeypatch):
+    from apps.events.judging import projections
+    calculation = {"algorithm_version": "v1", "rows": [{"snapshot_id": 418, "n": 3}], "coverage_complete": True}
+    monkeypatch.setattr(projections, "_calculate", lambda round: (calculation, {418: SimpleNamespace(title="Solar Kettle")}))
+    assert projections.titled_calculation(object())["rows"] == [{"snapshot_id": 418, "n": 3, "title": "Solar Kettle"}]
+    assert "title" not in projections.round_calculation(object())["rows"][0]

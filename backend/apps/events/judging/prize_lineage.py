@@ -30,6 +30,18 @@ def lineage_ids(award):
     return ids + list(others.values_list("pk", flat=True))
 
 
+def result_awards(result):
+    """The awards of one result revision as a correction starts from them: named, with what was already paid."""
+    awards = list(result.awards.select_related("submission_snapshot__submission__event", "reason").order_by("prize_id", "rank", "pk"))
+    paid = set(HackathonPrizePayout.objects.filter(
+        event_id=result.event_id, kind="payout", reversal__isnull=True, award__isnull=False,
+    ).values_list("prize_id", "award__submission_snapshot__submission__team_id"))
+    return [{"prize_id": row.prize_id, "prize_name": row.prize_name, "snapshot_id": row.submission_snapshot_id,
+             "title": row.submission_snapshot.project.get("title", ""), "rank": row.rank,
+             "public_requested": row.public_requested, "tie_reason": row.reason.body if row.reason_id else "",
+             "paid": (row.prize_id, row.submission_snapshot.submission.team_id) in paid} for row in awards]
+
+
 def standing_payouts(award):
     return HackathonPrizePayout.objects.filter(award_id__in=lineage_ids(award), kind="payout", reversal__isnull=True)
 

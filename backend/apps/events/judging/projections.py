@@ -10,16 +10,27 @@ from .ports import runtime
 
 
 def round_calculation(round):
+    """The calculation results are frozen from and compared with by digest: IDs only, never a title."""
+    return _calculate(round)[0]
+
+
+def titled_calculation(round):
+    """The same calculation for a manager's screen, each row naming its project (the snapshots are already read)."""
+    calculation, snapshots = _calculate(round)
+    return {**calculation, "rows": [{**row, "title": snapshots[row["snapshot_id"]].title} for row in calculation["rows"]]}
+
+
+def _calculate(round):
     config = round.configuration
     if not config or round.state == "draft":  # A pairwise draft keeps only its unfrozen settings here.
-        return {"algorithm_version": ALGORITHM_VERSION, "rows": [], "coverage_complete": False}
+        return {"algorithm_version": ALGORITHM_VERSION, "rows": [], "coverage_complete": False}, {}
     ports = runtime()
     snapshots = {pk: ports.snapshot(pk) for pk in round.projects.values_list("snapshot_id", flat=True)}
     snapshots = {pk: snapshot for pk, snapshot in snapshots.items()
                  if snapshot.event_id == round.event_id and snapshot.eligible and snapshot.current}
     if round.mode == "pairwise":
         from .pairwise_projection import pairwise_calculation
-        return pairwise_calculation(round, snapshots)
+        return pairwise_calculation(round, snapshots), snapshots
     assignments = list(JudgeAssignment.objects.filter(round=round, state="scored").order_by("pk"))
     judges = {pk: ports.judge(pk) for pk in {a.judge_role_assignment_id for a in assignments}}
     valid = {a.pk: a for a in assignments if a.submission_snapshot_id in snapshots
@@ -45,11 +56,11 @@ def round_calculation(round):
             ballots.append(Ballot(judges[ballot.judge_id].member_id, ballot.batch, exposed, ranked))
         rows = top3_results(snapshots, ballots, min_reviews=config["min_reviews"])
     return {"algorithm_version": round.algorithm_version, "rows": rows,
-            "coverage_complete": bool(rows) and all(row["coverage_complete"] for row in rows)}
+            "coverage_complete": bool(rows) and all(row["coverage_complete"] for row in rows)}, snapshots
 
 
 def progress(round, *, actor=None):
-    calculation = round_calculation(round)
+    calculation = titled_calculation(round)
     assignments = round.assignments.all()
     actions = []
     if actor is not None:

@@ -68,7 +68,7 @@ export function IssueQueue({ makerspace, mine, canOpen, onOpen }: {
             onChange={event => list.setFilter("assigned", event.target.checked ? "me" : "")} />{t`Only jobs assigned to me`}</label>
         </div> }}
       filtered={narrowed}
-      state={opsQueryState(query, mine ? "your jobs" : "repairs")} isEmpty={!rows.length}
+      state={opsQueryState(query, mine ? t`your jobs` : t`repairs`)} isEmpty={!rows.length}
       empty={{ message: mine ? t`Nothing is assigned to you right now.` : filter.key === "open" ? t`No issues here. Members' reports land in this queue.` : t`Nothing in “${ph({ filterLabel: filter.label })}” right now.` }}
       filteredEmpty={{ message: t`No repairs match these filters.`, action: { label: t`Clear filters`, onClick: clear } }}
       pagination={query.data && query.data.count > 24 ? { page, pageSize: 24, count: query.data.count, onChange: next => list.setPage(next) } : undefined}

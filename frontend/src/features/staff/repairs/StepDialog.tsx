@@ -1,5 +1,5 @@
-import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { ph, t } from "@lingui/core/macro";
+import { useRef, useState } from "react";
 
 import { Modal } from "../../../components/ui";
 import { uploadIssuePhoto } from "./repairsApi";
@@ -10,6 +10,10 @@ export type StepField = {
   name: string; label: string; kind: "text" | "textarea" | "number" | "date" | "datetime" | "select" | "photos" | "checkbox";
   required?: boolean; options?: { value: string; label: string }[]; hint?: string; initial?: string;
 };
+
+const MAX_PHOTOS = 6;
+/** An upload grant lives one hour on the server; an older one is uploaded again instead of being refused for good. */
+const REUSE_MS = 50 * 60 * 1000;
 
 /**
  * One small form per repair step. Each step names its fields; the dialog collects them,
@@ -24,10 +28,20 @@ export function StepDialog({ title, submitLabel, fields, makerspaceId, pending, 
     Object.fromEntries(fields.map(field => [field.name, field.initial ?? (field.kind === "select" ? field.options?.[0]?.value ?? "" : "")])));
   const [files, setFiles] = useState<File[]>([]);
   // UX-B: a failed upload is an error to retry, never a state that keeps the submit disabled forever.
+  // A photo already stored is sent again by its key when the save is retried, never uploaded twice.
+  const stored = useRef(new Map<File, { token: string; at: number }>());
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const missing = fields.some(field => field.required && field.kind !== "photos" && !String(values[field.name] ?? "").trim());
   const set = (name: string, value: string) => setValues(current => ({ ...current, [name]: value }));
+  const busy = pending || uploading;
+  async function upload(file: File) {
+    const kept = stored.current.get(file);
+    if (kept && Date.now() - kept.at < REUSE_MS) return kept.token;
+    const token = await uploadIssuePhoto(makerspaceId, file);
+    stored.current.set(file, { token, at: Date.now() });
+    return token;
+  }
   async function submit() {
     const body: Record<string, unknown> = {};
     for (const field of fields) {
@@ -43,7 +57,7 @@ export function StepDialog({ title, submitLabel, fields, makerspaceId, pending, 
       setUploadError("");
       setUploading(true);
       try {
-        body.photos = await Promise.all(files.map(file => uploadIssuePhoto(makerspaceId, file)));
+        body.photos = await Promise.all(files.slice(0, MAX_PHOTOS).map(upload));
       } catch (problem) {
         setUploadError(problem instanceof Error ? problem.message : t`A photo could not be uploaded.`);
         return;
@@ -51,16 +65,17 @@ export function StepDialog({ title, submitLabel, fields, makerspaceId, pending, 
     }
     onSubmit(body);
   }
-  return <Modal open title={title} onClose={onClose}>
-    <form className="grid gap-3" onSubmit={event => { event.preventDefault(); if (!missing) void submit(); }}>
+  return <Modal open title={title} onClose={onClose} busy={busy}>
+    <form className="grid gap-3" onSubmit={event => { event.preventDefault(); if (!missing && !busy) void submit(); }}>
       {fields.map(field => <FieldInput key={field.name} field={field} value={values[field.name] ?? ""} set={set} onFiles={next => { setFiles(next); setUploadError(""); }} />)}
+      {files.length > MAX_PHOTOS ? <p role="alert" className="text-sm text-danger">{t`You chose ${ph({ chosen: files.length })} photos. Only the first ${ph({ limit: MAX_PHOTOS })} are attached; add the rest in another step.`}</p> : null}
       {note ? <p className="text-sm text-muted">{note}</p> : null}
       {uploading ? <LiveStatus className="text-sm text-muted">{t`Uploading photos…`}</LiveStatus> : null}
       {uploadError ? <p role="alert" className="text-sm text-danger">{uploadError}</p> : null}
       {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
       <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">
-        <button type="button" className="desk-button-ghost" onClick={onClose}>{t`Cancel`}</button>
-        <button type="submit" className="desk-button-primary" disabled={missing || pending || uploading}>{pending ? <><BoxArt size={16} mono />{t`Saving…`}</> : submitLabel}</button>
+        <button type="button" className="desk-button-ghost" disabled={busy} onClick={onClose}>{t`Cancel`}</button>
+        <button type="submit" className="desk-button-primary" disabled={missing || busy}>{pending ? <><BoxArt size={16} mono />{t`Saving…`}</> : submitLabel}</button>
       </div>
     </form>
   </Modal>;
@@ -73,7 +88,7 @@ function FieldInput({ field, value, set, onFiles }: { field: StepField; value: s
     <input type="checkbox" checked={value === "true"} onChange={event => set(field.name, String(event.target.checked))} />{field.label}</label>;
   if (field.kind === "photos") return <label className="eyebrow grid gap-1">{field.label}
     <input className="desk-input" type="file" accept="image/jpeg,image/png,image/webp" multiple
-      onChange={event => onFiles(Array.from(event.target.files ?? []).slice(0, 6))} />{hint}</label>;
+      onChange={event => onFiles(Array.from(event.target.files ?? []))} />{hint}</label>;
   if (field.kind === "select") return <label className="eyebrow grid gap-1">{field.label}
     <select className="desk-input" value={value} onChange={event => set(field.name, event.target.value)}>
       {field.options?.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>{hint}</label>;

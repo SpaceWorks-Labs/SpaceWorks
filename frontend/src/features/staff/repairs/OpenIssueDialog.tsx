@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
 
-import { Modal } from "../../../components/ui";
+import { ErrorBlock, Modal } from "../../../components/ui";
 import { useOpenIssue, type SubjectType } from "./repairsApi";
 import { useSubjectOptions } from "./subjectsApi";
 import { BoxArt } from "../../../components/BoxSpinner";
@@ -20,9 +20,9 @@ export function OpenIssueDialog({ makerspaceId, onClose, onOpened }: {
   const [subject, setSubject] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const { options, loading } = useSubjectOptions(makerspaceId, kind);
+  const { options, loading, error: loadError, retry } = useSubjectOptions(makerspaceId, kind);
   const ready = !!subject && !!title.trim();
-  return <Modal open title={t`New repair job`} onClose={onClose}>
+  return <Modal open title={t`New repair job`} onClose={onClose} busy={open.isPending}>
     <form className="grid gap-3" onSubmit={event => {
       event.preventDefault();
       if (!ready) return;
@@ -35,6 +35,7 @@ export function OpenIssueDialog({ makerspaceId, onClose, onOpened }: {
       <label className="eyebrow grid gap-1">{t`Which one`}<select className="desk-input" value={subject} onChange={event => setSubject(event.target.value)}>
         <option value="">{loading ? t`Loading…` : t`Choose`}</option>
         {options.map(row => <option key={row.id} value={row.id}>{row.label}</option>)}</select></label>
+      <ErrorBlock error={loadError} resource={t`the list to choose from`} onRetry={retry} />
       <label className="eyebrow grid gap-1">{t`Problem`}<input className="desk-input" maxLength={200} value={title}
         onChange={event => setTitle(event.target.value)} /></label>
       <label className="eyebrow grid gap-1">{t`Details (optional)`}<textarea className="desk-input min-h-24" value={description}

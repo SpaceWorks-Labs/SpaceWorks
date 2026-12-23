@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Wrench } from "lucide-react";
 import { useContext, useState } from "react";
 
-import { StatusPill } from "../../../components/ui";
+import { ErrorBlock, StatusPill } from "../../../components/ui";
 import { capabilityOn } from "../../../lib/features";
 import { StaffListContext } from "../StaffListContext";
 import { lendingRefusalText } from "../lendingRefusals";
@@ -45,7 +45,10 @@ function RepairDetail({ issue }: { issue: LoanRepairIssue }) {
     {issue.parts.length ? <ul aria-label={t`Parts`} className="grid gap-1 text-muted">{issue.parts.map(part =>
       <li key={part.id}>{part.kind === "used" ? t`Used ${ph({ partQuantity: part.quantity })} x ${ph({ partName: part.name })}` : t`Needs ${ph({ partQuantity: part.quantity })} x ${ph({ partName: part.name })}`}</li>)}</ul> : null}
     {issue.to_buy_items.length ? <ul aria-label={t`To buy`} className="grid gap-1 text-muted">{issue.to_buy_items.map(item => {
-      const unitCost = item.actual_unit_cost ?? item.estimated_unit_cost;
+      const amount = item.actual_unit_cost ?? item.estimated_unit_cost;
+      const currency = item.actual_unit_cost ? item.actual_currency : item.estimated_currency;
+      // A price saved before currencies were recorded keeps its bare figure rather than a guessed currency.
+      const unitCost = amount && currency ? formatMoney(amount, currency) : amount;
       const status = opsStatusLabel(item.status);
       const receipts = item.receipts.length;
       return <li key={item.id}>{t`To buy: ${ph({ quantity: item.quantity })} x ${ph({ name: item.name })} · ${status}`}
@@ -72,7 +75,7 @@ function LoanRepairsSection({ makerspaceId, requestId, showEmpty }: { makerspace
   });
   if (query.isLoading) return showEmpty ? <LogoLoader label={t`Loading repairs…`} size={48} className="min-h-16 py-3" /> : null;
   if (query.error && isHiddenError(query.error)) return showEmpty ? <p className="text-sm text-muted">{t`Repairs are not available to you for this loan.`}</p> : null;
-  if (query.error) return <p className="text-sm text-danger" role="alert">{t`Couldn't load this loan's repairs.`}</p>;
+  if (query.error) return <ErrorBlock error={query.error} resource={t`this loan's repairs`} onRetry={() => { void query.refetch(); }} />;
   const lines = query.data?.lines ?? [];
   if (!lines.length) return showEmpty ? <p className="text-sm text-muted">{t`Nothing on this loan came back damaged.`}</p> : null;
   return <section aria-label={t`Repairs`} className="grid gap-3">

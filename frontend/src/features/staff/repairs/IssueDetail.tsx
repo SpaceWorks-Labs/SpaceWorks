@@ -23,22 +23,24 @@ export function IssueDetail({ id, makerspaceId, timeZone, onBack }: { id: number
   const items = useSubjectOptions(makerspaceId, "inventory_product", manager).options;
   const step = useIssueStep(id, makerspaceId);
   const [open, setOpen] = useState<string | null>(null);
+  // Every step shares one mutation: an error belongs to the step that failed, never to the next dialog.
+  const show = (key: string | null) => { step.reset(); setOpen(key); };
   const specs = issue ? stepSpecs(issue, technicians, manager ? items : [], timeZone) : {};
   const spec = open ? specs[open] : undefined;
-  const actions = issue ? nextSteps(issue, manager, key => setOpen(key), () => step.mutate({ step: "start" }),
+  const actions = issue ? nextSteps(issue, manager, show, () => step.mutate({ step: "start" }),
     () => step.mutate({ step: "assign", body: { myself: true } }), step.isPending) : { primary: undefined, overflow: [] };
   return <DetailLayout title={issue?.title ?? t`Issue`} back={{ label: manager ? t`All repairs` : t`My jobs`, onClick: onBack }}
-    identity={{ kind: "icon", icon: "HardHat", tone: "accent" }} state={opsQueryState(query, "this issue")}
+    identity={{ kind: "icon", icon: "HardHat", tone: "accent" }} state={opsQueryState(query, t`this issue`)}
     status={issue ? <><StatusPill tone={stateTone(issue.state)} label={STATE_LABELS[issue.state]} />
       {issue.quote_state !== "none" ? <StatusPill tone={issue.quote_state === "approved" ? "success" : issue.quote_state === "declined" ? "danger" : "warn"}
         label={issue.quote_state === "pending" ? t`Quote awaiting approval` : issue.quote_state === "approved" ? t`Quote approved` : t`Quote declined`} /> : null}</> : undefined}
     meta={issue ? [`${AREA_LABELS[issue.area]}: ${issue.subject_label}`, issue.reporter_name ? t`Reported by ${ph({ reporterName: issue.reporter_name })}` : t`Opened by staff`] : undefined}
     actions={actions}
     main={issue ? <div className="grid gap-6">
-      {step.error ? <p role="alert" className="text-sm text-danger">{step.error.message}</p> : null}
+      {step.error && !spec ? <p role="alert" className="text-sm text-danger">{step.error.message}</p> : null}
       <IssueRecord issue={issue} />
       {spec ? <StepDialog title={spec.title} submitLabel={spec.submit} fields={spec.fields} note={spec.note} makerspaceId={makerspaceId}
-        pending={step.isPending} error={step.error?.message} onClose={() => setOpen(null)}
+        pending={step.isPending} error={step.error?.message} onClose={() => show(null)}
         onSubmit={body => step.mutate({ step: spec.step, body: spec.map ? spec.map(body) : body }, { onSuccess: () => setOpen(null) })} /> : null}
       {open === "dispatch" ? <DispatchDialog issue={issue} technicians={technicians} onClose={() => setOpen(null)} /> : null}
       {open === "service" ? <ServiceStateDialog issue={issue} makerspaceId={makerspaceId} onClose={() => setOpen(null)} /> : null}

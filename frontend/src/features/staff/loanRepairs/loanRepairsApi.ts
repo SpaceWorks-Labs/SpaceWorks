@@ -5,7 +5,8 @@ import { StructuredApiError, staffRequest } from "../../../lib/api";
 export type LoanRepairPart = { id: number; kind: string; name: string; quantity: number; to_buy_item_id: number | null };
 export type LoanRepairToBuy = {
   id: number; name: string; quantity: number; status: string;
-  estimated_unit_cost: string | null; actual_unit_cost: string | null; receipts: { id: number }[];
+  estimated_unit_cost: string | null; actual_unit_cost: string | null;
+  estimated_currency?: string; actual_currency?: string; receipts: { id: number }[];
 };
 export type LoanRepairIssue = {
   id: number; state: string; title: string; quote_state: string; quote_amount: string | null; quote_currency: string;

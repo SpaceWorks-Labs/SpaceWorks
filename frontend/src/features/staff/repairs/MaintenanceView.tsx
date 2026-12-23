@@ -67,7 +67,7 @@ export function MaintenanceView({ makerspace, manager }: { makerspace: Makerspac
     <ListLayout header={{ title: t`Maintenance`, subtitle: t`Scheduled maintenance on items, units and rooms, and what is due in your coverage.`,
       primary: manager && itemMaintenanceOn ? { label: t`Item schedule`, icon: "Plus", onClick: () => setAdding("inventory_product") } : undefined,
       secondary: manager ? { label: t`Room schedule`, onClick: () => setAdding("bookable_space") } : undefined }}
-      state={opsQueryState(query, "maintenance")} isEmpty={!rows.length} empty={{ message: t`Nothing is scheduled here yet.` }}
+      state={opsQueryState(query, t`maintenance`)} isEmpty={!rows.length} empty={{ message: t`Nothing is scheduled here yet.` }}
       body={{ kind: "rows", rows: rows.map(row => <ListRow key={`${row.kind}-${row.id}`} title={row.description}
         onClick={() => row.schedule && !row.schedule.is_active ? setEditing(row.schedule) : setRunning(row)}
         identity={{ kind: "icon", icon: "Wrench", tone: "accent" }} meta={dueMeta(row)}
@@ -81,7 +81,7 @@ export function MaintenanceView({ makerspace, manager }: { makerspace: Makerspac
     {running && (!running.schedule || subjectVisible(running.schedule.subject_type)) ? <StepDialog title={t`Log: ${ph({ description: running.description })}`} submitLabel={t`Log maintenance`} makerspaceId={makerspace.id}
       fields={[{ name: "summary", label: t`What was done`, kind: "textarea", required: true }, { name: "parts_note", label: t`Parts and notes (optional)`, kind: "textarea" },
         { name: "cost", label: t`Cost (optional)`, kind: "number" }, { name: "cost_method", label: t`Paid by`, kind: "select", options: COST_METHODS }]}
-      note="A cost is recorded as maintenance spending in the finance ledger."
+      note={t`A cost is recorded as maintenance spending in the finance ledger.`}
       pending={run.isPending} error={run.error?.message} onClose={() => setRunning(null)} onSubmit={body => run.mutate({ due: running, body })} /> : null}
     {editing && subjectVisible(editing.subject_type) ? <EditSchedule key={editing.id} schedule={editing} makerspaceId={makerspace.id} onClose={() => setEditing(null)}
       onSaved={() => { setEditing(null); void client.invalidateQueries({ queryKey: key }); }} /> : null}

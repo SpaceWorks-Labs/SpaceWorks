@@ -1,6 +1,6 @@
 import { ph, t } from "@lingui/core/macro";
 
-import { ListRow, StatusPill } from "../../../components/ui";
+import { ErrorBlock, ListRow, StatusPill } from "../../../components/ui";
 import { formatDate } from "../../../lib/format";
 import {
   STATUS_LABELS, statusTone, useMoveWorkOrder, useWorkOrders,
@@ -15,9 +15,13 @@ export function MyWorkOrders({ makerspaceId }: { makerspaceId: number }) {
   const query = useWorkOrders(makerspaceId, "assignee=me&status=open,in_progress,on_hold");
   const move = useMoveWorkOrder();
   const rows = query.data ?? [];
-  if (!rows.length) return null;
+  // A failed load is not "no work": say so, or a technician walks away from an assigned job.
+  const status = (query.error as { status?: number } | null)?.status;
+  const failed = query.isError && status !== 403 && status !== 404;
+  if (!rows.length && !failed) return null;
   return <section className="grid gap-3" aria-labelledby="my-work-orders">
     <h3 id="my-work-orders" className="title-section">{t({ id: "repairs.myWorkOrders.title", message: "Work orders assigned to you" })}</h3>
+    {failed ? <ErrorBlock error={query.error} resource={t`your work orders`} onRetry={() => { void query.refetch(); }} /> : null}
     {move.error ? <p role="alert" className="text-sm text-danger">{move.error.message}</p> : null}
     <ul className="grid gap-2">{rows.map(order => <li key={order.id}><ListRow title={order.title}
       identity={{ kind: "icon", icon: "Wrench", tone: "accent" }}

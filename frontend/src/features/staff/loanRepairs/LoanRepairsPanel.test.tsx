@@ -21,6 +21,19 @@ const repaired: LoanRepairLine = { ...line, issue: { id: 12, state: "triaged", t
     actual_unit_cost: null, receipts: [] }] } };
 
 describe("LoanRepairsPanel", () => {
+  it("prices a part in its own currency, and a failed load can be retried (screens-04 F28)", async () => {
+    const priced: LoanRepairLine = { ...repaired, issue: { ...repaired.issue!, to_buy_items: [{ ...repaired.issue!.to_buy_items[0], estimated_currency: "INR" }] } };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 1 } } });
+    // The panel sets its own retry count, so this load fails three times before it says so.
+    let failing = true;
+    staffRequest.mockImplementation(async () => { if (failing) throw new StructuredApiError(500, { detail: "Server error." }); return { request_id: 9, lines: [priced] }; });
+    render(<QueryClientProvider client={client}><LoanRepairsPanel loan={{ id: 9, status: "returned", makerspace_id: 7 }} /></QueryClientProvider>);
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    failing = false;
+    fireEvent.click(retry);
+    expect(await screen.findByText(/₹6\.00 each/)).toBeInTheDocument();
+  });
+
   it("sends a damaged line to repairs, then shows its work order, parts and cost", async () => {
     let data: LoanRepairs = { request_id: 9, lines: [line] };
     staffRequest.mockImplementation((_path: string, init?: RequestInit) => {

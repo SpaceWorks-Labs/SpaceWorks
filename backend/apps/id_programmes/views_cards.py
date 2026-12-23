@@ -121,7 +121,10 @@ class ProgrammeDecisionView(APIView):
             source = {"approve": "pending", "renew": "approved"}.get(values["action"])
             if source is None:
                 raise ValidationError({"all": gettext("“All” works for approve and renew only.")})
-            ids = list(programme.cards.filter(status=source).values_list("pk", flat=True)[:500])
+            # A renewed card stays approved, so take the least recently changed first: saving moves it to
+            # the back and the next press reaches the cards after the first 500.
+            order = ("updated_at", "pk") if values["action"] == "renew" else ("created_at", "pk")
+            ids = list(programme.cards.filter(status=source).order_by(*order).values_list("pk", flat=True)[:500])
         changed = cards.decide(request.user, programme, values["action"], ids, values.get("reason", ""))
         return Response({"changed": len(changed)})
 

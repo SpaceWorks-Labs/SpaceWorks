@@ -24,9 +24,10 @@ def _result(fields, records, makerspace_id, limit):
                          "calendar": "makerspace local time; weeks start Monday", "tax": "unused"})
 
 
-def build_payments_ledger(makerspace_id, *, limit=None, date_range=None, subject_type=None, status=None):
+def build_payments_ledger(makerspace_id, *, limit=None, date_range=None, subject_type=None, status=None, actor=None):
     records = []
-    for _, row in finance_sources(makerspace_id, date_range=date_range, subject_type=subject_type, status=status):
+    for _, row in finance_sources(makerspace_id, date_range=date_range, subject_type=subject_type, status=status,
+                                  actor=actor):
         records.append({**{field: "" for field in LEDGER_FIELDS},
                         **{field: Decimal("0.00") for field in ("collected_amount", "owed_amount", "refunded_amount")}, **row})
     records.sort(key=lambda row: (row["date"], row["makerspace_id"], row["row_kind"], row["row_id"]))

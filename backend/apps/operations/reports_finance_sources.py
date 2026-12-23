@@ -6,6 +6,7 @@ from apps.accounts import rbac
 from apps.operations.report_scope import scoped_ids
 from apps.operations.report_date_ranges import CalendarDateRange, range_days
 from apps.payments.models import ManualSettlement, Payment, PaymentDocument, Refund
+from apps.payments.unit_payer_scope import narrow_payments
 
 
 def finance_window(space, date_range):
@@ -31,6 +32,8 @@ def finance_sources(makerspace_id, *, date_range=None, subject_type=None, status
     payments = Payment.objects.filter(makerspace_id__in=ids)
     if actor is not None:
         payments = rbac.scope_by_action(actor, rbac.Action.VIEW_FINANCE, payments)
+        if makerspace_id is not None:  # decision 2204: a unit-limited reader sees only their members' money
+            payments = narrow_payments(payments, actor, makerspace_id, rbac.Action.VIEW_FINANCE)
     payments = payments.order_by("pk")
     if subject_type:
         payments = payments.filter(subject_type=subject_type)

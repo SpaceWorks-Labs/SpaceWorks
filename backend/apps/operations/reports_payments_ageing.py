@@ -12,6 +12,7 @@ from apps.operations.report_types import ReportResult
 from apps.operations.reports_fg_common import scoped_spaces
 from apps.operations.reports_finance_sources import finance_window, in_window
 from apps.payments.models import Payment
+from apps.payments.unit_payer_scope import narrow_payments
 
 FIELDS = ("currency", "age_bucket", "payment_count", "outstanding_amount")
 AGE_BUCKETS = ("0-30", "31-60", "61-90", "90+")
@@ -26,7 +27,8 @@ def build_payments_ageing(makerspace_id, *, limit=None, date_range=None, now=Non
         window = finance_window(space, date_range)
         groups = defaultdict(lambda: {bucket: [0, Decimal("0.00")] for bucket in AGE_BUCKETS})
         rows = report_queryset(Payment.objects.filter(status=Payment.Status.PENDING, created_at__lte=now),
-                               space.pk, action, actor=actor).values("created_at", "due_at", "currency", "amount")
+                               space.pk, action, actor=actor)
+        rows = narrow_payments(rows, actor, space.pk, action).values("created_at", "due_at", "currency", "amount")
         for payment in rows.iterator():
             if not in_window(payment["created_at"], window):
                 continue

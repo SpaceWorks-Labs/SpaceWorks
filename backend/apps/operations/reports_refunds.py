@@ -12,6 +12,7 @@ from collections import defaultdict
 from decimal import Decimal
 
 from apps.accounts import rbac
+from apps.makerspaces.member_unit_scope import narrow_user_queryset
 from apps.makerspaces.local_time import to_local
 from apps.operations.membership_report_scope import report_queryset
 from apps.operations.report_types import ReportResult
@@ -42,6 +43,7 @@ def build_refunds(makerspace_id, *, limit=None, date_range=None, actor=None):
 
         cases = report_queryset(RefundCase.objects.all(), space.pk, action, actor=actor,
                                 field="payment__makerspace_id")
+        cases = narrow_user_queryset(cases, actor, space.pk, "payment__member_id", action)
         for case in cases.select_related("payment", "refund").prefetch_related("refund__amended_by").iterator(
                 chunk_size=500):
             if not in_window(case.created_at, window):
@@ -51,6 +53,7 @@ def build_refunds(makerspace_id, *, limit=None, date_range=None, actor=None):
                 refunded=refunded, declined=int(case.status == RefundCase.Status.DECLINED))
         manual = report_queryset(Refund.objects.filter(status=Refund.Status.SUCCEEDED, refund_cases__isnull=True),
                                  space.pk, action, actor=actor, field="payment__makerspace_id")
+        manual = narrow_user_queryset(manual, actor, space.pk, "payment__member_id", action)
         for refund in manual.select_related("payment").prefetch_related("amended_by").iterator(chunk_size=500):
             at = refund.refunded_at or refund.settled_at
             if not _effective(refund) or not in_window(at, window):

@@ -169,10 +169,10 @@ def start_for_job_owner(actor, request_id, record=False):
     owner = request and (request.member_id or request.requester_id)
     if request is None or owner != actor.pk or request.status != MachineServiceRequest.Status.IN_PROGRESS:
         raise NotFound()
-    binding = AdapterBinding.objects.select_related("device").filter(
-        machine_id=request.assigned_machine_id, makerspace_id=request.makerspace_id, enabled=True,
-        device__status="active").first()
-    if binding is None or not any(name in binding.capabilities for name in VIDEO_CAPABILITIES):
+    bindings = AdapterBinding.objects.select_related("device").filter(machine_id=request.assigned_machine_id,
+        makerspace_id=request.makerspace_id, enabled=True, device__status="active")
+    binding = next((row for row in bindings if any(name in row.capabilities for name in VIDEO_CAPABILITIES)), None)
+    if binding is None:
         raise NotFound()
     require_adapters(binding.makerspace_id, VIDEO_SWITCH)
     with transaction.atomic():

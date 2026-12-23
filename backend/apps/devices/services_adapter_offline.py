@@ -26,6 +26,7 @@ from apps.devices.models import AdapterAccessCache, AdapterAccessLog, AdapterCre
 from apps.devices.report_replay import intent_sha256, receipt_key_matches, scoped_receipt, target_audits, validation_before_lookup
 from apps.devices.services_adapter_core import (CACHE_DOMAIN, AdapterError, audit_adapter, check,
                                                 check_storage_envelope, current_kid, framed, sign)
+from apps.devices.services_adapter_credentials import credential_at
 from apps.devices.services_locks import signed_read_admission
 
 MAX_ENTRIES = 5000
@@ -256,8 +257,7 @@ def reconcile(principal, body):
         device = adapter_device(principal, lock=True)
         results, fresh = _prepare_batch(device, body, now, oldest)
         for index, binding, item, (operation_id, digest, decided) in fresh:
-            credential = AdapterCredential.objects.filter(
-                makerspace_id=device.makerspace_id, kind="nfc", digest=item["digest"]).first() \
+            credential = credential_at(device.makerspace_id, item["digest"], decided) \
                 if item.get("digest") else None
             reason = item.get("reason") if item.get("reason") in REASONS else (
                 "ok" if item["allowed"] else "offline_denied")

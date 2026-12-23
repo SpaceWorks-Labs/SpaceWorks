@@ -127,8 +127,9 @@ def _check_pin(makerspace, user_id, pin, now):
 
 def _nfc(makerspace, value, now):
     digest = credential_digest(makerspace.pk, "nfc", value)
-    row = AdapterCredential.objects.select_for_update().filter(makerspace=makerspace, kind="nfc", digest=digest).first()
-    if row is None or row.disabled_at is not None:
+    row = AdapterCredential.objects.select_for_update().filter(
+        makerspace=makerspace, kind="nfc", digest=digest, disabled_at__isnull=True).first()
+    if row is None:
         return None
     row.failed_attempts, row.locked_until, row.last_used_at = 0, None, now
     row.save(update_fields=["failed_attempts", "locked_until", "last_used_at"])

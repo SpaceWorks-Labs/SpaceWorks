@@ -51,7 +51,8 @@ def create_recurring_bookings(space, *, actor, starts_at, ends_at, count, interv
     result = []
     for index in range(count):
         wall = datetime.combine(local.date() + timedelta(weeks=index * interval_weeks), local.time().replace(tzinfo=None))
-        start = _wall_bound(zone, wall)
+        # The first occurrence is the instant the caller chose, also in a repeated autumn hour.
+        start = starts_at.astimezone(dt_timezone.utc) if index == 0 else _wall_bound(zone, wall)
         end = start + duration
         item = {'occurrence': index + 1, 'starts_at': start, 'ends_at': end}
         if start.astimezone(zone).replace(tzinfo=None) != wall:

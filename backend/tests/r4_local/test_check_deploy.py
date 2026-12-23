@@ -37,6 +37,7 @@ def _fernet():
 PRODUCTION.update({name: _fernet() for name in (
     "API_CLIENT_ENC_KEY", "AUDIT_MAC_MASTER_KEY", "PII_MASTER_KEY", "PII_SEARCH_HASH_KEY", "ACCOUNT_PII_MASTER_KEY")})
 PRODUCTION.update({"PUSH_TOKEN_HMAC_KEY": secrets.token_hex(32), "EVENT_STATION_PIN_PEPPER": secrets.token_hex(25),
+                   "MESSAGING_RECIPIENT_HASH_KEY": secrets.token_hex(32),
                    "EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY": _fernet(),
                    "EVENT_REGISTRATION_CREDENTIAL_KEYS": '{"1":"%s"}' % _fernet(),
                    "EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION": "1"})

@@ -56,7 +56,7 @@ def test_event_candidates_and_registration_resolution_are_member_only(roster):
     api = bearer_client(manager)
     response = api.get(reverse("admin-event-eligible-members", args=[event.pk]))
     assert response.status_code == 200, response.data
-    assert {row["member_id"] for row in response.data} == {community.pk}
+    assert {row["member_id"] for row in response.data["results"]} == {community.pk}
     for account in (operator, platform, foreign):
         response = api.post(f"/api/v1/admin/events/{event.pk}/registrations/",
                             {"member_id": account.pk}, format="json")
@@ -90,7 +90,7 @@ def test_payment_presence_and_member_card_rosters_never_offer_staff(roster):
     assert {row["user"]["id"] for row in response.data["results"]} == {community.pk}
     legacy = api.get(f"/api/v1/admin/makerspaces/{space.pk}/memberships")
     assert legacy.status_code == 200, legacy.data
-    assert {row["user"]["id"] for row in legacy.data} == {community.pk}
+    assert {row["user"]["id"] for row in legacy.data["results"]} == {community.pk}
     search = api.get("/api/v1/admin/search", {"makerspace_id": space.pk, "q": "s4b-picker"})
     assert search.status_code == 200, search.data
     labels = [row["label"] for row in search.data["results"] if row["entity"] == "members"]

@@ -257,6 +257,8 @@ OAUTH2_PROVIDER_APPLICATION_MODEL = "oauth2_provider.Application"
 OAUTH2_PROVIDER = _oauth_settings.provider_settings(env)
 _oauth_settings.apply(REST_FRAMEWORK, SPECTACULAR_SETTINGS, env)
 PERSON_CREDENTIAL_RATE_PER_MINUTE = env.int("PERSON_CREDENTIAL_RATE_PER_MINUTE", default=120)
+# line-operations-02-r2 F2: saved list and report views one staff user may keep in one space.
+SAVED_VIEWS_PER_OWNER_LIMIT = env.int("SAVED_VIEWS_PER_OWNER_LIMIT", default=200)
 # --- end lane r2-gap-api
 # --- lane r2-control-restructure (#189 as revised by #191): who may reach /control/ at all.
 # false (default) = server-only: loopback, or the SSH-tunnel listener when the tunnel overlay
@@ -274,3 +276,8 @@ SPECTACULAR_SETTINGS["ENUM_NAME_OVERRIDES"].update({
     "ContextualRequestOutcomeEnum": [("request", "request"), ("consumable_plan", "consumable_plan")],
     "KitLineKindEnum": [("returnable", "returnable"), ("consumable", "consumable")],
 })
+# Decision 2160: superadmin step-ups added by line-operations-03 are ON by default; set False to
+# turn one off. PLATFORM_SETTINGS_REAUTH_REQUIRED gates PATCH of the platform Stripe Connect and
+# social sign-in secrets; ADMIN_USER_ACCESS_REAUTH_REQUIRED gates restrict/reset/restore of a user.
+PLATFORM_SETTINGS_REAUTH_REQUIRED = env.bool("PLATFORM_SETTINGS_REAUTH_REQUIRED", default=True)
+ADMIN_USER_ACCESS_REAUTH_REQUIRED = env.bool("ADMIN_USER_ACCESS_REAUTH_REQUIRED", default=True)

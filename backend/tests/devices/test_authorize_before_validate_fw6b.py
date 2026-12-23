@@ -25,6 +25,9 @@ ROUTES = [
     ("admin-adapter-job-create", "post", "binding"),
     ("admin-adapter-config-versions", "post", "device"),
     ("admin-adapter-webhook", "put", "device"),
+    ("admin-adapter-jog", "post", "pointer"),
+    ("admin-adapter-indicate", "post", "pointer"),
+    ("admin-adapter-watch-create", "post", "binding"),
 ]
 
 
@@ -46,3 +49,12 @@ def test_member_gets_403_foreign_equals_missing_manager_gets_400(name, method, t
         answer = _send(outsider, name, method, pk)
         assert (answer.status_code, answer.json()) == (missing.status_code, missing.json())
     assert _send(w.client, name, method, pk).status_code == 400  # authority passed, THEN the empty body is refused
+
+
+@pytest.mark.parametrize("name,method,extra", [("admin-adapter-credentials", "post", []),
+                                              ("admin-adapter-type-profile", "put", [1])])
+def test_space_routes_conceal_their_body_schema_from_another_tenant(name, method, extra):
+    w = world(False, pointer=True)
+    url = reverse(f"devices:{name}", args=[w.space.pk, *extra])
+    answer = getattr(w.foreign, method)(url, {}, format="json")
+    assert (answer.status_code, answer.json()["code"]) == (404, "not_found")

@@ -65,6 +65,9 @@ ON_BOX = re.compile(
     re.IGNORECASE,
 )
 
+# Callables whose first literal argument is the environment name they read.
+ENV_READERS = frozenset({"env", "optional_nonnegative_int"})
+
 # Read implicitly by `env.db()` rather than by name, so no scan can see it.
 IMPLICIT_READS = frozenset({"DATABASE_URL", "DEBUG"})
 
@@ -129,7 +132,9 @@ def _env_calls():
         if not isinstance(node, ast.Call):
             continue
         func = node.func
-        is_env = (isinstance(func, ast.Name) and func.id == "env") or (
+        # `optional_nonnegative_int(NAME)` (settings_runtime) wraps `env.str(name)`; the name is
+        # only literal at its call sites, so they count as reads of that name.
+        is_env = (isinstance(func, ast.Name) and func.id in ENV_READERS) or (
             isinstance(func, ast.Attribute)
             and isinstance(func.value, ast.Name)
             and func.value.id == "env"
@@ -349,6 +354,13 @@ def test_extracted_analytics_settings_are_discovered():
     }
 
 
+def test_optional_nonnegative_int_reads_are_discovered():
+    """8ab4d9f5c moved these from `env.int` to the helper; the scan must still see them."""
+    assert {"FREE_DB_CAP_BYTES", "FREE_OBJECT_CAP_BYTES", "FREE_EMAIL_DAILY_CAP", "OTP_SMS_DAILY_CAP"} <= {
+        name for name, _ in _env_calls()
+    }
+
+
 def test_new_deployment_settings_have_explicit_nonblocking_policies():
     from apps.backup.settings_policy import HOST_ONLY_POLICIES, POLICIES, Policy
 
@@ -363,3 +375,25 @@ def test_new_deployment_settings_have_explicit_nonblocking_policies():
         assert not POLICIES[name].blocks_restore
     assert HOST_ONLY_POLICIES["WEB_ANALYTICS_EXTRA_CONNECT_ORIGINS"].policy == Policy.EXCLUDED
     assert "WEB_ANALYTICS_EXTRA_CONNECT_ORIGINS" not in POLICIES
+
+
+def test_audit_round_two_settings_have_nonblocking_policies():
+    """Process tuning, throttles and dev-only switches are EXCLUDED; access postures are compared, never blocking."""
+    from apps.backup.settings_policy import POLICIES, Policy
+
+    for name in (
+        "DB_TIMEOUT_PROFILE", "DB_STATEMENT_TIMEOUT_MS", "DB_LOCK_TIMEOUT_MS", "DB_IDLE_TRANSACTION_TIMEOUT_MS",
+        "CELERY_WORKER_MAX_TASKS_PER_CHILD", "CELERY_WORKER_MAX_MEMORY_PER_CHILD", "CELERY_DATA_EXPORT_GRACE_SECONDS",
+        "CELERY_REDIS_VISIBILITY_TIMEOUT_SECONDS", "THROTTLE_MEMBERSHIP_ADMISSION_READS",
+        "THROTTLE_MEMBERSHIP_APPLICATION_FILES", "SPACE_RESTORE_VERIFY_ROW_CONTENT",
+        "SELFHOST_MOVE_ARTIFACT_RETENTION_DAYS", "SPACEWORKS_ALLOW_DEMO_SEED", "WEB_PUSH_BROWSER_SUBSCRIPTION_LIMITS_ENABLED",
+    ):
+        assert POLICIES[name].policy == Policy.EXCLUDED and not POLICIES[name].blocks_restore, name
+    for name in ("SECRET_KEY_FALLBACKS", "MESSAGING_RECIPIENT_HASH_KEY"):
+        assert POLICIES[name].policy == Policy.EXCLUDED and POLICIES[name].secret_bearing, name
+    for name in (
+        "DATA_EXPORT_CONCEAL_FORBIDDEN", "PLATFORM_SETTINGS_REAUTH_REQUIRED", "ADMIN_USER_ACCESS_REAUTH_REQUIRED",
+        "ORGANIZATION_INVITATION_ALLOW_ANY_RECIPIENT",
+    ):
+        assert POLICIES[name].policy == Policy.VALUE_COMPARISON and not POLICIES[name].blocks_restore, name
+    assert "E2E_SEED_ALLOWED" not in POLICIES

@@ -942,7 +942,7 @@ def test_handout_role_can_create_direct_loan():
 
 
 @override_settings(API_CLIENT_AUTH_REQUIRED=False)
-def test_direct_return_rejects_self_checkout_loan():
+def test_direct_return_takes_a_self_checkout_loan_only_with_valid_return_evidence():
     makerspace = make_space("direct-return-guard")
     admin = make_admin(makerspace)
     member = eligible_member(makerspace, "member-x", "Self Checkout")
@@ -966,8 +966,9 @@ def test_direct_return_rejects_self_checkout_loan():
         format="json",
     )
 
-    # The admin direct-return must not touch a public self-checkout loan.
-    assert response.status_code == 404
+    # Decision 2177 (persona-fx-lending-r3 F3): staff may now return a self-checkout loan here, but only with a real
+    # staff-uploaded RETURN photo; a made-up evidence id is refused and the loan stays out.
+    assert response.status_code == 400
     loan.refresh_from_db()
     assert loan.status == PublicToolLoan.Status.CHECKED_OUT
 

@@ -42,7 +42,7 @@ def edit_booking_details(booking, *, actor, **changes):
     return _refresh(locked)
 
 
-def move_locked_booking(space, locked, *, actor, starts_at, ends_at, now, price_confirmation=None):
+def move_locked_booking(space, locked, *, actor, starts_at, ends_at, now, price_confirmation=None, staff=False):
     """Used by staff and owner moves, with one clock for both cutoff comparisons.
 
     Arrival checks and credential rotation share the resource/booking lock and
@@ -62,14 +62,19 @@ def move_locked_booking(space, locked, *, actor, starts_at, ends_at, now, price_
     validate_admission(space, locked, now=now, actor=actor, check_conflict=True)
     if starts_at <= now + timedelta(hours=space.cancellation_cutoff_hours):
         raise ValidationError({"starts_at": gettext("New time must be after the reschedule cutoff.")})
+    if not staff:  # decision 977: an owner's new time passes "Who can use", as a new booking does
+        from apps.groupings.eligibility import require as require_eligible
+        require_eligible(locked.member, space.makerspace, "booking", f"room:{space.pk}",
+                         {"starts_at": starts_at, "purpose": "event"})
     locked.calendar_sequence += 1
     locked.calendar_updated_at = now
     locked.save(update_fields=["starts_at", "ends_at", "calendar_sequence", "calendar_updated_at"])
-    from .booking_move_hours import retake_hours_for_move  # decision 226(d)
-    retake_hours_for_move(space, locked, actor=actor, price_confirmation=price_confirmation)
+    from .booking_move_hours import retake_hours_for_move  # decisions 226(d), 2186
+    money = retake_hours_for_move(space, locked, actor=actor, old_window=(old_start, old_end),
+                                  staff=staff, price_confirmation=price_confirmation)
     _audit(space, actor, "booking.rescheduled", locked, {
         "old_starts_at": old_start.isoformat(), "old_ends_at": old_end.isoformat(),
-        "starts_at": starts_at.isoformat(), "ends_at": ends_at.isoformat(),
+        "starts_at": starts_at.isoformat(), "ends_at": ends_at.isoformat(), **money,
     })
     from .notifications import notify_booking_status
     notify_booking_status(locked, "confirmed" if locked.status == "confirmed" else "created")
@@ -84,4 +89,4 @@ def edit_booking_time(booking, *, actor, starts_at, ends_at, price_confirmation=
     booking_authority.require(actor, space, "manage_reservations")
     require_feature(space, "bookings.staff_tools")
     return move_locked_booking(space, locked, actor=actor, starts_at=starts_at, ends_at=ends_at,
-                               now=timezone.now(), price_confirmation=price_confirmation)
+                               now=timezone.now(), price_confirmation=price_confirmation, staff=True)

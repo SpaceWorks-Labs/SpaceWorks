@@ -11,6 +11,7 @@ from apps.encryption.brokers.base import require_dek
 from .events_admission import EventsAdmissionRequired, require_envelope, strict_active
 
 _PREFIX = "pii:gcm:v1:"
+ENVELOPE_PREFIX = _PREFIX  # public name for callers outside this module (line-platform-01-r2 R6)
 _NONCE_BYTES = 12
 _TAG_BYTES = 16
 

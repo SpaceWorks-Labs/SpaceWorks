@@ -128,7 +128,8 @@ class MemberBookingRescheduleView(APIView):
     @extend_schema(summary="Reschedule my booking",
                    tags=['Member bookings'], request=BookingRescheduleSerializer,
                    responses={200: MemberBookingSerializer, **ERRORS,
-                              409: OpenApiResponse(ErrorSerializer, description='`reschedule_cutoff_passed`, `reschedule_before_cutoff`, `arrival_recorded`, `booking_terminal`, `member_revoked`, `reschedule_owner_only` or a slot conflict.'),
+                              409: OpenApiResponse(ErrorSerializer, description='`reschedule_cutoff_passed`, `reschedule_before_cutoff`, `arrival_recorded`, `booking_terminal`, `member_revoked`, `reschedule_owner_only` or a slot conflict; `price_changed` when the new time changes the price: '
+                                                   'with `confirmation`, send its `price_confirmation` back; without it, the booking is paid or being paid and staff must move it.'),
                               423: OpenApiResponse(ErrorSerializer, description='Tenant frozen.'),
                               503: OpenApiResponse(ErrorSerializer, description='Tenant gate unavailable.')})
     def post(self, request, makerspace_slug, public_token):

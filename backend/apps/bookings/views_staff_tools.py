@@ -75,7 +75,7 @@ class BookingDetailsEditView(_BookingToolsView):
 
 class BookingTimeEditView(_BookingToolsView):
     @extend_schema(tags=["Admin bookings"], summary="Move a pending or confirmed reservation",
-                   description="Requires resource manage_reservations and bookings.staff_tools. Both old and proposed windows must be beyond the cutoff; ordinary admission rules apply. Identity, status and flat charge are preserved.",
+                   description="Requires resource manage_reservations and bookings.staff_tools. Both old and proposed windows must be beyond the cutoff; ordinary admission rules apply. Identity and status are preserved. A changed price needs `price_confirmation`; an unpaid charge follows it, a paid or in-payment one is left for staff and both prices are audited.",
                    request=BookingTimeInputSerializer, responses={200: BookingAdminSerializer, **ERRORS})
     def post(self, request, pk):
         return self.execute(request, pk, BookingTimeInputSerializer, edit_booking_time)

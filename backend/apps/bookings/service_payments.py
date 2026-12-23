@@ -1,6 +1,7 @@
 """Required booking ledger writes are atomic; optional online rails are best-effort."""
 
 import logging
+from functools import partial
 
 from django.db import IntegrityError, transaction
 
@@ -104,7 +105,23 @@ def _get_or_create(booking, created_by, priced=None):
                 subject_label=booking.space.name, due_at=booking.starts_at, create=create_payment, quota_gate=True,
             )
     except IntegrityError:
-        return Payment.objects.get(**lookup)
+        return Payment.objects.filter(**lookup).order_by("-programme_generation", "-pk")[:1].get()
+
+
+def raise_moved_charge(booking, actor, priced, *, previous):
+    """The charge a moved booking owes now (decision 2186); `previous` is its cancelled one."""
+    from apps.payments.pricing.charging import raise_priced
+
+    makerspace = booking.space.makerspace
+    payment = raise_priced(
+        priced, makerspace=makerspace, subject_type=Payment.SubjectType.BOOKING, subject_id=booking.pk,
+        member=booking.member, created_by=actor, target=booking, subject_label=booking.space.name,
+        due_at=booking.starts_at, quota_gate=previous is None,
+        create=partial(create_payment, programme_generation=previous.programme_generation + 1 if previous else 0),
+    )
+    if payment is not None and online_payments_enabled(makerspace, "bookings"):
+        _schedule_checkout(payment)
+    return payment
 
 
 def _schedule_checkout(payment):

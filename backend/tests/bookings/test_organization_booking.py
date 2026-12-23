@@ -97,3 +97,35 @@ def test_unlinked_and_nonexistent_organization_answer_identically():
     unlinked, missing = post(stranger.pk), post(stranger.pk + 9999)
     assert unlinked.status_code == missing.status_code == 400
     assert unlinked.data == missing.data
+
+
+@pytest.mark.parametrize("status", ["suspended", "pending_review"])
+def test_an_organization_that_is_not_approved_cannot_be_booked_for(status):
+    _tenant, manager, resource, member, org = _world(f"org-inert-{status}")
+    Organization.objects.filter(pk=org.pk).update(review_status=status)
+    org.refresh_from_db()
+    with pytest.raises(ValidationError) as refused:
+        book_for_organization(manager, resource, org, member, **_window())
+    assert "organization_id" in refused.value.detail
+
+
+def test_moving_an_organization_booking_replaces_its_unpaid_debt_at_organization_pricing():
+    from apps.bookings.services_reschedule import reschedule_booking
+    from apps.payments.models import Payment
+    from apps.payments.pricing.errors import PriceChanged
+    from tests.payments.pricing.helpers import rate
+
+    tenant, manager, resource, member, org = _world("org-move-price")
+    tenant.enabled_features = sorted(set(tenant.enabled_features) | {"charges.enabled", "charges.bookings",
+                                                                     "charges.pricing"})
+    tenant.save(update_fields=["enabled_features"])
+    rate(tenant, "bookings", per_hour="10.00")
+    booking = book_for_organization(manager, resource, org, member, **_window())
+    start = booking.starts_at + timedelta(days=1)
+    end = start + timedelta(hours=3)
+    with pytest.raises(PriceChanged) as changed:
+        reschedule_booking(booking, actor=member, starts_at=start, ends_at=end)
+    reschedule_booking(booking, actor=member, starts_at=start, ends_at=end,
+                       price_confirmation=changed.value.detail["confirmation"]["price_confirmation"])
+    amounts = Payment.objects.filter(subject_type="booking", subject_id=booking.pk).order_by("programme_generation")
+    assert [(row.status, row.amount) for row in amounts] == [("canceled", 20), ("pending", 30)]

@@ -61,8 +61,8 @@ def test_manager_lists_scoped_queue_and_submits_for_member():
     }, format="json")
 
     assert listed.status_code == 200
-    assert [row["id"] for row in listed.data] == [own.pk]
-    assert [row["id"] for row in filtered.data] == [own.pk]
+    assert [row["id"] for row in listed.data["results"]] == [own.pk]
+    assert [row["id"] for row in filtered.data["results"]] == [own.pk]
     assert created.status_code == 201
     assert created.data["requester"]["id"] == member.pk
     assert "object_key" not in str(created.data)
@@ -204,7 +204,7 @@ def test_a_handover_role_sees_only_jobs_awaiting_collection():
     response = authenticated_client(desk).get(list_url(space))
 
     assert response.status_code == 200
-    assert [row["id"] for row in response.data] == [waiting.pk]
+    assert [row["id"] for row in response.data["results"]] == [waiting.pk]
     # And the hidden one is not reachable directly either.
     assert authenticated_client(desk).get(
         reverse("admin-machine-service-request-detail", kwargs={"pk": in_progress.pk})

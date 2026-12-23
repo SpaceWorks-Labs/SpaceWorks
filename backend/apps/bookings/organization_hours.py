@@ -6,8 +6,8 @@ never from the contact member's plan, and only the remainder is charged. This mo
 
 * `quote_allowance` is called by `included_hours.quote_allowance` BEFORE the price is built, so the quote, the
   staff preview and the charge all show the same applied and remaining hours.
-* `consume` / `release` / `retake_for_move` are called from the same seams as the member ledger (create,
-  reject/cancel, restore, time edit). Rows are append-only (`OrganizationHoursLedger`).
+* `consume` / `release` are called from the same seams as the member ledger (create, reject/cancel,
+  restore, and the move in `booking_move_hours`). Rows are append-only (`OrganizationHoursLedger`).
 * The balance is derived: allowance + grants and adjustments - net consumption, for ONE period (`period_key`).
   A booking always draws from the period its start falls in; unused hours never roll over.
 
@@ -187,30 +187,3 @@ def release(booking, actor):
     audit.record(actor, "booking.org_hours_released", makerspace=booking.space.makerspace, target=booking,
                  meta={"booking_id": booking.pk, "organization_id": live.organization_id, "minutes": -live.minutes})
     return row
-
-
-def retake_for_move(space, locked, *, actor, price_confirmation=None):
-    """A moved/edited booking releases its hours and takes what the NEW time needs from the pool.
-
-    The same guard as the member move (decision 226(d)): a different period, or more hours than the booking
-    held, needs a matching staff price confirmation or the whole transaction answers 409 `price_changed`."""
-    from apps.payments.availability import charge_tracking_enabled
-
-    makerspace, organization = space.makerspace, organization_of(locked)
-    if organization is None or locked.member_id is None or not applies(makerspace) \
-            or not charge_tracking_enabled(makerspace, "bookings"):
-        return None
-    live = live_consumption(locked)
-    if lock_bank(makerspace, organization) is None or live is None:
-        return None
-    held, key = -live.minutes, live.period_key
-    release(locked, actor)
-    from .service_payments import booking_quote
-
-    info = booking_quote(locked, fresh=True, organization=organization).included_hours or {}
-    if info.get("period_key") != key or int(info.get("applied_minutes") or 0) > held:
-        from .staff_price_confirmation import verify
-        verify(space, locked.member, locked.starts_at, locked.ends_at, price_confirmation or "",
-               organization=organization)
-    return consume(locked, actor=actor)
-

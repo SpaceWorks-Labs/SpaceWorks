@@ -1,11 +1,11 @@
 """Staff routes: shelf-pointer poses and calibration, NFC/PIN credentials and camera watch sessions."""
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER
 from apps.admin_api.permissions import IsActiveStaff
-from apps.devices.adapter_access import scoped_binding
+from apps.devices.adapter_access import ACCESS_SWITCH, authorize_staff, scoped_binding
 from apps.devices.errors import DeviceErrorSerializer
 from apps.devices.input_safety import decimal_query_value
 from apps.devices import services_adapter_credentials as creds
@@ -19,7 +19,7 @@ from apps.devices.serializers_adapter import (
 from apps.devices.serializers_adapter_logs import BindingJobSerializer
 from apps.devices.throttles import WATCH_RELAY_THROTTLES, WATCH_START_THROTTLES
 from apps.devices.views_adapter_admin import ERRORS, TAG
-from apps.devices.views_adapter_admin_logs import JOB_PARAMS, binding_jobs
+from apps.devices.views_adapter_admin_logs import JOB_PARAMS, binding_jobs, paginate_credentials
 
 
 def _valid(serializer_class, data):
@@ -72,6 +72,7 @@ class AdapterJogView(APIView):
     @extend_schema(tags=[TAG], summary="Calibration: nudge the pointer", request=JogSerializer,
                    responses={201: CommandSerializer, **ERRORS})
     def post(self, request, pk):
+        _authorized(request, pk)
         return Response(CommandSerializer(locate.jog(request.user, pk, **_valid(JogSerializer, request.data))).data,
                         status=201)
 
@@ -82,6 +83,7 @@ class AdapterIndicateView(APIView):
     @extend_schema(tags=[TAG], summary="Point at or light a calibrated location, item or box (staff only)",
                    request=IndicateSerializer, responses={201: CommandSerializer, **ERRORS})
     def post(self, request, pk):
+        _authorized(request, pk)
         return Response(CommandSerializer(locate.indicate(request.user, pk, **_valid(IndicateSerializer, request.data))).data,
                         status=201)
 
@@ -99,15 +101,21 @@ class AdapterCredentialListView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=[TAG], summary="List NFC/PIN credentials (never the secret or digest)",
+                   description="Live credentials first. With `page`, a paginated `{count, next, previous, results}` "
+                               "object over every row; without it, the first 200 rows as an array.",
+                   parameters=[OpenApiParameter("page", int)],
                    responses={200: CredentialSerializer(many=True), **ERRORS})
     def get(self, request, makerspace_id):
         user_id = decimal_query_value(request.query_params.get("user_id"))
         rows = creds.list_credentials(request.user, makerspace_id, user_id)
-        return Response(CredentialSerializer(rows, many=True).data)
+        if "page" in request.query_params:
+            return paginate_credentials(request, rows, CredentialSerializer)
+        return Response(CredentialSerializer(rows[:200], many=True).data)
 
     @extend_schema(tags=[TAG], summary="Set (or rotate) a member's NFC tag or PIN; the secret is never returned",
                    request=CredentialWriteSerializer, responses={201: CredentialSerializer, **ERRORS})
     def post(self, request, makerspace_id):
+        authorize_staff(request.user, makerspace_id, child=ACCESS_SWITCH)
         row = creds.set_credential(request.user, makerspace_id, **_valid(CredentialWriteSerializer, request.data))
         return Response(CredentialSerializer(row).data, status=201)
 
@@ -130,6 +138,7 @@ class AdapterWatchCreateView(APIView):
                        409: OpenApiResponse(DeviceErrorSerializer, description=(
                            "Typed conflict, including `watch_already_open` when changing an active watch's options."))})
     def post(self, request, pk):
+        _authorized(request, pk)
         data = _valid(WatchStartSerializer, request.data)
         row = watch.start_watch(request.user, pk, data["reason"], data["record"], audio=data["audio"],
                                talk=data["talk"], notice_ack=data["notice_ack"])

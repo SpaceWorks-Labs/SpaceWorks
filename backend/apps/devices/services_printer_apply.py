@@ -100,8 +100,9 @@ def _apply(principal, job_id, *, actor=None):
 def apply_report(principal, job_id, *, actor=None):
     try:
         return _apply(principal, job_id, actor=actor)
-    except WorkflowApplicationFailed:
+    except WorkflowApplicationFailed as failure:
         logger.warning("Printer workflow application failed", extra={
+            "exception_class": type(failure.__cause__).__name__,
             "printer_job_id": str(job_id), "device_id": str(principal.device_id),
             "error_code": "workflow_application_failed",
         })

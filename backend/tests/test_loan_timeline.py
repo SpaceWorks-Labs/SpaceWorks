@@ -1,4 +1,5 @@
 ﻿from datetime import timedelta
+from unittest import mock
 
 import pytest
 from django.utils import timezone
@@ -99,7 +100,8 @@ def _full_lifecycle_rows():
         returned_quantity=1,
         damaged_quantity=1,
     )
-    issue_scan = BoxScan.objects.create(makerspace=makerspace, box=box, request=request, actor=manager, context=BoxScan.Context.ISSUE)
+    with mock.patch("django.utils.timezone.now", return_value=base + timedelta(seconds=20)):  # scanned before issue
+        issue_scan = BoxScan.objects.create(makerspace=makerspace, box=box, request=request, actor=manager, context=BoxScan.Context.ISSUE)
     qr_issue = QrScanEvent.objects.create(makerspace=makerspace, qr_code=qrs[0], request=request, actor=manager, context=QrScanEvent.Context.ISSUE)
     return_event = ReturnEvent.objects.create(makerspace=makerspace, request=request, box=box, evidence=return_evidence, remark="Lens scratched.", actor=manager)
     qr_return = QrScanEvent.objects.create(makerspace=makerspace, qr_code=qrs[1], request=request, actor=manager, context=QrScanEvent.Context.RETURN)
@@ -155,13 +157,16 @@ def test_request_timeline_orders_full_lifecycle_events():
         "request_submitted",
         "request_accepted",
         "box_assigned",
-        "issue_evidence",
         "box_scan",
+        "issue_evidence",
         "qr_scan",
     ]
     assert "return_event" in kinds
     assert kinds.index("return_event") < kinds.index("accountability") < kinds.index("problem_report")
-    assert response.data["events"][3]["evidence_id"] == request.issue_evidence_id
+    assert response.data["events"][4]["evidence_id"] == request.issue_evidence_id
+    # B19 F5: dated and attributed by the assignment scan, not by the row's last update.
+    assert response.data["events"][2]["at"] == response.data["events"][3]["at"]
+    assert response.data["events"][2]["actor"] == response.data["events"][3]["actor"]
     assert all("object_key" not in event["detail"] for event in response.data["events"])
 
 

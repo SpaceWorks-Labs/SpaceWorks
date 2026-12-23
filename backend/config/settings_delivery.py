@@ -11,6 +11,9 @@ GITHUB_API_TOKEN = env("GITHUB_API_TOKEN", default="")
 # derived from it. The subject is a mailto: or https: contact the push services may use.
 WEB_PUSH_VAPID_PRIVATE_KEY = env("WEB_PUSH_VAPID_PRIVATE_KEY", default="")
 WEB_PUSH_VAPID_SUBJECT = env("WEB_PUSH_VAPID_SUBJECT", default="")
+# At most 20 active browser subscriptions per person and space, and 30 subscribe calls an hour
+# (line-messages-02-r2, P3-F6). On by default; False restores the unbounded behaviour.
+WEB_PUSH_BROWSER_SUBSCRIPTION_LIMITS_ENABLED = env.bool("WEB_PUSH_BROWSER_SUBSCRIPTION_LIMITS_ENABLED", default=True)
 # Release 2 L2 (X31): applicants may edit and resubmit after "changes requested" (platform switch).
 HOSTING_REQUEST_RESUBMIT_ENABLED = env.bool("HOSTING_REQUEST_RESUBMIT_ENABLED", default=True)
 # Decision 295: let visitors of a SELF-HOSTED install ask for a makerspace or organization

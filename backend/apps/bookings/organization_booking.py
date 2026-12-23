@@ -36,6 +36,9 @@ def validate_organization_contact(space, organization, contact):
     if not OrganizationMakerspace.objects.filter(
             organization=organization, organization__is_active=True, makerspace_id=space.makerspace_id).exists():
         raise ValidationError({"organization_id": gettext("This organization is not linked to this space.")})
+    from apps.organizations.services_review import is_inert
+    if is_inert(organization):  # suspended or unapproved: the picker hides it too
+        raise ValidationError({"organization_id": gettext("This organization is not approved yet.")})
     # Decision 293/295: an organization workspace's own members are members of the organization.
     if not is_org_member(contact, organization):
         raise ValidationError({"contact_member_id": gettext("The contact must be an active member of the organization.")})

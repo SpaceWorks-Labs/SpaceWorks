@@ -6,6 +6,7 @@ from rest_framework.views import APIView
 from apps.admin_api.permissions import IsActiveStaff
 from apps.devices.adapter_access import scoped_adapter
 from apps.devices import services_adapter_profile as profiles
+from apps.devices.adapter_access import authorize_staff
 from apps.devices import services_adapter_webhook as push
 from apps.devices.openapi_adapter_staff import RESPONSES as DOC
 from apps.devices.serializers_adapter import TypeProfileSerializer, WebhookWriteSerializer
@@ -83,5 +84,6 @@ class AdapterTypeProfileView(APIView):
                    "filter interlock); bindings may override", request=TypeProfileSerializer,
                    responses={200: DOC["type_profile"], **ERRORS})
     def put(self, request, makerspace_id, machine_type_id):
+        authorize_staff(request.user, makerspace_id)  # authorize before validating (593/733)
         data = dict(_valid(TypeProfileSerializer, request.data))
         return Response(profiles.set_profile(request.user, makerspace_id, machine_type_id, data))

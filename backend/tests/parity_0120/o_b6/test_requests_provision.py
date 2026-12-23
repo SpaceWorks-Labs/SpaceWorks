@@ -64,7 +64,8 @@ def test_a_failure_rolls_everything_back(monkeypatch):
     def boom(*args, **kwargs):
         raise RuntimeError("delivery failed")
 
-    monkeypatch.setattr(provision, "_invite_governor", boom)
+    from apps.space_controls import onboarding
+    monkeypatch.setattr(onboarding, "_invite_organization", boom)  # the step after the space and org exist
     with pytest.raises(RuntimeError):
         provision.approve_and_create(root, row.pk)
     row.refresh_from_db()

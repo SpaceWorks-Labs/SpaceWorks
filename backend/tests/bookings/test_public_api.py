@@ -11,6 +11,7 @@ from rest_framework.test import APIClient
 from apps.apiclients.throttling import ClientTierRateThrottle
 from apps.audit.models import AuditLog
 from apps.bookings.models import BookableSpace, Booking
+from apps.bookings.serializers_public import public_booking_row_id
 from apps.bookings.views_public import (
     PublicBookableSpaceListView,
     PublicBookingSubmissionView,
@@ -158,6 +159,8 @@ def test_availability_visibility_flags_and_confirmed_overlap_only():
     assert hidden_response.data['availability'] is None
     assert unnamed_response.data['availability'] == [
         {
+            # line-web-02-r2 F6: an opaque row identity, never the database id.
+            'booking_id': public_booking_row_id(unnamed.bookings.get(status='confirmed').pk),
             'starts_at': unnamed.bookings.get(status='confirmed').starts_at.isoformat()
             .replace('+00:00', 'Z'),
             'ends_at': unnamed.bookings.get(status='confirmed').ends_at.isoformat()

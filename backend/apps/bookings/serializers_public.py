@@ -2,6 +2,7 @@ from django.utils.translation import gettext
 from datetime import timedelta
 
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 from django.utils.dateparse import parse_datetime
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
@@ -100,7 +101,21 @@ class PublicSpaceAvailabilityQuerySerializer(serializers.Serializer):
         return attrs
 
 
+def public_booking_row_id(pk):
+    """Line-web-02-r2 F6 (decision 2093): a stable, opaque identity for one booking in the public calendar.
+
+    Two bookings with the same times stay two rows, and a booking seen in two adjacent windows is one. It is a
+    keyed hash, never the database id (which would publish the makerspace's booking volume) nor the booking's
+    public token (which manages the booking).
+    """
+    return salted_hmac('spaceworks.bookings.public_availability_row', str(pk), algorithm='sha256').hexdigest()[:24]
+
+
 class PublicAvailabilityIntervalSerializer(serializers.Serializer):
+    booking_id = serializers.CharField(
+        read_only=True, required=False,
+        help_text='Opaque, stable identity of the booking behind this row (not its database id); the same '
+                  'booking has the same value in every window. Absent on servers that predate it.')
     starts_at = serializers.DateTimeField(read_only=True)
     ends_at = serializers.DateTimeField(read_only=True)
     booker_name = serializers.CharField(allow_null=True, read_only=True)

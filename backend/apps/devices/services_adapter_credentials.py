@@ -8,6 +8,7 @@ retires the previous one (rotation).
 import re
 
 from django.db import IntegrityError, transaction
+from django.db.models import F
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
@@ -28,6 +29,12 @@ def weak_pin(pin):
         return True
     steps = {(int(b) - int(a)) % 10 for a, b in zip(pin, pin[1:])}
     return steps in ({1}, {9})
+
+
+def credential_at(makerspace_id, digest, decided):
+    """A tag can be re-used once disabled: the NFC row of whoever held it when the adapter decided."""
+    rows = AdapterCredential.objects.filter(makerspace_id=makerspace_id, kind="nfc", digest=digest)
+    return rows.filter(created_at__lte=decided).order_by("-created_at").first() or rows.order_by("created_at").first()
 
 
 def set_credential(actor, makerspace_id, user_id, kind, secret, label=""):
@@ -86,5 +93,6 @@ def disable_credential(actor, credential_id):
 
 def list_credentials(actor, makerspace_id, user_id=None):
     authorize_staff(actor, makerspace_id, child=ACCESS_SWITCH)
-    rows = AdapterCredential.objects.filter(makerspace_id=makerspace_id).select_related("user").order_by("-created_at")
-    return rows.filter(user_id=user_id) if user_id is not None else rows[:200]
+    rows = AdapterCredential.objects.filter(makerspace_id=makerspace_id).select_related("user").order_by(
+        F("disabled_at").desc(nulls_first=True), "-created_at", "pk")  # live rows first, so none falls off a page
+    return rows.filter(user_id=user_id) if user_id is not None else rows

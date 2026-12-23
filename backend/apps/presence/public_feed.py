@@ -1,6 +1,7 @@
 """Anonymous, allow-listed "now" projections shared by the public page and paired displays (307a).
 
-Machines say only WHAT is in use, never who: no session, user, job or booking row is read. The
+Machines say only WHAT is in use, never who: sessions, bookings, tag-outs and lockouts are read only
+as "does this machine have one" (persona-fx-machines F8), never a name, user, job or booking field. The
 calendar lists only events the public listing already shows (`events.website_visibility.listed_events`):
 published, listed and not yet over, so a finished event never reappears on a screen (L-D4).
 """
@@ -26,13 +27,55 @@ def _bucket(status):
     return "out_of_service" if status in OUT_OF_SERVICE else "free"
 
 
-def machines_now(space):
-    """`None` while the machines module is off (the caller then omits the panel)."""
+def _held_ids(space, machines):
+    """Machines held out by an open safety tag-out or an overdue blocking maintenance lockout."""
+    from apps.machines.lockout import blocking_schedules, lockout_active
+    from apps.machines.tagout import open_map
+    ids = [m.pk for m in machines]
+    held = set(open_map(space, ids))
+    if lockout_active(space):
+        from apps.maintenance.models import MaintenanceSchedule
+        candidates = set(MaintenanceSchedule.objects.filter(machine_id__in=ids, is_active=True, blocks_use=True)
+                         .values_list("machine_id", flat=True))  # only these few need the full check
+        held |= {m.pk for m in machines if m.pk in candidates and m.pk not in held and blocking_schedules(m)}
+    return held
+
+
+def _busy_ids(space, machines, now):
+    """Machines with a live session or a confirmed booking covering now (two queries, any count)."""
+    from apps.machines.models import MachineSession
+    from apps.makerspaces.constants import MACHINE_TIME_BOOKING_FEATURE
+    from apps.makerspaces.platform import feature_enabled
+    from apps.separability.registry import runtime_active
+    ids = [m.pk for m in machines]
+    busy = set(MachineSession.objects.filter(machine_id__in=ids, makerspace=space, ended_at__isnull=True)
+               .values_list("machine_id", flat=True))
+    if runtime_active("bookings") and feature_enabled(space, MACHINE_TIME_BOOKING_FEATURE):
+        from apps.bookings.models import Booking
+        from apps.machines.booking_gate import MACHINE_ACCESS_BOOKING_STATUSES
+        busy |= set(Booking.objects.filter(space__machine_id__in=ids, space__is_active=True, starts_at__lte=now,
+                                           ends_at__gt=now, status__in=MACHINE_ACCESS_BOOKING_STATUSES)
+                    .values_list("space__machine_id", flat=True))
+    return busy
+
+
+def machines_now(space, *, now=None):
+    """`None` while the machines module is off (the caller then omits the panel).
+
+    persona-fx-machines F8: a tag-out or blocking lockout reads `out_of_service`, and a live session
+    or a current confirmed booking reads `in_use`, though neither changes the machine's status."""
     if not module_enabled(space, "machines"):
         return None
-    rows = Machine.objects.filter(makerspace=space, is_public=True, is_active=True).select_related(
-        "machine_type").order_by("name", "pk")[:MAX_MACHINES]
-    items = [{"name": m.name, "type": m.machine_type.name, "status": _bucket(m.status)} for m in rows]
+    rows = list(Machine.objects.filter(makerspace=space, is_public=True, is_active=True).select_related(
+        "machine_type", "makerspace").order_by("name", "pk")[:MAX_MACHINES])
+    held, busy = _held_ids(space, rows), _busy_ids(space, rows, now or timezone.now())
+
+    def state(m):
+        if m.pk in held:
+            return "out_of_service"
+        status = _bucket(m.status)
+        return "in_use" if status == "free" and m.pk in busy else status
+    items = [{"name": m.name, "type": m.machine_type.name, "status": state(m)} for m in rows]
     counts = {key: sum(1 for i in items if i["status"] == key) for key in ("in_use", "free", "out_of_service")}
     return {**counts, "items": items}
 

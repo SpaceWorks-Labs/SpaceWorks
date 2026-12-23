@@ -1,0 +1,73 @@
+"""The debt of a moved booking follows its new quote (decision 2186), under the move's locks.
+
+A pending booking holds only a frozen quote, which is frozen again. A confirmed booking's
+unpaid charge is cancelled and a new one raised at the next `programme_generation` (amount,
+tax and pricing snapshot of a charge are immutable). A settled charge, or one a payer can
+still be paying, is never touched: the audit row carries both prices for staff.
+"""
+from dataclasses import dataclass
+from decimal import Decimal
+
+from django.db import connection
+
+from apps.payments.checkout_coordination import settlement_in_progress
+from apps.payments.checkout_expiry import live_checkout_url
+from apps.payments.models import Payment
+from apps.payments.reconciliation import cancel_pending
+
+from .models import Booking
+from .service_payments import raise_moved_charge
+
+
+@dataclass(frozen=True)
+class CurrentCharge:
+    payment: Payment | None
+    #: What the booking is priced at now (net of tax, like a quote).
+    total: Decimal
+    #: Settled, or a payer may be paying it right now: never edited.
+    closed: bool
+
+
+def _live_rail(payment):
+    return bool(
+        live_checkout_url(payment) or payment.stripe_checkout_session_id or payment.external_order_id
+        or payment.stripe_payment_intent_id or payment.external_payment_id
+        or payment.online_rail == Payment.OnlineRail.NATIVE_PAYMENT_INTENT
+        or settlement_in_progress(payment))
+
+
+def current_charge(booking):
+    payment = Payment.objects.select_for_update().filter(
+        makerspace_id=booking.space.makerspace_id, subject_type=Payment.SubjectType.BOOKING,
+        subject_id=booking.pk,
+    ).order_by("-programme_generation", "-pk").first()
+    if payment is not None and payment.status != Payment.Status.CANCELED:
+        total = (payment.pricing_snapshot or {}).get("total") or payment.amount
+        closed = payment.status != Payment.Status.PENDING or _live_rail(payment)
+        return CurrentCharge(payment, Decimal(str(total)), closed)
+    frozen = (booking.pricing_snapshot or {}).get("total") if booking.status == Booking.Status.PENDING else None
+    return CurrentCharge(payment, Decimal(str(frozen or 0)), False)
+
+
+def _refreeze(booking, priced):
+    snapshot = priced.to_snapshot(frozen_at="request")
+    with connection.cursor() as cursor:
+        # The database guard freezes a requested price; only this locked move may replace it.
+        cursor.execute("SELECT set_config('app.allow_booking_reprice', 'on', true)")
+        Booking.objects.filter(pk=booking.pk, status=Booking.Status.PENDING).update(pricing_snapshot=snapshot)
+        cursor.execute("SELECT set_config('app.allow_booking_reprice', 'off', true)")
+    booking.pricing_snapshot = snapshot
+
+
+def apply(booking, actor, state, priced):
+    facts = {"old_price": str(state.total), "new_price": str(priced.total), "currency": priced.currency}
+    if state.closed:
+        return {**facts, "money": "left_for_staff"}
+    if booking.status == Booking.Status.PENDING:
+        _refreeze(booking, priced)
+        return {**facts, "money": "quote_refrozen"}
+    if state.payment is not None and state.payment.status == Payment.Status.PENDING:
+        cancel_pending(makerspace=booking.space.makerspace, subject_type=Payment.SubjectType.BOOKING,
+                       subject_id=booking.pk, actor=actor, payment_id=state.payment.pk, pending_only=True)
+    raise_moved_charge(booking, actor, priced, previous=state.payment)
+    return {**facts, "money": "charge_replaced"}

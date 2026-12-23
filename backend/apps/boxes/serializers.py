@@ -179,10 +179,21 @@ class QrResolveSerializer(serializers.Serializer):
     )
 
 
+class QrActiveLoanSerializer(serializers.Serializer):
+    request_id = serializers.IntegerField()
+    loan_id = serializers.IntegerField(allow_null=True, required=False,
+                                       help_text="The self-checkout or direct loan; null for a reviewed loan.")
+    source = serializers.ChoiceField(choices=["reviewed", "self_checkout", "direct"], required=False,
+                                     help_text="Which return surface takes this tool back.")
+    borrower_display = serializers.CharField()
+    due_at = serializers.DateTimeField(allow_null=True)
+
+
 class QrResolveResultSerializer(serializers.Serializer):
     qr = QrCodeSerializer()
     target = serializers.DictField()
     allowed_actions = serializers.ListField(child=serializers.CharField())
+    active_loan = QrActiveLoanSerializer(allow_null=True, required=False)
 
 
 class QrRebindTargetSerializer(serializers.Serializer):

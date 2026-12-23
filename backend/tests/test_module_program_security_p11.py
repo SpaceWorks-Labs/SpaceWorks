@@ -430,7 +430,7 @@ def test_a_restricted_member_cannot_be_registered_for_an_event():
     ).status_code == 404
     assert not EventRegistration.objects.exists()
     # And the picker must not offer them either.
-    listed = client.get(f"/api/v1/admin/events/{event.pk}/eligible-members/").data
+    listed = client.get(f"/api/v1/admin/events/{event.pk}/eligible-members/").data["results"]
     assert membership.user_id not in [row["member_id"] for row in listed]
 
 

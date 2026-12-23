@@ -37,7 +37,8 @@ class AdapterCredential(models.Model):
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=("makerspace", "kind", "digest"), name="adapter_credential_digest_once"),
+            models.UniqueConstraint(fields=("makerspace", "kind", "digest"), condition=Q(disabled_at__isnull=True),
+                                    name="adapter_credential_digest_once"),
             models.UniqueConstraint(fields=("makerspace", "user", "kind"), condition=Q(disabled_at__isnull=True),
                                     name="adapter_credential_one_live_per_kind"),
         ]

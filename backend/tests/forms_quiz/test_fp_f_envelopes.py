@@ -25,16 +25,20 @@ def test_staff_and_member_quiz_lists_count_before_the_cap(world, monkeypatch):
         response = client.get(url(route, space))
         assert response.status_code == 200
         assert response.data["count"] == 2
-        assert response.data["truncated"] is True
+        # Decision 2094: the standard envelope; `truncated` is gone and `next` pages on.
+        assert "truncated" not in response.data and response.data["next"] and response.data["previous"] is None
         assert [row["id"] for row in response.data["results"]] == [first["id"]]
         assert "schema" not in response.data["results"][0]
+        page_two = client.get(url(route, space) + "?page=2")
+        assert page_two.status_code == 200 and page_two.data["next"] is None and page_two.data["previous"]
+        assert [row["id"] for row in page_two.data["results"]] == [second["id"]]
 
     response = staff.post(url("admin-quiz-archive", space, second["id"]))
     assert response.status_code == 200
     response = staff.get(url("admin-quizzes", space) + "?archived=1")
     assert response.status_code == 200
     assert response.data["count"] == 1
-    assert response.data["truncated"] is False
+    assert response.data["next"] is None
     assert [row["id"] for row in response.data["results"]] == [second["id"]]
 
 
@@ -52,7 +56,7 @@ def test_staff_attempt_count_respects_the_status_filter_and_permissions(world, m
     response = staff.get(route)
     assert response.status_code == 200
     assert response.data["count"] == 2
-    assert response.data["truncated"] is True
+    assert "truncated" not in response.data and response.data["next"]
     assert [row["id"] for row in response.data["results"]] == [latest_miss.data["id"]]
 
     reader = authenticated_client(make_staff(space, username="quiz-cap-reader", role_slug="inventory_manager"))
@@ -121,7 +125,7 @@ def test_unit_scoped_staff_counts_exclude_members_outside_their_unit(world):
     attempts = scoped_client.get(url("admin-quiz-attempts", space, quiz_id))
     assert attempts.status_code == 200
     assert attempts.data["count"] == 1
-    assert attempts.data["truncated"] is False
+    assert attempts.data["next"] is None
     assert [row["id"] for row in attempts.data["results"]] == [visible.data["id"]]
     refused = scoped_client.get(url("admin-quiz-attempt", space, hidden.data["id"]))
     assert (refused.status_code, refused.data["code"]) == (404, "not_found")

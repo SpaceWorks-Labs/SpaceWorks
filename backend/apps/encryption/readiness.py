@@ -5,7 +5,7 @@ from django.conf import settings
 from django.db.models import Exists, OuterRef
 
 from apps.encryption.blind_index import active_generation
-from apps.encryption.crypto import PiiUnavailable, _PREFIX
+from apps.encryption.crypto import ENVELOPE_PREFIX, PiiUnavailable
 from apps.encryption.models import MakerspaceEncryptionKey, PiiBlindIndex
 from apps.encryption.registry import all_fields
 from apps.encryption.services import unwrap_dek
@@ -30,7 +30,7 @@ def assert_ready(*, strict=False):
         if not settings.PII_ENCRYPTION_ENABLED and not field.encryption_required:
             continue
         rows = apps.get_model(field.model_label).objects.all()
-        envelopes = {f"{field.field_name}__startswith": _PREFIX}
+        envelopes = {f"{field.field_name}__startswith": ENVELOPE_PREFIX}
         present = rows.filter(**{f"{field.field_name}__isnull": False}).exclude(**{field.field_name: ""})
         if field.encryption_required and present.exclude(**envelopes).exists():
             raise PiiUnavailable()

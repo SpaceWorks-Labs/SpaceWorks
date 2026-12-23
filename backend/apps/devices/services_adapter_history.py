@@ -170,4 +170,4 @@ def _when(raw, name):
         value = None
     if value is None:
         raise ValidationError({name: gettext("Use an ISO 8601 date-time.")})
-    return value
+    return timezone.make_aware(value) if timezone.is_naive(value) else value

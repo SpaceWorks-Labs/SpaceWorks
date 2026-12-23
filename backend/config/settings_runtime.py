@@ -41,6 +41,11 @@ from apps.separability.tombstones import tombstoned_app_labels
 from config.unfold import UNFOLD
 
 SECRET_KEY = env("SECRET_KEY")
+# Previous SECRET_KEY values, newest first, kept for one rotation (Django signing and the
+# STOP-suppression lookup both accept them).
+SECRET_KEY_FALLBACKS = [key for key in env.list("SECRET_KEY_FALLBACKS", default=[]) if key.strip()]
+# Never-rotated key for messaging recipient hashes (STOP suppressions); falls back to SECRET_KEY.
+MESSAGING_RECIPIENT_HASH_KEY = env("MESSAGING_RECIPIENT_HASH_KEY", default="")
 DEBUG = env("DEBUG")
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
 

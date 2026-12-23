@@ -19,6 +19,7 @@ from apps.bookings.serializers_public import (
     PublicBookingResponseSerializer,
     PublicSpaceAvailabilityQuerySerializer,
     PublicSpaceAvailabilitySerializer,
+    public_booking_row_id,
 )
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER, SubmissionKey
@@ -114,6 +115,7 @@ class PublicSpaceAvailabilityView(APIView):
                 booking.space = space
                 occupied_start, occupied_end = occupied_window(space, booking.starts_at, booking.ends_at)
                 availability.append({
+                    'booking_id': public_booking_row_id(booking.pk),
                     'starts_at': occupied_start,
                     'ends_at': occupied_end,
                     # A pending event hold is tentative: it never names its booker, even where

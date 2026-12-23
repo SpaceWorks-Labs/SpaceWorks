@@ -14,7 +14,7 @@ def test_recovery_principal_can_read_and_acknowledge_through_real_jwt():
     root, _, restore = recovery_fixture()
     enter_quarantine(restore, "Stage 4 recovery")
     recovered = set_recovery_principal(root, "Recovery password 986!")
-    api = bearer_client(recovered)
+    api = bearer_client(recovered, recent=True)  # acknowledging is behind the recovery step-up
     path = reverse("backup-recovery-state")
     response = api.get(path)
     assert response.status_code == 200, response.data

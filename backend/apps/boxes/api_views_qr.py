@@ -12,13 +12,10 @@ from apps.accounts.models import User
 from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.audit import services as audit
 from apps.boxes.access import (
-    inventory_qr_codes,
-    makerspace_for_action,
-    qr_for_action,
-    require_labelable_asset,
-    scanned_qr_for_action,
+    inventory_qr_codes, makerspace_for_action, qr_for_action, require_labelable_asset, scanned_qr_for_action,
 )
 from apps.boxes.api_views_eligibility import _allowed_scanner_actions
+from apps.boxes.scanner_active_loan import active_loan_payload
 from apps.boxes.models import Box, QrCode, QrScanEvent
 from apps.boxes.qr_lookup import label_value, scanned_or_404
 from apps.boxes.qr_render import render_qr_label_svg
@@ -188,7 +185,10 @@ class QrResolveView(QrPermissionMixin, APIView):
             "A label printed outside SpaceWorks and registered as an external code resolves "
             "by its raw value (trimmed, case-sensitive); send `makerspace_id` so a value held "
             "by several of your spaces is not ambiguous. An unknown value is a 404. "
-            "Resolving a QR atomically records an immutable scanner-lookup scan event and its audit entry."
+            "Resolving a QR atomically records an immutable scanner-lookup scan event and its audit entry. "
+            "`active_loan` names the loan holding a scanned box or unit (reviewed), or the self-checkout or direct "
+            "loan holding a scanned tool QR (`source`, `loan_id`), only for staff who may take returns in that space "
+            "and see that loan's source (borrower masked without PII visibility); otherwise null."
         ),
         request=QrResolveSerializer,
         responses={200: QrResolveResultSerializer, **errors(400, 401, 403, 404, 423,
@@ -202,6 +202,7 @@ class QrResolveView(QrPermissionMixin, APIView):
             "qr": QrCodeSerializer(qr).data,
             "target": target,
             "allowed_actions": _allowed_scanner_actions(request.user, qr),
+            "active_loan": active_loan_payload(request.user, qr),
         })
 
     def resolve_target(self, request):

@@ -32,6 +32,10 @@ JOB_PARAMS = [OpenApiParameter("state", OpenApiTypes.STR,
                                description="awaiting | reported | applied | needs_review | cancelled")]
 
 
+def paginate_credentials(request, queryset, serializer):
+    return _paginate(request, queryset, serializer)
+
+
 def _paginate(request, queryset, serializer):
     paginator = PageNumberPagination()
     page = paginator.paginate_queryset(queryset, request, view=None)

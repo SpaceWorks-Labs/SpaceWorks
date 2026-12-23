@@ -278,7 +278,7 @@ def test_event_eligible_members_and_registration_are_scoped(world):
     ids = {key: world.members[key].user_id for key in (INSIDE, *OUTSIDE)}
     listed = authenticated_client(world.lead).get(reverse("admin-event-eligible-members", args=[event.pk]))
     assert listed.status_code == 200, listed.content
-    found = {row["member_id"] for row in listed.json()}
+    found = {row["member_id"] for row in listed.json()["results"]}
     assert ids[INSIDE] in found and not found & {ids[k] for k in OUTSIDE}
     url = reverse("admin-event-registration-list", args=[event.pk])
     refused = authenticated_client(world.lead).post(url, {"member_id": ids["kochi_novice"]}, format="json")
@@ -291,7 +291,7 @@ def test_event_eligible_members_and_registration_unrestricted_staff_unchanged(wo
     event = _event(world)
     ids = {key: world.members[key].user_id for key in (INSIDE, *OUTSIDE)}
     listed = authenticated_client(world.admin).get(reverse("admin-event-eligible-members", args=[event.pk]))
-    assert set(ids.values()) <= {row["member_id"] for row in listed.json()}
+    assert set(ids.values()) <= {row["member_id"] for row in listed.json()["results"]}
     url = reverse("admin-event-registration-list", args=[event.pk])
     assert authenticated_client(world.admin).post(url, {"member_id": ids["kochi_novice"]}, format="json").status_code == 201
 

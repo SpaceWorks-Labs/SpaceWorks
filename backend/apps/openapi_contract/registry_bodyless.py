@@ -31,7 +31,7 @@ BODYLESS_POSTS = {
     "apps.admin_api.views_email_templates_types": ("MachineTypeEmailTemplateResetView",),
     "apps.admin_api.views_invitation_requests": ("InvitationRequestDeclineView",),
     "apps.admin_api.views_machine_jobs": ("QueueNowView", "UncollectedView",),
-    "apps.admin_api.views_machine_service_actions": ("MachineServiceReprintView",),
+    "apps.admin_api.views_machine_service_actions": ("MachineServiceCloseFailedView", "MachineServiceReprintView",),
     "apps.admin_api.views_machine_sessions": ("MachineSessionConfirmView", "MachineSessionStopView",),
     "apps.admin_api.views_machines_actions": ("MachineRetireView", "MachineUnretireView",),
     "apps.admin_api.views_member_capabilities": ("AdminMembershipUnverifyView", "AdminMembershipVerifyView",),

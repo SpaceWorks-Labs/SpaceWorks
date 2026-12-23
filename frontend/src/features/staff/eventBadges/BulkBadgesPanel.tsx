@@ -1,12 +1,13 @@
 // Bulk badges for an event (I21): pick who (a status set), then either download a PDF job (one badge per page
 // for card and label printers, or A4 / Letter sheets with crop marks) or print the set from this browser, one
 // badge per page at the stock size. The status sets are the server's (apps/events/id_cards_preview.py).
-import { t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { enqueueReceipt, newReceipt, PX_PER_MM, printNodes, type PrintReceipt } from "../../../components/card-print";
 import { CardJobList, useStartCardJob } from "../../cards/cardJobs";
+import { qrCodesReady } from "./BadgeCanvas";
 import { deskSize } from "./DeskBadgeFace";
 import { DeskBadgeFaces } from "./DeskBadgeFaces";
 import { designFor, fetchDesk, sendDeskReceipts, STATUS_SETS, type BadgeReceipt, type DeskBadge, type DeskResponse, type StatusSet } from "./deskBadgeApi";
@@ -29,6 +30,7 @@ export function BulkBadgesPanel({ eventId, canPrint }: { eventId: number; canPri
   const [batch, setBatch] = useState<DeskResponse | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [remaining, setRemaining] = useState<PrintJob[]>([]);
   const pages = useRef<HTMLDivElement>(null);
   const labels = statusSetLabels();
@@ -63,11 +65,16 @@ export function BulkBadgesPanel({ eventId, canPrint }: { eventId: number; canPri
     try {
       const data = await fetchDesk(eventId, undefined, statusSet);
       if (!data.badges?.length) { setMessage(t`Nobody matches that set.`); return; }
-      flushSync(() => setBatch(data));
+      if (!data.badges.some((badge) => designFor(data, badge.role))) { setMessage(t`No badge design is published for this event yet.`); return; }
+      flushSync(() => { setAttempt((value) => value + 1); setBatch(data); });
       // Let the faces and their QR codes draw, then hand them to the shared print shell.
-      const wanted = data.badges.filter((badge) => badge.checkin_payload).length;
-      const until = Date.now() + 8000;
-      while (Date.now() < until && (pages.current?.querySelectorAll("img[src^='blob:']").length ?? 0) < wanted) await new Promise((done) => window.setTimeout(done, 100));
+      // A big batch gets more time; a badge whose code is missing would fail at the door, so then nothing prints.
+      if (!await qrCodesReady(pages.current, Math.max(8000, data.badges.length * 100))) {
+        const missing = Array.from(pages.current?.children ?? []).filter((node) => node.querySelector("[data-qr-pending]")).length;
+        setMessage(plural(ph({ missing }), { one: "The check-in code of # badge could not be drawn, so nothing was printed. Try again.",
+          other: "The check-in codes of # badges could not be drawn, so nothing was printed. Try again." }));
+        return;
+      }
       const jobs = new Map<string, PrintJob>();
       for (const badge of data.badges) {
         const chosen = designFor(data, badge.role);
@@ -115,7 +122,7 @@ export function BulkBadgesPanel({ eventId, canPrint }: { eventId: number; canPri
     <div ref={pages} aria-hidden="true" className="pointer-events-none fixed -left-[10000px] top-0">
       {batch?.badges?.map((badge) => {
         const chosen = designFor(batch, badge.role);
-        return chosen ? <div key={badge.registration_id} data-registration={badge.registration_id}>
+        return chosen ? <div key={`${attempt}-${badge.registration_id}`} data-registration={badge.registration_id}>
           <DeskBadgeFaces badge={badge} design={chosen.design} logos={batch.logos} pxPerMm={PX_PER_MM} />
         </div> : null;
       })}

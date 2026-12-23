@@ -3,7 +3,7 @@
 // CardLayerView. The QR is generated in the browser from the check-in payload, so nothing here needs the network.
 import { CardLayerView } from "../../../components/card-designer/CardLayerView";
 import type { Layer } from "../../../components/card-designer/cardTypes";
-import { BadgeCanvas, useQrImage } from "./BadgeCanvas";
+import { BadgeCanvas, QR_PENDING, useQrImage } from "./BadgeCanvas";
 import { badgeValues, type DeskBadge, type DeskBundle, type DeskDesign } from "./deskBadgeApi";
 
 export function deskSize(design: DeskDesign) {
@@ -23,7 +23,7 @@ function FreeCanvasFace({ badge, design, logos, pxPerMm, face }: { badge: DeskBa
       printColorAdjust: "exact", WebkitPrintColorAdjust: "exact", outline: "1px solid rgb(20 44 42 / 14%)" }}>
     {front.layers.map((layer) => <div key={layer.id} aria-hidden="true" className="absolute"
       style={{ left: layer.x_mm * pxPerMm, top: layer.y_mm * pxPerMm, width: layer.w_mm * pxPerMm, height: layer.h_mm * pxPerMm }}>
-      {layer.kind === "checkin_qr" ? (qr ? <img src={qr} alt="" className="h-full w-full bg-white" style={{ imageRendering: "pixelated" }} /> : null)
+      {layer.kind === "checkin_qr" ? (qr ? <img src={qr} alt="" className="h-full w-full bg-white" style={{ imageRendering: "pixelated" }} /> : badge.checkin_payload ? <span {...{ [QR_PENDING]: "" }} /> : null)
         : <CardLayerView layer={layer as unknown as Layer} px={pxPerMm} values={values} designId={design.design_id}
           mono={Boolean(design.document.mono)} live={live} />}
     </div>)}

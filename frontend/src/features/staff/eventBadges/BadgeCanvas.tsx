@@ -59,8 +59,18 @@ function LogoTile({ layer, images, mono, symbol }: { layer: BadgeLayer; images?:
     style={tile}>{name}</div>;
 }
 
-function QrMark({ url }: { url: string | null }) {
+/** Marks a real code that is not drawn yet. Printing waits for these and stops if any is left. */
+export const QR_PENDING = "data-qr-pending";
+export async function qrCodesReady(node: ParentNode | null, waitMs: number) {
+  const until = Date.now() + waitMs;
+  while (node?.querySelector(`[${QR_PENDING}]`) && Date.now() < until) await new Promise(done => window.setTimeout(done, 50));
+  return !node?.querySelector(`[${QR_PENDING}]`);
+}
+
+function QrMark({ url, live }: { url: string | null; live: boolean }) {
   if (url) return <img src={url} alt="" className="h-full w-full" style={{ imageRendering: "pixelated" }} />;
+  // The pattern below looks like a real code, so it is only ever drawn while designing.
+  if (live) return <span {...{ [QR_PENDING]: "" }} />;
   return <svg viewBox="0 0 21 21" className="h-full w-full" shapeRendering="crispEdges" aria-hidden="true">
     {Array.from({ length: 441 }, (_v, i) => [i % 21, Math.floor(i / 21)] as const)
       .filter(([x, y]) => (x * 7 + y * 3) % 5 < 2 || ((x < 7 || x > 13) && y < 7) || (x < 7 && y > 13))
@@ -133,7 +143,7 @@ export function BadgeCanvas({ settings, values, pxPerMm, designId, qrValue = nul
       px={px} mono={mono} designId={designId} imageUrl={null} />
     {compiled.layers.map((layer) => <div key={layer.id} aria-hidden="true" className="pointer-events-none absolute"
       style={{ left: layer.x_mm * px, top: layer.y_mm * px, width: layer.w_mm * px, height: layer.h_mm * px }}>
-      {layer.kind === "checkin_qr" ? <div className="h-full w-full bg-white" style={{ padding: TILE_PADDING_MM * px }}><QrMark url={qr} /></div>
+      {layer.kind === "checkin_qr" ? <div className="h-full w-full bg-white" style={{ padding: TILE_PADDING_MM * px }}><QrMark url={qr} live={!interaction && Boolean(qrValue)} /></div>
         : layer.kind === "logo" ? <LogoTile layer={layer} images={images} mono={mono} symbol={compiled.palette.symbol} />
           : <CardLayerView layer={(layer.kind === "data_field" ? { ...layer, text: `{{${String(layer.field)}}}` } : layer) as unknown as Layer}
             px={px} values={values} designId={designId} mono={mono} live={live} />}

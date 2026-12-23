@@ -5,19 +5,16 @@ import { ph, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
 
 import { PX_PER_MM, printNodes, type ReceiptOutcome } from "../../../components/card-print";
+import { flushSync } from "react-dom";
 import { Modal } from "../../../components/ui";
 import { DeskBadgeFace, deskSize } from "./DeskBadgeFace";
 import { DeskBadgeFaces, hasBackFace } from "./DeskBadgeFaces";
+import { qrCodesReady } from "./BadgeCanvas";
 import { designFor, type DeskBadge, type DeskBundle } from "./deskBadgeApi";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 const PREVIEW_MAX_PX = 300;
 const QR_WAIT_MS = 2000;
-
-async function qrReady(node: HTMLElement, needed: boolean) {
-  const until = Date.now() + QR_WAIT_MS;
-  while (needed && Date.now() < until && !node.querySelector("img[src^='blob:']")) await new Promise((done) => window.setTimeout(done, 50));
-}
 
 export function DeskPrintSheet({ badge, bundle, onPrinted, onSkip, onEdit }: {
   badge: DeskBadge; bundle: DeskBundle;
@@ -29,15 +26,17 @@ export function DeskPrintSheet({ badge, bundle, onPrinted, onSkip, onEdit }: {
 }) {
   const chosen = designFor(bundle, badge.role);
   const printNode = useRef<HTMLDivElement>(null);
-  const [state, setState] = useState<"ready" | "printing" | "sent" | "blocked">("ready");
+  const [state, setState] = useState<"ready" | "printing" | "sent" | "blocked" | "no-code">("ready");
+  const [attempt, setAttempt] = useState(0);
   const [receipt, setReceipt] = useState<ReceiptOutcome | void>();
   const size = chosen ? deskSize(chosen.design) : { widthMm: 1, heightMm: 1 };
   const previewScale = Math.min(PREVIEW_MAX_PX / size.widthMm, PREVIEW_MAX_PX / size.heightMm);
 
   async function print() {
     if (!chosen || state === "printing" || !printNode.current) return;
-    setState("printing");
-    await qrReady(printNode.current, Boolean(badge.checkin_payload));
+    // A second try draws the badge afresh, so a code writer that failed to load is asked again.
+    flushSync(() => { if (state === "no-code") setAttempt(value => value + 1); setState("printing"); });
+    if (!await qrCodesReady(printNode.current, QR_WAIT_MS) || !printNode.current) { setState("no-code"); return; }
     // The front, then the back of a two-sided studio badge: one page each, in order, for a duplex printer.
     const faces = Array.from(printNode.current.children) as HTMLElement[];
     const result = faces.length ? await printNodes(faces, { widthMm: size.widthMm, heightMm: size.heightMm }, { title: badge.name }) : "blocked";
@@ -69,12 +68,13 @@ export function DeskPrintSheet({ badge, bundle, onPrinted, onSkip, onEdit }: {
         : <p role="alert" className="text-sm text-danger">{t`No badge design is published for this event yet.`}</p>}
       {chosen && hasBackFace(chosen.design) ? <p className="text-sm text-muted">{t`This badge has a back: it prints front, then back.`}</p> : null}
       {state === "blocked" ? <p role="alert" className="text-sm text-danger">{t`Your browser blocked the print window. Allow pop-ups for this site, then print again.`}</p> : null}
+      {state === "no-code" ? <p role="alert" className="text-sm text-danger">{t`The check-in code of this badge could not be drawn, so nothing was printed. Try again.`}</p> : null}
       {state === "sent" && receipt === "queued" ? <LiveStatus className="text-sm text-muted">{t`Print recorded on this device. It will be sent when the connection is back.`}</LiveStatus> : null}
       {state === "sent" && receipt === "lost" ? <LiveStatus className="text-sm text-warn-ink">{t`The badge printed, but the print could not be recorded.`}</LiveStatus> : null}
     </div>
     {/* The true-size copy the print window takes: off screen, never visible. */}
     <div ref={printNode} aria-hidden="true" className="pointer-events-none fixed -left-[10000px] top-0">
-      {chosen ? <DeskBadgeFaces badge={badge} design={chosen.design} logos={bundle.logos} pxPerMm={PX_PER_MM} /> : null}
+      {chosen ? <DeskBadgeFaces key={attempt} badge={badge} design={chosen.design} logos={bundle.logos} pxPerMm={PX_PER_MM} /> : null}
     </div>
   </Modal>;
 }

@@ -2,7 +2,8 @@
 
 Assigning a plan starts its trial when the plan (or the call) gives trial days; a trial
 that ended turns the space read-only through #185's read-only mode, and choosing a plan
-again (with no trial) lifts exactly that read-only source, never a manual one.
+again (with no trial) lifts exactly that read-only source, never a manual one. Assigning the
+plan a space already has, with no trial length given, changes nothing (decision 2200).
 """
 
 from django.utils.translation import gettext
@@ -88,6 +89,8 @@ def assign(actor, makerspace_id, plan_id, *, trial_days=None):
         if type(days) is not int or not 0 <= days <= 365:
             raise ValidationError({"trial_days": gettext("Use 0 to 365 days.")})
         previous = SpacePlanAssignment.objects.select_for_update().filter(makerspace=space).first()
+        if previous is not None and previous.plan_id == plan.pk and trial_days is None:
+            return previous  # decision 2200: the same plan again never restarts (or ends) its trial
         previous_end = previous.trial_ends_at if previous else None
         row, _ = SpacePlanAssignment.objects.update_or_create(makerspace=space, defaults={
             "plan": plan, "assigned_by": actor, "trial_expired_at": None, "reminders_sent": [],

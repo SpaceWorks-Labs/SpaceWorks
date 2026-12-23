@@ -84,6 +84,8 @@ def available(variant):
 def sellable(variant, *, bundles=False):
     """How many of `variant` can be sold now, a bundle kit limited by its scarcest part."""
     units = stock_units(variant, 1, bundles=bundles)
+    if any(part.pk != variant.pk and part.archived_at for part, _ in units):
+        return 0  # a kit cannot be sold once one of its parts is archived
     return min((available(part) // need for part, need in units), default=0)
 
 

@@ -55,3 +55,17 @@ def test_unchanged_parts_and_unrelated_edits_stay_allowed_and_a_closed_window_fr
     ShopOrder.objects.filter(pk=order.pk).update(status="collected", collected_at=old, paid_at=old)
     save_product(space, {"components": [{"variant_id": other.pk, "quantity": 1}]}, actor=seller, product=kit)
     assert [c.component_id for c in kit.components.all()] == [other.pk]
+
+
+def test_archiving_a_part_takes_the_kit_off_sale():
+    from apps.inventory.availability import shop_sellable
+    from apps.shop.services_catalogue import archive_variant
+
+    space = shop_space("flow-bundle-archived", "shop.bundles")
+    seller = shop_manager(space)
+    kit, part, _other = _kit(space, seller)
+    archive_variant(part, actor=seller)
+    assert shop_sellable(kit.variants.get(), bundles=True) == 0
+    refused = client(seller).post(f"/api/v1/admin/makerspaces/{space.pk}/shop/pos/sale/",
+                                  {"lines": [line(kit.variants.get(), 1)], "method": "cash"}, format="json")
+    assert refused.status_code == 409 and refused.json()["code"] == "item_unavailable"

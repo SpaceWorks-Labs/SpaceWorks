@@ -112,6 +112,13 @@ def priced_basket(space, raw_lines, *, person=None, public=True, lock=False):
     bundles = feature_enabled(space, "shop.bundles")
     if any(not stock_source_enabled(space, variant, bundles=bundles) for variant, _quantity in items):
         require_feature(space, "shop.consumable_link")
+    if bundles:  # an archived part takes its kit off sale; orders already placed keep their parts
+        from apps.inventory.availability import shop_stock_units
+        gone = [variant.pk for variant, _ in items
+                if any(part.pk != variant.pk and part.archived_at
+                       for part, _need in shop_stock_units(variant, 1, bundles=True))]
+        if gone:
+            raise ShopRefused("item_unavailable", gettext("Some items are no longer on sale."), variant_ids=gone)
     member = member_here(space, person)
     check_rules(space, items, member)
     discounts = feature_enabled(space, "shop.member_prices")

@@ -24,6 +24,7 @@ from apps.bookings.serializers_public import (
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER, SubmissionKey
 from apps.makerspaces.guards import require_module_for_servable
+from apps.makerspaces.account_profile_minors import minors_without_consent
 from apps.makerspaces.lookup import get_public_makerspace
 from apps.bookings.access import require_booking_account
 from .website_visibility import public_spaces as _public_spaces
@@ -107,8 +108,12 @@ class PublicSpaceAvailabilityView(APIView):
             # Busy windows contain occupancy only; cleanup settings remain private.
             fields = ['space_id', 'starts_at', 'ends_at', 'status']
             if space.show_public_booker_names:
-                fields.append('name')
+                fields += ['name', 'member']
             bookings = confirmed_occupancy(space, starts_at, ends_at).only(*fields)
+            bookings, withheld = list(bookings), set()
+            if space.show_public_booker_names:
+                # The room publishing names is not a guardian's consent to name a child.
+                withheld = minors_without_consent({row.member_id for row in bookings if row.member_id})
             availability = []
             for booking in bookings:
                 # The scoped name accessor needs the tenant from this already-authorized resource.
@@ -123,6 +128,7 @@ class PublicSpaceAvailabilityView(APIView):
                     'booker_name': (
                         booking.name
                         if space.show_public_booker_names and booking.status == Booking.Status.CONFIRMED
+                        and booking.member_id not in withheld
                         else None
                     ),
                     'tentative': booking.status != Booking.Status.CONFIRMED,

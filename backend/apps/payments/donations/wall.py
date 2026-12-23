@@ -9,6 +9,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.makerspaces.account_profile import public_display_name_for_snapshot
+from apps.makerspaces.account_profile_minors import minors_without_consent
 from apps.makerspaces.local_time import to_local
 
 from apps.makerspaces.platform import feature_enabled
@@ -65,7 +66,10 @@ def supporters(campaign):
     guests = paid.filter(donor__isnull=True).count()
     names = []
     named = paid.filter(recognize_publicly=True).select_related("donor").order_by("-paid_at", "-pk")
+    withheld = minors_without_consent(paid.filter(recognize_publicly=True, donor__isnull=False).values("donor_id"))
     for gift in named.iterator(chunk_size=SUPPORTER_LIMIT):
+        if gift.donor_id in withheld:
+            continue  # counted below, never named
         name = (public_display_name_for_snapshot(gift.donor_name, gift.donor) or "").strip()
         if name and name not in names:
             names.append(name)

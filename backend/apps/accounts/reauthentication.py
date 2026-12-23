@@ -33,6 +33,9 @@ def binding(request):
     active(user)
     if user.deletion_requested_at is not None:
         raise AuthenticationFailed(gettext("Account is not available."))
+    if getattr(request, "person_credential", None) is not None:
+        # A personal or OAuth token is not a session and has no claims to bind a proof to.
+        raise PermissionDenied(gettext("Use a browser session to verify your identity."))
     token = getattr(request, "auth", None)
     if token is not None:
         from apps.accounts.surface_policy import assert_surface, validate_account_token
@@ -164,6 +167,8 @@ def verify(request, *, password="", code=""):
         else:
             stamp(request)
     if refusal:
+        from apps.accounts.secret_guess import step_up_failed
+        step_up_failed(request, user)
         raise AuthenticationFailed(gettext("Identity verification failed."))
     return {"verified": True, "expires_in": int(WINDOW.total_seconds())}
 

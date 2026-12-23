@@ -1,6 +1,6 @@
 from django.utils.translation import gettext, gettext_lazy
 from django.core.exceptions import ValidationError
-from django.template import Context, Template, TemplateSyntaxError
+from django.template import TemplateSyntaxError
 
 from .email_templates_registry_helpers import (
     EmailTemplateRegistryEntry,
@@ -10,6 +10,7 @@ from .email_templates_registry_helpers import (
     _validate_template_delimiters,
     bag,
 )
+from .sandbox_templates import render_tenant
 from .email_templates_registry_fablab import build_entries as _build_fablab_entries
 from .email_templates_registry_wp3 import build_entries as _build_wp3_entries
 from .email_templates_registry_r2_l4 import build_entries as _build_r2_l4_entries
@@ -229,7 +230,6 @@ def validate_email_template_strings(stream, audience, key, subject, text_body, h
     if entry is None:
         raise ValidationError(gettext("Unknown email template stream, audience, or key."))
 
-    context = Context(entry.sample_context, autoescape=True)
     values = [subject, text_body]
     if html_body:
         values.append(html_body)
@@ -237,7 +237,7 @@ def validate_email_template_strings(stream, audience, key, subject, text_body, h
     for value in values:
         try:
             _validate_template_delimiters(value or "")
-            Template(value or "").render(context)
+            render_tenant(value, entry.sample_context, autoescape=True)
         except TemplateSyntaxError as exc:
             raise ValidationError(gettext('Email template has invalid syntax: {exc}').format(exc=exc)) from exc
         except Exception as exc:

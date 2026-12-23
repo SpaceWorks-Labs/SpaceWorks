@@ -9,6 +9,7 @@ from config.locale_resolution import override_for
 from apps.integrations.email_templates_registry import bag, get_entry
 from apps.integrations.event_labels import with_event_label
 from apps.integrations.models import EmailTemplate, MachineTypeEmailTemplate
+from apps.integrations.sandbox_templates import render_tenant
 
 logger = logging.getLogger(__name__)
 
@@ -167,7 +168,7 @@ def render(makerspace, stream, audience, key, context, *, machine_type=None, use
             _translated(entry.default_subject),
             _translated(entry.default_text),
             _translated(entry.default_html),
-            context, use_tz=use_tz,
+            context, use_tz=use_tz, trusted=True,
         )
 
 
@@ -183,14 +184,16 @@ def render_preview(stream, audience, key, subject, text_body, html_body):
     return _render_strings(subject, text_body, html_body, entry.sample_context)
 
 
-def _render_strings(subject, text_body, html_body, context, *, use_tz=None):
+def _render_strings(subject, text_body, html_body, context, *, use_tz=None, trusted=False):
+    # ``trusted`` is for the shipped defaults only; everything a space typed is sandboxed (2192).
     context = with_event_label(context)
+    render_one = _render_trusted if trusted else render_tenant
     return {
-        "subject": _render_string(subject, context, use_tz=use_tz).strip(),
-        "text_body": _render_string(text_body, context, use_tz=use_tz),
-        "html_body": _render_string(html_body, context, autoescape=True, use_tz=use_tz) if html_body else "",
+        "subject": render_one(subject, context, use_tz=use_tz).strip(),
+        "text_body": render_one(text_body, context, use_tz=use_tz),
+        "html_body": render_one(html_body, context, autoescape=True, use_tz=use_tz) if html_body else "",
     }
 
 
-def _render_string(value, context, *, autoescape=False, use_tz=None):
+def _render_trusted(value, context, *, autoescape=False, use_tz=None):
     return Template(value or "").render(Context(context, autoescape=autoescape, use_tz=use_tz))

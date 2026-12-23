@@ -127,19 +127,20 @@ class _DataVariable(Variable):
         return current
 
 
-def _restrict(variable):
-    if isinstance(variable, Variable):
-        variable.__class__ = _DataVariable
+def _restrict(value):
+    """The same variable with the data-only lookup; constants are returned as they are."""
+    return _DataVariable(value.var) if isinstance(value, Variable) else value
 
 
 class _SandboxParser(Parser):
     def compile_filter(self, token):
         expression = super().compile_filter(token)
-        _restrict(expression.var)
-        for _function, arguments in expression.filters:
-            for lookup, argument in arguments:
-                if lookup:
-                    _restrict(argument)
+        expression.var = _restrict(expression.var)
+        expression.filters = [
+            (function, [(lookup, _restrict(argument) if lookup else argument)
+                        for lookup, argument in arguments])
+            for function, arguments in expression.filters
+        ]
         return expression
 
     def extend_nodelist(self, nodelist, node, token):

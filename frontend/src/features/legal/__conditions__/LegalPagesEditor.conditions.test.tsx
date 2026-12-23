@@ -136,3 +136,26 @@ it("clears an unsaved draft when switching between spaces with identical saved t
   expect(screen.getByRole("button", { name: "Save page" })).toBeDisabled();
   expect(writes()).toEqual([]);
 });
+
+it("asks before switching page throws away unsaved text (screens-07 X1)", async () => {
+  staffRequest.mockResolvedValue(page("Original terms", "platform"));
+  show();
+  const editor = await screen.findByRole("textbox");
+  await waitFor(() => expect(editor).toHaveValue("Original terms"));
+  fireEvent.change(editor, { target: { value: "Half written" } });
+  const other = screen.getAllByRole("radio").find(node => !(node as HTMLInputElement).checked && node.getAttribute("aria-checked") !== "true")!;
+  fireEvent.click(other);
+  fireEvent.click(within(await screen.findByRole("dialog", { name: "Leave without saving?" })).getByRole("button", { name: "Keep editing" }));
+  expect(screen.getByRole("textbox")).toHaveValue("Half written");
+});
+
+it("keeps typed text when the same page is read again (screens-07 X2)", async () => {
+  staffRequest.mockResolvedValue(page("Original terms", "platform"));
+  const { client } = show();
+  const editor = await screen.findByRole("textbox");
+  await waitFor(() => expect(editor).toHaveValue("Original terms"));
+  fireEvent.change(editor, { target: { value: "Half written" } });
+  staffRequest.mockResolvedValue(page("Changed elsewhere", "platform"));
+  await client.refetchQueries();
+  expect(screen.getByRole("textbox")).toHaveValue("Half written");
+});

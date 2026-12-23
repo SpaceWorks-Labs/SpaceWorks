@@ -1,5 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ConfirmDialog, ErrorBlock, ErrorText, SegmentedControl, SettingsRow, StatusPill } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
@@ -9,6 +9,8 @@ import { LegalMarkdown } from "./LegalMarkdown";
 import { LEGAL_SLUGS, legalTitle, type LegalPageBody, type LegalSlug } from "./legalApi";
 import { BoxArt } from "../../components/BoxSpinner";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useServerDraft } from "../../lib/useServerDraft";
+import { useUnsavedChanges } from "../events/stagedForms/UnsavedChanges";
 
 /**
  * Edit /privacy and /terms (parity A13). `platform`: the operator's text for every space (superadmin);
@@ -17,10 +19,15 @@ import { LiveStatus } from "../../components/ui/LiveStatus";
  */
 export function LegalPagesEditor({ scope }: { scope: { kind: "platform" } | { kind: "space"; makerspaceId: number } }) {
   const [slug, setSlug] = useState<LegalSlug>("privacy");
+  const [dirty, setDirty] = useState(false);
+  const [leaveTo, setLeaveTo] = useState<LegalSlug | null>(null);
   return <div className="grid gap-4 py-4">
-    <SegmentedControl label={t`Page`} value={slug} onChange={value => setSlug(value as LegalSlug)}
+    <SegmentedControl label={t`Page`} value={slug} onChange={value => { if (value === slug) return; if (dirty) setLeaveTo(value as LegalSlug); else setSlug(value as LegalSlug); }}
       options={LEGAL_SLUGS.map(value => ({ value, label: legalTitle(value) }))} />
-    <LegalPageForm key={`${scope.kind}/${scope.kind === "space" ? scope.makerspaceId : ""}/${slug}`} slug={slug} scope={scope} />
+    <LegalPageForm key={`${scope.kind}/${scope.kind === "space" ? scope.makerspaceId : ""}/${slug}`} slug={slug} scope={scope} onDirtyChange={setDirty} />
+    <ConfirmDialog open={leaveTo !== null} tone="danger" title={t`Leave without saving?`} message={t`Your changes to this page are not saved. They will be lost.`}
+      confirmLabel={t`Discard changes`} cancelLabel={t`Keep editing`} onCancel={() => setLeaveTo(null)}
+      onConfirm={() => { if (leaveTo) setSlug(leaveTo); setLeaveTo(null); }} />
   </div>;
 }
 
@@ -28,24 +35,25 @@ const SOURCE_LABEL = (): Record<LegalPageBody["source"], string> => ({
   space: t`This space's own text`, platform: t`Platform text`, default: t`Shipped default`,
 });
 
-function LegalPageForm({ slug, scope }: { slug: LegalSlug; scope: Parameters<typeof LegalPagesEditor>[0]["scope"] }) {
+function LegalPageForm({ slug, scope, onDirtyChange }: { slug: LegalSlug; scope: Parameters<typeof LegalPagesEditor>[0]["scope"];
+  onDirtyChange: (dirty: boolean) => void }) {
   const client = useQueryClient();
   const fieldId = useId();
   const path = scope.kind === "platform" ? `/admin/platform/legal-pages/${slug}` : `/admin/makerspace/${scope.makerspaceId}/legal-pages/${slug}`;
   const key = ["legal-page-editor", scope.kind, scope.kind === "space" ? scope.makerspaceId : 0, slug];
   const page = useQuery({ queryKey: key, queryFn: () => staffRequest<LegalPageBody>(path), retry: false });
-  const [draft, setDraft] = useState("");
   const [preview, setPreview] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const own = scope.kind === "platform" ? page.data?.source === "platform" : page.data?.source === "space";
   // A space starts from blank (blank = use the platform text); the operator starts from what visitors see.
   const initial = page.data ? (own || scope.kind === "platform" ? page.data.markdown : "") : "";
-  useEffect(() => { setDraft(initial); }, [initial]);
+  const { value: draft, set: setDraft, reset: followServer } = useServerDraft(initial);
   const refresh = () => Promise.all([client.invalidateQueries({ queryKey: key }), client.invalidateQueries({ queryKey: ["legal-page", slug] })]);
   const save = useMutation({ mutationFn: () => staffRequest<LegalPageBody>(path, { method: "PUT", body: JSON.stringify({ markdown: draft }) }),
-    onSuccess: data => { client.setQueryData(key, data); void refresh(); } });
-  const reset = useMutation({ mutationFn: () => staffRequest<void>(path, { method: "DELETE" }), onSuccess: () => { setConfirmReset(false); void refresh(); } });
+    onSuccess: data => { client.setQueryData(key, data); followServer(); void refresh(); } });
+  const reset = useMutation({ mutationFn: () => staffRequest<void>(path, { method: "DELETE" }), onSuccess: () => { setConfirmReset(false); followServer(); void refresh(); } });
   const dirty = draft !== initial;
+  useUnsavedChanges(dirty, onDirtyChange);
   const blankPlatform = scope.kind === "platform" && !draft.trim();
   const canSave = Boolean(page.data) && dirty && !save.isPending && !reset.isPending && !blankPlatform;
   const clearing = scope.kind === "space" && own && !draft.trim();
@@ -54,7 +62,7 @@ function LegalPageForm({ slug, scope }: { slug: LegalSlug; scope: Parameters<typ
   return <SettingsRow label={legalTitle(slug)} htmlFor={fieldId}
     helper={scope.kind === "platform" ? t`Shown on every space that has not written its own. Markdown: # headings, lists, **bold** and links.`
       : t`Leave blank to show the platform's text. Markdown: # headings, lists, **bold** and links.`}>
-    <form className="grid min-w-0 gap-3" onSubmit={event => { event.preventDefault(); if (canSave) submit(); }}>
+    <form className="grid min-w-0 gap-3" data-settings-unsaved={dirty ? "" : undefined} onSubmit={event => { event.preventDefault(); if (canSave) submit(); }}>
       {page.data ? <div className="flex flex-wrap items-center gap-2">
         <StatusPill label={SOURCE_LABEL()[page.data.source]} tone={own ? "success" : "neutral"} />
         {page.data.updated_at && own ? <span className="text-sm text-muted">{t`Saved ${ph({ updatedAt: formatDateTime(page.data.updated_at) })}`}</span> : null}
@@ -73,7 +81,7 @@ function LegalPageForm({ slug, scope }: { slug: LegalSlug; scope: Parameters<typ
       {save.isSuccess && !dirty ? <LiveStatus className="text-sm text-muted">{t`Saved. Visitors see the new text now.`}</LiveStatus> : null}
       <div className="flex flex-wrap gap-2">
         <button type="submit" className="desk-button-primary" disabled={!canSave}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save page`}</button>
-        {dirty ? <button type="button" className="desk-button" onClick={() => { setDraft(initial); save.reset(); }}>{t`Discard`}</button> : null}
+        {dirty ? <button type="button" className="desk-button" onClick={() => { followServer(); save.reset(); }}>{t`Discard`}</button> : null}
         {scope.kind === "platform" && own ? <button type="button" className="desk-button" disabled={save.isPending || reset.isPending} onClick={() => { reset.reset(); setConfirmReset(true); }}>{t`Return to the shipped default`}</button> : null}
       </div>
     </form>

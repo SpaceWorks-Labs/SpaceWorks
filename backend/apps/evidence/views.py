@@ -98,7 +98,9 @@ class EvidenceUploadUrlView(StaffAPIView):
 @extend_schema(summary="Get an evidence photo URL")
 class EvidenceDetailView(generics.RetrieveAPIView):
     permission_classes = [IsAuthenticated, ActiveAuthenticatedPermission]
-    queryset = EvidencePhoto.objects.all()
+    # Finance receipts have their own reader (``ReceiptUrlView``, narrowed by finance view):
+    # upload rights alone must not open a supplier bill (decision 2209), so here they are a 404.
+    queryset = EvidencePhoto.objects.exclude(evidence_type=EvidencePhoto.EvidenceType.RECEIPT)
     serializer_class = EvidenceGetResponseSerializer
 
     def get_queryset(self):

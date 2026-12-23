@@ -149,10 +149,11 @@ def lock_eligible_object(evidence_id, *, now):
 
 
 def eligible_objects(makerspace_id, cutoff):
-    """Give each linked loan the full retention window from closure."""
+    """Give each linked loan the full retention window from closure; a ledger receipt never expires."""
     from apps.hardware_requests.models import (
         HardwareRequest, PublicToolLoan, RequesterAccountability, ReturnEvent,
     )
+    from apps.payments.models_ledger_entries import LedgerEntry
 
     held_requests = HardwareRequest.objects.filter(makerspace_id=makerspace_id).filter(
         Q(status__in=ACTIVE_LOAN_STATUSES)
@@ -172,6 +173,8 @@ def eligible_objects(makerspace_id, cutoff):
         )),
         ~Exists(held_loans.filter(request__issue_evidence_id=photo_id)),
         ~Exists(held_loans.filter(return_evidence_id=photo_id)),
+        # A receipt is a money record, kept with its entry even when that entry is voided (decision 2209).
+        ~Exists(LedgerEntry.objects.filter(receipt_id=photo_id)),
     )
 
 

@@ -13,6 +13,12 @@ class EvidenceUrlRequestSerializer(serializers.Serializer):
     content_type = serializers.CharField(max_length=127)
     size_bytes = serializers.IntegerField(required=False, allow_null=True, min_value=0)
 
+    def validate_evidence_type(self, value):
+        # Receipts are uploaded and read through the finance ledger routes only (decision 2209).
+        if value == EvidencePhoto.EvidenceType.RECEIPT:
+            raise serializers.ValidationError(gettext("Upload receipts from the finance ledger."))
+        return value
+
     def validate_content_type(self, value):
         from apps.maker_formats import normalise_declared_mime
         value = normalise_declared_mime(value)

@@ -5,7 +5,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ErrorText, Field, Modal } from "../../../components/ui";
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { formatMoney, formatPrice } from "../../../lib/money";
-import { guestErrorText, guestKeys, guestStaffApi, operationId, personRef, type PersonRef, type PurchaseResult } from "../api";
+import { guestErrorText, guestKeys, guestStaffApi, personRef, type PersonRef, type PurchaseResult } from "../api";
+import { useOperationId } from "../../staff/eventProgramme/useOperationId";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
@@ -27,7 +28,8 @@ export function GuestPassIssueDialog({ makerspaceId, mode, onClose }: { makerspa
   const [sponsor, setSponsor] = useState("");
   const [day, setDay] = useState("");
   const [productId, setProductId] = useState<number | null>(null);
-  const [key] = useState(operationId);
+  // One id per distinct request: a refused pass corrected and sent again is a new request (screens-07 F17).
+  const operationFor = useOperationId();
   const [sold, setSold] = useState<PurchaseResult | null>(null);
   const products = useQuery({ queryKey: guestKeys.products(makerspaceId), queryFn: () => guestStaffApi.products(makerspaceId), enabled: mode === "sell" });
   const live = (products.data ?? []).filter((row) => row.is_active && !row.archived_at);
@@ -46,13 +48,14 @@ export function GuestPassIssueDialog({ makerspaceId, mode, onClose }: { makerspa
   });
   const submit = () => {
     if (!ref || save.isPending) return;
-    const input = { ...ref, ...(day ? { day } : {}), operation_id: key };
+    const input = { ...ref, ...(day ? { day } : {}) };
     if (mode === "sell") {
-      if (chosen) save.mutate({ mode, input: { ...input, product_id: chosen } });
+      if (chosen) save.mutate({ mode, input: { ...input, operation_id: operationFor([mode, input, chosen]), product_id: chosen } });
       return;
     }
     const sponsorId = sponsor.trim();
-    save.mutate({ mode, input: { ...input, ...(/^\d+$/.test(sponsorId) ? { sponsor_id: Number(sponsorId) } : {}) } });
+    const extra = /^\d+$/.test(sponsorId) ? { sponsor_id: Number(sponsorId) } : {};
+    save.mutate({ mode, input: { ...input, operation_id: operationFor([mode, input, extra]), ...extra } });
   };
   const attempted = save.variables;
   const errors = placeFieldErrors(save.error, ["holder_email", "holder_id", "sponsor_id", "product_id", "day"],

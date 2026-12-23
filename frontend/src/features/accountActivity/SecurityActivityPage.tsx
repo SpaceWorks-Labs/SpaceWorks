@@ -1,6 +1,6 @@
 import { formatLocale } from "../../lib/format";
 import { t } from "@lingui/core/macro";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import type { SecurityActivityPage as ActivityPageResponse } from "../../generated/api";
 import { useQuery } from "@tanstack/react-query";
 import { ListLayout } from "../../components/layouts";
@@ -72,5 +72,8 @@ export function SecurityActivityPage() {
   });
   const query = useQuery({ queryKey: ["member-security-activity", browserSessionIdentity(getAccessToken("person")), page], queryFn: () => memberRequest<ActivityPageResponse>(`/member/security-activity/?page=${page}`), staleTime: 0 });
   const labels = activityLabels();
-  return <ListLayout header={{ title: t`Security activity`, subtitle: t`Recent sign-in and security changes for your account.` }} state={{ status: query.isLoading ? "loading" : query.error ? "error" : "ready", error: query.error ? eventErrorText(query.error) : undefined, onRetry: isRetryable(query.error) ? () => { void query.refetch(); } : undefined }} isEmpty={query.data?.count === 0} empty={{ message: t`No recent security activity.` }} body={{ kind: "rows", rows: query.data?.results.map(row => <article key={row.id} className="flex flex-wrap justify-between gap-2 rounded-2xl border border-line bg-panel p-4"><h2 className="font-semibold">{labels.get(row.action) ?? t`Account security event`}</h2><time className="text-sm text-muted" dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(formatLocale())}</time></article>) }} pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: setPage }} />;
+  // The screen a worried person opens: both remedies are one press away.
+  return <ListLayout header={{ title: t`Security activity`, subtitle: t`Recent sign-in and security changes for your account.`,
+    meta: <div className="grid gap-2"><p>{t`See something you don't recognise? Change your password and sign out everywhere.`}</p>
+      <div className="flex flex-wrap gap-2"><Link className="desk-button" to="/reset-password">{t`Change your password`}</Link><Link className="desk-button" to="/mfa">{t`Sign out other devices`}</Link></div></div> }} state={{ status: query.isLoading ? "loading" : query.error ? "error" : "ready", error: query.error ? eventErrorText(query.error) : undefined, onRetry: isRetryable(query.error) ? () => { void query.refetch(); } : undefined }} isEmpty={query.data?.count === 0} empty={{ message: t`No recent security activity.` }} body={{ kind: "rows", rows: query.data?.results.map(row => <article key={row.id} className="flex flex-wrap justify-between gap-2 rounded-2xl border border-line bg-panel p-4"><h2 className="font-semibold">{labels.get(row.action) ?? t`Account security event`}</h2><time className="text-sm text-muted" dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(formatLocale())}</time></article>) }} pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: setPage }} />;
 }

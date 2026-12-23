@@ -9,7 +9,7 @@ export type ReviewAssignment = Omit<WireReview, 'id' | 'rubric' | 'applications'
 // `state` enum is not the decision-batch lifecycle; state it explicitly here.
 export type DecisionBatch = Omit<WireBatch, 'id' | 'decisions' | 'state'> & {
   id: number; state: 'draft' | 'committed' | 'cancelled'; decisions: Array<{ id: number; application_id: number | null; cohort_id: number | null
-    outcome: 'offer' | 'waitlist' | 'reject'; reason_code: string; expected_version: number }>
+    outcome: 'offer' | 'waitlist' | 'reject'; reason_code: string; expected_version: number; aliases?: string[] }>
 }
 export interface DecisionSelection {
   application_id?: number; cohort_id?: number; expected_version: number

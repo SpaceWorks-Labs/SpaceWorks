@@ -1,4 +1,4 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ListLayout } from '../../../components/layouts'
@@ -6,6 +6,7 @@ import { Card, ErrorText, RelativeTime, StatusBadge } from '../../../components/
 import { AdmissionArtwork } from '../../events/hackathonAdmission/AdmissionArtwork'
 import { applicationStateLabel } from '../../events/hackathonAdmission/labels'
 import { DecisionBatchPanel } from './DecisionBatchPanel'
+import { OUTCOMES, outcomeLabel, type DecisionOutcome } from './decisionSummary'
 import { useAdmissionAdmin } from './useAdmissionAdmin'
 import { APPLICATION_QUEUES, DEFAULT_APPLICATION_QUEUE, applicationQueueCount, applicationQueueEmpty, applicationQueueLabel,
   isApplicationQueue, useApplicationQueue, type ApplicationQueue } from './applicationQueues'
@@ -28,9 +29,9 @@ export function AdmissionPanel({ makerspaceId, eventId, configVersion, reviewers
 }) {
   const [params, setParams] = useSearchParams()
   const queue: ApplicationQueue = isApplicationQueue(params.get('applicationQueue')) ? params.get('applicationQueue') as ApplicationQueue : DEFAULT_APPLICATION_QUEUE
-  const [page, setPage] = useState(1), [selected, setSelected] = useState<Record<string, DecisionSelection>>({})
+  const [page, setPage] = useState(1), [selected, setSelected] = useState<Record<string, DecisionSelection & { name: string }>>({})
   const [resumeBatchId, setResumeBatchId] = useState<number | null>(null)
-  const [outcome, setOutcome] = useState<DecisionSelection['outcome']>('offer')
+  const [outcome, setOutcome] = useState<DecisionOutcome>('offer')
   const [reviewerIds, setReviewerIds] = useState<number[]>([])
   const { action } = useAdmissionAdmin(eventId)
   const applications = useApplicationQueue({ makerspaceId, eventId, queue, page })
@@ -43,10 +44,15 @@ export function AdmissionPanel({ makerspaceId, eventId, configVersion, reviewers
   const choose = (app: ReviewApplication, checked: boolean) => {
     const next = { ...selected }
     if (checked) next[key(app)] = { ...(app.cohort_id ? { cohort_id: app.cohort_id } : { application_id: app.id }),
-      expected_version: app.cohort_id ? app.cohort_version! : app.version, outcome, reason_code: 'review_complete' }
+      expected_version: app.cohort_id ? app.cohort_version! : app.version, outcome, reason_code: 'review_complete', name: app.alias }
     else delete next[key(app)]
     setSelected(next)
   }
+  // The menu decides for everybody ticked, so no earlier tick can keep a decision the screen no longer shows.
+  const decideAll = (next: DecisionOutcome) => { setOutcome(next); setSelected(Object.fromEntries(Object.entries(selected).map(([id, row]) => [id, { ...row, outcome: next }]))) }
+  const decideOne = (id: string, next: DecisionOutcome) => setSelected({ ...selected, [id]: { ...selected[id], outcome: next } })
+  const shown = new Set((applications.data?.results ?? []).map(key))
+  const elsewhere = Object.keys(selected).filter(id => !shown.has(id)).length
   const nothingYet = applicationQueueCount(counts, 'all') === 0
   return <ListLayout header={{ title: t`Applications`, subtitle: canManage ? t`Select applications, stage a private decision batch, then release it.` : t`Applications assigned to you for review.` }}
     tabs={APPLICATION_QUEUES.map(row => ({ key: row.key, label: applicationQueueLabel(row.key), count: applicationQueueCount(counts, row.key) }))}
@@ -58,8 +64,10 @@ export function AdmissionPanel({ makerspaceId, eventId, configVersion, reviewers
       {action.error ? <ErrorText message={action.error.message} /> : null}
       {nothingYet ? <><AdmissionArtwork kind="applications" /><p className="text-sm text-muted">{applicationQueueEmpty('all')}</p></> : null}
       {!nothingYet && applications.data && !applications.data.results.length ? <p className="text-sm text-muted">{applicationQueueEmpty(queue)}</p> : null}
-      {canManage && !nothingYet ? <Card><div className="grid gap-3"><label className="grid gap-1 text-sm text-ink">{t`Decision for newly selected subjects`}<select className="desk-input" value={outcome} onChange={e => setOutcome(e.target.value as DecisionSelection['outcome'])}>
-          <option value="offer">{t`Offer`}</option><option value="waitlist">{t`Waitlist`}</option><option value="reject">{t`Reject`}</option></select></label>
+      {canManage && !nothingYet ? <Card><div className="grid gap-3"><label className="grid gap-1 text-sm text-ink">{t`Decision for everyone selected`}<select className="desk-input" value={outcome} onChange={e => decideAll(e.target.value as DecisionOutcome)}>
+          {OUTCOMES.map(value => <option key={value} value={value}>{outcomeLabel(value)}</option>)}</select></label>
+        {elsewhere ? <p className="text-sm text-muted">{plural(ph({ elsewhere }), { one: '# selected application is on another page or queue. It is listed below.', other: '# selected applications are on other pages or queues. They are listed below.' })}
+          {' '}<button type="button" className="desk-button" onClick={() => setSelected({})}>{t`Clear selection`}</button></p> : null}
         <fieldset className="grid gap-1"><legend className="text-sm font-semibold text-ink">{t`Eligible reviewers`}</legend>
           {reviewers.length ? reviewers.map(reviewer => <label key={reviewer.id} className="flex min-h-11 items-center gap-3 text-sm text-ink">
             <input type="checkbox" checked={reviewerIds.includes(reviewer.id)} onChange={e => setReviewerIds(e.target.checked ? [...reviewerIds, reviewer.id] : reviewerIds.filter(id => id !== reviewer.id))} />{reviewer.label}</label>)
@@ -73,6 +81,8 @@ export function AdmissionPanel({ makerspaceId, eventId, configVersion, reviewers
           disabled={!DECIDABLE.includes(application.state)} onChange={e => choose(application, e.target.checked)} /> : null}
           <span className="font-semibold">{application.alias}</span>{application.cohort_id ? <span className="text-muted">{t`Team application`}</span> : null}</label>
         <span className="flex flex-wrap items-center gap-2">
+          {selected[key(application)] ? <select className="desk-input" aria-label={t`Decision for ${ph({ alias: application.alias })}`} value={selected[key(application)].outcome}
+            onChange={e => decideOne(key(application), e.target.value as DecisionOutcome)}>{OUTCOMES.map(value => <option key={value} value={value}>{outcomeLabel(value)}</option>)}</select> : null}
           <StatusBadge status={application.state} label={applicationStateLabel(application.state)} />
           {application.state === 'offered' && application.rsvp_due_at ? <span className="text-sm text-muted">{t`RSVP due`} <RelativeTime date={application.rsvp_due_at} /></span> : null}
         </span>
@@ -82,6 +92,7 @@ export function AdmissionPanel({ makerspaceId, eventId, configVersion, reviewers
           {canManage && application.draft_batch_id ? <button type="button" className="desk-button" onClick={() => setResumeBatchId(application.draft_batch_id!)}>{t`Resume private batch #${ph({ draftBatchId: application.draft_batch_id })}`}</button> : null}
         </span>
       </div></Card>)}
-      {canManage ? <DecisionBatchPanel resumeBatchId={resumeBatchId} eventId={eventId} selections={Object.values(selected)} onReleased={() => setSelected({})} /> : null}
+      {canManage ? <DecisionBatchPanel resumeBatchId={resumeBatchId} eventId={eventId} selections={Object.values(selected).map(({ name: _name, ...decision }) => decision)}
+        names={Object.entries(selected).map(([id, row]) => ({ key: id, outcome: row.outcome, name: row.name }))} onReleased={() => setSelected({})} /> : null}
     </> }} />
 }

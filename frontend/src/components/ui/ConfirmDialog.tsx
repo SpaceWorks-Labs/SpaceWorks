@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { Modal } from "./Modal";
 import { ErrorBlock } from "./ErrorBlock";
 
@@ -17,6 +17,8 @@ export type ConfirmDialogProps = {
   safePrimary?: boolean;
   /** A failed confirm shows its refusal inside the dialog, not behind the modal (UX-B 1.0.0). */
   error?: unknown;
+  /** What exactly the confirm acts on (names, amounts), between the consequence and the buttons. */
+  children?: ReactNode;
 };
 
 export function ConfirmDialog({
@@ -32,6 +34,7 @@ export function ConfirmDialog({
   confirmDisabled = false,
   safePrimary = false,
   error,
+  children,
 }: ConfirmDialogProps) {
   const messageId = useId();
   // The consequence is read with the title, and an in-flight confirm cannot be dismissed by
@@ -60,6 +63,7 @@ export function ConfirmDialog({
       )}
     >
       <p id={messageId} className={tone === "danger" ? "break-words rounded-control border border-danger-line bg-panel p-4 text-sm text-danger" : "break-words text-sm text-muted"}>{message}</p>
+      {children}
       {error ? <ErrorBlock className="mt-3" error={error} /> : null}
     </Modal>
   );

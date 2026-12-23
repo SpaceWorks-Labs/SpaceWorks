@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -12,9 +12,9 @@ const application = (over: object) => ({ id: 1, event_id: 4, version: 1, state: 
   blind_notice: null, cohort_id: null, cohort_version: null, review_id: null, draft_batch_id: null, rsvp_due_at: null, ...over });
 const counts = { submitted: 2, offered: 1, waitlisted: 0, confirmed: 3, rejected: 1, declined: 1, expired: 0, withdrawn: 1 };
 
-function show(initial = "/") {
+function show(initial = "/", canManage = false) {
   render(<MemoryRouter initialEntries={[initial]}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <AdmissionPanel makerspaceId={9} eventId={4} configVersion={1} reviewers={[]} onReview={vi.fn()} /></QueryClientProvider></MemoryRouter>);
+    <AdmissionPanel makerspaceId={9} eventId={4} configVersion={1} reviewers={[]} onReview={vi.fn()} canManage={canManage} /></QueryClientProvider></MemoryRouter>);
 }
 
 beforeEach(() => { request.mockReset(); });
@@ -43,5 +43,24 @@ describe("application queues (DEEP-UX-2)", () => {
     expect(applicationQueueCount(counts, "all")).toBe(9);
     expect(applicationQueueCount(undefined, "new")).toBeUndefined();
     expect(applicationQueueHref(4, "waitlisted", 12)).toContain("/admin/events?event=4&eventTab=applications&applicationQueue=waitlisted&applicationReview=12");
+  });
+
+  it("gives everyone ticked the decision the menu shows, and names them before anything is sent", async () => {
+    request.mockImplementation(async (path: string) => path.includes("/applications/")
+      ? { count: 2, next: null, previous: null, state_counts: counts, results: [application({}), application({ id: 2, alias: "Applicant B" })] }
+      : { id: 8, event_id: 4, version: 1, state: "draft", allowed_actions: [], decisions: [] });
+    show("/", true);
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select Applicant A" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Applicant B" }));
+    fireEvent.change(screen.getByLabelText("Decision for everyone selected"), { target: { value: "reject" } });
+    fireEvent.change(screen.getByLabelText("Decision for Applicant B"), { target: { value: "waitlist" } });
+    const summary = screen.getByRole("list", { name: "Decisions by outcome" });
+    expect(within(summary).getByText("1 rejection")).toBeInTheDocument();
+    expect(within(summary).getByText("1 waitlist place")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Stage private decisions" }));
+    await waitFor(() => expect(request.mock.calls.some(([path]) => String(path).includes("application-decisions/stage"))).toBe(true));
+    const body = JSON.parse(request.mock.calls.find(([path]) => String(path).includes("application-decisions/stage"))![1].body);
+    expect(body.decisions).toEqual([{ application_id: 1, expected_version: 1, outcome: "reject", reason_code: "review_complete" },
+      { application_id: 2, expected_version: 1, outcome: "waitlist", reason_code: "review_complete" }]);
   });
 });

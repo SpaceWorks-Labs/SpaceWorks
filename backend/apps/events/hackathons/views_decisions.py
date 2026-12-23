@@ -11,17 +11,31 @@ from .api_base import AdminView, ProgrammeCommandThrottle
 from .api_schema import AggregateSerializer, BatchSerializer, ERRORS
 from .api_schema_details import PreviewSerializer
 from .capacity_admission import occupancy, preview
+from .review_projection import alias
 from .review_models import ApplicationDecisionBatch
 from .serializers_commands import BatchInput, ExtendRsvpInput, StageInput, StaffRsvpInput
 
 
+def decision_aliases(decisions):
+    """Who each decision reaches, by the same HMAC alias as the application queue: never a name, so blind review holds."""
+    members = {}
+    cohorts = [d.cohort_id for d in decisions if d.cohort_id]
+    if cohorts:
+        for cohort_id, pk in HackathonApplication.objects.filter(cohort_id__in=cohorts).order_by("pk").values_list("cohort_id", "pk"):
+            members.setdefault(cohort_id, []).append(pk)
+    return {d.pk: members.get(d.cohort_id, []) if d.cohort_id else [d.application_id] for d in decisions}
+
+
 def project_batch(row):
+    decisions = list(row.decisions.order_by("pk"))
+    people = decision_aliases(decisions)
     return {"id": row.pk, "event_id": row.event_id, "version": row.version, "state": row.state,
             "allowed_actions": ["release", "cancel"] if row.state == "draft" else [],
             "decisions": [{"id": d.pk, "application_id": d.application_id, "cohort_id": d.cohort_id,
                            "outcome": d.outcome, "reason_code": d.reason_code, "stage_id": d.stage_id,
+                           "aliases": [alias(row.event_id, pk) for pk in people[d.pk]],
                            "expected_version": d.expected_subject_version, "sent_revision": d.sent_revision}
-                          for d in row.decisions.order_by("pk")]}
+                          for d in decisions]}
 
 
 def staff_application(row):

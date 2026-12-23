@@ -106,9 +106,22 @@ class ReviewSerializer(AggregateSerializer):
     completed_scores = serializers.ListField(child=serializers.DictField(), required=False)
 
 
+class AdmissionDecisionRow(serializers.Serializer):
+    id = serializers.IntegerField()
+    application_id = serializers.IntegerField(allow_null=True)
+    cohort_id = serializers.IntegerField(allow_null=True)
+    outcome = serializers.CharField(help_text="offer, waitlist or reject")
+    reason_code = serializers.CharField()
+    stage_id = serializers.IntegerField(allow_null=True)
+    aliases = serializers.ListField(child=serializers.CharField(), help_text=(
+        "The queue aliases of everyone this decision reaches: one person, or each member of a sealed team."))
+    expected_version = serializers.IntegerField()
+    sent_revision = serializers.IntegerField(allow_null=True)
+
+
 @extend_schema_serializer(component_name="AdmissionDecisionBatch")
 class BatchSerializer(AggregateSerializer):
-    decisions = serializers.ListField(child=serializers.DictField())
+    decisions = AdmissionDecisionRow(many=True)
 
 
 class FinderSerializer(AggregateSerializer):

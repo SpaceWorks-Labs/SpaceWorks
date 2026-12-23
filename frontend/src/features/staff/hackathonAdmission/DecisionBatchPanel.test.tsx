@@ -21,7 +21,7 @@ describe('private batch release', () => {
   it('stages first and releases only the exact returned batch on an explicit second action', async () => {
     const request = vi.mocked(staffRequest), onReleased = vi.fn()
     request.mockResolvedValueOnce({ id: 8, event_id: 42, version: 1, state: 'draft', allowed_actions: ['release', 'cancel'],
-      decisions: [{ id: 9, application_id: 61, cohort_id: null, expected_version: 1, outcome: 'offer', reason_code: 'review_complete' }] })
+      decisions: [{ id: 9, application_id: 61, cohort_id: null, expected_version: 1, outcome: 'offer', reason_code: 'review_complete', aliases: ['Applicant ABC'] }] })
       .mockResolvedValueOnce({ id: 8, event_id: 42, version: 2, state: 'committed', allowed_actions: [], decisions: [] })
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(<QueryClientProvider client={client}><DecisionBatchPanel eventId={42} selections={[
@@ -34,6 +34,8 @@ describe('private batch release', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Release this batch' }))
     const confirm = await screen.findByRole('dialog', { name: 'Release 1 decision?' })
     expect(within(confirm).getByText(/notified immediately/)).toBeVisible()
+    expect(within(confirm).getByText('1 offer')).toBeVisible()
+    expect(within(confirm).getByText('Applicant ABC')).toBeVisible()
     expect(request).toHaveBeenCalledTimes(1)
     fireEvent.click(within(confirm).getByRole('button', { name: 'Release decisions' }))
     await waitFor(() => expect(onReleased).toHaveBeenCalledOnce())

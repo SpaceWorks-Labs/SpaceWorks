@@ -20,6 +20,17 @@ def test_private_stage_does_not_change_application_registration_or_send_notice(w
     assert app.state == "offered" and len(world.notices) == 1
 
 
+def test_a_batch_names_everyone_it_reaches_by_queue_alias_only(world):
+    from apps.events.hackathons.review_projection import alias
+    from apps.events.hackathons.views_decisions import project_batch
+    app = submitted(world, state="submitted")
+    batch = stage(event_id=world.event.pk, actor=world.owner, data=cmd(0, decisions=[{
+        "application_id": app.pk, "expected_version": app.version, "outcome": "reject", "reason_code": "review_complete"}]))
+    row, = project_batch(batch)["decisions"]
+    assert row["aliases"] == [alias(world.event.pk, app.pk)]
+    assert app.member.username not in str(row)
+
+
 def test_batch_release_is_all_or_nothing_if_total_offers_do_not_fit(world):
     first, second = submitted(world, state="submitted"), submitted(world, world.other, state="submitted")
     world.config.offer_capacity = 1

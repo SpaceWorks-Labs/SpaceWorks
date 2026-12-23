@@ -1,5 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useId, useMemo, useState, type FormEvent } from "react";
 
 import { Callout } from "../../../components/ui";
 import { StructuredApiError } from "../../../lib/api";
@@ -13,6 +13,8 @@ import {
   type AnalyticsDashboard, type AnalyticsScope, useAnalyticsConnection, useUpdateAnalyticsConnection, usesGrafana,
   usesMetabase,
 } from "./analyticsApi";
+import { toast } from "../../../components/ui/toastStore";
+import { useServerDraft } from "../../../lib/useServerDraft";
 import { LogoLoader } from "../../../components/LogoLoader";
 
 type DashboardDraft = { id: string; title: string };
@@ -23,17 +25,14 @@ const toDraft = (rows: AnalyticsDashboard[]): DashboardDraft[] => rows.map((row)
 export function AnalyticsSettings({ scope }: { scope: AnalyticsScope }) {
   const connection = useAnalyticsConnection(scope, true);
   const update = useUpdateAnalyticsConnection(scope);
-  const [url, setUrl] = useState("");
+  // Creating the login or switching the tool refetches the connection: typed values survive that.
+  const { value: url, set: setUrl, reset: resetUrl } = useServerDraft(connection.data?.metabase_url ?? "");
   const [secret, setSecret] = useState("");
-  const [dashboards, setDashboards] = useState<DashboardDraft[]>([]);
-  const [details, setDetails] = useState(false);
+  const storedDashboards = useMemo(() => toDraft(connection.data?.dashboards ?? []), [connection.data]);
+  const { value: dashboards, set: setDashboards, reset: resetDashboards } = useServerDraft(storedDashboards);
+  const { value: details, set: setDetails, reset: resetDetails } = useServerDraft(Boolean(connection.data?.show_member_details));
+  const [incomplete, setIncomplete] = useState(false);
   const errorIds = useId();
-  useEffect(() => {
-    if (!connection.data) return;
-    setUrl(connection.data.metabase_url);
-    setDashboards(toDraft(connection.data.dashboards));
-    setDetails(Boolean(connection.data.show_member_details));
-  }, [connection.data]);
 
   if (connection.isLoading) return <LogoLoader size={48} className="min-h-40 py-3" />;
   if (connection.error || !connection.data) {
@@ -47,12 +46,16 @@ export function AnalyticsSettings({ scope }: { scope: AnalyticsScope }) {
   const wire = wireFieldErrors(placed.on, errorIds);
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    // An empty row is only leftover; a titled row without its number would vanish, so it is asked for instead.
+    const missingNumber = dashboards.some((row) => !row.id.trim() && row.title.trim());
+    setIncomplete(missingNumber);
+    if (missingNumber || update.isPending) return;
     update.mutate({
       metabase_url: url,
       dashboards: dashboards.filter((row) => row.id.trim()).map((row) => ({ id: Number(row.id), title: row.title.trim() })),
       ...(secret ? { embed_secret: secret } : {}),
       ...(scope.kind === "space" ? { show_member_details: details } : {}),
-    }, { onSuccess: () => setSecret("") });
+    }, { onSuccess: () => { setSecret(""); resetUrl(); resetDashboards(); resetDetails(); toast(t`Metabase connection saved.`); } });
   };
   const setRow = (index: number, change: Partial<DashboardDraft>) =>
     setDashboards((rows) => rows.map((row, at) => (at === index ? { ...row, ...change } : row)));
@@ -77,6 +80,8 @@ export function AnalyticsSettings({ scope }: { scope: AnalyticsScope }) {
           {dashboards.map((row, index) => (
             <div className="flex flex-wrap items-end gap-2" key={index}>
               <label className="grid gap-1 text-sm">{t`Number`}<input className="desk-input w-28" inputMode="numeric" value={row.id} aria-label={t`Dashboard ${ph({ number: index + 1 })} number`}
+                  aria-invalid={(incomplete && !row.id.trim() && Boolean(row.title.trim())) || undefined}
+                  aria-describedby={incomplete && !row.id.trim() && row.title.trim() ? `${errorIds}-number` : undefined}
                   onChange={(event) => setRow(index, { id: event.target.value.replace(/\D/g, "") })} />
               </label>
               <label className="grid min-w-48 flex-1 gap-1 text-sm">{t`Title`}<input className="desk-input" value={row.title} maxLength={120} aria-label={t`Dashboard ${ph({ number: index + 1 })} title`}
@@ -86,6 +91,7 @@ export function AnalyticsSettings({ scope }: { scope: AnalyticsScope }) {
             </div>
           ))}
           <div><button className="desk-button" type="button" onClick={() => setDashboards((rows) => [...rows, { id: "", title: "" }])}>{t`Add dashboard`}</button></div>
+          {incomplete ? <p id={`${errorIds}-number`} role="alert" className="text-sm text-danger">{t`Give every dashboard its number from Metabase, or remove the row.`}</p> : null}
         </fieldset>
         {scope.kind === "space" ? (
           <label className="flex items-start gap-2 text-sm text-ink">

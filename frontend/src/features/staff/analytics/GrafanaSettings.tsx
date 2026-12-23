@@ -1,5 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 
 import { Callout, ErrorText } from "../../../components/ui";
 import { isRetryable, placeFieldErrors, StructuredApiError } from "../../../lib/api/errors";
@@ -9,6 +9,8 @@ import { GrafanaDashboardsEditor } from "./GrafanaDashboardsEditor";
 import { GrafanaTokenCard } from "./GrafanaTokenCard";
 import { GrafanaToolsCard } from "./GrafanaToolsCard";
 import { type GrafanaDashboardEntry, useGrafanaConnection, useGrafanaMutations } from "./grafanaApi";
+import { toast } from "../../../components/ui/toastStore";
+import { useServerDraft } from "../../../lib/useServerDraft";
 import { LogoLoader } from "../../../components/LogoLoader";
 
 const message = (error: unknown) => error instanceof StructuredApiError ? error.message : t`Try again.`;
@@ -19,20 +21,17 @@ export function GrafanaSettings({ scope }: { scope: AnalyticsScope }) {
   return <GrafanaConnectionEditor key={scope.kind === "space" ? scope.makerspaceId : scope.kind} scope={scope} />;
 }
 
+const NO_DASHBOARDS: GrafanaDashboardEntry[] = [];
+
 function GrafanaConnectionEditor({ scope }: { scope: AnalyticsScope }) {
   const connection = useGrafanaConnection(scope);
   const { update } = useGrafanaMutations(scope);
   const errorIds = useId();
-  const [url, setUrl] = useState("");
-  const [orgId, setOrgId] = useState("1");
-  const [dashboards, setDashboards] = useState<GrafanaDashboardEntry[]>([]);
+  // Saving the token or creating the login refetches the connection: typed values survive that.
+  const { value: url, set: setUrl, reset: resetUrl } = useServerDraft(connection.data?.grafana_url ?? "");
+  const { value: orgId, set: setOrgId, reset: resetOrgId } = useServerDraft(String(connection.data?.org_id ?? 1));
+  const { value: dashboards, set: setDashboards, reset: resetDashboards } = useServerDraft(connection.data?.dashboards ?? NO_DASHBOARDS);
   const [submittedRows, setSubmittedRows] = useState<number[]>([]);
-  useEffect(() => {
-    if (!connection.data) return;
-    setUrl(connection.data.grafana_url);
-    setOrgId(String(connection.data.org_id));
-    setDashboards(connection.data.dashboards.map((row) => ({ ...row })));
-  }, [connection.data]);
 
   if (connection.isLoading) return <LogoLoader size={48} className="min-h-40 py-3" />;
   if (!connection.data || (connection.error instanceof StructuredApiError && connection.error.status < 500)) {
@@ -58,7 +57,7 @@ function GrafanaConnectionEditor({ scope }: { scope: AnalyticsScope }) {
         uid: row.uid.trim(), title: row.title.trim(), mode: row.mode,
         public_token: row.mode === "public" ? row.public_token.trim() : "",
       })),
-    });
+    }, { onSuccess: () => { resetUrl(); resetOrgId(); resetDashboards(); toast(t`Grafana connection saved.`); } });
   };
 
   return (

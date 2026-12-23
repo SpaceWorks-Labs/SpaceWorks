@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { Callout, ConfirmDialog } from "../../../components/ui";
 import { StructuredApiError } from "../../../lib/api";
+import { useCopyText } from "../../../lib/useCopyText";
 import {
   type AnalyticsConnection, type AnalyticsCredentials, type AnalyticsScope, useAnalyticsLogin, usesGrafana,
 } from "./analyticsApi";
@@ -19,6 +20,7 @@ export function AnalyticsLoginCard({ scope, connection }: { scope: AnalyticsScop
   const [confirmRevoke, setConfirmRevoke] = useState(false);
   // UX-B: rotating invalidates the password Metabase or Grafana uses right now, so it is confirmed first.
   const [confirmRotate, setConfirmRotate] = useState(false);
+  const passwordCopy = useCopyText();
   const [bundleFailed, setBundleFailed] = useState(false);
   const login = connection.login;
   const pending = create.isPending || rotate.isPending || revoke.isPending;
@@ -47,7 +49,7 @@ export function AnalyticsLoginCard({ scope, connection }: { scope: AnalyticsScop
             {t`user ${ph({ role: shown.role })} · password ${ph({ password: shown.password })} · schema ${ph({ schema: shown.schema })}`}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <button className="desk-button" type="button" onClick={() => void navigator.clipboard.writeText(shown.password)}>{t`Copy password`}</button>
+            <button className="desk-button" type="button" onClick={() => void passwordCopy.copy(shown.password)}>{t`Copy password`}</button>
             {usesGrafana(connection.provider) ? (
               <button className="desk-button" type="button"
                 onClick={() => void downloadGrafanaBundleWithPassword(scope, shown.password).catch(() => setBundleFailed(true))}>
@@ -55,6 +57,7 @@ export function AnalyticsLoginCard({ scope, connection }: { scope: AnalyticsScop
             ) : null}
             <button className="desk-button-primary" type="button" onClick={() => setShown(null)}>{t`Done`}</button>
           </div>
+          {passwordCopy.message ? <p role={passwordCopy.role} className="mt-2 text-sm text-ink">{passwordCopy.message}</p> : null}
           {bundleFailed ? <p role="alert" className="mt-2 text-sm">{t`The Grafana bundle could not be downloaded. Copy the password instead.`}</p> : null}
         </div>
       ) : null}

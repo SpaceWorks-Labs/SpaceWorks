@@ -12,5 +12,6 @@ it("keeps platform Firebase configuration available when Metabase is unavailable
 });
 it("does not mount platform configuration for a makerspace", () => {
   render(<AnalyticsPanel scope={{ kind: "space", makerspaceId: 7 }} />); expect(screen.queryByText("Platform Firebase editor")).toBeNull();
-  expect(screen.getByText(/Ask a platform administrator/)).toBeTruthy();
+  // screens-04 F27: a viewer who cannot change the setup is not told to ask for it.
+  expect(screen.queryByText(/Ask a platform administrator/)).toBeNull();
 });

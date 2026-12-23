@@ -73,15 +73,15 @@ export function useAnalyticsConnection(scope: AnalyticsScope, enabled: boolean) 
   });
 }
 
-/** Signed embed URLs expire after ten minutes: never cached, refetched on demand. */
+/** Signed embed URLs expire after ten minutes: never cached. A new address reloads the frame and loses its filters, so
+ *  an open dashboard keeps the one it has and offers a reload when it expires (AnalyticsPanel). */
 export function useAnalyticsEmbed(scope: AnalyticsScope, dashboardId: number | null) {
   return useQuery({
     queryKey: [...analyticsKeys.all(scope), "embed", dashboardId] as const,
     queryFn: () => staffRequest<AnalyticsEmbed>(`${analyticsBase(scope)}/dashboards/${dashboardId}/embed`),
     enabled: dashboardId !== null,
     gcTime: 0,
-    staleTime: 8 * 60 * 1000,
-    refetchInterval: 8 * 60 * 1000,
+    staleTime: Infinity,
   });
 }
 

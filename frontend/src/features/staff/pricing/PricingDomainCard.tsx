@@ -1,6 +1,6 @@
 import { LogoLoader } from "../../../components/LogoLoader";
 import { ph, t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Receipt } from "lucide-react";
 
@@ -15,6 +15,7 @@ import { RentalTimingControl } from "./RentalTimingControl";
 import { REFUSALS, pricingApi, pricingError, pricingKeys, type PricingDefault, type PricingImpact } from "./pricingApi";
 import { toDraft, toWrite, validateDraft, type DraftProblems, type PricingDraft } from "./pricingDraft";
 import { workedExample } from "./pricingMath";
+import { useServerDraft } from "../../../lib/useServerDraft";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /** One area's rate card: free or paid, its rates, a live example, and save through the impact preview. */
@@ -22,10 +23,11 @@ export function PricingDomainCard({ makerspaceId, domain }: { makerspaceId: numb
   const client = useQueryClient();
   const key = pricingKeys.card(makerspaceId, domain);
   const card = useQuery({ queryKey: key, queryFn: () => pricingApi.card(makerspaceId, domain) });
-  const [draft, setDraft] = useState<PricingDraft | null>(null);
+  // Changing the currency or the rental timing refetches this card: typed prices survive that.
+  const stored = useMemo<PricingDraft | null>(() => card.data ? toDraft(card.data) : null, [card.data]);
+  const { value: draft, set: setDraft, reset: resetDraft } = useServerDraft(stored);
   const [problems, setProblems] = useState<DraftProblems>({});
   const [impact, setImpact] = useState<PricingImpact | null>(null);
-  useEffect(() => { if (card.data) setDraft(toDraft(card.data)); }, [card.data]);
 
   const preview = useMutation({
     mutationFn: (data: PricingDefault) => pricingApi.impact(makerspaceId, domain, toWrite(data, draft!)),
@@ -33,7 +35,7 @@ export function PricingDomainCard({ makerspaceId, domain }: { makerspaceId: numb
   });
   const save = useMutation({
     mutationFn: (data: PricingDefault) => pricingApi.save(makerspaceId, domain, toWrite(data, draft!)),
-    onSuccess: data => { client.setQueryData(key, data); setImpact(null); invalidateRefundViews(client, makerspaceId); },
+    onSuccess: data => { client.setQueryData(key, data); resetDraft(); setImpact(null); invalidateRefundViews(client, makerspaceId); },
   });
   const drop = usePriceDropCheck(makerspaceId);
 
@@ -86,7 +88,7 @@ export function PricingDomainCard({ makerspaceId, domain }: { makerspaceId: numb
     {domain === "loans" ? <RentalTimingControl makerspaceId={makerspaceId} /> : null}
     {data.editable && !readOnlyArea ? <div className="flex flex-wrap items-center gap-2">
       <SettingsEditorActions dirty={dirty} pending={preview.isPending || save.isPending} disabled={disabled}
-        onSave={submit} onDiscard={() => { setDraft(toDraft(data)); setProblems({}); preview.reset(); save.reset(); }} />
+        onSave={submit} onDiscard={() => { resetDraft(); setProblems({}); preview.reset(); save.reset(); }} />
       {save.isSuccess ? <LiveStatus as="span" className="text-xs text-muted">{t`Prices saved.`}</LiveStatus> : null}
     </div> : null}
     {Object.keys(problems).length ? <p role="alert" className="text-sm text-danger">

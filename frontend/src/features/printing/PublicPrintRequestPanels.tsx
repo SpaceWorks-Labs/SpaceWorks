@@ -10,19 +10,23 @@ import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type StatusProps = { submitted: boolean; tokenStatus?: PrintStatus; tokenStatusPending: boolean; tokenStatusError: Error | null; trackingHref?: string; onRetry?: () => void;
   /** With a token, the signed-in owner (only) gets a Cancel control for a live job. */
-  publicToken?: string; makerspaceSlug?: string };
-export function PrintStatusPanel({ submitted, tokenStatus, tokenStatusPending, tokenStatusError, trackingHref, onRetry, publicToken, makerspaceSlug = "" }: StatusProps) {
+  publicToken?: string; makerspaceSlug?: string;
+  /** A shared desk keeps no job for the next person; `onStop` forgets this one on any device. */
+  shared?: boolean; onStop?: () => void };
+export function PrintStatusPanel({ submitted, tokenStatus, tokenStatusPending, tokenStatusError, trackingHref, onRetry, publicToken, makerspaceSlug = "", shared = false, onStop }: StatusProps) {
   const [copyState, setCopyState] = useState("");
   async function copyLink() {
     try { await navigator.clipboard.writeText(trackingHref!); setCopyState(t`Tracking link copied. Keep it private.`); }
     catch { setCopyState(t`Couldn't copy the link. You can copy it from your browser's address bar.`); }
   }
   return <div className="grid gap-4">
-    {submitted ? <LiveStatus className="text-sm">{t`Request submitted. This browser keeps its private token; do not share the link.`}</LiveStatus> : null}
+    {submitted ? <LiveStatus className="text-sm">{shared ? t`Request submitted. This shared screen does not keep it, so copy your private tracking link now.`
+      : t`Request submitted. This browser keeps its private token; do not share the link.`}</LiveStatus> : null}
     <StatusResult error={tokenStatusError} isPending={tokenStatusPending} status={tokenStatus} onRetry={onRetry} />
     {publicToken && tokenStatus ? <OwnerCancel token={publicToken} title={tokenStatus.title} makerspaceSlug={makerspaceSlug}
       extraKeys={[["public-printer-status", publicToken]]} /> : null}
     {trackingHref ? <button className="desk-button w-full" type="button" onClick={() => { void copyLink(); }}>{t`Copy tracking link`}</button> : null}
+    {onStop ? <button className="desk-button-ghost w-full" type="button" onClick={() => { setCopyState(""); onStop(); }}>{t`Stop tracking on this device`}</button> : null}
     {copyState ? <LiveStatus className="text-sm text-muted">{copyState}</LiveStatus> : null}
   </div>;
 }

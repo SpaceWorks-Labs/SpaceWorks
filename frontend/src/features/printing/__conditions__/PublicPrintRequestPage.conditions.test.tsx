@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { tenantPublicRequest } from "../../../lib/api";
+import { publicV1Request, tenantPublicRequest } from "../../../lib/api";
 import { StructuredApiError } from "../../../lib/api/errors";
 import { PublicPrintRequestPage } from "../PublicPrintRequestPage";
 
@@ -25,7 +25,8 @@ vi.mock("../../../components/layouts", () => ({
   PublicDetailLayout: ({ sections, actionCard }: { sections: { id: string; content: ReactNode }[]; actionCard: { form: ReactNode } }) =>
     <>{sections.map(section => <div key={section.id}>{section.content}</div>)}{actionCard.form}</>,
 }));
-vi.mock("../PublicPrintRequestPanels", () => ({ PrintStatusPanel: ({ publicToken }: { publicToken?: string }) => <p>Tracking {publicToken}</p> }));
+vi.mock("../PublicPrintRequestPanels", () => ({ PrintStatusPanel: ({ publicToken, onStop, shared }: { publicToken?: string; onStop?: () => void; shared?: boolean }) =>
+  <><p>Tracking {publicToken}{shared ? " on a shared screen" : ""}</p>{onStop ? <button type="button" onClick={onStop}>Stop tracking</button> : null}</> }));
 vi.mock("../../payments/PricePreview", () => ({ PricePreview: () => null }));
 
 const request = vi.mocked(tenantPublicRequest);
@@ -163,4 +164,43 @@ it("shows the closed intake state when there is no printer queue", async () => {
   expect(await screen.findByText("3D printing isn't open for requests right now.")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Send print request" })).not.toBeInTheDocument();
   expect(submissions()).toEqual([]);
+});
+
+const KEY = "tinkerspace.printStatus.lab";
+it("stops tracking for good: the saved token and the link both go (screens-09 F10)", async () => {
+  localStorage.setItem(KEY, "old-token");
+  window.history.replaceState({}, "", "/m/lab/print?token=old-token");
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "Stop tracking" }));
+  expect(screen.queryByText("Tracking old-token")).toBeNull();
+  expect(localStorage.getItem(KEY)).toBeNull();
+  expect(window.location.search).toBe("");
+});
+
+it("forgets a job the server no longer knows (screens-09 F10)", async () => {
+  localStorage.setItem(KEY, "gone-token");
+  request.mockImplementation(async (_slug, path) => {
+    if (path.endsWith("/queues")) return [{ id: 7 }];
+    if (path.includes("gone-token")) throw new StructuredApiError(404, { detail: "Not found.", code: "not_found" });
+    return [];
+  });
+  vi.mocked(publicV1Request).mockRejectedValue(new StructuredApiError(404, { detail: "Not found.", code: "not_found" }));
+  show();
+  expect(await screen.findByText("Tracking gone-token")).toBeVisible();
+  await waitFor(() => expect(localStorage.getItem(KEY)).toBeNull());
+});
+
+it("neither shows nor keeps a tracked job on the shared desk (screens-09 F10)", async () => {
+  sessionStorage.setItem("spaceworks.public-desk", "/m/lab/public-desk");
+  localStorage.setItem(KEY, "somebody-else");
+  request.mockImplementation(async (_slug, path) => path.endsWith("/queues") ? [{ id: 7 }]
+    : path === `${base}/requests` ? { public_token: "mine", status: "submitted" } : []);
+  show();
+  fireEvent.change(await screen.findByRole("textbox", { name: "Title" }), { target: { value: "Bracket" } });
+  expect(screen.queryByText(/somebody-else/)).toBeNull();
+  localStorage.removeItem(KEY);
+  fireEvent.click(screen.getByRole("button", { name: "Send print request" }));
+  expect(await screen.findByText("Tracking mine on a shared screen")).toBeVisible();
+  expect(localStorage.getItem(KEY)).toBeNull();
+  sessionStorage.clear();
 });

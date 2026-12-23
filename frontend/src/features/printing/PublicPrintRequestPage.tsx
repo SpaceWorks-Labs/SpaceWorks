@@ -1,5 +1,4 @@
 import { t } from "@lingui/core/macro";
-import { readStorage, writeStorage } from "../../lib/safeStorage"; // blocked site data must not crash the page (UIUX-AUDIT-1.0.0 UX-A)
 import { useParams } from "react-router-dom";
 import { PublicDetailLayout, PublicLayout } from "../../components/layouts";
 import { Callout, EmptyState } from "../../components/ui";
@@ -23,6 +22,7 @@ import { PricePreview } from "../payments/PricePreview";
 import { isRetryable } from "../../lib/api/errors";
 import { prefersReducedMotion } from "../../lib/motion";
 import { useJobSubmissionKey } from "../machine-jobs/useJobSubmissionKey";
+import { useForgetMissingPrint, usePrintTracking } from "./usePrintTracking";
 
 export function PublicPrintRequestPage() {
   const queryClient = useQueryClient();
@@ -35,9 +35,9 @@ export function PublicPrintRequestPage() {
   const [screenshotFiles, setScreenshotFiles] = useState<File[]>([]);
   const [uploadProgress, setUploadProgress] = useState("");
   const [submitted, setSubmitted] = useState(false);
-  const [activeStatusToken, setActiveStatusToken] = useState("");
+  const tracking = usePrintTracking(makerspaceSlug);
+  const activeStatusToken = tracking.token;
   const [website, setWebsite] = useState("");
-  const statusLinkHandledRef = useRef(false);
   const submitting = useRef(false);
   const submission = useJobSubmissionKey();
   const staged = useRef<{ slug: string; queueId: number | null; files: Map<File, number> } | null>(null);
@@ -58,9 +58,7 @@ export function PublicPrintRequestPage() {
   const printerAvailable = Boolean(queuesQuery.data?.length);
   const enabled = moduleEnabled && printerAvailable;
   const statusQuery = useQuery({ queryKey: ["public-printer-status", activeStatusToken], queryFn: () => fetchPrintStatus(activeStatusToken), enabled: Boolean(activeStatusToken) && printingAvailable, refetchInterval: (query) => statusRefetchInterval(query.state.data?.status) });
-  const statusStorageKey = makerspaceSlug ? `tinkerspace.printStatus.${makerspaceSlug}` : "";
-  useEffect(() => { if (statusLinkHandledRef.current) return; statusLinkHandledRef.current = true; const token = new URLSearchParams(window.location.search).get("token")?.trim(); const stored = statusStorageKey ? readStorage(statusStorageKey).trim() : ""; if (token || stored) setActiveStatusToken(token || stored || ""); }, [statusStorageKey]);
-  useEffect(() => { if (statusStorageKey && activeStatusToken) writeStorage(statusStorageKey, activeStatusToken); }, [activeStatusToken, statusStorageKey]);
+  useForgetMissingPrint(tracking.storageKey, statusQuery.error);
   function updateField<K extends keyof FormState>(key: K, value: FormState[K]) { setForm((current) => ({ ...current, [key]: value })); }
   const submitMutation = useMutation({ mutationFn: async () => {
     const allowed = () => currentIntake.current.available && currentIntake.current.slug === makerspaceSlug;
@@ -96,7 +94,7 @@ export function PublicPrintRequestPage() {
     // "Send another request" opens a fresh form: the old title, settings and files would re-send the same job.
     setForm(initialForm); setModelFiles([]); setScreenshotFiles([]); setWebsite("");
     queryClient.invalidateQueries({ queryKey: ["public-printer-consumable-pools", makerspaceSlug] });
-    setUploadProgress(""); setSubmitted(true); setActiveStatusToken(response.public_token);
+    setUploadProgress(""); setSubmitted(true); tracking.track(response.public_token);
   }, onError: () => setUploadProgress(""),
     onSettled: () => { submitting.current = false; } });
   const displayName = bootstrap?.branding.display_name || bootstrap?.makerspace.name || formatSlug(makerspaceSlug) || t`Makerspace`;
@@ -121,7 +119,7 @@ export function PublicPrintRequestPage() {
             <PricePreview className="mt-4" makerspaceSlug={makerspaceSlug} request={{ domain: "machines", machine_type_id: queuesQuery.data?.[0]?.machine_type_id, pool_id: form.consumablePoolId ? Number(form.consumablePoolId) : undefined, quantity: Number(form.estimatedFilamentGrams) > 0 ? form.estimatedFilamentGrams.trim() : undefined }} /></>
           : <EmptyState message={intakeAvailable ? t`3D printing isn't open for requests right now.` : t`Online machine requests aren't available here. Ask space staff for help.`} action={{ label: t`Back to home`, href: tenantPath() }} /> } ]}
       actionCard={{ title: t`Track your job`, state: "open", summary: !activeStatusToken ? t`After you send it, you'll get a private link to follow progress here.` : undefined,
-        form: <div ref={trackerRef} id="print-tracker">{printingAvailable ? <PrintStatusPanel submitted={submitted} tokenStatus={statusQuery.data} tokenStatusPending={Boolean(activeStatusToken) && statusQuery.isPending} tokenStatusError={statusQuery.error} trackingHref={activeStatusToken ? trackingUrl.href : undefined} onRetry={isRetryable(statusQuery.error) ? () => { void statusQuery.refetch(); } : undefined} publicToken={activeStatusToken || undefined} makerspaceSlug={makerspaceSlug} /> : <p>{t`Print tracking isn’t available here right now. Ask space staff for help.`}</p>}</div>,
+        form: <div ref={trackerRef} id="print-tracker">{printingAvailable ? <PrintStatusPanel submitted={submitted} shared={tracking.shared} onStop={activeStatusToken ? () => { tracking.stop(); setSubmitted(false); } : undefined} tokenStatus={statusQuery.data} tokenStatusPending={Boolean(activeStatusToken) && statusQuery.isPending} tokenStatusError={statusQuery.error} trackingHref={activeStatusToken ? trackingUrl.href : undefined} onRetry={isRetryable(statusQuery.error) ? () => { void statusQuery.refetch(); } : undefined} publicToken={activeStatusToken || undefined} makerspaceSlug={makerspaceSlug} /> : <p>{t`Print tracking isn’t available here right now. Ask space staff for help.`}</p>}</div>,
         mobileBar: { summary: submitted ? t`Request sent` : t`Follow your print`, label: t`Track your job` } }} />
   </PublicLayout></div>;
 }

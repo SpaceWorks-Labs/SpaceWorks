@@ -4,6 +4,7 @@ import { RestoreDrillsSection } from "../platformParity/RestoreDrillsSection";
 import { SelfhostMovesSection } from "../platformParity/SelfhostMovesSection";
 import { OffsiteDestinationsSection } from "./offsite/OffsiteDestinationsSection";
 import { TenantImportSection } from "./TenantImportSection";
+import { MovedSpacesSection } from "./MovedSpacesSection";
 import { PlatformSectionPage, type PlatformSection } from "./PlatformSectionPage";
 
 /**
@@ -25,7 +26,9 @@ export function PlatformDataPage({ unavailableApps = [] }: { unavailableApps?: r
         description: t`Requests from spaces that want to move to their own server.` },
       // Row 22: importing a space needs no chosen space (it creates one).
       { key: "space-import", label: t`Import a space`, rows: <TenantImportSection />,
-        description: t`Bring a space in from another server.` }]),
+        description: t`Bring a space in from another server.` },
+      { key: "moved-spaces", label: t`Moved spaces`, rows: <MovedSpacesSection />,
+        description: t`Spaces that left for another server: their receipts, and recovery.` }]),
   ];
   return <PlatformSectionPage title={t`Data & recovery`}
     subtitle={t`Backups, restores, offsite copies, restore drills, moves between servers and space imports.`} sections={sections} />;

@@ -130,18 +130,19 @@ function ImportJobCard({ job: listedJob, pairing, drivingUpload, active, phase }
           <p className="font-semibold text-ink">{job.source_makerspace_name || t`Pending archive inspection`}</p>
           <p className="mt-1 tabular-nums text-xs text-muted">{t`Import ${ph({ jobId: job.id })}`}</p>
         </div>
-        <StatusPill tone={tone}>{lifecycle}</StatusPill>
+        <StatusPill tone={tone}>{importStateLabel(lifecycle)}</StatusPill>
       </div>
       {job.status === "pending" ? <p className="mt-2 text-sm text-warn-ink">{t`Decrypting and verifying the encrypted archive in the background. Identity decisions appear when it finishes.`}</p> : null}
       {job.status === "uploading" ? <ImportUploadResume job={job} driving={drivingUpload} /> : null}
-      {lifecycle === "IMPORTING" ? <p className="mt-2 text-sm text-warn-ink">{importFinalizing ? t`Import finalization is still running. The space is not active.` : t`Materialized and verified, but not activated. The space remains IMPORTING.`}</p> : null}
-      {lifecycle === "ACTIVE" ? <p className="mt-2 text-sm text-success-ink">{t`Target is ACTIVE. The source switch-over receipt was consumed.`}</p> : null}
-      {lifecycle === "ABORTED" ? <p className="mt-2 text-sm text-danger">{t`Target is ABORTED. Transfer its signed abort receipt to recover the archived source.`}</p> : null}
+      {lifecycle === "IMPORTING" && job.status === "failed" ? <p className="mt-2 text-sm text-danger">{t`The import stopped before it finished, so this space cannot be used yet. On this server, run import_portable_tenant_dump again with the same archive and --retry ${ph({ jobId: job.id })}. The source space is not affected.`}</p> : null}
+      {lifecycle === "IMPORTING" && job.status !== "failed" ? <p className="mt-2 text-sm text-warn-ink">{importFinalizing ? t`Import finalization is still running. The space is not active.` : t`Copied and checked, but not switched on yet. Nobody can use this space until you activate it.`}</p> : null}
+      {lifecycle === "ACTIVE" ? <p className="mt-2 text-sm text-success-ink">{t`The space is active here. The receipt from the old server was used.`}</p> : null}
+      {lifecycle === "ABORTED" ? <p className="mt-2 text-sm text-danger">{t`This import was stopped for good. Take its signed abort receipt to the old server to recover the archived space.`}</p> : null}
       {job.failure_detail ? <p className="mt-2 text-sm text-danger" role="alert">{job.failure_detail}</p> : null}
       <ErrorText error={detail.error} />
       <p className="mt-2 text-xs text-muted">{job.source_retention_notice}</p>
       {job.source_deployment_identity && typeof job.source_deployment_identity === "object" ? (
-        <div className="mt-2"><p className="text-xs font-semibold text-ink">{t`Archived source deployment identity`}</p><pre className="mt-1 overflow-auto rounded border border-line bg-bg p-2 text-xs text-muted">{JSON.stringify(job.source_deployment_identity, null, 2)}</pre></div>
+        <div className="mt-2"><p className="text-xs font-semibold text-ink">{t`Archived source deployment identity`}</p><SourceIdentity identity={job.source_deployment_identity as Record<string, unknown>} /></div>
       ) : null}
 
       {phase !== "import" && job.status === "completed" ? (
@@ -163,7 +164,10 @@ function ImportJobCard({ job: listedJob, pairing, drivingUpload, active, phase }
       {job.status === "completed" && !pairing ? <p className="mt-3 text-sm text-warn-ink">{t`Link the matching server pairing before switch-over actions become available.`}</p> : null}
       <ErrorText error={activate.error ?? abort.error} field="receipt" />
       {confirmation}
-      <ReceiptOutput label={t`Target abort receipt — transfer to source`} receipt={abort.data?.receipt} />
+      <ReceiptOutput label={t`Target abort receipt — transfer to source`} receipt={abort.data?.receipt} fileName={`target-abort-receipt-${job.id}.json`} />
+      {/* The server answers a repeated abort with the receipt it already issued, so a reload never loses it. */}
+      {phase === "cutover" && lifecycle === "ABORTED" && pairing && !abort.data ? <button className="desk-button mt-3" type="button"
+        disabled={abort.isPending} onClick={() => abort.mutate()}>{abort.isPending ? t`Getting the receipt…` : t`Show the abort receipt again`}</button> : null}
     </article> : null}
     {/* Materialising attests to these decisions, so the verify step shows them right above it. */}
     <TenantMigrationIdentityDecisions job={job} active={active && phase !== "cutover" && (job.status === "awaiting_identity" || job.status === "ready")} />
@@ -194,7 +198,7 @@ function VerificationReportView({ report, loading, error }: { report?: Verificat
       {report ? <>
         <p className="mt-2 text-sm text-ink">{t`Target makerspace ${ph({ targetMakerspaceId: report.target_makerspace_id })} · ${ph({ identitiesLinked: report.identities_linked })} linked · ${ph({ identitiesCreated: report.identities_created })} walk-ins · ${ph({ externalReferencesCreated: report.external_references_created })} external references`}</p>
         <div className="mt-2 grid gap-2 @2xl:grid-cols-3">
-          {(["imported", "resolved", "dropped"] as const).map((key) => <div className="rounded border border-line bg-bg p-2" key={key}><p className="eyebrow">{{ imported: t`imported`, resolved: t`resolved`, dropped: t`dropped` }[key]}</p><pre className="mt-1 overflow-auto text-xs text-muted">{JSON.stringify(report[key], null, 2)}</pre></div>)}
+          {(["imported", "resolved", "dropped"] as const).map((key) => <div className="rounded border border-line bg-bg p-2" key={key}><p className="eyebrow">{{ imported: t`imported`, resolved: t`resolved`, dropped: t`dropped` }[key]}</p><ReportCounts counts={report[key]} /></div>)}
         </div>
       </> : null}
     </section>
@@ -203,4 +207,24 @@ function VerificationReportView({ report, loading, error }: { report?: Verificat
 
 function importRunning(job: ImportJob) {
   return job.status === "pending" || job.status === "materializing" || job.status === "finalizing";
+}
+
+/** Import states in words; one this screen does not know stays readable. */
+function importStateLabel(state: string) {
+  return ({ UPLOADING: t`Uploading`, PENDING: t`Waiting to start`, AWAITING_IDENTITY: t`Waiting for your decisions`,
+    READY: t`Ready to import`, IMPORTING: t`Importing`, COMPLETED: t`Imported`, FAILED: t`Failed`, ABANDONED: t`Given up`, ACTIVE: t`Active`, ABORTED: t`Aborted` } as Record<string, string>)[state]
+    ?? state.toLowerCase().replace(/_/g, " ");
+}
+
+/** The two values an operator compares with the other server; the key itself is on the pairing step. */
+function SourceIdentity({ identity }: { identity: Record<string, unknown> }) {
+  return <p className="mt-1 break-all text-xs text-muted">{t`Server ${ph({ deploymentId: String(identity.deployment_id ?? "") })} · fingerprint ${ph({ fingerprint: String(identity.fingerprint ?? "") })}`}</p>;
+}
+
+/** One line per record type. Nested detail stays as text: it is support evidence, not something to act on. */
+function ReportCounts({ counts }: { counts: unknown }) {
+  const rows = counts && typeof counts === "object" ? Object.entries(counts) : [];
+  if (!rows.length) return <p className="mt-1 text-xs text-muted">{t`None`}</p>;
+  return <dl className="mt-1 grid gap-1 text-xs text-muted">{rows.map(([name, value]) => <div key={name} className="flex justify-between gap-3">
+    <dt className="min-w-0 break-words">{name}</dt><dd className="min-w-0 break-all tabular-nums">{value && typeof value === "object" ? JSON.stringify(value) : String(value)}</dd></div>)}</dl>;
 }

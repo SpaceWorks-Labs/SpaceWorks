@@ -1,6 +1,6 @@
 import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
-import { DangerZone } from "../../components/ui";
+import { ActionControl, DangerZone } from "../../components/ui";
 import { useMigrationConfirmation } from "./MigrationConfirmation";
 import type { Query } from "@tanstack/react-query";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -19,9 +19,10 @@ import {
   type Pairing,
   type ReceiptEnvelope,
 } from "./tenantMigrationApi";
+import { useMoveWindowClosed } from "./useMoveWindowClosed";
+import { freezeLostReason, SourceFreezeStatus, useSourceFreezeRenewal } from "./TenantMigrationFreeze";
 import { ErrorText, openDownload, parseReceipt, ReceiptOutput, StatusPill } from "./tenantMigrationUi";
 import { LogoLoader } from "../../components/LogoLoader";
-import { BoxArt } from "../../components/BoxSpinner";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export function TenantMigrationExports({
@@ -61,10 +62,13 @@ export function TenantMigrationExports({
       refetchInterval: (query: Query) => exportRunning((query.state.data as MigrationExportJob | undefined) ?? job) ? 1500 : false,
     })),
   });
+  const jobs = (exportsQuery.data ?? []).map((job, index) => exportDetails[index]?.data ?? job);
+  useSourceFreezeRenewal(makerspaceId, jobs);
   const validApprovals = approvals.data?.filter(
     (item) => !item.revoked_at && item.closure_digest === closureDigest,
   ) ?? [];
   const selectedApproval = approvalId || validApprovals[0]?.id || "";
+  const windowClosed = useMoveWindowClosed(makerspaceId, active && phase === "export");
   const createExport = useMutation({
     mutationFn: () => createMigrationExport(makerspaceId, {
       approval_id: selectedApproval,
@@ -84,8 +88,10 @@ export function TenantMigrationExports({
     },
   });
   const archive = useMutation({
+    // The archived space leaves the console's list, and this screen with it: the list is refreshed only
+    // when the operator says the receipt is saved (screens-01b F1).
     mutationFn: (pairingId: string) => archiveSource(makerspaceId, pairingId),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["staff", "makerspaces"] }),
+    onSuccess: () => client.invalidateQueries({ queryKey: tenantMigrationKeys.movedOut }),
   });
   const recover = useMutation({
     mutationFn: ({ pairingId, receipt }: { pairingId: string; receipt: ReceiptEnvelope }) =>
@@ -115,17 +121,17 @@ export function TenantMigrationExports({
           {t`The new server's encryption key (starts with age1)`}<input className="desk-input mt-1 w-full code-text" value={recipient} onChange={(event) => setRecipient(event.target.value)} placeholder={t`age1…`} />
         </label>
       </div>
-      <button className="desk-button-primary mt-3" type="button" disabled={!selectedApproval || !recipient.trim() || createExport.isPending} onClick={() => createExport.mutate()}>
-        {createExport.isPending ? <><BoxArt size={16} mono />{t`Requesting encrypted export…`}</> : t`Create encrypted migration export`}
-      </button>
+      <div className="mt-3"><ActionControl primary action={{ label: t`Create encrypted migration export`, pending: createExport.isPending, pendingLabel: t`Requesting encrypted export…`,
+        disabled: windowClosed || !selectedApproval || !recipient.trim(),
+        disabledReason: windowClosed ? t`Open personal data access for this space first. The button is at the top of this page.` : !selectedApproval ? t`Approve the current list first.` : t`Enter the new server's encryption key.`, onClick: () => createExport.mutate() }} /></div>
       <ErrorText error={createExport.error} field="target_age_recipient" />
       </> : null}
 
       {exportsQuery.isLoading ? <LogoLoader label={t`Loading migration exports…`} size={48} className="min-h-16 py-3" /> : null}
       <ErrorText error={exportsQuery.error} />
       <div className="mt-4 grid gap-3">
-        {(exportsQuery.data ?? []).map((listedJob, index) => {
-          const job = exportDetails[index]?.data ?? listedJob;
+        {jobs.map((job, index) => {
+          const freezeLost = freezeLostReason(job);
           const pairing = pairings.find((item) => item.archive_digest === job.archive_digest);
           const abortReceiptText = pairing ? abortReceipts[pairing.id] ?? "" : "";
           const abortReceipt = parseReceipt(abortReceiptText);
@@ -141,16 +147,17 @@ export function TenantMigrationExports({
               {job.failure_detail ? <p className="mt-2 text-sm text-danger" role="alert">{job.failure_detail}</p> : null}
               <ErrorText error={exportDetails[index]?.error} />
               <p className="mt-2 text-xs text-muted">{job.source_retention_notice}</p>
+              <SourceFreezeStatus job={job} tenantName={tenantName} />
               {quiesce.isSuccess && quiesce.variables === job.id ? <LiveStatus className="mt-2 text-sm font-semibold text-danger">{t`Source writes are frozen for this switch-over.`}</LiveStatus> : null}
               {job.status === "available" ? (
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button className="desk-button" type="button" disabled={download.isPending} onClick={() => download.mutate(job.id)}>{t`Download one-use archive`}</button>
                   {phase === "cutover" ? <div className="w-full">
                     <DangerZone title={t`Pause writes to ${tenantName}`} consequence={t`Freeze source writes before switch-over.`}
-                      action={{ label: t`Pause writes to ${tenantName}`, pending: quiesce.isPending, pendingLabel: t`Pausing writes…`,
+                      action={{ label: t`Pause writes to ${tenantName}`, disabled: Boolean(freezeLost), disabledReason: freezeLost, pending: quiesce.isPending, pendingLabel: t`Pausing writes…`,
                         onClick: () => confirmCutover({ title: t`Pause writes to ${tenantName}`, name: tenantName, consequence: t`This freezes source writes before switch-over.`, onConfirm: () => quiesce.mutate(job.id) }) }} />
                     {pairing ? <DangerZone title={t`Archive source ${tenantName}`} consequence={t`This source switch-over cannot be undone from this screen.`}
-                      action={{ label: t`Archive source ${tenantName}`, pending: archive.isPending, pendingLabel: t`Archiving source…`,
+                      action={{ label: t`Archive source ${tenantName}`, disabled: Boolean(freezeLost), disabledReason: freezeLost, pending: archive.isPending, pendingLabel: t`Archiving source…`,
                         onClick: () => confirmCutover({ title: t`Archive source ${tenantName}`, name: tenantName, consequence: t`This source switch-over cannot be undone from this screen.`, onConfirm: () => archive.mutate(pairing.id) }) }} /> : null}
                   </div> : null}                </div>
               ) : null}
@@ -170,7 +177,11 @@ export function TenantMigrationExports({
         })}
       </div>
       <ErrorText error={download.error ?? quiesce.error ?? archive.error ?? recover.error} field="receipt" />
-      <ReceiptOutput label={t`Source switch-over receipt — transfer to target`} receipt={archive.data?.receipt} />
+      <ReceiptOutput label={t`Source switch-over receipt — transfer to target`} receipt={archive.data?.receipt} fileName={`switch-over-receipt-${makerspaceId}.json`} />
+      {archive.data?.receipt ? <div className="mt-3 grid justify-items-start gap-2">
+        <p className="text-sm text-ink">{t`${ph({ tenantName })} is archived now. Save this receipt and give it to the new server. You can get it again on the platform console: Data & recovery, Moved spaces.`}</p>
+        <button className="desk-button-primary" type="button" onClick={() => { void client.invalidateQueries({ queryKey: ["staff", "makerspaces"] }); }}>{t`I saved the receipt`}</button>
+      </div> : null}
       {recover.data ? <LiveStatus className="mt-3 text-sm text-success-ink">{recover.data.message}</LiveStatus> : null}
       {confirmation}
     </section>

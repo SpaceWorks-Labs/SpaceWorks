@@ -50,8 +50,8 @@ export function TenantMigrationPairings({ pairings, active = true }: { pairings:
     }
   };
 
-  if (identity.error) return <QueryErrors queries={[identity]} />;
   if (!active) return null;
+  if (identity.error) return <QueryErrors queries={[identity]} />;
   return (
     <section aria-labelledby="migration-pairing-title" className="min-w-0">
       <p className="eyebrow">{t`Two-deployment protocol`}</p>
@@ -70,7 +70,6 @@ export function TenantMigrationPairings({ pairings, active = true }: { pairings:
         </div>
       ) : null}
       {identity.isLoading ? <LogoLoader label={t`Loading this deployment identity…`} size={48} className="min-h-16 py-3" /> : null}
-      <ErrorText error={identity.error} />
 
       <div className="mt-3 grid gap-3 @2xl:grid-cols-3">
         <label className="text-sm text-ink">{t`Migration/import job ID`}<input className="desk-input mt-1 w-full code-text" value={migrationId} onChange={(event) => setMigrationId(event.target.value)} /></label>
@@ -91,7 +90,7 @@ export function TenantMigrationPairings({ pairings, active = true }: { pairings:
         {pairings.length === 0 ? <p className="text-sm text-muted">{t`No migration pairings are pinned on this deployment.`}</p> : null}
         {pairings.map((pairing) => (
           <article className="rounded-md border border-line bg-surface p-3 text-xs" key={pairing.id}>
-            <p className="font-semibold text-ink">{t`Pairing `}<span className="tabular-nums">{pairing.id}</span></p>
+            <p className="font-semibold text-ink">{t`Pairing ${ph({ pairingId: pairing.id })}`}</p>
             <p className="mt-1 break-all text-muted">{t`Migration ${ph({ migrationId: pairing.migration_id })} · archive ${ph({ archiveDigest: pairing.archive_digest })}`}</p>
             <p className="mt-1 break-all code-text text-muted">{pairing.source_fingerprint} → {pairing.target_fingerprint}</p>
           </article>

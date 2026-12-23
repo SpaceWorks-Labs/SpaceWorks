@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { StructuredApiError } from "../../lib/api/errors";
 import { notifyMfaEnrollmentRequired } from "../../lib/api/mfaEnrollment";
 import { StaffApp } from "./StaffApp";
 
@@ -53,6 +54,22 @@ describe("one account per person: the console gate", () => {
   it("a person without staff roles or grants gets no console", () => {
     session.mockReturnValue(base({ user: person({ staff_roles: [], has_elevated_authority: false }), activeMakerspace: undefined }));
     show(); expect(screen.getByRole("heading", { name: "You don't have a staff role yet" })).toBeInTheDocument();
+  });
+
+  // screens-01b F5: an outage while the spaces load is an outage, never "no access" or "no role".
+  it.each([
+    ["a person whose space list failed", "/m/a/admin/inventory", { user: person() }],
+    ["a superadmin in a space", "/m/a/admin/inventory?context=platform", { user: person({ role: "superadmin", is_superuser: true, username: "root" }), platform: true }],
+    ["a custom-domain space", "/admin/inventory", { user: person(), singleTenantLocked: true, tenant: { makerspaceId: 1 } }],
+  ])("%s gets Retry, not a refusal", (_who, url, overrides) => {
+    const refetch = vi.fn();
+    session.mockReturnValue(base({ makerspaces: { data: undefined, isLoading: false, isError: true, error: new StructuredApiError(500, { detail: "down" }), refetch },
+      consoleMakerspaces: [], selected: null, activeMakerspace: undefined, ...overrides }));
+    show(url);
+    expect(screen.queryByText("Tenant access denied")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "You don't have a staff role yet" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Retry|Try again/ }));
+    expect(refetch).toHaveBeenCalledOnce();
   });
 
   it("a person with roles in several spaces picks the space", () => {

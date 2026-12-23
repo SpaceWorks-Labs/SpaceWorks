@@ -24,6 +24,10 @@ it("guest_handover off removes the authenticated front desk", () => {
   const view = render(show(["staff_admin"]));
   expect(screen.getByText("The front desk is turned off for this makerspace.")).toBeVisible();
   expect(screen.queryAllByRole("link", { name: "Borrow requests" })).toHaveLength(0);
+  // screens-01b F16: a dead end with a way out, not a loader that never ends.
+  expect(screen.getByRole("button", { name: "Sign out" })).toBeVisible();
+  expect(screen.getAllByRole("link").length).toBeGreaterThan(0);
+  expect(view.container.querySelector("[data-logo-loader], .logo-loader, [aria-busy='true']")).toBeNull();
   view.rerender(show(["staff_admin", "guest_handover"]));
   expect(screen.getByRole("link", { name: "Borrow requests" })).toBeVisible();
 });

@@ -74,6 +74,7 @@ function installApi(state: ApiState = {}) {
     if (path.endsWith("/pairings")) return Promise.resolve(state.pairings ?? []);
     if (path.endsWith("/imports")) return Promise.resolve(state.imports ?? []);
     if (path.endsWith("/identity-decisions")) return Promise.resolve([identity]);
+    if (path.includes("/platform/accounts?")) return Promise.resolve([{ id: 42, username: "ada.here", account_kind: "human", is_active: true, access_status: "active", mfa_enabled: true, staff_role_count: 0 }]);
     if (path.endsWith("/verification")) return Promise.resolve({
       format_version: 1, target_makerspace_id: 99, imported: { hardware: 4 },
       resolved: { users: 1 }, dropped: {}, identities_linked: 1,
@@ -100,7 +101,7 @@ async function goToStep(index: number) {
     const next = await screen.findByRole("button", { name: /^(Continue to |Review what moves again)/ });
     await waitFor(() => { expect(next).toBeEnabled(); expect(next).not.toHaveAttribute("aria-disabled"); });
     const label = next.textContent ?? "";
-    const current = label.startsWith("Review what moves again") ? 5 : stageLabels.indexOf(label.replace(/^Continue to /, "")) - 1;
+    const current = label.startsWith("Review what moves again") ? 5 : stageLabels.indexOf(label.replace(/^Continue to /, "").toLowerCase()) - 1;
     if (current === index) return;
     fireEvent.click(current < index ? next : screen.getByRole("button", { name: "Previous step" }));
   }
@@ -176,7 +177,14 @@ describe("TenantMigrationPanel identity decisions", () => {
     renderPanel();
     await goToStep(3);
     fireEvent.change(await screen.findByRole("combobox", { name: "Identity resolution for Ada Maker" }), { target: { value: "link_existing" } });
-    fireEvent.change(screen.getByRole("spinbutton", { name: "Target user ID for Ada Maker" }), { target: { value: "42" } });
+    // screens-01b F30: the account is found by its user name and shown back; no number is typed.
+    expect(screen.queryByRole("spinbutton")).toBeNull();
+    fireEvent.change(screen.getByLabelText("User name of the account here for Ada Maker"), { target: { value: "ada.here" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find account" }));
+    const link = await screen.findByRole("button", { name: "Link to ada.here (account 42)" });
+    expect(screen.getByRole("button", { name: "Submit all identity decisions" })).toBeDisabled();
+    fireEvent.click(link);
+    expect(screen.getByText("Will be linked to ada.here (account 42).")).toBeVisible();
     fireEvent.change(screen.getByRole("combobox", { name: "Membership for Ada Maker" }), { target: { value: "no_membership" } });
     fireEvent.click(screen.getByRole("button", { name: "Submit all identity decisions" }));
 
@@ -302,6 +310,30 @@ describe("TenantMigrationPanel cutover", () => {
     expect(screen.getByLabelText(/Target abort receipt/)).toHaveValue(JSON.stringify(receipt, null, 2));
   });
 
+  it("keeps the source receipt on screen until the operator has saved it (screens-01b F1)", async () => {
+    installApi({ exports: [exportJob], pairings: [pairing], post: path => path.endsWith("/archive-source") ? Promise.resolve({ message: "archived", receipt }) : undefined });
+    const invalidate = vi.spyOn(QueryClient.prototype, "invalidateQueries");
+    const dropsSpace = () => invalidate.mock.calls.some(([filter]) => JSON.stringify(filter?.queryKey) === '["staff","makerspaces"]');
+    renderPanel();
+    await goToStep(5);
+    await confirmAction("Archive source Forge");
+    expect(await screen.findByLabelText(/Source switch-over receipt/)).toHaveValue(JSON.stringify(receipt, null, 2));
+    expect(screen.getByRole("button", { name: "Copy receipt" })).toBeVisible();
+    // Refreshing the list takes the archived space, and this whole screen, away.
+    expect(dropsSpace()).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "I saved the receipt" }));
+    expect(dropsSpace()).toBe(true);
+  });
+
+  it("fetches the abort receipt of an aborted target again after a reload", async () => {
+    installApi({ imports: [{ ...completed, target_lifecycle_state: "aborted" }], pairings: [pairing],
+      post: path => path.endsWith("/abort") ? Promise.resolve({ message: "aborted", receipt }) : undefined });
+    renderPanel();
+    await goToStep(5);
+    fireEvent.click(await screen.findByRole("button", { name: "Show the abort receipt again" }));
+    expect(await screen.findByLabelText(/Target abort receipt/)).toHaveValue(JSON.stringify(receipt, null, 2));
+  });
+
   it("uses persisted ACTIVE state after reload and hides one-way cutover actions", async () => {
     installApi({
       imports: [{ ...completed, target_lifecycle_state: "active" }],
@@ -320,7 +352,7 @@ describe("TenantMigrationPanel resume", () => {
   it("opens at the furthest recorded stage and keeps completed stages selectable", async () => {
     installApi({ imports: [{ ...baseJob, status: "ready" }], pairings: [pairing] });
     renderPanel();
-    const ready323 = await screen.findByRole("button", { name: "Continue to switch over" });
+    const ready323 = await screen.findByRole("button", { name: "Continue to Switch over" });
     expect(ready323).toBeEnabled();
     expect(ready323).not.toHaveAttribute("aria-disabled");
     expect(screen.getByText("Per-person identity decisions")).toBeVisible();

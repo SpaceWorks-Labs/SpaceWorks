@@ -54,7 +54,7 @@ async function goToStep(index: number) {
     // A blocked step is aria-disabled (still "enabled" to the DOM), so wait for the block itself to lift.
     await waitFor(() => { expect(next).toBeEnabled(); expect(next).not.toHaveAttribute("aria-disabled"); });
     const label = next.textContent ?? "";
-    const current = label.startsWith("Review what moves again") ? 5 : stages.indexOf(label.replace(/^Continue to /, "")) - 1;
+    const current = label.startsWith("Review what moves again") ? 5 : stages.indexOf(label.replace(/^Continue to /, "").toLowerCase()) - 1;
     if (current === index) return;
     fireEvent.click(current < index ? next : screen.getByRole("button", { name: "Previous step" }));
   }
@@ -172,12 +172,13 @@ describe("export by job state", () => {
     install({ pairings: [pairing] });
     await goToStep(2);
     expect(await screen.findByText("Approve the current list first")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Create encrypted migration export" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Create encrypted migration export" })).toHaveAttribute("aria-disabled", "true");
   });
   it("creating needs the target key, sends the approval and key once, then reloads the exports", async () => {
     const invalidate = await exportStep({ write: () => exportJob({ status: "pending" }) });
     const create = await screen.findByRole("button", { name: "Create encrypted migration export" });
-    expect(create).toBeDisabled();
+    expect(create).toHaveAttribute("aria-disabled", "true");
+    expect(create).toHaveAccessibleDescription("Enter the new server's encryption key.");
     fireEvent.change(screen.getByLabelText("The new server's encryption key (starts with age1)"), { target: { value: " age1abc " } });
     fireEvent.click(create);
     await waitFor(() => expect(writes()).toHaveLength(1));

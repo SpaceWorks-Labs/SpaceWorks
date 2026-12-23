@@ -9,6 +9,7 @@ import {
   type ImportIdentityDecision,
   type ImportJob,
 } from "./tenantMigrationApi";
+import { TargetAccountPicker } from "./TargetAccountPicker";
 import { ErrorText } from "./tenantMigrationUi";
 import { BoxArt } from "../../components/BoxSpinner";
 
@@ -60,7 +61,7 @@ export function TenantMigrationIdentityDecisions({ job, active = true }: { job: 
           return (
             <article className="rounded-md border border-line bg-surface p-3" key={identity.id}>
               <p className="font-semibold text-ink">{identity.display_name || identity.username}</p>
-              <p className="break-words text-xs text-muted">{identity.email || t`No email`} · {identity.phone || t`No phone`} {t` · source user ${ph({ identityId: identity.id })}`}</p>
+              <p className="break-words text-xs text-muted">{identity.email || t`No email`} · {identity.phone || t`No phone`} · {t`source user ${ph({ identityId: identity.id })}`}</p>
               {choicesAvailable ? <div className="mt-2 grid gap-3 @2xl:grid-cols-3">
                 <label className="text-sm text-ink">
                   {t`Identity resolution`}<select
@@ -77,16 +78,8 @@ export function TenantMigrationIdentityDecisions({ job, active = true }: { job: 
                   </select>
                 </label>
                 {decision.identity_resolution === "link_existing" ? (
-                  <label className="text-sm text-ink">
-                    {t`Target user ID`}<input
-                      aria-label={t`Target user ID for ${ph({ identityDisplayName: identity.display_name || identity.username })}`}
-                      className="desk-input mt-1 w-full"
-                      min="1"
-                      type="number"
-                      value={decision.target_user_id ?? ""}
-                      onChange={(event) => update(identity.id, { target_user_id: event.target.value ? Number(event.target.value) : null })}
-                    />
-                  </label>
+                  <TargetAccountPicker personName={identity.display_name || identity.username} targetId={decision.target_user_id ?? null}
+                    onChange={(id) => update(identity.id, { target_user_id: id })} />
                 ) : null}
                 <label className="text-sm text-ink">
                   {t`Membership`}<select

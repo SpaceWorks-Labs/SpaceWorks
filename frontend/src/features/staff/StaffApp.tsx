@@ -1,8 +1,9 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Card } from "../../components/ui";
 import { onMfaEnrollmentRequired } from "../../lib/api/mfaEnrollment";
+import { consoleSessionHref } from "../../lib/api/sessionContext";
 import { MfaFlow } from "../auth/MfaFlow";
 import { MemberAuthPanel } from "../members/MemberAuthPanel";
 import { ChangePasswordGate } from "./ChangePasswordGate";
@@ -13,12 +14,15 @@ import { PlatformSignInPanel } from "./PlatformSignInPanel";
 import { RecoveryQuarantinePanel } from "./RecoveryQuarantinePanel";
 import { StaffAccessDenied } from "./StaffAccessDenied";
 import { LogoLoader } from "../../components/LogoLoader";
-import { MfaEnrollmentScreen, MfaGraceBanner, NoStaffRoleScreen } from "./StaffGateScreens";
+import { FrontDeskOffScreen, MfaEnrollmentScreen, MfaGraceBanner, NoStaffRoleScreen, SpacesLoadFailedScreen } from "./StaffGateScreens";
 import { StaffWorkspace } from "./StaffWorkspace";
-import { SUPERADMIN_GLOBAL_TABS, tabFromStaffPath } from "./staffTabs";
+import { staffTabPath, SUPERADMIN_GLOBAL_TABS, tabFromStaffPath } from "./staffTabs";
 import { useConsoleSession } from "./useConsoleSession";
 import { spaceRoleLabel } from "./spaceAuthority";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+
+// Lazy: only the superadmin of a one-space server whose space has moved away needs it (screens-01b F1).
+const MovedSpacesSection = lazy(() => import("./platformConsole/MovedSpacesSection").then(m => ({ default: m.MovedSpacesSection })));
 
 /** A whole-screen status between sign-in and the console: the shell is not up yet, so this owns the landmark. */
 function StaffLoading({ message, restoring = false }: { message: string; restoring?: boolean }) {
@@ -79,9 +83,14 @@ export function StaffApp({ guestOnly = false }: { guestOnly?: boolean }) {
       queryClient.invalidateQueries({ queryKey: ["staff", "makerspaces"] });
     }} />;
   }
+  // A failed list is a fault to retry; every branch below would call it "no access", "no spaces" or "no makerspace".
+  if (makerspaces.isError && !makerspaces.data && (!globalRoute || (singleTenantLocked && isSuperadmin))) {
+    return <SpacesLoadFailedScreen error={makerspaces.error} onRetry={() => { void makerspaces.refetch(); }} onSignOut={session.signOut} />;
+  }
   if (singleTenantLocked && makerspaces.isLoading) return <StaffLoading message={t`Checking makerspace access...`} />;
   if (singleTenantLocked && !activeMakerspace && (isSuperadmin || !consoleSpaceIds(user).has(tenant.makerspaceId ?? -1))) {
-    return <StaffAccessDenied makerspaceName={tenant.bootstrap?.makerspace.name} onSignOut={session.signOut} />;
+    return <StaffAccessDenied makerspaceName={tenant.bootstrap?.makerspace.name} onSignOut={session.signOut}
+      recovery={isSuperadmin ? <Suspense fallback={null}><MovedSpacesSection hideEmpty /></Suspense> : undefined} />;
   }
   if (!singleTenantLocked && (session.routeMakerspaceSlug || selected !== null) && makerspaces.isLoading) return <StaffLoading message={t`Opening makerspace...`} />;
   if (!singleTenantLocked && session.routeMakerspace && session.routeMakerspace.id !== selected) return <StaffLoading message={t`Opening makerspace...`} />;
@@ -94,7 +103,8 @@ export function StaffApp({ guestOnly = false }: { guestOnly?: boolean }) {
   }
   // #183B: the front-desk console is the `guest_handover` surface; off means it is not there.
   if (guestOnly && activeMakerspace && !(activeMakerspace.enabled_modules ?? []).includes("guest_handover")) {
-    return <StaffLoading message={t`The front desk is turned off for this makerspace.`} />;
+    return <FrontDeskOffScreen spaceName={activeMakerspace.name} memberHref={memberHref} onSignOut={session.signOut}
+      consoleHref={consoleSessionHref(staffTabPath("", false, isSuperadmin ? undefined : activeMakerspace.slug, singleTenantLocked))} />;
   }
   const activeMembership = user.makerspaces.find((item) => item.id === selected);
   // A superadmin holds every action in the space they chose (#115), and none before choosing one.

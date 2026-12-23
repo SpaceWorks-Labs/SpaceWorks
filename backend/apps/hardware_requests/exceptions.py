@@ -10,6 +10,7 @@ from apps.hardware_requests.exception_codes import add_error_code, bare_lookup_m
 
 from apps.bookings.exceptions import BookingConflict, BookingInvalidTransition
 from apps.accounts.services_claim import ClaimCodeError, ClaimCodeIneligible
+from config.request_id import get_request_id
 from apps.evidence.storage import StorageUnavailable
 from apps.events.exceptions import (
     CapacityConflict,
@@ -260,9 +261,9 @@ def workflow_exception_handler(exc, context):
                 code = exc.code
             if isinstance(exc, (RequestValidationError, ReturnValidationError)):
                 code = exc.code
-            return outsider_refusal(Response(
-                {"detail": detail, "code": code},
-                status=status_code,
-            ), context)
+            body = {"detail": detail, "code": code}
+            if status_code >= 500 and get_request_id():
+                body["request_id"] = get_request_id()  # the reference the person can quote to support
+            return outsider_refusal(Response(body, status=status_code), context)
 
     return None

@@ -19,7 +19,7 @@ Die Bereitschaft schlägt fehl (fail closed), wenn ein Verschlüsselungsschlüss
 3. Lies nach einem fehlgeschlagenen Update auch die Protokolle der Migrate- und Readiness-Container; fehlgeschlagene einmalige Container bleiben für dich erhalten.
 4. Ordne Zeilen über mehrere Dienste hinweg anhand ihrer Request-ID zu. Produktionsprotokolle sind JSON.
 
-Kopiere bei der Untersuchung eines Fehlers die **X-Request-ID** der Antwort, die Uhrzeit, die Route und den Status. Suche in den Protokollen von Backend und Workern nach derselben Request-ID. Sichere Vorfallsnachweise, bevor die Container-Protokollrotation sie entfernt. Datensatz-IDs und Fehlerkategorien eignen sich als Diagnosedetails. Zugangsdaten, Kontaktdaten und Freitextnotizen zu Mitgliedern gehören nicht in Anwendungsprotokolle.
+Kopiere bei der Untersuchung eines Fehlers die **X-Request-ID** der Antwort, die Uhrzeit, die Route und den Status. Ein Serverfehler zeigt dieselbe ID auf dem Bildschirm als **Reference** an. Suche in den Protokollen von Backend und Workern nach derselben Request-ID. Sichere Vorfallsnachweise, bevor die Container-Protokollrotation sie entfernt. Datensatz-IDs und Fehlerkategorien eignen sich als Diagnosedetails. Zugangsdaten, Kontaktdaten und Freitextnotizen zu Mitgliedern gehören nicht in Anwendungsprotokolle.
 
 ![Screenshot: Backend-Protokolle über den Compose-Wrapper](screenshot:op-logs)
 

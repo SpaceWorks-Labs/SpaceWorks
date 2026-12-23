@@ -140,6 +140,10 @@ export function requestFailedMessage(status: number): string {
   return i18n._({ id: "api.error.request_failed", message: "Request failed ({status})", values: { status } });
 }
 
+function withReference(message: string, requestId: string): string {
+  return i18n._({ id: "api.error.reference", message: "{message} (Reference: {requestId})", values: { message, requestId } });
+}
+
 export class StructuredApiError extends Error {
   readonly status: number;
   readonly detail?: string;
@@ -161,7 +165,7 @@ export class StructuredApiError extends Error {
     const code = typeof one(body.code) === "string" ? one(body.code) as string : undefined;
     // The code is for screens, never for people: it is not part of the joined fallback sentence.
     super(friendlyMessage(status, body, code) || detail
-      || Object.entries(body).filter(([key]) => key !== "code").flatMap(([, value]) => flattenMessages(value)).join(" ") || requestFailedMessage(status));
+      || Object.entries(body).filter(([key]) => key !== "code" && key !== "request_id").flatMap(([, value]) => flattenMessages(value)).join(" ") || requestFailedMessage(status));
     this.name = "StructuredApiError";
     this.status = status;
     // A quota or kit-count refusal reads the same wherever it surfaces: screens that prefer `detail` get the friendly copy too.
@@ -174,11 +178,17 @@ export class StructuredApiError extends Error {
     this.body = body;
     const retryAfter = Number(headers?.get("Retry-After") ?? Number.NaN);
     this.retryAfterSeconds = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined;
+    // A server failure says which request it was, so support can find it in the logs.
+    const requestId = status >= 500 ? body.request_id || headers?.get("X-Request-ID") : "";
+    if (typeof requestId === "string" && requestId) {
+      this.message = withReference(this.message, requestId);
+      if (this.detail) this.detail = withReference(this.detail, requestId);
+    }
   }
 }
 
 // Keys of a DRF error body that describe the refusal rather than name a field.
-const NON_FIELD_KEYS = new Set(["detail", "code", "limit", "module", "feature", "capability"]);
+const NON_FIELD_KEYS = new Set(["detail", "code", "request_id", "limit", "module", "feature", "capability"]);
 
 /** UX-8.3/8.4: a DRF validation body (`{field: ["msg"], nested: {qty: ["msg"]}}`) keyed by
  *  field, each value the field's messages joined into one sentence. `non_field_errors` is kept

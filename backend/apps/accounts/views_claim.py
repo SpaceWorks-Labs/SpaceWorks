@@ -4,7 +4,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from apps.accounts.auth_cookies import set_refresh_cookies
+from apps.accounts.auth_cookies import assert_sign_in_origin, set_refresh_cookies
 from apps.accounts.claim_sessions import attach_claim_context
 from apps.accounts.claim_tokens import mint_claim_tokens
 from apps.accounts.serializers import user_payload
@@ -16,6 +16,13 @@ from apps.accounts.services_claim import ClaimCodeError, consume_claim_code
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.lookup import get_public_makerspace
 from apps.tenant_migration.gate_runtime import tenant_write
+
+
+def _redeemer_ip(request):
+    """The person's address, not the proxy's: resolved like every rate limit and IP rule."""
+    from apps.accounts.ip_rules import parse_address
+    from config.client_ip import get_throttle_client_ip
+    return str(parse_address(get_throttle_client_ip(request)) or "0.0.0.0")
 
 
 class ClaimRedemptionView(APIView):
@@ -40,6 +47,7 @@ class ClaimRedemptionView(APIView):
         },
     )
     def post(self, request):
+        assert_sign_in_origin(request)
         serializer = ClaimRedemptionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         makerspace = get_public_makerspace(
@@ -54,7 +62,7 @@ class ClaimRedemptionView(APIView):
             try:
                 claim = consume_claim_code(
                     serializer.validated_data["code"],
-                    redemption_ip=request.META.get("REMOTE_ADDR") or "0.0.0.0",
+                    redemption_ip=_redeemer_ip(request),
                     makerspace_id=makerspace.pk,
                 )
             except ClaimCodeError as exc:

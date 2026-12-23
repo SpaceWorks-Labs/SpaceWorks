@@ -56,6 +56,18 @@ def clear_refresh_cookies(response, *, context="person", request=None):
         response.delete_cookie(name, path=settings.AUTH_COOKIE_PATH)
 
 
+def assert_sign_in_origin(request):
+    """Refuse a browser that another site made sign in (login CSRF, aud-security P2-F19).
+
+    A browser always names the page's origin on a cross-site POST, so an absent header is a script or an app and
+    passes; the page may be this very host or any first-party origin the session could be refreshed from."""
+    origin = request.headers.get("Origin")
+    if not origin:
+        return
+    if urlsplit(origin).netloc != request.get_host() and not _origin_allowed(origin, surface="member"):
+        raise PermissionDenied(gettext("Origin not allowed."))
+
+
 def csrf_surface(context):
     """The origin policy for a cookie context: a person's session is refreshed from any
     first-party origin (member or staff console); the superadmin's from staff origins."""

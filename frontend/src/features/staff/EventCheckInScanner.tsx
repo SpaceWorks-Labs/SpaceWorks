@@ -39,6 +39,8 @@ export default function EventCheckInScanner({
   onClose: () => void;
 }) {
   const [deskList, setDeskList] = useState<CheckInList | null>(null);
+  // A desk bookmarked for a list (`?list=7`) must never fall back to recording entry while that list is missing.
+  const [deskBlocked, setDeskBlocked] = useState(() => new URLSearchParams(window.location.search).has("list"));
   const [overrideFor, setOverrideFor] = useState<{ id: number; name: string } | null>(null);
   const [quickPrint, setQuickPrint] = useState<{ id: number; name: string } | null>(null);
   const reducedMotion = useReducedMotion();
@@ -66,6 +68,9 @@ export default function EventCheckInScanner({
     setAttendedId(null);
     setResolved(null);
     setCardMatch(null);
+    // screens-01a F17: the badge panel and the override belong to the previous guest.
+    setQuickPrint(null);
+    setOverrideFor(null);
     try {
       const found = await resolve.mutateAsync(value.trim());
       if (deskList) { await handleListCollect(found.registration_id, found.name); return; }
@@ -193,9 +198,9 @@ export default function EventCheckInScanner({
   // `scroll-mb-*` keeps the scrolled-to result clear of the shell's bottom tabs and the home indicator.
   return <section ref={sectionRef} aria-labelledby="event-checkin-title" className="grid gap-4 [&_section[aria-labelledby]]:scroll-mb-[calc(var(--shell-bottom-tabs,0px)+env(safe-area-inset-bottom)+1rem)]">
     <div className="flex flex-wrap items-center justify-between gap-3"><h3 id="event-checkin-title" className="title-panel">{t`Check in by QR`}</h3><button className={`desk-button ${FOCUS}`} type="button" onClick={onClose}>{t`Done`}</button></div>
-    {queryClient ? <DeskListSwitch eventId={eventId} onActive={setDeskList} /> : null}
+    {queryClient ? <DeskListSwitch eventId={eventId} onActive={(list, blocked) => { setDeskList(list); setDeskBlocked(blocked); }} /> : null}
     {overrideFor && deskList ? <button className="desk-button" type="button" onClick={() => void handleListCollect(overrideFor.id, overrideFor.name, true)}>{t`Let ${ph({ overrideForName: overrideFor.name })} collect anyway`}</button> : null}
-    <ScanWorkbench onFind={handleScan} onScan={handleScan} searchLabel={t`Find a guest by check-in code`} helper={t`Scan or paste the guest’s ticket code, or scan their member or event ID card. Confirm their name before recording attendance.`}
+    {deskBlocked ? null : <ScanWorkbench onFind={handleScan} onScan={handleScan} searchLabel={t`Find a guest by check-in code`} helper={t`Scan or paste the guest’s ticket code, or scan their member or event ID card. Confirm their name before recording attendance.`}
       findPending={resolve.isPending || attend.isPending || cardPending}
       result={resolved ? { title: resolved.name, tone: confirmable ? "success" : "warn", summary: <div className="grid gap-2"><p>{opsStatusLabel(resolved.status)}</p>{resolved.payment_status ? <p>{t`Payment: ${ph({ paymentStatusLabel: paymentStatusLabel(resolved.payment_status) })}`}</p> : null}{resolved.host_waiver_state === "missing" ? <p>{t`No host waiver on file — take one at the desk.`}</p> : null}</div>,
         next: { label: t`Confirm attendance`, onClick: handleConfirm, disabled: !confirmable || attend.isPending, disabledReason: blockedReason || (attend.isPending ? t`Attendance is being recorded.` : undefined) },
@@ -209,7 +214,7 @@ export default function EventCheckInScanner({
           : { label: t`Scan another`, onClick: () => setCardMatch(null) },
       } : error ? { title: t`Couldn’t check in`, tone: "danger", summary: error, next: { label: t`Scan another`, onClick: () => { setError(null); setResolved(null); } } } : confirmed ? { title: confirmed, tone: "success", next: { label: t`Scan another`, onClick: () => { setConfirmed(null); setAttendedId(null); } } } : undefined}
       controls={resolved || attendanceTools ? <>{resolved ? <button className="desk-button" type="button" onClick={() => setResolved(null)}>{t`Scan another`}</button> : null}{attendanceTools}</> : undefined}
-      recent={confirmed ? [{ key: "latest", label: confirmed, tone: "success" }] : []} recentTitle={t`Recent check-ins`} />
+      recent={confirmed ? [{ key: "latest", label: confirmed, tone: "success" }] : []} recentTitle={t`Recent check-ins`} />}
     {quickPrint ? <QuickBadgePrint key={quickPrint.id} eventId={eventId} registrationId={quickPrint.id} name={quickPrint.name} onClose={() => setQuickPrint(null)} /> : null}
   </section>;
 }

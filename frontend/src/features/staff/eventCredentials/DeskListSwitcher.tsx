@@ -6,6 +6,8 @@ import { useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { staffRequest } from "../../../lib/api";
+import { LogoLoader } from "../../../components/LogoLoader";
+import { ErrorBlock } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
 import { adminBase, useStaffQuery, type CheckInList, type ListEligibility } from "../eventParticipation/api";
 import { LIST_REASONS } from "../eventParticipation/CheckInListRow";
@@ -16,18 +18,26 @@ export function useDeskList(eventId: number, enabled: boolean) {
   const [params, setParams] = useSearchParams();
   const lists = useStaffQuery<CheckInList[]>(eventId, "/checkin-lists/", enabled);
   const open = orderLists(lists.data ?? []).filter((list) => !list.archived);
-  const active = open.find((list) => String(list.id) === params.get("list")) ?? null;
+  const wanted = params.get("list");
+  const active = open.find((list) => String(list.id) === wanted) ?? null;
   const choose = (id: string) => setParams((previous) => { const next = new URLSearchParams(previous); if (id) next.set("list", id); else next.delete("list"); return next; });
-  return { open, active, choose };
+  return { open, active, choose, lists, unresolved: Boolean(wanted) && !active };
 }
 
-export function DeskListSwitcher({ open, active, choose }: ReturnType<typeof useDeskList>) {
-  if (!open.length) return null;
-  return <label className="grid gap-1 text-sm text-ink">{t`Desk`}
-    <select className="desk-input" value={active?.id ?? ""} onChange={(event) => choose(event.target.value)}>
+export function DeskListSwitcher({ open, active, choose, lists, unresolved }: ReturnType<typeof useDeskList>) {
+  const select = open.length ? <label className="grid gap-1 text-sm text-ink">{t`Desk`}
+    <select className="desk-input" value={active?.id ?? (unresolved ? "missing" : "")} onChange={(event) => choose(event.target.value)}>
+      {unresolved ? <option value="missing" disabled>{t`Choose a desk`}</option> : null}
       <option value="">{t`Entry check-in`}</option>
       {open.map((list) => <option key={list.id} value={list.id}>{list.name}</option>)}
-    </select></label>;
+    </select></label> : null;
+  if (!unresolved) return select;
+  if (lists.isPending) return <LogoLoader label={t`Loading this desk…`} size={48} className="min-h-24 py-3" />;
+  return <div className="grid gap-3">
+    {lists.error ? <ErrorBlock error={lists.error} onRetry={() => void lists.refetch()} /> : null}
+    <p role={lists.error ? undefined : "alert"} className="text-sm text-danger">{t`The list this desk hands out from is not available, so scanning is off. Nobody is checked in by mistake.`}</p>
+    {select ?? <button type="button" className="desk-button min-h-11 justify-self-start" onClick={() => choose("")}>{t`Use this desk for entry check-in`}</button>}
+  </div>;
 }
 
 /** Collects one guest from `list`. Returns a refusal reason (already translated) or null on success. */
@@ -48,9 +58,9 @@ export async function collectFromList(eventId: number, list: CheckInList, regist
 }
 
 /** Mounts the switcher and reports the chosen list upward, so the scanner can stay free of list state. */
-export function DeskListSwitch({ eventId, onActive }: { eventId: number; onActive: (list: CheckInList | null) => void }) {
+export function DeskListSwitch({ eventId, onActive }: { eventId: number; onActive: (list: CheckInList | null, blocked: boolean) => void }) {
   const desk = useDeskList(eventId, true);
   const id = desk.active?.id ?? null;
-  useEffect(() => { onActive(desk.active); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps -- reports the active list when its id changes; `desk.active` and `onActive` are new objects/closures each render and would loop the parent
+  useEffect(() => { onActive(desk.active, desk.unresolved); }, [id, desk.unresolved]); // eslint-disable-line react-hooks/exhaustive-deps -- reports the active list when its id changes, and whether a desk named in the address is still missing; `desk.active` and `onActive` are new objects/closures each render and would loop the parent
   return <DeskListSwitcher {...desk} />;
 }

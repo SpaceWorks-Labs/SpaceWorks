@@ -52,3 +52,10 @@ class ConsumablePoolRetired(APIException):
     status_code = 400
     default_code = "consumable_pool_retired"
     default_detail = gettext_lazy("This consumable pool is retired.")
+
+
+class TemplateKeyTaken(APIException):
+    """A copy never overwrites another template, nor shadows a built-in, that already holds its key."""
+    status_code = 409
+    default_code = "template_exists"
+    default_detail = gettext_lazy("A template with this name already exists. Choose another name.")

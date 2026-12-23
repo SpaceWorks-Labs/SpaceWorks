@@ -22,6 +22,7 @@ from .serializers_consumable_profiles import (
     ApplyMachineTypeTemplateResultSerializer, ApplyMachineTypeTemplateSerializer, ConsumableDefinitionSerializer,
     ConsumableDefinitionUpdateSerializer, MachineTypeTemplateSerializer,
 )
+from .service_errors import TemplateKeyTaken
 from .template_apply import apply_template
 from .template_spec import builtin_templates, catalogue, validate_spec
 
@@ -111,7 +112,9 @@ class TemplateListView(APIView):
         return Response(MachineTypeTemplateSerializer(catalogue(space, include_inactive=include), many=True).data)
 
     @extend_schema(tags=TAGS, summary="Save a space template (a built-in key saves an editable copy)",
-                   request=MachineTypeTemplateSerializer, responses={201: MachineTypeTemplateSerializer, **ERRORS})
+                   request=MachineTypeTemplateSerializer,
+                   responses={201: MachineTypeTemplateSerializer, 200: MachineTypeTemplateSerializer,
+                              409: OpenApiResponse(description="The key is already used (`create_only`)."), **ERRORS})
     @transaction.atomic
     def post(self, request, makerspace_id):
         space = _manager_space(request.user, makerspace_id, write=True)
@@ -120,6 +123,9 @@ class TemplateListView(APIView):
         data = payload.validated_data
         _validate(data["spec"])
         space = require_module_locked(space.pk, "machines")
+        if data["create_only"] and (data["key"] in builtin_templates() or MachineTypeTemplate.objects.filter(
+                makerspace=space, key=data["key"]).exists()):
+            raise TemplateKeyTaken()
         defaults = {name: data[name] for name in ("name", "description", "category", "icon", "spec", "is_active")}
         defaults["based_on"] = data["key"] if data["key"] in builtin_templates() else ""
         row, created = MachineTypeTemplate.objects.update_or_create(makerspace=space, key=data["key"],

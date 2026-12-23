@@ -18,15 +18,9 @@ import { PublicBookingForm } from "./PublicBookingForm";
 import { BookingResourceWebsite } from "./BookingResourceWebsite";
 import { usePublicBookingResource } from "./bookingWebsiteApi";
 import { photosSection } from "./spacePhotosSection";
+import { bookingRulesText } from "./bookingRulesText";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
-
-type BookingRules = { minimum_minutes: number; maximum_minutes: number; lead_minutes: number; advance_days: number };
-
-/** One sentence with named placeholders (line-web-02-r2 F7), so a translator can reorder every part. */
-function bookingRulesText({ minimum_minutes: minimum, maximum_minutes: maximum, lead_minutes: lead, advance_days: advance }: BookingRules) {
-  return t`${minimum}–${maximum} minutes; request at least ${lead} minutes ahead, up to ${advance} days ahead.`;
-}
 
 export function PublicBookingResourcePage() {
   const { slug = "", resourceToken = "" } = useParams();

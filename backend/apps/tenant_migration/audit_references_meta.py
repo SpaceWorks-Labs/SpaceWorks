@@ -99,6 +99,26 @@ _add_references(AUDIT_META_REFERENCES, _reference(
     R, "events.EventRegistration",
     ("event.stage_form.draft_bound", "registration_id"),
     ("presence.event_attendance_failed", "registration_id"),
+    ("event.ticket_personal_data_cleared", "registration_id"),
+))
+_add_references(AUDIT_META_REFERENCES, _reference(
+    R, "hardware_requests.RequesterAccountability", ("item.missing", "accountability_id"),
+))
+_add_references(AUDIT_META_REFERENCES, _reference(
+    R, "event_reimbursements.GrantAward", ("event.reimbursement.claim_clock_resumed", "award_ids"),
+))
+# Wallet passes and push devices never travel; these calls build their meta, so the scan cannot see the ids.
+_add_references(AUDIT_META_REFERENCES, _reference(
+    S, "card_designs.WalletPass",
+    ("wallet_pass.device_registered", "pass_id"),
+    ("wallet_pass.device_unregistered", "pass_id"),
+))
+_add_references(AUDIT_META_REFERENCES, _reference(
+    S, "integrations.PushDevice", ("push.device_registered", "replaced_device_id"),
+))
+# The call that writes this row deletes the line, so there is nothing to point at after a move.
+_add_references(AUDIT_META_REFERENCES, _reference(
+    S, "operations.StocktakeLine", ("stocktake.line_removed", "line_id"),
 ))
 _add_references(AUDIT_META_REFERENCES, _reference(
     R, "events.HackathonApplication", ("event.stage_form.draft_bound", "application_id"),

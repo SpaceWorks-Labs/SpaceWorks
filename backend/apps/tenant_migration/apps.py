@@ -11,7 +11,7 @@ class TenantMigrationConfig(AppConfig):
 
         register_separable_app("tenant_migration")
         from apps.tenant_migration import signals  # noqa: F401
-        from . import http_tenant_checks  # noqa: F401
+        from . import http_tenant_checks, export_registry_checks  # noqa: F401
         from .selfhost_move_notifications import register as register_selfhost_move_source
         from .tenant_dump_upgrade import require_compatible_capture_catalogs
 

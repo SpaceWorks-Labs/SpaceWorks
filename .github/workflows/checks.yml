@@ -102,6 +102,10 @@ jobs:
       - name: Django system checks
         run: python manage.py check
 
+      # Reads every audit call: an id nobody declared would refuse a space's export.
+      - name: Export reference declarations
+        run: python manage.py check --deploy --tag tenant_export
+
       - name: No missing migrations
         run: python manage.py makemigrations --check --dry-run
 

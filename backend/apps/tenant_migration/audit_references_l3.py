@@ -18,13 +18,13 @@ def _null(kind, *edges):
 
 
 _DESIGN_ACTIONS = ("created", "saved", "published", "submitted", "approved", "rejected", "reset", "deleted",
-                   "exported", "imported")
-_EVENT_DESIGN = ("saved", "published", "submitted", "approved", "rejected")
+                   "exported", "imported", "approval_withdrawn")
+_EVENT_DESIGN = ("saved", "published", "submitted", "approved", "rejected", "approval_withdrawn")
 
 EDGES = {
     **_remap("card_designs.CardDesign", *((f"card_design.{action}", "design_id") for action in _DESIGN_ACTIONS)),
     **_remap("card_designs.CardDesignApproval", *((f"card_design.{action}", "approval_id")
-                                                  for action in ("submitted", "approved", "rejected"))),
+                                                  for action in ("submitted", "approved", "rejected", "approval_withdrawn"))),
     **_remap("events.Event", *((f"card_design.{action}", "event_id") for action in _EVENT_DESIGN),
              ("event_card.issued", "event_id"), ("event_card.revoked", "event_id"),
              ("event_card.role_changed", "event_id"), ("event_card.extras_access_changed", "event_id"),
@@ -60,7 +60,7 @@ EDGES = {
     **_null("audit_polymorphic_card", ("card_design.previewed_as_holder", "holder_id")),
     **_null("audit_polymorphic_card", *((f"card.{action}", "card_id") for action in (
         "extras_optin_changed", "photo_requested", "photo_cleanup_accepted", "verify_optin_changed",
-        "verify_link_rotated", "photo_set_by_staff", "email_format_changed"))),
+        "verify_link_rotated", "photo_set_by_staff", "email_format_changed", "holder_erased"))),
     **_null("audit_omitted_target_model", *((f"card_job.{action}", "job_id") for action in (
         "queued", "succeeded", "failed", "cancelled", "result_downloaded")), ("card.photo_cleanup_accepted", "job_id"),
         *((f"wallet_pass.{action}", "pass_id") for action in ("issued", "updated", "voided"))),

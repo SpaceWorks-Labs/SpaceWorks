@@ -19,6 +19,8 @@ EDGES = {
     **_remap("events.SubmissionStage", *((action, "stage_id") for action in _STAGE)),
     **_remap("events.StageShortlist", ("event.submission_stage.shortlist_published", "shortlist_id"),
              ("event.submission_stage.shortlist_promoted", "shortlist_id")),
-    **_remap("events.HackathonSubmission", ("event.submission_stage.shortlist_promoted", "withdrawn_submission_id")),
+    **_remap("events.HackathonSubmission", ("event.submission_stage.shortlist_promoted", "withdrawn_submission_id"),
+             # The projects whose refunded entry fee was reopened by the promotion.
+             ("event.submission_stage.shortlist_promoted", "fee_refunded_submission_ids")),
     **_remap("events.HackathonTeam", ("event.submission_stage.extension_granted", "team_id")),
 }

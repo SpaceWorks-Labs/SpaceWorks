@@ -51,8 +51,29 @@ def fanout(envelope):
 def backup(run):
     if run.status not in {"failed", "complete", "available"}:
         return
-    safely(integration="deployment_backup", kind="backup", event="backup_failed", source=run,
-        recovered=run.status != "failed")
+    recovered = run.status != "failed"
+    one_space = getattr(run, "scope", "deployment") == "makerspace"
+    # Two incidents: a good backup of one space must not close the alert for the whole
+    # platform's failed backup, nor for another space whose backups still fail.
+    if one_space and recovered and _space_backups_still_failing():
+        return
+    safely(integration="space_backups" if one_space else "deployment_backup", kind="backup",
+        event="backup_failed", source=run, recovered=recovered)
+
+
+def _space_backups_still_failing():
+    from django.db.models import Exists, OuterRef
+    from apps.backup.models import BackupArchive
+    from apps.makerspaces.servability import servable_queryset
+    later = BackupArchive.objects.filter(makerspace_id=OuterRef("makerspace_id"), scope="makerspace",
+        status="available", created_at__gt=OuterRef("created_at"))
+    return BackupArchive.objects.filter(~Exists(later), scope="makerspace", status="failed",
+        makerspace__in=servable_queryset()).exists()
+
+
+def scheduled_backup_not_started():
+    """The nightly run could not even open, so there is no failed run row to report."""
+    safely(integration="deployment_backup", kind="backup", event="backup_failed")
 
 
 def tenant_import(job):

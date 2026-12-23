@@ -9,11 +9,16 @@ flat `PlatformBackupSettings.retention_days`.
 
 Expiry is stamped once, at completion, so the existing `purge_expired_archives`
 sweep stays the only thing that deletes archive bytes.
+
+One rule overrides the expiry: the newest good archive of the platform, and of each
+space, is never pruned (decision 2202). If backups stop working, retention must not
+quietly delete the last one. Such an archive stays downloadable and restorable.
 """
 
 from datetime import timedelta
 
 from django.db import models
+from django.utils import timezone
 
 DAILY_KEEP_DAYS = 7
 WEEKLY_KEEP_WEEKS = 4
@@ -40,6 +45,36 @@ def is_weekly_copy(archive, completed_at):
         .exclude(pk=archive.pk)
         .exists()
     )
+
+
+def superseded_archives(archives):
+    """The good archives in ``archives`` that a newer good one of the same platform/space replaces.
+
+    A restore point extracted from a whole-platform backup holds OLD data under today's date,
+    so it never replaces a real backup. A deleted space has nothing left to protect.
+    """
+    from apps.backup.models import BackupArchive
+
+    outer = models.OuterRef
+    good = BackupArchive.objects.filter(status=BackupArchive.Status.AVAILABLE, scope=outer("scope")).filter(
+        models.Q(scope=BackupArchive.Scope.DEPLOYMENT) | models.Q(makerspace_id=outer("makerspace_id")))
+    newer = good.filter(models.Q(completed_at__gt=outer("completed_at"))
+                        | models.Q(completed_at=outer("completed_at"), pk__gt=outer("pk")))
+    extracted = models.Q(trigger=BackupArchive.Trigger.EXTRACTED)
+    return archives.filter(status=BackupArchive.Status.AVAILABLE).filter(
+        models.Q(scope=BackupArchive.Scope.MAKERSPACE, makerspace__isnull=True)
+        | models.Exists(newer.exclude(extracted))
+        | (extracted & (models.Exists(good.exclude(extracted)) | models.Exists(newer))))
+
+
+def is_usable(archive, now=None):
+    """Whether an archive may still be downloaded, copied offsite or restored."""
+    from apps.backup.models import BackupArchive
+
+    if archive is None or archive.status != BackupArchive.Status.AVAILABLE or archive.expires_at is None:
+        return False
+    return archive.expires_at > (now or timezone.now()) or not superseded_archives(
+        BackupArchive.objects.filter(pk=archive.pk)).exists()
 
 
 def _is_nightly(archive):

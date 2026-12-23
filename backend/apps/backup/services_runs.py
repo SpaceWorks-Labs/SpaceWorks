@@ -5,7 +5,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.backup.models import BackupArchive, BackupRun, BackupRunCoverage, PlatformBackupSettings
-from apps.backup.operation_lock import deployment_operation_lock
+from apps.backup.operation_lock import OperationLockUnavailable, deployment_operation_lock
 from apps.backup.runs import finalize_run, open_run, record_coverage
 from apps.backup.services_archives import (
     _run_archive_locked,
@@ -22,6 +22,20 @@ logger = logging.getLogger(__name__)
 def schedule_deployment_backup():
     from .cloud_operations import require_host
     require_host("deployment_backup_requires_host_supervisor")
+    try:
+        return _schedule_locked()
+    except OperationLockUnavailable:
+        if PlatformBackupSettings.objects.filter(pk=1, automatic_backups_enabled=True).exists():
+            _alert_not_started()
+        raise
+
+
+def _alert_not_started():
+    from apps.integrations.operation_failure_hooks import scheduled_backup_not_started
+    scheduled_backup_not_started()
+
+
+def _schedule_locked():
     with deployment_operation_lock():
         sweep_stale_promotions()
         _fail_stale_runs()
@@ -34,6 +48,7 @@ def schedule_deployment_backup():
             PlatformBackupSettings.objects.update_or_create(
                 pk=1, defaults={"last_error": str(exc).strip()[:500]}
             )
+            _alert_not_started()
             return None
         lease_claimed = False
         try:

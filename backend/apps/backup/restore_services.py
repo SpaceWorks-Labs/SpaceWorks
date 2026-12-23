@@ -10,6 +10,7 @@ from rest_framework.exceptions import NotFound, ValidationError
 from apps.audit import services as audit
 from apps.backup.digests import SUPPORTED_ARCHIVE_FORMATS
 from apps.backup.models import BackupArchive, DeploymentRecoveryState, RestoreOperation
+from apps.backup.retention import is_usable
 
 
 TERMINAL_RESTORE_STAGES = (
@@ -61,11 +62,7 @@ def request_restore(actor, archive, kind):
             gettext("Restore refused [format_unsupported]: "
             "the deployment archive format is unsupported.")
         )
-    if (
-        archive.status != BackupArchive.Status.AVAILABLE
-        or archive.expires_at is None
-        or archive.expires_at <= timezone.now()
-    ):
+    if not is_usable(archive):
         raise ValidationError(gettext("The selected archive is not available."))
     state = _locked_state()
     if state.mode != DeploymentRecoveryState.Mode.NORMAL:

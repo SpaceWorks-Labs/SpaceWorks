@@ -17,13 +17,13 @@ import os
 import tempfile
 import uuid
 
-from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
 from apps.backup import offsite_client, storage
 from apps.backup.models import BackupArchive, BackupDestination, BackupDestinationUpload
 from apps.backup.offsite_push import OffsiteIntegrityError, expected_facts
+from apps.backup.retention import is_usable
 
 
 logger = logging.getLogger(__name__)
@@ -31,9 +31,7 @@ logger = logging.getLogger(__name__)
 
 def validate_rehydration(archive, destination):
     """Side-effect-free admission; returns the verified journal row."""
-    if archive.status != BackupArchive.Status.AVAILABLE or (
-        archive.expires_at is None or archive.expires_at <= timezone.now()
-    ):
+    if not is_usable(archive):
         raise ValidationError(gettext("Only an available, unexpired archive can be rehydrated."))
     if destination.retired_at is not None:
         raise ValidationError(gettext("A retired destination cannot be read."))

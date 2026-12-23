@@ -55,6 +55,7 @@ def test_expired_rows_kept_for_restore_history_never_starve_newer_ones():
 
 
 def test_purge_removes_the_archive_staging_prefix_too():
+    stored_archive()  # a newer good backup, so the expired one may go
     archive = stored_archive(completed_at=_past(40), expires_at=_past(1))
     staging = f"backup-archives/staging/{archive.pk}/{uuid.uuid4()}.tar.age"
     storage.client().put_object(Bucket=settings.AWS_STORAGE_BUCKET_NAME, Key=staging, Body=b"x")
@@ -65,6 +66,7 @@ def test_purge_removes_the_archive_staging_prefix_too():
 
 
 def test_purge_removes_compound_staging_file_and_recorded_attempt_key():
+    stored_archive()  # a newer good backup, so the expired one may go
     archive = stored_archive(completed_at=_past(40), expires_at=_past(1))
     compound_key = storage.staging_locator(archive.pk)
     attempt_key = f"backup-archives/staging/{archive.pk}/attempt.tar.age"
@@ -79,6 +81,7 @@ def test_purge_removes_compound_staging_file_and_recorded_attempt_key():
 
 
 def test_staging_cleanup_failure_keeps_the_archive_retryable(monkeypatch):
+    stored_archive()  # a newer good backup, so the expired one may go
     archive = stored_archive(completed_at=_past(40), expires_at=_past(1))
     real_delete = storage.delete_archive_prefix
     monkeypatch.setattr(storage, "delete_archive_prefix", lambda prefix: False)

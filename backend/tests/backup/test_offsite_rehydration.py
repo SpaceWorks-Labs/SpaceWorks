@@ -86,8 +86,15 @@ def test_corrupt_offsite_copy_cannot_reach_primary_staging(offsite_bucket, monke
     assert not storage.object_exists(archive.object_key)
 
 
+def test_the_last_good_archive_can_be_rehydrated_after_its_expiry(offsite_bucket):
+    archive, destination = _lost_primary(offsite_bucket)
+    archive.expires_at = timezone.now() - timedelta(seconds=1)
+    assert validate_rehydration(archive, destination).archive_id_snapshot == archive.pk
+
+
 def test_expired_archive_is_refused_even_when_an_offsite_copy_survives(offsite_bucket):
     archive, destination = _lost_primary(offsite_bucket)
+    stored_archive()  # newer and good, so the expired one is no longer the last backup
     archive.expires_at = timezone.now() - timedelta(seconds=1)
     with pytest.raises(ValidationError, match="unexpired"):
         validate_rehydration(archive, destination)

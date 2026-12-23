@@ -12,7 +12,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
@@ -23,6 +23,7 @@ from apps.backup.models import (
     BackupArchive, BackupArtifactLedger, MakerspaceRestoreOperation, RestoreOperation,
 )
 from apps.backup.restore_services import TERMINAL_RESTORE_STAGES
+from apps.backup.retention import is_usable, superseded_archives
 from apps.tenant_migration.gate_runtime import http_boundary_tenant_write
 
 
@@ -34,11 +35,7 @@ class DownloadTokenError(RuntimeError):
 def issue_download_token(archive, actor):
     lock_makerspaces((archive.makerspace_id,), role="lock_only")
     locked = BackupArchive.objects.select_for_update().get(pk=archive.pk)
-    if (
-        locked.status != BackupArchive.Status.AVAILABLE
-        or locked.expires_at is None
-        or locked.expires_at <= timezone.now()
-    ):
+    if not is_usable(locked):
         raise ValidationError(gettext("This backup archive is not available for download."))
     raw = secrets.token_urlsafe(32)
     locked.download_token_digest = hashlib.sha256(raw.encode()).hexdigest()
@@ -91,10 +88,7 @@ def _claim_download(archive_id, raw, opener):
 
 def _validate_token(archive, expected, now):
     if not (
-        archive
-        and archive.status == BackupArchive.Status.AVAILABLE
-        and archive.expires_at
-        and archive.expires_at > now
+        is_usable(archive, now)
         and archive.download_token_digest and archive.download_token_consumed_at is None
         and archive.download_token_expires_at and archive.download_token_expires_at > now
         and hmac.compare_digest(archive.download_token_digest, expected)
@@ -135,10 +129,10 @@ def archives_without_active_restores():
 
 
 def _prunable_archives():
-    return archives_without_active_restores().filter(
-        expires_at__lte=timezone.now(),
-        status__in=(BackupArchive.Status.AVAILABLE, BackupArchive.Status.FAILED),
-    )
+    """Expired archives, except the newest good one of the platform and of each space."""
+    expired = archives_without_active_restores().filter(expires_at__lte=timezone.now())
+    return expired.filter(
+        Q(status=BackupArchive.Status.FAILED) | Q(pk__in=superseded_archives(expired).values("pk")))
 
 
 @transaction.atomic

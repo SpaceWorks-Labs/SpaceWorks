@@ -2,8 +2,10 @@
 
 The same "automatic backups" switch that runs the nightly whole-platform backup turns
 these on. Each beat tick builds at most ``SPACES_PER_TICK`` archives, oldest attempt
-first. Failed attempts use the same nightly cooldown as successful ones. Archives build
-one at a time under the deployment lease, exactly like a "Back up now".
+first. Failed attempts use the same nightly cooldown as successful ones. An attempt that
+never started (another backup held the lock, or the worker stopped) is picked up again by
+the next tick. Archives build one at a time under the deployment lease, exactly like a
+"Back up now".
 """
 
 from datetime import timedelta
@@ -18,7 +20,7 @@ from apps.makerspaces.servability import servable_queryset
 NIGHTLY_INTERVAL = timedelta(hours=20)
 SPACES_PER_TICK = 2
 _COOLDOWN_STATES = (
-    BackupArchive.Status.PENDING, BackupArchive.Status.RUNNING,
+    BackupArchive.Status.RUNNING,
     BackupArchive.Status.PROMOTING, BackupArchive.Status.AVAILABLE, BackupArchive.Status.FAILED,
 )
 FAILURE_ALERT_THRESHOLD = 3
@@ -47,7 +49,10 @@ def run_due_space_backups(limit=SPACES_PER_TICK):
 
     completed = 0
     for space in due_spaces(limit=limit):
-        archive = create_archive(
+        archive = BackupArchive.objects.filter(
+            scope=BackupArchive.Scope.MAKERSPACE, trigger=BackupArchive.Trigger.NIGHTLY, makerspace=space,
+            status=BackupArchive.Status.PENDING,
+        ).order_by("created_at").first() or create_archive(
             None, scope=BackupArchive.Scope.MAKERSPACE, makerspace=space,
             trigger=BackupArchive.Trigger.NIGHTLY,
         )

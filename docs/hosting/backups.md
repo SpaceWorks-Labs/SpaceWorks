@@ -19,7 +19,7 @@ A backup you have not restored is a hope. This page is the short version; the fu
 | Pre-update dump | A SQL dump of the active database | Every update, into `backups/` |
 | Offsite copy | A verified copy of any archive on an S3-compatible destination you own | Every five minutes while a destination is enabled |
 
-Nightly archives keep 7 daily and 4 weekly copies. The newest verified offsite copy is never pruned.
+Nightly archives keep 7 daily and 4 weekly copies. The newest good backup of the platform and of each space is kept past its expiry until a newer one exists, and you are emailed when a nightly backup fails. The newest verified offsite copy is never pruned.
 
 ```mermaid
 flowchart LR
@@ -90,7 +90,7 @@ replacement by adding `--replace` to the `restore` command or typing the databas
 
 ## Verify a backup
 
-1. **Drills.** The server restores one space's latest backup into a throwaway database every seven days
+1. **Drills.** A drill does not check the live database's own insert rules, so still rehearse a real restore. The server restores one space's latest backup into a throwaway database every seven days
    (configurable), checks every row and object, then destroys both. Failures email the superadmins.
 2. **Offsite copies.** Open the destination: each upload should show `verified` and a read-back time.
 3. **After any restore.** `GET /api/v1/health/readiness/` is ready, and the superadmin Platform dashboard shows

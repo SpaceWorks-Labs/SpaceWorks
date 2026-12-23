@@ -264,7 +264,7 @@ COMMAND_CAPABILITIES = {
     'submissions.stage_integrity.sweep_after_deadline': ('@authority:system', 'events', 'events.hackathons', 'events.submission_integrity'),
     'ticketing_edit._update_ticket': ('@authority:complete_source', 'events',),
     'transfers._accept': ('@authority:complete_source', 'events', 'events.transfers'),
-    'transfers.offer_transfer': ('@authority:complete_source', 'events', 'events.transfers'),
+    'transfers.offer_transfer_once': ('@authority:complete_source', 'events', 'events.transfers'),
     'venue_step._link_new': ('@authority:complete_source', 'events', 'bookings'),
     'views_admin_event_detail._prepared': ('@authority:complete_source', 'events', '@preflight'),
     'views_participation.patch': ('@authority:complete_source', 'events',),

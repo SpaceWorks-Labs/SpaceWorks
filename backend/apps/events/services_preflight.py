@@ -75,7 +75,7 @@ def preflight(function, values, target, permission=False):
         from .contributions.models_crew import EventCrewMember
         get_object_or_404(EventCrewMember, pk=values["crew_id"], event=target, member=actor)
     if module == "transfers":
-        if name == "offer_transfer" and (actor is None or registration.member_id != actor.pk):
+        if name == "offer_transfer_once" and (actor is None or registration.member_id != actor.pk):
             raise NotFound()
         if name == "_accept":
             from .models import EventTicketTransfer

@@ -18,7 +18,7 @@ CUSTOM = {
     "services_series_update": {"update_series"},
     # Reviewed: the ticket edit keeps its own module and feature gate inside (`_locked_ticket`), and the
     # view already scoped the caller to the ticket's event; the boundary adds only fences and credential prep.
-    "ticketing_edit": {"_update_ticket"}, "transfers": {"offer_transfer", "_accept"},
+    "ticketing_edit": {"_update_ticket"}, "transfers": {"offer_transfer_once", "_accept"},
 }
 
 

@@ -24,7 +24,7 @@ class ReimbursementView(PrivateView):
                 UUID(request.query_params["creation_operation_id"])
             except ValueError:
                 require(False, "invalid_operation_id", status=400)
-        return Response(member_summary(event, request.user))
+        return Response({**member_summary(event, request.user), "timezone_name": event.timezone_name})
 
     @extend_schema(tags=TAGS, summary="Create a travel support draft", parameters=IDEMPOTENCY, request=s.Command, responses={201: s.CommandResult, **ERRORS})
     def post(self, request, makerspace_id, pk):

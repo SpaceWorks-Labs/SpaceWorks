@@ -136,6 +136,7 @@ class ClaimPreviewSerializer(serializers.Serializer):
     makerspace_id = serializers.IntegerField()
     event_title = serializers.CharField()
     starts_at = serializers.DateTimeField()
+    timezone_name = serializers.CharField()
     ticket_type = serializers.CharField(allow_blank=True)
     from_name = serializers.CharField()
     email_matches = serializers.BooleanField()

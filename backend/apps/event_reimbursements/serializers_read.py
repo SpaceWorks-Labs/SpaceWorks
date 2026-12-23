@@ -197,6 +197,7 @@ class RequestContext(s.Serializer):
 
 class MemberSummary(s.Serializer):
     available = s.BooleanField()
+    timezone_name = s.CharField()
     programme = ProgrammeDetail()
     request_context = RequestContext(allow_null=True)
     request = PrivateRequestDetail(allow_null=True)

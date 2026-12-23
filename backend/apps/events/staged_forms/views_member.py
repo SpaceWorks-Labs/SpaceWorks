@@ -33,12 +33,22 @@ def owner_read(event, actor, response, project):
         return project()
 
 
+def zoned(event, assignment):
+    """The owner reads every deadline on the event's clock, whatever zone their device is in."""
+    return {**assignment, "timezone_name": event.timezone_name}
+
+
+def owner_detail(event, actor, response):
+    value = detail(actor=actor, response=response, owner=True)
+    return {**value, "assignment": zoned(event, value["assignment"])}
+
+
 class StageFormListView(PrivateView):
     @extend_schema(summary="List my stage forms", tags=["Event stage forms"], responses={200: result.AssignmentPage, **s.ERRORS})
     def get(self, request, makerspace_id, pk):
         event = member_event(request, pk, makerspace_id)
         rows = StageFormAssignment.objects.filter(event=event, owner_member=request.user).select_related("stage_form", "response", "pinned_form_revision").order_by("pk")
-        return paginated(request, rows, assignment_summary)
+        return paginated(request, rows, lambda row: zoned(event, assignment_summary(row)))
 
 
 class StageFormContextView(PrivateView):
@@ -127,7 +137,7 @@ class StageResponseView(PrivateView):
     def get(self, request, makerspace_id, pk, response_id):
         event = member_event(request, pk, makerspace_id, action=f"stage_response.read:{response_id}")
         response = get_object_or_404(StageFormResponse, pk=response_id, event=event, owner_member=request.user)
-        return Response(owner_read(event, request.user, response, lambda: detail(actor=request.user, response=response, owner=True)))
+        return Response(owner_read(event, request.user, response, lambda: owner_detail(event, request.user, response)))
 
     @extend_schema(summary="Save my stage form response", tags=["Event stage forms"], parameters=KEY, request=s.StageResponseCommand,
                    responses={200: result.StageMutationResult, **s.ERRORS})

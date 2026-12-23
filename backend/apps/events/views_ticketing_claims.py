@@ -53,6 +53,7 @@ class TicketClaimView(MemberOrderView):
             email = (request.user.email or "").strip().lower()
             return Response({"event_id": seat.event_id, "makerspace_id": seat.event.makerspace_id,
                              "event_title": seat.event.title, "starts_at": seat.event.starts_at,
+                             "timezone_name": seat.event.timezone_name,
                              "ticket_type": seat.line.ticket_type.name if seat.line.ticket_type_id else seat.line.label,
                              "from_name": _first_name(seat.order.buyer),
                              "email_matches": bool(email) and email == seat.attendee_email.strip().lower()})
@@ -123,7 +124,7 @@ class TicketTransferAcceptView(MemberOrderView):
             registration = transfer.registration
             email = (request.user.email or "").strip().lower()
             return Response({"event_id": event.pk, "makerspace_id": event.makerspace_id, "event_title": event.title,
-                             "starts_at": event.starts_at,
+                             "starts_at": event.starts_at, "timezone_name": event.timezone_name,
                              "ticket_type": registration.ticket_type.name if registration.ticket_type_id else "",
                              "from_name": _first_name(transfer.from_member), "email_matches": email == transfer.to_email,
                              **(requirements(event, request.user) if email == transfer.to_email

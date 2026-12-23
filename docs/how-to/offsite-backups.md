@@ -29,7 +29,7 @@ Nightly archives keep 7 daily and 4 weekly copies. The newest verified offsite c
 5. Press **Test**: it writes, reads back and deletes a probe object. Then press **Push now** to send the newest backup immediately.
 6. Open **Copies** to confirm each upload shows as verified.
 
-SpaceWorks reads each upload back and checks its size and SHA-256 before it counts as a copy, and re-checks verified copies every 30 days. A failed check stays visible and is retried; it is never silently counted.
+SpaceWorks reads each upload back and checks its size and SHA-256 before it counts as a copy, and re-checks verified copies every 30 days. A failed check stays visible and is retried; it is never silently counted. If the destination refuses access (a changed key or policy), nothing is lost: fix the access and the next check passes.
 
 > **Note** Pushing now, rotating credentials, retiring a destination and bringing a copy back are destructive or credential-bearing. If you have not signed in within ten minutes they ask for your password again (`recent_reauth_required`). Retiring wipes stored keys but leaves copies already in the bucket.
 

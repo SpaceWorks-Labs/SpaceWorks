@@ -34,6 +34,7 @@ from apps.backup.models import (
     BackupDestination,
     BackupDestinationUpload,
 )
+from apps.backup.retention import is_usable
 
 
 logger = logging.getLogger(__name__)
@@ -95,13 +96,11 @@ def _claim(upload_id):
 def _push_one(upload_id, holder):
     row = BackupDestinationUpload.objects.select_related("destination").get(pk=upload_id)
     archive = BackupArchive.objects.filter(pk=row.archive_id_snapshot).first()
-    if (
-        archive is None
-        or archive.status != BackupArchive.Status.AVAILABLE
-        or archive.expires_at is None
-        or archive.expires_at <= timezone.now()
-    ):
-        _abandon(row, holder)
+    if not is_usable(archive):
+        if row.uploaded_at is None:
+            _abandon(row, holder)
+        else:
+            _suspect(row, holder)
         return
     destination = row.destination
     if row.holder != holder or row.state != BackupDestinationUpload.State.UPLOADING:
@@ -233,6 +232,15 @@ def _record_verified(row, holder, size, sha256):
             "archives_outside_purge_guarantee": True,
         },
     )
+
+
+def _suspect(row, holder):
+    """The copy reached the destination once: keep it re-checkable instead of giving it up."""
+    now = timezone.now()
+    BackupDestinationUpload.objects.filter(
+        pk=row.pk, holder=holder, state=BackupDestinationUpload.State.UPLOADING,
+    ).update(state=BackupDestinationUpload.State.SUSPECT, holder=None, claimed_until=None,
+             next_attempt_at=now, updated_at=now)
 
 
 @transaction.atomic

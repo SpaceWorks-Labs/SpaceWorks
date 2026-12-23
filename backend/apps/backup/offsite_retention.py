@@ -4,7 +4,8 @@ Each destination keeps copies for its own `retention_days`, independent of the
 primary store, because a cheap cold target may keep more. One rule overrides the
 window: the newest verified deployment copy, and the newest verified copy of each
 tenant's run-produced archive, are never pruned from a destination. If backups stop
-running, retention must not quietly empty the only offsite copy left.
+running, retention must not quietly empty the only offsite copy left. A `suspect` copy
+(failed its last re-read) is pruned by the same rule and never counts as the newer copy.
 """
 from apps.operations.cloud_jobs import bounded
 
@@ -22,14 +23,16 @@ from apps.backup.models import BackupArchive, BackupDestinationUpload
 
 
 logger = logging.getLogger(__name__)
+HELD = (BackupDestinationUpload.State.BYTES_VERIFIED, BackupDestinationUpload.State.SUSPECT)
 
 
 def prune_offsite_copies(limit=100):
     now = timezone.now()
     verified = BackupDestinationUpload.objects.filter(state=BackupDestinationUpload.State.BYTES_VERIFIED)
-    retired = verified.filter(destination__retired_at__isnull=False).order_by("pk")[:bounded.limit(limit)]
+    held = BackupDestinationUpload.objects.filter(state__in=HELD)
+    retired = held.filter(destination__retired_at__isnull=False).order_by("pk")[:bounded.limit(limit)]
     for row in bounded.page(retired, "offsite-orphans"):
-        verified.filter(pk=row.pk).update(
+        held.filter(pk=row.pk).update(
             state=BackupDestinationUpload.State.ABANDONED,
             last_error_code="destination_retired", updated_at=now,
         )
@@ -43,7 +46,7 @@ def prune_offsite_copies(limit=100):
         | Q(archive_completed_at_snapshot=OuterRef("archive_completed_at_snapshot"), pk__gt=OuterRef("pk"))
     )
     rows = (
-        verified.filter(Exists(newer), expires_at__lte=now, next_attempt_at__lte=now,
+        held.filter(Exists(newer), expires_at__lte=now, next_attempt_at__lte=now,
                         destination__retired_at__isnull=True)
         .select_related("destination").order_by("pk")[:bounded.limit(limit)]
     )
@@ -66,7 +69,8 @@ def _prune_if_redundant(candidate, now):
         Q(archive_completed_at_snapshot__gt=candidate.archive_completed_at_snapshot)
         | Q(archive_completed_at_snapshot=candidate.archive_completed_at_snapshot, pk__gt=candidate.pk)
     )
-    locked = verified.select_for_update(of=("self",), skip_locked=True)
+    held = BackupDestinationUpload.objects.filter(state__in=HELD)
+    locked = held.select_for_update(of=("self",), skip_locked=True)
     if siblings.select_for_update(skip_locked=True).order_by("pk").first() is None:
         return False
     row = locked.select_related("destination").filter(
@@ -80,7 +84,7 @@ def _prune_if_redundant(candidate, now):
         s3 = offsite_client.destination_client(destination)
         offsite_client.delete_remote(s3, destination.bucket, row.remote_locator)
     except offsite_client.OffsiteDestinationError as exc:
-        verified.filter(pk=row.pk).update(
+        held.filter(pk=row.pk).update(
             last_error_code=exc.code[:64], next_attempt_at=now + timedelta(hours=6),
         )
         logger.warning(
@@ -94,7 +98,7 @@ def _prune_if_redundant(candidate, now):
 @transaction.atomic
 def _mark_deleted(upload_id):
     row = BackupDestinationUpload.objects.select_for_update().get(pk=upload_id)
-    if row.state != BackupDestinationUpload.State.BYTES_VERIFIED:
+    if row.state not in HELD:
         return False
     row.state = BackupDestinationUpload.State.DELETED
     row.deleted_at = timezone.now()

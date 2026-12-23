@@ -88,6 +88,9 @@ class BackupDestinationUpload(models.Model):
         # read back and equals the ledger's size and SHA-256. It is NOT a claim that
         # the archive restores -- a sealed tenant slice cannot be opened here at all.
         BYTES_VERIFIED = "bytes_verified", gettext_noop("Bytes verified")
+        # Was verified, then failed a re-read, and the primary copy to upload again is gone.
+        # Kept and re-checked: it becomes verified again if its bytes read back intact.
+        SUSPECT = "suspect", gettext_noop("Failed its last check")
         ABANDONED = "abandoned", gettext_noop("Abandoned (source no longer available)")
         DELETED = "deleted", gettext_noop("Deleted by retention")
 

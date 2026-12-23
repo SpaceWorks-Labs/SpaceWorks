@@ -36,13 +36,14 @@ def offsite_check(data, now):
         "pending": gettext("Waiting to upload"),
         "uploading": gettext("Uploading"),
         "bytes_verified": gettext("Bytes verified"),
+        "suspect": gettext("Failed its last check"),
         "abandoned": gettext("Abandoned"),
         "deleted": gettext("Deleted by retention"),
     }
     results = []
     for row in data:
         state = row["state"]
-        status = "error" if row["has_error"] or state == "abandoned" else "ok" if state == "bytes_verified" else "warn"
+        status = "error" if row["has_error"] or state in {"abandoned", "suspect"} else "ok" if state == "bytes_verified" else "warn"
         template = (
             gettext("Offsite destination {name} needs attention. Latest copy: {state}.")
             if row["has_error"] else gettext("Offsite destination {name}. Latest copy: {state}.")

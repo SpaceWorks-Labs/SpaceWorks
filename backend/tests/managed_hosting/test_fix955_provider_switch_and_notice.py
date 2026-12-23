@@ -15,6 +15,11 @@ from tests.return_helpers import make_space
 pytestmark = [pytest.mark.django_db, pytest.mark.area_platform]
 
 
+def sdk_session(values):
+    """A real SDK object: it has no dict methods."""
+    return stripe.checkout.Session.construct_from(values, "sk_test_unused")
+
+
 def _invoice(slug, **extra):
     space = make_space(slug)
     return space, HostingInvoice.objects.create(
@@ -33,7 +38,7 @@ def test_switching_provider_closes_the_other_providers_live_session(settings, mo
     space, invoice = _invoice("switch-955", provider="stripe", provider_session_id="cs_old")
     expire = Mock(return_value={})
     monkeypatch.setattr(stripe.checkout.Session, "expire", expire)
-    monkeypatch.setattr(stripe.checkout.Session, "retrieve", Mock(return_value={"status": "open"}))  # REVIEW-960 F10 check
+    monkeypatch.setattr(stripe.checkout.Session, "retrieve", Mock(return_value=sdk_session({"status": "open"})))  # REVIEW-960 F10 check
     post = Mock(return_value=Mock(json=lambda: {"id": "plink_new", "short_url": "https://r.invalid/new"}))
     monkeypatch.setattr(online.requests, "post", post)
     assert online.start_checkout(space.pk, invoice.pk) == "https://r.invalid/new"

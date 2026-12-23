@@ -28,6 +28,11 @@ pytestmark = pytest.mark.django_db(transaction=True)
 
 # --- F7 ---------------------------------------------------------------------------------------------------------
 
+def sdk_session(values):
+    """A real SDK object: it has no dict methods."""
+    return stripe.checkout.Session.construct_from(values, "sk_test_unused")
+
+
 def test_renewal_photo_is_refused_when_the_plan_does_not_ask_for_one():
     space, _, applicant, plan, membership, _ = admitted("rev960-nophoto", renewal_reask_answers=True, auto_renew=True)
     create_term(None, membership, plan, starts_at=END - timedelta(days=10))
@@ -121,7 +126,7 @@ def test_provider_switch_refuses_a_second_checkout_while_the_old_one_is_paid_uns
     cfg.set_secret("stripe_secret_key", "sk_960")
     cfg.save()
     space, invoice = _invoice("switch-960", provider="stripe", provider_session_id="cs_paid")
-    monkeypatch.setattr(stripe.checkout.Session, "retrieve", Mock(return_value={"status": "complete"}))
+    monkeypatch.setattr(stripe.checkout.Session, "retrieve", Mock(return_value=sdk_session({"status": "complete"})))
     post = Mock()
     monkeypatch.setattr(online.requests, "post", post)
     with pytest.raises(SpaceControlConflict) as caught:

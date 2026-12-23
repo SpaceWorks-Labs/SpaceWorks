@@ -24,6 +24,11 @@ from .helpers import REASON, api, control, manager, member, space, superadmin
 pytestmark = pytest.mark.django_db
 
 
+def sdk_session(values):
+    """A real SDK object: it has no dict methods."""
+    return stripe.checkout.Session.construct_from(values, "sk_test_unused")
+
+
 def _code(response):
     body = response.json() if response.content else {}
     return response.status_code, body.get("code") if isinstance(body, dict) else None
@@ -109,7 +114,7 @@ def invoice_world(plans_on, settings, monkeypatch):
         amount_minor=100, currency="INR", due_on=timezone.localdate() + timedelta(days=3))
     create = Mock(return_value={"id": "cs_meb", "url": "https://pay.invalid/meb"})
     monkeypatch.setattr(stripe.checkout.Session, "create", create)
-    monkeypatch.setattr(stripe.checkout.Session, "retrieve", Mock(return_value={"status": "open", "url": "https://pay.invalid/meb"}))
+    monkeypatch.setattr(stripe.checkout.Session, "retrieve", Mock(return_value=sdk_session({"status": "open", "url": "https://pay.invalid/meb"})))
     return lab, other, invoice, create
 
 

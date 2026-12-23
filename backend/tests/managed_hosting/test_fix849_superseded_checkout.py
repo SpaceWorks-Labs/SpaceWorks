@@ -14,6 +14,11 @@ from tests.return_helpers import make_space
 pytestmark = [pytest.mark.django_db, pytest.mark.area_platform]
 
 
+def sdk_session(values):
+    """A real SDK object: it has no dict methods."""
+    return stripe.checkout.Session.construct_from(values, "sk_test_unused")
+
+
 @pytest.fixture
 def world(settings, monkeypatch):
     settings.MANAGED_PLANS_ENABLED, settings.MANAGED_BILLING_ONLINE_ENABLED = True, True
@@ -27,7 +32,7 @@ def world(settings, monkeypatch):
         number="F849-1", makerspace=space, makerspace_id_snapshot=space.pk, makerspace_name=space.name,
         description="Hosting", amount_minor=100, currency="INR", due_on=timezone.localdate())
     create = Mock(return_value={"id": "cs_1", "url": "https://pay.invalid/1"})
-    retrieve = Mock(return_value={"status": "open", "url": "https://pay.invalid/1"})
+    retrieve = Mock(return_value=sdk_session({"status": "open", "url": "https://pay.invalid/1"}))
     expire = Mock(return_value={})
     monkeypatch.setattr(stripe.checkout.Session, "create", create)
     monkeypatch.setattr(stripe.checkout.Session, "retrieve", retrieve)
@@ -38,7 +43,7 @@ def world(settings, monkeypatch):
 def _replace(world, expire_error=None):
     space, invoice, create, retrieve, expire = world
     online.start_checkout(space.pk, invoice.pk)
-    retrieve.return_value = {"status": "open", "url": "https://pay.invalid/1", "amount_total": 999, "currency": "inr"}
+    retrieve.return_value = sdk_session({"status": "open", "url": "https://pay.invalid/1", "amount_total": 999, "currency": "inr"})
     create.return_value = {"id": "cs_2", "url": "https://pay.invalid/2"}
     if expire_error:
         expire.side_effect = expire_error

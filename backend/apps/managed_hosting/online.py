@@ -14,6 +14,7 @@ from rest_framework.exceptions import NotFound
 
 from apps.audit import services as audit
 from apps.core.lock_order import lock_audited_rows
+from apps.payments.provider_values import provider_dict
 from apps.space_controls.errors import SpaceControlConflict
 from apps.space_controls.write_policy import ARCHIVED_SETTLEMENT, BOTH, permitted
 from apps.tenant_migration.gate_errors import SourceMigrationGateError
@@ -131,7 +132,7 @@ def _stripe_live(settings_row, handle, invoice):
     import stripe
 
     try:
-        session = stripe.checkout.Session.retrieve(handle, api_key=settings_row.secret("stripe_secret_key"))
+        session = provider_dict(stripe.checkout.Session.retrieve(handle, api_key=settings_row.secret("stripe_secret_key")))
         state, url = session["status"], session.get("url")
         amount, currency = session.get("amount_total"), session.get("currency")
     except Exception as exc:
@@ -229,7 +230,7 @@ def verify_stripe(payload, signature):
     if not secret:
         raise ValueError("No Stripe webhook secret.")
     event = stripe.Webhook.construct_event(payload, signature, secret)
-    if event["type"] != "checkout.session.completed":
+    if event["type"] not in ("checkout.session.completed", "checkout.session.async_payment_succeeded"):  # or paid later
         return None
     session = event["data"]["object"]
     if hasattr(session, "to_dict"):

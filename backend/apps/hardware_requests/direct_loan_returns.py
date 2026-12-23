@@ -61,6 +61,7 @@ def return_direct_loan(
         pk=evidence_id,
         makerspace_id=loan.makerspace_id,
         evidence_type=EvidencePhoto.EvidenceType.RETURN,
+        uploaded_by=actor,  # the person recording the return vouches for their own photo
     ).first()
     if evidence is None:
         raise RequestValidationError(gettext("Invalid return evidence."), replay_code="evidence_invalid")

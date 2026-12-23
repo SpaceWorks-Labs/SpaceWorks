@@ -19,6 +19,7 @@ import socket
 from urllib.parse import urlsplit
 
 from django.utils.translation import gettext
+from apps.outbound_policy import refusal
 
 SUPABASE_AUDIENCE = "authenticated"
 FIREBASE_JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"
@@ -67,7 +68,7 @@ def assert_public_jwks_host(url):
         if parts.scheme != "https" or not parts.hostname or parts.port not in (None, 443):
             raise ValueError
         for info in socket.getaddrinfo(parts.hostname, 443, proto=socket.IPPROTO_TCP):
-            if not ipaddress.ip_address(info[4][0]).is_global:
+            if refusal(info[4][0]):
                 raise ValueError
     except (ValueError, OSError):
         raise SocialProviderUnavailable("Identity provider is unavailable.") from None

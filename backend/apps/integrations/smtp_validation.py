@@ -7,6 +7,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError as ApiValidationError
+from apps.outbound_policy import refusal
 
 ALLOWED_SMTP_PORTS = {25, 465, 587, 2525}
 DEFAULT_SMTP_TIMEOUT_SECONDS = 10
@@ -144,10 +145,7 @@ def _is_dev_address(address) -> bool:
 
 
 def _address_is_blocked(address) -> bool:
-    # is_global excludes carrier-grade NAT; reserved ranges such as the well-known NAT64
-    # prefix and multicast still need explicit checks.
-    address = getattr(address, "ipv4_mapped", None) or address
-    return not address.is_global or address.is_reserved or address.is_multicast
+    return refusal(address) is not None
 
 
 def peer_address_allowed(address) -> bool:

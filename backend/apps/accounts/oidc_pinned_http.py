@@ -14,19 +14,21 @@ from urllib.parse import urlsplit, urlunsplit
 import requests
 from requests.adapters import HTTPAdapter
 
+from apps.outbound_policy import refusal
+
 
 class PinnedHostRefused(OSError):
     """The host is not a public HTTPS endpoint. An OSError so every caller's fail-closed branch catches it."""
 
 
 def resolve_public(host):
-    """The first address of ``host`` once EVERY resolved address is globally routable."""
+    """The first address of ``host`` once EVERY resolved address passes the shared outbound policy."""
     try:
         infos = socket.getaddrinfo(host, 443, proto=socket.IPPROTO_TCP)
         addresses = [ipaddress.ip_address(info[4][0]) for info in infos]
     except (ValueError, OSError):
         raise PinnedHostRefused("unresolvable") from None
-    if not addresses or not all(address.is_global for address in addresses):
+    if not addresses or any(refusal(address) for address in addresses):
         raise PinnedHostRefused("not public")
     return str(addresses[0])
 

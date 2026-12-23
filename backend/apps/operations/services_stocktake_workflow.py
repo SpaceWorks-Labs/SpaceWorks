@@ -24,6 +24,7 @@ from apps.operations.services_stocktake_helpers import (
     _product_expected,
     _record_adjustment,
     _refuse_product_count_on_individual,
+    _refuse_scanned_unit_as_lost,
     _reject_duplicate_line,
     _validate_asset_count,
     _validate_item_container,
@@ -121,6 +122,8 @@ def add_stocktake_line(actor, stocktake, data):
         if data.get("asset_id"):
             asset = _count_target(InventoryAsset, actor, data["asset_id"], locked.makerspace)
             _validate_asset_count(asset, data["counted_quantity"])
+            if data.get("scanned"):
+                _refuse_scanned_unit_as_lost(StocktakeLine(counted_quantity=counted, condition=condition))
             _validate_item_container(locked, container, asset=asset)
             expected = 1 if _asset_bucket(asset.status) == condition else 0
         else:

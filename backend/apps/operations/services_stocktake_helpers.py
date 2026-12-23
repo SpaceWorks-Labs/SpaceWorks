@@ -133,6 +133,15 @@ def _validate_asset_quantity(counted_quantity):
         raise ValidationError({"counted_quantity": gettext("Asset stocktake counts must be 0 or 1.")})
 
 
+def _refuse_scanned_unit_as_lost(line):
+    """screens-02a F1: a unit scanned in this count is on the shelf, so applying the count may not write it off."""
+    if _asset_new_status(line) == InventoryAsset.Status.LOST:
+        raise ValidationError({
+            "detail": gettext("This unit was scanned in this count, so it cannot be recorded as missing or lost."),
+            "code": "scanned_unit_not_lost",
+        })
+
+
 def _validate_asset_count(asset, counted_quantity):
     _validate_asset_quantity(counted_quantity)
     if _asset_bucket(asset.status) is None:

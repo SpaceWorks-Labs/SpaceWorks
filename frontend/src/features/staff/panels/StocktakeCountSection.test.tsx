@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, expect, it, vi } from "vitest";
 import { CountSection } from "./StocktakeCountSection";
@@ -73,4 +73,49 @@ it("removes a wrong count line before the count is completed (persona-fx-lending
   render(<QueryClientProvider client={new QueryClient()}><CountSection makerspace={{ id: 1 } as Makerspace} stocktakeId={7} /></QueryClientProvider>);
   fireEvent.click(screen.getByRole("button", { name: "Remove Drill" }));
   await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/stocktakes/7/count-lines/31", { method: "DELETE" }));
+});
+
+const countLine = () => JSON.parse(String(request.mock.calls.filter(([path]) => String(path).endsWith("/count-lines")).at(-1)![1].body));
+async function scan(payload: string, message: string) {
+  const field = screen.getByLabelText("QR payload");
+  fireEvent.change(field, { target: { value: payload } });
+  fireEvent.submit(field.closest("form")!);
+  await screen.findByText(message);
+}
+function mountCount() {
+  render(<QueryClientProvider client={new QueryClient()}><CountSection makerspace={{ id: 1 } as Makerspace} stocktakeId={7} /></QueryClientProvider>);
+}
+
+it("records a scanned unit as here and never offers missing or lost for it (screens-02a F1)", async () => {
+  request.mockReset().mockResolvedValueOnce({ type: "asset", asset_id: 2, product_id: 1, asset_tag: "DRILL-2" }).mockResolvedValue({});
+  mountCount();
+  await scan("qr-1", "Scanned DRILL-2");
+  expect(screen.getByLabelText("Counted")).toHaveValue("here");
+  expect(screen.getByLabelText("Counted")).toBeDisabled();
+  expect(within(screen.getByLabelText("Condition")).queryByRole("option", { name: "Lost" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Record count" }));
+  await waitFor(() => expect(countLine()).toMatchObject({ asset_id: 2, counted_quantity: 1, scanned: true }));
+});
+
+it("counts a picked unit as here by default and can still record it missing", async () => {
+  request.mockReset().mockResolvedValue({});
+  mountCount();
+  fireEvent.change(screen.getByLabelText("Count type"), { target: { value: "asset" } });
+  pickProduct();
+  fireEvent.change(screen.getByLabelText("Asset"), { target: { value: "2" } });
+  expect(screen.getByLabelText("Counted")).toHaveValue("here");
+  fireEvent.change(screen.getByLabelText("Counted"), { target: { value: "missing" } });
+  fireEvent.click(screen.getByRole("button", { name: "Record count" }));
+  await waitFor(() => expect(countLine()).toMatchObject({ asset_id: 2, counted_quantity: 0 }));
+  expect(countLine()).not.toHaveProperty("scanned");
+});
+
+it("starts the next line as available after a damaged one (screens-02a F3)", async () => {
+  request.mockReset().mockResolvedValueOnce({ type: "product", product_id: 1, name: "Drill" }).mockResolvedValue({});
+  mountCount();
+  await scan("qr-1", "Scanned Drill");
+  fireEvent.change(screen.getByLabelText("Condition"), { target: { value: "damaged" } });
+  fireEvent.click(screen.getByRole("button", { name: "Record count" }));
+  await waitFor(() => expect(countLine()).toMatchObject({ product_id: 1, counted_quantity: 1, condition: "damaged" }));
+  await waitFor(() => expect(screen.getByLabelText("Condition")).toHaveValue("available"));
 });

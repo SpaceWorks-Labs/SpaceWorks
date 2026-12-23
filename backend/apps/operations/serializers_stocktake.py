@@ -17,6 +17,10 @@ class StocktakeLineInputSerializer(serializers.Serializer):
     counted_quantity = serializers.IntegerField(min_value=0, max_value=MAX_STOCK_QUANTITY)
     condition = serializers.ChoiceField(choices=StocktakeLine.Condition.choices, default=StocktakeLine.Condition.AVAILABLE)
     notes = serializers.CharField(required=False, allow_blank=True, max_length=2000)
+    scanned = serializers.BooleanField(
+        default=False,
+        help_text="True when the unit's own QR label was scanned for this line. A scanned unit cannot be counted as missing or lost.",
+    )
 
     def validate(self, attrs):
         if bool(attrs.get("product_id")) == bool(attrs.get("asset_id")):

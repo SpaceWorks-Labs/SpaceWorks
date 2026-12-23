@@ -19,7 +19,7 @@ from apps.hardware_requests.models import HardwareRequest
 from apps.makerspaces.models import MakerspaceMembership, MakerspaceRole
 from tests.events.checkin_helpers import make_space
 from tests.account_split.p1_helpers import staff as staff_account
-from tests.return_helpers import make_accepted_request, make_box, make_product
+from tests.return_helpers import make_accepted_request, make_box, make_issue_evidence, make_product
 
 pytestmark = pytest.mark.django_db
 ORIGIN = "http://localhost:5000"
@@ -234,7 +234,8 @@ def test_work_package_is_minimal_tenant_scoped_and_audited():
     assert ok.status_code == 200, ok.data
     assert ok["Cache-Control"] == "private, no-store"
     assert ok.data["status"] == "accepted"
-    assert ok.data["lines"] == [{"item_id": hardware_request.items.get().pk, "label": "Drill", "quantity": 2, "returned": 0}]
+    assert ok.data["lines"] == [{"item_id": hardware_request.items.get().pk, "label": "Drill", "quantity": 2, "returned": 0,
+                                "requires_asset_qr": False}]
     assert "requester_contact_email" not in ok.data
     log = AuditLog.objects.get(action="kiosk.work_package_issued")
     assert log.actor == staff and log.meta["request_id"] == hardware_request.pk
@@ -262,3 +263,23 @@ def test_prospective_direct_handout_package_requires_an_active_local_member():
     outsider = make_member(other, username="outsider")
     response = client.post(url, {"kind": "direct_handout", "id": outsider.pk}, format="json", **headers)
     assert response.status_code == 403
+
+
+def test_a_tracked_tool_is_flagged_and_a_missing_label_is_named():
+    space = kiosk_space()
+    staff = make_staff(space)
+    client, token, headers, _ = leased(space, staff)
+    product = make_product(space, name="Meter", tracking_mode="individual")
+    hardware_request = make_accepted_request(space, product, 1)
+    url = reverse("kiosk-station-work-package", kwargs={"public_token": token})
+    work = client.post(url, {"kind": "reviewed_request", "id": hardware_request.pk}, format="json", **headers)
+    assert work.data["lines"][0]["requires_asset_qr"] is True
+    assert command(client, token, headers, "assign_box",
+                   {"request_id": hardware_request.pk, "box_code": make_box(space).code}).status_code == 200
+    refused = command(client, token, headers, "reviewed_issue", {
+        "request_id": hardware_request.pk, "evidence_id": make_issue_evidence(space, staff).pk, "remark": "",
+        "asset_qr_payloads": [], "rejects": []})
+    assert refused.status_code == 400
+    assert refused.data["reason"] == "qr_mismatch"
+    hardware_request.refresh_from_db()
+    assert hardware_request.status == "accepted"

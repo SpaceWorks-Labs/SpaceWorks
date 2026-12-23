@@ -66,6 +66,13 @@ describe("Failed kiosk recovery", () => {
     expect(screen.queryByRole("button", { name: "Preview failed evidence" })).toBeNull();
   });
 
+  it("offers Retry when the details fail to load, instead of blaming permissions (screens-09 F19)", async () => {
+    api.mockImplementation(async (path) => { if (path === recoveryPath(failedReplay.id)) throw new StructuredApiError(500, {}); return list; });
+    show(); fireEvent.click(await screen.findByRole("button", { name: /Issue request · Front desk/ }));
+    expect(await screen.findByRole("alert")).not.toHaveTextContent("permissions");
+    expect(screen.getByRole("button", { name: /retry|try again/i })).toBeVisible();
+  });
+
   it("reports expired evidence without opening storage", async () => {
     show(); await selectFailure();
     api.mockRejectedValueOnce(new StructuredApiError(410, { object_expired_at: "2026-10-09T10:00:00Z" }));

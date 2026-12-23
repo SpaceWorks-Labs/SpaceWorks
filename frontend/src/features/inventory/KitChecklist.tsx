@@ -7,7 +7,8 @@ import { Field } from "../../components/ui";
 import { LogoLoader } from "../../components/LogoLoader";
 
 export type KitComponent = { key: string; label: string; quantity: number };
-export type KitExpectation = KitComponent & { owner_label: string; issue_present?: number };
+/** `per_unit` and `item_id` (null for the box) come only with a kiosk return, to recount the kit for a part return. */
+export type KitExpectation = KitComponent & { owner_label: string; issue_present?: number; per_unit?: number; item_id?: number | null };
 export type KitCount = { key: string; present: number };
 export type KitPreview = { components: KitExpectation[] };
 
@@ -74,7 +75,9 @@ export function KitChecklistCapture({ checklist }: { checklist: Pick<ReturnType<
       <legend className="text-sm font-medium text-ink">{t`Kit component counts`}</legend>
       <p className="text-sm text-muted">{t`Count what is physically present. Enter 0 for a missing component.`}</p>
       {checklist.components.map((row) => <Field key={row.key}
-        label={t`${ph({ ownerLabel: row.owner_label })}: ${ph({ label: row.label })} (${ph({ quantity: row.quantity })} expected${ph({ issuePresent: row.issue_present !== undefined ? `, ${row.issue_present} at issue` : "" })})`}>
+        label={row.issue_present !== undefined
+          ? t`${ph({ ownerLabel: row.owner_label })}: ${ph({ label: row.label })} (${ph({ quantity: row.quantity })} expected, ${ph({ issuePresent: row.issue_present })} at issue)`
+          : t`${ph({ ownerLabel: row.owner_label })}: ${ph({ label: row.label })} (${ph({ quantity: row.quantity })} expected)`}>
         <input className="desk-input" type="number" required min="0" max={row.quantity} step="1"
           value={checklist.values[row.key] ?? ""} onChange={(event) => checklist.update(row.key, event.target.value)} />
       </Field>)}

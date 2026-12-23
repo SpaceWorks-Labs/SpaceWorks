@@ -26,6 +26,7 @@ from apps.hardware_requests.serializers import AdminRequestSerializer
 from apps.hardware_requests import kit_checklists as kits
 from apps.hardware_requests.return_helpers import remaining_quantity
 from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
+from apps.inventory.models import TrackingMode
 from apps.makerspaces.member_unit_scope import require_user_in_scope
 
 RESOLUTIONS = ["returned", "damaged", "missing"]
@@ -179,7 +180,8 @@ def work_package(*, station, lease, user, kind, pk):
             "lines": [
                 {"item_id": item.pk, "label": item.product.name,
                  "quantity": item.accepted_quantity if hardware_request.status == "accepted" else item.issued_quantity,
-                 "returned": item.returned_quantity + item.damaged_quantity + item.missing_quantity}
+                 "returned": item.returned_quantity + item.damaged_quantity + item.missing_quantity,
+                 "requires_asset_qr": item.product.tracking_mode == TrackingMode.INDIVIDUAL}
                 for item in items[:100]
             ],
         }
@@ -207,7 +209,8 @@ def work_package(*, station, lease, user, kind, pk):
             "person_display": getattr(requester, "display_name", "") or "",
             "box": loan.container.label if loan.container_id else None,
             "lines": [{"item_id": line["item_id"], "label": line["product_name"],
-                       "quantity": line["remaining_quantity"], "returned": 0} for line in return_lines[:100]],
+                       "quantity": line["remaining_quantity"], "returned": 0,
+                       "requires_asset_qr": line["tracking_mode"] == TrackingMode.INDIVIDUAL} for line in return_lines[:100]],
         }
         refs = {"loan_id": loan.pk, "request_id": loan.request_id}
     audit.record(
@@ -229,4 +232,7 @@ def _return_components(request):
         return []
     resolutions = [{"item": item, "returned": remaining_quantity(item), "damaged": 0, "missing": 0}
                    for item in request.items.all() if remaining_quantity(item) > 0]
-    return kits.return_expectations(request, resolutions)
+    # The kiosk recounts the kit for a part return, so each row names the line it belongs to.
+    item_by_key = {row["key"]: item.pk for item in request.items.all() for row in item.issue_checklist}
+    return [{**row, "item_id": item_by_key.get(row["key"])}
+            for row in kits.return_expectations(request, resolutions)]

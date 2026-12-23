@@ -12,6 +12,9 @@ import { KioskQueueStatus } from "./KioskQueueStatus";
 import { kioskOperationLabel } from "./replayRecoveryGuidance";
 import { KitChecklistCapture, useSuppliedKitChecklist } from "../inventory/KitChecklist";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { KioskReturnLines } from "./KioskReturnLines";
+import { toolLabelsReason } from "./KioskToolLabels";
+import { countedReturn, kitForReturn, linesStillOut, type ReturnCounts } from "./kioskReturns";
 
 export function KioskOfflineHandover({ queue, onChange, retry, acknowledge }: {
   queue: OfflineQueue; onChange: (queue: OfflineQueue) => void; retry: () => void; acknowledge: () => void;
@@ -21,6 +24,7 @@ export function KioskOfflineHandover({ queue, onChange, retry, acknowledge }: {
   const [box, setBox] = useState("");
   const [remark, setRemark] = useState("");
   const [assetQrs, setAssetQrs] = useState("");
+  const [counts, setCounts] = useState<ReturnCounts>({});
   const [photo, setPhoto] = useState<File | null>(null);
   const [camera, setCamera] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -33,16 +37,23 @@ export function KioskOfflineHandover({ queue, onChange, retry, acknowledge }: {
   const choices: ReplayEnvelope["kind"][] = work?.kind === "direct_loan" ? ["direct_return"] : ["assign_box", "reviewed_issue", "reviewed_return"];
   const operation = choices.includes(kind) ? kind : choices[0];
   const returning = operation.endsWith("return");
-  const kits = useSuppliedKitChecklist(operation === "assign_box" ? [] : work?.kit_components ?? [], `${selected}/${operation}/${captureSession}`);
+  const stillOut = returning ? linesStillOut(work, queue.commands.filter(item => item.workPackageId === loaded?.id)) : [];
+  const counted = countedReturn(stillOut, counts);
+  // A direct loan of only a container has no lines to count.
+  const nothingToCount = operation === "direct_return" && !work?.lines.length;
+  const kitParts = operation === "assign_box" ? [] : returning && !nothingToCount ? kitForReturn(work?.kit_components ?? [], counted) : work?.kit_components ?? [];
+  const labels = assetQrs.split(/\r?\n/).map((value) => value.trim()).filter(Boolean);
+  const labelsNeeded = operation === "reviewed_issue" ? (work?.lines ?? []).reduce((sum, line) => sum + (line.requires_asset_qr ? line.quantity : 0), 0) : 0;
+  const kits = useSuppliedKitChecklist(kitParts ?? [], `${selected}/${operation}/${captureSession}`);
 
   function resetCapture() {
-    setPhoto(null); setBox(""); setRemark(""); setAssetQrs(""); setError(null);
+    setPhoto(null); setBox(""); setRemark(""); setAssetQrs(""); setCounts({}); setError(null);
     setCaptureSession(value => value + 1);
   }
 
   async function capture(event: FormEvent) {
     event.preventDefault();
-    if (!loaded || !work || busy || !kits.ready || captureClosed(queue)) return;
+    if (!loaded || !work || busy || blockedReason || captureClosed(queue)) return;
     setBusy(true); setError(null);
     try {
       const image = operation === "assign_box" ? undefined : photo ? await normalizeEvidence(photo, work.evidence_max_bytes) : undefined;
@@ -52,11 +63,12 @@ export function KioskOfflineHandover({ queue, onChange, retry, acknowledge }: {
         content_type: image.type, size_bytes: image.size } : undefined;
       const payload = operation === "assign_box" ? { request_id: work.id, box_code: box.trim() }
         : operation === "reviewed_issue" ? { request_id: work.id, remark: remark.trim(),
-          asset_qr_payloads: assetQrs.split(/\r?\n/).map((value) => value.trim()).filter(Boolean), rejects: [] }
+          asset_qr_payloads: labels, rejects: [] }
         : operation === "reviewed_return" ? { request_id: work.id, box_code: box.trim(), remark: remark.trim(),
-          resolutions: work.lines.filter((line) => line.quantity > line.returned).map((line) => ({ item_id: line.item_id, returned: line.quantity - line.returned })) }
-        : { loan_id: work.id, notes: remark.trim(), qr_payload: box.trim(), resolutions:
-          work.lines.filter((line) => line.quantity > line.returned).map((line) => ({ item_id: line.item_id, returned: line.quantity - line.returned })) };
+          resolutions: counted?.resolutions ?? [] }
+        : { loan_id: work.id, notes: remark.trim(), qr_payload: box.trim(), resolutions: counted?.resolutions ?? [],
+          // Without this flag the server refuses a direct return that leaves something out.
+          ...(counted && !counted.everything ? { allow_partial: true } : {}) };
       const envelope = { ...identity, kind: operation,
         payload: operation === "assign_box" ? payload : { ...payload, kit_checklist: kits.counts },
         ...(evidence ? { evidence } : {}) } as ReplayEnvelope;
@@ -71,7 +83,11 @@ export function KioskOfflineHandover({ queue, onChange, retry, acknowledge }: {
   // New capture stops 10 minutes before the offline time runs out (decision 2128); queued work stays.
   const closed = captureClosed(queue);
   const blockedReason = closed ? t`Offline capture has stopped because this shift's offline time is almost over. Reconnect to record new handovers online.`
-    : !allowed.includes(operation) ? t`Choose an allowed operation.` : !kits.ready ? t`Check every kit part to continue.`
+    : !allowed.includes(operation) ? t`Choose an allowed operation.`
+    : returning && !nothingToCount && !stillOut.length ? t`Everything on this handover is already recorded as returned.`
+    : returning && !nothingToCount && !counted ? t`Enter how many of each item came back to continue.`
+    : !kitParts ? t`Kit parts for a part return can only be counted online. Record everything as returned, or reconnect first.`
+    : toolLabelsReason(labelsNeeded, labels.length) ? toolLabelsReason(labelsNeeded, labels.length) : !kits.ready ? t`Check every kit part to continue.`
     : operation !== "assign_box" && !photo ? t`Add the evidence photo to continue.` : undefined;
   return <div className="grid gap-4">
     {closed ? <Callout size="panel" tone="danger" lead={t`Offline capture has stopped.`}
@@ -80,7 +96,7 @@ export function KioskOfflineHandover({ queue, onChange, retry, acknowledge }: {
     <FlowLayout presentation="kiosk" state={{ status: "ready" }} title={t`Queue a handover`} current="capture"
       steps={[{ key: "capture", label: t`Capture handover`, state: "current" }]} pending={busy}
       onCancel={resetCapture}
-      footer={{ next: { label: t`Queue handover`, pending: busy, pendingLabel: t`Encrypting capture…`,
+      footer={{ next: { label: returning ? t`Queue return` : t`Queue handover`, pending: busy, pendingLabel: t`Encrypting capture…`,
         disabled: Boolean(blockedReason), disabledReason: blockedReason,
         onClick: () => captureForm.current?.requestSubmit() } }}
       error={error ? { size: "inline", tone: "danger", lead: error } : undefined}
@@ -88,10 +104,11 @@ export function KioskOfflineHandover({ queue, onChange, retry, acknowledge }: {
       <label className="grid gap-1 text-sm">{t`Loaded handover`}<select className="desk-input" value={selected} disabled={busy} onChange={(event) => { setSelected(event.target.value); resetCapture(); }}>
         {queue.works.map((item) => <option key={item.id} value={item.id}>{item.work.display_label}</option>)}
       </select></label>
-      <label className="grid gap-1 text-sm">{t`Operation`}<select className="desk-input" value={operation} disabled={busy} onChange={(event) => { setKind(event.target.value as ReplayEnvelope["kind"]); setPhoto(null); }}>
+      <label className="grid gap-1 text-sm">{t`Operation`}<select className="desk-input" value={operation} disabled={busy} onChange={(event) => { setKind(event.target.value as ReplayEnvelope["kind"]); setPhoto(null); setCounts({}); }}>
         {choices.map((choice) => <option key={choice} disabled={!allowed.includes(choice)} value={choice}>{kioskOperationLabel(choice)}</option>)}
       </select></label>
       {operation === "assign_box" || returning ? <label className="grid gap-1 text-sm">{t`Scan box or return QR`}<input className="desk-input code-text" required value={box} disabled={busy} onChange={(event) => setBox(event.target.value)} /></label> : null}
+      {returning ? <KioskReturnLines lines={stillOut} counts={counts} onChange={setCounts} disabled={busy} /> : null}
       {operation !== "assign_box" ? <>
         {operation === "reviewed_issue" ? <label className="grid gap-1 text-sm">{t`Asset QRs (one per line)`}<textarea className="desk-input code-text" disabled={busy} value={assetQrs} onChange={(event) => setAssetQrs(event.target.value)} /></label> : null}
         <label className="grid gap-1 text-sm">{t`Evidence photo`}<input key={`${selected}/${operation}/${photo ? "selected" : "empty"}`} type="file" accept="image/*" capture="environment" disabled={busy} onChange={(event) => setPhoto(event.target.files?.[0] ?? null)} /></label>
@@ -102,7 +119,7 @@ export function KioskOfflineHandover({ queue, onChange, retry, acknowledge }: {
       </> : null}
       {/* A blocked Queue button carries its own reason; this line only guides the steps it does not cover. */}
       {blockedReason ? null : <p className="text-sm text-muted">{returning && !remark.trim() ? t`Add a return remark to continue.` : t`Review the handover before queuing it.`}</p>}
-      <button type="submit" hidden aria-hidden="true" tabIndex={-1} disabled={busy || closed || !kits.ready || !allowed.includes(operation) || (operation !== "assign_box" && !photo)} />
+      <button type="submit" hidden aria-hidden="true" tabIndex={-1} disabled={busy || Boolean(blockedReason)} />
     </form>} />
     <CameraCapture open={camera} onClose={() => setCamera(false)} onCapture={(file) => { setPhoto(file); setCamera(false); }} label={t`Handover evidence`} />
     <KioskQueueStatus queue={queue} retry={retry} acknowledge={acknowledge} />

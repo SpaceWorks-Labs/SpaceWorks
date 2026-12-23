@@ -5,6 +5,7 @@ import { normalizeEvidence } from "./offlineEvidence";
 import { enqueueCommand, saveWorkPackage } from "./offlineQueueStore";
 import type { RecoveryReplay } from "./useKioskReplays";
 import type { ReplayEnvelope } from "./kioskReplayApi";
+import type { countedReturn } from "./kioskReturns";
 
 export async function loadCorrectiveWork(token: string, session: KioskBootstrap, row: RecoveryReplay) {
   if (session.makerspace.id !== row.makerspace_id || session.station.kind !== "handover") {
@@ -22,7 +23,7 @@ export async function loadCorrectiveWork(token: string, session: KioskBootstrap,
 }
 
 export async function captureCorrection(queue: Awaited<ReturnType<typeof loadCorrectiveWork>>, row: RecoveryReplay,
-  inputs: { box: string; remark: string; assetQrs: string; photo: File | null }) {
+  inputs: { box: string; remark: string; assetQrs: string; photo: File | null; counted?: ReturnType<typeof countedReturn> }) {
   const loaded = queue.works[0];
   const work = loaded.work;
   const returning = row.operation_kind.endsWith("return");
@@ -32,14 +33,13 @@ export async function captureCorrection(queue: Awaited<ReturnType<typeof loadCor
     sequence: 1, client_created_at: new Date().toISOString() };
   const evidence = image ? { content_type: image.type, size_bytes: image.size,
     evidence_type: returning ? "return" as const : "issue" as const } : undefined;
-  const resolutions = work.lines.filter((line) => line.quantity > line.returned).map((line) => ({
-    item_id: line.item_id, returned: line.quantity - line.returned,
-  }));
+  const resolutions = inputs.counted?.resolutions ?? [];
   const payload = row.operation_kind === "assign_box" ? { request_id: work.id, box_code: inputs.box.trim() }
     : row.operation_kind === "reviewed_issue" ? { request_id: work.id, remark: inputs.remark.trim(),
       asset_qr_payloads: inputs.assetQrs.split(/\r?\n/).map((value) => value.trim()).filter(Boolean), rejects: [] }
     : row.operation_kind === "reviewed_return" ? { request_id: work.id, box_code: inputs.box.trim(), remark: inputs.remark.trim(), resolutions }
-    : { loan_id: work.id, qr_payload: inputs.box.trim(), notes: inputs.remark.trim(), resolutions };
+    : { loan_id: work.id, qr_payload: inputs.box.trim(), notes: inputs.remark.trim(), resolutions,
+      ...(inputs.counted && !inputs.counted.everything ? { allow_partial: true } : {}) };
   return enqueueCommand(queue.scope, loaded.id, { ...identity, kind: row.operation_kind,
     payload, ...(evidence ? { evidence } : {}) } as ReplayEnvelope, image, row.id);
 }

@@ -174,6 +174,28 @@ def test_reviewed_issue_and_return_commit_with_replay_results(replay_env):
     assert env.request.status == "returned"
 
 
+def test_an_offline_part_return_keeps_its_quantity_photo_and_remark(replay_env):
+    """Screens-09 F2: three of five come back; the replay records three, never all five."""
+    from apps.hardware_requests.models import ReturnEvent
+    from tests.return_helpers import make_issued_request, make_product
+
+    env = replay_env
+    loan = make_issued_request(env.space, env.user, [(make_product(env.space, name="Clamp"), 5)])
+    item = loan.items.get()
+    data = envelope(env, "reviewed_return", {
+        "request_id": loan.pk, "box_code": loan.assigned_box.code, "remark": "Two still out",
+        "resolutions": [{"item_id": item.pk, "returned": 3}], "kit_checklist": []})
+    assert prepare(env, data).status_code == 200
+    response = execute(env, data)
+    assert response.status_code == 200, response.data
+    item.refresh_from_db()
+    loan.refresh_from_db()
+    assert (item.returned_quantity, loan.status) == (3, "partially_returned")
+    event = ReturnEvent.objects.get(request=loan)
+    assert event.evidence_id == response.data["evidence_id"]
+    assert "Two still out" in event.remark
+
+
 def test_chained_direct_return_resolves_created_container_loan(replay_env, monkeypatch):
     env = replay_env
     borrower = make_member(env.space)

@@ -41,7 +41,7 @@ export type ReplayEnvelope = EnvelopeIdentity & (
     qr_payloads?: string[]; items?: { product_id: number; quantity: number }[];
   } }
   | { kind: "direct_return"; evidence: Photo & { evidence_type: "return" }; payload: {
-    loan_id?: number; notes: string; qr_payload?: string; resolutions?: Resolution[];
+    loan_id?: number; notes: string; qr_payload?: string; resolutions?: Resolution[]; allow_partial?: boolean;
   } }
 );
 

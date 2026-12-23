@@ -14,6 +14,7 @@ from apps.hardware_requests.direct_loan_serializers import (
     DirectLoanIssueSerializer,
     DirectLoanReturnSerializer,
 )
+from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.hardware_requests.kiosk_command_policy import OPERATIONS
 from apps.inventory.kit_serializers import KitExpectationSerializer
 from apps.hardware_requests.serializers import (
@@ -76,6 +77,11 @@ class KioskOnlineCommandResultSerializer(serializers.Serializer):
     result = serializers.DictField()
 
 
+class KioskCommandErrorSerializer(ErrorSerializer):
+    reason = serializers.CharField(
+        required=False, help_text="What the workflow refused, e.g. qr_mismatch, qr_revoked or evidence_invalid.")
+
+
 class KioskWorkPackageRequestSerializer(serializers.Serializer):
     # `direct_handout` is prospective: `id` is the borrower's user id, checked for an
     # active membership in the Station's makerspace before any display name returns.
@@ -88,6 +94,14 @@ class KioskWorkLineSerializer(serializers.Serializer):
     label = serializers.CharField()
     quantity = serializers.IntegerField()
     returned = serializers.IntegerField()
+    requires_asset_qr = serializers.BooleanField(
+        help_text="Each unit needs its own scanned label to be issued, and the line returns whole at the kiosk.")
+
+
+class KioskKitExpectationSerializer(KitExpectationSerializer):
+    per_unit = serializers.IntegerField(required=False)
+    item_id = serializers.IntegerField(
+        required=False, allow_null=True, help_text="Returns only: the line this part belongs to; null for the box.")
 
 
 class KioskWorkPackageSerializer(serializers.Serializer):
@@ -98,7 +112,7 @@ class KioskWorkPackageSerializer(serializers.Serializer):
     person_display = serializers.CharField(allow_blank=True)
     box = serializers.CharField(allow_null=True)
     lines = KioskWorkLineSerializer(many=True)
-    kit_components = KitExpectationSerializer(many=True)
+    kit_components = KioskKitExpectationSerializer(many=True)
     return_resolutions = serializers.ListField(child=serializers.CharField())
     expires_at = serializers.DateTimeField()
     command_age_limit_seconds = serializers.IntegerField()

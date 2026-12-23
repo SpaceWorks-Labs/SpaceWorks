@@ -26,6 +26,7 @@ from apps.hardware_requests.kiosk_command_policy import (
     operation_permitted,
 )
 from apps.hardware_requests.kiosk_serializers import (
+    KioskCommandErrorSerializer,
     KioskEvidencePrepareSerializer,
     KioskOnlineCommandResultSerializer,
     KioskOnlineCommandSerializer,
@@ -128,7 +129,8 @@ class KioskOnlineCommandView(_KioskView):
     @extend_schema(tags=TAGS, summary="Run one online kiosk command through the workflow",
                    request=KioskOnlineCommandSerializer, parameters=[LEASE_HEADER_PARAM],
                    responses={200: KioskOnlineCommandResultSerializer, **ERRORS,
-                              409: OpenApiResponse(ErrorSerializer, description="lease_expired or a workflow state conflict."),
+                              400: OpenApiResponse(KioskCommandErrorSerializer, description="Invalid payload, or a workflow refusal."),
+                              409: OpenApiResponse(KioskCommandErrorSerializer, description="lease_expired or a workflow state conflict."),
                               503: OpenApiResponse(ErrorSerializer, description="Storage unavailable.")})
     def post(self, request, public_token, *args, **kwargs):
         serializer = KioskOnlineCommandSerializer(data=request.data)
@@ -140,3 +142,11 @@ class KioskOnlineCommandView(_KioskView):
             kind=kind, payload=serializer.validated_data["payload"],
         )
         return no_store(Response({"kind": kind, "result": result}))
+
+    def handle_exception(self, exc):
+        """Say what the workflow refused, so the desk can name the missing scan or photo."""
+        response = super().handle_exception(exc)
+        reason = getattr(exc, "replay_code", None)
+        if reason and isinstance(response.data, dict):
+            response.data["reason"] = reason
+        return response

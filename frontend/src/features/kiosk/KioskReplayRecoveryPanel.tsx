@@ -47,7 +47,7 @@ function RecoveryPanel({ makerspaceId, revealKey }: { makerspaceId: number; reve
                 onClick={() => setSelected(selected === row.id ? null : row.id)}>{selected === row.id ? t`Close details` : t`Review`}{" "}
                 <span className="sr-only">{`${kioskOperationLabel(row.operation_kind)} · ${row.station_name} · ${replayFailureLabel(row.failure_code)}`}</span></button>
             </div>} />
-          {selected === row.id ? detail.isPending ? <LogoLoader label={t`Loading failure details…`} size={48} className="min-h-16 py-3" /> : detail.isError ? <p role="alert">{t`This failure is unavailable under your current permissions.`}</p> : detail.data ? <div className="mt-3">
+          {selected === row.id ? detail.isPending ? <LogoLoader label={t`Loading failure details…`} size={48} className="min-h-16 py-3" /> : detail.isError ? <ErrorBlock error={detail.error} resource={t`this failure`} onRetry={isRetryable(detail.error) ? () => { void detail.refetch(); } : undefined} /> : detail.data ? <div className="mt-3">
             <KioskReplayDetail key={row.id} row={detail.data} />
             <KioskReplayResolution key={`${row.id}/${detail.data.resolution_code}`} row={detail.data} />
           </div> : null : null}

@@ -67,7 +67,7 @@ export function DataExportsPanel({ makerspaceId }: { makerspaceId: number }) {
           <p className="mt-2">
             {t`The readable archive includes makerspace-owned records, but omits credentials, bearer tokens, platform configuration, selected JSON configuration, audit metadata, and free-text form answers. It is not a migration backup.`}</p>
           <p className="mt-2">
-            <span className="font-semibold">{t`It does contain member contact details.`}</span>{t`${ph({ space: " " })}Names, email addresses and phone numbers that members supplied on your records are included in readable form. “Redacted” refers to audit metadata and form answers, not to personal data — handle the file accordingly.`}</p>
+            <span className="font-semibold">{t`It does contain member contact details.`}</span>{" "}{t`Names, email addresses and phone numbers that members supplied on your records are included in readable form. “Redacted” refers to audit metadata and form answers, not to personal data — handle the file accordingly.`}</p>
           <p className="mt-2">
             {t`The referenced-users file contains only id and username for people referenced by exported rows. This is a new intentional disclosure: the staff audit API exposes only a numeric actor id and the current console omits the actor. Usernames are identifying and can correlate a person across exports.`}</p>
         </div> : null}

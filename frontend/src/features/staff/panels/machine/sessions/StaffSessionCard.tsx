@@ -49,7 +49,7 @@ export function StaffSessionCard({ session, makerspaceId }: { session: StaffSess
           {session.amount != null && session.rate ? ` · ${money(session.amount, session.rate.currency)}` : ""}
           {session.service_request_id ? t` · job #${ph({ serviceRequestId: session.service_request_id })}` : ""}
         </p>
-        {corrections.length ? <p className="mt-1 text-sm text-muted">{t`Corrected from ${ph({ duration: duration(session.duration_minutes) })}:${ph({ space: " " })}${ph({ correctionReason: corrections[corrections.length - 1].reason })} (${ph({ actorName: corrections[corrections.length - 1].actor_name })})`}</p> : null}
+        {corrections.length ? <p className="mt-1 text-sm text-muted">{t`Corrected from ${ph({ duration: duration(session.duration_minutes) })}: ${ph({ correctionReason: corrections[corrections.length - 1].reason })} (${ph({ actorName: corrections[corrections.length - 1].actor_name })})`}</p> : null}
       </div>
       {statusPill(session)}
     </div>

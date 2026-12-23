@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -25,8 +26,8 @@ function RefundSuggestion({ makerspaceId, paymentId }: { makerspaceId: number; p
   const suggestion = useQuery({ queryKey: ["member", "refund-suggestion", makerspaceId, paymentId],
     queryFn: () => memberRequest<Suggestion>(`/member/makerspaces/${makerspaceId}/payments/${paymentId}/refund-suggestion`), retry: false });
   if (!suggestion.data?.applies || suggestion.data.suggested_amount == null) return null;
-  return <p className="text-sm text-ink" role="status">{t`The space's refund policy suggests about${ph({ space: " " })}`}
-    <strong>{formatMoney(suggestion.data.suggested_amount, suggestion.data.currency)}</strong> {t` if you cancel today. Staff decide the final amount.`}</p>;
+  return <p className="text-sm text-ink" role="status"><Trans>The space's refund policy suggests about{" "}
+    <strong>{ph({ suggestedAmount: formatMoney(suggestion.data.suggested_amount, suggestion.data.currency) })}</strong> if you cancel today. Staff decide the final amount.</Trans></p>;
 }
 
 function errorText(error: unknown) {

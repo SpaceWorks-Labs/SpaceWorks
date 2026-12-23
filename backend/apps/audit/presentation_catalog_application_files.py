@@ -4,7 +4,7 @@ from django.utils.translation import gettext_noop
 from .presentation_catalog_types import P
 
 ENTRIES = (
-    P("membership.application_file_uploaded", gettext_noop("A file upload for an application was started"),
+    P("membership.application_file_uploaded", gettext_noop("A file for an application was uploaded"),
       ("question", "by_staff")),
     P("membership.application_file_attached", gettext_noop("A file was attached to an application"),
       ("question", "by_staff")),

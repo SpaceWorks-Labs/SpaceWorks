@@ -1201,7 +1201,7 @@ wrapper actions that show a label built from the key. 725 of them show their met
 | `membership.application_exported` | Membership application exported | None declared |
 | `membership.application_file_attached` | A file was attached to an application | Reviewed fields only |
 | `membership.application_file_removed` | An application file was removed | Reviewed fields only |
-| `membership.application_file_uploaded` | A file upload for an application was started | Reviewed fields only |
+| `membership.application_file_uploaded` | A file for an application was uploaded | Reviewed fields only |
 | `membership.application_file_viewed` | Reviewer opened an application file | Reviewed fields only |
 | `membership.approved` | Membership approved | Withheld |
 | `membership.auto_approval_checked` | Automatic approval conditions checked | Withheld |

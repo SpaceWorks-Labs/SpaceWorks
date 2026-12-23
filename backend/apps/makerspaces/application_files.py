@@ -78,7 +78,7 @@ def _require_pending_room(user, space):
 
 
 @transaction.atomic
-def create_upload(user, space, question, *, size, content_type, by_staff=False):
+def create_upload(user, space, question, *, size, content_type):
     """Sign the STAGING key for one upload. No row exists until `complete`. Raises `storage.StorageUnavailable`."""
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     assert_write_allowed(space.pk)  # a space frozen for a move accepts no new uploads
@@ -90,8 +90,6 @@ def create_upload(user, space, question, *, size, content_type, by_staff=False):
     token = f"{user.pk}-{uuid.uuid4().hex}"
     key = f"application-files/{space.pk}/{token}"
     upload = storage.presigned_upload(key, content_type, max_bytes=config["max_bytes_each"], exact_bytes=size)
-    audit.record(user, "membership.application_file_uploaded", makerspace=space,
-                 meta={"question": question["id"], "by_staff": bool(by_staff)})
     return {"file_key": token, "question_id": question["id"], "expected_bytes": size, "content_type": content_type, **upload}
 
 
@@ -123,7 +121,7 @@ def _scan(data):
 
 
 @transaction.atomic
-def complete(user, space, question, *, file_key, size, content_type):
+def complete(user, space, question, *, file_key, size, content_type, by_staff=False):
     """Validate and promote the staged bytes once, then create the row. Repeating a finished call returns the same row."""
     from apps.card_designs.storage import get_bytes, put_bytes
     from apps.makerspaces.limits_uploads import charge_upload
@@ -165,6 +163,8 @@ def complete(user, space, question, *, file_key, size, content_type):
     row = File.objects.create(makerspace=space, owner=user, question_id=question["id"], state=File.State.READY,
                               expected_bytes=size, declared_mime=content_type, object_key=key, scan_status=status,
                               ready_at=now, expires_at=now + PENDING_TTL, **result)
+    audit.record(user, "membership.application_file_uploaded", makerspace=space, target=row,
+                 meta={"question": question["id"], "by_staff": bool(by_staff)})
     transaction.on_commit(lambda: storage.delete_object(staged), robust=True)
     return project(row)
 

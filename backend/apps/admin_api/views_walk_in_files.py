@@ -43,7 +43,7 @@ class WalkInFilePresignView(APIView):
         question = files.file_question(_schema(space, request.user, {**values, "request_id": None}), values["question_id"])
         try:
             payload = files.create_upload(request.user, space, question, size=values["size"],
-                                          content_type=values["content_type"], by_staff=True)
+                                          content_type=values["content_type"])
         except storage.StorageUnavailable:
             return storage_unavailable_response()
         return Response(payload, status=201)
@@ -63,7 +63,7 @@ class WalkInFileCompleteView(APIView):
         question = files.file_question(_schema(space, request.user, {**values, "request_id": None}), values["question_id"])
         try:
             payload = files.complete(request.user, space, question, file_key=values["file_key"],
-                                     size=values["size"], content_type=values["content_type"])
+                                     size=values["size"], content_type=values["content_type"], by_staff=True)
         except storage.StorageUnavailable:
             return storage_unavailable_response()
         return Response(payload)

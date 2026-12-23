@@ -14,14 +14,23 @@ function show() {
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}><ScannerPage /></QueryClientProvider>);
 }
 it("resolves a manual label using the existing endpoint and resets the readable result", async () => {
-  vi.mocked(staffRequest).mockResolvedValue({ target: { type: "asset", id: 3, product: "Multimeter", asset_tag: "MM-3", status: "issued" }, allowed_actions: ["return_asset"] });
+  vi.mocked(staffRequest).mockResolvedValue({ qr: { makerspace: 7 }, target: { type: "asset", id: 3, product: "Multimeter", asset_tag: "MM-3", status: "issued", product_id: 12 }, allowed_actions: ["return", "view"],
+    active_loan: { request_id: 41, borrower_display: "Ada", due_at: null, source: "reviewed" } });
   const { container } = show();
   expect(container.querySelectorAll("h1")).toHaveLength(1);
   fireEvent.change(screen.getByRole("searchbox", { name: "QR payload" }), { target: { value: "  qr:manual  " } });
   fireEvent.click(screen.getByRole("button", { name: "Find" }));
   await screen.findByRole("heading", { name: "Multimeter" });
   expect(staffRequest).toHaveBeenCalledWith("/admin/qr/resolve", { method: "POST", body: JSON.stringify({ payload: "qr:manual" }) }, "person");
-  expect(screen.getByText("Return asset")).toBeVisible();
+  // screens-09 F20: each action goes to its console screen, and database numbers stay out of the card.
+  expect(screen.getByRole("link", { name: "Record return" })).toHaveAttribute("href", "/admin/requests?request=41");
+  expect(screen.getByRole("link", { name: "Open this item" })).toHaveAttribute("href", "/admin/inventory?item=12");
+  // The console opens the label's own space, whichever one it showed last.
+  localStorage.clear();
+  fireEvent.click(screen.getByRole("link", { name: "Open this item" }));
+  expect(Object.values({ ...localStorage })).toContain("7");
+  expect(screen.queryByText("ID")).toBeNull();
+  expect(screen.queryByText("12")).toBeNull();
   expect(container.querySelector("pre")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Next scan" }));
   await waitFor(() => expect(screen.queryByRole("heading", { name: "Multimeter" })).toBeNull());

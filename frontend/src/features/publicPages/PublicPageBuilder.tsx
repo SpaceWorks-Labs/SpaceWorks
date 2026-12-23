@@ -1,6 +1,6 @@
 import { LogoLoader } from "../../components/LogoLoader";
 import { t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { PageMetadata } from "../../components/PageMetadata";
 import { ConfirmDialog, ErrorBlock, StatusPill } from "../../components/ui";
 import { StructuredApiError } from "../../lib/api";
@@ -11,9 +11,11 @@ import { PagePreview } from "./PagePreview";
 import { PageRevisionHistory } from "./PageRevisionHistory";
 import { PageSectionsEditor } from "./PageSectionsEditor";
 import { PageTemplatePicker } from "./PageTemplatePicker";
+import { PageMemberChoices } from "./TeamMemberPicker";
 import { usePageEditor, usePageOperation, type PageOperation } from "./pageApi";
 import type { EditorState, PageDocument, PageOwner, PreviewProjection } from "./pageTypes";
 import { isRetryable } from "../../lib/api/errors";
+import { useUnsavedChanges } from "../events/stagedForms/UnsavedChanges";
 
 export function PublicPageBuilder({ owner }: { owner: PageOwner }) {
   return <Builder key={`${owner.kind}-${owner.id}`} owner={owner} />;
@@ -32,6 +34,8 @@ function Builder({ owner }: { owner: PageOwner }) {
   }, [query.data]);
   const state = query.error ? undefined : query.data;
   const dirty = Boolean(local && JSON.stringify(local.document) !== JSON.stringify(local.base.document));
+  const formId = useId();
+  useUnsavedChanges(dirty);
   // While an operation settles the editor cache can lead the local base by one version; that is not a conflict.
   const conflict = stale || Boolean(!operation.isPending && local && state && local.base.version !== state.version);
   const pending = operation.isPending;
@@ -58,30 +62,20 @@ function Builder({ owner }: { owner: PageOwner }) {
   const saved = Boolean(state.draft_revision_id);
   const currentPublished = saved && state.draft_revision_id === state.published_revision_id;
   const canUnpublish = caps.can_publish && Boolean(state.published_revision_id) && !pending && !dirty && !conflict;
-  return <section className="grid min-w-0 gap-6 py-4" aria-label={t`Public page builder`}>
+  return <section className="min-w-0 py-4" aria-label={t`Public page builder`}><div className="grid min-w-0 gap-6">
     <PageMetadata title={t`Public page builder · Space Works`} description={t`Private draft editor`} path={window.location.pathname} noindex />
     <div className="flex flex-wrap items-center gap-3"><h2 className="title-panel">{t`Public page builder`}</h2><StatusPill label={state.published_revision_id ? currentPublished ? t`Published` : t`Draft changes pending` : t`Unpublished`} tone={currentPublished ? "success" : "neutral"} /></div>
     <p className="text-sm text-muted">{t`Save creates a private draft. Publish selects the latest saved draft. Public collections and member links are checked live by the server.`}</p>
-    {operation.error ? <ErrorBlock error={operation.error} /> : null}
-    <p role="status" aria-live="polite" className="text-sm text-brand-ink">{message}</p>
     {conflict ? <div role="alert" className="grid gap-3 rounded-xl border border-warn bg-warn-soft p-4 text-warn-ink">
       <p>{t`The server version changed. Your local edits are retained. Reload the saved version or reapply your edits to the latest version, then review and save.`}</p>
       <div className="flex flex-wrap gap-2"><button className="desk-button" type="button" disabled={pending || query.isFetching || !state} onClick={() => { setLocal({ base: state, document: state.document }); setStale(false); setPreview(null); operation.reset(); }}>{t`Discard edits and reload`}</button>
         <button className="desk-button" type="button" disabled={pending || query.isFetching || local.base.version === state.version} onClick={() => { setLocal({ base: state, document }); setStale(false); setPreview(null); operation.reset(); }}>{t`Reapply local edits for review`}</button></div>
     </div> : null}
     <PageHandleForm key={state.handle ?? "unclaimed"} state={state} owner={owner} disabled={disabled || dirty || conflict} run={run} />
-    <form className="grid gap-6" onSubmit={e => { e.preventDefault(); if (!disabled && !conflict) run({ action: "save", version: local.base.version, document }); }}>
+    <form id={formId} className="grid gap-6" onSubmit={e => { e.preventDefault(); if (!disabled && !conflict) run({ action: "save", version: local.base.version, document }); }}>
       <PagePresentationForm document={document} assets={state.assets} choices={caps.palette_choices} disabled={disabled} onChange={change} />
       <PageTemplatePicker document={document} allowed={caps.allowed_section_types} maxSections={state.limits.sections} disabled={disabled} onChange={change} />
-      <PageSectionsEditor document={document} assets={state.assets} allowed={caps.allowed_section_types} required={caps.required_groups} maxSections={state.limits.sections} kind={owner.kind} disabled={disabled} onChange={change} />
-      <div className="flex flex-wrap gap-2 border-t border-line pt-4">
-        <button type="submit" className="desk-button-primary" disabled={disabled || conflict}>{operation.isPending && operation.variables?.action === "save" ? t`Saving draft…` : t`Save draft`}</button>
-        <button type="button" className="desk-button" disabled={pending || conflict || !caps.can_edit_details} onClick={() => run({ action: "preview", version: local.base.version, document })}>{t`Validate and preview draft`}</button>
-        <button type="button" className="desk-button" disabled={pending || dirty || conflict || !caps.can_publish || !state.handle || !saved || currentPublished} onClick={() => { if (state.draft_revision_id) run({ action: "publish", version: state.version, draft_revision_id: state.draft_revision_id }); }}>{t`Publish saved draft`}</button>
-        {state.published_revision_id ? <button type="button" className="desk-button" disabled={!canUnpublish} onClick={() => setUnpublishVersion(state.version)}>{t`Unpublish page`}</button> : null}
-      </div>
-      {dirty ? <p className="text-sm text-muted">{t`Save changes before publishing, claiming a handle or uploading images.`}</p> : null}
-      {!state.handle ? <p className="text-sm text-muted">{t`Claim a handle before publishing.`}</p> : null}
+      <PageMemberChoices.Provider value={state.member_choices ?? []}><PageSectionsEditor document={document} assets={state.assets} allowed={caps.allowed_section_types} required={caps.required_groups} maxSections={state.limits.sections} kind={owner.kind} disabled={disabled} onChange={change} /></PageMemberChoices.Provider>
     </form>
     <ConfirmDialog open={unpublishVersion !== null} title={t`Unpublish this page?`} tone="danger"
       message={t`The public page will be hidden. Your draft and history are kept, and you can publish the page again.`}
@@ -94,5 +88,20 @@ function Builder({ owner }: { owner: PageOwner }) {
     {preview ? <PagePreview page={preview} /> : null}
     <PageEditorAssets state={state} pending={pending || conflict} dirty={dirty} run={run} />
     <PageRevisionHistory owner={owner} />
+    </div>
+    {/* screens-07 F10: the result of an action shows beside the buttons, wherever the page is scrolled. */}
+    <div role="group" aria-label={t`Save and publish`} data-settings-unsaved={dirty ? "" : undefined}
+      className="sticky bottom-[var(--shell-bottom-offset,0px)] z-10 mt-6 grid gap-2 border-t border-line bg-panel py-4">
+      {operation.error ? <ErrorBlock error={operation.error} /> : null}
+      <p role="status" aria-live="polite" className="text-sm text-brand-ink">{message}</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" form={formId} className="desk-button-primary" disabled={disabled || conflict}>{operation.isPending && operation.variables?.action === "save" ? t`Saving draft…` : t`Save draft`}</button>
+        <button type="button" className="desk-button" disabled={pending || conflict || !caps.can_edit_details} onClick={() => run({ action: "preview", version: local.base.version, document })}>{t`Validate and preview draft`}</button>
+        <button type="button" className="desk-button" disabled={pending || dirty || conflict || !caps.can_publish || !state.handle || !saved || currentPublished} onClick={() => { if (state.draft_revision_id) run({ action: "publish", version: state.version, draft_revision_id: state.draft_revision_id }); }}>{t`Publish saved draft`}</button>
+        {state.published_revision_id ? <button type="button" className="desk-button" disabled={!canUnpublish} onClick={() => setUnpublishVersion(state.version)}>{t`Unpublish page`}</button> : null}
+      </div>
+      {dirty ? <p className="text-sm text-muted">{t`Save changes before publishing, claiming a handle or uploading images.`}</p> : null}
+      {!state.handle ? <p className="text-sm text-muted">{t`Claim a handle before publishing.`}</p> : null}
+    </div>
   </section>;
 }

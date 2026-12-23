@@ -185,7 +185,8 @@ describe("saving, previewing and publishing", () => {
   it("ignores a submit while the editor is read-only", async () => {
     remote = { ...editorFixture(), capabilities: { ...editorFixture().capabilities, can_edit_details: false } };
     mount();
-    fireEvent.submit((await screen.findByRole("button", { name: "Save draft" })).closest("form")!);
+    // The button stands in the sticky bar and points at the form by id (screens-07 F10).
+    fireEvent.submit(((await screen.findByRole("button", { name: "Save draft" })) as HTMLButtonElement).form!);
     expect(writes).toHaveLength(0);
   });
 });
@@ -222,5 +223,26 @@ describe("version conflicts", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
     expect(await screen.findByText(/The server version changed. Your local edits are retained/)).toBeInTheDocument();
     expect(request.mock.calls.filter(([, init]) => !init?.method || init.method === "GET").length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("screens-07 F10 and X1", () => {
+  it("shows a failed save beside the buttons", async () => {
+    writeError = new StructuredApiError(500, { detail: "The page could not be saved.", code: "server_error" });
+    mount();
+    await edit();
+    const bar = screen.getByRole("group", { name: "Save and publish" });
+    fireEvent.click(within(bar).getByRole("button", { name: "Save draft" }));
+    expect(await within(bar).findByRole("alert")).toBeVisible();
+  });
+  it("asks before a link leaves unsaved edits", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    mount();
+    await edit();
+    const link = document.createElement("a");
+    link.href = "/elsewhere"; document.body.append(link);
+    fireEvent.click(link);
+    expect(confirm).toHaveBeenCalled();
+    link.remove(); confirm.mockRestore();
   });
 });

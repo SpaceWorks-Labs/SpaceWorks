@@ -10,6 +10,7 @@ import { NotFoundPage } from "../NotFoundPage";
 import { HANDLE_PATTERN, isProfileMissing, usePublicProfile } from "./publicProfileApi";
 import { PublicProfileCard } from "./view/PublicProfileCard";
 import { isRetryable } from "../../lib/api/errors";
+import { hasSessionIdentity } from "../../lib/api/sessionTokens";
 
 /** Chrome shared by the handle page and the by-account page. */
 export function ProfileFrame({ state, children }: { state: Parameters<typeof PublicLayout>[0]["state"]; children: React.ReactNode }) {
@@ -17,7 +18,7 @@ export function ProfileFrame({ state, children }: { state: Parameters<typeof Pub
   const single = tenant?.mode === "single" ? tenant : null;
   const spaceName = single?.bootstrap?.branding?.display_name || single?.bootstrap?.makerspace.name || t`Space Works`;
   return <PublicLayout chrome="bar" width="narrow" makerspace={{ name: spaceName, slug: single?.slug ?? "", homeHref: "/" }}
-    nav={[]} headerAction={{ label: t`Sign in`, href: "/member" }} liveStatus={<ThemeToggle />} state={state}
+    nav={[]} headerAction={{ label: hasSessionIdentity("person") ? t`My account` : t`Sign in`, href: "/member" }} liveStatus={<ThemeToggle />} state={state}
     footer={{ credit: t`Powered by Space Works`, links: [{ label: t`About`, href: "/about" }, { label: t`License`, href: LICENSE_URL, external: true }] }}>
     {/* Chrome-only body: QueryContent inherits the layout's loading and error state. */}
     <QueryContent state={{ status: "ready" }}>{children}</QueryContent>

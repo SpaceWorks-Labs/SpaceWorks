@@ -12,6 +12,7 @@ import {
 import { BoxArt } from "../../components/BoxSpinner";
 import { HostedLinkButtons } from "./HostedIdpButtons";
 import { hostedProviders } from "./hostedIdp";
+import { useNavigationPending } from "./useNavigationPending";
 
 type IdTokenChoice = Extract<LinkableProvider, { clientId: string }>;
 
@@ -48,10 +49,10 @@ export function LinkSignInProviders({ linked, onLinked }: { linked: readonly str
 }
 
 function RedirectLink({ provider, label, onError }: { provider: RedirectProvider; label: string; onError: (error: unknown) => void }) {
-  const [pending, setPending] = useState(false);
-  return <button type="button" className="desk-button min-h-11" disabled={pending} onClick={() => {
-    setPending(true);
-    beginRedirectLink(provider).catch(error => { setPending(false); onError(error); });
+  const [pending, setPending] = useNavigationPending();
+  return <button type="button" className="desk-button min-h-11" disabled={Boolean(pending)} onClick={() => {
+    setPending(provider);
+    beginRedirectLink(provider).catch(error => { setPending(""); onError(error); });
   }}>{pending ? t`Opening ${label}…` : t`Link ${label}`}</button>;
 }
 

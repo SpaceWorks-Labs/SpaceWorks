@@ -1,4 +1,4 @@
-import { fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -39,6 +39,18 @@ describe("SocialSignInButtons", () => {
     render(<SocialSignInButtons surface="member" onSuccess={vi.fn()} />);
     fireEvent.click(await screen.findByRole("button", { name: "Continue with GitHub" }));
     await waitFor(() => expect(beginGithubBrowser).toHaveBeenCalledOnce());
+  });
+
+  it("offers every provider again when Back restores the page (screens-08 F3)", async () => {
+    publicV1Request.mockResolvedValue({ social_auth: { github: true } });
+    beginGithubBrowser.mockResolvedValue(undefined);
+    render(<SocialSignInButtons surface="member" onSuccess={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Continue with GitHub" }));
+    expect(await screen.findByRole("button", { name: "Connecting to GitHub…" })).toBeDisabled();
+    const restored = new Event("pageshow");
+    Object.defineProperty(restored, "persisted", { value: true });
+    act(() => { window.dispatchEvent(restored); });
+    expect(screen.getByRole("button", { name: "Continue with GitHub" })).toBeEnabled();
   });
 
   it.each(["staff", "member"] as const)("hides GitHub for %s with member accounts disabled", async (surface) => {

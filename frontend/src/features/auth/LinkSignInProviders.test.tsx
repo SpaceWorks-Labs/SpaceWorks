@@ -79,6 +79,12 @@ describe("redirect providers (GitHub, OIDC)", () => {
     const body = JSON.parse(staffRequest.mock.calls.find(([path]) => path === "/auth/social/github/link/authorize")![1].body);
     expect(body.redirect_uri).toBe("https://lab.example/member/account");
     expect(sessionStorage.getItem("spaceworks.social-link.nonce.s-1")).toBe(body.nonce);
+    // screens-08 F3: Back can restore this page from the browser's cache with its state intact.
+    expect(screen.getByRole("button", { name: "Opening GitHub…" })).toBeDisabled();
+    const restored = new Event("pageshow");
+    Object.defineProperty(restored, "persisted", { value: true });
+    act(() => { window.dispatchEvent(restored); });
+    expect(screen.getByRole("button", { name: "Link GitHub" })).toBeEnabled();
   });
 
   it("starts an OIDC link with the server nonce", async () => {

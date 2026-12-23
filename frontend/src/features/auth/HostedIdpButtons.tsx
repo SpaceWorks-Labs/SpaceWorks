@@ -1,5 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
 import { BoxArt } from "../../components/BoxSpinner";
 import {
@@ -8,22 +8,13 @@ import {
 } from "./hostedIdp";
 import type { SocialIdentity } from "./LinkedSignInList";
 import type { SocialConfig } from "./socialSdk";
+import { useNavigationPending } from "./useNavigationPending";
 
 /**
  * Member sign-in buttons for Supabase Auth and Firebase Auth providers (decision 949), in the same
  * shape and states as the other provider buttons. One button per upstream choice; a provider with a
  * single choice is labelled by its own name.
  */
-function useNavigationPending() {
-  const [pending, setPending] = useState("");
-  useEffect(() => {
-    const restore = (event: PageTransitionEvent) => { if (event.persisted) setPending(""); };
-    window.addEventListener("pageshow", restore);
-    return () => window.removeEventListener("pageshow", restore);
-  }, []);
-  return [pending, setPending] as const;
-}
-
 export function HostedIdpButtons({ providers, config, onResult, onError }: {
   providers: HostedProvider[];
   config: SocialConfig | undefined;

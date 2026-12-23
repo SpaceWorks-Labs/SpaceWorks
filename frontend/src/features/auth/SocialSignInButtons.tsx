@@ -19,6 +19,7 @@ import {
 import { BoxArt } from "../../components/BoxSpinner";
 import { HostedIdpButtons } from "./HostedIdpButtons";
 import { hostedProviders } from "./hostedIdp";
+import { useNavigationPending } from "./useNavigationPending";
 
 export function SocialSignInButtons({
   surface,
@@ -53,7 +54,7 @@ export function SocialSignInButtons({
   const [googleAttempt, nextGoogleAttempt] = useState(0);
   const [error, setError] = useState("");
   const [applePending, setApplePending] = useState(false);
-  const [oidcPending, setOidcPending] = useState("");
+  const [oidcPending, setOidcPending] = useNavigationPending();
   const callbackHandled = useRef(false);
 
   useEffect(() => {

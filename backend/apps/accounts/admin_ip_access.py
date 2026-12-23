@@ -13,7 +13,7 @@ from django.utils import timezone
 from unfold.admin import ModelAdmin
 
 from apps.accounts import ip_rules
-from apps.accounts.ip_rule_edits import LOCKOUT_MESSAGE, unblock, would_lock_out
+from apps.accounts.ip_rule_edits import ALLOW_LOCKOUT_MESSAGE, LOCKOUT_MESSAGE, unblock, would_lock_out
 from apps.accounts.models import IPAccessRule, IPAutoBlock
 from apps.audit import services as audit
 from config.admin_access import SuperuserOnlyModelAdmin
@@ -70,11 +70,26 @@ class IPAccessRuleAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
             "via": "control", "created": not change, "action": obj.action,
             "changed_fields": sorted(form.changed_data or ())})
 
+    def has_delete_permission(self, request, obj=None):
+        if obj is not None and self._delete_locks_out(request, obj):
+            return False
+        return super().has_delete_permission(request, obj)
+
+    def _delete_locks_out(self, request, obj):
+        from config.client_ip import get_throttle_client_ip
+
+        address = ip_rules.parse_address(get_throttle_client_ip(request))
+        return would_lock_out(address, replacing_cidr=obj.cidr)
+
     def delete_model(self, request, obj):
         self._record_delete(request, obj)
         super().delete_model(request, obj)
 
     def delete_queryset(self, request, queryset):
+        kept = [obj.pk for obj in queryset if self._delete_locks_out(request, obj)]
+        if kept:
+            self.message_user(request, ALLOW_LOCKOUT_MESSAGE, level="error")
+            queryset = queryset.exclude(pk__in=kept)
         for obj in queryset:
             self._record_delete(request, obj)
         super().delete_queryset(request, queryset)

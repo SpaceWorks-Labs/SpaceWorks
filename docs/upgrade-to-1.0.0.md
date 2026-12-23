@@ -32,31 +32,55 @@ The account split carries the fixed-role conversion's staff roles and machine-ty
 
 In 0.9.0 to 0.9.3, making one person a member could also mark another person's open application as joined. This happened when the other application had no email address (walk-in people often have none), or still carried an address that now belongs to the new member. No membership was created for the wrongly closed applicant, and no access was given to anyone.
 
-To find these applications, run this query in `psql` as the database owner. It only reads.
+This check only reads. The result lists names, email addresses and phone numbers, so look at it on your own server and do not send it to anyone who may not see them.
+
+**1. Open the database.** On a server installed with the installer (Docker Compose with its own database), go to the SpaceWorks install folder and run:
+
+```bash
+bash scripts/spaceworks-compose.sh bundled exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+If your database is somewhere else (a cloud or managed database, or Helm), there is no `db` service to open. Use your database provider's SQL console, or `psql` with the database owner's connection details. The application's own login is not enough after the upgrade: it shows no rows.
+
+**2. Paste the query.** Copy all of it, including the final `;`, and press Enter.
 
 ```sql
-SELECT a.makerspace_id, a.created_at, r.id AS request_id, r.user_id AS applicant_id,
-       m.user_id AS person_actually_activated, r.admission_payment_id, own.status AS applicant_membership_now
+SELECT s.name AS space, a.created_at AS marked_joined_at, r.id AS application_number,
+       COALESCE(NULLIF(u.display_name, ''), u.username) AS applicant_name,
+       COALESCE(NULLIF(u.email, ''), r.invite_email) AS applicant_email,
+       u.phone AS applicant_phone,
+       own.status AS applicant_membership_now,
+       r.admission_payment_id AS charge_number,
+       COALESCE(NULLIF(n.display_name, ''), n.username) AS member_added_name,
+       n.email AS member_added_email
 FROM audit_auditlog a
 JOIN makerspaces_membershiprequest r
   ON a.target_type = 'makerspaces.membershiprequest' AND a.target_id = r.id::text
+JOIN makerspaces_makerspace s ON s.id = r.makerspace_id
 JOIN makerspaces_makerspacemembership m ON m.id = (a.meta->>'membership_id')::bigint
+JOIN accounts_user n ON n.id = m.user_id
+LEFT JOIN accounts_user u ON u.id = r.user_id
 LEFT JOIN makerspaces_makerspacemembership own
   ON own.makerspace_id = r.makerspace_id AND own.user_id = r.user_id
 WHERE a.action = 'membership.request_activated'
   AND r.user_id IS DISTINCT FROM m.user_id
   AND NOT (r.user_id IS NULL AND r.invite_email <> '')
-ORDER BY a.makerspace_id, a.created_at;
+ORDER BY s.name, a.created_at;
 ```
 
-If you run it after the upgrade, add `AND own.track = 'member'` to the `LEFT JOIN ... own` condition, directly after `own.user_id = r.user_id`. Without it, a person who is also staff appears twice and can show their staff status. The column does not exist before the upgrade.
+**If you run it after the upgrade,** find the line `ON own.makerspace_id = r.makerspace_id AND own.user_id = r.user_id` and add `AND own.track = 'member'` to the end of it, before you paste. Without it, a person who is also staff appears twice and can show their staff status. Do not add it before the upgrade: the column does not exist yet and the query stops with an error.
 
-What to do with each line:
+**3. Close the database.** If the list is long, press `q` to leave the pages. Then type `\q` and press Enter.
 
-- `applicant_membership_now` is `active`: the person has joined since. Nothing to do.
-- It is empty or anything else: the person asked to join and never did. Check their status, then contact them. They can apply again, or your desk can add them again (this makes a new walk-in record). The old application does not block a new one, and it keeps their earlier answers.
-- `admission_payment_id` is filled: check that charge in the space's payment records, because it may still be waiting to be paid.
-- `person_actually_activated` is the member who was added. Their membership is correct and needs no change.
+**4. Read the result.** `(0 rows)` means there is nothing to do. Otherwise, each line is one application. `applicant_name`, `applicant_email` and `applicant_phone` are the person who was wrongly marked as joined (a walk-in may have only a name). `member_added_name` is the person who really was added: their membership is correct and needs no change. Look at `applicant_membership_now`:
+
+| `applicant_membership_now` | What it means | What to do |
+|---|---|---|
+| `active` | The person has joined since. | Nothing. |
+| empty | They asked to join and never did. | Contact them. They can apply again, or your desk can add them again (this makes a new walk-in record). The old application does not block a new one and keeps their earlier answers. |
+| `revoked` | The space ended a membership of this person. | **Do not add them back** and do not invite them unless someone who may decide about members chooses to. Ask why the membership ended first. |
+
+If `charge_number` is filled, check that charge in the space's payment records, because it may still be waiting to be paid.
 
 Leave the old applications and audit entries as they are; do not edit the database. If two accounts of one person were merged, a line can be a false alarm.
 

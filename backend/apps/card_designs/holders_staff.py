@@ -7,7 +7,7 @@ lasts. The public check shows name, "Staff", the held roles and valid/revoked --
 from django.utils.translation import gettext
 from django.utils.text import slugify
 
-from .holders import HolderKind, register as register_kind
+from .holders import HolderKind, register as register_kind, register_erasure
 from .holders_member import fmt_date, owner_organization, _space_name
 
 
@@ -102,8 +102,18 @@ def filename(card):
     return slugify(f"{values.get('number') or card.card_number}-{values.get('name', '')}")[:80] or f"staff-card-{card.pk}"
 
 
+def owned(user_id, makerspace_id):
+    from .models_staff_cards import StaffCard
+    return StaffCard.objects.filter(makerspace_id=makerspace_id, membership__user_id=user_id)
+
+
+def redact(card):
+    """A staff card stores no name or photo of its own: both are read live from the account."""
+
+
 def register():
     from .models_staff_cards import StaffCard
+    register_erasure("staff_card", owned=owned, redact=redact)
     register_kind(HolderKind(
         kind="staff_card", model=lambda: StaffCard, domain="staff_cards", standing=standing, snapshot=snapshot,
         design=design, account_id=lambda card: card.membership.user_id if card.membership_id else None,

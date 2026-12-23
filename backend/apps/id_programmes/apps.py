@@ -14,6 +14,8 @@ class IdProgrammesConfig(AppConfig):
 
         register_retained_pii("id_programmes.")
         register_separable_app("id_programmes")
+        from .holders import register_eraser
+        register_eraser()  # account erasure reaches these cards even while the app is tombstoned
         if not app_is_tombstoned("id_programmes"):
             from .holders import register
             register()

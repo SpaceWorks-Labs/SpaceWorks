@@ -103,10 +103,14 @@ def check(token, request=None):
     result["number"] = values.get("number") or None
     result["valid_until"] = values.get("valid_until") or None
     name = values.get("name") if getattr(card, "verify_show_name", False) else None
-    if name and (account_id := spec.account_id(card)) is not None:
-        user = get_user_model().objects.filter(pk=account_id).first()
-        name = public_display_name_for_snapshot(name, user)
     photo = _photo_url(card) if standing == "valid" and getattr(card, "verify_show_photo", False) else None
+    account_id = spec.account_id(card) if name or photo else None
+    if account_id is not None:
+        user = get_user_model().objects.filter(pk=account_id).first()
+        if user is not None and user.deletion_requested_at:
+            name = photo = None  # a deleted account shows no person, also before the purge runs
+        elif name:
+            name = public_display_name_for_snapshot(name, user)
     if name or photo:
         result["holder"] = {"name": name, "photo_url": photo}
     return result

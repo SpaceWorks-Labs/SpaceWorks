@@ -33,11 +33,32 @@ class HolderKind:
     desk_payload: Callable = lambda card: None
     checkin_payload: Callable = lambda card: None  # E-B1: an event registration's live check-in code
     label: Callable = lambda card: ""           # plan / programme / event name for lists
-    redact: Callable = lambda card: None        # erase name/photo on revoke or erasure
     email: Callable = lambda card: ""           # the address "your card" mail goes to
 
 
 _KINDS = {}
+
+
+@dataclass(frozen=True)
+class HolderErasure:
+    """What account erasure needs from a kind. Registered even while the kind's app is tombstoned:
+    switching an app off must not keep a deleted person's name."""
+    kind: str
+    owned: Callable            # (user_id, makerspace_id) -> queryset of that person's cards
+    redact: Callable           # (card) -> blank what names or shows the holder; number, dates and status stay
+
+
+_ERASURES = {}
+
+
+def register_erasure(kind, *, owned, redact):
+    if kind not in KINDS:
+        raise ValueError("Unknown holder kind")
+    _ERASURES[kind] = HolderErasure(kind, owned, redact)
+
+
+def erasures():
+    return dict(_ERASURES)
 
 
 def register(spec):

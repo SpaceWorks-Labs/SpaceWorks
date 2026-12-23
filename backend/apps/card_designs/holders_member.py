@@ -12,7 +12,7 @@ from django.utils.text import slugify
 
 from apps.makerspaces.local_time import to_local
 
-from .holders import HolderKind, register as register_kind
+from .holders import HolderKind, register as register_kind, register_erasure
 from .render_memo import memoized
 
 
@@ -176,17 +176,27 @@ def desk_payload(card):
 
 def redact(card):
     from apps.makerspaces.member_card_services import redact as redact_card
+    card.verify_show_name = card.verify_show_photo = False
+    card.verify_consent_at, card.verify_consent_version, card.revoked_note = None, "", ""
+    card.save(update_fields=["verify_show_name", "verify_show_photo", "verify_consent_at",
+                             "verify_consent_version", "revoked_note", "updated_at"])
     redact_card(card)
+
+
+def owned(user_id, makerspace_id):
+    from apps.makerspaces.models import MemberCard
+    return MemberCard.objects.filter(makerspace_id=makerspace_id, membership__user_id=user_id)
 
 
 def register():
     from apps.makerspaces.models import MemberCard
+    register_erasure("member_card", owned=owned, redact=redact)
     register_kind(HolderKind(
         kind="member_card", model=lambda: MemberCard, domain="member_cards", standing=standing,
         snapshot=snapshot, design=design,
         account_id=lambda card: card.membership.user_id if card.membership_id else None,
         switched_on=switched_on, public_verify=public_verify, issuer=issuer, photo_bytes=photo_bytes,
         logos=logos, filename=filename, desk_payload=desk_payload,
-        label=lambda card: snapshot(card).get("plan", ""), redact=redact,
+        label=lambda card: snapshot(card).get("plan", ""),
         email=lambda card: card.membership.user.email if card.membership_id else "",
     ))

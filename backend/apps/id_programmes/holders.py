@@ -8,7 +8,7 @@ import json
 from django.utils import timezone
 from django.utils.text import slugify
 
-from apps.card_designs.holders import HolderKind, register as register_kind
+from apps.card_designs.holders import HolderKind, register as register_kind, register_erasure
 from apps.card_designs.holders_member import fmt_date
 
 
@@ -71,17 +71,30 @@ def logos(card):
 
 
 def redact(card):
-    from apps.card_designs.photos import remove
-    if card.photo_object_key:
-        remove(None, "programme_card", card)
-    card.name, card.answers, card.email, card.email_digest = "", "", "", ""
-    card.save(update_fields=["name", "answers", "email", "email_digest", "updated_at"])
+    """Blank the holder; `card_designs.erasure` has already deleted the photo bytes."""
+    card.name = card.answers = card.email = card.email_digest = card.invite_digest = card.status_reason = ""
+    card.photo_object_key = card.photo_content_type = card.photo_consent_version = ""
+    card.photo_size_bytes = card.photo_consent_at = card.verify_consent_at = None
+    card.verify_show_name = card.verify_show_photo = False
+    card.save(update_fields=[
+        "name", "answers", "email", "email_digest", "invite_digest", "status_reason", "photo_object_key",
+        "photo_content_type", "photo_consent_version", "photo_size_bytes", "photo_consent_at", "verify_consent_at",
+        "verify_show_name", "verify_show_photo", "updated_at"])
+
+
+def owned(user_id, makerspace_id):
+    from .models import IdProgrammeCard
+    return IdProgrammeCard.objects.filter(makerspace_id=makerspace_id, user_id=user_id)
 
 
 def email(card):
     if card.user_id and card.user.email:
         return card.user.email
     return card.email
+
+
+def register_eraser():
+    register_erasure("programme_card", owned=owned, redact=redact)
 
 
 def register():
@@ -94,5 +107,5 @@ def register():
         switched_on=lambda card: programmes_on(card.makerspace),
         public_verify=lambda card: card.programme.public_verify, issuer=issuer, photo_bytes=photo_bytes, logos=logos,
         filename=lambda card: slugify(f"{card.id_number or card.pk}-{card.name}")[:80] or f"card-{card.pk}",
-        label=lambda card: card.programme.name, redact=redact, email=email,
+        label=lambda card: card.programme.name, email=email,
     ))

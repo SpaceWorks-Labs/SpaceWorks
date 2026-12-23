@@ -12,6 +12,8 @@ class EventsConfig(AppConfig):
         from apps.separability.tombstones import register_separable_app
 
         register_separable_app("events")
+        from .id_cards_erasure import register as register_card_erasure
+        register_card_erasure()  # account erasure reaches event cards even while the app is tombstoned
         from apps.separability.tombstones import app_is_tombstoned
 
         if not app_is_tombstoned("events"):

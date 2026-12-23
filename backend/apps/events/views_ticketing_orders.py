@@ -22,6 +22,7 @@ from .serializers_ticketing_orders import (
     AttendeeAssignmentSerializer, ClaimResultSerializer, OrderListSerializer, OrderPlacedSerializer,
     OrderQuoteResponseSerializer, OrderRequestSerializer, OrderSerializer, TicketClaimInputSerializer,
 )
+from .website_visibility import public_q
 
 ERRORS = {code: OpenApiResponse(ErrorSerializer, description=text) for code, text in (
     (400, "Invalid body, or an order rule (`order_limit`, `amount_below_minimum`, `invalid_amount_precision`)."),
@@ -45,8 +46,8 @@ class MemberOrderView(APIView):
 
     def event(self, makerspace_id, event_id):
         space = self.space(makerspace_id)
-        return get_object_or_404(Event.objects.select_related("makerspace"), pk=event_id, makerspace=space,
-                                 is_public=True, status=Event.Status.PUBLISHED)
+        return get_object_or_404(Event.objects.select_related("makerspace"), public_q(),
+                                 pk=event_id, makerspace=space, status=Event.Status.PUBLISHED)  # an offline page sells nothing
 
     def order(self, request, makerspace_id, order_id, *, seat_id=None):
         space = get_object_or_404(servable_queryset(Makerspace.objects.all()), pk=makerspace_id)

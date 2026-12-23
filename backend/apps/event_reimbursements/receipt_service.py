@@ -5,6 +5,17 @@ from apps.payments.event_payouts.receipt_models import ReceiptUse, ReceiptAlloca
 from apps.payments.event_payouts.errors import require
 
 
+def set_total_locked(use, *, claim_uuid, currency, total_minor):
+    """Correct the total read off a receipt while only this claim has ever drawn on it (``use`` is locked).
+
+    Once another claim holds part of the receipt the total is shared evidence and stays as it was."""
+    if use.original_currency == currency and use.declared_total_minor == total_minor:
+        return
+    require(not use.allocations.exclude(claim_uuid=claim_uuid).exists(), "receipt_total_mismatch")
+    use.original_currency, use.declared_total_minor = currency, total_minor
+    use.save(update_fields=["original_currency", "declared_total_minor"])
+
+
 def pin_receipts_locked(*, claim, lines, predeclared):
     by_hash = defaultdict(list)
     assets = {}
@@ -31,12 +42,15 @@ def pin_receipts_locked(*, claim, lines, predeclared):
         use, created = ReceiptUse.objects.get_or_create(makerspace_id=claim.event.makerspace_id, sha256=digest,
             defaults={"original_currency": currency, "declared_total_minor": declared})
         use = ReceiptUse.objects.select_for_update().get(pk=use.pk)
-        require(use.original_currency == currency and use.declared_total_minor == declared, "receipt_total_mismatch")
+        authorized = use.overrides.filter(use_version=use.version).first()
+        if authorized:  # finance fixed this total with the split; only finance changes it
+            require(use.original_currency == currency and use.declared_total_minor == declared, "receipt_total_mismatch")
+        else:
+            set_total_locked(use, claim_uuid=claim.uuid, currency=currency, total_minor=declared)
         current = list(use.allocations.filter(use_version=use.version))
         others = [row for row in current if row.claim_uuid != claim.uuid]
         # Splitting a receipt across claims needs the separate immutable finance
         # override. No hash existence or other-owner detail enters this error.
-        authorized = use.overrides.filter(use_version=use.version).first()
         require(not others or authorized is not None, "receipt_duplicate")
         if authorized:
             expected = {(str(row["claim_uuid"]), str(row["line_uuid"]), row["original_amount_minor"])

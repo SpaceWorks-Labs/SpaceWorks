@@ -71,3 +71,48 @@ def test_receipt_owner_metadata_contains_no_object_locator_or_byte_url(world, mo
     with pytest.raises(PayoutError) as exc:
         owned_asset(event=world.event, owner_id=world.manager.pk, asset_id=asset.pk)
     assert exc.value.status_code == 404
+
+
+def _returned(world, claim, line_id):
+    """Send the claim back so its owner can correct it."""
+    from datetime import timedelta
+    from django.utils import timezone
+    value = decision_data(world, claim, line_id, 0, outcome="returned_for_info")
+    value.update(line_decisions=[], info_due_at=timezone.now() + timedelta(days=3))
+    claim_workflow.decide(request=world.finance, event_id=world.event.pk, claim_id=claim.pk, data=value)
+    claim.refresh_from_db()
+
+
+def _resubmit(world, claim, total):
+    draft = json.loads(claim.draft_payload)
+    draft["lines"][0]["receipt"]["receipt_total_minor"] = total
+    claim_workflow.save_draft(event_id=world.event.pk, actor=world.owner, request=world.member_session,
+        data=cmd(claim.version, lines=draft["lines"]))
+    claim.refresh_from_db()
+    claim_workflow.submit(event_id=world.event.pk, actor=world.owner, request=world.member_session,
+        data=cmd(claim.version, current_revision=claim.current_revision_id))
+    claim.refresh_from_db()
+
+
+def test_a_mistyped_receipt_total_can_be_corrected_while_only_this_claim_uses_it(world, monkeypatch):
+    """backend-B22 F7."""
+    claim, asset, line_id = submitted(world, monkeypatch, receipt_total=99999)
+    _returned(world, claim, line_id)
+    _resubmit(world, claim, 12000)
+    use = ReceiptUse.objects.get(makerspace=world.space, sha256=asset.sha256)
+    assert claim.state == "submitted" and use.declared_total_minor == 12000
+
+
+def test_a_receipt_total_another_claim_relied_on_stays_fixed(world, monkeypatch):
+    from uuid import uuid4
+    from apps.payments.event_payouts.receipt_models import ReceiptAllocation
+    claim, asset, line_id = submitted(world, monkeypatch, receipt_total=99999)
+    use = ReceiptUse.objects.get(makerspace=world.space, sha256=asset.sha256)
+    ReceiptAllocation.objects.create(receipt_use=use, use_version=use.version, claim_uuid=uuid4(),
+                                     line_uuid=uuid4(), amount_minor=1)
+    _returned(world, claim, line_id)
+    with pytest.raises(PayoutError) as refused:
+        _resubmit(world, claim, 12000)
+    assert refused.value.detail["code"] == "receipt_total_mismatch"
+    use.refresh_from_db()
+    assert use.declared_total_minor == 99999

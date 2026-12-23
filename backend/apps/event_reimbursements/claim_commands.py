@@ -10,6 +10,7 @@ from .claim_decision_models import ClaimAttendanceAttestation
 from .budget_models import BudgetReservation
 from .budget_service import release_locked
 from .person_scope import narrow
+from .receipt_service import set_total_locked
 from .transactions import command, changed
 from .notices import enqueue_locked
 
@@ -125,8 +126,8 @@ def receipt_override(*, request, event_id, claim_id, data):
             defaults={"original_currency": data["original_currency"], "declared_total_minor": data["receipt_total_minor"]})
         use = ReceiptUse.objects.select_for_update().get(pk=use.pk)
         require(use.version == data["expected_receipt_use_version"], "stale_receipt_use_version")
-        require(use.declared_total_minor == data["receipt_total_minor"] and use.original_currency == data["original_currency"],
-                "receipt_total_mismatch")
+        set_total_locked(use, claim_uuid=claim.uuid, currency=data["original_currency"],
+                         total_minor=data["receipt_total_minor"])
         pairs = {(item["claim_uuid"], item["line_uuid"]) for item in data["allocations"]}
         require(len(pairs) == len(data["allocations"]) and sum(item["original_amount_minor"] for item in data["allocations"])
             <= use.declared_total_minor, "receipt_overallocated")

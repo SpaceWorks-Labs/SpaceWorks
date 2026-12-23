@@ -17,8 +17,10 @@ export function confirmationFailure(error: unknown) {
   }
   const retry = t`The password couldn't be reset. Try again.`;
   if (!(error instanceof StructuredApiError) || error.status >= 500) return { password: "", general: retry };
-  if (error.status === 400 && error.code === "invalid" && error.detail && Object.keys(error.body).every(key => key === "detail" || key === "code")) {
-    return { password: "", general: error.detail };
+  // Before the proof is verified every refusal reads the same, whatever the body carries: no field
+  // (a password rule, an account hint) may be echoed, or the reset screen enumerates accounts.
+  if (error.status === 400 && (error.code === "invalid" || !error.code)) {
+    return { password: "", general: t`Invalid or expired verification code.` };
   }
   if (error.status === 429 && error.code !== "ip_blocked") {
     const seconds = Math.ceil(error.retryAfterSeconds ?? 0);

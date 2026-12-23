@@ -2,7 +2,6 @@
 
 from django.contrib.sessions.models import Session
 from django.db.models import F, Q
-from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 
 from apps.accounts.models import (
     EmailVerificationChallenge, MFAChallenge, OidcBrowserAttempt,
@@ -11,22 +10,21 @@ from apps.accounts.models import (
 )
 from apps.accounts.models_devices import DeviceGrant, DeviceRefreshFamily
 from apps.accounts.password_reset_crypto import new_dummy_digest
-from apps.accounts.services_tokens import blacklist_device_family, revoke_device_grant
+from apps.accounts.services_tokens import blacklist_device_family, blacklist_live_tokens, revoke_device_grant
 from apps.integrations.models_endpoints import NotificationEndpoint, NotificationEndpointChallenge
 from apps.makerspaces.models_station_leases import StationOperatorLease
 
 
 def revoke_authentication(user, *, now, revoke_invitations=True):
-    counts = {"django_sessions": 0, "outstanding_tokens": 0}
+    counts = {"django_sessions": 0}
     # Django's database session store has no indexed user FK. Decode with Django's
     # signature verification; never match text inside the serialized session data.
-    for session in Session.objects.all().iterator():
+    # Expired rows cannot authenticate, so they are not worth decoding here.
+    for session in Session.objects.filter(expire_date__gt=now).iterator():
         if str(session.get_decoded().get("_auth_user_id", "")) == str(user.pk):
             session.delete()
             counts["django_sessions"] += 1
-    for token in OutstandingToken.objects.filter(user=user):
-        _, created = BlacklistedToken.objects.get_or_create(token=token)
-        counts["outstanding_tokens"] += int(created)
+    counts["outstanding_tokens"] = blacklist_live_tokens(user)
     grants = list(DeviceGrant.objects.filter(user=user, status=DeviceGrant.Status.ACTIVE))
     families = list(DeviceRefreshFamily.objects.filter(user=user, revoked_at__isnull=True))
     from apps.integrations.models_push import PushDevice

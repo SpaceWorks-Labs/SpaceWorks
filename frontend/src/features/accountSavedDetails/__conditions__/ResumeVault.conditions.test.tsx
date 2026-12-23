@@ -22,12 +22,14 @@ function mount(value?: SavedField) {
   render(<QueryClientProvider client={client}><ResumeVault actorId={actorId} saved={value} /></QueryClientProvider>);
   return { client, invalidate };
 }
+/** The status line is a bold heading plus the state; match the whole announced line. */
+const vaultStatus = (text: string) => (_: string, node: Element | null) => node?.getAttribute("role") === "status" && node.textContent === text;
 function select(file: File) {
   fireEvent.change(screen.getByLabelText("Private résumé"), { target: { files: [file] } });
   fireEvent.click(screen.getByRole("button", { name: "Upload PDF" }));
 }
 beforeEach(() => { request.mockReset(); });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 it("presigns a PDF, uploads only to staging and completes the exact generation once", async () => {
   const staging = { url: "https://storage.example.invalid/resume", fields: { key: "staging/account/fake-key" },
@@ -45,10 +47,11 @@ it("presigns a PDF, uploads only to staging and completes the exact generation o
   });
   const transport = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
   vi.stubGlobal("fetch", transport);
+  vi.stubEnv("VITE_EVENT_UPLOAD_ORIGINS", "https://storage.example.invalid");
   const { client, invalidate } = mount();
   const file = new File(["pdf"], "example.pdf", { type: "application/pdf" });
   select(file);
-  expect(await screen.findByText("Résumé: ready to download")).toBeVisible();
+  expect(await screen.findByText(vaultStatus("Résumé Ready to download"))).toBeVisible();
   const writes = request.mock.calls.filter(([, options]) => options?.method === "POST");
   expect(writes).toHaveLength(2);
   const [start, complete] = writes;
@@ -63,7 +66,8 @@ it("presigns a PDF, uploads only to staging and completes the exact generation o
   }]);
   const [[url, options]] = transport.mock.calls;
   expect(String(url)).toBe(staging.url);
-  expect(options).toEqual({ method: "POST", body: expect.any(FormData), credentials: "omit", signal: expect.any(AbortSignal) });
+  expect(options).toEqual({ method: "POST", body: expect.any(FormData), credentials: "omit", cache: "no-store", redirect: "error",
+    referrerPolicy: "no-referrer", signal: expect.any(AbortSignal) });
   expect(options.body.get("key")).toBe(staging.fields.key);
   expect(options.body.get("file")).toMatchObject({ name: file.name, type: file.type, size: file.size });
   expect(transport).toHaveBeenCalledOnce();
@@ -91,7 +95,7 @@ it("requires separate save consent and reloads without losing the PDF on a stale
   }]);
   expect(consent).not.toBeChecked();
   expect(save).toBeDisabled();
-  expect(screen.getByText("Résumé: ready to download")).toBeVisible();
+  expect(screen.getByText(vaultStatus("Résumé Ready to download"))).toBeVisible();
   expect(invalidate).toHaveBeenCalledWith({ queryKey: savedDetailsKey(actorId) });
 });
 
@@ -137,13 +141,13 @@ it("explains the account PDF budget without attempting storage or completion", a
 });
 
 it.each([
-  ["uploading", "upload in progress"], ["validating", "checking file safety"], ["failed", "upload failed"],
-  ["deleting", "deleting"], ["deleted", "deleted"],
+  ["uploading", "Upload in progress"], ["validating", "Checking file safety"], ["failed", "Upload failed"],
+  ["deleting", "Deleting"], ["deleted", "Deleted"],
 ] as const)(
   "withholds the ready-only actions while a résumé is %s", async (state, display) => {
     request.mockResolvedValueOnce({ ...asset, state });
     mount(saved);
-    expect(await screen.findByText("Résumé: " + display)).toBeVisible();
+    expect(await screen.findByText(vaultStatus("Résumé " + display))).toBeVisible();
     expect(screen.queryByRole("button", { name: "Download PDF" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Save résumé" })).toBeNull();
     const remove = screen.queryByRole("button", { name: "Delete uploaded résumé…" });
@@ -160,7 +164,7 @@ it("deletes only the confirmed PDF using the latest version and refreshes the pr
   fireEvent.click(await screen.findByRole("button", { name: "Delete uploaded résumé…" }));
   expect(request.mock.calls).toEqual([[assetPath]]);
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
-  expect(await screen.findByText("Résumé: deleting")).toBeVisible();
+  expect(await screen.findByText(vaultStatus("Résumé Deleting"))).toBeVisible();
   const write = request.mock.calls.find(([, options]) => options?.method === "DELETE")!;
   const id = write[1].headers["Idempotency-Key"];
   expect(write).toEqual([assetPath, {

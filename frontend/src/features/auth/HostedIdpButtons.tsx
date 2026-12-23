@@ -1,9 +1,9 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
 
 import { BoxArt } from "../../components/BoxSpinner";
 import {
-  beginSupabase, exchangeHostedToken, finishFirebaseRedirect, linkHostedToken, runFirebase, upstreamLabel,
+  beginSupabase, exchangeHostedToken, finishFirebaseRedirect, hostedFailureMessage, linkHostedToken, runFirebase, upstreamLabel,
   type HostedProvider, type HostedResult,
 } from "./hostedIdp";
 import type { SocialIdentity } from "./LinkedSignInList";
@@ -44,7 +44,7 @@ export function HostedIdpButtons({ providers, config, onResult, onError }: {
         if (!returned) return;
         handlers.current.onResult(await exchangeHostedToken(returned.pending.slug, returned.token, returned.pending.nonce));
       })
-      .catch(() => handlers.current.onError(t`Identity-provider sign-in failed.`));
+      .catch((failure: unknown) => handlers.current.onError(hostedFailureMessage(failure)));
   }, [config]);
 
   const start = async (provider: HostedProvider, upstream: string, key: string) => {
@@ -60,9 +60,9 @@ export function HostedIdpButtons({ providers, config, onResult, onError }: {
       const outcome = await exchangeHostedToken(provider.slug, result.token, result.nonce);
       setPending("");
       onResult(outcome);
-    } catch {
+    } catch (failure) {
       setPending("");
-      onError(t`Identity-provider sign-in failed.`);
+      onError(hostedFailureMessage(failure));
     }
   };
 
@@ -116,6 +116,6 @@ export function HostedLinkButtons({ providers, config, onLinked, onError }: {
   };
   return <>{providers.map(provider => <button key={provider.key} type="button" className="desk-button min-h-11"
     disabled={Boolean(pending)} onClick={() => void link(provider)}>
-    {pending === provider.key ? <><BoxArt size={16} mono />{t`Opening ${provider.displayName}…`}</> : t`Link ${provider.displayName}`}
+    {pending === provider.key ? <><BoxArt size={16} mono />{t`Opening ${ph({ displayName: provider.displayName })}…`}</> : t`Link ${ph({ displayName: provider.displayName })}`}
   </button>)}</>;
 }

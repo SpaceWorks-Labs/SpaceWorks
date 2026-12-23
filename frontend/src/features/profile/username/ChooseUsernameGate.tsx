@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -9,6 +9,7 @@ import { fieldError } from "../edit/profileEditApi";
 import { UsernameField, usernameUsable } from "./UsernameField";
 import { clearUsernameReview, takeUsernameReview, usernameKeys, type UsernameStatus } from "./usernameApi";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { PatchHero } from "../../../components/delight/PatchHero";
 
 type Me = { handle?: string | null; handle_required?: boolean; handle_suggestion?: string | null; display_name?: string; email?: string; username?: string };
 
@@ -59,12 +60,14 @@ function Step({ me, blocking, onDone }: { me: Me; blocking: boolean; onDone?: ()
   });
   const signOut = () => { void logout("person").catch(() => undefined).finally(() => { client.clear(); }); };
   const handle = value.trim().toLowerCase();
-  const title = blocking ? t`Choose your username` : t`Your username is @${me.handle ?? ""}`;
+  const title = blocking ? t`Choose your username` : t`Your username is @${ph({ handle: me.handle ?? "" })}`;
   return <div className="fixed inset-0 z-[1000] grid place-items-center overflow-y-auto bg-ink/60 p-4">
     <div ref={panel} role="dialog" aria-modal="true" aria-labelledby="choose-username-title" aria-describedby="choose-username-body"
       className="w-full max-w-md rounded-xl border border-line bg-panel p-6 shadow-overlay"
       onKeyDown={event => { if (event.key === "Tab" && panel.current) trapDialogFocus(event.nativeEvent, panel.current);
         if (event.key === "Escape") { event.stopPropagation(); if (!blocking) onDone?.(); } }}>
+      {/* The welcome after a first sign-in: Patch at the top, well away from the box spinner in the button. */}
+      <PatchHero size={96} />
       <h2 id="choose-username-title" className="title-panel">{title}</h2>
       <p id="choose-username-body" className="mt-2 text-sm text-muted">{blocking
         ? t`Every account has a username. It becomes your profile address and is how other members find you. We picked one for you; accept it or change it.`
@@ -76,9 +79,9 @@ function Step({ me, blocking, onDone }: { me: Me; blocking: boolean; onDone?: ()
         <button type="submit" className="desk-button-primary w-full" disabled={!handle || !usernameUsable(status) || claim.isPending}>
           {claim.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : handle ? t`Use @${handle}` : t`Continue`}</button>
         {blocking ? <button type="button" className="desk-button w-full" onClick={signOut}>{t`Sign out`}</button>
-          : <button type="button" className="desk-button w-full" onClick={onDone}>{t`Keep @${me.handle ?? ""}`}</button>}
+          : <button type="button" className="desk-button w-full" onClick={onDone}>{t`Keep @${ph({ handle: me.handle ?? "" })}`}</button>}
       </form> : <div className="mt-4 grid gap-3">
-        <button type="button" className="desk-button-primary w-full" onClick={onDone}>{t`Keep @${me.handle ?? ""}`}</button>
+        <button type="button" className="desk-button-primary w-full" onClick={onDone}>{t`Keep @${ph({ handle: me.handle ?? "" })}`}</button>
         <button type="button" className="desk-button w-full" onClick={() => setChanging(true)}>{t`Change it`}</button>
       </div>}
     </div>

@@ -34,6 +34,11 @@ class NativeAppRegistrationForm(forms.ModelForm):
                 data["signing_identities"] = normalise_signing_identities(platform, data["signing_identities"])
             except ValidationError as exc:
                 self.add_error("signing_identities", exc)
+        if data.get("status") == NativeAppRegistration.Status.APPROVED:
+            # Re-approval: push eligibility needs a clear stamp. Old grants stay revoked.
+            self.instance.revoked_at = None
+            if "revoked_at" in data:
+                data["revoked_at"] = None
         return data
 
     def clean_min_supported_version(self):

@@ -8,7 +8,7 @@ from django.utils import timezone
 from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
 from django.contrib.auth.hashers import check_password
 
-from apps.accounts import audit_events, security_signals
+from apps.accounts import audit_events, mfa_hold, security_signals
 from apps.accounts.login_security_contract import LAST_FACTOR
 from apps.accounts.mfa_crypto import matching_step, recovery_codes
 from apps.accounts.mfa_policy import assert_available, has_passkey, required, stamp
@@ -32,7 +32,12 @@ def active(user):
 
 
 def consume_code(row, code):
-    step = matching_step(decrypt_value(row.secret), code, timezone.now().timestamp(), row.last_step)
+    return mfa_hold.counted(row, _spend_code(row, code))
+
+
+def _spend_code(row, code):
+    step = None if mfa_hold.held(row) else matching_step(
+        decrypt_value(row.secret), code, timezone.now().timestamp(), row.last_step)
     if step is not None:
         row.last_step = step
         row.save(update_fields=["last_step"])
@@ -56,6 +61,7 @@ def enable(user, row, secret, code, *, keep_grant=None):
     row.last_step = step
     row.recovery_digests = digests
     row.version = uuid.uuid4()
+    row.failed_attempts, row.held_until = 0, None
     row.save()
     blacklist_outstanding_tokens(user, keep_grant=keep_grant)
     meta = {"delivery": "device", "grant_hash": audit_events.fingerprint(keep_grant.pk)} if keep_grant else None

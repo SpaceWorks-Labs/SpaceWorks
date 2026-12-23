@@ -29,7 +29,7 @@ admin-machine-service-public-printer-queue
 admin-machine-service-request-accept admin-machine-service-request-complete
 admin-machine-service-request-fail admin-machine-service-request-reject
 admin-machine-service-request-reprint admin-machine-service-request-start admin-machine-set-status
-admin-machine-service-request-cancel
+admin-machine-service-request-cancel admin-machine-service-request-close-failed
 admin-machine-type-detail admin-machine-type-policy admin-machine-type-pricing
 admin-machine-type-pricing-detail admin-machine-types admin-machine-unretire admin-machine-usage
 admin-machine-warranty admin-machines admin-maintenance-log-document-detail
@@ -186,14 +186,15 @@ payment-reconciliation-bulk-mark-offline payment-reconciliation-bulk-waive
 payment-reconciliation-list payment-reconciliation-mark-offline payment-reconciliation-refund
 payment-reconciliation-refund-offline payment-reconciliation-waive payment-refund-amend
 payment-settlement-amend pending-requests problem-report-list problem-report-resolve problem-report-triage qr-boxes
-qr-containers qr-print qr-print-batch-detail qr-print-batch-download qr-print-batch-items
+qr-containers qr-print qr-print-batch-detail qr-print-batch-download qr-print-batch-items qr-print-batch-items-bulk
 qr-print-batches qr-rebind-target qr-resolve qr-revoke qr-scan qr-tools qr-external-assign report-catalog
 report-catalog-aggregate report-export report-export-aggregate report-schedule-detail
 report-schedule-run-now report-schedules request-accept request-assign-box request-history
-request-issue request-reject request-return request-return-due request-timeline
+request-declare-lost request-issue request-reject request-return request-return-due request-timeline
 saved-report-view-detail saved-report-views staff-kit-preview staff-loan-renew
 staff-payment-document-url staff-payment-documents stock-transfer-detail stock-transfers
 stocktake-apply-adjustments stocktake-approve stocktake-complete stocktake-count-lines
+stocktake-cancel stocktake-count-line-delete
 stocktake-detail stocktake-policy stocktake-resolve-scan stocktake-schedule-detail
 stocktake-schedules stocktakes telegram-test-alert tenant-bootstrap to-buy-counts to-buy-detail to-buy-export
 to-buy-list to-buy-machine-type-options to-buy-move-to-inventory to-buy-move-to-printing

@@ -9,6 +9,8 @@ import { ErrorText } from "../../components/ui";
 import { useSignInConfigQuery } from "./usePublicSignInConfig";
 import { completeSocialRestore, startSocialRestore } from "./phoneAuthApi";
 import type { SocialConfig } from "./socialSdk";
+import { requireUrl, safeExternalUrl } from "../../lib/urlSafety";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 const NONCE_KEY = "spaceworks.restore.social.nonce";
 
@@ -52,7 +54,7 @@ export function AccountRestoreSocial({ footer, returned }: { footer: ReactNode; 
     mutationFn: () => startSocialRestore(username.trim(), chosen, `${window.location.origin}/account/restore`),
     onSuccess: result => {
       try { sessionStorage.setItem(NONCE_KEY, result.nonce); } catch { /* a blocked store only costs the return step */ }
-      window.location.assign(result.authorization_url);
+      window.location.assign(requireUrl(safeExternalUrl(result.authorization_url), t`The sign-in address is invalid.`));
     },
   });
   const complete = useMutation({
@@ -74,7 +76,7 @@ export function AccountRestoreSocial({ footer, returned }: { footer: ReactNode; 
   const done = complete.isSuccess;
   const canStart = username.trim().length > 0 && Boolean(chosen) && !start.isPending;
   return <CenteredCardLayout state={!isReturn && config.isLoading ? { status: "loading" } : { status: "ready" }} title={t`Restore your account`} media={{ icon: "User", tone: "accent" }}
-    body={done ? <p role="status">{complete.data.detail}</p>
+    body={done ? <LiveStatus>{complete.data.detail}</LiveStatus>
       : isReturn ? t`Checking your sign-in with the provider…`
       : t`For an archived account with no email or phone. Enter your username and sign in again with the provider you used. Previous memberships, sessions and device access remain revoked.`}
     primary={done ? { label: t`Return to sign-in`, href: "/member" }
@@ -94,7 +96,7 @@ export function AccountRestoreSocial({ footer, returned }: { footer: ReactNode; 
         </select>
       </Field> : configFailure ? <ErrorText message={authErrorMessage(configFailure)}
         onRetry={isRetryable(configFailure) ? () => void config.refetch() : undefined} />
-        : <p role="status">{t`No provider can restore an account on this deployment.`}</p>}
+        : null}
       {failure ? <p role="alert" className="text-sm text-danger">{authErrorMessage(failure, t`Unable to continue.`)}</p> : null}
       <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
     </form> : failure ? <p role="alert" className="text-sm text-danger">{authErrorMessage(failure, t`That sign-in could not restore the account.`)}</p> : undefined} />;

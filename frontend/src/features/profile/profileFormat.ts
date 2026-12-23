@@ -6,18 +6,25 @@ import {
   Sparkles, Wrench, type LucideIcon,
 } from "lucide-react";
 
-const day = (value: Date) => value.toLocaleDateString(formatLocale(), { day: "numeric", month: "short" });
-const time = (value: Date) => value.toLocaleTimeString(formatLocale(), { hour: "2-digit", minute: "2-digit" });
+/** A known IANA zone, or undefined (the viewer's zone) when the row has none or the name is invalid. */
+export function knownZone(timeZone?: string | null): string | undefined {
+  if (!timeZone) return undefined;
+  try { new Intl.DateTimeFormat("en", { timeZone }); return timeZone; } catch { return undefined; }
+}
 
-/** "9 Sep · 8:00 PM – 9:30 PM", or both dates when the event runs past midnight. */
-export function eventRange(startsAt: string, endsAt: string) {
+const day = (value: Date, timeZone?: string) => value.toLocaleDateString(formatLocale(), { day: "numeric", month: "short", timeZone });
+const time = (value: Date, timeZone?: string) => value.toLocaleTimeString(formatLocale(), { hour: "2-digit", minute: "2-digit", timeZone });
+
+/** "9 Sep · 8:00 PM – 9:30 PM" in the event's zone, or both dates when the event runs past midnight there. */
+export function eventRange(startsAt: string, endsAt: string, timeZone?: string | null) {
+  const zone = knownZone(timeZone);
   const start = new Date(startsAt);
   const end = new Date(endsAt);
   if (Number.isNaN(start.getTime())) return "";
-  if (Number.isNaN(end.getTime())) return `${day(start)} · ${time(start)}`;
-  return start.toDateString() === end.toDateString()
-    ? `${day(start)} · ${time(start)} – ${time(end)}`
-    : `${day(start)} · ${time(start)} – ${day(end)} · ${time(end)}`;
+  if (Number.isNaN(end.getTime())) return `${day(start, zone)} · ${time(start, zone)}`;
+  return day(start, zone) === day(end, zone)
+    ? `${day(start, zone)} · ${time(start, zone)} – ${time(end, zone)}`
+    : `${day(start, zone)} · ${time(start, zone)} – ${day(end, zone)} · ${time(end, zone)}`;
 }
 
 const monthYear = (value: string) => {
@@ -27,7 +34,7 @@ const monthYear = (value: string) => {
 
 /** Timeline dates are calendar dates (no time zone); an open end reads "Present". */
 export function timelineRange(start: string, end: string | null) {
-  return `${monthYear(start)} – ${end ? monthYear(end) : "Present"}`;
+  return `${monthYear(start)} – ${end ? monthYear(end) : t`Present`}`;
 }
 
 /**
@@ -63,5 +70,6 @@ export function domainIcon(domain: string): LucideIcon {
   return DOMAIN_ICONS.find(([pattern]) => pattern.test(domain))?.[1] ?? Hash;
 }
 
-export const SKILL_LEVELS = ["Familiar", "Comfortable", "Fluent"] as const;
-export const skillLevelLabel = (level: number) => SKILL_LEVELS[Math.min(Math.max(level, 1), 3) - 1];
+/** Level names, lazily: a module-level `t` would run before the catalogue loads and stay English. */
+export const SKILL_LEVELS = () => [t`Familiar`, t`Comfortable`, t`Fluent`] as const;
+export const skillLevelLabel = (level: number) => SKILL_LEVELS()[Math.min(Math.max(level, 1), 3) - 1];

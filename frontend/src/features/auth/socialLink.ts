@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { staffRequest } from "../../lib/api";
 import { loadScript, requestNonce, type SocialConfig, type SocialProvider } from "./socialSdk";
 import type { SocialIdentity } from "./LinkedSignInList";
+import { requireUrl, safeExternalUrl } from "../../lib/urlSafety";
 
 /**
  * Browser linking. Google and Apple hand the browser an ID token for a member web nonce, linked by
@@ -49,7 +50,7 @@ export async function beginRedirectLink(provider: RedirectProvider) {
   } catch {
     throw new Error(t`Browser storage is required to link an identity provider.`);
   }
-  window.location.assign(started.authorization_url);
+  window.location.assign(requireUrl(safeExternalUrl(started.authorization_url), t`The sign-in address is invalid.`));
 }
 
 /** Finishes a link the provider redirected back here; null when this page load is not one. */

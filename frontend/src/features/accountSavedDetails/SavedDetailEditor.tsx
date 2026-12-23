@@ -6,6 +6,7 @@ import { isVersionConflict, StructuredApiError } from "../../lib/api/errors";
 import { deleteDetail, saveDetail } from "./api";
 import { fields, textValue, typedValue } from "./fieldPresentation";
 import { savedDetailsKey, type SavedField } from "./types";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export function SavedDetailEditor({ actorId, presentation, saved, version }: {
   actorId: number; presentation: typeof fields[number]; saved?: SavedField; version: number;
@@ -38,7 +39,7 @@ export function SavedDetailEditor({ actorId, presentation, saved, version }: {
     && update.error.code === "invalid_field_type" ? update.error.message : undefined;
   const generalError = remove.error ?? (valueError ? null : update.error);
   return <form className="grid gap-3 rounded-card border border-line p-4" onSubmit={event => { event.preventDefault(); if (!pending && consent && !stale) update.mutate(); }}>
-    {version > baseVersion && !pending ? <div role="status"><p>{t`This saved value changed. Your draft is still here.`}</p><button className="desk-button" type="button" onClick={() => { setText(textValue(saved?.value)); setContact(saved?.value && typeof saved.value === "object" && "name" in saved.value ? saved.value : { name: "", relationship: "", phone: "" }); setBaseVersion(version); setNeedsReview(false); setDeleteOperationId(crypto.randomUUID()); remove.reset(); changed(); }}>{t`Review current saved value`}</button></div> : null}
+    {version > baseVersion && !pending ? <LiveStatus as="div"><p>{t`This saved value changed. Your draft is still here.`}</p><button className="desk-button" type="button" onClick={() => { setText(textValue(saved?.value)); setContact(saved?.value && typeof saved.value === "object" && "name" in saved.value ? saved.value : { name: "", relationship: "", phone: "" }); setBaseVersion(version); setNeedsReview(false); setDeleteOperationId(crypto.randomUUID()); remove.reset(); changed(); }}>{t`Review current saved value`}</button></LiveStatus> : null}
     {presentation.key === "emergency_contact" ? <fieldset className="grid gap-3"><legend className="font-semibold text-ink">{t`Emergency contact`}</legend>
       {valueError ? <p className="text-sm text-danger" role="alert">{valueError}</p> : null}
       {(["name", "relationship", "phone"] as const).map(key => <Field key={key} label={key === "name" ? t`Contact name` : key === "phone" ? t`Contact phone` : t`Relationship`}>
@@ -57,6 +58,6 @@ export function SavedDetailEditor({ actorId, presentation, saved, version }: {
         if (stale) { setConfirmDelete(false); return; }
         if (!pending) remove.mutate(undefined, { onSettled: () => setConfirmDelete(false) });
       }} />
-    {update.isSuccess || deleted ? <p role="status" className="text-success-ink">{deleted ? t`Saved detail deleted. Submitted event answers follow their event’s retention policy.` : t`Saved detail updated.`}</p> : null}
+    {update.isSuccess || deleted ? <LiveStatus className="text-success-ink">{deleted ? t`Saved detail deleted. Submitted event answers follow their event’s retention policy.` : t`Saved detail updated.`}</LiveStatus> : null}
   </form>;
 }

@@ -79,7 +79,7 @@ it("sends passwordless enrollment email without marking the session verified", a
   request.mockResolvedValueOnce(passwordless).mockResolvedValueOnce({ sent: true });
   const invalidate = mount(<PasswordlessMfaProof />);
   fireEvent.click(await screen.findByRole("button", { name: "Email enrollment confirmation" }));
-  expect(await screen.findByText("Open the confirmation link in this browser within 15 minutes, then return here to enroll.")).toBeVisible();
+  expect(await screen.findByText("Open the confirmation link in this browser, then return here to enroll.")).toBeVisible();
   expect(request.mock.calls).toEqual([["/auth/reauth"], ["/auth/reauth/enrollment/email", post({})]]);
   expect(invalidate).not.toHaveBeenCalled();
 });
@@ -121,7 +121,7 @@ it("clears the email token from the address and returns to MFA after confirmatio
 
 it("does not submit an incomplete confirmation link", () => {
   emailReturn(false);
-  expect(screen.getByRole("button", { name: "Confirm enrollment" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Confirm enrollment" })).toHaveAttribute("aria-disabled", "true");
   expect(refresh).not.toHaveBeenCalled();
   expect(request).not.toHaveBeenCalled();
 });

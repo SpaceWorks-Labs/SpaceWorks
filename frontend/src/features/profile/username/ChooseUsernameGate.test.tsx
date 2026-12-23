@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { clearAccessToken, logout, memberRequest, publicV1Request, setAccessToken } from "../../../lib/api";
+import { DelightProvider } from "../../../components/delight/DelightProvider";
 import { ChooseUsernameGate } from "./ChooseUsernameGate";
 import { clearUsernameReview, markUsernameReview, takeUsernameReview } from "./usernameApi";
 
@@ -37,6 +38,20 @@ describe("ChooseUsernameGate (decision 308)", () => {
     fireEvent.click(accept);
     await waitFor(() => expect(claims()).toHaveLength(1));
     expect(JSON.parse(String(claims()[0][1]?.body))).toEqual({ handle: "ada.l" });
+  });
+
+  it("welcomes a first sign-in with Patch above the title, only where delight is on", async () => {
+    const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    window.history.pushState({}, "", "/m/forge/member");
+    const on = render(<QueryClientProvider client={client()}><DelightProvider enabled><ChooseUsernameGate /></DelightProvider></QueryClientProvider>);
+    const dialog = await screen.findByRole("dialog", { name: "Choose your username" });
+    const patch = dialog.querySelector("[data-patch='hero']")!;
+    expect(patch).toHaveAttribute("aria-hidden", "true");
+    expect(patch.compareDocumentPosition(screen.getByRole("heading", { name: "Choose your username" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    on.unmount();
+    render(<QueryClientProvider client={client()}><DelightProvider enabled={false}><ChooseUsernameGate /></DelightProvider></QueryClientProvider>);
+    expect((await screen.findByRole("dialog", { name: "Choose your username" })).querySelector("[data-patch]")).toBeNull();
+    window.history.pushState({}, "", "/");
   });
 
   it("cannot be skipped: no close control and Escape leaves it open", async () => {

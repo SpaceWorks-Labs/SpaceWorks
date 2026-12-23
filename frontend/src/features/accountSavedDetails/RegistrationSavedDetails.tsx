@@ -1,6 +1,6 @@
 import { Trans } from "@lingui/react/macro";
 import { fields } from "./fieldPresentation";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Field } from "../../components/ui/Field";
@@ -21,7 +21,8 @@ export function useRegistrationSavedDetails(actorId: number, selector: PrefillSe
 
 export function SaveDetailChoice({ fieldKey, sensitive, checked, onChange }: { fieldKey: FieldKey; sensitive: boolean; checked: boolean; onChange: (checked: boolean) => void }) {
   const label = fields.find(field => field.key === fieldKey)?.label ?? (fieldKey === "resume" ? t`Résumé` : t`Saved detail`);
-  const accessibleLabel = sensitive ? t`Save ${label} to my private details (sensitive · optional)` : t`Save ${label} to my private details`;
+  // WCAG 2.5.3: the accessible name starts with the visible label, then names the field.
+  const accessibleLabel = sensitive ? t`Save to my private details (sensitive · optional): ${label}` : t`Save to my private details: ${label}`;
   return <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" aria-label={accessibleLabel} checked={checked} onChange={event => onChange(event.target.checked)} />
     <span>{sensitive ? t`Save to my private details (sensitive · optional)` : t`Save to my private details`}</span></label>;
 }
@@ -38,7 +39,10 @@ export function AgeReview({ asOfDate, value, locked, onSourceChange, onReviewed 
   </fieldset>;
 }
 
-export function SaveIntentNotice({ actorId, operationId, initialStatus }: { actorId: number; operationId: string; initialStatus?: SaveIntent }) {
+/** `live={false}` when the host already wraps the notice in its own always-mounted status node (line-web-02-r6 F2). */
+export function SaveIntentNotice({ actorId, operationId, initialStatus, live = true }: {
+  actorId: number; operationId: string; initialStatus?: SaveIntent; live?: boolean;
+}) {
   const client = useQueryClient();
   const refreshed = useRef("");
   const result = useQuery({ queryKey: [...savedDetailsKey(actorId), "intent", operationId], queryFn: () => saveIntentStatus(operationId), gcTime: 0, retry: false,
@@ -53,9 +57,10 @@ export function SaveIntentNotice({ actorId, operationId, initialStatus }: { acto
       client.removeQueries({ queryKey: [...savedDetailsKey(actorId), "prefill"], type: "inactive" });
     }
   }, [actorId, client, operationId, result.data?.state]);
-  if (result.error) return <p role="status">{t`Your event submission succeeded. Saved details status is temporarily unavailable.`}</p>;
   const state = result.data?.state;
-  return <div role="status">{state === "applied" ? t`Your chosen details were saved privately.` : state === "failed" || state === "conflict" ? <Trans>Your event submission succeeded. Some saved details need review. <a className="underline" href="/member/account/saved-details">Review saved details</a></Trans> : t`Your event submission succeeded. Your chosen saved details are being updated.`}</div>;
+  // One root for every state, so a later error or result changes text inside a node that already exists.
+  return <div role={live ? "status" : undefined}>{result.error ? t`Your event submission succeeded. Saved details status is temporarily unavailable.`
+    : state === "applied" ? t`Your chosen details were saved privately.` : state === "failed" || state === "conflict" ? <Trans>Your event submission succeeded. Some saved details need review. <a className="underline" href="/member/account/saved-details">Review saved details</a></Trans> : t`Your event submission succeeded. Your chosen saved details are being updated.`}</div>;
 }
 
 /** G/R mount once after canonical submission; each form polls its own child ID. */
@@ -65,7 +70,7 @@ export function FormSaveIntentsNotice({ actorId, intents, formLabels = {} }: {
   if (!intents.length) return null;
   return <section aria-label={t`Saved details updates`}><ul className="grid gap-3">
     {intents.map((intent, index) => <li key={intent.operation_id} className="rounded-xl border border-line bg-panel p-4 text-ink">
-      <p className="font-semibold">{formLabels[intent.slot] || (intent.slot === "base" ? t`Registration form` : t`Additional form ${index + 1}`)}</p>
+      <p className="font-semibold">{formLabels[intent.slot] || (intent.slot === "base" ? t`Registration form` : t`Additional form ${ph({ number: index + 1 })}`)}</p>
       {intent.state === "not_requested" ? <p>{t`No details selected for saving.`}</p> : <SaveIntentNotice actorId={actorId} operationId={intent.operation_id}
         initialStatus={{ operation_id: intent.operation_id, state: intent.state, fields: intent.fields, retryable: intent.state === "pending" }} />}
     </li>)}

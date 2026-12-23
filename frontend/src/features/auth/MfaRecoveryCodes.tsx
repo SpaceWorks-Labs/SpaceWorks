@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { ErrorBlock } from "../../components/ui";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /** The already-issued codes stay in memory; copying and downloading do not call the API. */
 export function MfaRecoveryCodes({ codes }: { codes: string[] }) {
@@ -27,7 +28,7 @@ export function MfaRecoveryCodes({ codes }: { codes: string[] }) {
     </ul>
     <div className="flex flex-wrap gap-3"><button className="desk-button" type="button" onClick={() => { void copy(); }}>{t`Copy all`}</button>
       <button className="desk-button" type="button" onClick={download}>{t`Download .txt`}</button></div>
-    {copied ? <p role="status" className="text-sm text-muted">{t`Codes copied.`}</p> : null}
+    {copied ? <LiveStatus className="text-sm text-muted">{t`Codes copied.`}</LiveStatus> : null}
     {error ? <ErrorBlock error={error} /> : null}
   </div>;
 }

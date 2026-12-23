@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ConfirmDialog, Field } from "../../components/ui";
@@ -6,6 +6,7 @@ import { getSessionGeneration } from "../../lib/api/sessionTokens";
 import { isRetryable, isVersionConflict, StructuredApiError } from "../../lib/api/errors";
 import { completeResume, createResume, deleteResume, downloadResume, resumeStatus, saveBlob, saveDetail, uploadResume } from "./api";
 import { savedDetailsKey, type ResumeAsset, type SavedCommand, type SavedField } from "./types";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Attempt = { file: File; epoch: number; session: number; createId: string; completeId: string; uploaded: boolean; asset?: ResumeAsset; abort: AbortController };
 type PreviousUpload = ResumeAsset & { filename: string };
@@ -114,8 +115,8 @@ function OwnerResumeVault({ actorId, saved }: { actorId: number; saved?: SavedFi
   } });
   const chooseFile = (next: File | null) => {
     epoch.current += 1; work.current?.abort.abort();
-    const previous = work.current?.asset;
-    if (previous && previous.asset_id !== savedId) setRetired(items => [...items.filter(item => item.asset_id !== previous.asset_id), { ...previous, filename: work.current!.file.name }]);
+    const previous = work.current?.asset, filename = work.current?.file.name ?? "";
+    if (previous && previous.asset_id !== savedId) setRetired(items => [...items.filter(item => item.asset_id !== previous.asset_id), { ...previous, filename }]);
     work.current = null; saveCommand.current = null;
     setFile(next); setAsset(null); setConsent(false); upload.reset(); save.reset();
   };
@@ -133,21 +134,21 @@ function OwnerResumeVault({ actorId, saved }: { actorId: number; saved?: SavedFi
     </Field>
     <button className="desk-button" disabled={!file || changing || uploadStale} onClick={() => upload.mutate()}>{work.current?.uploaded ? t`Check or finish PDF upload` : t`Upload PDF`}</button>
     {status.error && isRetryable(status.error) ? <button type="button" className="desk-button" disabled={status.isFetching} onClick={() => void status.refetch()}>{t`Retry`}</button> : null}
-    {current ? <p role="status" className="flex flex-wrap gap-x-2">
-      <span className="font-semibold">{file && !asset ? t`Previously saved résumé` : t`Résumé`}</span><span>{stateLabel}</span>
-    </p> : null}
+    {current ? <LiveStatus className="flex flex-wrap gap-x-2">
+      <span className="font-semibold">{file && !asset ? t`Previously saved résumé` : t`Résumé`}</span>{" "}<span>{stateLabel}</span>
+    </LiveStatus> : null}
     {current?.state === "ready" && (!file || asset) ? <><label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={consent} disabled={changing} onChange={e => setConsent(e.target.checked)} />{t`Save this résumé to my private details`}</label>
       <div className="flex flex-wrap gap-2"><button className="desk-button-primary" disabled={!consent || changing} onClick={() => save.mutate()}>{t`Save résumé`}</button>
         <button className="desk-button" disabled={download.isPending || changing} onClick={() => download.mutate()}>{t`Download PDF`}</button></div></> : null}
     {current && !["deleted", "deleting"].includes(current.state) ? <button className="desk-button-danger-outline" disabled={changing} onClick={() => setDeleting({ target: current, name: t`your uploaded résumé` })}>{t`Delete uploaded résumé…`}</button> : null}
     {retired.filter(item => item.asset_id !== assetId && item.asset_id !== savedId).map(item => <div key={item.asset_id} className="flex flex-wrap items-center gap-2">
-      <p className="text-sm text-muted">{t`Previous unsaved PDF: ${item.filename}`}</p><button className="desk-button-danger-outline" disabled={changing} onClick={() => setDeleting({ target: item, name: item.filename })}>{t`Delete previous PDF ${item.filename}…`}</button>
+      <p className="text-sm text-muted">{t`Previous unsaved PDF: ${ph({ filename: item.filename })}`}</p><button className="desk-button-danger-outline" disabled={changing} onClick={() => setDeleting({ target: item, name: item.filename })}>{t`Delete previous PDF ${ph({ filename: item.filename })}…`}</button>
     </div>)}
     <p className="text-sm text-muted">{t`An event receives its own copy when you submit a résumé. Deleting this private copy does not delete already-submitted evidence.`}</p>
     {error && error.name !== "AbortError" ? <p role="alert" className="text-danger">{error.message}</p> : null}
-    {save.isSuccess ? <p role="status">{t`Résumé saved privately.`}</p> : null}
+    {save.isSuccess ? <LiveStatus>{t`Résumé saved privately.`}</LiveStatus> : null}
     {/* UX-PRO M2: deleting a file asks first and names it. */}
-    <ConfirmDialog open={deleting !== null} tone="danger" title={t`Delete ${deleting?.name ?? ""}?`}
+    <ConfirmDialog open={deleting !== null} tone="danger" title={t`Delete ${ph({ deletingName: deleting?.name ?? "" })}?`}
       message={t`The private copy is deleted. Copies already submitted to an event stay with that event.`} confirmLabel={t`Delete`}
       pending={remove.isPending} onCancel={() => setDeleting(null)}
       onConfirm={() => { if (deleting) remove.mutate(deleting.target, { onSettled: () => setDeleting(null) }); }} />

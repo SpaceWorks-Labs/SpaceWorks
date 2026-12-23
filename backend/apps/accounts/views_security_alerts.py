@@ -30,11 +30,20 @@ class MfaResetContactsSerializer(serializers.Serializer):
         many=True, help_text="Spaces whose Space Manager may reset it for this person (the MFA-reset rule).")
 
 
+class NotMeRemovedSerializer(serializers.Serializer):
+    phone = serializers.BooleanField()
+    providers = serializers.ListField(child=serializers.CharField())
+    authenticator = serializers.BooleanField()
+    passkeys = serializers.IntegerField()
+    recovery_codes = serializers.BooleanField()
+
+
 class NotMeResultSerializer(serializers.Serializer):
     signed_out = serializers.BooleanField()
     password_reset_requested = serializers.BooleanField(
         help_text="A reset code was requested for the account email (sent unless recovery mail is off).")
     mfa_reset = MfaResetContactsSerializer()
+    removed = NotMeRemovedSerializer(help_text="The sign-in methods this use removed from the account.")
 
 
 class SecurityAlertNotMeView(APIView):
@@ -48,7 +57,9 @@ class SecurityAlertNotMeView(APIView):
         summary="Report a security alert as not you",
         description=(
             "Signs the account out everywhere, forgets every remembered device, turns the password off "
-            "and requests a reset code to the account email. Second factors are kept. The link works once; "
+            "and requests a reset code to the account email. Unlinks every phone number and social sign-in, and "
+            "removes authenticators, passkeys and recovery codes added at or after the reported event; older "
+            "second factors are kept. The link works once; "
             "using any alert, or completing a password reset, expires every other alert. Refusals are "
             "`security_alert_used` (400)."),
         responses={200: NotMeResultSerializer,

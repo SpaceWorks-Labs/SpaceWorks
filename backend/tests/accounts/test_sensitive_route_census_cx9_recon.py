@@ -41,13 +41,16 @@ accounts.reauthentication_control::RecentReauthenticationAdminMixin._recent_redi
 accounts.reauthentication_permissions::RecentReauthenticationMixin.initial accounts.views_mfa_reset::StaffMfaResetView.post
 accounts.views_pii_access::PiiAccessView.post accounts.views_reauthentication::ReauthenticationView.get
 accounts.views_social_identities::SocialProviderListLinkView.post admin_api.views_payment_settings::MakerspacePaymentSettingsView.patch
+admin_api.views_community_minors::GuardianTermsView.post
+admin_api.views_platform_payments::PlatformStripeConnectSettingsView.get_object admin_api.views_platform_social::PlatformSocialAuthSettingsView.get_object
 admin_api.views_security_settings::SecuritySettingLockView._locked_space admin_api.views_security_settings::SecuritySettingsView.patch
-admin_api.views_staff_roles::StaffRoleBase.initial backup.admin_keys::BackupKeyFingerprintAdmin._post
+admin_api.views_staff_roles::StaffRoleBase.initial admin_api.views_user_access::UserAccessMutationView.initial
+backup.admin_keys::BackupKeyFingerprintAdmin._post
 backup.admin_space_backup::MakerspaceBackupAdminMixin._backup_action backup.admin_space_backup::MakerspaceBackupAdminMixin.space_restore_view
 backup.views_offsite::BackupArchiveRehydrateView.post backup.views_offsite::BackupDestinationDetailView.patch
 backup.views_offsite::BackupDestinationListCreateView.post backup.views_offsite::BackupDestinationProbeView.post
 backup.views_offsite::BackupDestinationPushView.post backup.views_offsite::BackupDestinationRetireView.post
-backup.views_space_restore::SpaceRestoreConfirmView.post encryption.admin_keys::MakerspaceKeysAdminMixin.keys_view
+backup.views_common::RecentRecoveryReauthentication.has_permission encryption.admin_keys::MakerspaceKeysAdminMixin.keys_view
 event_reimbursements.transactions::authorize events.judging.views_prize::PrizeClaimReveal.require_reveal_session
 events.staged_forms.transactions::command events.staged_forms.transactions::command.revalidate
 hosting_requests.admin::HostingRequestAdmin.create_makerspace_view integrations.messaging.views_settings::MessagingSettingsView.patch
@@ -75,6 +78,13 @@ CITED = (
     ("tests/accounts/test_staff_ip_allowlist.py::test_space_less_staff_routes_use_the_strictest_across_the_persons_spaces", ()),
     ("tests/accounts/test_staff_mfa_grace.py::test_strict_routes_need_two_step_even_in_grace", ()),
     ("tests/accounts/test_role_census_cx9_wp4r3a.py::test_every_legal_role_union_and_revocation_has_exact_actions_without_writes", ()),
+    # line-operations-03 step-ups (52b24946b), pinned by line-operations-03-r2 for decision 2160 (default ON).
+    ("tests/operations/test_fx_leads_04_unit.py::test_user_access_step_up_is_default_off_and_checks_opt_in", ("recent_reauth_required",)),
+    ("tests/operations/test_fx_leads_04_unit.py::test_platform_step_up_only_gates_patch_when_enabled", ("recent_reauth_required",)),
+    ("tests/operations/test_reauth_defaults_2160.py::test_user_access_refuses_without_recent_reauth_by_default", ("recent_reauth_required",)),
+    ("tests/operations/test_reauth_defaults_2160.py::test_platform_settings_patch_refuses_without_recent_reauth_by_default", ("recent_reauth_required",)),
+    # line-web-02-r2 F5 (decision 2093): publishing guardian-consent text, its dry run included.
+    ("tests/admin_api/test_guardian_terms_publish_preview.py::test_publish_and_dry_run_need_a_recent_reauthentication", ("recent_reauth_required", "403")),
 )
 
 

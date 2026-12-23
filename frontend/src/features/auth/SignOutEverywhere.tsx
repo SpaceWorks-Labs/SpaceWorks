@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { staffRequest } from "../../lib/api";
 import { currentSessionContext } from "../../lib/api/sessionContext";
 import { clearAccountSessions } from "../../lib/api/sessionTokens";
-import { listQueues, wipeQueue } from "../kiosk/offlineQueueStore";
+import { listQueues, stopQueue, wipeQueueIfSynced } from "../kiosk/offlineQueueStore";
 import { BoxArt } from "../../components/BoxSpinner";
 
 export function SignOutEverywhere({ signInHref, onSignedOut }: { signInHref: string; onSignedOut?: () => void }) {
@@ -21,9 +21,12 @@ export function SignOutEverywhere({ signInHref, onSignedOut }: { signInHref: str
       const owner = await clearAccountSessions(context);
       // Also clear providers supplied outside SessionBoundary (including embeds).
       client.clear();
-      // Station leases belong to their operator account, independently of cookies.
+      // Station leases belong to their operator account, independently of cookies. A queue still holding unsynced
+      // handovers is stopped, not deleted: it grants no offline authority any more and stays for staff to record
+      // online (decision 2177, persona-fx-lending-r3 F1). Fully synced queues are deleted.
       await listQueues().then(queues => Promise.all(queues.filter(queue => owner && String(queue.lease.actor_id) === owner)
-        .map(queue => wipeQueue(queue.scope)))).catch(() => undefined);
+        .map(async queue => { if (!await wipeQueueIfSynced(queue.scope)) await stopQueue(queue.scope, "signed_out"); })))
+        .catch(() => undefined);
       onSignedOut?.();
       // Drop stale section/return URLs and router state along with queued UI actions.
       void navigate(signInHref, { replace: true, state: null });

@@ -3,6 +3,8 @@ import { t } from "@lingui/core/macro";
 import type { MfaChallenge } from "./mfaApi";
 import { publicV1Request } from "../../lib/api";
 import { safeReturnPath } from "../inventory/publicInventory/cartHandoff";
+import { requireUrl, safeExternalUrl } from "../../lib/urlSafety";
+export class OidcCallbackError extends Error {} // our own translated callback refusal, safe to show as written
 
 export type SocialProvider = "google" | "apple";
 export type SocialSurface = "member" | "staff";
@@ -228,8 +230,9 @@ export async function beginOidcBrowser(
   } catch {
     throw new Error(t`Browser storage is required for secure identity-provider sign-in.`);
   }
+  const target = requireUrl(safeExternalUrl(started.authorization_url), t`The sign-in address is invalid.`);
   await freezeBeforeAuthMutation("/auth/social/redirect", "POST");
-  window.location.assign(started.authorization_url);
+  window.location.assign(target);
 }
 
 export async function beginGithubBrowser() {
@@ -247,8 +250,9 @@ export async function beginGithubBrowser() {
   } catch {
     throw new Error(t`Browser storage is required for secure identity-provider sign-in.`);
   }
+  const target = requireUrl(safeExternalUrl(started.authorization_url), t`The sign-in address is invalid.`);
   await freezeBeforeAuthMutation("/auth/social/redirect", "POST");
-  window.location.assign(started.authorization_url);
+  window.location.assign(target);
 }
 
 export async function completeOidcBrowserCallback(): Promise<SocialLoginResult | MfaChallenge | null> {
@@ -258,7 +262,7 @@ export async function completeOidcBrowserCallback(): Promise<SocialLoginResult |
   if (!code && !state && !query.get("error")) return null;
   if (!code || !state || query.get("error")) {
     clearOidcQuery();
-    throw new Error(t`Identity-provider sign-in was cancelled or refused.`);
+    throw new OidcCallbackError(t`Identity-provider sign-in was cancelled or refused.`);
   }
   let nonce = "";
   let provider = "oidc";
@@ -275,7 +279,7 @@ export async function completeOidcBrowserCallback(): Promise<SocialLoginResult |
     // The backend still refuses the callback because the nonce is mandatory.
   }
   clearOidcQuery();
-  if (!nonce) throw new Error(t`Identity-provider sign-in expired. Please try again.`);
+  if (!nonce) throw new OidcCallbackError(t`Identity-provider sign-in expired. Please try again.`);
   const result = await publicV1Request<SocialLoginResult | MfaChallenge>(`/auth/social/${provider}/callback`, {
     method: "POST",
     credentials: "include",

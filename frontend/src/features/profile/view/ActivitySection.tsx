@@ -26,7 +26,7 @@ export function EventsHistory({ handle }: { handle: string }) {
     {open && events.data?.results.length ? <ul className="grid gap-2">{events.data.results.map((event, index) => <li key={`${event.starts_at}-${index}`} className="flex flex-wrap items-center gap-3">
       <span className="chip">{badge[event.badge] ?? event.badge}</span>
       <span className="break-words font-semibold text-ink">{event.title}</span>
-      <span className="text-sm text-muted">{[eventDate(event.starts_at), event.host].filter(Boolean).join(" · ")}</span>
+      <span className="text-sm text-muted">{[eventDate(event.starts_at, event.timezone_name), event.host].filter(Boolean).join(" · ")}</span>
     </li>)}</ul> : null}
     {open && (events.data?.previous || events.data?.next) ? <div className="flex gap-2">
       <button type="button" className="desk-button" disabled={!events.data?.previous} onClick={() => setPage(value => value - 1)}>{t`Previous`}</button>

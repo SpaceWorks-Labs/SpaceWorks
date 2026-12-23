@@ -1,9 +1,12 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { publicV1Request, staffRequest } from "../../lib/api";
+import { authErrorMessage } from "../../lib/api/authErrorCopy";
+import { StructuredApiError } from "../../lib/api/errors";
 import { safeReturnPath } from "../inventory/publicInventory/cartHandoff";
 import type { SocialIdentity } from "./LinkedSignInList";
 import type { MfaChallenge } from "./mfaApi";
 import type { SocialConfig, SocialLoginResult } from "./socialSdk";
+import { requireUrl, safeExternalUrl } from "../../lib/urlSafety";
 
 /**
  * Supabase Auth and Firebase Auth sign-in (decision 949). The hosted service proves who the person
@@ -16,6 +19,17 @@ import type { SocialConfig, SocialLoginResult } from "./socialSdk";
  * `SUPABASE_CALLBACK_PATH` with the token in the URL fragment, which is cleared at once.
  * Firebase: the SDK is loaded only when a Firebase button is pressed (popup, redirect fallback).
  */
+/** A refusal this module wrote itself, already translated, so it may be shown as written. */
+export class HostedIdpError extends Error {}
+
+/** Our own refusals read as written and a server refusal gets its auth copy; anything else (a network
+ * TypeError, SDK text in English) gets the generic translated line, never its raw message. */
+export function hostedFailureMessage(failure: unknown) {
+  const fallback = t`Identity-provider sign-in failed.`;
+  if (failure instanceof HostedIdpError) return failure.message;
+  return failure instanceof StructuredApiError ? authErrorMessage(failure, fallback) : fallback;
+}
+
 export type HostedKind = "supabase" | "firebase";
 export type HostedIntent = "signin" | "link";
 export type HostedProvider = {
@@ -73,7 +87,7 @@ function remember(pending: Pending) {
   try {
     window.sessionStorage.setItem(PENDING_KEY, JSON.stringify(pending));
   } catch {
-    throw new Error(t`Browser storage is required for secure identity-provider sign-in.`);
+    throw new HostedIdpError(t`Browser storage is required for secure identity-provider sign-in.`);
   }
 }
 
@@ -121,7 +135,7 @@ export async function beginSupabase(provider: HostedProvider, upstream: string, 
   const target = new URL(`${provider.projectUrl}/auth/v1/authorize`);
   target.searchParams.set("provider", upstream);
   target.searchParams.set("redirect_to", `${window.location.origin}${SUPABASE_CALLBACK_PATH}`);
-  window.location.assign(target.toString());
+  window.location.assign(requireUrl(safeExternalUrl(target.toString()), t`The sign-in address is invalid.`));
 }
 
 /** The Supabase access token from this page's fragment, cleared from the address bar immediately. */
@@ -178,7 +192,7 @@ export async function runFirebase(provider: HostedProvider, upstream: string, in
     return { token, nonce };
   } catch (failure) {
     const code = typeof failure === "object" && failure && "code" in failure ? String(failure.code) : "";
-    if (!REDIRECT_CODES.has(code)) throw new Error(t`${provider.displayName} sign-in was cancelled or failed.`);
+    if (!REDIRECT_CODES.has(code)) throw new HostedIdpError(t`${ph({ displayName: provider.displayName })} sign-in was cancelled or failed.`);
     remember({ slug: provider.slug, kind: "firebase", nonce, intent, returnTo: currentPath(), upstream });
     await sdk.auth.signInWithRedirect(auth, upstreamProvider(sdk, upstream));
     return null;
@@ -194,7 +208,7 @@ export async function finishFirebaseRedirect(config: SocialConfig | undefined, i
   const sdk = await loadFirebase();
   const auth = firebaseAuth(sdk, provider);
   const credential = await sdk.auth.getRedirectResult(auth);
-  if (!credential) throw new Error(t`${provider.displayName} sign-in was cancelled or failed.`);
+  if (!credential) throw new HostedIdpError(t`${ph({ displayName: provider.displayName })} sign-in was cancelled or failed.`);
   const token = await credential.user.getIdToken();
   await sdk.auth.signOut(auth).catch(() => console.warn("Firebase sign-out failed after obtaining an identity proof."));
   return { pending, token };

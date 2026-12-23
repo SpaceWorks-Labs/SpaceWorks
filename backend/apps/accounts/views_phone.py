@@ -16,6 +16,9 @@ from rest_framework.views import APIView
 from apps.accounts import audit_events, device_memory
 from apps.accounts.login_risk import record_success
 from apps.openapi_errors import errors
+from config.throttles import (
+    DeploymentAnonRateThrottle, DeploymentDeviceRateThrottle, DeploymentUserRateThrottle,
+)
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.accounts.auth_cookies import set_refresh_cookies
 from apps.accounts.authentication import SpaceWorksJWTAuthentication
@@ -41,11 +44,15 @@ from apps.accounts.services_phone import (
 )
 from apps.accounts.throttles import (
     PhoneConfirmNumberThrottle,
+    PhoneLinkAccountDailyThrottle,
+    PhoneLinkAccountThrottle,
     PhoneLoginConfirmThrottle,
     PhoneOtpNumberThrottle,
     PhoneOtpRequestThrottle,
 )
 
+# A view's own list replaces the deployment baselines, so the link routes name them again.
+BASELINES = [DeploymentDeviceRateThrottle, DeploymentUserRateThrottle, DeploymentAnonRateThrottle]
 SMS_UNAVAILABLE = {"detail": gettext_lazy("Phone sign-in is not available on this deployment.")}
 
 
@@ -190,7 +197,8 @@ class PhoneLinkStartView(APIView):
     """Send a code to a number the caller wants to attach to their own account."""
 
     permission_classes = [IsAuthenticated]
-    throttle_classes = [PhoneOtpNumberThrottle]
+    throttle_classes = [*BASELINES, PhoneLinkAccountThrottle, PhoneLinkAccountDailyThrottle,
+                        PhoneOtpRequestThrottle, PhoneOtpNumberThrottle]
 
     @extend_schema(
         tags=["Auth"],
@@ -222,7 +230,7 @@ class PhoneLinkConfirmView(APIView):
     """Attach the verified number to the caller's account."""
 
     permission_classes = [IsAuthenticated]
-    throttle_classes = [PhoneConfirmNumberThrottle]
+    throttle_classes = [*BASELINES, PhoneConfirmNumberThrottle]
 
     @extend_schema(
         tags=["Auth"],

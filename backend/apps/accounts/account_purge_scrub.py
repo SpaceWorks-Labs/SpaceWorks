@@ -66,11 +66,38 @@ def _profiles(user, makerspace_id, journal_user):
         profile.delete()
 
 
+def _import_jobs(user, makerspace_id):
+    """Decision 2066: an erased account's import uploads and parsed rows go now, not at the 30-day sweep.
+
+    The object is deleted before the field is cleared; a storage error raises and rolls the tenant
+    scrub back, so a row never claims its file is gone while the object still exists. Counts,
+    status, mapping and outcome stay (third-party text in rows the sweep has not reached is the
+    30-day sweep's). Member imports are synchronous and persist no job.
+    """
+    jobs = _rows("admin_api.BulkImportJob", actor=user, makerspace_id=makerspace_id)
+    if not hasattr(jobs, "filter"):
+        return
+    erased = 0
+    for job in jobs.filter(~Q(upload="") | ~Q(rows=[])).select_for_update().order_by("pk"):
+        if job.upload:
+            from apps.admin_api.tasks import _delete_import_upload
+            _delete_import_upload(job.upload)
+        job.upload, job.rows = "", []
+        job.save(update_fields=["upload", "rows", "updated_at"])
+        erased += 1
+    if erased:
+        from apps.audit import services as audit
+        from apps.makerspaces.models import Makerspace
+        audit.record(None, "bulk_import.payload_erased", makerspace=Makerspace.objects.get(pk=makerspace_id),
+                     meta={"count": erased})
+
+
 def scrub_tenant(user, makerspace_id, *, username, address, journal_user=None, aliases=True):
     """Scrub ``user``'s copies in one tenant, then (``aliases``) every shell merged into them."""
     from apps.integrations.messaging.purge import purge_user
     purge_user(user, makerspace_id)
     _profiles(user, makerspace_id, journal_user or user)
+    _import_jobs(user, makerspace_id)
     _scrub(_rows("hardware_requests.HardwareRequest", requester=user, makerspace_id=makerspace_id), {
         "requester_username": username, "requester_name": "",
         "requester_contact_email": "", "requester_contact_phone": "",

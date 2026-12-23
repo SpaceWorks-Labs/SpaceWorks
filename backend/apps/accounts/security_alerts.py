@@ -36,7 +36,7 @@ LOCKOUT_EVERY = timedelta(hours=1)
 SUBJECTS = {
     ALERT_NEW_DEVICE: gettext_noop("New sign-in to your Space Works account"),
     ALERT_PASSWORD_CHANGED: gettext_noop("Your Space Works password was changed"),
-    ALERT_MFA_CHANGED: gettext_noop("Your two-step sign-in changed"),
+    ALERT_MFA_CHANGED: gettext_noop("How you sign in to your account changed"),
     ALERT_LOCKOUT: gettext_noop("Your Space Works account was locked"),
 }
 EVENTS = {
@@ -91,6 +91,11 @@ def account_locked(user):
                                     sent_at__gte=timezone.now() - LOCKOUT_EVERY).exists():
         return None
     return create(user, ALERT_LOCKOUT)
+
+
+def signin_method_linked(user):
+    """A linked phone or provider is a new way in: the same "sign-in changed" alert."""
+    return create(user, ALERT_MFA_CHANGED)
 
 
 def on_mfa_changed(sender, user=None, change=None, **kwargs):

@@ -7,12 +7,15 @@ one transaction:
 
 - signs the account out everywhere (``revoke_all_credentials``: sessions, refresh tokens,
   device grants, pending proofs) and forgets every remembered device;
+- unlinks every phone number and social sign-in (decision 2191: the person has just proved
+  the e-mail address and can link them again), and removes authenticators, passkeys and
+  recovery codes added at or after the reported event;
 - turns the password off (``set_unusable_password``) and requests a reset code to the
   account email through the ordinary recovery queue;
 - marks this alert used and expires every other outstanding alert of the person.
 
-No second factor is removed: if the person also lost their authenticator, the answer
-names who the MFA-reset rule lets reset it. Any refusal is one generic
+Older second factors stay, so an e-mail intruder cannot use the link to strip two-step
+sign-in: if the person also lost their authenticator, the answer names who the MFA-reset rule lets reset it. Any refusal is one generic
 ``security_alert_used`` (unknown, forged, expired or already used).
 """
 
@@ -27,6 +30,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.accounts.login_security_contract import SECURITY_ALERT_USED
+from apps.accounts.security_not_me_methods import remove_added_methods
 
 logger = logging.getLogger(__name__)
 
@@ -103,14 +107,16 @@ def use(token, request):
         now = timezone.now()
         locked = User.objects.select_for_update().get(pk=row.user_id)
         device_memory.revoke_all(locked, now=now)
+        removed = remove_added_methods(locked, row)
         locked.set_unusable_password()
         locked.save(update_fields=["password"])
         expire_outstanding(locked, now=now)
-        audit_events.record_auth_event(locked, "auth.not_me_used", target=locked, meta={"kind": row.kind})
+        audit_events.record_auth_event(locked, "auth.not_me_used", target=locked,
+                                       meta={"kind": row.kind, "removed": removed})
         email = (locked.email or "").strip()
         platform = bool(locked.is_superuser or locked.role == User.Role.SUPERADMIN)
         transaction.on_commit(lambda: _request_reset(email, platform, request))
-    return {"signed_out": True, "password_reset_requested": bool(email),
+    return {"signed_out": True, "password_reset_requested": bool(email), "removed": removed,
             "mfa_reset": mfa_reset_contacts(locked) if not platform else {"superadmin": True, "space_managers_of": []}}
 
 

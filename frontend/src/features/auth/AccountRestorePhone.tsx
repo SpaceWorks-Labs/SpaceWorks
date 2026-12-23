@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { CenteredCardLayout } from "../../components/layouts";
@@ -9,6 +9,7 @@ import { useRefusalCaptcha } from "./useRefusalCaptcha";
 import { PasswordInput } from "./PasswordInput";
 import { PHONE_RESEND_SECONDS, restoreByPhone, startPhoneCode } from "./phoneAuthApi";
 import { useResendCooldown } from "./useResendCooldown";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /**
  * Restore an archived phone-only account. The code comes from the same `phone/login/start`
@@ -33,7 +34,7 @@ export function AccountRestorePhone({ footer }: { footer: ReactNode }) {
   const invalidProof = restore.error instanceof StructuredApiError && restore.error.status === 400
     && restore.error.code === "invalid" && Boolean(restore.error.detail);
   return <CenteredCardLayout state={{ status: "ready" }} title={t`Restore your account`} media={{ icon: "User", tone: "accent" }}
-    body={restore.isSuccess ? <p role="status">{restore.data.detail}</p>
+    body={restore.isSuccess ? <LiveStatus>{restore.data.detail}</LiveStatus>
       : t`Enter the phone number on your archived account. We text a code, then you choose a new password. Previous memberships, sessions and device access remain revoked.`}
     primary={restore.isSuccess ? { label: t`Return to sign-in`, href: "/member" } : {
       label: sent ? t`Restore account` : t`Send code`, pending: sent ? restore.isPending : send.isPending, pendingLabel: t`Please wait…`,
@@ -61,9 +62,9 @@ export function AccountRestorePhone({ footer }: { footer: ReactNode }) {
         </Field>
         <Field label={t`New password`} error={errors.on("new_password")}><PasswordInput autoComplete="new-password" required maxLength={128} value={password} onChange={event => setPassword(event.target.value)} /></Field>
         <button type="button" className="desk-button min-h-11" disabled={cooldown.left > 0 || send.isPending || restore.isPending} onClick={() => send.mutate(undefined)}>
-          {cooldown.left > 0 ? plural(cooldown.left, { one: "Send a new code in # second", other: "Send a new code in # seconds" }) : t`Send a new code`}
+          {cooldown.left > 0 ? plural(ph({ cooldownLeft: cooldown.left }), { one: "Send a new code in # second", other: "Send a new code in # seconds" }) : t`Send a new code`}
         </button>
-        <p role="status" className="text-sm text-muted">{t`If that number belongs to an archived account, a code is on its way.`}</p>
+        <LiveStatus className="text-sm text-muted">{t`If that number belongs to an archived account, a code is on its way.`}</LiveStatus>
       </> : null}
       {captcha.slot}
       {errors.general ? <p id="account-restore-phone-error" role="alert" className="text-sm text-danger">{errors.general}</p> : null}

@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { memberRequest, staffRequest } from "../../lib/api";
 import type { ReauthenticationResult } from "./reauthenticationApi";
+import { requireUrl, safeExternalUrl } from "../../lib/urlSafety";
 
 type Started = { authorization_url: string; state: string; nonce: string; expires_in: number };
 
@@ -15,7 +16,7 @@ async function runSocialReauthentication(provider: string, request: typeof staff
     const started = await request<Started>("/auth/reauth/social/start", {
       method: "POST", body: JSON.stringify({ provider, redirect_uri: `${window.location.origin}/reauth/callback` }),
     });
-    popup.location.href = started.authorization_url;
+    popup.location.href = requireUrl(safeExternalUrl(started.authorization_url), t`The sign-in address is invalid.`);
     const result = await new Promise<Record<string, string>>((resolve, reject) => {
       const deadline = Date.now() + 300_000;
       const timer = window.setInterval(() => {

@@ -8,7 +8,7 @@ import json
 import secrets
 from datetime import timedelta
 from types import SimpleNamespace
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 from django.db import transaction
 from django.utils import timezone
@@ -22,7 +22,7 @@ from apps.accounts.oidc_browser_attempts import _valid_redirect
 from apps.accounts.reauthentication_intents import _provider, _digest, ProviderUnavailable
 from apps.accounts.reauthentication_providers import freshness, provider_claims
 from apps.accounts.social_jwt import SocialTokenError, SocialProviderUnavailable
-from apps.accounts.oidc_browser_http import OidcTokenRejected, OidcProviderUnavailable
+from apps.accounts.oidc_browser_http import OidcTokenRejected, OidcProviderUnavailable, _is_https_endpoint
 from apps.accounts.social_nonces import request_origin
 from apps.makerspaces.cors import member_origin_is_registered
 from apps.makerspaces.secrets import encrypt_value
@@ -62,6 +62,10 @@ def start_social(request, *, username, provider, redirect_uri="", delivery="web"
     eligible = (restorable(user) and not user.email and not user.phone_e164
                 and SocialIdentity.objects.filter(user=user, provider=provider).exists())
     raw, nonce, verifier = (secrets.token_urlsafe(48) for _ in range(3))
+    # Built and checked before anything is stored, so a refused provider leaves no intent behind.
+    authorization_url = checked_authorization_url(
+        endpoint + ("&" if "?" in endpoint else "?") + urlencode(_query(provider, audience, redirect_uri, raw, nonce, verifier)),
+        endpoint)
     intent = AccountRestoreIntent.objects.create(
         user=user if eligible else None, token_digest=_digest(raw), provider=provider,
         credential_fingerprint=identifier_fingerprint(user) if eligible else _digest(raw + nonce),
@@ -70,6 +74,10 @@ def start_social(request, *, username, provider, redirect_uri="", delivery="web"
         pending_secret=encrypt_value(verifier), expires_at=timezone.now() + timedelta(minutes=5),
     )
     audit_events.record_auth_event(None, "auth.account_restore_social_started", target=intent)
+    return {"state": raw, "nonce": nonce, "expires_in": 300, "authorization_url": authorization_url}
+
+
+def _query(provider, audience, redirect_uri, raw, nonce, verifier):
     query = {"client_id": audience, "redirect_uri": redirect_uri, "state": raw, "nonce": nonce,
              "scope": "openid email", "response_type": "id_token", "response_mode": "fragment"}
     if provider.startswith("oidc:"):
@@ -80,8 +88,24 @@ def start_social(request, *, username, provider, redirect_uri="", delivery="web"
         query["claims"] = json.dumps({"id_token": {"auth_time": {"essential": True}}})
     elif provider == "apple":
         query.pop("scope")
-    return {"state": raw, "nonce": nonce, "expires_in": 300,
-            "authorization_url": endpoint + ("&" if "?" in endpoint else "?") + urlencode(query)}
+    return query
+
+
+def _origin(value):
+    # A backslash, whitespace or control character parses differently in a browser, so it has no trusted origin.
+    if not _is_https_endpoint(value) or any(char == "\\" or char <= " " for char in value):
+        return None
+    parts = urlsplit(value)
+    return parts.hostname.lower(), parts.port or 443
+
+
+def checked_authorization_url(url, endpoint):
+    """line-web-01-r2 F8: the address the browser is sent to must sit on the configured provider's
+    https authorization endpoint origin; anything else is refused as an unavailable provider (503)."""
+    origin = _origin(url)
+    if origin is None or origin != _origin(endpoint):
+        raise ProviderUnavailable()
+    return url
 
 
 def complete_social(request, *, state, nonce, id_token="", code="", challenge="", attestation=None):

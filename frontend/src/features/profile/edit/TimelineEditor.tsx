@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { ConfirmDialog, ErrorBlock, IconButton, SettingsRow, SettingsSection } from "../../../components/ui";
@@ -41,8 +41,8 @@ export function TimelineEditor() {
               <p className="text-sm text-muted">{[entry.organization, timelineRange(entry.start, entry.end)].filter(Boolean).join(" · ")}</p>
             </div>
             <div className="flex shrink-0 gap-1">
-              <IconButton label={t`Edit ${entry.title}`} onClick={() => open({ kind, entry })}><Pencil aria-hidden="true" className="h-4 w-4" /></IconButton>
-              <IconButton label={t`Delete ${entry.title}`} onClick={() => { remove.reset(); setDeleting(entry); }}><Trash2 aria-hidden="true" className="h-4 w-4" /></IconButton>
+              <IconButton label={t`Edit ${ph({ title: entry.title })}`} onClick={() => open({ kind, entry })}><Pencil aria-hidden="true" className="h-4 w-4" /></IconButton>
+              <IconButton label={t`Delete ${ph({ title: entry.title })}`} onClick={() => { remove.reset(); setDeleting(entry); }}><Trash2 aria-hidden="true" className="h-4 w-4" /></IconButton>
             </div>
           </li>)}</ul> : null}
           <button type="button" className="desk-button w-fit gap-2" onClick={() => open({ kind })}>
@@ -55,7 +55,7 @@ export function TimelineEditor() {
       pending={save.isPending} error={save.error} onCancel={() => setEditing(null)}
       onSave={draft => save.mutate({ id: editing.entry?.id, draft }, { onSuccess: () => setEditing(null) })} /> : null}
     <ConfirmDialog open={Boolean(deleting)} tone="danger" title={t`Delete this entry?`} confirmLabel={t`Delete`}
-      message={deleting ? t`"${deleting.title}" is removed from your profile and public page.` : ""} pending={remove.isPending}
+      message={deleting ? t`"${ph({ deletingTitle: deleting.title })}" is removed from your profile and public page.` : ""} pending={remove.isPending}
       onCancel={() => setDeleting(null)} onConfirm={() => { if (deleting?.id !== undefined) remove.mutate(deleting.id, { onSettled: () => setDeleting(null) }); }} />
   </SettingsSection>;
 }

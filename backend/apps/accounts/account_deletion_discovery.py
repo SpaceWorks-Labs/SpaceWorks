@@ -72,6 +72,8 @@ def tenant_ids(user):
         ("notifications.MemberPushDelivery", "push_device__user", "envelope_delivery__makerspace"),
         ("integrations.PushDeliveryAttempt", "recipient", "delivery_log__makerspace"),
         ("integrations.PushDeliveryAttempt", "push_device__user", "delivery_log__makerspace"),
+        # Decision 2066: the purge clears an erased account's import uploads and rows in each tenant.
+        ("admin_api.BulkImportJob", "actor", "makerspace"),
     ):
         model = _model(label)
         if model is not None:

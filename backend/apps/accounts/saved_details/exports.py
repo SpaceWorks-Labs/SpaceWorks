@@ -2,6 +2,7 @@
 from django.utils.translation import gettext
 from datetime import timedelta
 import hashlib
+import logging
 import tempfile
 from uuid import uuid4
 import zipfile
@@ -22,6 +23,8 @@ from .downloads import own_export
 from .errors import SavedDetailsError
 from .models import AccountSavedDetailsExportJob, MemberSavedAsset, SavedDetailsObjectCleanup
 from .workflow import list_details
+
+logger = logging.getLogger(__name__)
 
 
 def project(job):
@@ -94,6 +97,7 @@ def build_export(job_id):
             storage.put_archive(output_key, archive)
         code = ""
     except Exception:
+        logger.exception("saved_details_export_failed", extra={"job_id": job_id})
         size, checksum, code = 0, "", "export_build_failed"
     with account_write(actor.pk):
         actor = require_owner(actor.pk, lock=True)

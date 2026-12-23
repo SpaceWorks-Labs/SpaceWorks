@@ -27,7 +27,7 @@ describe("PhoneSignInStep", () => {
 
   it("keeps Send code disabled until a number is entered", () => {
     mount();
-    expect(screen.getByRole("button", { name: "Send code" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Send code" })).toHaveAttribute("aria-disabled", "true");
     expect(publicV1Request).not.toHaveBeenCalled();
   });
 
@@ -37,7 +37,7 @@ describe("PhoneSignInStep", () => {
     const { onSignedIn } = mount();
     await sendCode();
     expect(publicV1Request).toHaveBeenCalledWith("/auth/phone/login/start", expect.objectContaining({ method: "POST", body: JSON.stringify({ phone: "+447700900123" }) }));
-    expect(screen.getByRole("status")).toHaveTextContent("a code is on its way");
+    expect(screen.getByText(/a code is on its way/)).toHaveAttribute("role", "status");
     // Resend is locked by the cooldown right after a send.
     expect(screen.getByRole("button", { name: /Send a new code in \d+ seconds?/ })).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Sign-in code"), { target: { value: "123456" } });

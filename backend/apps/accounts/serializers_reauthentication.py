@@ -1,9 +1,15 @@
 from rest_framework import serializers
 
+from apps.accounts.mfa_crypto import RECOVERY_CODE_PATTERN
+
+# decision 2097: an authenticator code or one unused recovery (backup) code (20 lowercase hex).
+CODE_HELP = "A 6-digit authenticator code, or one unused 20-character recovery code (spent once)."
+
 
 class ReauthenticationSerializer(serializers.Serializer):
     password = serializers.CharField(max_length=4096, required=False, default="", allow_blank=True, write_only=True, trim_whitespace=False)
-    code = serializers.CharField(max_length=6, required=False, default="", allow_blank=True, write_only=True)
+    code = serializers.CharField(max_length=20, required=False, default="", allow_blank=True, write_only=True,
+                                 help_text=CODE_HELP)
 
 
 class ReauthenticationResultSerializer(serializers.Serializer):
@@ -41,7 +47,8 @@ class ReauthenticationSocialCompleteSerializer(serializers.Serializer):
     nonce = serializers.CharField(max_length=200, write_only=True)
     id_token = serializers.CharField(max_length=16384, required=False, default="", allow_blank=True, write_only=True)
     code = serializers.CharField(max_length=2048, required=False, default="", allow_blank=True, write_only=True)
-    totp = serializers.CharField(max_length=6, required=False, default="", allow_blank=True, write_only=True)
+    totp = serializers.CharField(max_length=20, required=False, default="", allow_blank=True, write_only=True,
+                                 help_text=CODE_HELP)
 
 
 class ReauthenticationEmailConfirmSerializer(serializers.Serializer):
@@ -63,6 +70,13 @@ class EmptySerializer(serializers.Serializer):
 class ReauthenticationFactorSerializer(serializers.Serializer):
     token = serializers.CharField(max_length=200, write_only=True)
     code = serializers.RegexField(r"^[0-9]{6}$", max_length=6, write_only=True)
+
+
+class ReauthenticationSocialFactorSerializer(ReauthenticationFactorSerializer):
+    """The provider flow's second factor: when it is the authenticator, a recovery code also answers."""
+
+    code = serializers.RegexField(rf"^(?:[0-9]{{6}}|{RECOVERY_CODE_PATTERN})$", max_length=20, write_only=True,
+                                  help_text=CODE_HELP)
 
 
 class ReauthenticationPhoneStartedSerializer(serializers.Serializer):

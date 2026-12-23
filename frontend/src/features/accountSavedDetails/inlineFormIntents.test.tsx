@@ -91,7 +91,7 @@ describe("per-form status UI", () => {
   it("keeps sensitive save consent unchecked until the member chooses", () => {
     const onChange = vi.fn();
     render(<SaveDetailChoice fieldKey="dietary_needs" sensitive checked={false} onChange={onChange} />);
-    const choice = screen.getByRole("checkbox", { name: /Save to my private details.*sensitive.*dietary needs/ });
+    const choice = screen.getByRole("checkbox", { name: "Save to my private details (sensitive · optional): Dietary needs" });
     expect(choice).not.toBeChecked();
     fireEvent.click(choice);
     expect(onChange).toHaveBeenCalledWith(true);

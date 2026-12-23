@@ -55,7 +55,7 @@ it("posts the email restore proof once and returns to sign-in", async () => {
 
 it("requires the complete email link before sending anything", () => {
   show(<AccountRestorePage />);
-  expect(screen.getByRole("button", { name: "Restore account" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Restore account" })).toHaveAttribute("aria-disabled", "true");
   expect(request).not.toHaveBeenCalled();
 });
 

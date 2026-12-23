@@ -10,7 +10,9 @@ describe("password visibility", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show password" }));
     expect(input).toHaveAttribute("type", "text");
     expect(input).toHaveValue("kept-secret");
-    expect(screen.getByRole("button", { name: "Hide password" })).toHaveAttribute("aria-pressed", "true");
+    // The name carries the state, so the button is not also a pressed toggle (no double announcement).
+    expect(screen.getByRole("button", { name: "Hide password" })).not.toHaveAttribute("aria-pressed");
+    expect(screen.queryByRole("button", { name: "Show password" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Hide password" }));
     expect(input).toHaveAttribute("type", "password");
   });

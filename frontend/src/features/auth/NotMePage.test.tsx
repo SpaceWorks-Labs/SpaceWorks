@@ -8,6 +8,7 @@ function render(ui: Parameters<typeof rtlRender>[0], options?: Parameters<typeof
 }
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { announcerRegion } from "../../test/announcer";
 import { expectNoA11yViolations } from "../../test/axe";
 import { NotMePage } from "./NotMePage";
 
@@ -25,6 +26,17 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); document.head.querySelectorAll('meta[name="referrer"]').forEach(meta => meta.remove()); });
 
 describe("NotMePage", () => {
+  // Decision 2178: the result used to mount with its own status region, so screen readers never read it.
+  it("reads the result through the region that was mounted before the click", async () => {
+    fetchMock.mockReturnValue(json(200, RESULT));
+    render(<NotMePage />);
+    const region = announcerRegion();
+    expect(region).toBeEmptyDOMElement();
+    fireEvent.click(screen.getByRole("button", { name: "Secure my account" }));
+    await waitFor(() => expect(region).toHaveTextContent("We signed you out on every device"));
+    expect(region.isConnected).toBe(true);
+  });
+
   it("clears the fragment, sets no-referrer and sends nothing until the click", async () => {
     const { container } = render(<NotMePage />);
     expect(window.location.hash).toBe("");
@@ -57,7 +69,7 @@ describe("NotMePage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Secure my account" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("This link was already used or has expired.");
     expect(screen.getByRole("alert")).not.toHaveTextContent("security_alert_used");
-    await waitFor(() => expect(screen.getByRole("button", { name: "Secure my account" })).toBeEnabled());
+    await waitFor(() => { expect(screen.getByRole("button", { name: "Secure my account" })).toBeEnabled(); expect(screen.getByRole("button", { name: "Secure my account" })).not.toHaveAttribute("aria-disabled"); });
   });
 
   it("explains an incomplete link and never posts", async () => {

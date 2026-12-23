@@ -99,6 +99,20 @@ class PhoneOtpRequestThrottle(SimpleRateThrottle):
         }
 
 
+class PhoneLinkAccountThrottle(SimpleRateThrottle):
+    """Per-account cap on link codes: a member choosing new numbers escapes the per-number cap."""
+
+    scope = "phone_link_account"
+
+    def get_cache_key(self, request, view):
+        pk = getattr(request.user, "pk", None)
+        return None if pk is None else self.cache_format % {"scope": self.scope, "ident": pk}
+
+
+class PhoneLinkAccountDailyThrottle(PhoneLinkAccountThrottle):
+    scope = "phone_link_account_day"
+
+
 class PhoneLoginConfirmThrottle(SimpleRateThrottle):
     """Per-IP cap on code guesses.
 

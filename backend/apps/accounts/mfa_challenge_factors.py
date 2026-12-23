@@ -11,7 +11,7 @@ person enrols first.
 from django.contrib.auth.hashers import check_password
 from django.utils import timezone
 
-from apps.accounts import audit_events
+from apps.accounts import audit_events, mfa_hold
 from apps.accounts.login_security_contract import (
     FACTOR_EMAIL_CODE, FACTOR_PASSKEY, FACTOR_RECOVERY, FACTOR_TOTP, MFA_METHOD_PASSKEY,
     MFA_METHOD_RECOVERY, MFA_METHOD_TOTP, PURPOSE_RISK,
@@ -39,7 +39,7 @@ def offered(user, row, context):
 def _totp(row, code):
     from apps.accounts.mfa_crypto import matching_step
     from apps.makerspaces.secrets import decrypt_value
-    if not row.secret:
+    if not row.secret or mfa_hold.held(row):
         return False
     step = matching_step(decrypt_value(row.secret), code, timezone.now().timestamp(), row.last_step)
     if step is None:
@@ -59,6 +59,20 @@ def _recovery(row, code):
     return False
 
 
+def step_up(row, code, *, recovery=True):
+    """Re-authentication's second factor (decision 2097): an authenticator code, else one unused
+    recovery code, spent and audited (``auth.mfa_recovery_used``) exactly as at sign-in. Only a
+    code in the recovery format is hashed against the digests, so a wrong TOTP stays cheap.
+
+    ``recovery=False`` is TOTP-only: a recovery code is a backup for the second factor, never
+    the whole step-up, so a caller passes it only once a first factor (the password or a fresh
+    linked-provider sign-in) is already proved (line-web-03-r3 F5)."""
+    from apps.accounts.mfa_crypto import is_recovery_code
+    if not code:
+        return False
+    return mfa_hold.counted(row, _totp(row, code) or (recovery and is_recovery_code(code) and _recovery(row, code)))
+
+
 def verify(user, row, challenge, request, *, factor, code, webauthn):
     """The method (``totp|recovery|passkey``) the answer proved, else None.
 
@@ -74,11 +88,14 @@ def verify(user, row, challenge, request, *, factor, code, webauthn):
             verify_mfa(challenge, webauthn["ceremony"], webauthn["credential"], request)
         except PasskeyFailed:
             return None
+        mfa_hold.counted(row, True)
         return MFA_METHOD_PASSKEY
     if not code or not totp_enabled(user, row):
         return None
+    method = None
     if factor in (None, FACTOR_TOTP) and _totp(row, code):
-        return MFA_METHOD_TOTP
-    if factor in (None, FACTOR_RECOVERY) and _recovery(row, code):
-        return MFA_METHOD_RECOVERY
-    return None
+        method = MFA_METHOD_TOTP
+    elif factor in (None, FACTOR_RECOVERY) and _recovery(row, code):
+        method = MFA_METHOD_RECOVERY
+    mfa_hold.counted(row, method is not None)
+    return method

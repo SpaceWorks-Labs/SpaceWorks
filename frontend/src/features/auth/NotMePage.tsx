@@ -1,9 +1,10 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { CenteredCardLayout } from "../../components/layouts";
 import { authErrorMessage } from "../../lib/api/authErrorCopy";
 import { PageHelp } from "../help/PageHelp";
 import { reportNotMe, type NotMeResult } from "./notMeApi";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 // The token survives a second render (React's strict mode runs state initialisers twice) but
 // never the address bar: it is read from `#token=` and the fragment is dropped at once.
@@ -30,7 +31,7 @@ function useNoReferrer() {
 /** Who the MFA-reset rule lets reset two-step sign-in for this person, from the server's answer. */
 function resetRule(result: NotMeResult) {
   const spaces = result.mfa_reset.space_managers_of.map(space => space.name);
-  if (spaces.length) return t`Your passkeys and authenticator app were not changed. If you can't use them, ask the platform administrator or the Space Manager of ${spaces.join(", ")} to reset two-step sign-in.`;
+  if (spaces.length) return t`Your passkeys and authenticator app were not changed. If you can't use them, ask the platform administrator or the Space Manager of ${ph({ spaces: spaces.join(", ") })} to reset two-step sign-in.`;
   return t`Your passkeys and authenticator app were not changed. If you can't use them, ask the platform administrator to reset two-step sign-in.`;
 }
 
@@ -52,9 +53,9 @@ export function NotMePage() {
   };
   if (result) {
     return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "ShieldCheck", tone: "success" }} title={t`Your account is secured`}
-      body={<div className="grid gap-3" role="status"><p>{t`We signed you out on every device, forgot your remembered devices and turned off your old password.`}</p>
+      body={<LiveStatus as="div" className="grid gap-3"><p>{t`We signed you out on every device, forgot your remembered devices and turned off your old password.`}</p>
         <p>{result.password_reset_requested ? t`We emailed you a code to choose a new password. Use it to sign in again.`
-          : t`Choose a new password from the reset page to sign in again.`}</p><p>{resetRule(result)}</p></div>}
+          : t`Choose a new password from the reset page to sign in again.`}</p><p>{resetRule(result)}</p></LiveStatus>}
       primary={{ label: t`Choose a new password`, href: "/reset-password" }} footer={help} />;
   }
   if (!token) {

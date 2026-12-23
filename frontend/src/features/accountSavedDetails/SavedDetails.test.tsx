@@ -72,6 +72,26 @@ it("keeps event success separate from failed private save application", async ()
   expect(screen.getByRole("status")).toHaveTextContent("Your event submission succeeded.");
 });
 
+it("drops its own live region when the host already provides one (line-web-02-r6 F2)", async () => {
+  vi.mocked(saveIntentStatus).mockResolvedValueOnce({ operation_id: "11111111-1111-4111-8111-111111111111", state: "applied", fields: {}, retryable: false });
+  const first = render(wrapper(<SaveIntentNotice actorId={17} operationId="11111111-1111-4111-8111-111111111111" live={false} />));
+  expect(await screen.findByText("Your chosen details were saved privately.")).toBeVisible();
+  expect(screen.queryByRole("status")).toBeNull();
+  first.unmount();
+  vi.mocked(saveIntentStatus).mockRejectedValueOnce(new Error("offline"));
+  render(wrapper(<SaveIntentNotice actorId={17} operationId="22222222-2222-4222-8222-222222222222" live={false} />));
+  expect(await screen.findByText(/Saved details status is temporarily unavailable/)).toBeVisible();
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+it("announces a status error in the node that existed before it", async () => {
+  vi.mocked(saveIntentStatus).mockRejectedValueOnce(new Error("offline"));
+  render(wrapper(<SaveIntentNotice actorId={17} operationId="33333333-3333-4333-8333-333333333333" />));
+  const status = screen.getByRole("status");
+  await waitFor(() => expect(status).toHaveTextContent("Saved details status is temporarily unavailable."));
+  expect(screen.getByRole("status")).toBe(status);
+});
+
 it("renders a sensitive choice as an explicit controlled checkbox", () => {
   const change = vi.fn();
   render(<SaveDetailChoice fieldKey="date_of_birth" sensitive checked={false} onChange={change} />);

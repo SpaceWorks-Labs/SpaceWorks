@@ -16,6 +16,8 @@ function fixture(actor = 1, value?: SavedField) {
   const ui = (id: number, row?: SavedField) => <QueryClientProvider client={client}><ResumeVault actorId={id} saved={row} /></QueryClientProvider>;
   return { ...render(ui(actor, value)), ui };
 }
+/** The status line is a bold heading plus the state; match the whole announced line. */
+const vaultStatus = (text: string) => (_: string, node: Element | null) => node?.getAttribute("role") === "status" && node.textContent === text;
 function select(name = "resume.pdf") { fireEvent.change(screen.getByLabelText("Private résumé"), { target: { files: [new File(["pdf bytes"], name, { type: "application/pdf" })] } }); }
 beforeEach(() => {
   vi.resetAllMocks();
@@ -47,7 +49,7 @@ it("retries completion with the same ID and frozen upload version without reuplo
   expect(vi.mocked(completeResume).mock.calls[0][1]).toBe(vi.mocked(completeResume).mock.calls[1][1]);
   expect(vi.mocked(completeResume).mock.calls[1][0].version).toBe(1);
   expect(uploadResume).toHaveBeenCalledTimes(1); expect(createResume).toHaveBeenCalledTimes(1);
-  expect(await screen.findByText("Résumé: checking file safety")).toBeVisible();
+  expect(await screen.findByText(vaultStatus("Résumé Checking file safety"))).toBeVisible();
 });
 
 it("refreshes an expired upload presign by replaying create without reserving another asset", async () => {
@@ -123,5 +125,13 @@ it("keeps a lost résumé save command stable and does not treat a newly selecte
   await waitFor(() => expect(screen.getByRole("button", { name: "Save résumé" })).toBeEnabled());
   select("different.pdf");
   expect(screen.queryByRole("checkbox")).toBeNull();
-  expect(screen.getByText("Previously saved résumé: ready to download")).toBeVisible();
+  expect(screen.getByText(vaultStatus("Previously saved résumé Ready to download"))).toBeVisible();
+});
+
+it("retires a finished upload under its own filename when a second file is chosen (line-web-01-r3 F1)", async () => {
+  fixture(); select("first.pdf"); fireEvent.click(screen.getByRole("button", { name: "Upload PDF" }));
+  await screen.findByRole("checkbox");
+  expect(() => select("second.pdf")).not.toThrow();
+  expect(await screen.findByText("Previous unsaved PDF: first.pdf")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Delete previous PDF first.pdf…" })).toBeVisible();
 });

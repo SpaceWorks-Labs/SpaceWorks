@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { Award, Building2, ShieldCheck, Users } from "lucide-react";
 import { RouteLink } from "../../../components/ui/RouteLink";
 import type { AccountProfile, TimelineKind, TimelineRow } from "../accountProfileTypes";
@@ -105,7 +105,7 @@ export function AchievementsSection({ profile }: Props) {
           <p className="break-words font-semibold text-ink">{verifiedSentence(row)}</p>
           {row.occurred_on ? <p className="text-sm text-muted">{monthYear(row.occurred_on)}</p> : null}
         </div>
-        <span className="chip bg-success-soft text-success-ink">{t`Verified by ${row.verified_by}`}</span>
+        <span className="chip bg-success-soft text-success-ink">{t`Verified by ${ph({ verifiedBy: row.verified_by })}`}</span>
       </li>)}
       {own.map((row, index) => <li key={`s-${row.id ?? index}`} className="flex flex-wrap items-start gap-3 rounded-control border border-line p-3">
         <Award aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-muted" />
@@ -125,6 +125,6 @@ export function CertificationsSection({ profile }: Props) {
   if (!profile.certifications.length) return null;
   return <ProfileSection id="certifications" title={t`Certifications`} section="certifications" {...base(profile)}>
     <ul className="flex flex-wrap gap-2">{profile.certifications.map((row, index) => <li key={index} className="chip">
-      {row.space_name ? t`${row.name} · ${row.space_name}` : row.name}</li>)}</ul>
+      {row.space_name ? t`${ph({ name: row.name })} · ${ph({ spaceName: row.space_name })}` : row.name}</li>)}</ul>
   </ProfileSection>;
 }

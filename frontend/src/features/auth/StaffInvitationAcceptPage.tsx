@@ -6,6 +6,7 @@ import { logout, memberRequest, refreshAccessToken } from "../../lib/api";
 import { StructuredApiError } from "../../lib/api/errors";
 import { useOptionalTenant } from "../../lib/tenant";
 import { MemberAuthPanel } from "../members/MemberAuthPanel";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type AcceptResult = import("../../generated/api").StaffInvitationAccepted;
 
@@ -45,6 +46,8 @@ export function StaffInvitationAcceptPage() {
       onAuthenticated={() => setSignedIn(true)} />;
   }
   const done = confirm.data && !confirm.data.challenge_required;
+  // Name the space from the structured field, never by splicing the server's English `detail` into a sentence.
+  const spaceName = confirm.data?.makerspace?.name;
   const error = done ? null : confirm.error ?? send.error;
   const mismatch = error instanceof StructuredApiError && error.code === "invite_email_mismatch";
   const proofFailed = error instanceof StructuredApiError && error.code === "proof_failed";
@@ -52,7 +55,8 @@ export function StaffInvitationAcceptPage() {
   return <CenteredCardLayout width={480} state={{ status: signedIn === undefined ? "loading" : "ready" }}
     media={{ avatars: [{ kind: "icon", icon: "Building2", tone: "accent" }, { kind: "icon", icon: "ShieldCheck", tone: "info" }] }}
     title={done ? t`You're on the team` : t`Accept your staff invitation`}
-    body={done ? <p role="status">{t`Your staff role is ready. Set up two-step sign-in for staff screens.`}</p>
+    body={done ? <LiveStatus>{spaceName ? t`You now have a staff role at ${spaceName}. Set up two-step sign-in for staff screens.`
+      : t`Your staff role is ready. Set up two-step sign-in for staff screens.`}</LiveStatus>
       : send.data ? t`We emailed a 6-digit code to the invitation address. Enter it to accept.`
       : t`The staff role is added to the account you're signed in to. We'll email a code to the invited address to confirm it's yours.`}
     primary={done ? { label: t`Open the staff console`, href: consoleHref }

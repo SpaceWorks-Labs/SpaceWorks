@@ -76,7 +76,7 @@ def test_removing_a_photo_that_is_already_gone_is_200_without_a_second_audit_row
     client = authenticated_client(person)
     key = stage(person, objects, "only")
     with django_capture_on_commit_callbacks(execute=True):
-        assert client.put(_photo(), {"object_key": key, "consent": True}, format="json").status_code == 200
+        assert client.put(_photo(), {"object_key": key, "consent": True, "consent_version": "2026-12", "consent_locale": "en"}, format="json").status_code == 200
     with django_capture_on_commit_callbacks(execute=True):
         assert client.delete(_photo()).status_code == 200
         again = client.delete(_photo())

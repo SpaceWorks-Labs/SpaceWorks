@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Field, SettingsSection } from "../../../components/ui";
 import type { StatusPreset } from "../accountProfileTypes";
 import { STATUS_PRESETS, statusLabel } from "../view/profileCopy";
@@ -19,7 +19,7 @@ export function StatusAboutFields({ draft, onChange, errorFor }: {
           {STATUS_PRESETS.map(preset => <option key={preset} value={preset}>{statusLabel(preset)}</option>)}
         </select>
       </Field>
-      <Field error={errorFor?.("status_note")} label={t`Note`} hint={t`${draft.note.length} of ${STATUS_NOTE_MAX} characters`}>
+      <Field error={errorFor?.("status_note")} label={t`Note`} hint={t`${ph({ noteCount: draft.note.length })} of ${STATUS_NOTE_MAX} characters`}>
         <input id="profile-status-note" className="desk-input w-full" maxLength={STATUS_NOTE_MAX} value={draft.note} onChange={event => onChange({ note: event.target.value })} />
       </Field>
       <div className="py-3"><SectionToggle section="status" label={t`Show my status`} /></div>

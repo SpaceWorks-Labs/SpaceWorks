@@ -1,5 +1,8 @@
 from rest_framework import serializers
 
+from apps.accounts.profile_photo_storage import PROFILE_PHOTO_CONSENT_VERSIONS
+from config.locale_registry import django_languages
+
 
 class ProfilePhotoPresignSerializer(serializers.Serializer):
     """Declare the size in bytes; PUT-only storage requires it (400 upload_size_required)."""
@@ -18,6 +21,9 @@ class CropBoxSerializer(serializers.Serializer):
 class ProfilePhotoFinalizeSerializer(serializers.Serializer):
     object_key = serializers.CharField(max_length=300)
     consent = serializers.BooleanField()
+    # Decision 2099: the consent text version and the language it was shown in. Required: only the web calls this.
+    consent_version = serializers.ChoiceField(choices=sorted(PROFILE_PHOTO_CONSENT_VERSIONS))
+    consent_locale = serializers.ChoiceField(choices=django_languages())
     crop = CropBoxSerializer(required=False, allow_null=True)
 
 
@@ -27,6 +33,7 @@ class ProfilePhotoSerializer(serializers.Serializer):
     url = serializers.CharField(allow_null=True)
     consent_at = serializers.DateTimeField(allow_null=True)
     consent_version = serializers.CharField(allow_blank=True)
+    consent_locale = serializers.CharField(allow_blank=True)
     updated_at = serializers.DateTimeField(allow_null=True)
     width_px = serializers.IntegerField()
     height_px = serializers.IntegerField()

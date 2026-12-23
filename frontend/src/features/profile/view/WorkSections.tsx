@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { CalendarCheck } from "lucide-react";
 import type { AccountProfile, ProfileSkill } from "../accountProfileTypes";
 import { domainIcon, linkPresentation, safeProfileHref, skillLevelLabel } from "../profileFormat";
@@ -28,18 +28,18 @@ export function EventsSection({ profile }: Props) {
   const events = profile.events_attended;
   if (!events || !events.count) return null;
   return <ProfileSection id="events" title={t`Events attended`} section="events" {...base(profile)}>
-    <p className="text-sm text-muted">{plural(events.count, { one: "# public event attended", other: "# public events attended" })}</p>
+    <p className="text-sm text-muted">{plural(ph({ eventsCount: events.count }), { one: "# public event attended", other: "# public events attended" })}</p>
     {events.recent.length ? <ul className="grid gap-2">{events.recent.map(event => <li key={event.id} className="flex flex-wrap items-center gap-3">
       <CalendarCheck aria-hidden="true" className="h-4 w-4 text-brand-ink" />
       <span className="break-words font-semibold text-ink">{event.title}</span>
-      <span className="text-sm text-muted">{[eventDate(event.starts_at), event.space_name].filter(Boolean).join(" · ")}</span>
+      <span className="text-sm text-muted">{[eventDate(event.starts_at, event.timezone_name), event.space_name].filter(Boolean).join(" · ")}</span>
     </li>)}</ul> : null}
     {profile.handle ? <EventsHistory handle={profile.handle} /> : null}
   </ProfileSection>;
 }
 
 function SkillDots({ level }: { level: number }) {
-  return <span role="img" aria-label={t`${skillLevelLabel(level)} (${level} of 3)`} title={skillLevelLabel(level)} className="flex gap-1">
+  return <span role="img" aria-label={t`${ph({ skillLevelLabel: skillLevelLabel(level) })} (${level} of 3)`} title={skillLevelLabel(level)} className="flex gap-1">
     {[1, 2, 3].map(dot => <span key={dot} aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${dot <= level ? dot === 3 ? "bg-success-ink" : "bg-success" : "bg-hover"}`} />)}
   </span>;
 }

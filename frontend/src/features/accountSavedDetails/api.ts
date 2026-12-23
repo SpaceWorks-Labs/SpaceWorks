@@ -1,6 +1,6 @@
 import { guardNetwork } from "../../lib/api/errors";
 import { t } from "@lingui/core/macro";
-import { uploadToPresigned } from "../events/programme/uploadPolicy";
+import { PresignedDestinationError, uploadToPresigned } from "../events/programme/uploadPolicy";
 import { memberRequest, memberRequestBlob } from "../../lib/api";
 import type { ExportJob, FieldKey, Prefill, PrefillSelector, ResumeAsset, SavedCommand, SavedDetails, SavedValue, SaveIntent } from "./types";
 import { parseDetail, parseExport, parseIntent, parsePrefill, parseResume, parseSavedDetails } from "./parsers";
@@ -29,7 +29,10 @@ export async function uploadResume(file: File, asset: ResumeAsset, signal?: Abor
   const data = new FormData();
   Object.entries(asset.upload.fields).forEach(([key, value]) => data.append(key, value));
   data.append("file", file);
-  const response = await guardNetwork(uploadToPresigned(asset.upload.url, { method: "POST", body: data, signal }));
+  const response = await guardNetwork(uploadToPresigned(asset.upload.url, { method: "POST", body: data, signal })).catch((error: unknown) => {
+    // The refusal carries no message of its own; never show the member an empty alert.
+    throw error instanceof PresignedDestinationError ? new Error(t`The upload address is unavailable.`) : error;
+  });
   if (!response.ok) throw new Error(t`The PDF upload failed. Try again.`);
 }
 

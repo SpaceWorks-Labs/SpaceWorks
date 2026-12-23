@@ -244,12 +244,14 @@ def confirm_link(user, raw_phone, code):
             except IntegrityError as exc:
                 if getattr(getattr(exc.__cause__, "diag", None), "constraint_name", None) != "uniq_member_phone_e164":
                     raise
-                failure = {"phone": ["That number is already linked to another account."]}
+                failure = {"phone": [gettext("That number is already linked to another account.")]}
             else:
                 audit_events.record_auth_event(
                     locked_user, "member.phone_verified", target=locked_user,
                     meta={"phone_hash": audit_events.fingerprint(phone_e164)},
                 )
+                from apps.accounts.security_alerts import signin_method_linked
+                signin_method_linked(locked_user)
     if failure is not None:
         raise serializers.ValidationError(failure)
     return locked_user

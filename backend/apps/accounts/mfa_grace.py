@@ -43,6 +43,8 @@ STRICT_ROUTES = frozenset({
     "admin-staff-roles", "admin-staff-roles-detail", "admin-staff-roles-revoke", "admin-staff-roles-restore",
     "admin-staff-roles-mfa-reset", "admin-staff-roles-bulk-invite", "admin-staff-invitations", "admin-staff-invitation-revoke",
     "admin-staff-invitation-resend",
+    # line-operations-03-r2 (P4-F1): resetting another person's password is a credential reset.
+    "admin-user-reset-password",
 })
 
 

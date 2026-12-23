@@ -66,7 +66,7 @@ function GoogleLink({ choice, onLinked, onError }: { choice: IdTokenChoice; onLi
     const failure = (error: unknown) => { setOpen(false); failed.current(error); };
     mountGoogleLink(host.current, choice.clientId, row => done.current(row), failure).catch(failure);
   }, [open, choice.clientId]);
-  return open ? <div ref={host} aria-label={t`Google account chooser`} />
+  return open ? <div ref={host} role="group" aria-label={t`Google account chooser`} />
     : <button type="button" className="desk-button min-h-11" onClick={() => setOpen(true)}>{t`Link Google`}</button>;
 }
 

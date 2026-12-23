@@ -97,15 +97,10 @@ def confirm_factor(request, *, token, code):
         valid = row.attempts < 5 and SocialIdentity.objects.filter(
             user=request.user, provider=context["provider"], provider_sub=context["subject"]).exists()
         if valid and context["method"] == "totp":
-            from apps.accounts.mfa_crypto import matching_step
-            from apps.makerspaces.secrets import decrypt_value
+            # A TOTP, or one unused recovery code (decision 2097), spent through the sign-in verifier.
+            from apps.accounts.mfa_challenge_factors import step_up
             credential = UserMFA.objects.select_for_update().filter(user=request.user, enabled_at__isnull=False).first()
-            step = (matching_step(decrypt_value(credential.secret), code, timezone.now().timestamp(), credential.last_step)
-                    if credential else None)
-            valid = step is not None
-            if valid:
-                credential.last_step = step
-                credential.save(update_fields=["last_step"])
+            valid = bool(credential and step_up(credential, code))
         elif valid and context["method"] == "phone":
             from apps.accounts.services_phone import _confirm
             from apps.accounts.models_phone import PhoneVerificationChallenge, PhoneChallengePurpose
@@ -128,6 +123,10 @@ def confirm_factor(request, *, token, code):
         else:
             row.consumed_at = timezone.now()
             row.save(update_fields=["consumed_at"])
+            # The same pair complete_social writes without a factor: the provider plus this code is the
+            # fresh provider proof enrollment accepts; with an authenticator the second stamp clears it
+            # again (line-web-03-r4 F1).
+            stamp(request, field="social_verified_at")
             stamp(request)
     if failed:
         raise AuthenticationFailed(gettext("Invalid or expired verification code."))

@@ -1,7 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { ProfilePhotoPanel } from "./ProfilePhotoPanel";
+
+// Presigned uploads only go to an allow-listed storage origin (lib/storageUpload.ts).
+beforeEach(() => { vi.stubEnv("VITE_EVENT_UPLOAD_ORIGINS", "https://upload.example.test"); });
 
 const { memberRequest } = vi.hoisted(() => ({ memberRequest: vi.fn() }));
 vi.mock("../../../lib/api", async original => ({ ...await original<typeof import("../../../lib/api")>(), memberRequest }));
@@ -28,7 +31,7 @@ it("finalizes one profile photo when the picker submits twice before pending sta
     expect(memberRequest.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
     const finalizations = memberRequest.mock.calls.filter(([, init]) => init?.method === "PUT");
     expect(finalizations).toHaveLength(1);
-    expect(JSON.parse(String(finalizations[0][1]?.body))).toEqual({ object_key: "staging/example", consent: true });
+    expect(JSON.parse(String(finalizations[0][1]?.body))).toEqual({ object_key: "staging/example", consent: true, consent_version: "2026-12", consent_locale: "en" });
   } finally {
     vi.unstubAllGlobals();
   }

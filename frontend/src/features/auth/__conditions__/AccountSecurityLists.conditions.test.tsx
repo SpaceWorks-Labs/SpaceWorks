@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { apiError } from "../../../lib/api/errors";
 import { KnownDevicesList } from "../KnownDevicesList";
@@ -13,11 +14,12 @@ vi.mock("../../../lib/api", async original => ({
 vi.mock("../LinkSignInProviders", () => ({ LinkSignInProviders: () => null }));
 
 const date = "2026-10-01T10:00:00Z";
-const devices = { remembered_days: 30, devices: [{ id: 4, label: "Work browser", created_at: date, last_verified_at: date, current: false }] };
+const workBrowser = [{ id: 4, label: "Work browser", created_at: date, last_verified_at: date, current: false }];
+const devices = { remembered_days: 30, count: 1, next: null, previous: null, results: workBrowser, devices: workBrowser };
 const providers = [{ provider: "google", created_at: date, updated_at: date }];
 function mount(node: ReactNode) {
   const client = new QueryClient();
-  render(<QueryClientProvider client={client}>{node}</QueryClientProvider>);
+  render(<QueryClientProvider client={client}><MemoryRouter>{node}</MemoryRouter></QueryClientProvider>);
   return vi.spyOn(client, "invalidateQueries");
 }
 async function confirm(action: string, label: string) {
@@ -98,7 +100,7 @@ it("shows that a previously removed sign-in provider is no longer linked", async
 it("disables Forget while the confirmed request is pending and reloads the security queries", async () => {
   let finish!: (value: undefined) => void;
   request.mockResolvedValueOnce(devices).mockReturnValueOnce(new Promise<undefined>(resolve => { finish = resolve; }))
-    .mockResolvedValueOnce({ ...devices, devices: [] });
+    .mockResolvedValueOnce({ ...devices, count: 0, results: [], devices: [] });
   const invalidate = mount(<KnownDevicesList />);
   const button = await confirm("Forget Work browser", "Forget device");
   fireEvent.click(button);

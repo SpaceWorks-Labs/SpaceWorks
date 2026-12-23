@@ -6,8 +6,8 @@ grant. It is allowed for:
 
 - the platform superadmin, always: the ``/control/`` user action (control step-up), the
   host command ``manage.py reset_mfa`` and Lane D's console surface for a space;
-- a Space Manager of ``makerspace`` ONLY when every elevated authority the person holds
-  is inside that space (staff roles there and nowhere else, no organization authority,
+- a Space Manager of ``makerspace`` ONLY when the person actively staffs that space, every
+  elevated authority they hold is inside it (staff roles there and nowhere else, no organization authority,
   no resource grant elsewhere) and the person is not a Space Manager themselves.
 
 Everyone else is refused with ``mfa_reset_not_allowed``. The person's staff grace is
@@ -63,6 +63,7 @@ def rule_for(actor, person, makerspace=None):
     from apps.accounts import rbac
     from apps.accounts.platform_authority import is_platform_superadmin
     from apps.accounts.staff_identity import is_person
+    from apps.makerspaces.models import MakerspaceMembership
     if actor is None or person is None or not is_person(person) or actor.pk == person.pk:
         return None
     if is_platform_superadmin(actor):
@@ -71,6 +72,9 @@ def rule_for(actor, person, makerspace=None):
         return None
     from apps.makerspaces.security_settings import SPACE, editor_via
     if editor_via(actor, makerspace) != SPACE:
+        return None
+    # "All authority is in this space" is also true of someone with none: they must staff it now.
+    if not MakerspaceMembership.staff_tracks.filter(user=person, makerspace=makerspace, status="active").exists():
         return None
     if rbac.is_space_manager_identity(person, makerspace.pk) or not _authority_only_in(person, makerspace.pk):
         return None
@@ -92,6 +96,7 @@ def _clear(person, actor):
         mfa, _ = UserMFA.objects.select_for_update().get_or_create(user=person)
         mfa.secret, mfa.enabled_at, mfa.last_step = "", None, -1
         mfa.recovery_digests, mfa.version = [], uuid.uuid4()
+        mfa.failed_attempts, mfa.held_until = 0, None
         mfa.save()
         passkeys = WebAuthnCredential.objects.filter(user=person).delete()[0]
         WebAuthnCeremony.objects.filter(user=person, consumed_at__isnull=True).update(consumed_at=timezone.now())

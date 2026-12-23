@@ -9,7 +9,11 @@ export const reauthenticationStatus = () => staffRequest<ReauthenticationStatus>
 export const verifyIdentity = (password: string, code: string) => staffRequest<ReauthenticationResult>("/auth/reauth", {
   method: "POST", body: JSON.stringify({ password, code }),
 });
-export const requestEnrollmentEmail = () => staffRequest<{ sent: boolean }>("/auth/reauth/enrollment/email", { method: "POST", body: "{}" });
+/** The second factor after a provider sign-in: the code goes with the provider flow's own token. */
+export const confirmSocialFactor = (token: string, code: string) => staffRequest<ReauthenticationResult>("/auth/reauth/social/factor", {
+  method: "POST", body: JSON.stringify({ token, code }),
+});
+export const requestEnrollmentEmail =() => staffRequest<{ sent: boolean }>("/auth/reauth/enrollment/email", { method: "POST", body: "{}" });
 export const confirmEnrollmentEmail = (token: string) => staffRequest<{ confirmed: boolean }>("/auth/reauth/enrollment/confirm", {
   method: "POST", body: JSON.stringify({ token }),
 });

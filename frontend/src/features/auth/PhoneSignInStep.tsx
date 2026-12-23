@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Field } from "../../components/ui/Field";
@@ -10,6 +10,7 @@ import { AuthStepCard } from "./AuthStepCard";
 import { isMfaChallenge, type MfaChallenge } from "./mfaApi";
 import { confirmPhoneLogin, PHONE_RESEND_SECONDS, startPhoneCode } from "./phoneAuthApi";
 import { useResendCooldown } from "./useResendCooldown";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /**
  * Phone sign-in: number -> six-digit code -> member session. Rendered by the member sign-in
@@ -81,14 +82,14 @@ export function PhoneSignInStep({ onSignedIn, onMfaChallenge, onBack, embedded =
         </Field>
         <button type="button" className="desk-button min-h-11" disabled={cooldown.left > 0 || send.isPending || confirm.isPending}
           onClick={() => send.mutate(undefined)}>
-          {cooldown.left > 0 ? plural(cooldown.left, { one: "Send a new code in # second", other: "Send a new code in # seconds" }) : t`Send a new code`}
+          {cooldown.left > 0 ? plural(ph({ cooldownLeft: cooldown.left }), { one: "Send a new code in # second", other: "Send a new code in # seconds" }) : t`Send a new code`}
         </button>
         <button type="button" className="desk-button min-h-11 border-transparent underline" disabled={send.isPending || confirm.isPending} onClick={() => { setSent(false); setCode(""); setNotice(""); captcha.reset(); confirm.reset(); send.reset(); }}>
           {t`Change the number`}
         </button>
       </> : null}
       {captcha.slot}
-      {notice && sent ? <p role="status" className="text-sm text-success-ink">{notice}</p> : null}
+      {notice && sent ? <LiveStatus className="text-sm text-success-ink">{notice}</LiveStatus> : null}
       {errors.general ? <p id="phone-sign-in-error" role="alert" className="text-sm text-danger">{errors.general}</p> : null}
       <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
     </form>} />;

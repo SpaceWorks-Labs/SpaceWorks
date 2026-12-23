@@ -63,6 +63,6 @@ it.each([
   expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   expect(button).not.toBeInTheDocument();
   expect(request.mock.calls).toEqual([[path], ["/member/makerspaces/5/member-card/photo/from-profile", {
-    method: "POST", body: '{"consent":true}',
+    method: "POST", body: '{"consent":true,"consent_version":"2026-12","consent_locale":"en"}',
   }]]);
 });

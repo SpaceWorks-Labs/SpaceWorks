@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { MfaFlow } from "./MfaFlow";
 import { isMfaChallenge, type MfaChallenge } from "./mfaApi";
 import { useEffect, useRef, useState } from "react";
@@ -10,6 +10,7 @@ import {
   beginGithubBrowser,
   completeOidcBrowserCallback,
   mountGoogleButton,
+  OidcCallbackError,
   signInWithApple,
   type SocialConfig,
   type SocialLoginResult,
@@ -66,8 +67,9 @@ export function SocialSignInButtons({
       .then((result) => {
         if (result) receiveRef.current(result);
       })
-      .catch(() => {
-        setError(t`Identity-provider sign-in failed.`);
+      .catch((failure: unknown) => {
+        // Our own translated callback refusals read as written; server or SDK text never reaches the screen.
+        setError(failure instanceof OidcCallbackError ? failure.message : t`Identity-provider sign-in failed.`);
       });
   }, [surface]);
 
@@ -171,8 +173,8 @@ export function SocialSignInButtons({
               }}
             >
               {oidcPending === key
-                ? t`Connecting to ${provider.display_name}…`
-                : t`Continue with ${provider.display_name}`}
+                ? t`Connecting to ${ph({ providerDisplayName: provider.display_name })}…`
+                : t`Continue with ${ph({ providerDisplayName: provider.display_name })}`}
             </button>
           );
         })}

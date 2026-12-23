@@ -52,7 +52,7 @@ describe("GitHub app-link fallback page (decision 361)", () => {
   it("offers web sign-in and disables the retry once the link carries no code", () => {
     window.history.replaceState(null, "", GITHUB_APP_CALLBACK_PATH);
     show();
-    expect(screen.getByRole("button", { name: "Open the app" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Open the app" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("link", { name: "Sign in on the website" })).toHaveAttribute("href", "/member");
   });
 

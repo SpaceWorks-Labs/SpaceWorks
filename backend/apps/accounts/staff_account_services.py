@@ -119,6 +119,10 @@ def change(actor, space_id, membership_id, *, roles=None, machine_type_ids=None,
                 set_member_machine_scope(makerspace=space, actor=actor, membership=row,
                                          machine_type_ids=scopes, machine_ids=machines)
         row = target_row(space, row.pk)
+        if (not set(actions_for_membership(row)) <= before_actions
+                and (not row.user.is_active or row.user.access_status != User.AccessStatus.ACTIVE)):
+            # Same rule as grant and restore; removing authority stays allowed.
+            raise ValidationError({"user": gettext("This account is disabled or restricted.")})
         record(actor, "staff_role.changed", makerspace=space, target=row.user,
                meta={"membership_id": row.pk, "roles_before": roles_before, "roles_after": role_keys(row),
                      "machine_type_ids_before": scopes_before, "machine_type_ids_after": current_scope(row),

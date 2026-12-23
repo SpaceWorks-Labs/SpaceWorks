@@ -1,16 +1,22 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SocialSignInButtons } from "./SocialSignInButtons";
-import { hostedProviders, SUPABASE_CALLBACK_PATH, takePending, takeSupabaseFragment } from "./hostedIdp";
+import { hostedFailureMessage, hostedProviders, SUPABASE_CALLBACK_PATH, takePending, takeSupabaseFragment } from "./hostedIdp";
 import type { SocialConfig } from "./socialSdk";
+
+// The sign-in config is server state shared through TanStack Query; each render gets a fresh cache.
+const render = (ui: ReactElement) => rtlRender(
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
 
 const { publicV1Request, staffRequest, setAccessToken, firebaseAuth } = vi.hoisted(() => ({
   publicV1Request: vi.fn(),
   staffRequest: vi.fn(),
   setAccessToken: vi.fn(),
   firebaseAuth: {
-    initializeAuth: vi.fn(() => ({})), getAuth: vi.fn(() => ({})), signInWithPopup: vi.fn(), signOut: vi.fn(),
+    initializeAuth: vi.fn(() => ({})), getAuth: vi.fn(() => ({})), signInWithPopup: vi.fn(), signOut: vi.fn(() => Promise.resolve()),
     signInWithRedirect: vi.fn(), getRedirectResult: vi.fn(), browserSessionPersistence: {}, browserPopupRedirectResolver: {},
     GoogleAuthProvider: vi.fn(), GithubAuthProvider: vi.fn(), FacebookAuthProvider: vi.fn(), TwitterAuthProvider: vi.fn(),
     OAuthProvider: vi.fn(),
@@ -102,6 +108,11 @@ describe("hosted identity providers", () => {
     render(<SocialSignInButtons surface="member" onSuccess={vi.fn()} />);
     fireEvent.click(await screen.findByRole("button", { name: "Continue with Firebase" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Firebase sign-in was cancelled or failed.");
+  });
+
+  it("never shows a raw network or SDK message", () => {
+    expect(hostedFailureMessage(new TypeError("Failed to fetch"))).toBe("Identity-provider sign-in failed.");
+    expect(hostedFailureMessage({ code: "auth/internal-error", message: "Firebase: Error" })).toBe("Identity-provider sign-in failed.");
   });
 
   it("clears the Supabase fragment from the address bar as soon as it is read", () => {

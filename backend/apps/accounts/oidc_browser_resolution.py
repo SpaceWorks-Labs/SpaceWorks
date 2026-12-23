@@ -91,6 +91,8 @@ def _transition_bound_walk_in(attempt, claims):
                     )
                 locked.email_verified_at = timezone.now()
                 locked.save(update_fields=["email_verified_at"])
+                from apps.accounts.security_alerts import signin_method_linked
+                signin_method_linked(locked)
                 audit.record(
                     None,
                     "auth.social_identity_linked",

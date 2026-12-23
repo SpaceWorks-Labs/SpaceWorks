@@ -1,8 +1,13 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SocialSignInButtons } from "./SocialSignInButtons";
+
+// The sign-in config is server state shared through TanStack Query; each render gets a fresh cache.
+const render = (ui: ReactElement) => rtlRender(
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
 
 const { beginGithubBrowser, beginOidcBrowser, completeOidcBrowserCallback, mountGoogleButton, publicV1Request } = vi.hoisted(() => ({
   beginGithubBrowser: vi.fn(),

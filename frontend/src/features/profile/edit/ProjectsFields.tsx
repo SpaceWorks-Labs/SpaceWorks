@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { SettingsSection } from "../../../components/ui";
@@ -8,6 +8,7 @@ import { fieldError } from "./profileEditApi";
 import { useImportableSubmissions, useImportSubmission } from "./achievementsApi";
 import { SectionToggle } from "./SectionToggle";
 import { LogoLoader } from "../../../components/LogoLoader";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /** "Import from my hackathon submissions": only the caller's own, never already-imported ones. Title, summary and https links are copied. */
 function ImportFromSubmissions() {
@@ -26,10 +27,10 @@ function ImportFromSubmissions() {
         <span className="grid min-w-0"><span className="break-words font-semibold text-ink">{row.title}</span>
           <span className="text-sm text-muted">{[row.event_title, row.space_name].filter(Boolean).join(" · ")}</span></span>
         {row.already_imported ? <span className="chip">{t`Imported`}</span>
-          : <button type="button" className="desk-button" disabled={imported.isPending} onClick={() => imported.mutate(row.id, { onSuccess: () => { void client.invalidateQueries({ queryKey: myProjectsKey }); } })}>{t`Import ${row.title}`}</button>}
+          : <button type="button" className="desk-button" disabled={imported.isPending} onClick={() => imported.mutate(row.id, { onSuccess: () => { void client.invalidateQueries({ queryKey: myProjectsKey }); } })}>{t`Import ${ph({ title: row.title })}`}</button>}
       </li>)}</ul>
       {imported.error ? <p role="alert" className="text-sm text-danger">{fieldError(imported.error, "projects")}</p> : null}
-      {imported.isSuccess ? <p role="status" className="text-sm text-success-ink">{t`Imported "${imported.data.title}". Find it in your projects.`}</p> : null}
+      {imported.isSuccess ? <LiveStatus className="text-sm text-success-ink">{t`Imported "${ph({ title: imported.data.title })}". Find it in your projects.`}</LiveStatus> : null}
     </div> : null}
   </div>;
 }

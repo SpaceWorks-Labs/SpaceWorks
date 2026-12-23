@@ -126,6 +126,8 @@ def purge_spent_challenges(*, retention=RETENTION):
     except Exception:
         logger.exception("auth_challenge_purge_failed", extra={"model": label})
         deleted[label] = 0
+    from apps.accounts.anonymous_auth_retention import purge_anonymous_auth_rows
+    deleted.update(purge_anonymous_auth_rows(now, cutoff))
     # S-B: remembered devices, familiar networks, alert links and passkey ceremonies.
     from apps.accounts.login_risk_retention import purge_login_risk_state
     deleted.update(purge_login_risk_state(now))

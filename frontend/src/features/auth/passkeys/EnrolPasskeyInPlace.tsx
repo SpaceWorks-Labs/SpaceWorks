@@ -11,6 +11,7 @@ import { invalidateAccountSecurity } from "../securityQueries";
 import { registerPasskey } from "./passkeyApi";
 import { isPasskeyCancelled } from "./webauthn";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /**
  * Add a passkey right where a signed-in person is asked for two-step sign-in (S-D follow-up; GAP2).
@@ -27,7 +28,7 @@ export function EnrolPasskeyInPlace() {
     else void invalidateAccountSecurity(client);
   } });
   if (codes) return <div className="grid gap-3">
-    <p role="status" className="text-sm text-ink">{t`Passkey added. Save these recovery codes: each works once if you lose your device.`}</p>
+    <LiveStatus className="text-sm text-ink">{t`Passkey added. Save these recovery codes: each works once if you lose your device.`}</LiveStatus>
     <MfaRecoveryCodes codes={codes} />
     <div><button type="button" className="desk-button-primary min-h-11"
       onClick={() => { setCodes(undefined); void invalidateAccountSecurity(client); }}>{t`I've saved my codes`}</button></div>

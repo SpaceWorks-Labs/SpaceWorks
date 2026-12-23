@@ -8,6 +8,9 @@ import { UseProfilePhoto } from "../../../members/memberCard/UseProfilePhoto";
 import { profilePhotoKey, useUploadProfilePhoto } from "../profilePhotoApi";
 import { ProfilePhotoPanel } from "../ProfilePhotoPanel";
 
+// Presigned transfers follow only this deployment's storage origins (lib/storageUpload.ts, lib/urlSafety.ts).
+beforeEach(() => { vi.stubEnv("VITE_EVENT_UPLOAD_ORIGINS", "https://storage.example.invalid"); });
+
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../../../lib/api", async original => ({
   ...await original<typeof import("../../../../lib/api")>(), memberRequest: request,
@@ -36,9 +39,9 @@ it("presigns the file, uploads directly to staging and finalizes consent into th
   await act(async () => { await result.current.mutateAsync({ file, box }); });
   expect(request.mock.calls).toEqual([
     [path, { method: "POST", body: JSON.stringify({ content_type: "image/png", size: file.size }) }],
-    [path, { method: "PUT", body: JSON.stringify({ object_key, consent: true, crop: box }) }],
+    [path, { method: "PUT", body: JSON.stringify({ object_key, consent: true, consent_version: "2026-12", consent_locale: "en", crop: box }) }],
   ]);
-  expect(storage).toHaveBeenCalledExactlyOnceWith(url, { method: "PUT", body: file, headers: { "Content-Type": "image/png" } });
+  expect(storage).toHaveBeenCalledExactlyOnceWith(url, { method: "PUT", body: file, headers: { "Content-Type": "image/png" }, credentials: "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer" });
   expect(client.getQueryData(profilePhotoKey)).toEqual(photo);
 });
 
@@ -52,7 +55,7 @@ it("keeps the previous photo and skips finalization when object storage fails", 
   await act(async () => {
     await expect(result.current.mutateAsync({ file: new File(["fake"], "picture.png", { type: "image/png" }) })).rejects.toThrow("Storage upload failed (503)");
   });
-  expect(storage).toHaveBeenCalledExactlyOnceWith(url, { method: "POST", body: expect.any(FormData) });
+  expect(storage).toHaveBeenCalledExactlyOnceWith(url, { method: "POST", body: expect.any(FormData), credentials: "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer" });
   expect(request).toHaveBeenCalledOnce();
   expect(client.getQueryData(profilePhotoKey)).toEqual(photo);
 });
@@ -73,7 +76,7 @@ it("requires independent card consent and invalidates only that card after one c
   expect(pending).toBeDisabled();
   fireEvent.click(pending);
   expect(request.mock.calls).toEqual([[path], ["/member/makerspaces/5/member-card/photo/from-profile", {
-    method: "POST", body: '{"consent":true}',
+    method: "POST", body: '{"consent":true,"consent_version":"2026-12","consent_locale":"en"}',
   }]]);
   complete({});
   expect(await screen.findByText("Your card now has a copy of your profile photo.")).toBeVisible();

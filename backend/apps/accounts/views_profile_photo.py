@@ -39,6 +39,7 @@ def payload(user):
         "url": photos.photo_url(photo),
         "consent_at": photo.consent_at if photo else None,
         "consent_version": photo.consent_version if photo else "",
+        "consent_locale": photo.consent_locale if photo else "",
         "updated_at": photo.updated_at if photo else None,
         "width_px": photo.width_px if photo else 0,
         "height_px": photo.height_px if photo else 0,
@@ -80,6 +81,8 @@ class ProfilePhotoView(APIView):
         return Response(body, status=status.HTTP_201_CREATED)
 
     @extend_schema(tags=[TAG], summary="Attach an uploaded profile photo (requires consent)",
+                   description="Send the consent text version and the locale it was shown in; an unknown version "
+                               "or locale is a 400 and nothing is stored.",
                    request=ProfilePhotoFinalizeSerializer,
                    responses={200: ProfilePhotoSerializer, **_ERR,
                               503: OpenApiResponse(description="Storage unavailable.")})
@@ -89,7 +92,9 @@ class ProfilePhotoView(APIView):
         data.is_valid(raise_exception=True)
         try:
             photos.finalize(user, object_key=data.validated_data["object_key"],
-                            consent=data.validated_data["consent"], crop=data.validated_data.get("crop"))
+                            consent=data.validated_data["consent"], crop=data.validated_data.get("crop"),
+                            consent_version=data.validated_data["consent_version"],
+                            consent_locale=data.validated_data["consent_locale"])
         except StorageUnavailable:
             return storage_unavailable_response()
         return Response(ProfilePhotoSerializer(payload(user)).data)

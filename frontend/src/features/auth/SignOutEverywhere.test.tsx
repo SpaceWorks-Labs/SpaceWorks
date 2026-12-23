@@ -10,10 +10,11 @@ import { jobStore, trackJob } from "../../components/ui/jobStore";
 import { toast, toastStore } from "../../components/ui/toastStore";
 import { OFFLINE_CARD_PREFIX } from "../members/memberCard/offlineCard";
 import { wipeOfflineScopes } from "../staff/eventCheckInOfflineStore";
-import { listQueues, wipeQueue } from "../kiosk/offlineQueueStore";
+import { listQueues, stopQueue, wipeQueueIfSynced } from "../kiosk/offlineQueueStore";
 
 vi.mock("../staff/eventCheckInOfflineStore", () => ({ wipeOfflineScopes: vi.fn(async () => undefined) }));
-vi.mock("../kiosk/offlineQueueStore", () => ({ listQueues: vi.fn(async () => []), wipeQueue: vi.fn(async () => undefined) }));
+vi.mock("../kiosk/offlineQueueStore", () => ({ listQueues: vi.fn(async () => []), wipeQueueIfSynced: vi.fn(async () => true),
+  stopQueue: vi.fn(async () => null) }));
 
 const contexts: SessionContext[] = ["person", "platform"];
 const token = (user: number, surface = "person") => `header.${btoa(JSON.stringify({ user_id: user, sid: "session-id", surface, email: "shared@example.test" }))}.signature`;
@@ -79,8 +80,9 @@ describe("account-wide sign-out", () => {
     expect(jobStore.snapshot()).toEqual([]);
     expect(toastStore.snapshot()).toEqual([]);
     expect(wipeOfflineScopes).toHaveBeenCalledWith(`session:${context}:`);
-    expect(wipeQueue).toHaveBeenCalledWith("mine");
-    expect(wipeQueue).not.toHaveBeenCalledWith("theirs");
+    expect(wipeQueueIfSynced).toHaveBeenCalledWith("mine");
+    expect(wipeQueueIfSynced).not.toHaveBeenCalledWith("theirs");
+    expect(stopQueue).not.toHaveBeenCalled();
     if (context === "person") expect(localStorage.getItem(`${OFFLINE_CARD_PREFIX}/member`)).toBeNull();
     expect(screen.getByText(/^Sign in:/)).toHaveTextContent('"search":"","hash":"","state":null');
   });

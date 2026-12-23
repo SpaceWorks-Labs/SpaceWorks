@@ -1,11 +1,12 @@
 import { formatLocale } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { getSessionGeneration } from "../../lib/api/sessionTokens";
 import { downloadExport, exportStatus, requestExport, saveBlob } from "./api";
 import { savedDetailsKey, type ExportJob } from "./types";
 import { isRetryable, StructuredApiError } from "../../lib/api/errors";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 function exportStateLabel(state: ExportJob["state"]) {
   const labels = {
@@ -43,8 +44,8 @@ function OwnerExport({ actorId }: { actorId: number }) {
     <div className="flex flex-wrap gap-2"><button className="desk-button" disabled={create.isPending || download.isPending || awaiting} onClick={() => create.mutate()}>{t`Create saved details archive`}</button>
       {!statusRefused && !downloadExpired && status.data?.state === "ready" ? <button className="desk-button-primary" disabled={create.isPending || download.isPending} onClick={() => download.mutate()}>{t`Download archive`}</button> : null}
       {jobId && status.error && isRetryable(status.error) ? <button type="button" className="desk-button" disabled={status.isFetching} onClick={() => void status.refetch()}>{t`Retry archive status`}</button> : null}</div>
-    {jobId && !status.data && !status.error ? <p role="status">{t`Archive: checking status`}</p> : null}
-    {status.data ? <p role="status">{status.data.expires_at ? t`Archive: ${stateLabel} · expires ${new Date(status.data.expires_at).toLocaleString(formatLocale())}` : t`Archive: ${stateLabel}`}</p> : null}
+    {jobId && !status.data && !status.error ? <LiveStatus>{t`Archive: checking status`}</LiveStatus> : null}
+    {status.data ? <LiveStatus>{status.data.expires_at ? t`Archive: ${stateLabel} · expires ${ph({ expiresAt: new Date(status.data.expires_at).toLocaleString(formatLocale()) })}` : t`Archive: ${stateLabel}`}</LiveStatus> : null}
     {error && error.name !== "AbortError" ? <p role="alert" className="text-danger">{error.message}</p> : null}
   </div>;
 }

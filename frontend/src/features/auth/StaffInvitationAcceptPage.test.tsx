@@ -32,7 +32,8 @@ describe("staff invitation acceptance (signed in + fresh email code)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Email me a code" }));
     fireEvent.change(await screen.findByLabelText("6-digit code"), { target: { value: "123456" } });
     fireEvent.click(screen.getByRole("button", { name: "Accept invitation" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("You now have a staff role at The Lab.");
+    // Translated copy naming the space from the structured field, not the server's English detail spliced into a sentence (P7 i18n lead).
+    expect(await screen.findByText("You now have a staff role at The Lab. Set up two-step sign-in for staff screens.")).toHaveAttribute("role", "status");
     expect(JSON.parse(api.memberRequest.mock.calls[1][1].body)).toEqual({ token: "private-token-1234567890", makerspace_slug: "the-lab", code: "123456" });
     expect(window.location.hash).toBe("");
     expect(screen.getByRole("link", { name: "Open the staff console" })).toHaveAttribute("href", "/m/the-lab/admin");

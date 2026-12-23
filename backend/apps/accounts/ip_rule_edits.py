@@ -5,6 +5,7 @@ lock the superadmin out of every sign-in page the moment it is saved.
 """
 
 from django.db import transaction
+from django.utils.translation import gettext_lazy
 
 from apps.accounts import ip_rules
 from apps.accounts.login_security_contract import IP_ALLOW, IP_DENY
@@ -12,16 +13,28 @@ from apps.audit import services as audit
 
 LOCKOUT_MESSAGE = ("This deny rule covers the address you are using now and would lock you out. "
                    "Add an allow rule for your own address first.")
+ALLOW_LOCKOUT_MESSAGE = gettext_lazy("This allow rule is what lets the address you are using now past a deny "
+                                     "rule. Removing it would lock you out.")
 
 
-def would_lock_out(editor_address, cidr, action, *, replacing_cidr=None):
-    """True when saving (cidr, action) leaves ``editor_address`` denied and not allowed."""
-    if action != IP_DENY or not cidr or editor_address is None:
+def would_lock_out(editor_address, cidr=None, action=None, *, replacing_cidr=None):
+    """True when the rule set left by this edit refuses ``editor_address`` and today's does not.
+
+    Pass ``cidr``/``action`` for the saved rule, ``replacing_cidr`` for the one it replaces;
+    a deletion passes only ``replacing_cidr``.
+    """
+    if editor_address is None:
         return False
-    if not ip_rules.covering(editor_address, IP_DENY, [(cidr, IP_DENY, None)]):
-        return False
-    others = [rule for rule in ip_rules.active_rules() if rule[0] != replacing_cidr]
-    return not ip_rules.covering(editor_address, IP_ALLOW, others)
+
+    def refused(rules):
+        return bool(ip_rules.covering(editor_address, IP_DENY, rules)
+                    and not ip_rules.covering(editor_address, IP_ALLOW, rules))
+
+    current = list(ip_rules.active_rules())
+    after = [rule for rule in current if rule[0] != replacing_cidr]
+    if cidr and action:
+        after.append((cidr, action, None))
+    return refused(after) and not refused(current)
 
 
 @transaction.atomic

@@ -23,7 +23,7 @@ from apps.makerspaces.models import MakerspaceMembership
 from apps.makerspaces.staff_authority import lock_and_validate_staff_authority
 from apps.accounts.staff_identity import is_person
 
-MAX_FAILED_ATTEMPTS = 5
+MAX_FAILED_ATTEMPTS = 100  # 80-bit secret; a low cap only let strangers burn codes.
 _CODE_PATTERN = re.compile(r"^MC1-(?P<id>[1-9][0-9]*)-(?P<secret>[A-Z2-9]{4}(?:-[A-Z2-9]{4}){3})$")
 _SECRET_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
@@ -210,6 +210,10 @@ def consume_claim_code(
             )
         if claim is None:
             failure = ClaimCodeError()
+        elif makerspace_id is not None and claim.membership.makerspace_id != makerspace_id:
+            # Refused before the compare: another space's route neither counts nor tests a guess.
+            _audit_redemption(claim, "member.claim_code_redemption_refused", redemption_ip, "wrong_makerspace")
+            failure = ClaimCodeError()
         elif claim.consumed_at is not None or claim.failed_attempts >= MAX_FAILED_ATTEMPTS:
             _audit_redemption(claim, "member.claim_code_redemption_refused", redemption_ip, "used")
             failure = ClaimCodeError()
@@ -237,10 +241,7 @@ def consume_claim_code(
                 failure = ClaimCodeError()
             else:
                 claim.membership = membership
-                if makerspace_id is not None and claim.membership.makerspace_id != makerspace_id:
-                    _audit_redemption(claim, "member.claim_code_redemption_refused", redemption_ip, "wrong_makerspace")
-                    failure = ClaimCodeError()
-                elif claim.revoked_at is not None or claim.expires_at <= now:
+                if claim.revoked_at is not None or claim.expires_at <= now:
                     reason = "revoked" if claim.revoked_at is not None else "expired"
                     _audit_redemption(claim, "member.claim_code_redemption_refused", redemption_ip, reason)
                     failure = ClaimCodeError()

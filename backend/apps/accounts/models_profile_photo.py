@@ -24,6 +24,8 @@ class AccountProfilePhoto(models.Model):
     # The person's own consent to keep the picture, stamped on every (re)upload and versioned.
     consent_at = models.DateTimeField()
     consent_version = models.CharField(max_length=32)
+    # Decision 2099: the language the consent text was shown in ("" for a photo stored before it was recorded).
+    consent_locale = models.CharField(max_length=16, blank=True, default="", db_default="")
     crop_x = models.FloatField(null=True, blank=True)
     crop_y = models.FloatField(null=True, blank=True)
     crop_width = models.FloatField(null=True, blank=True)

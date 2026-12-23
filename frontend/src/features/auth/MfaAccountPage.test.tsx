@@ -46,7 +46,7 @@ it("keeps disabling unavailable when two-step sign-in is required", async () => 
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><MfaAccountPage /></MemoryRouter></QueryClientProvider>);
   expect(await screen.findByText("Authenticator on")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /disable mfa/i })).toBeNull();
-  expect(screen.getByRole("button", { name: "Regenerate recovery codes" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Regenerate recovery codes" })).toHaveAttribute("aria-disabled", "true");
   expect(request.mock.calls.filter(call => call[1]?.method === "POST")).toHaveLength(0);
 });
 

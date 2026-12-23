@@ -2,9 +2,16 @@
 from django.utils.translation import gettext
 from django.contrib.auth import get_user_model
 
-from apps.accounts.staff_identity import is_person
+from apps.accounts.staff_identity import is_person, person_q
 
 from .errors import SavedDetailsError
+
+
+def eligible_owners():
+    """Accounts ``require_owner`` accepts, as a queryset for the background workers."""
+    return get_user_model().objects.filter(
+        person_q(), is_active=True, access_status="active", is_walk_in=False,
+        is_tenant_dump_stub=False, retired_at__isnull=True)
 
 
 def require_owner(actor_id, *, lock=False):

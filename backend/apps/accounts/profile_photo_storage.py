@@ -19,7 +19,11 @@ from apps.audit import services as audit
 from apps.evidence import storage
 from apps.maker_formats import normalise_declared_mime
 
-PROFILE_PHOTO_CONSENT_VERSION = "2026-11"
+# Decision 2099: the consent text version the web shows (`photoConsentVersion.ts`). A new text is a new version, added
+# here before any client sends it; an unknown version is refused, never stored. The earlier label `2026-11` names
+# the same wording.
+PROFILE_PHOTO_CONSENT_VERSION = "2026-12"
+PROFILE_PHOTO_CONSENT_VERSIONS = frozenset({PROFILE_PHOTO_CONSENT_VERSION})
 MAX_EDGE = 1024
 
 
@@ -64,10 +68,12 @@ def _clean_crop(crop):
 
 
 @transaction.atomic
-def finalize(user, *, object_key, consent, crop=None):
+def finalize(user, *, object_key, consent, crop=None, consent_version=PROFILE_PHOTO_CONSENT_VERSION, consent_locale=""):
     _validate_key(user, object_key)
     if not consent:
         raise ValidationError({"consent": [gettext("A photo needs your consent to be stored.")]})
+    if consent_version not in PROFILE_PHOTO_CONSENT_VERSIONS:
+        raise ValidationError({"consent_version": [gettext("This consent text is out of date. Reload and agree again.")]})
     box = _clean_crop(crop)
     from apps.accounts.account_obligations import lock_obligation_owner
 
@@ -94,7 +100,8 @@ def finalize(user, *, object_key, consent, crop=None):
     old_key = existing.object_key if existing else ""
     fields = {
         "object_key": object_key, "content_type": "image/png", "size_bytes": len(png),
-        "width_px": width, "height_px": height, "consent_at": now, "consent_version": PROFILE_PHOTO_CONSENT_VERSION,
+        "width_px": width, "height_px": height, "consent_at": now, "consent_version": consent_version,
+        "consent_locale": consent_locale,
         "crop_x": box["x"] if box else None, "crop_y": box["y"] if box else None,
         "crop_width": box["width"] if box else None, "crop_height": box["height"] if box else None,
     }
@@ -107,7 +114,8 @@ def finalize(user, *, object_key, consent, crop=None):
         photo = existing
     if old_key:
         transaction.on_commit(lambda: _delete_detached_photo(user.pk, old_key), robust=True)
-    audit.record(user, "account.profile_photo_updated", target=user, meta={"replaced": bool(old_key)})
+    audit.record(user, "account.profile_photo_updated", target=user, meta={
+        "replaced": bool(old_key), "consent_version": consent_version, "consent_locale": consent_locale})
     return photo
 
 

@@ -1,11 +1,13 @@
 // JOIN-D (decisions 11-13): the account-level profile photo. Server state only: a presign to the private staging key,
 // one finalize that the server re-encodes (EXIF stripped), and a copy onto the member's own card in one space.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type { CropBox } from "../../../components/photo-crop/PhotoCropDialog";
 import { memberRequest, memberRequestBlob } from "../../../lib/api";
 import { memberCardKey } from "../../members/memberCard/api";
+import { photoConsentRecord } from "../../members/memberCard/photoConsentVersion";
+import { uploadToStorage } from "../../../lib/storageUpload";
 
 /** The server re-encodes up to 8 MB; checked here so the person hears it before uploading. */
 export const PROFILE_PHOTO_MAX_BYTES = 8 * 1024 * 1024;
@@ -18,6 +20,8 @@ export type ProfilePhoto = {
   url: string | null;
   consent_at: string | null;
   consent_version: string;
+  /** The language the consent text was shown in (decision 2099); "" for a photo stored before it was recorded. */
+  consent_locale?: string;
   updated_at: string | null;
   width_px: number;
   height_px: number;
@@ -39,15 +43,15 @@ export function useProfilePhoto(enabled = true) {
 
 async function sendToStorage(presigned: Presigned, file: File) {
   if (presigned.method === "PUT") {
-    const upload = await fetch(presigned.url, { method: "PUT", body: file, headers: presigned.headers });
-    if (!upload.ok) throw new Error(t`Storage upload failed (${upload.status})`);
+    const upload = await uploadToStorage(presigned.url, { method: "PUT", body: file, headers: presigned.headers });
+    if (!upload.ok) throw new Error(t`Storage upload failed (${ph({ uploadStatus: upload.status })})`);
     return;
   }
   const form = new FormData();
   Object.entries(presigned.fields ?? {}).forEach(([key, value]) => form.append(key, value));
   form.append("file", file);
-  const upload = await fetch(presigned.url, { method: "POST", body: form });
-  if (!upload.ok) throw new Error(t`Storage upload failed (${upload.status})`);
+  const upload = await uploadToStorage(presigned.url, { method: "POST", body: form });
+  if (!upload.ok) throw new Error(t`Storage upload failed (${ph({ uploadStatus: upload.status })})`);
 }
 
 export function useUploadProfilePhoto() {
@@ -60,7 +64,7 @@ export function useUploadProfilePhoto() {
       await sendToStorage(presigned, file);
       // The PUT is what records the person's agreement, so it is only ever sent after the consent box is ticked.
       return memberRequest<ProfilePhoto>("/member/profile-photo", {
-        method: "PUT", body: JSON.stringify({ object_key: presigned.object_key, consent: true, ...(box ? { crop: box } : {}) }) });
+        method: "PUT", body: JSON.stringify({ object_key: presigned.object_key, consent: true, ...photoConsentRecord(), ...(box ? { crop: box } : {}) }) });
     },
     onSuccess: (saved) => client.setQueryData(profilePhotoKey, saved),
   });
@@ -79,7 +83,7 @@ export function useCopyProfilePhotoToCard(makerspaceId: number) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: () => memberRequest(`/member/makerspaces/${makerspaceId}/member-card/photo/from-profile`, {
-      method: "POST", body: JSON.stringify({ consent: true }) }),
+      method: "POST", body: JSON.stringify({ consent: true, ...photoConsentRecord() }) }),
     onSuccess: () => client.invalidateQueries({ queryKey: memberCardKey(makerspaceId) }),
   });
 }

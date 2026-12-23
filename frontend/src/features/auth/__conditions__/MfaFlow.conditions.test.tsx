@@ -91,6 +91,7 @@ it("keeps the code after a challenge throttle and displays the wait", async () =
   expect((await screen.findByRole("alert")).textContent).toBe(detail);
   expect(screen.getByLabelText("Authenticator code")).toHaveValue("123456");
   expect(screen.getByRole("button", { name: "Verify" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Verify" })).not.toHaveAttribute("aria-disabled");
   expect(onComplete).not.toHaveBeenCalled();
 });
 

@@ -151,15 +151,13 @@ def verify(request, *, password="", code=""):
                       timezone.now() - timedelta(minutes=5) <= proof.social_verified_at <= timezone.now())
         valid = (social or user.check_password(password)) if user.has_usable_password() else mfa
         if valid and mfa:
-            # Step-up requires an actual TOTP, never a recovery code. The same
-            # locked counter as ordinary MFA makes a replay fail across both paths.
-            from apps.accounts.mfa_crypto import matching_step
-            from apps.makerspaces.secrets import decrypt_value
-            step = matching_step(decrypt_value(row.secret), code, timezone.now().timestamp(), row.last_step)
-            valid = step is not None
-            if valid:
-                row.last_step = step
-                row.save(update_fields=["last_step"])
+            # Step-up takes a TOTP or, since decision 2097, one unused recovery code (spent and
+            # audited as at sign-in). The same locked counter as ordinary MFA makes a TOTP replay
+            # fail across both paths. A recovery code only backs up a first factor already proved
+            # (the password, or a fresh provider sign-in); a passwordless account without that
+            # proof is TOTP-only, so one printed code is never the whole step-up (line-web-03-r3 F5).
+            from apps.accounts.mfa_challenge_factors import step_up
+            valid = step_up(row, code, recovery=user.has_usable_password() or social)
         if not valid:
             audit_events.record_auth_event(user, "auth.reauthentication_failed", target=user)
             refusal = True

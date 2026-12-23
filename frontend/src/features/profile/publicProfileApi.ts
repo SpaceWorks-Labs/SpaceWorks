@@ -23,6 +23,9 @@ export type {
 
 /** Account usernames: 3-30 of [a-z0-9._-], starting and ending alphanumeric. */
 export const HANDLE_PATTERN = /^[a-z0-9](?:[a-z0-9._-]{1,28}[a-z0-9])$/;
+/** HANDLE_PATTERN for an input's `pattern` attribute. Browsers compile that attribute with the `v` flag, where an
+ *  unescaped `-` in a class is a syntax error and the whole pattern is silently ignored. */
+export const HANDLE_PATTERN_ATTR = "[a-z0-9](?:[a-z0-9._\\-]{1,28}[a-z0-9])";
 
 export const publicProfileKeys = {
   // Version the public card so a previously cached rich owner response cannot fill this query.
@@ -69,7 +72,8 @@ export type DailyBucket = { date: string; count: number; families?: Record<strin
 export type PublicActivity = { from: string; to: string; timezone: string; days: DailyBucket[] };
 export type GithubCalendar = { source?: "github"; days: { date: string; count: number }[] };
 export type ProfileProject = { title: string; subtitle: string; description: string; tags: string[]; image_url: string | null; links: { label: string; url: string }[] };
-export type ProfileEvent = { title: string; starts_at: string; ends_at: string; badge: "ATTENDED" | "HOSTED" | "SPOKE"; host: string };
+export type ProfileEvent = { title: string; starts_at: string; ends_at: string; badge: "ATTENDED" | "HOSTED" | "SPOKE"; host: string;
+  /** The event's own IANA zone; absent from servers older than line-web-04a. */ timezone_name?: string };
 
 const base = (handle: string) => `/public/profiles/${encodeURIComponent(handle)}/`;
 

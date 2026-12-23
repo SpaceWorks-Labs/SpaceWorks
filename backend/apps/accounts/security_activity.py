@@ -15,13 +15,15 @@ from apps.constants import PRIVATE_NO_STORE
 
 
 SECURITY_ACTIONS = frozenset({
-    "auth.login_succeeded", "auth.login_failed", "auth.logout", "auth.password_changed",
-    "auth.password_reset_confirmed", "auth.password_reset_requested", "auth.device_login_succeeded",
-    "auth.device_revoked", "auth.session_revoked", "auth.sessions_revoked", "auth.refresh_rejected",
+    "auth.login_succeeded", "auth.login_failed", "auth.logout", "auth.logout_all",
+    "auth.password_reset_requested", "auth.device_login_succeeded",
+    "account.session_revoked", "auth.refresh_rejected", "auth.not_me_used",
+    "auth.passkey_registered", "auth.passkey_renamed", "auth.passkey_removed",
+    "auth.passkey_login_succeeded", "auth.passkey_login_failed",
     "auth.mfa_enabled", "auth.mfa_disabled", "auth.mfa_failed", "auth.mfa_verified",
     "auth.mfa_recovery_used", "auth.mfa_recovery_regenerated", "auth.mfa_host_recovered",
     "auth.reauthenticated", "auth.reauthentication_failed", "auth.social_identity_linked",
-    "auth.social_identity_unlinked", "auth.phone_verified", "auth.email_verified",
+    "auth.social_identity_unlinked", "member.phone_verified", "member.phone_unlinked", "member.email_verified",
     "auth.social_login_succeeded", "auth.social_login_failed", "auth.social_identity_link_failed",
     "auth.phone_login_succeeded", "auth.phone_login_failed", "auth.device_login_failed",
     "auth.device_grant_revoked", "auth.device_logout",

@@ -110,6 +110,8 @@ def _fetch_jwks(provider, url, *, refresh, pinned=False):
         length = int(response.headers.get("Content-Length") or 0)
         if length > settings.SOCIAL_AUTH_JWKS_MAX_BYTES:
             raise SocialProviderUnavailable("Identity provider is unavailable.")
+        # requests leaves the body compressed on `raw`; the bound below applies to the decoded bytes.
+        response.raw.decode_content = True
         body = response.raw.read(settings.SOCIAL_AUTH_JWKS_MAX_BYTES + 1)
         if len(body) > settings.SOCIAL_AUTH_JWKS_MAX_BYTES:
             raise SocialProviderUnavailable("Identity provider is unavailable.")

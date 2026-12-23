@@ -253,11 +253,10 @@ def actions_for_organization_membership(membership) -> set:
     })
 
 
-def _action_scope_filters(action):
-    """Build assigned-role and legacy-role filters for an action scope query."""
+def _action_scope_filter(action):
+    """The assigned-role filter for an action scope query."""
     satisfying = actions_satisfying(action)
     from .rbac_roles import direct_role_filter
 
-    assigned_filter = direct_role_filter(satisfying)
     # Null-primary rows have no validated account/role context after the split.
-    return assigned_filter, []
+    return direct_role_filter(satisfying)

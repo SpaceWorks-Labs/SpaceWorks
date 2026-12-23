@@ -14,6 +14,7 @@ from apps.accounts.serializers_reauthentication import (
     ReauthenticationSocialCompleteSerializer, ReauthenticationSocialStartSerializer,
     ReauthenticationSocialStartedSerializer, ReauthenticationStatusSerializer,
     ReauthenticationFactorSerializer, ReauthenticationPhoneStartedSerializer,
+    ReauthenticationSocialFactorSerializer,
 )
 from apps.openapi_errors import errors
 from apps.accounts.staff_identity import is_person
@@ -113,11 +114,11 @@ class ReauthenticationEnrollmentConfirmView(ReauthenticationView):
 class ReauthenticationSocialFactorView(ReauthenticationView):
     http_method_names = ["post", "options"]
 
-    @extend_schema(summary="Confirm the second factor for reauthentication", tags=["Reauthentication"], request=ReauthenticationFactorSerializer,
+    @extend_schema(summary="Confirm the second factor for reauthentication", tags=["Reauthentication"], request=ReauthenticationSocialFactorSerializer,
                    responses={200: ReauthenticationResultSerializer, **ERRORS})
     def post(self, request):
         from apps.accounts.reauthentication_factors import confirm_factor
-        return response(confirm_factor(request, **validated(ReauthenticationFactorSerializer, request)))
+        return response(confirm_factor(request, **validated(ReauthenticationSocialFactorSerializer, request)))
 
 
 class ReauthenticationPhoneStartView(ReauthenticationView):

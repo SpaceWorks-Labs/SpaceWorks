@@ -4,14 +4,13 @@ import uuid
 
 import pytest
 from cryptography.fernet import Fernet
-from django.contrib.auth.hashers import make_password
 from django.utils import timezone
 from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
 from rest_framework.test import APIRequestFactory, APIClient
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 
 from apps.accounts import reauthentication as service, reauthentication_intents as intents
-from apps.accounts.mfa_crypto import totp
+from apps.accounts.mfa_crypto import recovery_codes, totp
 from apps.accounts.models import User
 from apps.accounts.models_mfa import MFAChallenge, UserMFA
 from apps.accounts.models_reauthentication import ReauthenticationSession
@@ -95,12 +94,24 @@ def test_password_and_totp_both_required_and_replay_shared(user):
 
 
 def test_passwordless_totp_and_no_recovery_code(user):
+    # Real-format codes (line-web-03-r3 F5): a literal outside the recovery format is never hashed,
+    # so it could not catch a recovery code alone passing the step-up.
     user.set_unusable_password(); user.save(update_fields=["password"])
-    row, secret = enrolled(user, recovery_digests=[make_password("recovery-code")])
+    codes, digests = recovery_codes()
+    row, secret = enrolled(user, recovery_digests=digests)
     req = request(user)
-    with pytest.raises(AuthenticationFailed): service.verify(req, code="recovery-code")
+    with pytest.raises(AuthenticationFailed): service.verify(req, code=codes[0])
     assert service.verify(req, code=totp(secret, int(timezone.now().timestamp() // 30)))["verified"]
-    row.refresh_from_db(); assert len(row.recovery_digests) == 1
+    row.refresh_from_db(); assert len(row.recovery_digests) == len(codes)
+
+
+def test_password_and_recovery_code_verify_once_then_spent(user):
+    codes, digests = recovery_codes()
+    row, _ = enrolled(user, recovery_digests=digests)
+    with pytest.raises(AuthenticationFailed): service.verify(request(user), password="wrong", code=codes[0])
+    assert service.verify(request(user), password=PASSWORD, code=codes[0])["verified"]
+    row.refresh_from_db(); assert len(row.recovery_digests) == len(codes) - 1
+    with pytest.raises(AuthenticationFailed): service.verify(request(user), password=PASSWORD, code=codes[0])
 
 
 def test_passwordless_without_another_factor_and_native_refused(user):

@@ -184,9 +184,11 @@ def test_walk_in_can_unlink_a_preexisting_phone_identity():
     assert AuditLog.objects.filter(action="member.phone_unlinked", actor=walk_in).exists()
 
 
-def test_wrong_codes_over_http_accumulate_and_lock_the_code_out():
+def test_wrong_codes_over_http_accumulate_and_lock_the_code_out(monkeypatch):
     # Regression: the refusal used to raise inside tenant_write's transaction, rolling
     # back the failed-attempt counter, so the HTTP brute-force limit never accumulated.
+    from apps.accounts import services_claim
+    monkeypatch.setattr(services_claim, "MAX_FAILED_ATTEMPTS", 5)  # below the redeem throttle
     from apps.accounts.services_claim import MAX_FAILED_ATTEMPTS
 
     makerspace = _space("gap-claim-bruteforce")

@@ -143,6 +143,9 @@ def resolve_social_identity(
             return user, "existing"
         audit_events.record_auth_event(user, "auth.social_identity_linked", target=user,
                                        meta=social_audit_meta(provider, outcome, subject))
+        if outcome == "auto_linked":
+            from apps.accounts.security_alerts import signin_method_linked
+            signin_method_linked(user)
         return user, outcome
 
 
@@ -175,6 +178,8 @@ def _explicit_link(user, provider, subject):
         SocialIdentity.objects.create(user=user, provider=provider, provider_sub=subject)
     except IntegrityError as exc:
         raise SocialResolutionError("identity_conflict", 409) from exc
+    from apps.accounts.security_alerts import signin_method_linked
+    signin_method_linked(user)
     return user, "linked"
 
 

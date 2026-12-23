@@ -17,7 +17,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import ip_rules
-from apps.accounts.ip_rule_edits import LOCKOUT_MESSAGE, unblock, would_lock_out
+from apps.accounts.ip_rule_edits import ALLOW_LOCKOUT_MESSAGE, LOCKOUT_MESSAGE, unblock, would_lock_out
 from apps.accounts.models import IPAccessRule, IPAutoBlock
 from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
 from apps.admin_api.permissions import IsActiveSuperAdmin
@@ -129,10 +129,12 @@ class IPAccessRuleDetailView(RecentReauthenticationMixin, APIView):
             "via": "console", "created": False, "action": rule.action, "changed_fields": changed})
         return Response(IPAccessRuleSerializer(rule).data)
 
-    @extend_schema(request=None, tags=TAGS, summary="Delete a platform IP rule", responses={204: None, **errors(401, 403, 404)})
+    @extend_schema(request=None, tags=TAGS, summary="Delete a platform IP rule", responses={204: None, **errors(400, 401, 403, 404)})
     @transaction.atomic
     def delete(self, request, pk):
         rule = get_object_or_404(IPAccessRule.objects.select_for_update(), pk=pk)
+        if would_lock_out(_editor_address(request), replacing_cidr=rule.cidr):
+            raise serializers.ValidationError({"cidr": ALLOW_LOCKOUT_MESSAGE})
         audit.record(request.user, "platform.ip_rule_deleted", target=rule,
                      meta={"via": "console", "action": rule.action})
         rule.delete()  # post_delete clears the cached rule set

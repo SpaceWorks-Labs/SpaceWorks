@@ -13,6 +13,8 @@ from apps.evidence import storage
 from tests.return_helpers import authenticated_client
 
 pytestmark = pytest.mark.django_db(transaction=True)
+# Decision 2099 (line-web-03-r2 F3): every finalise sends the consent text version and the locale it was shown in.
+CONSENT = {"consent_version": photos.PROFILE_PHOTO_CONSENT_VERSION, "consent_locale": "en"}
 
 
 def jpeg_with_exif(size=(1600, 1000)):
@@ -72,11 +74,11 @@ def test_finalize_needs_consent_strips_exif_and_stamps_the_row(person, objects):
     client = authenticated_client(person)
     key = stage(person, objects)
     url = reverse("member-profile-photo")
-    refused = client.put(url, {"object_key": key, "consent": False}, format="json")
+    refused = client.put(url, {"object_key": key, "consent": False, **CONSENT}, format="json")
     assert (refused.status_code, refused.data["consent"][0].code) == (400, "invalid")
     assert not AccountProfilePhoto.objects.exists() and storage.staging_key(key) in objects
     crop = {"x": 0.1, "y": 0.2, "width": 0.5, "height": 0.6}
-    response = client.put(url, {"object_key": key, "consent": True, "crop": crop}, format="json")
+    response = client.put(url, {"object_key": key, "consent": True, **CONSENT, "crop": crop}, format="json")
     assert response.status_code == 200
     photo = AccountProfilePhoto.objects.get(user=person)
     stored = objects[key]
@@ -90,13 +92,13 @@ def test_finalize_needs_consent_strips_exif_and_stamps_the_row(person, objects):
     assert "object_key" not in response.data
     assert AuditLog.objects.filter(action="account.profile_photo_updated", actor=person).count() == 1
     # A retry of the same key returns the existing photo without changing consent or promoting again.
-    retry = client.put(url, {"object_key": key, "consent": True, "crop": crop}, format="json")
+    retry = client.put(url, {"object_key": key, "consent": True, **CONSENT, "crop": crop}, format="json")
     assert (retry.status_code, retry.json()) == (200, response.json())
     photo.refresh_from_db()
     assert (photo.crop_x, photo.crop_width) == (0.1, 0.5)
     assert list(objects) == [key] and objects[key] == stored
     assert AuditLog.objects.filter(action="account.profile_photo_updated", actor=person).count() == 1
-    missing = client.put(url, {"object_key": f"{photos.key_prefix(person)}missing", "consent": True}, format="json")
+    missing = client.put(url, {"object_key": f"{photos.key_prefix(person)}missing", "consent": True, **CONSENT}, format="json")
     assert (missing.status_code, missing.data["object_key"][0].code) == (400, "invalid")
 
 
@@ -104,7 +106,7 @@ def test_finalize_returns_a_coded_field_error_for_another_accounts_upload(person
     other = User.objects.create_user(username="join-d-foreign", email="join-d-foreign@example.test", password="pw")
     key = stage(other, objects)
     response = authenticated_client(person).put(
-        reverse("member-profile-photo"), {"object_key": key, "consent": True}, format="json",
+        reverse("member-profile-photo"), {"object_key": key, "consent": True, **CONSENT}, format="json",
     )
     assert response.status_code == 400
     error, = response.data["object_key"]
@@ -119,10 +121,10 @@ def test_replace_deletes_the_old_object_and_remove_deletes_the_row_and_bytes(per
     url = reverse("member-profile-photo")
     first = stage(person, objects, "first")
     with django_capture_on_commit_callbacks(execute=True):
-        assert client.put(url, {"object_key": first, "consent": True}, format="json").status_code == 200
+        assert client.put(url, {"object_key": first, "consent": True, **CONSENT}, format="json").status_code == 200
     second = stage(person, objects, "second")
     with django_capture_on_commit_callbacks(execute=True):
-        assert client.put(url, {"object_key": second, "consent": True}, format="json").status_code == 200
+        assert client.put(url, {"object_key": second, "consent": True, **CONSENT}, format="json").status_code == 200
     assert list(objects) == [second] and AccountProfilePhoto.objects.get(user=person).object_key == second
     with django_capture_on_commit_callbacks(execute=True):
         assert client.delete(url).status_code == 200
@@ -148,7 +150,7 @@ def test_the_content_route_is_owner_only_and_never_a_public_url(person, objects,
     client = authenticated_client(person)
     assert client.get(reverse("member-profile-photo-content")).status_code == 404
     key = stage(person, objects)
-    client.put(reverse("member-profile-photo"), {"object_key": key, "consent": True}, format="json")
+    client.put(reverse("member-profile-photo"), {"object_key": key, "consent": True, **CONSENT}, format="json")
     monkeypatch.setattr(photos, "photo_bytes", lambda photo: objects[photo.object_key])
     response = client.get(reverse("member-profile-photo-content"))
     assert response.status_code == 200 and response["Cache-Control"] == "no-store"
@@ -160,10 +162,11 @@ def test_the_content_route_is_owner_only_and_never_a_public_url(person, objects,
 def test_account_purge_erases_the_photo_and_the_export_names_it_without_the_key(person, objects, django_capture_on_commit_callbacks):
     client = authenticated_client(person)
     key = stage(person, objects)
-    client.put(reverse("member-profile-photo"), {"object_key": key, "consent": True}, format="json")
+    client.put(reverse("member-profile-photo"), {"object_key": key, "consent": True, **CONSENT}, format="json")
     from apps.data_export.subject_account_profile import account_profile_records
     exported = account_profile_records(person)["profile_photo"]
     assert len(exported) == 1 and exported[0]["consent_version"] == photos.PROFILE_PHOTO_CONSENT_VERSION
+    assert exported[0]["consent_locale"] == CONSENT["consent_locale"]
     assert "object_key" not in exported[0] and key not in str(exported)
     with django_capture_on_commit_callbacks(execute=True):
         assert photos.remove(person, audit_removal=False) is True

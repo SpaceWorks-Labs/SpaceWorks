@@ -20,7 +20,7 @@ describe("restore by phone", () => {
     mount();
     fireEvent.click(screen.getByRole("radio", { name: "Phone" }));
     const send = screen.getByRole("button", { name: "Send code" });
-    expect(send).toBeDisabled();
+    expect(send).toHaveAttribute("aria-disabled", "true");
     fireEvent.change(screen.getByLabelText("Phone number"), { target: { value: "+447700900123" } });
     fireEvent.click(send);
     fireEvent.change(await screen.findByLabelText("Six-digit code"), { target: { value: "123456" } });
@@ -48,7 +48,7 @@ describe("restore by provider", () => {
   it("lists only providers that can prove fresh sign-in and redirects after start", async () => {
     publicV1Request.mockImplementation((path: string) => Promise.resolve(path === "/config"
       ? { social_auth: { github: true, google: { enabled: true, web_client_id: "g" } } }
-      : { authorization_url: "about:blank#provider", state: "s", nonce: "n1", expires_in: 300 }));
+      : { authorization_url: "https://idp.example.test/authorize", state: "s", nonce: "n1", expires_in: 300 }));
     const assign = vi.fn();
     vi.stubGlobal("location", { ...window.location, assign, origin: window.location.origin, search: "", hash: "", pathname: "/account/restore" });
     mount();
@@ -57,17 +57,41 @@ describe("restore by provider", () => {
     expect(screen.queryByRole("option", { name: /GitHub/ })).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Username"), { target: { value: "maker" } });
     fireEvent.click(screen.getByRole("button", { name: "Continue to provider" }));
-    await waitFor(() => expect(assign).toHaveBeenCalledWith("about:blank#provider"));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("https://idp.example.test/authorize"));
     expect(sessionStorage.getItem("spaceworks.restore.social.nonce")).toBe("n1");
     vi.unstubAllGlobals();
+  });
+
+  // line-web-01-r2 F8: only an https provider address is followed; anything else shows the translated refusal.
+  it.each(["javascript:alert(1)", "http://idp.example.test/authorize"])("F8 never navigates to %s", async unsafe => {
+    publicV1Request.mockImplementation((path: string) => Promise.resolve(path === "/config"
+      ? { social_auth: { google: { enabled: true, web_client_id: "g" } } }
+      : { authorization_url: unsafe, state: "s", nonce: "n1", expires_in: 300 }));
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign, origin: window.location.origin, search: "", hash: "", pathname: "/account/restore" });
+    try {
+      mount();
+      fireEvent.click(screen.getByRole("radio", { name: "Provider" }));
+      await screen.findByRole("option", { name: "Google" });
+      fireEvent.change(screen.getByLabelText("Username"), { target: { value: "maker" } });
+      fireEvent.click(screen.getByRole("button", { name: "Continue to provider" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("The sign-in address is invalid.");
+      expect(assign).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("is disabled with an explanation when no provider can restore", async () => {
     publicV1Request.mockResolvedValue({ social_auth: { github: true } });
     mount();
     fireEvent.click(screen.getByRole("radio", { name: "Provider" }));
-    expect(await screen.findByText("No provider can restore an account on this deployment.", { selector: "p" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Continue to provider" })).toBeDisabled();
+    expect(await screen.findByText("No provider can restore an account on this deployment.")).toBeVisible();
+    // The explanation is shown once, by the blocked action, and is its description.
+    expect(screen.getAllByText("No provider can restore an account on this deployment.")).toHaveLength(1);
+    const next = screen.getByRole("button", { name: "Continue to provider" });
+    expect(next).toHaveAttribute("aria-disabled", "true");
+    expect(next).toHaveAccessibleDescription("No provider can restore an account on this deployment.");
   });
 
   it("completes the restore when the provider returns with a code", async () => {

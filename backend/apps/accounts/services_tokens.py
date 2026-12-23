@@ -2,6 +2,17 @@ from django.db import transaction
 from apps.accounts.models import User
 
 
+def blacklist_live_tokens(user):
+    """Blacklist the refresh tokens that could still be used; expired ones cannot."""
+    from django.utils import timezone
+    from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+
+    live = list(OutstandingToken.objects.filter(
+        user=user, expires_at__gt=timezone.now(), blacklistedtoken__isnull=True))
+    BlacklistedToken.objects.bulk_create([BlacklistedToken(token=token) for token in live], ignore_conflicts=True)
+    return len(live)
+
+
 @transaction.atomic
 def blacklist_outstanding_tokens(user, *, keep_grant=None):
     """Revoke every session. `keep_grant` survives, but only with its refresh families
@@ -9,13 +20,7 @@ def blacklist_outstanding_tokens(user, *, keep_grant=None):
     User.objects.select_for_update(no_key=True).get(pk=user.pk)
     # Invalidate every refresh token issued before a password rotation so old
     # sessions cannot persist after the credential changes.
-    from rest_framework_simplejwt.token_blacklist.models import (
-        BlacklistedToken,
-        OutstandingToken,
-    )
-
-    for token in OutstandingToken.objects.filter(user=user):
-        BlacklistedToken.objects.get_or_create(token=token)
+    blacklist_live_tokens(user)
 
     # Password changes/resets are global credential invalidation events. Native
     # access tokens are checked against their grant on every request, so revoke

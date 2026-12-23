@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, useLocation } from "react-router-dom";
 
+import { StructuredApiError } from "../../lib/api/errors";
 import { ResetPasswordPage } from "../staff/ResetPasswordPage";
 
 const { publicV1Request } = vi.hoisted(() => ({ publicV1Request: vi.fn() }));
@@ -77,9 +78,10 @@ describe("password recovery", () => {
   });
 
   it.each([
-    ["wrong code", { detail: "Invalid or expired verification code." }],
-    ["unknown address", { detail: "An account was not found." }],
-    ["password policy", { new_password: ["Choose a stronger password."] }],
+    // Rejections arrive as StructuredApiError, as publicV1Request throws them.
+    ["wrong code", new StructuredApiError(400, { code: "invalid", detail: ["Invalid or expired verification code."] })],
+    ["unknown address", new StructuredApiError(400, { code: "invalid", detail: ["An account was not found."] })],
+    ["password policy", new StructuredApiError(400, { new_password: ["Choose a stronger password."] })],
   ])("renders the same generic message for a %s rejection", async (_label, rejection) => {
     await reachConfirmation();
     publicV1Request.mockRejectedValueOnce(rejection);
@@ -135,9 +137,10 @@ describe("password recovery", () => {
       fireEvent.click(screen.getByRole("button", { name: "Request recovery code" }));
     });
 
-    expect(screen.getByRole("button", { name: "Request another code in 60s" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Request another code in 60s" })).toHaveAttribute("aria-disabled", "true");
     act(() => vi.advanceTimersByTime(60_000));
     expect(screen.getByRole("button", { name: "Request another code" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Request another code" })).not.toHaveAttribute("aria-disabled");
   });
   it("ignores repeated Enter submissions while the code request is pending", async () => {
     publicV1Request.mockImplementation(() => new Promise(() => {}));

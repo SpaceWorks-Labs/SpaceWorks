@@ -47,7 +47,7 @@ export type AccountProfile = {
   skills: ProfileSkill[]; domains: string[]; links: ProfileLink[]; interests: string[]; languages: string[];
   projects: ProfileProject[];
   achievements: { verified: VerifiedAchievement[]; self_reported: SelfReportedAchievement[] };
-  events_attended: { count: number; recent: { id: number; title: string; starts_at: string; space_name: string }[] } | null;
+  events_attended: { count: number; recent: { id: number; title: string; starts_at: string; space_name: string; timezone_name?: string }[] } | null;
   certifications: { name: string; space_name: string }[];
   spaces: SpaceRow[]; organizations: OrganizationRow[];
   /** Part of the `spaces` section. A voucher is named only when readable; everyone else is only counted. */

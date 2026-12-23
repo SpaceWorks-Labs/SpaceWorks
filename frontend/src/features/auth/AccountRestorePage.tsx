@@ -10,6 +10,7 @@ import { authErrorMessage } from "../../lib/api/authErrorCopy";
 import { placeFieldErrors } from "../../lib/api/errors";
 import { AccountRestorePhone } from "./AccountRestorePhone";
 import { AccountRestoreSocial, readSocialRestoreReturn } from "./AccountRestoreSocial";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Method = "email" | "phone" | "social";
 
@@ -39,7 +40,7 @@ function EmailRestore({ proof, footer }: { proof: { email: string; token: string
   const errors = placeFieldErrors(restore.error, ["new_password"], authErrorMessage(restore.error, t`Unable to continue.`));
   return <CenteredCardLayout state={{ status: "ready" }} title={t`Restore your account`}
     media={{ icon: "User", tone: "accent" }}
-    body={restore.isSuccess ? <p role="status">{restore.data.detail}</p> : t`You can come back before the archive deadline and before identity removal starts. Choose a new password. Previous memberships, sessions and device access remain revoked.`}
+    body={restore.isSuccess ? <LiveStatus>{restore.data.detail}</LiveStatus> : t`You can come back before the archive deadline and before identity removal starts. Choose a new password. Previous memberships, sessions and device access remain revoked.`}
     primary={restore.isSuccess ? { label: t`Return to sign-in`, href: "/member" } : {
       label: t`Restore account`, pending: restore.isPending, disabled: !proof.email || !proof.token,
       disabledReason: t`Open the complete restore link from your recovery email.`,
@@ -52,7 +53,7 @@ function EmailRestore({ proof, footer }: { proof: { email: string; token: string
     }}>
       <Field label={t`New password`} error={errors.on("new_password")}><PasswordInput autoComplete="new-password" required maxLength={128} value={password} onChange={event => setPassword(event.target.value)} /></Field>
       {errors.general ? <p role="alert" className="text-sm text-danger">{errors.general}</p> : null}
-      {!proof.token ? <p role="status">{t`Open the restore link from your recovery email. To request a fresh link, use password recovery on the sign-in page. Signed up with a phone or a provider? Choose that option below.`}</p> : null}
+      {!proof.token ? <LiveStatus>{t`Open the restore link from your recovery email. To request a fresh link, use password recovery on the sign-in page. Signed up with a phone or a provider? Choose that option below.`}</LiveStatus> : null}
       <button type="submit" disabled={restore.isPending} hidden aria-hidden="true" tabIndex={-1} />
     </form> : undefined} />;
 }

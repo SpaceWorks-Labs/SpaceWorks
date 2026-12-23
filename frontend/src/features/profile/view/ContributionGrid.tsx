@@ -1,3 +1,4 @@
+import { formatDate, formatNumber } from "../../../lib/format";
 
 type Day = { date: string; count: number };
 const TONES = {
@@ -11,11 +12,26 @@ function level(count: number, max: number) {
   return Math.min(4, Math.ceil((count / max) * 4));
 }
 
-/** Columns are weeks, rows are weekdays (Sunday first), like a contribution calendar. */
+const DAY_MS = 86_400_000;
+const utcDay = (date: string) => Date.parse(`${date}T00:00:00Z`);
+
+/**
+ * Columns are weeks, rows are weekdays (Sunday first), like a contribution calendar. Cells are keyed by
+ * date across the whole span, so a day the server left out is an empty cell, never a shift of every
+ * later day onto the wrong weekday.
+ */
 export function weekColumns(days: Day[]) {
-  const sorted = [...days].sort((left, right) => left.date.localeCompare(right.date));
-  const first = sorted[0] ? new Date(`${sorted[0].date}T00:00:00`).getDay() : 0;
-  const cells: (Day | null)[] = [...Array<null>(Number.isNaN(first) ? 0 : first).fill(null), ...sorted];
+  const byDate = new Map(days.filter(row => !Number.isNaN(utcDay(row.date))).map(row => [row.date, row] as const));
+  const dates = [...byDate.keys()].sort();
+  const span: Day[] = [];
+  if (dates.length) {
+    for (let at = utcDay(dates[0]); at <= utcDay(dates[dates.length - 1]); at += DAY_MS) {
+      const date = new Date(at).toISOString().slice(0, 10);
+      span.push(byDate.get(date) ?? { date, count: 0 });
+    }
+  }
+  const first = dates.length ? new Date(utcDay(dates[0])).getUTCDay() : 0;
+  const cells: (Day | null)[] = [...Array<null>(first).fill(null), ...span];
   const columns: (Day | null)[][] = [];
   for (let index = 0; index < cells.length; index += 7) columns.push(cells.slice(index, index + 7));
   return columns;
@@ -41,7 +57,7 @@ export function ContributionGrid({ title, days, tone, describe }: {
     <div role="img" aria-label={`${title}: ${summary}`} className="flex gap-1 overflow-x-auto pb-1">
       {weekColumns(days).map((column, index) => <div key={index} className="grid shrink-0 grid-rows-7 gap-1">
         {column.map((cell, row) => <span key={row} aria-hidden="true"
-          title={cell ? `${cell.date}: ${cell.count}` : undefined}
+          title={cell ? `${formatDate(cell.date)}: ${formatNumber(cell.count)}` : undefined}
           className={`block h-3.5 w-3.5 rounded-[3px] ${cell ? TONES[tone][level(cell.count, max)] : "bg-transparent"}`} />)}
       </div>)}
     </div>

@@ -1,8 +1,8 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { ConfirmDialog, ErrorBlock, Field, IconButton, Modal, SettingsRow, SettingsSection } from "../../../components/ui";
-import { formatCalendarDate } from "../../../lib/format";
+import { formatCalendarDate, localDateIn } from "../../../lib/format";
 import type { AccountProfile, SelfReportedAchievement } from "../accountProfileTypes";
 import { verifiedSentence } from "../view/profileCopy";
 import { useAchievementMutations, useAchievements, type AchievementDraft } from "./achievementsApi";
@@ -13,7 +13,8 @@ import { BoxArt } from "../../../components/BoxSpinner";
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 
 const blank: AchievementDraft = { title: "", issuer: "", achieved_on: null, url: "", description: "", order: 0 };
-const today = () => new Date().toISOString().slice(0, 10);
+// The person's own calendar day: the UTC day would block today east of UTC and allow tomorrow west of it.
+const today = () => localDateIn();
 
 function AchievementForm({ entry, pending, error, onCancel, onSave }: {
   entry?: SelfReportedAchievement; pending: boolean; error: unknown; onCancel: () => void; onSave: (draft: AchievementDraft) => void;
@@ -66,7 +67,7 @@ export function AchievementsEditor({ profile }: { profile: AccountProfile }) {
       {verified.length ? <ul className="grid gap-2">{verified.map((row, index) => <li key={index} className="flex flex-wrap items-start gap-3 rounded-control border border-line p-3">
         <ShieldCheck aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-success-ink" />
         <span className="min-w-0 flex-1 break-words text-ink">{verifiedSentence(row)}</span>
-        <span className="chip bg-success-soft text-success-ink">{t`Verified by ${row.verified_by}`}</span>
+        <span className="chip bg-success-soft text-success-ink">{t`Verified by ${ph({ verifiedBy: row.verified_by })}`}</span>
       </li>)}</ul> : <p className="text-sm text-muted">{t`Nothing verified yet.`}</p>}
     </SettingsRow>
     <SettingsRow label={t`Self-reported`} helper={t`Add anything you are proud of. Link to proof if you have it.`}>
@@ -77,8 +78,8 @@ export function AchievementsEditor({ profile }: { profile: AccountProfile }) {
           <div className="min-w-0"><p className="break-words font-semibold text-ink">{row.title}</p>
             <p className="text-sm text-muted">{[row.issuer, row.achieved_on && formatCalendarDate(row.achieved_on)].filter(Boolean).join(" · ")} <span className="chip">{t`Self-reported`}</span></p></div>
           <div className="flex shrink-0 gap-1">
-            <IconButton label={t`Edit ${row.title}`} onClick={() => { save.reset(); setEditing({ entry: row }); }}><Pencil aria-hidden="true" className="h-4 w-4" /></IconButton>
-            <IconButton label={t`Delete ${row.title}`} onClick={() => { remove.reset(); setDeleting(row); }}><Trash2 aria-hidden="true" className="h-4 w-4" /></IconButton>
+            <IconButton label={t`Edit ${ph({ title: row.title })}`} onClick={() => { save.reset(); setEditing({ entry: row }); }}><Pencil aria-hidden="true" className="h-4 w-4" /></IconButton>
+            <IconButton label={t`Delete ${ph({ title: row.title })}`} onClick={() => { remove.reset(); setDeleting(row); }}><Trash2 aria-hidden="true" className="h-4 w-4" /></IconButton>
           </div></li>)}</ul> : null}
         <button type="button" className="desk-button w-fit gap-2" onClick={() => { save.reset(); setEditing({}); }}><Plus aria-hidden="true" className="h-4 w-4" />{t`Add an achievement`}</button>
         {remove.error ? <p role="alert" className="text-sm text-danger">{fieldError(remove.error, "detail")}</p> : null}
@@ -88,7 +89,7 @@ export function AchievementsEditor({ profile }: { profile: AccountProfile }) {
     {editing ? <AchievementForm key={editing.entry?.id ?? "new"} entry={editing.entry} pending={save.isPending} error={save.error} onCancel={() => setEditing(null)}
       onSave={draft => save.mutate({ id: editing.entry?.id, draft }, { onSuccess: () => setEditing(null) })} /> : null}
     <ConfirmDialog open={Boolean(deleting)} tone="danger" title={t`Delete this achievement?`} confirmLabel={t`Delete`} pending={remove.isPending}
-      message={deleting ? t`"${deleting.title}" is removed from your profile.` : ""} onCancel={() => setDeleting(null)}
+      message={deleting ? t`"${ph({ deletingTitle: deleting.title })}" is removed from your profile.` : ""} onCancel={() => setDeleting(null)}
       onConfirm={() => { if (deleting?.id !== undefined) remove.mutate(deleting.id, { onSettled: () => setDeleting(null) }); }} />
   </SettingsSection>;
 }

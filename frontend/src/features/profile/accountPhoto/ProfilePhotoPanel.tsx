@@ -1,5 +1,5 @@
 import { formatLocale } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useId, useRef, useState } from "react";
 
 import { BoxArt } from "../../../components/BoxSpinner";
@@ -7,6 +7,7 @@ import { PhotoPicker } from "../../../components/photo-crop/PhotoPicker";
 import { ConfirmDialog, ErrorText, SettingsSection } from "../../../components/ui";
 import { isRetryable } from "../../../lib/api/errors";
 import { PROFILE_PHOTO_ASPECT, useProfilePhoto, useRemoveProfilePhoto, useUploadProfilePhoto } from "./profilePhotoApi";
+import { photoConsentText } from "../../members/memberCard/photoConsentVersion";
 
 /**
  * The person's own profile photo: private, one per account, cropped here in the browser (the server re-encodes it and
@@ -33,11 +34,11 @@ export function ProfilePhotoPanel() {
           ? <img src={photo.data.url} alt={t`Your profile photo`} className="h-24 w-24 rounded-full border border-line object-cover" />
           : <span className="inline-flex h-24 w-24 items-center justify-center rounded-full border border-dashed border-line text-xs text-muted">{t`No photo`}</span>}
         <p className="text-sm text-muted">{has && photo.data?.consent_at
-          ? t`On file since ${new Date(photo.data.consent_at).toLocaleDateString(formatLocale())}.` : t`No profile photo yet.`}</p>
+          ? t`On file since ${ph({ consentAt: new Date(photo.data.consent_at).toLocaleDateString(formatLocale()) })}.` : t`No profile photo yet.`}</p>
       </div>
       <label className="flex items-start gap-3 text-sm text-ink" htmlFor={consentId}>
         <input id={consentId} type="checkbox" className="mt-0.5 h-5 w-5 shrink-0" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
-        <span>{t`I agree to keep this photo privately on my account. I can replace or remove it at any time.`}</span>
+        <span>{photoConsentText("account")}</span>
       </label>
       <PhotoPicker aspect={PROFILE_PHOTO_ASPECT} disabled={!consent || remove.isPending} busy={upload.isPending}
         chooseLabel={has ? t`Replace photo` : t`Choose a photo`}

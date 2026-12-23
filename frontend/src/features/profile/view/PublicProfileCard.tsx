@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Avatar } from "../../../components/ui";
 import { RouteLink } from "../../../components/ui/RouteLink";
 import { PageMetadata } from "../../../components/PageMetadata";
@@ -38,7 +38,7 @@ export function PublicProfileCard({ profile }: { profile: PublicAccountCard }) {
             : <RouteLink href={tenant?.mode === "single" ? "/" : `/m/${membership.slug}`} className="break-words font-semibold text-accent-ink underline-offset-2 hover:underline">{membership.name}</RouteLink>}
           {membership.role_title ? <p className="text-sm text-muted">{membership.role_title}</p> : null}
         </div>
-        <p className="text-sm text-muted">{t`Member since ${formatDate(membership.started_on, { dateStyle: "medium", timeZone: "UTC" })}`}</p>
+        <p className="text-sm text-muted">{t`Member since ${ph({ startedOn: formatDate(membership.started_on, { dateStyle: "medium", timeZone: "UTC" }) })}`}</p>
       </li>)}</ul>
     </section> : null}
   </article>;

@@ -121,6 +121,8 @@ def _json_request(method, url, *, unavailable, rejected=None, data=None, headers
         length = int(response.headers.get("Content-Length") or 0)
         if length > settings.OIDC_HTTP_MAX_BYTES:
             raise unavailable()
+        # requests leaves the body compressed on `raw`; the bound below applies to the decoded bytes.
+        response.raw.decode_content = True
         body = response.raw.read(settings.OIDC_HTTP_MAX_BYTES + 1)
         if time.monotonic() - started > settings.OIDC_HTTP_TIMEOUT_SECONDS:
             raise unavailable()

@@ -24,7 +24,7 @@ export function SkillsLinksFields({ draft, onChange, errorFor }: {
       <div className="py-3"><SectionToggle section="skills" label={t`Show my skills`} /></div>
     </SettingsSection>
     <SettingsSection title={t`Links`}>
-      <div>
+      <div role="group" aria-label={t`Profile links`} aria-describedby={linksError ? id + "-links-error" : undefined}>
         <LinksField links={draft.links} onChange={links => onChange({ links })} />
         {linksError ? <div id={id + "-links-error"}><ErrorText message={linksError} /></div> : null}
       </div>

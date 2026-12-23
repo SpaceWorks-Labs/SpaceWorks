@@ -81,7 +81,7 @@ def control_reauthentication(request):
             return render(request, "accounts/control_reauthentication.html", data, status=429)
         try:
             verify(request, password=str(request.POST.get("password", ""))[:1024],
-                   code=str(request.POST.get("code", ""))[:6])
+                   code=str(request.POST.get("code", "")).strip()[:20])
             return redirect(destination)
         except APIException:
             data["error"] = "Identity verification failed. Use your current password and a new authenticator code."

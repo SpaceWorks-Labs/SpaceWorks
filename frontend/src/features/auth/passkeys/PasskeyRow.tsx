@@ -1,6 +1,6 @@
 import { formatLocale } from "../../../lib/format";
 import { Trans } from "@lingui/react/macro";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Fingerprint } from "lucide-react";
 import type { Passkey } from "../../../generated/api";
@@ -16,10 +16,10 @@ export function PasskeyRow({ passkey, busy, onRename, onRemove }: {
   const [name, setName] = useState(passkey.name);
   const title = passkey.name || t`Passkey`;
   const meta = <span className="flex flex-wrap gap-x-2 gap-y-1">
-    <span>{t`Added ${date(passkey.created_at)}`}</span>
+    <span>{t`Added ${ph({ date: date(passkey.created_at) })}`}</span>
     <span>{passkey.last_used_at ? <Trans>Last used <RelativeTime date={passkey.last_used_at} /></Trans> : t`Not used yet`}</span>
     {passkey.backed_up ? <span>{t`Synced across your devices`}</span> : null}
-    {passkey.usable_here ? null : <span>{t`Works only on ${passkey.rp_id}`}</span>}
+    {passkey.usable_here ? null : <span>{t`Works only on ${ph({ rpId: passkey.rp_id })}`}</span>}
   </span>;
   const icon = <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-accent-ink">
     <Fingerprint size={20} /></span>;

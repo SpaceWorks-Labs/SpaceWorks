@@ -6,6 +6,7 @@ A remembered device only spares the unusual-login check; it never skips a second
 from django.http import Http404
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -27,7 +28,12 @@ class KnownDeviceSerializer(serializers.Serializer):
 
 
 class KnownDeviceListSerializer(serializers.Serializer):
-    devices = KnownDeviceSerializer(many=True)
+    count = serializers.IntegerField(help_text="Every remembered device of yours.")
+    next = serializers.URLField(allow_null=True)
+    previous = serializers.URLField(allow_null=True)
+    results = KnownDeviceSerializer(many=True, help_text="This page (`?page=`, 24 per page), newest sign-in first.")
+    devices = KnownDeviceSerializer(many=True, help_text=(
+        "Deprecated: the newest 100 whatever the page, kept for clients that predate paging. Read `results`."))
     remembered_days = serializers.IntegerField(
         help_text="How long a device stays remembered without a sign-in (the strictest across your staff spaces).")
 
@@ -40,12 +46,20 @@ class _Person(APIView):
 
 class KnownDeviceListView(_Person):
     @extend_schema(tags=["Auth"], summary="List your remembered devices",
-                   responses={200: KnownDeviceListSerializer, **errors(401, 403, 429)})
+                   description="The standard page envelope (24 per page) plus `remembered_days`. 404 for a page "
+                               "past the end.",
+                   responses={200: KnownDeviceListSerializer, **errors(401, 403, 404, 429)})
     def get(self, request):
         current = device_memory.lookup(request, request.user)
-        rows = device_memory.live_devices(request.user)[:100]
-        data = KnownDeviceListSerializer({"devices": rows, "remembered_days": device_memory.remembered_days(
-            request.user)}, context={"current_id": getattr(current, "pk", None)}).data
+        rows = device_memory.live_devices(request.user).order_by("-last_verified_at", "-pk")
+        paginator = PageNumberPagination()
+        paginator.page_size = 24
+        page = paginator.paginate_queryset(rows, request, view=self)
+        data = KnownDeviceListSerializer({
+            "count": paginator.page.paginator.count, "next": paginator.get_next_link(),
+            "previous": paginator.get_previous_link(), "results": page, "devices": rows[:100],
+            "remembered_days": device_memory.remembered_days(request.user),
+        }, context={"current_id": getattr(current, "pk", None)}).data
         response = Response(data)
         response["Cache-Control"] = "no-store"
         return response

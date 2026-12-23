@@ -38,3 +38,14 @@ it("requests a private job with photos off and uses its authenticated download g
   const call = mocks.request.mock.calls.find((row) => row[1]?.method === "POST")!;
   expect(JSON.parse(call[1].body)).toMatchObject({ registration_ids: [71], expected_version: 4, template_revision: 3, include_photo: false });
 });
+
+it("says why printing is off and asks before a new card size drops the design (screens-03 F34)", async () => {
+  show(true);
+  await waitFor(() => expect(screen.getByRole("button", { name: /Prepare 1 ID cards/ })).toBeEnabled(), { timeout: 5000 });
+  fireEvent.click(screen.getByRole("checkbox", { name: "Include the makerspace logo" }));
+  expect(screen.getByRole("button", { name: /Prepare 1 ID cards/ })).toHaveAccessibleDescription("Save the design first.");
+  fireEvent.change(screen.getByLabelText("Card stock"), { target: { value: "custom" } });
+  fireEvent.click(screen.getByRole("button", { name: "Keep this design" }));
+  expect(screen.getByLabelText("Card stock")).toHaveValue("cr80-landscape");
+  expect(screen.getByRole("button", { name: "Validate and save design" })).toBeInTheDocument();
+});

@@ -122,6 +122,7 @@ class MembershipPlanDetailView(APIView):
                                                       context={"makerspace": makerspace})
                 serializer.is_valid(raise_exception=True)
                 sac_before = row.sac_code
+                prices_before = (row.amount, row.renewal_price)
                 row = serializer.save()
                 if "currency" in serializer.validated_data:
                     from apps.makerspaces.membership_admission_settings import validate_plan_currency_change
@@ -132,7 +133,7 @@ class MembershipPlanDetailView(APIView):
                 audit.record(request.user, "membership_plan.updated", makerspace=makerspace,
                              target=row, meta={"plan_id": row.pk, "fields": sorted(serializer.validated_data)})
                 sync_plan_features(makerspace, actor=request.user)
-                if {"amount", "renewal_amount"} & set(serializer.validated_data):
+                if (row.amount, row.renewal_price) != prices_before:  # the editor always resends the price
                     # Lane L24: a lowered plan price opens refund cases for paid terms not yet started.
                     from apps.payments.price_drop.triggers import after_plan_price
                     after_plan_price(request.user, row)

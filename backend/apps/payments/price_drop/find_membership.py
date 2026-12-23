@@ -11,10 +11,15 @@ Two kinds of paid-but-unused term, both on the plan whose price was saved:
 The item is the charge (one charge buys one term), so a renewal paid early keeps its
 history when its term opens. Only the dues are re-priced: a joining fee is not a plan
 price. Approving one of these cases never ends the term (`approval.is_difference_case`).
+
+Plan prices are entered prices, so both sides are compared on the charge's frozen entered
+(pre-tax) figure and the difference is scaled by the tax actually charged on top of it
+(1 for inclusive or untaxed charges).
 """
 
 from decimal import Decimal
 
+from django.db.models import Sum
 from django.utils import timezone
 
 from apps.payments.models import Payment
@@ -39,8 +44,25 @@ def _paid(makerspace, subject_type, subject_id):
                                    status__in=PAID_PAYMENT_STATUSES).prefetch_related("refund_cases").first())
 
 
+def _entered(payment):
+    """The price as entered that this charge was raised from; the amount when no tax was frozen."""
+    value = (getattr(payment, "tax_snapshot", None) or {}).get("entered_amount")
+    return Decimal(str(value)) if value not in (None, "") else payment.amount
+
+
+def _credited(makerspace, payment):
+    """Volunteer credit taken off this charge: part of the price, though not of the money."""
+    from apps.makerspaces.models import VolunteerCredit
+
+    used = VolunteerCredit.objects.filter(makerspace=makerspace, applied_payment=payment,
+                                          status=VolunteerCredit.Status.USED)
+    return used.aggregate(total=Sum("applied_amount"))["total"] or Decimal(0)
+
+
 def _affected(plan, payment, before, after, starts_at, term_id):
-    result = by_total(payment, f"membership_charge:{payment.pk}", before=before, after=after, ratio=Decimal(1))
+    entered = _entered(payment)
+    ratio = payment.amount / entered if entered > 0 else Decimal(1)
+    result = by_total(payment, f"membership_charge:{payment.pk}", before=before, after=after, ratio=ratio)
     if result is None:
         return None
     baseline, owed = result
@@ -70,7 +92,8 @@ def find_membership(plan):
         payment = _paid(makerspace, MT, term.pk)
         if payment is None or payment.currency != plan.currency:
             continue
-        row = _affected(plan, payment, payment.amount, plan.renewal_price, term.ends_at, None)
+        before = _entered(payment) + _credited(makerspace, payment)
+        row = _affected(plan, payment, before, plan.renewal_price, term.ends_at, None)
         if row is not None:
             found.append(row)
     return found

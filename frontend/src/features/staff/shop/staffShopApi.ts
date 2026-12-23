@@ -43,15 +43,14 @@ export function listProducts(ms: number, archived: boolean, page: number, filter
   return staffRequest<Paged<ShopProduct>>(`${space(ms)}/products/?${query}`);
 }
 
-/** Every live product, for the till and the stock list; follows pages up to a sane cap. */
+/** Every live product, for the till and the stock list. It follows every page: a cut-off list would tell the desk an item does not exist. */
 export async function listAllProducts(ms: number) {
   const rows: ShopProduct[] = [];
-  for (let page = 1; page <= 40; page += 1) {
+  for (let page = 1; ; page += 1) {
     const result = await listProducts(ms, false, page);
     rows.push(...result.results);
-    if (!result.next) break;
+    if (!result.next || !result.results.length) return rows;
   }
-  return rows;
 }
 
 export const fetchProduct = (id: number) => staffRequest<ShopProduct>(`/admin/shop/products/${id}/`);

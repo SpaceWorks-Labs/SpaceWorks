@@ -47,10 +47,14 @@ export function ShopOrderDetail({ makerspaceId, orderId, access, onBack, onBuyer
   const cancel = useMutation({ mutationFn: (reason: string) => cancelOrder(orderId, reason), onSuccess: done });
   const giveBack = useMutation({ mutationFn: (args: Parameters<typeof returnItems>) => returnItems(...args), onSuccess: done });
   const order = access.view && !query.error ? query.data : undefined;
-  if (order && receipt) return <ShopReceipt orderId={order.id} onBack={() => setReceipt(false)} />;
+  if (order && receipt) return <ShopReceipt makerspaceId={makerspaceId} orderId={order.id} onBack={() => setReceipt(false)} />;
   const status = order?.status ?? "";
   const label = orderStatus(status);
-  const open = (next: Dialog) => () => setDialog(next);
+  // An earlier refusal belongs to the earlier try, so every dialog opens clean.
+  const open = (next: Dialog) => () => {
+    for (const mutation of [collect, pay, cancel, giveBack, movePickup]) mutation.reset();
+    setDialog(next);
+  };
   const primary: Action | undefined = !order || !access.sell ? undefined
     : isUnpaid(status) && Number(order.amount_due) > 0 ? { label: t`Take payment`, onClick: open("pay") }
     : status === "paid" ? { label: t`Mark ready`, onClick: () => ready.mutate(), pending: ready.isPending, pendingLabel: t`Marking ready…` }

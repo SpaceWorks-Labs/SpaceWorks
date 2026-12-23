@@ -7,7 +7,7 @@ import { Field, SegmentedControl } from "../../../components/ui";
 import { readStorage, writeStorage } from "../../../lib/safeStorage";
 import "./shopReceipt.css";
 import { ShopReceiptDocument, type PaperFormat } from "./ShopReceiptDocument";
-import { staffShopError } from "./staffShopApi";
+import { staffShopError, staffShopKeys } from "./staffShopApi";
 import { emailReceipt, fetchReceipt } from "./staffShopOrdersApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { isRetryable } from "../../../lib/api/errors";
@@ -21,10 +21,11 @@ export const PAGE_RULES: Record<PaperFormat, string> = {
 };
 
 /** The receipt on screen, printable on an 80 mm till printer or A4 paper, and sent by email. */
-export function ShopReceipt({ orderId, onBack }: { orderId: number; onBack: () => void }) {
+export function ShopReceipt({ makerspaceId, orderId, onBack }: { makerspaceId: number; orderId: number; onBack: () => void }) {
   const [format, setFormat] = useState<PaperFormat>(() => readStorage(FORMAT_KEY) === "a4" ? "a4" : "80mm");
   const [email, setEmail] = useState("");
-  const query = useQuery({ queryKey: ["staff-shop-receipt", orderId], queryFn: () => fetchReceipt(orderId) });
+  // Under the shop's own keys, so taking a payment or a return refreshes a receipt opened earlier.
+  const query = useQuery({ queryKey: staffShopKeys.receipt(makerspaceId, orderId), queryFn: () => fetchReceipt(orderId) });
   const send = useMutation({ mutationFn: () => emailReceipt(orderId, email.trim()) });
   const choose = (next: PaperFormat) => { setFormat(next); writeStorage(FORMAT_KEY, next); };
   return <DetailLayout back={{ label: t`Back to the order`, onClick: onBack }} title={query.data?.document_title || t`Receipt`}

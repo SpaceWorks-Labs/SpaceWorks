@@ -22,7 +22,7 @@ export function CollectDialog({ open, onClose, pending, error, onSubmit, onMoveP
   onSubmit: (code: string) => void; onMovePickup?: () => void; movePending?: boolean; moveError?: unknown;
 }) {
   const [code, setCode] = useState("");
-  return <Modal open={open} onClose={onClose} title={t`Hand over the order`}
+  return <Modal open={open} busy={pending} onClose={onClose} title={t`Hand over the order`}
     footer={<Footer onClose={onClose} pending={pending} label={t`Hand over`} disabled={!code.trim()} form="shop-collect" />}>
     <form id="shop-collect" className="grid gap-3" onSubmit={event => { event.preventDefault(); onSubmit(code.trim()); }}>
       <Field label={t`Pickup code`} hint={t`Ask the buyer for the code from their order.`}><input className="desk-input min-h-11 code-text uppercase tracking-widest"
@@ -48,7 +48,7 @@ export function PaymentDialog({ open, onClose, pending, error, order, onSubmit }
   const [reference, setReference] = useState("");
   const [handOver, setHandOver] = useState(true);
   const needsReference = method !== "cash";
-  return <Modal open={open} onClose={onClose} title={t`Take ${ph({ shopMoney: shopMoney(order.amount_due, order.currency) })}`}
+  return <Modal open={open} busy={pending} onClose={onClose} title={t`Take ${ph({ shopMoney: shopMoney(order.amount_due, order.currency) })}`}
     footer={<Footer onClose={onClose} pending={pending} label={t`Record payment`} disabled={needsReference && !reference.trim()} form="shop-pay" />}>
     <form id="shop-pay" className="grid gap-4" onSubmit={event => { event.preventDefault(); onSubmit({ method, reference: reference.trim(), hand_over: handOver }); }}>
       <SegmentedControl label={t`Payment method`} value={method} options={METHOD_OPTIONS} onChange={value => setMethod(value as PayMethod)} fullWidth />
@@ -64,7 +64,7 @@ export function PaymentDialog({ open, onClose, pending, error, order, onSubmit }
 /** Cancelling a paid order opens a refund case; the money moves only when it is approved in Refunds. */
 export function CancelDialog({ open, onClose, pending, error, paid, onSubmit }: Base & { paid: boolean; onSubmit: (reason: string) => void }) {
   const [reason, setReason] = useState("");
-  return <Modal open={open} onClose={onClose} title={t`Cancel this order`}
+  return <Modal open={open} busy={pending} onClose={onClose} title={t`Cancel this order`}
     footer={<Footer onClose={onClose} pending={pending} label={t`Cancel order`} disabled={!reason.trim()} form="shop-cancel" />}>
     <form id="shop-cancel" className="grid gap-3" onSubmit={event => { event.preventDefault(); onSubmit(reason.trim()); }}>
       <p className="text-sm">{t`Held stock goes back on sale.`}{paid ? t` This order was paid, so a refund case opens for staff to approve in the Refunds tab.` : ""}</p>

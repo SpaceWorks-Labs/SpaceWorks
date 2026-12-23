@@ -40,6 +40,7 @@ export function ShopEventOffers({ makerspaceId }: { makerspaceId: number }) {
   });
   const toggle = (id: number) => {
     if (eventId === null) return;
+    save.reset();
     setDraft({ eventId, ids: selected.includes(id) ? selected.filter(value => value !== id) : [...selected, id] });
   };
   const error = events.error ?? products.error;
@@ -54,7 +55,7 @@ export function ShopEventOffers({ makerspaceId }: { makerspaceId: number }) {
           {(events.data ?? []).map(row => <option key={row.id} value={row.id}>
             {`${row.title} (${formatDateTime(row.starts_at)})`}</option>)}
         </select></label>
-      <fieldset className="grid gap-2">
+      <fieldset className="grid gap-2" disabled={save.isPending}>
         <legend className="text-sm font-semibold text-ink">{t`Items offered at this event`}</legend>
         {variants.length ? variants.map(row => <label key={row.id} className="flex min-h-11 items-center gap-2 text-sm">
           <input type="checkbox" checked={selected.includes(row.id)} onChange={() => toggle(row.id)} />{row.label}</label>)

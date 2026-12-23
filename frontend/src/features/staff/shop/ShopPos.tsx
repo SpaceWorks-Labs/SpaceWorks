@@ -13,7 +13,7 @@ import type { ShopAccess } from "./shopAccess";
 import { invalidateRefundViews } from "../refunds/refundsApi";
 import { invalidateInventoryViews } from "../queryInvalidation";
 import { ShopReceipt } from "./ShopReceipt";
-import { errorCode, listAllProducts, staffShopError, staffShopKeys } from "./staffShopApi";
+import { errorCode, fetchSettings, listAllProducts, staffShopError, staffShopKeys } from "./staffShopApi";
 import { posQuote, posSale, type SaleBody, type ShopStaffOrder } from "./staffShopOrdersApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
@@ -31,6 +31,7 @@ export function ShopPos({ makerspaceId, access }: { makerspaceId: number; access
   const [payment, setPayment] = useState<TillPayment>(fresh);
   const [sold, setSold] = useState<ShopStaffOrder | null>(null);
   const catalogue = useQuery({ queryKey: staffShopKeys.allProducts(makerspaceId), queryFn: () => listAllProducts(makerspaceId) });
+  const settings = useQuery({ queryKey: staffShopKeys.settings(makerspaceId), queryFn: () => fetchSettings(makerspaceId), retry: false });
   const items = useMemo<TillItem[]>(() => (catalogue.data ?? []).filter(product => product.is_active !== false)
     .flatMap(product => (product.variants ?? []).filter(variant => variant.id && variant.is_active !== false && !variant.archived_at)
       .map(variant => ({ variantId: variant.id as number, sku: variant.sku ?? "", price: variant.price, available: variant.available,
@@ -70,7 +71,7 @@ export function ShopPos({ makerspaceId, access }: { makerspaceId: number; access
   if (sold) return access.features.receipts ? <div className="grid gap-4">
     <LiveStatus className="title-section">{t`Sale recorded: order #${ph({ soldId: sold.id })}.`}</LiveStatus>
     <button type="button" className="desk-button-primary min-h-14 justify-self-start px-6 text-lg" onClick={reset}>{t`Start a new sale`}</button>
-    <ShopReceipt orderId={sold.id} onBack={reset} />
+    <ShopReceipt makerspaceId={makerspaceId} orderId={sold.id} onBack={reset} />
   </div> : <div className="grid gap-4"><LiveStatus className="title-section">{t`Sale recorded: order #${ph({ soldId: sold.id })}.`}</LiveStatus>
     <button type="button" className="desk-button-primary min-h-14 justify-self-start px-6 text-lg" onClick={reset}>{t`Start a new sale`}</button></div>;
   const retrying = attempt.current?.signature === signature;
@@ -88,7 +89,7 @@ export function ShopPos({ makerspaceId, access }: { makerspaceId: number; access
     <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]">
       <div className="grid min-w-0 content-start gap-5">
         {catalogue.error ? <p role="alert" className="text-sm text-danger">{staffShopError(catalogue.error)}</p> : null}
-        <PosScanInput ref={scan} items={items} onAdd={add} disabled={catalogue.isPending || sell.isPending} />
+        <PosScanInput ref={scan} items={items} currency={settings.data?.currency ?? ""} onAdd={add} disabled={catalogue.isPending || sell.isPending} />
         <ShopCartLines lines={lines} currency={quote.data?.currency ?? ""} disabled={sell.isPending}
           onQuantity={(id, quantity) => changeLines(current => current.map(line => line.variantId === id ? { ...line, quantity } : line).filter(line => line.quantity > 0))}
           onRemove={id => changeLines(current => current.filter(line => line.variantId !== id))} />

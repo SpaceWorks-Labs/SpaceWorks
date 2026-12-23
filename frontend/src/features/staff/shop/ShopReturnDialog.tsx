@@ -22,7 +22,7 @@ export function ShopReturnDialog({ open, onClose, order, pending, error, onSubmi
     .map(([lineId, row]) => ({ line_id: Number(lineId), quantity: row.quantity, disposition: row.disposition }));
   const set = (lineId: number, patch: Partial<Row>) =>
     setRows(current => ({ ...current, [lineId]: { ...(current[lineId] ?? { quantity: 0, disposition: "restock" }), ...patch } }));
-  return <Modal open={open} onClose={() => { if (!pending) onClose(); }} title={t`Return items`} size="xl"
+  return <Modal open={open} busy={pending} onClose={() => { if (!pending) onClose(); }} title={t`Return items`} size="xl"
     footer={<div className="flex flex-wrap justify-end gap-2">
       <button type="button" className="desk-button min-h-11" onClick={onClose} disabled={pending}>{t`Close`}</button>
       <button type="submit" form="shop-return" className="desk-button-primary min-h-11" disabled={pending || !chosen.length || !reason.trim()}>

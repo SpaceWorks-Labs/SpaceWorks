@@ -15,7 +15,7 @@ const receipt = { order_id: 77, space_name: "Lab", supplier_gstin: "29ABCDE1234F
 
 function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  render(<QueryClientProvider client={client}><ShopReceipt orderId={77} onBack={vi.fn()} /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><ShopReceipt makerspaceId={4} orderId={77} onBack={vi.fn()} /></QueryClientProvider>);
 }
 const pageRule = () => document.querySelector("style[data-receipt-page]")?.textContent ?? "";
 

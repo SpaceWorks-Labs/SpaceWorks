@@ -47,7 +47,8 @@ function ProductEditor({ makerspaceId, product, access, onDone, onSaved, currenc
   const [form, setForm] = useState<ProductForm>(() => formFromProduct(product, currency));
   const [archiving, setArchiving] = useState<VariantRow | null>(null);
   const [tried, setTried] = useState(false);
-  const patch = (next: Partial<ProductForm>) => setForm(current => ({ ...current, ...next }));
+  // Any edit ends the last save's result, so "Saved." never sits above unsaved changes.
+  const patch = (next: Partial<ProductForm>) => { setForm(current => ({ ...current, ...next })); if (!save.isPending) save.reset(); };
   const parts = useQuery({ queryKey: staffShopKeys.allProducts(makerspaceId), queryFn: () => listAllProducts(makerspaceId), enabled: access.features.bundles });
   const choices = (parts.data ?? []).filter(row => row.id !== product?.id).flatMap(row => (row.variants ?? [])
     .filter(variant => variant.id && !variant.archived_at).map(variant => ({ id: variant.id as number,

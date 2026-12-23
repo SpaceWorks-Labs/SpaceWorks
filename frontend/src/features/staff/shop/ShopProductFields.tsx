@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { Field } from "../../../components/ui";
 import { KIND_LABELS, type ProductForm } from "./productDraft";
+import { numberDraft, numberDraftText } from "./numberDraft";
 import type { ShopAccess } from "./shopAccess";
 
 /** The product's own fields. Feature-gated fields appear only while their switch is on. */
@@ -19,14 +20,14 @@ export function ShopProductFields({ form, onChange, access }: { form: ProductFor
       <Field label={t`Unit`} hint={t`For example: piece, metre, pack.`}><input className="desk-input min-h-11" value={form.unit}
         onChange={event => onChange({ unit: event.target.value })} /></Field>
       <Field label={t`Product display order`} hint={t`Lower numbers appear first.`}><input className="desk-input min-h-11" type="number" step={1}
-        value={form.sort_order} onChange={event => onChange({ sort_order: Number(event.target.value) })} /></Field>
+        value={numberDraftText(form.sort_order)} onChange={event => onChange({ sort_order: numberDraft(event.target.value) })} /></Field>
     </div>
     <Field label={t`Description`}><textarea className="desk-input" rows={4} value={form.description} onChange={event => onChange({ description: event.target.value })} /></Field>
     <div className="grid gap-1">
-      {check("is_public", "Show on the public shop page", "Off: sold only at the desk.")}
-      {check("is_active", "On sale")}
-      {features.memberPrices ? check("members_only", "Members only", "Only signed-in members of this space can buy it.") : null}
-      {features.publicStock ? check("show_exact_stock", "Show the exact count on the shop page", "Otherwise buyers see In stock, Low or Sold out.") : null}
+      {check("is_public", t`Show on the public shop page`, t`Off: sold only at the desk.`)}
+      {check("is_active", t`On sale`)}
+      {features.memberPrices ? check("members_only", t`Members only`, t`Only signed-in members of this space can buy it.`) : null}
+      {features.publicStock ? check("show_exact_stock", t`Show the exact count on the shop page`, t`Otherwise buyers see In stock, Low or Sold out.`) : null}
     </div>
     {features.orderLimits ? <Field label={t`Most per order`} hint={t`Leave empty for no limit.`}><input className="desk-input min-h-11 w-32" type="number" min={1}
       value={form.max_per_order} onChange={event => onChange({ max_per_order: event.target.value })} /></Field> : null}

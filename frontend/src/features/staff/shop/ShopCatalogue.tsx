@@ -7,14 +7,16 @@ import { ConfirmDialog, ListRow, StatusPill } from "../../../components/ui";
 import { KIND_LABELS } from "./productDraft";
 import type { ShopAccess } from "./shopAccess";
 import { ShopProductForm } from "./ShopProductForm";
-import { archiveProduct, listProducts, staffShopError, staffShopKeys, type ShopProduct } from "./staffShopApi";
+import { formatMoney } from "../../../lib/money";
+import { archiveProduct, fetchSettings, listProducts, staffShopError, staffShopKeys, type ShopProduct } from "./staffShopApi";
 import { isRetryable } from "../../../lib/api/errors";
 import { useDebouncedValue } from "../../../lib/useDebouncedValue";
 
-const priceText = (product: ShopProduct) => {
+const priceText = (product: ShopProduct, currency: string) => {
   const prices = (product.variants ?? []).filter(variant => !variant.archived_at).map(variant => Number(variant.price)).sort((a, b) => a - b);
   if (!prices.length) return t`No price`;
-  return prices[0] === prices[prices.length - 1] ? String(prices[0]) : `${prices[0]} – ${prices[prices.length - 1]}`;
+  const money = (value: number) => formatMoney(value, currency);
+  return prices[0] === prices[prices.length - 1] ? money(prices[0]) : `${money(prices[0])} – ${money(prices[prices.length - 1])}`;
 };
 
 /** Products on sale (and archived ones), each opening its form. Archiving keeps history; nothing is deleted. */
@@ -31,6 +33,7 @@ export function ShopCatalogue({ makerspaceId, access }: { makerspaceId: number; 
   const [confirming, setConfirming] = useState<ShopProduct | null>(null);
   const query = useQuery({ queryKey: staffShopKeys.products(makerspaceId, archived, page, filters), queryFn: () => listProducts(makerspaceId, archived, page, filters),
     placeholderData: keepPreviousData, enabled: editing === null });
+  const settings = useQuery({ queryKey: staffShopKeys.settings(makerspaceId), queryFn: () => fetchSettings(makerspaceId), retry: false });
   const archive = useMutation({ mutationFn: archiveProduct, onSettled: () => setConfirming(null),
     onSuccess: () => client.invalidateQueries({ queryKey: staffShopKeys.all(makerspaceId) }) });
   if (editing !== null) return <ShopProductForm makerspaceId={makerspaceId} productId={editing === "new" ? null : editing} access={access}
@@ -53,7 +56,7 @@ export function ShopCatalogue({ makerspaceId, access }: { makerspaceId: number; 
       const stock = (product.variants ?? []).filter(variant => variant.is_active && !variant.archived_at).reduce((sum, variant) => sum + (variant.available ?? 0), 0);
       return <ListRow key={product.id} title={product.name}
         identity={product.image_url ? { kind: "image", src: product.image_url } : { kind: "icon", icon: "Circle", tone: "neutral" }}
-        meta={<span className="text-sm text-muted">{KIND_LABELS[product.kind ?? "other"]}{product.category ? ` · ${product.category}` : ""} · {priceText(product)} · {t`${stock} available`}</span>}
+        meta={<span className="text-sm text-muted">{KIND_LABELS[product.kind ?? "other"]}{product.category ? ` · ${product.category}` : ""} · {priceText(product, settings.data?.currency ?? "")} · {t`${stock} available`}</span>}
         right={<span className="flex flex-wrap items-center gap-2">
           {!product.is_public ? <StatusPill label={t`Desk only`} tone="neutral" /> : null}
           {product.is_active === false && !archived ? <StatusPill label={t`Not on sale`} tone="warn" /> : null}

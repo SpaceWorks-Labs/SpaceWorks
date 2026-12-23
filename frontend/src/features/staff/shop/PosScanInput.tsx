@@ -2,6 +2,8 @@ import { ph, t } from "@lingui/core/macro";
 import { ScanBarcode } from "lucide-react";
 import { forwardRef, useState } from "react";
 
+import { formatMoney } from "../../../lib/money";
+
 export type TillItem = { variantId: number; label: string; sku: string; price: string; available: number; max: number | null };
 
 /** Exact SKU first (what a barcode scanner types), then a unique name match; several matches are offered as choices. */
@@ -17,8 +19,8 @@ export function matchTillItems(items: TillItem[], text: string) {
  * The till's one input. A USB/Bluetooth scanner is a keyboard that types the SKU and presses Enter,
  * so scanning and typing share one path: Enter adds the item when it is unambiguous.
  */
-export const PosScanInput = forwardRef<HTMLInputElement, { items: TillItem[]; onAdd: (item: TillItem) => void; disabled?: boolean }>(
-  function PosScanInput({ items, onAdd, disabled = false }, ref) {
+export const PosScanInput = forwardRef<HTMLInputElement, { items: TillItem[]; currency: string; onAdd: (item: TillItem) => void; disabled?: boolean }>(
+  function PosScanInput({ items, currency, onAdd, disabled = false }, ref) {
     const [text, setText] = useState("");
     const [message, setMessage] = useState("");
     const matches = matchTillItems(items, text);
@@ -33,7 +35,8 @@ export const PosScanInput = forwardRef<HTMLInputElement, { items: TillItem[]; on
           onKeyDown={event => {
             if (event.key !== "Enter") return;
             event.preventDefault();
-            if (matches.length === 1) add(matches[0]);
+            if (matches.length === 1 && matches[0].available <= 0) setMessage(t`${ph({ label: matches[0].label })} is sold out, so it was not added.`);
+            else if (matches.length === 1) add(matches[0]);
             else setMessage(matches.length ? t`${ph({ matchesCount: matches.length })} items match. Choose one below.` : t`Nothing matches “${ph({ search: text.trim() })}”.`);
           }} />
       </div>
@@ -43,7 +46,7 @@ export const PosScanInput = forwardRef<HTMLInputElement, { items: TillItem[]; on
           <button type="button" className="desk-button min-h-14 w-full justify-between text-left" disabled={item.available <= 0}
             onClick={() => add(item)}>
             <span className="min-w-0 break-words">{item.label}{item.sku ? <span className="block text-xs text-muted">{item.sku}</span> : null}</span>
-            <span className="tabular-nums">{item.available > 0 ? item.price : t`Sold out`}</span></button>
+            <span className="tabular-nums">{item.available > 0 ? formatMoney(item.price, currency) : t`Sold out`}</span></button>
         </li>)}
       </ul> : null}
     </div>;

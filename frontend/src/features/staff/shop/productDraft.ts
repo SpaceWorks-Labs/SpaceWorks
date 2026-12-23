@@ -62,6 +62,7 @@ export function draftFromForm(form: ProductForm, access: ShopAccess): Partial<Pr
 export function formProblem(form: ProductForm, currency = "usd") {
   if (!form.name.trim()) return t`Give the product a name.`;
   if (!Number.isInteger(form.sort_order) || form.variants.some(row => !Number.isInteger(row.sort_order ?? 0))) return t`Display order must be a whole number.`;
+  if (form.variants.some(row => !Number.isInteger(row.reorder_point) || row.reorder_point < 0)) return t`"Reorder at" must be a whole number, 0 or more.`;
   if (!form.variants.length) return t`Add at least one variant.`;
   if (form.variants.some(row => !validShopAmount(row.price, currency))) {
     const example = minorToDecimal(9950, currency);

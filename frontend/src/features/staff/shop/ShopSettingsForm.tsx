@@ -8,6 +8,7 @@ import { DomainSettingsSection } from "../DomainSettingsSection";
 import { SettingLock } from "../SettingLock";
 import { effectiveKey, useEffectiveAuthority } from "../settingsAuthorityApi";
 import { fetchSettings, saveSettings, staffShopError, staffShopKeys } from "./staffShopApi";
+import { numberDraft, numberDraftText } from "./numberDraft";
 import { SHOP_NUMBER_FIELDS, SHOP_SETTING_DEFAULTS, shopSettingsPatch, shopSettingsProblem, type ShopSettingValues } from "./shopSettingsFields";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
@@ -29,7 +30,7 @@ export function ShopSettingsForm({ makerspaceId }: { makerspaceId: number }) {
     onSuccess: saved => client.setQueryData(staffShopKeys.settings(makerspaceId), saved),
     onError: () => { void client.invalidateQueries({ queryKey: effectiveKey(makerspaceId) }); } });
   const allowed = (key: keyof ShopSettingValues) => editable.has(`shop_${key}`);
-  const set = (next: Partial<ShopSettingValues>) => setValues(current => current ? { ...current, ...next } : current);
+  const set = (next: Partial<ShopSettingValues>) => { save.reset(); setValues(current => current ? { ...current, ...next } : current); };
   const value = <K extends keyof ShopSettingValues>(key: K) => allowed(key) ? values![key] : query.data?.[key] ?? values![key];
   const lock = (key: keyof ShopSettingValues, label: string) => <SettingLock makerspaceId={makerspaceId}
     settingKey={`shop_${key}`} label={label} locked={permissions.get(`shop_${key}`)?.locked ?? false} canLock={policy?.space_manager ?? false} />;
@@ -51,8 +52,8 @@ export function ShopSettingsForm({ makerspaceId }: { makerspaceId: number }) {
         <legend className="sr-only">{t`Shop policy settings`}</legend>
         <div className="grid gap-4 sm:grid-cols-2">{SHOP_NUMBER_FIELDS.map(field => <div key={field.key} className="grid gap-1">
           <Field label={field.label} hint={field.hint}><input className="desk-input min-h-11 w-32 tabular-nums" type="number"
-            min={field.min} max={field.max} step={1} disabled={!allowed(field.key) || save.isPending} value={value(field.key)}
-            onChange={event => set({ [field.key]: Number(event.target.value) })} /></Field>{lock(field.key, field.label)}
+            min={field.min} max={field.max} step={1} disabled={!allowed(field.key) || save.isPending} value={numberDraftText(value(field.key))}
+            onChange={event => set({ [field.key]: numberDraft(event.target.value) })} /></Field>{lock(field.key, field.label)}
         </div>)}</div>
         <div className="grid gap-1"><Field label={t`Pickup note`} hint={t`Shown to buyers before they order: where and when to collect.`}>
           <textarea className="desk-input" rows={3} maxLength={300} disabled={!allowed("pickup_note") || save.isPending} value={value("pickup_note")}

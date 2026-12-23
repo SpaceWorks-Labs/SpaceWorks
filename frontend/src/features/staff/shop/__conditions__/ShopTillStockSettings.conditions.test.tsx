@@ -75,7 +75,7 @@ describe("the receipt (ShopReceipt)", () => {
   it("emailing is guarded while it sends, and says it was sent", async () => {
     let done: (value: unknown) => void = () => undefined;
     staffRequest.mockImplementation((_path: string, init?: RequestInit) => init?.method === "POST" ? new Promise(resolve => { done = resolve; }) : Promise.resolve(receipt));
-    wrap(<ShopReceipt orderId={77} onBack={vi.fn()} />);
+    wrap(<ShopReceipt makerspaceId={4} orderId={77} onBack={vi.fn()} />);
     fireEvent.click(await screen.findByRole("button", { name: "Send receipt" }));
     await waitFor(() => expect(screen.getByRole("button", { name: /Sending/ })).toBeDisabled());
     expect(hits("/receipt/", "POST")).toHaveLength(1);
@@ -84,7 +84,7 @@ describe("the receipt (ShopReceipt)", () => {
   });
   it("a refused email shows the sentence and the typed address stays", async () => {
     staffRequest.mockImplementation(async (_path: string, init?: RequestInit) => { if (init?.method === "POST") throw apiError(400, { detail: "That email address is not valid." }); return receipt; });
-    wrap(<ShopReceipt orderId={77} onBack={vi.fn()} />);
+    wrap(<ShopReceipt makerspaceId={4} orderId={77} onBack={vi.fn()} />);
     fireEvent.change(await screen.findByLabelText("Email"), { target: { value: "bad@x.test" } });
     fireEvent.click(screen.getByRole("button", { name: "Send receipt" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("That email address is not valid.");

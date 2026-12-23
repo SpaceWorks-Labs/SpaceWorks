@@ -75,9 +75,13 @@ def _machine_jobs(actor, space, low, high):
     jobs = role_scope.scoped_service_requests(
         actor, rbac.scope_by_makerspace(actor, MachineServiceRequest.objects.filter(
             makerspace=space, started_at__isnull=False, started_at__lt=high)), [space.pk])
-    jobs = jobs.filter(Q(completed_at__gte=low) | Q(completed_at__isnull=True, started_at__gte=low))
-    return [entry("machine_jobs", "machines", job.pk, gettext("Job #{id}").format(id=job.pk),
-                  job.started_at, job.completed_at or job.started_at, job.status, "machines", job=job.pk)
+    running = MachineServiceRequest.Status.IN_PROGRESS
+    jobs = jobs.filter(Q(completed_at__gte=low) | Q(completed_at__isnull=True, started_at__gte=low)
+                       | Q(completed_at__isnull=True, status=running))  # still on the machine: it shows until now
+    now = timezone.now()
+    return [entry("machine_jobs", "machines", job.pk, gettext("Job #{id}").format(id=job.pk), job.started_at,
+                  job.completed_at or (now if job.status == running else job.started_at), job.status, "machines",
+                  job=job.pk)
             for job in jobs.order_by("started_at", "pk")[:MAX_ENTRIES]]
 
 

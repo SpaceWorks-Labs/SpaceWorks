@@ -7,10 +7,10 @@ from apps.accounts.account_kind_guards import require_member_account
 from apps.accounts.account_obligations import lock_obligation_owner
 from apps.makerspaces import limits
 from apps.machines.access_grants import require_access, require_type_access
-from apps.machines.metering import MeteringUnit
 from apps.machines.models import MachineServiceRequest, ServiceQueue, get_or_create_default_bucket
 from apps.machines.models_service_requests import accepts_queued_requests, prior_reprint
 from apps.machines.service_consumption import debit_consumptions
+from apps.machines.service_workflow_measure import measure_unpooled as _measure_unpooled, record_profile as _record_profile
 from apps.machines.service_errors import ServiceConsumptionInvalid, ServiceInvalidTransition, ServiceMachineUnavailable
 from apps.machines.service_queue_notices import initiator_for, reevaluate_head, reserve_milestone
 from apps.machines.service_workflow_helpers import (
@@ -139,6 +139,10 @@ def reject(service_request, actor, *, reason, code=""):
         locked.status, locked.handled_by, locked.reason = MachineServiceRequest.Status.REJECTED, actor, str(reason).strip()
         locked.reject_code = str(code or "")[:32]
         locked.save(update_fields=["status", "handled_by", "reason", "reject_code", "updated_at"])
+        if locked.prepay:
+            # Decision 2193: as a cancel does -- void the unpaid charge, or open the refund case.
+            from apps.machines.job_refunds import on_cancel_before_start
+            on_cancel_before_start(locked, actor, by_owner=False)
         _audit_transition(actor, locked, "rejected", extra={"released_hold": released, "code": locked.reject_code})
         reevaluate_head(locked, initiator=initiator_for(actor))
         _notify_after_commit(locked, "rejected")
@@ -178,31 +182,6 @@ def complete(service_request, actor, *, actual_minutes, consumptions, actual_gra
         from apps.machines.job_charges import charge_completed
         charge_completed(locked, actor)
         return locked
-
-
-def _record_profile(locked, actor, entries, *, enforce_required):
-    """Decision 341: the type's profile consumables, recorded by staff; required ones gate completion."""
-    from apps.machines import consumable_usage
-    if entries:
-        consumable_usage.record_actuals(locked, actor, entries, source="staff")
-    if enforce_required:
-        consumable_usage.require_required(locked)
-
-
-def _measure_unpooled(job, *, actual_quantity, actual_grams):
-    if actual_quantity is None and actual_grams is None:
-        return
-    from apps.machines.service_metering import _quantity, _unit
-    job.metering_unit = _unit(job, job.assigned_machine)
-    if actual_quantity is not None:
-        job.actual_consumed_quantity = _quantity(actual_quantity, "actual_quantity")
-    if actual_grams is not None:
-        job.actual_consumed_grams = _quantity(actual_grams, "actual_grams")
-    if job.metering_unit == MeteringUnit.WEIGHT:
-        if actual_quantity is None:
-            job.actual_consumed_quantity = job.actual_consumed_grams
-        if actual_grams is None:
-            job.actual_consumed_grams = job.actual_consumed_quantity
 
 
 def fail(service_request, actor, *, reason, percent_complete, actual_minutes, consumptions, actual_grams=None, actual_quantity=None, code="", fault="", profile_consumptions=None):
@@ -275,6 +254,9 @@ def create_reprint(service_request, actor, *, key=None):
         from apps.managed_hosting.extra_quotas import check_extra_quota
         check_extra_quota(original.makerspace, "machine_jobs_monthly")
         _check_printer_capacity(original.makerspace, target.machine_type)
+        # Decision 2193: only a re-run after the space's own fault is covered by the original's charge;
+        # every other reprint is new work, charged when it completes.
+        covered = original.status == MachineServiceRequest.Status.FAILED and original.fail_fault == "space"
         child = MachineServiceRequest.objects.create(
             bucket=original.bucket, queue=original.queue, makerspace=original.makerspace, requester=original.requester, member=original.member,
             requester_name=original.requester_name, contact_email=original.contact_email, contact_phone=original.contact_phone,
@@ -284,9 +266,9 @@ def create_reprint(service_request, actor, *, key=None):
             accepted_at=timezone.now(), estimated_minutes=original.estimated_minutes, planned_grams=original.planned_grams,
             reprint_of=root,
             submission_key_fingerprint=key.key if key else "", submission_payload_fingerprint=key.payload if key else "",
-            # A re-run keeps the original's place (#142: reprints keep their place) and,
-            # when prepaid, is covered by the original's charge.
-            queued_at=original.queued_at or original.created_at, urgent=original.urgent, prepay=original.prepay,
+            # A re-run keeps the original's place (#142: reprints keep their place).
+            queued_at=original.queued_at or original.created_at, urgent=original.urgent,
+            prepay=covered and original.prepay,
             copies=original.copies, own_material=original.own_material, material_note=original.material_note,
         )
         _audit_transition(actor, child, "reprint_created", extra={"reprint_of_id": root.pk})

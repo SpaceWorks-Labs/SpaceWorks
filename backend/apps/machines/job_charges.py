@@ -7,7 +7,8 @@ module only decides WHICH price applies:
   approved -- when the actual costs more, the frozen quote is charged instead;
 * prepay: the frozen quote is raised as a PENDING charge when the member approves; the
   job joins the queue once staff or the rail settle it, and is never charged again;
-* a re-run of a prepaid job (a space-fault re-queue inherits `prepay`) is never charged again;
+* a re-run after a space fault of a prepaid job inherits `prepay` and is never charged again;
+  every other reprint is charged when it completes (decision 2193);
 * a failed job: L15's `create_for_failed_request` with the per-type member-fault choice.
 
 Money never moves here: a charge is a pending `Payment` staff or the member settle.
@@ -111,7 +112,7 @@ def settled(payment):
 
 def open_refund_due(job, actor):
     """A prepaid job the space will not run: open a staff-approved refund case (#59)."""
-    payment = payment_for(job)
+    payment = prepaid_payment(job)
     if payment is None or not settled(payment) or payment.status == Payment.Status.WAIVED:
         return None
     try:

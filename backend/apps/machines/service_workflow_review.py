@@ -14,6 +14,7 @@ then request and queue scope, with one audit row and one notice per edge.
 
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from apps.machines import job_policy
 from apps.makerspaces.local_time import add_local_days
@@ -54,6 +55,16 @@ def _require_owner(locked, member):
         raise ServiceInvalidTransition("Only the person who asked for this job can do that.")
 
 
+def _require_unsettled(locked):
+    """Decision 2193: one charge per job, so a paid (or waived) job's price can never change."""
+    from apps.machines import job_charges
+    lookup = job_charges.prepaid_payment if locked.prepay else job_charges.payment_for
+    if job_charges.settled(lookup(locked)):
+        raise ServiceInvalidTransition(gettext(
+            "This job's charge is already settled, so it cannot be changed or re-priced. Cancel the job (a "
+            "refund is raised for staff to decide) and ask the member to send it again."))
+
+
 def request_changes(service_request, actor, *, code, message):
     if code not in CHANGE_CODES or not str(message or "").strip():
         raise ServiceConsumptionInvalid("Choose a reason and write what the member should change.")
@@ -62,6 +73,7 @@ def request_changes(service_request, actor, *, code, message):
         _require_edge(locked, Status.CHANGES_REQUESTED)
         if locked.status == Status.QUOTED and locked.quote_approved_at:
             raise ServiceInvalidTransition("The member already approved this quote.")
+        _require_unsettled(locked)
         _lock_scope(locked)
         was = locked.status
         _clear_quote(locked)
@@ -130,6 +142,7 @@ def send_quote(service_request, actor, *, estimated_minutes, quantity=None, pool
         if not job_policy.charges_tracked(locked.makerspace):
             raise ServiceInvalidTransition("Machine charges are switched off here, so jobs are free; accept it "
                                            "instead of quoting.")
+        _require_unsettled(locked)
         _lock_scope(locked)
         minutes = _minutes(estimated_minutes, "estimated_minutes")
         if consumable_estimates:

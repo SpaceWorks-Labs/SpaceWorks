@@ -129,10 +129,21 @@ class MemberJobSerializer(serializers.Serializer):
     copies = serializers.IntegerField()
     needed_by = serializers.DateField(allow_null=True)
     created_at = serializers.DateTimeField()
+    # Decision 2193: on a re-run, whether the original's charge covers it or it is charged at completion.
+    reprint_charge = serializers.SerializerMethodField()
     event = serializers.SerializerMethodField(help_text="The event this job is logged for (decision 342), or null.")
     # Decision 341: what the member may report on this job, each with what is already recorded (empty when
     # the job is not accepted, running or done).
     report_consumables = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.ChoiceField(choices=["", "covered", "at_completion"]))
+    def get_reprint_charge(self, row):
+        if not row.reprint_of_id:
+            return ""
+        if row.prepay:
+            return "covered"
+        from apps.machines.job_policy import charges_tracked
+        return "at_completion" if charges_tracked(row.makerspace) else ""
 
     @extend_schema_field(MemberReportableConsumableSerializer(many=True))
     def get_report_consumables(self, row):

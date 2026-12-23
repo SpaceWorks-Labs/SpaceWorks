@@ -91,7 +91,15 @@ describe("bulk limits (decision 284)", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "New value 1" }), { target: { value: "10" } });
     fireEvent.click(screen.getByRole("button", { name: "Add another limit" }));
     fireEvent.change(screen.getByRole("combobox", { name: "Limit 2" }), { target: { value: "members" } });
+    // screens-04 F17: an empty box is not "no limit"; removing one is its own choice, and the change is confirmed.
+    expect(screen.getByRole("button", { name: "Apply to 2 spaces" })).toBeDisabled();
+    expect(screen.getByText("Type a value for each limit, or tick No limit.")).toBeVisible();
+    fireEvent.click(screen.getByRole("checkbox", { name: "No limit 2" }));
     fireEvent.click(screen.getByRole("button", { name: "Apply to 2 spaces" }));
+    const dialog = screen.getByRole("dialog", { name: "Change limits on these spaces?" });
+    expect(dialog).toHaveTextContent("This changes 2 spaces at once. 1 limit is removed");
+    expect(staffRequest.mock.calls.filter(([, init]) => init?.method === "POST")).toEqual([]);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Change limits" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/platform/spaces/limits-bulk",
       { method: "POST", body: JSON.stringify({ makerspace_ids: [7, 8], set: { events_monthly: 10 }, clear: ["members"] }) }, "platform"));
     expect(await screen.findByText("Limits changed on 2 spaces.")).toBeInTheDocument();
@@ -110,6 +118,20 @@ describe("bulk limits (decision 284)", () => {
     fireEvent.change(first, { target: { value: "members" } });
     fireEvent.change(screen.getByRole("textbox", { name: "New value 1" }), { target: { value: "5" } });
     fireEvent.click(screen.getByRole("button", { name: "Apply to 1 space" }));
+    fireEvent.click(screen.getByRole("button", { name: "Change limits" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("No limits changed. South Lab was refused: Unknown makerspace.");
+  });
+
+  it("says the list of limits failed to load and why Apply is blocked (screens-04 F17)", async () => {
+    staffRequest.mockRejectedValueOnce(new Error("Server error"));
+    mount(<BulkLimitsApply spaces={spaces} />);
+    fireEvent.click(screen.getByRole("button", { name: "Set limits on several spaces" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "South Lab" }));
+    expect(await screen.findAllByRole("option", { name: "New events this month" })).toHaveLength(1);
+    fireEvent.change(screen.getByRole("combobox", { name: "Limit 1" }), { target: { value: "members" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add another limit" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Limit 2" }), { target: { value: "members" } });
+    expect(screen.getByText("The same limit is listed twice. Keep one of them.")).toBeVisible();
   });
 });

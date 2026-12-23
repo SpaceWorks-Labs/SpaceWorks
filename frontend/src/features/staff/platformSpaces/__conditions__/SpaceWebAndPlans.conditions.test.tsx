@@ -112,6 +112,7 @@ describe("bulk plan assignment", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Beta" }));
     fireEvent.change(screen.getByLabelText("Plan"), { target: { value: "9" } });
     fireEvent.click(screen.getByRole("button", { name: "Assign to 2 spaces" }));
+    fireEvent.click(screen.getByRole("button", { name: "Assign plan" }));
     expect(await screen.findByText("Plan assigned to 2 spaces.")).toBeVisible();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["platform-hosting-plans"] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["platform-space-plan"] });
@@ -123,6 +124,7 @@ describe("bulk plan assignment", () => {
     fireEvent.change(screen.getByLabelText("Plan"), { target: { value: "9" } });
     api.staffRequest.mockRejectedValue(new StructuredApiError(409, { failed_id: 2, cause: "It is over the plan's space limit.", detail: "raw" }));
     fireEvent.click(screen.getByRole("button", { name: "Assign to 1 space" }));
+    fireEvent.click(screen.getByRole("button", { name: "Assign plan" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("No plans changed. Beta could not take this plan: It is over the plan's space limit.");
   });
   it("sends one assignment while the first is in flight", async () => {
@@ -133,6 +135,7 @@ describe("bulk plan assignment", () => {
     let finish: (value: unknown) => void = () => undefined;
     api.staffRequest.mockReturnValue(new Promise(resolve => { finish = resolve; }));
     fireEvent.click(screen.getByRole("button", { name: "Assign to 1 space" }));
+    fireEvent.click(screen.getByRole("button", { name: "Assign plan" }));
     await waitFor(() => expect(screen.getByRole("button", { name: /Saving/ })).toBeDisabled());
     expect(api.staffRequest.mock.calls.filter(call => call[1]?.method === "POST")).toHaveLength(1);
     finish({ assigned: 1, makerspace_ids: [1] });

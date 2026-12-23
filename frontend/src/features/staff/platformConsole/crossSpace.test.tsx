@@ -83,6 +83,7 @@ describe("decision 242(l): superadmin cross-space views", () => {
     await screen.findByRole("option", { name: "Starter" });
     fireEvent.change(screen.getByLabelText("Plan"), { target: { value: "8" } });
     fireEvent.click(screen.getByRole("button", { name: "Assign to 2 spaces" }));
+    fireEvent.click(screen.getByRole("button", { name: "Assign plan" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("No plans changed. Beta could not take this plan: Trial already used.");
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/platform/spaces/plan-bulk",
       { method: "POST", body: JSON.stringify({ makerspace_ids: [10, 11], plan_id: 8 }) }, "platform"));

@@ -37,7 +37,7 @@ export function DecisionBatchPanel({ eventId, selections, names = [], onReleased
     <p className="text-sm text-ink">{plural(ph({ selectionsCount: selections.length }), { one: '# application selected.', other: '# applications selected.' })}</p>
     {!batch || batch.state !== 'draft' ? <DecisionSummary rows={names} /> : null}
     {action.error && !confirm ? <ErrorText message={commandErrorText(action.error)} /> : null}
-    {preview ? <LiveStatus className="break-words text-sm text-muted">{t`The current capacity preview is ready. ${(ph({ skippedCount: (preview.selection as { skipped?: unknown[] } | undefined)?.skipped?.length ?? 0 }))} selected groups do not fit the available offer places.`}</LiveStatus> : null}
+    {preview ? <LiveStatus className="break-words text-sm text-muted">{t`The current capacity preview is ready. ${ph({ skippedCount: (preview.selection as { skipped?: unknown[] } | undefined)?.skipped?.length ?? 0 })} selected groups do not fit the available offer places.`}</LiveStatus> : null}
     {resumeBatchId && (!batch || batch.id !== resumeBatchId) ? <button className="desk-button" type="button" disabled={action.isPending} onClick={() => action.mutate('resume')}>{t`Resume private batch #${resumeBatchId}`}</button> : null}
     {!batch || batch.state !== 'draft' ? <div className="flex flex-wrap gap-2">
       <button className="desk-button" type="button" disabled={action.isPending || !selections.length} onClick={() => action.mutate('preview')}>{t`Preview capacity`}</button>

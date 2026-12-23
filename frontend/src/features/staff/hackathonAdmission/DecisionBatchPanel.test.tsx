@@ -18,6 +18,14 @@ describe('private batch release', () => {
     expect(request.mock.calls[0][0]).toBe('/admin/events/42/application-decisions/8/')
     expect(request.mock.calls[0][1]?.method).not.toBe('POST')
   })
+  it('shows the capacity preview once it arrives', async () => {
+    vi.mocked(staffRequest).mockResolvedValueOnce({ selection: { skipped: [{}] } })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(<QueryClientProvider client={client}><DecisionBatchPanel eventId={42} selections={[
+      { application_id: 61, expected_version: 1, outcome: 'offer', reason_code: 'review_complete' }]} onReleased={vi.fn()} /></QueryClientProvider>)
+    fireEvent.click(screen.getByRole('button', { name: 'Preview capacity' }))
+    expect(await screen.findByText(/^The current capacity preview is ready\. 1 selected groups do not fit/)).toBeVisible()
+  })
   it('stages first and releases only the exact returned batch on an explicit second action', async () => {
     const request = vi.mocked(staffRequest), onReleased = vi.fn()
     request.mockResolvedValueOnce({ id: 8, event_id: 42, version: 1, state: 'draft', allowed_actions: ['release', 'cancel'],

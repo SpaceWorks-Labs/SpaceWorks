@@ -1,6 +1,6 @@
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { QueryErrors } from "../../../components/ui/QueryErrors";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -51,7 +51,8 @@ export function VolunteerLog({ makerspaceId }: { makerspaceId: number }) {
     {hours.isLoading ? <LogoLoader label={t`Loading your hours…`} size={48} className="min-h-16 py-3" /> : null}
     {entries.length ? <ul className="grid gap-2" aria-label={t`Your volunteer hours`}>
       {entries.map((row) => <li key={row.id} className="flex flex-wrap items-center gap-2 rounded-control border border-line p-3 text-sm">
-        <span className="min-w-0 flex-1 basis-40 text-ink">{hoursLabel(row.minutes)} · {formatDate(row.worked_on)}{row.description ? <span className="text-muted"> · {row.description}</span> : null}</span>
+        <span className="min-w-0 flex-1 basis-40 text-ink">{hoursLabel(row.minutes)} · {formatDate(row.worked_on)}{row.description ? <span className="text-muted"> · {row.description}</span> : null}
+          {row.status === "rejected" && row.review_note ? <span className="mt-1 block text-muted [overflow-wrap:anywhere]">{t`Reason from staff: ${ph({ reviewNote: row.review_note })}`}</span> : null}</span>
         <StatusPill tone={row.status === "approved" ? "success" : row.status === "rejected" ? "danger" : "warn"} label={entryStatusLabel(row.status)} />
       </li>)}
     </ul> : hours.isSuccess ? <p className="text-sm text-muted">{t`No hours logged yet.`}</p> : null}

@@ -1,10 +1,11 @@
 import { ph, plural, t } from "@lingui/core/macro";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ActionControl, ConfirmDialog, EmptyState, ErrorText, Field, StatusPill } from "../../../components/ui";
-import { StructuredApiError, isRetryable, placeFieldErrors } from "../../../lib/api/errors";
+import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { formatDate } from "../../../lib/format";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 import { useOperationId } from "../../staff/eventProgramme/useOperationId";
 import { guestErrorText } from "../../guestPasses/api";
 import { MembershipPagination } from "../../staff/MembershipPagination";
@@ -18,12 +19,12 @@ import { BoxArt } from "../../../components/BoxSpinner";
 export function VolunteerQueue({ makerspaceId, currentUserId }: { makerspaceId: number; currentUserId?: number }) {
   const client = useQueryClient();
   const [status, setStatus] = useState("pending");
-  const [rejecting, setRejecting] = useState<number | null>(null);
+  const [rejecting, setRejecting] = useState<{ id: number; reason: string } | null>(null);
   const [page, setPage] = useState(1);
   const [log, setLog] = useState({ member: "", minutes: "", day: "", description: "" });
   const hours = useQuery({ queryKey: communityKeys.hours(makerspaceId, status, page), queryFn: () => communityStaffApi.hours(makerspaceId, status, page) });
   const refresh = () => client.invalidateQueries({ queryKey: communityKeys.all(makerspaceId) });
-  const decide = useMutation({ mutationFn: ({ id, approve }: { id: number; approve: boolean }) => communityStaffApi.decide(makerspaceId, id, approve),
+  const decide = useMutation({ mutationFn: ({ id, approve, note }: { id: number; approve: boolean; note?: string }) => communityStaffApi.decide(makerspaceId, id, approve, note),
     onSuccess: () => { setRejecting(null); return refresh(); } });
   const importShifts = useMutation({ mutationFn: () => communityStaffApi.importShifts(makerspaceId), onSuccess: refresh });
   const operationId = useOperationId();
@@ -42,9 +43,7 @@ export function VolunteerQueue({ makerspaceId, currentUserId }: { makerspaceId: 
   const ownLog = currentUserId !== undefined && Number(log.member) === currentUserId;
   const ownReason = t({ id: "community.volunteer.ownHours", message: "Someone else must approve your volunteer hours." });
   const ready = Boolean(log.member && Number(log.minutes) && log.day && !add.isPending && !ownLog);
-  const invalidPage = page > 1 && ((hours.isSuccess && !rows.length) ||
-    (hours.error instanceof StructuredApiError && hours.error.status === 404 && hours.error.code === "not_found"));
-  useEffect(() => { if (invalidPage) setPage(current => Math.max(1, current - 1)); }, [invalidPage, page]);
+  const invalidPage = useStepBackPage(hours, page, setPage);
   const submit = () => {
     if (!ready || adding.current) return;
     adding.current = true;
@@ -78,7 +77,7 @@ export function VolunteerQueue({ makerspaceId, currentUserId }: { makerspaceId: 
             {row.status === "pending" ? <>
               <ActionControl primary className="min-h-11" action={{ label: t`Approve`, disabled: decide.isPending || row.member === currentUserId,
                 disabledReason: row.member === currentUserId ? ownReason : undefined, onClick: () => decide.mutate({ id: row.id, approve: true }) }} />
-              <button type="button" className="desk-button-ghost min-h-11" disabled={decide.isPending} onClick={() => { decide.reset(); setRejecting(row.id); }}>{t`Reject`}</button>
+              <button type="button" className="desk-button-ghost min-h-11" disabled={decide.isPending} onClick={() => { decide.reset(); setRejecting({ id: row.id, reason: "" }); }}>{t`Reject`}</button>
             </> : null}
           </div>
         </li>)}
@@ -101,7 +100,10 @@ export function VolunteerQueue({ makerspaceId, currentUserId }: { makerspaceId: 
     </form> : null}
     {rejecting !== null && hours.isSuccess ? <ConfirmDialog open tone="danger" title={t`Reject`} confirmLabel={decide.error && isRetryable(decide.error) ? t`Retry` : t`Reject`}
       message={t`Rejected hours stay in the history and do not earn credit.`} error={decide.error} pending={decide.isPending}
-      onCancel={() => { decide.reset(); setRejecting(null); }} onConfirm={() => decide.mutate({ id: rejecting, approve: false })} /> : null}
+      onCancel={() => { decide.reset(); setRejecting(null); }} onConfirm={() => decide.mutate({ id: rejecting.id, approve: false, note: rejecting.reason.trim() })}>
+      <Field className="mt-4" label={t`Reason`} optional hint={t`The member sees this next to the rejected hours.`}><input className="desk-input" maxLength={200} value={rejecting.reason}
+        onChange={(event) => setRejecting({ ...rejecting, reason: event.target.value })} /></Field>
+    </ConfirmDialog> : null}
     {rejecting === null && decide.error ? <ErrorText message={guestErrorText(decide.error)}
       onRetry={isRetryable(decide.error) && decide.variables ? () => decide.mutate(decide.variables!) : undefined} /> : null}
     {importShifts.error ? <ErrorText message={guestErrorText(importShifts.error)}

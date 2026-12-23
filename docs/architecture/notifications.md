@@ -167,7 +167,7 @@ The catalogue is `integrations/notification_catalog.FEATURE_EVENTS`. "Narrower s
 needs on top of its family's module (`EVENT_SOURCES`); `-` means the family switch alone is enough. An event listed
 under several families is a separate preference cell in each.
 
-#### hardware_requests (family switch: `request_workflow`)
+### hardware_requests (family switch: `request_workflow`)
 
 | Event | Narrower switch |
 |---|---|
@@ -200,7 +200,7 @@ under several families is a separate preference cell in each.
 | `pickup_expiring` | `loans.pickup_windows` |
 | `repair_closed` | `inventory.issue_reporting|inventory.repairs` |
 
-#### printing (family switch: `printing`)
+### printing (family switch: `printing`)
 
 | Event | Narrower switch |
 |---|---|
@@ -227,7 +227,7 @@ under several families is a separate preference cell in each.
 | `no_show_flagged` | - |
 | `session_auto_stopped` | `machines.sessions` |
 
-#### events (family switch: `events`)
+### events (family switch: `events`)
 
 | Event | Narrower switch |
 |---|---|
@@ -312,7 +312,7 @@ under several families is a separate preference cell in each.
 | `event_loan_linked` | `request_workflow` |
 | `event_loan_unlinked` | `request_workflow` |
 
-#### bookings (family switch: `bookings`)
+### bookings (family switch: `bookings`)
 
 | Event | Narrower switch |
 |---|---|
@@ -336,7 +336,7 @@ under several families is a separate preference cell in each.
 | `booking_loan_unlinked` | `request_workflow` |
 | `hours_bank_low` | `bookings.organization_bookings` |
 
-#### maintenance (family switch: `machines.maintenance`)
+### maintenance (family switch: `machines.maintenance`)
 
 | Event | Narrower switch |
 |---|---|
@@ -353,7 +353,7 @@ under several families is a separate preference cell in each.
 | `incident_reported` | `safety.incidents` |
 | `repair_closed` | `machines.issue_reporting|machines.repairs` |
 
-#### members (family switch: `membership`)
+### members (family switch: `membership`)
 
 | Event | Narrower switch |
 |---|---|
@@ -391,7 +391,7 @@ under several families is a separate preference cell in each.
 | `guardian_consent_requested` | `membership.minors` |
 | `profile_opened` | `membership` |
 
-#### api_access (family switch: `platform`)
+### api_access (family switch: `platform`)
 
 | Event | Narrower switch |
 |---|---|
@@ -406,7 +406,7 @@ under several families is a separate preference cell in each.
 | `emergency_rekey_failed` | - |
 | `selfhost_move_status` | - |
 
-#### devices (family switch: `devices`)
+### devices (family switch: `devices`)
 
 | Event | Narrower switch |
 |---|---|
@@ -419,7 +419,7 @@ under several families is a separate preference cell in each.
 | `adapter_detection` | - |
 | `adapter_job_review` | - |
 
-#### payments (family switch: `request_workflow`)
+### payments (family switch: `request_workflow`)
 
 | Event | Narrower switch |
 |---|---|
@@ -464,7 +464,7 @@ under several families is a separate preference cell in each.
 | `shop_order_delivered` | `shop` |
 | `shop_order_pickup_moved` | `shop` |
 
-#### stock (family switch: `inventory.tobuy|machines.tobuy`)
+### stock (family switch: `inventory.tobuy|machines.tobuy`)
 
 | Event | Narrower switch |
 |---|---|
@@ -474,7 +474,7 @@ under several families is a separate preference cell in each.
 | `completed` | - |
 | `to_buy_created` | - |
 
-#### certifications (family switch: `machines`)
+### certifications (family switch: `machines`)
 
 | Event | Narrower switch |
 |---|---|
@@ -483,7 +483,7 @@ under several families is a separate preference cell in each.
 | `expiring` | `machines` |
 | `expired` | `machines` |
 
-#### presence (family switch: `presence`)
+### presence (family switch: `presence`)
 
 | Event | Narrower switch |
 |---|---|

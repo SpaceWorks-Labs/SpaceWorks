@@ -50,6 +50,15 @@ def require_password_for_smtp_host_change(attrs, instance):
             "smtp_password": [gettext("Enter the password again when you change the mail server.")],
             "code": "smtp_password_required",
         }, code="smtp_password_required")
+    # Turning encryption off would send the stored password in clear text.
+    flags = ("smtp_use_tls", "smtp_use_ssl")
+    was = any(getattr(instance, flag, False) for flag in flags)
+    stays = any(attrs.get(flag, getattr(instance, flag, False)) for flag in flags)
+    if was and not stays and instance.smtp_password and "smtp_password" not in attrs:
+        raise ApiValidationError({
+            "smtp_password": [gettext("Enter the password again when you turn off encryption.")],
+            "code": "smtp_password_required",
+        }, code="smtp_password_required")
 
 
 def validate_smtp_settings(attrs, instance=None):

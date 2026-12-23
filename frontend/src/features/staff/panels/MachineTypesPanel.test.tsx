@@ -48,22 +48,21 @@ describe("MachineTypesPanel capability presets", () => {
     fireEvent.click(screen.getByText("Machine types and pricing"));
     await screen.findByRole("button", { name: "Save type" });
 
-    expect(screen.getAllByRole("checkbox", { name: "Requires booking (not yet enforced)" })).toHaveLength(2);
-    expect(screen.getByText(/Machine time bookings are not available/)).toHaveTextContent(
-      "The requires booking flag does not block service requests or job starts.",
-    );
+    expect(screen.getAllByRole("checkbox", { name: "Requires booking" })).toHaveLength(2);
+    // screens-02a F5: the rule is live (it blocks a session without a booking), so the text says when.
+    expect(screen.getByText(/a member must have a booking to start a session/)).toHaveTextContent("Service requests never need a booking.");
   });
 
   it("keeps the booking disclosure visible to read-only staff", async () => {
     renderPanel(false);
     fireEvent.click(screen.getByText("Machine types and pricing"));
 
-    const flag = await screen.findByRole("checkbox", { name: "Requires booking (not yet enforced)" });
+    const flag = await screen.findByRole("checkbox", { name: "Requires booking" });
     expect(flag).toBeDisabled();
-    expect(screen.getByText(/Machine time bookings are not available/)).toBeVisible();
+    expect(screen.getByText(/a member must have a booking to start a session/)).toBeVisible();
   });
 
-  it("labels built-in laser and CNC booking flags as not yet enforced", async () => {
+  it("labels built-in laser and CNC types that need a booking", async () => {
     const builtins = ["laser_cutter", "cnc_router"].map((slug, index) => ({
       ...customType,
       id: index + 1,
@@ -80,8 +79,8 @@ describe("MachineTypesPanel capability presets", () => {
     renderPanel();
     fireEvent.click(screen.getByText("Machine types and pricing"));
 
-    expect(await screen.findAllByText(/booking flag on \(not yet enforced\)/)).toHaveLength(2);
-    expect(screen.queryByText(/booking required/)).not.toBeInTheDocument();
+    expect(await screen.findAllByText(/requires booking/)).toHaveLength(2);
+    expect(screen.queryByText(/not yet enforced/)).not.toBeInTheDocument();
   });
 
   it("rejects blank and case-insensitive duplicate entries before creation", async () => {
@@ -138,4 +137,16 @@ describe("MachineTypesPanel pricing load (UX-B 1.0.0)", () => {
     expect((await screen.findAllByText("Couldn't load pricing. Try again.")).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Save pricing" })).not.toBeInTheDocument();
   });
+});
+
+it("lets a rate be cleared and retyped without the old value coming back (screens-02a F22)", async () => {
+  staffRequest.mockImplementation((path: string) => Promise.resolve(path.endsWith("machine-type-pricing")
+    ? { currency: "INR", results: [{ machine_type_id: 4, rate_per_unit: "25.00", flat_fee: "0.00", payment_enabled: true }] } : path.endsWith("machine-types") ? [customType] : customType));
+  renderPanel();
+  fireEvent.click(screen.getByText("Machine types and pricing"));
+  const rate = await screen.findByLabelText("Rate per unit (INR)");
+  await waitFor(() => expect(rate).toHaveValue(25));
+  fireEvent.change(rate, { target: { value: "" } });
+  expect(rate).toHaveValue(null);
+  expect(screen.getByRole("button", { name: "Save pricing" })).toBeDisabled();
 });

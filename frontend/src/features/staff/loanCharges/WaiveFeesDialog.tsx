@@ -1,4 +1,4 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -12,8 +12,6 @@ import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 export const WAIVE_SUMMARY = "Pending charges become waived. Paid charges are not reversed: each opens a refund "
   + "case for staff approval. The refundable deposit is never waived.";
-
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 /** What the chosen fees touch today, so staff see the effect before they confirm. */
 export function waiverPreview(charges: LoanCharge[], chosen: WaiverComponent[]) {
@@ -64,9 +62,11 @@ export function WaiveFeesDialog({ makerspaceId, requestId, charges, onClose }: {
     return <Modal open onClose={onClose} title={t`Fees waived`}
       footer={<div className="flex justify-end"><button ref={done} className="desk-button-primary w-full sm:w-auto" type="button" onClick={onClose}>{t`Done`}</button></div>}>
       <LiveStatus as="div" className="grid gap-2 text-sm text-ink">
-        <p>{plural(result.waived_payment_ids.length, "pending charge waived", "pending charges waived")}.</p>
-        <p>{plural(result.refund_case_ids.length, "refund case opened", "refund cases opened")}
-          {result.refund_case_ids.length ? t` for staff approval in Refunds. No money has moved yet.` : "."}</p>
+        <p>{plural(ph({ waivedCount: result.waived_payment_ids.length }), { one: "# pending charge waived.", other: "# pending charges waived." })}</p>
+        <p>{result.refund_case_ids.length
+          ? plural(ph({ refundCaseCount: result.refund_case_ids.length }), { one: "# refund case opened for staff approval in Refunds. No money has moved yet.",
+            other: "# refund cases opened for staff approval in Refunds. No money has moved yet." })
+          : t`0 refund cases opened.`}</p>
         <p className="text-muted">{t`Fees of these kinds raised later on this loan come to zero.`}</p>
       </LiveStatus>
     </Modal>;
@@ -95,7 +95,7 @@ export function WaiveFeesDialog({ makerspaceId, requestId, charges, onClose }: {
       <div className="grid gap-1 rounded-xl border border-line p-4 text-sm">
         <p className="font-semibold text-ink">{t`Before you confirm`}</p>
         <p className="text-muted">{WAIVE_SUMMARY}</p>
-        <p className="text-ink" aria-live="polite">{t`On this loan now: ${ph({ pendingCharges: plural(preview.pending, "pending charge", "pending charges") })} to waive,${ph({ space: " " })}${ph({ paidCharges: plural(preview.paid, "paid charge", "paid charges") })} to send to a refund case.`}</p>
+        <p className="text-ink" aria-live="polite">{t`On this loan now: ${plural(ph({ pendingCount: preview.pending }), { one: "# pending charge", other: "# pending charges" })} to waive, ${plural(ph({ paidCount: preview.paid }), { one: "# paid charge", other: "# paid charges" })} to send to a refund case.`}</p>
       </div>
       {error ? <p id={errorId} className="text-sm text-danger" role="alert">{error}</p> : null}
     </div>

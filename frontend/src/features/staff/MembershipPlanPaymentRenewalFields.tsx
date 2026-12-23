@@ -34,9 +34,9 @@ export function paymentRenewalFromPlan(plan: MembershipPlan): PaymentRenewalRule
 }
 
 export function validatePaymentRenewal(rules: PaymentRenewalRules): string | null {
-  if (rules.payment_mode === "hand_only" && !rules.payment_instructions.trim()) return "Tell members how to pay: they see this text, then say they have paid.";
-  if (!/^\d+$/.test(rules.renewal_extra_grace_days) || Number(rules.renewal_extra_grace_days) > 365) return "Extra grace is a whole number of days between 0 and 365.";
-  if (rules.into_plan && !/^[1-9]\d*$/.test(rules.into_value)) return "Say the age or the years of membership at which members move to the other plan.";
+  if (rules.payment_mode === "hand_only" && !rules.payment_instructions.trim()) return t`Tell members how to pay: they see this text, then say they have paid.`;
+  if (!/^\d+$/.test(rules.renewal_extra_grace_days) || Number(rules.renewal_extra_grace_days) > 365) return t`Extra grace is a whole number of days between 0 and 365.`;
+  if (rules.into_plan && !/^[1-9]\d*$/.test(rules.into_value)) return t`Say the age or the years of membership at which members move to the other plan.`;
   return null;
 }
 

@@ -52,9 +52,11 @@ export function RenewalCreditReviewForm({ termId, review, onResolved }: {
       </Field> : null}
       <div className="flex flex-wrap gap-2">
         <ActionControl primary action={{ label: t`Restore verified credits`, disabled: !canRestore, pending: resolution.isPending,
+          disabledReason: !chosen.length ? t`Select the credits to restore first.` : multipleBatches ? t`Select credits from one application batch.` : t`Enter the three-letter currency these credits were recorded in.`,
           confirm: { title: t`Restore the selected credits?`, message: t`Confirm these are the credits applied to this renewal. Their recorded values will be returned to the member.`, confirmLabel: t`Restore credits` },
           onClick: () => resolution.mutate({ credit_ids: chosen.map((credit) => credit.id), currency }) }} />
         <ActionControl action={{ label: t`Confirm no credit is due`, disabled: chosen.length > 0 || resolution.isPending,
+          disabledReason: resolution.isPending ? t`Wait for the current decision.` : t`Clear the selected credits first.`,
           confirm: { title: t`Complete cancellation without a credit?`, message: t`Confirm that the records show no credit is due for this renewal.` },
           onClick: () => resolution.mutate({ credit_ids: [] }) }} />
       </div>

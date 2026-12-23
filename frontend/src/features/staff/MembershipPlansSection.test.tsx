@@ -87,6 +87,23 @@ describe("MembershipPlansSection", () => {
     ));
   });
 
+  it("opens a plan where it was pressed and asks before losing changes (screens-01b F11)", async () => {
+    wrap(<MembershipPlansSection makerspaceId={7} />);
+    await screen.findByText("Monthly maker");
+    fireEvent.change(screen.getByRole("textbox", { name: "Plan name" }), { target: { value: "Half typed" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[1]);
+    const ask = screen.getByRole("dialog", { name: "Leave the new plan unsaved?" });
+    fireEvent.click(within(ask).getByRole("button", { name: "Discard changes" }));
+
+    const drawer = await screen.findByRole("dialog", { name: "Edit plan Summer pass" });
+    const name = within(drawer).getByRole("textbox", { name: "Plan name" });
+    expect(name).toHaveValue("Summer pass");
+    fireEvent.change(name, { target: { value: "Summer pass 2" } });
+    fireEvent.keyDown(name, { key: "Escape" });
+    expect(screen.getByText("You have unsaved changes to this plan. They will be lost.")).toBeVisible();
+    expect(within(drawer).getByRole("textbox", { name: "Plan name" })).toHaveValue("Summer pass 2");
+  });
+
   it("validates like the serializer", () => {
     const base = { name: "x", interval: "monthly" as const, custom_days: "", amount: "1.00", currency: "usd", is_active: true };
     expect(validatePlanForm(base)).toBeNull();
@@ -114,7 +131,7 @@ describe("MemberTermsDialog", () => {
 
     const credit = await screen.findByRole("checkbox", { name: /Credit 13/ });
     expect(screen.getByText("Renewal cancellation needs credit review")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Restore verified credits" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Restore verified credits" })).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(credit);
     fireEvent.click(screen.getByRole("button", { name: "Restore verified credits" }));
     const confirmation = screen.getByRole("dialog", { name: "Restore the selected credits?" });

@@ -14,10 +14,10 @@ export const emptyRules: PlanRules = {
 };
 
 const TYPES: { value: PlanType; label: string; explain: string }[] = [
-  { value: "rolling", label: t`Rolling`, explain: "Each term lasts the interval from the day it starts." },
-  { value: "financial_year", label: t`Financial year`, explain: "Every term ends when the space's financial year ends." },
-  { value: "fixed_end", label: t`Fixed end date`, explain: "Every term ends on the date you choose." },
-  { value: "lifetime", label: t`Lifetime`, explain: "One term that never ends and never renews." },
+  { value: "rolling", label: t`Rolling`, explain: t`Each term lasts the interval from the day it starts.` },
+  { value: "financial_year", label: t`Financial year`, explain: t`Every term ends when the space's financial year ends.` },
+  { value: "fixed_end", label: t`Fixed end date`, explain: t`Every term ends on the date you choose.` },
+  { value: "lifetime", label: t`Lifetime`, explain: t`One term that never ends and never renews.` },
 ];
 
 export function rulesFromPlan(plan: MembershipPlan): PlanRules {
@@ -32,12 +32,13 @@ export function rulesFromPlan(plan: MembershipPlan): PlanRules {
 
 const money = /^\d+(\.\d{1,3})?$/;
 export function validateRules(rules: PlanRules): string | null {
-  if (rules.plan_type === "fixed_end" && !rules.fixed_end_date) return "A fixed-end plan needs its end date.";
-  for (const [value, label] of [[rules.renewal_amount, "renewal price"], [rules.joining_fee, "joining fee"]] as const) {
-    if (value && !money.test(value)) return `Enter the ${label} as a non-negative amount with no more decimals than the currency has.`;
+  if (rules.plan_type === "fixed_end" && !rules.fixed_end_date) return t`A fixed-end plan needs its end date.`;
+  for (const [value, problem] of [[rules.renewal_amount, t`Enter the renewal price as a non-negative amount with no more decimals than the currency has.`],
+    [rules.joining_fee, t`Enter the joining fee as a non-negative amount with no more decimals than the currency has.`]] as const) {
+    if (value && !money.test(value)) return problem;
   }
-  if (rules.rejoin_rule === "after_lapse" && !/^[1-9]\d*$/.test(rules.rejoin_after_days)) return "Say how many days away count as a lapse.";
-  if (rules.slug && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(rules.slug)) return "Use lowercase letters, digits and single hyphens in the link name.";
+  if (rules.rejoin_rule === "after_lapse" && !/^[1-9]\d*$/.test(rules.rejoin_after_days)) return t`Say how many days away count as a lapse.`;
+  if (rules.slug && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(rules.slug)) return t`Use lowercase letters, digits and single hyphens in the link name.`;
   return null;
 }
 
@@ -76,11 +77,11 @@ export function MembershipPlanRulesFields({ value, onChange, planRulesOn, public
       {value.plan_type === "fixed_end" ? <Field label={t`Ends on`}><input className="desk-input" type="date" value={value.fixed_end_date} onChange={(event) => set("fixed_end_date", event.target.value)} /></Field> : null}
       {chargesOn ? <><Field label={t`Renewal price`} hint={t`Blank: same as a new term.`}><input className="desk-input" inputMode="decimal" value={value.renewal_amount} onChange={(event) => set("renewal_amount", event.target.value)} /></Field>
       <Field label={t`Joining fee`} hint={t`Blank: the space default.`}><input className="desk-input" inputMode="decimal" value={value.joining_fee} onChange={(event) => set("joining_fee", event.target.value)} /></Field>
-      {select("rejoin_rule", "Joining fee on rejoin", [["", "Space default"], ["never", "No joining fee"], ["once", "First join only"], ["each_join", "Every join"], ["after_lapse", "Again after a lapse"]])}
+      {select("rejoin_rule", t`Joining fee on rejoin`, [["", t`Space default`], ["never", t`No joining fee`], ["once", t`First join only`], ["each_join", t`Every join`], ["after_lapse", t`Again after a lapse`]])}
       {value.rejoin_rule === "after_lapse" ? <Field label={t`Lapse after (days)`}><input className="desk-input" inputMode="numeric" value={value.rejoin_after_days} onChange={(event) => set("rejoin_after_days", event.target.value)} /></Field> : null}</> : null}
-      {select("join_mode", "How people join", [["", "Space default"], ["open", "Open"], ["approval", "Staff approve"], ["invite_only", "Invite only"], ["vouch", "Members vouch"], ["closed", "Closed"]])}
-      {chargesOn ? select("payment_timing", "When they pay", [["", "Space default"], ["after_activation", "After activation"], ["before_activation", "Before activation"]]) : null}
-      {select("late_renewal", "Late renewal starts", [["backdate", "At the old end date"], ["payment_day", "On the renewal day"]])}
+      {select("join_mode", t`How people join`, [["", t`Space default`], ["open", t`Open`], ["approval", t`Staff approve`], ["invite_only", t`Invite only`], ["vouch", t`Members vouch`], ["closed", t`Closed`]])}
+      {chargesOn ? select("payment_timing", t`When they pay`, [["", t`Space default`], ["after_activation", t`After activation`], ["before_activation", t`Before activation`]]) : null}
+      {select("late_renewal", t`Late renewal starts`, [["backdate", t`At the old end date`], ["payment_day", t`On the renewal day`]])}
     </> : null}
     {publicPlansOn ? <>
       <label className="flex min-h-11 items-center gap-2 self-end text-sm"><input className="h-4 w-4" type="checkbox" checked={value.is_public} onChange={(event) => set("is_public", event.target.checked)} />{t`Show on the public page`}</label>

@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useContext, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -19,6 +20,7 @@ import {
 } from "./membershipPlansApi";
 import { formatMoney } from "./paymentsApi";
 import { usePriceDropCheck } from "./priceDrop/usePriceDropCheck";
+import { DetailLayout } from "../../components/layouts";
 import { Panel } from "./panels/shared";
 import { PlanPriceNote } from "./pricing/PricingNote";
 import { useStaffChargesOn } from "./useStaffChargesOn";
@@ -105,6 +107,10 @@ export function MembershipPlansSection({ makerspaceId, features = [] }: { makers
   const [form, setForm] = useState<PlanForm>(EMPTY);
   const [problem, setProblem] = useState<string | null>(null);
   const [renewal, setRenewal] = useState(emptyRenewal);
+  // What the open form started from: anything else is unsaved, and leaving it asks first (screens-01b F11).
+  const [pristine, setPristine] = useState(() => JSON.stringify([EMPTY, emptyRenewal, emptyRules, emptyPaymentRenewal, emptyIncludedHours]));
+  const unsaved = JSON.stringify([form, renewal, rules, paymentRenewal, hours]) !== pristine;
+  const [replacing, setReplacing] = useState<MembershipPlan | null>(null);
   const refresh = () => client.invalidateQueries({ queryKey: membershipPlanKeys.plans(makerspaceId) });
   const planInput = () => ({ ...toInput(form), ...renewalInput(renewal), ...rulesInput(rules, planRulesOn, publicPlansOn), ...(planRulesOn ? paymentRenewalInput(paymentRenewal) : {}), ...includedHoursInput(hours, pools), ...(sacOn ? { sac_code: (form.sac_code ?? "").trim() } : {}), ...joinPlanInput(form.join ?? EMPTY_JOIN_FIELDS, features) }) as MembershipPlanInput;
   const save = useMutation({
@@ -113,12 +119,7 @@ export function MembershipPlansSection({ makerspaceId, features = [] }: { makers
       return editing ? updatePlan(editing.id, input) : createPlan(makerspaceId, input);
     },
     onSuccess: () => {
-      setEditing(null);
-      setForm(EMPTY);
-      setRenewal(emptyRenewal);
-      setRules(emptyRules);
-      setPaymentRenewal(emptyPaymentRenewal);
-      setHours(emptyIncludedHours);
+      clearForm();
       refresh();
     },
   });
@@ -142,58 +143,26 @@ export function MembershipPlansSection({ makerspaceId, features = [] }: { makers
     if (editing && !(await drop.check(`/admin/membership-plans/${editing.id}`, "PATCH", planInput()))) return;
     save.mutate();
   };
-  const startEdit = (plan: MembershipPlan) => {
+  const load = (plan: MembershipPlan | null) => {
+    const next = plan ? [toForm(plan), planRenewal(plan), rulesFromPlan(plan), paymentRenewalFromPlan(plan), planIncludedHours(plan)] as const
+      : [EMPTY, emptyRenewal, emptyRules, emptyPaymentRenewal, emptyIncludedHours] as const;
     setEditing(plan);
-    setForm(toForm(plan));
-    setRenewal(planRenewal(plan));
-    setRules(rulesFromPlan(plan));
-    setPaymentRenewal(paymentRenewalFromPlan(plan));
-    setHours(planIncludedHours(plan));
+    setForm(next[0]); setRenewal(next[1]); setRules(next[2]); setPaymentRenewal(next[3]); setHours(next[4]);
+    setPristine(JSON.stringify(next));
     setProblem(null);
   };
-  const cancelEdit = () => {
-    setEditing(null);
-    setForm(EMPTY);
-    setRenewal(emptyRenewal);
-    setRules(emptyRules);
-    setPaymentRenewal(emptyPaymentRenewal);
-    setHours(emptyIncludedHours);
-    setProblem(null);
-  };
+  function clearForm() { load(null); }
+  const startEdit = (plan: MembershipPlan) => { save.reset(); load(plan); };
+  const cancelEdit = () => { save.reset(); clearForm(); };
   // FLOW-MEMBER (decision 1133): `plan_currency_mismatch` (400 on `currency`) belongs under the Currency box, not in the general alert.
   const placed = placeFieldErrors(save.error, ["currency"], planErrorText(save.error, t`Could not save the plan.`));
   const currencyError = placed.on("currency");
-  const error = problem ?? (save.error ? (currencyError ? placed.general || null : planErrorText(save.error, t`Could not save the plan.`)) : null)
-    ?? (toggleActive.error ?? archive.error ? planErrorText(toggleActive.error ?? archive.error, t`Could not update the plan.`) : null);
+  const formError = problem ?? (save.error ? (currencyError ? placed.general || null : planErrorText(save.error, t`Could not save the plan.`)) : null);
+  const listError = (toggleActive.error ?? archive.error ? planErrorText(toggleActive.error ?? archive.error, t`Could not update the plan.`) : null);
 
-  return (
-    <Panel title={t`Membership plans`}>
-      <p className="mb-3 text-sm text-muted">
-        {t`Plans price a membership term. Members are put on a plan from the roster ("Terms"); a plan with terms cannot be deleted, only deactivated.`}</p>
-      {eligibilityHref ? <p className="mb-3 text-sm text-muted">{t`Who may book, borrow or register by plan is set under `}
-        <RouteLink href={eligibilityHref} className="font-semibold text-accent-ink underline-offset-2 hover:underline">{t`Settings, Who can use`}</RouteLink>.</p> : null}
-      <PlanPriceNote makerspaceId={makerspaceId} />
-      {chargesOn ? null : <p className="mb-3 text-sm text-muted">{t`Membership charges are off in this space, so membership is free.`}</p>}
-      {plans.isLoading ? <LogoLoader label={t`Loading plans…`} size={48} className="min-h-16 py-3" /> : null}
-      {plans.isError ? <p className="text-sm text-danger" role="alert">{planErrorText(plans.error, t`Could not load plans.`)}</p> : null}
-      {plans.data?.length === 0 ? <EmptyState message={t`No plans yet. Add your first membership plan below.`} /> : null}
-      {plans.data?.map((plan) => (
-        <ListRow key={plan.id} title={plan.name} identity={{ kind: "icon", icon: "Calendar", tone: "accent" }}
-          meta={<>{planIntervalLabel(plan)}{chargesOn ? ` · ${formatMoney(plan.amount, plan.currency)}` : ""}</>}
-          right={<div className="flex flex-wrap items-center gap-2">
-            <StatusPill tone={plan.archived_at ? "neutral" : plan.is_active ? "success" : "neutral"} label={plan.archived_at ? t`Archived` : plan.is_active ? t`Active` : t`Inactive`} />
-            {plan.is_public ? <StatusPill tone="info" label={t`Public`} /> : null}
-            <button className="desk-button" type="button" onClick={() => startEdit(plan)}>{t`Edit`}</button>
-            <button className="desk-button" type="button" disabled={toggleActive.isPending} onClick={() => toggleActive.mutate(plan)}>
-              {plan.is_active ? t`Deactivate` : t`Activate`}
-            </button>
-            <button className="desk-button" type="button" disabled={archive.isPending} onClick={() => plan.archived_at ? archive.mutate(plan) : setArchiving(plan)}>
-              {plan.archived_at ? t`Restore` : t`Archive…`}
-            </button>
-          </div>} />
-      ))}
+  const planForm = <>
       <form
-        className="mt-4 grid gap-2 border-t border-line pt-4 sm:grid-cols-3"
+        className={`grid gap-2 sm:grid-cols-3 ${editing ? "" : "mt-4 border-t border-line pt-4"}`}
         aria-label={editing ? t`Edit plan ${ph({ editingName: editing.name })}` : t`New membership plan`}
         onSubmit={(event) => {
           event.preventDefault();
@@ -201,7 +170,7 @@ export function MembershipPlansSection({ makerspaceId, features = [] }: { makers
         }}
       >
         <Field label={t`Plan name`} className="sm:col-span-3">
-          <input className="desk-input" maxLength={120} value={form.name} onChange={(event) => set("name", event.target.value)} />
+          <input className="desk-input" autoFocus={editing !== null} maxLength={120} value={form.name} onChange={(event) => set("name", event.target.value)} />
         </Field>
         <Field label={t`Interval`}>
           <select className="desk-input max-w-full" value={form.interval} onChange={(event) => set("interval", event.target.value as PlanInterval)}>
@@ -239,8 +208,40 @@ export function MembershipPlansSection({ makerspaceId, features = [] }: { makers
         <JoinFieldsSection value={form.join ?? EMPTY_JOIN_FIELDS} features={features} onChange={(value) => set("join", value)} />
         <MembershipIncludedHoursFields value={hours} pools={pools} onChange={(value) => { setHours(value); setProblem(null); }} />
       </form>
-      {editing && features.includes("membership.units") ? <div className="mt-4"><PlanUnitsField key={editing.id} makerspaceId={makerspaceId} planId={editing.id} planName={editing.name} /></div> : null}
-      {error ? <p className="mt-2 text-sm text-danger" role="alert">{error}</p> : null}
+      {formError ? <p className="mt-2 text-sm text-danger" role="alert">{formError}</p> : null}
+    </>;
+  return (
+    <Panel title={t`Membership plans`}>
+      <p className="mb-3 text-sm text-muted">
+        {t`Plans price a membership term. Members are put on a plan from the roster ("Terms"); a plan with terms cannot be deleted, only deactivated.`}</p>
+      {eligibilityHref ? <p className="mb-3 text-sm text-muted"><Trans>Who may book, borrow or register by plan is set under <RouteLink href={eligibilityHref} className="font-semibold text-accent-ink underline-offset-2 hover:underline">Settings, Who can use</RouteLink>.</Trans></p> : null}
+      <PlanPriceNote makerspaceId={makerspaceId} />
+      {chargesOn ? null : <p className="mb-3 text-sm text-muted">{t`Membership charges are off in this space, so membership is free.`}</p>}
+      {plans.isLoading ? <LogoLoader label={t`Loading plans…`} size={48} className="min-h-16 py-3" /> : null}
+      {plans.isError ? <p className="text-sm text-danger" role="alert">{planErrorText(plans.error, t`Could not load plans.`)}</p> : null}
+      {plans.data?.length === 0 ? <EmptyState message={t`No plans yet. Add your first membership plan below.`} /> : null}
+      {plans.data?.map((plan) => (
+        <ListRow key={plan.id} title={plan.name} identity={{ kind: "icon", icon: "Calendar", tone: "accent" }}
+          meta={<>{planIntervalLabel(plan)}{chargesOn ? ` · ${formatMoney(plan.amount, plan.currency)}` : ""}</>}
+          right={<div className="flex flex-wrap items-center gap-2">
+            <StatusPill tone={plan.archived_at ? "neutral" : plan.is_active ? "success" : "neutral"} label={plan.archived_at ? t`Archived` : plan.is_active ? t`Active` : t`Inactive`} />
+            {plan.is_public ? <StatusPill tone="info" label={t`Public`} /> : null}
+            <button className="desk-button" type="button" onClick={() => unsaved ? setReplacing(plan) : startEdit(plan)}>{t`Edit`}</button>
+            <button className="desk-button" type="button" disabled={toggleActive.isPending} onClick={() => toggleActive.mutate(plan)}>
+              {plan.is_active ? t`Deactivate` : t`Activate`}
+            </button>
+            <button className="desk-button" type="button" disabled={archive.isPending} onClick={() => plan.archived_at ? archive.mutate(plan) : setArchiving(plan)}>
+              {plan.archived_at ? t`Restore` : t`Archive…`}
+            </button>
+          </div>} />
+      ))}
+      {listError ? <p className="mt-2 text-sm text-danger" role="alert">{listError}</p> : null}
+      {editing ? <DetailLayout presentation="drawer" open onClose={cancelEdit} title={t`Edit plan ${ph({ editingName: editing.name })}`} state={{ status: "ready" }}
+        leaveGuard={unsaved ? t`You have unsaved changes to this plan. They will be lost.` : undefined}
+        main={<>{planForm}{features.includes("membership.units") ? <div className="mt-4"><PlanUnitsField key={editing.id} makerspaceId={makerspaceId} planId={editing.id} planName={editing.name} /></div> : null}</>} /> : planForm}
+      <ConfirmDialog open={replacing !== null} title={t`Leave the new plan unsaved?`} tone="danger"
+        message={t`You started a new plan below. Opening ${ph({ planName: replacing?.name ?? "" })} clears it.`} confirmLabel={t`Discard changes`} cancelLabel={t`Keep editing`}
+        onCancel={() => setReplacing(null)} onConfirm={() => { const plan = replacing; setReplacing(null); if (plan) startEdit(plan); }} />
       {drop.dialog}
       {/* UX-PRO M3: archiving changes what people can join, so it asks first; restoring does not. */}
       <ConfirmDialog open={archiving !== null} title={t`Archive ${ph({ archivingName: archiving?.name ?? "" })}?`}

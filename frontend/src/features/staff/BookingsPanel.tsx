@@ -3,7 +3,7 @@ import { t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { EmptyState, ListRow, Modal, StatusPill } from "../../components/ui";
+import { ListRow, Modal, StatusPill } from "../../components/ui";
 import { ListLayout } from "../../components/layouts";
 import { opsQueryState } from "./opsPresentation";
 import { StructuredApiError, isSurfaceOff } from "../../lib/api";
@@ -18,6 +18,7 @@ import { useQuickCreate } from "./quickCreate";
 import { useDomainSettingsDialog } from "./useDomainSettingsDialog";
 import { useAreaPaymentsDrawer } from "./areaPayments/useAreaPaymentsDrawer";
 import { BookingQueuePanel } from "./BookingQueuePanel";
+import { BookableSpacePicker } from "./BookableSpacePicker";
 import { BookingIssuesList } from "./BookingIssuesList";
 import { spaceKindLabel } from "../bookings/bookingStatusLabel";
 import { useBookingIssues, type QueueStatus } from "./bookingQueueApi";
@@ -61,7 +62,6 @@ export function BookingsPanel({ makerspaceId, recurringEnabled = false, publicSi
     onSubmit={payload => create.mutate(payload, { onSuccess: space => { setCreateOpen(false); setSelectedId(space.id);
       void queryClient.invalidateQueries({ queryKey: ["booking-rule-spaces", makerspaceId] }); } })}
     pending={create.isPending} error={create.error?.message} submitLabel={t`Create space`} onCancel={() => setCreateOpen(false)} />;
-  const activeSpaces = spaces.data?.results.filter(space => space.is_active) ?? [];
   const chooseSpace = (spaceId: number) => { setChoosingBooking(false); setBookingSpaceId(spaceId); setSelectedId(spaceId); };
   const openBooking = (spaceId: number, bookingId: number) => setParams(current => {
     const next = new URLSearchParams(current);
@@ -104,12 +104,9 @@ export function BookingsPanel({ makerspaceId, recurringEnabled = false, publicSi
       </div>} />) }}
     pagination={spaces.data && !queueBody ? { page, pageSize: 24, count: spaces.data.count, onChange: setPage } : undefined} />
     <Modal open={choosingBooking && !unavailable} title={t`New booking`} onClose={() => setChoosingBooking(false)}>
-      <div className="grid gap-3">
-        <p className="text-sm text-muted">{t`Choose the space to book.`}{spaces.data?.next ? t` Search the list to find a space on another page.` : ""}</p>
-        {activeSpaces.length ? activeSpaces.map(space => <ListRow key={space.id} title={space.name} identity={{ kind: "icon", icon: "Calendar", tone: "info" }}
-          meta={space.location || t`No location label`} onClick={() => chooseSpace(space.id)}
-          right={<button className="desk-button" type="button" onClick={() => chooseSpace(space.id)}>{t`Book this space`}</button>} />)
-          : <EmptyState message={t`No active spaces on this page. Create a space before taking bookings.`} />}
+      <div className="grid min-h-80 content-start gap-3">
+        <BookableSpacePicker makerspaceId={makerspaceId} label={t`Choose the space to book.`} placeholder={t`Search spaces`}
+          value={null} onChange={space => { if (space) chooseSpace(space.id); }} />
       </div>
     </Modal>
     <Modal open={rulesOpen && !unavailable} title={t`Booking rules`} size="xl" onClose={() => setRulesOpen(false)}>

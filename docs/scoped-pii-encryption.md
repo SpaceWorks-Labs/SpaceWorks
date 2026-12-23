@@ -186,11 +186,21 @@ material until encrypted backup retention expires.
 - **Per-makerspace DEK:** rotate through the audited service, then re-save/backfill
   that makerspace's mapped rows in batches. New envelopes use N+1 and old N
   envelopes remain readable by their embedded version. Verify no envelope
-  references N before retaining it for backup retention or disabling it. No
-  blind-index rebuild is needed because the search key is unchanged.
+  references N before retaining it for backup retention or disabling it. The
+  service refuses to disable N while a stored value or birth-date history still
+  names it, and says which field does. No blind-index rebuild is needed because
+  the search key is unchanged.
 - **Local KEK:** configure new `PII_MASTER_KEY` plus old
-  `PII_MASTER_KEY_PREVIOUS`, restart, rewrap every DEK, verify each unwrap with
-  the new fingerprint, then remove the previous secret and restart. Rewrap
+  `PII_MASTER_KEY_PREVIOUS` and restart every process. Reads try the new key,
+  then the previous one, so service continues. Run
+  `python manage.py rewrap_pii_keys --actor-id <superadmin id> --dry-run`, then
+  the same command without `--dry-run`. It re-wraps every space's DEKs, disabled
+  versions included, one transaction each; opens each new wrapping with the new
+  key alone before saving; and ends with `current=`, `left=` and `unreadable=`
+  counts. It is resumable: run it again until `left=0`. Remove the previous
+  secret and restart only when it says `PII_MASTER_KEY_PREVIOUS can be removed`,
+  and keep the old key in the vault until older backups expire. It exits with an
+  error while a key is left or a key in use opens with neither secret. Rewrap
   changes only wrapped DEKs/broker metadata, not application envelopes or blind
   indexes.
 - **AWS KMS:** use a rotating alias when possible. A move to another key

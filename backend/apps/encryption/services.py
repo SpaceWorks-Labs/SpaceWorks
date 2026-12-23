@@ -1,6 +1,7 @@
 """Atomic lifecycle operations for per-makerspace data-encryption keys."""
 
 from dataclasses import dataclass
+from hmac import compare_digest
 from threading import Lock
 
 from django.conf import settings
@@ -57,9 +58,9 @@ def configured_broker():
     return broker_for_backend(settings.PII_KEY_BROKER)
 
 
-def _audit(action, makerspace, versions):
+def _audit(action, makerspace, versions, *, actor=None):
     record(
-        None,
+        actor,
         action,
         makerspace=makerspace,
         meta={"makerspace_id": makerspace.id, "versions": list(versions)},
@@ -215,8 +216,14 @@ def disable_dek(makerspace_id, version=None):
 
 
 @tenant_key_change
-def rewrap_dek(makerspace_id, version):
-    """Rewrap a local key from PII_MASTER_KEY_PREVIOUS to PII_MASTER_KEY."""
+def rewrap_dek(makerspace_id, version, *, actor=None):
+    """Rewrap a local key from PII_MASTER_KEY_PREVIOUS to PII_MASTER_KEY.
+
+    Only the wrapping changes: the data key, its status and every envelope stay as they are, so a
+    disabled key is moved too (retained backups may still need it) and stays disabled. A key already
+    under the current master key is returned untouched, which makes the rotation resumable. The new
+    wrapping is opened with the current master key alone before it is saved.
+    """
     _require_enabled(allow_mandatory=True)
     with _lock_for(makerspace_id), transaction.atomic():
         from apps.core.lock_order import lock_makerspaces
@@ -224,16 +231,19 @@ def rewrap_dek(makerspace_id, version):
         key_row = MakerspaceEncryptionKey.objects.select_for_update().get(
             makerspace_id=makerspace_id, version=version
         )
-        if key_row.status == MakerspaceEncryptionKey.Status.DISABLED:
-            raise PiiKeyUnavailable()
         if key_row.broker_backend != MakerspaceEncryptionKey.BrokerBackend.LOCAL:
             raise PiiUnavailable()
         broker = LocalMasterKeyBroker()
+        if wrapping_state(key_row, broker) == CURRENT:
+            return key_row
         try:
             dek = broker.unwrap_dek(
                 key_row.wrapped_dek, makerspace_id, version, use_previous=True
             )
             replacement = broker.wrap_dek(dek, makerspace_id, version)
+            opened = broker.unwrap_with_current(replacement.wrapped_dek, makerspace_id, version)
+            if not compare_digest(opened, dek):
+                raise PiiUnavailable()
             key_row.wrapped_dek = replacement.wrapped_dek
             key_row.broker_key_id = replacement.broker_key_id
             key_row.save(update_fields=["wrapped_dek", "broker_key_id"])
@@ -241,6 +251,25 @@ def rewrap_dek(makerspace_id, version):
             raise
         except Exception as exc:
             raise PiiUnavailable() from exc
-        _audit("encryption.dek_rewrapped", key_row.makerspace, [version])
+        _audit("encryption.dek_rewrapped", key_row.makerspace, [version], actor=actor)
         dek_cache.invalidate(makerspace_id, version)
         return key_row
+
+
+CURRENT, PREVIOUS, UNREADABLE = "current", "previous", "unreadable"
+
+
+def wrapping_state(key_row, broker=None):
+    """Which configured master key opens this local key: current, previous or neither."""
+    broker = broker or LocalMasterKeyBroker()
+    args = (key_row.wrapped_dek, key_row.makerspace_id, key_row.version)
+    try:
+        broker.unwrap_with_current(*args)
+        return CURRENT
+    except Exception:
+        pass
+    try:
+        broker.unwrap_dek(*args, use_previous=True)
+        return PREVIOUS
+    except Exception:
+        return UNREADABLE

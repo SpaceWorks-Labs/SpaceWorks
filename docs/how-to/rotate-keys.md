@@ -18,7 +18,7 @@ Different keys have different rotation stories. Rotating the wrong one casually 
 | API client secret | Yes | New secret now, old secret works for 24 hours |
 | Platform or server backup key | Yes | `backup_keys` |
 | Audit signing key | Yes | `rotate_audit_signing_key` |
-| `PII_MASTER_KEY` (key-encryption key) | Yes, with the previous value kept | Two-step rewrap |
+| `PII_MASTER_KEY` (key-encryption key) | Yes, with the previous value kept | `rewrap_pii_keys` |
 | `SECRET_KEY` | Avoid | Invalidates sessions and signed tokens |
 | `API_CLIENT_ENC_KEY` | Do not rotate casually | Encrypts integration secrets; changing it strands saved tokens and passwords |
 | `PII_SEARCH_HASH_KEY` | Only with a full reindex | Fenced maintenance, no mixed-key traffic |
@@ -31,7 +31,7 @@ Different keys have different rotation stories. Rotating the wrong one casually 
 2. Choose **Rotate the key** (a new key version becomes the write key at once and a background job re-encrypts the space's data to it) or **Emergency re-key** (the same, plus a notice to the space's managers).
 3. You may be asked to confirm your identity again (a recent sign-in is required).
 
-Old versions are disabled one by one once nothing references them. Immutable history is never rewritten; that version stays unwrappable and is listed on the job. Archives stay readable. Progress and failures show on the job, and a space's managers can see the history under **Security > Encryption key history**. The control plane at `/control/` offers the same action as a fallback.
+Old versions are disabled one by one once no stored value or history needs them. Immutable history is never rewritten; the version that wrote it stays usable and is listed on the job. Archives stay readable. Progress and failures show on the job, and a space's managers can see the history under **Security > Encryption key history**. The control plane at `/control/` offers the same action as a fallback.
 
 ## API client and public site keys
 
@@ -52,7 +52,28 @@ Recording retires the older key: backups refuse a retired key from then on. Whol
 
 ## The key-encryption key (`PII_MASTER_KEY`)
 
-Set the new value as `PII_MASTER_KEY` and the old one as `PII_MASTER_KEY_PREVIOUS`, restart, rewrap every data key, verify each unwrap, then remove the previous value and restart. Application data is not rewritten. Full steps, including AWS KMS and the search key, are in the [scoped PII runbook](../scoped-pii-encryption.md#key-rotation-backup-and-incident-recovery).
+This key wraps every space's data keys. Rotating it re-wraps those keys; the data itself is not rewritten. While both values are set the server reads with either, so spaces keep working throughout.
+
+1. Generate a new Fernet key on the server. Set it as `PII_MASTER_KEY` and move the old value to `PII_MASTER_KEY_PREVIOUS`.
+2. Restart every process (web, workers and scheduler) so they all have both values.
+3. See what has to move. This changes nothing:
+
+   ```bash
+   python manage.py rewrap_pii_keys --actor-id <superadmin id> --dry-run
+   ```
+
+4. Move the keys:
+
+   ```bash
+   python manage.py rewrap_pii_keys --actor-id <superadmin id>
+   ```
+
+   Each key is moved on its own and opened with the new key alone before it is saved. The last line counts the keys: `current` are done, `left` still need the old key, `unreadable` open with neither. If the command stops or reports keys left, run it again; finished keys are skipped.
+5. Only when it says `PII_MASTER_KEY_PREVIOUS can be removed`, empty that setting and restart every process.
+
+Keep the old key in your vault until every backup made before the rotation has expired. If keys are `unreadable`, do not remove anything: put back the master key that wrapped them first. No key material is printed or written to the audit log.
+
+With the bundled Compose setup, run the command as `scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py rewrap_pii_keys ...`. AWS KMS and the search key are covered in the [scoped PII runbook](../scoped-pii-encryption.md#key-rotation-backup-and-incident-recovery).
 
 ## Audit signing key
 

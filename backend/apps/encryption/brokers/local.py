@@ -97,7 +97,30 @@ class LocalMasterKeyBroker(KeyBroker):
         )
 
     def unwrap_dek(self, wrapped_dek, makerspace_id, version, *, use_previous=False):
-        payload = self._fernet(previous=use_previous).decrypt(bytes(wrapped_dek))
+        """Read with the current key, else with the previous one while a rotation is unfinished.
+
+        ``use_previous=True`` reads with the previous key only.
+        """
+        if use_previous:
+            return self._unwrap(wrapped_dek, makerspace_id, version, previous=True)
+        try:
+            return self.unwrap_with_current(wrapped_dek, makerspace_id, version)
+        except ImproperlyConfigured:
+            if not self._has_previous():
+                raise
+        return self._unwrap(wrapped_dek, makerspace_id, version, previous=True)
+
+    def unwrap_with_current(self, wrapped_dek, makerspace_id, version):
+        """Prove a wrapped key no longer needs the previous master key."""
+        return self._unwrap(wrapped_dek, makerspace_id, version, previous=False)
+
+    def _has_previous(self):
+        if self._previous_master_key is not None:
+            return bool(self._previous_master_key)
+        return bool(getattr(settings, "PII_MASTER_KEY_PREVIOUS", ""))
+
+    def _unwrap(self, wrapped_dek, makerspace_id, version, *, previous):
+        payload = self._fernet(previous=previous).decrypt(bytes(wrapped_dek))
         if len(payload) != 48:
             raise ImproperlyConfigured("PII wrapped key is unavailable.")
         stored_makerspace, stored_version = struct.unpack(">QQ", payload[:16])

@@ -92,6 +92,7 @@ class AuditVerificationRunEvent(models.Model):
         TASK_ERROR = "task_error", gettext_noop("Task error")
         SOFT_TIME_LIMIT = "soft_time_limit", gettext_noop("Soft time limit")
         STALE_RUN = "stale_run", gettext_noop("Stale run")
+        REQUESTER_AUTHORITY_CHANGED = "requester_authority_changed", gettext_noop("Requester lost access")
 
     run = models.ForeignKey(AuditVerificationRun, on_delete=models.CASCADE, related_name="events")
     state = models.CharField(max_length=16, choices=State.choices)

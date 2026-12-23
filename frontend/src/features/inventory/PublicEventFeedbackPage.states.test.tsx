@@ -68,11 +68,31 @@ describe("event feedback survey", () => {
   });
 
   it("a refused send keeps the answers and shows the reason", async () => {
-    serve(form(), () => { throw new Error("You already sent feedback."); });
+    serve(form(), () => { throw new StructuredApiError(409, { detail: "raw server text", code: "feedback_conflict" }); });
     show();
     fireEvent.change(await screen.findByLabelText(/What did you learn/), { target: { value: "Carving" } });
     fireEvent.click(screen.getByRole("button", { name: "Submit feedback" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("You already sent feedback.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Feedback was already sent for this registration with different answers.");
+    expect(screen.getByRole("alert")).not.toHaveTextContent("raw server text");
     expect(screen.getByLabelText(/What did you learn/)).toHaveValue("Carving");
+  });
+
+  it("persona-fx-public: a failure the page has no words for never shows the raw request text", async () => {
+    serve(form(), () => { throw new Error("TypeError: Failed to fetch at line 3"); });
+    show();
+    fireEvent.change(await screen.findByLabelText(/What did you learn/), { target: { value: "Carving" } });
+    fireEvent.click(screen.getByRole("button", { name: "Submit feedback" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't send your feedback. Try again.");
+    expect(screen.getByRole("alert")).not.toHaveTextContent("Failed to fetch");
+  });
+
+  it("persona-fx-public F3: a certificate response points at the event history, where an account-only guest can reach it", async () => {
+    serve(form({ mode: "certificate", requires_auth: false }), () => ({ thank_you_text: "", certificate: { status: "queued" } }));
+    show();
+    fireEvent.change(await screen.findByLabelText(/What did you learn/), { target: { value: "Carving" } });
+    fireEvent.change(screen.getByLabelText("Registration email"), { target: { value: "asha@example.test" } });
+    fireEvent.click(screen.getByRole("button", { name: "Submit feedback" }));
+    expect(await screen.findByText("Your certificate is being prepared. Download it from your event history.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open your event history" })).toHaveAttribute("href", expect.stringMatching(/member\/events\/history$/));
   });
 });

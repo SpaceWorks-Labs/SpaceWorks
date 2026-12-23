@@ -4,7 +4,7 @@ import {
   encryptBytes, decryptBytes, deleteScopes, expired,
   type Ciphertext,
 } from "../../lib/encryptedIndexedDb";
-import { KIOSK_DB, queueDeadline, type OfflineQueue } from "./offlineQueueTypes";
+import { KIOSK_DB, queueDeadline, unsyncedCommands, type OfflineQueue } from "./offlineQueueTypes";
 
 export type StoredRecord = Ciphertext & { scope: string; id: string; expiresAt: string; bytes: number };
 export const openQueueDb = () => openEncryptedDatabase(KIOSK_DB, 1, [
@@ -53,16 +53,19 @@ export async function decodeListedQueue(db: IDBDatabase, row: StoredRecord) {
   return null;
 }
 
+/** An expired queue is kept while it holds unsynced commands (and their photos) for staff
+ *  recovery; only a fully synced or explicitly discarded queue is pruned (decision 2128). */
 export async function readQueue(db: IDBDatabase, scope: string) {
   const row = await requestValue(db.transaction("records").objectStore("records").get(scope)) as StoredRecord | undefined;
   if (!row) return null;
-  if (expired(row.expiresAt)) {
-    await deleteScopes(db, ["records", "evidence"], [scope]);
-    return null;
-  }
-  const state = await decodeQueue(db, row);
-  if (state && expired(queueDeadline(state))) return null;
-  return state;
+  if (!expired(row.expiresAt)) return decodeQueue(db, row);
+  return keepIfUnsynced(db, row, await decodeListedQueue(db, row));
+}
+
+export async function keepIfUnsynced(db: IDBDatabase, row: StoredRecord, state: OfflineQueue | null) {
+  if (state && unsyncedCommands(state).length) return state;
+  await deleteScopes(db, ["records", "evidence"], [row.scope]);
+  return null;
 }
 
 export async function encodeQueue(key: CryptoKey, state: OfflineQueue): Promise<StoredRecord> {

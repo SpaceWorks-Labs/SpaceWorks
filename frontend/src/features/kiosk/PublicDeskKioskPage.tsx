@@ -12,6 +12,7 @@ import { PublicInventoryPage } from "../inventory/PublicInventoryPage";
 import { formatSlug } from "../inventory/PublicInventoryParts";
 import { publicPageChrome } from "../inventory/PublicPageChrome";
 import { useTenantBootstrap } from "../inventory/usePublicInventory";
+import { publicErrorState } from "../inventory/publicErrorState";
 import { useStationConnection } from "./useStationConnection";
 import { useIdleReset } from "./kioskSession";
 import { logout } from "../../lib/api";
@@ -49,9 +50,12 @@ export function PublicDeskKioskPage({ slug: slugProp }: { slug?: string } = {}) 
     return () => { window.removeEventListener("pointerdown", mark); window.removeEventListener("keydown", mark); };
   }, []);
   const idle = useIdleReset(used, null, () => { void resetPublicDesk(); });
+  // line-web-03-r3 F7: a central desk whose space did not load says so, with Retry, instead of generic chrome.
+  const state = bootstrapQuery.error && !bootstrap
+    ? publicErrorState(bootstrapQuery.error, { surface: "makerspace" }, () => { void bootstrapQuery.refetch(); }) : { status: "ready" as const };
   return <PublicInventoryPage resolvedSlug={makerspaceSlug} embedded={({ body, request }) => <KioskLayout
     context={{ identity: logo ? { kind: "image", src: logo } : undefined, title: name, subtitle: t`Public desk · Browse inventory and request what you need.` }}
-    connection={{ online }} mode="work" state={{ status: "ready" }}
+    connection={{ online }} mode="work" state={state}
     idleCountdown={idle.seconds !== null ? { seconds: idle.seconds, onKeep: idle.onKeep } : undefined}
     headerActions={[...programme, { label: t`Open inventory`, href: path("inventory") }]}
     work={{ capture: <div className="text-lg [&_button]:min-h-12 [&_a]:min-h-12">{body}</div>,

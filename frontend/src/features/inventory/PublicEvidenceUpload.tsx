@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Camera, CircleCheck, ImageUp } from "lucide-react";
 
 import { CameraCapture } from "../../components/ui";
+import { StructuredApiError } from "../../lib/api/errors";
 import { GALLERY_ACCEPT, imageUploadMime } from "../../components/ui/galleryUpload";
 import {
   requestPublicEvidenceUpload,
@@ -68,7 +69,9 @@ export function PublicEvidenceUpload({
     } catch (err) {
       if (generation !== uploadGeneration.current) return;
       setStatus("error");
-      setError(err instanceof Error ? err.message : t`Upload failed.`);
+      // A server refusal says what is wrong; a dropped or stalled connection gets a way forward (F13).
+      setError(err instanceof StructuredApiError ? err.message
+        : t`The photo did not upload. Check the connection, then take or choose the photo again.`);
       onUploaded(null);
     }
   }

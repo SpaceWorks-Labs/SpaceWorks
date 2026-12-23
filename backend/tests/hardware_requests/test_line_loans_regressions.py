@@ -427,17 +427,18 @@ def test_inventory_chain_reads_only_the_asset_links_needed_for_the_page(monkeypa
             makerspace=row.makerspace, product=item.product, asset_tag=f"chain-asset-{index}",
         )
         links.append(HardwareRequestItemAsset.objects.create(
-            request_item=item, asset=asset, issued_at=row.created_at - timedelta(minutes=4 - index),
+            request_item=item, asset=asset, issued_at=row.created_at + timedelta(minutes=1 + index),
         ))
     make_event = Mock(wraps=chain._asset_link_event)
     monkeypatch.setattr(chain, "_asset_link_event", make_event)
 
     data = chain.build_inventory_chain_of_custody(item.product, limit=1)
 
+    # B19 F4: a truncated chain keeps the newest events; it used to keep the oldest and hide the current holder.
     assert data["truncated"] is True
-    assert [event["detail"]["asset_id"] for event in data["events"]] == [links[0].asset_id]
-    assert [group["asset_id"] for group in data["asset_groups"]] == [links[0].asset_id]
-    assert [call.args[1].pk for call in make_event.call_args_list] == [link.pk for link in links[:2]]
+    assert [event["detail"]["asset_id"] for event in data["events"]] == [links[3].asset_id]
+    assert [group["asset_id"] for group in data["asset_groups"]] == [links[3].asset_id]
+    assert [call.args[1].pk for call in make_event.call_args_list] == [links[3].pk, links[2].pk]
 
 
 def test_staff_queue_masks_contacts_and_contact_search_until_revealed():

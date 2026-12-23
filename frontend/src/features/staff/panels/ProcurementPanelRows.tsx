@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { DetailLayout } from "../../../components/layouts";
 import { useEffect, useState } from "react";
 
@@ -118,10 +118,10 @@ export function ProcurementRow({ item, makerspaceSlug, updatePending, deletePend
       meta={<>{item.vendor_name || t`No vendor yet`} · {item.actual_unit_cost != null ? t`Actual cost ${actual} each` : t`Est. ${estimate} each`} · {item.purchaser_username || t`Unassigned purchaser`} · {receiptCount === 1 ? t`1 receipt` : `${receiptCount} receipts`}{item.source_pool ? <Badge tone="warn">{t`Auto · low stock`}</Badge> : null}</>}
       right={<div className="flex flex-wrap items-center gap-3"><StatusPill label={labelStatus(item.status)} tone={item.status === "received" ? "success" : "neutral"} />
         {next ? <button className="desk-button-ghost" disabled={updatePending} onClick={advance}>{updatePending ? <><BoxArt size={16} mono />{t`Saving…`}</> : nextLabel}</button> : item.status === "received" && !moved && !item.source_shop_variant ? <button className="desk-button-ghost" onClick={onMove}>{item.source_consumable ? t`Refill consumable` : t`Move to inventory`}</button> : null}
-        <OverflowMenu label={t`Actions for ${item.name}`} actions={[{ label: t`Edit`, onClick: () => setOpen(true) },
+        <OverflowMenu label={t`Actions for ${ph({ name: item.name })}`} actions={[{ label: t`Edit`, onClick: () => setOpen(true) },
           ...(onMarkBought && next ? [{ label: t`Mark bought`, onClick: onMarkBought }] : []),
           ...(cancellable ? [{ label: t`Cancel request`, disabled: updatePending, onClick: () => onSave({ status: "cancelled" as const }),
-            confirm: { title: t`Cancel ${item.name}?`, message: t`It moves to Cancelled. You can reopen it from the drawer by changing its status.`, confirmLabel: t`Cancel request` } }] : []),
+            confirm: { title: t`Cancel ${ph({ name: item.name })}?`, message: t`It moves to Cancelled. You can reopen it from the drawer by changing its status.`, confirmLabel: t`Cancel request` } }] : []),
           { label: t`Delete`, confirms: true, tone: "danger", disabled: deletePending || settled, disabledReason: moved ? t`Already moved to inventory: the purchase and its receipts are kept as a record.` : recordedHint, onClick: () => setConfirmDelete(true) }]} />
       </div>} />
     <DetailLayout presentation="drawer" open={open} onClose={() => setOpen(false)} title={item.name} status={<StatusPill label={labelStatus(item.status)} />} state={{ status: "ready" }}
@@ -130,15 +130,15 @@ export function ProcurementRow({ item, makerspaceSlug, updatePending, deletePend
         {draft.status === "received" && item.status !== "received" ? <p className="text-sm text-muted">{t`Record the actual unit cost and attach the receipt, then save to mark it received.`}</p> : null}
         <p className="text-sm text-muted">{t`Estimated unit cost: ${estimate} · Purchaser: `}{item.purchaser_username ?? t`Unassigned`}</p>
         {item.ordered_at ? <p>{t`Ordered `}<RelativeTime date={item.ordered_at} /></p> : null}{item.received_at ? <p>{t`Received `}<RelativeTime date={item.received_at} /></p> : null}
-        <Field label={t`Vendor for ${item.name}`}><input className="desk-input" value={draft.vendor_name} onChange={event => setEdits({ ...edits, vendor_name: event.target.value })} /></Field>
-        <Field label={t`Actual unit cost for ${item.name}`} hint={actualCurrency?.toUpperCase()}><input className="desk-input" type="number" min={0} step="any" disabled={item.purchase_recorded} value={draft.actual_unit_cost} onChange={event => setEdits({ ...edits, actual_unit_cost: event.target.value })} /></Field>
-        <Field label={t`Status for ${item.name}`} hint={moved ? t`Its stock is already in inventory, so the status stays Received.` : recordedHint}><select className="desk-input" disabled={settled} value={draft.status} onChange={event => setEdits({ ...edits, status: event.target.value as ToBuyStatus })}>{statusOptions.map(status => <option key={status} value={status}>{labelStatus(status)}</option>)}</select></Field>
+        <Field label={t`Vendor for ${ph({ name: item.name })}`}><input className="desk-input" value={draft.vendor_name} onChange={event => setEdits({ ...edits, vendor_name: event.target.value })} /></Field>
+        <Field label={t`Actual unit cost for ${ph({ name: item.name })}`} hint={actualCurrency?.toUpperCase()}><input className="desk-input" type="number" min={0} step="any" disabled={item.purchase_recorded} value={draft.actual_unit_cost} onChange={event => setEdits({ ...edits, actual_unit_cost: event.target.value })} /></Field>
+        <Field label={t`Status for ${ph({ name: item.name })}`} hint={moved ? t`Its stock is already in inventory, so the status stays Received.` : recordedHint}><select className="desk-input" disabled={settled} value={draft.status} onChange={event => setEdits({ ...edits, status: event.target.value as ToBuyStatus })}>{statusOptions.map(status => <option key={status} value={status}>{labelStatus(status)}</option>)}</select></Field>
         <MoveState item={item} makerspaceSlug={makerspaceSlug} />
         <ProcurementReceipts itemId={item.id} receipts={item.receipts ?? []} onChanged={onReceiptsChanged} canDelete={!settled && item.status !== "received"} />
         <ErrorText message={updateError} />
         {Object.keys(changes).length ? <SettingsActions onDiscard={() => setEdits({})} onSave={() => onSave(changes)} pending={updatePending} /> : null}
       </div>} />
-    <ConfirmDialog open={confirmDelete && !settled} error={deleteError ? new Error(deleteError) : undefined} onCancel={() => setConfirmDelete(false)} onConfirm={onDelete} title={t`Delete ${item.name}?`} message={t`This removes the item and its receipts from the shopping list.`} confirmLabel={t`Delete`} tone="danger" pending={deletePending} />
+    <ConfirmDialog open={confirmDelete && !settled} error={deleteError ? new Error(deleteError) : undefined} onCancel={() => setConfirmDelete(false)} onConfirm={onDelete} title={t`Delete ${ph({ name: item.name })}?`} message={t`This removes the item and its receipts from the shopping list.`} confirmLabel={t`Delete`} tone="danger" pending={deletePending} />
     <ErrorText message={deleteError || (!open ? updateError : undefined)} />
   </>;
 }
@@ -146,10 +146,10 @@ export function ProcurementRow({ item, makerspaceSlug, updatePending, deletePend
 function MoveState({ item, makerspaceSlug }: { item: ToBuyItem; makerspaceSlug: string }) {
   if (!item.moved_to_inventory_at) return <>-</>;
   if (item.resulting_product) {
-    return <RouteLink className="text-accent-ink underline" href={`/m/${makerspaceSlug}/admin/inventory?item=${item.resulting_product}`}>{t`Inventory #${item.resulting_product}`}</RouteLink>;
+    return <RouteLink className="text-accent-ink underline" href={`/m/${makerspaceSlug}/admin/inventory?item=${item.resulting_product}`}>{t`Inventory #${ph({ resultingProduct: item.resulting_product })}`}</RouteLink>;
   }
-  if (item.resulting_pool) return <>{t`Pool #${item.resulting_pool}`}</>;
-  if (item.resulting_machine) return <>{t`Machine #${item.resulting_machine}`}</>;
+  if (item.resulting_pool) return <>{t`Pool #${ph({ resultingPool: item.resulting_pool })}`}</>;
+  if (item.resulting_machine) return <>{t`Machine #${ph({ resultingMachine: item.resulting_machine })}`}</>;
   return <>{t`Moved`}</>;
 }
 
@@ -190,7 +190,7 @@ export function costSummary(rows: ToBuyItem[], mode: "estimated" | "actual") {
     totals.set(currency, (totals.get(currency) ?? 0n) + amount * BigInt(item.quantity));
   }
   const amounts = [...totals].sort(([left], [right]) => left.localeCompare(right))
-    .map(([currency, total]) => t`${formatMoney(milliToMoney(total), currency)} ${currency}`);
+    .map(([currency, total]) => t`${ph({ milliToMoney: formatMoney(milliToMoney(total), currency) })} ${currency}`);
   if (missingCurrency) amounts.push(t`Some costs have no currency`);
   return amounts.join(" · ") || "—";
 }

@@ -24,7 +24,7 @@ def submit_locked(makerspace, items, requested_for, *, requester_principal, cont
     from apps.managed_hosting.extra_quotas import check_extra_quota
     check_extra_quota(makerspace, "hardware_requests_monthly")
     if any(getattr(item["product"], "is_consumable", False) for item in items):
-        raise RequestValidationError("Consumables are logged as used, not lent.")
+        raise RequestValidationError(gettext("Consumables are logged as used, not lent."))
     availability.enforce_submission_borrow_limits(makerspace, requester_principal, items,
                                                   contact_key=contact_key)
     from apps.hardware_requests.pickup_windows import validate_window

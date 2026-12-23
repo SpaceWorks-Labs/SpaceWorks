@@ -79,7 +79,8 @@ def notify_loan_fees_waived(request, waiver):
     return notify_waiver(request, waiver)
 
 
-def notify_return_due(request):
+def notify_return_due(request, *, send_id=""):
+    """`send_id` marks a staff send: a new intent, True only when something was queued for the BORROWER."""
     result = _notify(
         request,
         event="return_reminder",
@@ -87,6 +88,7 @@ def notify_return_due(request):
         staff_event="return_reminder",
         text_builder=lambda row: f"Hardware request #{row.pk} is due for return.",
         sync=True,
+        send_id=send_id,
     )
     return bool(result and result.scheduled)
 
@@ -99,11 +101,12 @@ def _notify(
     staff_event,
     text_builder,
     sync=False,
+    send_id="",
 ):
     from .notifications_p2_requests import notify_request
     # The staff room keeps its existing staff-authored text (contact, items and the
     # unverified-contact warning); it never carries the requester's own body.
-    return notify_request(request, event, room_text=text_builder)
+    return notify_request(request, event, room_text=text_builder, send_id=send_id)
 
 
 def _email_deliveries(request, requester_key, staff_event):

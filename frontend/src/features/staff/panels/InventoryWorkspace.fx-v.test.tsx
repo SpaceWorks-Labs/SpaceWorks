@@ -81,14 +81,15 @@ it("rechecks the allowance after archiving and restoring an item", async () => {
   const addButton = () => within(screen.getByRole("heading", { name: "Inventory", level: 1 }).closest("header")!)
     .getByRole("button", { name: /Add item/ });
   await screen.findByRole("button", { name: "Drill" });
-  await waitFor(() => expect(addButton()).toBeDisabled());
+  // At the allowance, Add item is blocked with its reason: focusable (aria-disabled), not the disabled attribute.
+  await waitFor(() => expect(addButton()).toHaveAttribute("aria-disabled", "true"));
   fireEvent.click(screen.getByRole("button", { name: "Actions for Drill" }));
   fireEvent.click(screen.getByRole("menuitem", { name: /Archive/ }));
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Archive" }));
-  await waitFor(() => expect(addButton()).toBeEnabled());
+  await waitFor(() => expect(addButton()).not.toHaveAttribute("aria-disabled"));
   fireEvent.click(screen.getByRole("link", { name: "Archived" }));
   fireEvent.click(await screen.findByRole("button", { name: "Restore" }));
-  await waitFor(() => expect(addButton()).toBeDisabled());
+  await waitFor(() => expect(addButton()).toHaveAttribute("aria-disabled", "true"));
   expect(invalidate.mock.calls.filter(([filter]) => filter?.queryKey?.[0] === "staff-allowances"))
     .toEqual([[{ queryKey: ["staff-allowances", 7] }], [{ queryKey: ["staff-allowances", 7] }]]);
 });
@@ -115,9 +116,44 @@ it("exports the current category and item filters", async () => {
 it("names the item and reason when the bulk QR change is refused", async () => {
   writeError = new StructuredApiError(409, { code: "qr_change_blocked", detail: "Archive blocks this QR setting." });
   mount();
-  fireEvent.click(await screen.findByRole("checkbox", { name: "Select row 27" }));
-  fireEvent.click(screen.getByRole("button", { name: "Disable QR" }));
-  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Disable" }));
+  fireEvent.click(await screen.findByRole("checkbox", { name: "Select Drill" }));
+  // persona-fx-lending F15: the field is self-checkout, so the bar says so ("Enable/Disable QR" before).
+  fireEvent.click(screen.getByRole("button", { name: "Stop self-checkout" }));
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Stop" }));
   expect(await screen.findByText("Drill — Archive blocks this QR setting.")).toBeVisible();
   expect(screen.getByText("0 of 1 items updated. 1 failed.")).toBeVisible();
+});
+
+it("names each row checkbox after the item (line-web-01-r2 F5)", async () => {
+  mount();
+  expect(await screen.findByRole("checkbox", { name: "Select Drill" })).toBeInTheDocument();
+});
+
+it("labels the bulk self-checkout actions by what they change (persona-fx-lending F15)", async () => {
+  mount();
+  fireEvent.click(await screen.findByRole("checkbox", { name: "Select Drill" }));
+  expect(screen.getByRole("button", { name: "Allow self-checkout" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Enable QR" })).toBeNull();
+});
+
+it("adds the selected items to a label batch in one call (persona-fx-lending F6)", async () => {
+  const qrSpace = { ...space, enabled_modules: ["qr_print_batches"] } as unknown as Makerspace;
+  const base = staffRequest.getMockImplementation()!;
+  staffRequest.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (path === "/admin/makerspace/7/qr-print-batches") return { results: [{ id: 5, title: "Shelf labels", status: "draft" }] };
+    if (path === "/admin/qr-print-batches/5/items/bulk") return { added: 1, skipped: [] };
+    return base(path, init);
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/admin/inventory"]}>
+    <Inventory makerspace={qrSpace} canEditInventory />
+  </MemoryRouter></QueryClientProvider>);
+  fireEvent.click(await screen.findByRole("checkbox", { name: "Select Drill" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add to label batch" }));
+  const dialog = await screen.findByRole("dialog");
+  await within(dialog).findByRole("option", { name: "Shelf labels" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Add labels" }));
+  await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/qr-print-batches/5/items/bulk",
+    { method: "POST", body: JSON.stringify({ product_ids: [27] }) }));
+  expect(staffRequest.mock.calls.filter(([path]) => String(path).includes("/items"))).toHaveLength(1);
 });

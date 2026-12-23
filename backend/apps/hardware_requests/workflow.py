@@ -19,6 +19,7 @@ from apps.hardware_requests.request_lifecycle import (
     expire_request,
 )
 from apps.hardware_requests.return_workflow import return_items
+from apps.hardware_requests.lost_workflow import declare_lost
 from apps.hardware_requests.renewal_workflow import renew_loan
 from apps.hardware_requests.workflow_errors import (
     BoxUnavailable,
@@ -59,6 +60,7 @@ __all__ = [
     "assign_box",
     "cancel_request",
     "close_returned_with_issue",
+    "declare_lost",
     "expire_due_requests",
     "expire_request",
     "issue_request",

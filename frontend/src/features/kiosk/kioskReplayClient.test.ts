@@ -2,8 +2,9 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { installMemoryIndexedDb } from "../../test/memoryIndexedDb";
 import { StructuredApiError } from "../../lib/api/errors";
+import { PresignedDestinationError } from "../events/programme/uploadPolicy";
 import { prepareReplay, executeReplay } from "./kioskReplayApi";
-import { saveWorkPackage, enqueueCommand, loadQueue, updateCommand } from "./offlineQueueStore";
+import { saveWorkPackage, enqueueCommand, loadQueue, updateCommand, readEvidence } from "./offlineQueueStore";
 import { replayQueue, uploadReplayEvidence } from "./kioskReplayClient";
 import { classifyReplayError, retryDelay } from "./replayPolicy";
 import { session, lease, work, draft, replayResult } from "./offlineTestFixtures";
@@ -15,7 +16,12 @@ beforeEach(() => {
   vi.mocked(prepareReplay).mockImplementation(async (_token, _lease, envelope) => replayResult(envelope, "prepared"));
   vi.mocked(executeReplay).mockImplementation(async (_token, _lease, envelope) => replayResult(envelope));
 });
-afterEach(() => { vi.unstubAllGlobals(); });
+// Uploads go only to an allow-listed storage origin (uploadToPresigned); the node environment has no location.
+beforeEach(() => {
+  vi.stubGlobal("location", new URL("https://kiosk.test/"));
+  vi.stubEnv("VITE_EVENT_UPLOAD_ORIGINS", "https://storage");
+});
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 async function queued() {
   const queue = await saveWorkPackage("token", "/api/v1", session, lease, work);
   return enqueueCommand(queue.scope, queue.works[0].id, draft());
@@ -72,7 +78,7 @@ describe("encrypted replay state machine", () => {
     expect((await loadQueue(queue.scope))!.commands[0].status).toBe("succeeded");
   });
 
-  it("wipes revoked authority but retains borrower presence/membership/waiver failures", async () => {
+  it("wipes only a revoked Station credential and retains borrower presence/membership/waiver failures", async () => {
     const queue = await queued();
     vi.mocked(executeReplay).mockRejectedValueOnce(new StructuredApiError(403, { code: "presence_expired" }));
     await replayQueue(queue.scope);
@@ -82,11 +88,61 @@ describe("encrypted replay state machine", () => {
     vi.mocked(prepareReplay).mockRejectedValueOnce(new StructuredApiError(403, { code: "station_revoked" }));
     await replayQueue(other.scope);
     expect(await loadQueue(other.scope)).toBeNull();
-    for (const code of ["membership_required", "waiver_required"]) {
+    for (const code of ["membership_required", "waiver_required", "requester_blocked", "overdue_block", "guest_pass_required"]) {
       expect(classifyReplayError(new StructuredApiError(403, { code })).action).toBe("fail");
     }
-    for (const status of [401, 403, 410]) expect(classifyReplayError(new StructuredApiError(status, {})).action).toBe("wipe");
+    // Any other authority failure stops the queue and keeps it (persona-fx-lending-r2 F1); none of them deletes it.
+    for (const status of [401, 403, 410]) expect(classifyReplayError(new StructuredApiError(status, {})).action).toBe("stop");
+    for (const code of ["lease_expired", "session_mismatch", "permission_revoked"]) {
+      expect(classifyReplayError(new StructuredApiError(403, { code })).action).toBe("stop");
+    }
+    expect(classifyReplayError(new StructuredApiError(403, { code: "station_revoked" })).action).toBe("wipe");
   });
+
+  // persona-fx-lending-r3 F5: the server keeps a module/feature refusal pending, and an untyped 5xx is a gateway blip.
+  it("retries a disabled module or feature and an untyped 5xx instead of failing the handover", async () => {
+    for (const code of ["module_disabled", "feature_disabled"]) {
+      expect(classifyReplayError(new StructuredApiError(404, { code })).action).toBe("retry");
+    }
+    for (const status of [500, 502, 504]) expect(classifyReplayError(new StructuredApiError(status, {})).action).toBe("retry");
+    expect(classifyReplayError(new StructuredApiError(404, {})).action).toBe("fail");
+    const queue = await queued();
+    vi.mocked(executeReplay).mockRejectedValueOnce(new StructuredApiError(502, {}));
+    await replayQueue(queue.scope);
+    const command = (await loadQueue(queue.scope))!.commands[0];
+    expect(command.status).toBe("queued");
+    expect(command.nextRetryAt).toBeGreaterThan(Date.now());
+  });
+
+  // persona-fx-lending-r2 F1: a refused shift must never delete handovers that happened and their only photo.
+  for (const [label, error] of [
+    ["lease_expired", new StructuredApiError(403, { code: "lease_expired" })],
+    ["permission_revoked", new StructuredApiError(403, { code: "permission_revoked" })],
+    ["a bare 401", new StructuredApiError(401, {})],
+  ] as const) {
+    it(`keeps and stops the queue, photo included, on ${label}`, async () => {
+      let queue = await saveWorkPackage("token", "/api/v1", session, lease, work);
+      const image = new Blob(["return-photo"], { type: "image/jpeg" });
+      const envelope = { ...draft(), kind: "reviewed_return",
+        payload: { request_id: 7, remark: "Back in the bin", box_code: "PRIVATE-QR", resolutions: [] },
+        evidence: { evidence_type: "return", content_type: "image/jpeg", size_bytes: image.size } } as ReplayEnvelope;
+      queue = await enqueueCommand(queue.scope, queue.works[0].id, envelope, image);
+      queue = await saveWorkPackage("token", "/api/v1", session, lease, { ...work, id: 8 });
+      queue = await enqueueCommand(queue.scope, queue.works[1].id, draft(8));
+      vi.mocked(prepareReplay).mockRejectedValueOnce(error);
+      await replayQueue(queue.scope);
+      const kept = await loadQueue(queue.scope);
+      expect(kept).not.toBeNull();
+      expect(kept!.stoppedAt).toBeTruthy();
+      expect(kept!.commands[0]).toMatchObject({ status: "failed", lastFailure: error.code ?? "server_refused" });
+      expect(kept!.commands[1].status).toBe("queued");
+      const bytes = await readEvidence(queue.scope, kept!.commands[0].evidenceRecordId!);
+      expect(new TextDecoder().decode(bytes)).toBe("return-photo");
+      await replayQueue(queue.scope);
+      expect(prepareReplay).toHaveBeenCalledTimes(1);
+      expect(executeReplay).not.toHaveBeenCalled();
+    });
+  }
 
   it("uploads decrypted evidence directly and keeps it out of the envelope and result", async () => {
     let queue = await saveWorkPackage("token", "/api/v1", session, lease, work);
@@ -107,12 +163,33 @@ describe("encrypted replay state machine", () => {
     expect(JSON.stringify((await loadQueue(queue.scope))!.commands)).not.toContain("https://storage");
   });
 
+  it("fails a command whose upload address is outside the storage allow-list and never retries it (decision 2158)", async () => {
+    let queue = await saveWorkPackage("token", "/api/v1", session, lease, work);
+    const image = new Blob(["photo"], { type: "image/jpeg" });
+    const envelope: ReplayEnvelope = { ...draft(), kind: "reviewed_issue", payload: { request_id: 7 },
+      evidence: { evidence_type: "issue", content_type: "image/jpeg", size_bytes: image.size } };
+    queue = await enqueueCommand(queue.scope, queue.works[0].id, envelope, image);
+    const presign = { evidence_id: 42, object_key: "final-id", upload_url: "https://elsewhere.example/staging", fields: {} };
+    vi.mocked(prepareReplay).mockResolvedValue({ ...replayResult(queue.commands[0].envelope, "prepared"), evidence_id: 42, upload: presign });
+    const fetcher = vi.fn().mockResolvedValue({ ok: true }); vi.stubGlobal("fetch", fetcher);
+    await replayQueue(queue.scope);
+    const command = (await loadQueue(queue.scope))!.commands[0];
+    expect(command).toMatchObject({ status: "failed", lastFailure: "storage_destination_refused", nextRetryAt: 0, uploaded: false });
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(executeReplay).not.toHaveBeenCalled();
+    await replayQueue(queue.scope);
+    expect(prepareReplay).toHaveBeenCalledTimes(1);
+    expect(classifyReplayError(new PresignedDestinationError())).toEqual({ action: "fail", code: "storage_destination_refused" });
+    expect(classifyReplayError(new TypeError("offline"))).toEqual({ action: "retry", code: "network_unavailable" });
+  });
+
   it("supports PUT headers and treats storage 403 as a retryable expired presign", async () => {
     const fetcher = vi.fn().mockResolvedValue({ ok: false, status: 403 }); vi.stubGlobal("fetch", fetcher);
     await expect(uploadReplayEvidence({ evidence_id: 1, object_key: "id", upload_url: "https://storage", method: "PUT",
       fields: {}, headers: { "Content-Type": "image/jpeg" } }, new Blob(["photo"]))).rejects.toMatchObject({ status: 503 });
     expect(fetcher.mock.calls[0][1].method).toBe("PUT");
     expect(fetcher.mock.calls[0][1].headers).toEqual({ "Content-Type": "image/jpeg" });
+    expect(fetcher.mock.calls[0][1].credentials).toBe("omit");
     expect(retryDelay(100, () => 0.5)).toBe(60_000);
     expect(retryDelay(1, () => 0)).toBeLessThan(retryDelay(1, () => 1));
   });

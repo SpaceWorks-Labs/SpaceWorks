@@ -26,13 +26,19 @@ _CLOSED = {
 @safe_adapter
 def notify_closed(row, event):
     from .notifications_p2_requests import KIND, request_revision
-    title, sentence = (gettext(part) for part in _CLOSED[event])
     link = local_link(row.makerspace, "member")
-    own = {"subject": gettext("%(space)s %(title)s") % {"space": row.makerspace.name, "title": title},
-           "text": gettext("Your request #%(id)s %(sentence)s") % {"id": row.pk, "sentence": sentence},
-           "html": "", "link": link}
-    staff = {"subject": gettext("Hardware request #%(id)s %(title)s") % {"id": row.pk, "title": title},
-             "text": gettext("Hardware request #%(id)s %(sentence)s") % {"id": row.pk, "sentence": sentence}}
+    title, sentence = _CLOSED[event]
+
+    # Builders, not dicts: emit() evaluates each in its recipient's language.
+    def own():
+        return {"subject": gettext("%(space)s %(title)s") % {"space": row.makerspace.name, "title": gettext(title)},
+                "text": gettext("Your request #%(id)s %(sentence)s") % {"id": row.pk, "sentence": gettext(sentence)},
+                "html": "", "link": link}
+
+    def staff():
+        return {"subject": gettext("Hardware request #%(id)s %(title)s") % {"id": row.pk, "title": gettext(title)},
+                "text": gettext("Hardware request #%(id)s %(sentence)s") % {"id": row.pk, "sentence": gettext(sentence)}}
+
     owner = row.requester if not row.anonymous_idempotency_key_fingerprint else None
     return fanout(space=row.makerspace, feature="hardware_requests", stream="hardware", event=event,
                   kind=KIND, source=row.pk, version=request_revision(row), subject=row, owner=owner,
@@ -46,11 +52,16 @@ def _entry_revision(entry):
 @safe_adapter
 def notify_waitlist_offer(entry):
     space = entry.makerspace
-    until = to_local(space, entry.offer_expires_at).strftime("%Y-%m-%d %H:%M %Z")
-    own = {"subject": gettext("%(space)s: your waitlisted item is ready") % {"space": space.name},
-           "text": gettext("%(item)s is free and held for you until %(until)s. "
-                           "Request it from your member page before then.") % {"item": entry.product.name, "until": until},
-           "html": "", "link": local_link(space, "member")}
+    link = local_link(space, "member")
+
+    def own():
+        until = to_local(space, entry.offer_expires_at).strftime("%Y-%m-%d %H:%M %Z")
+        return {"subject": gettext("%(space)s: your waitlisted item is ready") % {"space": space.name},
+                "text": gettext("%(item)s is free and held for you until %(until)s. "
+                                "Request it from your member page before then.")
+                % {"item": entry.product.name, "until": until},
+                "html": "", "link": link}
+
     return fanout(space=space, feature="hardware_requests", stream="hardware", event="waitlist_offer",
                   kind=WAITLIST_KIND, source=entry.pk, version=_entry_revision(entry), subject=entry,
                   owner=entry.user, own=own, context={"entry_id": entry.pk})
@@ -78,13 +89,23 @@ def _renewal_revision(row):
 def notify_renewed(row, *, by_staff):
     """Decision 221(f): the borrower hears the new due date; staff hear of a self-renewal only."""
     space = row.makerspace
-    due = to_local(space, row.return_due_at).strftime("%Y-%m-%d %H:%M %Z")
-    own = {"subject": gettext("%(space)s: loan #%(id)s renewed") % {"space": space.name, "id": row.pk},
-           "text": gettext("Your loan #%(id)s was renewed. The new return date is %(due)s.") % {"id": row.pk, "due": due},
-           "html": "", "link": local_link(space, "member")}
-    staff = None if by_staff else {
-        "subject": gettext("Loan #%(id)s renewed") % {"id": row.pk},
-        "text": gettext("Hardware request #%(id)s was renewed by its borrower until %(due)s.") % {"id": row.pk, "due": due}}
+    link = local_link(space, "member")
+
+    def due():
+        return to_local(space, row.return_due_at).strftime("%Y-%m-%d %H:%M %Z")
+
+    def own():
+        return {"subject": gettext("%(space)s: loan #%(id)s renewed") % {"space": space.name, "id": row.pk},
+                "text": gettext("Your loan #%(id)s was renewed. The new return date is %(due)s.")
+                % {"id": row.pk, "due": due()},
+                "html": "", "link": link}
+
+    def staff_copy():
+        return {"subject": gettext("Loan #%(id)s renewed") % {"id": row.pk},
+                "text": gettext("Hardware request #%(id)s was renewed by its borrower until %(due)s.")
+                % {"id": row.pk, "due": due()}}
+
+    staff = None if by_staff else staff_copy
     owner = row.requester if not row.anonymous_idempotency_key_fingerprint else None
     return fanout(space=space, feature="hardware_requests", stream="hardware", event="renewed",
                   kind=RENEWAL_KIND, source=row.pk, version=_renewal_revision(row), subject=row, owner=owner,

@@ -1,5 +1,5 @@
 import { formatDateTime } from "../../../lib/format";
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ListRow } from "../../../components/ui";
@@ -13,12 +13,13 @@ import type { HardwareRequest } from "../panels/Queues";
 import type { Makerspace } from "../panels/shared";
 import { ScanCardBox } from "../panels/memberCards/ScanCardBox";
 import { HandoverBoxScan } from "./HandoverBoxScan";
-import { ReturnConfetti } from "../../../components/delight/ReturnConfetti";
 import { HandoverItems, initialResolutions, validResolutions } from "./HandoverItems";
 import { DamageChargeStep, needsDamageCharges } from "../loanCharges/DamageChargeStep";
 import { issueErrorMessage } from "../issueErrors";
 import { invalidateRequestQueues } from "../panels/QueuesInvalidation";
 import { isStaleLendingConflict } from "../lendingRefusals";
+import { DeclareLostDialog } from "../panels/DeclareLostDialog";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 const steps = () => [t`Scan container`, t`Check borrower card`, t`Check items`, t`Photo and confirmation`, t`Receipt`];
 export function HandoverWizard({ row, makerspace, mode, canScanCards = false, onClose }: {
@@ -40,7 +41,8 @@ export function HandoverWizard({ row, makerspace, mode, canScanCards = false, on
   const [scanError, setScanError] = useState("");
   const [boxAssigned, setBoxAssigned] = useState(false);
   const [receiptAt, setReceiptAt] = useState("");
-  const [onTimeReturn, setOnTimeReturn] = useState(false);
+  // persona-fx-lending-r2 F8: a tool that is not coming back has no container to scan; offer declare-lost from here.
+  const [declaring, setDeclaring] = useState(false);
   const finalResolutions = resolutions.filter(value => value.returned + value.damaged + value.missing > 0);
   const requiredAssets = row.items.filter(item => item.requires_asset_qr).reduce((count, item) => count + item.accepted_quantity, 0);
   const itemsReady = mode === "issue" ? assets.length === requiredAssets : validResolutions(row, resolutions);
@@ -61,9 +63,6 @@ export function HandoverWizard({ row, makerspace, mode, canScanCards = false, on
     },
     onSuccess: () => {
       const now = new Date();
-      // Confetti only for a clean return on or before its due date (no due date counts as on time).
-      setOnTimeReturn(mode === "return" && (!row.return_due_at || now.getTime() <= Date.parse(row.return_due_at))
-        && finalResolutions.every(value => value.damaged + value.missing === 0));
       setReceiptAt(formatDateTime(now)); setStep(4);
       invalidateRequestQueues(client, makerspace.id, { inventory: true, needsFix: true, ledger: true }, row);
     },
@@ -85,7 +84,7 @@ export function HandoverWizard({ row, makerspace, mode, canScanCards = false, on
     : step === 2 ? t`Check the quantities and required asset scans to continue.`
     : t`Add the required photo, return remark and kit checklist before confirming.`;
   const saving = mutation.isPending;
-  return <FlowLayout presentation="dialog" open title={mode === "issue" ? t`Issue request #${row.id}` : t`Return request #${row.id}`}
+  return <><FlowLayout presentation="dialog" open={!declaring} title={mode === "issue" ? t`Issue request #${ph({ id: row.id })}` : t`Return request #${ph({ id: row.id })}`}
     subject={row.requester_display || row.requester_username} state={{ status: "ready" }} compact={compact}
     current={String(step)} steps={stepLabels.map((label, index) => ({ key: String(index), label,
       state: index < step ? "done" : index === step ? "current" : "todo" }))}
@@ -96,10 +95,10 @@ export function HandoverWizard({ row, makerspace, mode, canScanCards = false, on
       next: { label: step < 3 && !compact ? t`Next` : mode === "issue" ? t`Confirm issue` : t`Confirm return`, pending: saving, pendingLabel: t`Saving…`,
         disabled: step < 3 && !compact ? !nextReady : !ready, disabledReason: blockedReason,
         onClick: () => { if (step < 3 && !compact) setStep(step + 1); else mutation.mutate(); } } }}
-    result={step === 4 ? { tone: "success", title: mode === "issue" ? t`Issued to ${row.requester_display || row.requester_username}` : t`Return recorded`,
-      summary: <>{onTimeReturn ? <ReturnConfetti /> : null}<p>{t`Request #${row.id} · ${receiptAt}`}</p><p>{t`Evidence photo #`}{evidence} {t` · Container ${boxCode}`}</p>{row.items.map(item => {
+    result={step === 4 ? { tone: "success", title: mode === "issue" ? t`Issued to ${ph({ requesterDisplay: row.requester_display || row.requester_username })}` : t`Return recorded`,
+      summary: <><p>{t`Request #${ph({ id: row.id })} · ${receiptAt}`}</p><p>{t`Evidence photo #`}{evidence} {t` · Container ${boxCode}`}</p>{row.items.map(item => {
         const resolution = finalResolutions.find(value => value.item_id === item.id);
-        return <p key={item.id}>{item.product_name}: {mode === "issue" ? plural(item.accepted_quantity, { one: "# issued", other: "# issued" }) : resolution ? t`${resolution.returned} returned, ${resolution.damaged} damaged, ${resolution.missing} missing` : t`No return recorded in this handover`}</p>;
+        return <p key={item.id}>{item.product_name}: {mode === "issue" ? plural(ph({ acceptedQuantity: item.accepted_quantity }), { one: "# issued", other: "# issued" }) : resolution ? t`${ph({ returned: resolution.returned })} returned, ${ph({ damaged: resolution.damaged })} damaged, ${ph({ missing: resolution.missing })} missing` : t`No return recorded in this handover`}</p>;
       })}{remark ? <p>{remark}</p> : null}<button className="desk-button mt-4" type="button" onClick={() => window.print()}>{t`Print receipt`}</button></>,
       children: mode === "return" && needsDamageCharges(makerspace, finalResolutions) ? <DamageChargeStep makerspaceId={makerspace.id} requestId={row.id} /> : undefined,
       next: { label: t`Done`, onClick: onClose } } : undefined}
@@ -111,19 +110,22 @@ export function HandoverWizard({ row, makerspace, mode, canScanCards = false, on
     work={<><button className="desk-button mb-4" type="button" disabled={saving} onClick={() => setCompact(!compact)}>{compact ? t`Guided view` : t`Compact view`}</button>
     <fieldset className="grid gap-3" disabled={mutation.isPending}><legend className="sr-only">{stepLabels[step]}</legend>
       {(compact || step === 0) ? <HandoverBoxScan code={boxCode} onCode={(code, source) => { setBoxCode(code); setCaptureSource(source); }} makerspaceId={makerspace.id} /> : null}
-      {(compact || step === 1) ? <><ListRow title={row.requester_display || row.requester_username} identity={{ kind: "avatar", name: row.requester_display || row.requester_username, seed: row.requester_username }} meta={t`Borrower · Request #${row.id}`} />{canScanCards ? <ScanCardBox makerspaceId={makerspace.id} /> : null}<label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={borrowerChecked} onChange={event => setBorrowerChecked(event.target.checked)} />{t`I checked the borrower against this request`}</label></> : null}
+      {mode === "return" && (compact || step === 0) ? <p className="text-sm text-muted">{t`Tool not coming back?`} <button type="button" className="desk-button-ghost" onClick={() => setDeclaring(true)}>{t`Declare it lost`}</button></p> : null}
+      {(compact || step === 1) ? <><ListRow title={row.requester_display || row.requester_username} identity={{ kind: "avatar", name: row.requester_display || row.requester_username, seed: row.requester_username }} meta={t`Borrower · Request #${ph({ id: row.id })}`} />{canScanCards ? <ScanCardBox makerspaceId={makerspace.id} /> : null}<label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={borrowerChecked} onChange={event => setBorrowerChecked(event.target.checked)} />{t`I checked the borrower against this request`}</label></> : null}
       {(compact || step === 2) ? <><HandoverItems row={row} mode={mode} resolutions={resolutions} onChange={setResolutions} />{mode === "issue" && requiredAssets > 0 ? <>
-        <p>{t`Individual assets: ${assets.length} / ${requiredAssets}`}</p><button className="desk-button" type="button" onClick={() => setScanner(true)}>{t`Scan items continuously`}</button>
+        <p>{t`Individual assets: ${ph({ assetsCount: assets.length })} / ${requiredAssets}`}</p><button className="desk-button" type="button" onClick={() => setScanner(true)}>{t`Scan items continuously`}</button>
         <label className="grid gap-1">{t`Asset QR payload`}<input className="desk-input w-full" autoComplete="off" value={assetInput} onChange={event => setAssetInput(event.target.value)} /></label><button className="desk-button" disabled={!assetInput.trim()} type="button" onClick={() => void scanAsset(assetInput)}>{t`Check asset QR`}</button>
         <ul>{assets.map(payload => <li key={payload} className="flex flex-wrap items-center gap-2 [overflow-wrap:anywhere]">{payload}<button className="desk-button-ghost" type="button" onClick={() => setAssets(assets.filter(value => value !== payload))}>{t`Remove`}</button></li>)}</ul>{scanError ? <p role="alert">{scanError}</p> : null}
-      </> : null}{!itemsReady ? <p role="status">{t`Check all quantities and required asset scans before continuing.`}</p> : null}</> : null}
-      {(compact || step === 3) ? <><EvidenceUpload makerspaceId={makerspace.id} evidenceType={mode} onUploaded={setEvidence} />{evidence ? <p>{t`Uploaded photo #${evidence}`}</p> : null}<label className="grid gap-1">{mode === "return" ? t`Return remark (required)` : t`Issue remark`}<textarea className="desk-input" value={remark} onChange={event => setRemark(event.target.value)} /></label><KitChecklistCapture checklist={kits} /><p className="[overflow-wrap:anywhere]">{t`Request #${row.id} · Container ${boxCode}. Confirm only after checking the photo and all items.`}</p></> : null}
-      {step === 4 ? <div role="status"><h3 className="title-section">{mode === "issue" ? t`Issue recorded` : t`Return recorded`}</h3><p>{t`Request #${row.id} · ${receiptAt}`}</p><p>{t`Evidence photo #`}{evidence} {t` · Container ${boxCode}`}</p>{row.items.map(item => {
+      </> : null}{!itemsReady ? <LiveStatus>{t`Check all quantities and required asset scans before continuing.`}</LiveStatus> : null}</> : null}
+      {(compact || step === 3) ? <><EvidenceUpload makerspaceId={makerspace.id} evidenceType={mode} onUploaded={setEvidence} />{evidence ? <p>{t`Uploaded photo #${evidence}`}</p> : null}<label className="grid gap-1">{mode === "return" ? t`Return remark (required)` : t`Issue remark`}<textarea className="desk-input" value={remark} onChange={event => setRemark(event.target.value)} /></label><KitChecklistCapture checklist={kits} /><p className="[overflow-wrap:anywhere]">{t`Request #${ph({ id: row.id })} · Container ${boxCode}. Confirm only after checking the photo and all items.`}</p></> : null}
+      {step === 4 ? <LiveStatus as="div"><h3 className="title-section">{mode === "issue" ? t`Issue recorded` : t`Return recorded`}</h3><p>{t`Request #${ph({ id: row.id })} · ${receiptAt}`}</p><p>{t`Evidence photo #`}{evidence} {t` · Container ${boxCode}`}</p>{row.items.map(item => {
         const resolution = finalResolutions.find(value => value.item_id === item.id);
-        return <p key={item.id}>{item.product_name}: {mode === "issue" ? plural(item.accepted_quantity, { one: "# issued", other: "# issued" }) : resolution ? t`${resolution.returned} returned, ${resolution.damaged} damaged, ${resolution.missing} missing` : t`No return recorded in this handover`}</p>;
-      })}{remark ? <p>{remark}</p> : null}</div> : null}
+        return <p key={item.id}>{item.product_name}: {mode === "issue" ? plural(ph({ acceptedQuantity: item.accepted_quantity }), { one: "# issued", other: "# issued" }) : resolution ? t`${ph({ returned: resolution.returned })} returned, ${ph({ damaged: resolution.damaged })} damaged, ${ph({ missing: resolution.missing })} missing` : t`No return recorded in this handover`}</p>;
+      })}{remark ? <p>{remark}</p> : null}</LiveStatus> : null}
     </fieldset>
-    {scanner ? <QrScanner feedback={<><p role="status">{t`Individual assets: ${assets.length} / ${requiredAssets}`}</p>{scanError ? <p role="alert">{scanError}</p> : null}</>} onScan={payload => void scanAsset(payload)} onClose={() => setScanner(false)} /> : null}
+    {scanner ? <QrScanner feedback={<><LiveStatus>{t`Individual assets: ${ph({ assetsCount: assets.length })} / ${requiredAssets}`}</LiveStatus>{scanError ? <p role="alert">{scanError}</p> : null}</>} onScan={payload => void scanAsset(payload)} onClose={() => setScanner(false)} /> : null}
       {mutation.error ? <p className="sr-only" role="alert">{issueErrorMessage(mutation.error)}</p> : null}
-    </>} />;
+    </>} />
+    {mode === "return" ? <DeclareLostDialog row={row} open={declaring} makerspaceId={makerspace.id} onClose={() => setDeclaring(false)}
+      onDone={() => { setDeclaring(false); onClose(); }} /> : null}</>;
 }

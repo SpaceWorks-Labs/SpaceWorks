@@ -101,7 +101,7 @@ class RequestSubmitView(APIView):
                 # Waiver acceptance lives on MakerspaceMembership and cannot be recorded
                 # with membership off; staff acceptance is the proposal-time control.
                 require_active_account(request.user, makerspace)
-        from apps.hardware_requests.loan_eligibility import require_loan_eligible  # decision 977: Who can use loans
+        from apps.hardware_requests.loan_eligibility import require_loan_eligible, require_no_overdue_block  # decision 977
         eligibility_actor = None if contact else request.user
         require_loan_eligible(eligibility_actor, makerspace)
         if _honeypot_filled(request.data):
@@ -134,6 +134,8 @@ class RequestSubmitView(APIView):
         if contact:
             identity = confirm_contact(makerspace, data)
             principal, actor, marker, key = identity.principal, None, identity.marker, identity.key
+            # Decision 2189: only after the code is confirmed, so it cannot probe someone else's loans.
+            require_no_overdue_block(None, makerspace, contact_key=key)
             snapshot = RequesterSnapshot(
                 username="", name=identity.name, email=identity.email, phone=identity.phone,
             )

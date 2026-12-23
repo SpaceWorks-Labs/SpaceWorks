@@ -1,5 +1,5 @@
 import { ItemEligibility } from "../eligibility/ItemEligibility";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { InventoryDetailNavigation } from "./InventoryDetailNavigation";
 import { useState, type Dispatch, type SetStateAction } from "react";
 import { inventoryArchiveMessage } from "./inventoryRefusals";
@@ -71,5 +71,5 @@ export function InventoryItemDetail({ product, makerspace, canViewAudit, kitEnab
       {converting && canConvert && onConverted ? <TrackingConversionDialog open product={product} makerspaceId={makerspace.id} slug={makerspace.slug} onClose={() => setConverting(false)}
         onConverted={converted => { setConverting(false); onConverted(converted); }} /> : null}
     </>}
-    danger={canEdit && !product.is_archived ? [{ title: t`Archive item`, consequence: t`Hides this item from active inventory and the public catalogue. You can undo this change.`, action: { label: t`Archive`, onClick: onArchive, confirm: { title: t`Archive ${product.name}?`, message: inventoryArchiveMessage(product) } } }] : undefined} /></InventoryDetailNavigation>;
+    danger={canEdit && !product.is_archived ? [{ title: t`Archive item`, consequence: t`Hides this item from active inventory and the public catalogue. You can undo this change.`, action: { label: t`Archive`, onClick: onArchive, confirm: { title: t`Archive ${ph({ productName: product.name })}?`, message: inventoryArchiveMessage(product) } } }] : undefined} /></InventoryDetailNavigation>;
 }

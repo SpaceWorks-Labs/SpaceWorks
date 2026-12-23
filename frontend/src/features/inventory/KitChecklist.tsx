@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { staffRequest, tenantPublicRequest } from "../../lib/api";
@@ -74,7 +74,7 @@ export function KitChecklistCapture({ checklist }: { checklist: Pick<ReturnType<
       <legend className="text-sm font-medium text-ink">{t`Kit component counts`}</legend>
       <p className="text-sm text-muted">{t`Count what is physically present. Enter 0 for a missing component.`}</p>
       {checklist.components.map((row) => <Field key={row.key}
-        label={t`${row.owner_label}: ${row.label} (${row.quantity} expected${row.issue_present !== undefined ? `, ${row.issue_present} at issue` : ""})`}>
+        label={t`${ph({ ownerLabel: row.owner_label })}: ${ph({ label: row.label })} (${ph({ quantity: row.quantity })} expected${ph({ issuePresent: row.issue_present !== undefined ? `, ${row.issue_present} at issue` : "" })})`}>
         <input className="desk-input" type="number" required min="0" max={row.quantity} step="1"
           value={checklist.values[row.key] ?? ""} onChange={(event) => checklist.update(row.key, event.target.value)} />
       </Field>)}

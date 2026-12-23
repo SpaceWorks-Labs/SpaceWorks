@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { PublicMachinesPage } from "./PublicMachinesPage";
 import { tenantPublicRequest } from "../../lib/api";
@@ -70,21 +70,32 @@ it("loads subsequent machine pages through the tenant transport", async () => {
   expect(request.mock.calls.every(call => call[1].startsWith("/public/lab/"))).toBe(true);
 });
 
-it("filters published machine kinds and training requirements without another fetch", async () => {
+it("sends kind and training filters to the server, which filters before paging, and keeps them in the URL", async () => {
   const request = vi.mocked(tenantPublicRequest); request.mockReset();
-  request.mockResolvedValue({ count: 2, next: null, previous: null, results: [
-    { id: 1, name: "Laser cutter", machine_type: { id: 1, name: "Laser", icon: "" }, status: "idle", image_url: null, usage_hours: "2", training_required: true },
-    { id: 2, name: "Drill press", machine_type: { id: 2, name: "Drill", icon: "" }, status: "idle", image_url: null, usage_hours: "4", training_required: false },
-  ] });
-  render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><PublicMachinesPage /></QueryClientProvider></MemoryRouter>);
+  const laser = { id: 1, name: "Laser cutter", machine_type: { id: 1, name: "Laser", icon: "" }, status: "idle", image_url: null, usage_hours: "2", training_required: true };
+  const drill = { id: 2, name: "Drill press", machine_type: { id: 2, name: "Drill", icon: "" }, status: "idle", image_url: null, usage_hours: "4", training_required: false };
+  // Page 1 holds only lasers; the server's kinds list still names the drill that sits on page 2.
+  request.mockImplementation(async (_slug, path) => ({ count: path.includes("kind=Drill") ? 1 : 30, next: null, previous: null,
+    kinds: [{ name: "Drill", icon: "" }, { name: "Laser", icon: "" }],
+    results: path.includes("kind=Drill") ? [drill] : [laser] }));
+  let location = "";
+  const Spy = () => { location = useLocation().search; return null; };
+  render(<MemoryRouter initialEntries={["/machines?training_required=true"]}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <PublicMachinesPage /><Spy />
+  </QueryClientProvider></MemoryRouter>);
   await screen.findByText("Laser cutter");
+  await waitFor(() => expect(request).toHaveBeenCalledWith("lab", "/public/lab/machines/details?page=1&page_size=24&training_required=true"));
+  expect(screen.getByRole("button", { name: "Training required" })).toHaveAttribute("aria-pressed", "true");
   fireEvent.click(screen.getByRole("button", { name: "Training required" }));
-  expect(screen.queryByText("Drill press")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Training required" }));
-  fireEvent.click(screen.getByRole("button", { name: "Drill" }));
-  expect(screen.getByText("Drill press")).toBeVisible();
+  await waitFor(() => expect(request).toHaveBeenLastCalledWith("lab", "/public/lab/machines/details?page=1&page_size=24"));
+  fireEvent.click(await screen.findByRole("button", { name: "Drill" }));
+  expect(await screen.findByText("Drill press")).toBeVisible();
   expect(screen.queryByText("Laser cutter")).toBeNull();
-  expect(request).toHaveBeenCalledTimes(1);
+  expect(request).toHaveBeenLastCalledWith("lab", "/public/lab/machines/details?page=1&page_size=24&kind=Drill");
+  expect(location).toBe("?kind=Drill");
+  fireEvent.click(screen.getByRole("button", { name: "All kinds" }));
+  await screen.findByText("Laser cutter");
+  expect(location).toBe("");
 });
 
 it("titles the public machines page with the makerspace name", async () => {

@@ -18,6 +18,8 @@ export type RecoveryReplay = {
   evidence_id: number | null; can_view_evidence: boolean;
   resolution_code: ReplayResolutionCode | null; resolved_at: string | null;
   resolved_by_display: string | null; replacement_command_id: string | null;
+  /** persona-fx-lending F10: who and what the failed handover was about (borrower masked without PII access). */
+  subject_summary?: { borrower: string | null; items: string[] } | null;
 };
 export type RecoveryPage = { count: number; next: string | null; previous: string | null; results: RecoveryReplay[] };
 export const recoveryPath = (id: string) => `/admin/kiosk-replays/${encodeURIComponent(id)}/`;

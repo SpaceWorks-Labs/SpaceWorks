@@ -1,5 +1,5 @@
 import { QueryErrors } from "../../../components/ui/QueryErrors";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -37,6 +37,7 @@ import { VendorsPanel } from "./VendorsPanel";
 import { AreaOverviewPage } from "../areaOverview/AreaOverviewPage";
 import { procurementRefusalText } from "./inventoryRefusals";
 import { useOperationId } from "../eventProgramme/useOperationId";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 type StatusFilter = "all" | ToBuyStatus;
 const ADD_FIELDS = () => ({ name: { id: "tobuy-name", label: t`Item name` }, quantity: { id: "tobuy-quantity", label: t`Quantity` },
@@ -189,7 +190,7 @@ export function ProcurementPanel({
       { label: t`Open budget`, value: costSummary(openRows, "estimated") },
       { label: t`Spent (received)`, value: costSummary(receivedRows, "actual") }]}
     tabs={[...statusOptions, "all"].map(status => ({ key: status, label: status === "all" ? t`All` : labelStatus(status as ToBuyStatus), href: tabHref(status), count: tabCount(status) }))} activeTab={statusFilter}
-    body={{ kind: "rows", rows: <>{shownCount !== undefined && shownCount > rows.length ? <p role="status" className="text-sm text-muted">{t`Showing the newest ${rows.length} of ${shownCount}. Search to find an older item.`}</p> : null}{groupProcurementRows(rows).map(group => <section key={group.key} className="grid gap-3"><h2 className="title-section">{group.label}</h2>
+    body={{ kind: "rows", rows: <>{shownCount !== undefined && shownCount > rows.length ? <LiveStatus className="text-sm text-muted">{t`Showing the newest ${ph({ rowsCount: rows.length })} of ${shownCount}. Search to find an older item.`}</LiveStatus> : null}{groupProcurementRows(rows).map(group => <section key={group.key} className="grid gap-3"><h2 className="title-section">{group.label}</h2>
       {group.rows.map(item => <ProcurementRow key={item.id} item={item} makerspaceSlug={makerspace.slug} updatePending={update.isPending && update.variables?.id === item.id} deletePending={remove.isPending && remove.variables === item.id}
         onSave={({ actual_unit_cost, ...fields }) => update.mutate({ id: item.id, payload: {
           ...fields,

@@ -32,7 +32,7 @@ def prepare(log):
     return True
 
 
-def notify(row, event, rendered):
+def notify(row, event, rendered, *, send_id=""):
     """The shared anonymous principal is never a personal envelope recipient."""
     from .notifications_p2_requests import request_revision, KEYS
     from apps.integrations.dispatch import dispatch_email
@@ -47,12 +47,16 @@ def notify(row, event, rendered):
     from apps.integrations.models import EmailLog
     version = request_revision(row)
     existing = rbac.scope_notification_policy(EmailLog.objects.all(), makerspace_id=row.makerspace_id).filter(
-        source_kind=KIND, source_id=row.pk, event=event, source_metadata__revision=version).first()
+        source_kind=KIND, source_id=row.pk, event=event, source_metadata__revision=version)
+    # A staff send has its own identity; the scheduled path never counts it as its own.
+    existing = (existing.filter(source_metadata__send=send_id) if send_id
+                else existing.exclude(source_metadata__has_key="send")).first()
     if existing:
         return existing
     return dispatch_email(makerspace=row.makerspace, to_email=row.requester_contact_email,
         feature="hardware_requests", stream="hardware", event=event, audience="requester",
-        source_kind=KIND, source_id=row.pk, source_metadata={"revision": version},
+        source_kind=KIND, source_id=row.pk,
+        source_metadata={"revision": version, **({"send": send_id} if send_id else {})},
         subject=rendered["subject"], text_body=rendered["text_body"], html_body=rendered["html_body"])
 
 

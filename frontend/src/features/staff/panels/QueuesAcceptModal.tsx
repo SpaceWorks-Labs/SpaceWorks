@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 
 import { QuantityStepper } from "../QuantityStepper";
@@ -34,7 +34,7 @@ export function AcceptRequestModal({
   const canSubmit = total > 0 && !pending;
 
   return (
-    <RequestFlowDialog open={open} onClose={onClose} title={row ? t`Accept request #${row.id}` : t`Accept request`}
+    <RequestFlowDialog open={open} onClose={onClose} title={row ? t`Accept request #${ph({ id: row.id })}` : t`Accept request`}
       formId="accept-request-form" pending={pending} canSubmit={canSubmit} submitLabel={t`Accept`}>
       <form
         id="accept-request-form"

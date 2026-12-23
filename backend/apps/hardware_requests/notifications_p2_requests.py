@@ -53,7 +53,7 @@ def eligible(envelope):
 
 
 @safe_adapter
-def notify_request(row, event, room_text=None, provenance=None):
+def notify_request(row, event, room_text=None, provenance=None, send_id=""):
     type(row).objects.select_for_update().get(pk=row.pk)
     own = render(row.makerspace, "hardware", "requester", KEYS[event], hardware_context(row, staff=False))
     # Bearer URLs are never channel content. All account delivery navigates to the
@@ -78,13 +78,21 @@ def notify_request(row, event, room_text=None, provenance=None):
         context["due_at"] = row.return_due_at.isoformat()
     context.update(provenance or {})
     from .notifications_p2_contact import notify
-    contact = notify(row, event, own)
+    contact = notify(row, event, own, send_id=send_id)
     result = fanout(space=row.makerspace, feature="hardware_requests", stream="hardware",
         event=event, kind=KIND, source=row.pk, version=request_revision(row), subject=row,
         owner=row.requester if not row.anonymous_idempotency_key_fingerprint else None,
-        own=content(own, link=link), staff=content(staff), room_body=summary, context=context, staff_context=staff_context)
+        own=content(own, link=link), staff=content(staff), room_body=summary, context=context, staff_context=staff_context,
+        intent_key=f"{KIND}:{row.pk}:{event}:{request_revision(row)}:manual:{send_id}" if send_id else None)
     from apps.integrations.notify import NotificationResult
-    return NotificationResult(result.scheduled or bool(contact and contact.status != "skipped"))
+    mailed = bool(contact and contact.status != "skipped")
+    if send_id:
+        # A staff reminder is queued only if it reaches the borrower; a staff-only copy is not a reminder.
+        from apps.accounts.principal_guards import is_anonymous_requester
+        personal = not (row.anonymous_idempotency_key_fingerprint or row.requester.is_tenant_dump_stub
+                        or is_anonymous_requester(row.requester))
+        return NotificationResult(mailed or bool(personal and result and result.scheduled))
+    return NotificationResult(result.scheduled or mailed)
 
 
 #: Loan charge event -> (subject type, label). Lane L15 adds rental, damage and lost.
@@ -129,13 +137,14 @@ def notify_charge(row, event, payment):
     payment ledger: `payments.services.create_payment` already raises
     `charge_raised` for every loan charge, so a second owner intent here would
     duplicate it."""
-    label = gettext(CHARGE_EVENTS[event][1])
     version = revision(payment.created_at, payment.subject_type, payment.subject_id)
     return fanout(space=row.makerspace, feature="hardware_requests", stream="hardware",
         event=event, kind="hardware.charge", source=payment.pk, version=version, subject=payment,
         context={"request_id": row.pk, "payment_id": payment.pk},
         staff_context=hardware_context(row, staff=True),
-        staff={"subject": label, "text": gettext("Hardware request #%(id)s: %(label)s raised.") % {"id": row.pk, "label": label}})
+        staff=lambda: {"subject": gettext(CHARGE_EVENTS[event][1]),
+                       "text": gettext("Hardware request #%(id)s: %(label)s raised.")
+                       % {"id": row.pk, "label": gettext(CHARGE_EVENTS[event][1])}})
 
 
 def eligible_waiver(envelope):
@@ -155,8 +164,8 @@ def notify_waiver(row, waiver):
         version=revision(waiver.created_at, waiver.request_id), subject=waiver,
         context={"request_id": row.pk, "waiver_id": waiver.pk},
         staff_context=hardware_context(row, staff=True),
-        staff={"subject": gettext("Loan fees waived"),
-               "text": gettext("Hardware request #%(id)s: loan fees waived.") % {"id": row.pk}})
+        staff=lambda: {"subject": gettext("Loan fees waived"),
+                       "text": gettext("Hardware request #%(id)s: loan fees waived.") % {"id": row.pk}})
 
 
 def register():

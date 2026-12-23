@@ -49,5 +49,5 @@ it("offers an outstanding borrower the return panel when checkout is disabled", 
   setup({ makerspaceId: 7, modules: ["request_workflow"], features: ["loans.enabled"], activeTab: "scan" });
   expect(await screen.findByText("Scan panel")).toBeVisible();
   expect(mock.scanProps).toHaveBeenLastCalledWith(expect.objectContaining({ borrowOff: true }));
-  expect(memberRequest).toHaveBeenCalledWith("/member/makerspaces/7/borrowing-history?period=current&page=1");
+  expect(memberRequest).toHaveBeenCalledWith("/member/makerspaces/7/borrowing-history?period=current&page=1", { signal: expect.any(AbortSignal) });
 });

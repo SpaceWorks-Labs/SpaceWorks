@@ -36,6 +36,7 @@ it("offers a new scan after the kit preview refuses the QR", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Fake scan" }));
   const again = await screen.findByRole("button", { name: "Scan again" });
   expect(again).toBeEnabled();
+  expect(again).not.toHaveAttribute("aria-disabled");
   expect(screen.getByText("That QR is not a tool here.")).toBeVisible();
   fireEvent.click(again);
   fireEvent.click(screen.getByRole("button", { name: "Fake scan" }));

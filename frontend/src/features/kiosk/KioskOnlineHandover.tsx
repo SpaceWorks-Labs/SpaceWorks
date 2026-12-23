@@ -1,5 +1,5 @@
-import { t } from "@lingui/core/macro";
-import { useRef, useState, type FormEvent } from "react";
+import { ph, t } from "@lingui/core/macro";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ListRow, ResultPanel, StatusPill } from "../../components/ui";
 import { requestStatusLabel } from "../../components/ui/StatusStepper";
 import { FlowLayout } from "../../components/layouts";
@@ -14,14 +14,17 @@ import {
   type KioskWorkPackage,
 } from "./kioskApi";
 import { BoxArt } from "../../components/BoxSpinner";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Props = { token: string; lease: KioskLease; makerspaceId: number;
-  onWorkLoaded?: (work: KioskWorkPackage) => Promise<void> };
+  onWorkLoaded?: (work: KioskWorkPackage) => Promise<void>;
+  /** A kept offline photo handed over in memory (persona-fx-lending-r2 F2); used by the next photo step. */
+  initialPhoto?: File | null };
 
 // Online reviewed-request handover: load the minimal work package, then assign a box,
 // issue or return through the lease-checked command route. Evidence goes straight to
 // object storage via the kiosk presign; the server promotes it inside the workflow.
-export function KioskOnlineHandover({ token, lease, makerspaceId, onWorkLoaded }: Props) {
+export function KioskOnlineHandover({ token, lease, makerspaceId, onWorkLoaded, initialPhoto }: Props) {
   const [loadingWork, setLoadingWork] = useState(false);
   const [running, setRunning] = useState<string | null>(null);
   const [requestId, setRequestId] = useState("");
@@ -32,6 +35,8 @@ export function KioskOnlineHandover({ token, lease, makerspaceId, onWorkLoaded }
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const actionForm = useRef<HTMLFormElement>(null);
+  const [photo, setPhoto] = useState<File | null>(initialPhoto ?? null);
+  useEffect(() => { setPhoto(initialPhoto ?? null); }, [initialPhoto]);
   const kits = useSuppliedKitChecklist(work?.kit_components ?? [], `${work?.id}/${work?.status}/${captureSession}`);
   const allowed = new Set(lease.permitted_operations);
   const presign = (body: object) => prepareEvidence(token, lease.lease_token, body);
@@ -61,7 +66,7 @@ export function KioskOnlineHandover({ token, lease, makerspaceId, onWorkLoaded }
     setRunning(kind); setError(null);
     try {
       await runOnlineCommand(token, lease.lease_token, kind, { request_id: work.id, ...payload });
-      setMessage(done); setRemark(""); setBoxCode("");
+      setMessage(done); setRemark(""); setBoxCode(""); setPhoto(null);
       await load(work.id);
     } catch (failure) { setError(kioskOperationError(failure, t`The handover was refused. Check the box, photo and remark.`)); }
     finally { setRunning(null); }
@@ -79,10 +84,11 @@ export function KioskOnlineHandover({ token, lease, makerspaceId, onWorkLoaded }
       <label className="grid min-w-0 flex-1 basis-48 gap-1 text-sm">{t`Request number`}<input className="desk-input w-full tabular-nums" inputMode="numeric" required value={requestId} onChange={(event) => setRequestId(event.target.value.replace(/\D/g, ""))} /></label>
       <button className="desk-button-brand" type="submit" disabled={!requestId || loadingWork || Boolean(running)}>{loadingWork ? <><BoxArt size={16} mono />{t`Loading…`}</> : t`Load request`}</button>
     </form>
+    {photo && !work ? <LiveStatus className="text-sm text-muted">{t`The saved photo will be used for the request you load.`}</LiveStatus> : null}
     {work ? <section className="grid gap-3" aria-label={work.display_label}>
       <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="title-panel">{work.display_label}</h2><StatusPill label={requestStatusLabel(work.status)} tone="accent" /></div>
-      <p className="text-sm text-muted">{work.person_display || t`Requester`}{work.box ? t` · box ${work.box}` : ""}</p>
-      <div className="grid gap-3">{work.lines.map(line => <ListRow key={line.item_id} title={line.label} right={<span className="text-sm tabular-nums">{t`${line.returned} / ${line.quantity} returned`}</span>} />)}</div>
+      <p className="text-sm text-muted">{work.person_display || t`Requester`}{work.box ? t` · box ${ph({ box: work.box })}` : ""}</p>
+      <div className="grid gap-3">{work.lines.map(line => <ListRow key={line.item_id} title={line.label} right={<span className="text-sm tabular-nums">{t`${ph({ returned: line.returned })} / ${ph({ quantity: line.quantity })} returned`}</span>} />)}</div>
       {work.status === "accepted" && !work.box && allowed.has("assign_box") ? <FlowLayout presentation="kiosk"
         state={{ status: "ready" }} title={t`Assign a box`} current="box" steps={[{ key: "box", label: t`Box`, state: "current" }]}
         pending={loadingWork || Boolean(running)}
@@ -96,19 +102,21 @@ export function KioskOnlineHandover({ token, lease, makerspaceId, onWorkLoaded }
         current="evidence" steps={[{ key: "evidence", label: t`Photo and remarks`, state: "current" }]}
         onCancel={cancel} footer={{ next: { label: canIssue ? t`Issue items` : t`Return all items`, pending: Boolean(running),
           pendingLabel: canIssue ? t`Issuing…` : t`Returning…`, disabled: loadingWork || evidenceId === null || !kits.ready,
-          disabledReason: evidenceId === null ? t`Add the evidence photo to continue.` : !kits.ready ? t`Check every kit part to continue.` : undefined,
+          disabledReason: evidenceId === null ? (canIssue ? t`Add the issue photo to continue.` : canReturn ? t`Add the return photo and a return remark to continue.` : t`Add the return photo to continue.`)
+            : !kits.ready ? t`Check every kit part to continue.` : undefined,
           onClick: () => actionForm.current?.requestSubmit() } }} work={<form ref={actionForm} className="grid gap-3" onSubmit={(event) => {
         event.preventDefault();
         if (evidenceId === null || !kits.ready) return;
         if (canIssue) void run("reviewed_issue", { evidence_id: evidenceId, remark, asset_qr_payloads: [], rejects: [], kit_checklist: kits.counts }, t`Issued.`);
         else void run("reviewed_return", { evidence_id: evidenceId, remark, box_code: boxCode.trim(), resolutions, kit_checklist: kits.counts }, t`Returned.`);
       }}>
-        <EvidenceUpload key={captureSession} disabled={loadingWork || Boolean(running)} makerspaceId={makerspaceId} evidenceType={canIssue ? "issue" : "return"} label={canIssue ? t`Issue photo` : t`Return photo`} presign={presign}
+        <EvidenceUpload key={captureSession} disabled={loadingWork || Boolean(running)} makerspaceId={makerspaceId} evidenceType={canIssue ? "issue" : "return"} label={canIssue ? t`Issue photo` : t`Return photo`} presign={presign} initialFile={photo}
           onUploaded={id => setEvidence(current => current.session === captureSession ? { session: captureSession, id } : current)} />
         {canReturn ? <label className="grid gap-1 text-sm">{t`Scan the box`}<input className="desk-input tabular-nums" required value={boxCode} onChange={(event) => setBoxCode(event.target.value)} /></label> : null}
         <label className="grid gap-1 text-sm">{t`Remark`}<input className="desk-input" required={canReturn} value={remark} onChange={(event) => setRemark(event.target.value)} /></label>
         <KitChecklistCapture checklist={kits} />
-        <p className="text-sm text-muted">{evidenceId === null ? (canIssue ? t`Add the issue photo to continue.` : canReturn ? t`Add the return photo and a return remark to continue.` : t`Add the return photo to continue.`) : !kits.ready ? t`Check every kit part to continue.` : t`Review the details before confirming this handover.`}</p>
+        {/* While blocked, the Issue/Return button carries the reason; this line only confirms the next step. */}
+        {evidenceId !== null && kits.ready ? <p className="text-sm text-muted">{t`Review the details before confirming this handover.`}</p> : null}
         <button type="submit" hidden aria-hidden="true" tabIndex={-1} disabled={evidenceId === null || !kits.ready || Boolean(running)} />
       </form>} /> : null}
     </section> : null}

@@ -5,6 +5,7 @@ from rest_framework.exceptions import APIException, PermissionDenied, Validation
 
 from apps.evidence.storage import EvidenceObjectValidationError, StorageUnavailable
 from apps.hardware_requests import workflow_errors as errors
+from apps.hardware_requests.loan_eligibility import OverdueLoanBlock
 from apps.inventory.availability import InsufficientStock
 from apps.makerspaces.guards import SurfaceOff
 from apps.makerspaces.guest_pass_policy import GuestPassError
@@ -42,6 +43,10 @@ CATALOG = {
     "presence_expired": (403, "The borrower needs an active presence session."),
     "membership_required": (403, "The borrower needs an active membership."),
     "waiver_required": (403, "The borrower must accept the current waiver."),
+    # Borrower-side refusals: they fail this one handover and keep it for recovery; they never stop the Station
+    # queue the way the operator-authority codes above do (persona-fx-lending-r2 F1).
+    "requester_blocked": (403, "The borrower is restricted or suspended."),
+    "overdue_block": (403, "The borrower has an overdue loan; new loans are paused."),
     "box_scan_required": (400, "A recorded box scan is required before issue."),
     "box_mismatch": (400, "The box does not match this loan or is unavailable."),
     "inventory_unavailable": (409, "The requested inventory is no longer available."),
@@ -78,7 +83,8 @@ def mapped_failure(exc, kind):
         (PresenceRequired, "presence_expired"),
         (MemberPresenceRequired, "membership_required"),
         (WaiverAcceptanceRequired, "waiver_required"),
-        (errors.RequesterBlocked, "permission_revoked"),
+        (errors.RequesterBlocked, "requester_blocked"),
+        (OverdueLoanBlock, "overdue_block"),
         (PermissionDenied, "permission_revoked"),
         (Http404, "target_missing"),
         (errors.BoxValidationError, "box_mismatch"),

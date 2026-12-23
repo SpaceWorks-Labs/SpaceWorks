@@ -96,7 +96,8 @@ it("requires a problem description and sends it with the return through the chec
   fireEvent.click(screen.getByRole("button", { name: "return photo" }));
   fireEvent.change(screen.getByLabelText("Return condition notes"), { target: { value: "  Otherwise intact.  " } });
   fireEvent.click(screen.getByRole("checkbox", { name: "Report a problem with this tool" }));
-  expect(screen.getByRole("button", { name: "Scan QR" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Scan QR" })).toHaveAttribute("aria-disabled", "true");
+  expect(screen.getByRole("button", { name: "Scan QR" })).toHaveAccessibleDescription("Describe the problem for staff.");
   fireEvent.change(screen.getByLabelText("What's wrong? (staff will review)"), { target: { value: "  Switch sticks.  " } });
   fireEvent.change(screen.getByLabelText("Or type the code on the label"), { target: { value: "tool-qr" } });
   fireEvent.click(screen.getByRole("button", { name: "Use code" }));

@@ -1,7 +1,8 @@
 import { t } from "@lingui/core/macro";
 
-// Safe human guidance for every 9c failure, including refusals before a row exists.
-export const REPLAY_GUIDANCE: Record<string, string> = {
+// Safe human guidance for every 9c failure, including refusals before a row exists. Built at call time so a
+// language switch after load is honoured (persona-fx-lending F10); REPLAY_GUIDANCE keeps its name and keys.
+const SERVER_GUIDANCE = (): Record<string, string> => ({
   rate_limited: t`Wait before retrying the same queued command.`,
   invalid_command: t`Load current work and capture a new handover with valid inputs.`,
   idempotency_conflict: t`Keep the original attempt. Capture a new command with a new identity.`,
@@ -28,6 +29,8 @@ export const REPLAY_GUIDANCE: Record<string, string> = {
   presence_expired: t`Have the borrower establish current presence before correcting online.`,
   membership_required: t`Have authorized staff review the borrower's membership before correcting online.`,
   waiver_required: t`Have the borrower accept the current waiver before correcting online.`,
+  requester_blocked: t`The borrower's account is restricted. Ask a Space Manager to review it before recording this handover online.`,
+  overdue_block: t`The borrower has an overdue loan. Record its return first, then record this handover online.`,
   box_scan_required: t`Assign and scan the current box before capturing a new issue.`,
   box_mismatch: t`Verify the assigned box is available and belongs to this handover.`,
   inventory_unavailable: t`Review current inventory availability before a new handover.`,
@@ -35,10 +38,39 @@ export const REPLAY_GUIDANCE: Record<string, string> = {
   server_unavailable: t`Reconnect to the server and retry the same queued command.`,
   target_missing: t`Load a handover that still exists in this makerspace.`,
   domain_invalid: t`Review the current handover details and capture a valid correction online.`,
-};
+});
+
+export const REPLAY_GUIDANCE: Record<string, string> = Object.defineProperties({}, Object.fromEntries(
+  Object.keys(SERVER_GUIDANCE()).map(code => [code, { enumerable: true, get: () => SERVER_GUIDANCE()[code] }])));
+
+/** A short reason a handover failed, for list titles; never the raw code (persona-fx-lending F10). */
+export function replayFailureLabel(code: string | null): string {
+  switch (code) {
+    case "qr_revoked": case "qr_mismatch": return t`Wrong or retired QR label`;
+    case "request_state_changed": return t`The request changed meanwhile`;
+    case "loan_state_changed": return t`The loan changed meanwhile`;
+    case "evidence_missing": case "evidence_invalid": return t`Photo missing or unreadable`;
+    case "command_expired": case "lease_expired": case "clock_skew": return t`Saved too long offline`;
+    case "station_revoked": case "session_mismatch": case "permission_revoked": return t`Station or operator no longer allowed`;
+    case "box_scan_required": case "box_mismatch": return t`Box not scanned or wrong box`;
+    case "inventory_unavailable": return t`Not enough stock`;
+    case "membership_required": case "waiver_required": case "presence_expired": case "deposit_unsettled":
+    case "requester_blocked": case "overdue_block": return t`Borrower not eligible`;
+    case "storage_unavailable": case "server_unavailable": case "rate_limited": return t`Could not reach the server`;
+    case "predecessor_missing": case "predecessor_pending": case "predecessor_failed": return t`An earlier handover failed first`;
+    default: return t`Not saved`;
+  }
+}
+
+// Failures the Station decides on its own, before the server sees the command (decision 2158). Kept apart from the
+// server catalogue above, which mirrors the server's failure codes one to one.
+const CLIENT_GUIDANCE = (): Record<string, string> => ({
+  storage_destination_refused: t`This Station refused the evidence storage address, so the photo was not sent. Keep this evidence and ask the platform team to check the storage settings.`,
+});
 
 export function replayGuidance(code: string | null) {
-  return REPLAY_GUIDANCE[code ?? ""] ?? t`Keep this evidence and ask authorized staff to review the handover.`;
+  return REPLAY_GUIDANCE[code ?? ""] ?? CLIENT_GUIDANCE()[code ?? ""]
+    ?? t`Keep this evidence and ask authorized staff to review the handover.`;
 }
 
 /** Translated name of an offline handover operation (`ReplayEnvelope.kind`). */

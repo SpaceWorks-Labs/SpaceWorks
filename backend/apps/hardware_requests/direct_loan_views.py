@@ -13,6 +13,8 @@ from apps.accounts import rbac
 from apps.accounts.models import User
 from apps.accounts.pii_presentation import pii_visible
 from apps.hardware_requests import direct_loan_workflow
+from apps.hardware_requests.direct_loan_member_rows import _MembersThenGuests
+from apps.hardware_requests.direct_loan_self_checkout_scope import returnable_self_checkout_loan
 from apps.hardware_requests.direct_loan_serializers import (
     DirectLoanIssueSerializer, DirectLoanMemberSerializer, DirectLoanReturnSerializer, DirectLoanSerializer,
 )
@@ -61,10 +63,18 @@ class DirectLoanListCreateView(generics.ListAPIView):
                     OpenApiParameter("search", str, required=False,
                                      description="Borrower name, username or email (decision 242)."),
                     OpenApiParameter("id", int, required=False,
-                                     description="Only this handout, for a stable per-loan link (UX-PRO-FIX-2).")],
+                                     description="Only this handout, for a stable per-loan link (UX-PRO-FIX-2). It may "
+                                                 "also name a checked-out self-checkout loan the caller can return "
+                                                 "(decision 2177).")],
         responses={200: DirectLoanSerializer(many=True), **ACTION_ERROR_RESPONSES},
     )
     def get(self, request, *args, **kwargs):
+        # A `?id=` link to a checked-out self-checkout loan staff can return (decision 2177) resolves before the list's
+        # `inventory.self_checkout` refusal, as the return route takes it with the feature off (persona-fx-lending-r4 F3).
+        pk = ascii_int(request.query_params.get("id"))
+        loan = returnable_self_checkout_loan(request.user, kwargs["makerspace_id"], pk).order_by("pk")
+        if loan.exists():
+            return self.get_paginated_response(self.get_serializer(self.paginate_queryset(loan), many=True).data)
         return super().get(request, *args, **kwargs)
 
     def filter_queryset(self, queryset):
@@ -108,19 +118,25 @@ class DirectLoanListCreateView(generics.ListAPIView):
         return Response(DirectLoanSerializer(loan).data, status=status.HTTP_201_CREATED)
 
 
+STAFF_RETURNABLE_SOURCES = (PublicToolLoan.Source.ADMIN_DIRECT, PublicToolLoan.Source.PUBLIC_SELF_CHECKOUT)
+
+
 class DirectLoanReturnView(APIView):
     permission_classes = [CanReturnDirectLoan]
 
     @extend_schema(
         tags=["Admin requests"],
         summary="Return direct handout loan",
-        description="Commits return evidence, remarks and the final hardware return outcome confirmation. Refused or replayed commands create no new notification.",
+        description="Staff record the return of a direct handout or self-checkout loan on the borrower's behalf "
+                    "(decision 2177). Commits return evidence, remarks and the final hardware return outcome "
+                    "confirmation. Refused or replayed commands create no new notification.",
         request=DirectLoanReturnSerializer, parameters=[RETURN_IDEMPOTENCY_HEADER],
         responses={200: DirectLoanSerializer, **ACTION_ERROR_RESPONSES, 503: ERROR_503},
     )
     def post(self, request, pk, *args, **kwargs):
-        # Only admin_direct loans use this path; a public self-checkout loan must
-        # go through the QR/requester return flow, not the admin direct-return.
+        # Staff return of a direct handout OR a self-checkout loan (decision 2177, persona-fx-lending-r3 F3): the same
+        # return photo, remark, RETURN_REQUEST grant, space and unit scope, audited with the staff actor. A borrower
+        # still returns their own self-checkout loan through the QR/requester flow.
         allowed = rbac.makerspaces_for_action(request.user, rbac.Action.RETURN_REQUEST)
         origin_scope = origin_scoped_makerspace_id(request)
         if origin_scope is not None:
@@ -129,9 +145,7 @@ class DirectLoanReturnView(APIView):
                 if allowed is rbac.ALL
                 else set(allowed) & {origin_scope}
             )
-        queryset = PublicToolLoan.objects.filter(
-            source=PublicToolLoan.Source.ADMIN_DIRECT
-        )
+        queryset = PublicToolLoan.objects.filter(source__in=STAFF_RETURNABLE_SOURCES)
         if allowed is not rbac.ALL:
             queryset = queryset.filter(makerspace_id__in=allowed)
         loan = get_object_or_404(queryset, pk=pk)
@@ -155,26 +169,6 @@ class DirectLoanReturnView(APIView):
             kit_checklist=serializer.validated_data["kit_checklist"],
         )
         return Response(DirectLoanSerializer(returned).data)
-
-
-class _MembersThenGuests:
-    """Members stay a lazy queryset (the paginator counts and slices in SQL); the few live guest-pass rows follow."""
-
-    def __init__(self, members, guests):
-        self.members, self.guests = members, guests
-
-    def count(self):
-        return self.members.count() + len(self.guests)
-
-    __len__ = count
-
-    def __getitem__(self, key):
-        if not isinstance(key, slice):
-            raise TypeError("only slices are supported")
-        total = self.members.count()
-        start, stop, _ = key.indices(total + len(self.guests))
-        rows = list(self.members[start:min(stop, total)]) if start < total else []
-        return rows + self.guests[max(start - total, 0):max(stop - total, 0)]
 
 
 class DirectLoanMemberListView(generics.ListAPIView):

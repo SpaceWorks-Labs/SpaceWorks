@@ -8,6 +8,7 @@ import { eligibilityMessage } from "../../lib/eligibilityCopy";
 import { PricePreview } from "../payments/PricePreview";
 import { LogoLoader } from "../../components/LogoLoader";
 import { useJobSubmissionKey } from "../machine-jobs/useJobSubmissionKey";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type IntakeField = { key: string; label: string; type: "text" | "number" | "integer" | "choice" | "boolean"; required?: boolean; choices?: string[]; min?: number; max?: number };
 export type TypeIntake = { materials: { id: number | null; name: string; colours: string[] }[]; intake_schema: { version?: number; fields?: IntakeField[] } };
@@ -64,7 +65,7 @@ export function MachineIntakeForm({ slug, machineId, typeId, dialog = false, tra
     },
     onSuccess: submission.reset,
   });
-  if (!available) return <p role="status">{t`Online machine requests aren't available here. Ask space staff for help.`}</p>;
+  if (!available) return <LiveStatus>{t`Online machine requests aren't available here. Ask space staff for help.`}</LiveStatus>;
   if (schema.data && !schema.data.intake_schema.version) return null;
   const form = <form className="mt-3 grid gap-2" onSubmit={event => { event.preventDefault(); submit.mutate(); }}>
     <label className="grid gap-1 text-sm">{t`Job title`}<input className="desk-input" required maxLength={200} value={title} onChange={event => setTitle(event.target.value)} /></label>
@@ -72,9 +73,9 @@ export function MachineIntakeForm({ slug, machineId, typeId, dialog = false, tra
     <PricePreview makerspaceSlug={slug} request={{ domain: "machines", machine_id: machineId }} />
     {schema.isPending ? <LogoLoader label={t`Loading job requirements…`} size={48} className="min-h-16 py-3" /> : null}
     {schema.error || submit.error ? <p role="alert" className="text-sm text-danger">{eligibilityMessage(schema.error || submit.error) ?? (schema.error || submit.error)?.message}</p> : null}
-    {submit.isSuccess ? <div role="status" className="grid gap-2"><p>{t`Request submitted for review.`}</p>
+    {submit.isSuccess ? <LiveStatus as="div" className="grid gap-2"><p>{t`Request submitted for review.`}</p>
       {submit.data?.public_token && trackingPath ? <Link className="desk-button" to={trackingPath(submit.data.public_token)}>{t`Track your job`}</Link> : null}
-      <p className="text-xs text-muted">{t`Keep the tracking link private.`}</p></div> : <button className="desk-button-brand" disabled={submit.isPending || !schema.data}>{t`Request work`}</button>}
+      <p className="text-xs text-muted">{t`Keep the tracking link private.`}</p></LiveStatus> : <button className="desk-button-brand" disabled={submit.isPending || !schema.data}>{t`Request work`}</button>}
   </form>;
   return dialog ? <><button className="desk-button mt-3" type="button" onClick={() => setOpen(true)}>{t`Request a job`}</button>
     <Modal open={open} onClose={() => setOpen(false)} title={t`Request a job`}>{form}</Modal></> : form;

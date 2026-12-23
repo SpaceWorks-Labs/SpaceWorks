@@ -74,7 +74,7 @@ it.each([false, true])("returns through real sign-in to the same item and quanti
   expect(await screen.findByRole("spinbutton", { name: "Quantity" })).toHaveValue(3);
   fireEvent.change(screen.getByLabelText("Request purpose"), { target: { value: "Build a community desk" } });
   const submit = screen.getByRole("button", { name: "Submit request" });
-  await waitFor(() => expect(submit).toBeEnabled()); fireEvent.click(submit);
+  await waitFor(() => { expect(submit).toBeEnabled(); expect(submit).not.toHaveAttribute("aria-disabled"); }); fireEvent.click(submit);
   expect(await screen.findByRole("heading", { name: "Request submitted" })).toBeVisible();
   expect(submitPublicRequest).toHaveBeenCalledExactlyOnceWith("forge", {
     items: [{ product_id: 4, quantity: 3 }], requested_for: "Build a community desk", website: "",
@@ -108,6 +108,7 @@ it("limits quantities to the cart handoff maximum so sign-in cannot reduce a cho
   try {
     show("/m/forge/items/4"); const quantity = await openRequest();
     expect(quantity).toHaveAttribute("max", "99");
-    fireEvent.change(quantity, { target: { value: "120" } }); expect(quantity).toHaveValue(1);
+    // Typing is free while editing; leaving the field settles it at the handoff maximum, never above it.
+    fireEvent.change(quantity, { target: { value: "120" } }); fireEvent.blur(quantity); expect(quantity).toHaveValue(99);
   } finally { product.availability.count = original; }
 });

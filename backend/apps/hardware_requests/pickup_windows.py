@@ -13,6 +13,7 @@
 from datetime import timedelta
 
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from apps.hardware_requests.due_policy import effective_pickup_deadline
 from apps.hardware_requests.models_loans import LoanReservationPolicy
@@ -27,17 +28,17 @@ def validate_window(makerspace, pickup_from, pickup_until, *, now=None):
     if pickup_from is None and pickup_until is None:
         return None, None
     if not feature_enabled(makerspace, RESERVATIONS):
-        raise RequestValidationError("Choosing a pickup time is not available here.")
+        raise RequestValidationError(gettext("Choosing a pickup time is not available here."))
     now = now or timezone.now()
     start = pickup_from or now
     policy = LoanReservationPolicy.for_makerspace(makerspace)
     if start < now - timedelta(minutes=5):
-        raise RequestValidationError("The pickup window cannot start in the past.")
+        raise RequestValidationError(gettext("The pickup window cannot start in the past."))
     if start > now + timedelta(days=policy.reservation_max_days_ahead):
-        raise RequestValidationError(
-            f"Pickups can be booked at most {policy.reservation_max_days_ahead} days ahead.")
+        raise RequestValidationError(gettext("Pickups can be booked at most {days} days ahead.").format(
+            days=policy.reservation_max_days_ahead))
     if pickup_until is not None and pickup_until <= start:
-        raise RequestValidationError("The pickup window must end after it starts.")
+        raise RequestValidationError(gettext("The pickup window must end after it starts."))
     return pickup_from, pickup_until
 
 

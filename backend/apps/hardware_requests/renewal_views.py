@@ -31,7 +31,7 @@ class EmptyRenewalSerializer(serializers.Serializer):
     def to_internal_value(self, data):
         value = super().to_internal_value(data)
         if data:
-            raise serializers.ValidationError({field: "Unexpected field." for field in data})
+            raise serializers.ValidationError({field: gettext("Unexpected field.") for field in data})
         return value
 
 

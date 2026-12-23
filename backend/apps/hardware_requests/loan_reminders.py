@@ -92,17 +92,32 @@ def _current(makerspace, reminder):
     return loan
 
 
+def reminder_line(loan, now, local_tz):
+    """One whole translatable sentence per variant, naming the items, with the date in the ACTIVE locale's format."""
+    from django.utils import formats
+
+    due = formats.date_format(loan.return_due_at.astimezone(local_tz), "DATETIME_FORMAT")
+    items = ", ".join(item.product.name for item in loan.items.select_related("product").order_by("product__name"))
+    if now > loan.return_due_at:
+        return gettext("Request #{pk} ({items}) is overdue. It was due back {due}.").format(pk=loan.pk, items=items, due=due)
+    return gettext("Request #{pk} ({items}) is due back {due}.").format(pk=loan.pk, items=items, due=due)
+
+
 def build_reminder(makerspace, reminder, now, local_tz):
+    from config.locale_resolution import override_for
+
     loan = _current(makerspace, reminder)
     if loan is None:
         return None
-    due = loan.return_due_at.astimezone(local_tz).strftime("%Y-%m-%d %H:%M %Z (%z)")
     overdue = now > loan.return_due_at
-    title = "Overdue loan escalation" if reminder.kind == "escalation" else "Loan return reminder"
+    # The borrower's line is read by the borrower: their language, else the space's (decision 2131).
+    with override_for(user=None if reminder.kind == "escalation" else loan.requester, makerspace=makerspace.pk):
+        title = str(gettext("Overdue loan escalation") if reminder.kind == "escalation"
+                    else gettext("Loan return reminder"))
+        body = str(reminder_line(loan, now, local_tz))
     return ReminderMessage(
         title=title, event="loan.overdue_escalated" if reminder.kind == "escalation" else "loan.return_reminder",
-        body=gettext('Request #{pk} {value}; return by {due}.').format(pk=loan.pk, value='is overdue' if overdue else 'is due for return', due=due),
-        level="warning" if overdue else "info",
+        body=body, level="warning" if overdue else "info",
     )
 
 

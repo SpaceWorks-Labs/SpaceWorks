@@ -10,6 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { getSessionOwner } from "../../lib/api/sessionTokens";
 import { onSessionCleared } from "../../lib/api/sessionContext";
 import { invalidatePublicInventory } from "../staff/queryInvalidation";
+import { useUrlListState } from "../../lib/useUrlListState";
 import type { SelfResult } from "./contextualIntake";
 import type { FormEvent, ReactNode } from "react";
 import { useParams } from "react-router-dom";
@@ -47,10 +48,17 @@ export function PublicInventoryPage({ embedded, resolvedSlug, inheritBranding = 
   const tenant = useTenant();
   const makerspaceSlug = resolvedSlug ?? (tenant.mode === "single" ? tenant.slug : slug ?? "");
   const tenantPath = useTenantPath(makerspaceSlug);
-  const [page, setPage] = useState(1);
-  const [searchInput, setSearchInput] = useState("");
-  const [query, setQuery] = useState("");
-  const [view, setView] = useState<View>({ kind: "all" });
+  // persona-fx-public (decided class): search, category, sort and page live in the URL, so Back, reload and a shared
+  // link keep them. An embedded catalogue prefixes its keys so it cannot collide with the host page's own list.
+  const list = useUrlListState({ q: "", category: "", sort: "", page: "1" }, embedded ? "inventory_" : "");
+  const page = list.page;
+  const setPage = (next: number) => list.setPage(next);
+  const query = list.values.q;
+  const [searchInput, setSearchInput] = useState(query);
+  useEffect(() => { setSearchInput(query); }, [query]);
+  const sortValue = list.values.sort;
+  const view: View = list.values.category ? { kind: "category", slug: list.values.category }
+    : sortValue === "popular" || sortValue === "most_used" ? { kind: "sort", sort: sortValue } : { kind: "all" };
   const { cart, selectedItems, incrementItem, decrementItem, clearCart } = useInventoryCart();
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [requestTab, setRequestTab] = useState<ActiveTab>("borrow");
@@ -89,13 +97,11 @@ export function PublicInventoryPage({ embedded, resolvedSlug, inheritBranding = 
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setQuery(searchInput.trim());
-    setPage(1);
+    list.update({ q: searchInput.trim() });
   }
 
   function selectView(next: View) {
-    setView(next);
-    setPage(1);
+    list.update({ category: next.kind === "category" ? next.slug : "", sort: next.kind === "sort" ? next.sort : "" });
   }
 
   // A catalogue refresh must not hide search or an already-composed request.
@@ -107,9 +113,9 @@ export function PublicInventoryPage({ embedded, resolvedSlug, inheritBranding = 
     <Card><form className="flex flex-wrap items-end gap-3" onSubmit={submitSearch}>
       <Field className="min-w-0 flex-1" label={t`Search inventory`}><SearchField fixedIcon className="desk-input w-full" placeholder={t`Search tools, machines, kits, or materials`} value={searchInput} onChange={event => setSearchInput(event.target.value)} /></Field>
       <button className="desk-button-brand" type="submit">{t`Search`}</button>
-      {query ? <button className="desk-button" type="button" onClick={() => { setSearchInput(""); setQuery(""); setPage(1); }}>{t`Clear`}</button> : null}
+      {query ? <button className="desk-button" type="button" onClick={() => { setSearchInput(""); list.update({ q: "" }); }}>{t`Clear`}</button> : null}
     </form></Card>
-    <QueryContent state={state} isEmpty={!products.length} empty={{ message: query ? t`No matching items. Try another search.` : t`No public items yet. Check back soon.`, action: query ? { label: t`Clear search`, onClick: () => { setSearchInput(""); setQuery(""); setPage(1); } } : undefined }}>
+    <QueryContent state={state} isEmpty={!products.length} empty={{ message: query ? t`No matching items. Try another search.` : t`No public items yet. Check back soon.`, action: query ? { label: t`Clear search`, onClick: () => { setSearchInput(""); list.update({ q: "" }); } } : undefined }}>
     {/* Columns come from the space the catalogue actually has (it shares the row with the request panel
       at xl, and with the request column on the desk kiosk), not from the viewport width. */}
     <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-4">{products.map(product => <ProductCard key={product.id} product={product} requestable={requestEnabled}

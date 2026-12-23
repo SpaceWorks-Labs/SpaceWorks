@@ -57,6 +57,9 @@ class PublicToolLoanSerializer(serializers.Serializer):
 
     public_token = serializers.UUIDField(source="request.public_token", read_only=True)
     status = serializers.CharField(read_only=True)
+    # persona-fx-lending F8: when the tool is due back, and the space's zone to show it in.
+    due_at = serializers.DateTimeField(read_only=True, allow_null=True)
+    time_zone = serializers.CharField(source="makerspace.timezone", read_only=True)
     items = serializers.SerializerMethodField()
 
     @extend_schema_field(PublicToolLoanItemSerializer(many=True))

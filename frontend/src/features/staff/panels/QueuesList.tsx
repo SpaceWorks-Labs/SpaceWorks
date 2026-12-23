@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ActionControl, EmptyState, ListRow, OverflowMenu, RelativeTime, StatusBadge, StatusPill, type Action } from "../../../components/ui";
@@ -9,6 +9,9 @@ import type { HardwareRequest, RequestItem } from "./Queues";
 import { RequestDetail } from "./RequestDetail";
 import { LoanContextPanel } from "../loanContext/LoanContextPanel";
 import type { Makerspace } from "./shared";
+
+/** Whole days past due (persona-fx-lending F9); 0 while less than a day late. */
+const overdueDays = (due: string) => Math.floor((Date.now() - new Date(due).getTime()) / 86_400_000);
 
 // Only a request still holding hardware has a return deadline worth showing; a returned or closed one does not.
 const OPEN_LOAN = new Set(["issued", "partially_returned"]);
@@ -26,7 +29,7 @@ function itemQuantityText(item: RequestItem, status: string) {
     return out === item.issued_quantity ? t`×${quantity} out` : t`×${quantity} of ${issued} still out`;
   }
   if (status === "returned" || status === "closed_with_issue") {
-    return t`×${formatNumber(item.returned_quantity)} returned`;
+    return t`×${ph({ returnedQuantity: formatNumber(item.returned_quantity) })} returned`;
   }
   return `×${requested}`;
 }
@@ -81,19 +84,22 @@ export function RequestList({ makerspace, rows, canViewAudit = false, actions, p
       ...(row.issue_evidence_id || row.return_evidence_ids?.length ? [{ label: t`View photos`, onClick: () => open(row, "evidence") }] : []),
       { label: t`Copy link`, onClick: () => { void copyLink(row); } },
     ];
-    return <article key={row.id} aria-label={t`Request #${row.id}`}>
+    return <article key={row.id} aria-label={t`Request #${ph({ id: row.id })}`}>
       <ListRow title={row.requester_display || row.requester_username} identity={identity} onClick={() => open(row)}
-        meta={<><span>#{row.id} · {plural(row.items.length, { one: "# item", other: "# items" })} · {row.items.slice(0, 2).map(item => `${item.product_name} ${itemQuantityText(item, row.status)}`).join(", ")}{row.items.length > 2 ? t` · +${row.items.length - 2} more` : ""}</span>
+        meta={<><span>#{row.id} · {plural(ph({ itemsCount: row.items.length }), { one: "# item", other: "# items" })} · {row.items.slice(0, 2).map(item => `${item.product_name} ${itemQuantityText(item, row.status)}`).join(", ")}{row.items.length > 2 ? t` · +${ph({ itemsCount: row.items.length - 2 })} more` : ""}</span>
           {row.requested_for ? <span className="mt-1 block break-words">{row.requested_for}</span> : null}
-          {shelf.length ? <span className="mt-1 block break-words">{t`Shelf: ${shelf.join(", ")}`}</span> : null}
-          {row.rejection_reason ? <span className="mt-1 block break-words">{t`Rejected: ${row.rejection_reason}`}</span> : null}
+          {shelf.length ? <span className="mt-1 block break-words">{t`Shelf: ${ph({ shelf: shelf.join(", ") })}`}</span> : null}
+          {row.rejection_reason ? <span className="mt-1 block break-words">{t`Rejected: ${ph({ rejectionReason: row.rejection_reason })}`}</span> : null}
           {row.status === "accepted" && row.pickup_until ? <span className="mt-1 block">{t`Collect by `}<RelativeTime inline date={row.pickup_until} /></span> : null}
-          {row.return_due_at && OPEN_LOAN.has(row.status) ? <span className="mt-1 block">{new Date(row.return_due_at).getTime() < Date.now() ? t`Overdue · ` : t`Due `}<RelativeTime inline date={row.return_due_at} /></span> : null}</>}
+          {row.return_due_at && OPEN_LOAN.has(row.status) ? <span className="mt-1 block">{overdueDays(row.return_due_at) > 0
+            ? plural(ph({ overdueDays: overdueDays(row.return_due_at) }), { one: "# day overdue", other: "# days overdue" })
+            : <>{new Date(row.return_due_at).getTime() < Date.now() ? t`Overdue · ` : t`Due `}<RelativeTime inline date={row.return_due_at} /></>}
+            {row.requester_contact_phone && !row.requester_contact_phone.includes("•") && overdueDays(row.return_due_at) > 0 ? <> · <a className="underline" href={`tel:${row.requester_contact_phone}`}>{row.requester_contact_phone}</a></> : null}</span> : null}</>}
         right={<div className="flex flex-wrap items-center gap-2"><StatusBadge status={row.status} label={requestStatusLabel(row.status)} />
           {flags ? <StatusPill tone="danger" label={flags} /> : null}
           {next ? <ActionControl primary action={{ ...next, label: row.status === "issued" || row.status === "partially_returned" ? t`Return` : next.label }} />
             : pending ? <ActionControl action={{ label: t`Review`, onClick: () => open(row) }} /> : null}
-          {extra?.(row)}{actions?.(row)}<OverflowMenu label={t`More actions for request #${row.id}`} actions={overflow} /></div>} />
+          {extra?.(row)}{actions?.(row)}<OverflowMenu label={t`More actions for request #${ph({ id: row.id })}`} actions={overflow} /></div>} />
     </article>;
   })}
     {detail ? <RequestDetail row={detail} canViewAudit={canViewAudit} primary={primary?.(detail)} secondary={reject?.(detail)}

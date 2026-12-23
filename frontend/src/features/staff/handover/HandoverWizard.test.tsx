@@ -20,8 +20,12 @@ function mount(mode: "issue" | "return", requestRow: HardwareRequest = row) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={client}><HandoverWizard row={requestRow} makerspace={{ id: 1, name: "Lab", slug: "lab", public_code: "LAB1", telegram_group_chat_id: "", frontend_domain: null, hidden_from_central_directory: false }} mode={mode} onClose={vi.fn()} /></QueryClientProvider>);
 }
+// A blocked step with a reason stays focusable (aria-disabled) and ignores clicks (P5-F2).
+const blocked = (element: HTMLElement) => expect(element).toHaveAttribute("aria-disabled", "true");
+const open = (element: HTMLElement) => { expect(element).toBeEnabled(); expect(element).not.toHaveAttribute("aria-disabled"); };
+const paths = () => request.mock.calls.map(call => call[0]);
 async function advanceToPhoto() {
-  expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+  blocked(screen.getByRole("button", { name: "Next" }));
   fireEvent.change(screen.getByLabelText("Box QR payload"), { target: { value: "BOX:BX01" } });
   fireEvent.click(screen.getByText("Check box QR")); await screen.findByText("Verified box: BX01");
   fireEvent.click(screen.getByText("Next"));
@@ -30,7 +34,9 @@ async function advanceToPhoto() {
 }
 it("cannot issue without verified box scan and photo; receipt follows both workflow calls", async () => {
   const { container } = mount("issue"); await advanceToPhoto();
-  expect(screen.getByRole("button", { name: "Confirm issue" })).toBeDisabled();
+  blocked(screen.getByRole("button", { name: "Confirm issue" }));
+  fireEvent.click(screen.getByRole("button", { name: "Confirm issue" }));
+  expect(paths()).not.toContain("/admin/requests/7/issue");
   fireEvent.click(screen.getByText("Upload photo")); await expectNoA11yViolations(container);
   fireEvent.click(screen.getByText("Confirm issue")); await screen.findByText("Issued to Ada");
   expect(request.mock.calls.map(call => call[0])).toEqual(["/admin/qr/resolve", "/admin/requests/7/assign-box", "/admin/requests/7/issue"]);
@@ -38,7 +44,8 @@ it("cannot issue without verified box scan and photo; receipt follows both workf
 });
 it("cannot return without both a photo and remark", async () => {
   mount("return"); await advanceToPhoto();
-  fireEvent.click(screen.getByText("Upload photo")); expect(screen.getByText("Confirm return")).toBeDisabled();
+  fireEvent.click(screen.getByText("Upload photo")); blocked(screen.getByText("Confirm return"));
+  fireEvent.click(screen.getByText("Confirm return")); expect(paths()).not.toContain("/admin/requests/7/return");
   fireEvent.change(screen.getByLabelText("Return remark (required)"), { target: { value: "All tools checked" } });
   fireEvent.click(screen.getByText("Confirm return")); await screen.findByText("Return recorded");
   expect(JSON.parse(request.mock.calls[1][1].body)).toMatchObject({ evidence_id: 4, remark: "All tools checked", resolutions: [{ item_id: 1, returned: 1 }] });
@@ -65,7 +72,7 @@ it("shows partial assignment failure without a receipt and allows retry", async 
   request.mockImplementation((path: string) => path.endsWith("/issue") ? Promise.reject(new Error("Evidence missing in storage")) : Promise.resolve(path === "/admin/qr/resolve" ? { qr: { makerspace: 1 }, target: { type: "box", code: "BX01" } } : {}));
   mount("issue"); await advanceToPhoto(); fireEvent.click(screen.getByText("Upload photo")); fireEvent.click(screen.getByText("Confirm issue"));
   await waitFor(() => expect(screen.getByText("Box assigned, but issue failed.")).toBeVisible());
-  expect(screen.queryByText("Issue recorded")).not.toBeInTheDocument(); expect(screen.getByText("Confirm issue")).toBeEnabled();
+  expect(screen.queryByText("Issue recorded")).not.toBeInTheDocument(); open(screen.getByText("Confirm issue"));
 });
 
 it("refuses a container resolved in another tenant without advancing", async () => {
@@ -74,7 +81,7 @@ it("refuses a container resolved in another tenant without advancing", async () 
   fireEvent.change(screen.getByLabelText("Box QR payload"), { target: { value: "FOREIGN" } });
   fireEvent.click(screen.getByText("Check box QR"));
   await screen.findByText("Scan a container from this makerspace.");
-  expect(screen.getByText("Next")).toBeDisabled();
+  blocked(screen.getByText("Next"));
   expect(request).toHaveBeenCalledTimes(1);
 });
 
@@ -83,7 +90,7 @@ it("shows continuous scan progress and refusal feedback while the camera stays o
   fireEvent.change(screen.getByLabelText("Box QR payload"), { target: { value: "BOX" } });
   fireEvent.click(screen.getByText("Check box QR")); await screen.findByText("Verified box: BX01");
   fireEvent.click(screen.getByText("Next")); fireEvent.click(screen.getByLabelText("I checked the borrower against this request")); fireEvent.click(screen.getByText("Next"));
-  expect(screen.getByText("Next")).toBeDisabled();
+  blocked(screen.getByText("Next"));
   fireEvent.click(screen.getByText("Scan items continuously"));
   const camera = within(screen.getByTestId("camera-feedback"));
   request.mockResolvedValue({ qr: { makerspace: 1 }, target: { type: "asset", status: "issued" } });
@@ -93,7 +100,7 @@ it("shows continuous scan progress and refusal feedback while the camera stays o
   request.mockResolvedValue({ qr: { makerspace: 1 }, target: { type: "asset", status: "available" } });
   fireEvent.click(camera.getByText("Read asset"));
   await waitFor(() => expect(camera.getByRole("status")).toHaveTextContent("1 / 1"));
-  expect(screen.getByText("Next")).toBeEnabled();
+  open(screen.getByText("Next"));
 });
 
 // UI-EDIT-A (decision 1121): the request was cancelled or issued at another desk while this handover was open.
@@ -107,4 +114,15 @@ it("explains a stale issue in plain words and offers Close instead of a retry th
   expect(screen.queryByRole("button", { name: "Retry issue" })).not.toBeInTheDocument();
   // The callout action renders its label with an arrow; the dialog's own X is "Close dialog".
   expect(screen.getByRole("button", { name: "Close →" })).toBeInTheDocument();
+});
+// persona-fx-lending-r2 F8: "Record return" opens this wizard, whose first step asks for a container scan; a tool that is
+// not coming back needs a way out to declare-lost from here.
+it("offers declare-lost from the first return step only", async () => {
+  const { unmount } = mount("issue");
+  expect(screen.queryByRole("button", { name: "Declare it lost" })).toBeNull();
+  unmount();
+  mount("return", { ...row, status: "issued" });
+  fireEvent.click(screen.getByRole("button", { name: "Declare it lost" }));
+  expect(await screen.findByRole("dialog", { name: /lost/i })).toBeTruthy();
+  expect(screen.queryByText("Scan container")).toBeNull();
 });

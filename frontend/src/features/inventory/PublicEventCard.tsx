@@ -1,6 +1,6 @@
 import { formatNumber } from "../../lib/format";
 import { formatEventDateTime } from "../events/formatEventDateTime";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { StatusBadge, StatusPill } from "../../components/ui";
 import { DateChip } from "../../components/ui/DateChip";
 import { RouteLink } from "../../components/ui/RouteLink";
@@ -22,21 +22,38 @@ export function eventCapacityLabel(capacity: number | null) {
   return capacity ? formatNumber(capacity) : t`Unlimited`;
 }
 
-export function eventActionLabel(event: PublicEventDetail) {
+/** Release 2 L6: spaces selling ticket orders get the order shop for open, no-approval member or account events. */
+export function eventIsOrderable(event: PublicEventDetail, ordersEnabled: boolean) {
+  return ordersEnabled && !event.registration_requires_approval
+    && ["members", "accounts"].includes(event.registration_audience ?? "members");
+}
+
+/** Decision 2141: ticket orders have no waitlist, so a full orderable event is "Sold out", never "Join waitlist". */
+export function eventActionLabel(event: PublicEventDetail, ordersEnabled = false) {
   if (!event.registration_open) return t`View event`;
-  return event.registration_requires_approval ? t`Apply` : event.availability === "Full" ? t`Join waitlist` : t`Register`;
+  if (event.registration_requires_approval) return t`Apply`;
+  if (event.availability !== "Full") return t`Register`;
+  return eventIsOrderable(event, ordersEnabled) ? t`Sold out` : t`Join waitlist`;
+}
+
+/** Decision 2150: who may register, as a public chip (organization audiences keep their own label). */
+export function eventAudienceChip(event: PublicEventDetail) {
+  if (event.audience_label) return event.audience_label;
+  if (event.registration_audience === "members") return t`Members only`;
+  return event.registration_audience === "accounts" ? t`Free account needed` : undefined;
 }
 
 function registrationClosedLabel(event: PublicEventDetail, timeZone: string) {
   return event.effective_registration_cutoff_at
-    ? t`Registration closed · ${formatEventDateTime(event.effective_registration_cutoff_at, timeZone)}` : t`Registration closed`;
+    ? t`Registration closed · ${ph({ effectiveRegistrationCutoffAt: formatEventDateTime(event.effective_registration_cutoff_at, timeZone) })}` : t`Registration closed`;
 }
 
 // `showPrice` is false when event charges are off in this space (#184): no price line at all.
-type Props = { event: PublicEventDetail; href: string; timeZone: string; calendarPending: boolean; calendarError?: string; onCalendar: () => void; showPrice?: boolean };
+type Props = { event: PublicEventDetail; href: string; timeZone: string; calendarPending: boolean; calendarError?: string; onCalendar: () => void; showPrice?: boolean; ordersEnabled?: boolean };
 
 /** One public event: cover, status, description, price, capacity and availability, then the two actions. */
-export function PublicEventCard({ event, href, timeZone, calendarPending, calendarError, onCalendar, showPrice = true }: Props) {
+export function PublicEventCard({ event, href, timeZone, calendarPending, calendarError, onCalendar, showPrice = true, ordersEnabled = false }: Props) {
+  const audience = eventAudienceChip(event);
   const time = `${formatEventDateTime(event.starts_at, timeZone)} – ${formatEventDateTime(event.ends_at, timeZone)}`;
   return <article id={`event-${event.public_token}`} tabIndex={-1} className="min-w-0">
     <div className="desk-panel grid gap-4 overflow-hidden">
@@ -50,7 +67,7 @@ export function PublicEventCard({ event, href, timeZone, calendarPending, calend
             <p className="mt-1 break-words text-sm text-muted"><time dateTime={event.starts_at}>{time}</time>{event.location ? ` · ${event.location}` : ""}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {event.audience_label ? <StatusPill label={event.audience_label} tone="info" /> : null}
+            {audience ? <StatusPill label={audience} tone="info" /> : null}
             <StatusBadge status={event.status} domain="event" label={eventStatusLabel(event.status)} />
             <StatusPill label={event.registration_open ? event.availability : registrationClosedLabel(event, timeZone)}
               tone={event.registration_open ? event.availability === "Full" ? "warn" : "success" : "neutral"} />
@@ -65,7 +82,7 @@ export function PublicEventCard({ event, href, timeZone, calendarPending, calend
           {event.show_registration_count !== false && event.registration_count != null ? <div><dt className="text-muted">{t`Registered`}</dt><dd className="font-semibold tabular-nums text-ink">{event.registration_count}</dd></div> : null}
         </dl>
         <div className="flex flex-wrap gap-2">
-          <RouteLink className={event.registration_open ? "desk-button-brand" : "desk-button"} href={href}>{eventActionLabel(event)}</RouteLink>
+          <RouteLink className={event.registration_open ? "desk-button-brand" : "desk-button"} href={href}>{eventActionLabel(event, ordersEnabled)}</RouteLink>
           <button className="desk-button" type="button" disabled={calendarPending} onClick={onCalendar}>{calendarPending ? <><BoxArt size={16} mono />{t`Preparing…`}</> : t`Add to calendar`}</button>
         </div>
         {calendarError ? <p role="alert" className="text-sm text-danger">{calendarError}</p> : null}

@@ -18,9 +18,11 @@ it("formats the next opening in the space's own time zone", () => {
 
 it("shows the closed-time warning for the saved due and hides it once staff edit the field", () => {
   mount({ notice, timeZone: "Asia/Kolkata" });
-  expect(screen.getByRole("status")).toHaveTextContent("Space is closed at this time — next open");
+  // The warning is its own status; the dialog layout also owns a separate (empty) live region.
+  const warning = screen.getByText(/^Space is closed at this time — next open/);
+  expect(warning).toHaveAttribute("role", "status");
   fireEvent.change(screen.getByLabelText("Return due date and time"), { target: { value: "2027-01-04T12:00" } });
-  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  expect(screen.queryByText(/Space is closed at this time/)).not.toBeInTheDocument();
 });
 
 it("shows nothing when the due falls in open hours", () => {

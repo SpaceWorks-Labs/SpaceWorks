@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { ImageThumbnail } from "../../../components/ui/ImageThumbnail";
 import { OverflowMenu, StatusBadge } from "../../../components/ui";
 import type { DataTableColumn } from "../../../components/ui";
@@ -31,12 +31,12 @@ export function inventoryColumns({ openEdit, openFix, openToBuy, archive, unarch
    return <div className="flex flex-wrap items-center gap-2 md:justify-end">
      {restoreVisible && canEdit ? <button type="button" className="desk-button-ghost" disabled={pending} onClick={() => unarchive(item)}>{t`Restore`}</button> : null}
      {toBuyVisible ? <button type="button" className="desk-button-ghost" onClick={() => openToBuy(item)}>{t`Add to To buy…`}</button> : null}
-     <OverflowMenu label={t`Actions for ${item.name}`} actions={[
+     <OverflowMenu label={t`Actions for ${ph({ name: item.name })}`} actions={[
        { label: canEdit ? t`Edit` : t`View`, onClick: () => openEdit(item) },
        ...(canEdit && !item.is_archived ? [{ label: t`Move to repair shelf`, confirms: true, disabled: item.tracking_mode === "individual" ? item.available_quantity + item.damaged_quantity <= 0 : item.available_quantity <= 0, disabledReason: t`No eligible units available.`, onClick: () => openFix(item) }] : []),
        ...(canUseToBuy && !toBuyVisible ? [{ label: t`Add to To buy`, confirms: true, onClick: () => openToBuy(item) }] : []),
        ...(canEdit && !item.is_archived ? [{ label: t`Archive`, disabled: pending, onClick: () => archive(item), confirms: true,
-         confirm: { title: t`Archive ${item.name}?`, message: inventoryArchiveMessage(item) } }] : []),
+         confirm: { title: t`Archive ${ph({ name: item.name })}?`, message: inventoryArchiveMessage(item) } }] : []),
      ]} />
    </div>;
  } },

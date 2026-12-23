@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { assetStatusLabel } from "../staff/panels/InventoryPanelShared";
 import { useMutation } from "@tanstack/react-query";
 import { useRef, useState } from "react";
@@ -46,7 +46,7 @@ export function ScannerPage() {
         // Decision 588: a refused label (403/404) is resolved the same way again, so it offers the next scan instead.
         next: isRetryable(resolve.error) ? { label: t`Try again`, onClick: () => { if (resolve.variables) resolveLabel(resolve.variables); } }
           : { label: t`Next scan`, onClick: () => resolve.reset() } } : target ? {
-          tone: "success", title, summary: t`${targetTypeLabel(String(target.type ?? "product"))} · Label resolved`,
+          tone: "success", title, summary: t`${ph({ targetTypeLabel: targetTypeLabel(String(target.type ?? "product")) })} · Label resolved`,
           next: { label: t`Next scan`, onClick: () => resolve.reset() },
         } : undefined} />,
       panel: <div className="grid gap-5">{scanNotice ? <p role={noticeRole} className="text-sm text-muted">{scanNotice}</p> : null}{target ? <>

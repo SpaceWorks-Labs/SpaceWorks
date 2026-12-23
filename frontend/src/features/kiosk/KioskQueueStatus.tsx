@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { DataTable, StatusPill } from "../../components/ui";
 import type { OfflineQueue } from "./offlineQueueTypes";
 import { kioskCommandStatusLabel, kioskOperationLabel, replayGuidance } from "./replayRecoveryGuidance";
@@ -15,7 +15,7 @@ export function KioskQueueStatus({ queue, retry, acknowledge }: {
     <DataTable data={queue.commands} getRowId={command => command.envelope.client_command_id}
       emptyTitle={t`No handovers queued.`} emptyDescription={t`Captured handovers will appear here until the server confirms them.`}
       columns={[
-        { key: "sequence", header: t`Sequence`, render: command => t`Sequence ${command.envelope.sequence}` },
+        { key: "sequence", header: t`Handover`, render: command => t`Handover ${ph({ sequence: command.envelope.sequence })}` },
         { key: "operation", header: t`Operation`, render: command => kioskOperationLabel(command.envelope.kind) },
         { key: "status", header: t`Status`, render: command => <StatusPill label={kioskCommandStatusLabel(command.status)}
           tone={command.status === "failed" ? "danger" : command.status === "succeeded" ? "success" : "warn"} /> },

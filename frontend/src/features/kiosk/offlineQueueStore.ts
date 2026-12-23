@@ -3,12 +3,12 @@ import { keyFor, readKey, requestValue, encryptBytes, decryptBytes, deleteScopes
 import type { KioskBootstrap, KioskLease, KioskWorkPackage } from "./kioskApi";
 import type { ReplayEnvelope } from "./kioskReplayApi";
 import {
-  kioskScope, MAX_PENDING_COMMANDS, MAX_EVIDENCE_BYTES, queueDeadline,
+  kioskScope, MAX_PENDING_COMMANDS, MAX_EVIDENCE_BYTES, queueDeadline, captureClosed, queueExpired, unsyncedCommands,
   type OfflineQueue, type LoadedWork, type LocalCommand,
 } from "./offlineQueueTypes";
 import {
   openQueueDb, withQueueLock, withReplayLock, readQueue, decodeListedQueue,
-  encodeQueue, writeQueue, aad, type StoredRecord,
+  encodeQueue, writeQueue, aad, keepIfUnsynced, type StoredRecord,
 } from "./offlineQueueDb";
 
 async function usingDb<T>(task: (db: IDBDatabase) => Promise<T>) {
@@ -63,6 +63,8 @@ export function enqueueCommand(scope: string, workId: string, draft: ReplayEnvel
     const state = await readQueue(db, scope);
     const loaded = state?.works.find((item) => item.id === workId);
     if (!state || !loaded) throw new Error(i18n._({ id: "offline.e383979a142c", message: "Reconnect to unlock and load this handover." }));
+    if (queueExpired(state)) throw new Error(i18n._({ id: "offline.5927d18dcb8c", message: "This handover expired before capture completed." }));
+    if (captureClosed(state)) throw new Error(i18n._({ id: "offline.capture_closed", message: "Offline capture stops 10 minutes before this shift's offline time runs out. Reconnect to record new handovers online." }));
     checkSelectedCommand(loaded, draft);
     if (!state.lease.permitted_operations.includes(draft.kind)) throw new Error(i18n._({ id: "offline.183f6fff829e", message: "This lease cannot queue that operation." }));
     const stream = state.commands.filter((item) => item.envelope.aggregate_id === loaded.aggregateId);
@@ -76,8 +78,8 @@ export function enqueueCommand(scope: string, workId: string, draft: ReplayEnvel
       || photo.size !== draft.evidence.size_bytes)) throw new Error(i18n._({ id: "offline.d996a88612b6", message: "Capture a valid, bounded evidence photo first." }));
     const rows = await requestValue(db.transaction("records").objectStore("records").getAll()) as StoredRecord[];
     let pending = 0;
+    // Kept expired queues still hold their photos, so they still count against the cap.
     for (const row of rows) {
-      if (expired(row.expiresAt)) continue;
       const queue = await decodeListedQueue(db, row);
       pending += queue?.commands.filter((cmd) => cmd.status !== "succeeded").length ?? 0;
     }
@@ -114,6 +116,18 @@ export function updateCommand(scope: string, id: string, patch: Partial<LocalCom
   }));
 }
 
+/** Stops replay of a scope after the server refused its authority; nothing is deleted (persona-fx-lending-r2 F1). */
+export function stopQueue(scope: string, reason: string) {
+  return withQueueLock(() => usingDb(async (db) => {
+    const state = await readQueue(db, scope);
+    const key = await readKey(db, scope);
+    if (!state || !key) return null;
+    if (!state.stoppedAt) Object.assign(state, { stoppedAt: new Date().toISOString(), stopReason: reason });
+    await writeQueue(db, await encodeQueue(key, state));
+    return state;
+  }));
+}
+
 export function readEvidence(scope: string, id: string) {
   return withQueueLock(() => usingDb(async (db) => {
     if (!await readQueue(db, scope)) throw new Error(i18n._({ id: "offline.675f049d1b10", message: "Offline work expired." }));
@@ -127,13 +141,13 @@ export function readEvidence(scope: string, id: string) {
 export function listQueues(onDiscard?: () => void) {
   return withQueueLock(() => usingDb(async (db) => {
     const rows = await requestValue(db.transaction("records").objectStore("records").getAll()) as StoredRecord[];
-    await deleteScopes(db, ["records", "evidence"], rows.filter((row) => expired(row.expiresAt)).map((row) => row.scope));
     const states: OfflineQueue[] = [];
     for (const row of rows) {
-      if (expired(row.expiresAt)) continue;
       const state = await decodeListedQueue(db, row);
-      if (state) states.push(state);
-      else onDiscard?.();
+      if (!state) { onDiscard?.(); continue; }
+      // Expired: kept for staff recovery while it holds unsynced work, pruned once fully synced.
+      if (expired(row.expiresAt) && !await keepIfUnsynced(db, row, state)) continue;
+      states.push(state);
     }
     return states;
   }));
@@ -146,3 +160,12 @@ export function destroyQueue(scope: string) {
   return withQueueLock(() => usingDb((db) => deleteScopes(db, ["records", "evidence"], [scope])));
 }
 export const wipeQueue = (scope: string) => withReplayLock(scope, () => destroyQueue(scope));
+
+/** Deletes a scope only while nothing in it is unsynced, checked under both locks so a capture or replay landing
+ *  meanwhile is never lost (persona-fx-lending-r2 F3). Returns whether the scope is gone. */
+export const wipeQueueIfSynced = (scope: string) => withReplayLock(scope, () => withQueueLock(() => usingDb(async (db) => {
+  const state = await readQueue(db, scope);
+  if (state && unsyncedCommands(state).length) return false;
+  await deleteScopes(db, ["records", "evidence"], [scope]);
+  return true;
+})));

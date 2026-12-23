@@ -1,4 +1,5 @@
 from django.http import Http404
+from django.utils.translation import gettext, gettext_noop
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -147,13 +148,18 @@ class SetReturnDueView(APIView):
 
 
 _ON_LOAN = set(ACTIVE_LOAN_STATUSES)
+_WRONG_STATE = {
+    "return": gettext_noop("Cannot return hardware request with status {status}."),
+    "declare lost": gettext_noop("Cannot declare lost hardware request with status {status}."),
+}
 
 
 def _require_status(hardware_request, allowed, verb):
     """State first (decision 1139): a request that cannot take this command is a 409 invalid_transition before its
     payload is validated, so staff never see a misleading field error (e.g. about quantities) for the wrong state."""
     if hardware_request.status not in allowed:
-        raise InvalidTransition(f"Cannot {verb} hardware request with status {hardware_request.status}.")
+        raise InvalidTransition(gettext(_WRONG_STATE[verb]).format(
+            status=gettext(hardware_request.get_status_display()).lower()))
 
 
 def _scoped_action_request(request, pk, action):

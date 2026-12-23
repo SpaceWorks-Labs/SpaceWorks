@@ -80,7 +80,7 @@ def issue_direct_loan(
     if evidence is None:
         raise RequestValidationError(gettext("Invalid issue evidence."), replay_code="evidence_invalid")
     if container_id is None and not qr_payloads and not items:
-        raise RequestValidationError("Provide qr_payloads, items, or a container.")
+        raise RequestValidationError(gettext("Provide qr_payloads, items, or a container."))
     finalized = validate_evidence_upload(evidence, label="Issue")
     with transaction.atomic():
         from apps.tenant_migration.gate_runtime import assert_write_allowed
@@ -107,9 +107,9 @@ def issue_direct_loan(
                 .first()
             )
             if container is None:
-                raise RequestValidationError("Container is not in this makerspace.")
+                raise RequestValidationError(gettext("Container is not in this makerspace."))
             if not container.is_active:
-                raise RequestValidationError("Container is not active.")
+                raise RequestValidationError(gettext("Container is not active."))
             # A physical container can only be out on one active handout at a time.
             # Explicit check gives a clean 409; the partial-unique constraint is the
             # race backstop (mirrors the per-QR active-loan guard).
@@ -290,6 +290,6 @@ def _manual_product(makerspace, product_id):
             gettext("Individual-tracked products require scanned asset QR codes for handout."), replay_code="qr_mismatch",
         )
     if product.is_consumable:
-        raise RequestValidationError("Consumables are logged as used, not lent.")
+        raise RequestValidationError(gettext("Consumables are logged as used, not lent."))
     refuse_event_only([product])  # decision 221b
     return product

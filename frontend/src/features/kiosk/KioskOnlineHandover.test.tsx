@@ -5,8 +5,28 @@ import { KioskOnlineHandover } from "./KioskOnlineHandover";
 import * as api from "./kioskApi";
 
 vi.mock("./kioskApi", async original => ({ ...await original<typeof import("./kioskApi")>(), loadWorkPackage: vi.fn(), prepareEvidence: vi.fn(), runOnlineCommand: vi.fn() }));
-vi.mock("../staff/panels/EvidenceUpload", () => ({ EvidenceUpload: ({ onUploaded }: { onUploaded: (id: number) => void }) =>
-  <button type="button" onClick={() => onUploaded(7)}>Upload photo</button> }));
+const evidenceProps = vi.hoisted(() => vi.fn());
+vi.mock("../staff/panels/EvidenceUpload", () => ({ EvidenceUpload: (props: { onUploaded: (id: number) => void; initialFile?: File | null }) => {
+  evidenceProps(props);
+  return <button type="button" onClick={() => props.onUploaded(7)}>Upload photo</button>;
+} }));
+
+describe("kept offline photo (persona-fx-lending-r2 F2)", () => {
+  it("hands the in-memory photo to the photo step of the request loaded next", async () => {
+    vi.mocked(api.loadWorkPackage).mockResolvedValue({ kind: "reviewed_request", id: 4, status: "issued",
+      display_label: "Request #4", person_display: "Member", box: "Tool box",
+      lines: [{ item_id: 5, label: "Driver", quantity: 1, returned: 0 }], return_resolutions: ["returned"],
+      expires_at: "2999-01-01T00:00:00Z", command_age_limit_seconds: 3600, evidence_max_bytes: 10000 });
+    const photo = new File(["bytes"], "handover-1.jpg", { type: "image/jpeg" });
+    render(<KioskOnlineHandover token="desk" makerspaceId={1} initialPhoto={photo} lease={{ lease_token: "lease", lease_id: "id",
+      expires_at: "2999-01-01T00:00:00Z", allowed_actions: [], permitted_operations: ["reviewed_return"] }} />);
+    expect(screen.getByText("The saved photo will be used for the request you load.")).toBeTruthy();
+    fireEvent.change(screen.getByRole("textbox", { name: "Request number" }), { target: { value: "4" } });
+    fireEvent.click(screen.getByRole("button", { name: "Load request" }));
+    await screen.findByRole("button", { name: "Upload photo" });
+    expect(evidenceProps).toHaveBeenLastCalledWith(expect.objectContaining({ initialFile: photo, evidenceType: "return" }));
+  });
+});
 
 describe("kiosk kit capture", () => {
   it("keeps the issue blocked until counted and forwards physical counts with evidence", async () => {
@@ -22,9 +42,17 @@ describe("kiosk kit capture", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Request number" }), { target: { value: "4" } });
     fireEvent.click(screen.getByRole("button", { name: "Load request" }));
     fireEvent.click(await screen.findByRole("button", { name: "Upload photo" }));
-    expect(screen.getByRole("button", { name: "Issue items" })).toBeDisabled();
+    // Blocked with a visible reason: focusable, aria-disabled, and a click sends nothing.
+    const issue = screen.getByRole("button", { name: "Issue items" });
+    expect(issue).toHaveAttribute("aria-disabled", "true");
+    expect(issue).toHaveAccessibleDescription("Check every kit part to continue.");
+    // The reason is shown once: the form's own hint does not repeat it.
+    expect(screen.getAllByText("Check every kit part to continue.")).toHaveLength(1);
+    fireEvent.click(issue);
+    expect(api.runOnlineCommand).not.toHaveBeenCalled();
     fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "11" } });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Issue items" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Issue items" })).not.toHaveAttribute("aria-disabled"));
+    expect(screen.getByRole("button", { name: "Issue items" })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "Issue items" }));
     await waitFor(() => expect(api.runOnlineCommand).toHaveBeenCalledWith("desk", "lease", "reviewed_issue",
       expect.objectContaining({ request_id: 4, evidence_id: 7, kit_checklist: [{ key: "bits", present: 11 }] })));
@@ -61,6 +89,7 @@ describe("kiosk kit capture", () => {
     fireEvent.change(request, { target: { value: "4" } });
     fireEvent.click(screen.getByRole("button", { name: "Load request" }));
     expect(await screen.findByRole("button", { name: "Cancel" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Cancel" })).not.toHaveAttribute("aria-disabled");
     fireEvent.change(request, { target: { value: "8" } });
     fireEvent.click(screen.getByRole("button", { name: "Load request" }));
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
@@ -69,5 +98,6 @@ describe("kiosk kit capture", () => {
     resolveLoad({ ...first, id: 8, display_label: "Request #8" });
     expect(await screen.findByRole("heading", { name: "Request #8" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Cancel" })).not.toHaveAttribute("aria-disabled");
   });
 });

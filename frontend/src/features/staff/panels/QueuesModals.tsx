@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { RequestFlowDialog } from "./RequestFlowDialog";
 import { useEffect, useState } from "react";
 
@@ -6,6 +6,7 @@ import { ErrorText } from "../../../components/ui";
 import { formatLocale } from "../../../lib/format";
 import { submitForm } from "./QueuesModalShared";
 import type { FormModalProps, RejectRequestValues, ReturnDueValues } from "./QueuesModalTypes";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 export type {
   AssignIssueValues,
@@ -47,13 +48,13 @@ export function ReturnDueModal({
   useEffect(() => setEdited(false), [notice, open]);
 
   return (
-    <RequestFlowDialog open={open} onClose={onClose} title={row ? t`Set due for request #${row.id}` : t`Set due`} formId="return-due-form" pending={pending} submitLabel={t`Save due date`}>
+    <RequestFlowDialog open={open} onClose={onClose} title={row ? t`Set due for request #${ph({ id: row.id })}` : t`Set due`} formId="return-due-form" pending={pending} submitLabel={t`Save due date`}>
       <form id="return-due-form" className="grid gap-3" onSubmit={(event) => submitForm(event, () => onSubmit({ returnDueAt }))}>
         <label className="grid gap-1 text-sm">
           <span className="font-medium text-ink">{t`Return due date and time`}</span>
           <input className="desk-input" type="datetime-local" value={returnDueAt} disabled={pending} onChange={(event) => { setReturnDueAt(event.target.value); setEdited(true); }} />
         </label>
-        {notice && !edited ? <p role="status" className="text-sm text-warn-ink">{returnDueNoticeText(notice, timeZone)}</p> : null}
+        {notice && !edited ? <LiveStatus className="text-sm text-warn-ink">{returnDueNoticeText(notice, timeZone)}</LiveStatus> : null}
         <ErrorText message={error} />
       </form>
     </RequestFlowDialog>
@@ -72,7 +73,7 @@ export function RejectRequestModal({ row, open, pending, error, onClose, onSubmi
   }, [open]);
 
   return (
-    <RequestFlowDialog open={open} onClose={onClose} title={row ? t`Reject request #${row.id}` : t`Reject request`} formId="reject-request-form" pending={pending} submitLabel={t`Reject request`} danger>
+    <RequestFlowDialog open={open} onClose={onClose} title={row ? t`Reject request #${ph({ id: row.id })}` : t`Reject request`} formId="reject-request-form" pending={pending} submitLabel={t`Reject request`} danger>
       <form id="reject-request-form" className="grid gap-3" onSubmit={(event) => submitForm(event, submitReject)}>
         <label className="grid gap-1 text-sm">
           <span className="font-medium text-ink">{t`Reason`}</span>

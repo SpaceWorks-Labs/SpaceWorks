@@ -8,7 +8,7 @@ import { PublicMachinesPage } from "./PublicMachinesPage";
 vi.mock("../../lib/api", async original => ({ ...await original<typeof import("../../lib/api")>(),
   bootstrapTenant: vi.fn(), tenantPublicRequest: vi.fn(),
 }));
-vi.mock("../../lib/tenant", () => ({ useTenant: () => ({ mode: "central" }), useTenantPath: () => (path: string) => `/m/lab/${path}` }));
+vi.mock("../../lib/tenant", () => ({ useTenant: () => ({ mode: "central" }), useOptionalTenant: () => ({ mode: "central" }), useTenantPath: () => (path: string) => `/m/lab/${path}` }));
 vi.mock("../../lib/useTenantBranding", () => ({ useTenantBranding: () => ({}) }));
 
 const bootstrap: TenantBootstrap = {

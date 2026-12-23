@@ -65,7 +65,7 @@ it("keeps an uploaded photo across a mode switch and checks out after a scan", a
 
   const checkout = screen.getByRole("button", { name: "Check out" });
   // The kit preview answers first (a plain tool has nothing to count).
-  await waitFor(() => expect(checkout).toBeEnabled());
+  await waitFor(() => { expect(checkout).toBeEnabled(); expect(checkout).not.toHaveAttribute("aria-disabled"); });
   fireEvent.click(checkout);
   await waitFor(() => expect(publicToolCheckout).toHaveBeenCalledWith("lab", { payload: "tool-qr", evidence_id: 41 }));
 });
@@ -96,7 +96,7 @@ it("names a finished checkout in words rather than a raw status", async () => {
   await screen.findByText("Photo uploaded");
   fireEvent.click(screen.getByRole("button", { name: "Scan QR with camera" }));
   fireEvent.click(screen.getByRole("button", { name: "Fake scan" }));
-  await waitFor(() => expect(screen.getByRole("button", { name: "Check out" })).toBeEnabled());
+  await waitFor(() => { expect(screen.getByRole("button", { name: "Check out" })).toBeEnabled(); expect(screen.getByRole("button", { name: "Check out" })).not.toHaveAttribute("aria-disabled"); });
   fireEvent.click(screen.getByRole("button", { name: "Check out" }));
   expect(await screen.findByRole("heading", { name: "Checked out: Drill" })).toBeVisible();
 });
@@ -112,8 +112,9 @@ it.each(["checkout", "return"] as const)("requires new %s evidence after an emai
     fireEvent.change(screen.getByLabelText("Return condition notes"), { target: { value: "Good condition" } });
   }
   const email = screen.getByLabelText("Email (staff only)");
-  const photo = screen.getByLabelText(mode === "return" ? "Return photo" : "Issue photo");
   fireEvent.change(email, { target: { value: "first@example.test" } });
+  // The upload control is keyed to the email its grant is bound to, so read it after the email is typed.
+  const photo = screen.getByLabelText(mode === "return" ? "Return photo" : "Issue photo");
   fireEvent.change(photo, { target: { files: [new File(["x"], "tool.jpg", { type: "image/jpeg" })] } });
   expect(await screen.findByText("Photo uploaded")).toBeVisible();
   fireEvent.change(email, { target: { value: "second@example.test" } });

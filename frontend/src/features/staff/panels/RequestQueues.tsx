@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { StaffLoanRenew } from "../StaffLoanRenew";
 import { featureEnabled } from "../../../lib/features";
 import { useContext, useEffect, useState } from "react";
@@ -41,7 +41,7 @@ import { RequestCancelDialog } from "./RequestCancelDialog";
 import { BulkDecisionBar } from "../bulk/BulkDecisionBar";
 import { BoxSpinner } from "../../../components/BoxSpinner";
 import { isRetryable, StructuredApiError } from "../../../lib/api/errors";
-
+import { useSendLoanReminder } from "./useSendLoanReminder";
 export type RequestItem = {
   id: number;
   product_id: number;
@@ -97,6 +97,7 @@ export function Queues({ makerspace, guestOnly, canViewAudit = false, recovery, 
   const can = (action: string) => authority.isSuperadmin || authority.actions?.includes(action);
   const canIssue = can("issue_request") && can("assign_box") && can("upload_evidence");
   const canReturn = can("return_request") && can("upload_evidence");
+  const remind = useSendLoanReminder(makerspace.id, Boolean(can("return_request")));
   const [guided, setGuided] = useState<{ row: HardwareRequest; mode: "issue" | "return" } | null>(null);
   const [acceptRow, setAcceptRow] = useState<HardwareRequest | null>(null);
   const [dueRow, setDueRow] = useState<HardwareRequest | null>(null);
@@ -216,7 +217,8 @@ export function Queues({ makerspace, guestOnly, canViewAudit = false, recovery, 
     ...(queue !== "pending" && can("accept_request") ? [{ label: t`Set due`, onClick: () => openModal(setDueRow, row), disabled: action.isPending }] : []),
     ...(queue === "accepted" && canIssue ? [{ label: t`Assign + issue (quick form)`, onClick: () => openModal(setAssignIssueRow, row), disabled: action.isPending }] : []),
     ...((queue === "active" || queue === "overdue") && canReturn ? [{ label: t`Partial return (quick form)`, onClick: () => openModal(setReturnRow, row), disabled: action.isPending }] : []),
-    ...(queue === "overdue" && row.requester_contact_email ? [{ label: t`Email the borrower`, href: `mailto:${row.requester_contact_email}?subject=${encodeURIComponent(t`Overdue loan #${row.id}`)}` }] : []),
+    ...(queue === "overdue" ? remind(row) : []),
+    ...(queue === "overdue" && row.requester_contact_email ? [{ label: t`Email the borrower`, href: `mailto:${row.requester_contact_email}?subject=${encodeURIComponent(t`Overdue loan #${ph({ id: row.id })}`)}` }] : []),
     ...((queue === "pending" || queue === "accepted") && can("accept_request") ? [{ label: t`Cancel request`, tone: "danger" as const, confirms: true, onClick: () => openModal(setCancelRow, row) }] : []),
   ];
   const messages: Record<RequestView, string> = {
@@ -231,7 +233,7 @@ export function Queues({ makerspace, guestOnly, canViewAudit = false, recovery, 
   const loadError = (queues.probeError ? visible : involved).map(key => queries[key].error).find(Boolean);
   const state = queues.finding || involved.some(key => queries[key].isLoading) ? { status: "loading" as const }
     : queues.probeError || involved.some(key => queries[key].isError) ? { status: "error" as const,
-      error: isRetryable(loadError) ? (queues.probeError ? t`Couldn't open request #${list.values.id || list.values.request}. Try again.` : t`Couldn't load requests. Try again.`) : loadError?.message,
+      error: isRetryable(loadError) ? (queues.probeError ? t`Couldn't open request #${ph({ id: list.values.id || list.values.request })}. Try again.` : t`Couldn't load requests. Try again.`) : loadError?.message,
       onRetry: isRetryable(loadError) ? retry : undefined }
     : { status: "ready" as const };
   return <div onClickCapture={event => {
@@ -246,16 +248,16 @@ export function Queues({ makerspace, guestOnly, canViewAudit = false, recovery, 
     }
   }}>
     <ListLayout header={{ title: t`Requests`, subtitle: requestTabGuidance[view],
-      meta: queues.finding ? <BoxSpinner label={t`Finding request #${list.values.id || list.values.request}…`} /> : undefined,
+      meta: queues.finding ? <BoxSpinner label={t`Finding request #${ph({ id: list.values.id || list.values.request })}…`} /> : undefined,
       primary: tab === "accepted" && selected.count === 1 && selected.results[0] ? primary(selected.results[0]) : undefined }}
       callout={callout}
       tabs={[...visible, ...(distinctQueues(visible).length > 1 ? ["all" as const] : [])].map(key => ({ key, label: requestTabLabels[key], href: requestTabHref(location.pathname, location.search, key),
         count: tabCount(key) }))}
       activeTab={tab} state={state} isEmpty={!visible.length || queues.notFound || involved.every(key => !queries[key].results.length)}
       empty={{ message: !visible.length ? t`You don't have access to request queues in this makerspace.`
-        : queues.notFound ? t`We couldn't find request #${list.values.id || list.values.request} in your queues.` : messages[view] }}
+        : queues.notFound ? t`We couldn't find request #${ph({ id: list.values.id || list.values.request })} in your queues.` : messages[view] }}
       filtered={Boolean(search || list.values.id || list.values.request || chips.length)}
-      filteredEmpty={{ message: queues.notFound ? t`We couldn't find request #${list.values.id || list.values.request} in your queues.` : t`No requests match these filters. Clear filters to see your queue.`,
+      filteredEmpty={{ message: queues.notFound ? t`We couldn't find request #${ph({ id: list.values.id || list.values.request })} in your queues.` : t`No requests match these filters. Clear filters to see your queue.`,
         action: { label: t`Clear filters`, onClick: clearFilters } }}
       filters={{ toolbar: <ListViewControls searchControl={{ label: t`Search requests`, placeholder: t`Search by name, email, phone or purpose`, value: search, onChange: value => list.setFilter("search", value) }}
         state={{ ...list, values: { ...list.values, ordering: sortValue } }} makerspaceId={makerspace.id} entity="requests" search={false} sorts={requestTabSorts[view]}
@@ -279,7 +281,7 @@ export function Queues({ makerspace, guestOnly, canViewAudit = false, recovery, 
             <h2 className="title-section">{requestTabLabels[key]} <span className="font-normal text-muted">({queries[key].count})</span></h2>
             {list}
             {queries[key].count > rows.length ? <RouteLink className="inline-flex min-h-11 w-fit items-center text-sm font-semibold text-accent-ink underline" href={requestTabHref(location.pathname, location.search, key)}>
-              {t`Show all ${queries[key].count} in ${requestTabLabels[key]}`}</RouteLink> : null}
+              {t`Show all ${ph({ keyCount: queries[key].count })} in ${ph({ requestTabLabel: requestTabLabels[key] })}`}</RouteLink> : null}
           </section>;
         })}
       </div> }}

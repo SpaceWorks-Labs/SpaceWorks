@@ -1,8 +1,10 @@
 from collections import defaultdict
-from django.utils import timezone
 
 from apps.evidence.models import EvidenceObjectRetentionState, EvidencePhoto
 from apps.operations.models import ReportMetricRollup, ReportRollupCursor
+from apps.operations.report_rollup_zones import (
+    boundary_at_or_before, local_date, next_boundary, planned_segments, segments, zone_at,
+)
 from apps.operations.report_rollups import METRICS, REPORT_KEY, SOURCE_MODULE, _attached_ids
 from apps.operations.report_types import ReportResult
 from apps.operations.reports_common import limited, report_spaces
@@ -28,7 +30,9 @@ def build_evidence_compliance(makerspace_id, *, limit=None, date_range=None, gra
         if buckets:
             sources.add("rollup")
         live_start = cursor.rolled_through if cursor and cursor.rolled_through else None
-        live = _live_buckets(space.id, date_range, live_start)
+        # Decision 2082: each bucket is read in the zone it was finalised in; live rows in the zone
+        # their bucket will be finalised in.
+        live = _live_buckets(space.id, date_range, live_start, zones=planned_segments(cursor, space))
         if live:
             sources.add("live")
         _merge(records, space.id, aggregate, buckets, live, grain=grain)
@@ -57,14 +61,30 @@ def _rolled_buckets(space_id, date_range, cursor):
     for row in qs:
         key = (row.bucket_start, row.dimension_key, row.metric_key)
         latest.setdefault(key, row)
+    zones = segments(cursor)
+    grid_end = {}
     buckets = defaultdict(dict)
     for (bucket, _dimension, metric), row in latest.items():
+        # line-operations-01-r3 F3: only buckets this cursor's zones produce are read. A revision imported
+        # from another deployment (or written under another zone) is kept but not read; the destination
+        # re-derives the same photos into its own local-day buckets.
+        # r4 F2: its end must be the grid's end too (a legacy UTC day on a London spring-forward day starts
+        # on the grid but overlaps the next local day).
+        if bucket not in grid_end:
+            on_grid = boundary_at_or_before(zones, bucket) == bucket
+            grid_end[bucket] = next_boundary(zones, bucket) if on_grid else None
+        if grid_end[bucket] is None or row.source_cutoff != grid_end[bucket]:
+            continue
         evidence_type = row.dimensions["evidence_type"]
-        buckets[(timezone.localtime(bucket).date(), evidence_type)][metric] = row.value
+        # F2: a short bucket before a zone cut-over and the first bucket after it can share a local date;
+        # they are disjoint, so their values add up.
+        cell = buckets[(local_date(zone_at(zones, bucket), bucket), evidence_type)]
+        cell[metric] = cell.get(metric, 0) + row.value
     return buckets
 
 
-def _live_buckets(space_id, date_range, live_start):
+def _live_buckets(space_id, date_range, live_start, *, zones=None):
+    zones = zones or segments(None)
     qs = EvidencePhoto.objects.filter(makerspace_id=space_id)
     if live_start:
         qs = qs.filter(created_at__gte=live_start)
@@ -77,7 +97,7 @@ def _live_buckets(space_id, date_range, live_start):
     rows = defaultdict(lambda: defaultdict(int))
     photos = qs.values_list("created_at", "evidence_type", "size_bytes", "object_retention_state__status")
     for created_at, evidence_type, size_bytes, retention_status in photos.iterator(chunk_size=200):
-        key = (timezone.localtime(created_at).date(), evidence_type)
+        key = (local_date(zone_at(zones, created_at), created_at), evidence_type)
         rows[key]["created_count"] += 1
         state_metric = (
             "object_expired_count" if retention_status == EvidenceObjectRetentionState.Status.EXPIRED
@@ -91,7 +111,7 @@ def _live_buckets(space_id, date_range, live_start):
     for evidence_type, attached_ids in attached.items():
         dates = qs.filter(id__in=attached_ids).values_list("created_at", flat=True)
         for created_at in dates.iterator(chunk_size=200):
-            rows[(timezone.localtime(created_at).date(), evidence_type)]["attached_count"] += 1
+            rows[(local_date(zone_at(zones, created_at), created_at), evidence_type)]["attached_count"] += 1
     for values in rows.values():
         values["unattached_count"] = values["created_count"] - values["attached_count"]
     return rows

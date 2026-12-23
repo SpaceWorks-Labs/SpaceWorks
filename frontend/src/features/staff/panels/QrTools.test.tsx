@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { expect, it, vi } from "vitest";
 import { QrTools } from "./QrTools";
@@ -7,9 +7,15 @@ import { StructuredApiError } from "../../../lib/api/errors";
 import type { Makerspace } from "./shared";
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../../lib/api", () => ({ staffRequest: request, downloadStaffFile: vi.fn() }));
+// The item picker is searchable (persona-fx-lending F6): focus it to list the matching items.
+const picker = () => screen.getByRole("combobox", { name: "Inventory item" });
+const pickerValue = () => (picker() as HTMLInputElement).value;
+const openPicker = () => fireEvent.focus(picker());
 function show(modules: string[], failures: Record<string, StructuredApiError> = {}) {
  request.mockImplementation(async path => {
    if (failures[path]) throw failures[path];
+   if (path.startsWith("/admin/makerspace/7/containers")) return { count: 1, results: [{ id: 9, label: "Red bin", code: "B9", qr_code_id: 44 }] };
+   if (path === "/admin/qr-print-batches/3/items") return { id: 1 };
    return path === "/admin/qr-print-batches/3" ? { id: 3, title: "Workshop labels", items: [] } :
    { results: path.includes("/inventory?") ? [{ id: 1, name: "Screws", tracking_mode: "quantity", available_quantity: 20 }, { id: 2, name: "Drill", tracking_mode: "individual", available_quantity: 4 }] : [] };
  });
@@ -20,13 +26,16 @@ function show(modules: string[], failures: Record<string, StructuredApiError> = 
 it("switches label modes and restricts unit choices to individually tracked items", async () => {
  show(["qr_print_batches", "asset_units"]);
  await screen.findByRole("radio", { name: "Item" });
+ await waitFor(() => expect(picker()).toBeEnabled());
+ openPicker();
  await screen.findByRole("option", { name: /Screws/ });
  fireEvent.click(screen.getByRole("radio", { name: "Units" }));
  expect(screen.getByRole("radio", { name: "Units" })).toHaveAttribute("aria-checked", "true");
+ openPicker();
  expect(screen.queryByRole("option", { name: /Screws/ })).not.toBeInTheDocument();
  expect(screen.getByRole("option", { name: /Drill/ })).toBeInTheDocument();
  fireEvent.click(screen.getByRole("radio", { name: "Reprint a unit" }));
- expect(screen.getByLabelText("Inventory item")).toHaveValue("");
+ expect(pickerValue()).toBe("");
 });
 
 it("shows a failed product request on the batch where the picker is used", async () => {
@@ -35,11 +44,13 @@ it("shows a failed product request on the batch where the picker is used", async
   const { client } = show(["qr_print_batches", "asset_units"], failures);
   await screen.findByRole("alert");
   expect(client.getQueryState(["inventory", 7])?.error).toMatchObject({ status: 503, code: "storage_unavailable" });
-  expect(screen.getByLabelText("Inventory item")).toBeDisabled();
+  expect(picker()).toBeDisabled();
   delete failures[path];
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  await waitFor(() => expect(picker()).toBeEnabled());
+  openPicker();
   expect(await screen.findByRole("option", { name: /Screws/ })).toBeVisible();
-  expect(screen.getByLabelText("Inventory item")).toBeEnabled();
+  expect(picker()).toBeEnabled();
 });
 
 it("shows a refused existing-unit request separately from a successful empty list", async () => {
@@ -49,8 +60,9 @@ it("shows a refused existing-unit request separately from a successful empty lis
   });
   await screen.findByRole("radio", { name: "Reprint a unit" });
   fireEvent.click(screen.getByRole("radio", { name: "Reprint a unit" }));
-  await screen.findByRole("option", { name: /Drill/ });
-  fireEvent.change(screen.getByLabelText("Inventory item"), { target: { value: "2" } });
+  await waitFor(() => expect(picker()).toBeEnabled());
+  openPicker();
+  fireEvent.mouseDown(await screen.findByRole("option", { name: /Drill/ }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Units unavailable");
   expect(client.getQueryState(["inventory-assets", 2])?.error).toMatchObject({ status: 403, code: "permission_denied" });
   expect(screen.queryByText("No individual units yet.")).toBeNull();
@@ -78,4 +90,23 @@ it("hides Send to a label printer when devices is off", async () => {
  off.unmount();
  show(["qr_print_batches", "asset_units", "devices"]);
  expect(await screen.findByRole("heading", { name: "Send to a label printer" })).toBeVisible();
+});
+
+it("adds a container label to the batch by the box's own QR", async () => {
+  show(["qr_print_batches", "containers"]);
+  fireEvent.click(await screen.findByRole("radio", { name: "Container" }));
+  fireEvent.focus(screen.getByRole("combobox", { name: "Container" }));
+  fireEvent.mouseDown(await screen.findByRole("option", { name: /Red bin/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Add container label" }));
+  await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/qr-print-batches/3/items",
+    expect.objectContaining({ method: "POST", body: JSON.stringify({ qr_code_id: 44, label_text: "Red bin" }) })));
+});
+
+it("filters the item picker by what is typed", async () => {
+  show(["qr_print_batches"]);
+  await waitFor(() => expect(picker()).toBeEnabled());
+  openPicker();
+  fireEvent.change(picker(), { target: { value: "scr" } });
+  await waitFor(() => expect(screen.queryByRole("option", { name: /Drill/ })).toBeNull());
+  expect(screen.getByRole("option", { name: /Screws/ })).toBeVisible();
 });

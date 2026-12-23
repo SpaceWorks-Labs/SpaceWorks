@@ -5,11 +5,12 @@ import { expect, it, vi } from "vitest";
 import { usePublicInventory } from "./usePublicInventory";
 import { fetchPublicInventory } from "./api";
 
-const { tenantRequest } = vi.hoisted(() => ({ tenantRequest: vi.fn() }));
-vi.mock("../../lib/api", async original => ({ ...await original<typeof import("../../lib/api")>(), tenantPublicRequest: tenantRequest }));
+// The public catalogue list is read through `apiGet` (the slug travels in the path, not as a tenant credential).
+const { apiGet } = vi.hoisted(() => ({ apiGet: vi.fn() }));
+vi.mock("../../lib/api", async original => ({ ...await original<typeof import("../../lib/api")>(), apiGet }));
 
 it("does not show the old space's result while loading another space", async () => {
-  tenantRequest.mockImplementation((slug: string) => slug === "a"
+  apiGet.mockImplementation((path: string) => path.startsWith("/public/a/")
     ? Promise.resolve({ count: 1, results: [{ id: 12 }], next: null, previous: null }) : new Promise(() => {}));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
@@ -22,7 +23,7 @@ it("does not show the old space's result while loading another space", async () 
 });
 
 it("keeps reserved characters in one public inventory path segment", async () => {
-  tenantRequest.mockResolvedValueOnce({ count: 0, results: [], next: null, previous: null });
+  apiGet.mockResolvedValueOnce({ count: 0, results: [], next: null, previous: null });
   await fetchPublicInventory("a/b", 1, "");
-  expect(tenantRequest.mock.calls.at(-1)?.[1]).toMatch(/^\/public\/a%2Fb\/inventory\//);
+  expect(apiGet.mock.calls.at(-1)?.[0]).toMatch(/^\/public\/a%2Fb\/inventory\//);
 });

@@ -1,13 +1,16 @@
 import { QueryErrors } from "../../../components/ui/QueryErrors";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import type React from "react";
+import { useState } from "react";
+import { AsyncSearchPicker } from "../AsyncSearchPicker";
+import { ContainerSearchPicker } from "./SearchPickers";
 import { ListLayout, DetailLayout } from "../../../components/layouts";
 import { ErrorText, Field, Modal, EmptyState, ListRow, RelativeTime, SegmentedControl } from "../../../components/ui";
 import { inventoryQueryState } from "./inventoryPresentation";
 import { QrImage } from "./QrImage";
 import { QrLabelPrinterSend } from "./QrLabelPrinterSend";
 import { useQrBatchBuilder } from "./useQrBatchBuilder";
-import type { Makerspace } from "./shared";
+import type { Makerspace, Product } from "./shared";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { assetStatusLabel } from "./InventoryPanelShared";
@@ -24,6 +27,7 @@ export function QrTools({ makerspace }: { makerspace: Makerspace }) {
    assetUnitsEnabled, assetCount, setAssetCount, assetPrefix, setAssetPrefix,
    canGenerateAssets, generateAssets, assetId, setAssetId, assets,
    assetOptions, canReprintAsset, reprintAsset, canAddItemQr, addProduct,
+   containersEnabled, container, setContainer, addContainer,
  } = useQrBatchBuilder({ makerspace });
   // The label adapter needs both modules (server: devices/label_access.MODULES).
   const labelPrintersOn = ["devices", "qr_print_batches"].every(key => (makerspace.enabled_modules ?? []).includes(key));
@@ -37,7 +41,7 @@ export function QrTools({ makerspace }: { makerspace: Makerspace }) {
     state={inventoryQueryState(batches, "label batches")} isEmpty={!batches.data?.results.length}
     empty={{ message: t`No label batches yet. Start one to print QR labels.`, action: { label: t`New batch`, onClick: () => setBatchModalOpen(true) } }}
     body={{ kind: "rows", rows: batches.data?.results.map(item => <ListRow key={item.id} title={item.title} identity={{ kind: "date", date: item.created_at }} meta={<RelativeTime date={item.created_at} />} onClick={() => setBatchId(String(item.id))} />) }} detail={createDialog} />;
-  return <DetailLayout title={batch.data?.title ?? t`QR labels`} back={{ label: t`All batches`, onClick: () => setBatchId("") }} state={inventoryQueryState(batch, "this label batch")} meta={[t`${batchItems.length} labels`]}
+  return <DetailLayout title={batch.data?.title ?? t`QR labels`} back={{ label: t`All batches`, onClick: () => setBatchId("") }} state={inventoryQueryState(batch, "this label batch")} meta={[t`${ph({ batchItemsCount: batchItems.length })} labels`]}
     actions={{ primary: { label: t`Download all (ZIP)`, pending: downloadZip.isPending, pendingLabel: t`Preparing…`, disabled: !batchItems.length, disabledReason: t`Add a label to this batch first.`, onClick: () => downloadZip.mutate() },
       secondary: { label: t`New batch`, icon: "Plus", onClick: () => setBatchModalOpen(true) } }}
     main={<div className="grid gap-6">
@@ -47,17 +51,19 @@ export function QrTools({ makerspace }: { makerspace: Makerspace }) {
               { value: "units", label: t`Units` },
               { value: "add-units", label: t`Add units` },
               { value: "reprint", label: t`Reprint a unit` },
-            ] : [])]} onChange={value => { setLabelMode(value); setProductId(""); setAssetId(""); }} />
+            ] : []),
+            ...(containersEnabled ? [{ value: "container", label: t`Container` }] : [])]} onChange={value => { setLabelMode(value); setProductId(""); setAssetId(""); setContainer(null); }} />
           <QueryErrors queries={[products]} />
-          <Field label={t`Inventory item`}><select className="desk-input w-full" value={productId} disabled={!hasBatch || !products.isSuccess} onChange={(event) => selectProduct(event.target.value)}>
-            <option value="">{t`Inventory item`}</option>
-            {productOptions.filter(product => labelMode === "item" ? product.tracking_mode !== "individual" : product.tracking_mode === "individual").map((product) => (
-              <option key={product.id} value={product.id}>
-                {t`${product.name} | ${modeLabel(product.tracking_mode)} | ${product.available_quantity} available`}
-              </option>
-            ))}
-          </select></Field>
-          {selectedProduct ? <p className="mt-2 text-xs text-muted">{t`Tracked as ${modeLabel(selectedProduct.tracking_mode)}`}</p> : null}
+          {labelMode === "container" ? <div className="mt-2 grid gap-2">
+            <ContainerSearchPicker makerspaceId={makerspace.id} label={t`Container`} value={container ? String(container.id) : ""} disabled={!hasBatch}
+              onChange={(_id, picked) => setContainer(picked)} />
+            <button className="desk-button w-fit" type="button" disabled={!hasBatch || !container || addContainer.isPending} onClick={() => addContainer.mutate()}>
+              {addContainer.isPending ? <><BoxArt size={16} mono />{t`Adding…`}</> : t`Add container label`}
+            </button>
+            {addContainer.isError ? <ErrorText message={addContainer.error.message} /> : null}
+          </div> : <ProductPicker products={productOptions.filter(product => labelMode === "item" ? product.tracking_mode !== "individual" : product.tracking_mode === "individual")}
+            value={productId} disabled={!hasBatch || !products.isSuccess} onChange={selectProduct} />}
+          {selectedProduct ? <p className="mt-2 text-xs text-muted">{t`Tracked as ${ph({ modeLabel: modeLabel(selectedProduct.tracking_mode) })}`}</p> : null}
           {selectedIsIndividual && assetUnitsEnabled ? (
             <div className="mt-2 grid gap-3">
               {labelMode === "units" || labelMode === "add-units" ? <div className="grid gap-2 sm:grid-cols-[110px_1fr_auto]">
@@ -73,7 +79,7 @@ export function QrTools({ makerspace }: { makerspace: Makerspace }) {
                   <option value="">{t`Existing unit to reprint`}</option>
                   {assetOptions.map((asset) => (
                     <option key={asset.id} value={asset.id}>
-                      {asset.asset_tag} | {assetStatusLabel(asset.status)} | {asset.qr_code_id ? t`QR #${asset.qr_code_id}` : t`no QR linked`}
+                      {asset.asset_tag} | {assetStatusLabel(asset.status)} | {asset.qr_code_id ? t`QR #${ph({ qrCodeId: asset.qr_code_id })}` : t`no QR linked`}
                     </option>
                   ))}
                 </select></Field>
@@ -100,7 +106,7 @@ export function QrTools({ makerspace }: { makerspace: Makerspace }) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="title-section">{t`Labels in this batch`}</h3>
-              <p className="text-sm text-muted">{t`${batchItems.length} QR labels accumulated`}</p>
+              <p className="text-sm text-muted">{t`${ph({ batchItemsCount: batchItems.length })} QR labels accumulated`}</p>
             </div>
 
           </div>
@@ -122,6 +128,19 @@ export function QrTools({ makerspace }: { makerspace: Makerspace }) {
         {labelPrintersOn && Number(batchId) ? <QrLabelPrinterSend makerspaceId={makerspace.id} batchId={Number(batchId)} hasItems={batchItems.length > 0} /> : null}
         {createDialog}
     </div>} />;
+}
+
+/** Searchable over the loaded items, instead of a native select over hundreds of rows (persona-fx-lending F6). */
+function ProductPicker({ products, value, disabled, onChange }: { products: Product[]; value: string; disabled: boolean; onChange: (id: string) => void }) {
+  const [term, setTerm] = useState("");
+  const option = (product: Product) => ({ id: product.id, label: product.name,
+    detail: t`${ph({ modeLabel: modeLabel(product.tracking_mode) })} | ${ph({ availableQuantity: product.available_quantity })} available` });
+  const needle = term.toLocaleLowerCase();
+  const matches = products.filter(product => !needle || product.name.toLocaleLowerCase().includes(needle)).slice(0, 50);
+  const held = products.find(product => String(product.id) === value);
+  return <AsyncSearchPicker label={t`Inventory item`} placeholder={t`Type an item name`} disabled={disabled}
+    selected={held ? [option(held)] : []} options={matches.map(option)} emptyText={t`No matching item.`}
+    onSearch={setTerm} onChange={next => onChange(next.length ? String(next[next.length - 1].id) : "")} />;
 }
 
 function ActionBox({ children, title }: { children: React.ReactNode; title: string }) {

@@ -15,6 +15,18 @@ import { customAnswerErrors, validateCustomAnswers, type CustomAnswers, type Cus
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
 
+/** persona-fx-public (decided class): typed, translated copy for a refused submission, never the raw request text. */
+function submitErrorText(error: unknown): string {
+  const status = error instanceof StructuredApiError ? error.status : undefined;
+  if (status === 409) return t`Feedback was already sent for this registration with different answers.`;
+  // One uniform 404 for every eligibility mismatch: the copy must not say which part failed.
+  if (status === 404) return t`We couldn't match this to an attended registration. Check the email you registered with.`;
+  if (status === 401) return t`Sign in to share your feedback.`;
+  if (status === 429) return t`Please slow down. Too many requests were made; wait a moment and retry.`;
+  if (status === 400) return t`Check the form and try again.`;
+  return t`Couldn't send your feedback. Try again.`;
+}
+
 type FeedbackForm = {
   event: { title: string; starts_at: string; ends_at: string };
   survey: { title: string; thank_you_text: string; questions: CustomFormQuestion[] };
@@ -58,10 +70,10 @@ export function PublicEventFeedbackPage() {
   const apiErrors = submit.error instanceof StructuredApiError ? submit.error.body.answers : undefined;
 
   if (submit.data) return <div style={brandStyle}><CenteredCardLayout state={{ status: "ready" }} media={{ icon: "CheckCircle", tone: "success" }} title={t`Thank you`}
-    body={<>{submit.data.thank_you_text || t`Your response was recorded.`}{submit.data.certificate ? <p className="mt-3">{t`Your certificate is being prepared. Download it from Member activity.`}</p> : null}</>}
-    primary={{ label: t`Open member area`, href: tenantPath("member") }} /></div>;
+    body={<>{submit.data.thank_you_text || t`Your response was recorded.`}{submit.data.certificate ? <p className="mt-3">{t`Your certificate is being prepared. Download it from your event history.`}</p> : null}</>}
+    primary={submit.data.certificate ? { label: t`Open your event history`, href: tenantPath("member/events/history") } : { label: t`Open member area`, href: tenantPath("member") }} /></div>;
   const unavailable = form.error instanceof StructuredApiError && (form.error.status === 400 || (form.error.status === 404 && form.error.code === "not_found"));
-  if (form.error || (!form.isLoading && !form.data)) return <div style={brandStyle}><CenteredCardLayout state={{ status: "ready" }} title={t`Feedback unavailable`} body={form.error && !unavailable ? form.error.message : t`This survey is closed, the event has not ended yet, or the link is invalid.`}
+  if (form.error || (!form.isLoading && !form.data)) return <div style={brandStyle}><CenteredCardLayout state={{ status: "ready" }} title={t`Feedback unavailable`} body={form.error && !unavailable ? (isRetryable(form.error) ? t`Couldn't load this survey. Try again.` : t`This survey isn't available.`) : t`This survey is closed, the event has not ended yet, or the link is invalid.`}
     content={form.error && !unavailable ? (isRetryable(form.error) ? <button type="button" className="desk-button" onClick={() => { void form.refetch(); }}>{t`Retry`}</button> : null) : undefined} primary={{ label: t`Back to events`, href: tenantPath("events") }} /></div>;
   const data = form.data;
   const name = bootstrap?.branding.display_name || bootstrap?.makerspace.name || "Makerspace";
@@ -74,7 +86,7 @@ export function PublicEventFeedbackPage() {
         <EventFeedbackFields schema={data.survey.questions} answers={answers} onChange={setAnswers} errors={{ ...errors, ...customAnswerErrors(apiErrors) }} yesNoAsCheckbox />
         {data.mode === "certificate" ? <label className="grid gap-1"><span className="text-sm font-semibold text-ink">{t`Registration email`}</span><input className="desk-input" type="email" required value={email} onChange={event => setEmail(event.target.value)} /></label> : null}
         <button className="desk-button-brand" type="submit" disabled={submit.isPending || (data.requires_auth && !restored)}>{submit.isPending ? <><BoxArt size={16} mono />{t`Submitting…`}</> : t`Submit feedback`}</button>
-        {submit.error ? <p className="text-sm text-danger" role="alert">{submit.error.message}</p> : null}
+        {submit.error ? <p className="text-sm text-danger" role="alert">{submitErrorText(submit.error)}</p> : null}
       </form>
     </> : null}
   </PublicLayout></div>;

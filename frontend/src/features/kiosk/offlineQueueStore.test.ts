@@ -3,8 +3,8 @@ import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { installMemoryIndexedDb } from "../../test/memoryIndexedDb";
 import { requestValue, transactionDone } from "../../lib/encryptedIndexedDb";
 import { openQueueDb, aad } from "./offlineQueueDb";
-import { saveWorkPackage, enqueueCommand, loadQueue, wipeQueue, listQueues, readEvidence } from "./offlineQueueStore";
-import { MAX_EVIDENCE_BYTES } from "./offlineQueueTypes";
+import { saveWorkPackage, enqueueCommand, loadQueue, wipeQueue, listQueues, readEvidence, updateCommand } from "./offlineQueueStore";
+import { MAX_EVIDENCE_BYTES, queueExpired } from "./offlineQueueTypes";
 import { session, lease, work, draft } from "./offlineTestFixtures";
 import type { ReplayEnvelope } from "./kioskReplayApi";
 
@@ -61,9 +61,11 @@ describe("kiosk encrypted queue", () => {
     expect((await loadQueue(queue.scope))!.commands).toEqual([]);
   });
 
-  it("expires at advertised command age, wipes keys/images, and cannot queue fresh work", async () => {
+  it("prunes an expired queue once all its work is synced: wipes keys/images, and cannot queue fresh work", async () => {
     const queue = await save();
-    await enqueueCommand(queue.scope, queue.works[0].id, draft());
+    const command = draft();
+    await enqueueCommand(queue.scope, queue.works[0].id, command);
+    await updateCommand(queue.scope, command.client_command_id, { status: "succeeded" });
     const now = Date.now(); vi.spyOn(Date, "now").mockReturnValue(now + 901_000);
     expect(await loadQueue(queue.scope)).toBeNull();
     expect(await listQueues()).toEqual([]);
@@ -72,6 +74,38 @@ describe("kiosk encrypted queue", () => {
     expect(await requestValue(db.transaction("evidence").objectStore("evidence").getAll())).toEqual([]);
     db.close(); vi.restoreAllMocks();
     await expect(enqueueCommand(queue.scope, queue.works[0].id, draft())).rejects.toThrow("Reconnect");
+  });
+
+  // Decision 2128: queued handovers and their photos outlive the ~1 h lease, for staff recovery.
+  it("keeps an expired queue with an unsynced photo and lists it for recovery", async () => {
+    const start = Date.now();
+    const hourLease = { ...lease, expires_at: new Date(start + 3_600_000).toISOString() };
+    const longWork = { ...work, command_age_limit_seconds: 8 * 3600 };
+    const queue = await saveWorkPackage("station-token", "/api/v1", session, hourLease, longWork);
+    const image = new Blob(["KEPT-IMAGE"], { type: "image/jpeg" });
+    const issue: ReplayEnvelope = { ...draft(), kind: "reviewed_issue", payload: { request_id: 7, remark: "Left with Ana" },
+      evidence: { evidence_type: "issue", content_type: image.type, size_bytes: image.size } };
+    const saved = await enqueueCommand(queue.scope, queue.works[0].id, issue, image);
+    vi.spyOn(Date, "now").mockReturnValue(start + 61 * 60_000);
+    const kept = await loadQueue(queue.scope);
+    expect(kept?.commands).toHaveLength(1);
+    expect(queueExpired(kept!)).toBe(true);
+    expect((await listQueues()).map((item) => item.scope)).toEqual([queue.scope]);
+    expect(new TextDecoder().decode(await readEvidence(queue.scope, saved.commands[0].evidenceRecordId!))).toBe("KEPT-IMAGE");
+    await expect(enqueueCommand(queue.scope, queue.works[0].id, draft())).rejects.toThrow("expired");
+    await wipeQueue(queue.scope);
+    expect(await listQueues()).toEqual([]);
+  });
+
+  it("refuses new capture inside the last 10 minutes and keeps what was queued", async () => {
+    const start = Date.now();
+    const queue = await saveWorkPackage("station-token", "/api/v1", session,
+      { ...lease, expires_at: new Date(start + 3_600_000).toISOString() }, { ...work, command_age_limit_seconds: 8 * 3600 });
+    vi.spyOn(Date, "now").mockReturnValue(start + 49 * 60_000);
+    await enqueueCommand(queue.scope, queue.works[0].id, draft());
+    vi.spyOn(Date, "now").mockReturnValue(start + 51 * 60_000);
+    await expect(enqueueCommand(queue.scope, queue.works[0].id, draft())).rejects.toThrow("10 minutes");
+    expect((await loadQueue(queue.scope))?.commands).toHaveLength(1);
   });
 
   it("rejects ciphertext substitution across scopes and metadata tampering", async () => {

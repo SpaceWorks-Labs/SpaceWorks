@@ -20,6 +20,7 @@ vi.mock("./kioskApi", async original => ({ ...await original<typeof import("./ki
 vi.mock("./useKioskQueue", () => ({ useKioskQueue: () => ({
   queue: null, setQueue: vi.fn(), online: true, storageError: null, restored: false,
   save: vi.fn(), retry: vi.fn(), reset: vi.fn().mockResolvedValue(undefined),
+  select: vi.fn(), pendingOnDevice: 0, keptQueues: [],
 }) }));
 
 const bootstrap: api.KioskBootstrap = {

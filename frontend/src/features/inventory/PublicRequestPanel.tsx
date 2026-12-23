@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { SegmentedControl } from "../../components/ui";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -33,6 +33,7 @@ import { DEFAULT_PRESETS, presenceKeys, usePresenceCurrent, type PresenceCurrent
 import { PresenceCheckInSheet } from "../presence/PresenceCheckInSheet";
 import { useTenantBootstrap } from "./usePublicInventory";
 import { useJobSubmissionKey } from "../machine-jobs/useJobSubmissionKey";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export type ActiveTab = "borrow" | "scan";
 
@@ -207,8 +208,8 @@ export function PublicRequestPanel({
   // high panel instead of hiding the submit button below the fold until the page ends.
   return (
     <div data-replay-block className="grid min-w-0 gap-4 xl:flex xl:max-h-[calc(100dvh-9rem)] xl:flex-col">
-      {planConfirmed || planSubmittedScope === scope ? <p role="status">{t`Consumable plan saved. No equipment was issued or stock used.`}</p> : null}
-      {accountRefusal ? <div className="grid gap-2 text-sm" role="status"><p>{eligibilityMessage(identity.error)}</p><a className="desk-button w-fit" href={tenantPath(tenantMode, makerspaceSlug, "member/payments")}>{t`Payments & receipts`}</a></div> : !contactMode && session.owner && identity.error ? <div className="grid gap-2 text-sm" role="alert"><p>{t`Couldn’t verify your signed-in account. Try again before submitting.`}</p><button type="button" className="desk-button w-fit" disabled={identity.isFetching} onClick={() => void identity.refetch()}>{t`Retry`}</button></div> : null}
+      {planConfirmed || planSubmittedScope === scope ? <LiveStatus>{t`Consumable plan saved. No equipment was issued or stock used.`}</LiveStatus> : null}
+      {accountRefusal ? <LiveStatus as="div" className="grid gap-2 text-sm"><p>{eligibilityMessage(identity.error)}</p><a className="desk-button w-fit" href={tenantPath(tenantMode, makerspaceSlug, "member/payments")}>{t`Payments & receipts`}</a></LiveStatus> : !contactMode && session.owner && identity.error ? <div className="grid gap-2 text-sm" role="alert"><p>{t`Couldn’t verify your signed-in account. Try again before submitting.`}</p><button type="button" className="desk-button w-fit" disabled={identity.isFetching} onClick={() => void identity.refetch()}>{t`Retry`}</button></div> : null}
       {disabled && activeTab !== "scan" ? (
         <div>
           <p className="eyebrow text-brand-ink">
@@ -228,7 +229,7 @@ export function PublicRequestPanel({
                   ? t`No account needed. Give your name, phone and email and confirm the email with the code we send; staff review every request before anything is handed over.`
                   : t`No account needed. Give your name, phone and email and confirm the email with the code we send.`
                 : membershipBorrowing
-                  ? t`Requests use your signed-in member account. An active membership, waiver acceptance, and current presence are required.`
+                  ? presenceOn ? t`Requests use your signed-in member account. You need an active membership, the space's current waiver if it has one, and to be checked in at the space.` : t`Requests use your signed-in member account. You need an active membership and the space's current waiver if it has one.`
                   : t`Requests use your signed-in account. Staff review every request before anything is handed over.`}
             </p>
             {/* 1.0.0 row 29: sign in, then come back to this page with the cart as it was. */}
@@ -267,8 +268,8 @@ export function PublicRequestPanel({
                 {needsPresence && checkInScope === scope && !bootstrap.isLoading ? <PresenceCheckInSheet open slug={makerspaceSlug} member
                   presets={presence.data?.presets?.length ? presence.data.presets : DEFAULT_PRESETS} optOutAllowed={presence.data?.personal_opt_out_allowed}
                   selfCheckIn={Boolean(bootstrap.data?.makerspace.geofence_enabled)} onClose={() => setCheckInScope(undefined)} /> : null}
-                {ordinary.unknown && !ordinary.busy ? <div className="mt-3 grid gap-2 text-sm" role="status"><p className="text-ink">{t`The previous request may have been submitted. Review your borrowing history before making another.`}</p><button type="button" className="desk-button w-fit" onClick={() => { if (!identityAdmitted() || !makerspaceId) return; setHistoryError(false); void memberRequest<{ results: { id: number; status: string; created_at: string }[] }>(`/member/makerspaces/${makerspaceId}/borrowing-history?period=all&page=1`).then(page => { if (identityAdmitted()) setHistory({ scope, rows: page.results }); }).catch(() => setHistoryError(true)); }}>{t`Load my borrowing history`}</button>{historyError ? <p className="text-danger" role="alert">{t`History is unavailable. Try again before starting another request.`}</p> : null}{history?.scope === scope ? <>{history.rows.length ? <ul className="grid gap-1">{history.rows.map(row => <li key={row.id}>{t`Request #${row.id}`} · {statusStageLabel(row.status)} · {formatDateTime(row.created_at)}</li>)}</ul> : <p className="text-muted">{t`No earlier requests found.`}</p>}<a className="desk-button w-fit" href={tenantPath(tenantMode, makerspaceSlug, "member/loans/history")}>{t`Open full borrowing history`}</a><button type="button" className="desk-button w-fit" onClick={() => { if (!identityAdmitted() || ordinary.busy) return; ordinary.unknown = false; setHistory(undefined); notifyOrdinary(ordinary); }}>{t`I reviewed my history; start another request`}</button></> : null}</div> : null}
-                {contextualLocked && !modules.includes("events") && !modules.includes("bookings") ? <p role="status">{t`A previous request may have been submitted. Review your request history before making another.`}</p> : null}
+                {ordinary.unknown && !ordinary.busy ? <LiveStatus as="div" className="mt-3 grid gap-2 text-sm"><p className="text-ink">{t`The previous request may have been submitted. Review your borrowing history before making another.`}</p><button type="button" className="desk-button w-fit" onClick={() => { if (!identityAdmitted() || !makerspaceId) return; setHistoryError(false); void memberRequest<{ results: { id: number; status: string; created_at: string }[] }>(`/member/makerspaces/${makerspaceId}/borrowing-history?period=all&page=1`).then(page => { if (identityAdmitted()) setHistory({ scope, rows: page.results }); }).catch(() => setHistoryError(true)); }}>{t`Load my borrowing history`}</button>{historyError ? <p className="text-danger" role="alert">{t`History is unavailable. Try again before starting another request.`}</p> : null}{history?.scope === scope ? <>{history.rows.length ? <ul className="grid gap-1">{history.rows.map(row => <li key={row.id}>{t`Request #${ph({ id: row.id })}`} · {statusStageLabel(row.status)} · {formatDateTime(row.created_at)}</li>)}</ul> : <p className="text-muted">{t`No earlier requests found.`}</p>}<a className="desk-button w-fit" href={tenantPath(tenantMode, makerspaceSlug, "member/loans/history")}>{t`Open full borrowing history`}</a><button type="button" className="desk-button w-fit" onClick={() => { if (!identityAdmitted() || ordinary.busy) return; ordinary.unknown = false; setHistory(undefined); notifyOrdinary(ordinary); }}>{t`I reviewed my history; start another request`}</button></> : null}</LiveStatus> : null}
+                {contextualLocked && !modules.includes("events") && !modules.includes("bookings") ? <LiveStatus>{t`A previous request may have been submitted. Review your request history before making another.`}</LiveStatus> : null}
                 {contextual && !contactMode && makerspaceId && verifiedOwner ? <ContextualRequest key={`${scope}:${modules.includes("events")}:${modules.includes("bookings")}`} scope={scope} slug={makerspaceSlug} makerspaceId={makerspaceId} eventsEnabled={modules.includes("events")} bookingsEnabled={modules.includes("bookings")} fields={{ requested_for: requestedFor.trim(), items: items.map(item => ({ product_id: item.productId, quantity: item.quantity })), website, ...(reservations ? pickupWindowPayload(pickup) : {}) }} canSubmit={requestedFor.trim().length > 0 && !(reservations && pickupWindowProblem(pickup)) && !submitMutation.isPending} admitted={admitted} pendingOwner={pendingOwner ?? localOwner} onLock={() => { setLockedScope(scope); setPlanSubmitted(undefined); onNewRequest?.(); onContextLock?.(); }} onDenied={() => { setLockedScope(undefined); onContextDone?.(); }} onSuccess={contextSuccess} /> : null}
                 <PricePreview className="mt-4" makerspaceSlug={makerspaceSlug} request={{ domain: "loans", items: items.map(item => ({ product_id: item.productId, quantity: item.quantity })) }} />
               </div>
@@ -282,7 +283,7 @@ export function PublicRequestPanel({
               >
                 {/* UIUX-AUDIT-1.0.0 (UX-A): with member accounts the server refuses an anonymous handover at the photo
                     step, so a signed-out visitor signs in first (as on /checkout) instead of photographing for nothing. */}
-                {!contactMode && !session.owner ? <p className="text-sm text-muted" role="status">{t`Sign in to check out or return a tool. Use Sign in to borrow above; you come back to this page.`}</p>
+                {!contactMode && !session.owner ? <LiveStatus className="text-sm text-muted">{t`Sign in to check out or return a tool. Use Sign in to borrow above; you come back to this page.`}</LiveStatus>
                   : <PublicToolScanPanel
                   makerspaceSlug={makerspaceSlug}
                   makerspaceId={makerspaceId}

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { EmptyState, ErrorBlock, ListRow, Pagination, RelativeTime } from "../../../components/ui";
@@ -26,13 +26,13 @@ export function LendingHistory({ productId }: { productId: number }) {
   const count = history.data?.count ?? recent.length;
   return <section className="grid gap-4"><h3 className="title-section">{t`Loan history`}</h3>
     {history.isLoading ? <LogoLoader size={48} className="min-h-40 py-3" /> : history.error ? <ErrorBlock error={history.error} resource={t`loan history`} onRetry={isRetryable(history.error) ? () => { void history.refetch(); } : undefined} /> : !recent.length ? <EmptyState message={t`No loan history yet. Handovers will appear here.`} /> : null}
-    {last && page === 1 ? <p className="text-sm">{t`Last borrower: ${last.username} · `}<RelativeTime date={last.issued_at} exact /><AttributionLine acceptedBy={last.accepted_by} issuedBy={last.issued_by} /></p> : null}
+    {last && page === 1 ? <p className="text-sm">{t`Last borrower: ${ph({ username: last.username })} · `}<RelativeTime date={last.issued_at} exact /><AttributionLine acceptedBy={last.accepted_by} issuedBy={last.issued_by} /></p> : null}
     {recent.map(entry => {
       const borrower = link("ledger", { q: entry.username });
       return <ListRow key={entry.id} title={entry.username} identity={{ kind: "avatar", name: entry.username, seed: entry.username }}
         href={entry.request_id ? link("requests", { id: entry.request_id }) : undefined}
         meta={<><RelativeTime date={entry.issued_at} exact /><AttributionLine acceptedBy={entry.accepted_by} issuedBy={entry.issued_by} /></>}
-        right={<span className="flex flex-wrap items-center gap-3"><span className="tabular-nums">{t`${entry.quantity} units`}</span>
+        right={<span className="flex flex-wrap items-center gap-3"><span className="tabular-nums">{t`${ph({ quantity: entry.quantity })} units`}</span>
           {borrower ? <RouteLink className="text-sm font-semibold underline" href={borrower}>{t`What they have out`}</RouteLink> : null}</span>} />;
     })}
     {count > PAGE_SIZE ? <Pagination page={page} totalPages={Math.ceil(count / PAGE_SIZE)} onChange={setPage} /> : null}

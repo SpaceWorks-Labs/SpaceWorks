@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { AsyncSearchPicker } from "../AsyncSearchPicker";
 import { useStaffGet } from "../panels/shared";
@@ -30,7 +30,7 @@ export function BorrowerPicker({ makerspaceId, label, value, onChange, walkIn = 
   const chosen = useBorrower(makerspaceId, value);
   const option = (member: DirectLoanMember) => ({ id: member.user_id, label: borrowerOptionLabel(member), detail: member.username });
   return <AsyncSearchPicker label={label} placeholder={t`Type a name, username or email`}
-    helper={memberCount(query.data) > rows.length ? t`Showing the first ${rows.length}. Type to narrow the list.` : undefined}
+    helper={memberCount(query.data) > rows.length ? t`Showing the first ${ph({ rowsCount: rows.length })}. Type to narrow the list.` : undefined}
     selected={chosen ? [option(chosen)] : []} options={rows.map(option)} loading={query.isLoading}
     error={query.error instanceof Error ? query.error.message : null}
     emptyText={walkIn ? t`No walk-in member matches.` : t`No eligible borrower matches.`} disabled={disabled} onSearch={setTerm}
@@ -51,7 +51,7 @@ export function ProductSearchPicker({ makerspaceId, label, value, onChange, elig
     `/admin/makerspace/${makerspaceId}/inventory?archived=false${term ? `&q=${encodeURIComponent(term)}` : ""}`);
   const rows = (query.data?.results ?? []).filter(row => !row.is_archived && (!eligible || eligible(row)));
   const option = (product: ProductOption) => ({ id: product.id, label: product.name,
-    detail: [t`${product.available_quantity} available`, product.storage_location ? t`Shelf: ${product.storage_location}` : ""].filter(Boolean).join(" · ") });
+    detail: [t`${ph({ availableQuantity: product.available_quantity })} available`, product.storage_location ? t`Shelf: ${ph({ storageLocation: product.storage_location })}` : ""].filter(Boolean).join(" · ") });
   return <AsyncSearchPicker label={label} placeholder={t`Type an item name or code`} selected={value ? [option(value)] : []}
     options={rows.map(option)} loading={query.isLoading} error={query.error instanceof Error ? query.error.message : null}
     emptyText={t`No matching item.`} disabled={disabled} onSearch={setTerm}

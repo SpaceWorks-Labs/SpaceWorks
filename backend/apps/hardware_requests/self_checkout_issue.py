@@ -78,7 +78,8 @@ def checkout_tool(makerspace, requester, payload, *, evidence_id, remark="", kit
 
         target_label, product_quantities, asset_ids, container = _checkout_target(qr)
         # Decision 977: the "loans" audience rule (a refusal rolls back the evidence consumption above).
-        require_loan_eligible(None if contact else requester, makerspace, list(product_quantities))
+        require_loan_eligible(None if contact else requester, makerspace, list(product_quantities),
+                              contact_key=contact.key if contact else "")
         availability.enforce_product_borrow_limits(
             makerspace, requester, product_quantities, contact_key=contact.key if contact else "",
         )
@@ -129,7 +130,7 @@ def checkout_tool(makerspace, requester, payload, *, evidence_id, remark="", kit
             "public_tool.checked_out",
             makerspace=makerspace,
             target=hardware_request,
-            meta={"qr_id": qr.id, "target": target_label,
+            meta={"qr_id": qr.id, "target": target_label, "evidence_id": evidence.pk,
                   **({"handover_fingerprint": fingerprint} if fingerprint else {})},
         )
         # Lane L15 (A10): self-checkout loans are charged like reviewed loans. An

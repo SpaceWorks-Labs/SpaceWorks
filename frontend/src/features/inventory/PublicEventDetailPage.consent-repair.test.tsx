@@ -19,11 +19,12 @@ vi.mock("../../lib/api", async () => ({ ...await vi.importActual("../../lib/api"
     options?.method === "POST" ? request(slug, path, options) : eligibility(slug, path, options),
   tenantPublicRequest: request,
 }));
-vi.mock("../../lib/tenant", () => ({
+vi.mock("../../lib/tenant", () => {
   // The registration card waits for the space's features before choosing ordinary or programme entry.
-  useTenant: () => ({ mode: "single", slug: "venue", bootstrap: { makerspace: { id: 1, name: "Venue" }, branding: {}, theme: {}, features: [], modules: [] } }),
-  useTenantPath: () => (path: string) => `/m/venue/${path}`,
-}));
+  const tenant = () => ({ mode: "single", slug: "venue", bootstrap: { makerspace: { id: 1, name: "Venue" }, branding: {}, theme: {}, features: [], modules: [] } });
+  return { useTenant: tenant, useOptionalTenant: tenant,
+  useTenantPath: () => (path: string) => `/m/venue/${path}` };
+});
 
 const waiver = { id: 4, version: "v2", body: "Revised host terms" };
 const repair: EventEligibility = { eligible: false, reason: "registration_closed",
@@ -114,7 +115,7 @@ describe("owned registration consent after signup closes", () => {
     fireEvent.click(await screen.findByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: "Save consent" }));
     await screen.findByText(updated.body);
-    await waitFor(() => expect(screen.getByRole("button", { name: "Save consent" })).toBeEnabled());
+    await waitFor(() => { expect(screen.getByRole("button", { name: "Save consent" })).toBeEnabled(); expect(screen.getByRole("button", { name: "Save consent" })).not.toHaveAttribute("aria-disabled"); });
     expect(screen.getByRole("checkbox")).not.toBeChecked();
     fireEvent.click(screen.getByRole("button", { name: "Save consent" }));
     expect(attempts).toBe(1);

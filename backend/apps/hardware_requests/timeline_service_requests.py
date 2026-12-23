@@ -50,12 +50,16 @@ def build_request_timeline(hardware_request, *, limit=DEFAULT_LIMIT, actor=None)
     ]
     if hardware_request.accepted_at:
         events.append(_event("request_accepted", hardware_request.accepted_at, hardware_request.accepted_by, hardware_request.pk, {"request_id": hardware_request.pk}))
-    if hardware_request.assigned_box_id:
+    # The assignment is dated by its scan; the row's updated_at moves with every later return or due-date edit.
+    assigned = BoxScan.objects.filter(
+        request=hardware_request, box_id=hardware_request.assigned_box_id, context=BoxScan.Context.ISSUE,
+    ).select_related("actor").order_by("-created_at", "-pk").first() if hardware_request.assigned_box_id else None
+    if assigned:
         events.append(
             _event(
                 "box_assigned",
-                hardware_request.updated_at,
-                None,
+                assigned.created_at,
+                assigned.actor,
                 hardware_request.assigned_box_id,
                 {"request_id": hardware_request.pk, "box_id": hardware_request.assigned_box_id, "box_label": hardware_request.assigned_box.label},
             )
@@ -98,12 +102,14 @@ def _response(id_key, id_value, events, limit):
     return {id_key: id_value, "limit": limit, "truncated": truncated, "events": ordered}
 
 
-def _ordered(events, limit):
+def _ordered(events, limit, *, newest=False):
     rows = [event for event in events if event["at"] is not None]
     rows.sort(key=lambda event: (event["at"], _KIND_ORDER.get(event["kind"], 999), event["_sort_id"]))
     truncated = len(rows) > limit
     for event in rows:
         event.pop("_sort_id", None)
+    if newest:
+        rows = rows[-limit:] if limit else []
     return rows[:limit], truncated
 
 
@@ -116,8 +122,9 @@ def _box_scan_events(request_ids, *, limit=None):
     ]
 
 
-def _qr_scan_events(queryset, *, limit=None):
-    scans = queryset.select_related("actor", "qr_code").order_by("created_at", "pk")[:limit]
+def _qr_scan_events(queryset, *, limit=None, newest=False):
+    order = ("-created_at", "-pk") if newest else ("created_at", "pk")
+    scans = queryset.select_related("actor", "qr_code").order_by(*order)[:limit]
     return [
         _event(
             "qr_scan",
@@ -130,9 +137,10 @@ def _qr_scan_events(queryset, *, limit=None):
     ]
 
 
-def _return_events(request_ids, *, limit=None):
+def _return_events(request_ids, *, limit=None, newest=False):
+    order = ("-created_at", "-pk") if newest else ("created_at", "pk")
     rows = (ReturnEvent.objects.filter(request_id__in=_ids(request_ids)).select_related("actor", "box")
-            .order_by("created_at", "pk")[:limit])
+            .order_by(*order)[:limit])
     return [
         _event(
             "return_event",

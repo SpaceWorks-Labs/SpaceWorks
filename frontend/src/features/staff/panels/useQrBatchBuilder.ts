@@ -21,7 +21,10 @@ export function useQrBatchBuilder({ makerspace }: { makerspace: Makerspace }) {
   const setBatchId = (id: string, replace = false) => setParams(current => { if (id) current.set("batch", id); else current.delete("batch"); return current; }, { replace });
   const [requestedLabelMode, setLabelMode] = useState("item");
   const assetUnitsEnabled = makerspace.enabled_modules?.includes("asset_units") ?? true;
-  const labelMode = assetUnitsEnabled ? requestedLabelMode : "item";
+  const containersEnabled = makerspace.enabled_modules?.includes("containers") ?? false;
+  const labelMode = requestedLabelMode === "container" ? (containersEnabled ? "container" : "item")
+    : assetUnitsEnabled ? requestedLabelMode : "item";
+  const [container, setContainer] = useState<{ id: number; label: string; qr_code_id?: number | null } | null>(null);
   const [batchTitle, setBatchTitle] = useState("QR labels");
   const [productId, setProductId] = useState("");
   const [assetId, setAssetId] = useState("");
@@ -30,7 +33,7 @@ export function useQrBatchBuilder({ makerspace }: { makerspace: Makerspace }) {
   const generationAttempt = useRef<{ url: string; body: string; key: string } | null>(null);
   const [batchModalOpen, setBatchModalOpen] = useState(false);
   const batches = useStaffGet<ListResponse<Batch>>(["qr-batches", makerspace.id], `/admin/makerspace/${makerspace.id}/qr-print-batches`);
-  const products = useStaffGet<ListResponse<Product>>(["inventory", makerspace.id], `/admin/makerspace/${makerspace.id}/inventory?page_size=1000`);
+  const products = useStaffGet<ListResponse<Product>>(["inventory", makerspace.id], `/admin/makerspace/${makerspace.id}/inventory?page_size=1000`, Boolean(batchId));
   // Opening QR labels continues the most recent batch, as before the revamp. Only once per visit, so
   // "All batches" still shows the list instead of bouncing straight back into a batch.
   const autoSelected = useRef(Boolean(batchId));
@@ -90,6 +93,14 @@ export function useQrBatchBuilder({ makerspace }: { makerspace: Makerspace }) {
         body: JSON.stringify({ makerspace_id: makerspace.id, product_id: selectedProduct.id }),
       });
       await addItem(qr.id, selectedProduct.name);
+    },
+    onSuccess: refreshBatch,
+  });
+  // Container (box) labels join a batch by the box's active QR (persona-fx-lending F2).
+  const addContainer = useMutation({
+    mutationFn: async () => {
+      if (!container?.qr_code_id) throw new Error(t`This container has no active QR label.`);
+      await addItem(container.qr_code_id, container.label);
     },
     onSuccess: refreshBatch,
   });
@@ -168,5 +179,6 @@ export function useQrBatchBuilder({ makerspace }: { makerspace: Makerspace }) {
     assetUnitsEnabled, assetCount, setAssetCount, assetPrefix, setAssetPrefix,
     canGenerateAssets, generateAssets, assetId, setAssetId, assets,
     assetOptions, canReprintAsset, reprintAsset, canAddItemQr, addProduct,
+    containersEnabled, container, setContainer, addContainer,
   };
 }

@@ -1,10 +1,12 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { EmptyState } from "../../../components/ui/EmptyState";
 import { ConfirmDialog, OverflowMenu, RelativeTime } from "../../../components/ui";
 import { useId, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
 import { staffRequest } from "../../../lib/api";
+import { requireUrl, safeStorageUrl } from "../../../lib/urlSafety";
+import { uploadToStorage } from "../../../lib/storageUpload";
 
 export type ToBuyReceipt = {
   id: number;
@@ -47,8 +49,8 @@ export function ProcurementReceipts({ itemId, receipts, onChanged, canDelete = t
           attached.push(file.name);
         } catch (error) {
           const detail = error instanceof Error ? error.message : t`Upload failed.`;
-          const completed = attached.length ? t`Already attached: ${attached.join(", ")}. Choose only the remaining files to retry.` : "";
-          throw new Error(t`Could not upload ${file.name}. ${detail}` + (completed ? ` ${completed}` : ""));
+          const completed = attached.length ? t`Already attached: ${ph({ attached: attached.join(", ") })}. Choose only the remaining files to retry.` : "";
+          throw new Error(t`Could not upload ${ph({ fileName: file.name })}. ${detail}` + (completed ? ` ${completed}` : ""));
         }
       }
     },
@@ -70,7 +72,7 @@ export function ProcurementReceipts({ itemId, receipts, onChanged, canDelete = t
     setError("");
     try {
       const { url } = await staffRequest<{ url: string }>(`/procurement/to-buy/receipts/${receiptId}/url`);
-      window.open(url, "_blank", "noopener");
+      window.open(requireUrl(safeStorageUrl(url), t`The download address is invalid.`), "_blank", "noopener");
     } catch (err) {
       setError(err instanceof Error ? err.message : t`Could not open receipt.`);
     }
@@ -123,18 +125,18 @@ async function uploadReceipt(itemId: number, file: File) {
   });
 
   if (presigned.upload.method === "PUT") {
-    const response = await fetch(presigned.upload.url, {
+    const response = await uploadToStorage(presigned.upload.url, {
       method: "PUT",
       body: uploadFile,
       headers: presigned.upload.headers,
     });
-    if (!response.ok) throw new Error(t`Storage upload failed (${response.status})`);
+    if (!response.ok) throw new Error(t`Storage upload failed (${ph({ status: response.status })})`);
   } else {
     const formData = new FormData();
     Object.entries(presigned.upload.fields ?? {}).forEach(([key, value]) => formData.append(key, value));
     formData.append("file", uploadFile, file.name);
-    const response = await fetch(presigned.upload.url, { method: "POST", body: formData });
-    if (!response.ok) throw new Error(t`Storage upload failed (${response.status})`);
+    const response = await uploadToStorage(presigned.upload.url, { method: "POST", body: formData });
+    if (!response.ok) throw new Error(t`Storage upload failed (${ph({ status: response.status })})`);
   }
 
   return staffRequest(`/procurement/to-buy/${itemId}/receipts`, {

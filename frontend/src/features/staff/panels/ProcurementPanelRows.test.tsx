@@ -250,6 +250,7 @@ describe("edit by purchase state", () => {
     menu();
     const remove = screen.getByRole("menuitem", { name: /^Delete/ });
     expect(remove).toHaveAttribute("aria-disabled", "true");
-    expect(remove).toHaveTextContent("Already moved to inventory: the purchase and its receipts are kept as a record.");
+    // The reason is now visible text below the item, tied to it as its accessible description.
+    expect(remove).toHaveAccessibleDescription("Already moved to inventory: the purchase and its receipts are kept as a record.");
   });
 });

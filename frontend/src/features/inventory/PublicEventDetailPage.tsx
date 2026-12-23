@@ -1,6 +1,6 @@
 import { QueryErrors } from "../../components/ui/QueryErrors";
 import { formatEventDateTime } from "../events/formatEventDateTime";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { PublicStageDeadlines, type PublicStage } from "../events/stageTime";
 import { PublicProgrammeEntry } from '../events/programme/PublicProgrammeEntry';
 import { PublishedPeoplesChoice } from '../events/peoplesChoice/PeoplesChoiceAward';
@@ -19,7 +19,7 @@ import { surfaceOf } from "../events/publicSurface";
 import { useLocation, useParams } from "react-router-dom";
 import { StatusPill } from "../../components/ui";
 import { useTenantBranding } from "../../lib/useTenantBranding";
-import { eventCapacityLabel } from "./PublicEventCard";
+import { eventActionLabel, eventAudienceChip, eventCapacityLabel, eventIsOrderable } from "./PublicEventCard";
 import { formatSlug } from "./PublicInventoryParts";
 import { publicErrorState } from "./publicErrorState";
 import { useTenantBootstrap } from "./usePublicInventory";
@@ -27,11 +27,11 @@ import { PageMetadata } from "../../components/PageMetadata";
 import { StructuredApiError, tenantPublicRequest } from "../../lib/api";
 import { useTenant, useTenantPath } from "../../lib/tenant";
 import { chargesOn } from "../../lib/charges";
-import { EventRegistrationEntry } from "./EventRegistrationEntry";
+import { EventRegistrationEntry, useActiveMemberHere } from "./EventRegistrationEntry";
 import { EventPrice } from "../events/EventPrice";
 import type { PublicEventDetail } from "../events/eventTicketTypes";
 import { useEventVenueSection } from "../bookings/EventVenueBlock";
-import { EventVenueDetails, hasVenueDetails, type Venue as VenueFields } from "../events/EventVenueDetails";
+import { EventVenueDetails, hasVenueDetails, spaceAccessibilityNotes, type Venue as VenueFields } from "../events/EventVenueDetails";
 import { PageShare } from "../publicPages/PageShare";
 import { PublicSponsorCards } from "../publicPages/PublicSponsorCards";
 import { useEventSponsorsQuery } from "../donations/useEventSponsors";
@@ -80,11 +80,19 @@ export function PublicEventDetailPage({ resolvedSlug, resolvedToken, canonicalUr
   const state = eventQuery.isLoading ? { status: "loading" as const } : eventQuery.error
     ? publicErrorState(eventQuery.error, { surface: "events" }, () => { void eventQuery.refetch(); }) : { status: "ready" as const };
   const organizationAudience = event?.registration_audience === "participating_organizations";
+  const ordersEnabled = Boolean(bootstrap?.features.includes("events.orders"));
+  // Decision 2141: ticket orders keep no waitlist, so a full orderable event reads "Sold out".
+  const orderable = Boolean(event && eventIsOrderable(event, ordersEnabled));
+  const audienceChip = event ? eventAudienceChip(event) : undefined; // decision 2150
+  // The mobile bar names the same next step as the entry below it: "Become a member" to a visitor a members-only
+  // event will not admit, otherwise the card's label ("Sold out" for a full orderable event, decision 2141).
+  const member = useActiveMemberHere(makerspaceSlug, Boolean(event?.registration_open && event.registration_audience === "members"));
+  const mobileLabel = !event ? t`View event` : member === false ? t`Become a member` : eventActionLabel(event, ordersEnabled);
   const showCount = event?.show_registration_count !== false && event?.registration_count != null;
   // Decision 627: event times on the event's own clock (UIUX-AUDIT-1.0.0 UX-A), not the visitor's device.
   const eventZone = event?.timezone_name || bootstrap?.makerspace.timezone || undefined;
   const when = (value: string) => formatEventDateTime(value, eventZone);
-  const cutoff = event?.effective_registration_cutoff_at ? t`Closed ${when(event.effective_registration_cutoff_at)}.` : "";
+  const cutoff = event?.effective_registration_cutoff_at ? t`Closed ${ph({ when: when(event.effective_registration_cutoff_at) })}.` : "";
   // A closed organization event keeps its admission form: an owned registration may still need its consent renewed.
   // That form says "Registration is closed." itself, so the card note only adds when it closed.
   const closedNote = organizationAudience ? cutoff || undefined : [t`Registration is closed.`, cutoff].filter(Boolean).join(" ");
@@ -95,11 +103,11 @@ export function PublicEventDetailPage({ resolvedSlug, resolvedToken, canonicalUr
       breadcrumb={[{ label: t`All events`, href: tenantPath("events") }, { label: event?.title ?? t`Event` }]}>
       <PublicDetailLayout title={event?.title ?? t`Event`} state={state}
         cover={event?.image_url && !(event.website && "cover" in event.website) ? { src: event.image_url, alt: "" } : undefined}
-        chips={[...(event?.audience_label ? [{ label: event.audience_label, tone: "info" as const }] : []), ...(event?.category ? [{ label: event.category.name }] : []), ...(event?.tags ?? []).map(label => ({ label, href: `/discover?tag=${encodeURIComponent(label)}` }))]}
-        facts={event ? [{ identity: { kind: "date", date: event.starts_at, timeZone: eventZone }, primary: when(event.starts_at), secondary: t`Until ${when(event.ends_at)}` },
+        chips={[...(audienceChip ? [{ label: audienceChip, tone: "info" as const }] : []), ...(event?.category ? [{ label: event.category.name }] : []), ...(event?.tags ?? []).map(label => ({ label, href: `/discover?tag=${encodeURIComponent(label)}` }))]}
+        facts={event ? [{ identity: { kind: "date", date: event.starts_at, timeZone: eventZone }, primary: when(event.starts_at), secondary: t`Until ${ph({ when: when(event.ends_at) })}` },
           ...(event.location ? [{ identity: { kind: "icon" as const, icon: "Info" as const, tone: "neutral" as const }, primary: event.location }] : [])] : []}
         sections={event ? [{ id: "about", label: t`About`, content: <p className="whitespace-pre-wrap leading-7">{event.description}</p> },
-          ...(hasVenueDetails(event as VenueFields) ? [{ id: "where", label: t`Where`, content: <EventVenueDetails venue={event as VenueFields} /> }] : []),
+          ...(hasVenueDetails(event as VenueFields) || spaceAccessibilityNotes(event as VenueFields, bootstrap?.makerspace.accessibility_notes) ? [{ id: "where", label: t`Where`, content: <EventVenueDetails venue={event as VenueFields} accessibilityNotes={bootstrap?.makerspace.accessibility_notes} /> }] : []),
           ...(stagesOf(event).length ? [{ id: "submission-deadlines", label: t`Submission deadlines`, content: <PublicStageDeadlines stages={stagesOf(event)} timeZone={eventZone ?? "UTC"} /> }] : []),
           ...(canonicalUrl ? [{ id: "share", label: t`Share`, content: <PageShare title={event.title} description={event.description} canonicalUrl={canonicalUrl} /> }] : []),
           ...(event.website ? [{ id: "website", label: t`Event details`, content: <PublicEventWebsite website={event.website}
@@ -115,7 +123,7 @@ export function PublicEventDetailPage({ resolvedSlug, resolvedToken, canonicalUr
             {/* #181: the published People's choice award, beside (never instead of) the judged results. */}
             <PublishedPeoplesChoice slug={makerspaceSlug} token={event.public_token} enabled={Boolean(bootstrap?.features.includes('events.peoples_choice'))}
               projectHref={id => tenantPath(`events/${event.public_token}/gallery/${encodeURIComponent(id)}`)} /></div> }] : []), ...venueSection] : []}
-        actionCard={{ title: event?.registration_requires_approval ? t`Apply to join` : event?.availability === "Full" ? t`Join waitlist` : t`Join this event`,
+        actionCard={{ title: event?.registration_requires_approval ? t`Apply to join` : event?.availability === "Full" ? orderable ? t`Sold out` : t`Join waitlist` : t`Join this event`,
           state: event?.registration_open || organizationAudience ? "open" : "closed", note: event?.registration_open ? undefined : closedNote,
           summary: event ? <div className="flex flex-wrap items-end gap-6">
             {showPrice ? <EventPrice amount={event.payment_amount} currency={event.currency} tickets={event.ticket_types} ticketRequired={event.ticket_selection_required} /> : null}
@@ -125,11 +133,11 @@ export function PublicEventDetailPage({ resolvedSlug, resolvedToken, canonicalUr
           </div> : null,
           form: event ? <PublicProgrammeEntry publicToken={event.public_token} slug={makerspaceSlug} features={bootstrap?.features} versionedForm={Boolean(event.custom_form && !Array.isArray(event.custom_form))}>
             {event && organizationAudience ? <OrganizationEventAdmission key={`${makerspaceSlug}:${event.public_token}`} event={event} makerspaceSlug={makerspaceSlug} organisation={name} />
-            : event?.registration_open ? <EventRegistrationEntry key={`${makerspaceSlug}:${event.public_token}`} event={event} makerspaceSlug={makerspaceSlug} organisation={name} ordersEnabled={Boolean(bootstrap?.features.includes("events.orders"))} /> : null}</PublicProgrammeEntry> : null,
+            : event?.registration_open ? <EventRegistrationEntry key={`${makerspaceSlug}:${event.public_token}`} event={event} makerspaceSlug={makerspaceSlug} organisation={name} ordersEnabled={ordersEnabled} /> : null}</PublicProgrammeEntry> : null,
           secondary: event ? [{ label: t`Add to calendar`, pending: calendar.isPending, onClick: () => calendar.mutate(event) }, { label: t`Share event`, onClick: async () => {
             setShareError(""); try { if (navigator.share) await navigator.share({ title: event.title, url: canonicalUrl ?? window.location.href }); else await navigator.clipboard.writeText(canonicalUrl ?? window.location.href); } catch { setShareError(t`Could not share this event.`); }
           } }] : [],
-          mobileBar: { summary: event?.title ?? t`Event`, label: event?.registration_open ? t`Register` : t`View event` },
+          mobileBar: { summary: event?.title ?? t`Event`, label: mobileLabel },
           doneContent: <>{calendar.error ? <p role="alert">{t`Could not download this calendar.`}</p> : null}{shareError ? <p role="alert">{shareError}</p> : null}</> }} />
     </PublicLayout>
     {calendar.error || shareError ? <div role="alert" className="sw-layout p-4 text-danger">{shareError || t`Could not download this calendar.`}</div> : null}

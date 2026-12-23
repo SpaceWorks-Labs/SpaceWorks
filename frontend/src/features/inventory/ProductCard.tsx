@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { AvailabilityBadge } from "./AvailabilityBadge";
 import { ExpectedBack } from "./ExpectedBack";
 import type { Product } from "../../types/inventory";
@@ -41,7 +41,7 @@ export function ProductCard({
         type="button"
         onClick={onOpenDetails}
       >
-        <span className="sr-only">{t`Open details for ${product.name}`}</span>{" "}
+        <span className="sr-only">{t`Open details for ${ph({ productName: product.name })}`}</span>{" "}
         {product.image_url ? (
           <img
             src={product.image_url}
@@ -83,7 +83,7 @@ export function ProductCard({
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-4">
           {product.event_only ? <p className="text-sm text-muted">{eventsOn ? t`Lent at events only` : t`Not available to borrow right now`}</p> : requestable ? <div className="flex items-center rounded-lg border border-line bg-bg">
             <button
-              aria-label={t`Remove ${product.name}`}
+              aria-label={t`Remove ${ph({ productName: product.name })}`}
               className="h-11 w-11 tabular-nums text-lg font-semibold text-ink transition hover:bg-surface hover:text-ink disabled:cursor-not-allowed disabled:text-muted"
               disabled={quantity === 0}
               type="button"
@@ -95,7 +95,7 @@ export function ProductCard({
               {quantity}
             </span>
             <button
-              aria-label={t`Add ${product.name}`}
+              aria-label={t`Add ${ph({ productName: product.name })}`}
               className="h-11 w-11 tabular-nums text-lg font-semibold text-ink transition hover:bg-surface hover:text-ink disabled:cursor-not-allowed disabled:text-muted"
               disabled={disabled}
               type="button"

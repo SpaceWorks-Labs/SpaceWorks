@@ -35,15 +35,16 @@ def build_inventory_chain_of_custody(product, *, limit=DEFAULT_LIMIT, actor=None
     links = HardwareRequestItemAsset.objects.filter(
         request_item_id__in=items_by_id, asset__product_id=product.pk, asset__makerspace_id=product.makerspace_id,
     ).select_related("asset")
-    links = links.order_by(Coalesce("returned_at", "issued_at"), "pk")[:limit + 1]
+    links = links.order_by(Coalesce("returned_at", "issued_at").desc(nulls_last=True), "-pk")[:limit + 1]
     events.extend(_asset_link_event(items_by_id[link.request_item_id], link) for link in links)
     for loan in loans:
         events.extend(_direct_loan_events(loan, actor))
     if request_ids:
-        events.extend(_return_events(request_ids, limit=limit + 1))
+        events.extend(_return_events(request_ids, limit=limit + 1, newest=True))
     events.extend(_product_qr_scan_events(product, limit=limit + 1))
     events.extend(_evidence_events_for_requests(requests.values()))
-    ordered, truncated = _ordered(events, limit)
+    # Custody asks who has it now: a long history keeps its newest events, still oldest first.
+    ordered, truncated = _ordered(events, limit, newest=True)
     return {
         "product_id": product.pk,
         "product_name": product.name,
@@ -104,7 +105,7 @@ def _product_qr_scan_events(product, *, limit=None):
         | Q(target_type=QrCode.TargetType.ASSET, target_id__in=asset_ids),
     )
     scans = QrScanEvent.objects.filter(makerspace_id=product.makerspace_id, qr_code__in=qrs)
-    return _qr_scan_events(scans, limit=limit)
+    return _qr_scan_events(scans, limit=limit, newest=True)
 
 
 def _evidence_events_for_requests(requests):

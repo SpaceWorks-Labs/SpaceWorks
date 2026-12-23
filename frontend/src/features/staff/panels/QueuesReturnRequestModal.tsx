@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { RequestFlowDialog } from "./RequestFlowDialog";
 import { useEffect, useState } from "react";
 
@@ -10,6 +10,8 @@ import { QuantityStepper } from "../QuantityStepper";
 import { BoxCodeField, ShelfLine, submitForm } from "./QueuesModalShared";
 import type { AssetReturnOutcome, FormModalProps, ReturnRequestValues } from "./QueuesModalTypes";
 import { KitChecklistCapture, useKitChecklist } from "../../inventory/KitChecklist";
+import { DeclareLostDialog } from "./DeclareLostDialog";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 type PendingOutcome = AssetReturnOutcome | "pending";
 
@@ -25,6 +27,7 @@ export function ReturnRequestModal({ row, open, pending, error, onClose, onSubmi
   const [validationError, setValidationError] = useState("");
   const [issueUrl, setIssueUrl] = useState("");
   const [issueError, setIssueError] = useState("");
+  const [declaring, setDeclaring] = useState(false);
   const finalResolutions = buildFinalResolutions();
   const kits = useKitChecklist(`/admin/makerspace/${makerspaceId}/kit-checklist-preview`,
     { request_id: row?.id, phase: "return", resolutions: finalResolutions },
@@ -43,6 +46,7 @@ export function ReturnRequestModal({ row, open, pending, error, onClose, onSubmi
     setValidationError("");
     setIssueUrl("");
     setIssueError("");
+    setDeclaring(false);
     setResolutions(row.items.map((item) => item.requires_asset_qr ? { item_id: item.id, returned: 0, damaged: 0, missing: 0, assets: [] } : {
       item_id: item.id,
       returned: remainingCount(item),
@@ -82,12 +86,14 @@ export function ReturnRequestModal({ row, open, pending, error, onClose, onSubmi
     setAssetOutcomes((current) => ({ ...current, [itemId]: { ...(current[itemId] ?? {}), [assetId]: outcome } }));
   };
 
-  return (
-    <RequestFlowDialog open={open} onClose={onClose} title={row ? t`Return request #${row.id}` : t`Return request`} formId="return-request-form" pending={pending} submitLabel={t`Submit return`}>
+  return (<>
+    <RequestFlowDialog open={open && !declaring} onClose={onClose} title={row ? t`Return request #${ph({ id: row.id })}` : t`Return request`} formId="return-request-form" pending={pending} submitLabel={t`Submit return`}>
       <form id="return-request-form" className="@container grid gap-3" onSubmit={(event) => submitForm(event, submitReturn)}>
+        {/* A tool that will not come back is declared lost, never returned with a stand-in photo (decision 2129). */}
+        <p className="text-sm text-muted">{t`Tool not coming back?`} <button type="button" className="desk-button-ghost" disabled={pending} onClick={() => setDeclaring(true)}>{t`Declare it lost`}</button></p>
         <div className="grid gap-3 @2xl:grid-cols-2">
           {issueUrl ? <div className="grid min-w-0 gap-1 text-sm"><span className="font-medium text-ink">{t`Issue photo`}</span><img src={issueUrl} alt={t`Issue photo for comparison`} className="max-h-56 w-full rounded-md border border-line object-contain" /></div> : null}
-          {issueError ? <p className="text-sm text-warn-ink" role="status">{issueError}</p> : null}
+          {issueError ? <LiveStatus className="text-sm text-warn-ink">{issueError}</LiveStatus> : null}
           <div className="grid min-w-0 gap-1 text-sm"><span className="font-medium text-ink">{t`Return photo`}</span><EvidenceUpload makerspaceId={makerspaceId} evidenceType="return" disabled={pending} onUploaded={setEvidenceId} /></div>
         </div>
         {row?.assigned_box_label ? <p className="text-xs text-muted">{t`Box: `}<span className="font-medium text-ink">{row.assigned_box_label}</span></p> : null}
@@ -98,7 +104,9 @@ export function ReturnRequestModal({ row, open, pending, error, onClose, onSubmi
         <KitChecklistCapture checklist={kits} />
       </form>
     </RequestFlowDialog>
-  );
+    {row ? <DeclareLostDialog row={row} open={open && declaring} makerspaceId={makerspaceId} onClose={() => setDeclaring(false)}
+      onDone={() => { setDeclaring(false); onClose(); }} /> : null}
+  </>);
 
   function submitReturn() {
     if (evidenceId === null) return setValidationError(t`Upload a return photo before submitting.`);
@@ -164,7 +172,7 @@ function overReturnError(row: FormModalProps<ReturnRequestValues>["row"], resolu
     const resolved = resolution.returned + resolution.damaged + resolution.missing;
     const remaining = remainingCount(item);
     if (resolved > remaining) {
-      return t`${item.product_name}: return outcomes (${resolved}) exceed remaining issued quantity (${remaining}).`;
+      return t`${ph({ productName: item.product_name })}: return outcomes (${resolved}) exceed remaining issued quantity (${remaining}).`;
     }
   }
   return "";

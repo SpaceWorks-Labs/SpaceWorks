@@ -90,7 +90,9 @@ def return_tool(
         if loan.requester_id != requester.id or (
             contact is not None and loan.request.anonymous_payload_fingerprint != contact.key
         ):
-            raise RequesterBlocked(gettext("This tool was checked out by a different user."))
+            # persona-fx-lending F13: say what to do next, not only why.
+            raise RequesterBlocked(gettext(
+                "This tool was checked out by someone else. Bring it to the desk; staff can take it back for them."))
 
         resolutions = [{"item": item, "returned": remaining_quantity(item), "damaged": 0, "missing": 0}
                        for item in loan.request.items.all() if remaining_quantity(item) > 0]

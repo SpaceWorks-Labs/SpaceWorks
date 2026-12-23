@@ -29,7 +29,14 @@ it("does not tell an account-only borrower they need a membership", () => {
 it("keeps the membership rule where the membership module is on", () => {
   setup({ modules: ["request_workflow", "membership"], features: [] });
   expect(screen.getByRole("heading", { name: "Member borrowing" })).toBeVisible();
-  expect(screen.getByText(/An active membership, waiver acceptance/)).toBeVisible();
+  expect(screen.getByText("Requests use your signed-in member account. You need an active membership and the space's current waiver if it has one.")).toBeVisible();
+  // persona-fx-public F13: presence is off here, so the copy must not ask for a check-in.
+  expect(screen.queryByText(/checked in|presence/i)).toBeNull();
+});
+
+it("names the check-in only where presence is on (persona-fx-public F13)", () => {
+  setup({ modules: ["request_workflow", "membership", "presence"], features: [] });
+  expect(screen.getByText("Requests use your signed-in member account. You need an active membership, the space's current waiver if it has one, and to be checked in at the space.")).toBeVisible();
 });
 
 it("gives a signed-out visitor a way to sign in instead of a silently disabled form", () => {

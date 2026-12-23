@@ -1,5 +1,5 @@
 import { formatDateTime } from "../../../lib/format";
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useContext, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { FlowLayout } from "../../../components/layouts";
@@ -21,6 +21,7 @@ import { BorrowerPicker, ProductSearchPicker, useBorrower } from "./LoanPickers"
 import { useDirectLoanContainer } from "../useDirectLoanContainer";
 import { invalidateInventoryViews } from "../queryInvalidation";
 import { QuantityStepper } from "../QuantityStepper";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 // Desk staff who prefer the one-page counter form land back in it next time.
 const VIEW_KEY = "sw.direct-handout.view";
@@ -59,7 +60,7 @@ export function DirectHandoverWizard({ makerspace, onClose, compactWork, compact
       if (!ready) throw new Error(t`Choose a borrower and eligible tools, then upload an issue photo.`);
       return staffRequest<{ id: number }>(`/admin/makerspace/${makerspace.id}/direct-loans`, { method: "POST", body: JSON.stringify({ borrower_id: Number(borrower), evidence_id: evidence, remark: remark.trim(), container_id: containerId, qr_payloads: payloads, items, kit_checklist: kits.counts }) });
     },
-    onSuccess: result => { setReceipt({ id: result.id, at: formatDateTime(new Date()), borrower: chosen?.display_name || chosen?.username || borrower, labels: [...(container.label ? [t`Container: ${container.label}`] : []), ...items.map(item => `${productRows.find(row => row.id === item.product_id)?.name ?? item.product_id} × ${item.quantity}`)] }); setStep(3); void invalidateInventoryViews(client, makerspace.id, makerspace.slug);
+    onSuccess: result => { setReceipt({ id: result.id, at: formatDateTime(new Date()), borrower: chosen?.display_name || chosen?.username || borrower, labels: [...(container.label ? [t`Container: ${ph({ containerLabel: container.label })}`] : []), ...items.map(item => `${productRows.find(row => row.id === item.product_id)?.name ?? item.product_id} × ${item.quantity}`)] }); setStep(3); void invalidateInventoryViews(client, makerspace.id, makerspace.slug);
       void client.invalidateQueries({ queryKey: ["direct-loans", makerspace.id] });
     },
   });
@@ -93,8 +94,8 @@ export function DirectHandoverWizard({ makerspace, onClose, compactWork, compact
     onCancel={() => { if (!issue.isPending && !compactAction?.pending) onClose(); }}
     footer={{ back: step > 0 && !compact ? { label: t`Back`, disabled: issue.isPending, onClick: () => setStep(step - 1) } : undefined,
       next: compact && compactAction ? compactAction : step < 2 ? { label: t`Next`, disabled: step === 0 ? !borrower : !itemsReady, onClick: () => { setStep(step + 1); setScanError(""); } } : { label: t`Confirm handout`, disabled: !ready || issue.isPending, pending: issue.isPending, pendingLabel: t`Saving…`, onClick: () => issue.mutate() } }}
-    result={receipt ? { tone: "success", title: t`Handout #${receipt.id} recorded`, summary: `${receipt.borrower} · ${receipt.at}`,
-      children: <><div>{receipt.labels.map((label, index) => <p key={index}>{label}</p>)}<p>{t`${payloads.length} tool QR scans · Evidence photo #`}{evidence}</p>{remark ? <p>{remark}</p> : null}</div><button className="desk-button" onClick={() => window.print()}>{t`Print receipt`}</button></>, next: { label: t`Close receipt`, onClick: onClose } } : undefined}
+    result={receipt ? { tone: "success", title: t`Handout #${ph({ receiptId: receipt.id })} recorded`, summary: `${receipt.borrower} · ${receipt.at}`,
+      children: <><div>{receipt.labels.map((label, index) => <p key={index}>{label}</p>)}<p>{t`${ph({ payloadsCount: payloads.length })} tool QR scans · Evidence photo #`}{evidence}</p>{remark ? <p>{remark}</p> : null}</div><button className="desk-button" onClick={() => window.print()}>{t`Print receipt`}</button></>, next: { label: t`Close receipt`, onClick: onClose } } : undefined}
     work={<>
       {compactWork ? <button className="desk-button mb-4" onClick={() => { setCompact(!compact); storeCompact(!compact); }}>{compact ? t`Guided view` : t`Compact view`}</button> : null}
       {compact ? compactWork : <>
@@ -112,14 +113,14 @@ export function DirectHandoverWizard({ makerspace, onClose, compactWork, compact
           eligible={row => row.tracking_mode !== "individual" && row.available_quantity > 0 && !productRows.some(picked => picked.id === row.id)}
           onChange={row => { if (row) { setProductRows([...productRows, row]); setSelected({ ...selected, [row.id]: "1" }); } }} />
         {productRows.map(row => <div key={row.id} className="flex min-w-0 flex-wrap items-end gap-2"><label className="grid min-w-0 flex-1 gap-1 break-words">{row.name}<QuantityStepper label={row.name} max={row.available_quantity} value={selected[row.id] ?? ""} onValueChange={value => setSelected({ ...selected, [row.id]: value })} /></label>
-          <button type="button" className="desk-button-ghost" onClick={() => { setProductRows(productRows.filter(item => item.id !== row.id)); setSelected(Object.fromEntries(Object.entries(selected).filter(([id]) => Number(id) !== row.id))); }}>{t`Remove ${row.name}`}</button></div>)}
+          <button type="button" className="desk-button-ghost" onClick={() => { setProductRows(productRows.filter(item => item.id !== row.id)); setSelected(Object.fromEntries(Object.entries(selected).filter(([id]) => Number(id) !== row.id))); }}>{t`Remove ${ph({ name: row.name })}`}</button></div>)}
       </> : null}
       {step === 2 ? <><EvidenceUpload makerspaceId={makerspace.id} evidenceType="issue" onUploaded={setEvidence} />{evidence ? <p>{t`Uploaded photo #${evidence}`}</p> : null}<label className="grid gap-1">{t`Issue remark`}<textarea className="desk-input" value={remark} onChange={event => setRemark(event.target.value)} /></label><KitChecklistCapture checklist={kits} /></> : null}
     </fieldset>
       </>}
       {issue.error || scanError ? <div role="alert"><Callout size="inline" tone="danger" lead={scanError || (issue.error ? eligibilityMessage(issue.error) ?? lendingRefusalText(issue.error) : "") || t`Couldn't issue handout. Try again.`} /></div> : null}
     {container.scanning ? <QrScanner onScan={payload => void container.scan(payload)} onClose={container.closeScanner} /> : null}
-    {scanning ? <QrScanner feedback={<><p role="status">{scanning === "items" ? plural(payloads.length, { one: "# tool scanned", other: "# tools scanned" }) : t`Check borrower card`}</p>{scanError ? <p role="alert">{scanError}</p> : null}</>} onScan={payload => { if (scanning === "card") { if (!card.isPending) void scanCard(payload); } else void scanItem(payload); }} onClose={() => setScanning(null)} /> : null}
+    {scanning ? <QrScanner feedback={<><LiveStatus>{scanning === "items" ? plural(ph({ payloadsCount: payloads.length }), { one: "# tool scanned", other: "# tools scanned" }) : t`Check borrower card`}</LiveStatus>{scanError ? <p role="alert">{scanError}</p> : null}</>} onScan={payload => { if (scanning === "card") { if (!card.isPending) void scanCard(payload); } else void scanItem(payload); }} onClose={() => setScanning(null)} /> : null}
     </>}
   />;
 }

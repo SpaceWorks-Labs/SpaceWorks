@@ -20,6 +20,7 @@ from apps.hardware_requests.handover_boxes import (
 )
 from apps.hardware_requests.handover_issue_helpers import prepare_issue, record_issue_assets
 from apps.hardware_requests.due_policy import effective_due
+from apps.hardware_requests.loan_eligibility import require_no_overdue_block
 from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.self_checkout_models import PublicToolLoan
 from apps.hardware_requests.workflow_errors import (
@@ -130,6 +131,9 @@ def issue_request(
             )
         lock_active_borrower(locked.makerspace, locked.requester)
         guest_lending.guest_issue_gate(locked, actor)
+        # Decision 2189: the borrower may have fallen overdue since submitting; refuse before anything changes.
+        require_no_overdue_block(None if locked.anonymous_idempotency_key_fingerprint else locked.requester,
+                                 locked.makerspace, contact_key=locked.anonymous_payload_fingerprint)
         assigned_box = lock_issue_box(locked, expected_box_id)
         if not lock_evidence_for_attachment(evidence.pk):
             raise RequestValidationError(gettext("Evidence has expired under the retention policy."),

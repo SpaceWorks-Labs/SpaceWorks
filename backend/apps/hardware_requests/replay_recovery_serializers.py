@@ -4,11 +4,18 @@ from django.utils.translation import gettext
 from datetime import timedelta
 
 from django.conf import settings
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.accounts import rbac
 from apps.hardware_requests.models_replay import ReplayCommand
 from apps.hardware_requests.replay_recovery_policy import subject_context
+from apps.hardware_requests.replay_recovery_subject import subject_summary
+
+
+class ReplaySubjectSummarySerializer(serializers.Serializer):
+    borrower = serializers.CharField(allow_null=True)
+    items = serializers.ListField(child=serializers.CharField())
 
 
 class ReplayRecoverySerializer(serializers.ModelSerializer):
@@ -31,6 +38,7 @@ class ReplayRecoverySerializer(serializers.ModelSerializer):
     replacement_command_id = serializers.UUIDField(allow_null=True)
     resolved_by_display = serializers.SerializerMethodField()
     retained_until = serializers.SerializerMethodField()
+    subject_summary = serializers.SerializerMethodField()
 
     class Meta:
         model = ReplayCommand
@@ -41,7 +49,7 @@ class ReplayRecoverySerializer(serializers.ModelSerializer):
                   "recovery_request_id", "recovery_loan_id", "result_request_id", "result_loan_id",
                   "result_return_event_id", "predecessor_id", "predecessor_state", "evidence_id",
                   "can_view_evidence", "resolution_code", "resolved_at", "resolved_by_display",
-                  "replacement_command_id")
+                  "replacement_command_id", "subject_summary")
 
     def get_operator_display(self, obj) -> str:
         return (obj.actor.display_name or obj.actor.username)[:150]
@@ -58,6 +66,10 @@ class ReplayRecoverySerializer(serializers.ModelSerializer):
 
     def get_recovery_loan_id(self, obj) -> int | None:
         return subject_context(obj)[1]
+
+    @extend_schema_field(ReplaySubjectSummarySerializer(allow_null=True))
+    def get_subject_summary(self, obj):
+        return subject_summary(obj, self.context["request"].user)
 
     def get_retained_until(self, obj) -> str:
         return (obj.completed_at + timedelta(seconds=settings.KIOSK_REPLAY_RETENTION_SECONDS)).isoformat()

@@ -39,16 +39,24 @@ describe("Failed kiosk recovery", () => {
     await expectNoA11yViolations(view.container);
   });
 
+  it("names the tool and the borrower and never shows a raw failure code (persona-fx-lending F10)", async () => {
+    const named = { ...failedReplay, failure_code: "request_state_changed", subject_summary: { borrower: "Ada Lovelace", items: ["Cordless drill"] } };
+    api.mockImplementation(async (path) => path === recoveryPath(failedReplay.id) ? named : { ...list, results: [named] });
+    show();
+    expect(await screen.findByText("Tool: Cordless drill · Borrower: Ada Lovelace")).toBeVisible();
+    expect(screen.queryByText(/request_state_changed/)).toBeNull();
+  });
+
   it("keeps the visible review and close actions in the accessible name with the failure identity", async () => {
     show();
-    const review = await screen.findByRole("button", { name: "Review Issue request · Front desk · qr_revoked" });
+    const review = await screen.findByRole("button", { name: "Review Issue request · Front desk · Wrong or retired QR label" });
     expect(review).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(review);
-    const close = await screen.findByRole("button", { name: "Close details Issue request · Front desk · qr_revoked" });
+    const close = await screen.findByRole("button", { name: "Close details Issue request · Front desk · Wrong or retired QR label" });
     expect(close).toHaveAttribute("aria-expanded", "true");
     await screen.findByRole("button", { name: "Preview failed evidence" });
     fireEvent.click(close);
-    expect(screen.getByRole("button", { name: "Review Issue request · Front desk · qr_revoked" })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("button", { name: "Review Issue request · Front desk · Wrong or retired QR label" })).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("button", { name: "Preview failed evidence" })).not.toBeInTheDocument();
   });
 

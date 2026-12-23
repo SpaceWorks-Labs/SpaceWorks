@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
@@ -9,6 +9,7 @@ import { rows, type ListResponse, type Rebound, type ResolveTarget } from "./Sca
 import { type Makerspace, type Product, useStaffGet } from "./shared";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { SearchField } from "../../../components/ui/SearchField";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 type Unit = { id: number; asset_tag: string; qr_code_id: number | null };
 type Conflict = { code?: string; detail?: string; target?: ResolveTarget };
@@ -16,9 +17,9 @@ type LinkBody = { product_id?: number; asset_id?: number; create_product?: Recor
 const NEW_UNIT = "new";
 
 export function targetLabel(target: ResolveTarget) {
-  return target.type === "box" ? t`Box: ${target.label}`
-    : target.type === "product" ? t`Product: ${target.name}`
-    : t`Asset: ${target.asset_tag} - ${target.product}`;
+  return target.type === "box" ? t`Box: ${ph({ label: target.label })}`
+    : target.type === "product" ? t`Product: ${ph({ name: target.name })}`
+    : t`Asset: ${ph({ assetTag: target.asset_tag })} - ${ph({ product: target.product })}`;
 }
 
 // A scanned code SpaceWorks does not know: staff with QR management can register a label
@@ -63,7 +64,7 @@ export function ScannerUnknownCode({ makerspace, value, canCreate, onLinked, onC
   const conflict = link.error instanceof StructuredApiError && link.error.status === 409 ? link.error.body as Conflict : null;
   const linkError = link.error && !conflict ? link.error.message : "";
   const unit = rows(units.data).find((row) => String(row.id) === unitId);
-  const choice = !product ? "" : !individual ? product.name : unitId === NEW_UNIT ? (newTag.trim() ? t`${product.name} - new unit ${newTag.trim()}` : "") : unit ? `${product.name} - ${unit.asset_tag}` : "";
+  const choice = !product ? "" : !individual ? product.name : unitId === NEW_UNIT ? (newTag.trim() ? t`${ph({ productName: product.name })} - new unit ${ph({ newTag: newTag.trim() })}` : "") : unit ? `${product.name} - ${unit.asset_tag}` : "";
   const linkBody = (): LinkBody => !individual ? { product_id: Number(productId) }
     : unitId === NEW_UNIT ? { create_asset: { product_id: Number(productId), asset_tag: newTag.trim() } } : { asset_id: Number(unitId) };
   const total = Math.max(1, Number(quantity) || 1);
@@ -74,7 +75,7 @@ export function ScannerUnknownCode({ makerspace, value, canCreate, onLinked, onC
       <input className="desk-input code-text" value={value} readOnly /></label>
     {conflict ? <div role="alert" className="rounded-md border border-line bg-bg p-2">
       <p>{conflict.detail}</p>
-      {conflict.target ? <p className="font-medium">{t`Linked to ${targetLabel(conflict.target)}`}</p> : null}
+      {conflict.target ? <p className="font-medium">{t`Linked to ${ph({ targetLabel: targetLabel(conflict.target) })}`}</p> : null}
     </div> : null}
     {linkError ? <p role="alert" className="text-danger">{linkError}</p> : null}
     {mode === "choose" ? <div className="desk-actions flex flex-wrap gap-2">
@@ -109,12 +110,12 @@ export function ScannerUnknownCode({ makerspace, value, canCreate, onLinked, onC
       {individual ? <label className="grid gap-1"><span className="eyebrow">{t`Unit`}</span>
         <select className="desk-input" value={unitId} disabled={units.isLoading} onChange={(event) => { setUnitId(event.target.value); setConfirming(false); }}>
           <option value="">{t`Choose a unit`}</option>
-          {rows(units.data).map((row) => <option key={row.id} value={row.id} disabled={row.qr_code_id !== null}>{row.qr_code_id !== null ? t`${row.asset_tag} (already has a QR code)` : row.asset_tag}</option>)}
+          {rows(units.data).map((row) => <option key={row.id} value={row.id} disabled={row.qr_code_id !== null}>{row.qr_code_id !== null ? t`${ph({ assetTag: row.asset_tag })} (already has a QR code)` : row.asset_tag}</option>)}
           {canCreate ? <option value={NEW_UNIT}>{t`+ Add a new unit`}</option> : null}
         </select></label> : null}
       {individual && unitId === NEW_UNIT ? <label className="grid gap-1"><span className="eyebrow">{t`New unit tag`}</span>
         <input className="desk-input" value={newTag} onChange={(event) => { setNewTag(event.target.value); setConfirming(false); }} /></label> : null}
-      {confirming && choice ? <p role="status">{t`Link this code to ${choice}? Existing links are never replaced.`}</p> : null}
+      {confirming && choice ? <LiveStatus>{t`Link this code to ${choice}? Existing links are never replaced.`}</LiveStatus> : null}
       <div className="desk-actions flex flex-wrap gap-2">
         {confirming && choice
           ? <button className="desk-button" type="button" disabled={link.isPending} onClick={() => link.mutate(linkBody())}>{link.isPending ? <><BoxArt size={16} mono />{t`Linking…`}</> : t`Confirm link`}</button>

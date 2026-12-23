@@ -1,16 +1,33 @@
 import { StructuredApiError } from "../../lib/api/errors";
+import { PresignedDestinationError } from "../events/programme/uploadPolicy";
 import type { LocalCommand } from "./offlineQueueTypes";
 
-const AUTHORITY = new Set(["lease_expired", "station_revoked", "session_mismatch", "permission_revoked"]);
-const DOMAIN_403 = new Set(["presence_expired", "membership_required", "waiver_required"]);
-const RETRY = new Set(["claim_in_progress", "predecessor_pending", "rate_limited", "storage_unavailable", "server_unavailable"]);
+// Only a disabled or rotated Station credential (the stolen-tablet case) deletes the queue. Every other authority
+// failure stops the queue and keeps it, photos included, until staff clear it on purpose (decision 2128,
+// persona-fx-lending-r2 F1): a lease can read as expired on the server while the tablet's clock says it is not.
+const WIPE = new Set(["station_revoked"]);
+const AUTHORITY = new Set(["lease_expired", "session_mismatch", "permission_revoked"]);
+// Borrower refusals fail only their own handover; it stays on the device for recovery.
+const DOMAIN_403 = new Set(["presence_expired", "membership_required", "waiver_required", "requester_blocked",
+  "overdue_block", "guest_pass_required", "guest_pass_no_borrow", "guest_pass_on_site_only", "guest_pass_deposit_required"]);
+// A module or feature turned off is kept pending by the server until it is back (decision 537), so it retries too
+// (persona-fx-lending-r3 F5); the queue deadline still ends it and the evidence is kept afterwards.
+const RETRY = new Set(["claim_in_progress", "predecessor_pending", "rate_limited", "storage_unavailable", "server_unavailable",
+  "module_disabled", "feature_disabled"]);
 
 export function classifyReplayError(error: unknown) {
+  // An upload address outside the storage allow-list is a deployment fault, not a lost connection: retrying cannot
+  // fix it, so the command stops and is shown as failed for staff review (decision 2158).
+  if (error instanceof PresignedDestinationError) return { action: "fail" as const, code: "storage_destination_refused" };
   if (!(error instanceof StructuredApiError)) return { action: "retry" as const, code: "network_unavailable" };
   const code = error.code ?? "server_refused";
+  if (WIPE.has(code)) return { action: "wipe" as const, code };
   if (AUTHORITY.has(code) || error.status === 401 || error.status === 410
-      || (error.status === 403 && !DOMAIN_403.has(code))) return { action: "wipe" as const, code };
-  if (RETRY.has(code) || error.status === 429 || error.status === 503) return { action: "retry" as const, code };
+      || (error.status === 403 && !DOMAIN_403.has(code))) return { action: "stop" as const, code };
+  // An untyped 5xx (a proxy or gateway during a deploy) is transient, not a refusal of this handover.
+  if (RETRY.has(code) || error.status === 429 || error.status === 503 || (error.status >= 500 && !error.code)) {
+    return { action: "retry" as const, code };
+  }
   return { action: "fail" as const, code };
 }
 

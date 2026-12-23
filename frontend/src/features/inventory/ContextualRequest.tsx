@@ -11,6 +11,7 @@ import { KitChoice } from "./KitChoice";
 import type { SafeKit } from "./equipmentKitsApi";
 import { useContextualIntent } from "./useContextualIntent";
 import { PagePager } from "../../components/ui";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type BookingPage = { results: MemberBooking[]; count: number; next: string | null };
 export function ContextualRequest({ scope, slug, makerspaceId, eventsEnabled, bookingsEnabled, fields, canSubmit, onComplete, onSuccess, onLock, onDenied, pendingOwner, admitted }: {
@@ -37,11 +38,11 @@ export function ContextualRequest({ scope, slug, makerspaceId, eventsEnabled, bo
     && (!value.bookingToken || bookingsEnabled && !bookings.isError && bookingChoices.some(row => row.token === value.bookingToken));
   async function finish(result: Promise<SelfResult | undefined>) { const value = await result; if (value && !onSuccess) onComplete?.(value); }
   const selectedFields: RequestFields = kit ? { requested_for: fields.requested_for, website: fields.website, pickup_from: fields.pickup_from, pickup_until: fields.pickup_until, waitlist_entry_id: fields.waitlist_entry_id, kit: { id: kit.id, version: kit.version } } : fields;
-  if (denied) return <p className="text-sm text-muted" role="status">{t`This request is unavailable for your access.`}</p>;
+  if (denied) return <LiveStatus className="text-sm text-muted">{t`This request is unavailable for your access.`}</LiveStatus>;
   return <section className="grid gap-3" data-replay-block>
     <EquipmentPurpose value={value} onChange={setValue} events={eventChoices} bookings={bookingChoices} eventsEnabled={eventsEnabled} bookingsEnabled={bookingsEnabled} disabled={busy} />
     <KitChoice scope={scope} slug={slug} value={kit} onChange={setKit} disabled={busy} />
-    {events.isError || bookings.isError ? <p className="text-sm text-muted" role="status">{t`Some choices are unavailable. You can still make an ordinary request.`}</p> : null}
+    {events.isError || bookings.isError ? <LiveStatus className="text-sm text-muted">{t`Some choices are unavailable. You can still make an ordinary request.`}</LiveStatus> : null}
     {bookingsEnabled && bookings.data ? <PagePager page={bookingPage} setPage={next => { setValue(v => ({ ...v, bookingToken: null })); setBookingPage(next); }} next={bookings.data.next} disabled={busy} /> : null}
     {intent.error ? <p className="text-sm text-danger" role="alert">{intent.state === "uncertain" ? t`The request outcome may be unknown. Review your request history or retry the same request.` : t`Check your request and try again.`}</p> : null}
     {intent.state === "uncertain" ? <button type="button" className="desk-button w-fit" disabled={!retryAllowed} onClick={() => void finish(intent.retry())}>{t`Retry the same request`}</button>

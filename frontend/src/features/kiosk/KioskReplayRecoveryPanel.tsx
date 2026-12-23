@@ -1,8 +1,8 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
 import { CollapsibleSection, EmptyState, ErrorBlock, Field, ListRow, RelativeTime, StatusPill, PagePager } from "../../components/ui";
 import { KioskReplayDetail } from "./KioskReplayDetail";
-import { kioskOperationLabel } from "./replayRecoveryGuidance";
+import { kioskOperationLabel, replayFailureLabel } from "./replayRecoveryGuidance";
 import { KioskReplayResolution } from "./KioskReplayResolution";
 import { useKioskReplays, useReplayDetail } from "./useKioskReplays";
 import { LogoLoader } from "../../components/LogoLoader";
@@ -28,7 +28,7 @@ function RecoveryPanel({ makerspaceId, revealKey }: { makerspaceId: number; reve
     anchor.current?.scrollIntoView?.({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
   }, [revealKey]);
   const open = expanded ?? (list.isPending || list.isError || (list.data?.count ?? 0) > 0);
-  return <div ref={anchor} className="scroll-mt-4"><CollapsibleSection title={t`Failed kiosk handovers · ${list.data?.count ?? "…"}`}
+  return <div ref={anchor} className="scroll-mt-4"><CollapsibleSection title={t`Failed kiosk handovers · ${ph({ count: list.data?.count ?? "…" })}`}
     open={open} onToggle={() => setExpanded(!open)}>
     <div className="grid gap-3 p-4">
       <p className="text-sm text-muted">{t`Review retained failed attempts for operations you may currently perform.`}</p>
@@ -40,12 +40,12 @@ function RecoveryPanel({ makerspaceId, revealKey }: { makerspaceId: number; reve
         ? <ErrorBlock error={list.error} resource={t`failed handovers`} onRetry={isRetryable(list.error) ? () => { void list.refetch(); } : undefined} />
         : !list.data?.results.length ? <EmptyState message={t`No retained failures in this view.`} /> : <ul className="grid gap-3">
         {list.data.results.map((row) => <li key={row.id}>
-          <ListRow title={`${kioskOperationLabel(row.operation_kind)} · ${row.station_name} · ${row.failure_code}`}
-            meta={<RelativeTime date={row.created_at} />} right={<div className="flex flex-wrap items-center gap-3">
+          <ListRow title={`${kioskOperationLabel(row.operation_kind)} · ${row.station_name} · ${replayFailureLabel(row.failure_code)}`}
+            meta={<>{row.subject_summary ? <span className="block [overflow-wrap:anywhere]">{t`Tool: ${ph({ items: row.subject_summary.items.join(", ") || "—" })} · Borrower: ${ph({ borrower: row.subject_summary.borrower ?? "—" })}`}</span> : null}<RelativeTime date={row.created_at} /></>} right={<div className="flex flex-wrap items-center gap-3">
               <StatusPill tone={row.resolution_code ? "success" : "warn"} label={row.resolution_code ? t`Resolved` : t`Unresolved`} />
               <button type="button" className="desk-button" aria-expanded={selected === row.id}
                 onClick={() => setSelected(selected === row.id ? null : row.id)}>{selected === row.id ? t`Close details` : t`Review`}{" "}
-                <span className="sr-only">{`${kioskOperationLabel(row.operation_kind)} · ${row.station_name} · ${row.failure_code}`}</span></button>
+                <span className="sr-only">{`${kioskOperationLabel(row.operation_kind)} · ${row.station_name} · ${replayFailureLabel(row.failure_code)}`}</span></button>
             </div>} />
           {selected === row.id ? detail.isPending ? <LogoLoader label={t`Loading failure details…`} size={48} className="min-h-16 py-3" /> : detail.isError ? <p role="alert">{t`This failure is unavailable under your current permissions.`}</p> : detail.data ? <div className="mt-3">
             <KioskReplayDetail key={row.id} row={detail.data} />
@@ -54,7 +54,7 @@ function RecoveryPanel({ makerspaceId, revealKey }: { makerspaceId: number; reve
         </li>)}
       </ul>}
       {list.data ? <>
-        <p className="text-sm text-muted">{plural(list.data.count, { one: "# failure", other: "# failures" })}</p>
+        <p className="text-sm text-muted">{plural(ph({ count: list.data.count }), { one: "# failure", other: "# failures" })}</p>
         <PagePager page={page} setPage={next => { setPage(next); setSelected(null); }} next={list.data.next} disabled={list.isFetching} />
       </> : null}
     </div>

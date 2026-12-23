@@ -29,6 +29,7 @@ const cases = {
     headers: { "Idempotency-Key": expect.stringMatching(/^[a-f\d-]{36}$/i) },
     body: '{"count":50,"name_prefix":"Unit parent","print_batch_id":3}' }]],
   downloadZip: [["/admin/qr-print-batches/3/download", "qr-batch-3.zip"]],
+  addContainer: [["/admin/qr-print-batches/3/items", { method: "POST", body: '{"qr_code_id":44,"label_text":"Red bin"}' }]],
 } as const;
 type Operation = keyof typeof cases;
 const discovered = [...source.matchAll(/const\s+(\w+)\s*=\s*useMutation\(/g)].map(match => match[1]);
@@ -86,6 +87,7 @@ for (const operation of discovered as Operation[]) {
       act(() => {
         result.current.selectProduct(operation === "reprintAsset" || operation === "generateAssets" ? "2" : "1");
         result.current.setAssetId("5");
+        result.current.setContainer({ id: 9, label: "Red bin", qr_code_id: 44 });
         result.current.setBatchModalOpen(true);
       });
       let resolve!: (value: unknown) => void;

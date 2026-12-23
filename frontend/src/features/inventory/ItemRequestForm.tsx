@@ -5,6 +5,7 @@ import type { TenantBootstrap } from "../../lib/api";
 import { PublicRequestPanel } from "./PublicRequestPanel";
 import { clearStashedCart, readStashedCart } from "./publicInventory/cartHandoff";
 import { useRequestDraft } from "./useRequestDraft";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export function useItemRequestDraft(id: string | null) {
   const [quantity, setQuantity] = useState<string | null>(() => String(id ? readStashedCart()[Number(id)]?.quantity ?? 1 : 1));
@@ -21,7 +22,7 @@ export function ItemRequestForm({ product, bootstrap, state }: {
   const typed = Number(state.quantity);
   const quantity = Number.isInteger(typed) && typed >= 1 ? Math.min(typed, maximum) : 0;
   const unavailable = product.availability?.label === "Unavailable" || maximum < 1;
-  if (unavailable) return <p role="status">{t`Not available to borrow right now`}</p>;
+  if (unavailable) return <LiveStatus>{t`Not available to borrow right now`}</LiveStatus>;
   return <div className="grid gap-4">
     <label className="grid gap-2 text-sm font-semibold">{t`Quantity`}
       <input className="desk-input w-full" type="number" min={1} max={maximum} value={state.quantity ?? "1"}

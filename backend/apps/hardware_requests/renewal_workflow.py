@@ -137,9 +137,11 @@ def renew_loan(actor, request, *, staff=False, operation=""):
         policy = MakerspaceLoanPolicy.for_makerspace(makerspace)
         check_renewal(loan, policy, actor=actor, staff=staff)
         old_due = loan.return_due_at
-        # Extend from the contractual due instant; late-fee grace uses the new due date.
+        # persona-fx-lending F14: extend from the later of the old due date and now, so an overdue loan is never
+        # renewed into the past. The overdue stretch is not forgiven: `renewal_late_days` adds it to the late fee.
         try:
-            loan.return_due_at = effective_due(makerspace, add_local_days(makerspace, old_due, policy.loan_renewal_days))
+            base = max(old_due, timezone.now())
+            loan.return_due_at = effective_due(makerspace, add_local_days(makerspace, base, policy.loan_renewal_days))
             # An on-site guest pass never lets a renewal outlive the pass (decision 223).
             from apps.hardware_requests.guest_lending import cap_due
             loan.return_due_at = cap_due(makerspace, loan.requester, loan.return_due_at)

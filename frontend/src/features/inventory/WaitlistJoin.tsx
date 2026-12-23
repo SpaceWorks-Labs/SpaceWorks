@@ -1,10 +1,11 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { getAccessToken } from "../../lib/api";
 import type { Product } from "../../types/inventory";
 import { waitlistApi, waitlistKeys } from "./waitlistApi";
 import { BoxArt } from "../../components/BoxSpinner";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /** "Join the waitlist" for an item that is out. Needs a signed-in member account and the `loans.waitlist` switch. */
 export function WaitlistJoin({ makerspaceId, makerspaceSlug, product, features }: {
@@ -31,9 +32,9 @@ function JoinButton({ makerspaceId, makerspaceSlug, product }: { makerspaceId: n
     <button className="desk-button" type="button" disabled={join.isPending || join.isSuccess} onClick={() => join.mutate()}>
       {join.isPending ? <><BoxArt size={16} mono />{t`Joining…`}</> : join.isSuccess ? t`On the waitlist` : t`Join the waitlist`}
     </button>
-    {entry ? <p role="status" className="text-sm text-muted">
-      {entry.position ? t`You're number ${entry.position} in line for ${product.name}. ` : t`You're in line for ${product.name}. `}
-      {t`When one comes back we hold it for you and let you know.`}</p> : null}
+    {entry ? <LiveStatus className="text-sm text-muted">
+      {entry.position ? t`You're number ${ph({ position: entry.position })} in line for ${ph({ productName: product.name })}. ` : t`You're in line for ${ph({ productName: product.name })}. `}
+      {t`When one comes back we hold it for you and let you know.`}</LiveStatus> : null}
     {join.error ? <p role="alert" className="text-sm text-danger">{join.error.message}</p> : null}
   </div>;
 }

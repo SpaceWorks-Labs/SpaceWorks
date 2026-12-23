@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { PublicLayout } from "../../components/layouts";
 import { publicPageChrome } from "./PublicPageChrome";
 import { downloadEventCalendar } from "../events/eventCalendar";
@@ -104,7 +104,7 @@ export function PublicEventsPage() {
       <DiscoveryControls state={discovery} searchLabel={t`Search events`} filters={[...(showPrice ? [{ value: "free", label: t`Free events` }] : []), { value: "open", label: t`Registration open` }]} />
       <div className="mb-5 flex flex-wrap gap-3"><label className="grid min-w-0 flex-1 basis-48 gap-1 text-sm font-semibold sm:max-w-xs">{t`Category`}<select className="desk-input w-full font-normal" value={category} onChange={e => discovery.update({ category: e.target.value })}><option value="">{t`All categories`}</option>{[...categories].map(([slug, name]) => <option key={slug} value={slug}>{name}</option>)}</select></label>
       <label className="grid min-w-0 flex-1 basis-48 gap-1 text-sm font-semibold sm:max-w-xs">{t`Tag`}<select className="desk-input w-full font-normal" value={tag} onChange={e => discovery.update({ tag: e.target.value })}><option value="">{t`All tags`}</option>{[...tags].sort().map(value => <option key={value}>{value}</option>)}</select></label></div>
-      <p role="status" className="mb-4 text-sm text-muted">{plural(visibleEvents.length, { one: "# matching event", other: "# matching events" })}</p>
+      <p role="status" className="mb-4 text-sm text-muted">{plural(ph({ visibleEventsCount: visibleEvents.length }), { one: "# matching event", other: "# matching events" })}</p>
       {discovery.view === "calendar" && discovery.month ? <MonthCalendar month={discovery.month} timeZone={discovery.timeZone} label={t`Upcoming public events`} entries={visibleEvents.map(item => ({ id: item.public_token, startsAt: item.starts_at, endsAt: item.ends_at, label: item.title, href: `#event-${item.public_token}` }))} /> : null}
       {!visibleEvents.length ? <EmptyState message={events.data?.length ? t`No matching events. Try another search, filter or month.` : t`No upcoming events. Check back soon.`} /> : null}
       <div className="grid gap-7">{groupedEvents.map(group => <section key={group.key} aria-label={group.title ?? undefined}>
@@ -113,7 +113,7 @@ export function PublicEventsPage() {
             href={tenantPath(`member/series/${group.items[0].series.id}/passes`)}>{t`Buy a series pass`}</a> : null}</div> : null}
         <div className="grid gap-5">{group.items.map(item => <PublicEventCard key={item.public_token} event={item} href={tenantPath(`events/${item.public_token}`)}
           timeZone={item.timezone_name || discovery.timeZone} calendarPending={calendarToken === item.public_token} onCalendar={() => downloadCalendar(item)}
-          calendarError={calendarError?.token === item.public_token ? calendarError.message : undefined} showPrice={showPrice} />)}</div>
+          calendarError={calendarError?.token === item.public_token ? calendarError.message : undefined} showPrice={showPrice} ordersEnabled={Boolean(bootstrap?.features.includes("events.orders"))} />)}</div>
       </section>)}</div>
     </PublicLayout>
   </div>;

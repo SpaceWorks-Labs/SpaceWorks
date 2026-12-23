@@ -32,7 +32,7 @@ OUTCOME_MAP = {
 def build_resolutions(locked, resolutions):
     item_ids = [resolution["item_id"] for resolution in resolutions]
     if len(item_ids) != len(set(item_ids)):
-        raise ReturnValidationError("Return item references must be unique.")
+        raise ReturnValidationError(gettext("Return item references must be unique."))
     items = {
         item.pk: item
         for item in locked.items.select_related("product").filter(pk__in=item_ids)
@@ -42,14 +42,14 @@ def build_resolutions(locked, resolutions):
     for resolution in resolutions:
         item = items.get(resolution["item_id"])
         if item is None:
-            raise ReturnValidationError("Return item does not belong to this loan.")
+            raise ReturnValidationError(gettext("Return item does not belong to this loan."))
 
         returned = resolution["returned"]
         damaged = resolution["damaged"]
         missing = resolution["missing"]
         asset_outcomes = list(resolution.get("assets", []))
         if returned < 0 or damaged < 0 or missing < 0:
-            raise ReturnValidationError("Return quantities cannot be negative.")
+            raise ReturnValidationError(gettext("Return quantities cannot be negative."))
 
         if asset_outcomes and item.product.tracking_mode != TrackingMode.INDIVIDUAL:
             raise ReturnValidationError(gettext("Asset outcomes require unit tracking."))
@@ -61,7 +61,7 @@ def build_resolutions(locked, resolutions):
         quantity = returned + damaged + missing
         if quantity > remaining_quantity(item):
             raise ReturnValidationError(
-                "Return quantity exceeds remaining issued quantity."
+                gettext("Return quantity exceeds remaining issued quantity.")
             )
 
         total_resolved += quantity
@@ -76,7 +76,7 @@ def build_resolutions(locked, resolutions):
         )
 
     if total_resolved < 1:
-        raise ReturnValidationError("At least one item must be resolved.")
+        raise ReturnValidationError(gettext("At least one item must be resolved."))
     return validated
 
 
@@ -87,11 +87,11 @@ def _individual_counts(item, returned, damaged, missing, asset_outcomes):
         exact = (counts["returned"], counts["damaged"], counts["missing"])
         provided = (returned, damaged, missing)
         if provided != (0, 0, 0) and provided != exact:
-            raise ReturnValidationError("Asset outcomes must match return quantities.")
+            raise ReturnValidationError(gettext("Asset outcomes must match return quantities."))
         return exact
     if damaged or missing or returned != remaining:
         raise ReturnValidationError(
-            "Individual-tracked returns require exact asset identity."
+            gettext("Individual-tracked returns require exact asset identity.")
         )
     return returned, damaged, missing
 
@@ -157,7 +157,7 @@ def _flip_exact_asset_links(actor, locked, item, asset_outcomes, event, now):
         )
     }
     if len(links) != len(requested_ids):
-        raise ReturnValidationError("Return asset does not belong to this issued item.")
+        raise ReturnValidationError(gettext("Return asset does not belong to this issued item."))
     qr_by_asset = active_asset_qrs(locked, requested_ids)
     for asset in asset_outcomes:
         link = links[asset["asset_id"]]
@@ -207,7 +207,7 @@ def _flip_asset_links(actor, request, item, quantity, outcome, asset_status, eve
         .order_by("asset_id")[:quantity]
     )
     if len(links) != quantity:
-        raise ReturnValidationError("Return quantity exceeds linked issued assets.")
+        raise ReturnValidationError(gettext("Return quantity exceeds linked issued assets."))
     for link in links:
         _set_link_outcome(link, outcome, asset_status, event, now)
         record_asset_return(actor, request, link.asset, "returned", event)

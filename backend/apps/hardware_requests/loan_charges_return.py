@@ -106,8 +106,9 @@ def raise_late_fee(request, actor, now):
         # Computed once at close, never recomputed: a fee that grew after the fact
         # would be a charge the member never saw raised.
         return existing
+    from apps.hardware_requests.renewal_late_days import overdue_renewal_periods
     priced = quote(request.makerspace, "loans", request, member=request.requester,
-                   params={"components": ("late",), "now": now})
+                   params={"components": ("late",), "now": now, "overdue_periods": overdue_renewal_periods(request)})
     if priced.total <= 0:
         if priced.lines:
             record_free(priced, actor=actor, makerspace=request.makerspace, target=request,

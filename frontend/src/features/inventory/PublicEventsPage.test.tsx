@@ -96,7 +96,8 @@ describe("public event prices", () => {
   it("uses the event zone for its date chip, times, and registration cutoff", async () => {
     const starts = "2026-11-01T01:30:00Z", ends = "2026-11-01T03:30:00Z", cutoff = "2026-10-31T02:30:00Z";
     const zone = "America/Los_Angeles";
-    const local = new Intl.DateTimeFormat(navigator.language, { dateStyle: "medium", timeStyle: "short", timeZone: zone });
+    // Times read on the event's clock and carry the zone name, so a reader elsewhere does not take them for local time.
+    const local = new Intl.DateTimeFormat(navigator.language, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: zone, timeZoneName: "short" });
     const date = new Intl.DateTimeFormat(navigator.language, { dateStyle: "long", timeZone: zone });
     tenantPublicRequest.mockResolvedValue([{ ...event("Evening workshop", "0"), timezone_name: zone, capacity: 25000,
       starts_at: starts, ends_at: ends, registration_open: false, effective_registration_cutoff_at: cutoff }]);

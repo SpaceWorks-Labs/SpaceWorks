@@ -4,6 +4,7 @@ import { useState } from "react";
 import { memberKits, staffContextKits, type SafeKit } from "./equipmentKitsApi";
 import { PagePager } from "../../components/ui";
 import { LogoLoader } from "../../components/LogoLoader";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type KitLine = SafeKit["lines"][number];
 
@@ -34,7 +35,7 @@ export function KitChoice({ scope, slug, staff, value, onChange, disabled, consu
       }) : null}
     </div>
     {query.isPending ? <LogoLoader label={t`Loading kits…`} size={48} className="min-h-16 py-3" /> : null}
-    {query.isError ? <p className="text-sm text-muted" role="status">{t`Kits are unavailable for your access.`}</p> : null}
+    {query.isError ? <LiveStatus className="text-sm text-muted">{t`Kits are unavailable for your access.`}</LiveStatus> : null}
     {query.isSuccess && !kits.length ? <p className="text-sm text-muted">{consumableOnly ? t`No consumable kits are available here.` : t`No kits are available here.`}</p> : null}
     {query.isSuccess ? <PagePager page={page} setPage={setPage} next={query.data.next} /> : null}
     {value ? <ul className="grid gap-1 text-sm text-muted" aria-label={t`Kit contents`}>{value.lines.map(line => <li key={line.product_id}>{lineSentence(line)}</li>)}</ul> : null}

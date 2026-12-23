@@ -28,11 +28,30 @@ export type OfflineQueue = {
   lease: KioskLease;
   works: LoadedWork[];
   commands: LocalCommand[];
+  /** Set when the server refused this shift's authority during replay: no further replay, kept for staff recovery. */
+  stoppedAt?: string;
+  stopReason?: string;
 };
 
 export function kioskScope(session: KioskBootstrap, lease: KioskLease) {
   if (!lease.session_id || !lease.actor_id) throw new Error(i18n._({ id: "offline.edd46381338f", message: "Reconnect to obtain an offline-capable operator lease." }));
   return `${session.makerspace.id}/${session.station.id}/${lease.session_id}/${lease.lease_id}/${lease.actor_id}`;
+}
+
+// New offline capture stops this long before the queue deadline, so a capture never
+// lands in a queue that closes before it can sync (decision 2128).
+export const OFFLINE_CAPTURE_CUTOFF_MS = 10 * 60 * 1000;
+
+/** Commands the server has not confirmed; their photos must never be deleted silently. */
+export const unsyncedCommands = (state: OfflineQueue) => state.commands.filter((cmd) => cmd.status !== "succeeded");
+
+/** Past its deadline, or stopped by a refused replay: no replay, no new capture, kept only for staff recovery
+ *  while it holds unsynced work. */
+export const queueExpired = (state: OfflineQueue, now = Date.now()) =>
+  Boolean(state.stoppedAt) || Date.parse(queueDeadline(state)) <= now;
+
+export function captureClosed(state: OfflineQueue, now = Date.now()) {
+  return Date.parse(queueDeadline(state)) - now < OFFLINE_CAPTURE_CUTOFF_MS;
 }
 
 export function queueDeadline(state: OfflineQueue) {

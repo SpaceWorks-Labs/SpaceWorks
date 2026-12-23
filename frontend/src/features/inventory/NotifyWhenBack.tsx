@@ -6,6 +6,7 @@ import { ErrorBlock } from "../../components/ui";
 import { isRetryable } from "../../lib/api/errors";
 import { eligibilityMessage } from "../../lib/eligibilityCopy";
 import { personalRecipientKey } from "../notifications/personalQueryKeys";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export function NotifyWhenBack({ slug, productId, availability }: { slug: string; productId: number; availability?: Product["availability"] }) {
   if (!getAccessToken("person") || availability?.label !== "Unavailable") return null;
@@ -36,7 +37,7 @@ function WatchButton({ slug, productId }: { slug: string; productId: number }) {
       onClick={() => subscribed ? cancel.mutate() : subscription.mutate()}>
       {subscribed ? t`Cancel notification` : subscription.isPending ? t`Saving…` : t`Notify me when back`}
     </button>
-    {subscribed ? <p role="status" className="mt-2 text-sm text-muted">{t`We’ll notify your member account when stock rises.`}</p> : null}
+    {subscribed ? <LiveStatus className="mt-2 text-sm text-muted">{t`We’ll notify your member account when stock rises.`}</LiveStatus> : null}
     {error ? <p role="alert" className="mt-2 text-sm text-danger">{eligibilityMessage(error) ?? error.message}</p> : null}
   </div>;
 }

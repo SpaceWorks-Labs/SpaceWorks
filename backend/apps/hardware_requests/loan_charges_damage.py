@@ -3,7 +3,8 @@
 Staff enter the amount at return or later, prefilled with a suggestion (the item's
 override, then the space default, then -- lost only -- `unit_cost x quantity`). An
 amount above 0 needs the return evidence photo: the row must have been recorded by a
-`ReturnEvent` whose finalized evidence is that row's photo. A kit-checklist or problem-
+`ReturnEvent` whose finalized evidence is that row's photo. The one exception is a
+declared-lost row (decision 2129), which cites the loan's issue photo. A kit-checklist or problem-
 report row without one is refused with `return_photo_required`. Handover roles may raise
 it (`return_request`). A waived loan resolves to 0 and raises nothing.
 
@@ -42,6 +43,19 @@ def return_evidence_id(row):
         return None
     found = ReturnEvent.objects.filter(request_id=row.request_id, evidence_id=row.evidence_photo_id).exists()
     return row.evidence_photo_id if found else None
+
+
+def declared_lost_evidence_id(row):
+    """Decision 2129: a DECLARED-lost row cites the loan's finalized issue photo, proof the tool left
+    with the borrower. Only `lost_workflow` writes a MISSING row pointing at the issue photo."""
+    if row.issue_type != RequesterAccountability.IssueType.MISSING or not row.evidence_photo_id:
+        return None
+    return row.evidence_photo_id if row.request.issue_evidence_id == row.evidence_photo_id else None
+
+
+def charge_evidence_id(row):
+    """The photo a charge may cite: the return photo, or for a declared-lost row the issue photo."""
+    return return_evidence_id(row) or declared_lost_evidence_id(row)
 
 
 def suggestion(row):
@@ -131,7 +145,7 @@ def charge_accountability(row, actor, *, amount, note=""):
         raise ChargeExists(payment_id=existing.pk)
     amount = _amount(amount)
     _require_currency_precision(row, amount)
-    evidence_id = return_evidence_id(row)
+    evidence_id = charge_evidence_id(row)
     if amount > 0 and evidence_id is None:
         raise ReturnPhotoRequired()
     if amount <= 0:

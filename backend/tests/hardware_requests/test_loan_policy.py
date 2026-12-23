@@ -41,7 +41,7 @@ def test_policy_model_validates_offsets_and_defaults_without_creating_row():
     space.save(update_fields=["default_loan_days"])
     policy = MakerspaceLoanPolicy.for_makerspace(space)
     assert policy.default_loan_days == 9
-    assert policy.loan_reminder_offsets_hours == [0]
+    assert policy.loan_reminder_offsets_hours == [-24, 0, 72]  # decision 2131
     assert policy.loan_escalate_overdue_days == 0
     assert policy.loan_renewal_mode == "off"
     assert not MakerspaceLoanPolicy.objects.exists()

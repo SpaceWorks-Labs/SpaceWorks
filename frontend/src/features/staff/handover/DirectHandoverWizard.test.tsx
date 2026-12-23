@@ -24,18 +24,20 @@ async function addTool(name: string) {
   fireEvent.focus(input);
   fireEvent.mouseDown(await screen.findByRole("option", { name: new RegExp(`^${name}`) }));
 }
+// A blocked step with a reason stays focusable (aria-disabled) and ignores clicks (P5-F2).
+const blocked = (label: string) => expect(screen.getByText(label)).toHaveAttribute("aria-disabled", "true");
 const chosenBorrower = () => screen.queryByRole("list", { name: "Selected: Borrower" });
 function mount() {
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><StaffListContext.Provider value={{ ownerName: "desk", canShare: false, actions: ["scan_member_cards"] }}><DirectHandoverWizard makerspace={{ id: 1, name: "Lab", slug: "lab", public_code: "LAB1", telegram_group_chat_id: "", frontend_domain: null, hidden_from_central_directory: false }} onClose={vi.fn()} /></StaffListContext.Provider></QueryClientProvider>);
 }
 it("requires an eligible borrower, whole tool quantities and issue photo before writing a receipt", async () => {
   const { container } = mount();
-  expect(screen.getByText("Next")).toBeDisabled();
+  blocked("Next");
   await chooseBorrower("Ada"); fireEvent.click(screen.getByText("Next"));
   await addTool("Drill");
-  fireEvent.change(screen.getByLabelText("Drill"), { target: { value: "1.5" } }); expect(screen.getByText("Next")).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Drill"), { target: { value: "1.5" } }); blocked("Next");
   fireEvent.change(screen.getByLabelText("Drill"), { target: { value: "2" } }); fireEvent.click(screen.getByText("Next"));
-  expect(screen.getByText("Confirm handout")).toBeDisabled(); expect(request).not.toHaveBeenCalled();
+  blocked("Confirm handout"); fireEvent.click(screen.getByText("Confirm handout")); expect(request).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("Upload photo")); await expectNoA11yViolations(container);
   fireEvent.click(screen.getByText("Confirm handout")); await screen.findByText("Handout #12 recorded");
   expect(request).toHaveBeenCalledWith("/admin/makerspace/1/direct-loans", expect.any(Object));
@@ -45,7 +47,7 @@ it("requires an eligible borrower, whole tool quantities and issue photo before 
 it("refuses revoked or foreign member cards without selecting a borrower", async () => {
   resolveCard.mockResolvedValue({ outcome: "revoked" }); mount();
   fireEvent.change(screen.getByLabelText("Card payload"), { target: { value: "CARD" } }); fireEvent.click(screen.getByText("Check card"));
-  await screen.findByRole("alert"); expect(screen.getByText("Next")).toBeDisabled();
+  await screen.findByRole("alert"); blocked("Next");
   resolveCard.mockResolvedValue({ outcome: "ok", membership_id: 99 }); fireEvent.click(screen.getByText("Check card"));
   await waitFor(() => expect(resolveCard).toHaveBeenCalledTimes(2)); expect(chosenBorrower()).toBeNull();
   // UX-PRO-FIX-2 R1: the card's member is read from the server by membership, not from a first page.
@@ -58,7 +60,7 @@ it("rejects a box QR as a direct-handout tool", async () => {
   request.mockResolvedValue({ qr: { makerspace: 1 }, target: { type: "box" } }); mount();
   await chooseBorrower("Ada"); fireEvent.click(screen.getByText("Next"));
   fireEvent.change(screen.getByLabelText("Tool QR payload"), { target: { value: "BOX" } }); fireEvent.click(screen.getByText("Check tool QR"));
-  await screen.findByText("Scan a tool or asset QR in this flow."); expect(screen.getByText("Next")).toBeDisabled();
+  await screen.findByText("Scan a tool or asset QR in this flow."); blocked("Next");
 });
 
 it("rejects a foreign tool and an unavailable tool and refuses quantities above availability", async () => {
@@ -66,17 +68,17 @@ it("rejects a foreign tool and an unavailable tool and refuses quantities above 
   await chooseBorrower("Ada"); fireEvent.click(screen.getByText("Next"));
   await addTool("Drill");
   fireEvent.change(screen.getByLabelText("Drill"), { target: { value: "5" } });
-  expect(screen.getByText("Next")).toBeDisabled();
+  blocked("Next");
   fireEvent.change(screen.getByLabelText("Drill"), { target: { value: "" } });
   fireEvent.change(screen.getByLabelText("Tool QR payload"), { target: { value: "TOOL" } });
   request.mockResolvedValue({ qr: { makerspace: 2 }, target: { type: "product", id: 2 }, allowed_actions: ["direct_handout"] });
   fireEvent.click(screen.getByText("Check tool QR")); await screen.findByText("Scan a tool from this makerspace.");
-  expect(screen.getByText("Next")).toBeDisabled();
+  blocked("Next");
   request.mockResolvedValue({ qr: { makerspace: 1 }, target: { type: "asset", id: 2 }, allowed_actions: ["view", "return"] });
   fireEvent.click(screen.getByText("Check tool QR")); await screen.findByText("This tool is unavailable for direct handout.");
-  expect(screen.getByText("Next")).toBeDisabled();
+  blocked("Next");
   request.mockResolvedValue({ qr: { makerspace: 1 }, target: { type: "product", id: 2 }, allowed_actions: ["direct_handout"] });
-  fireEvent.click(screen.getByText("Check tool QR")); await waitFor(() => expect(screen.getByText("Next")).toBeEnabled());
+  fireEvent.click(screen.getByText("Check tool QR")); await waitFor(() => expect(screen.getByText("Next")).not.toHaveAttribute("aria-disabled"));
 });
 
 it("offers the complete compact handout without losing the guided steps", () => {
@@ -105,6 +107,7 @@ it("reaches the walk-in form, witnessed waiver and container from the guided ste
   fireEvent.focus(screen.getByRole("combobox", { name: "Container (optional)" }));
   fireEvent.mouseDown(await screen.findByRole("option", { name: /^Shelf A/ }));
   expect(screen.getByText("Next")).toBeEnabled();
+  expect(screen.getByText("Next")).not.toHaveAttribute("aria-disabled");
   fireEvent.click(screen.getByText("Next")); fireEvent.click(screen.getByText("Upload photo"));
   fireEvent.click(screen.getByText("Confirm handout")); await screen.findByText("Handout #12 recorded");
   expect(JSON.parse(request.mock.calls[0][1].body)).toMatchObject({ borrower_id: 3, container_id: 2, items: [] });
@@ -119,6 +122,7 @@ it("marks a guest-pass borrower and offers no membership waiver for them", async
   expect(screen.getAllByText(/Guest pass until/).length).toBeGreaterThan(1);
   expect(screen.queryByRole("button", { name: "Record witnessed waiver acceptance" })).toBeNull();
   expect(screen.getByText("Next")).toBeEnabled();
+  expect(screen.getByText("Next")).not.toHaveAttribute("aria-disabled");
 });
 
 it("finds tools by server search instead of loading every product (UX-PRO R1)", async () => {

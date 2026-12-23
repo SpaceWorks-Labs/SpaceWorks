@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { invalidateInventoryViews } from "../queryInvalidation";
 import { InventoryPublicPreview } from "./InventoryPublicPreview";
 import type { ReactNode } from "react";
@@ -66,7 +66,7 @@ export function QrHistory({ title, queryKey, path, defaultOpen = false }: { titl
       {open && history.isLoading ? <LogoLoader size={48} className="min-h-32 py-3" /> : null}
       {open && history.error ? <ErrorBlock error={history.error} resource={t`history`} onRetry={isRetryable(history.error) ? () => { void history.refetch(); } : undefined} /> : null}
       {open && !history.isLoading && !history.error && !rows.length ? <EmptyState message={t`No QR scans recorded. Future scans will appear here.`} /> : null}
-      {open && rows.length ? <div className="grid gap-3">{rows.map(scan => <ListRow key={scan.id} title={scanContextLabel(scan.context)} meta={<RelativeTime date={scan.created_at} exact />} right={scan.actor ? <span className="text-sm text-muted">{t`Scanned by staff account #${scan.actor}`}</span> : null} />)}</div> : null}
+      {open && rows.length ? <div className="grid gap-3">{rows.map(scan => <ListRow key={scan.id} title={scanContextLabel(scan.context)} meta={<RelativeTime date={scan.created_at} exact />} right={scan.actor ? <span className="text-sm text-muted">{t`Scanned by staff account #${ph({ actor: scan.actor })}`}</span> : null} />)}</div> : null}
 
     </div>
   );
@@ -105,14 +105,14 @@ export function IndividualAssets({ productId, makerspaceId, refreshInventory, ca
       ...(canEdit ? [{ key: "actions", header: "", render: (asset: InventoryAssetRow) => <div className="flex flex-wrap items-center gap-2">
         <button className="desk-button-ghost" disabled={action.isPending || (asset.status !== "maintenance" && !["available", "damaged"].includes(asset.status))}
           onClick={() => action.mutate({ assetId: asset.id, action: asset.status === "maintenance" ? "repair" : "shelve" })}>{action.isPending && action.variables?.assetId === asset.id ? t`Updating…` : asset.status === "maintenance" ? t`Move back to inventory` : t`To fix`}</button>
-        <button className="desk-button-ghost" type="button" aria-label={t`Edit ${asset.asset_tag}`} onClick={() => setEditingAssetId(asset.id)}>{t`Edit`}</button>
-        <OverflowMenu label={t`Actions for ${asset.asset_tag}`} actions={[{ label: t`QR history`, onClick: () => setHistoryAssetId(asset.id) }]} />
+        <button className="desk-button-ghost" type="button" aria-label={t`Edit ${ph({ assetTag: asset.asset_tag })}`} onClick={() => setEditingAssetId(asset.id)}>{t`Edit`}</button>
+        <OverflowMenu label={t`Actions for ${ph({ assetTag: asset.asset_tag })}`} actions={[{ label: t`QR history`, onClick: () => setHistoryAssetId(asset.id) }]} />
       </div> }] : []),
     ]} />}
     <Pagination page={page} totalPages={Math.ceil((assets.data?.count ?? 0) / 24)} count={assets.data?.count} pageSize={24} onChange={setPage} />
     {/* FLOW-LEND unit_reserved and the other inventory refusals read as plain copy (UI-EDIT-A). */}
     {action.error ? <ErrorText message={inventoryRefusalText(action.error)} /> : null}
-    <Modal open={Boolean(selected)} onClose={() => setEditingAssetId(null)} title={selected ? t`Edit ${selected.asset_tag}` : t`Edit asset`}>
+    <Modal open={Boolean(selected)} onClose={() => setEditingAssetId(null)} title={selected ? t`Edit ${ph({ assetTag: selected.asset_tag })}` : t`Edit asset`}>
       {selected ? <AssetEditForm key={selected.id} asset={selected} makerspaceId={makerspaceId} onSaved={saveAsset} onCancel={() => setEditingAssetId(null)} /> : null}
     </Modal>
     <Modal open={historyAssetId !== null} onClose={() => setHistoryAssetId(null)} title={t`Asset QR history`}>{historyAssetId ? <QrHistory key={historyAssetId} defaultOpen title={t`Asset QR history`} queryKey={["asset-qr-history", historyAssetId]} path={`/admin/assets/${historyAssetId}/qr-history`} /> : null}</Modal>
@@ -131,8 +131,8 @@ export function InventoryMetric({ label, value }: { label: string; value: number
 
 export function AttributionLine({ acceptedBy, issuedBy }: { acceptedBy: Actor | null; issuedBy: Actor | null }) {
   const parts = [
-    acceptedBy ? t`Accepted by ${formatActor(acceptedBy)}` : "",
-    issuedBy ? t`Issued by ${formatActor(issuedBy)}` : "",
+    acceptedBy ? t`Accepted by ${ph({ acceptedBy: formatActor(acceptedBy) })}` : "",
+    issuedBy ? t`Issued by ${ph({ issuedBy: formatActor(issuedBy) })}` : "",
   ].filter(Boolean);
   return parts.length ? <p className="text-xs text-muted">{parts.join(" | ")}</p> : null;
 }

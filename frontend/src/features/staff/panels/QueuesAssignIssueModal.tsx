@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { RequestFlowDialog } from "./RequestFlowDialog";
 import { useEffect, useState } from "react";
 
@@ -101,7 +101,7 @@ export function AssignIssueModal({ row, open, pending, error, onClose, onSubmit,
   }));
 
   return (
-    <RequestFlowDialog open={open} onClose={onClose} title={row ? t`Assign and issue request #${row.id}` : t`Assign and issue`} formId="assign-issue-form" pending={pending} submitLabel={t`Assign + issue`}>
+    <RequestFlowDialog open={open} onClose={onClose} title={row ? t`Assign and issue request #${ph({ id: row.id })}` : t`Assign and issue`} formId="assign-issue-form" pending={pending} submitLabel={t`Assign + issue`}>
       <form id="assign-issue-form" className="grid gap-3" onSubmit={(event) => submitForm(event, () => submitAssign())}>
         {row?.assigned_box_label ? <p className="text-xs text-muted">{t`Box: `}<span className="font-medium text-ink">{row.assigned_box_label}</span></p> : null}
         <BoxCodeField value={boxCode} onChange={setBoxCode} makerspaceId={makerspaceId} pending={pending} />
@@ -168,7 +168,7 @@ function AssetScanList({ scanned, issuedScans, requiredScans, pending, onScan, o
       {scanned.map((asset) => (
         <div key={asset.payload} className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-surface px-3 py-1">
           <span className="text-sm text-ink">{asset.label}</span>
-          <select className="desk-input" aria-label={t`Outcome for ${asset.label}`} value={asset.disposition ?? ""} disabled={pending}
+          <select className="desk-input" aria-label={t`Outcome for ${ph({ assetLabel: asset.label })}`} value={asset.disposition ?? ""} disabled={pending}
             onChange={(event) => onDisposition(asset.payload, event.target.value as UnitDisposition || undefined)}>
             <option value="">{t`Issue`}</option>
             <option value="needs_fix">{t`Reject to repair shelf`}</option>
@@ -197,7 +197,7 @@ function IssueItems({ makerspaceId, lines, pending, rejects, setBroken, setDispo
           <ShelfLine location={item.storage_location} />
           <ShowOnShelf makerspaceId={makerspaceId} targetType="item" targetId={item.product_id} />
           <div className="mt-2 flex flex-wrap items-end gap-2">
-            <Field label={t`Issue quantity for ${item.product_name}`}>
+            <Field label={t`Issue quantity for ${ph({ productName: item.product_name })}`}>
               <QuantityStepper max={Math.max(0, sound)} value={Math.max(0, issued)} disabled={pending}
                 onValueChange={(value) => setQuantity(item.id, Number(value))} />
             </Field>

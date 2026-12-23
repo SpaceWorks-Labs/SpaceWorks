@@ -11,6 +11,9 @@ import { StockTransferPanel } from "./StockTransferPanel";
 import type { ToBuyItem } from "./ProcurementPanelRows";
 import type { Makerspace } from "./shared";
 
+// Presigned transfers follow only this deployment's storage origins (lib/storageUpload.ts, lib/urlSafety.ts).
+beforeEach(() => { vi.stubEnv("VITE_EVENT_UPLOAD_ORIGINS", "https://s3.test"); });
+
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
 vi.mock("../../../lib/api", async original => ({ ...(await original<object>()), staffRequest }));
 vi.mock("./SearchPickers", () => ({ ContainerSearchPicker: ({ label }: { label: string }) => <p>{label} picker</p> }));
@@ -44,7 +47,11 @@ describe("ProcurementMoveModal", () => {
   it("hardware: a blank name cannot be moved", async () => {
     mount(<ProcurementMoveModal item={item()} makerspace={space} onClose={vi.fn()} onMoved={vi.fn()} />);
     fireEvent.change(await screen.findByLabelText("Name"), { target: { value: " " } });
-    expect(screen.getByRole("button", { name: "Move" })).toBeDisabled();
+    // Blocked with its reason: focusable (aria-disabled), and a click moves nothing.
+    const move = screen.getByRole("button", { name: "Move" });
+    expect(move).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(move);
+    expect(staffRequest).not.toHaveBeenCalledWith(expect.stringContaining("move-to-inventory"), expect.anything());
   });
 
   it("printing: moves to the printing destination and never calls the inventory route", async () => {

@@ -3,7 +3,7 @@
 // is sent as a header. The offline adapter encrypts a loaded lease/package; this
 // transport never persists cookies, normal login credentials or responses.
 import { API_V1_URL, staffRequest } from "../../lib/api";
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { apiError, guardNetwork, NetworkError, StructuredApiError } from "../../lib/api/errors";
 import type { UploadResponse } from "../staff/panels/EvidenceUpload";
 import type { KitExpectation } from "../inventory/KitChecklist";
@@ -68,7 +68,7 @@ export async function startKioskSession(token: string, pin: string, makerspaceSl
 export function kioskConnectionError(error: unknown) {
   if (error instanceof StructuredApiError && error.status === 429) {
     return error.retryAfterSeconds
-      ? plural(error.retryAfterSeconds, { one: "Wait # second before trying again.", other: "Wait # seconds before trying again." })
+      ? plural(ph({ retryAfterSeconds: error.retryAfterSeconds }), { one: "Wait # second before trying again.", other: "Wait # seconds before trying again." })
       : t`Too many attempts. Wait a moment before trying again.`;
   }
   if (error instanceof NetworkError || error instanceof StructuredApiError && error.status >= 500) {

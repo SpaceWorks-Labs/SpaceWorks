@@ -10,6 +10,7 @@ import logging
 
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from apps.audit import services as audit
 from apps.hardware_requests.models import HardwareRequest
@@ -57,9 +58,10 @@ def cancel_request(actor, request, *, by_owner, reason=""):
     with transaction.atomic():
         locked = locked_request(request)
         if by_owner and not owner_may_cancel(actor, locked):
-            raise InvalidTransition("Only the requester can withdraw this request.")
+            raise InvalidTransition(gettext("Only the requester can withdraw this request."))
         if locked.status not in CANCELLABLE:
-            raise InvalidTransition(f"Cannot cancel hardware request with status {locked.status}.")
+            raise InvalidTransition(gettext("Cannot cancel hardware request with status {status}.").format(
+                status=gettext(locked.get_status_display()).lower()))
         was = locked.status
         items = [
             {"item_id": pk, "product_id": product_id, "released": quantity}

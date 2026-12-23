@@ -9,6 +9,8 @@ from apps.hardware_requests.member_history_views import MemberBorrowingHistoryVi
 app_name = "hardware_requests"
 
 from apps.hardware_requests.renewal_views import MemberLoanRenewView, StaffLoanRenewView
+from apps.hardware_requests.lost_views import DeclareLostView
+from apps.hardware_requests.manual_reminder_views import SendRemindersView
 from apps.hardware_requests.kit_views import StaffKitPreviewView, MemberKitPreviewView
 from apps.hardware_requests import loan_depth_views as depth
 from apps.hardware_requests.contextual_equipment_views import ContextualSelfView, ContextualStaffView
@@ -35,6 +37,7 @@ urlpatterns = [
     # Lane L12: withdraw/cancel, the waitlist and pickup timing.
     path("member/makerspaces/<int:makerspace_id>/requests/<int:pk>/withdraw", depth.MemberRequestWithdrawView.as_view(), name="member-request-withdraw"),
     path("admin/makerspace/<int:makerspace_id>/requests/<int:pk>/cancel", depth.StaffRequestCancelView.as_view(), name="staff-request-cancel"),
+    path("admin/makerspace/<int:makerspace_id>/requests/send-reminders", SendRemindersView.as_view(), name="staff-send-reminders"),
     path("member/makerspaces/<int:makerspace_id>/waitlist", depth.MemberWaitlistView.as_view(), name="member-loan-waitlist"),
     path("member/makerspaces/<int:makerspace_id>/waitlist/<int:pk>/leave", depth.MemberWaitlistLeaveView.as_view(), name="member-loan-waitlist-leave"),
     path("admin/makerspace/<int:makerspace_id>/waitlist", depth.StaffWaitlistView.as_view(), name="staff-loan-waitlist"),
@@ -142,6 +145,7 @@ urlpatterns = [
         views.ReturnRequestView.as_view(),
         name="request-return",
     ),
+    path("admin/requests/<int:pk>/declare-lost", DeclareLostView.as_view(), name="request-declare-lost"),
     path(
         "admin/requests/<int:pk>/timeline",
         timeline_views.RequestTimelineView.as_view(),

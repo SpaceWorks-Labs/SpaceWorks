@@ -3,6 +3,7 @@ import { useState } from "react";
 import QrScanner from "../../../components/ui/QrScanner";
 import { staffRequest } from "../../../lib/api";
 import { LogoLoader } from "../../../components/LogoLoader";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 export function HandoverBoxScan({ code, onCode, makerspaceId }: { code: string; onCode: (code: string, source: "manual" | "camera") => void; makerspaceId: number }) {
   const [input, setInput] = useState("");
@@ -24,7 +25,7 @@ export function HandoverBoxScan({ code, onCode, makerspaceId }: { code: string; 
     <button className="desk-button-primary" type="button" disabled={busy} onClick={() => setScanner(true)}>{t`Scan box QR`}</button>
     <label className="grid gap-1">{t`Box QR payload`}<input className="desk-input w-full" autoComplete="off" disabled={busy} value={input} onChange={event => { setInput(event.target.value); onCode("", "manual"); }} /></label>
     <button className="desk-button" type="button" disabled={busy || !input.trim()} onClick={() => void scan(input, "manual")}>{t`Check box QR`}</button>
-    {code ? <p role="status" className="[overflow-wrap:anywhere]">{t`Verified box: ${code}`}</p> : null}
+    {code ? <LiveStatus className="[overflow-wrap:anywhere]">{t`Verified box: ${code}`}</LiveStatus> : null}
     {error ? <p role="alert" className="text-danger">{error}</p> : null}
     {scanner ? <QrScanner feedback={error ? <p role="alert">{error}</p> : busy ? <LogoLoader label={t`Checking container…`} size={48} className="min-h-16 py-3" /> : null} onScan={payload => { if (!busy) void scan(payload, "camera"); }} onClose={() => setScanner(false)} /> : null}
   </div>;

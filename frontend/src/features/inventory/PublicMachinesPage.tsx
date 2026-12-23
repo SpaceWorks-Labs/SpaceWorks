@@ -1,12 +1,12 @@
 import { QueryErrors } from "../../components/ui/QueryErrors";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { PublicLayout } from "../../components/layouts";
 import { PageMetadata } from "../../components/PageMetadata";
 import { publicPageChrome } from "./PublicPageChrome";
 import { useTenantBranding } from "../../lib/useTenantBranding";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import { CollapsibleSection, ListRow, StatusPill, RelativeTime, EmptyState } from "../../components/ui";
 import { publicErrorState } from "./publicErrorState";
@@ -21,6 +21,7 @@ import { QueueSummary } from "../machine-service/QueueSummary";
 import type { MachineQueueSummary } from "../machine-service/types";
 import { fetchJobTypes, jobKeys } from "../machine-jobs/api";
 import { Pagination } from "../../components/ui/Pagination";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type PublicMachine = {
   id?: number;
@@ -39,6 +40,8 @@ type PaginatedMachines = {
   next: string | null;
   previous: string | null;
   results: PublicMachine[];
+  // Every kind on the public list, whatever the filters and page (decision 2100); absent from older servers.
+  kinds?: { name: string; icon: string }[];
 };
 
 // Maintenance and offline mean different things to a visitor (planned work vs. not available at all).
@@ -62,14 +65,26 @@ export function PublicMachinesPage() {
   const brandStyle = useTenantBranding(bootstrap);
   const detailEnabled = bootstrap?.features.includes("machines.public_detail");
   const [page, setPage] = useState(1);
-  const [kind, setKind] = useState("");
-  const [trainingOnly, setTrainingOnly] = useState(false);
-  useEffect(() => { setPage(1); setKind(""); setTrainingOnly(false); }, [makerspaceSlug, detailEnabled]);
+  // Filters live in the URL and are applied by the server before pagination, so they cover every page.
+  const [search, setSearch] = useSearchParams();
+  const kind = search.get("kind") ?? "";
+  const trainingOnly = Boolean(detailEnabled) && search.get("training_required") === "true";
+  const setFilters = (next: { kind?: string; training?: boolean }) => {
+    setPage(1);
+    setSearch(current => {
+      const params = new URLSearchParams(current);
+      if (next.kind !== undefined) { if (next.kind) params.set("kind", next.kind); else params.delete("kind"); }
+      if (next.training !== undefined) { if (next.training) params.set("training_required", "true"); else params.delete("training_required"); }
+      return params;
+    }, { replace: true });
+  };
+  useEffect(() => { setPage(1); }, [makerspaceSlug, detailEnabled]);
+  const filterQuery = (kind ? `&kind=${encodeURIComponent(kind)}` : "") + (trainingOnly ? "&training_required=true" : "");
   const machines = useQuery({
-    queryKey: ["public-machines", makerspaceSlug, detailEnabled, page],
+    queryKey: ["public-machines", makerspaceSlug, detailEnabled, page, kind, trainingOnly],
     enabled: Boolean(bootstrap && makerspaceSlug),
     queryFn: () => tenantPublicRequest<PaginatedMachines>(
-      makerspaceSlug, publicMachinesPath(makerspaceSlug) + (detailEnabled ? "/details" : "") + `?page=${page}&page_size=24`,
+      makerspaceSlug, publicMachinesPath(makerspaceSlug) + (detailEnabled ? "/details" : "") + `?page=${page}&page_size=24${filterQuery}`,
     ),
     retry: (count, error) => !(error instanceof StructuredApiError && error.status < 500) && count < 2,
   });
@@ -85,6 +100,7 @@ export function PublicMachinesPage() {
     }
     return [...byType.entries()].map(([name, group]) => ({ name, ...group }));
   }, [machines.data]);
+  const kinds = machines.data?.kinds ?? groups;
 
   // Types taking job requests go through the one "Request a job" form (#140), not the per-machine dialog.
   const intakeAvailable = machineIntakeAvailable(bootstrap, makerspaceSlug);
@@ -109,19 +125,19 @@ export function PublicMachinesPage() {
         ? { primary: { label: t`Request a job`, href: tenantPath("machine-jobs/new") }, secondary: { label: t`Member area`, href: tenantPath("member") } }
         : { primary: { label: t`Member area`, href: tenantPath("member") } }) }}
       state={bootstrapQuery.error ? publicErrorState(bootstrapQuery.error, { surface: "machines" }, () => { void bootstrapQuery.refetch(); }) : !bootstrap || machines.isLoading ? { status: "loading" } : machines.error ? publicErrorState(machines.error, { surface: "machines" }, () => { void machines.refetch(); }) : { status: "ready" }}
-      isEmpty={!groups.length} empty={{ message: t`No machines listed yet. Check back soon.` }}>
-      {!intakeAvailable && bootstrap ? <p role="status">{t`Online machine requests aren't available here. Ask space staff for help.`}</p> : null}
-      <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label={t`Filter machines on this page`}>
-        <button className={!kind ? "desk-button-brand" : "desk-button"} type="button" aria-pressed={!kind} onClick={() => setKind("")}>{t`All kinds`}</button>
-        {groups.map(group => <button key={group.name} className={kind === group.name ? "desk-button-brand" : "desk-button"} type="button" aria-pressed={kind === group.name} onClick={() => setKind(group.name)}>{group.name}</button>)}
-        {detailEnabled ? <button className={trainingOnly ? "desk-button-brand" : "desk-button"} type="button" aria-pressed={trainingOnly} onClick={() => setTrainingOnly(value => !value)}>{t`Training required`}</button> : null}
+      isEmpty={!groups.length && !kind && !trainingOnly} empty={{ message: t`No machines listed yet. Check back soon.` }}>
+      {!intakeAvailable && bootstrap ? <LiveStatus>{t`Online machine requests aren't available here. Ask space staff for help.`}</LiveStatus> : null}
+      <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label={t`Filter machines`}>
+        <button className={!kind ? "desk-button-brand" : "desk-button"} type="button" aria-pressed={!kind} onClick={() => setFilters({ kind: "" })}>{t`All kinds`}</button>
+        {kinds.map(group => <button key={group.name} className={kind === group.name ? "desk-button-brand" : "desk-button"} type="button" aria-pressed={kind === group.name} onClick={() => setFilters({ kind: group.name })}>{group.name}</button>)}
+        {detailEnabled ? <button className={trainingOnly ? "desk-button-brand" : "desk-button"} type="button" aria-pressed={trainingOnly} onClick={() => setFilters({ training: !trainingOnly })}>{t`Training required`}</button> : null}
       </div>
-      {!visibleGroups.length ? <EmptyState message={t`No machines on this page match these filters. Try another page or clear the filters.`} action={{ label: t`Clear filters`, onClick: () => { setKind(""); setTrainingOnly(false); } }} /> : null}
+      {!visibleGroups.length ? <EmptyState message={t`No machines match these filters.`} action={{ label: t`Clear filters`, onClick: () => setFilters({ kind: "", training: false }) }} /> : null}
       <div className="grid gap-6">{visibleGroups.map(group => <CollapsibleSection key={group.name} title={group.name} icon={group.icon || null}
         count={group.machines.length} open={!collapsed.has(group.name)} onToggle={() => toggleGroup(group.name)}>
         <div className="grid gap-3 p-3">{group.machines.map((machine, index) => <div key={machine.id ?? `${index}-${machine.name}`}>
           <ListRow title={machine.name} identity={machine.image_url ? { kind: "image", src: machine.image_url } : { kind: "icon", icon: "Wrench", tone: "neutral" }}
-            meta={<>{t`${machine.usage_hours} h logged`}{machine.status_since ? <> {t` · Status since `}<RelativeTime date={machine.status_since} /></> : null}
+            meta={<>{t`${ph({ usageHours: machine.usage_hours })} h logged`}{machine.status_since ? <> {t` · Status since `}<RelativeTime date={machine.status_since} /></> : null}
               {machine.training_required != null ? <span className="mt-1 block">{machine.training_required ? t`Training required` : t`No service training required`}</span> : null}
               {machine.queue ? <span className="mt-1 block"><QueueSummary summary={machine.queue} /></span> : null}</>}
             right={<StatusPill label={MACHINE_STATUS[machine.status] ?? machine.status} tone={machine.status === "idle" ? "success" : machine.status === "maintenance" || machine.status === "offline" ? "warn" : "info"} />} />

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import type { ReactNode } from "react";
 import { Field, SegmentedControl, SettingsRow, StatusPill } from "../../../components/ui";
 import { ProductMasterFields } from "./ProductMasterFields";
@@ -17,7 +17,7 @@ export function InventoryItemFields({ form, setForm, categories, includeQuantiti
  onConvert?: () => void; readOnly?: boolean; fieldErrors?: Record<string, string>;
 }) {
  const availability = publicPreviewAvailability(form);
- const preview = !form.is_public ? t`Not in the public catalogue` : availability === null ? t`Availability hidden` : availability.mode === "exact_count" ? t`${availability.count ?? 0} available` : statusLabel(availability.label);
+ const preview = !form.is_public ? t`Not in the public catalogue` : availability === null ? t`Availability hidden` : availability.mode === "exact_count" ? t`${ph({ availabilityCount: availability.count ?? 0 })} available` : statusLabel(availability.label);
  const countGateOpen = form.is_public && form.public_availability_mode === "exact_count";
  return <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0"><div className="divide-y divide-line">
    {readOnly ? <p role="note" className="pb-4 text-sm text-muted">{t`You can view this item. Changing it needs the Edit inventory permission; ask a Space Manager.`}</p> : null}

@@ -26,6 +26,7 @@ import { isRetryable } from "../../lib/api/errors";
 import { eligibilityMessage } from "../../lib/eligibilityCopy";
 import { getSessionOwner } from "../../lib/api/sessionTokens";
 import { useOutstandingSelfCheckout } from "../members/borrowingHistoryApi";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Mode = "checkout" | "return";
 
@@ -180,9 +181,9 @@ export function PublicSelfCheckoutPage() {
       result={loanMutation.isSuccess ? { tone: "success", title: mode === "checkout" ? t`You've got it.` : t`Returned. Thanks!`, summary: <ResultCard result={loanMutation.data} />,
         next: { label: mode === "checkout" ? t`Borrow another` : t`Return another`, onClick: () => loanMutation.reset() } } : undefined}
       work={<fieldset disabled={loanMutation.isPending} className="grid min-w-0 gap-5"><MakerspaceBrand name={displayName} logoUrl={bootstrap?.makerspace.logo_url} fallback="logo" />
-        {borrowOff ? (!enabled || contactBorrowOff ? <p className="text-sm text-muted" role="status">{enabled
+        {borrowOff ? (!enabled || contactBorrowOff ? <LiveStatus className="text-sm text-muted">{enabled
           ? t`Borrowing without an account is switched off here, so ask at the front desk to borrow. You can still return a tool.`
-          : t`Self-checkout is switched off. You can still return a tool.`}</p> : null)
+          : t`Self-checkout is switched off. You can still return a tool.`}</LiveStatus> : null)
           : <div className="[&>[role=radiogroup]]:flex [&>[role=radiogroup]]:w-full [&_[role=radio]]:flex-1"><SegmentedControl label={t`Checkout mode`} value={mode} options={[{ value: "checkout", label: t`Borrow` }, { value: "return", label: t`Return` }]} onChange={value => { setMode(value as Mode); setScannedPayload(""); }} /></div>}
         {contact.details ? <ContactFields contact={contact.details} /> : null}
         <p className="text-sm text-muted">{mode === "checkout" ? t`Take a photo of the tool, then scan its QR label.` : t`Take a return photo and describe its condition, then scan its QR label.`}</p>

@@ -4,7 +4,7 @@ import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PublicEventDetailPage } from "./PublicEventDetailPage";
 import { TenantProvider } from "../../lib/tenant";
-import { formatDateTime } from "../../lib/format";
+import { formatEventDateTime } from "../events/formatEventDateTime";
 
 // The revamp's action card is a phone sheet below 768px; these tests drive the inline tablet/desktop card.
 Object.defineProperty(window, "matchMedia", { configurable: true, value: (query: string) => ({ matches: true, media: query,
@@ -36,8 +36,10 @@ describe("public event time zone", () => {
     tenantPublicRequest.mockResolvedValue({ ...event, timezone_name: "Asia/Kolkata" });
     show();
     await screen.findByRole("heading", { name: event.title });
-    const zoned = (value: string) => formatDateTime(value, { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+    // The venue clock, labelled with its zone so a remote reader does not take it for their own time.
+    const zoned = (value: string) => formatEventDateTime(value, "Asia/Kolkata");
     expect(zoned(event.starts_at)).toMatch(/3:30|15:30/); // 10:00 UTC is 15:30 in Kolkata
+    expect(zoned(event.starts_at)).toMatch(/GMT\+5:30|IST/);
     expect(screen.getAllByText(zoned(event.starts_at)).length).toBeGreaterThan(0);
     expect(screen.getByText(`Until ${zoned(event.ends_at)}`)).toBeVisible();
   });

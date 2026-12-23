@@ -41,7 +41,6 @@ export function publicPageChrome(slug: string, name: string, path: (part?: strin
     liveStatus: <><MakerspaceMapLink makerspace={bootstrap?.makerspace} /><LanguageSwitcher /><ThemeToggle variant="icon" /></>,
     footer: { credit: "Powered by Space Works", links: [
       ...(donate ? [{ label: t`Support this space`, href: path("donate") }] : []),
-      { label: t`About`, href: "/about" },
       { label: t`Privacy`, href: path("privacy") },
       { label: t`Terms`, href: path("terms") },
       { label: t`License`, href: LICENSE_URL, external: true },

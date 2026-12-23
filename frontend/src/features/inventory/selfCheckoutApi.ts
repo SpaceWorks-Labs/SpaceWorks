@@ -1,11 +1,15 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { tenantPublicRequest } from "../../lib/api";
 import type { KitCount } from "./KitChecklist";
+import { uploadToStorage } from "../../lib/storageUpload";
 
 export type PublicToolLoanResult = {
   public_token: string;
   status: string;
   items: { product_name: string; quantity: number }[];
+  /** persona-fx-lending F8: due back, shown in the space's own time zone. */
+  due_at?: string | null;
+  time_zone?: string;
 };
 
 export type PublicEvidenceUploadResponse = {
@@ -47,25 +51,29 @@ export function requestPublicEvidenceUpload(
   );
 }
 
+/** persona-fx-lending F13: a stalled photo upload gives up after a minute instead of spinning forever. */
+const UPLOAD_TIMEOUT_MS = 60_000;
+
 export async function uploadPublicEvidenceFile(
   presigned: PublicEvidenceUploadResponse,
   file: File,
 ) {
   if (presigned.method === "PUT") {
-    const upload = await fetch(presigned.upload_url, {
+    const upload = await uploadToStorage(presigned.upload_url, {
       method: "PUT",
       body: file,
       headers: presigned.headers,
+      signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
     });
-    if (!upload.ok) throw new Error(t`Storage upload failed (${upload.status})`);
+    if (!upload.ok) throw new Error(t`Storage upload failed (${ph({ uploadStatus: upload.status })})`);
     return;
   }
 
   const formData = new FormData();
   Object.entries(presigned.fields).forEach(([key, value]) => formData.append(key, value));
   formData.append("file", file);
-  const upload = await fetch(presigned.upload_url, { method: "POST", body: formData });
-  if (!upload.ok) throw new Error(t`Storage upload failed (${upload.status})`);
+  const upload = await uploadToStorage(presigned.upload_url, { method: "POST", body: formData, signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS) });
+  if (!upload.ok) throw new Error(t`Storage upload failed (${ph({ uploadStatus: upload.status })})`);
 }
 
 export function checkoutTool(

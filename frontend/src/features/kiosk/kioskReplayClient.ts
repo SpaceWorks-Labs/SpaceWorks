@@ -3,10 +3,10 @@ import { StructuredApiError } from "../../lib/api/errors";
 import { prepareReplay, executeReplay } from "./kioskReplayApi";
 import type { ReplayResult } from "./kioskReplayApi";
 import type { UploadResponse } from "../staff/panels/EvidenceUpload";
-import { loadQueue, updateCommand, readEvidence, destroyQueue } from "./offlineQueueStore";
+import { loadQueue, updateCommand, readEvidence, destroyQueue, stopQueue } from "./offlineQueueStore";
 import { withReplayLock } from "./offlineQueueDb";
 import { classifyReplayError, retryDelay, runnableCommands } from "./replayPolicy";
-import type { LocalCommand, OfflineQueue } from "./offlineQueueTypes";
+import { queueExpired, type LocalCommand, type OfflineQueue } from "./offlineQueueTypes";
 
 export async function uploadReplayEvidence(upload: UploadResponse, photo: Blob) {
   let response: Response;
@@ -58,6 +58,12 @@ async function runCommand(queue: OfflineQueue, command: LocalCommand) {
   } catch (error) {
     const failure = classifyReplayError(error);
     if (failure.action === "wipe") { await destroyQueue(scope); return false; }
+    if (failure.action === "stop") {
+      // Refused authority: this handover is kept as failed and the whole queue waits for staff, never deleted.
+      await update({ status: "failed", lastFailure: failure.code, nextRetryAt: 0 });
+      await stopQueue(scope, failure.code);
+      return false;
+    }
     await update({ status: failure.action === "retry" ? "queued" : "failed", lastFailure: failure.code,
       nextRetryAt: failure.action === "retry" ? Date.now() + retryDelay(attempts) : 0 });
     return false;
@@ -70,13 +76,16 @@ export function replayQueue(scope: string) {
   return withReplayLock(scope, async () => {
     for (let pass = 0; pass < 50; pass += 1) {
       const queue = await loadQueue(scope);
-      if (!queue) return;
+      // An expired queue is kept for staff recovery only: its lease is dead and the server
+      // refuses stale replays, so it is never sent (decision 2128).
+      if (!queue || queueExpired(queue)) return;
       const runnable = runnableCommands(queue.commands);
       if (!runnable.length) return;
       let progressed = false;
       for (const command of runnable) {
         progressed = await runCommand(queue, command) || progressed;
-        if (!await loadQueue(scope)) return;
+        const current = await loadQueue(scope);
+        if (!current || queueExpired(current)) return;
       }
       if (!progressed) return;
     }

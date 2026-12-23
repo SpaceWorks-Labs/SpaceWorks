@@ -73,7 +73,14 @@ def recipient_reaches(user, schedule, definition):
     """Whether a local staff recipient may receive this schedule's file."""
     strict, narrowed = _key_sets()
     creator, space_id = schedule.created_by, schedule.makerspace_id
-    if definition.scope_kind != "none":
+    from apps.operations.report_unit_scope import NARROWED_KINDS, OPEN_KINDS
+
+    if definition.scope_kind not in OPEN_KINDS:  # decision 2204: a whole-space file, never to a limited reader
+        from apps.makerspaces.member_unit_scope import allowed_user_ids
+
+        if allowed_user_ids(user, space_id, definition.required_action) is not None:
+            return False
+    if definition.scope_kind in NARROWED_KINDS:
         from apps.makerspaces.member_unit_scope import allowed_user_ids
 
         if creator is None:

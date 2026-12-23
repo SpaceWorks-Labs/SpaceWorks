@@ -16,6 +16,10 @@ SCOPED_MEMBER_REPORT_KEYS = frozenset({
     "membership-applications-funnel", "member-register", "join-funnel", "presence-activity",
     "presence-activity-hours", "presence-top-visitors", "booking-top-members", "overdue-by-borrower",
     "overdue-loans", "longest-loans", "qr-scan-actors", "membership-growth", "member-retention",
+    "active-loans", "returns", "top-borrowers", "machine-sessions", "machine-session-flagged",
+    "machine-usage-members", "certification-holders", "event-machine-use", "roster-export",
+    "guest-passes-export", "volunteer-hours-export", "minors-consent-export", "membership-renewal-forecast",
+    "membership-approval-times", "membership-unit-league", "membership-level-league",
 })
 
 
@@ -23,7 +27,7 @@ SCOPED_MONEY_REPORT_KEYS = frozenset({
     "payment-cash-book", "accounting-journal", "subscription-income", "receipts-payments",
     "cash-in-hand", "membership-revenue-by-plan", "membership-revenue",
     "payments-ageing", "revenue-over-time", "cash-book",
-    "payment-reconciliation", "refunds",
+    "payment-reconciliation", "refunds", "payments-ledger", "money-methods",
 })
 
 

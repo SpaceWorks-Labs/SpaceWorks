@@ -18,6 +18,7 @@ from apps.operations.reports_inventory import (
 from apps.operations.reports_typed import typed_report_rows, typed_result_rows
 from apps.operations.report_output import iter_export_rows, project_report_output
 from apps.operations.report_request_contract import validate_report_window
+from apps.operations.report_unit_scope import require_report_unit_scope
 from apps.payments.money import money_text
 
 
@@ -32,6 +33,7 @@ def report_data(
     definition = report_definition(report_key, platform_context=platform_context)
     if makerspace_id is None and not definition.deployment_aggregate:
         raise ReportNotFound()
+    require_report_unit_scope(actor, definition, makerspace_id)
     subject = _authorize_subject(actor, makerspace_id, definition, report_filters)
     if not definition.previewable:
         # Export-only: the generic JSON analytics path must never become a second list.
@@ -90,6 +92,7 @@ def report_rows(
     definition = report_definition(report_key, for_export=True, platform_context=platform_context)
     if makerspace_id is None and not definition.deployment_aggregate:
         raise ReportNotFound()
+    require_report_unit_scope(actor, definition, makerspace_id)
     _authorize_subject(actor, makerspace_id, definition, report_filters)
     kwargs = dict(limit=limit, date_range=date_range, **(report_filters or {}))
     validate_report_window(date_range, report_key)

@@ -108,3 +108,5 @@ def require_report_action(actor, definition, makerspace_id, filters=None):
         # PII window on this space (owner decision #111 Q12); everyone else is unaffected.
         from apps.accounts.pii_presentation import require_pii_access
         require_pii_access(actor, makerspace_id)
+    from .report_unit_scope import require_report_unit_scope
+    require_report_unit_scope(actor, definition, makerspace_id)

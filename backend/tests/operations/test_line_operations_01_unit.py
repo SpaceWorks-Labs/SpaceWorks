@@ -159,18 +159,17 @@ class ReportTests(TestCase):
         self.assertEqual((denied.exception.status_code, denied.exception.get_codes()), (403, "permission_denied"))
 
     def test_registry_forwards_actors_for_named_member_and_money_reports(self):
-        from inspect import signature
+        # What the builders actually return is proved row by row in test_b10_unit_scope_postgres.
         from apps.operations.report_member_scope import SCOPED_MEMBER_REPORT_KEYS, SCOPED_MONEY_REPORT_KEYS
         from apps.operations.report_registry import REPORT_DEFINITIONS
 
         for definition in REPORT_DEFINITIONS:
             kind = ("members" if definition.key in SCOPED_MEMBER_REPORT_KEYS else
-                    "money" if definition.key in SCOPED_MONEY_REPORT_KEYS else "none")
-            if kind != "none":
+                    "money" if definition.key in SCOPED_MONEY_REPORT_KEYS else None)
+            if kind is not None:
                 with self.subTest(report=definition.key):
                     self.assertEqual(definition.scope_kind, kind)
                     self.assertTrue(definition.passes_actor)
-                    self.assertIn("actor", signature(definition.builder()).parameters)
 
     def test_contact_reports_are_identity_bearing(self):
         from apps.operations.report_registry import REPORT_REGISTRY

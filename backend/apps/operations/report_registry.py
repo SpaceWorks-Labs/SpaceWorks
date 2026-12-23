@@ -72,6 +72,7 @@ from .report_definitions_loan_context import LOAN_CONTEXT_REPORT_KEYS
 from .report_definitions_completeness import COMPLETENESS_ACTOR_REPORT_KEYS
 from .report_definitions_org_parity import ORG_PARITY_REPORT_KEYS
 from .report_member_scope import SCOPED_MEMBER_REPORT_KEYS, SCOPED_MONEY_REPORT_KEYS
+from .report_unit_scope import declared_kind
 
 _ACTOR_KEYS = (SCOPED_MEMBER_REPORT_KEYS | SCOPED_MONEY_REPORT_KEYS | ORG_PARITY_REPORT_KEYS
                | L5_ACTOR_REPORT_KEYS | REPAIRS_ACTOR_REPORT_KEYS | LOAN_CONTEXT_REPORT_KEYS
@@ -85,7 +86,7 @@ _ACTOR_KEYS = (SCOPED_MEMBER_REPORT_KEYS | SCOPED_MONEY_REPORT_KEYS | ORG_PARITY
 def _declare_viewer(definition):
     key = definition.key
     kind = ("members" if key in SCOPED_MEMBER_REPORT_KEYS else
-            "money" if key in SCOPED_MONEY_REPORT_KEYS else definition.scope_kind)
+            "money" if key in SCOPED_MONEY_REPORT_KEYS else declared_kind(key, definition.scope_kind))
     return replace(
         definition, scope_kind=kind,
         passes_actor=definition.passes_actor or key in _ACTOR_KEYS,

@@ -63,8 +63,8 @@ class PublicMachinesNowView(APIView):
                    description="Public machines only: in use, free or out of service. Never who is using one.")
     def get(self, request, makerspace_slug):
         space = get_public_makerspace(makerspace_slug)
-        if not module_enabled(space, "machines"):
-            raise NotFound()
+        if not space.public_site_enabled or not module_enabled(space, "machines"):
+            raise NotFound()  # the same switch as the public machine list (docs/INVARIANTS.md)
         check_origin(request, space)
         return Response(machines_now(space))
 

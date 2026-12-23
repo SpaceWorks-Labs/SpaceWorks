@@ -1,7 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
 import { useId, useState } from "react";
 
-import { ConfirmDialog, Modal } from "../../components/ui";
+import { ConfirmDialog, Field, Modal } from "../../components/ui";
 import { createProject, deleteProject, updateProject, useMyProjects, useProjectMutation } from "./api";
 import { errorText } from "./errorText";
 import { safeHref } from "./markdown";
@@ -16,7 +16,8 @@ const draftOf = (project: ShowcaseProject): ProjectDraft => ({
   started_on: project.started_on ?? "", finished_on: project.finished_on ?? "",
 });
 
-const parseTags = (text: string) => [...new Set(text.split(",").map(tag => tag.trim()).filter(Boolean))].slice(0, 10);
+const MAX_TAGS = 10;
+const parseTags = (text: string) => [...new Set(text.split(",").map(tag => tag.trim()).filter(Boolean))];
 
 /** Create or edit one project. Images and teammates need a saved project, so they appear after the first save. */
 export function ProjectEditorDialog({ project, selfId, onClose }: { project: ShowcaseProject | null; selfId: number | null; onClose: () => void }) {
@@ -37,11 +38,12 @@ export function ProjectEditorDialog({ project, selfId, onClose }: { project: Sho
   const edit = (changes: Partial<ProjectDraft>) => setDraft(current => ({ ...current, ...changes }));
   const linkProblem = draft.links.some(link => (link.url.trim() || link.label.trim()) && (!safeHref(link.url) || !link.label.trim()));
   const dateProblem = Boolean(draft.started_on && draft.finished_on && draft.finished_on < draft.started_on);
-  const invalid = !draft.title.trim() || linkProblem || dateProblem;
+  const tagProblem = parseTags(tagsText).length > MAX_TAGS ? t`Use up to ${ph({ maximum: MAX_TAGS })} tags.` : undefined;
+  const invalid = !draft.title.trim() || linkProblem || dateProblem || Boolean(tagProblem);
   // A disabled Save says why; link and date problems repeat the inline alert's own words.
   const reasonId = useId();
   const reason = !draft.title.trim() ? t`Add a project title to save.` : linkProblem ? t`Every link needs a label and an http or https address.`
-    : dateProblem ? t`The end date cannot be before the start.` : "";
+    : dateProblem ? t`The end date cannot be before the start.` : tagProblem ?? "";
   const submit = () => save.mutate({ ...draft, tags: parseTags(tagsText) }, {
     onSuccess: result => {
       setSavedId((result as ShowcaseProject).id ?? null);
@@ -65,7 +67,7 @@ export function ProjectEditorDialog({ project, selfId, onClose }: { project: Sho
       <label className="grid gap-1 text-sm">{t`Project description`}
         <textarea className="desk-input" rows={6} maxLength={10000} value={draft.description} onChange={event => edit({ description: event.target.value })} />
         <span className="text-xs text-muted">{t`Basic formatting: **bold**, *italic*, # headings, - lists and [links](https://example.com).`}</span></label>
-      <label className="grid gap-1 text-sm">{t`Project tags`}<input className="desk-input" placeholder={t`Comma separated`} value={tagsText} onChange={event => setTagsText(event.target.value)} /></label>
+      <Field label={t`Project tags`} hint={t`Separate them with commas, up to ${ph({ maximum: MAX_TAGS })}.`} error={tagProblem}><input className="desk-input" value={tagsText} onChange={event => setTagsText(event.target.value)} /></Field>
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="grid gap-1 text-sm">{t`Status`}
           <select className="desk-input" value={draft.status} onChange={event => edit({ status: event.target.value as ProjectStatus })}>
@@ -90,7 +92,7 @@ export function ProjectEditorDialog({ project, selfId, onClose }: { project: Sho
       {!isOwner ? <p className="text-xs text-muted">{t`Only the project owner can change whether it is published.`}</p> : null}
       {!published ? <p className="text-xs text-muted">{t`A draft is visible only to you and your teammates.`}</p> : null}
       {save.error ? <p role="alert" className="text-sm text-danger">{errorText(save.error)}</p> : null}
-      {save.isSuccess ? <LiveStatus className="text-sm text-success-ink">{t`Project saved.`}</LiveStatus> : null}
+      {save.isSuccess && snapshot === savedSnapshot ? <LiveStatus className="text-sm text-success-ink">{t`Project saved.`}</LiveStatus> : null}
       {live ? <>
         <ProjectMedia project={live} />
         <ProjectTeam project={live} selfId={selfId} onLeft={onClose} />

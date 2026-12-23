@@ -30,3 +30,19 @@ it("explains why Create project is disabled", async () => {
   fireEvent.change(screen.getByLabelText("Project title"), { target: { value: "Robot" } });
   expect(create).toBeEnabled();
 });
+
+it("refuses an eleventh tag instead of dropping it, and stops saying saved after an edit (screens-07 F22)", async () => {
+  api.memberRequest.mockImplementation(async (_path: string, init?: RequestInit) => init?.method === "POST"
+    ? { id: 9, title: "Robot", tags: [], links: [], gallery: [], is_owner: true, status: "in_progress" } : { count: 0, next: null, previous: null, results: [] });
+  wrap(<ProjectEditorDialog project={null} selfId={1} onClose={() => undefined} />);
+  fireEvent.change(await screen.findByLabelText("Project title"), { target: { value: "Robot" } });
+  const tags = screen.getByLabelText(/Project tags/);
+  fireEvent.change(tags, { target: { value: Array.from({ length: 11 }, (_, n) => `t${n}`).join(", ") } });
+  expect(screen.getByRole("button", { name: "Create project" })).toBeDisabled();
+  expect(tags).toHaveAccessibleDescription(/Use up to 10 tags\./);
+  fireEvent.change(tags, { target: { value: "one, two" } });
+  fireEvent.click(screen.getByRole("button", { name: "Create project" }));
+  expect(await screen.findByText("Project saved.")).toBeInTheDocument();
+  fireEvent.change(tags, { target: { value: "one, two, three" } });
+  expect(screen.queryByText("Project saved.")).toBeNull();
+});

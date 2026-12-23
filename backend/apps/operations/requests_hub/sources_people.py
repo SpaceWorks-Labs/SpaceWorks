@@ -9,6 +9,7 @@ erasure or volunteer decision has no bulk route, so the row opens the Members pa
 """
 
 from apps.accounts import rbac
+from apps.makerspaces.member_unit_scope import allowed_user_ids, narrow_by_unit_lookup, narrow_user_queryset
 from apps.makerspaces.membership_features import membership_feature_on
 from apps.makerspaces.platform import module_enabled
 
@@ -29,7 +30,6 @@ def _scoped(actor, queryset):
 
 
 def _applications(actor, space, now):
-    from apps.makerspaces.member_unit_scope import narrow_by_unit_lookup
     from apps.makerspaces.models import MembershipRequest
 
     rows = _scoped(actor, MembershipRequest.objects.filter(makerspace=space, kind="request", state__in=APPLICATION_STATES))
@@ -48,7 +48,9 @@ MEMBERSHIP_APPLICATION = Source(
 
 INVITATION_REQUEST = Source(
     key="invitation_request", area="people", statuses=("pending",), title_is_pii=True,
-    available=lambda actor, space: module_enabled(space, "membership") and _members(actor, space),
+    available=lambda actor, space: (module_enabled(space, "membership") and _members(actor, space)
+                                    # A lead belongs to no unit, so the list refuses a unit-limited reader.
+                                    and allowed_user_ids(actor, space.pk, A.MANAGE_MEMBERS) is None),
     queryset=lambda actor, space, now: _invitation_leads(actor, space),
     project=lambda row, now: hub_row(INVITATION_REQUEST, row, title=row.name, status=row.status,
                                      created_at=row.created_at, now=now, tab="members", filters={"section": "requests"}),
@@ -64,8 +66,9 @@ def _invitation_leads(actor, space):
 def _erasures(actor, space, now):
     from apps.makerspaces.models import MembershipErasureRequest
 
-    return _scoped(actor, MembershipErasureRequest.objects.filter(makerspace=space, status="requested")
-                   ).select_related("membership__user")
+    rows = _scoped(actor, MembershipErasureRequest.objects.filter(makerspace=space, status="requested"))
+    return narrow_by_unit_lookup(rows, actor, space.pk, "membership__unit_assignment__unit__path",
+                                 A.MANAGE_MEMBERS).select_related("membership__user")
 
 
 ERASURE_REQUEST = Source(
@@ -81,7 +84,8 @@ ERASURE_REQUEST = Source(
 def _hours(actor, space, now):
     from apps.makerspaces.models import VolunteerHourEntry
 
-    return _scoped(actor, VolunteerHourEntry.objects.filter(makerspace=space, status="pending")).select_related("member")
+    rows = _scoped(actor, VolunteerHourEntry.objects.filter(makerspace=space, status="pending"))
+    return narrow_user_queryset(rows, actor, space.pk, "member_id", A.MANAGE_MEMBERS).select_related("member")
 
 
 VOLUNTEER_HOURS = Source(

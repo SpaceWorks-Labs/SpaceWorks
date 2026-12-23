@@ -11,6 +11,7 @@ from django.db.models import Q
 from django.db.models.functions import Coalesce
 
 from apps.accounts import rbac
+from apps.makerspaces.member_unit_scope import narrow_user_queryset
 from apps.makerspaces.platform import module_enabled
 
 from .registry import Source, hub_row
@@ -34,9 +35,10 @@ def _registration_events(actor, space):
 def _registrations(actor, space, now):
     from apps.events.models import EventRegistration
 
-    return EventRegistration.objects.filter(
+    rows = EventRegistration.objects.filter(
         event__in=_registration_events(actor, space).filter(ends_at__gte=now),
-        status__in=("pending_approval", "waitlisted")).select_related("event", "member")
+        status__in=("pending_approval", "waitlisted"))
+    return narrow_user_queryset(rows, actor, space.pk, "member_id", "manage_events").select_related("event", "member")
 
 
 def _registration_verbs(actor, space):
@@ -86,20 +88,26 @@ def _reimbursements_on(actor, space):
         rbac.can(actor, A.VIEW_FINANCE, space.pk) or _events(actor, space, "review_reimbursements").exists()))
 
 
+def _people(rows, actor, space):
+    """The unit limit of the event's own travel-support lists (`event_reimbursements.person_scope`)."""
+    action = A.VIEW_FINANCE if rbac.can(actor, A.VIEW_FINANCE, space.pk) else "manage_events"
+    return narrow_user_queryset(rows, actor, space.pk, "member_id", action)
+
+
 def _grant_requests(actor, space, now):
     from apps.event_reimbursements.models import GrantRequest
 
-    return GrantRequest.objects.filter(
-        event__in=_reimbursement_events(actor, space), state__in=("requested", "waitlisted"),
-    ).select_related("event", "member").annotate(hub_created_at=Coalesce("submitted_at", "created_at"))
+    rows = GrantRequest.objects.filter(
+        event__in=_reimbursement_events(actor, space), state__in=("requested", "waitlisted"))
+    return _people(rows, actor, space).select_related("event", "member").annotate(hub_created_at=Coalesce("submitted_at", "created_at"))
 
 
 def _claims(actor, space, now):
     from apps.event_reimbursements.models import ReimbursementClaim
 
-    return ReimbursementClaim.objects.filter(
-        event__in=_reimbursement_events(actor, space), state__in=("submitted", "under_review"),
-    ).select_related("event", "member").annotate(hub_created_at=Coalesce("submitted_at", "created_at"))
+    rows = ReimbursementClaim.objects.filter(
+        event__in=_reimbursement_events(actor, space), state__in=("submitted", "under_review"))
+    return _people(rows, actor, space).select_related("event", "member").annotate(hub_created_at=Coalesce("submitted_at", "created_at"))
 
 
 def _travel(source_ref, support):

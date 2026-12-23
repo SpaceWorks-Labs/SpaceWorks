@@ -8,6 +8,7 @@ own capability: the admission engine (`events.hackathons` or `events.application
 """
 
 from apps.accounts import rbac
+from apps.makerspaces.member_unit_scope import narrow_user_queryset
 from apps.makerspaces.platform import feature_enabled, module_enabled
 
 from .registry import Source, hub_row
@@ -56,8 +57,9 @@ def _live_roles(space):
 def _role_applications(actor, space, now):
     from apps.events.contributions.models_roles import EventRoleAssignment
 
-    return EventRoleAssignment.objects.filter(event__in=_managed_events(actor, space), state="applied",
-                                              role__in=_live_roles(space)).select_related("event", "member")
+    rows = EventRoleAssignment.objects.filter(event__in=_managed_events(actor, space), state="applied",
+                                              role__in=_live_roles(space))
+    return narrow_user_queryset(rows, actor, space.pk, "member_id", "manage_events").select_related("event", "member")
 
 
 ROLE_APPLICATION = Source(

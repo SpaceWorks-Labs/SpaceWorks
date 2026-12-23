@@ -7,6 +7,7 @@ COLLECT_SERVICE_REQUEST, the repairs reach `authority.visible_issues`, and the s
 """
 
 from apps.accounts import rbac
+from apps.makerspaces.member_unit_scope import narrow_user_queryset
 from apps.makerspaces.platform import feature_enabled, module_enabled
 
 from .registry import Source, hub_row
@@ -49,7 +50,10 @@ def _jobs(actor, space, action, partition, statuses):
 
     rows = rbac.scope_by_action(actor, action, MachineServiceRequest.objects.filter(makerspace=space, status__in=statuses))
     scope = partition(actor, space.pk)
-    return (rows if scope is None else rows.filter(scope)).select_related("member", "requester")
+    rows = rows if scope is None else rows.filter(scope)
+    # The job list's own requester narrowing (`views_machine_service_common._requester_scope`).
+    return narrow_user_queryset(rows, actor, space.pk, "requester_id", "manage_machines").select_related(
+        "member", "requester")
 
 
 def _manage_jobs(actor, space, now):

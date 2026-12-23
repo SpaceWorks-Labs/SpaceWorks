@@ -3,7 +3,7 @@ the per-space capability switch (off answers 404, data kept -- #95)."""
 
 from django.utils.translation import gettext
 from django.shortcuts import get_object_or_404
-from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import NotFound, PermissionDenied
 
 from apps.makerspaces.platform import feature_enabled
 from apps.makerspaces.servability import servable_queryset
@@ -29,10 +29,14 @@ def action_space(request, makerspace_id, action, feature=None):
 def space_finance(request, makerspace_id, feature="finance.ledger"):
     """`finance_space` for records that belong to the space and to no member (expenses, receipts, balances):
     they cannot be narrowed to a unit, so a unit-limited reader is refused (decision 2204)."""
-    from apps.makerspaces.member_unit_scope import require_space_wide
+    from apps.makerspaces.member_unit_scope import allowed_user_ids
 
     space, view = finance_space(request, makerspace_id, feature)
-    require_space_wide(request.user, space.pk, "view_finance")
+    if allowed_user_ids(request.user, space.pk, "view_finance") is not None:
+        reason = gettext("These records cover the whole space, and your role is limited to one unit.")
+        error = PermissionDenied(reason)
+        error.detail = {"code": "unit_scope_forbids", "detail": reason}
+        raise error
     return space, view
 
 

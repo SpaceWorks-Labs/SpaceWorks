@@ -65,6 +65,8 @@ LOAN_WIDGETS = {"loan-throughput", "overdue-loans", "most-lent", "top-borrowers"
 
 def visible_widgets(actor, makerspace):
     """Omit unauthorized data entirely."""
+    from .report_unit_scope import refusal_reason
+
     if not active_user(actor) or not is_servable(makerspace) or rbac.is_handout_only(actor, makerspace.pk):
         return ()
     visible = []
@@ -89,6 +91,8 @@ def visible_widgets(actor, makerspace):
             continue
         if any(d.platform_only or d.subject_kind or not d.previewable for d in definitions):
             continue
+        if any(refusal_reason(actor, d, makerspace.pk) for d in definitions):
+            continue  # decision 2204: a widget the reader's unit limit would refuse is not offered
         visible.append(widget)
     return tuple(visible)
 

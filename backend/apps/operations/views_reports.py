@@ -141,6 +141,7 @@ class ReportCatalogView(APIView):
             if definition.subject_kind or definition.platform_only:
                 continue
             from .report_types import definition_actions
+            from .report_unit_scope import refusal_reason
             from apps.payments.payout_session import full_session, is_payout_report
             if is_payout_report(definition) and not full_session(request):
                 continue
@@ -155,7 +156,8 @@ class ReportCatalogView(APIView):
             from .report_sources import definition_live
             if not definition_live(makerspace, definition):
                 continue
-            entries.append(_catalog_entry(definition, available=True, reason=None))
+            reason = refusal_reason(request.user, definition, makerspace.id)
+            entries.append(_catalog_entry(definition, available=reason is None, reason=reason))
         return Response({"results": entries})
 
 

@@ -45,7 +45,7 @@ class FinanceUnitTests(SimpleTestCase):
     def test_space_records_are_refused_to_a_limited_reader(self):
         request = SimpleNamespace(user=ACTOR)
         with patch.object(l5_gates, "finance_space", return_value=(SPACE, "view")), \
-                patch("apps.makerspaces.member_unit_scope._is_narrowed", return_value=True):
+                patch("apps.makerspaces.member_unit_scope.allowed_user_ids", return_value={5}):
             with self.assertRaises(PermissionDenied) as refused:
                 l5_gates.space_finance(request, 4)
         self.assertEqual(refused.exception.detail["code"], "unit_scope_forbids")

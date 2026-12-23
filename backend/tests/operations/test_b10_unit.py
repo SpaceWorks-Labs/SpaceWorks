@@ -4,7 +4,6 @@ from unittest.mock import patch
 from django.test import SimpleTestCase, override_settings
 from rest_framework.exceptions import PermissionDenied
 
-from apps.makerspaces import member_unit_scope
 from apps.operations import live_slots, tasks_report_schedules
 from apps.operations.report_registry import REPORT_DEFINITIONS, TOMBSTONED_REPORT_KEYS
 from apps.operations.report_unit_scope import (
@@ -25,7 +24,7 @@ class ReportWalkTests(SimpleTestCase):
                 self.assertEqual(definition.scope_kind in NARROWED_KINDS, definition.key not in declared)
 
     def test_a_limited_reader_is_refused_every_report_that_cannot_be_narrowed(self):
-        with patch.object(member_unit_scope, "_is_narrowed", return_value=True):
+        with patch("apps.operations.report_unit_scope.allowed_user_ids", return_value={5}):
             for definition in REPORT_DEFINITIONS:
                 with self.subTest(report=definition.key):
                     if definition.scope_kind != "space":

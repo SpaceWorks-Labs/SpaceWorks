@@ -9,7 +9,11 @@ Every registry key is declared exactly once, here or in the two narrowed sets of
 A key declared nowhere keeps `scope_kind="none"` and is refused too, so a new report fails closed until
 somebody says what it shows (the registry walk test also fails until then).
 """
-from apps.makerspaces.member_unit_scope import require_space_wide
+from django.utils.translation import gettext
+from rest_framework.exceptions import PermissionDenied
+
+from apps.makerspaces.member_unit_scope import allowed_user_ids
+
 
 #: `scope_kind` values whose builders narrow; only these reach a limited reader with rows about people.
 NARROWED_KINDS = frozenset({"members", "money"})
@@ -48,11 +52,22 @@ def declared_kind(key, fallback):
     return "space" if key in SPACE_ONLY_REPORT_KEYS else fallback
 
 
-def require_report_unit_scope(actor, definition, makerspace_id):
-    """403 `unit_scope_forbids` when a limited reader asks for a report that cannot be narrowed.
+def refusal_reason(actor, definition, makerspace_id):
+    """Why this reader may not have the report, or None.
 
     No actor is trusted internal work; a deployment-wide run has no one space whose limit could apply.
     """
     if actor is None or makerspace_id is None or definition.scope_kind in OPEN_KINDS:
-        return
-    require_space_wide(actor, makerspace_id, definition.required_action)
+        return None
+    if allowed_user_ids(actor, makerspace_id, definition.required_action) is None:
+        return None
+    return gettext("This report covers the whole space, and your role is limited to one unit.")
+
+
+def require_report_unit_scope(actor, definition, makerspace_id):
+    """403 `unit_scope_forbids` when a limited reader asks for a report that cannot be narrowed."""
+    reason = refusal_reason(actor, definition, makerspace_id)
+    if reason:
+        error = PermissionDenied(reason)
+        error.detail = {"code": "unit_scope_forbids", "detail": reason}
+        raise error

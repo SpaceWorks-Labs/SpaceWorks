@@ -55,6 +55,7 @@ describe("inventory refusal copy", () => {
 describe("procurement refusal copy (FLOW-LEND B2/B3, decision 1153)", () => {
   it.each([
     ["purchase_moved_to_inventory", /already in inventory, so its status can't change/],
+    ["purchase_received_status_locked", /can't go back to an earlier status/],
     ["purchase_received_cannot_delete", /received purchase is kept as a record/],
   ])("409 %s", (code, text) => expect(procurementRefusalText(apiError(409, { code, detail: "raw" }))).toMatch(text));
   it("falls back to the inventory copy for other refusals and is empty without an error", () => {

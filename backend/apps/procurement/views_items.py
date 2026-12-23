@@ -20,7 +20,7 @@ from apps.makerspaces.models import Makerspace
 from apps.procurement.serializers import ToBuyItemSerializer
 from apps.procurement import access
 from apps.procurement.models import ToBuyItem
-from apps.procurement.services_bought import cost_currencies, purchase_entries, purchase_recorded
+from apps.procurement.services_bought import OPEN, cost_currencies, purchase_entries, purchase_recorded
 from apps.procurement.views_common import (
     KIND_PARAM,
     PROCUREMENT_ERROR_RESPONSES,
@@ -138,6 +138,11 @@ class ToBuyListCreateView(generics.ListCreateAPIView):
         audit.record(actor, "procurement.item_added", makerspace=makerspace, target=item, meta=retry_meta)
 
 
+def ever_received(item):
+    """A cancelled purchase keeps ``received_at``: money was spent, so its record stays."""
+    return item.status == ToBuyItem.Status.RECEIVED or item.received_at is not None
+
+
 def _refuse_if_settled(item, code, blocker, force=False):
     """Typed 409 (decision 1139, B2/B3): a purchase already moved to inventory (or, for delete, received) is settled."""
     if not force and item.moved_to_inventory_at is None:
@@ -230,6 +235,9 @@ class ToBuyDetailView(generics.RetrieveUpdateDestroyAPIView):
             _refuse_if_settled(item, "purchase_recorded", "ledger_entry", force=True)
         if "status" in changes and changes["status"] != item.status:
             _refuse_if_settled(serializer.instance, "purchase_moved_to_inventory", "status")
+            if ever_received(item) and changes["status"] in OPEN:
+                # Going back would reopen the delete that receiving closed (decision 2209).
+                _refuse_if_settled(item, "purchase_received_status_locked", "received", force=True)
         machine_type = changes.get("machine_type", item.machine_type)
         access.validate_machine_type(self.request.user, item.makerspace_id, item.kind, machine_type)
         access.validate_machine_type_provenance(serializer.instance, machine_type)
@@ -271,7 +279,7 @@ class ToBuyDetailView(generics.RetrieveUpdateDestroyAPIView):
         self._assert_can_manage(instance)
         if purchase_recorded(instance, lock=True):
             _refuse_if_settled(instance, "purchase_recorded", "ledger_entry", force=True)
-        if instance.status == ToBuyItem.Status.RECEIVED or instance.moved_to_inventory_at is not None:
+        if ever_received(instance) or instance.moved_to_inventory_at is not None:
             # Receipts are evidence of money spent: a bought purchase is never deleted with them.
             _refuse_if_settled(instance, "purchase_received_cannot_delete", "received", force=True)
         audit.record(actor, "procurement.item_removed", makerspace=instance.makerspace, target=instance)

@@ -70,6 +70,7 @@ export function procurementRefusalText(error: unknown): string | undefined {
   if (!error) return undefined;
   if (error instanceof StructuredApiError && error.status === 409) {
     if (error.code === "purchase_moved_to_inventory") return t`This purchase is already in inventory, so its status can't change. To correct stock, adjust the item in Inventory instead.`;
+    if (error.code === "purchase_received_status_locked") return t`This purchase was already received, so it can't go back to an earlier status. Choose Received or Cancelled.`;
     if (error.code === "purchase_received_cannot_delete") return t`A received purchase is kept as a record, with its receipts, so it can't be deleted. Leave it in Received, or adjust the item in Inventory if the stock is wrong.`;
   }
   return inventoryRefusalText(error);

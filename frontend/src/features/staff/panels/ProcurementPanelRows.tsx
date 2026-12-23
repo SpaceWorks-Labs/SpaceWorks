@@ -1,9 +1,11 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { DetailLayout } from "../../../components/layouts";
 import { useEffect, useState } from "react";
 
 import { Badge, ConfirmDialog, ErrorText, Field, ListRow, OverflowMenu, RelativeTime, SettingsActions, StatusPill } from "../../../components/ui";
 import { RouteLink } from "../../../components/ui/RouteLink";
+import { consoleSessionHref } from "../../../lib/api/sessionContext";
+import { useTenantPath } from "../../../lib/tenant";
 import { ProcurementReceipts, type ToBuyReceipt } from "./ProcurementReceipts";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { formatMoney, milliToMoney, moneyToMilli } from "../../../lib/money";
@@ -95,6 +97,8 @@ export function ProcurementRow({ item, makerspaceSlug, updatePending, deletePend
   const [confirmDelete, setConfirmDelete] = useState(false);
   const moved = Boolean(item.moved_to_inventory_at);
   const settled = moved || Boolean(item.purchase_recorded);
+  // Money was spent once it arrived: it keeps its receipts and never goes back, even after a cancel.
+  const received = item.status === "received" || Boolean(item.received_at);
   const next = settled ? undefined : ({ requested: "approved", approved: "ordered", ordered: "received" } as Partial<Record<ToBuyStatus, ToBuyStatus>>)[item.status];
   const nextLabel = ({ requested: t`Approve`, approved: t`Mark ordered`, ordered: t`Mark received` } as Partial<Record<ToBuyStatus, string>>)[item.status];
   const receiptCount = item.receipts?.length ?? 0;
@@ -115,38 +119,39 @@ export function ProcurementRow({ item, makerspaceSlug, updatePending, deletePend
   const actual = costLabel(item.actual_unit_cost, item.actual_currency);
   return <>
     <ListRow title={`${item.name} ×${item.quantity}`} onClick={() => setOpen(true)} identity={{ kind: "icon", icon: "Circle", tone: "accent" }}
-      meta={<>{item.vendor_name || t`No vendor yet`} · {item.actual_unit_cost != null ? t`Actual cost ${actual} each` : t`Est. ${estimate} each`} · {item.purchaser_username || t`Unassigned purchaser`} · {receiptCount === 1 ? t`1 receipt` : `${receiptCount} receipts`}{item.source_pool ? <Badge tone="warn">{t`Auto · low stock`}</Badge> : null}</>}
+      meta={<>{item.vendor_name || t`No vendor yet`} · {item.actual_unit_cost != null ? t`Actual cost ${actual} each` : t`Est. ${estimate} each`} · {item.purchaser_username || t`Unassigned purchaser`} · {plural(ph({ receiptCount }), { one: "# receipt", other: "# receipts" })}{item.source_pool ? <Badge tone="warn">{t`Auto · low stock`}</Badge> : null}</>}
       right={<div className="flex flex-wrap items-center gap-3"><StatusPill label={labelStatus(item.status)} tone={item.status === "received" ? "success" : "neutral"} />
         {next ? <button className="desk-button-ghost" disabled={updatePending} onClick={advance}>{updatePending ? <><BoxArt size={16} mono />{t`Saving…`}</> : nextLabel}</button> : item.status === "received" && !moved && !item.source_shop_variant ? <button className="desk-button-ghost" onClick={onMove}>{item.source_consumable ? t`Refill consumable` : t`Move to inventory`}</button> : null}
         <OverflowMenu label={t`Actions for ${ph({ name: item.name })}`} actions={[{ label: t`Edit`, onClick: () => setOpen(true) },
           ...(onMarkBought && next ? [{ label: t`Mark bought`, onClick: onMarkBought }] : []),
           ...(cancellable ? [{ label: t`Cancel request`, disabled: updatePending, onClick: () => onSave({ status: "cancelled" as const }),
             confirm: { title: t`Cancel ${ph({ name: item.name })}?`, message: t`It moves to Cancelled. You can reopen it from the drawer by changing its status.`, confirmLabel: t`Cancel request` } }] : []),
-          { label: t`Delete`, confirms: true, tone: "danger", disabled: deletePending || settled, disabledReason: moved ? t`Already moved to inventory: the purchase and its receipts are kept as a record.` : recordedHint, onClick: () => setConfirmDelete(true) }]} />
+          { label: t`Delete`, confirms: true, tone: "danger", disabled: deletePending || settled || received, disabledReason: moved ? t`Already moved to inventory: the purchase and its receipts are kept as a record.` : recordedHint ?? (received ? t`This purchase was received, so it and its receipts are kept as a record.` : undefined), onClick: () => setConfirmDelete(true) }]} />
       </div>} />
-    <DetailLayout presentation="drawer" open={open} onClose={() => setOpen(false)} title={item.name} status={<StatusPill label={labelStatus(item.status)} />} state={{ status: "ready" }}
-      meta={[`${item.quantity} units · ${item.kind}`, item.machine_type_name ?? "Unassigned"]}
+    <DetailLayout leaveGuard={Object.keys(changes).length ? t`Your unsaved changes will be lost.` : undefined} presentation="drawer" open={open} onClose={() => { setEdits({}); setOpen(false); }} title={item.name} status={<StatusPill label={labelStatus(item.status)} />} state={{ status: "ready" }}
+      meta={[plural(ph({ quantity: item.quantity }), { one: "# unit", other: "# units" }), item.kind === "printing" ? t`Printing` : t`Hardware`, item.machine_type_name ?? t`Unassigned`]}
       main={<div className="grid gap-4"><ItemLink link={item.link} />
         {draft.status === "received" && item.status !== "received" ? <p className="text-sm text-muted">{t`Record the actual unit cost and attach the receipt, then save to mark it received.`}</p> : null}
         <p className="text-sm text-muted">{t`Estimated unit cost: ${estimate} · Purchaser: `}{item.purchaser_username ?? t`Unassigned`}</p>
         {item.ordered_at ? <p>{t`Ordered `}<RelativeTime date={item.ordered_at} /></p> : null}{item.received_at ? <p>{t`Received `}<RelativeTime date={item.received_at} /></p> : null}
         <Field label={t`Vendor for ${ph({ name: item.name })}`}><input className="desk-input" value={draft.vendor_name} onChange={event => setEdits({ ...edits, vendor_name: event.target.value })} /></Field>
         <Field label={t`Actual unit cost for ${ph({ name: item.name })}`} hint={actualCurrency?.toUpperCase()}><input className="desk-input" type="number" min={0} step="any" disabled={item.purchase_recorded} value={draft.actual_unit_cost} onChange={event => setEdits({ ...edits, actual_unit_cost: event.target.value })} /></Field>
-        <Field label={t`Status for ${ph({ name: item.name })}`} hint={moved ? t`Its stock is already in inventory, so the status stays Received.` : recordedHint}><select className="desk-input" disabled={settled} value={draft.status} onChange={event => setEdits({ ...edits, status: event.target.value as ToBuyStatus })}>{statusOptions.map(status => <option key={status} value={status}>{labelStatus(status)}</option>)}</select></Field>
+        <Field label={t`Status for ${ph({ name: item.name })}`} hint={moved ? t`Its stock is already in inventory, so the status stays Received.` : recordedHint}><select className="desk-input" disabled={settled} value={draft.status} onChange={event => setEdits({ ...edits, status: event.target.value as ToBuyStatus })}>{statusOptions.filter(status => !received || status === "received" || status === "cancelled").map(status => <option key={status} value={status}>{labelStatus(status)}</option>)}</select></Field>
         <MoveState item={item} makerspaceSlug={makerspaceSlug} />
-        <ProcurementReceipts itemId={item.id} receipts={item.receipts ?? []} onChanged={onReceiptsChanged} canDelete={!settled && item.status !== "received"} />
+        <ProcurementReceipts itemId={item.id} receipts={item.receipts ?? []} onChanged={onReceiptsChanged} canDelete={!settled && !received} />
         <ErrorText message={updateError} />
         {Object.keys(changes).length ? <SettingsActions onDiscard={() => setEdits({})} onSave={() => onSave(changes)} pending={updatePending} /> : null}
       </div>} />
-    <ConfirmDialog open={confirmDelete && !settled} error={deleteError ? new Error(deleteError) : undefined} onCancel={() => setConfirmDelete(false)} onConfirm={onDelete} title={t`Delete ${ph({ name: item.name })}?`} message={t`This removes the item and its receipts from the shopping list.`} confirmLabel={t`Delete`} tone="danger" pending={deletePending} />
+    <ConfirmDialog open={confirmDelete && !settled && !received} error={deleteError ? new Error(deleteError) : undefined} onCancel={() => setConfirmDelete(false)} onConfirm={onDelete} title={t`Delete ${ph({ name: item.name })}?`} message={t`This removes the item and its receipts from the shopping list.`} confirmLabel={t`Delete`} tone="danger" pending={deletePending} />
     <ErrorText message={deleteError || (!open ? updateError : undefined)} />
   </>;
 }
 
 function MoveState({ item, makerspaceSlug }: { item: ToBuyItem; makerspaceSlug: string }) {
+  const tenantPath = useTenantPath(makerspaceSlug, "central");
   if (!item.moved_to_inventory_at) return <>-</>;
   if (item.resulting_product) {
-    return <RouteLink className="text-accent-ink underline" href={`/m/${makerspaceSlug}/admin/inventory?item=${item.resulting_product}`}>{t`Inventory #${ph({ resultingProduct: item.resulting_product })}`}</RouteLink>;
+    return <RouteLink className="text-accent-ink underline" href={consoleSessionHref(tenantPath(`admin/inventory?item=${item.resulting_product}`))}>{t`Inventory #${ph({ resultingProduct: item.resulting_product })}`}</RouteLink>;
   }
   if (item.resulting_pool) return <>{t`Pool #${ph({ resultingPool: item.resulting_pool })}`}</>;
   if (item.resulting_machine) return <>{t`Machine #${ph({ resultingMachine: item.resulting_machine })}`}</>;
@@ -190,7 +195,7 @@ export function costSummary(rows: ToBuyItem[], mode: "estimated" | "actual") {
     totals.set(currency, (totals.get(currency) ?? 0n) + amount * BigInt(item.quantity));
   }
   const amounts = [...totals].sort(([left], [right]) => left.localeCompare(right))
-    .map(([currency, total]) => t`${ph({ milliToMoney: formatMoney(milliToMoney(total), currency) })} ${currency}`);
+    .map(([currency, total]) => t`${ph({ totalAmount: formatMoney(milliToMoney(total), currency) })} ${currency}`);
   if (missingCurrency) amounts.push(t`Some costs have no currency`);
   return amounts.join(" · ") || "—";
 }

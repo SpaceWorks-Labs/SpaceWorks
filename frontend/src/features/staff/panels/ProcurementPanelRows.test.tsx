@@ -242,6 +242,17 @@ describe("edit by purchase state", () => {
     expect(screen.getByLabelText("Status for Soldering iron")).toBeEnabled();
   });
 
+  it.each(["received", "cancelled"] as const)("a purchase that was received (now %s) cannot go back or be deleted", status => {
+    show(item({ status, received_at: "2026-11-01T10:00:00Z" }));
+    fireEvent.click(screen.getByText("Soldering iron ×2"));
+    const choices = within(screen.getByLabelText("Status for Soldering iron")).getAllByRole("option").map(option => option.textContent);
+    expect(choices.sort()).toEqual(["Cancelled", "Received"]);
+    menu();
+    const remove = screen.getByRole("menuitem", { name: /^Delete/ });
+    expect(remove).toHaveAttribute("aria-disabled", "true");
+    expect(remove).toHaveAccessibleDescription("This purchase was received, so it and its receipts are kept as a record.");
+  });
+
   it("locks the status and the delete once the stock is in inventory, and says why", () => {
     show(item({ status: "received", received_at: "2026-11-01T10:00:00Z", moved_to_inventory_at: "2026-11-02T10:00:00Z" }));
     fireEvent.click(screen.getByText("Soldering iron ×2"));

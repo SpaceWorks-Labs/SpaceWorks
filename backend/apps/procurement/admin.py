@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from unfold.admin import ModelAdmin
 
@@ -67,7 +68,20 @@ class ToBuyReceiptAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
     def delete_queryset(self, request, queryset):
         lock_makerspaces(queryset.values_list("to_buy_item__makerspace_id", flat=True), role="write",
                          using=queryset.db, serialize=True)
+        if any(self._settled(row) for row in queryset.select_related("to_buy_item")):
+            raise PermissionDenied
         super().delete_queryset(request, queryset)
+
+    @staticmethod
+    def _settled(receipt):
+        """Same lock as the staff route: a receipt of a received or recorded purchase stays."""
+        from apps.procurement.services_bought import purchase_recorded
+        from apps.procurement.views_items import ever_received
+        item = receipt.to_buy_item
+        return ever_received(item) or item.moved_to_inventory_at is not None or purchase_recorded(item)
+
+    def has_delete_permission(self, request, obj=None):
+        return super().has_delete_permission(request, obj) and (obj is None or not self._settled(obj))
 
     list_display = ("id", "to_buy_item", "uploaded_by", "created_at")
     search_fields = ("object_key", "to_buy_item__name", "to_buy_item__makerspace__name")

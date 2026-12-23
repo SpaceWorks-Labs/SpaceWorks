@@ -202,8 +202,7 @@ class ToBuyReceiptDeleteView(APIView):
     @transaction.atomic
     def delete(self, request, pk, *args, **kwargs):
         from apps.procurement.services_bought import purchase_recorded
-        from apps.procurement.views_items import _refuse_if_settled
-
+        from apps.procurement.views_items import _refuse_if_settled, ever_received
 
         receipt = resolve_receipt(request.user, pk)
         lock_makerspace_rows((receipt.to_buy_item.makerspace_id,), role="write", no_key=True).only('pk').get()
@@ -211,7 +210,7 @@ class ToBuyReceiptDeleteView(APIView):
                                  makerspace_id=receipt.to_buy_item.makerspace_id)
         resolve_item(request.user, item.pk)
         assert_can_manage(request.user, item)
-        if (item.status == ToBuyItem.Status.RECEIVED or item.moved_to_inventory_at is not None
+        if (ever_received(item) or item.moved_to_inventory_at is not None
                 or purchase_recorded(item, lock=True)):
             _refuse_if_settled(item, "purchase_receipt_locked", "receipt", force=True)
         receipt = get_object_or_404(ToBuyReceipt.objects.select_for_update(), pk=pk, to_buy_item=item)

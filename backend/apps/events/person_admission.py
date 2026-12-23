@@ -9,8 +9,10 @@ from django.db.models import Exists, OuterRef, Q
 from django.http import Http404
 from django.utils.translation import gettext
 
+from apps.accounts.models import User
 from apps.makerspaces.models import MakerspaceMembership
 from apps.organizations.audience import active_accounts, eligible_accounts
+from apps.tenant_rls.context import reach_context
 
 
 def _members_of(space_ids):
@@ -55,7 +57,8 @@ def registrable_account(event, member_id):
     """The account staff may register, for an audience that also admits people without a host membership."""
     from .organization_audience import AUDIENCE, eligible_event_accounts
 
-    invited = Q(pk__in=eligible_event_accounts(event).values("pk")) if event.registration_audience == AUDIENCE else None
+    person = User.objects.filter(pk=member_id)
+    invited = Q(pk__in=eligible_event_accounts(event, person).values("pk")) if event.registration_audience == AUDIENCE else None
     return _get(event, member_id, invited)
 
 
@@ -65,10 +68,16 @@ def crew_account(event, member_id):
 
 
 def proposable_account(event, member_id):
-    """The account staff may propose for a contributor role."""
+    """The account staff may propose for a contributor role.
+
+    A co-host's memberships belong to the co-host, so the lookup also reaches the spaces that accepted.
+    """
     from .models_collaborators import EventCollaborator
 
     spaces = list(EventCollaborator.objects.filter(
         event_id=event.pk, status=EventCollaborator.Status.ACCEPTED).values_list("makerspace_id", flat=True))
     organizers = event.organizers.values("organization_id")
-    return _get(event, member_id, Q(_members_of(spaces)) | Q(pk__in=eligible_accounts(organizers).values("pk")))
+    person = User.objects.filter(pk=member_id)
+    with reach_context(spaces, label="events.proposable_account"):
+        return _get(event, member_id, Q(_members_of(spaces))
+                    | Q(pk__in=eligible_accounts(organizers, person).values("pk")))

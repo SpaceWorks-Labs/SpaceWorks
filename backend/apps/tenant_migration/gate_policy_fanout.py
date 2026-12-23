@@ -5,6 +5,7 @@ from .gate_policy_replay import REPLAY_FANOUT_PARTICIPANTS
 
 
 FANOUT_GATE_PARTICIPANTS = {
+    "apps.admin_api.tasks.purge_expired_import_payloads": "Expired bulk-import payloads are cleared per tenant.",
     "apps.card_designs.staff_card_hooks.retry_staff_card_revocations": "Resume failed staff-card revocations per tenant.",
     "apps.card_designs.tasks.resume_card_jobs": "Resume batches and expire card-job output per tenant.",
     "apps.hardware_requests.tasks_loans.sweep_missing_loan_charges": "Recover missing charges on existing loans per tenant.",

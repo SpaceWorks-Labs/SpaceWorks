@@ -22,6 +22,22 @@ describe("decision 248: bulk staff invitations", () => {
     expect(parseEmails("a@x.org, b@x.org\nA@x.org; c@x.org")).toEqual(["a@x.org", "b@x.org", "c@x.org"]);
   });
 
+  it("reads the address out of a copied name (screens-02b F12b)", () => {
+    expect(parseEmails("Asha Rao <asha@x.org>, Ravi <ravi@x.org>\nlee@x.org")).toEqual(["asha@x.org", "ravi@x.org", "lee@x.org"]);
+  });
+
+  it("keeps the addresses past 50 in the box and says how many (screens-02b F12b)", () => {
+    mount();
+    const box = screen.getByLabelText(/Paste email addresses/);
+    fireEvent.change(box, { target: { value: Array.from({ length: 62 }, (_, index) => `p${index}@x.org`).join("\n") } });
+    fireEvent.click(screen.getByRole("button", { name: "Add to the list" }));
+    expect(screen.getByText("12 addresses were not added. Invite 50 at a time.")).toBeVisible();
+    expect((box as HTMLTextAreaElement).value.split("\n")).toHaveLength(12);
+    expect(screen.getByRole("button", { name: "Send 50 invitations" })).toBeVisible();
+    fireEvent.click(screen.getAllByRole("button", { name: "Remove" })[0]);
+    expect(screen.getByRole("button", { name: "Send 49 invitations" })).toBeVisible();
+  });
+
   it("sends each row with its own or the default roles", async () => {
     const done = vi.fn();
     staffRequest.mockResolvedValue({ invited: 2, invitation_ids: [1, 2], delivery: ["sent", "sent"] });

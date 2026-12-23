@@ -1,4 +1,4 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { ErrorText, Field, Modal } from "../../../../components/ui";
@@ -11,10 +11,10 @@ const LIMIT = 50;
 type Row = { email: string; role: string };
 type Result = { invited: number; invitation_ids: number[]; delivery: string[] };
 
-/** Emails pasted one per line (or separated by commas/semicolons), deduplicated, at most 50. */
+/** Emails pasted one per line (or separated by commas/semicolons), as `asha@x.org` or `Asha Rao <asha@x.org>`, deduplicated. */
 export function parseEmails(text: string) {
   const seen = new Set<string>();
-  return text.split(/[\s,;]+/).map(value => value.trim()).filter(value => {
+  return text.replace(/[^,;\n<>]*<\s*([^<>\s]+)\s*>/g, " $1 ").split(/[\s,;]+/).map(value => value.trim()).filter(value => {
     const key = value.toLowerCase();
     if (!value || seen.has(key)) return false;
     seen.add(key);
@@ -31,6 +31,8 @@ export function StaffBulkInviteDialog({ space, policy, onClose, onDone }: {
   space: number; policy: StaffRolesPolicy; onClose: () => void; onDone: (text: string) => void;
 }) {
   const [paste, setPaste] = useState("");
+  /** How many addresses from the last paste did not fit; they stay in the box (screens-02b F12b). */
+  const [left, setLeft] = useState(0);
   const [rows, setRows] = useState<Row[]>([]);
   const [draft, setDraft] = useState<RoleDraft>({ roles: [], machine_type_ids: [], machine_ids: [] });
   const invite = useMutation({
@@ -42,14 +44,18 @@ export function StaffBulkInviteDialog({ space, policy, onClose, onDone }: {
       }) }) }),
     onSuccess: result => {
       const failed = result.delivery.filter(status => status !== "sent").length;
-      onDone(failed ? t`${ph({ invited: result.invited })} invitations created. ${failed} emails could not be sent; resend them from Invitations.`
-        : t`${ph({ invited: result.invited })} invitations sent.`);
+      const { invited } = result;
+      onDone(failed ? `${plural(ph({ createdCount: invited }), { one: "# invitation created.", other: "# invitations created." })} ${plural(ph({ failed }), {
+        one: "# email could not be sent; resend it from Invitations.", other: "# emails could not be sent; resend them from Invitations." })}`
+        : plural(ph({ sentCount: invited }), { one: "# invitation sent.", other: "# invitations sent." }));
     },
   });
   const addPasted = () => {
     const next = parseEmails(paste).filter(email => !rows.some(row => row.email.toLowerCase() === email.toLowerCase()));
-    setRows(current => [...current, ...next.map(email => ({ email, role: "" }))].slice(0, LIMIT));
-    setPaste("");
+    const room = LIMIT - rows.length;
+    setRows(current => [...current, ...next.slice(0, room).map(email => ({ email, role: "" }))]);
+    setPaste(next.slice(room).join("\n"));
+    setLeft(Math.max(0, next.length - room));
   };
   const usesDefault = rows.some(row => !row.role);
   const ready = rows.length > 0 && rows.every(row => row.email.includes("@")) && (!usesDefault || validRoleSet(policy, draft.roles));
@@ -65,7 +71,7 @@ export function StaffBulkInviteDialog({ space, policy, onClose, onDone }: {
       <fieldset disabled={invite.isPending} className="grid min-w-0 gap-4">
         <legend className="sr-only">{t`People to invite`}</legend>
         <Field label={t`Paste email addresses`} hint={t`One per line, or separated by commas. Up to ${LIMIT} people.`}>
-          <textarea className="desk-input min-h-24 w-full" value={paste} onChange={event => setPaste(event.target.value)} />
+          <textarea className="desk-input min-h-24 w-full" value={paste} onChange={event => { setPaste(event.target.value); setLeft(0); }} />
         </Field>
         <button type="button" className="desk-button min-h-11 w-fit" disabled={!paste.trim() || rows.length >= LIMIT} onClick={addPasted}>{t`Add to the list`}</button>
         {rows.length ? <ul className="grid gap-2" aria-label={t`People to invite`}>{rows.map((row, index) => <li key={index}
@@ -79,7 +85,8 @@ export function StaffBulkInviteDialog({ space, policy, onClose, onDone }: {
           </select></Field>
           <button type="button" className="desk-button min-h-11" onClick={() => setRows(current => current.filter((_, at) => at !== index))}>{t`Remove`}</button>
         </li>)}</ul> : <p className="text-sm text-muted">{t`No one on the list yet.`}</p>}
-        <p role="status" className="text-sm text-muted">{t`${ph({ rowsCount: rows.length })} of ${LIMIT}`}</p>
+        <p role="status" className="text-sm text-muted">{t`${ph({ rowsCount: rows.length })} of ${LIMIT}`}
+          {left ? <strong className="block text-ink">{plural(ph({ left }), { one: "# address was not added. Invite 50 at a time.", other: "# addresses were not added. Invite 50 at a time." })}</strong> : null}</p>
         <fieldset className="grid gap-2 rounded-lg border border-line p-3">
           <legend className="px-1 text-sm font-semibold">{t`Default roles`}</legend>
           <StaffRoleFields policy={policy} draft={draft} onChange={setDraft} />
@@ -89,7 +96,7 @@ export function StaffBulkInviteDialog({ space, policy, onClose, onDone }: {
       <div className="flex flex-wrap justify-end gap-2">
         <button type="button" className="desk-button" disabled={invite.isPending} onClick={onClose}>{t`Cancel`}</button>
         <button className="desk-button-primary" disabled={invite.isPending || !ready}>
-          {invite.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send ${ph({ rowsCount: rows.length })} invitations`}</button>
+          {invite.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : plural(ph({ rowsCount: rows.length }), { one: "Send # invitation", other: "Send # invitations" })}</button>
       </div>
     </form>
   </Modal>;

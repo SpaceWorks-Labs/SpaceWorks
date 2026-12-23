@@ -1,11 +1,11 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ErrorText, Field, StatusPill } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
 import { formatDateTime } from "../../../lib/format";
-import { devicesApi } from "../devicesApi";
+import { devicesApi, type Device } from "../devicesApi";
 import { labelPrintStatusLabel } from "./operationsLabels";
 import { BoxArt } from "../../../components/BoxSpinner";
 
@@ -15,8 +15,21 @@ export type LabelCommand = {
   result_code: string; result_message: string; completed_at: string | null; created_at: string;
 };
 type Page<T> = { count: number; results: T[] };
+const commandRows = (data?: Page<LabelCommand> | LabelCommand[]) => Array.isArray(data) ? data : data?.results ?? [];
 
 const TONE: Record<string, "success" | "warn" | "danger" | "neutral"> = { succeeded: "success", failed: "danger", retryable_failed: "warn" };
+
+/** Every device of the space: the printer may sit on any page of the list (screens-02a F10). */
+async function allDevices(makerspaceId: number) {
+  const rows: Device[] = [];
+  for (let page = 1; ; page += 1) {
+    const data = await devicesApi.list(makerspaceId, page);
+    rows.push(...data.results);
+    if (!data.next) return rows;
+  }
+}
+const LIVE = ["pending", "queued", "leased", "acknowledged", "retryable_failed"];
+const printing = (row: LabelCommand) => !row.completed_at && LIVE.includes(row.result || row.command_status);
 
 /**
  * Sends a QR batch to an enrolled label printer (devices + QR print batches modules, MANAGE_QR).
@@ -27,10 +40,12 @@ export function QrLabelPrinterSend({ makerspaceId, batchId, hasItems }: { makers
   const client = useQueryClient();
   const key = ["qr-batch-label-commands", batchId] as const;
   const printers = useQuery({ queryKey: ["devices", makerspaceId, "label-printers"], retry: false,
-    queryFn: () => devicesApi.list(makerspaceId, 1) });
+    queryFn: () => allDevices(makerspaceId) });
   const commands = useQuery({ queryKey: key, retry: false,
+    // Read the status again until the printer has reported how it went.
+    refetchInterval: query => commandRows(query.state.data).some(printing) ? 5000 : false,
     queryFn: () => staffRequest<Page<LabelCommand> | LabelCommand[]>(`/admin/qr-print-batches/${batchId}/label-commands`) });
-  const active = (printers.data?.results ?? []).filter(row => row.kind === "label_printer" && row.status === "active");
+  const active = (printers.data ?? []).filter(row => row.kind === "label_printer" && row.status === "active");
   const [device, setDevice] = useState("");
   const chosen = active.some(row => row.id === device) ? device : active[0]?.id ?? "";
   const send = useMutation({
@@ -38,8 +53,8 @@ export function QrLabelPrinterSend({ makerspaceId, batchId, hasItems }: { makers
       { method: "POST", body: JSON.stringify({ device_id: chosen, request_id: crypto.randomUUID() }) }),
     onSuccess: () => { void client.invalidateQueries({ queryKey: key }); },
   });
-  const rows = Array.isArray(commands.data) ? commands.data : commands.data?.results ?? [];
-  const name = (id: string) => printers.data?.results.find(row => row.id === id)?.name ?? t`Label printer`;
+  const rows = commandRows(commands.data);
+  const name = (id: string) => printers.data?.find(row => row.id === id)?.name ?? t`Label printer`;
   return <section className="rounded-md border border-line bg-surface p-3" aria-labelledby={`label-printer-${batchId}`}>
     <h3 id={`label-printer-${batchId}`} className="title-section mb-2">{t`Send to a label printer`}</h3>
     {printers.isSuccess && !active.length ? <p className="text-sm text-muted">{t`No active label printer is enrolled. Add one under Devices.`}</p> : null}
@@ -53,7 +68,7 @@ export function QrLabelPrinterSend({ makerspaceId, batchId, hasItems }: { makers
     <ErrorText message={send.error?.message ?? commands.error?.message} />
     {rows.length ? <ul className="mt-3 grid gap-2" aria-label={t`Label print history`}>
       {rows.map(row => <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-        <span>{t`${ph({ name: name(row.device_id) })} · ${ph({ itemCountSnapshot: row.item_count_snapshot })} labels · ${ph({ createdAt: formatDateTime(row.created_at) })}`}
+        <span>{name(row.device_id)} · {plural(ph({ itemCount: row.item_count_snapshot }), { one: "# label", other: "# labels" })} · {formatDateTime(row.created_at)}
           {row.result_message ? ` · ${row.result_message}` : ""}</span>
         <StatusPill label={labelPrintStatusLabel(row.result || row.command_status)} tone={TONE[row.result] ?? "neutral"} />
       </li>)}

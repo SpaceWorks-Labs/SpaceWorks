@@ -52,4 +52,27 @@ describe("QrLabelPrinterSend", () => {
     wrap(<QrLabelPrinterSend makerspaceId={4} batchId={12} hasItems />);
     expect(await screen.findByText("No active label printer is enrolled. Add one under Devices.")).toBeInTheDocument();
   });
+
+  it("finds a label printer on the second page of devices (screens-02a F10)", async () => {
+    staffRequest.mockImplementation((path: string) => Promise.resolve(!path.includes("/devices") ? { count: 0, results: [] }
+      : path.includes("page=2") ? { count: 25, next: null, results: [printer] }
+      : { count: 25, next: "more", results: [{ ...printer, id: "d2", kind: "printer", name: "Prusa" }] }));
+    wrap(<QrLabelPrinterSend makerspaceId={4} batchId={12} hasItems />);
+    expect(await screen.findByRole("option", { name: "Zebra desk" })).toBeInTheDocument();
+    expect(screen.queryByText(/No active label printer is enrolled/)).toBeNull();
+  });
+
+  it.each([["queued", true], ["succeeded", false], ["delivery_failed", false], ["cancelled", false]])("a %s job refreshes by itself: %s", async (status, refreshes) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const row = { id: "c1", device_id: "d1", device_name: "Zebra desk", command_status: status, result: "", created_at: "2026-12-01T10:00:00Z", completed_at: null };
+      staffRequest.mockImplementation((path: string) => Promise.resolve(path.includes("/devices") ? { count: 1, results: [printer] } : { count: 1, results: [row] }));
+      const reads = () => staffRequest.mock.calls.filter(([path]) => String(path).includes("label-commands")).length;
+      wrap(<QrLabelPrinterSend makerspaceId={4} batchId={12} hasItems />);
+      await screen.findByRole("option", { name: "Zebra desk" });
+      await waitFor(() => expect(reads()).toBe(1));
+      await vi.advanceTimersByTimeAsync(11_000);
+      if (refreshes) expect(reads()).toBeGreaterThan(1); else expect(reads()).toBe(1);
+    } finally { vi.useRealTimers(); }
+  });
 });

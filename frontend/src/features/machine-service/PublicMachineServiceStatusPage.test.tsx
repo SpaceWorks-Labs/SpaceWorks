@@ -54,7 +54,7 @@ describe("PublicMachineServiceStatusPage", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Cancel job" }));
     fireEvent.click(await screen.findByRole("button", { name: "Yes, cancel job" }));
     await waitFor(() => expect(api.cancelOwnServiceRequest).toHaveBeenCalledWith(41));
-    expect(await screen.findByText(/was cancelled. Nothing was charged/)).toBeInTheDocument();
+    expect(await screen.findByText(/If you had already paid for it, the space will review your refund/)).toBeInTheDocument();
     expect(api.fetchServiceStatus.mock.calls.length).toBeGreaterThan(1);
   });
 

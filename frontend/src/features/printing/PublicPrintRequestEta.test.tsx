@@ -47,7 +47,7 @@ it("only an approved first job is next; a pending one is awaiting review", () =>
 
 it("shows a cancelled job as terminal and lets only the signed-in owner cancel a live one", async () => {
   const { unmount } = panel(status({ status: "cancelled", eta: null }));
-  expect(screen.getByText(/was cancelled. Nothing was charged/)).toBeInTheDocument();
+  expect(screen.getByText(/If you had already paid for it, the space will review your refund/)).toBeInTheDocument();
   unmount();
   const anonymous = panel(status(), "tok");
   expect(screen.queryByRole("button", { name: "Cancel job" })).toBeNull();

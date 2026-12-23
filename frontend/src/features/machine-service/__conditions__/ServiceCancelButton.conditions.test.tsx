@@ -29,7 +29,7 @@ it("cancels once on a double confirmation and refreshes the owner and tracker", 
   let finish!: (value: unknown) => void;
   request.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
   const { button, dialog, invalidate } = confirm();
-  expect(within(dialog).getByText('Cancel "Bracket"? Any reserved material goes back to its pool and nothing is charged. This can\'t be undone.')).toBeVisible();
+  expect(within(dialog).getByText('Cancel "Bracket"? Any reserved material goes back to its pool. If you have already paid, the space will review your refund. This can\'t be undone.')).toBeVisible();
   expect(request).not.toHaveBeenCalled();
   act(() => { fireEvent.click(button); fireEvent.click(button); });
   expect(await within(dialog).findByRole("button", { name: "Cancelling…" })).toBeDisabled();

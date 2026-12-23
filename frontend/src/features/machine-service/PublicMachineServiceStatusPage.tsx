@@ -17,7 +17,7 @@ import { isRetryable, StructuredApiError } from "../../lib/api/errors";
 
 /** Accurate copy for a job that no longer has an estimate. */
 function terminalMessage(status: string): string {
-  if (status === "cancelled") return t`This job was cancelled. Nothing was charged for it.`;
+  if (status === "cancelled") return t`This job was cancelled. If you had already paid for it, the space will review your refund.`;
   if (status === "completed") return t`Your job finished and is ready to collect.`;
   if (status === "collected") return t`This job is finished and has been collected.`;
   if (status === "rejected") return t`This request wasn't approved, so it won't be run. Contact the makerspace if you have questions.`;

@@ -31,9 +31,10 @@ export function ServiceCancelButton({ title, onCancel, invalidate, label = t`Can
   });
   const refused = cancel.error instanceof StructuredApiError && cancel.error.status < 500;
   const confirmLabel = refused ? t`Close` : cancel.isPending ? t`Cancelling…` : cancel.error ? t`Retry` : t`Yes, cancel job`;
+  // A prepaid job was charged, and its refund is a staff decision (job_refunds.py): never promise "nothing is charged".
   const message = staff
-    ? t`Cancel "${title}"? Any reserved material goes back to its pool, nothing is charged, and the requester is told.`
-    : t`Cancel "${title}"? Any reserved material goes back to its pool and nothing is charged. This can't be undone.`;
+    ? t`Cancel "${title}"? Any reserved material goes back to its pool and the requester is told. If the job was already paid, the refund waits for a staff decision.`
+    : t`Cancel "${title}"? Any reserved material goes back to its pool. If you have already paid, the space will review your refund. This can't be undone.`;
   return <div className="grid gap-1">
     <button className="desk-button-danger-outline" type="button" disabled={cancel.isPending || cancel.isSuccess}
       onClick={() => { cancel.reset(); setOpen(true); }}>

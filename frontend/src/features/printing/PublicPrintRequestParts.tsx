@@ -90,7 +90,10 @@ export function StatusStepper({ status }: { status: PrintStatus }) {
   const current = normalizeServiceStatus(status.status);
   // A job waiting on the member (changes asked for, quote to approve) is still before "Accepted".
   const currentIndex = steps.findIndex(step => step.key === (current === "changes_requested" || current === "quoted" ? "pending" : current));
-  if (current === "cancelled") return <StatusPill tone="neutral" label={t`${ph({ title: status.title })} was cancelled. Nothing was charged.`} />;
+  if (current === "cancelled") return <div className="grid justify-items-start gap-2">
+    <StatusPill tone="neutral" label={t`${ph({ title: status.title })} was cancelled.`} />
+    <p className="text-sm text-muted">{t`If you had already paid for it, the space will review your refund.`}</p>
+  </div>;
   if (current === "uncollected") return <StatusPill tone="neutral" label={t`${ph({ title: status.title })} wasn't collected within 14 days.`} />;
   if (current === "rejected" || current === "failed") return <StatusPill tone="danger" label={current === "rejected" ? t`${ph({ title: status.title })} was not approved.` : t`${ph({ title: status.title })} failed.`} />;
   return <div className="grid gap-4">

@@ -10,6 +10,7 @@ from apps.admin_api.serializers_lending_history import (
 from apps.hardware_requests.display import requester_label
 from apps.hardware_requests.models import HardwareRequestItem
 from apps.inventory.models import InventoryProduct
+from apps.makerspaces.member_unit_scope import narrow_user_queryset
 
 
 def _actor_payload(actor):
@@ -21,14 +22,14 @@ def _actor_payload(actor):
     }
 
 
-def _loan_payload(item):
+def _loan_payload(item, viewer):
     if item is None:
         return None
     return {
         "id": item.id,
         "request_id": item.request_id,
         "requester_id": item.request.requester_id,
-        "username": requester_label(item.request),
+        "username": requester_label(item.request, viewer=viewer),
         "issued_at": item.request.issued_at,
         "quantity": item.issued_quantity,
         "issued_by": _actor_payload(item.request.issued_by),
@@ -78,9 +79,12 @@ class InventoryLendingHistoryView(APIView):
             )
             .order_by("-request__issued_at", "-request__id")
         )
+        # Decision 2204: staff limited to a unit see only their members' loans.
+        all_items = narrow_user_queryset(all_items, request.user, product.makerspace_id,
+                                         "request__requester_id", rbac.Action.VIEW_AUDIT)
         items = all_items[offset:offset + limit]
-        recent = [_loan_payload(item) for item in items]
-        last_borrower = _loan_payload(all_items.first()) if offset else (recent[0] if recent else None)
+        recent = [_loan_payload(item, request.user) for item in items]
+        last_borrower = _loan_payload(all_items.first(), request.user) if offset else (recent[0] if recent else None)
         return Response(
             {
                 "product_id": product.id,

@@ -21,8 +21,10 @@ class StageActivationJob(models.Model):
     participant_ids = models.JSONField()
     effective_due_at = models.DateTimeField()
     pinned_form_revision = models.ForeignKey("events.EventFormRevision", on_delete=models.PROTECT, related_name="+")
-    state = models.CharField(max_length=12, default="pending", choices=[(v, v) for v in ("pending", "completed", "cancelled")])
+    state = models.CharField(max_length=12, default="pending", choices=[(v, v) for v in ("pending", "completed", "partial", "cancelled")])
     cursor = models.PositiveIntegerField(default=0)
+    # [{participant_id, reason, attempts, retry}] for people the run could not give the form to.
+    failures = models.JSONField(default=list, blank=True)
     version = models.PositiveBigIntegerField(default=1)
     created_at = models.DateTimeField(auto_now_add=True)
 

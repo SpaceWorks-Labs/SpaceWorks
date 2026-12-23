@@ -1,7 +1,5 @@
 """Single writer for stage definitions, publication and assignment activation."""
-import logging
 
-from django.db import transaction
 from django.utils import timezone
 from apps.events import event_authority
 from .form_provider import append_locked
@@ -10,9 +8,8 @@ from .transactions import command
 from .definition_models import EventStageForm
 from .response_models import StageFormAssignment, StageFormResponse
 from .policy import require_stage_schema, validate_audience, validate_blocking
+from .activation_runs import process_activation_locked
 from .trigger_service import LATE_COMPLETION_WINDOW, participation_resumed, schedule, trigger_at
-
-logger = logging.getLogger(__name__)
 
 
 CONFIG_FIELDS = frozenset({"slug", "title", "stage", "activation_point", "opening_mode", "opens_at",
@@ -239,49 +236,6 @@ def request_activation(*, event_id, actor, stage_form_id, data):
             effective_due_at=data["due_at"], pinned_form_revision=definition.current_revision)
         ctx.audit("event.stage_form.activation_requested", definition, job_id=row.pk, participant_count=len(row.participant_ids))
         return ctx.finish(row, stage_form_id=definition.pk)
-
-
-def process_activation_locked(*, job_id, event, locks, limit):
-    from .work_models import StageActivationJob
-    from .trigger_service import catchup_subject
-    from .transactions import require_outer
-    require_outer(locks, event)
-    job = StageActivationJob.objects.select_for_update().select_related("stage_form").get(pk=job_id, event=event)
-    if job.state != "pending":
-        return
-    # A queued command never preserves revoked authoring authority or stale forms.
-    if (job.actor is None or not event_authority.can(job.actor, event, "edit_details")
-            or job.effective_due_at <= timezone.now() or job.stage_form.state != "published"
-            or job.pinned_form_revision_id != job.stage_form.current_revision_id):
-        job.state, job.version = "cancelled", job.version + 1
-        job.save()
-        from apps.audit.services import record
-        record(None, "event.stage_form.activation_cancelled", makerspace=event.makerspace, target=job,
-               meta={"job_id": job.pk, "new_state": job.state})
-        return
-    selected = job.participant_ids[job.cursor:job.cursor + limit]
-    require(set(selected) <= set(locks.account_ids), "owner_fence_required")
-    for owner_id in selected:
-        try:
-            with transaction.atomic():
-                subject = catchup_subject(job.stage_form, event=event, owner_id=owner_id)
-                if subject is None:
-                    continue
-                assignment = activate_locked(
-                    definition=job.stage_form, subject=subject, locks=locks, due_at=job.effective_due_at)
-                if assignment and assignment.imported_paused:
-                    from .assignment_workflow import reactivate_imported_locked
-                    assignment = StageFormAssignment.objects.select_for_update().get(pk=assignment.pk)
-                    reactivate_imported_locked(assignment, due_at=job.effective_due_at, actor=job.actor)
-        except Exception:
-            logger.exception("stage_activation_owner_failed", extra={"job_id": job_id, "owner_id": owner_id})
-    job.cursor, job.version = job.cursor + len(selected), job.version + 1
-    if job.cursor >= len(job.participant_ids):
-        job.state = "completed"
-    job.save()
-    from apps.audit.services import record
-    record(None, "event.stage_form.activation_progress", makerspace=event.makerspace, target=job,
-           meta={"job_id": job.pk, "cursor": job.cursor, "new_state": job.state})
 
 
 def cancel_assignment(**kwargs):

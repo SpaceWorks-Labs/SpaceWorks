@@ -17,6 +17,7 @@ from .definition_models import EventStageForm
 from .response_models import StageFormAssignment
 from .trigger_service import resolve_participant
 from . import stage_workflow
+from .activation_runs import pending_owner_ids
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +35,7 @@ def reconcile_event(event_id, *, limit=100):
     owners = set(normal_owners)
     jobs = list(StageActivationJob.objects.filter(event=seed, state="pending").order_by("pk")[:1])
     for job in jobs:
-        owners.update(job.participant_ids[job.cursor:job.cursor + limit])
+        owners.update(pending_owner_ids(job, limit))
     participant_owners = tuple(sorted(owners))
     owners.update(job.actor_id for job in jobs if job.actor_id)
     owners = tuple(sorted(owners))

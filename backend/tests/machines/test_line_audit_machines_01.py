@@ -483,7 +483,9 @@ def test_job_duration_refuses_values_outside_storage_range_before_pricing(monkey
         with pytest.raises(ServiceConsumptionInvalid, match="actual_minutes must be a non-negative whole number"):
             _minutes(value, "actual_minutes")
 
-    row = SimpleNamespace(status="pending", makerspace=None)
+    from apps.machines import job_charges
+    row = SimpleNamespace(status="pending", makerspace=None, prepay=False)
+    monkeypatch.setattr(job_charges, "payment_for", lambda _: None)  # no charge raised for this job yet
     monkeypatch.setattr(service_workflow_review, "_open", lambda _: row)
     monkeypatch.setattr(service_workflow_review, "_lock_scope", lambda _: None)
     monkeypatch.setattr(service_workflow_review.job_policy, "charges_tracked", lambda _: True)
@@ -927,7 +929,9 @@ def test_booking_defaults_read_after_taking_the_tenant_lock(monkeypatch):
 def test_supervised_use_rejects_a_restricted_previously_admitted_account(monkeypatch):
     from apps.machines import supervised
 
-    session = SimpleNamespace(makerspace=object(), closed_at=None)
+    instructor = SimpleNamespace(is_active=True, access_status="active")
+    session = SimpleNamespace(makerspace=object(), closed_at=None, instructor=instructor, machine=object())
+    monkeypatch.setattr(supervised, "may_instruct", lambda *_: True)  # the instructor keeps the right
     user = SimpleNamespace(is_active=True, access_status="restricted")
     monkeypatch.setattr(supervised, "_locked", lambda value: value)
     monkeypatch.setattr(supervised, "require_supervised", lambda _: None)

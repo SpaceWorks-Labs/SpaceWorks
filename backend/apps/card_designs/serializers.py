@@ -3,6 +3,7 @@ not field by field here; these shapes only carry it."""
 from django.utils import timezone
 from rest_framework import serializers
 
+from .default_templates import TEMPLATES
 from .default_templates import LABELS as TEMPLATE_LABELS
 from .models import CardDesign, CardDesignApproval, CardJob
 from apps.core.input_bounds import MaxItemsValidator
@@ -118,7 +119,7 @@ class CardDesignDecisionSerializer(serializers.Serializer):
 
 
 class CardDesignResetSerializer(serializers.Serializer):
-    template = serializers.ChoiceField(choices=("classic", "bold", "minimal", "community", "student", "event_pass"))
+    template = serializers.ChoiceField(choices=tuple(TEMPLATES))
     theme = serializers.ChoiceField(choices=("light", "dark"), default="light")
 
 

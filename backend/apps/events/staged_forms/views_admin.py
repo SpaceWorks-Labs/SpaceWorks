@@ -2,6 +2,7 @@
 from django.shortcuts import get_object_or_404
 from django.db.models import F, Q
 from drf_spectacular.utils import extend_schema, OpenApiParameter
+from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from apps.accounts import rbac
 from apps.events import event_authority
@@ -37,8 +38,7 @@ class StageDefinitionDetailView(PrivateView):
     def get(self, request, pk, stage_form_id):
         event = staff_event(request, pk, "edit_details")
         row = get_object_or_404(EventStageForm, event=event, pk=stage_form_id)
-        return Response({**s.StageDefinitionSerializer(row).data,
-                         "schema": row.current_revision.schema if row.current_revision_id else None})
+        return Response(s.StageDefinitionDetailSerializer(row).data)
 
     @extend_schema(summary="Update an event stage form", tags=["Event stage forms"], parameters=KEY, request=s.StageConfigurationCommand,
                    responses={200: result.StageDefinitionResult, **s.ERRORS})
@@ -60,12 +60,19 @@ class StageTransitionView(PrivateView):
 class StageAssignmentListView(PrivateView):
     @extend_schema(summary="List stage form assignments", tags=["Event stage forms"], responses={200: result.AssignmentPage, **s.ERRORS})
     def get(self, request, pk):
-        event = get_object_or_404(Event.objects.select_related("makerspace"), pk=pk)
+        actor = request.user
+        # Resolved among the events this person can see or whose space's money they read, so another space's event
+        # and a missing one get the same 404 (733), before the module and write checks could tell them apart.
+        event = Event.objects.select_related("makerspace").filter(
+            Q(pk__in=event_authority.visible_events(actor, Event.objects.all()).values("pk"))
+            | Q(pk__in=rbac.scope_by_action(actor, rbac.Action.VIEW_FINANCE, Event.objects.all()).values("pk")),
+            pk=pk).first()
+        if event is None:
+            raise NotFound()
         from apps.makerspaces.guards import require_module
         from apps.tenant_migration.gate_runtime import assert_write_allowed
         require_module(event.makerspace, "events")
         assert_write_allowed(event.makerspace_id)
-        actor = request.user
         manager = event_authority.can(actor, event, "manage_registrations")
         finance = rbac.can(actor, rbac.Action.VIEW_FINANCE, event.makerspace_id)
         require(manager or finance, "permission_denied", status=403)

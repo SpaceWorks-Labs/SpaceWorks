@@ -26,7 +26,7 @@ export function ChannelCallbackURLs({ urls }: { urls?: CallbackURLs }) {
     <p className="text-sm text-muted">{t`These URLs match the saved settings. Save changes to refresh them.`}</p>
     {(Object.keys(labels) as (keyof CallbackURLs)[]).map(key => urls[key] ? <div key={key} className="flex min-w-0 items-start gap-2">
       <Field label={labels[key]} className="min-w-0 flex-1"
-        hint={key === "status_url_template" ? t`The sender replaces {delivery_id} for each message automatically.` : undefined}>
+        hint={key === "status_url_template" ? t`The sender replaces ${ph({ deliveryIdToken: "{delivery_id}" })} for each message automatically.` : undefined}>
         <input className="desk-input min-w-0" readOnly value={urls[key]} />
       </Field>
         <button type="button" className="desk-button" aria-label={t`Copy ${ph({ label: labels[key] })}`}

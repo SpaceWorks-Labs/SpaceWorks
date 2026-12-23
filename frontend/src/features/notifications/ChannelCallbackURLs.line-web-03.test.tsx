@@ -14,3 +14,8 @@ it("translates provider callback labels without altering their URL", () => {
     expect(screen.getByLabelText("URL de rappel entrant")).toHaveValue("https://example.test/callback");
   } finally { view.unmount(); i18n.activate(locale); }
 });
+
+it("names the {delivery_id} token as it is typed in the URL (line-web-placeholders-r2 F6)", () => {
+  render(<ChannelCallbackURLs urls={{ status_url_template: "https://example.test/{delivery_id}" }} />);
+  expect(screen.getByText("The sender replaces {delivery_id} for each message automatically.")).toBeVisible();
+});

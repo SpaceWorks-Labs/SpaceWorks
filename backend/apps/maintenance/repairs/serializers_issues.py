@@ -28,6 +28,11 @@ def _manager(context, row):
     return cache[row.pk]
 
 
+def _first_name(name):
+    parts = (name or "").split(maxsplit=1)
+    return parts[0] if parts else ""
+
+
 class IssueEventSerializer(serializers.ModelSerializer):
     actor_name = serializers.SerializerMethodField()
     contact_name = serializers.SerializerMethodField()
@@ -39,7 +44,12 @@ class IssueEventSerializer(serializers.ModelSerializer):
 
     def get_actor_name(self, row) -> str:
         actor = row.actor
-        return (actor.display_name or actor.first_name or gettext("Staff")) if actor else ""
+        if actor is None:
+            return ""
+        name = actor.display_name or actor.first_name
+        if name and row.actor_id == row.issue.reporter_id and not _manager(self.context, row.issue):
+            name = _first_name(name)  # Q-T2: the history hides what the header hides
+        return name or gettext("Staff")
 
     def get_contact_name(self, row) -> str:
         return row.contact.name if row.contact_id else ""
@@ -104,8 +114,7 @@ class IssueReportListSerializer(PiiMaskingSerializerMixin, serializers.ModelSeri
         name = row.reporter_name or ""
         if _manager(self.context, row):
             return name
-        parts = name.split(maxsplit=1)
-        return parts[0] if parts else ""  # Q-T2: the first name only
+        return _first_name(name)  # Q-T2: the first name only
 
     @extend_schema_field(IssueAssignmentSerializer(many=True))
     def get_assignees(self, row):

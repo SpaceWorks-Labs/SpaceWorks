@@ -48,7 +48,7 @@ export function OrganizationsPanel({ isSuperadmin = false, makerspaces = [] }: {
 
   const tenant = useTenant();
   // Hooks cannot be conditional; the mutation only fires from the danger zone, which renders with a loaded detail.
-  const remove = useDeleteOrganization(selectedId ?? 0);
+  const remove = useDeleteOrganization(selectedId ?? 0, () => { select(null); setPage(1); });
   const canManageMembers = Boolean(detail.data?.governance_actions.includes("manage_organization_members"));
   // Hosting invitations are a central-origin flow; the section only appears while the platform takes requests.
   const hostingScope = canManageMembers && tenant.mode === "central";
@@ -74,7 +74,7 @@ export function OrganizationsPanel({ isSuperadmin = false, makerspaces = [] }: {
       secondary: detail.data?.public_profile_enabled ? { label: t`View public page ↗`, href: `/o/${detail.data.slug}`, external: true } : undefined,
       primary: canManageMembers ? { label: t`Invite someone`, onClick: () => document.getElementById("org-invitations")?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth" }) } : undefined,
       overflow: [
-        ...(organizations.data && organizations.data.count > 1 ? [{ label: t`All organizations`, onClick: () => select(null) }] : []),
+        ...(detail.isError || (organizations.data && organizations.data.count > 1) ? [{ label: t`All organizations`, onClick: () => select(null) }] : []),
         ...(createAction ? [createAction] : []),
       ] }}
     state={{ status: detail.isLoading ? "loading" : detail.isError ? "error" : "ready", error: isRetryable(detail.error) ? (t`Couldn't load organization. Try again.`) : (detail.error instanceof Error ? detail.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(detail.error) ? () => { void detail.refetch(); } : undefined }}
@@ -109,7 +109,7 @@ export function OrganizationsPanel({ isSuperadmin = false, makerspaces = [] }: {
       consequence: t`Permanently removes this unlinked organization, its memberships and invitations; the audit history remains. Linked makerspaces, event references or retained artwork prevent deletion, and it requires recent identity verification.`,
       action: { label: t`Delete organization`, pending: remove.isPending, pendingLabel: t`Deleting…`,
         confirm: { title: t`Delete ${ph({ name: detail.data.name })}?`, message: t`This permanently removes this unlinked organization, its memberships and invitations.`, confirmLabel: t`Delete organization` },
-        onClick: () => remove.mutate(undefined, { onSuccess: () => { select(null); setPage(1); } }) } }] : []} />;
+        onClick: () => remove.mutate() } }] : []} />;
   return <><QueryErrors queries={[creationPolicy]} />{<DashboardLayout header={{ eyebrow: t`Space Works`, title: t`Organizations`, subtitle: t`Your teams, people and connected makerspaces.`, primary: createAction }}
     state={{ status: organizations.isLoading ? "loading" : organizations.isError ? "error" : "ready", error: isRetryable(organizations.error) ? (t`Couldn't load organizations. Try again.`) : (organizations.error instanceof Error ? organizations.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(organizations.error) ? () => { void organizations.refetch(); } : undefined }} stats={[]}
     main={[{ title: t`Your organizations`, isEmpty: !organizations.data?.results.length,

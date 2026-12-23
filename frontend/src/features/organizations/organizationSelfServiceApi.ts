@@ -23,10 +23,16 @@ export function useCreateOwnOrganization() {
   });
 }
 
-export function useDeleteOrganization(id: number) {
+/** `onDeleted` runs before the refresh, so the screen leaves the deleted organization and never asks for it again. */
+export function useDeleteOrganization(id: number, onDeleted?: () => void) {
   const client = useQueryClient();
   return useMutation({ mutationFn: () => staffRequest<void>(`/admin/organizations/${id}/`, { method: "DELETE" }),
-    onSuccess: () => refreshOrganizationAuthority(client) });
+    onSuccess: () => {
+      client.setQueriesData<{ count: number; results: { id: number }[] }>({ queryKey: ["organizations", "list"] }, page =>
+        page?.results.some(row => row.id === id) ? { ...page, count: page.count - 1, results: page.results.filter(row => row.id !== id) } : page);
+      onDeleted?.();
+      return refreshOrganizationAuthority(client);
+    } });
 }
 
 export function useUpdateOrganizationMember(id: number) {

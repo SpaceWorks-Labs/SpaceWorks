@@ -50,3 +50,18 @@ it("shows a scoped or module gate error", () => {
   expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load loan policy. Try again.");
   expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
 });
+
+it("never sends an emptied number as 0, and drops the saved note on the next edit (screens-01b F13 F24)", async () => {
+  request.mockResolvedValue(policy);
+  setup();
+  const days = screen.getByLabelText("Loan period in days");
+  fireEvent.change(days, { target: { value: "" } });
+  expect(days).toHaveValue(null);
+  expect(days).toBeInvalid();
+  fireEvent.change(days, { target: { value: "10" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  await waitFor(() => expect(JSON.parse(String(request.mock.calls[0]?.[1]?.body)).default_loan_days).toBe(10));
+  expect(await screen.findByRole("status")).toBeInTheDocument();
+  fireEvent.change(days, { target: { value: "11" } });
+  expect(screen.queryByRole("status")).toBeNull();
+});

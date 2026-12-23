@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../lib/api";
+import { normalizeDecimalAmount } from "../../lib/decimalAmount";
 import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { useStaffGet } from "./panels/shared";
 import { LiveStatus } from "../../components/ui/LiveStatus";
@@ -22,6 +23,8 @@ export type LoanSettings = {
   loan_late_fee_cap: string;
   loan_grace_days: number;
   loan_deposit_blocks_issue: boolean;
+  /** The space currency; the amounts below are in it. */
+  default_currency?: string;
 };
 
 type LoanForm = {
@@ -33,22 +36,25 @@ type LoanForm = {
   loan_deposit_blocks_issue: boolean;
 };
 
-const MODES: [LoanSettings["loan_deposit_mode"], string][] = [
-  ["none", "No deposit"],
-  ["fixed", "Fixed amount per loan"],
-  ["per_product", "Sum of product deposits"],
+const modes = (): [LoanSettings["loan_deposit_mode"], string][] => [
+  ["none", t`No deposit`],
+  ["fixed", t`Fixed amount per loan`],
+  ["per_product", t`Sum of product deposits`],
 ];
 
-const MONEY = /^\d+(\.\d{1,3})?$/;
+/** The typed amount as the dot decimal the server takes; a decimal comma is fine (screens-01b F33). */
+const money = (typed: string) => normalizeDecimalAmount(typed, 3);
 
 /** Field-level problems, keyed by form field; an empty object means the form is valid. */
 export function validateLoanForm(form: LoanForm): Partial<Record<keyof LoanForm, string>> {
   const problems: Partial<Record<keyof LoanForm, string>> = {};
   for (const key of ["loan_deposit_amount", "loan_late_fee_per_day", "loan_late_fee_cap"] as const) {
-    if (!MONEY.test(form[key].trim())) problems[key] = "Enter a non-negative amount with no more decimals than the currency has.";
+    // F32: the deposit box is switched off unless the mode is "fixed", so what it holds cannot block Save then.
+    if (key === "loan_deposit_amount" && form.loan_deposit_mode !== "fixed") continue;
+    if (money(form[key]) === null) problems[key] = t`Enter a non-negative amount with no more decimals than the currency has.`;
   }
-  if (!/^\d+$/.test(form.loan_grace_days.trim())) problems.loan_grace_days = "Enter a whole number of days (0 or more).";
-  if (!MODES.some(([mode]) => mode === form.loan_deposit_mode)) problems.loan_deposit_mode = "Choose a deposit mode.";
+  if (!/^\d+$/.test(form.loan_grace_days.trim())) problems.loan_grace_days = t`Enter a whole number of days (0 or more).`;
+  if (!modes().some(([mode]) => mode === form.loan_deposit_mode)) problems.loan_deposit_mode = t`Choose a deposit mode.`;
   return problems;
 }
 
@@ -100,9 +106,9 @@ function LoanSettingsEditor({ makerspaceId }: { makerspaceId: number }) {
         method: "PATCH",
         body: JSON.stringify({
           loan_deposit_mode: form.loan_deposit_mode,
-          loan_deposit_amount: form.loan_deposit_amount.trim(),
-          loan_late_fee_per_day: form.loan_late_fee_per_day.trim(),
-          loan_late_fee_cap: form.loan_late_fee_cap.trim(),
+          loan_deposit_amount: money(form.loan_deposit_amount) ?? settings.data?.loan_deposit_amount,
+          loan_late_fee_per_day: money(form.loan_late_fee_per_day),
+          loan_late_fee_cap: money(form.loan_late_fee_cap),
           loan_grace_days: Number(form.loan_grace_days.trim()),
           loan_deposit_blocks_issue: form.loan_deposit_blocks_issue,
         }),
@@ -112,6 +118,8 @@ function LoanSettingsEditor({ makerspaceId }: { makerspaceId: number }) {
   const set = <K extends keyof LoanForm>(key: K, value: LoanForm[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
     setProblems((current) => ({ ...current, [key]: undefined }));
+    // F24: "Saved" belongs to the values that were saved, not to the next edit.
+    save.reset();
   };
   const submit = () => {
     if (!settings.data || save.isPending) return;
@@ -120,6 +128,7 @@ function LoanSettingsEditor({ makerspaceId }: { makerspaceId: number }) {
     if (!Object.keys(next).length) save.mutate();
   };
   const busy = settings.isLoading || save.isPending;
+  const currency = settings.data?.default_currency?.toUpperCase();
   const depositOn = form.loan_deposit_mode !== "none";
   const errors = placeFieldErrors(save.error, Object.keys(EMPTY));
   const issueError = errors.on("loan_deposit_blocks_issue");
@@ -143,11 +152,11 @@ function LoanSettingsEditor({ makerspaceId }: { makerspaceId: number }) {
             disabled={busy}
             onChange={(event) => set("loan_deposit_mode", event.target.value as LoanForm["loan_deposit_mode"])}
           >
-            {MODES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            {modes().map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </Field>
         <Field
-          label={t`Deposit amount`}
+          label={currency ? t`Deposit amount (${currency})` : t`Deposit amount`}
           hint={form.loan_deposit_mode === "per_product" ? t`Ignored: each product's own deposit is summed.` : undefined}
           error={problems.loan_deposit_amount ?? errors.on("loan_deposit_amount")}
         >

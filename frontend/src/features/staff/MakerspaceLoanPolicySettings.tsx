@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { SettingsQueryState } from "./SettingsQueryState";
 import { SettingsEditorActions } from "./SettingsEditorActions";
+import { NumberInput } from "../../components/ui/NumberInput";
 import { ErrorText, Field, SettingsRow } from "../../components/ui";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -63,6 +64,8 @@ export function MakerspaceLoanPolicySettings({ makerspaceId, enabledFeatures, en
   const visibleNumbers = NUMBERS.filter(([, , , , feature]) => !feature || enabledFeatures.includes(feature));
   const errors = placeFieldErrors(save.error, ["loan_reminder_offsets_hours", ...visibleNumbers.map(([field]) => field),
     ...(enabledFeatures.includes("loans.renewals") ? ["loan_renewal_mode"] : [])]);
+  // F24: the last "saved" line belongs to the values that were saved, not to new ones.
+  const edit = (next: LoanPolicy) => { setForm(next); save.reset(); };
   const submit = () => {
     if (save.isPending) return;
     const parts = offsets.trim() ? offsets.split(",").map((part) => part.trim()) : [];
@@ -79,19 +82,19 @@ export function MakerspaceLoanPolicySettings({ makerspaceId, enabledFeatures, en
 
     <div className="grid gap-3 @md:grid-cols-2">
       {visibleNumbers.map(([field, label, min, max]) => <Field key={field} label={label} error={errors.on(field)}>
-        <input className="desk-input" type="number" required min={min} max={max} step="1" value={form[field] ?? 0} disabled={save.isPending} onChange={(event) => setForm({ ...form, [field]: Number(event.target.value) })} />
+        <NumberInput min={min} max={max} step="1" value={form[field] ?? 0} disabled={save.isPending} onChange={(number) => edit({ ...form, [field]: number })} />
       </Field>)}
-      {enabledFeatures.includes("loans.renewals") ? <Field label={t`Renewal mode`} error={errors.on("loan_renewal_mode")}><select className="desk-input max-w-full" value={form.loan_renewal_mode} disabled={save.isPending} onChange={(event) => setForm({ ...form, loan_renewal_mode: event.target.value as LoanPolicy["loan_renewal_mode"] })}>
+      {enabledFeatures.includes("loans.renewals") ? <Field label={t`Renewal mode`} error={errors.on("loan_renewal_mode")}><select className="desk-input max-w-full" value={form.loan_renewal_mode} disabled={save.isPending} onChange={(event) => edit({ ...form, loan_renewal_mode: event.target.value as LoanPolicy["loan_renewal_mode"] })}>
         <option value="off">{t`Off`}</option><option value="auto">{t`Automatic within policy`}</option>
       </select></Field> : null}
       {selfRenewal && form.account_self_renewal !== undefined ? <label className="flex min-h-11 items-center gap-3 text-sm @md:col-span-2">
         <input className="h-5 w-5 accent-accent" role="switch" type="checkbox" checked={form.account_self_renewal} disabled={save.isPending}
-          onChange={(event) => setForm({ ...form, account_self_renewal: event.target.checked })} />
+          onChange={(event) => edit({ ...form, account_self_renewal: event.target.checked })} />
         <span className="grid gap-0.5"><span className="font-semibold text-ink">{t`Borrowers renew their own loans`}</span>
           <span className="text-muted">{t`People with an account (no membership) can renew from their borrowing page, within the renewal rules above. Restricted accounts still cannot.`}</span></span>
       </label> : null}
       <Field label={t`Reminder offsets in hours`} hint={t`Negative = before due; 0 = due; positive = overdue. Leave empty to disable borrower reminders.`} error={errors.on("loan_reminder_offsets_hours")}>
-        <input className="desk-input" value={offsets} disabled={save.isPending} onChange={(event) => setOffsets(event.target.value)} />
+        <input className="desk-input" value={offsets} disabled={save.isPending} onChange={(event) => { setOffsets(event.target.value); save.reset(); }} />
       </Field>
     </div>
     <div><SettingsEditorActions dirty={JSON.stringify(form) !== JSON.stringify(query.data) || offsets !== (query.data?.loan_reminder_offsets_hours.join(", ") ?? "0")} onDiscard={() => { setForm(query.data ?? null); setOffsets(query.data?.loan_reminder_offsets_hours.join(", ") ?? "0"); setProblem(""); }} pending={save.isPending} disabled={save.isPending} /></div>

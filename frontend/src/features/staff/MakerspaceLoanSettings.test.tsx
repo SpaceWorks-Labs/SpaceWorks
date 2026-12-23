@@ -66,6 +66,22 @@ describe("MakerspaceLoanSettings", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Saved.");
 
     await expectNoA11yViolations(container);
+    // screens-01b F24: the note is about the last save, not the next edit.
+    fireEvent.change(screen.getByRole("textbox", { name: /Grace days/ }), { target: { value: "9" } });
+    expect(screen.queryByText("Saved.")).toBeNull();
+  });
+
+  it("takes a decimal comma, names the currency, and a switched-off deposit cannot block Save (screens-01b F32 F33)", async () => {
+    staffRequest.mockImplementation(async () => ({ ...settings, default_currency: "eur" }));
+    renderSettings();
+    await screen.findByDisplayValue("25.00");
+    fireEvent.change(screen.getByRole("textbox", { name: /Deposit amount \(EUR\)/ }), { target: { value: "abc" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Deposit mode" }), { target: { value: "none" } });
+    fireEvent.change(screen.getByRole("textbox", { name: /Late fee per day/ }), { target: { value: "1,75" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(staffRequest.mock.calls.some(([, options]) => options?.method === "PATCH")).toBe(true));
+    const body = JSON.parse(String(staffRequest.mock.calls.find(([, options]) => options?.method === "PATCH")![1].body));
+    expect(body).toMatchObject({ loan_deposit_mode: "none", loan_deposit_amount: "25.00", loan_late_fee_per_day: "1.75" });
   });
 
   it("refuses negative money, fractional days and does not call the API", async () => {

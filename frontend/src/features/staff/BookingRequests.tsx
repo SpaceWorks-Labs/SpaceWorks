@@ -66,8 +66,9 @@ export function BookingRequests({ makerspaceId, spaceId, space, canReconcile, bo
         <ListRow title={booking.name} identity={{ kind: "date", date: booking.starts_at }} meta={bookingTime(booking)}
           right={<StatusBadge status={booking.status} label={opsStatusLabel(booking.status)} />} />
         <div className="grid gap-3 p-4">
-          <div className="text-sm"><a className="flex min-h-11 items-center break-all hover:underline" href={"mailto:" + booking.email}>{booking.email}</a>
-            <a className="flex min-h-11 items-center text-muted hover:underline" href={"tel:" + booking.phone}>{booking.phone}</a></div>
+          <div className="text-sm">{/* screens-01a F22: no empty links, and never the placeholder address of a house booking. */}
+            {booking.email && !booking.email.endsWith("@spaceworks.invalid") ? <a className="flex min-h-11 items-center break-all hover:underline" href={"mailto:" + booking.email}>{booking.email}</a> : null}
+            {booking.phone ? <a className="flex min-h-11 items-center text-muted hover:underline" href={"tel:" + booking.phone}>{booking.phone}</a> : null}</div>
           <BookingRowLinks booking={booking} />
           {space.kind === "machine" ? <EventLinkToggle makerspaceId={makerspaceId} kind="booking" id={booking.id} eventTitle={booking.event?.title} /> : null}
           {booking.is_house ? <p className="text-sm">{t`House booking (no member, no charge)`}</p> : null}

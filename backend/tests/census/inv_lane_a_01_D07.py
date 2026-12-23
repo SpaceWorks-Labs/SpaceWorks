@@ -70,6 +70,37 @@ def _ensure_member(world):
                                                 role=role.legacy_role or "custom", status="active")
 
 
+def _other_member(world):
+    """A second active member: staff never log their own hours (decision 2187)."""
+    from apps.makerspaces.models import MakerspaceMembership
+    from apps.accounts.models import User
+    from tests.return_helpers import make_user
+    username = f"d07a-volunteer-{world.space.pk}"
+    with _write(world):
+        member = User.objects.filter(username=username).first() or make_user(username)
+        if not MakerspaceMembership.objects.filter(user=member, makerspace=world.space).exists():
+            from apps.makerspaces.models import MakerspaceRole
+            role = MakerspaceRole.objects.get(makerspace=world.space, slug="member")
+            MakerspaceMembership.objects.create(user=member, makerspace=world.space, assigned_role=role,
+                                                role=role.legacy_role or "custom", status="active")
+    return member
+
+
+def assert_own_hours_refused(world):
+    from datetime import date
+    import pytest
+    from apps.makerspaces import volunteer_hours
+    from apps.makerspaces.models import VolunteerHourEntry
+    _ensure_member(world)
+    with _write(world):
+        before = VolunteerHourEntry.objects.filter(makerspace=world.space, member=world.actor).count()
+        with pytest.raises(volunteer_hours.CommunityError) as refused:
+            volunteer_hours.log_hours(world.actor, world.space, world.actor, minutes=60, worked_on=date.today(),
+                                      description="D07 own shift", by_staff=True)
+        assert refused.value.error_code == "self_verification_forbidden"
+        assert VolunteerHourEntry.objects.filter(makerspace=world.space, member=world.actor).count() == before
+
+
 def member_actor(operation, world):
     """Routes answered to a MEMBER (`active_membership`): the census actor is staff, so give the same person the member-track
     row a member account always has (`make_membership`: the tenant's seeded Member role). Real rows, no authority shortcut."""
@@ -87,16 +118,17 @@ def volunteer_rows(operation, world):
     from datetime import date
     from apps.makerspaces import volunteer_credit, volunteer_hours
     from apps.makerspaces.models import VolunteerHourEntry
-    _ensure_member(world)
+    member = _other_member(world)
+    assert_own_hours_refused(world)
     with _write(world):
-        if not VolunteerHourEntry.objects.filter(makerspace=world.space, member=world.actor).exists():
-            volunteer_hours.log_hours(world.actor, world.space, world.actor, minutes=60, worked_on=date.today(),
+        if not VolunteerHourEntry.objects.filter(makerspace=world.space, member=member).exists():
+            volunteer_hours.log_hours(world.actor, world.space, member, minutes=60, worked_on=date.today(),
                                       description="D07 lane A", by_staff=True)
         if operation.bare_name == "admin-volunteer-credits":
             from apps.makerspaces.models_community_policy import CommunityPolicy
             CommunityPolicy.objects.update_or_create(makerspace=world.space, defaults={
                 "volunteer_minutes_per_credit": 60, "volunteer_credit_kind": "free_days", "volunteer_credit_days": 1})
-            volunteer_credit.convert_available_minutes(world.actor, world.space, world.actor, currency="usd")
+            volunteer_credit.convert_available_minutes(world.actor, world.space, member, currency="usd")
     return {}
 
 

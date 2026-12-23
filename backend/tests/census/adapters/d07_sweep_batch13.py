@@ -169,10 +169,10 @@ def prepare_control(op, world, transport, store):
             body, witness = file_command(case, world, store)
         elif case == VOLUNTEER:
             # 1290 sweep: log hours for an active tenant member; backend/apps/admin_api/views_community_volunteer.py:60-69
-            from tests.census.inv_lane_a_01_D07 import _ensure_member
+            from tests.census.inv_lane_a_01_D07 import _other_member, assert_own_hours_refused
 
-            _ensure_member(world)
-            body = {"member_id": world.actor.pk, "minutes": 60, "worked_on": timezone.localdate().isoformat(),
+            assert_own_hours_refused(world)
+            body = {"member_id": _other_member(world).pk, "minutes": 60, "worked_on": timezone.localdate().isoformat(),
                     "description": "D07 volunteer shift"}
         elif case == CASH:
             # 1290 sweep: transfer cash for the local collector who has record_payment; backend/apps/payments/views_collection_sheet.py:57-70 and cash_handover.py:24-33

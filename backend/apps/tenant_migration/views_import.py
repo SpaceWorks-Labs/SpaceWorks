@@ -15,6 +15,7 @@ from rest_framework.response import Response
 from apps.audit import services as audit
 from apps.makerspaces.models import Makerspace
 
+from .import_dispatch import fail_undispatched_import
 from .import_upload import ImportArchiveUploadHandler, PersistedImportUpload
 from .import_visibility import scope_import_target_makerspaces
 from .models_import_job import TenantImportJob
@@ -184,12 +185,9 @@ class TenantImportRunView(MigrationAPIView):
                 str(job.pk), request.user.pk, serializer.validated_data["target_identity"]
             )
         except Exception:
-            TenantImportJob.objects.filter(pk=job.pk).update(
-                status=TenantImportJob.Status.FAILED,
-                failure_code="worker_unavailable",
-                failure_detail="The tenant import worker is unavailable.",
-                terminal_at=timezone.now(),
-            )
+            if not fail_undispatched_import(job, request.user):
+                job.refresh_from_db()  # a worker has it after all
+                return Response(ImportJobSerializer(job).data, status=status.HTTP_202_ACCEPTED)
             return Response(
                 {"detail": gettext("The tenant import worker is unavailable."), "code": "worker_unavailable"},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,

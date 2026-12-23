@@ -1,13 +1,19 @@
-"""Undeleted dump files do not hide others (backend-B08)."""
+"""Undeleted dump files do not hide others; an import a worker took is not marked failed (backend-B08)."""
 from datetime import timedelta
+import uuid
 
 import pytest
 from django.utils import timezone
 
+from apps.audit.models import AuditLog
 from apps.tenant_migration import tenant_dump_cleanup
+from apps.tenant_migration.import_dispatch import fail_undispatched_import
 from apps.tenant_migration.models import TenantDumpCapture
+from apps.tenant_migration.models_import_job import TenantImportJob
 from apps.tenant_migration.source_gate_guards import validate_task_coverage
 from tests.tenant_migration.source_gate_helpers import make_actor, make_space
+
+Status = TenantImportJob.Status
 
 
 def test_every_scheduled_task_declares_how_it_meets_a_frozen_space():
@@ -29,3 +35,19 @@ def test_a_file_that_cannot_be_deleted_goes_to_the_back_of_the_queue(monkeypatch
     assert tenant_dump_cleanup.cleanup_refused_tenant_dump_artifacts(limit=1) == 1
     assert list(TenantDumpCapture.objects.exclude(unpublished_object_key="").values_list(
         "unpublished_object_key", flat=True)) == ["stuck"]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("taken", [False, True])
+def test_a_dispatch_error_fails_only_an_import_no_worker_took(taken):
+    actor = make_actor()
+    job = TenantImportJob.objects.create(
+        source_archive_digest="d" * 64, source_makerspace_id="1", source_makerspace_slug="s",
+        source_makerspace_name="S", source_deployment_id="source", status=Status.MATERIALIZING,
+        expires_at=timezone.now() + timedelta(days=1), actor=actor)
+    if taken:
+        TenantImportJob.objects.filter(pk=job.pk).update(run_attempt=uuid.uuid4())
+    assert fail_undispatched_import(job, actor) is not taken
+    job.refresh_from_db()
+    assert job.status == (Status.MATERIALIZING if taken else Status.FAILED)
+    assert AuditLog.objects.filter(action="tenant_migration.import_run_refused").count() == (0 if taken else 1)

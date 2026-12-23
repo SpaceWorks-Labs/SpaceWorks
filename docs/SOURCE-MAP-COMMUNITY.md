@@ -209,14 +209,13 @@ audit, retention, encryption and route-registry adapters. Names are relative to 
 
 ### `frontend/src/features/profile/`
 
-`ContributionGrid.tsx`, `ProfileEventsTab.tsx`, `ProfileHeader.tsx`, `ProfileOverviewTab.tsx`,
-`ProfileSectionTabs.tsx`, `PublicProfilePage.tsx`, `PublicProfileView.tsx`, `profileFormat.ts`,
-`publicProfileApi.ts`.
+`MemberProfilePage.tsx`, `ProfileByAccountPage.tsx`, `PublicProfilePage.tsx`, `profileFormat.ts`,
+`publicProfileApi.ts`. The page itself is drawn by `view/`; `username/` and `accountPhoto/` hold those two editors.
 
 ### `frontend/src/features/profile/edit/`
 
-`HandleField.tsx`, `ProfilePreviewDialog.tsx`, `PublicPageSettings.tsx`, `PublishConsentDialog.tsx`,
-`TimelineEditor.tsx`, `TimelineEntryForm.tsx`, `VisibilitySwitches.tsx`, `profileEditApi.ts`.
+`GlobalProfileEditor.tsx` and its sections, `HandleField.tsx`, `ProfilePreviewDialog.tsx`, `TimelineEditor.tsx`,
+`TimelineEntryForm.tsx`, `VisibilityPanel.tsx`, `AchievementsEditor.tsx`, `profileDraft.ts`, `profileEditApi.ts`.
 
 ### `frontend/src/features/public/`
 

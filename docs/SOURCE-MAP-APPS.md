@@ -293,7 +293,8 @@ Booking editors get only machine type IDs/names from `bookings/views_admin_machi
 under `MANAGE_BOOKINGS`; this does not grant Machines-console authority.
 
 Booking-space and event handlers use explicit `views_admin_spaces.py` / `views_admin_events.py`
-barrels over the corresponding `views_admin_space_list/detail.py` and `views_admin_event_list/detail.py`.
+barrels over the corresponding `views_admin_space_list.py`, `views_admin_space_detail.py`,
+`views_admin_event_list.py` and `views_admin_event_detail.py`.
 
 ### Lane F shared reads and governance
 
@@ -314,3 +315,17 @@ barrels over the corresponding `views_admin_space_list/detail.py` and `views_adm
   session-bound recent proof and single-use social/email intents. Account cleanup
   removes aged proof. `apiclients/admin.py` re-exports focused client/request/import
   admin registrations so the reauthentication boundary remains explicit.
+
+## Apps not described above
+
+Every folder under `backend/apps/` has a `README.md` with its models, routes, tasks, settings and callers.
+
+| Folder | What it owns |
+| --- | --- |
+| `apps/core/` | The lock order for space rows, the boundary every tenant write passes, and safe number and size parsing. A library, not an installed app |
+| `apps/forms_quiz/` | Quizzes on the form engine: versioned questions, attempts and grading |
+| `apps/groupings/` | Member groups, staff limited to some groups, and the who-can-use rules |
+| `apps/member_answers/` | Encrypted answers to a space's own questions, their completeness and reminders |
+| `apps/openapi_contract/` | The rules for the published API schema. A library |
+| `apps/separability/` | Which optional apps a deployment ships, and the purge plans kept after one is removed |
+| `apps/storage_capabilities/` | What the object storage can do, and the shared upload helpers. A library |

@@ -69,7 +69,7 @@ uses existing print queues and `maintenance/views_overdue.py` for scoped mainten
 disabled queues hide cached rows as well as stopping their queries.
 `SetupChecklist.tsx` derives progress through `admin_api/views_setup_state.py` and
 remembers dismissal per user/makerspace/browser. `StocktakeCountSection.tsx` owns
-the counting editor; `QueuesDisplay.tsx` owns request action and history presentation.
+the counting editor; `QueuesList.tsx` lists the requests and `RequestDetail.tsx` shows one request.
 `Inventory.tsx`, `Queues.tsx` and `StocktakePanel.tsx` are explicit public export
 barrels over `InventoryWorkspace.tsx`, `RequestQueues.tsx` and
 `StocktakeSessionPanel.tsx`, preserving imports while keeping each file below the ceiling.

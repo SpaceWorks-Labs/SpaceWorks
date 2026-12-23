@@ -331,8 +331,8 @@ reads allow-listed reservation/contact and answer snapshots through model access
 resource-only arrival-count row.
 `reports_booking_pdf.py` supplies reservation semantics to the shared renderer;
 `report_pdf_fonts.py` selects the embedded Unicode font (backend image: DejaVu Sans).
-`BookingResourceAnalytics.tsx`, `BookingResourceTabs.tsx` and `bookingReportsApi.ts`
-provide resource/date query keys, accessible drawer tabs and audited download actions;
+`BookingResourceAnalytics.tsx` and `bookingReportsApi.ts`
+provide resource/date query keys and audited download actions;
 `OperationsReportsBookings.tsx` exports the summary shared with the existing tenant report.
 Regression tests live under `backend/tests/operations/test_booking_*reports.py`,
 `test_booking_report_exports.py` and `test_booking_arrival_reports.py`; staff/arrival matrix regressions live in
@@ -668,7 +668,7 @@ movement as rows), `reports_finance_ledger.py`, `models_event_budget.py`, `views
 `reports_tax_gst.py`/`reports_tax_gst_json.py`/`reports_tax_returns.py`, `reports_bookkeeping_fy.py`,
 `reports_money_methods.py`. Capability keys: `makerspaces/capability_definitions_r2_l5.py`.
 Frontend: `features/finance/` (finance ledger, tax settings, claims/confirmations, flags, disputes,
-GST downloads), `features/members/MemberPaymentOffline.tsx` (UPI QR and claim) and `pages/PayLinkPage.tsx`.
+GST downloads), `features/members/MemberPaymentOffline.tsx` (UPI QR and claim) and `features/finance/PayLinkPage.tsx`.
 `operations/reports_cash_book.py` owns effective manual money-in/out totals.
 Pricing, paid and free everywhere (release 2 L15): `payments/pricing/` is the kernel -- `components.py`
 (the per-area component registry later lanes extend), `resolver.py` (`quote()`, the one resolver),
@@ -811,7 +811,7 @@ the profile route is platform-exempt in `tenant_migration/gate_policy_http.py`,
 while pack application explicitly asserts the target source gate before writes.
 Backend app ownership is indexed once in [SOURCE-MAP-APPS.md](SOURCE-MAP-APPS.md);
 recovery and tenant-dump internals are in [SOURCE-MAP-RECOVERY.md](SOURCE-MAP-RECOVERY.md).
-`backup/restore_hooks.py` and `tenant_migration/restore_hooks.py` clear copied download
+`data_export/restore_hooks.py` and `tenant_migration/restore_hooks.py` clear copied download
 bearers during deployment restore and slice staging.
 
 Native mobile integration setup: `accounts/native_app_identity.py` owns global registration eligibility,
@@ -1194,7 +1194,6 @@ Booking/event `views_admin_spaces.py` / `views_admin_events.py` barrels re-expor
 GitHub, account-level), `handle_gate.py` / `handle_views.py` (username required + availability), `account_profile_merge.py`
 (migration 0153), `account_profile_account_merge.py` and `account_profile_purge.py` (account merge/purge),
 `notifications_profile_open.py` (one-time notice). Classification: `data_export/classification_account_profile.py`.
-Contract for clients: `handover/reports/PROFILE-CONTRACT-0.12.0.md`.
 
 ## Outbound calls to tenant-configured destinations
 
@@ -1342,7 +1341,7 @@ Space Manager rule, no-self, last manager, tenant gate and quota codes, `StaffRo
 superadmin's Disable/Re-enable account; `staff_role_notices.py` the "you were granted a staff role"
 notice. `admin_api/views_staff_roles.py`, `serializers_staff_roles.py` and `urls_staff_roles.py`
 expose `admin/makerspaces/<id>/staff-roles/`; the account and makerspace `admin_staff_*` modules
-reuse the services in `/control/`. `accounts/admin_native.py` holds native-app administration.
+reuse the services in `/control/`. `accounts/admin_native_apps.py` holds native-app administration.
 `membership_context.py` shares the object/SQL account-validity rules used by RBAC.
 `backup/main_projection_catalog.py` owns the physical-table check re-exported by
 `main_projection_registry.py`; the staff inert-shell boundary is declared there, with

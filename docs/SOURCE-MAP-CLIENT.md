@@ -76,7 +76,7 @@ displayed in another tab. `MemberCardPanel.tsx` refuses retained Query data afte
 a failed card refresh; access denial also clears the saved snapshot.
 Neither worker caches API data.
 
-Lane F browser infrastructure: `lib/webAnalytics.ts` and `components/WebAnalytics.tsx`
+Lane F browser infrastructure: `lib/webAnalytics.ts` and `lib/telemetry/`
 project public route templates and enforce credential navigation boundaries. Runtime
 nginx configuration comes from `docker-entrypoint.d/40-web-analytics.sh`.
 `features/auth/ReauthenticationDialog.tsx`, `ReauthenticationReturn.tsx`,
@@ -89,3 +89,28 @@ Organization self-creation lives in `features/organizations/OrganizationSelfCrea
 and `organizationSelfServiceApi.ts`: session-keyed creation-policy reads, creation/deletion
 and membership-governance mutations, with organization/auth cache invalidation. Staff
 membership/deletion controls reuse the governance endpoints.
+
+## Feature folders not described above
+
+Every folder under `frontend/src/features/` has a `README.md` with its screens, routes, query keys and audience.
+
+| Folder | What it holds |
+| --- | --- |
+| `features/accountActivity/` | Recent security activity on a person's own account |
+| `features/bookingDelight/`, `features/loanDelight/` | The finished-booking and finished-loan result and pass |
+| `features/cardEraser/` | Background removal for card photos and its provider settings |
+| `features/guestPasses/` | Guest and day passes: bringing a guest, buying a day pass, and the desk |
+| `features/incidents/` | The safety incident register and a member's own reports |
+| `features/landing/` | Pieces of the front page: hero, demo and space card |
+| `features/legal/` | Privacy and terms pages and their editor |
+| `features/machine-access/` | Machine-use grants, required quizzes and a member's own access |
+| `features/machine-consumables/` | Shared fields for material used on a machine |
+| `features/machine-guide/` | The short guide shown for a machine type |
+| `features/organizationLeave/` | Seeing and leaving one's organizations |
+| `features/platformInsights/` | Platform-wide event programme insights |
+| `features/requestsHub/` | One queue of everything waiting for a staff decision |
+| `features/safety/` | Machine tag-out and the locked-out banner |
+| `features/showcase/` | Member projects and the skills directory |
+| `features/spaceDisplay/` | The paired TV screen and its staff settings |
+| `features/supervised-sessions/` | One member supervising others on a machine |
+| `features/walletCredentials/` | Apple and Google wallet credentials |

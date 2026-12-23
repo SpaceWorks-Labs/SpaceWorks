@@ -21,6 +21,8 @@ from apps.warranty.services import upsert_warranty
 
 # 404 also when the host's warranty switch (inventory.warranty / machines.warranty) is off.
 ERRORS = {401: ErrorSerializer, 403: ErrorSerializer, 404: ErrorSerializer}
+# DRF renders `Response(None)` as a 200 with an empty body, not as `null`: clients must accept it.
+WARRANTY_OR_EMPTY = OpenApiResponse(WarrantySerializer, description="The warranty, or an empty body when none is recorded.")
 
 
 class AssetWarrantyView(APIView):
@@ -36,7 +38,7 @@ class AssetWarrantyView(APIView):
     @extend_schema(
         tags=["Admin warranty"],
         summary="Retrieve warranty details for an inventory asset",
-        responses={200: WarrantySerializer, **ERRORS},
+        responses={200: WARRANTY_OR_EMPTY, **ERRORS},
     )
     def get(self, request, pk, *args, **kwargs):
         asset = self._asset(request, pk)
@@ -81,7 +83,7 @@ class MachineWarrantyView(APIView):
         tags=["Admin warranty"],
         summary="Retrieve warranty details for a machine",
         description="A missing or foreign machine returns 404 not_found; staff of the space who cannot manage this machine (outside their scope) get 403 permission_denied.",
-        responses={200: WarrantySerializer, **ERRORS},
+        responses={200: WARRANTY_OR_EMPTY, **ERRORS},
     )
     def get(self, request, pk, *args, **kwargs):
         machine = self._machine(request, pk)

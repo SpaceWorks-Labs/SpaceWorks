@@ -1,5 +1,5 @@
 """Organisation default member-card design (O-B4): one design, every space the organisation owns."""
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -17,9 +17,11 @@ class OrganizationMemberCardDesignView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(tags=TAGS, summary="Read the organisation's default member-card design",
-                   description="`null` until one is created. Needs member-card management in every space the "
+                   description="An empty body until one is created. Needs member-card management in every space the "
                                "organisation owns; anyone else gets a 404.",
-                   request=None, responses={200: CardDesignSerializer(allow_null=True), **errors(401, 403, 404)})
+                   request=None, responses={
+                       200: OpenApiResponse(CardDesignSerializer, description="The design, or an empty body until one is created."),
+                       **errors(401, 403, 404)})
     def get(self, request, organization_id):
         org_default.organization_for(request.user, organization_id)
         org_default.require_default_anchor(organization_id)

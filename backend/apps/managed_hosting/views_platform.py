@@ -92,8 +92,8 @@ class PlanDetailView(_Platform):
 
 class SpacePlanView(_Platform):
     @extend_schema(tags=TAGS, summary="Read a space's hosting plan",
-                   description="Answers `null` when the space has no plan (the fair-use defaults apply).",
-                   responses={200: s.HostingPlanAssignmentSerializer, **errors(401, 403, 404)})
+                   description="Answers an empty body when the space has no plan (the fair-use defaults apply).",
+                   responses={200: OpenApiResponse(s.HostingPlanAssignmentSerializer, description="The plan, or an empty body when there is none."), **errors(401, 403, 404)})
     def get(self, request, makerspace_id):
         get_object_or_404(Makerspace, pk=makerspace_id)
         row = SpacePlanAssignment.objects.select_related("plan").filter(makerspace_id=makerspace_id).first()

@@ -53,7 +53,8 @@ class TelegramWebhookView(APIView):
         auth=[],
         request=TelegramWebhookSerializer,
         responses={
-            200: OpenApiResponse(description="Acknowledged; eligible private proof consumed, otherwise ignored."),
+            200: OpenApiResponse(inline_serializer("TelegramWebhookAnswer", {"detail": serializers.CharField()}),
+                                 description="Acknowledged; eligible private proof consumed, otherwise ignored."),
             **errors(
                 400, 403, 429,
                 e403="TELEGRAM_WEBHOOK_SECRET is unset, or the secret-token header is wrong.",

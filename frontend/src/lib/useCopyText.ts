@@ -20,8 +20,8 @@ export function useCopyText(failedHint = t`Couldn't copy. Select the text and co
     return () => window.clearTimeout(timer);
   }, [status, resetMs]);
   const copy = useCallback(async (text: string) => {
+    if (!navigator.clipboard?.writeText) { setStatus("failed"); return; }
     try {
-      if (!navigator.clipboard?.writeText) throw new Error("clipboard unavailable");
       await navigator.clipboard.writeText(text);
       setStatus("copied");
     } catch {

@@ -13,89 +13,27 @@ from apps.core.lock_order import lock_makerspace, lock_makerspace_rows
 from apps.audit.services import record
 from .models import Makerspace
 from .models_storage_reservations import StorageQuotaReservation as Reservation
+from .storage_reservation_uploads import FAILURE_BACKOFF_MINUTES, RECHECK_MINUTES, cleanup_upload
 
 logger = logging.getLogger(__name__)
-# Owner decision O2 (line-spaces-03-r2): receipts re-check every 360 minutes; a failed or
-# skipped re-delete backs off for 720 minutes in `next_attempt_at`.
-RECHECK_MINUTES = 360
-FAILURE_BACKOFF_MINUTES = 720
 
 
 def cleanup(reservation_id, *, now=None, cancel=False):
     found = Reservation.objects.get(pk=reservation_id)
     if found.object_key.startswith("adapter-artifacts/"):
         return cleanup_artifact(found, now=now)
-    return _cleanup_upload(reservation_id, now=now, cancel=cancel)
+    return cleanup_upload(reservation_id, now=now, cancel=cancel)
 
 
-@transaction.atomic
-def _cleanup_upload(reservation_id, *, now=None, cancel=False):
-    from django.conf import settings
-    from apps.evidence import storage
-    from apps.evidence.models import EvidencePhoto, EvidenceObjectRetentionState, EvidenceUploadFinalization
-    from apps.object_storage import delete_all_versions
-
-    now = now or timezone.now()
-    found = Reservation.objects.get(pk=reservation_id)
-    # The sweeper retries busy fences, tenants and evidence rows on a later pass.
-    space = lock_makerspace_rows((found.makerspace_id,), role="lock_only", no_key=True, nowait=True).first()
-    photo = EvidencePhoto.objects.select_for_update(nowait=True).filter(object_key=found.object_key).first()
-    finalization = None
-    if photo is not None:
-        finalization = EvidenceUploadFinalization.objects.select_for_update(nowait=True).filter(evidence=photo).first()
-        retention = EvidenceObjectRetentionState.objects.select_for_update(nowait=True).filter(evidence=photo).first()
-        if retention is not None and retention.status in {"cleaning", "expiring"}:
-            return False
-    row = Reservation.objects.select_for_update().get(pk=reservation_id)
-    if row.cleaning and space is not None:
-        return False  # A durable domain claim owns provider I/O and its retry debt.
-    if cancel and not row.object_key.startswith(f"card-photo-batches/{row.makerspace_id}/"):
-        raise ValueError("Only server-owned batch photos may be cancelled before expiry.")
-    if row.expires_at > now and not cancel:
-        return False
-    if row.storage_endpoint != (settings.AWS_S3_ENDPOINT_URL or ""):
-        raise storage.StorageUnavailable("Upload storage identity has changed.")
-    if finalization and finalization.status == "promoting":
-        lease = timedelta(seconds=max(settings.EVIDENCE_URL_TTL_SECONDS, 60))
-        if finalization.updated_at > now - lease:
-            return False  # A live promoter still owns these bytes.
-        if row.converted or photo.consumption_state == "consumed":
-            return False
-        # Same photo -> finalization -> retention lock order as attachment.
-        # The retained sidecar fences a crashed promoter's late completion and
-        # all later attachment attempts, independently of cleanup opt-ins.
-        EvidenceObjectRetentionState.objects.get_or_create(evidence=photo, defaults={
-            "status": "expired", "object_expired_at": now, "expired_size_bytes": 0,
-        })
-        finalization.status, finalization.claim_token = "pending", None
-        finalization.save(update_fields=["status", "claim_token", "updated_at"])
-    # A converted attachment owns its final bytes. Only its staging key is disposable.
-    keys = {(row.bucket, row.staging_key)}
-    if not row.converted or space is None:
-        if photo is not None and photo.consumption_state == "consumed":
-            return False  # Fail closed on inconsistent legacy/domain state.
-        keys.update([(row.final_bucket, row.object_key), (row.final_bucket, row.final_key)])
-    client = storage._client()
-    for bucket, key in sorted(keys):
-        result = delete_all_versions(client, bucket=bucket, key=key)
-        if not result.absence_confirmed:
-            raise storage.StorageUnavailable("Upload deletion was not confirmed.")
-    first = not row.released
-    row.released, row.cleaning = True, False
-    # Keep reconciling: a request accepted just before expiry can finish late.
-    row.expires_at, row.next_attempt_at = now + timedelta(minutes=RECHECK_MINUTES), None
-    row.save(update_fields=["released", "cleaning", "expires_at", "next_attempt_at"])
-    if photo is not None and not row.converted:
-        EvidenceObjectRetentionState.objects.get_or_create(evidence=photo, defaults={
-            "status": "expired", "object_expired_at": now, "expired_size_bytes": 0,
-        })
-    if first:
-        record(None, "storage.upload_reservation_released", makerspace=space, target=space,
-               meta={"reserved_bytes": row.size_bytes, "converted": row.converted})
-    return True
+RECHECKS_PER_SWEEP = 100
 
 
-def sweep(limit=100):
+def sweep(limit=None):
+    """Release every expired upload that never became a file, then recheck a bounded number of receipts.
+
+    An expired, unconverted upload still counts against its space's storage, so those are never left for a
+    later run. An explicit ``limit`` caps the whole sweep.
+    """
     from django.conf import settings
     from django.db.models import Exists, OuterRef, Q
     from apps.devices.models import AdapterArtifact
@@ -116,10 +54,16 @@ def sweep(limit=100):
             makerspace_id=OuterRef("makerspace_id"), object_key=OuterRef("object_key")).exclude(status="purged")),
         live_tenant=Exists(Makerspace.objects.filter(pk=OuterRef("makerspace_id"))),
     ).exclude(owned_artifact=True).exclude(
-        Q(cleaning=True, live_tenant=True) & ~Q(object_key__startswith="adapter-artifacts/"))
+        Q(cleaning=True, next_attempt_at__isnull=True, live_tenant=True)
+        & ~Q(object_key__startswith="adapter-artifacts/"))
     released = 0
     counts = {}
-    for row_id, space_id in rows.values_list("pk", "makerspace_id")[:limit]:
+    found = rows.values_list("pk", "makerspace_id")
+    if limit is None:
+        work = [*found.filter(released=False), *found.filter(released=True)[:RECHECKS_PER_SWEEP]]
+    else:
+        work = found[:limit]
+    for row_id, space_id in work:
         try:
             if not Makerspace.objects.filter(pk=space_id).exists():
                 # No tenant remains to admit a writer. The server-owned receipt
@@ -150,7 +94,13 @@ def _attempt(row_id, now):
 
 
 def _back_off(row_id, now):
-    Reservation.objects.filter(pk=row_id).update(next_attempt_at=now + timedelta(minutes=FAILURE_BACKOFF_MINUTES))
+    from django.db.models import Q
+
+    # Never touch a claim somebody else holds: its version and its lease are theirs.
+    Reservation.objects.filter(
+        Q(cleaning=False) | Q(next_attempt_at__lte=timezone.now())
+        | Q(object_key__startswith="adapter-artifacts/"), pk=row_id,
+    ).update(next_attempt_at=now + timedelta(minutes=FAILURE_BACKOFF_MINUTES))
 
 
 def release_artifact_claim(artifact, receipt, version):

@@ -209,8 +209,8 @@ def deletion_claim(space, key, size, *, charged, claim=True, bounded_upload=Fals
         raise ValueError("Storage claim size mismatch.")
     if not claim:
         return row, None
-    row.cleaning = True
-    row.save(update_fields=["cleaning"])
+    row.cleaning, row.next_attempt_at = True, None  # no lease: upload cleanup never takes a domain claim
+    row.save(update_fields=["cleaning", "next_attempt_at"])
     version = Reservation.objects.extra(select={"claim_version": "xmin::text"}).get(pk=row.pk).claim_version
     return row, version
 

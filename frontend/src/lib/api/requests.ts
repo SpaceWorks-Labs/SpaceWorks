@@ -4,6 +4,7 @@ import { currentSessionContext, type SessionContext } from "./sessionContext";
 import { API_URL, API_V1_URL, authHeaders, publicHeaders, staffFetch } from "./client";
 import { apiError, guardNetwork } from "./errors";
 import { withOptionalSession } from "./optionalSession";
+import { readSuccessBody } from "./responseBody";
 import type { StaffAuthUser } from "./types";
 
 export async function fetchJson<T>(url: string): Promise<T> {
@@ -15,7 +16,7 @@ export async function fetchJson<T>(url: string): Promise<T> {
     throw apiError(response.status, await response.json().catch(() => ({})), response.headers);
   }
 
-  return (await response.json()) as T;
+  return readSuccessBody<T>(response);
 }
 
 export async function apiGet<T>(path: string): Promise<T> {
@@ -60,7 +61,7 @@ async function publicV1Json<T>(path: string, options: RequestInit, publishableKe
     throw apiError(response.status, await response.json().catch(() => ({})), response.headers);
   }
 
-  return (await response.json()) as T;
+  return readSuccessBody<T>(response, options.method);
 }
 
 export async function fetchMe(context = currentSessionContext()): Promise<StaffAuthUser> {
@@ -146,12 +147,7 @@ export async function staffRequest<T>(
   if (!response.ok) {
     throw apiError(response.status, await response.json().catch(() => ({})), response.headers);
   }
-  // 204 No Content (e.g. DRF destroy) has an empty body - parsing it as JSON
-  // would throw and surface a successful mutation as a failure.
-  if (response.status === 204) {
-    return undefined as T;
-  }
-  return (await response.json()) as T;
+  return readSuccessBody<T>(response, method);
 }
 
 export async function memberRequest<T>(
@@ -162,8 +158,7 @@ export async function memberRequest<T>(
   if (!response.ok) {
     throw apiError(response.status, await response.json().catch(() => ({})), response.headers);
   }
-  if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+  return readSuccessBody<T>(response, options.method);
 }
 
 export async function memberRequestBlob(path: string, options: RequestInit = {}): Promise<Blob> {

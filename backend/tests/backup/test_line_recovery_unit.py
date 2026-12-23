@@ -167,21 +167,79 @@ def test_installed_privileged_scripts_cover_referenced_helpers():
     assert not missing
 
 
-def test_platform_recipient_construction_calls_stay_behind_selection():
+# Functions that read the platform key without encrypting to it here (decision 2056 allow-list).
+PLATFORM_KEY_READS = {
+    ("tenant_migration/tenant_dump_recipients.py", "one_shot_tenant_recipients"):
+        "comparison only: refuses a tenant key that is the platform key",
+    ("tenant_migration/tenant_dump_recipients.py", "_platform_recipient"):
+        "canonicalises it for recipient_sets, which calls assert_not_retired before using it",
+}
+
+
+def _constructs_platform_recipient(node):
     import ast
 
-    apps_root = Path(__file__).resolve().parents[2] / "apps"
-    direct = []
-    for path in (apps_root / "backup").rglob("*.py"):
+    if isinstance(node, ast.Attribute) and node.attr == "BACKUP_AGE_RECIPIENT":
+        return True
+    if not isinstance(node, ast.Call):
+        return False
+    name = getattr(node.func, "attr", None) or getattr(node.func, "id", None)
+    return name == "platform_recipient" or (name == "getattr" and any(
+        isinstance(arg, ast.Constant) and arg.value == "BACKUP_AGE_RECIPIENT" for arg in node.args))
+
+
+def _checks_retired_keys(function):
+    import ast
+
+    return any(
+        isinstance(node, ast.Call)
+        and (getattr(node.func, "attr", None) or getattr(node.func, "id", None)) in {"assert_not_retired", "selection_for"}
+        for node in ast.walk(function)
+    )
+
+
+def platform_recipient_sites_without_retired_check(apps_root):
+    import ast
+
+    unguarded, allowed = [], set()
+    for path in sorted(apps_root.rglob("*.py")):
         if path.name == "age_recipients.py" or "migrations" in path.parts:
             continue
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if isinstance(node, ast.Call) and (
-                getattr(node.func, "attr", None) == "platform_recipient"
-                or getattr(node.func, "id", None) == "platform_recipient"
-            ):
-                direct.append((path.name, node.lineno))
-    assert direct == []
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        relative = path.relative_to(apps_root).as_posix()
+        inside = set()
+        for function in ast.walk(tree):
+            if not isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            sites = [node for node in ast.walk(function) if _constructs_platform_recipient(node)]
+            inside.update(map(id, sites))
+            if not sites or _checks_retired_keys(function):
+                continue
+            if (relative, function.name) in PLATFORM_KEY_READS:
+                allowed.add((relative, function.name))
+            else:
+                unguarded.append((relative, function.name, sites[0].lineno))
+        unguarded += [(relative, "<module>", node.lineno) for node in ast.walk(tree)
+                      if _constructs_platform_recipient(node) and id(node) not in inside]
+    return unguarded, allowed
+
+
+def test_platform_recipient_construction_calls_stay_behind_selection():
+    """Every producer that builds the platform recipient refuses a retired key (decision 2056), across apps/."""
+    apps_root = Path(__file__).resolve().parents[2] / "apps"
+    unguarded, allowed = platform_recipient_sites_without_retired_check(apps_root)
+    assert unguarded == []
+    assert allowed == set(PLATFORM_KEY_READS), "stale allow-list entry"
+
+
+def test_platform_recipient_walk_flags_a_producer_without_the_retired_check(tmp_path):
+    (tmp_path / "producer.py").write_text(
+        "from django.conf import settings\n\n"
+        "def encrypt(path):\n    return [settings.BACKUP_AGE_RECIPIENT, path]\n\n"
+        "def guarded():\n    selected = platform_recipient()\n    assert_not_retired([selected])\n",
+        encoding="utf-8",
+    )
+    assert platform_recipient_sites_without_retired_check(tmp_path) == ([("producer.py", "encrypt", 4)], set())
 
 
 def test_extract_refuses_object_path_outside_bucket_directory(tmp_path):

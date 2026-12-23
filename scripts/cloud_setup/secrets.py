@@ -19,9 +19,12 @@ GENERATED = {
 }
 # Keys whose format is not the 32-byte URL-safe Fernet form above. Generated once when
 # absent; an existing value is validated and never replaced (that would make the
-# protected data unreadable).
+# protected data unreadable). MESSAGING_RECIPIENT_HASH_KEY hashes stored STOP suppressions; it is its
+# own secret, never a copy of SECRET_KEY: rows stored under SECRET_KEY or SECRET_KEY_FALLBACKS still
+# match (backend apps/integrations/messaging/protections.py), so an upgrade may generate it fresh.
 CONTINUITY_EXTRA = ("PUSH_TOKEN_HMAC_KEY", "ACCOUNT_PII_MASTER_KEY",
-                    "EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY", "EVENT_REGISTRATION_CREDENTIAL_KEYS")
+                    "EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY", "EVENT_REGISTRATION_CREDENTIAL_KEYS",
+                    "MESSAGING_RECIPIENT_HASH_KEY")
 
 
 def _standard_key():
@@ -29,7 +32,7 @@ def _standard_key():
 
 
 def generate_extra(name):
-    if name == "PUSH_TOKEN_HMAC_KEY":
+    if name in {"PUSH_TOKEN_HMAC_KEY", "MESSAGING_RECIPIENT_HASH_KEY"}:
         return base64.urlsafe_b64encode(os.urandom(48)).decode("ascii")
     if name == "ACCOUNT_PII_MASTER_KEY":
         return base64.urlsafe_b64encode(os.urandom(32)).decode("ascii")
@@ -48,6 +51,7 @@ def _valid_standard_key(value):
 def validate_extra(values):
     checks = {
         "PUSH_TOKEN_HMAC_KEY": lambda v: len(v) >= 32 and v.isascii(),
+        "MESSAGING_RECIPIENT_HASH_KEY": lambda v: len(v) >= 32 and v.isascii(),
         "ACCOUNT_PII_MASTER_KEY": lambda v: len(base64.urlsafe_b64decode(v.encode("ascii"))) == 32,
         "EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY": _valid_standard_key,
         "EVENT_REGISTRATION_CREDENTIAL_KEYS": lambda v: (

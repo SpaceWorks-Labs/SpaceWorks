@@ -12,14 +12,39 @@ validate_restore_workspace() {
   done
 }
 
+# Root never writes inside $WORK: uid 10001 owns it (from the start on a resumed
+# restore), so any entry there may be a planted symlink. The runtime user writes stdin
+# to the named file at its container path; a redirect can only reach its own files.
+write_restore_work_file() {
+  ${COMPOSE[@]+"${COMPOSE[@]}"} run --rm --no-deps -T backend --role management sh -c \
+    'umask 077 && cat > "$1"' sh "/var/lib/spaceworks/ops/work/restore-$RESTORE_ID/$1"
+}
+
+# Remove entries of this restore's workspace through the non-following walk (host-paths.sh).
+restore_work() {
+  local action="$1"; shift
+  work_path "$action" "${@/#/restore-$RESTORE_ID/}"
+}
+
+# A key inside ops/work sits in uid 10001's directory: root never opens it, and age reads it
+# at its container path. Only an operator key elsewhere is streamed in by the runtime user.
+stage_restore_identity() {
+  if [[ "$IDENTITY_FILE" == "$OPS_WORK_DIR/"* ]]; then
+    RESTORE_IDENTITY="/var/lib/spaceworks/ops/work/${IDENTITY_FILE#"$OPS_WORK_DIR/"}"
+  else
+    write_restore_work_file identity < "$IDENTITY_FILE"
+    RESTORE_IDENTITY="/var/lib/spaceworks/ops/work/restore-$RESTORE_ID/identity"
+  fi
+}
+
 cleanup_completed_restore_plaintext() {
   [[ "$finished" == 1 ]] || return 1
   validate_restore_workspace || return
   prove_terminal_restore || return
   # Completed DB/object validation and cleanup-rollback have already succeeded.
   # Ambiguous/failed operations retain their private rollback material.
-  rm -f -- "$PLAIN" "$PRE_DB" "$CONTROL_RECORD" || return
-  rm -rf -- "$BUNDLE" || return
+  restore_work remove archive.tar pre-restore.dump restore-control.json || return
+  restore_work remove-tree bundle || return
   seal_terminal_restore_work restored
 }
 
@@ -42,14 +67,14 @@ prove_terminal_restore() {
 retain_rolled_back_restore() {
   control cleanup-rollback "$RESTORE_ID" >/dev/null || return
   prove_terminal_restore || return
-  rm -f -- "$DESTRUCTIVE_MARKER" || return
+  restore_work remove destructive-started || return
   seal_terminal_restore_work rolled_back
 }
 
 reconcile_completed_restore_work() {
   control cleanup-rollback "$RESTORE_ID" >/dev/null || return
   prove_terminal_restore || return
-  rm -f -- "$DESTRUCTIVE_MARKER" || return
+  restore_work remove destructive-started || return
   finished=1
   cleanup_completed_restore_plaintext
 }

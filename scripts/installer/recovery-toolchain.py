@@ -32,7 +32,8 @@ FILES = {
         "restore-owner.sh", "restore-work.sh", "restore-terminal.py", "capacity.sh", "capacity.py",
         "capacity-metrics.py", "external-restore-db.py", "retention.sh", "retention.py",
         "retention-receipts.py", "host-paths.sh", "import-environment.sh", "import-journal.py",
-        "record-snapshot.py", "setup-lock.sh", "recovery-toolchain.py",
+        "record-snapshot.py", "setup-lock.sh", "recovery-toolchain.py", "work-path.py",
+        "merge-continuity.py",
     )),
 }
 

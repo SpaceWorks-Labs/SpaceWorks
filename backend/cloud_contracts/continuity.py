@@ -1,8 +1,15 @@
 """Versioned names shared by archive producers and offline recovery tools.
 
 These are continuity keys, never provider credentials or scheduling authority.
+
+Version 3 (line-messages-01-r4 F1) adds the STOP-suppression hash key and Django's
+``SECRET_KEY_FALLBACKS``: a restore must keep matching every opt-out the source recorded.
+``SECRET_KEY_FALLBACKS`` is stored exactly as it sits in ``.env``: one comma-separated string
+(django-environ's list form), so it obeys the same printable, no-backslash rule as every other
+value. A version-2 archive (the set without those two names) is still accepted: its rows were
+hashed under the restored ``SECRET_KEY``, so the target keeps its own values for the two names.
 """
-CONTINUITY_SCHEMA_VERSION = 2
+CONTINUITY_SCHEMA_VERSION = 3
 CONTINUITY_KEYS = (
     "SECRET_KEY", "API_CLIENT_ENC_KEY", "PII_MASTER_KEY", "PII_MASTER_KEY_PREVIOUS",
     "PII_SEARCH_HASH_KEY", "HMAC_SECRET", "PUSH_TOKEN_HMAC_KEY", "CRON_SECRET",
@@ -10,4 +17,10 @@ CONTINUITY_KEYS = (
     # Events programme: account-scoped PII and registration-credential keys.
     "ACCOUNT_PII_MASTER_KEY", "ACCOUNT_PII_MASTER_KEY_PREVIOUS",
     "EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY", "EVENT_REGISTRATION_CREDENTIAL_KEYS",
+    # Version 3: STOP opt-outs are keyed by these (apps.integrations.messaging.protections._keys).
+    "MESSAGING_RECIPIENT_HASH_KEY", "SECRET_KEY_FALLBACKS",
 )
+# Names a version-3 archive adds; a version-2 archive carries exactly the rest.
+CONTINUITY_KEYS_ADDED_IN_V3 = ("MESSAGING_RECIPIENT_HASH_KEY", "SECRET_KEY_FALLBACKS")
+CONTINUITY_KEYS_V2 = tuple(name for name in CONTINUITY_KEYS if name not in CONTINUITY_KEYS_ADDED_IN_V3)
+ACCEPTED_CONTINUITY_KEY_SETS = (frozenset(CONTINUITY_KEYS), frozenset(CONTINUITY_KEYS_V2))

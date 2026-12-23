@@ -16,14 +16,16 @@ from apps.accounts.models import User
 from apps.audit.models import AuditLog
 from apps.backup.models import ARCHIVE_PURGE_WARNING, BackupArchive
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
+from tests.accounts.reauth_helpers import force_recent_authenticate
 
 
 pytestmark = pytest.mark.django_db
 
 
 def authenticated(actor):
+    # The archive and download-url writes require a recent re-authentication (decision 2054).
     client = APIClient()
-    client.force_authenticate(actor)
+    force_recent_authenticate(client, user=actor)
     return client
 
 
@@ -70,6 +72,12 @@ def test_deployment_archive_is_superadmin_only(monkeypatch):
     url = reverse("admin-deployment-backups")
 
     assert authenticated(ordinary).post(url, {}, format="json").status_code == 403
+    stale = APIClient()
+    stale.force_authenticate(admin)
+    refused = stale.post(url, {}, format="json")
+    assert refused.status_code == 403
+    assert refused.data["code"] == "recent_reauth_required"
+    assert queued == []
     response = authenticated(admin).post(url, {}, format="json")
     assert response.status_code == 202
     assert response.data["scope"] == BackupArchive.Scope.DEPLOYMENT

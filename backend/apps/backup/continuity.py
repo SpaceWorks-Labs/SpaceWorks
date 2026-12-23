@@ -2,11 +2,17 @@
 
 import base64
 
-from cloud_contracts.continuity import CONTINUITY_KEYS
+from apps.integrations.messaging.hash_key import recipient_hash_key_problem
+from cloud_contracts.continuity import ACCEPTED_CONTINUITY_KEY_SETS
+
+
+def accepted_continuity_names(payload):
+    """A version-3 set, or a version-2 set (no hash key, no fallbacks) from an older archive."""
+    return isinstance(payload, dict) and frozenset(payload) in ACCEPTED_CONTINUITY_KEY_SETS
 
 
 def validate_continuity_secrets(payload):
-    if not isinstance(payload, dict) or set(payload) != set(CONTINUITY_KEYS):
+    if not accepted_continuity_names(payload):
         raise ValueError("Continuity secret names do not match this release.")
     for name, value in payload.items():
         if not isinstance(value, str) or len(value) > 32768 or any(c in value for c in "\x00\r\n"):
@@ -15,6 +21,15 @@ def validate_continuity_secrets(payload):
         raise ValueError("Required signing continuity is unavailable.")
     if payload["EVENT_STATION_PIN_PEPPER"] and len(payload["EVENT_STATION_PIN_PEPPER"].encode("utf-8")) < 32:
         raise ValueError("Configured station continuity is malformed.")
+    # line-messages-01-r4 F1: STOP opt-outs are hashed under these. Both reach the target .env
+    # through merge-continuity.py, which refuses a backslash. The hash key may be empty (a DEBUG
+    # host never sets it; its rows were hashed under SECRET_KEY, which the archive carries), but a
+    # set key follows the one shape rule the system check and the installer share (r5 F1). The
+    # fallbacks are one comma-separated string.
+    if recipient_hash_key_problem(payload.get("MESSAGING_RECIPIENT_HASH_KEY", "")):
+        raise ValueError("The archived recipient hash key is malformed.")
+    if "\\" in payload.get("SECRET_KEY_FALLBACKS", ""):
+        raise ValueError("The archived signing-key fallbacks cannot be restored safely.")
     # Optional legacy values stay optional; an archived nonempty value must be a
     # usable key rather than silently accepted corruption or replacement bytes.
     for name in ("API_CLIENT_ENC_KEY", "AUDIT_MAC_MASTER_KEY", "PII_MASTER_KEY", "PII_MASTER_KEY_PREVIOUS", "PII_SEARCH_HASH_KEY"):

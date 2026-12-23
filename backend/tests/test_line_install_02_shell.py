@@ -1,10 +1,12 @@
 """Installer regressions using temporary deployments and stubbed host commands."""
+import json
 import os
 from pathlib import Path
 import re
 import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -13,6 +15,25 @@ ROOT = Path(__file__).resolve().parents[2]
 BASH = shutil.which("bash")
 if os.name == "nt" and (Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Git/bin/bash.exe").is_file():
     BASH = str(Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Git/bin/bash.exe")
+
+WORK_PATH_STUB = r"""
+resolve_host_paths() { OPS_DIR="$ROOT/ops"; }
+work_path() {
+  printf '%s\n' "$*" >> "$TEST_TMP/work-path-args"
+  local action="$1" rel; shift
+  case "$action" in
+    remove) for rel; do rm -f -- "$OPS_DIR/work/$rel"; done ;;
+    remove-tree) rm -rf -- "$OPS_DIR/work/$1" ;;
+    read) cat -- "$OPS_DIR/work/$1" ;;
+    *) return 90 ;;
+  esac
+}
+"""
+# line-install-02-r5 F2: root creates only the workspace itself (one name below work/).
+MKDIR_STUB = r"""
+printf '%s\n' "$*" >> "$TEST_TMP/mkdir-args"
+[[ "$1" == -p && "$2" == -- && "$3" == */ops/work/restore-* && "$3" != */bundle && -d "$3" ]]
+"""
 
 
 @unittest.skipUnless(BASH and (ROOT / "scripts/dev.sh").is_file(), "requires Bash and repository scripts")
@@ -40,6 +61,12 @@ class InstallerShellTests(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(f"#!/usr/bin/env bash\n{body}\n", encoding="utf-8", newline="\n")
         path.chmod(0o700)
+
+    @staticmethod
+    def bash_path(path):
+        # Git Bash mounts drives at /c/...; the restore scripts require absolute POSIX key paths.
+        text = Path(path).as_posix()
+        return f"/{text[0].lower()}{text[2:]}" if os.name == "nt" and text[1:2] == ":" else text
 
     def bash(self, *args, cwd=None):
         prefix = """
@@ -145,7 +172,10 @@ class InstallerShellTests(unittest.TestCase):
             require_restore_root() { return 0; }
             require_trusted_restore_helpers() { return 0; }
             """)
-        self.stub("scripts/installer/host-paths.sh", 'resolve_host_paths() { OPS_DIR="$ROOT/ops"; }')
+        # The real identity_file_canonical; work_path is replaced by a logging Bash walk (the
+        # Python helper needs O_NOFOLLOW, which the Windows harness lacks; it has unit tests).
+        real = (ROOT / "scripts/installer/host-paths.sh").read_text(encoding="utf-8")
+        self.stub("scripts/installer/host-paths.sh", real + WORK_PATH_STUB)
         self.stub("scripts/compose-deployment.sh", "deployment_services() { APP_SERVICE=backend; WORKER_SERVICES=(worker); }")
         self.stub("bin/uname", "echo Linux")
         self.stub("bin/id", "echo 1000")
@@ -216,6 +246,7 @@ class InstallerShellTests(unittest.TestCase):
             case "$*" in
               *'backup_control describe '*) echo '{"archive_id": "abcdef", "kind": "reset", "requested_by": 1}' ;;
               *'backup_control export-archive '*) echo encrypted > "$TEST_WORK/archive.tar.age" ;;
+              *'cat > '*) name="${!#}"; cat > "$TEST_WORK/${name##*/}" ;;
               *'age -d'*) echo plaintext > "$TEST_WORK/archive.tar" ;;
               *'backup_control preflight '*) echo preflight-refused ;;
               *'ps -a -q'*) echo backend-fixture ;;
@@ -230,11 +261,249 @@ class InstallerShellTests(unittest.TestCase):
         (work / "swap-journal.jsonl").write_text("keep this", encoding="utf-8")
         self.env["TEST_WORK"] = work.as_posix()
         self.env["SPACEWORKS_RECOVERY_CODE_ROOT"] = self.root.as_posix()
-        self.stub("bin/mkdir", '[[ "$1" == -p && "$2" == */bundle && -d "$2" ]]')
+        self.stub("bin/mkdir", MKDIR_STUB)
         result = self.bash("scripts/restore.sh", restore_id)
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn("Restore preflight failed before extraction.", result.stderr)
         self.assertEqual(sorted(path.name for path in work.iterdir()), ["archive.tar.age", "swap-journal.jsonl"])
+
+    def test_restore_copies_a_custom_identity_into_the_work_dir_and_removes_it(self):
+        restore_id = "11111111-2222-3333-4444-555555555555"
+        for age_exit, preflight in ((0, "preflight-refused"), (1, "preflight-ok")):
+            with self.subTest(age_exit=age_exit):
+                self.setUp()
+                self.copy("scripts/restore.sh", "scripts/installer/restore-work.sh")
+                self.recovery_stubs()
+                self.stub("scripts/spaceworks-repository.sh", "configure_release_repository() { return 0; }")
+                self.stub("scripts/restore-database-ops.sh", "confirm_external_replace() { return 0; }")
+                self.stub("scripts/restore-database-identity.sh", "prove_restore_database() { return 0; }")
+                self.stub("scripts/installer/capacity.sh", "require_operation_capacity() { return 0; }")
+                self.stub("bin/docker", '[[ "$1" == inspect || "$1 $2" == "image inspect" ]] || exit 90; echo fixture-image')
+                self.stub("scripts/spaceworks-compose.sh", f"""
+                    case "$*" in
+                      *'backup_control describe '*) echo '{{"archive_id": "abcdef", "kind": "reset", "requested_by": 1}}' ;;
+                      *'backup_control export-archive '*) echo encrypted > "$TEST_WORK/archive.tar.age" ;;
+                      *'cat > '*) printf '%s\\n' "$@" > "$TEST_TMP/writer-args"
+                                  name="${{!#}}"; cat > "$TEST_WORK/${{name##*/}}" ;;
+                      *'age -d'*) printf '%s\\n' "$@" > "$TEST_TMP/age-args"
+                                  [[ -f "$TEST_WORK/identity" ]] && cp "$TEST_WORK/identity" "$TEST_TMP/seen-identity"
+                                  echo plaintext > "$TEST_WORK/archive.tar"; exit {age_exit} ;;
+                      *'backup_control preflight '*) echo {preflight} ;;
+                      *'backup_control pause '*) exit 0 ;;
+                      *'ps -a -q'*) echo backend-fixture ;;
+                      *) exit 90 ;;
+                    esac
+                    """)
+                work = self.root / "ops/work" / f"restore-{restore_id}"
+                (work / "bundle").mkdir(parents=True)
+                key = self.root / "keys/platform-age.txt"
+                key.parent.mkdir()
+                key.write_text("AGE-SECRET-KEY-FIXTURE\n", encoding="utf-8")
+                self.env["BACKUP_AGE_IDENTITY_FILE"] = self.bash_path(key)
+                self.env["TEST_WORK"] = work.as_posix()
+                self.env["SPACEWORKS_RECOVERY_CODE_ROOT"] = self.root.as_posix()
+                self.stub("bin/mkdir", MKDIR_STUB)
+                result = self.bash("scripts/restore.sh", restore_id)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                args = (self.root / "tmp/age-args").read_text(encoding="utf-8").splitlines()
+                self.assertEqual(args[args.index("-i") + 1], f"/var/lib/spaceworks/ops/work/restore-{restore_id}/identity")
+                # line-install-02-r4 F1: the runtime user writes the copy from stdin; root does not.
+                writer = (self.root / "tmp/writer-args").read_text(encoding="utf-8").splitlines()
+                self.assertIn("--role", writer)
+                self.assertEqual(writer[writer.index("--role") + 1], "management")
+                self.assertEqual(writer[-1], f"/var/lib/spaceworks/ops/work/restore-{restore_id}/identity")
+                self.assertEqual((self.root / "tmp/seen-identity").read_text(encoding="utf-8"), "AGE-SECRET-KEY-FIXTURE\n")
+                self.assertFalse((work / "identity").exists())
+                self.assertTrue(key.is_file())
+
+    def test_root_restore_sets_identity_owner_without_following_a_planted_symlink(self):
+        # line-install-02-r3 F1: $WORK is writable by the running uid-10001 containers, so a root
+        # chown of a file inside it must not dereference a symlink swapped in after the copy.
+        restore_id = "11111111-2222-3333-4444-555555555555"
+        self.copy("scripts/restore.sh", "scripts/installer/restore-work.sh")
+        self.recovery_stubs()
+        self.stub("bin/id", "echo 0")
+        self.stub("bin/chown", 'printf "%s\\n" "$*" >> "$TEST_TMP/chown-args"')
+        self.stub("scripts/spaceworks-repository.sh", "configure_release_repository() { return 0; }")
+        self.stub("scripts/restore-database-ops.sh", "confirm_external_replace() { return 0; }")
+        self.stub("scripts/restore-database-identity.sh", "prove_restore_database() { return 0; }")
+        self.stub("scripts/installer/capacity.sh", "require_operation_capacity() { return 0; }")
+        self.stub("bin/docker", '[[ "$1" == inspect || "$1 $2" == "image inspect" ]] || exit 90; echo fixture-image')
+        self.stub("scripts/spaceworks-compose.sh", """
+            case "$*" in
+              *'backup_control describe '*) echo '{"archive_id": "abcdef", "kind": "reset", "requested_by": 1}' ;;
+              *'backup_control export-archive '*) echo encrypted > "$TEST_WORK/archive.tar.age" ;;
+              *'cat > '*) name="${!#}"; cat > "$TEST_WORK/${name##*/}" ;;
+              *'age -d'*) exit 1 ;;
+              *'backup_control pause '*) exit 0 ;;
+              *'ps -a -q'*) echo backend-fixture ;;
+              *) exit 90 ;;
+            esac
+            """)
+        work = self.root / "ops/work" / f"restore-{restore_id}"
+        (work / "bundle").mkdir(parents=True)
+        key = self.root / "keys/platform-age.txt"
+        key.parent.mkdir()
+        key.write_text("AGE-SECRET-KEY-FIXTURE\n", encoding="utf-8")
+        self.env["BACKUP_AGE_IDENTITY_FILE"] = self.bash_path(key)
+        self.env["TEST_WORK"] = work.as_posix()
+        self.env["SPACEWORKS_RECOVERY_CODE_ROOT"] = self.root.as_posix()
+        self.stub("bin/mkdir", MKDIR_STUB)
+        result = self.bash("scripts/restore.sh", restore_id)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        calls = (self.root / "tmp/chown-args").read_text(encoding="utf-8").splitlines()
+        # line-install-02-r4 F1 supersedes the -h: root no longer creates or chowns the key
+        # copy at all (the runtime user writes it), so the only chown is the one hand-over.
+        self.assertEqual([call for call in calls if call.endswith("/identity")], [], calls)
+        self.assertEqual(len(calls), 1, calls)
+        self.assertTrue(calls[0].startswith("-R 10001:10001 "), calls)
+        self.assertTrue(calls[0].endswith(f"/ops/work/restore-{restore_id}"), calls)
+
+    def test_root_chowns_inside_the_shared_work_dir_never_follow_symlinks(self):
+        # import-backup.sh stops at the capacity stub in its harness, so pin its chowns by source.
+        for name in ("scripts/restore.sh", "scripts/import-backup.sh"):
+            source = (ROOT / name).read_text(encoding="utf-8")
+            calls = re.findall(r"\bchown\b[^\n;]*", source)
+            self.assertTrue(calls, name)
+            for call in calls:
+                with self.subTest(script=name, call=call):
+                    self.assertRegex(call, r"^chown -[hR] 10001:10001 ")
+
+    WORK_WRITE = re.compile(
+        r'(?:>{1,2}\s*|\b(?:cp|install|tee|mv|ln|touch)\b[^\n|;&]*)"?\$\{?'
+        r"(?:WORK|ARCHIVE|PLAIN|BUNDLE|JOURNAL|PRE_DB|CONTROL_RECORD|DESTRUCTIVE_MARKER)\b")
+
+    def test_root_writes_into_the_work_dir_all_precede_its_hand_over(self):
+        # line-install-02-r4 F1: once uid 10001 owns $WORK it can plant a symlink under any name
+        # there, and a root cp/install/redirect would write through it to a host path.
+        for name in ("scripts/import-backup.sh", "scripts/restore.sh"):
+            lines = (ROOT / name).read_text(encoding="utf-8").splitlines()
+            handover = [i for i, line in enumerate(lines) if 'chown -R 10001:10001 "$WORK"' in line]
+            self.assertEqual(len(handover), 1, name)
+            for number, line in enumerate(lines[handover[0] + 1:], handover[0] + 2):
+                with self.subTest(script=name, line=number):
+                    self.assertIsNone(self.WORK_WRITE.search(line), line)
+        # Sourced helpers run after the hand-over in full.
+        for name in ("scripts/restore-database-ops.sh", "scripts/installer/restore-work.sh",
+                     "scripts/installer/import-environment.sh"):
+            source = (ROOT / name).read_text(encoding="utf-8")
+            with self.subTest(helper=name):
+                self.assertIsNone(self.WORK_WRITE.search(source))
+                # A bind of $WORK is resolved on the host, through any symlink swapped in for it.
+                self.assertNotIn('-v "$WORK:', source)
+
+    def import_harness(self, owner_uid):
+        self.copy("scripts/import-backup.sh")
+        self.recovery_stubs()
+        self.stub("bin/id", "echo 0")
+        self.stub("bin/stat", f"""case "$2" in %d:%i) exec /usr/bin/stat "$@";; %u) echo {owner_uid};; *) exit 90;; esac""")
+        for tool in ("cp", "install"):
+            self.stub(f"bin/{tool}", f'printf "{tool} %s %s\\n" "$PWD" "$*" >> "$TEST_TMP/events"; exec /usr/bin/{tool} "$@"')
+        self.stub("bin/chown", 'printf "chown %s\\n" "$*" >> "$TEST_TMP/events"')
+        self.stub("scripts/spaceworks-compose.sh", 'printf "compose %s\\n" "$*" >> "$TEST_TMP/events"; exit 1')
+        self.stub("scripts/installer/import-environment.sh", "rollback_import_environment() { return 0; }")
+        self.stub("scripts/installer/capacity.sh", "require_operation_capacity() { return 0; }")
+        (self.root / "ops/work").mkdir(parents=True)
+        (self.root / ".env").write_text("SECRET_KEY='target-secret'\n", encoding="utf-8")
+        (self.root / "backup.tar.age").write_text("archive", encoding="utf-8")
+        key = self.root / "keys/age.txt"
+        key.parent.mkdir()
+        key.write_text("AGE-SECRET-KEY-FIXTURE\n", encoding="utf-8")
+        self.env["BACKUP_AGE_IDENTITY_FILE"] = "keys/age.txt"
+        result = self.bash("scripts/import-backup.sh", "backup.tar.age", "admin")
+        events_file = self.root / "tmp/events"
+        events = events_file.read_text(encoding="utf-8").splitlines() if events_file.exists() else []
+        return result, events
+
+    def test_root_import_fills_the_work_dir_before_handing_it_to_the_container(self):
+        # line-install-02-r4 F1: archive, key copy and target environment are all written while
+        # $WORK is still root's own 0700 directory, through a cwd pinned to it; then one chown -R.
+        result, events = self.import_harness(owner_uid=0)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        handover = [i for i, event in enumerate(events) if event.startswith("chown -R 10001:10001 ")]
+        self.assertEqual(len(handover), 1, events)
+        work = events[handover[0]].removeprefix("chown -R 10001:10001 ")
+        self.assertRegex(work, r"/ops/work/import-[A-Za-z0-9]{8}$")
+        writes = [i for i, event in enumerate(events) if event.startswith(("cp ", "install "))]
+        self.assertEqual(len(writes), 2, events)
+        self.assertTrue(all(i < handover[0] for i in writes), events)
+        # line-install-02-r5 F4: the deployment .env never enters the uid-10001 workspace.
+        self.assertFalse(any(".env" in event or "target.env" in event for event in events), events)
+        for i, target in zip(writes, ("archive.tar.age", "import-identity"), strict=True):
+            tool, cwd, arguments = events[i].split(" ", 2)
+            self.assertEqual(cwd, work, events[i])
+            self.assertTrue(arguments.endswith(f" {target}"), events[i])
+        self.assertEqual([event.split(" ", 1)[0] for event in events[handover[0] + 1:]], ["compose"], events)
+        self.assertIn(" age -d ", events[-1])
+        # Cleanup still removes the work directory (and every secret copy in it) on failure.
+        self.assertEqual(list((self.root / "ops/work").iterdir()), [])
+
+    def test_root_import_refuses_a_work_dir_it_does_not_own(self):
+        # A directory uid 10001 swapped in for $WORK is refused before anything is copied into it.
+        result, events = self.import_harness(owner_uid=10001)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("Could not prepare the private import directory.", result.stderr)
+        self.assertEqual(events, [])
+        self.assertEqual(list((self.root / "ops/work").iterdir()), [])
+
+    def test_root_restore_never_writes_into_the_handed_over_work_dir(self):
+        # line-install-02-r4 F1: the key copy, the pre-restore dump and the destructive marker are
+        # written by the runtime user from stdin, so root never opens a path inside $WORK.
+        restore_id = "11111111-2222-3333-4444-555555555555"
+        self.copy("scripts/restore.sh", "scripts/installer/restore-work.sh", "scripts/restore-database-ops.sh")
+        self.recovery_stubs()
+        self.stub("bin/id", "echo 0")
+        self.stub("bin/chown", 'printf "%s\\n" "$*" >> "$TEST_TMP/chown-args"')
+        self.stub("bin/install", 'printf "%s\\n" "$*" >> "$TEST_TMP/install-args"')
+        self.stub("bin/sync", "exit 0")
+        self.stub("scripts/compose-deployment.sh", """
+            deployment_services() { APP_SERVICE=backend; WORKER_SERVICES=(worker); }
+            deployment_value() { [[ "$1" != SPACEWORKS_DATABASE ]] || printf bundled; }
+            """)
+        self.stub("scripts/spaceworks-repository.sh", "configure_release_repository() { return 0; }")
+        self.stub("scripts/restore-database-identity.sh", "prove_restore_database() { RESTORE_DATABASE=fixture_db; }")
+        self.stub("scripts/installer/capacity.sh", "require_operation_capacity() { return 0; }")
+        self.stub("bin/docker", '[[ "$1" == inspect || "$1 $2" == "image inspect" ]] || exit 90; echo fixture-image')
+        self.stub("scripts/spaceworks-compose.sh", """
+            case "$*" in
+              *'cat > '*) name="${!#}"; { printf via-container:; cat; } > "$TEST_WORK/${name##*/}" ;;
+              *'backup_control describe '*) echo '{"archive_id": "abcdef", "kind": "reset", "requested_by": 1}' ;;
+              *'backup_control export-archive '*) echo encrypted > "$TEST_WORK/archive.tar.age" ;;
+              *'age -d'*) /usr/bin/cp "$TEST_WORK/identity" "$TEST_TMP/seen-identity"
+                          echo plaintext > "$TEST_WORK/archive.tar" ;;
+              *'backup_control preflight '*) echo preflight-ok ;;
+              *'python - '*) printf m > "$TEST_WORK/bundle/manifest.json"; printf d > "$TEST_WORK/bundle/database.dump" ;;
+              *'backup_control claim '*) echo claimed ;;
+              *'backup_control quiesce '*) echo 0 ;;
+              *'pg_dump '*) printf DUMP ;;
+              *'backup_control export-control '*) exit 0 ;;
+              *'backup_control stage '*) exit 1 ;;
+              *'backup_control pause '*|*' stop '*|*' up -d '*) exit 0 ;;
+              *'ps -a -q'*) echo backend-fixture ;;
+              *) exit 90 ;;
+            esac
+            """)
+        work = self.root / "ops/work" / f"restore-{restore_id}"
+        (work / "bundle").mkdir(parents=True)
+        key = self.root / "keys/platform-age.txt"
+        key.parent.mkdir()
+        key.write_text("AGE-SECRET-KEY-FIXTURE\n", encoding="utf-8")
+        self.env["BACKUP_AGE_IDENTITY_FILE"] = self.bash_path(key)
+        self.env["TEST_WORK"] = work.as_posix()
+        self.env["SPACEWORKS_RECOVERY_CODE_ROOT"] = self.root.as_posix()
+        self.stub("bin/mkdir", MKDIR_STUB)
+        result = self.bash("scripts/restore.sh", restore_id)
+        # The run stops at the db_restoring stage, after the marker and before anything destructive.
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual((self.root / "tmp/seen-identity").read_text(encoding="utf-8"),
+                         "via-container:AGE-SECRET-KEY-FIXTURE\n")
+        self.assertFalse((work / "identity").exists())
+        self.assertEqual((work / "pre-restore.dump").read_text(encoding="utf-8"), "via-container:DUMP")
+        self.assertEqual((work / "destructive-started").read_text(encoding="utf-8"), f"via-container:{restore_id}\n")
+        self.assertFalse((self.root / "tmp/install-args").exists())
+        calls = (self.root / "tmp/chown-args").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(len(calls), 1, calls)
+        self.assertTrue(calls[0].startswith("-R 10001:10001 "), calls)
 
     def test_setup_refusal_names_the_stale_lock_and_safe_removal(self):
         self.copy("setup.sh", "scripts/installer/setup-lock.sh")
@@ -459,3 +728,281 @@ class InstallerShellTests(unittest.TestCase):
                 self.assertEqual((self.root / "actions").read_text(encoding="utf-8").splitlines()[-3:],
                                  ["verified", "revision", "timer"])
                 self.assertEqual((self.root / "actions").read_text(encoding="utf-8").splitlines().count("deploy"), 1)
+
+    # ---- line-install-02-r5 -------------------------------------------------------------
+
+    RESTORE_ID = "11111111-2222-3333-4444-555555555555"
+
+    def restore_harness(self, identity=None):
+        """Restore up to a refused preflight; returns (result, work, age args, writer args)."""
+        self.copy("scripts/restore.sh", "scripts/installer/restore-work.sh")
+        self.recovery_stubs()
+        self.stub("scripts/spaceworks-repository.sh", "configure_release_repository() { return 0; }")
+        self.stub("scripts/restore-database-ops.sh", "confirm_external_replace() { return 0; }")
+        self.stub("scripts/restore-database-identity.sh", 'prove_restore_database() { echo prove >> "$TEST_TMP/compose-calls"; }')
+        self.stub("scripts/installer/capacity.sh", "require_operation_capacity() { return 0; }")
+        self.stub("bin/docker", '[[ "$1" == inspect || "$1 $2" == "image inspect" ]] || exit 90; echo fixture-image')
+        self.stub("scripts/spaceworks-compose.sh", """
+            printf '%s\\n' "$*" >> "$TEST_TMP/compose-calls"
+            case "$*" in
+              *'backup_control describe '*) echo '{"archive_id": "abcdef", "kind": "reset", "requested_by": 1}' ;;
+              *'backup_control export-archive '*) echo encrypted > "$TEST_WORK/archive.tar.age" ;;
+              *'cat > '*) printf '%s\\n' "$@" > "$TEST_TMP/writer-args"; name="${!#}"; cat > "$TEST_WORK/${name##*/}" ;;
+              *'age -d'*) printf '%s\\n' "$@" > "$TEST_TMP/age-args"; echo plaintext > "$TEST_WORK/archive.tar" ;;
+              *'backup_control preflight '*) echo preflight-refused ;;
+              *'backup_control pause '*) exit 0 ;;
+              *'ps -a -q'*) echo backend-fixture ;;
+              *) exit 90 ;;
+            esac
+            """)
+        work = self.root / "ops/work" / f"restore-{self.RESTORE_ID}"
+        (work / "bundle").mkdir(parents=True)
+        if identity is not None:
+            self.env["BACKUP_AGE_IDENTITY_FILE"] = identity
+        self.env["TEST_WORK"] = work.as_posix()
+        self.env["SPACEWORKS_RECOVERY_CODE_ROOT"] = self.root.as_posix()
+        self.stub("bin/mkdir", MKDIR_STUB)
+        result = self.bash("scripts/restore.sh", self.RESTORE_ID)
+
+        def lines(name):
+            path = self.root / "tmp" / name
+            return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+        return result, work, lines("age-args"), lines("writer-args")
+
+    def test_restore_default_identity_is_read_by_the_container_never_by_root(self):
+        # r5 F1: ops/work/age-identity.txt is uid 10001's file; root passes its container path.
+        (self.root / "ops/work").mkdir(parents=True)
+        (self.root / "ops/work/age-identity.txt").write_text("AGE-SECRET-KEY-WORK\n", encoding="utf-8")
+        result, work, age, writer = self.restore_harness()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("Restore preflight failed before extraction.", result.stderr)
+        self.assertEqual(age[age.index("-i") + 1], "/var/lib/spaceworks/ops/work/age-identity.txt")
+        self.assertEqual(writer, [])
+        self.assertFalse((work / "identity").exists())
+        # r5 F2: the workspace is the only directory root creates, never bundle/.
+        made = (self.root / "tmp/mkdir-args").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(len(made), 1, made)
+        self.assertTrue(made[0].startswith("-p -- ") and made[0].endswith(f"/ops/work/restore-{self.RESTORE_ID}"), made)
+        removals = (self.root / "tmp/work-path-args").read_text(encoding="utf-8").splitlines()
+        self.assertIn(f"remove restore-{self.RESTORE_ID}/archive.tar", removals)
+        self.assertIn(f"remove-tree restore-{self.RESTORE_ID}/bundle", removals)
+
+    def test_restore_refuses_a_non_canonical_identity_before_any_container_call(self):
+        for suffix in ("/x/../age-identity.txt", "/./age-identity.txt", "//age-identity.txt", None):
+            with self.subTest(suffix=suffix):
+                self.setUp()
+                (self.root / "ops/work/x").mkdir(parents=True)
+                (self.root / "ops/work/age-identity.txt").write_text("AGE-SECRET-KEY-WORK\n", encoding="utf-8")
+                identity = "ops/work/age-identity.txt" if suffix is None else self.bash_path(self.root / "ops/work") + suffix
+                result, _, _, _ = self.restore_harness(identity)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn("The age identity file is missing or not canonical", result.stderr)
+                self.assertFalse((self.root / "tmp/compose-calls").exists())
+
+    @unittest.skipUnless(os.name == "posix", "Linux CI: a planted symlink in ops/work")
+    def test_restore_never_copies_a_planted_identity_symlink_into_work(self):
+        secret = self.root / "host-secret"
+        secret.write_bytes(b"HOST-SHADOW-FIXTURE")
+        (self.root / "ops/work").mkdir(parents=True)
+        (self.root / "ops/work/age-identity.txt").symlink_to(secret)
+        result, _, age, writer = self.restore_harness()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(age[age.index("-i") + 1], "/var/lib/spaceworks/ops/work/age-identity.txt")
+        self.assertEqual(writer, [])
+        for directory, _, files in os.walk(self.root / "ops/work"):
+            for name in files:
+                path = Path(directory) / name
+                if not path.is_symlink():
+                    self.assertNotIn(b"HOST-SHADOW-FIXTURE", path.read_bytes(), path)
+
+    def test_import_default_identity_is_read_by_the_container_and_never_copied(self):
+        self.copy("scripts/import-backup.sh")
+        self.recovery_stubs()
+        self.stub("bin/id", "echo 0")
+        self.stub("bin/stat", """case "$2" in %d:%i) exec /usr/bin/stat "$@";; %u) echo 0;; *) exit 90;; esac""")
+        for tool in ("cp", "install"):
+            self.stub(f"bin/{tool}", f'printf "{tool} %s\\n" "$*" >> "$TEST_TMP/events"; exec /usr/bin/{tool} "$@"')
+        self.stub("bin/chown", "exit 0")
+        self.stub("scripts/spaceworks-compose.sh", 'printf "compose %s\\n" "$*" >> "$TEST_TMP/events"; exit 1')
+        self.stub("scripts/installer/import-environment.sh", "rollback_import_environment() { return 0; }")
+        self.stub("scripts/installer/capacity.sh", "require_operation_capacity() { return 0; }")
+        (self.root / "ops/work").mkdir(parents=True)
+        (self.root / "ops/work/age-identity.txt").write_text("AGE-SECRET-KEY-WORK\n", encoding="utf-8")
+        (self.root / ".env").write_text("SECRET_KEY='target-secret'\n", encoding="utf-8")
+        (self.root / "backup.tar.age").write_text("archive", encoding="utf-8")
+        result = self.bash("scripts/import-backup.sh", "backup.tar.age", "admin")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        events = (self.root / "tmp/events").read_text(encoding="utf-8").splitlines()
+        self.assertFalse([event for event in events if event.startswith("install ")], events)
+        age = [event for event in events if " age -d " in event]
+        self.assertEqual(len(age), 1, events)
+        self.assertIn(" -i /var/lib/spaceworks/ops/work/age-identity.txt ", age[0])
+        self.assertEqual(list((self.root / "ops/work").iterdir()), [self.root / "ops/work/age-identity.txt"])
+        # A non-canonical key path is refused before any copy or container call.
+        (self.root / "tmp/events").unlink()
+        self.env["BACKUP_AGE_IDENTITY_FILE"] = self.bash_path(self.root / "ops/work") + "/x/../age-identity.txt"
+        result = self.bash("scripts/import-backup.sh", "backup.tar.age", "admin")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("The age identity is missing or not canonical.", result.stderr)
+        self.assertFalse((self.root / "tmp/events").exists())
+
+    def test_root_reads_the_identity_only_on_the_outside_ops_branch(self):
+        # r5 F1 source guard: a key under ops/work is never opened by root.
+        uses = re.compile(r'<\s*"\$IDENTITY_FILE"|\binstall\b[^\n]*"\$IDENTITY_FILE"')
+        self.assertIsNone(uses.search((ROOT / "scripts/restore.sh").read_text(encoding="utf-8")))
+        work = (ROOT / "scripts/installer/restore-work.sh").read_text(encoding="utf-8")
+        self.assertEqual(len(uses.findall(work)), 1)
+        body = work.split("stage_restore_identity() {", 1)[1].split("\n}\n", 1)[0]
+        branch, outside = body.split("\n  else\n")
+        self.assertIn('if [[ "$IDENTITY_FILE" == "$OPS_WORK_DIR/"* ]]; then', branch)
+        self.assertIsNone(uses.search(branch))
+        self.assertIsNotNone(uses.search(outside))
+        for line in (ROOT / "scripts/import-backup.sh").read_text(encoding="utf-8").splitlines():
+            if uses.search(line):
+                self.assertIn('[[ "$IDENTITY_FILE" == "$OPS_WORK_DIR/"* ]] || install', line)
+
+    WORK_OPERAND = re.compile(
+        r'(?:\b(?:rm|mkdir|cp|install|mv|ln|touch|cat)\b[^\n|;&]*|[<>]\s*)'
+        r'"?\$\{?(?:WORK\}?/|(?:ARCHIVE|PLAIN|BUNDLE|JOURNAL|PRE_DB|CONTROL_RECORD|DESTRUCTIVE_MARKER)\b)')
+
+    def test_root_touches_nothing_deeper_than_one_name_below_work(self):
+        # r5 F2/F3: deletes, creates and reads below $WORK go through work_path only.
+        for name in ("scripts/restore.sh", "scripts/import-backup.sh", "scripts/installer/restore-work.sh",
+                     "scripts/restore-database-ops.sh", "scripts/installer/import-environment.sh"):
+            lines = (ROOT / name).read_text(encoding="utf-8").splitlines()
+            start = next((i for i, line in enumerate(lines) if line.startswith("WORK=")), 0)
+            for number, line in enumerate(lines[start:], start + 1):
+                if line.lstrip().startswith("#"):
+                    continue
+                with self.subTest(script=name, line=number):
+                    self.assertIsNone(self.WORK_OPERAND.search(line), line)
+        source = (ROOT / "scripts/restore-database-ops.sh").read_text(encoding="utf-8")
+        self.assertEqual(source.count('work_path read "restore-$RESTORE_ID/'), 3)
+        self.assertIn('mkdir -p -- "$WORK"\n', (ROOT / "scripts/restore.sh").read_text(encoding="utf-8"))
+
+    def test_root_never_syncs_through_a_swappable_work_entry(self):
+        # r6 F2: coreutils sync opens its operand (following a final link) before syncfs, so it
+        # names root-owned OPS_DIR's own work entry, never restore-<id> or anything below it.
+        derived = re.compile(r'\$\{?(?:WORK|ARCHIVE|PLAIN|BUNDLE|JOURNAL|PRE_DB|CONTROL_RECORD|DESTRUCTIVE_MARKER)\b')
+        self.assertIn('sync -f -- "$OPS_WORK_DIR"\n', (ROOT / "scripts/restore.sh").read_text(encoding="utf-8"))
+        for name in ("scripts/restore.sh", "scripts/import-backup.sh", "scripts/installer/restore-work.sh",
+                     "scripts/restore-database-ops.sh", "scripts/installer/import-environment.sh"):
+            for number, line in enumerate((ROOT / name).read_text(encoding="utf-8").splitlines(), 1):
+                if re.search(r'(?:^|[;&|(]\s*)sync\b', line.strip()):
+                    with self.subTest(script=name, line=number):
+                        self.assertIsNone(derived.search(line), line)
+
+    def test_bundled_database_reads_stream_through_the_work_walk(self):
+        # r5 F3: pg_restore gets the dump bytes from work_path, and a refusal fails the step.
+        self.copy("scripts/restore-database-ops.sh")
+        script = """
+            set -euo pipefail
+            RESTORE_ID=11111111-2222-3333-4444-555555555555 RESTORE_DATABASE=fixture_db
+            COMPOSE=(compose_stub)
+            deployment_value() { [[ "$1" != SPACEWORKS_DATABASE ]] || printf bundled; }
+            die() { echo "$*" >&2; exit 1; }
+            work_path() {
+              printf '%s\\n' "$*" >> "$TEST_TMP/work-path-args"
+              [[ "${TEST_REFUSE:-}" != 1 ]] || return 1
+              printf 'DUMP:%s' "$2"
+            }
+            compose_stub() { { printf '%s|' "${*: -1}"; cat; printf '\\n'; } >> "$TEST_TMP/compose"; }
+            source scripts/restore-database-ops.sh
+            restore_db_rollback; restore_db_replace; restore_db_scratch_load spaceworks_restore_x
+            TEST_REFUSE=1
+            if restore_db_rollback; then exit 3; fi
+            echo refused
+            """
+        result = self.bash("-c", script)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "refused")
+        base = f"restore-{self.RESTORE_ID}"
+        self.assertEqual((self.root / "tmp/work-path-args").read_text(encoding="utf-8").splitlines(), [
+            f"read {base}/pre-restore.dump", f"read {base}/bundle/database.dump",
+            f"read {base}/bundle/database.dump", f"read {base}/pre-restore.dump"])
+        received = (self.root / "tmp/compose").read_text(encoding="utf-8")
+        self.assertIn(f"DUMP:{base}/pre-restore.dump", received)
+        self.assertEqual(received.count(f"DUMP:{base}/bundle/database.dump"), 2)
+
+    def test_continuity_is_never_installed_from_a_work_path(self):
+        # r5 F4 source guard.
+        for name in ("scripts/import-backup.sh", "scripts/installer/import-environment.sh"):
+            source = (ROOT / name).read_text(encoding="utf-8")
+            with self.subTest(script=name):
+                self.assertNotIn("target.env", source)
+                for call in re.findall(r"install_continuity_environment\s+(\S+)", source):
+                    self.assertIn(call, ('"$CONTINUITY_ENV"', '"$env_backup"', '"$1"'))
+        source = (ROOT / "scripts/import-backup.sh").read_text(encoding="utf-8")
+        self.assertIn('installer/merge-continuity.py" .env "$CONTINUITY_JSON" "$CONTINUITY_ENV"', source)
+
+    def continuity_import(self, payload):
+        """Run the import up to install_import_environment with a container continuity payload."""
+        self.copy("scripts/import-backup.sh")
+        self.recovery_stubs()
+        self.stub("bin/id", "echo 0")
+        self.stub("bin/stat", """case "$2" in %d:%i) exec /usr/bin/stat "$@";; %u) echo 0;; *) exit 90;; esac""")
+        self.stub("bin/chown", "exit 0")
+        self.stub("bin/python3", 'exec "$REAL_PYTHON" "$@"')
+        self.env["REAL_PYTHON"] = sys.executable
+        (self.root / "tmp/continuity.json").write_text(payload, encoding="utf-8")
+        self.stub("scripts/spaceworks-compose.sh", """
+            printf '%s\\n' "$*" >> "$TEST_TMP/compose-calls"
+            case "$*" in
+              *' age -d '*|*'preflight_backup_import'*) exit 0 ;;
+              *'archive.tar '*'keys-env.json') cat > /dev/null ;;
+              *'python - '*'keys-env.json') cat > "$TEST_TMP/continuity-stdin"; cat "$TEST_TMP/continuity.json" ;;
+              *) exit 90 ;;
+            esac
+            """)
+        self.stub("scripts/installer/import-environment.sh", """
+            install_import_environment() { cp -- "$CONTINUITY_ENV" "$TEST_TMP/installed.env"; return 1; }
+            rollback_import_environment() { return 0; }
+            """)
+        self.stub("scripts/installer/capacity.sh", "require_operation_capacity() { return 0; }")
+        (self.root / "ops/work").mkdir(parents=True)
+        (self.root / "backup.tar.age").write_text("archive", encoding="utf-8")
+        key = self.root / "keys/age.txt"
+        key.parent.mkdir()
+        key.write_text("AGE-SECRET-KEY-FIXTURE\n", encoding="utf-8")
+        self.env["BACKUP_AGE_IDENTITY_FILE"] = "keys/age.txt"
+        return self.bash("scripts/import-backup.sh", "backup.tar.age", "admin")
+
+    @unittest.skipUnless(os.name == "posix", "Linux CI: merge-continuity.py writes with O_NOFOLLOW")
+    def test_import_merges_only_validated_continuity_names(self):
+        sys.path.insert(0, str(ROOT / "backend"))
+        try:
+            from cloud_contracts.continuity import CONTINUITY_KEYS
+        finally:
+            sys.path.pop(0)
+        valid = {name: f"value-{name.lower()}" for name in CONTINUITY_KEYS}
+        original = b"# comment\nMAKERSPACE_BACKEND_IMAGE='ghcr.io/owner/spaceworks-backend'\r\nSECRET_KEY='old'\nDEBUG=0\n"
+        for label, payload, accepted in (
+            ("valid", valid, True),
+            ("extra", {**valid, "MAKERSPACE_BACKEND_IMAGE": "evil/image"}, False),
+            ("newline", {**valid, "SECRET_KEY": "x\nSPACEWORKS_OPS_HOST_DIR=/etc"}, False),
+        ):
+            with self.subTest(label=label):
+                self.setUp()
+                (self.root / ".env").write_bytes(original)
+                result = self.continuity_import(json.dumps(payload))
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertEqual((self.root / ".env").read_bytes(), original)
+                # The container receives only its validation program, never the target .env.
+                stdin = (self.root / "tmp/continuity-stdin").read_bytes()
+                self.assertIn(b"validate_continuity_secrets", stdin)
+                self.assertNotIn(b"ghcr.io/owner", stdin)
+                self.assertNotIn(b"'old'", stdin)
+                self.assertEqual(list(self.root.glob(".env.import.*")), [])
+                for directory, _, files in os.walk(self.root / "ops/work"):
+                    self.assertNotIn("target.env", files)
+                installed = self.root / "tmp/installed.env"
+                if not accepted:
+                    self.assertIn("cannot be represented safely", result.stderr)
+                    self.assertFalse(installed.exists())
+                    continue
+                lines = installed.read_bytes().split(b"\n")
+                self.assertEqual(lines[:2], original.split(b"\n")[:2])
+                self.assertEqual(lines[2], b"SECRET_KEY='value-secret_key'")
+                self.assertEqual(lines[3], b"DEBUG=0")
+                appended = [line.split(b"=", 1)[0].decode() for line in lines[4:] if line]
+                self.assertEqual(appended, sorted(set(CONTINUITY_KEYS) - {"SECRET_KEY"}))

@@ -55,7 +55,7 @@ command -v docker >/dev/null 2>&1 || die "Docker is required."
 [[ "$(uname -s)" == Linux ]] || die 'Destructive restore requires Linux or a WSL2 Linux shell.'
 command -v flock >/dev/null 2>&1 || die "In-place restore must run under WSL2 (not native Git Bash/Windows). WSL2 supplies the Linux flock, AF_UNIX sockets, and root-owned-file trust semantics that fence destructive host orchestration; start Docker Desktop's WSL2 integration, open this install from a WSL2 shell, and rerun scripts/restore.sh there."
 [[ -d "$OPS_DIR" ]] || die "$OPS_DIR is missing; run setup on this host first."
-[[ -f "$IDENTITY_FILE" ]] || die "The age identity file is missing: $IDENTITY_FILE"
+identity_file_canonical "$IDENTITY_FILE" && [[ -f "$IDENTITY_FILE" ]] || die "The age identity file is missing or not canonical: $IDENTITY_FILE"
 
 exec 9>"$OPS_DIR/operation.lock"
 flock -n 9 || die "Another backup, restore, verification, or update is running."
@@ -74,7 +74,7 @@ CONTROL_RECORD="$WORK/restore-control.json"
 DESTRUCTIVE_MARKER="$WORK/destructive-started"
 source "$RESTORE_SCRIPT_DIR/installer/restore-work.sh"
 validate_restore_workspace || die 'Restore workspace is not an owned canonical path.'
-mkdir -p "$BUNDLE"
+mkdir -p -- "$WORK"
 if [[ "$(id -u)" == "0" ]]; then
   chown -R 10001:10001 "$WORK"
 fi
@@ -101,6 +101,7 @@ cleanup() {
   code=$?
   trap - EXIT
   set +e
+  restore_work remove identity
   if [[ "$finished" == 0 ]]; then
     if [[ "$destructive" == 1 ]]; then
       restart_allowed=0
@@ -127,7 +128,7 @@ cleanup() {
       fi
     else
       if [[ ! -e "$DESTRUCTIVE_MARKER" && ! -L "$DESTRUCTIVE_MARKER" ]]; then
-        validate_restore_workspace && rm -f -- "$PLAIN" && rm -rf -- "$BUNDLE" \
+        validate_restore_workspace && restore_work remove archive.tar && restore_work remove-tree bundle \
           || say "Could not remove plaintext from $WORK; inspect the private restore workspace."
       fi
       if [[ "$claimed" == 1 ]]; then
@@ -174,7 +175,7 @@ if [[ -f "$DESTRUCTIVE_MARKER" ]]; then
     "Interrupted destructive restore was rolled back from the durable host journal." >/dev/null
   retain_rolled_back_restore || die 'Rolled-back work retained; terminal cleanup could not be proven.'
   restart_allowed=1
-  rm -f -- "$DESTRUCTIVE_MARKER"
+  restore_work remove destructive-started
   finished=1
   restart_backend
   restart_workers
@@ -194,10 +195,13 @@ source "$RESTORE_SCRIPT_DIR/installer/capacity.sh"
 require_operation_capacity restore || die 'Insufficient measured capacity before archive export.'
 control export-archive "$RESTORE_ID" --output "/var/lib/spaceworks/ops/work/restore-$RESTORE_ID/archive.tar.age" >/dev/null
 require_operation_capacity restore "$ARCHIVE" || die 'Insufficient capacity before archive decryption.'
+# A key in ops/work is read by the container itself; an outside key is copied in from stdin, dropped after age.
+stage_restore_identity
 ${COMPOSE[@]+"${COMPOSE[@]}"} run --rm --no-deps -T backend --role management age -d \
-  -i "${IDENTITY_FILE/$OPS_DIR/\/var\/lib\/spaceworks\/ops}" \
+  -i "$RESTORE_IDENTITY" \
   -o "/var/lib/spaceworks/ops/work/restore-$RESTORE_ID/archive.tar" \
   "/var/lib/spaceworks/ops/work/restore-$RESTORE_ID/archive.tar.age"
+restore_work remove identity
 require_operation_capacity restore "$ARCHIVE" "$PLAIN" || die 'Insufficient measured extraction/rollback capacity.'
 restore_preflight() {
   control preflight "$RESTORE_ID" \
@@ -255,8 +259,8 @@ control export-control "$RESTORE_ID" \
   --output "/var/lib/spaceworks/ops/work/restore-$RESTORE_ID/restore-control.json" \
   --decision "$decision" >/dev/null
 
-printf '%s\n' "$RESTORE_ID" > "$DESTRUCTIVE_MARKER"
-sync -f "$WORK"
+printf '%s\n' "$RESTORE_ID" | write_restore_work_file destructive-started
+sync -f -- "$OPS_WORK_DIR"
 control stage "$RESTORE_ID" db_restoring >/dev/null
 ${COMPOSE[@]+"${COMPOSE[@]}"} stop "$APP_SERVICE" >/dev/null
 backend_stopped=1
@@ -287,7 +291,7 @@ else
   control complete "$RESTORE_ID" >/dev/null
   say "In-place rollback completed without authority reset after the reviewed diff."
 fi
-rm -f -- "$DESTRUCTIVE_MARKER"
+restore_work remove destructive-started
 finished=1
 control cleanup-rollback "$RESTORE_ID" >/dev/null
 cleanup_completed_restore_plaintext || die 'Completed restore plaintext cleanup failed; private work was retained.'

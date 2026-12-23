@@ -9,7 +9,8 @@ if [[ -n "${1:-}" && "$1" != /* && "$1" != --recover-environment ]]; then
   set -- "$PWD/$1" "${@:2}"
 fi
 if [[ -n "${BACKUP_AGE_IDENTITY_FILE:-}" && "$BACKUP_AGE_IDENTITY_FILE" != /* ]]; then
-  BACKUP_AGE_IDENTITY_FILE="$(realpath -m -- "$BACKUP_AGE_IDENTITY_FILE")"
+  # -s: make it absolute without resolving links, so a link planted in ops/work stays in ops/work.
+  BACKUP_AGE_IDENTITY_FILE="$(realpath -ms -- "$BACKUP_AGE_IDENTITY_FILE")"
   export BACKUP_AGE_IDENTITY_FILE
 fi
 
@@ -35,7 +36,7 @@ source "$RESTORE_SCRIPT_DIR/installer/restore-owner.sh"
 require_restore_root "$RESTORE_SCRIPT_DIR/import-backup.sh" "$@"
 require_trusted_restore_helpers "$RESTORE_SCRIPT_DIR" import-backup.sh installer/import-environment.sh \
   setup-host-orchestration.sh installer/setup-lock.sh installer/import-journal.py \
-  installer/record-snapshot.py configure-compose-wrapper.py restore.sh
+  installer/record-snapshot.py installer/merge-continuity.py configure-compose-wrapper.py restore.sh
 COMPOSE=("$RESTORE_SCRIPT_DIR/spaceworks-compose.sh" bundled)
 source "$RESTORE_SCRIPT_DIR/installer/host-paths.sh"
 resolve_host_paths || exit $?
@@ -53,7 +54,7 @@ if [[ "$SOURCE" != --recover-environment ]]; then
   [[ -n "$SOURCE" && -n "$USERNAME" ]] \
     || die "Usage: scripts/import-backup.sh <archive.tar.age> <target-superadmin-username> [expected-sha256] (or --recover-environment)"
   [[ -f "$SOURCE" ]] || die "Archive not found: $SOURCE"
-  [[ -f "$IDENTITY_FILE" ]] || die 'The age identity is missing.'
+  identity_file_canonical "$IDENTITY_FILE" && [[ -f "$IDENTITY_FILE" ]] || die 'The age identity is missing or not canonical.'
 fi
 [[ -d "$OPS_DIR" && ! -L "$OPS_WORK_DIR" ]] || die 'The operation directory is missing or redirected.'
 command -v flock >/dev/null 2>&1 || die "flock is required."
@@ -69,15 +70,18 @@ fi
   || die 'Recover the interrupted environment first with scripts/import-backup.sh --recover-environment, then retry the signed archive.'
 source "$RESTORE_SCRIPT_DIR/installer/capacity.sh"
 require_operation_capacity import "$SOURCE" || die 'Insufficient measured import capacity; no archive copied.'
+[[ -f .env ]] || die "The target deployment has no .env file to receive continuity secrets."
 WORK="$(mktemp -d "$OPS_WORK_DIR/import-XXXXXXXX")"
-if [[ "$(id -u)" == "0" ]]; then
-  chown -R 10001:10001 "$WORK"
-fi
 CONTAINER_WORK="${WORK/$OPS_WORK_DIR/\/var\/lib\/spaceworks\/ops\/work}"
+# A key inside ops/work is uid 10001's file: root never opens it, age reads it in the container.
+IMPORT_IDENTITY="$CONTAINER_WORK/import-identity"
+[[ "$IDENTITY_FILE" != "$OPS_WORK_DIR/"* ]] || IMPORT_IDENTITY="/var/lib/spaceworks/ops/work/${IDENTITY_FILE#"$OPS_WORK_DIR/"}"
+CONTINUITY_JSON=""
 cleanup() {
   local status=$?
   trap - EXIT
-  rm -f -- "$WORK/import-identity"
+  work_path remove "${WORK##*/}/import-identity" || true
+  [[ -z "$CONTINUITY_JSON" ]] || rm -f -- "$CONTINUITY_JSON" "$CONTINUITY_JSON.merged"
   if ! rollback_import_environment; then
     echo "Import recovery requires the private state in $WORK; writers remain stopped." >&2
     exit 1
@@ -86,21 +90,23 @@ cleanup() {
   exit "$status"
 }
 trap cleanup EXIT
-cp -- "$SOURCE" "$WORK/archive.tar.age"
+# Every file the container needs (archive, and a key copy only for a key outside ops/work)
+# is written now, while $WORK is still the caller's 0700 directory, then handed to uid 10001
+# once; root never writes into it again. ops/work itself belongs to uid 10001, which
+# could swap $WORK for a symlink, so the copies go through a cwd pinned to the exact
+# directory mktemp made (same inode, still the caller's own). The .env never goes there.
+( cd -P -- "$WORK" && [[ "$(stat -c %d:%i -- .)" == "$(stat -c %d:%i -- "$WORK")" ]] \
+    && [[ "$(stat -c %u -- .)" == "$(id -u)" ]] \
+    && cp -- "$SOURCE" archive.tar.age \
+    && { [[ "$IDENTITY_FILE" == "$OPS_WORK_DIR/"* ]] || install -m 600 -- "$IDENTITY_FILE" import-identity; } ) \
+  || die 'Could not prepare the private import directory.'
 if [[ "$(id -u)" == "0" ]]; then
-  chown 10001:10001 "$WORK/archive.tar.age"
-fi
-
-# Copy the operator-supplied key into the private work directory so the backend
-# can see it even if the source path is outside the ops volume.
-install -m 600 -- "$IDENTITY_FILE" "$WORK/import-identity"
-if [[ "$(id -u)" == "0" ]]; then
-  chown 10001:10001 "$WORK/import-identity"
+  chown -R 10001:10001 "$WORK"
 fi
 "${COMPOSE[@]}" exec -T backend age -d \
-  -i "$CONTAINER_WORK/import-identity" \
+  -i "$IMPORT_IDENTITY" \
   -o "$CONTAINER_WORK/archive.tar" "$CONTAINER_WORK/archive.tar.age"
-rm -f -- "$WORK/import-identity"
+work_path remove "${WORK##*/}/import-identity"
 require_operation_capacity import "$WORK/archive.tar.age" "$WORK/archive.tar" \
   || die 'Insufficient measured archive extraction capacity.'
 "${COMPOSE[@]}" exec -T backend python - \
@@ -144,55 +150,30 @@ fi
 "${COMPOSE[@]}" run --rm --no-deps -T backend \
   --role management python manage.py preflight_backup_import "${preflight_args[@]}"
 
-[[ -f .env ]] || die "The target deployment has no .env file to receive continuity secrets."
-cp -p -- .env "$WORK/target.env"
-if [[ "$(id -u)" == "0" ]]; then
-  chown 10001:10001 "$WORK/target.env"
-fi
-"${COMPOSE[@]}" exec -T backend python - \
-  "$CONTAINER_WORK/target.env" "$CONTAINER_WORK/keys-env.json" <<'PY'
+# The container only validates the archive's keys and prints them; it never sees or writes
+# the .env. Root merges exactly the pinned continuity names into a root-made copy.
+CONTINUITY_JSON="$(umask 077 && mktemp "$ROOT/.env.import.XXXXXX")"
+CONTINUITY_ENV="$CONTINUITY_JSON.merged"
+"${COMPOSE[@]}" exec -T backend python - "$CONTAINER_WORK/keys-env.json" > "$CONTINUITY_JSON" <<'PY'
 import json
-import os
 from pathlib import Path
-import re
 import sys
 
-target, source = map(Path, sys.argv[1:])
 try:
     from apps.backup.continuity import validate_continuity_secrets
 except ImportError:
     raise SystemExit("The matching release continuity schema is unavailable; import refused.") from None
-values = json.loads(source.read_text(encoding="utf-8"))
+values = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
 try:
     values = validate_continuity_secrets(values)
 except (ValueError, TypeError):
     raise SystemExit("Archive continuity is incompatible. Recover the original station pepper and matching keys; never generate replacement archive keys.") from None
-if any(not isinstance(value, str) or "\n" in value or "\r" in value for value in values.values()):
-    raise SystemExit("A continuity secret cannot be represented safely in the Compose environment.")
-lines = target.read_text(encoding="utf-8").splitlines()
-remaining = dict(values)
-seen = set()
-for index, line in enumerate(lines):
-    match = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)=", line)
-    if match and match.group(1) in remaining:
-        name = match.group(1)
-        value = remaining.pop(name).replace("\\", "\\\\").replace("'", "\\'")
-        lines[index] = f"{name}='{value}'"
-        seen.add(name)
-    elif match and match.group(1) in seen:
-        raise SystemExit("The target environment repeats a continuity key; import refused.")
-for name, raw in sorted(remaining.items()):
-    value = raw.replace("\\", "\\\\").replace("'", "\\'")
-    lines.append(f"{name}='{value}'")
-temporary = target.with_suffix(".new")
-descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-    handle.write("\n".join(lines) + "\n")
-    handle.flush()
-    os.fsync(handle.fileno())
-temporary.replace(target)
+print(json.dumps(values))
 PY
+python3 -I "$RESTORE_SCRIPT_DIR/installer/merge-continuity.py" .env "$CONTINUITY_JSON" "$CONTINUITY_ENV" \
+  || die 'A continuity secret cannot be represented safely in the Compose environment; import refused.'
 install_import_environment || die 'Continuity installation failed; restoring the previous environment and topology.'
+rm -f -- "$CONTINUITY_JSON" "$CONTINUITY_ENV"
 printf '[Space Works backup import] Continuity installed; private recovery environment: %s.\n' "$env_backup"
 
 import_args=(

@@ -7,7 +7,9 @@
 //   --only landing captures both landing themes (public /about; landing must be enabled). --only public-inventory,
 //   member-home and the other names in PUBLIC and MEMBER below work the same way.
 //
-// Needs `manage.py seed_showcase --reset --password ...` (the Tinkerspace space) and:
+// Needs the showcase seed (the Tinkerspace space), loaded with its explicit dev-only opt-in:
+//   docker exec -e SPACEWORKS_ALLOW_DEMO_SEED=true spaceworks-backend python manage.py seed_showcase --reset --password ...
+// and:
 //   E2E_SHOWCASE_PASSWORD   the showcase password (never printed)
 //   E2E_BASE_URL            default http://localhost:5100 (the dev frontend)
 //   E2E_API_URL             default http://localhost:8100 (only used for the TV setup)

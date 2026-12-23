@@ -233,7 +233,8 @@ e2e() {
     fi
     sleep 1
   done
-  compose exec -T backend python manage.py seed_e2e --overlap --write-json /tmp/e2e-seed.json
+  # seed_e2e refuses to run without this explicit opt-in (and DEBUG), so a stray call cannot seed a real stack.
+  compose exec -T -e SPACEWORKS_ALLOW_DEMO_SEED=true backend python manage.py seed_e2e --overlap --write-json /tmp/e2e-seed.json
   docker cp spaceworks-backend:/tmp/e2e-seed.json "$HOST_ROOT/frontend/e2e/.seed.json"
   chmod 600 "$HOST_ROOT/frontend/e2e/.seed.json"
   # The chart fixture needs its own Vite mode alongside the production preview.

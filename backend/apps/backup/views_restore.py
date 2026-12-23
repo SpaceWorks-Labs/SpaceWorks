@@ -21,13 +21,15 @@ from apps.backup.views_common import (
 
 
 class PlatformBackupSettingsView(APIView):
-    permission_classes = [IsActiveSuperAdmin]
+    # Lowering retention makes the pruner delete archives sooner, so a change is a recovery write
+    # and needs a fresh proof like the others (decision 2159); reading stays without one.
+    permission_classes = [IsActiveSuperAdmin, RecentRecoveryReauthentication]
 
     @extend_schema(tags=["Backup"], summary="Get deployment backup settings", responses={200: PlatformBackupSettingsSerializer, **AUTH_ERRORS})
     def get(self, request):
         return Response(PlatformBackupSettingsSerializer(PlatformBackupSettings.load()).data)
 
-    @extend_schema(tags=["Backup"], summary="Update deployment backup settings", request=PlatformBackupSettingsSerializer, responses={200: PlatformBackupSettingsSerializer, 409: OpenApiResponse(description="Managed deployment schedules are unavailable."), 400: VALIDATION_ERROR, **AUTH_ERRORS})
+    @extend_schema(tags=["Backup"], summary="Update deployment backup settings", request=PlatformBackupSettingsSerializer, responses={200: PlatformBackupSettingsSerializer, 409: OpenApiResponse(description="Managed deployment schedules are unavailable."), 400: VALIDATION_ERROR, **REAUTH_ERRORS})
     @transaction.atomic
     def patch(self, request):
         from .cloud_operations import require_host

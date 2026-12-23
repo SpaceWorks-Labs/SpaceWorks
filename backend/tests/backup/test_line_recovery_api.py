@@ -1,5 +1,6 @@
 """Recovery step-up and worker-dispatch regressions."""
 
+import inspect
 from unittest.mock import Mock
 import uuid
 
@@ -8,6 +9,7 @@ from django.contrib import messages
 from django.urls import URLResolver, get_resolver, reverse
 
 from apps.accounts.models import User
+from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
 from apps.audit.models import AuditLog
 from apps.backup import admin_space_backup, tasks, views_drills
 from apps.backup.models import DeploymentRecoveryState
@@ -20,25 +22,80 @@ from tests.stage4.helpers import bearer_client
 RECOVERY_WRITES = {
     "admin-deployment-backups", "admin-makerspace-backups", "admin-backup-download-url",
     "admin-restore-operations", "admin-restore-decision", "backup-recovery-state",
-    "admin-space-restore-confirm",
+    "admin-space-restore-confirm", "admin-platform-backup-settings",
+}
+WRITE_METHODS = ("post", "put", "patch", "delete")
+# Write routes that call require_recent_reauth inside each write method instead (also pinned by
+# tests/accounts/test_sensitive_route_census_cx9_recon.py DIRECT_SITES); the source is checked below.
+IN_METHOD_STEP_UP = {
+    "admin-backup-destinations", "admin-backup-destination", "admin-backup-destination-push",
+    "admin-backup-destination-retire", "admin-backup-destination-probe", "admin-backup-archive-rehydrate",
+}
+STEP_UP_EXEMPT = {
+    "admin-makerspace-restores": "records a restore preview only; the destructive step is admin-space-restore-confirm",
+    "admin-space-restore-abort": "abandons a previewed space restore; like a decision abort it must work without step-up",
 }
 
 
-def test_registered_sensitive_recovery_routes_share_step_up_permission():
-    def leaves(patterns):
-        for pattern in patterns:
-            if isinstance(pattern, URLResolver):
-                yield from leaves(pattern.url_patterns)
-            else:
-                yield pattern
+def _leaves(patterns):
+    for pattern in patterns:
+        if isinstance(pattern, URLResolver):
+            yield from _leaves(pattern.url_patterns)
+        else:
+            yield pattern
 
+
+def _backup_write_routes():
+    for route in _leaves(get_resolver().url_patterns):
+        view = getattr(route.callback, "cls", None) or getattr(route.callback, "view_class", None)
+        if view is None or not view.__module__.startswith("apps.backup"):
+            continue
+        writes = [method for method in WRITE_METHODS if callable(getattr(view, method, None))]
+        if writes:
+            yield route.name, view, writes
+
+
+def _unguarded_backup_writes():
+    missing = []
+    for name, view, writes in _backup_write_routes():
+        if RecentRecoveryReauthentication in getattr(view, "permission_classes", ()):
+            continue
+        if issubclass(view, RecentReauthenticationMixin) or name in STEP_UP_EXEMPT:
+            continue
+        if name in IN_METHOD_STEP_UP and all(
+            "require_recent_reauth(request)" in inspect.getsource(getattr(view, method)) for method in writes
+        ):
+            continue
+        missing.append(name)
+    return missing
+
+
+def test_registered_sensitive_recovery_routes_share_step_up_permission():
     checked = set()
-    for route in leaves(get_resolver().url_patterns):
+    for route in _leaves(get_resolver().url_patterns):
         if route.name in RECOVERY_WRITES:
             checked.add(route.name)
             assert RecentRecoveryReauthentication in route.callback.cls.permission_classes
     assert checked == RECOVERY_WRITES
     validate_recovery_route_allowlists()
+
+
+def test_every_backup_write_route_requires_a_step_up_or_a_named_exemption():
+    names = {name for name, _view, _writes in _backup_write_routes()}
+    assert RECOVERY_WRITES <= names
+    assert set(STEP_UP_EXEMPT) | IN_METHOD_STEP_UP <= names, "stale exemption"
+    assert _unguarded_backup_writes() == []
+
+
+def test_backup_write_route_walk_fails_when_one_write_view_loses_its_step_up(monkeypatch):
+    views = {name: view for name, view, _writes in _backup_write_routes() if name in RECOVERY_WRITES}
+    for name, view in views.items():
+        with monkeypatch.context() as patch:
+            patch.setattr(view, "permission_classes", [
+                permission for permission in view.permission_classes if permission is not RecentRecoveryReauthentication
+            ])
+            assert name in _unguarded_backup_writes()
+    assert _unguarded_backup_writes() == []
 
 
 @pytest.mark.django_db
@@ -59,6 +116,24 @@ def test_recovery_mutations_require_step_up_with_an_authenticated_platform_sessi
         response = client.post(reverse(name, args=args), body, format="json")
         assert response.status_code == 403, (name, response.data)
         assert response.data["code"] == "recent_reauth_required"
+
+
+@pytest.mark.django_db
+def test_backup_settings_change_needs_a_step_up_and_reading_does_not():
+    # Decision 2159: shortening retention makes the pruner delete archives sooner.
+    actor = User.objects.create_superuser("backup-settings-step-up", password="unused")
+    url = reverse("admin-platform-backup-settings")
+    stale = bearer_client(actor)
+    assert stale.get(url).status_code == 200
+    refused = stale.patch(url, {"retention_days": 1}, format="json")
+    assert (refused.status_code, refused.data["code"]) == (403, "recent_reauth_required")
+    assert not AuditLog.objects.filter(action="backup.settings_updated").exists()
+    fresh = bearer_client(actor, recent=True)
+    previous = fresh.get(url).data["retention_days"]
+    requested = 10 if previous != 10 else 11
+    response = fresh.patch(url, {"retention_days": requested}, format="json")
+    assert (response.status_code, response.data["retention_days"]) == (200, requested)
+    assert AuditLog.objects.filter(action="backup.settings_updated", actor=actor).count() == 1
 
 
 @pytest.mark.django_db

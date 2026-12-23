@@ -26,6 +26,7 @@ from apps.backup.recovery import (
     set_recovery_principal,
 )
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
+from tests.accounts.reauth_helpers import force_recent_authenticate
 
 
 pytestmark = pytest.mark.django_db
@@ -55,6 +56,13 @@ def recovery_fixture():
 def authenticated(user):
     client = APIClient()
     client.force_authenticate(user)
+    return client
+
+
+def recently_authenticated(user):
+    # Acknowledging quarantine is a recovery write behind the step-up (decision 2054).
+    client = APIClient()
+    force_recent_authenticate(client, user=user)
     return client
 
 
@@ -139,7 +147,7 @@ def test_recovery_state_is_limited_to_superadmin_or_recovery_principal():
 
     enter_quarantine(restore, "disaster restore")
     principal = set_recovery_principal(admin, "one-time-recovery-password")
-    principal_client = authenticated(principal)
+    principal_client = recently_authenticated(principal)
 
     assert principal_client.get(url).status_code == 200
     acknowledged = principal_client.post(

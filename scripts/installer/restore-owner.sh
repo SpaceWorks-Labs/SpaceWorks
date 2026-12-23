@@ -15,7 +15,7 @@ require_trusted_restore_helpers() {
   for helper in "$@" spaceworks-compose.sh spaceworks-repository.sh compose-deployment.sh \
     validate-compose-wrapper.py installer/host-paths.sh installer/capacity.sh installer/capacity.py \
     installer/capacity-metrics.py installer/external-restore-db.py installer/restore-terminal.py \
-    installer/retention.sh installer/retention.py installer/retention-receipts.py; do
+    installer/retention.sh installer/retention.py installer/retention-receipts.py installer/work-path.py; do
     path="$scripts/$helper"
     if [[ ! -f "$path" || -L "$path" ]] || ! read -r owner mode links < <(stat -c '%u %a %h' -- "$path") \
       || [[ "$owner:$links" != 0:1 ]] || (( 8#$mode & 022 )); then

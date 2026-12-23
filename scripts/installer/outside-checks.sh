@@ -13,7 +13,7 @@ outside_check_components() {
   printf '%s' "${components%,}"
 }
 
-# env_setting() escapes backslash and single quote; undo it for values given to the container.
+# env_setting() escapes a single quote (and refuses a backslash); undo it for values given to the container.
 outside_value() { deployment_value "$1" | sed 's/\\\(.\)/\1/g'; }
 
 run_outside_checks() {

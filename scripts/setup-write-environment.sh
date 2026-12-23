@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
 # Compose dotenv single quotes suppress interpolation of operator-provided secrets.
 source "$(dirname "${BASH_SOURCE[0]}")/installer/outside-services.sh"
+# A backslash is refused, as installer/merge-continuity.py does: Compose keeps "\\" as two
+# characters while the host readers strip one, so host and containers would read different
+# values. No generated value carries one (rand_key is alphanumeric, fernet_key and base64 are
+# base64, the free-profile template has none), so only an operator-typed value can be refused.
 env_setting() {
   local value="$2"
-  value="${value//\\/\\\\}"
+  [[ "$value" != *\\* ]] \
+    || die "$1 contains a backslash, which cannot be written safely to .env; choose a value without one."
   value="${value//\'/\\\'}"
   printf "%s='%s'\n" "$1" "$value" >> "${3:-.env}"
 }
@@ -149,18 +154,40 @@ write_setup_environment() {
 # (for example recovered from escrow) is written instead of a generated one.
 continuity_key_value() {
   case "$1" in
-    PUSH_TOKEN_HMAC_KEY) rand_key 64 ;;
+    PUSH_TOKEN_HMAC_KEY|MESSAGING_RECIPIENT_HASH_KEY) rand_key 64 ;;
     ACCOUNT_PII_MASTER_KEY) fernet_key ;;
     EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY) head -c 32 /dev/urandom | base64 ;;
     EVENT_REGISTRATION_CREDENTIAL_KEYS) printf '{"1":"%s"}' "$(head -c 32 /dev/urandom | base64)" ;;
   esac
 }
 
+# line-messages-01-r5 F1: mirrors apps/integrations/messaging/hash_key.py, the rule the backup
+# archive writer and system check integrations.E002 apply (the drift test runs both on the same
+# values). A key STOPs are stored under can never be changed, so a malformed one is refused here,
+# before it is written. Empty passes, as in Python; generated values (rand_key 64) always pass.
+recipient_hash_key_problem() {
+  [[ -n "$1" ]] || return 0
+  if [[ -n "$(printf '%s' "$1" | LC_ALL=C tr -d '\000-\177')" ]]; then echo 'is not ASCII'
+  elif (( ${#1} < 32 )); then echo 'is shorter than 32 characters'
+  elif [[ "$1" == *\\* ]]; then echo 'contains a backslash'
+  fi
+}
+
+refuse_malformed_recipient_hash_key() {
+  local problem
+  [[ "$1" == MESSAGING_RECIPIENT_HASH_KEY ]] || return 0
+  problem="$(recipient_hash_key_problem "$2")"
+  [[ -z "$problem" ]] \
+    || die "$1 $problem; use at least 32 ASCII characters without a backslash (it can never be changed once STOPs are stored)."
+}
+
 write_continuity_keys() {
-  local target="$1" name
-  for name in PUSH_TOKEN_HMAC_KEY ACCOUNT_PII_MASTER_KEY \
+  local target="$1" name value
+  for name in PUSH_TOKEN_HMAC_KEY ACCOUNT_PII_MASTER_KEY MESSAGING_RECIPIENT_HASH_KEY \
       EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY EVENT_REGISTRATION_CREDENTIAL_KEYS; do
-    env_setting "$name" "${!name:-$(continuity_key_value "$name")}" "$target"
+    value="${!name:-$(continuity_key_value "$name")}"
+    refuse_malformed_recipient_hash_key "$name" "$value"
+    env_setting "$name" "$value" "$target"
     [[ "$name" != EVENT_REGISTRATION_CREDENTIAL_KEYS || -n "${EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION:-}" ]] \
       || env_setting EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION 1 "$target"
   done
@@ -169,15 +196,19 @@ write_continuity_keys() {
 # Upgrades never regenerate or replace a key. A key that was never declared cannot
 # have protected anything (each consumer refuses without it), so it is added once.
 backfill_absent_continuity_keys() {
-  local name broker
+  local name broker value
   broker="$(deployment_value ACCOUNT_PII_KEY_BROKER)"
   # Appended assignments must start on their own line.
   [[ ! -s "$ROOT/.env" || -z "$(tail -c 1 "$ROOT/.env")" ]] || printf '\n' >> "$ROOT/.env"
-  for name in PUSH_TOKEN_HMAC_KEY ACCOUNT_PII_MASTER_KEY \
+  for name in PUSH_TOKEN_HMAC_KEY ACCOUNT_PII_MASTER_KEY MESSAGING_RECIPIENT_HASH_KEY \
       EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY EVENT_REGISTRATION_CREDENTIAL_KEYS; do
     grep -q "^$name=" "$ROOT/.env" && continue
     [[ -n "${!name:-}" || "$name" != ACCOUNT_PII_MASTER_KEY || "${broker:-local}" == local ]] || continue
-    env_setting "$name" "${!name:-$(continuity_key_value "$name")}" "$ROOT/.env" || return
+    # MESSAGING_RECIPIENT_HASH_KEY is its own random secret, never a copy of SECRET_KEY: suppressions
+    # stored under SECRET_KEY (or SECRET_KEY_FALLBACKS) still match through protections._keys().
+    value="${!name:-$(continuity_key_value "$name")}"
+    refuse_malformed_recipient_hash_key "$name" "$value" || return
+    env_setting "$name" "$value" "$ROOT/.env" || return
     if [[ "$name" == EVENT_REGISTRATION_CREDENTIAL_KEYS ]] \
         && ! grep -q '^EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION=' "$ROOT/.env"; then
       env_setting EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION 1 "$ROOT/.env" || return
@@ -228,7 +259,8 @@ write_free_profile_environment() {
 print_key_backup_notice() {
   echo '  Back up the private .env now and keep the copy off this server: SECRET_KEY,'
   echo '  API_CLIENT_ENC_KEY, AUDIT_MAC_MASTER_KEY, PII_MASTER_KEY, PII_SEARCH_HASH_KEY,'
-  echo '  ACCOUNT_PII_MASTER_KEY, EVENT_REGISTRATION_CREDENTIAL_* and PUSH_TOKEN_HMAC_KEY cannot'
+  echo '  ACCOUNT_PII_MASTER_KEY, EVENT_REGISTRATION_CREDENTIAL_*, PUSH_TOKEN_HMAC_KEY and'
+  echo '  MESSAGING_RECIPIENT_HASH_KEY cannot'
   echo '  be regenerated: losing or changing one makes the data it protects unreadable.'
 }
 

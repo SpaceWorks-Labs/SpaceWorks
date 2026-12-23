@@ -56,3 +56,18 @@ resolve_host_paths() {
   OPS_HOST_DIR="$OPS_DIR"
   HOST_STATE_DIR="$SPACEWORKS_HOST_STATE_DIR"
 }
+
+# uid 10001 owns ops/work. Root itself only runs single-name, non-following operations there
+# (mkdir, rm, chown -R, [[ ]] tests); every deeper path and every read goes through this walk.
+work_path() { python3 -I "$RESTORE_SCRIPT_DIR/installer/work-path.py" "$OPS_DIR" "$@"; }
+
+# The age identity is routed by its path prefix, so the path must be absolute and canonical
+# (no empty, . or .. component); realpath is never used, since it would follow a planted link.
+identity_file_canonical() {
+  local part parts=()
+  [[ "$1" == /?* && "$1" != */ && "$1" != *$'\n'* ]] || return 1
+  IFS=/ read -ra parts <<< "${1#/}"
+  for part in "${parts[@]}"; do
+    [[ -n "$part" && "$part" != . && "$part" != .. ]] || return 1
+  done
+}

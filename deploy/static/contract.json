@@ -9,7 +9,8 @@
   "runtime_public_configuration": [
     "apiUrl=/api",
     "originBootstrap",
-    "optional publishable tenantToken"
+    "optional publishable tenantToken",
+    "storageOrigins from STORAGE_ORIGINS"
   ],
   "edge_configuration": {
     "PUBLIC_ORIGIN": "one exact HTTPS app origin; previews refused",
@@ -17,6 +18,7 @@
     "TRUSTED_EDGE_INGRESS_SECRET": "server-only provider secret, same independent 32..256-byte value as backend; overwrite browser header on every backend proxy; rotate/redeploy both sides; never in frontend/config.js",
     "ORIGIN_BOOTSTRAP": "true only for verified-domain SaaS",
     "CONNECT_ORIGINS": "space-separated exact API/storage/analytics HTTPS origins",
+    "STORAGE_ORIGINS": "comma- or space-separated exact HTTPS origins of object storage (the origin of the backend's AWS_S3_PUBLIC_ENDPOINT_URL, e.g. R2); published as storageOrigins in config.js and added to connect-src; an invalid entry fails closed (invalid_storage_origins). Without it every receipt, evidence and upload URL is refused. Add the same origins to IMAGE_ORIGINS/MEDIA_ORIGINS for previews",
     "IMAGE_ORIGINS": "space-separated exact public-image/storage HTTPS origins",
     "ANALYTICS_SCRIPT_ORIGINS": "space-separated exact approved analytics HTTPS origins",
     "LIVE_ORIGIN": "optional exact HTTPS gthread streaming upstream in full only; absent => polling, never pin a sync web worker",

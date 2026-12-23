@@ -1,18 +1,25 @@
 #!/usr/bin/env python3
 """Measure peak copies and aggregate allocations sharing a filesystem."""
 import argparse
+import importlib.util
 import json
+import os
 from pathlib import Path, PurePosixPath
 import shutil
 import sys
 import tarfile
 
 GIB = 1024 ** 3
+spec = importlib.util.spec_from_file_location("work_path", Path(__file__).with_name("work-path.py"))
+work_path = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(work_path)
 
 
-def archive_size(path):
+def archive_size(source):
+    """Measure a tar from a path, or from an already opened file object."""
     total, count = 0, 0
-    with tarfile.open(path, mode="r:") as archive:
+    opened = tarfile.open(fileobj=source, mode="r:") if hasattr(source, "read") else tarfile.open(source, mode="r:")
+    with opened as archive:
         for member in archive:
             count += 1
             name = PurePosixPath(member.name)
@@ -69,7 +76,14 @@ def main():
     if type(archive_bytes) is not int or not 0 <= archive_bytes <= 1024 * GIB:
         raise ValueError("Invalid archive size measurement.")
     encrypted = max(args.source.stat().st_size if args.source else 0, archive_bytes)
-    extracted = archive_size(args.plain) if args.plain else encrypted * 2
+    extracted = encrypted * 2
+    if args.plain:
+        # The plaintext sits in uid 10001's ops/work: open it by the non-following walk only.
+        relative = args.plain.relative_to(args.work).as_posix()
+        if args.work.name != "work":
+            raise ValueError("The plaintext must be below the operation work directory.")
+        with os.fdopen(work_path.open_under_work(str(args.work.parent), relative), "rb") as plain:
+            extracted = archive_size(plain)
     # DB may coexist as live, diff sibling and pre-restore snapshot. Replacement
     # objects need both old rollback and new bytes, even on a nonversioned store.
     docker_required = database * 3 + media * 2 + 8 * GIB

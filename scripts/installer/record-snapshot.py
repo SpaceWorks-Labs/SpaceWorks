@@ -10,6 +10,7 @@ import sys
 import tempfile
 
 NAME = re.compile(r"compose-topology(?:-[a-z-]+)?\.json")
+WORK_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
 
 def records(directory):
@@ -22,12 +23,36 @@ def records(directory):
     return result
 
 
+def snapshot_directory(ops, target):
+    """(directory fd, file name). A bare name means ops/work/<name>/records.json, reached by
+    opening ops, work and <name> without following a link: uid 10001 owns ops/work."""
+    if "/" not in target:
+        if not WORK_NAME.fullmatch(target):
+            raise ValueError("Invalid import work name.")
+        flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+        descriptor = os.open(ops, flags)
+        try:
+            for name in ("work", target):
+                child = os.open(name, flags, dir_fd=descriptor)
+                os.close(descriptor)
+                descriptor = child
+        except BaseException:
+            os.close(descriptor)
+            raise
+        return descriptor, "records.json"
+    path = Path(target)
+    if path.is_symlink():
+        raise ValueError("Root-owned snapshot tooling is required.")
+    return os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC), path.name
+
+
 def main():
-    action, ops, snapshot = sys.argv[1:]
-    ops, snapshot = Path(ops), Path(snapshot)
-    if ops.is_symlink() or snapshot.is_symlink() or os.geteuid() != 0:
+    action, ops, target = sys.argv[1:]
+    ops = Path(ops)
+    if ops.is_symlink() or os.geteuid() != 0:
         raise ValueError("Root-owned snapshot tooling is required.")
     current = records(ops)
+    directory, snapshot = snapshot_directory(ops, target)
     if action == "snapshot":
         value = {}
         for name, path in current.items():
@@ -35,20 +60,27 @@ def main():
             value[name] = {"bytes": base64.b64encode(path.read_bytes()).decode(),
                            "uid": info.st_uid, "gid": info.st_gid, "mode": stat.S_IMODE(info.st_mode),
                            "atime_ns": info.st_atime_ns, "mtime_ns": info.st_mtime_ns}
-        with snapshot.open("x", encoding="utf-8") as handle:
-            os.chmod(snapshot, 0o600)
-            json.dump(value, handle)
-            handle.flush(); os.fsync(handle.fileno())
-        parent = os.open(snapshot.parent, os.O_RDONLY | os.O_DIRECTORY)
         try:
-            os.fsync(parent)
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC
+            with os.fdopen(os.open(snapshot, flags, 0o600, dir_fd=directory), "w", encoding="utf-8") as handle:
+                os.fchmod(handle.fileno(), 0o600)
+                json.dump(value, handle)
+                handle.flush(); os.fsync(handle.fileno())
+            os.fsync(directory)
         finally:
-            os.close(parent)
+            os.close(directory)
     elif action == "restore":
-        info = snapshot.lstat()
-        if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or stat.S_IMODE(info.st_mode) != 0o600 or info.st_nlink != 1:
-            raise ValueError("Snapshot is not the root-owned private record.")
-        value = json.loads(snapshot.read_text())
+        try:
+            # O_NONBLOCK: a planted FIFO is refused by fstat instead of blocking the open.
+            descriptor = os.open(snapshot, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=directory)
+        finally:
+            os.close(directory)
+        with os.fdopen(descriptor, "r", encoding="utf-8") as handle:
+            info = os.fstat(handle.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or stat.S_IMODE(info.st_mode) != 0o600 or info.st_nlink != 1:
+                raise ValueError("Snapshot is not the root-owned private record.")
+            os.set_blocking(handle.fileno(), True)
+            value = json.loads(handle.read())
         if any(not NAME.fullmatch(name) for name in value):
             raise ValueError("Unknown snapshot member.")
         # Validate all metadata before changing any record.
@@ -76,6 +108,7 @@ def main():
             if name not in decoded:
                 path.unlink()
     else:
+        os.close(directory)
         raise ValueError("Unknown snapshot action.")
     descriptor = os.open(ops, os.O_RDONLY | os.O_DIRECTORY)
     try:

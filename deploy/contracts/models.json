@@ -147,9 +147,9 @@
   "replaces_step1_provisional_names": true,
   "migration_heads": {
     "backup": "0039_plain_admin_names",
-    "operations": "0025_repair_report_export_download_tickets",
+    "operations": "0026_reportrollupcursor_bucket_zones",
     "integrations": "0063_room_delivery_quota_reserved_at",
-    "makerspaces": "0170_encrypt_legacy_integration_secrets"
+    "makerspaces": "0173_loan_policy_overdue_block"
   },
   "activation": "no managed identity seeded; no free profile selected; no jobs enqueued by migration"
 }

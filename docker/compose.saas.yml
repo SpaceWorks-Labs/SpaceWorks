@@ -83,6 +83,7 @@ services:
     environment:
       TENANT_API_URL: /api
       TENANT_ORIGIN_BOOTSTRAP: "true"
+      AWS_S3_PUBLIC_ENDPOINT_URL: ${AWS_S3_PUBLIC_ENDPOINT_URL:-https://files.space-works.tech}
 
 volumes:
   caddy_data:

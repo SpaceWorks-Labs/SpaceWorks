@@ -49,6 +49,7 @@ host_bundle_files() {
     scripts/installer/legacy-identity.py
     scripts/installer/linux-dependencies.sh
     scripts/installer/managed-files.py
+    scripts/installer/merge-continuity.py
     scripts/installer/pre-h1.sh
     scripts/installer/private_files.py
     scripts/installer/project-name.py
@@ -66,6 +67,7 @@ host_bundle_files() {
     scripts/installer/state.py
     scripts/installer/uninstall-admission.py
     scripts/installer/uninstall-files.py
+    scripts/installer/work-path.py
     scripts/installer/update-backup.sh scripts/installer/update-rollback-record.py
     scripts/installer/update-rollback-state.sh scripts/installer/rollback-state.py scripts/installer/rollback_watermarks.py
     scripts/installer/update-restore-db.sh scripts/installer/update-restore-release.sh scripts/installer/update-options.sh

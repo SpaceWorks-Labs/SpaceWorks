@@ -133,6 +133,24 @@ def test_contributor_docs_describe_tests_and_immutable_release_tags():
     assert "\x60SpaceWorks 0.5.1\x60" in development
 
 
+def test_release_note_names_the_backup_the_guided_control_plane_apply_keeps():
+    line = next(
+        row for row in read("docs/release-1.0.0.md").splitlines()
+        if "Installer option 6: control-plane web access" in row
+    )
+    assert "keeps `.env.before-control-plane`" not in line
+    assert "`backups/`" in line
+    assert "env-before-" in line
+    assert "env-$1-" in read("scripts/apply-settings.sh")
+    assert "backup_env before" in read("scripts/apply-settings.sh")
+    # line-install-01-r3 F1: a successful rollback prints no path; only a failed rollback names the copy.
+    assert "names the copy in its message" not in line
+    assert "if the rollback itself fails, the message names the copy" in line
+    failed_rollback = re.search(
+        r"if ! rollback_control_plane >&2; then\n(.*?)\n    fi\n", read("scripts/apply-settings.sh"), re.S)
+    assert failed_rollback and "The previous settings are kept at" in failed_rollback.group(1)
+
+
 def test_deployment_contract_migration_heads_match_dependency_graph():
     heads = json.loads(read("deploy/contracts/models.json"))["migration_heads"]
     for app, head in heads.items():

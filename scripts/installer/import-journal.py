@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 """Durable continuity intent; a retry repairs exact pre-effect state before Compose."""
+import importlib.util
 import json
 import os
 from pathlib import Path
 import re
 import stat
 import sys
+
+spec = importlib.util.spec_from_file_location("work_path", Path(__file__).with_name("work-path.py"))
+work_path = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(work_path)
 
 
 def sync_parent(path):
@@ -40,12 +45,25 @@ def main():
     journal = root / ".spaceworks-import-pending.json"
     if action == "begin":
         work, backup, image = sys.argv[4:]
-        for path in (root / backup, Path(work) / "records.json"):
-            if path.is_symlink() or not path.is_file():
-                raise ValueError("Unsafe rollback material.")
-            with path.open("rb") as handle:
-                os.fsync(handle.fileno())
-            sync_parent(path)
+        if Path(work).parent != ops / "work":
+            raise ValueError("Unsafe rollback material.")
+        path = root / backup
+        if path.is_symlink() or not path.is_file():
+            raise ValueError("Unsafe rollback material.")
+        with path.open("rb") as handle:
+            os.fsync(handle.fileno())
+        sync_parent(path)
+        # records.json sits in uid 10001's ops/work: reach it by the non-following walk only.
+        directory, name = work_path.walk(str(ops), f"{Path(work).name}/records.json")
+        try:
+            descriptor = work_path.open_file(directory, name)
+            try:
+                os.fsync(descriptor)
+            finally:
+                os.close(descriptor)
+            os.fsync(directory)
+        finally:
+            os.close(directory)
         value = {"schema_version": 1, "work": Path(work).name, "backup": backup, "image": image,
                  "phase": "configuration"}
         descriptor = os.open(journal, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)

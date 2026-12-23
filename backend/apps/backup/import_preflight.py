@@ -200,8 +200,8 @@ def _validate_signature(manifest):
 
 
 def _validate_continuity_secrets(values):
-    from .continuity import validate_continuity_secrets
-    if not isinstance(values, dict) or set(values) != set(CONTINUITY_KEYS):
+    from .continuity import accepted_continuity_names, validate_continuity_secrets
+    if not accepted_continuity_names(values):
         raise ImportPreflightError("continuity_secret_names", "the continuity-secret name set is incompatible with this release.")
     try:
         validate_continuity_secrets(values)

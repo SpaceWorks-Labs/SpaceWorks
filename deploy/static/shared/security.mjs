@@ -9,6 +9,17 @@ function origins(value = '') {
   return value.split(/\s+/).filter(Boolean).map(httpsOrigin).join(' ');
 }
 
+// Line-web-02-r3 F20: object storage is always on another origin on Pages, Vercel and Netlify, so the
+// static variant publishes it like the Docker image does (frontend/docker-entrypoint.d/30-write-config.sh).
+// Comma- or space-separated exact HTTPS origins; one bad entry refuses the config, like invalid_api_url.
+export function storageOrigins(value = '') {
+  try {
+    return [...new Set(value.split(/[\s,]+/).filter(Boolean).map(httpsOrigin))];
+  } catch {
+    throw new Error('invalid_storage_origins');
+  }
+}
+
 export function publicConfig(env) {
   const apiUrl = env.PUBLIC_API_URL || '/api';
   if (apiUrl !== '/api') {
@@ -17,6 +28,7 @@ export function publicConfig(env) {
     if (url.pathname !== '/api' || url.username || url.password || url.search || url.hash) throw new Error('invalid_api_url');
   }
   const config = { apiUrl, originBootstrap: env.ORIGIN_BOOTSTRAP === 'true' };
+  if (env.STORAGE_ORIGINS) config.storageOrigins = storageOrigins(env.STORAGE_ORIGINS);
   if (env.PUBLIC_TENANT_TOKEN) {
     if (env.PUBLIC_TENANT_TOKEN.length > 4096 || /[\u0000-\u0020\u007f]/.test(env.PUBLIC_TENANT_TOKEN)) throw new Error('invalid_public_tenant_token');
     config.tenantToken = env.PUBLIC_TENANT_TOKEN;
@@ -39,7 +51,8 @@ export function securityHeaders(env, headers = new Headers(), { embed = false, p
     headers.set('Content-Security-Policy', [
       "default-src 'self'", `script-src 'self' 'wasm-unsafe-eval' ${origins(env.ANALYTICS_SCRIPT_ORIGINS)}`,
       "style-src 'self' 'unsafe-inline'", "font-src 'self'", "worker-src 'self' blob:",
-      `connect-src 'self' ${origins(env.CONNECT_ORIGINS)}`,
+      // Presigned uploads go to the published storage origins, so connect-src always admits them.
+      `connect-src 'self' ${[...new Set([...origins(env.CONNECT_ORIGINS).split(' '), ...storageOrigins(env.STORAGE_ORIGINS)])].filter(Boolean).join(' ')}`,
       `img-src 'self' data: blob: ${origins(env.IMAGE_ORIGINS)}`,
       `media-src 'self' blob: ${origins(env.MEDIA_ORIGINS)}`,
       // Decision 263: embedded Metabase/Grafana dashboards; same as default-src while unset.

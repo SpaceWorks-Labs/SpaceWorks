@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Database steps of scripts/restore.sh. Sourced after COMPOSE, RESTORE_ID, RESTORE_SCRIPT_DIR,
-# die() and deployment_value() exist. The bundled path runs inside the `db` container exactly as
-# before; SPACEWORKS_DATABASE=external has no `db` container, so the same steps run in a one-off
+# die() and deployment_value() exist (the snapshot also uses installer/restore-work.sh's
+# write_restore_work_file, and bundled reads stream through host-paths.sh's work_path, never a
+# root redirect from the uid-10001 workspace). The bundled path runs inside the `db` container exactly as before;
+# SPACEWORKS_DATABASE=external has no `db` container, so the same steps run in a one-off
 # backend container against the OWNER login (SPACEWORKS_MAINTENANCE_DATABASE_URL), through
 # scripts/installer/external-restore-db.py: version-matched 16/17 client, direct or session
 # connection only (a transaction pooler is refused), never the narrow runtime login.
@@ -10,7 +12,7 @@ restore_database_is_external() { [[ "$(deployment_value SPACEWORKS_DATABASE)" ==
 
 restore_container_path() { printf '/var/lib/spaceworks/ops/work/restore-%s/%s' "$RESTORE_ID" "$1"; }
 
-# env_setting() escapes backslash and single quote; undo it before handing the URL to the container.
+# env_setting() escapes a single quote (and refuses a backslash); undo it before handing the URL to the container.
 external_step() {
   local url mode
   url="$(deployment_value SPACEWORKS_MAINTENANCE_DATABASE_URL | sed 's/\\\(.\)/\1/g')"
@@ -73,7 +75,7 @@ restore_db_snapshot() {
   fi
   ${COMPOSE[@]+"${COMPOSE[@]}"} exec -T -e "SPACEWORKS_RESTORE_DATABASE=$RESTORE_DATABASE" db sh -c \
     'pg_dump --format=custom --no-owner --no-acl -U "$POSTGRES_USER" "$SPACEWORKS_RESTORE_DATABASE"' \
-    > "$PRE_DB"
+    | write_restore_work_file pre-restore.dump
 }
 
 # Put the pre-restore snapshot back (rollback after a failed or interrupted restore).
@@ -82,9 +84,9 @@ restore_db_rollback() {
     external_step restore "$(restore_container_path pre-restore.dump)"
     return
   fi
-  ${COMPOSE[@]+"${COMPOSE[@]}"} exec -T -e "SPACEWORKS_RESTORE_DATABASE=$RESTORE_DATABASE" db sh -c \
-    'pg_restore --exit-on-error --clean --if-exists --no-owner --no-acl -U "$POSTGRES_USER" -d "$SPACEWORKS_RESTORE_DATABASE"' \
-    < "$PRE_DB"
+  work_path read "restore-$RESTORE_ID/pre-restore.dump" \
+    | ${COMPOSE[@]+"${COMPOSE[@]}"} exec -T -e "SPACEWORKS_RESTORE_DATABASE=$RESTORE_DATABASE" db sh -c \
+    'pg_restore --exit-on-error --clean --if-exists --no-owner --no-acl -U "$POSTGRES_USER" -d "$SPACEWORKS_RESTORE_DATABASE"'
 }
 
 # The archive's database replaces the live one.
@@ -93,9 +95,9 @@ restore_db_replace() {
     external_step restore "$(restore_container_path bundle/database.dump)"
     return
   fi
-  ${COMPOSE[@]+"${COMPOSE[@]}"} exec -T -e "SPACEWORKS_RESTORE_DATABASE=$RESTORE_DATABASE" db sh -c \
-    'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$SPACEWORKS_RESTORE_DATABASE" -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid()" >/dev/null && pg_restore --exit-on-error --clean --if-exists --no-owner --no-acl -U "$POSTGRES_USER" -d "$SPACEWORKS_RESTORE_DATABASE"' \
-    < "$BUNDLE/database.dump"
+  work_path read "restore-$RESTORE_ID/bundle/database.dump" \
+    | ${COMPOSE[@]+"${COMPOSE[@]}"} exec -T -e "SPACEWORKS_RESTORE_DATABASE=$RESTORE_DATABASE" db sh -c \
+    'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$SPACEWORKS_RESTORE_DATABASE" -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid()" >/dev/null && pg_restore --exit-on-error --clean --if-exists --no-owner --no-acl -U "$POSTGRES_USER" -d "$SPACEWORKS_RESTORE_DATABASE"'
 }
 
 # Scratch sibling database for the in-place rollback diff ($1 = its name).
@@ -108,9 +110,9 @@ restore_db_scratch_load() {
   fi
   ${COMPOSE[@]+"${COMPOSE[@]}"} exec -T -e "SPACEWORKS_RESTORE_DATABASE=$RESTORE_DATABASE" db sh -c \
     'dropdb --if-exists -U "$POSTGRES_USER" '"$temp_db"' && createdb -U "$POSTGRES_USER" '"$temp_db"
-  ${COMPOSE[@]+"${COMPOSE[@]}"} exec -T -e "SPACEWORKS_RESTORE_DATABASE=$RESTORE_DATABASE" db sh -c \
-    'pg_restore --exit-on-error --no-owner --no-acl -U "$POSTGRES_USER" -d '"$temp_db" \
-    < "$BUNDLE/database.dump"
+  work_path read "restore-$RESTORE_ID/bundle/database.dump" \
+    | ${COMPOSE[@]+"${COMPOSE[@]}"} exec -T -e "SPACEWORKS_RESTORE_DATABASE=$RESTORE_DATABASE" db sh -c \
+    'pg_restore --exit-on-error --no-owner --no-acl -U "$POSTGRES_USER" -d '"$temp_db"
 }
 
 restore_db_scratch_drop() {

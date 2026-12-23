@@ -14,13 +14,17 @@ install_import_environment() {
   cp -p -- .env "$env_backup" || return
   chmod 600 "$env_backup"
   # Preserve exact record bytes, owner and permissions, including every overlay.
+  # The root-owned snapshot is named by its work directory alone: record-snapshot.py walks
+  # /ops, work and that name without following a link (uid 10001 owns ops/work and could
+  # swap any of it), then creates records.json O_EXCL|O_NOFOLLOW. Never a bind of $WORK.
   docker run --rm --user 0:0 --network none --entrypoint python \
-    -v "$OPS_DIR:/ops" -v "$WORK:/work" "$HOST_CONFIG_IMAGE" -c \
-    "$(cat "$RESTORE_SCRIPT_DIR/installer/record-snapshot.py")" snapshot /ops /work/records.json || return
+    -v "$OPS_DIR:/ops" "$HOST_CONFIG_IMAGE" -c \
+    "$(cat "$RESTORE_SCRIPT_DIR/installer/record-snapshot.py")" snapshot /ops "${WORK##*/}" || return
   import_env_applied=1
   python3 "$RESTORE_SCRIPT_DIR/installer/import-journal.py" begin "$ROOT" "$OPS_DIR" \
     "$WORK" "$env_backup" "$HOST_CONFIG_IMAGE" || return
-  install_continuity_environment "$WORK/target.env" || return
+  # The root-made merge of the validated continuity keys (import-backup.sh), never a work file.
+  install_continuity_environment "$CONTINUITY_ENV" || return
   refresh_compose_config || return
   deployment_services || return
   "${COMPOSE[@]}" up -d --no-deps --force-recreate "$APP_SERVICE" "${WORKER_SERVICES[@]}" || return
@@ -35,8 +39,8 @@ rollback_import_environment() {
   fi
   install_continuity_environment "$env_backup" || return
   docker run --rm --user 0:0 --network none --entrypoint python \
-    -v "$OPS_DIR:/ops" -v "$WORK:/work" "$HOST_CONFIG_IMAGE" -c \
-    "$(cat "$RESTORE_SCRIPT_DIR/installer/record-snapshot.py")" restore /ops /work/records.json || return
+    -v "$OPS_DIR:/ops" "$HOST_CONFIG_IMAGE" -c \
+    "$(cat "$RESTORE_SCRIPT_DIR/installer/record-snapshot.py")" restore /ops "${WORK##*/}" || return
   if ! "${COMPOSE[@]}" up -d --no-deps --force-recreate "$APP_SERVICE" "${WORKER_SERVICES[@]}"; then
     "${COMPOSE[@]}" stop "$APP_SERVICE" "${WORKER_SERVICES[@]}" || true
     echo 'Continuity rollback could not restart writers; leave them stopped and recover from the private environment backup.' >&2

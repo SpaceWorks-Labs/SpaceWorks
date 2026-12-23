@@ -199,6 +199,7 @@ def test_fresh_install_generates_independent_continuity_keys_or_uses_supplied(tm
     values = env_values(root / ".env")
     assert values["ACCOUNT_PII_MASTER_KEY"] == base64.urlsafe_b64encode(b"r" * 32).decode()
     assert len(values["PUSH_TOKEN_HMAC_KEY"]) == 64
+    assert len(values["MESSAGING_RECIPIENT_HASH_KEY"]) == 64  # line-messages-01-r2
     assert len(base64.b64decode(values["EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY"], validate=True)) == 32
     keys = json.loads(values["EVENT_REGISTRATION_CREDENTIAL_KEYS"])
     assert list(keys) == ["1"] and len(base64.b64decode(keys["1"], validate=True)) == 32
@@ -215,10 +216,48 @@ def test_upgrade_backfill_adds_only_undeclared_keys_once_and_never_replaces(tmp_
     values = env_values(root / ".env")
     assert first.startswith(original)
     assert values["PUSH_TOKEN_HMAC_KEY"] == "existing-push-key-material-000000000000"
+    # Its own random secret, never a copy of SECRET_KEY (rows hashed under SECRET_KEY still match
+    # through protections._keys()); a safe alphabet, so every .env reader sees the same value.
+    assert re.fullmatch(r"[A-Za-z0-9]{64}", values["MESSAGING_RECIPIENT_HASH_KEY"])
     assert "ACCOUNT_PII_MASTER_KEY=\n" in first and first.count("ACCOUNT_PII_MASTER_KEY=") == 1
     assert "EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY" in values and "EVENT_REGISTRATION_CREDENTIAL_KEYS" in values
     again = continuity(root, "backfill_absent_continuity_keys")
     assert again.returncode == 0 and (root / ".env").read_text() == first
+
+
+@pytest.mark.parametrize("function", ["write_continuity_keys .env", "backfill_absent_continuity_keys"])
+def test_a_supplied_hash_key_is_escaped_once_and_round_trips(tmp_path, function):
+    # line-messages-01-r4 F4: a backslash is refused (Compose would keep it doubled while the host
+    # readers strip one); a single quote is still escaped once and reads back unchanged.
+    root = installer_copy(tmp_path)
+    (root / ".env").write_text("SECRET_KEY='kept'\n")
+    refused = continuity(root, function, {"MESSAGING_RECIPIENT_HASH_KEY": "recovered\\key-0123456789-0123456789"})
+    assert refused.returncode != 0
+    assert "MESSAGING_RECIPIENT_HASH_KEY contains a backslash" in refused.stderr
+    assert "MESSAGING_RECIPIENT_HASH_KEY=" not in (root / ".env").read_text()
+    (root / ".env").write_text("SECRET_KEY='kept'\n")
+    supplied = "recovered-key'with-quote-0123456789-0123456789"
+    reader = "deployment_value MESSAGING_RECIPIENT_HASH_KEY | sed 's/\\\\\\(.\\)/\\1/g'"
+    result = continuity(root, f"{function}\n{reader}", {"MESSAGING_RECIPIENT_HASH_KEY": supplied})
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == supplied
+    text = (root / ".env").read_text()
+    assert text.count("MESSAGING_RECIPIENT_HASH_KEY=") == 1
+    assert "MESSAGING_RECIPIENT_HASH_KEY='recovered-key\\'with-quote-0123456789-0123456789'\n" in text
+
+
+@pytest.mark.parametrize("function", ["write_continuity_keys .env", "backfill_absent_continuity_keys"])
+@pytest.mark.parametrize(("supplied", "reason"), [
+    ("short", "is shorter than 32 characters"), ("é" * 40, "is not ASCII")])
+def test_a_supplied_malformed_hash_key_is_refused_before_it_is_written(tmp_path, function, supplied, reason):
+    # line-messages-01-r5 F1: the backup archive writer refuses such a key, and STOPs stored under it
+    # could never be moved to another, so the installer refuses it before it reaches .env.
+    root = installer_copy(tmp_path)
+    (root / ".env").write_text("SECRET_KEY='kept'\n")
+    refused = continuity(root, function, {"MESSAGING_RECIPIENT_HASH_KEY": supplied})
+    assert refused.returncode != 0
+    assert f"MESSAGING_RECIPIENT_HASH_KEY {reason}" in refused.stderr
+    assert "MESSAGING_RECIPIENT_HASH_KEY=" not in (root / ".env").read_text()
 
 
 def test_upgrade_backfill_respects_external_account_key_broker(tmp_path):

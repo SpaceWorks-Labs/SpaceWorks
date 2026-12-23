@@ -6,6 +6,7 @@ module never counts stock itself. Write side: `set_return_hours` stores the even
 window and `plan_for_participants` creates one pending request per participant through the
 normal contextual staff intake, so every issue still records one accountable borrower.
 """
+import math
 import uuid
 from datetime import timedelta
 
@@ -63,7 +64,7 @@ def event_window(event):
 def _status(free, lendable):
     if free <= 0 or lendable <= 0:
         return "unavailable"
-    return "limited" if free <= -(-lendable * 2 // 10) else "available"
+    return "limited" if free <= math.ceil(lendable * LIMITED_SHARE) else "available"
 
 
 def window_rows(actor, event, product_ids):

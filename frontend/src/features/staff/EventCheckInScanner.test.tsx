@@ -8,7 +8,7 @@ vi.mock("./eventsApi", () => ({
   useResolveEventCheckIn: () => ({ mutateAsync: mocks.resolve, isPending: false }),
   useMarkEventAttended: () => ({ mutateAsync: mocks.attend, isPending: false }),
 }));
-vi.mock("./eventFeedbackApi", () => ({ useCorrectAttendance: () => ({ mutate: mocks.correct, isPending: false }) }));
+vi.mock("./eventFeedbackApi", () => ({ useCorrectAttendance: () => ({ mutate: mocks.correct, reset: vi.fn(), isPending: false }) }));
 vi.mock("./eventsBadgeApi", () => ({ useGenerateEventBadges: () => ({ mutate: vi.fn(), isPending: false }) }));
 // The quick badge dialog after a check-in reads the credentials API; its own tests cover it.
 vi.mock("./eventCredentials/QuickBadgePrint", () => ({ QuickBadgePrint: () => null }));
@@ -34,6 +34,7 @@ describe("event ScanWorkbench", () => {
     await waitFor(() => expect(mocks.attend).toHaveBeenCalledWith(42));
     // The reversal now sits with the attendance tools (print badge / correct attendance) under the result.
     fireEvent.click(await screen.findByRole("button", { name: "Correct attendance" }));
+    fireEvent.click(screen.getByRole("button", { name: "Undo check-in" }));
     expect(mocks.correct).toHaveBeenCalledWith(42, expect.objectContaining({ onSuccess: expect.any(Function) }));
   });
   it("never confirms a waitlisted registration", async () => {

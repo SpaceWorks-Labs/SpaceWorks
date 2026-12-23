@@ -21,7 +21,7 @@ from .rbac_actions import (
     Action,
     _HANDOUT_MUTATIONS,
     _MEMBERSHIP_ROLE_ACTIONS,
-    _action_scope_filters,
+    _action_scope_filter,
     actions_for_membership,
     actions_for_organization_membership,
     actions_satisfying,
@@ -97,7 +97,7 @@ def makerspaces_for_action(actor, action):
         return _superadmin_visible_ids()
     if action in ROLE_FORBIDDEN_ACTIONS:
         return set()
-    assigned_filter, legacy_roles = _action_scope_filters(action)
+    assigned_filter = _action_scope_filter(action)
     assigned_scope = set(
         _staff_rows(actor).filter(
             status="active",
@@ -105,19 +105,8 @@ def makerspaces_for_action(actor, action):
             assigned_role__makerspace=F("makerspace"),
         ).filter(assigned_filter).values_list("makerspace_id", flat=True)
     )
-    legacy_scope = (
-        set(
-            _staff_rows(actor).filter(
-                status="active",
-                assigned_role__isnull=True,
-                role__in=legacy_roles,
-            ).values_list("makerspace_id", flat=True)
-        )
-        if legacy_roles
-        else set()
-    )
     org_scope = _org_scope_for_action(actor, action)
-    return _exclude_archived_ids(assigned_scope | legacy_scope | org_scope)
+    return _exclude_archived_ids(assigned_scope | org_scope)
 
 
 def makerspaces_for_actions(actor, *actions):

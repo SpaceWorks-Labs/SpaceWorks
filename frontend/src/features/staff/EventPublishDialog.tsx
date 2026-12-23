@@ -3,20 +3,22 @@ import { useEffect, useState } from "react";
 
 import { Modal } from "../../components/ui";
 import { StructuredApiError } from "../../lib/api";
+import { eventErrorText } from "./eventUi";
 import { useEventVenue, venueStateText, venueWarningText, type VenuePanel } from "./eventVenueApi";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
-/** Server refusals the publish dialog explains in place (the generic event error copy covers the rest). */
+/** Why publishing failed. Every failure is said in the dialog: the page behind it is inert (screens-01a F3). */
 export function publishErrorText(error: unknown) {
-  if (!(error instanceof StructuredApiError)) return "";
+  if (!error) return "";
+  if (!(error instanceof StructuredApiError)) return eventErrorText(error);
   if (error.code === "venue_booking_blocked") return t`The room booking is no longer usable. Replace the room, or tick “Publish without a room” to publish anyway.`;
   const body = error.body as { code?: string; registration_audience?: unknown } | undefined;
   if (error.code === "audience_requires_membership" || body?.code === "audience_requires_membership") {
     return t`Membership is off, so nobody can register for a members-only event. Turn on account registration for events or choose another audience.`;
   }
-  return "";
+  return eventErrorText(error);
 }
 
 /**

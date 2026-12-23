@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import { StructuredApiError } from "../../lib/api";
@@ -54,4 +54,14 @@ it("explains a 409 venue refusal and rereads the venue", async () => {
   show(new StructuredApiError(409, { code: "venue_booking_blocked", detail: "blocked" }));
   expect(await screen.findByText(/no longer usable/)).toBeInTheDocument();
   expect(mock.request.mock.calls.length).toBeGreaterThanOrEqual(1);
+});
+
+it.each([
+  ["a server failure", new StructuredApiError(500, { detail: "The server failed." }), "The server failed."],
+  ["a missing field", new StructuredApiError(400, { detail: "Add a start time." }), "Add a start time."],
+  ["no connection", new Error("We couldn't reach the server."), "We couldn't reach the server."],
+])("screens-01a F3: %s is said inside the dialog", async (_name, error, text) => {
+  mock.request.mockResolvedValue({ ...panel, requires_override: false, venue: { state: "none" } });
+  show(error);
+  expect(within(screen.getByRole("dialog")).getByRole("alert")).toHaveTextContent(text);
 });

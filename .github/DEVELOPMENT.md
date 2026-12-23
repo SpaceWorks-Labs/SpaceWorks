@@ -3,46 +3,77 @@
 Running Space Works from source for local development or contributing. If you just want to **run** Space Works,
 use the [Quick start](../README.md#quickstart) instead — you don't need any of this.
 
-**Toolchain prerequisites:** Python 3.12+ and Node 20.19+ (or 22.12+, for Vite 8). The Docker path
-bundles everything, so these only matter when you run the backend/frontend directly.
-
-## 0. Get the code
+## 1. Get the code
 
 ```bash
 git clone https://github.com/SpaceWorks-Labs/SpaceWorks.git
 cd SpaceWorks
 ```
 
-## 1. Database
+## 2. Start everything
+
+You need Docker and Bash. On Windows, use WSL2 or run the script from Git Bash with Docker Desktop.
+
+The backend will not start without its encryption keys. On a new checkout, create the root `.env` once.
+The script prints throwaway keys and needs Python with the `cryptography` package
+(`pip install cryptography`). Do not run this over an `.env` you already have.
+
+```bash
+python scripts/ci/throwaway_keys.py > .env
+```
+
+Keep that file: data written with these keys cannot be read without them. Then:
+
+```bash
+./scripts/dev.sh up --build
+./scripts/dev.sh run --rm --no-deps backend --role management python manage.py seed_demo   # first run only
+```
+
+This runs the database, Redis, storage, Django, the workers and Vite, and reloads when you edit. Python and Node
+packages stay inside the containers. Every other setting has a default that suits local work; `.env.example`
+lists them for a real installation.
+
+- Public site: `http://localhost:5000`. The demo space is at `/m/makerspace`.
+- API reference: `http://localhost:8000/docs/`. The schema is at `/schema/`.
+
+More about this stack, worktrees and known traps: [docs/DEV-WORKFLOW.md](../docs/DEV-WORKFLOW.md).
+
+## Run the parts directly (Linux and macOS only)
+
+Use this only when you cannot run the whole stack in Docker. The backend does not start on Windows this way,
+because `apps/backup` needs `fcntl`. You need Python 3.12 or newer, and Node 20.19+ or 22.12+.
 
 ```bash
 docker compose up -d db
-```
-
-## 2. Backend (`backend/`)
-
-```bash
 cd backend
-python -m venv .venv
-# Windows: .\.venv\Scripts\Activate.ps1   |   *nix: source .venv/bin/activate
+python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env            # set SECRET_KEY, DATABASE_URL, CORS_ALLOWED_ORIGINS
-python manage.py migrate
-python manage.py seed_demo
-python manage.py runserver      # http://localhost:8000
 ```
 
-Minimum `backend/.env` for local dev:
+Create `backend/.env` with these names. Do not copy `.env.example` first: its empty key lines would win over
+lines added later.
 
 ```env
-SECRET_KEY=replace-with-a-long-random-secret
+SECRET_KEY=
+API_CLIENT_ENC_KEY=
+AUDIT_MAC_MASTER_KEY=
+PII_MASTER_KEY=
 DEBUG=True
 ALLOWED_HOSTS=localhost,127.0.0.1
 DATABASE_URL=postgres://makerspace:makerspace@localhost:5432/makerspace_manager
 CORS_ALLOWED_ORIGINS=http://localhost:5000,http://localhost:5173
 ```
 
-## 3. Frontend (`frontend/`)
+`python ../scripts/ci/throwaway_keys.py` prints a value for each of the four keys. Paste them in, keep the
+file private and never use these keys outside your own machine. Then:
+
+```bash
+python manage.py migrate
+python manage.py seed_demo
+python manage.py runserver      # http://localhost:8000
+```
+
+In a second terminal:
 
 ```bash
 cd frontend
@@ -50,10 +81,6 @@ cp .env.example .env            # VITE_API_URL=http://localhost:8000/api
 npm install
 npm run dev                     # http://localhost:5000
 ```
-
-- Public catalog: `http://localhost:5000` → pick a makerspace, or go straight to `/m/<slug>`
-  (the demo seed creates `/m/makerspace`).
-- API docs (Swagger): `http://localhost:8000/docs/` · schema at `/schema/`.
 
 > The frontend Docker image builds on `node:22-alpine` (npm 10). If you regenerate
 > `frontend/package-lock.json` on a newer Node/npm, do it inside that image so the lockfile stays

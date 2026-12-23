@@ -7,14 +7,15 @@ summary: How to set up a development stack, run the tests, follow the code conve
 
 # Contributing
 
-Thanks for helping. This page is the short route; the repository's `.github/CONTRIBUTING.md` and
-`.github/DEVELOPMENT.md` carry the full text.
+Thanks for helping. This page is the contribution guide. Local setup in full is in the repository's
+`.github/DEVELOPMENT.md`.
 
 ## Set up
 
 Fork and clone `https://github.com/SpaceWorks-Labs/SpaceWorks`. The easiest way to run everything is the
 single development script, which runs the whole stack in Docker with live reload and nothing installed on
-your host:
+your host. A new checkout first needs encryption keys in the root `.env`; `.github/DEVELOPMENT.md` shows the one
+command that makes them.
 
 ```bash
 ./scripts/dev.sh up --build       # backend, frontend, database, Redis, storage, worker
@@ -25,10 +26,8 @@ your host:
 The public catalogue is at `http://localhost:5000/m/makerspace`, and the API is at
 `http://localhost:8000/api` with Swagger at `/docs/`, ReDoc at `/redoc/` and the schema at `/schema/`.
 
-To run the parts directly instead, you need Python 3.12 or newer and Node 20.19+ or 22.12+: a PostgreSQL
-database (`docker compose up -d db`), then `pip install -r requirements.txt`, `python manage.py migrate`,
-`python manage.py seed_demo` and `python manage.py runserver` in `backend/`, and `npm install` and `npm run dev`
-in `frontend/`.
+You need Docker and Bash; on Windows use WSL2 or Git Bash. On Linux and macOS you can also run the parts
+directly, with the keys that needs: see `.github/DEVELOPMENT.md`.
 
 ## Tests
 
@@ -39,8 +38,10 @@ in `frontend/`.
 - Frontend unit tests use Vitest; browser tests use Playwright.
 - **Tests are committed and never deleted.** A test for something out of scope for a release is skipped, not
   removed. The only baseline is zero failures: any red test is a new regression.
-- Continuous integration runs checks (frontend build and lint, backend checks, API contracts, repository
-  rules), not the full test suites, so run the relevant tests locally before pushing.
+- On pull requests into `main` or `dev`, and on pushes to `dev`, GitHub Actions runs the checks (frontend build
+  and lint, backend checks, API contracts, repository rules) and the backend and frontend test suites. The
+  browser tests run locally only. Run the tests for the area you changed before pushing:
+  `./scripts/dev.sh affected`, or [by area](../TESTING-BY-AREA.md).
 
 ## Code conventions
 
@@ -63,6 +64,45 @@ in `frontend/`.
 - **Production quality.** Validate input at the boundary, handle outside-service failure explicitly, log in
   a structured way and return consistent typed errors. No placeholder authorization.
 - **Chain migrations off the real latest migration** of the app, not the number someone quoted.
+
+- **Public inventory shows no private data:** no storage locations, box IDs, QR codes, scan history, evidence,
+  requester history or hidden counts.
+
+## Recipes
+
+Each recipe ends with the command that proves it.
+
+### Add a module key
+
+1. Add the module to `MODULES` in `backend/apps/makerspaces/module_registry_catalog.py`.
+2. Gate its routes with `require_module` from `backend/apps/makerspaces/guards.py`, and its staff tabs in
+   `frontend/src/features/staff/staffTabs.ts`.
+3. Describe it in `docs/MODULES.md` in the same commit: what it adds, what happens without it and what a purge
+   deletes.
+4. Prove it: `./scripts/dev.sh test tests/modules`
+
+### Add an endpoint
+
+1. Write the view with an `@extend_schema` entry: request, response, authentication and error responses.
+2. A public route needs an entry in `backend/apps/apiclients/scope_registry_routes.py`. Every route must be either
+   registered or deliberately excluded.
+3. A route that changes data needs a race case in `backend/tests/write_admission_census/`, and an audit entry.
+4. Regenerate `frontend/openapi-schema.json` and `frontend/src/generated/api.ts`.
+5. Prove it: `./scripts/dev.sh test tests/test_apiclient_scope_registry.py tests/test_write_admission_race_census.py`
+
+### Add a migration
+
+1. Look at the app's `migrations/` folder and depend on its real latest file.
+2. Put rules the database must keep (unique, check, trigger) in the migration, not only in the model.
+3. Never edit a migration that has been released. Add a new one.
+4. Prove it: `./scripts/dev.sh exec backend python manage.py makemigrations --check --dry-run`
+
+### Add a model that holds personal or space data
+
+1. Classify every model and field for export in `backend/apps/data_export/classification.py` and its siblings.
+2. Decide what each link to an account becomes when the space moves
+   (`backend/apps/data_export/references.py`).
+3. Prove it: `./scripts/dev.sh test tests/data_export/test_registry_guards.py`
 
 ## Branches and pull requests
 

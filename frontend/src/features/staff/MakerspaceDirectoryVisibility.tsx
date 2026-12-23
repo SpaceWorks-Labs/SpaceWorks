@@ -32,7 +32,7 @@ export function MakerspaceDirectoryVisibility({ makerspace, settings, loading }:
         <span>
           <span className="font-semibold">{t`Hide this space from the platform`}</span>
           <span className="block text-muted">
-            {t`Its own address`}{makerspace.frontend_domain ? ` (${makerspace.frontend_domain})` : t` (/m/${ph({ makerspaceSlug: makerspace.slug })})`} {t` keeps working for members and visitors who have the link. The platform operator still sees it.`}</span>
+            {t`Its own address (${ph({ address: makerspace.frontend_domain || `/m/${makerspace.slug}` })}) keeps working for members and visitors who have the link. The platform operator still sees it.`}</span>
         </span>
       </label>
       {save.isPending ? <LiveStatus className="text-sm text-muted">{t`Saving…`}</LiveStatus> : null}

@@ -109,7 +109,7 @@ export function SavedViewsMenu({ makerspaceId, entity, state, onRestore, eventId
     {open ? <Modal title={t`Save current view`} open onClose={() => { setOpen(false); save.reset(); }}>
       <form className="grid gap-3" onSubmit={(event) => { event.preventDefault(); submit(); }}>
         <Field label={t`View name`} error={errors.on("name")}><input className="desk-input" maxLength={80} required value={name} onChange={(event) => setName(event.target.value)} /></Field>
-        {canShare ? <label><input type="checkbox" checked={shared} onChange={(event) => setShared(event.target.checked)} /> {t` Share to this makerspace`}</label> : null}
+        {canShare ? <label><input type="checkbox" checked={shared} onChange={(event) => setShared(event.target.checked)} /> {t`Share to this makerspace`}</label> : null}
         {eventId ? <p className="text-sm text-muted">{t`This view is kept with this event's list only.`}</p> : null}
         {errors.general ? <ErrorText message={errors.general} onRetry={canSave && isRetryable(save.error) ? submit : undefined} /> : null}
         <button className="desk-button-primary" disabled={!canSave}>{t`Save view`}</button>

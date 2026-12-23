@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { consoleSessionHref } from "../../lib/api/sessionContext";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import type { ReactNode } from "react";
@@ -186,7 +186,7 @@ export function StaffWorkspace({
               description={t`You don't have permission to view this page, or it isn't enabled for this makerspace.`}
               action={
                 <Link className="desk-button-primary" to={consoleSessionHref(activeTabPath)}>
-                  {t`Go to `}{TAB_LABELS[activeTab] ?? t`your workspace`}
+                  {TAB_LABELS[activeTab] ? t`Go to ${ph({ tabLabel: TAB_LABELS[activeTab] })}` : t`Go to your workspace`}
                 </Link>
               }
             />

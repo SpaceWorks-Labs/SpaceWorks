@@ -10,7 +10,7 @@ export function SpacePhotosSection({ spaceId, active }: { spaceId: number; activ
   const { upload, caption, reorder, remove } = useSpacePhotoMutations(spaceId);
   const data = photos.data;
   return (
-    <QueryContent state={opsQueryState(photos, "place photos")} isEmpty={false}>
+    <QueryContent state={opsQueryState(photos, t`place photos`)} isEmpty={false}>
       {data ? (
         <GalleryEditor photos={data.results} maxPhotos={data.max_photos} canEdit={data.can_edit && active}
           readOnlyMessage={!active ? t`Reactivate the space to change its photos.` : t`Only staff who can edit this space's details can change its photos.`}

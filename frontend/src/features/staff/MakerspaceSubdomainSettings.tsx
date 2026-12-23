@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { SettingsQueryState } from "./SettingsQueryState";
 import { ErrorBlock } from "../../components/ui";
 import { SettingsRow } from "../../components/ui";
@@ -78,7 +79,7 @@ export function MakerspaceSubdomainSettings({ makerspace, settings }: Props) {
 
         {hasActiveSubdomain ? (
           <p className="text-sm text-ink">
-            {t`Active subdomain: `}<span className="font-semibold">{activeSubdomain}</span>
+            <Trans>Active subdomain: <span className="font-semibold">{activeSubdomain}</span></Trans>
           </p>
         ) : (
           <form

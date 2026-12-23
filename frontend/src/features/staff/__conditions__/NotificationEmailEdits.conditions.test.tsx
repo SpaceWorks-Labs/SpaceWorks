@@ -135,7 +135,7 @@ describe("platform access to personal data (PiiAccessBanner)", () => {
     pii.get.mockResolvedValue(status());
     pii.open.mockRejectedValue(apiError(409, { detail: "A window is already open." }));
     wrap(<PiiAccessBanner makerspaceId={9} />);
-    fireEvent.click(await screen.findByRole("button", { name: /Open PII access/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Open personal data access/ }));
     expect(screen.getByRole("button", { name: "Open for 30 minutes" })).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "Support ticket 4411" } });
     fireEvent.click(screen.getByRole("button", { name: "Open for 30 minutes" }));
@@ -154,7 +154,7 @@ describe("platform access to personal data (PiiAccessBanner)", () => {
     pii.get.mockResolvedValue(status({ viewer_is_superadmin: false, space_grants: [grant] }));
     wrap(<PiiAccessBanner makerspaceId={9} />);
     expect(await screen.findByText("A platform administrator can see personal data in this space right now.")).toBeVisible();
-    expect(screen.queryByRole("button", { name: /Open PII access|Close now/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Open personal data access|Close now/ })).toBeNull();
   });
 });
 

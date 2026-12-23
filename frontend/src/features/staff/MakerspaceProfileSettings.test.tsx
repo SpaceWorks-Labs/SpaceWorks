@@ -40,9 +40,9 @@ describe("MakerspaceProfileSettings", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Country" }), { target: { value: "IN" } });
     fireEvent.click(screen.getByRole("checkbox", { name: "Set weekly opening hours" }));
     fireEvent.click(screen.getByRole("button", { name: "Add Monday interval" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Monday end 1" }), { target: { value: "12:00" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Monday closes, interval 1" }), { target: { value: "12:00" } });
     fireEvent.click(screen.getByRole("button", { name: "Add Monday interval" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Monday start 2" }), { target: { value: "13:00" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Monday opens, interval 2" }), { target: { value: "13:00" } });
     fireEvent.click(screen.getByRole("button", { name: "Add exception" }));
     fireEvent.change(screen.getByLabelText("Exception date 1"), { target: { value: "2026-12-25" } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));

@@ -43,7 +43,7 @@ export function TenantUsagePanel({ makerspace }: { makerspace: Makerspace }) {
     // Decision 588: a refused read (403, switched off) is answered the same way again, so it offers no refresh.
     secondary: query.error && !isRetryable(query.error) ? undefined
       : { label: t`Refresh usage`, onClick: () => { void query.refetch(); }, disabled: query.isFetching, disabledReason: t`Usage is refreshing.` } }}
-    state={adminQueryState(query, "usage")} stats={[]}
+    state={adminQueryState(query, t`usage`)} stats={[]}
     main={[...planSections, ...(query.data ? [{ title: t`Resource allowances`, empty: { message: t`No resource counters yet. Refresh usage to check again.` },
       isEmpty: !query.data.resources.length,
       action: { label: showTable ? t`Show as cards` : t`Show as table`, onClick: () => setShowTable(!showTable) },

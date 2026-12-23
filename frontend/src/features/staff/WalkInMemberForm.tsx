@@ -1,4 +1,4 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -87,7 +87,9 @@ export function WalkInMemberForm({
       <>
       {application ? <LiveStatus as="div" className="mt-3 rounded border border-line bg-surface p-3">
         <p className="text-sm font-semibold text-ink">{t`Walk-in application #${ph({ applicationId: application.id })} · ${ph({ admissionStateLabel: admissionStateLabel(application.state) })}`}</p>
-        <p className="mt-1 text-sm text-muted">{t`Ask a membership manager to review this application`}{application.state === "awaiting_payment" ? t` and record payment with a receipt` : ""} {t` before issuing hardware. Membership activation must finish before selecting this person for the handout.`}</p>
+        <p className="mt-1 text-sm text-muted">{application.state === "awaiting_payment"
+          ? t`Ask a membership manager to review this application and record payment with a receipt before handing out items. Membership activation must finish before selecting this person for the handout.`
+          : t`Ask a membership manager to review this application before handing out items. Membership activation must finish before selecting this person for the handout.`}</p>
         {application.admission_payment ? <p className="mt-2 text-sm text-ink">{t`Admission charge: ${ph({ admissionPaymentAmount: formatMoney(application.admission_payment.amount, application.admission_payment.currency) })}`}</p> : null}
       </LiveStatus> : null}
       {guestPass ? <WalkInGuestPassResult makerspaceId={makerspaceId} result={guestPass} /> : null}
@@ -110,7 +112,7 @@ export function WalkInMemberForm({
       {admission.isPending ? <LogoLoader label={t`Loading admission conditions…`} size={48} className="min-h-16 py-3" /> : null}
       {admission.error ? <p className="mt-2 text-sm text-danger" role="alert">{admission.error.message}</p> : null}
       {admission.data?.join_mode === "closed" ? <p className="mt-2 text-sm text-muted">{t`Membership applications are closed.`}</p> : null}
-      {admission.data?.join_mode === "vouch" ? <p className="mt-2 text-sm text-muted">{t`This application needs ${ph({ vouchesRequired: admission.data.vouches_required })} member vouch(es).`}</p> : null}
+      {(admission.data?.default_plan?.join_mode ?? admission.data?.join_mode) === "vouch" ? <p className="mt-2 text-sm text-muted">{plural(ph({ vouchesRequired: admission.data.vouches_required }), { one: "This application needs a vouch from # member.", other: "This application needs vouches from # members." })}</p> : null}
       {admission.data?.default_plan ? <p className="mt-2 text-sm text-ink">{t`Default plan: ${ph({ defaultPlanName: admission.data.default_plan.name })}${ph({ chargesOn: chargesOn ? ` · ${formatPrice(admission.data.default_plan.amount, admission.data.default_plan.currency)}` : "" })}`}</p> : null}
       {chargesOn && admission.data && Number(admission.data.joining_fee) > 0 ? <p className="mt-2 text-sm text-ink">{t`Joining fee: ${ph({ joiningFee: formatMoney(admission.data.joining_fee, admission.data.joining_fee_currency ?? "") })}`}</p> : null}
       {chargesOn && admission.data?.payment_timing === "before_activation" ? <p className="mt-2 text-sm text-muted">{t`Any admission charge must be settled before membership activates.`}</p> : null}

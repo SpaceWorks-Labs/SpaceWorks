@@ -1,9 +1,10 @@
 import { formatLocale } from "../../lib/format";
 import { ph, t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import type { MembershipRequest } from "../../generated/api";
-import { ListRow, RelativeTime, StatusPill } from "../../components/ui";
+import { ActionControl, ListRow, RelativeTime, StatusPill } from "../../components/ui";
 import { CustomAnswersView } from "../forms/CustomAnswersView";
 import type { AdmissionRequest, AdmissionVouch } from "../members/membershipAdmissionApi";
 import { admissionStateLabel } from "../members/membershipLabels";
@@ -42,13 +43,13 @@ export function MembershipAdmissionReview({ row, makerspaceId, manageable, canVi
   const cancelable = reviewable || formDue || held || row.state === "awaiting_payment" || row.state === "changes_requested";
   const canAsk = askChanges && row.kind === "request" && Boolean(row.user) && ["requested", "awaiting_vouches"].includes(row.state) && (row.changes_rounds ?? 0) < MAX_CHANGE_ROUNDS;
   const canHold = holdRequests && row.kind === "request" && Boolean(row.user) && ["requested", "awaiting_vouches", "accepted_awaiting_form"].includes(row.state);
-  const name = row.user?.username ?? row.invite_email ?? "Membership request";
+  const name = row.user?.username ?? row.invite_email ?? t`Membership request`;
   return <article className="grid gap-3">
     <ListRow title={name} identity={{ kind: "avatar", name, seed: String(row.id) }}
-      meta={<>{row.kind === "invite" ? t`Invitation` : t`Membership application`}{row.expires_at ? <> {t` · Expires `}<RelativeTime date={row.expires_at} /></> : null}</>}
+      meta={<>{row.kind === "invite" ? t`Invitation` : t`Membership application`}{row.expires_at ? <>{" · "}<Trans>Expires <RelativeTime date={row.expires_at} /></Trans></> : null}</>}
       right={<div className="flex flex-wrap items-center gap-3"><StatusPill label={admissionStateLabel(row.state)} tone={reviewable ? "warn" : row.state === "active" ? "success" : "neutral"} />
       {manageable && cancelable ? <div className="flex flex-wrap gap-2">
-        {reviewable && (row.state !== "invited" || row.user) ? <button className="desk-button-primary" disabled={!selectedRole || approvePending} onClick={onApprove}>{t`Approve`}</button> : null}
+        {reviewable && (row.state !== "invited" || row.user) ? <ActionControl primary action={{ label: t`Approve`, pending: approvePending, disabled: !selectedRole, disabledReason: t`Loading the member role. Try again in a moment.`, onClick: onApprove }} /> : null}
         {canAsk ? <button className="desk-button" type="button" onClick={() => setAsking(true)}>{t`Ask for changes`}</button> : null}
         {canHold ? <button className="desk-button" type="button" onClick={() => setHolding(true)}>{t`Put on hold`}</button> : null}
         {held ? <button className="desk-button-primary" type="button" disabled={resume.isPending} onClick={() => resume.mutate()}>{t`Resume`}</button> : null}

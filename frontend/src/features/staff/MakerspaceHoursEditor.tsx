@@ -8,7 +8,7 @@ function IntervalsEditor({ label, intervals, onChange }: {
     {intervals.length === 0 ? <span className="text-sm text-muted">{t`Closed`}</span> : null}
     {intervals.map((interval, index) => <div className="flex flex-wrap gap-2" key={index}>
       {(["start", "end"] as const).map(field => <label className="grid gap-1 text-sm" key={field}>
-        <span>{label} {field} {index + 1}</span>
+        <span>{field === "start" ? t`${label} opens, interval ${ph({ number: index + 1 })}` : t`${label} closes, interval ${ph({ number: index + 1 })}`}</span>
         <input className="desk-input w-28" value={interval[field]} placeholder={t`HH:MM`} maxLength={5}
           onChange={event => onChange(intervals.map((row, i) => i === index ? { ...row, [field]: event.target.value } : row))} />
       </label>)}

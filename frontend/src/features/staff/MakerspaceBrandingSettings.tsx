@@ -1,4 +1,5 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { SettingsEditorActions } from "./SettingsEditorActions";
 import { SettingsRow } from "../../components/ui";
 import { useEffect, useState } from "react";
@@ -126,7 +127,7 @@ export function MakerspaceBrandingSettings({ makerspace, settings, loading }: Pr
           onChange={(event) => setDisplayNameInput(event.target.value)}
         />
         <p className="text-xs text-muted">
-          {t`Shown on this makerspace's public pages. Leave blank to use the registered name (`}<span className="font-semibold text-ink">{makerspace.name}</span>).
+          <Trans>Shown on this makerspace's public pages. Leave blank to use the registered name (<span className="font-semibold text-ink">{ph({ makerspaceName: makerspace.name })}</span>).</Trans>
         </p>
         <div>
           <SettingsEditorActions dirty={displayNameChanged} onDiscard={() => setDisplayNameInput(currentDisplayName)} pending={updateDisplayName.isPending} disabled={displayNameSaveDisabled} />

@@ -87,8 +87,6 @@ export function PlatformSocialAuthPanel({ embedded = false }: { embedded?: boole
       state={{ status: settings.isLoading ? "loading" : settings.error ? "error" : "ready", error: isRetryable(settings.error) ? (t`Couldn't load sign-in providers. Try again.`) : (settings.error instanceof Error ? settings.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(settings.error) ? () => { void settings.refetch(); } : undefined }}
       save={{ dirty: JSON.stringify(form) !== JSON.stringify(savedForm), pending: save.isPending, error: errs.general || undefined,
         onSave: () => save.mutate(), onDiscard: () => { setForm(savedForm); save.reset(); } }}>
-      <p className="text-sm text-muted">
-        {t`Platform-wide identities link to global accounts; makerspace permissions still come from each membership.`}</p>
       {settings.data ? <div className="mt-2 text-sm text-muted">
         {settings.data.google_enabled ? <p>{[settings.data.google_web_client_id, settings.data.google_ios_client_id, settings.data.google_android_client_id].some((id) => id.trim()) ? t`Google: Client IDs configured` : t`Google: Not configured`}</p> : null}
         {settings.data.apple_enabled ? <p>{settings.data.apple_service_id.trim() || settings.data.apple_native_app_ids.length ? t`Apple: Audiences configured` : t`Apple: Not configured`}</p> : null}

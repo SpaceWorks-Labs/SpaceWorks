@@ -29,7 +29,7 @@ export function PiiAccessBanner({ makerspaceId, compact = false }: { makerspaceI
     onSuccess: data => { setReason(""); setAsking(false); settle(data); } });
   const close = useMutation({ mutationFn: () => closePiiAccess(makerspaceId), onSuccess: settle });
 
-  if (!status.data) return status.error ? <ErrorText message={t`Couldn't load PII access. Try again.`} /> : null;
+  if (!status.data) return status.error ? <ErrorText message={t`Couldn't load personal data access. Try again.`} /> : null;
   const data = status.data;
   const submit = (event: FormEvent) => { event.preventDefault(); if (reason.trim().length >= 10) open.mutate(); };
 
@@ -55,7 +55,7 @@ export function PiiAccessBanner({ makerspaceId, compact = false }: { makerspaceI
   return <div className="grid gap-3" aria-live="polite">
     <Callout size="banner" tone="warn" lead={t`Personal data in this space is masked for you.`}
       body={t`Open a 30-minute window to see names, emails and phone numbers. It needs a reason and is recorded in the space's audit log.`}
-      action={asking ? undefined : { label: t`Open PII access`, onClick: () => setAsking(true) }} />
+      action={asking ? undefined : { label: t`Open personal data access`, onClick: () => setAsking(true) }} />
     {asking ? <form className="grid gap-3" onSubmit={submit}>
       <Field label={t`Reason`} hint={t`10 to 300 characters. The space's managers can read it.`}>
         <textarea className="min-h-20 rounded-lg border border-line bg-panel p-3 text-sm text-ink" value={reason}

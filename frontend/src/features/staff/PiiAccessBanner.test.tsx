@@ -26,7 +26,7 @@ describe("PiiAccessBanner", () => {
       init?.method === "POST" ? status({ pii_visible: true, active: grant, space_grants: [grant] }) : status({})));
     renderBanner();
     expect(await screen.findByText("Personal data in this space is masked for you.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Open PII access/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Open personal data access/ }));
     const open = screen.getByRole("button", { name: "Open for 30 minutes" });
     expect(open).toBeDisabled();
     fireEvent.change(screen.getByRole("textbox", { name: /Reason/ }), { target: { value: "Checking a disputed loan" } });
@@ -50,6 +50,6 @@ describe("PiiAccessBanner", () => {
     renderBanner();
     expect(await screen.findByText("A platform administrator can see personal data in this space right now.")).toBeInTheDocument();
     expect(screen.getAllByText(/Checking a disputed loan/).length).toBeGreaterThan(0);
-    expect(screen.queryByRole("button", { name: /Open PII access/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Open personal data access/ })).not.toBeInTheDocument();
   });
 });

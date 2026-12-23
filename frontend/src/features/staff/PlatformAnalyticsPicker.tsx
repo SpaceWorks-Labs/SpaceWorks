@@ -7,6 +7,11 @@ import { PlatformTenantAnalytics } from "./PlatformTenantAnalytics";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
 
+const pickerReports = (): [string, string][] => [["summary", t`Summary`], ["machine-usage", t`Machine usage`],
+  ["booking-utilization", t`Booking utilization`], ["event-funnel", t`Event funnel`], ["membership-growth", t`Membership growth`],
+  ["revenue-over-time", t`Revenue over time`], ["communications-health", t`Communications health`], ["mobile-devices", t`Mobile devices`],
+  ["device-health", t`Device health`], ["presence-activity", t`Presence activity`], ["audit-activity", t`Audit activity`]];
+
 export function PlatformAnalyticsPicker({ period }: { period: AnalyticsPeriod }) {
   const [page, setPage] = useState(1);
   const [pickerReport, setPickerReport] = useState("summary");
@@ -15,8 +20,7 @@ export function PlatformAnalyticsPicker({ period }: { period: AnalyticsPeriod })
   return <section aria-label={t`Makerspace analytics`} className="min-w-0 space-y-3 rounded-xl border border-line bg-panel p-4">
     <h3 className="title-section">{t`Makerspace analytics`}</h3>
     <label className="grid gap-2 text-sm">{t`Picker report scope`}<select className="desk-input" value={pickerReport} onChange={event => { setPickerReport(event.target.value); setPage(1); setSpace(null); }}>
-      {["summary", "machine-usage", "booking-utilization", "event-funnel", "membership-growth", "revenue-over-time", "communications-health",
-        "mobile-devices", "device-health", "presence-activity", "audit-activity"].map(key => <option key={key} value={key}>{key.replace(/-/g, " ")}</option>)}
+      {pickerReports().map(([key, label]) => <option key={key} value={key}>{label}</option>)}
     </select></label>
     <label className="grid gap-2 text-sm">{t`Makerspace`}<select className="desk-input" value={space?.id ?? ""} onChange={event => setSpace(spaces.data?.results.find(row => row.id === Number(event.target.value)) ?? null)}>
       <option value="">{t`Choose a makerspace`}</option>

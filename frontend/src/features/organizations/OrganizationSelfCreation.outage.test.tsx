@@ -27,3 +27,15 @@ it("keeps a failed shared policy stable when the error reveals its editor, then 
   expect(client.getQueryCache().getAll()[0].state.error).toBe(error);
   expect({ status: error.status, code: error.code }).toEqual({ status: 503, code: "service_unavailable" });
 });
+
+it("offers no Retry for a refusal, and calls the address a web address (screens-08 F28)", async () => {
+  vi.mocked(staffRequest).mockReset().mockRejectedValue(new StructuredApiError(403, { code: "permission_denied", detail: "Not allowed." }));
+  const first = render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><Parent /></MemoryRouter></QueryClientProvider>);
+  expect(await screen.findByText("Not allowed.")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+  first.unmount();
+  vi.mocked(staffRequest).mockReset().mockResolvedValue({ enabled: true, eligible: true, reason: "", max_per_day: 1, max_owned: 2 });
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><Parent /></MemoryRouter></QueryClientProvider>);
+  expect(await screen.findByRole("textbox", { name: /Web address/ })).toBeVisible();
+  expect(screen.queryByText(/slug/i)).toBeNull();
+});

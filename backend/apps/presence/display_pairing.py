@@ -34,6 +34,9 @@ MAX_UNCLAIMED = 2000
 # L-D2: one network (an IPv4 address, or an IPv6 /64, which one household or attacker owns whole) may hold
 # only this many screens waiting to be paired, so a few hosts cannot fill the platform-wide registry.
 MAX_UNCLAIMED_PER_NETWORK = 20
+# One host is often handed a whole range (a home gets an IPv6 /56, a server a /48), so the wider block has a
+# budget too. Without it 100 small networks inside one block filled MAX_UNCLAIMED for every space.
+MAX_UNCLAIMED_PER_BLOCK = 40
 NETWORK_KEY = "presence:display-register:{}"
 # L-D2: wrong pairing codes a space may try per hour, on top of the per-user DRF throttle on the route.
 CLAIM_FAILURES_PER_SPACE = 30
@@ -68,6 +71,14 @@ def network_of(ip):
     return str(mapped or address)
 
 
+def block_of(network):
+    """The wider block a network key belongs to: an IPv6 /48 or an IPv4 /24."""
+    if network == "unknown":
+        return network
+    address = ipaddress.ip_network(network, strict=False)
+    return str(address.supernet(new_prefix=48 if address.version == 6 else 24))
+
+
 def _bump(key, seconds):
     cache.add(key, 0, timeout=seconds)
     try:
@@ -78,9 +89,12 @@ def _bump(key, seconds):
 
 
 def _charge_network(network):
-    """Count one registration against the network's live budget (a window as long as a code lives)."""
-    key = NETWORK_KEY.format(hashlib.sha256(network.encode()).hexdigest()[:32])
-    return _bump(key, int(CODE_TTL.total_seconds())) <= MAX_UNCLAIMED_PER_NETWORK
+    """Count one registration against the live budgets of the network and its block (a code's lifetime)."""
+    window = int(CODE_TTL.total_seconds())
+    for name, limit in ((network, MAX_UNCLAIMED_PER_NETWORK), (f"block:{block_of(network)}", MAX_UNCLAIMED_PER_BLOCK)):
+        if _bump(NETWORK_KEY.format(hashlib.sha256(name.encode()).hexdigest()[:32]), window) > limit:
+            return False
+    return True
 
 
 def register(now=None, *, client_ip=None):

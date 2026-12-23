@@ -125,3 +125,16 @@ def test_pdf_scripts_in_page_objects_are_rejected_and_plain_pdf_is_accepted():
     stream = io.BytesIO(); writer.write(stream)
     with pytest.raises(SavedDetailsError):
         validate_pdf(stream.getvalue())
+
+
+def test_a_failed_export_is_logged(owner, monkeypatch, caplog):
+    def boom(key, file):
+        raise OSError("storage")
+
+    result = exports.create_export(owner.pk, uuid4())
+    monkeypatch.setattr(storage, "put_archive", boom)
+    job = AccountSavedDetailsExportJob.objects.get(job_uuid=result["job_id"])
+    exports.build_export(job.pk)
+    job.refresh_from_db()
+    assert job.state == "failed"
+    assert [r.message for r in caplog.records].count("saved_details_export_failed") == 1

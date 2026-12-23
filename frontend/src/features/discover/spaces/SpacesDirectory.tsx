@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
-import { useDeferredValue, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useMemo, useRef } from "react";
 import { PagePager } from "../../../components/ui/PagePager";
+import { useUrlListState } from "../../../lib/useUrlListState";
 import type { Makerspace } from "../../../types/inventory";
 import { SpaceCard, SpaceCardSkeletons } from "./SpaceCard";
 import { SpacesEmpty, SpacesError, SpacesNoResults } from "./SpacesStates";
@@ -23,20 +24,19 @@ export function SpacesCards({ spaces, headingLevel = 3 }: { spaces: Makerspace[]
 
 /** The full directory: sticky search, place filter, sort, count, cards, pager and every state in the grid's place. */
 export function SpacesDirectory({ spaces, loading, error, retrying, onRetry, hosting }: SpacesQueryState) {
-  const [query, setQuery] = useState("");
-  const [place, setPlace] = useState("");
-  const [sort, setSort] = useState<SpacesSort>("name");
-  const [requestedPage, setRequestedPage] = useState(1);
+  // screens-07 F18: the search lives in the address, so Back restores it and the link can be shared.
+  const list = useUrlListState({ q: "", place: "", sort: "name", page: "1" });
+  const { q: query, place } = list.values;
+  const sort: SpacesSort = list.values.sort === "-name" ? "-name" : "name";
   const top = useRef<HTMLElement>(null);
   const deferredQuery = useDeferredValue(query);
   const all = useMemo(() => spaces ?? [], [spaces]);
   const places = useMemo(() => placesOf(all), [all]);
   const results = useMemo(() => filterSpaces(all, { query: deferredQuery, place, sort }), [all, deferredQuery, place, sort]);
-  const { page, items } = pageOf(results, requestedPage);
+  const { page, items } = pageOf(results, list.page);
   const filtered = Boolean(query.trim() || place);
-  const reset = (apply: () => void) => { apply(); setRequestedPage(1); };
-  const clear = () => reset(() => { setQuery(""); setPlace(""); });
-  const turnPage = (next: number) => { setRequestedPage(next); top.current?.scrollIntoView?.({ block: "start" }); };
+  const clear = () => list.update({ q: "", place: "" });
+  const turnPage = (next: number) => { list.setPage(next); top.current?.scrollIntoView?.({ block: "start" }); };
 
   let body;
   if (error && !all.length) body = <SpacesError onRetry={onRetry} retrying={retrying} />;
@@ -50,9 +50,9 @@ export function SpacesDirectory({ spaces, loading, error, retrying, onRetry, hos
 
   return <section ref={top} aria-labelledby="spaces-directory-title" className="sw-spaces-directory">
     <h2 id="spaces-directory-title" className="sr-only">{t`All spaces`}</h2>
-    {loading || all.length > 1 ? <SpacesSearchBar query={query} onQuery={value => reset(() => setQuery(value))} /> : null}
-    {all.length > 1 ? <SpacesFilters places={places} place={place} onPlace={value => reset(() => setPlace(value))} sort={sort}
-      onSort={value => reset(() => setSort(value))} shown={results.length} total={all.length} filtered={filtered} onClear={clear} />
+    {loading || all.length > 1 ? <SpacesSearchBar query={query} onQuery={q => list.update({ q })} /> : null}
+    {all.length > 1 ? <SpacesFilters places={places} place={place} onPlace={value => list.update({ place: value })} sort={sort}
+      onSort={value => list.update({ sort: value })} shown={results.length} total={all.length} filtered={filtered} onClear={clear} />
       : loading ? <div className="sw-spaces-filters" aria-hidden="true" /> : null}
     {body}
   </section>;

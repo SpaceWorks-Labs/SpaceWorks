@@ -181,3 +181,10 @@ describe("SpacesPage header", () => {
 
 vi.mock("../../hub/useLandingEnabled", () => ({ useLandingEnabled: () => ({ loading: false, enabled: true }) }));
 vi.mock("../../hub/HubAccount", () => ({ HubAccount: () => <a href="/member">Sign in</a> }));
+
+it("restores the search from the address (screens-07 F18)", () => {
+  query.value = { refetch: vi.fn(), data: spaces };
+  render(<MemoryRouter initialEntries={["/spaces?q=beta"]}><SpacesPage /></MemoryRouter>);
+  expect(search()).toHaveValue("beta");
+  expect(cardLinks().map(link => link.textContent)).toEqual([expect.stringContaining("Beta Woodshop")]);
+});

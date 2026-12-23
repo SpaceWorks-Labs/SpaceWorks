@@ -16,6 +16,7 @@ from .models import Event, EventPassType, EventRegistration, EventSeries
 from .serializers_ticketing_orders import (
     ClaimPreviewSerializer, ClaimResultSerializer, OrderPlacedSerializer, OrderSerializer, TicketClaimInputSerializer,
 )
+from .transfer_recipient import requirements
 from .views_ticketing_orders import ERRORS, MemberOrderView, project_order
 
 KEY = OpenApiParameter("Idempotency-Key", UUID, OpenApiParameter.HEADER,
@@ -124,13 +125,19 @@ class TicketTransferAcceptView(MemberOrderView):
             return Response({"event_id": event.pk, "makerspace_id": event.makerspace_id, "event_title": event.title,
                              "starts_at": event.starts_at,
                              "ticket_type": registration.ticket_type.name if registration.ticket_type_id else "",
-                             "from_name": _first_name(transfer.from_member), "email_matches": email == transfer.to_email})
+                             "from_name": _first_name(transfer.from_member), "email_matches": email == transfer.to_email,
+                             **(requirements(event, request.user) if email == transfer.to_email
+                                else {"custom_form": None, "host_waiver": None})})
 
     @extend_schema(tags=["Member events"], summary="Accept the ticket: the registration becomes mine",
-                   request=None, responses={201: ClaimResultSerializer, **ERRORS})
+                   description="The new holder sends their own answers and accepts the current host waiver "
+                               "(`host_waiver_required` without it). Nothing of the former holder's carries over.",
+                   request=TicketClaimInputSerializer, responses={201: ClaimResultSerializer, **ERRORS})
     def post(self, request, token):
         from .transfers import accept
-        registration = accept(token, user=request.user)
+        body = TicketClaimInputSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        registration = accept(token, user=request.user, values=dict(body.validated_data))
         return Response({"registration_id": registration.pk, "event_id": registration.event_id,
                          "status": registration.status}, status=201)
 

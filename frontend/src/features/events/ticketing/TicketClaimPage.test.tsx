@@ -49,3 +49,24 @@ describe("ticket claim page", () => {
     expect(screen.getByRole("button", { name: "Accept the ticket" })).toHaveAccessibleDescription("Sign in with the address the ticket was sent to.");
   });
 });
+
+describe("accepting a transferred ticket (decision 2196)", () => {
+  it("asks the new holder for the waiver and the required answers and sends their own", async () => {
+    mocks.request.mockImplementation((_path: string, init?: RequestInit) => Promise.resolve(init?.method === "POST"
+      ? { registration_id: 31, event_id: 5, status: "registered" }
+      : { ...preview, host_waiver: { id: 4, version: "2", body: "Mind the tools." },
+        custom_form: [{ id: "diet", label: "Dietary needs", type: "short_text", options: [], required: true }] }));
+    show("transfer");
+    expect(await screen.findByText("Mind the tools.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Accept the ticket" }));
+    expect(await screen.findByText("Accept the current host waiver.")).toBeVisible();
+    expect(mocks.request.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("checkbox", { name: /I accept this host waiver/ }));
+    fireEvent.change(screen.getByRole("textbox", { name: /Dietary needs/ }), { target: { value: "Vegan" } });
+    fireEvent.click(screen.getByRole("button", { name: "Accept the ticket" }));
+    expect(await screen.findByText("The ticket is now yours.")).toBeVisible();
+    const sent = mocks.request.mock.calls.find(([, init]) => init?.method === "POST")![1] as RequestInit;
+    expect(JSON.parse(sent.body as string)).toEqual({ host_waiver_id: 4, host_waiver_version: "2",
+      host_waiver_accepted: true, custom_answers: { diet: "Vegan" } });
+  });
+});

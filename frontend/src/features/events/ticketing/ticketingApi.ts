@@ -1,6 +1,7 @@
 import { formatPrice } from "../../../lib/money";
 import { ph, t } from "@lingui/core/macro";
 import { memberRequest, tenantPublicRequest } from "../../../lib/api";
+import type { VersionedCustomFormSchema } from "../../forms/customFormTypes";
 
 /** Release 2 L6: paid ticketing v2 -- the public shop, member orders, claims and transfers. */
 
@@ -44,7 +45,9 @@ export type OrderRequest = {
   promo_code?: string; access_codes?: string[]; buyer_attends?: boolean; attendees?: string[]; digest?: string;
 };
 export type ClaimPreview = { event_id: number; makerspace_id: number; event_title: string; starts_at: string;
-  ticket_type: string; from_name: string; email_matches: boolean };
+  ticket_type: string; from_name: string; email_matches: boolean;
+  /** Transfers only: what the new holder still has to accept and answer. */
+  custom_form?: VersionedCustomFormSchema; host_waiver?: { id: number; version: string; body: string } | null };
 
 const json = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body),
   headers: { "Content-Type": "application/json" } });
@@ -83,8 +86,8 @@ export const claimOwnSeat = (makerspaceId: number, orderId: number, seatId: numb
 const claimPath = (kind: "claim" | "transfer", token: string) =>
   `/member/${kind === "claim" ? "ticket-claims" : "ticket-transfers"}/${encodeURIComponent(token)}/`;
 export const previewClaim = (kind: "claim" | "transfer", token: string) => memberRequest<ClaimPreview>(claimPath(kind, token));
-export const acceptClaim = (kind: "claim" | "transfer", token: string) =>
-  memberRequest<{ registration_id: number; event_id: number; status: string }>(claimPath(kind, token), json({}));
+export const acceptClaim = (kind: "claim" | "transfer", token: string, body: object = {}) =>
+  memberRequest<{ registration_id: number; event_id: number; status: string }>(claimPath(kind, token), json(body));
 
 /** Money shown as the server computed it: never re-priced in the browser. */
 export function money(amount: string | number, currency: string) {

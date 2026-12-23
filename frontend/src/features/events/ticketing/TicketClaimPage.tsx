@@ -12,6 +12,7 @@ import { useTenant, useTenantPath } from "../../../lib/tenant";
 import { MemberAuthPanel } from "../../members/MemberAuthPanel";
 import { acceptClaim, previewClaim, ticketingKeys } from "./ticketingApi";
 import { isRetryable } from "../../../lib/api/errors";
+import { useTransferRequirements } from "./useTransferRequirements";
 
 const COPY = {
   claim: { title: t`Claim your ticket`, verb: t`Claim my place`, done: t`Your place is confirmed.` },
@@ -23,6 +24,7 @@ function errorText(error: unknown) {
   if (error.code === "claim_invalid") return t`This link is not valid any more. Ask the sender for a new one.`;
   if (error.code === "claim_email_mismatch") return t`Sign in with the verified email address this ticket was sent to.`;
   if (error.code === "already_registered") return t`You already have a place at this event.`;
+  if (error.code === "host_waiver_required") return t`Accept the current host waiver.`;
   return error.detail ?? error.message;
 }
 
@@ -38,7 +40,12 @@ export function TicketClaimPage({ kind }: { kind: "claim" | "transfer" }) {
   useEffect(() => { if (restoring) refreshAccessToken().finally(() => setRestoring(false)); }, []);
   const preview = useQuery({ queryKey: ticketingKeys.claim(kind, token), queryFn: () => previewClaim(kind, token),
     enabled: !restoring && Boolean(token), retry: false });
-  const accept = useMutation({ mutationFn: () => acceptClaim(kind, token) });
+  const accept = useMutation({
+    mutationFn: (body: object) => acceptClaim(kind, token, body),
+    // A waiver published since the preview must be shown before it can be accepted.
+    onError: (error) => { if (error instanceof StructuredApiError && error.code === "host_waiver_required") void preview.refetch(); },
+  });
+  const requirements = useTransferRequirements(preview.data, accept.error);
   const copy = COPY[kind];
   if (preview.error instanceof StructuredApiError && preview.error.status === 401) {
     return <MemberAuthPanel makerspaceSlug={makerspaceSlug} onAuthenticated={() => { void preview.refetch(); }} />;
@@ -54,10 +61,11 @@ export function TicketClaimPage({ kind }: { kind: "claim" | "transfer" }) {
     content={<div className="grid gap-3">
       {preview.error ? <ErrorText message={errorText(preview.error)} onRetry={isRetryable(preview.error) ? () => { void preview.refetch(); } : undefined} /> : null}
       {data && !data.email_matches && !done ? <ErrorText message={t`You are signed in with a different email address than the one this ticket was sent to.`} /> : null}
+      {data && !done ? requirements.fields : null}
       {accept.error ? <ErrorText message={errorText(accept.error)} /> : null}
     </div>}
     primary={done ? { label: t`View my ticket`, href: tenantPath(`member/events/${done.registration_id}/ticket`) }
-      : { label: copy.verb, pending: accept.isPending, pendingLabel: t`Working…`, onClick: () => accept.mutate(),
+      : { label: copy.verb, pending: accept.isPending, pendingLabel: t`Working…`, onClick: () => { const body = requirements.body(); if (body) accept.mutate(body); },
         disabled: !data || !data.email_matches,
         disabledReason: data && !data.email_matches ? t`Sign in with the address the ticket was sent to.` : undefined }}
     escape={{ label: t`All events`, href: tenantPath("events") }} />;

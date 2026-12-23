@@ -21,10 +21,13 @@ from django.utils import timezone
 
 from apps.audit.services import record
 
+from .host_waivers import stamp_host_waiver
 from .models import EventRegistration, EventTicketTransfer
 from .orders_attendees import token_digest
 from .orders_errors import OrderRefused
+from .services_registration_preparation import attach_answers
 from .services_write_boundary import event_write
+from .transfer_recipient import clear_personal, consent_and_answers, prepared_answers, require_can_receive
 
 OFFER_DAYS = 7
 
@@ -95,10 +98,12 @@ def send_offer(transfer, token):
     from apps.operations.notifications_p2 import direct_mail_unless_routed
     from apps.makerspaces.local_time import to_local
     event, space = transfer.registration.event, transfer.makerspace
-    sender = transfer.from_member.display_name or transfer.from_member.get_full_name() or "Someone"
-    text = (f"{sender} wants to pass their ticket for {event.title} at {space.name} to you.\n"
-            f"Sign in or create your account with this email address, then accept it here:\n"
-            f"{accept_url(token)}\nThe offer ends on {to_local(space, transfer.expires_at):%d %b %Y}.\n")
+    sender = transfer.from_member.display_name or transfer.from_member.get_full_name() or gettext("Someone")
+    text = gettext("{sender} wants to pass their ticket for {title} at {space} to you.\n"
+                   "Sign in or create your account with this email address, then accept it here:\n"
+                   "{url}\nThe offer ends on {date}.\n").format(
+        sender=sender, title=event.title, space=space.name, url=accept_url(token),
+        date=f"{to_local(space, transfer.expires_at):%d %b %Y}")
     direct_mail_unless_routed(space=space, source_kind="events.ticket_transfer", row=transfer,
                               revision=transfer.token_digest[:16], event="ticket_transfer_received", owner=None,
                               to_email=transfer.to_email, subject=gettext('A ticket to {title} for you').format(title=event.title), text=text,
@@ -115,7 +120,7 @@ def find_offer(token):
     return transfer
 
 
-def accept(token, *, user):
+def accept(token, *, user, values=None):
     transfer = find_offer(token)
     # The valid bearer establishes link standing. Check metadata prerequisites
     # before reading the encrypted recipient address or consulting its broker.
@@ -125,8 +130,9 @@ def accept(token, *, user):
     if event.registration_audience == "members" and not all(
             module_enabled(event.makerspace, key) for key in ("membership", "member_accounts")):
         raise MemberPresenceRequired()
-    return _accept(transfer.registration, member=user, actor=user, transfer_id=transfer.pk,
-                   transfer_token_digest=token_digest(token))
+    with prepared_answers(event, user, values or {}):
+        return _accept(transfer.registration, member=user, actor=user, transfer_id=transfer.pk,
+                       transfer_token_digest=token_digest(token), values=values or {})
 
 
 def require_recipient(transfer, user):
@@ -136,7 +142,7 @@ def require_recipient(transfer, user):
 
 
 @event_write
-def _accept(registration, *, member, actor, transfer_id, transfer_token_digest):
+def _accept(registration, *, member, actor, transfer_id, transfer_token_digest, values=None):
     from .registration_access import require_registration_access
     transfer = EventTicketTransfer.objects.select_for_update().get(pk=transfer_id, registration_id=registration.pk)
     row = EventRegistration.objects.select_for_update(of=("self",)).select_related("event__makerspace").get(pk=registration.pk)
@@ -145,13 +151,16 @@ def _accept(registration, *, member, actor, transfer_id, transfer_token_digest):
         raise OrderRefused("claim_invalid", gettext("This transfer is no longer open."))
     require_transfers(row)
     event = row.event
-    if event.registrations.filter(member=member, status__in=("pending_approval", "registered", "waitlisted",
-                                                             "attended")).exists():
-        raise OrderRefused("already_registered", gettext("You already have a place at this event."))
     require_registration_access(event, member)
     require_recipient(transfer, actor)
+    require_can_receive(row, member)
+    waiver, answers = consent_and_answers(event, member, actor, values or {})
     _revoke_transferred_pass(event, row)
-    _move(row, member)
+    cleared = clear_personal(row, actor=actor)
+    row.custom_answers = answers
+    _move(row, member, cleared)
+    stamp_host_waiver(row, waiver, actor=actor, via=event.makerspace, event=event)
+    attach_answers(event, row)
     rotate_credentials(event, row, actor=actor)
     from .guest_pass_adapter import schedule_event_pass
     schedule_event_pass(row.pk)
@@ -178,13 +187,13 @@ def _revoke_transferred_pass(event, registration):
         revoke_pass(None, guest_pass, reason=TRANSFER_REASON)
 
 
-def _move(row, member):
+def _move(row, member, cleared=()):
     from .services_calendar import calendar_registration_changed
     row.member = member
     row.name = member.display_name or member.get_full_name() or member.username
     row.email = (member.email or "").strip().lower()
     row.phone = member.phone or ""
-    fields = ["member", "name", "email", "phone", "version"]
+    fields = ["member", "name", "email", "phone", "version", *cleared]
     if settings.PII_ENCRYPTION_ENABLED:
         from apps.encryption.blind_index import active_generation, event_email_hash
         generation = active_generation()

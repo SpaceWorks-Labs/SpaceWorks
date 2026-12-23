@@ -129,7 +129,10 @@ class MinorProfileListView(APIView):
     @extend_schema(tags=[TAG], summary="Record a person as a minor",
                    description="By account id or e-mail, with a birth date or an 'under age' declaration and "
                                "the guardian (an account, or name and contact). Updates the record when one "
-                               "exists. Audited as membership.minor_recorded.",
+                               "exists: a field left out keeps its value, and a blank guardian field never removes "
+                               "the guardian or ends a consent. Naming a different guardian ends the live consents. "
+                               "`remove_guardian` alone takes the guardian off and ends the consents. Audited as "
+                               "membership.minor_recorded or membership.minor_guardian_removed.",
                    request=MinorRecordInputSerializer, responses={201: MinorProfileSerializer, **ERRORS})
     def post(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, "minors")
@@ -137,6 +140,9 @@ class MinorProfileListView(APIView):
         data.is_valid(raise_exception=True)
         values = dict(data.validated_data)
         user = _person(request.user, space, values.pop("user_id", None), values.pop("user_email", None))
+        if values.pop("remove_guardian", False):
+            return Response(staff_minor_payload(minors.remove_guardian(request.user, space, user)),
+                            status=status.HTTP_201_CREATED)
         guardian_id = values.pop("guardian_user_id", None)
         current = minors.profile_for(space, user)
         guardian = _person(request.user, space, guardian_id,

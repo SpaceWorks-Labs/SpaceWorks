@@ -46,3 +46,22 @@ def test_revert_red_without_the_revocation_the_old_guardians_consent_still_clear
     minors.record_minor(staff, makerspace, child, date_of_birth=_born(15), guardian_user=user("flow-guardian-revert-b"))
     assert GuardianConsent.objects.get(profile=profile).revoked_at is None
     assert evaluate(child, makerspace, "borrow") is None  # the bug: a stranger's signature clears the child
+
+
+def test_correcting_the_birth_date_over_http_keeps_the_guardian_and_the_consent():
+    """screens-07 F1: the old dialog sent three blank guardian fields with every correction."""
+    from django.urls import reverse
+    from tests.makerspaces.test_flow_member_minors_http_gmem3 import _staff
+    from tests.makerspaces.test_minors_consent import _connect
+    makerspace, staff, child, profile, first = _consented("flow-guardian-birth")
+    _connect(makerspace, child)
+    url = reverse("admin-minors", kwargs={"makerspace_id": makerspace.pk})
+    blank = {"guardian_name": "", "guardian_email": "", "guardian_phone": ""}
+    for body in ({"date_of_birth": _born(14)}, {"date_of_birth": _born(13), **blank}):
+        response = _staff(staff).post(url, {"user_id": child.pk, **body}, format="json")
+        assert response.status_code == 201, response.data
+        assert response.data["guardian_user_id"] == first.pk and response.data["consent_state"] == "valid"
+    removed = _staff(staff).post(url, {"user_id": child.pk, "remove_guardian": True}, format="json")
+    assert (removed.data["guardian_user_id"], removed.data["consent_state"]) == (None, "none")
+    assert AuditLog.objects.filter(makerspace=makerspace, action="membership.minor_guardian_removed").count() == 1
+    assert GuardianConsent.objects.get(profile=profile).revoked_at is not None

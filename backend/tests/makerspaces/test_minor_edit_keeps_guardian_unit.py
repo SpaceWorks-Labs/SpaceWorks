@@ -1,0 +1,111 @@
+"""screens-07 F1 (decision 2206), database-free: correcting a minor's record never drops the guardian or the consent."""
+from contextlib import nullcontext
+from types import SimpleNamespace
+
+import pytest
+from rest_framework.exceptions import ValidationError
+
+from apps.makerspaces import minors, notifications_guardian
+from apps.makerspaces.serializers_community import MinorRecordInputSerializer
+
+
+def _account(pk, name):
+    return SimpleNamespace(pk=pk, display_name=name, get_full_name=lambda: "", username=f"user-{pk}")
+
+
+class _Profile(SimpleNamespace):
+    @property
+    def guardian_user_id(self):
+        return self.guardian_user.pk if self.guardian_user else None
+
+    def save(self, **kwargs):
+        self.saved = True
+
+
+def _profile(**changes):
+    return _Profile(**{"guardian_user": None, "guardian_name": "Pat Young", "guardian_email": "pat@example.org",
+                       "guardian_phone": "+1 555 0100", "date_of_birth": "2015-03-01", "declared_under_age": False,
+                       "cleared_at": None, "recorded_by": None, "makerspace": SimpleNamespace(pk=1), **changes})
+
+
+@pytest.fixture
+def world(monkeypatch):
+    """`record_minor` over one stored profile; `revoked` and `audited` collect the side effects."""
+    state = SimpleNamespace(profile=_profile(), revoked=[], audited=[])
+    rows = SimpleNamespace(filter=lambda **kw: SimpleNamespace(first=lambda: state.profile))
+    monkeypatch.setattr(minors, "MinorProfile", SimpleNamespace(
+        objects=SimpleNamespace(select_for_update=lambda: rows)))
+    monkeypatch.setattr(minors, "GuardianConsent", SimpleNamespace(objects=SimpleNamespace(
+        select_for_update=lambda: SimpleNamespace(filter=lambda **kw: [
+            SimpleNamespace(revoked_at=None, revoked_by=None, save=lambda **kw: state.revoked.append(1))]))))
+    monkeypatch.setattr(minors, "transaction", SimpleNamespace(atomic=nullcontext))
+    monkeypatch.setattr(minors, "lock_makerspace", lambda *args, **kw: None)
+    monkeypatch.setattr(minors, "_write_gate", lambda *args: None)
+    monkeypatch.setattr(minors, "policy_for", lambda space: SimpleNamespace(adult_age=18))
+    monkeypatch.setattr(minors, "_local_today", lambda space: minors.date(2026, 12, 23))
+    monkeypatch.setattr(minors.audit, "record", lambda actor, action, **kw: state.audited.append(action))
+    monkeypatch.setattr(notifications_guardian, "notify_requested", lambda profile: None)
+    state.save = lambda **values: minors.record_minor(SimpleNamespace(pk=9), SimpleNamespace(pk=1), SimpleNamespace(pk=40), **values)
+    state.guardian = lambda: (state.profile.guardian_user_id, state.profile.guardian_name,
+                              state.profile.guardian_email, state.profile.guardian_phone)
+    return state
+
+
+KEPT = (None, "Pat Young", "pat@example.org", "+1 555 0100")
+
+
+@pytest.mark.parametrize("guardian", [{}, {"guardian_name": "", "guardian_email": "", "guardian_phone": ""}],
+                         ids=["not-sent", "sent-blank"])
+def test_a_new_birth_date_keeps_the_guardian_and_the_consent(world, guardian):
+    world.save(date_of_birth="2014-03-01", **guardian)
+    assert world.profile.date_of_birth == "2014-03-01"
+    assert world.guardian() == KEPT
+    assert world.revoked == [] and world.audited == ["membership.minor_recorded"]
+
+
+@pytest.mark.parametrize("sent", [{}, {"guardian_name": ""}, {"guardian_name": "ada account"}])
+def test_a_linked_guardian_account_survives_an_edit(world, sent):
+    world.profile = _profile(guardian_user=_account(5, "Ada Account"), guardian_name="", guardian_email="", guardian_phone="")
+    world.save(date_of_birth="2014-03-01", **sent)
+    assert world.profile.guardian_user_id == 5 and world.revoked == []
+
+
+def test_a_guardian_edit_keeps_the_birth_date(world):
+    world.save(guardian_email="new@example.org")
+    assert world.profile.date_of_birth == "2015-03-01"
+    assert world.guardian() == (None, "Pat Young", "new@example.org", "+1 555 0100") and world.revoked == []
+
+
+def test_a_blank_contact_clears_only_when_the_guardian_is_named(world):
+    world.save(guardian_name="Pat Young", guardian_phone="")
+    assert world.guardian() == (None, "Pat Young", "pat@example.org", "") and world.revoked == []
+
+
+def test_a_different_guardian_still_ends_the_consent(world):
+    world.save(guardian_name="Lee Other")
+    assert world.profile.guardian_name == "Lee Other" and world.revoked == [1]
+
+
+def test_naming_someone_other_than_the_linked_account_drops_the_link_and_the_consent(world):
+    world.profile = _profile(guardian_user=_account(5, "Ada Account"), guardian_name="")
+    world.save(guardian_name="Lee Other")
+    assert world.guardian()[:2] == (None, "Lee Other") and world.revoked == [1]
+
+
+def test_a_cleared_record_still_needs_an_age_to_be_recorded_again(world):
+    world.profile.cleared_at = object()
+    with pytest.raises(ValidationError):
+        world.save(guardian_name="Pat Young")
+
+
+def test_removing_the_guardian_is_its_own_audited_action(world):
+    minors.remove_guardian(SimpleNamespace(pk=9), SimpleNamespace(pk=1), SimpleNamespace(pk=40))
+    assert world.guardian() == (None, "", "", "") and world.revoked == [1]
+    assert world.audited == ["membership.guardian_consent_revoked", "membership.minor_guardian_removed"]
+
+
+def test_remove_guardian_is_refused_together_with_other_changes():
+    alone = MinorRecordInputSerializer(data={"user_id": 40, "remove_guardian": True})
+    assert alone.is_valid(), alone.errors
+    mixed = MinorRecordInputSerializer(data={"user_id": 40, "remove_guardian": True, "guardian_name": "Pat"})
+    assert not mixed.is_valid() and "remove_guardian" in mixed.errors

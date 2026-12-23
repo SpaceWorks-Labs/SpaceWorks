@@ -97,8 +97,10 @@ def _revoke_for_new_guardian(actor, profile, guardian_user, guardian_name):
     new_key = ("user", guardian_user.pk) if guardian_user is not None else ("name", guardian_name)
     old_key = (("user", profile.guardian_user_id) if profile.guardian_user_id is not None
                else ("name", (profile.guardian_name or "").strip().lower()))
-    if new_key == old_key:
-        return 0
+    return 0 if new_key == old_key else _revoke_live(actor, profile, "guardian_changed")
+
+
+def _revoke_live(actor, profile, reason):
     now = timezone.now()
     rows = GuardianConsent.objects.select_for_update().filter(profile=profile, revoked_at__isnull=True)
     count = 0
@@ -106,21 +108,44 @@ def _revoke_for_new_guardian(actor, profile, guardian_user, guardian_name):
         row.revoked_at, row.revoked_by = now, actor
         row.save(update_fields=["revoked_at", "revoked_by"])
         audit.record(actor, "membership.guardian_consent_revoked", makerspace=profile.makerspace, target=row,
-                     meta={"reason": "guardian_changed"})
+                     meta={"reason": reason})
         count += 1
     return count
 
 
+def guardian_after_edit(profile, guardian_user=None, name=None, email=None, phone=None):
+    """The (account, name, email, phone) a save leaves on `profile` (screens-07 F1, decision 2206).
+
+    None is "not sent". Neither an unsent nor a blank value ever takes the guardian away: that is
+    `remove_guardian`. A blank e-mail or phone clears that contact only when the same save also says who the
+    guardian is, so somebody is always left on the record. A different account, or a different name than the
+    linked account's, is a different guardian and replaces the link.
+    """
+    name, sent_email, sent_phone = (name or "").strip(), (email or "").strip().lower(), (phone or "").strip()
+    if guardian_user is not None and guardian_user.pk != profile.guardian_user_id:
+        return guardian_user, name, sent_email, sent_phone  # the old name and contact were the previous guardian's
+    named = bool(name) or guardian_user is not None
+    linked = profile.guardian_user
+    if linked is not None and guardian_user is None and name:
+        from .serializers_community import user_name
+        known = {(profile.guardian_name or "").strip().lower(), user_name(linked).strip().lower()}
+        linked = linked if name.lower() in known else None
+    return (linked, name or profile.guardian_name,
+            sent_email if sent_email or (named and email is not None) else profile.guardian_email,
+            sent_phone if sent_phone or (named and phone is not None) else profile.guardian_phone)
+
+
 def record_minor(actor, makerspace, user, *, date_of_birth="", declared_under_age=False, guardian_user=None,
-                 guardian_name="", guardian_email="", guardian_phone=""):
-    """Staff (`manage_members`, checked by the view) mark an account as a minor, or update the record."""
+                 guardian_name=None, guardian_email=None, guardian_phone=None):
+    """Staff (`manage_members`, checked by the view) mark an account as a minor, or update the record.
+
+    On an update everything not sent stays as it is, the birth date or declaration included; see `guardian_after_edit`.
+    """
     policy = policy_for(makerspace)
     if date_of_birth:
         born = parse_birth_date(date_of_birth, makerspace=makerspace)
         if years_since(born.isoformat(), makerspace=makerspace) >= policy.adult_age:
             raise ValidationError({"date_of_birth": gettext("This person is not under the age of majority here.")})
-    elif not declared_under_age:
-        raise ValidationError({"date_of_birth": gettext("Give a birth date, or declare the person under age.")})
     if guardian_user is not None and guardian_user.pk == user.pk:
         raise ValidationError({"guardian_user": gettext("A person cannot be their own guardian.")})
     _write_gate(makerspace)
@@ -129,21 +154,40 @@ def record_minor(actor, makerspace, user, *, date_of_birth="", declared_under_ag
         profile = MinorProfile.objects.select_for_update().filter(makerspace=makerspace, user=user).first()
         created = profile is None
         profile = profile or MinorProfile(makerspace=makerspace, user=user)
-        revoked = 0 if created else _revoke_for_new_guardian(
-            actor, profile, guardian_user, (guardian_name or "").strip().lower())
-        profile.date_of_birth = date_of_birth or ""
-        profile.declared_under_age = bool(declared_under_age) and not date_of_birth
-        profile.guardian_user = guardian_user
-        profile.guardian_name = (guardian_name or "").strip()
-        profile.guardian_email = (guardian_email or "").strip().lower()
-        profile.guardian_phone = (guardian_phone or "").strip()
+        if date_of_birth or declared_under_age:
+            profile.date_of_birth = date_of_birth or ""
+            profile.declared_under_age = not date_of_birth
+        elif created or profile.cleared_at is not None:
+            raise ValidationError({"date_of_birth": gettext("Give a birth date, or declare the person under age.")})
+        guardian = guardian_after_edit(profile, guardian_user, guardian_name, guardian_email, guardian_phone)
+        revoked = 0 if created else _revoke_for_new_guardian(actor, profile, guardian[0], guardian[1].strip().lower())
+        profile.guardian_user, profile.guardian_name, profile.guardian_email, profile.guardian_phone = guardian
         profile.recorded_by, profile.cleared_at = actor, None
         profile.save()
         audit.record(actor, "membership.minor_recorded", makerspace=makerspace, target=profile,
-                     meta={"created": created, "has_guardian_account": guardian_user is not None,
+                     meta={"created": created, "has_guardian_account": profile.guardian_user_id is not None,
                            **({"consents_revoked_for_new_guardian": revoked} if revoked else {})})
         from .notifications_guardian import notify_requested
         notify_requested(profile)
+    return profile
+
+
+def remove_guardian(actor, makerspace, user):
+    """The only way a guardian leaves a record with nobody in their place. Ends every live consent; audited."""
+    _write_gate(makerspace)
+    with transaction.atomic():
+        lock_makerspace(makerspace.pk, role="write", no_key=True)
+        profile = MinorProfile.objects.select_for_update().filter(
+            makerspace=makerspace, user=user, cleared_at__isnull=True).first()
+        if profile is None:
+            raise ValidationError({"remove_guardian": gettext("This person is not recorded as a minor here.")})
+        if profile.guardian_user_id or profile.guardian_name or profile.guardian_email or profile.guardian_phone:
+            revoked = _revoke_live(actor, profile, "guardian_removed")
+            profile.guardian_user = None
+            profile.guardian_name = profile.guardian_email = profile.guardian_phone = ""
+            profile.save()
+            audit.record(actor, "membership.minor_guardian_removed", makerspace=makerspace, target=profile,
+                         meta={"consents_revoked": revoked})
     return profile
 
 

@@ -43,10 +43,16 @@ class MinorRecordInputSerializer(serializers.Serializer):
     guardian_name = serializers.CharField(required=False, allow_blank=True, max_length=200)
     guardian_email = serializers.EmailField(required=False, allow_blank=True, max_length=254)
     guardian_phone = serializers.CharField(required=False, allow_blank=True, max_length=32)
+    remove_guardian = serializers.BooleanField(
+        required=False, default=False,
+        help_text="Take the guardian off an existing record. Ends every live consent. Send no other change with it.")
 
     def validate(self, attrs):
         if not (attrs.get("user_id") or attrs.get("user_email")):
             raise serializers.ValidationError({"user_id": gettext("Name the person by id or e-mail.")})
+        if attrs.get("remove_guardian") and any(attrs.get(name) for name in (
+                "date_of_birth", "declared_under_age", "guardian_user_id", "guardian_name", "guardian_email", "guardian_phone")):
+            raise serializers.ValidationError({"remove_guardian": gettext("Remove the guardian on its own, without other changes.")})
         return attrs
 
 
@@ -72,6 +78,7 @@ class MinorProfileSerializer(serializers.Serializer):
     age = serializers.IntegerField(allow_null=True, help_text="Whole years; null when only 'under age' was declared.")
     declared_under_age = serializers.BooleanField()
     guardian_user_id = serializers.IntegerField(allow_null=True)
+    guardian_account_name = serializers.CharField(allow_blank=True, help_text="Name of the linked guardian account.")
     guardian_name = serializers.CharField(allow_blank=True)
     guardian_email = serializers.CharField(allow_blank=True)
     guardian_phone = serializers.CharField(allow_blank=True)
@@ -108,7 +115,8 @@ def staff_minor_payload(profile):
     consent = current_consent(profile)
     return {"id": profile.pk, "user_id": profile.user_id, "user_name": user_name(profile.user),
             "age": age_of(profile), "declared_under_age": profile.declared_under_age,
-            "guardian_user_id": profile.guardian_user_id, "guardian_name": profile.guardian_name,
+            "guardian_user_id": profile.guardian_user_id, "guardian_account_name": user_name(profile.guardian_user),
+            "guardian_name": profile.guardian_name,
             "guardian_email": profile.guardian_email, "guardian_phone": profile.guardian_phone,
             "consent_state": "valid" if consent else "none",
             "consent_valid_until": consent.valid_until if consent else None,
@@ -189,4 +197,4 @@ class MinorProfileListSerializer(serializers.Serializer):
 
 
 def minors_queryset(makerspace):
-    return MinorProfile.objects.filter(makerspace=makerspace).select_related("user").order_by("-created_at", "-pk")
+    return MinorProfile.objects.filter(makerspace=makerspace).select_related("user", "guardian_user").order_by("-created_at", "-pk")

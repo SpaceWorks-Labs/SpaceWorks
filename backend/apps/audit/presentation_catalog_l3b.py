@@ -11,6 +11,7 @@ ENTRIES = (
     P("makerspace.community_policy_updated", gettext_noop("Community policy changed"), ("fields",)),
     P("membership.minor_recorded", gettext_noop("Minor recorded")),  # metadata is denied: the emitter spreads a conditional key into meta
     P("membership.minor_cleared", gettext_noop("Minor record cleared")),
+    P("membership.minor_guardian_removed", gettext_noop("Minor's guardian removed"), ("consents_revoked",)),
     P("membership.guardian_terms_published", gettext_noop("Guardian consent text published"), ("version",)),
     P("membership.guardian_consent_signed", gettext_noop("Guardian consent signed"), ("terms_version", "method")),
     P("membership.guardian_consent_revoked", gettext_noop("Guardian consent revoked")),

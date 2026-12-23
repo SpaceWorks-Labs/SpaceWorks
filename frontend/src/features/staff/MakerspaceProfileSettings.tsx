@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest, StructuredApiError } from "../../lib/api";
+import { CurrencyChangeDialog, needsCurrencyConfirmation } from "./CurrencyChangeDialog";
 import { MakerspaceHoursEditor } from "./MakerspaceHoursEditor";
 import { hoursDraft, serializeHours, validateHours, type MakerspaceProfile } from "./makerspaceProfileForm";
 import { LogoLoader } from "../../components/LogoLoader";
@@ -53,7 +54,7 @@ export function MakerspaceProfileSettings({ makerspaceId }: { makerspaceId: numb
     {query.error ? <ErrorBlock error={isRetryable(query.error) ? (new Error(t`Couldn't load profile. Try again.`)) : query.error} onRetry={isRetryable(query.error) ? () => { void query.refetch(); } : undefined} /> : null}
     {draft ? <form className="grid gap-4" onSubmit={event => {
       event.preventDefault();
-      const invalid = validateHours(hours) ?? (!/^[a-z]{3}$/.test(draft.default_currency) ? "Enter a three-letter currency code." : null);
+      const invalid = validateHours(hours) ?? (!/^[a-z]{3}$/.test(draft.default_currency) ? t`Enter a three-letter currency code.` : null);
       setError(invalid);
       if (!invalid && dirty && !mutation.isPending) {
         const body: Record<string, unknown> = {};
@@ -88,7 +89,12 @@ export function MakerspaceProfileSettings({ makerspaceId }: { makerspaceId: numb
         </SettingsRow>
       </fieldset>
       {error ? <p role="alert" className="text-danger">{error}</p> : null}
-      {mutation.error ? <p role="alert" className="text-danger">{mutation.error.message}{mutation.error instanceof StructuredApiError && mutation.error.body.fields && typeof mutation.error.body.fields === "object" ? ` ${Object.entries(mutation.error.body.fields).map(([field, messages]) => `${field}: ${messages}`).join("; ")}` : ""}</p> : null}
+      <CurrencyChangeDialog error={mutation.error} pending={mutation.isPending} onCancel={resetMutation}
+        onConfirm={() => {
+          const sent = mutation.variables;
+          if (sent) mutation.mutate({ id: sent.id, body: { ...sent.body, confirm_reprice: true } });
+        }} />
+      {mutation.error && !needsCurrencyConfirmation(mutation.error) ? <p role="alert" className="text-danger">{mutation.error.message}{mutation.error instanceof StructuredApiError && mutation.error.body.fields && typeof mutation.error.body.fields === "object" ? ` ${Object.entries(mutation.error.body.fields).map(([field, messages]) => `${field}: ${messages}`).join("; ")}` : ""}</p> : null}
       {saved ? <LiveStatus>{t`Saved.`}</LiveStatus> : null}
       <SettingsEditorActions dirty={dirty} onDiscard={() => { setDraft(baseline); setHours(hoursDraft(baseline?.opening_hours ?? {})); setDirty(false); setError(null); setSaved(false); }} pending={mutation.isPending} disabled={!dirty || mutation.isPending} />
     </form> : null}

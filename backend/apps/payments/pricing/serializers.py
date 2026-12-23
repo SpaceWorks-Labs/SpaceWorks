@@ -133,3 +133,6 @@ class PricingImpactSerializer(serializers.Serializer):
 
 class PricingCurrencySerializer(serializers.Serializer):
     default_currency = serializers.RegexField(r"^[A-Za-z]{3}$", max_length=3)
+    confirm_reprice = serializers.BooleanField(
+        required=False, write_only=True,
+        help_text="Confirms a currency change while prices are stored (409 currency_change_confirmation_required).")

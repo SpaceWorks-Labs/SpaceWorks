@@ -10,7 +10,7 @@ is 404 while `charges.pricing` is off.
 
 from django.utils.translation import gettext
 from django.db import transaction
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -139,13 +139,17 @@ class PricingCurrencyView(APIView):
     @extend_schema(tags=TAGS, summary="Change the currency new charges are raised in",
                    description="Space Manager only (a finance setting). Works with the online-payment rail "
                                "switched off or tombstoned; existing charges keep their currency.",
-                   request=PricingCurrencySerializer, responses={200: PricingCurrencySerializer, **WRITE_ERRORS})
+                   request=PricingCurrencySerializer, responses={
+                       200: PricingCurrencySerializer, **WRITE_ERRORS,
+                       409: OpenApiResponse(description="`currency_change_confirmation_required`: prices are stored; "
+                                                        "lists what is affected. Send `confirm_reprice`.")})
     def put(self, request, makerspace_id):
         space = space_for(request.user, makerspace_id, rbac.Action.MANAGE_MAKERSPACE, rbac.Action.VIEW_FINANCE,
                           before=require_pricing)
         require_pricing(space)
         body = PricingCurrencySerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        currency = admin_services.set_currency(request.user, space, body.validated_data["default_currency"])
+        currency = admin_services.set_currency(request.user, space, body.validated_data["default_currency"],
+                                               confirmed=body.validated_data.get("confirm_reprice", False))
         return Response({"default_currency": currency}, status=200)
 

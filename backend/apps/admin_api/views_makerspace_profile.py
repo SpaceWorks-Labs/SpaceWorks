@@ -98,6 +98,8 @@ class MakerspaceProfileView(APIView):
                      "payment default, never currencies on existing charges."),
         request=MakerspaceProfileSerializer,
         responses={200: MakerspaceProfileSerializer, 400: ProfileErrorSerializer,
+                   409: OpenApiResponse(description="`currency_change_confirmation_required`: prices are stored; "
+                                                    "lists what is affected. Send `confirm_reprice`."),
                    423: OpenApiResponse(ProfileGateErrorSerializer, description="Tenant writes are frozen for migration."),
                    503: OpenApiResponse(ProfileGateErrorSerializer, description="The source gate cannot prove writes are safe."),
                    **errors(401, 403, 404)},

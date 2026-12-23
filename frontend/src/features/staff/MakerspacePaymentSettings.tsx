@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Field, SettingsRow, StatusPill } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
 import { capabilityOn, featureEnabled } from "../../lib/features";
+import { CurrencyChangeDialog, needsCurrencyConfirmation } from "./CurrencyChangeDialog";
 import { MakerspaceLoanSettings } from "./MakerspaceLoanSettings";
 import { PaymentCredentialFields, type CredentialDraft, type PaymentSettings, type Provider } from "./PaymentCredentialFields";
 import { SettingsEditorActions } from "./SettingsEditorActions";
@@ -55,10 +56,11 @@ function PaymentSettingsEditor({ makerspace }: { makerspace: Makerspace }) {
     queryClient.invalidateQueries({ queryKey: ["makerspace-profile", makerspace.id] }),
   ]);
   const save = useMutation({
-    mutationFn: () => staffRequest<PaymentSettings>(path, {
+    mutationFn: (confirmReprice: boolean) => staffRequest<PaymentSettings>(path, {
       method: "PATCH",
       body: JSON.stringify({
         default_currency: currency,
+        ...(confirmReprice ? { confirm_reprice: true } : {}),
         ...(provider !== settings.data?.provider ? { provider } : {}),
         ...draft,
       }),
@@ -108,7 +110,7 @@ function PaymentSettingsEditor({ makerspace }: { makerspace: Makerspace }) {
             setDraft({}); setCurrency(settings.data?.default_currency ?? "usd");
             setProvider(settings.data?.provider ?? "stripe");
             save.reset();
-          }} pending={save.isPending} disabled={busy} onSave={() => save.mutate()} />
+          }} pending={save.isPending} disabled={busy} onSave={() => save.mutate(false)} />
           {provider === "stripe" && makerspace.platform_hosting ? (
             <div className="rounded-md border border-line bg-surface p-3">
               <p className="font-semibold text-ink">{t`Stripe Connect`}</p>
@@ -119,11 +121,13 @@ function PaymentSettingsEditor({ makerspace }: { makerspace: Makerspace }) {
               <p className="mt-2 text-sm text-muted">{t`Own Stripe credentials take precedence. Clearing them restores an available Connect account.`}</p>
             </div>
           ) : null}
-          {settings.error || save.error || onboard.error ? (
+          {settings.error || (save.error && !needsCurrencyConfirmation(save.error)) || onboard.error ? (
             <p className="text-sm text-danger" role="alert">
               {(settings.error || save.error || onboard.error)?.message}
             </p>
           ) : null}
+          <CurrencyChangeDialog error={save.error} pending={save.isPending} onCancel={() => save.reset()}
+            onConfirm={() => save.mutate(true)} />
         </div>
       </SettingsRow>
     </SettingsQueryState>

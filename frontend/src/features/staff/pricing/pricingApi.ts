@@ -71,8 +71,9 @@ export const pricingApi = {
   setTiming: (id: number, rental_timing: RentalTiming["rental_timing"]) =>
     staffRequest<RentalTiming>(`${space(id)}/loans/rental-timing`, json("PUT", { rental_timing })),
   currency: (id: number) => staffRequest<PricingCurrency>(`${space(id)}/currency`),
-  setCurrency: (id: number, default_currency: string) =>
-    staffRequest<PricingCurrency>(`${space(id)}/currency`, json("PUT", { default_currency })),
+  setCurrency: (id: number, default_currency: string, confirmReprice = false) =>
+    staffRequest<PricingCurrency>(`${space(id)}/currency`,
+      json("PUT", { default_currency, ...(confirmReprice ? { confirm_reprice: true } : {}) })),
   discounts: (id: number, archived: boolean) =>
     staffRequest<PriceDiscount[]>(`${space(id)}/discounts${archived ? "?archived=1" : ""}`),
   createDiscount: (id: number, body: Partial<PriceDiscount>) =>

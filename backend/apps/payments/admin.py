@@ -15,6 +15,7 @@ from apps.payments.credential_validation import (
     validate_platform_credential_changes,
     validate_raw_credential_changes,
 )
+from apps.payments.currency_change import stored_prices
 from apps.payments.models import (
     MakerspacePaymentSettings,
     PlatformStripeConnectSettings,
@@ -46,6 +47,11 @@ class MakerspacePaymentSettingsAdminForm(forms.ModelForm):
         widget=forms.PasswordInput(render_value=False),
         help_text="Leave blank to retain the existing webhook secret.",
     )
+    confirm_reprice = forms.BooleanField(
+        required=False,
+        label=gettext_lazy("Confirm the currency change"),
+        help_text=gettext_lazy("Stored prices keep their amounts and are read in the new currency."),
+    )
 
     class Meta:
         model = MakerspacePaymentSettings
@@ -60,7 +66,8 @@ class MakerspacePaymentSettingsAdminForm(forms.ModelForm):
     def save(self, commit=True):
         settings = super().save(commit=False)
         if commit:
-            return update_payment_settings(settings, self.payment_setting_changes())
+            return update_payment_settings(settings, self.payment_setting_changes(),
+                                           confirm_reprice=self.cleaned_data.get("confirm_reprice", False))
         return settings
 
     def payment_setting_changes(self):
@@ -96,7 +103,19 @@ class MakerspacePaymentSettingsAdminForm(forms.ModelForm):
         except ValidationError as exc:
             for field, messages in exc.message_dict.items():
                 self.add_error(field, messages)
+        self._check_currency_change(cleaned_data)
         return cleaned_data
+
+    def _check_currency_change(self, cleaned_data):
+        makerspace = cleaned_data.get("makerspace") or (None if self.instance._state.adding
+                                                        else self.instance.makerspace)
+        after = (cleaned_data.get("default_currency") or "").strip().lower()
+        before = self.initial.get("default_currency") or MakerspacePaymentSettings._meta.get_field(
+            "default_currency").get_default()
+        if (makerspace and after and before != after and not cleaned_data.get("confirm_reprice")
+                and stored_prices(makerspace.pk)):
+            self.add_error("confirm_reprice", gettext_lazy(
+                "Prices are stored in the current currency. Confirm that the amounts stay the same."))
 
 
 class MakerspacePaymentSettingsAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
@@ -129,7 +148,8 @@ class MakerspacePaymentSettingsAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
     def save_model(self, request, obj, form, change):
         changes = form.payment_setting_changes()
         with transaction.atomic():
-            updated = update_payment_settings(obj, changes)
+            updated = update_payment_settings(obj, changes, actor=request.user,
+                                              confirm_reprice=form.cleaned_data.get("confirm_reprice", False))
             audit.record(
                 request.user, "payments.settings_updated",
                 makerspace=updated.makerspace, target=updated,

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Coins } from "lucide-react";
 
 import { Field } from "../../../components/ui";
+import { CurrencyChangeDialog, needsCurrencyConfirmation } from "../CurrencyChangeDialog";
 import { isNotFound, pricingApi, pricingError, pricingKeys } from "./pricingApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
@@ -17,7 +18,7 @@ export function PricingCurrency({ makerspaceId, canEdit }: { makerspaceId: numbe
   const [left, setLeft] = useState(false);
   useEffect(() => { if (currency.data) setValue(currency.data.default_currency.toUpperCase()); }, [currency.data]);
   const save = useMutation({
-    mutationFn: () => pricingApi.setCurrency(makerspaceId, value.trim().toLowerCase()),
+    mutationFn: (confirmed: boolean) => pricingApi.setCurrency(makerspaceId, value.trim().toLowerCase(), confirmed),
     onSuccess: data => {
       client.setQueryData(pricingKeys.currency(makerspaceId), data);
       void client.invalidateQueries({ queryKey: ["pricing", makerspaceId] });
@@ -29,7 +30,7 @@ export function PricingCurrency({ makerspaceId, canEdit }: { makerspaceId: numbe
   const valid = /^[A-Za-z]{3}$/.test(value.trim());
   const dirty = value.trim().toLowerCase() !== currency.data!.default_currency.toLowerCase();
   return <form className="flex flex-wrap items-end gap-3 rounded-xl border border-line bg-surface p-4"
-    onSubmit={event => { event.preventDefault(); if (valid && dirty) save.mutate(); }}>
+    onSubmit={event => { event.preventDefault(); if (valid && dirty) save.mutate(false); }}>
     <Coins aria-hidden="true" size={20} className="mb-3 text-muted" />
     <Field label={t`Currency for new charges`} hint={t`Three-letter code, like INR or USD. Existing charges keep their currency.`}
       error={value && !valid && (left || value.length >= 3) ? t`Enter a three-letter currency code.` : undefined}>
@@ -40,6 +41,9 @@ export function PricingCurrency({ makerspaceId, canEdit }: { makerspaceId: numbe
       {save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save currency`}</button>
       : <p className="mb-3 text-xs text-muted">{t`Only the Space Manager changes the currency.`}</p>}
     {save.isSuccess ? <LiveStatus className="mb-3 text-xs text-muted">{t`Currency saved.`}</LiveStatus> : null}
-    {save.error ? <p role="alert" className="w-full text-sm text-danger">{pricingError(save.error)}</p> : null}
+    {save.error && !needsCurrencyConfirmation(save.error)
+      ? <p role="alert" className="w-full text-sm text-danger">{pricingError(save.error)}</p> : null}
+    <CurrencyChangeDialog error={save.error} pending={save.isPending} onCancel={() => save.reset()}
+      onConfirm={() => save.mutate(true)} />
   </form>;
 }

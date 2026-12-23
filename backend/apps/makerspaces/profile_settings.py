@@ -1,10 +1,14 @@
 """Audited profile writes shared by staff settings and guided setup."""
 from apps.audit import services as audit
+from apps.payments.currency_change import confirm_currency_change
 
 
 def write_profile(actor, makerspace, values, payment=None):
     """Apply validated profile values with the caller holding the row locks."""
     changed = []
+    if "default_currency" in values:
+        confirm_currency_change(actor, makerspace, payment.default_currency, values["default_currency"],
+                                values.get("confirm_reprice", False))
     for field in ("timezone", "country", "opening_hours"):
         if field in values and getattr(makerspace, field) != values[field]:
             setattr(makerspace, field, values[field])

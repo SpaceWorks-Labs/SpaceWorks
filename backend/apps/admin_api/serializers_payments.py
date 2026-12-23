@@ -17,6 +17,9 @@ from apps.payments.resolution import resolve_payment_source
 
 class MakerspacePaymentSettingsSerializer(serializers.ModelSerializer):
     default_currency = serializers.CharField(required=False, max_length=3)
+    confirm_reprice = serializers.BooleanField(
+        required=False, write_only=True,
+        help_text="Confirms a currency change while prices are stored (409 currency_change_confirmation_required).")
     stripe_publishable_key = serializers.CharField(
         write_only=True, required=False, allow_blank=True, max_length=255
     )
@@ -57,6 +60,7 @@ class MakerspacePaymentSettingsSerializer(serializers.ModelSerializer):
             "razorpay_webhook_secret", "razorpay_webhook_secret_set",
             "stripe_webhook_url", "razorpay_webhook_url",
             "default_currency",
+            "confirm_reprice",
             "stripe_publishable_key",
             "stripe_publishable_key_set",
             "stripe_secret_key",
@@ -134,6 +138,7 @@ class MakerspacePaymentSettingsSerializer(serializers.ModelSerializer):
         return normalized
 
     def validate(self, attrs):
+        self._confirm_reprice = attrs.pop("confirm_reprice", False)
         try:
             validate_makerspace_credential_changes(self.instance, attrs)
         except DjangoValidationError as exc:
@@ -142,7 +147,10 @@ class MakerspacePaymentSettingsSerializer(serializers.ModelSerializer):
 
     def update(self, instance, validated_data):
         try:
-            return update_payment_settings(instance, validated_data)
+            request = self.context.get("request")
+            return update_payment_settings(
+                instance, validated_data, actor=request.user if request else None,
+                confirm_reprice=self._confirm_reprice)
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.message_dict) from exc
 

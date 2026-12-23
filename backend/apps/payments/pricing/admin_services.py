@@ -178,9 +178,10 @@ def _audit_override(actor, space, target, domain, component, target_type, mode, 
 
 
 @transaction.atomic
-def set_currency(actor, makerspace, currency):
+def set_currency(actor, makerspace, currency, *, confirmed=False):
     """The currency new charges are raised in: a finance setting, Space Manager only."""
     from apps.makerspaces.settings_authority import assert_setting_write, record_change
+    from apps.payments.currency_change import confirm_currency_change
     from apps.payments.models import MakerspacePaymentSettings
 
     space = _lock_space(makerspace)
@@ -188,6 +189,7 @@ def set_currency(actor, makerspace, currency):
     settings_row, _ = MakerspacePaymentSettings.objects.select_for_update().get_or_create(makerspace=space)
     before, after = settings_row.default_currency, currency.strip().lower()
     if before != after:
+        confirm_currency_change(actor, space, before, after, confirmed)
         settings_row.default_currency = after
         settings_row.save()
         record_change(actor, space, "payments", "default_currency", before, after, decision)

@@ -105,7 +105,7 @@ def raw_credential_is_unreadable(payment_settings, field):
     return False
 
 
-def update_payment_settings(payment_settings, changes):
+def update_payment_settings(payment_settings, changes, *, actor=None, confirm_reprice=False):
     """Validate and persist settings while holding the checkout coordination lock."""
     from apps.core.lock_order import lock_makerspaces
     from apps.payments.models import MakerspacePaymentSettings
@@ -124,6 +124,11 @@ def update_payment_settings(payment_settings, changes):
         else:
             locked = payment_settings
         validate_makerspace_credential_changes(locked, changes, persist_closed=True)
+        if "default_currency" in changes:
+            from apps.payments.currency_change import confirm_currency_change
+
+            confirm_currency_change(actor, locked.makerspace, locked.default_currency,
+                                    changes["default_currency"], confirm_reprice)
         for field, value in changes.items():
             setter = getattr(locked, f"set_{field}", None)
             if field in MAKERSPACE_CREDENTIAL_FIELDS and setter is not None:

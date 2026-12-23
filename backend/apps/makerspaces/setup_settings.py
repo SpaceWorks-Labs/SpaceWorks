@@ -125,6 +125,7 @@ def apply_settings(actor, space, settings):
         update_policy(actor, space, settings["notifications"])
     if "currency" in settings:
         from apps.admin_api.serializers_makerspace_profile import MakerspaceProfileSerializer
+        from apps.payments.currency_change import confirm_currency_change
         from apps.payments.models import MakerspacePaymentSettings
         check = MakerspaceProfileSerializer(
             data={"default_currency": settings["currency"]}, partial=True, context={"makerspace": space},
@@ -132,6 +133,7 @@ def apply_settings(actor, space, settings):
         validate(check)
         row = MakerspacePaymentSettings.objects.filter(makerspace=space).first() or MakerspacePaymentSettings(makerspace=space)
         currency = check.validated_data["default_currency"]
+        confirm_currency_change(actor, space, row.default_currency, currency, False)
         if row.default_currency != currency or not row.pk:
             row.default_currency = currency
             row.save()

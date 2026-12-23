@@ -25,6 +25,7 @@ from apps.makerspaces.membership_features import require_membership_feature_lock
 from apps.makerspaces.models import MakerspaceMembership, MembershipErasureRequest
 
 REASON = "Erasure request approved"
+IMPORTED_BLANKS = dict.fromkeys(("name", "email", "phone", "state_code", "gstin", "staff_notes", "external_number"), "")
 
 
 def _lock(makerspace_id):
@@ -110,13 +111,27 @@ def approve(actor, row, note=""):
     return row
 
 
-def anonymise(membership):
-    """Blank this space's personal data about the membership. Money and audit stay."""
+def erase_space_records(membership):
+    """Blank what the space itself wrote about the member: the record, the titles and any imported row.
+
+    Shared with account deletion (`accounts/account_purge_scrub.py`): an imported row kept there would
+    put the person's name and contacts back next to the anonymised account.
+    """
     from apps.makerspaces.membership_records import clear_record
     from apps.makerspaces.membership_titles import clear_titles
-    from apps.makerspaces.models import ImportedMember, MemberProfile, MembershipRequest
+    from apps.makerspaces.models import ImportedMember
     clear_record(membership)
     clear_titles(membership)
+    for imported in ImportedMember.objects.filter(membership=membership):
+        for field, value in IMPORTED_BLANKS.items():
+            setattr(imported, field, value)
+        imported.save(update_fields=[*IMPORTED_BLANKS, "updated_at"])
+
+
+def anonymise(membership):
+    """Blank this space's personal data about the membership. Money and audit stay."""
+    from apps.makerspaces.models import MemberProfile, MembershipRequest
+    erase_space_records(membership)
     MemberProfile.objects.filter(membership=membership).delete()
     for request in MembershipRequest.objects.filter(makerspace_id=membership.makerspace_id, user_id=membership.user_id):
         if request.application_answers:
@@ -128,7 +143,3 @@ def anonymise(membership):
     application_files_erase.erase_for_user(membership.makerspace_id, membership.user, reason="erasure")
     from apps.member_answers.purge import erase_for_membership  # join package: durable answers go with the rest
     erase_for_membership(membership, via="erasure")
-    for imported in ImportedMember.objects.filter(membership=membership):
-        imported.name = imported.email = imported.phone = imported.gstin = imported.staff_notes = ""
-        imported.external_number = ""
-        imported.save(update_fields=["name", "email", "phone", "gstin", "staff_notes", "external_number", "updated_at"])

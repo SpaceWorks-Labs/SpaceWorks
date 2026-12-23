@@ -10,6 +10,7 @@ from django.conf import settings
 from django.db.models import Q
 
 from apps.accounts.account_deletion_discovery import _model
+from apps.accounts.erasure_catalog import scrub_catalogued
 from apps.accounts.models_account_purge import AccountPurgeObject
 from apps.backup.capture_managers import every_row
 from apps.inventory import public_image_storage
@@ -28,11 +29,39 @@ def _scrub(rows, values):
         row.save(update_fields=list(fields))
 
 
-def scrub_email_logs(user, makerspace_id, address):
+def _only_theirs(user, address):
+    """The recorded address belongs to this account and to no other one."""
     from apps.accounts.models import User
-    address_is_exclusive = bool(address and not User.objects.exclude(pk=user.pk).filter(
-        email__iexact=address,
-    ).exists())
+    return bool(address and not User.objects.exclude(pk=user.pk).filter(email__iexact=address).exists())
+
+
+def _imported_rows(user, makerspace_id):
+    """Rows of an old member list that were matched to the person by their invitation, not yet by a membership."""
+    from apps.makerspaces.membership_erasure import IMPORTED_BLANKS
+    _scrub(_rows("makerspaces.ImportedMember", invitation__user=user, makerspace_id=makerspace_id), IMPORTED_BLANKS)
+
+
+def _minor_records(user, makerspace_id):
+    """The birth date and the guardian's contacts go. The account stays marked as a minor (fail closed), and the
+    guardian's name stays only next to a consent they signed: the database keeps that evidence unchanged."""
+    _scrub(_rows("makerspaces.MinorProfile", user=user, makerspace_id=makerspace_id), lambda row: {
+        "declared_under_age": row.declared_under_age or bool(row.date_of_birth), "date_of_birth": "",
+        "guardian_name": row.guardian_name if row.consents.exists() else "",
+        "guardian_email": "", "guardian_phone": "",
+    })
+
+
+def _invitation_requests(user, makerspace_id, address):
+    """Public "invite me" forms name no account; match the deleted address as the e-mail logs do."""
+    if not _only_theirs(user, address):
+        return
+    rows = _rows("makerspaces.InvitationRequest", makerspace_id=makerspace_id)
+    _scrub([row for row in rows if row.email.strip().lower() == address.lower()],
+           {"name": "", "email": "", "phone": "", "message": ""})
+
+
+def scrub_email_logs(user, makerspace_id, address):
+    address_is_exclusive = _only_theirs(user, address)
     rows = _rows("integrations.EmailLog", makerspace_id=makerspace_id)
     values = {"to_email": "", "subject": "", "text_body": "", "html_body": "",
               "provider_message_id": ""}
@@ -125,9 +154,17 @@ def scrub_tenant(user, makerspace_id, *, username, address, journal_user=None, a
     })
     from apps.makerspaces import application_files_erase  # decision 989: the applicant's uploaded documents
     application_files_erase.erase_for_user(makerspace_id, user, reason="account_purge")
+    from apps.makerspaces.membership_erasure import erase_space_records  # as the member's own per-space erasure does
     from apps.member_answers.purge import erase_for_membership  # join package: the durable per-membership answers
     for membership in _rows("makerspaces.MakerspaceMembership", user=user, makerspace_id=makerspace_id):
         erase_for_membership(membership, via="account_purge")
+        erase_space_records(membership)
+    _imported_rows(user, makerspace_id)
+    _minor_records(user, makerspace_id)
+    _invitation_requests(user, makerspace_id, address)
+    scrub_catalogued(user, makerspace_id)
+    from apps.card_designs.erasure import erase_for_user  # ID cards, their files and wallet passes
+    erase_for_user(user, makerspace_id)
     scrub_email_logs(user, makerspace_id, address)
     attempts = _model("integrations.PushDeliveryAttempt")
     if attempts is not None:

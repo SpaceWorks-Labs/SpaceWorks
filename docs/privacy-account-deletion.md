@@ -50,7 +50,62 @@ ID; optional-inbox push children require their envelope ownership path. Shared s
 provider-reference and other accounts' protections survive. See the reconciliation rollout
 checkpoints for the privacy-hook verification required before activation.
 
-The following records remain after account deletion:
+The purge also blanks what you wrote or what identifies you on these records; the rows stay, without it (code:
+`apps/accounts/erasure_catalog.py`, checked by `tests/accounts/test_erasure_catalog.py`):
+
+- `ApiKeyRequest`, `CertificationGrant`, `Donation`, `DonationPledge`, `EventAttendanceReply`, `EventCrewMember`,
+  `EventHelpRequest`, `EventOrderSeat`, `EventRoleAssignment`, `EventSpeaker`, `EventTicketTransfer`,
+  `GuestCertificationGrant`, `GuestPass`, `HackathonApplication`, `HackathonFinderProfile`, `HardwareRequest`, `Incident`,
+  `IssueReport`, `LostFoundItem`, `MachineAccessGrant`, `MachineServiceRequest`, `MembershipErasureRequest`,
+  `MembershipFreeze`, `MentorProfile`, `PendingImportedMembership`, `QuizAttempt`, `ShopOrder`,
+  `ShowcaseHide`, `StageFormResponse`, `SupervisedUse`, `TechnicianContact`, `VolunteerHourEntry`.
+- The space's own record of you (`MembershipRecord`: state code, GSTIN, staff notes), your titles, rows of an
+  old member list that were matched to you (`ImportedMember`), and invitation requests sent from your address
+  (`InvitationRequest`).
+- For a minor (`MinorProfile`): the birth date and the guardian's email and phone. The account stays marked as
+  a minor. The guardian's name stays only next to a consent they signed.
+- ID cards of every kind, their photos, files and wallet passes. Uploaded files of events and machine jobs
+  follow their own file retention.
+
+These stay, with the reason:
+
+- Money, tax and payout records, and the evidence a claim or refund was decided on. `BookingOrganizationLink`,
+  `ClaimAppeal`, `ClaimAttendanceAttestation`, `ClaimDecision`, `ClaimLine`, `ClaimLineDecision`,
+  `ClaimScreeningReview`, `DonorTaxDetail`, `EventOrder`, `EventOrderLine`, `EventPayeeReview`,
+  `EventPayeeRevision`, `EventPayoutObligation`, `EventPayoutObligationRevision`, `FinanceAttachment`,
+  `GrantAward`, `GrantRequest`, `HackathonPrizeClaim`, `MachineSession`, `MachineSessionAmendment`, `Payment`,
+  `PaymentClaim`, `PaymentDocument`, `PayoutHold`, `PriceDiscount`, `ReceiptAllocationOverride`, `Refund`,
+  `RefundCase`, `ReimbursementClaim`, `ServiceRequestConsumption`, `ShopOrderLine`, `VolunteerCredit`.
+- Signed or issued to prove something later; the database refuses any change. `EventAttendanceCertificate`,
+  `EventFeedbackResponse`, `GuardianConsent`, `MembershipTermStatusEvent`.
+- Append-only history of an event and its judging; the database refuses any change. `AdmissionStageReview`,
+  `ApplicationReview`, `EventContributionHoursEntry`, `EventHelpAction`, `EventHelpComment`,
+  `EventRequirementOverride`, `EventRoleAnswerRevision`, `EventShiftAttendanceCorrection`,
+  `HackathonApplicationAnswerRevision`, `JudgePairwiseComparison`, `JudgeScore`, `JudgingReason`,
+  `MentorRoundCheckin`, `OfficeHoursChange`, `StageFormResponseRevision`, `SubmissionSnapshot`, `TeamComment`.
+- Handover evidence: who had an item, and its state when it came back. `BookingDepartureEvent`,
+  `HardwareRequestItem`, `MachineUsageEntry`, `PublicToolLoan`, `RequesterAccountability`, `ReturnEvent`.
+- Replay receipts: they hold what was asked for, as numbers, and stop it from being done twice.
+  `EquipmentConsumablePlan`, `EquipmentConsumableUseReceipt`, `EquipmentKitAllocation`,
+  `EquipmentProposalReceipt`, `EventBookingDecision`.
+- It describes a thing, not the person; staff need it to keep equipment safe. `BookingIssue`, `PrinterJob`,
+  `PublicProblemReport`.
+- Work of a team or decisions of the staff; shared with other people.
+  `EventCertificateSignatory`, `HackathonSubmission`, `MakerspaceMembership`, `MentorConflict`,
+  `MentorImportPreview`, `MentorRoundLock`, `StageFormAssignment`, `SubmissionIntegrityFlag`.
+- The encrypted birth date behind a submitted age answer; it goes with the event's own records, a draft at
+  once. `EventAnswerDerivation`.
+- Permissions, keys and settings, ended when the account closed; no contact details or free text about the
+  person. `BookingSpaceStaffGrant`, `DeviceGrant`, `EventStaffGrant`,
+  `NotificationPreference`, `OrganizationMembership`, `SavedView`.
+- Messages a space sent to many people. `BookingBroadcast`, `EventBroadcast`, `MemberBroadcast`.
+- Contact details of a business or of the space itself. `Makerspace`, `MembershipPlan`, `Organization`,
+  `PlatformEmailSettings`, `Sponsor`, `Vendor`, `Warranty`.
+- Which imported account became which; the space move's own evidence. `ImportIdentityDecision`.
+- A donor's name and address stay only when a tax receipt was asked for (`DonorTaxDetail`).
+- `GuardianConsent`: the signature of a guardian is the proof that a minor was allowed to take part.
+
+In more detail, the following records remain after account deletion:
 
 - `AuditLog`.
 - `Payment`, `Refund` and `ManualSettlement`.

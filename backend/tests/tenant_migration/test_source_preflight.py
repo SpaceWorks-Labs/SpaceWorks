@@ -107,6 +107,17 @@ def test_preflight_refuses_live_envelope_using_disabled_version():
         )
 
 
+def test_preflight_refuses_a_disabled_version_only_the_history_names(monkeypatch):
+    space = make_space("preflight-disabled-history")
+    with enabled_encryption():
+        get_or_create_active_dek(space.pk)
+        rotate_dek(space.pk)
+        MakerspaceEncryptionKey.objects.filter(makerspace=space, version=1).update(status="disabled")
+        monkeypatch.setattr(preflight, "reference_to", lambda _space, version: "events.EventAnswerDerivation.source_history"
+                            if version == 1 else None)
+        assert_check("disabled_key_live_envelope", lambda: run_source_preflight(space))
+
+
 def test_preflight_refuses_pending_live_checkout():
     space = make_space("preflight-live-checkout")
     user = make_user("preflight-live-checkout-user")

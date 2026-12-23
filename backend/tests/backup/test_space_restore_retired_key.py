@@ -1,0 +1,73 @@
+"""backend-B22-r2 F2: a one-space backup made before its key was retired still restores.
+
+Needs PostgreSQL 16.
+"""
+import pytest
+from django.db import connection, transaction
+
+from apps.audit.models import AuditLog
+from apps.backup.space_restore_apply import apply_space_restore
+from apps.backup.space_restore_plan import SpaceRestoreError
+from apps.backup.space_restore_preview import compute_preview
+from apps.core.lock_order import lock_makerspace
+from apps.encryption.cache import dek_cache
+from apps.encryption.models import MakerspaceEncryptionKey
+from apps.encryption.readiness import assert_ready
+from apps.encryption.rotation import start_dek_rotation
+from apps.hardware_requests.models import HardwareRequest
+from tests.backup.space_restore_helpers import build_space_archive, make_user, seed_space
+from tests.encryption.conftest import enabled_encryption
+from tests.encryption.test_key_rotation import _run_to_completion, _superadmin
+
+pytestmark = pytest.mark.django_db(transaction=True)
+
+
+def _archived_then_rotated(tmp_path, slug):
+    space, request = seed_space(slug, make_user(f"{slug}-member"))
+    archive = build_space_archive(space, tmp_path / "archive")
+    start_dek_rotation(_superadmin(), space)
+    _run_to_completion()
+    dek_cache.clear()
+    assert _key(space).status == "disabled"
+    return space, request, archive
+
+
+def _key(space):
+    return MakerspaceEncryptionKey.objects.get(makerspace=space, version=1)
+
+
+def _apply(space, archive):
+    with transaction.atomic():
+        return apply_space_restore(lock_makerspace(space.pk, role="lock_only"), archive)
+
+
+def test_the_restored_values_read_back_and_the_next_rotation_retires_the_key_again(tmp_path):
+    with enabled_encryption():
+        space, request, archive = _archived_then_rotated(tmp_path, "retired-key")
+        compute_preview(space, archive)
+        assert _key(space).status == "disabled"  # the preview changes nothing
+        _apply(space, archive)
+        assert HardwareRequest.objects.get(pk=request.pk).requester_name == "Archive Member"
+        assert _key(space).status == "rotated"
+        entry = AuditLog.objects.get(makerspace=space, action="encryption.dek_reopened")
+        assert entry.meta == {"makerspace_id": space.pk, "versions": [1]}
+        assert_ready()
+        start_dek_rotation(_superadmin(), space)
+        _run_to_completion()
+        assert _key(space).status == "disabled"
+
+
+def test_a_key_nobody_can_open_refuses_the_preview_and_the_restore(tmp_path):
+    with enabled_encryption():
+        space, request, archive = _archived_then_rotated(tmp_path, "lost-key")
+        with connection.cursor() as cursor:
+            cursor.execute("UPDATE encryption_makerspaceencryptionkey SET wrapped_dek = %s WHERE id = %s",
+                           [b"unreadable", _key(space).pk])
+        HardwareRequest.objects.filter(pk=request.pk).update(status="rejected")
+        for step in (compute_preview, _apply):
+            with pytest.raises(SpaceRestoreError) as refused:
+                step(space, archive)
+            assert refused.value.code == "archive_key_unavailable"
+        assert HardwareRequest.objects.get(pk=request.pk).status == "rejected"
+        assert _key(space).status == "disabled"
+        assert not AuditLog.objects.filter(makerspace=space, action="encryption.dek_reopened").exists()

@@ -9,6 +9,7 @@ from django.db.models import Q
 from apps.backup import storage
 from apps.encryption import services
 from apps.encryption.crypto import parse_envelope
+from apps.encryption.key_references import reference_to
 from apps.encryption.models import MakerspaceEncryptionKey
 from apps.encryption.registry import all_fields
 from apps.payments.models import Payment, Refund
@@ -77,9 +78,6 @@ def _keys_for(makerspace):
 
 
 def _check_live_envelopes(makerspace, keys):
-    disabled_versions = {
-        key.version for key in keys if key.status == key.Status.DISABLED
-    }
     for field in all_fields():
         model = apps.get_model(field.model_label)
         tenant_lookup = field.makerspace_path.replace(".", "__")
@@ -91,16 +89,18 @@ def _check_live_envelopes(makerspace, keys):
             if not raw:
                 continue
             try:
-                version, _nonce, _ciphertext = parse_envelope(raw)
+                parse_envelope(raw)
             except Exception as exc:
                 raise SourcePreflightError(
                     "live_envelope_versions", "A mapped live value is not a valid envelope."
                 ) from exc
-            if version in disabled_versions:
-                _fail(
-                    "disabled_key_live_envelope",
-                    f"A live envelope declares disabled key version {version}.",
-                )
+    for key in keys:
+        # The rule every key retirement asks, so append-only history counts as well.
+        if key.status == key.Status.DISABLED and reference_to(makerspace.pk, key.version) is not None:
+            _fail(
+                "disabled_key_live_envelope",
+                f"A live envelope declares disabled key version {key.version}.",
+            )
 
 
 def _check_brokers(keys):

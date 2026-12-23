@@ -17,6 +17,7 @@ from apps.tenant_migration.dependency_order import topologically_sort_models
 
 from .space_restore_graph import raw_delete, resolve
 from .space_restore_guards import PointerDeferral, insert_order, parents_first, restoring_space
+from .space_restore_keys import reopen_archive_keys
 from .space_restore_plan import (
     KEPT_LIVE,
     MAKERSPACE_KEEP_LIVE,
@@ -43,6 +44,7 @@ def apply_space_restore(makerspace, archive):
     if blocked:
         raise SpaceRestoreError("staff_after_restore_point",
                                 "Staff roles granted after the restore point must be revoked first.")
+    reopen_archive_keys(makerspace, archive)
     # A type the backup does not contain keeps its live rows; the preview named each one.
     labels = archive.replaced_labels()
     models = insert_order(topologically_sort_models([apps.get_model(label) for label in (*labels, *KEPT_LIVE)]))

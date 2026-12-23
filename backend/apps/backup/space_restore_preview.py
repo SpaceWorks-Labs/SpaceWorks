@@ -14,6 +14,7 @@ from itertools import batched
 from django.utils.dateparse import parse_datetime
 
 from .space_restore_graph import inbound_edges, resolve, foreign_pks
+from .space_restore_keys import required_versions
 from .space_restore_merges import MergeFollow
 from .space_restore_money import MONEY_PARENTS, MONEY_RECORDS
 from .space_restore_plan import KEPT_LIVE, MONEY_LABELS, live_queryset, restorable_labels
@@ -42,6 +43,7 @@ def live_fingerprint(makerspace):
 
 
 def compute_preview(makerspace, archive):
+    required_versions(makerspace, archive)  # refuses here when a key the archive needs cannot be opened
     snapshot_at = parse_datetime(str(archive.manifest.get("snapshot_at", "")))
     models, gone, relinked = [], {}, 0
     for label in archive.replaced_labels():

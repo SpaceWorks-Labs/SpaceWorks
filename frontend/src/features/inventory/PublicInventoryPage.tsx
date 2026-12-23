@@ -163,6 +163,6 @@ export function PublicInventoryPage({ embedded, resolvedSlug, inheritBranding = 
       </PublicLayout>}
 
     <ProductQuickViewModal product={selectedProduct} open={Boolean(selectedProduct)} onClose={() => setSelectedProduct(null)}
-      makerspaceId={bootstrap?.makerspace.id} features={bootstrap?.features} eventsOn={modules.has("events")} />
+      makerspaceId={bootstrap?.makerspace.id} makerspaceSlug={makerspaceSlug} signIn={bootstrap?.makerspace.request_access !== "contact"} features={bootstrap?.features} eventsOn={modules.has("events")} />
   </div>;
 }

@@ -11,6 +11,8 @@ it("presents public quick view in the shared detail drawer and closes it", () =>
   expect(screen.getByRole("heading", { name: "Description" })).toBeVisible();
   expect(screen.getByText("For woodwork")).toBeVisible();
   expect(screen.queryByText(/Available|Unavailable|Limited/)).toBeNull();
+  // screens-09 F22: catalogue numbers and stock-keeping words are for staff.
+  expect(screen.queryByText(/ID:|Serialized|Quantity-tracked|Catalog item/)).toBeNull();
   fireEvent.click(screen.getAllByRole("button", { name: "Close" })[0]);
   expect(close).toHaveBeenCalledOnce();
   view.rerender(<ProductQuickViewModal product={product} open={false} onClose={close} />);

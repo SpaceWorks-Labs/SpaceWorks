@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import type { Product } from "../../types/inventory";
@@ -28,28 +28,61 @@ it("shows Back around <date> only for an item that is out", () => {
   expect(screen.queryByText(/Back around/)).not.toBeInTheDocument();
 });
 
+const place = { id: 1, product: 4, product_name: "Drill", quantity: 1, status: "waiting", position: 3, offered_at: null, offer_expires_at: null, created_at: "" };
+const list = "/member/makerspaces/7/waitlist";
+/** The server's list of my places, with join and leave changing it. */
+function serve(start: unknown[] = [], refuse?: Error) {
+  let mine = start;
+  member.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (init?.method !== "POST") return mine;
+    if (refuse) throw refuse;
+    if (path.endsWith("/leave")) { mine = []; return { ...place, status: "left" }; }
+    mine = [place];
+    return place;
+  });
+}
+
 it("joins the waitlist for a signed-in member and says where they are in line", async () => {
-  member.mockResolvedValue({ id: 1, product: 4, product_name: "Drill", quantity: 1, status: "waiting", position: 3, offered_at: null, offer_expires_at: null, created_at: "" });
+  serve();
   renderJoin();
-  fireEvent.click(screen.getByRole("button", { name: "Join the waitlist" }));
-  await waitFor(() => expect(member).toHaveBeenCalledWith("/member/makerspaces/7/waitlist", { method: "POST", body: JSON.stringify({ product_id: 4, quantity: 1 }) }));
+  fireEvent.click(await screen.findByRole("button", { name: "Join the waitlist" }));
+  await waitFor(() => expect(member).toHaveBeenCalledWith(list, { method: "POST", body: JSON.stringify({ product_id: 4, quantity: 1 }) }));
   expect(await screen.findByRole("status")).toHaveTextContent("You're number 3 in line for Drill.");
 });
 
-it("shows the server's 'request it instead' refusal", async () => {
-  member.mockRejectedValue(new Error("This item is available now; request it instead."));
+it("shows a place taken earlier and lets the member leave it (screens-09 F18)", async () => {
+  serve([place]);
   renderJoin();
-  fireEvent.click(screen.getByRole("button", { name: "Join the waitlist" }));
+  expect(await screen.findByText(/You're number 3 in line for Drill\./)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Join the waitlist" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Leave waitlist" }));
+  expect(member).toHaveBeenCalledTimes(1);
+  fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Leave waitlist" }));
+  await waitFor(() => expect(member).toHaveBeenCalledWith(`${list}/1/leave`, { method: "POST", body: "{}" }));
+  expect(await screen.findByRole("button", { name: "Join the waitlist" })).toBeEnabled();
+});
+
+it("shows the server's 'request it instead' refusal", async () => {
+  serve([], new Error("This item is available now; request it instead."));
+  renderJoin();
+  fireEvent.click(await screen.findByRole("button", { name: "Join the waitlist" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("request it instead");
 });
 
-it("stays hidden when signed out, switched off or the item is available", () => {
+it("offers sign-in to someone signed out, only where the space has member accounts (screens-09 F18)", () => {
   token.mockReturnValue(null);
+  const { unmount } = render(<QueryClientProvider client={new QueryClient()}>
+    <WaitlistJoin makerspaceId={7} makerspaceSlug="lab" signIn product={out} features={["loans.waitlist"]} /></QueryClientProvider>);
+  expect(screen.getByRole("link", { name: "Sign in to join the waitlist" }).getAttribute("href")).toMatch(/^\/m\/lab\/member\?next=/);
+  expect(member).not.toHaveBeenCalled();
+  unmount();
   renderJoin();
-  expect(screen.queryByRole("button", { name: "Join the waitlist" })).not.toBeInTheDocument();
-  token.mockReturnValue("member-token");
+  expect(screen.queryByRole("link", { name: "Sign in to join the waitlist" })).toBeNull();
+});
+
+it("stays hidden when switched off or the item is available", () => {
   renderJoin(out, []);
-  expect(screen.queryByRole("button", { name: "Join the waitlist" })).not.toBeInTheDocument();
   renderJoin({ ...out, availability: { mode: "status_only", label: "Limited" } });
   expect(screen.queryByRole("button", { name: "Join the waitlist" })).not.toBeInTheDocument();
+  expect(member).not.toHaveBeenCalled();
 });

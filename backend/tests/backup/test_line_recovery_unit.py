@@ -52,7 +52,7 @@ def test_managed_lock_releases_and_propagates_the_body_exception(monkeypatch):
     database = SimpleNamespace(cursor=lambda: nullcontext(cursor))
     monkeypatch.setattr(operation_lock, "database_spec", lambda *args, **kwargs: object())
     monkeypatch.setattr(operation_lock, "connect_database", lambda _: nullcontext(database))
-    monkeypatch.setattr(operation_lock, "TransactionGuard", Mock())
+    monkeypatch.setattr(operation_lock, "TransactionGuard", lambda *_args: SimpleNamespace(assert_valid=Mock()))
     monkeypatch.setattr(admission, "assert_binding", Mock())
     monkeypatch.setattr(admission, "deployment_id", Mock())
     failure = ValueError("body failed")

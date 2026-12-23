@@ -98,7 +98,8 @@ def test_guests_need_the_switch_and_a_confirmed_email_code():
         placed = _order(space, None, [line(variant)], guest_name="Gee", guest_email="g@example.test",
                         email_code="123456")
     assert placed.status_code == 201, placed.content
-    consume.assert_called_once()
+    # proved before the basket is priced, spent only inside the order transaction
+    assert [call.kwargs.get("spend", True) for call in consume.call_args_list] == [False, True]
     order = ShopOrder.objects.get(pk=placed.json()["order"]["id"])
     assert order.buyer is None and order.guest_email == "g@example.test" and payment_for(order).member is None
     token = placed.json()["status_token"]

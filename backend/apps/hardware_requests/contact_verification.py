@@ -16,6 +16,7 @@ plaintext copy is the request's encrypted contact snapshot.
 import hmac
 import logging
 
+from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import Throttled, ValidationError
@@ -28,11 +29,13 @@ from apps.accounts.services_registration import (
 )
 from apps.audit import services as audit
 from apps.core.lock_order import lock_makerspaces
+from apps.hardware_requests.constants import CONTACT_CODES_PER_ADDRESS_PER_HOUR
 from apps.makerspaces.anonymous_requesters import get_or_create_anonymous_requester
 from apps.accounts.constants import INVALID_VERIFICATION_CODE, VERIFICATION_CHALLENGE_MAX_ATTEMPTS
 from apps.accounts.constants import EMAIL_VERIFICATION_RESEND_COOLDOWN, EMAIL_VERIFICATION_TTL
 
 logger = logging.getLogger(__name__)
+_ADDRESS_WINDOW_SECONDS = 3600
 
 
 def normalize_email(email):
@@ -50,12 +53,35 @@ def _usable(principal, key, now):
     )
 
 
+def _address_key(email):
+    return f"contact-code:address:{fingerprint(email)}"
+
+
+def _address_spent(email):
+    """This address already got its hourly share of codes, from any space or route (aud-security F4)."""
+    try:
+        return int(cache.get(_address_key(email)) or 0) >= CONTACT_CODES_PER_ADDRESS_PER_HOUR
+    except Exception:  # cache outage: the cooldown and the daily quota still hold
+        logger.warning("contact_code_cache_unavailable", exc_info=True)
+        return False
+
+
+def _count_address(email):
+    try:
+        if not cache.add(_address_key(email), 1, _ADDRESS_WINDOW_SECONDS):
+            cache.incr(_address_key(email))
+    except Exception:
+        logger.warning("contact_code_cache_unavailable", exc_info=True)
+
+
 def issue_code(makerspace, email):
     """Create a fresh code for this address and mail it. Never reveals delivery state."""
     from apps.integrations.email import send_email_verification_otp
     from apps.makerspaces.limits import reserve_platform_otp_quota
 
     email = normalize_email(email)
+    if _address_spent(email):
+        raise Throttled(wait=_ADDRESS_WINDOW_SECONDS)
     principal = get_or_create_anonymous_requester(makerspace)
     key = email_key(makerspace, email)
     with transaction.atomic():
@@ -73,7 +99,8 @@ def issue_code(makerspace, email):
             user=principal, email=key, code_digest=_digest(code),
             expires_at=now + EMAIL_VERIFICATION_TTL, last_sent_at=now,
         )
-        quota_reserved = reserve_platform_otp_quota()
+        quota_reserved = reserve_platform_otp_quota(account_mail=False)
+    _count_address(email)
     sent = False
     if quota_reserved:
         try:
@@ -91,6 +118,18 @@ def check_code(makerspace, email, code):
     attempt and is audited, so previews cannot be used to brute-force a code.
     """
     return consume_code(makerspace, email, code, spend=False)
+
+
+def spent_code_matches(makerspace, email, code, *, spent_at):
+    """Whether this is the still-unexpired code that was spent at exactly ``spent_at``.
+
+    Lets a retried checkout prove the address again after its own first call used the code.
+    """
+    challenge = EmailVerificationChallenge.objects.filter(
+        user=get_or_create_anonymous_requester(makerspace), email=email_key(makerspace, email),
+        consumed_at=spent_at, expires_at__gt=timezone.now(),
+    ).first()
+    return challenge is not None and hmac.compare_digest(challenge.code_digest, _digest(str(code or "").strip()))
 
 
 def consume_code(makerspace, email, code, *, spend=True):

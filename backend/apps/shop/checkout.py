@@ -37,13 +37,14 @@ class Buyer:
     name: str
     email: str
     actor: object
+    email_code: str = ""  # a guest's proven code; spent inside the order transaction
 
     @property
     def is_guest(self):
         return self.account is None
 
 
-def buyer_for(request, space, data):
+def buyer_for(request, space, data, *, idempotency_key=""):
     """The signed-in person, else (with `shop.guest_checkout`) a guest with a confirmed email (#80)."""
     user = request.user
     if getattr(user, "is_authenticated", False) and getattr(user, "account_kind", None) == "member" and user.is_active:
@@ -54,12 +55,28 @@ def buyer_for(request, space, data):
     name, email, code = (str(data.get(key) or "").strip() for key in ("guest_name", "guest_email", "email_code"))
     if not name or not email or not code:
         raise ShopRefused("guest_identity_required", gettext("Sign in, or give your name, email and the code we emailed you."))
-    from apps.hardware_requests.contact_verification import consume_code, normalize_email
+    from apps.hardware_requests.contact_verification import check_code, normalize_email
     from apps.makerspaces.anonymous_requesters import get_or_create_anonymous_requester
 
-    consume_code(space, email, code)
+    key = (idempotency_key or "").strip()[:64]
+    if not _is_retry(space, key, email, code, data):
+        check_code(space, email, code)  # not spent: a refused basket leaves it usable
     return Buyer(account=None, name=name[:200], email=normalize_email(email)[:254],
-                 actor=get_or_create_anonymous_requester(space))
+                 actor=get_or_create_anonymous_requester(space), email_code=code)
+
+
+def _is_retry(space, key, email, code, data):
+    """A guest repeating the order that already spent this code (same key, address and basket).
+
+    The key alone never discloses an order: the address and the spent code must match too.
+    """
+    from apps.hardware_requests.contact_verification import normalize_email, spent_code_matches
+
+    prior = ShopOrder.objects.filter(makerspace=space, idempotency_key=key, buyer__isnull=True,
+                                     channel=ShopOrder.Channel.ONLINE).first() if key else None
+    return (prior is not None and (prior.guest_email or "").lower() == normalize_email(email)
+            and prior.request_fingerprint == _request_fingerprint(data)
+            and spent_code_matches(space, email, code, spent_at=prior.created_at))
 
 
 def send_code(space, email):
@@ -169,6 +186,10 @@ def _place_online_order(space, buyer, data, key):
             prior = _prior_order(space, buyer, key, data)
             if prior is not None:
                 return prior
+        spent = None
+        if buyer.email_code:  # rolls back with any refusal below
+            from apps.hardware_requests.contact_verification import consume_code
+            spent = consume_code(space, buyer.email, buyer.email_code)
         basket = priced_basket(space, data.get("lines"), person=buyer.account, public=True, lock=True)
         verify_digest(basket.quote, data.get("quote_digest") or None)
         pickup_at, event = pickup_choice(space, data)
@@ -180,6 +201,9 @@ def _place_online_order(space, buyer, data, key):
                              guest_email=buyer.email if buyer.is_guest else "", pickup_at=pickup_at,
                              pickup_event=event, expires_at=expires_at, idempotency_key=key,
                              request_fingerprint=_request_fingerprint(data))
+        if spent is not None:  # ties the spent code to this order, for `_is_retry`
+            spent.consumed_at = order.created_at
+            spent.save(update_fields=["consumed_at"])
         pairs = basket.stock_pairs()
         try:
             if feature_enabled(space, "shop.holds"):

@@ -109,9 +109,9 @@ class PublicShopOrderView(_Public):
         body.is_valid(raise_exception=True)
         data = body.validated_data
         require_selling(space)
-        buyer = buyer_for(request, space, data)
-        order, payment = place_online_order(space, buyer, data,
-                                            idempotency_key=request.headers.get("Idempotency-Key", ""))
+        key = request.headers.get("Idempotency-Key", "")
+        buyer = buyer_for(request, space, data, idempotency_key=key)
+        order, payment = place_online_order(space, buyer, data, idempotency_key=key)
         order.refresh_from_db()
         return Response(ShopOrderPlacedSerializer({
             "order": order, "checkout_url": checkout_url(payment),

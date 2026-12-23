@@ -84,3 +84,23 @@ it("explains a period change refused while grants exist (decision 1136)", async 
   expect(organizationHoursRefusalText(new StructuredApiError(409, { code: "organization_hours_period_has_grants", detail: "raw" })))
     .toMatch(/reset period can't change yet/);
 });
+
+it("keeps an unsaved allowance while granting hours refetches the bank (screens-01b F23)", async () => {
+  wrap(<OrganizationHoursBankEditor makerspaceId={2} organizationId={5} />);
+  const allowance = await screen.findByLabelText("Allowance (hours per period)");
+  fireEvent.change(allowance, { target: { value: "42" } });
+  fireEvent.change(screen.getByLabelText("Grant or adjust (hours, negative to remove)"), { target: { value: "1" } });
+  fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "Sponsorship" } });
+  mock.request.mockImplementation(async (path: string, init?: { method?: string }) => init?.method === "POST" ? { ...row, id: 2 }
+    : path.includes("/ledger/") ? page : { ...bank, pool_minutes: 660, remaining_minutes: 540 });
+  fireEvent.click(screen.getByRole("button", { name: "Add to ledger" }));
+  expect(await screen.findByText(/9 h left of 11 h/)).toBeInTheDocument();
+  expect(screen.getByLabelText("Allowance (hours per period)")).toHaveValue(42);
+});
+
+it("a server fault offers Retry (screens-01b F22)", async () => {
+  const { StructuredApiError } = await import("../../lib/api/errors");
+  mock.request.mockRejectedValue(new StructuredApiError(500, { detail: "Down" }));
+  wrap(<OrganizationHoursBankEditor makerspaceId={2} organizationId={5} />);
+  expect(await screen.findByRole("button", { name: "Retry" })).toBeInTheDocument();
+});

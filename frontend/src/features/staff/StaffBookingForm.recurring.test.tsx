@@ -13,11 +13,16 @@ vi.mock("./staffBookingApi", () => ({
   previewStaffBookingPrice: previewPrice,
 }));
 
+const chooseMember = (name: string) => {
+  fireEvent.focus(screen.getByRole("combobox", { name: "Member" }));
+  fireEvent.mouseDown(screen.getByRole("option", { name }));
+};
+
 it("submits a finite recurrence and displays every occurrence conflict", () => {
   const space = { id: 2, custom_form: null, machine_type: null } as BookableSpace;
   const { unmount } = render(<StaffBookingForm makerspaceId={1} space={space} recurringEnabled />);
   try {
-    fireEvent.change(screen.getByLabelText("Member"), { target: { value: "5" } });
+    chooseMember("Maker");
     fireEvent.change(screen.getByLabelText("Starts (your local time)"), { target: { value: "2026-10-20T18:00" } });
     fireEvent.change(screen.getByLabelText("Ends (your local time)"), { target: { value: "2026-10-20T19:00" } });
     fireEvent.click(screen.getByLabelText("Repeat weekly in makerspace local time"));
@@ -33,7 +38,7 @@ it("stops sending recurrence fields when the feature is disabled while editing",
   const space = { id: 2, custom_form: null, machine_type: null } as BookableSpace;
   const { rerender, unmount } = render(<StaffBookingForm makerspaceId={1} space={space} recurringEnabled />);
   try {
-    fireEvent.change(screen.getByLabelText("Member"), { target: { value: "5" } });
+    chooseMember("Maker");
     fireEvent.change(screen.getByLabelText("Starts (your local time)"), { target: { value: "2026-10-20T18:00" } });
     fireEvent.change(screen.getByLabelText("Ends (your local time)"), { target: { value: "2026-10-20T19:00" } });
     fireEvent.click(screen.getByLabelText("Repeat weekly in makerspace local time"));

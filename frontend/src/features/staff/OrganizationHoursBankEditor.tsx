@@ -2,8 +2,10 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState, type FormEvent } from "react";
 
-import { Field, PagePager } from "../../components/ui";
+import { ErrorBlock, Field, PagePager } from "../../components/ui";
 import { formatDate } from "../../lib/format";
+import { isRetryable } from "../../lib/api/errors";
+import { useServerDraft } from "../../lib/useServerDraft";
 import { OrganizationHoursLedgerTable, minutesToHours } from "./OrganizationHoursLedgerTable";
 import {
   useOrganizationHoursBank, useOrganizationHoursLedger, useOrganizationHoursWrites, type HoursPeriod,
@@ -25,22 +27,21 @@ export function OrganizationHoursBankEditor({ makerspaceId, organizationId }: { 
   const [page, setPage] = useState(1);
   const ledger = useOrganizationHoursLedger(makerspaceId, organizationId, page);
   const { saveAllowance, adjust } = useOrganizationHoursWrites(makerspaceId, organizationId);
-  const [hours, setHours] = useState("0");
-  const [period, setPeriod] = useState<HoursPeriod>("none");
+  // Granting hours refetches the bank; an unsaved allowance must survive it (screens-01b F23).
+  const allowance = useServerDraft({ hours: String((bank.data?.allowance_minutes ?? 0) / 60), period: bank.data?.period ?? "none" as HoursPeriod });
+  const { hours, period } = allowance.value;
   const [delta, setDelta] = useState("");
   const [reason, setReason] = useState("");
-  useEffect(() => {
-    if (bank.data) { setHours(String(bank.data.allowance_minutes / 60)); setPeriod(bank.data.period); }
-  }, [bank.data]);
   useEffect(() => setPage(1), [organizationId, makerspaceId]);
   if (bank.isPending) return <LogoLoader label={t`Loading hours bank…`} size={48} className="min-h-16 py-3" />;
+  if (bank.isError && isRetryable(bank.error)) return <ErrorBlock error={bank.error} resource={t`the hours bank`} onRetry={() => { void bank.refetch(); }} />;
   if (bank.isError) return <p role="alert" className="text-sm text-danger">{t`The hours bank is unavailable for this organization.`}</p>;
   const data = bank.data;
   const allowanceReady = validHours(hours) && Number(hours) >= 0 && Number(hours) <= MAX_HOURS;
   const adjustReady = validHours(delta) && toMinutes(delta) !== 0 && reason.trim().length > 0;
   const saveSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (allowanceReady) saveAllowance.mutate({ allowance_minutes: toMinutes(hours), period });
+    if (allowanceReady) saveAllowance.mutate({ allowance_minutes: toMinutes(hours), period }, { onSuccess: allowance.reset });
   };
   const adjustSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -62,9 +63,9 @@ export function OrganizationHoursBankEditor({ makerspaceId, organizationId }: { 
     <form className="grid gap-3 sm:grid-cols-3" onSubmit={saveSubmit}>
       <Field label={t`Allowance (hours per period)`}>
         <input className="desk-input" type="number" inputMode="decimal" min={0} max={MAX_HOURS} step="any" value={hours}
-          onChange={event => setHours(event.target.value)} /></Field>
+          onChange={event => allowance.set(current => ({ ...current, hours: event.target.value }))} /></Field>
       <Field label={t`Resets`}>
-        <select className="desk-input" value={period} onChange={event => setPeriod(event.target.value as HoursPeriod)}>
+        <select className="desk-input" value={period} onChange={event => allowance.set(current => ({ ...current, period: event.target.value as HoursPeriod }))}>
           <option value="none">{t`Never (one pool)`}</option>
           <option value="monthly">{t`Every calendar month`}</option>
           <option value="yearly">{t`Every calendar year`}</option>
@@ -87,7 +88,7 @@ export function OrganizationHoursBankEditor({ makerspaceId, organizationId }: { 
     </form> : null}
     <h5 className="text-sm font-semibold">{t`Ledger`}</h5>
     {ledger.isLoading ? <LogoLoader label={t`Loading the hours ledger…`} size={48} className="min-h-16 py-3" /> : null}
-    {ledger.isError ? <p role="alert" className="text-sm text-danger">{t`The ledger could not be loaded.`}</p> : null}
+    {ledger.isError ? <ErrorBlock error={ledger.error} resource={t`the hours ledger`} onRetry={() => { void ledger.refetch(); }} /> : null}
     {ledger.data ? <OrganizationHoursLedgerTable rows={ledger.data.results} showActor /> : null}
     {ledger.data ? <PagePager page={page} setPage={setPage} next={ledger.data.next} /> : null}
   </section>;

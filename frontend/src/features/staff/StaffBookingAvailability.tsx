@@ -51,23 +51,27 @@ function verdict(requested: StaffAvailability["requested"]) {
 }
 
 /** Free/busy for the chosen room over the local day(s) of the chosen window. */
-export function StaffBookingAvailability({ spaceId, start, end }: { spaceId: number; start: string; end: string }) {
+export function StaffBookingAvailability({ spaceId, start, end, refresh = 0 }: {
+  spaceId: number; start: string; end: string;
+  /** Change it after a booking is made: the calendar shown before it is out of date (screens-01b F19). */
+  refresh?: number;
+}) {
   const startsAt = iso(start);
   const endsAt = iso(end);
   const path = startsAt && endsAt && endsAt > startsAt
     ? `/admin/spaces/${spaceId}/bookings/availability/?${new URLSearchParams({ starts_at: startsAt, ends_at: endsAt })}` : null;
   // A plain effect, not a query: the staff booking form renders outside any QueryClient.
-  const [result, setResult] = useState<{ path: string; data: StaffAvailability | null } | null>(null);
+  const [result, setResult] = useState<{ path: string; refresh: number; data: StaffAvailability | null } | null>(null);
   useEffect(() => {
     if (path === null) return;
     const controller = new AbortController();
     staffRequest<StaffAvailability>(path, { signal: controller.signal })
-      .then(data => setResult({ path, data }))
-      .catch(() => { if (!controller.signal.aborted) setResult({ path, data: null }); });
+      .then(data => setResult({ path, refresh, data }))
+      .catch(() => { if (!controller.signal.aborted) setResult({ path, refresh, data: null }); });
     return () => controller.abort();
-  }, [path]);
+  }, [path, refresh]);
   if (path === null) return null;
-  if (result?.path !== path) return <LogoLoader label={t`Checking room availability…`} size={48} className="min-h-16 py-3" />;
+  if (result?.path !== path || result.refresh !== refresh) return <LogoLoader label={t`Checking room availability…`} size={48} className="min-h-16 py-3" />;
   const data = result.data;
   if (!data) return <p className="text-sm text-muted">{t`Room availability is unavailable. The booking is still checked when you submit.`}</p>;
   const message = verdict(data.requested);

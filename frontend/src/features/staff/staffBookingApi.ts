@@ -45,11 +45,15 @@ export function getBookingMachineTypes(makerspaceId: number, page: number) {
   );
 }
 
-export function useBookingEligibleMembers(spaceId: number, page: number) {
+export type BookingEligibleMember = { member_id: number; display_name: string };
+
+/** Members staff may book for, searched on the server; the API refuses a one-letter term. */
+export function useBookingEligibleMembers(spaceId: number, term: string) {
+  const q = term.trim().length >= 2 ? term.trim() : "";
   return useQuery({
-    queryKey: ["booking-eligible-members", spaceId, page],
-    queryFn: () => staffRequest<Paginated<{ member_id: number; display_name: string }>>(
-      `/admin/spaces/${spaceId}/eligible-members/?page=${page}`,
+    queryKey: ["booking-eligible-members", spaceId, q],
+    queryFn: () => staffRequest<Paginated<BookingEligibleMember>>(
+      `/admin/spaces/${spaceId}/eligible-members/${q ? `?q=${encodeURIComponent(q)}` : ""}`,
     ),
   });
 }

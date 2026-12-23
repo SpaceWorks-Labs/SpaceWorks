@@ -9,7 +9,8 @@ import { bookingKeys, type BookableSpace, type Booking } from "./bookingsApi";
 import { StaffBookingAvailability } from "./StaffBookingAvailability";
 import { OrganizationHoursBankEditor } from "./OrganizationHoursBankEditor";
 import { LogoLoader } from "../../components/LogoLoader";
-import { BoxArt } from "../../components/BoxSpinner";
+import { ActionControl, ErrorBlock } from "../../components/ui";
+import { isRetryable } from "../../lib/api/errors";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type OrganizationChoice = { organization_id: number; name: string; contacts: { member_id: number; name: string }[] };
@@ -57,11 +58,14 @@ export function StaffOrganizationBookingForm({ makerspaceId, space }: { makerspa
     event.preventDefault();
     if (ready) create.mutate({ organization_id: organizationId, contact_member_id: contactId, starts_at: startsAt, ends_at: endsAt, note: note.trim() });
   };
-  return <form className="mb-4 grid gap-3 rounded-lg border border-line p-3" onSubmit={submit}>
+  // The hours editor has forms of its own, so it stays outside this one: a nested submit would also book (screens-01b F3).
+  return <div className="mb-4 grid gap-3 rounded-lg border border-line p-3">
+  <form className="grid gap-3" onSubmit={submit}>
     <h4 className="title-section">{t`Book for an organization`}</h4>
     <p className="text-xs text-muted">{t`For a partner organization's event. The room charge, if any, is recorded against the contact you choose.`}</p>
     {choices.isPending ? <LogoLoader label={t`Loading organizations…`} size={48} className="min-h-16 py-3" /> : null}
-    {choices.isError ? <p role="alert" className="text-sm text-danger">{t`Organizations are unavailable. Check that organization bookings are switched on.`}</p> : null}
+    {choices.isError && isRetryable(choices.error) ? <ErrorBlock error={choices.error} resource={t`organizations`} onRetry={() => { void choices.refetch(); }} />
+      : choices.isError ? <p role="alert" className="text-sm text-danger">{t`Organizations are unavailable. Check that organization bookings are switched on.`}</p> : null}
     {choices.isSuccess && !choices.data.length ? <p className="text-sm">{t`No organization is linked to this space yet.`}</p> : null}
     {choices.data?.length ? <fieldset className="grid gap-3 sm:grid-cols-2" disabled={create.isPending}>
       <label className="grid gap-1 text-sm">{t`Organization`}
@@ -78,10 +82,12 @@ export function StaffOrganizationBookingForm({ makerspaceId, space }: { makerspa
       <label className="grid gap-1 text-sm">{t`Ends (your local time)`}<input className="desk-input w-full min-w-0" type="datetime-local" required value={end} onChange={change => setEnd(change.target.value)} /></label>
       <label className="grid gap-1 text-sm sm:col-span-2">{t`Staff note`}<textarea className="desk-input" maxLength={5000} value={note} onChange={change => setNote(change.target.value)} /></label>
     </fieldset> : null}
-    {organizationId ? <OrganizationHoursBankEditor makerspaceId={makerspaceId} organizationId={organizationId} /> : null}
-    <StaffBookingAvailability spaceId={space.id} start={start} end={end} />
+    <StaffBookingAvailability spaceId={space.id} start={start} end={end} refresh={create.isSuccess ? create.submittedAt : 0} />
     {create.error ? <p role="alert" className="text-sm text-danger">{create.error.message}</p> : null}
     {create.isSuccess ? <LiveStatus className="text-sm text-success-ink">{create.data.status === "pending" ? t`Booking requested; it awaits approval.` : t`Booking created.`}</LiveStatus> : null}
-    <button type="submit" className="desk-button-primary w-full sm:w-fit" disabled={!ready || create.isPending}>{create.isPending ? <><BoxArt size={16} mono />{t`Booking…`}</> : t`Create organization booking`}</button>
-  </form>;
+    <ActionControl submit primary className="w-full sm:w-fit" action={{ label: t`Create organization booking`, disabled: !ready,
+      disabledReason: t`Choose an organization, a contact, and an end time after the start.`, pending: create.isPending, pendingLabel: t`Booking…` }} />
+  </form>
+  {organizationId ? <OrganizationHoursBankEditor key={organizationId} makerspaceId={makerspaceId} organizationId={organizationId} /> : null}
+  </div>;
 }

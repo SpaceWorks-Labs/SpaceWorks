@@ -17,6 +17,11 @@ const DIGEST = "a".repeat(64);
 
 const space = { id: 4, makerspace_id: 2, machine_type: 9, custom_form: null } as BookableSpace;
 
+const chooseMember = (name: string) => {
+  fireEvent.focus(screen.getByRole("combobox", { name: "Member" }));
+  fireEvent.mouseDown(screen.getByRole("option", { name }));
+};
+
 beforeEach(() => {
   create.mockReset();
   getTypes.mockReset();
@@ -28,7 +33,7 @@ beforeEach(() => {
 describe("Staff booking access controls", () => {
   it("submits a selected member, UTC times, the confirmed price (no certification override any more, decision 319)", async () => {
     render(<StaffBookingForm makerspaceId={2} space={space} />);
-    fireEvent.change(screen.getByRole("combobox", { name: "Member" }), { target: { value: "8" } });
+    chooseMember("Ada");
     fireEvent.change(screen.getByLabelText("Starts (your local time)"), { target: { value: "2026-11-01T14:00" } });
     fireEvent.change(screen.getByLabelText("Ends (your local time)"), { target: { value: "2026-11-01T15:00" } });
     fireEvent.click(screen.getByRole("button", { name: "Review price" }));
@@ -47,7 +52,7 @@ describe("Staff booking access controls", () => {
   it("drops a reviewed price when the window changes and shows a free or charges-off quote plainly", async () => {
     previewPrice.mockResolvedValueOnce({ charges: "off", quote: null, price_confirmation: DIGEST });
     render(<StaffBookingForm makerspaceId={2} space={{ ...space, approval_mode: "approve" }} />);
-    fireEvent.change(screen.getByRole("combobox", { name: "Member" }), { target: { value: "8" } });
+    chooseMember("Ada");
     fireEvent.change(screen.getByLabelText("Starts (your local time)"), { target: { value: "2026-11-01T14:00" } });
     fireEvent.change(screen.getByLabelText("Ends (your local time)"), { target: { value: "2026-11-01T15:00" } });
     fireEvent.click(screen.getByRole("button", { name: "Review price" }));
@@ -63,7 +68,7 @@ describe("Staff booking access controls", () => {
   it("reports only a successful single booking belonging to the selected space", async () => {
     const onSingleCreated = vi.fn();
     render(<StaffBookingForm makerspaceId={2} space={space} onSingleCreated={onSingleCreated} />);
-    fireEvent.change(screen.getByRole("combobox", { name: "Member" }), { target: { value: "8" } });
+    chooseMember("Ada");
     fireEvent.change(screen.getByLabelText("Starts (your local time)"), { target: { value: "2026-11-01T14:00" } });
     fireEvent.change(screen.getByLabelText("Ends (your local time)"), { target: { value: "2026-11-01T15:00" } });
     fireEvent.click(screen.getByRole("button", { name: "Review price" }));
@@ -83,7 +88,11 @@ describe("Staff booking access controls", () => {
 
   it("requires a member selection and omits override input for unlinked spaces", () => {
     render(<StaffBookingForm makerspaceId={2} space={{ ...space, machine_type: null }} />);
-    expect(screen.getByRole("button", { name: "Review price" })).toBeDisabled();
+    const review = screen.getByRole("button", { name: "Review price" });
+    expect(review).toHaveAttribute("aria-disabled", "true");
+    expect(review).toHaveAccessibleDescription("Choose a member first.");
+    fireEvent.click(review);
+    expect(previewPrice).not.toHaveBeenCalled();
     expect(screen.queryByLabelText(/Certification override reason/)).not.toBeInTheDocument();
   });
 

@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import { StaffOrganizationBookingForm } from "./StaffOrganizationBookingForm";
 import type { BookableSpace } from "./bookingsApi";
+import { StructuredApiError } from "../../lib/api/errors";
 
 const mock = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../lib/api", async original => ({ ...await original<typeof import("../../lib/api")>(), staffRequest: mock.request }));
@@ -32,11 +33,18 @@ beforeEach(() => {
 });
 
 it("says organizations are unavailable when the module is off and offers no form", async () => {
-  mock.request.mockRejectedValue(new Error("module off"));
+  mock.request.mockRejectedValue(new StructuredApiError(404, { detail: "module off" }));
   show();
   expect(await screen.findByText(/Organizations are unavailable/)).toBeInTheDocument();
   expect(screen.queryByRole("combobox", { name: "Organization" })).toBeNull();
-  expect(screen.getByRole("button", { name: "Create organization booking" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Create organization booking" })).toHaveAttribute("aria-disabled", "true");
+});
+
+it("a server fault offers Retry instead of blaming the switch (screens-01b F19)", async () => {
+  mock.request.mockRejectedValue(new StructuredApiError(503, { detail: "Down" }));
+  show();
+  expect(await screen.findByRole("button", { name: "Retry" })).toBeInTheDocument();
+  expect(screen.queryByText(/switched on/)).toBeNull();
 });
 
 it("says no organization is linked when the space has none", async () => {
@@ -49,13 +57,13 @@ it("explains an organization with no member of the space and keeps booking disab
   show();
   fireEvent.change(await screen.findByRole("combobox", { name: "Organization" }), { target: { value: "6" } });
   expect(screen.getByRole("option", { name: "No member of this organization belongs to the space" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Create organization booking" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Create organization booking" })).toHaveAttribute("aria-disabled", "true");
 });
 
 it("keeps the button disabled while the end is not after the start", async () => {
   show();
   await fill("2030-01-01T12:00", "2030-01-01T10:00");
-  expect(screen.getByRole("button", { name: "Create organization booking" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Create organization booking" })).toHaveAttribute("aria-disabled", "true");
 });
 
 it("says a booking that awaits approval is requested, and refreshes the space caches", async () => {

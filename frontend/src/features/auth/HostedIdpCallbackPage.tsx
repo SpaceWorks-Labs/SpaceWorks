@@ -9,20 +9,22 @@ import { MfaFlow } from "./MfaFlow";
 import { isMfaChallenge, type MfaChallenge } from "./mfaApi";
 import { exchangeHostedToken, linkHostedToken, takePending, takeSupabaseFragment } from "./hostedIdp";
 
-type Outcome = { status: "working" } | { status: "failed"; message: string; returnTo: string }
+type Outcome = { status: "working" } | { status: "failed"; message: string; returnTo: string; linking: boolean }
   | { status: "mfa"; challenge: MfaChallenge; returnTo: string };
 
 async function finish(): Promise<Outcome> {
   const { token, error } = takeSupabaseFragment();
   const pending = takePending("supabase");
   const returnTo = pending?.returnTo ?? "/";
+  const linking = pending?.intent === "link";
   if (!pending || !token || error) {
-    return { status: "failed", returnTo, message: pending
-      ? t`Supabase sign-in was cancelled or refused. Try again.`
+    return { status: "failed", returnTo, linking, message: linking
+      ? t`Linking was cancelled or refused. Nothing changed on your account.`
+      : pending ? t`Supabase sign-in was cancelled or refused. Try again.`
       : t`This sign-in link has expired or was opened in another tab. Start again from the sign-in page.` };
   }
   try {
-    if (pending.intent === "link") {
+    if (linking) {
       await linkHostedToken(pending.slug, token, pending.nonce);
     } else {
       const result = await exchangeHostedToken(pending.slug, token, pending.nonce);
@@ -31,7 +33,8 @@ async function finish(): Promise<Outcome> {
       if (result.outcome === "created") markUsernameReview();
     }
   } catch (failure) {
-    return { status: "failed", returnTo, message: authErrorMessage(failure, t`We couldn't sign you in with that account. Try again.`) };
+    return { status: "failed", returnTo, linking, message: authErrorMessage(failure, linking
+      ? t`We couldn't link that account. Try again.` : t`We couldn't sign you in with that account. Try again.`) };
   }
   window.location.replace(returnTo);
   return { status: "working" };
@@ -57,8 +60,8 @@ export function HostedIdpCallbackPage() {
   }
   if (outcome.status === "failed") {
     return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "ShieldAlert", tone: "warn" }}
-      title={t`Sign-in didn't finish`} body={<p role="alert">{outcome.message}</p>}
-      primary={{ label: t`Back to sign in`, href: outcome.returnTo }} />;
+      title={outcome.linking ? t`Couldn't link that account` : t`Sign-in didn't finish`} body={<p role="alert">{outcome.message}</p>}
+      primary={{ label: outcome.linking ? t`Back to your account` : t`Back to sign in`, href: outcome.returnTo }} />;
   }
   return <CenteredCardLayout state={{ status: "loading" }} title={t`Signing you in…`}
     body={<p role="status">{t`Finishing sign-in with Supabase…`}</p>}

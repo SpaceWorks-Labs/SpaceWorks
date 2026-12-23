@@ -7,7 +7,7 @@ const { publicV1Request, staffRequest, setAccessToken } = vi.hoisted(() => ({
 }));
 vi.mock("../../lib/api", () => ({ publicV1Request, staffRequest, setAccessToken }));
 vi.mock("../../components/layouts", () => ({
-  CenteredCardLayout: ({ title, body }: { title: string; body: ReactNode }) => <main><h1>{title}</h1>{body}</main>,
+  CenteredCardLayout: ({ title, body, primary }: { title: string; body: ReactNode; primary?: { label: string } }) => <main><h1>{title}</h1>{body}<p>{primary?.label}</p></main>,
 }));
 
 const PENDING = { slug: "supabase", kind: "supabase", nonce: "n-1", intent: "signin", returnTo: "/m/forge/member", upstream: "google" };
@@ -51,6 +51,16 @@ describe("/auth/supabase/callback", () => {
     expect(staffRequest).toHaveBeenCalledWith("/auth/social/hosted/supabase/link", expect.anything());
     expect(publicV1Request).not.toHaveBeenCalled();
     expect(setAccessToken).not.toHaveBeenCalled();
+  });
+
+  it("says a failed link is a link, not a sign-in (screens-08 F19)", async () => {
+    window.sessionStorage.setItem("spaceworks.hosted.pending", JSON.stringify({ ...PENDING, intent: "link" }));
+    staffRequest.mockRejectedValue(new Error("Already linked elsewhere."));
+    await page();
+    expect(await screen.findByRole("heading", { name: "Couldn't link that account" })).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Already linked elsewhere.");
+    expect(screen.getByText("Back to your account")).toBeInTheDocument();
+    expect(screen.queryByText("Back to sign in")).toBeNull();
   });
 
   it("explains a failed exchange once and never re-sends the single-use token", async () => {

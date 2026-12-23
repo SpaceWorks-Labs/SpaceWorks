@@ -78,8 +78,13 @@ class TypedManualUsageResponseSerializer(serializers.ModelSerializer):
     machine_id = serializers.IntegerField(read_only=True)
     consumable_pool_id = serializers.IntegerField(read_only=True, allow_null=True)
     service_request_id = serializers.IntegerField(read_only=True, allow_null=True)
+    member_name = serializers.SerializerMethodField(help_text="Who the use was logged for; empty when it is unattributed.")
+
+    def get_member_name(self, entry) -> str:
+        member = entry.member
+        return (member.display_name or member.username) if member is not None else ""
 
     class Meta:
         model = MachineUsageEntry
-        fields = ("id", "machine_id", "consumable_pool_id", "service_request_id", "duration_minutes", "outcome", "percent_complete", "reason", "consumed_grams", "metering_unit", "consumed_quantity", "hours", "price", "note", "member", "started_at", "created_at")
+        fields = ("id", "member_name", "machine_id", "consumable_pool_id", "service_request_id", "duration_minutes", "outcome", "percent_complete", "reason", "consumed_grams", "metering_unit", "consumed_quantity", "hours", "price", "note", "member", "started_at", "created_at")
         read_only_fields = fields

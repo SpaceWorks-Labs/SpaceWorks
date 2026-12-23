@@ -214,7 +214,7 @@ class MachineServiceTypedManualUsageView(APIView):
             ),
             machine__makerspace=space,
             source=MachineUsageEntry.Source.TYPED_MANUAL,
-        )
+        ).select_related("member")
         # Prefer the stable id: a slug is not unique across the global/tenant split, so two
         # types sharing one would return each other's usage entries. A malformed value is a
         # 400, never a silent fall-through to the printer default -- returning unrelated data

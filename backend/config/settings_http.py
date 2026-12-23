@@ -37,11 +37,8 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
 SECURE_REFERRER_POLICY = "strict-origin"
 
-# Permissive enough for the current admin and API docs; tighten per deployment later.
-# drf-spectacular's Swagger UI / Redoc load their JS+CSS from the jsDelivr CDN, so the
-# CDN is allowed for script/style/img/font; drop it (or adopt drf-spectacular-sidecar to
-# serve the assets from 'self') once the docs UI is locally hosted.
-_SWAGGER_CDN = "https://cdn.jsdelivr.net"
+# The strict default for every backend page, public share pages included. `config.admin_access_csp` adds inline
+# scripts for /control/, and the jsDelivr CDN for the API docs pages alone (aud-security P2-F26).
 CONTENT_SECURITY_POLICY = {
     "DIRECTIVES": {
         "default-src": ["'self'"],
@@ -49,10 +46,10 @@ CONTENT_SECURITY_POLICY = {
         # zxing-wasm reader (the camera fallback on browsers without a native
         # BarcodeDetector). It permits ONLY WebAssembly compilation, NOT arbitrary
         # JS eval, so it is far narrower than 'unsafe-eval'.
-        "script-src": ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'", _SWAGGER_CDN],
-        "style-src": ["'self'", "'unsafe-inline'", _SWAGGER_CDN],
-        "img-src": ["'self'", "data:", _SWAGGER_CDN],
-        "font-src": ["'self'", "data:", _SWAGGER_CDN],
+        "script-src": ["'self'", "'wasm-unsafe-eval'"],
+        "style-src": ["'self'", "'unsafe-inline'"],
+        "img-src": ["'self'", "data:"],
+        "font-src": ["'self'", "data:"],
         "worker-src": ["'self'", "blob:"],
     }
 }

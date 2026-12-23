@@ -57,10 +57,12 @@ class SocialCspMiddleware:
         header = response.get("Content-Security-Policy")
         if not header or not response.get("Content-Type", "").startswith("text/html"):
             return response
+        directives = _parse(header)
+        if "sandbox" in directives or directives.get("default-src") == ["'none'"]:
+            return response  # a locked-down page (an embed, a private download) has no sign-in button to allow
         origins = social_csp_origins()
         if not origins:
             return response
-        directives = _parse(header)
         if "google" in origins:
             _append(directives, "script-src", origins["google"][0])
             _append(directives, "frame-src", origins["google"][0])

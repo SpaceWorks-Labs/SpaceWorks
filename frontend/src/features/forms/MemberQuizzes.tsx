@@ -12,7 +12,7 @@ import { guestErrorText } from "../guestPasses/api";
 import { memberFormInput } from "./conditions";
 import { FormV2Fields } from "./FormV2Fields";
 import { quizKeys, quizMemberApi, type MemberAttempt, type MemberQuiz, type QuizStatus } from "./quizApi";
-import type { FormState } from "./types";
+import type { FieldErrors, FormState } from "./types";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
 const EMPTY: FormState = { answers: {}, derivations: {}, save_choices: {}, saved_detail_versions: {} };
@@ -28,6 +28,13 @@ export function AttemptSummary({ attempt }: { attempt: MemberAttempt }) {
     {result.points !== undefined ? <p>{t`Score`}: {result.points}/{result.max_points}{result.percent != null ? ` (${result.percent}%)` : ""}</p> : null}
     {result.questions?.map(row => <p key={row.id} className="text-muted">{row.label || t`Question`}: {row.points}/{row.max_points}{row.feedback ? ` · ${row.feedback}` : ""}</p>)}
   </li>;
+}
+
+/** The refused questions of a 400 `{ code, detail, fields: { <question id>: [...] } }`. */
+function refusedAnswers(error: unknown): FieldErrors {
+  if (!(error instanceof StructuredApiError) || error.status !== 400 || !error.body.fields || typeof error.body.fields !== "object") return {};
+  return Object.fromEntries(Object.entries(error.body.fields as FieldErrors).map(([id, message]) =>
+    [id, String(message) === "This question is required." ? t`This question is required.` : message]));
 }
 
 function TestTaker({ makerspaceId, summary, onDone }: { makerspaceId: number; summary: MemberQuiz; onDone: () => void }) {
@@ -63,6 +70,14 @@ function TestTaker({ makerspaceId, summary, onDone }: { makerspaceId: number; su
   });
   const changed = submit.error instanceof StructuredApiError && submit.error.code === "quiz_changed";
   const reviewConflict = submit.error instanceof StructuredApiError && submit.error.code === "awaiting_review";
+  // screens-07 F11: the server names the questions it refused; mark them and go to the first one.
+  const refused = refusedAnswers(submit.error);
+  const marked = quiz.data?.schema?.questions.some(question => refused[question.id]) ?? false;
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (submit.error) form.current?.querySelector('[role="alert"][id^="question-"]')?.closest("fieldset")
+      ?.querySelector<HTMLElement>("input, select, textarea, button")?.focus();
+  }, [submit.error]);
   const left = history.data?.attempts_left;
   const passed = history.data?.results.some(row => row.status === "passed");
   const awaitingReview = history.data?.results.some(row => row.status === "pending_review") ?? false;
@@ -79,13 +94,13 @@ function TestTaker({ makerspaceId, summary, onDone }: { makerspaceId: number; su
       : left != null ? <LiveStatus className="text-sm text-muted">{t`Attempts left`}: {left}</LiveStatus> : null}
     {awaitingReview ? <LiveStatus className="text-sm">{t`Your last attempt is waiting for staff to grade it.`}</LiveStatus> : null}
     {archived ? null : locked ? <LiveStatus className="text-sm">{passed ? t`You have passed this test.` : t`You have used every attempt.`}</LiveStatus>
-      : quiz.data?.schema ? <form className="grid gap-4" onSubmit={e => {
+      : quiz.data?.schema ? <form ref={form} className="grid gap-4" onSubmit={e => {
         e.preventDefault();
         if (submitDisabled) return;
         if (maxAttempts != null) setConfirming(true);
         else commit();
       }}>
-        <FormV2Fields schema={quiz.data.schema} value={state} onChange={setState} allowSavedDetails={false} showDisclosure={false} />
+        <FormV2Fields schema={quiz.data.schema} value={state} onChange={setState} errors={refused} allowSavedDetails={false} showDisclosure={false} />
         <button className="desk-button-primary min-h-11 justify-self-start" type="submit" disabled={submitDisabled}>{t`Submit answers`}</button>
       </form> : null}
     {!archived && confirming && maxAttempts != null ? <ConfirmDialog open title={t`Submit this attempt?`}
@@ -94,7 +109,7 @@ function TestTaker({ makerspaceId, summary, onDone }: { makerspaceId: number; su
       onConfirm={() => { setConfirming(false); commit(); }} /> : null}
     {changed ? <p role="alert" className="text-sm text-danger">{t`This test was edited while you were answering. The new questions are loaded. Your answers were cleared and no attempt was used, so answer again.`}</p>
       : submit.error && !(awaitingReview && reviewConflict) && !(archived && submit.error instanceof StructuredApiError && submit.error.status === 404)
-        ? <p role="alert" className="text-sm text-danger">{guestErrorText(submit.error)}</p> : null}
+        ? <p role="alert" className="text-sm text-danger">{marked ? t`Some answers need another look. They are marked above.` : guestErrorText(submit.error)}</p> : null}
     {submit.data && !history.data?.results.some(row => row.id === submit.data?.id) ? <ul aria-label={t`Your result`} className="grid gap-2"><AttemptSummary attempt={submit.data} /></ul> : null}
     {history.data?.results.length ? <><h4 className="text-sm font-semibold">{t`Your attempts`}</h4>
       <ul className="grid gap-2">{history.data.results.map(row => <AttemptSummary key={row.id} attempt={row} />)}</ul></> : null}

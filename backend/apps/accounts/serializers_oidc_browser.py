@@ -10,6 +10,13 @@ class OidcBrowserStartSerializer(serializers.Serializer):
     makerspace_slug = serializers.SlugField(required=False, allow_blank=True, max_length=50)
     next = NextPathField()
 
+    def validate(self, attrs):
+        # Older clients still send these two. They select nobody: an address an anonymous caller types is no
+        # proof, so only a claim session binds a walk-in record (`oidc_browser_attempts._transition_binding`).
+        attrs.pop("email", None)
+        attrs.pop("makerspace_slug", None)
+        return attrs
+
 
 class SocialLinkStartSerializer(serializers.Serializer):
     """Linking binds to the signed-in session; no surface, email or makerspace selector."""

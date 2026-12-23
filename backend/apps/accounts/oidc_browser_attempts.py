@@ -18,9 +18,6 @@ from apps.accounts.models_social import SocialSurface
 from apps.accounts.social_nonces import request_origin
 from apps.audit import services as audit
 from apps.makerspaces.cors import member_origin_is_registered
-from apps.makerspaces.models import MakerspaceMembership
-from apps.makerspaces.servability import servable_queryset
-from apps.accounts.staff_identity import person_q
 
 
 class OidcAttemptRejected(Exception):
@@ -34,8 +31,7 @@ class StartedOidcAttempt:
     nonce: str
 
 
-def start_attempt(request, provider, document, *, redirect_uri, email="", makerspace_slug="",
-                  surface=SocialSurface.MEMBER, link_binding="", next_path=""):
+def start_attempt(request, provider, document, *, redirect_uri, surface=SocialSurface.MEMBER, link_binding="", next_path=""):
     if surface != SocialSurface.MEMBER:
         raise OidcAttemptRejected()
     origin = request_origin(request)
@@ -45,9 +41,7 @@ def start_attempt(request, provider, document, *, redirect_uri, email="", makers
     state = secrets.token_urlsafe(48)
     nonce = secrets.token_urlsafe(48)
     verifier = secrets.token_urlsafe(64)
-    user_id, membership_id = _transition_binding(
-        request, email=email, makerspace_slug=makerspace_slug
-    )
+    user_id, membership_id = _transition_binding(request)
     with transaction.atomic():
         attempt = OidcBrowserAttempt.objects.create(
             provider=provider.provider_key,
@@ -132,26 +126,14 @@ def consume_attempt(request, *, state, nonce, provider=None, link_binding=""):
     return resolved
 
 
-def _transition_binding(request, *, email, makerspace_slug):
+def _transition_binding(request):
+    """The walk-in record this sign-in may turn into an account: only the one the caller holds a claim session for.
+
+    An email address typed by an anonymous caller names nobody. Staff wrote the address on a walk-in without
+    proving it, so a provider vouching for the same address does not make its holder that person.
+    """
     claim = getattr(request, "claim_session", None)
-    if claim is not None:
-        return claim.membership.user_id, claim.membership_id
-    normalized = (email or "").strip().lower()
-    slug = (makerspace_slug or "").strip()
-    if not normalized or not slug:
-        return None, None
-    membership = (
-        servable_queryset(MakerspaceMembership.objects.filter(
-            person_q("user__"),
-            makerspace__slug=slug,
-            status="active",
-            user__email__iexact=normalized,
-            user__is_walk_in=True,
-        ), relation="makerspace")
-        .select_related("user")
-        .first()
-    )
-    return (None, None) if membership is None else (membership.user_id, membership.pk)
+    return (None, None) if claim is None else (claim.membership.user_id, claim.membership_id)
 
 
 def _valid_redirect(value, origin):

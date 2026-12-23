@@ -43,6 +43,12 @@ def walk_in(suffix="target"):
     return space, user, membership
 
 
+def claimed_walk_in(suffix):
+    """A walk-in holding a redeemed claim code: the one way a provider sign-in may take over the record."""
+    harness = redeemed_claim(suffix)
+    return harness.membership.makerspace, harness.member, harness.membership, harness.claim_client
+
+
 def prepared_callback(monkeypatch, *, target=None, claims=None):
     provider = make_provider()
     monkeypatch.setattr("apps.accounts.views_oidc_browser.discover", lambda _: metadata(provider))
@@ -50,8 +56,8 @@ def prepared_callback(monkeypatch, *, target=None, claims=None):
     if target is None:
         started = start(APIClient())
     else:
-        space, user, _membership = target
-        started = start(APIClient(), email=user.email, makerspace_slug=space.slug)
+        _space, user, _membership, client = target
+        started = start(client)
         attempt = OidcBrowserAttempt.objects.get()
         assert attempt.intended_user_id == user.pk
     asserted = claims or {
@@ -83,7 +89,7 @@ def assert_unchanged(response, target):
 
 
 def test_transition_refuses_subject_linked_to_another_user(monkeypatch):
-    target = walk_in("subject-target")
+    target = claimed_walk_in("subject-target")
     provider, started = prepared_callback(monkeypatch, target=target)
     other = User.objects.create_user(username="subject-other", email="other@example.test")
     SocialIdentity.objects.create(user=other, provider=provider.provider_key, provider_sub="provider-subject")
@@ -96,7 +102,7 @@ def test_transition_refuses_subject_linked_to_another_user(monkeypatch):
 
 
 def test_transition_refuses_asserted_email_owned_by_another_user(monkeypatch):
-    target = walk_in("email-target")
+    target = claimed_walk_in("email-target")
     other = User.objects.create_user(username="email-other", email="other-email@example.test")
     _provider, started = prepared_callback(
         monkeypatch,
@@ -112,7 +118,7 @@ def test_transition_refuses_asserted_email_owned_by_another_user(monkeypatch):
 
 
 def test_transition_refuses_a_different_subject_already_on_target(monkeypatch):
-    target = walk_in("linked-target")
+    target = claimed_walk_in("linked-target")
     provider, started = prepared_callback(monkeypatch, target=target)
     SocialIdentity.objects.create(
         user=target[1], provider=provider.provider_key, provider_sub="old-subject"
@@ -126,7 +132,7 @@ def test_transition_refuses_a_different_subject_already_on_target(monkeypatch):
 
 
 def test_unique_constraint_race_rolls_back_before_session(monkeypatch):
-    target = walk_in("race-target")
+    target = claimed_walk_in("race-target")
     _provider, started = prepared_callback(monkeypatch, target=target)
 
     def lose_race(*args, **kwargs):
@@ -205,7 +211,7 @@ def test_no_local_match_never_creates_when_self_registration_is_disabled(monkeyp
 
 
 def test_transition_respects_provider_auto_link_switch(monkeypatch):
-    target = walk_in("auto-link-off")
+    target = claimed_walk_in("auto-link-off")
     _provider, started = prepared_callback(
         monkeypatch,
         target=target,
@@ -221,6 +227,31 @@ def test_transition_respects_provider_auto_link_switch(monkeypatch):
 
     assert_unchanged(response, target[1])
     assert response.data["code"] == "account_link_required"
+
+
+def test_a_verified_provider_email_alone_never_takes_over_a_walk_in(monkeypatch):
+    """ACCT S1: staff typed that address without proof, so its holder signs into an account of their own."""
+    space, person, membership = walk_in("same-address")
+    provider = make_provider()
+    monkeypatch.setattr("apps.accounts.views_oidc_browser.discover", lambda _: metadata(provider))
+    monkeypatch.setattr("apps.accounts.views_oidc_browser.exchange_code", lambda *a, **k: "id-token")
+    monkeypatch.setattr("apps.accounts.views_oidc_browser.verify_oidc_token", lambda *a, **k: {
+        "sub": "holder", "email": person.email, "email_verified": True, "allow_auto_link": True})
+    started = start(APIClient(), email=person.email, makerspace_slug=space.slug)
+    attempt = OidcBrowserAttempt.objects.get()
+    assert (attempt.intended_user_id, attempt.intended_membership_id) == (None, None)
+
+    response = callback(started)
+
+    assert response.status_code == 200, response.data
+    assert response.data["outcome"] == "created"
+    holder = SocialIdentity.objects.get(provider_sub="holder").user
+    assert holder.pk != person.pk and (holder.email, holder.email_verified_at) == ("", None)
+    assert not MakerspaceMembership.objects.filter(user=holder).exists()
+    person.refresh_from_db()
+    membership.refresh_from_db()
+    assert person.is_walk_in is True and person.email_verified_at is None and membership.user_id == person.pk
+    assert not person.social_identities.exists()
 
 
 def test_both_social_serializers_accept_a_configured_oidc_provider():

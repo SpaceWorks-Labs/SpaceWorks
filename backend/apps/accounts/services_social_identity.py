@@ -80,6 +80,11 @@ def resolve_social_identity(
                 .exclude(email="")
                 .first()
             )
+        if matched is not None and matched.is_walk_in and provider.startswith("oidc:"):
+            # Staff typed that address on a walk-in; the provider vouching for it does not make this caller that
+            # person. They get an account of their own, without the address the record holds. Joining the record
+            # goes only through a claim code (aud-security-3, ACCT S1).
+            matched, verified = None, False
         if matched is not None:
             assert_social_user_active(matched)
             # A walk-in is a person record staff typed at the counter, not an account, so

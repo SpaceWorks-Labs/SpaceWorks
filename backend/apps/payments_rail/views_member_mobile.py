@@ -22,6 +22,7 @@ from apps.payments.checkout_coordination import PlatformRailLimitReached
 from apps.payments.services import PaymentRailConflict, PaymentSettlementPending
 from apps.payments.services_mobile import create_mobile_intent
 from apps.payments_rail.failure_log import log_provider_failure
+from apps.space_controls.write_policy import ARCHIVED_SETTLEMENT, permitted
 from apps.tenant_migration.gate_errors import SourceMigrationGateError
 
 logger = logging.getLogger(__name__)
@@ -78,7 +79,9 @@ class MemberMobilePaymentIntentView(APIView):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
         try:
-            payload = create_mobile_intent(payment.pk, actor=request.user)
+            # As on the web checkout: a debt stays payable after the space is archived.
+            with permitted({ARCHIVED_SETTLEMENT}):
+                payload = create_mobile_intent(payment.pk, actor=request.user)
         except Payment.DoesNotExist as exc:
             raise NotFound() from exc
         except (PaymentSubjectCancelled, SourceMigrationGateError):

@@ -1,0 +1,68 @@
+"""End a source freeze whose worker died before it could record its own failure.
+
+A run that fails ends its freeze itself, in the step that records the failure. A killed worker
+records nothing, so the artifact sweep looks behind every closed gate for the run that owns it:
+a console export's job, a self-host move's attempt or a dump capture, all of which use their own
+id as the gate owner. A live run holds the space's exclusive lock and is skipped. A finished
+export keeps its freeze for cutover, and a freeze with no known run (the command line, a space
+restore) is left for the operator's ``recover_source_migration_gate``.
+"""
+
+from django.db import transaction
+from django.utils import timezone
+from django.utils.translation import gettext
+
+from apps.data_export import services as export_services, storage
+from apps.data_export.models import DataExportJob
+
+from .gate_locks import try_acquire_exclusive
+from .models_selfhost_move import SelfHostMoveRequest
+from .models_source_gate import SourceMigrationGate
+from .models_tenant_dump import TenantDumpCapture
+from .source_gate import _lease
+from .source_gate_release import release_failed_run
+
+State = SourceMigrationGate.State
+
+
+def release_interrupted_freezes(*, now=None):
+    now = now or timezone.now()
+    released = 0
+    closed = SourceMigrationGate.objects.filter(state__in=(State.DRAINING, State.QUIESCED))
+    for space_id in list(closed.order_by("pk").values_list("pk", flat=True)):
+        with transaction.atomic():
+            if not try_acquire_exclusive(space_id):
+                continue
+            gate = closed.filter(pk=space_id).first()
+            if gate is not None and _run_is_over(gate, now):
+                released += release_failed_run(_lease(gate))
+    return released
+
+
+def release_run_of(makerspace_id, owner_id):
+    """Release the freeze this run owns, if any. The caller holds the exclusive lock."""
+    gate = SourceMigrationGate.objects.filter(pk=makerspace_id, owner_id=owner_id).first()
+    return gate is not None and owner_id is not None and release_failed_run(_lease(gate))
+
+
+def _run_is_over(gate, now):
+    """Whether the owning run can never finish. A run found dead is failed here, in the same step."""
+    job = DataExportJob.objects.select_related("makerspace", "requested_by").filter(
+        pk=gate.owner_id, makerspace_id=gate.pk).first()
+    if job is not None:
+        if job.status == DataExportJob.Status.RUNNING and storage.job_deadline(job) <= now:
+            return export_services._fail_job(
+                job, DataExportJob.FailureCode.DEADLINE_EXCEEDED,
+                gettext("The export worker did not finish before its deadline."), delete_on_commit=True)
+        return job.status == DataExportJob.Status.FAILED
+    capture = TenantDumpCapture.objects.filter(pk=gate.owner_id, makerspace_id=gate.pk).first()
+    if capture is not None:
+        if gate.lease_expires_at > now:
+            return capture.status == TenantDumpCapture.Status.FAILED  # else its worker may still release it
+        if capture.status == TenantDumpCapture.Status.CAPTURING:
+            from .tenant_dump_capture import _fail_capture
+            _fail_capture(capture.pk, RuntimeError(gettext("The capture worker stopped before it finished.")))
+        return True
+    return SelfHostMoveRequest.objects.filter(
+        makerspace_id=gate.pk, export_attempt=gate.owner_id, status=SelfHostMoveRequest.Status.FAILED,
+    ).exists()

@@ -25,6 +25,7 @@ from .admission import compute_pending_closure, validate_snapshot_approval
 from .archive_envelope import build_tenant_migration_archive
 from .cutover_authority import EXPORT_AGAIN, manifest_authority
 from .gate_errors import SourceMigrationOwnershipError
+from .gate_locks import acquire_exclusive
 from .models_protocol import DisclosureClosureApproval, TenantMigrationExportJob
 from .models_source_gate import SourceMigrationGate
 from .protocol_errors import (
@@ -33,6 +34,7 @@ from .protocol_errors import (
     TransitionConflictError,
 )
 from . import source_gate
+from .source_gate_release import release_failed_run
 
 logger = logging.getLogger(__name__)
 
@@ -91,6 +93,7 @@ def run_migration_export_job(job_id):
     ).get(export_job=job)
     tempdir = tempfile.TemporaryDirectory(prefix="spaceworks-migration-")
     output = os.path.join(tempdir.name, "tenant-migration.tar.age")
+    claimed = []
     try:
         path, manifest, digest = build_tenant_migration_archive(
             job.makerspace,
@@ -98,6 +101,8 @@ def run_migration_export_job(job_id):
             actor=job.requested_by,
             disclosure_approval=migration.disclosure_approval,
             recipient=migration.target_age_recipient,
+            gate_owner_id=job.pk,  # the sweep finds the run behind an abandoned freeze by this
+            on_claim=claimed.append,
         )
         size = os.path.getsize(path)
         TenantMigrationExportJob.objects.filter(export_job=job).update(
@@ -106,19 +111,32 @@ def run_migration_export_job(job_id):
         storage.upload_archive(job.object_key, path, "application/octet-stream")
         export_services._finalize_job(job.pk, manifest, size)
     except ClosureAdmissionError as exc:
-        export_services._fail_job(job, DataExportJob.FailureCode.INTEGRITY_ERROR, str(exc))
+        _fail_and_reopen(job, DataExportJob.FailureCode.INTEGRITY_ERROR, str(exc), claimed)
     except Exception:
         logger.exception(
             "tenant_migration_export_failed",
             extra={"job_id": str(job.pk), "makerspace_id": job.makerspace_id},
         )
-        export_services._fail_job(
+        _fail_and_reopen(
             job, DataExportJob.FailureCode.INTERNAL_ERROR,
-            "The migration export failed unexpectedly.",
+            "The migration export failed unexpectedly.", claimed,
         )
     finally:
         tempdir.cleanup()
     return DataExportJob.objects.filter(pk=job_id).first()
+
+
+def _fail_and_reopen(job, code, detail, claimed):
+    """Record the failure and end this run's own freeze in one transaction (decision 2214)."""
+    with transaction.atomic():
+        if claimed:
+            acquire_exclusive(job.makerspace_id)
+        export_services._fail_job(job, code, detail, delete_on_commit=True)
+        # An export that did complete keeps its freeze: cutover needs it.
+        if claimed and not DataExportJob.objects.filter(
+            pk=job.pk, status=DataExportJob.Status.AVAILABLE,
+        ).exists():
+            release_failed_run(claimed[0], actor=job.requested_by)
 
 
 def claim_completed_export(*, migration_export, actor):

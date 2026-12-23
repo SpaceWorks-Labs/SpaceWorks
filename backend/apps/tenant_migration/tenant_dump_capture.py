@@ -12,12 +12,13 @@ from apps.backup import storage
 from apps.backup.digests import sha256_file
 
 from .deployment_keys import public_deployment_identity
+from .gate_locks import acquire_exclusive
 from .models import TenantDumpCapture
 from .models_source_gate import SourceMigrationGate
 from .object_export import capture_tenant_objects
 from .preflight import SourcePreflightError, check_pending_provider_refunds
 from .source_gate import quiesced_snapshot
-from .source_gate_release import release_after_copy_capture
+from .source_gate_release import release_after_copy_capture, release_failed_run
 from .tenant_dump_capture_database import capture_database_image
 from .tenant_dump_catalog import CATALOG_SCHEMA_SHA256, validate_catalog
 from .tenant_dump_errors import TenantDumpBuildError
@@ -92,11 +93,15 @@ def _capture_tenant_dump_source(capture_id, *, sleep=None, storage_modes=None):
     """Freeze database plus exact object bytes, persist lineage, then reopen source."""
     capture = _claim_capture(capture_id)
     root = None
-    lease = None
+    claimed = []
     lineage_persisted = False
     try:
         root = create_capture_root(capture.pk)
-        gate_kwargs = {"purpose": SourceMigrationGate.Purpose.COPY_CAPTURE}
+        gate_kwargs = {
+            "purpose": SourceMigrationGate.Purpose.COPY_CAPTURE,
+            "owner_id": capture.pk,  # the sweep finds the run behind an abandoned freeze by this
+            "on_claim": claimed.append,
+        }
         if sleep is not None:
             gate_kwargs["sleep"] = sleep
         with quiesced_snapshot(
@@ -149,7 +154,7 @@ def _capture_tenant_dump_source(capture_id, *, sleep=None, storage_modes=None):
                     "tenant_dump_capture_cleanup_failed",
                     extra={"capture_id": str(capture.pk)},
                 )
-        _fail_capture(capture.pk, exc)
+        _fail_capture(capture.pk, exc, claimed)
         raise
 
 
@@ -210,7 +215,11 @@ def _complete_capture(
     )
 
 
-def _fail_capture(capture_id, exc):
+@transaction.atomic
+def _fail_capture(capture_id, exc, claimed=()):
+    """Record the failure and end this capture's own write freeze in one transaction."""
+    for lease in claimed:
+        acquire_exclusive(lease.makerspace_id)
     detail = str(exc).strip()[:500] or type(exc).__name__
     changed = TenantDumpCapture.objects.filter(pk=capture_id).exclude(
         status=TenantDumpCapture.Status.CAPTURED
@@ -229,6 +238,9 @@ def _fail_capture(capture_id, exc):
             target=capture,
             meta={"failure_detail": detail},
         )
+    # Also after the lineage was saved: a captured copy never needs the space frozen.
+    for lease in claimed:
+        release_failed_run(lease)
 
 
 def _storage_modes():

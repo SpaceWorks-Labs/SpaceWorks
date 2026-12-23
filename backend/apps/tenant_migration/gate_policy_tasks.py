@@ -68,7 +68,8 @@ TASK_EXEMPTIONS = {
         "Lane D unpublished-byte cleanup mutates only source-deployment coordination state."
     ),
     "apps.tenant_migration.tasks.sweep_tenant_migration_artifacts_task": (
-        "Expires deployment-local scratch resources and self-host move export files."
+        "Expires deployment-local scratch resources and self-host move export files, and ends the "
+        "write freeze of an export or capture whose worker died, under the space's exclusive gate lock."
     ),
     "apps.tenant_migration.tasks.resume_expired_finalizing_import_jobs_task": "Target-side import finalization recovery does not mutate the frozen source.",
     "apps.tenant_migration.tasks.run_import_job_task": "Target-side tenant materialization does not mutate the frozen source.",
@@ -175,6 +176,7 @@ TASK_INTERNAL_PARTICIPANTS = {
         "New cleanup uses the skip-and-count tenant boundary; receipt reconciliation is "
         "declared deployment coordination."
     ),
+    "apps.admin_api.tasks.purge_expired_import_payloads": "Bulk-import payload retention gates each tenant separately.",
     "apps.data_export.tasks.purge_expired_exports_task": (
         "Each expired export uses the skip-and-count tenant boundary."
     ),

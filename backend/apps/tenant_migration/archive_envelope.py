@@ -48,9 +48,13 @@ class MigrationArchiveError(RuntimeError):
 
 def build_tenant_migration_archive(
     makerspace, output, *, gate_owner_id=None, gate_fencing_token=None,
-    actor=None, sleep=None, disclosure_approval=None, recipient=None,
+    actor=None, sleep=None, disclosure_approval=None, recipient=None, on_claim=None,
 ):
-    """Return ``(encrypted_path, manifest, encrypted_sha256)`` for one tenant."""
+    """Return ``(encrypted_path, manifest, encrypted_sha256)`` for one tenant.
+
+    The space stays frozen on return. ``on_claim`` hands the caller the lease to release if
+    this build, or a later step of the same run, fails (``source_gate_release``).
+    """
     output = Path(output).expanduser().resolve()
     if disclosure_approval is None and hasattr(makerspace, "_meta"):
         disclosure_approval = _current_approval(makerspace)
@@ -84,6 +88,8 @@ def build_tenant_migration_archive(
     }
     if sleep is not None:
         gate_kwargs["sleep"] = sleep
+    if on_claim is not None:
+        gate_kwargs["on_claim"] = on_claim
     with dek_cache_disabled(), quiesced_snapshot(
         makerspace, actor, **gate_kwargs
     ) as gate_lease:

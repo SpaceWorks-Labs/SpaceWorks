@@ -1,6 +1,6 @@
-"""Live fenced release for a successful non-cutover source capture."""
+"""Fenced releases of a source freeze: a completed copy capture, and any run that failed."""
 
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.audit import services as audit
@@ -30,16 +30,7 @@ def release_after_copy_capture(lease, *, actor=None):
             raise SourceMigrationOwnershipError(
                 "The source gate is not owned for a copy capture."
             )
-        gate.state = SourceMigrationGate.State.OPEN
-        gate.purpose = SourceMigrationGate.Purpose.MIGRATION
-        gate.owner_id = None
-        gate.fencing_token += 1
-        gate.actor = actor or gate.actor
-        gate.heartbeat_at = None
-        gate.lease_expires_at = None
-        gate.presign_drain_until = None
-        gate.reopened_at = timezone.now()
-        gate.save()
+        _reopen(gate, actor)
         audit.record(
             actor or gate.actor,
             "tenant_migration.source_gate_capture_released",
@@ -52,3 +43,47 @@ def release_after_copy_capture(lease, *, actor=None):
             },
         )
         return gate.fencing_token
+
+
+def release_failed_run(lease, *, actor=None):
+    """End the freeze of a run whose failure the caller records in this same transaction.
+
+    The caller already holds the space's exclusive source-gate lock. Only the exact owner and
+    fencing token of that run are released, so a late worker never touches a newer freeze. An
+    expired lease still counts: nobody else can have claimed a gate that carries this token.
+    Returns whether the freeze was this run's and is now over.
+    """
+    if not connection.in_atomic_block:
+        raise RuntimeError("A failed run is released together with its recorded failure.")
+    gate = _gate_for_update(lease.makerspace_id).first()
+    if gate is None or (gate.owner_id, gate.fencing_token) != (lease.owner_id, lease.fencing_token):
+        return False
+    if gate.state not in (SourceMigrationGate.State.DRAINING, SourceMigrationGate.State.QUIESCED):
+        return False
+    purpose = gate.purpose
+    _reopen(gate, actor)
+    audit.record(
+        gate.actor,
+        "tenant_migration.source_gate_failed_run_released",
+        makerspace=gate.makerspace,
+        target=gate,
+        meta={
+            "owner_id": str(lease.owner_id),
+            "fencing_token": lease.fencing_token,
+            "purpose": purpose,
+        },
+    )
+    return True
+
+
+def _reopen(gate, actor):
+    gate.state = SourceMigrationGate.State.OPEN
+    gate.purpose = SourceMigrationGate.Purpose.MIGRATION
+    gate.owner_id = None
+    gate.fencing_token += 1
+    gate.actor = actor or gate.actor
+    gate.heartbeat_at = None
+    gate.lease_expires_at = None
+    gate.presign_drain_until = None
+    gate.reopened_at = timezone.now()
+    gate.save()

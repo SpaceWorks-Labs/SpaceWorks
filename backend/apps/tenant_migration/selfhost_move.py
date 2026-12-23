@@ -172,7 +172,7 @@ def run_export(move_id, recipient, actor_id, attempt=None):
     attempt = uuid.UUID(str(attempt)) if attempt else None
     if move.status != Status.EXPORTING or move.export_attempt != attempt:
         return move
-    actor = None
+    actor, claimed = None, []
     output = export_output_path(move.pk, attempt)
     try:
         actor = User.objects.get(pk=actor_id)
@@ -186,22 +186,29 @@ def run_export(move_id, recipient, actor_id, attempt=None):
             {"user_id": item["id"], "approved": True} for item in closure["identities"]])
         _path, _manifest, digest = build_tenant_migration_archive(
             move.makerspace, output, actor=actor, disclosure_approval=approval,
-            recipient=[recipient, platform])
+            recipient=[recipient, platform], gate_owner_id=attempt, on_claim=claimed.append)
     except User.DoesNotExist:
         output.unlink(missing_ok=True)
         return _finish(move.pk, None, failure="actor_missing", attempt=attempt)
     except Exception as exc:
         output.unlink(missing_ok=True)
-        return _finish(move.pk, actor, failure=getattr(exc, "code", None) or "export_failed", attempt=attempt)
+        return _finish(move.pk, actor, failure=getattr(exc, "code", None) or "export_failed", attempt=attempt,
+                       claimed=claimed)
     try:
-        return _finish(move.pk, actor, path=str(output), digest=digest, attempt=attempt)
+        return _finish(move.pk, actor, path=str(output), digest=digest, attempt=attempt, claimed=claimed)
     except SelfHostMoveRequest.DoesNotExist:
         output.unlink(missing_ok=True)
         return None
 
 
-def _finish(move_id, actor, *, path="", digest="", failure="", attempt=None):
+def _finish(move_id, actor, *, path="", digest="", failure="", attempt=None, claimed=()):
+    """Record the outcome. A failed or dropped attempt ends its own write freeze in the same step."""
+    from .gate_locks import acquire_exclusive
+    from .source_gate_release import release_failed_run
+
     with transaction.atomic():
+        for lease in claimed:
+            acquire_exclusive(lease.makerspace_id)
         move = lock_related_makerspaces(
             SelfHostMoveRequest.objects.select_related('makerspace')
             .filter(pk=move_id), role="lock_only",
@@ -210,6 +217,8 @@ def _finish(move_id, actor, *, path="", digest="", failure="", attempt=None):
             # Swept as interrupted, or superseded by a newer attempt: keep its state, drop this file.
             if path:
                 Path(path).unlink(missing_ok=True)
+            for lease in claimed:
+                release_failed_run(lease, actor=actor)
             return move
         move.status = Status.FAILED if failure else Status.EXPORTED
         move.artifact_path, move.artifact_sha256 = path, digest
@@ -219,6 +228,8 @@ def _finish(move_id, actor, *, path="", digest="", failure="", attempt=None):
         if failure:
             audit.record(actor, "selfhost_move.export_failed", makerspace=move.makerspace, target=move,
                          meta={"status": move.status, "failure_code": move.failure_code})
+            for lease in claimed:
+                release_failed_run(lease, actor=actor)
         else:
             audit.record(actor, "selfhost_move.exported", makerspace=move.makerspace, target=move,
                          meta={"status": move.status, "artifact_sha256": digest})

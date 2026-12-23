@@ -85,6 +85,8 @@ PRODUCTION_ALLOWLIST = {
         "Revoking a source-only disclosure approval records the operator decision in the same transaction.",
     ("tenant_migration/source_gate_release.py", "release_after_copy_capture", "INSERT", AUDIT_TABLE):
         "The copy-capture owner records release of its freeze under the exclusive source lock.",
+    ("tenant_migration/source_gate_release.py", "release_failed_run", "INSERT", AUDIT_TABLE):
+        "A failed run records the end of its own freeze under the exclusive source lock.",
     **{
         (path, function, "INSERT", AUDIT_TABLE): reason
         for path, functions, reason in (

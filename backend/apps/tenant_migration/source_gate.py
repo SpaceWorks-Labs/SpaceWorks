@@ -123,9 +123,13 @@ def heartbeat(lease, *, now=None):
 @contextmanager
 def quiesced_snapshot(
     makerspace, actor, *, owner_id=None, fencing_token=None, sleep=time.sleep,
-    purpose=SourceMigrationGate.Purpose.MIGRATION,
+    purpose=SourceMigrationGate.Purpose.MIGRATION, on_claim=None,
 ):
-    """Yield inside the repeatable-read snapshot that establishes quiescence."""
+    """Yield inside the repeatable-read snapshot that establishes quiescence.
+
+    ``on_claim`` receives the lease when this run closed the gate itself, so its caller can end
+    the freeze if the run fails. A resumed freeze belongs to the earlier run and is not passed.
+    """
     lease = claim(
         makerspace,
         actor,
@@ -133,6 +137,8 @@ def quiesced_snapshot(
         fencing_token=fencing_token,
         purpose=purpose,
     )
+    if on_claim is not None and lease.fencing_token != fencing_token:
+        on_claim(lease)
     gate = SourceMigrationGate.objects.only("presign_drain_until").get(
         makerspace_id=makerspace.pk
     )

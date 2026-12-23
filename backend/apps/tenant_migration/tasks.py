@@ -25,12 +25,13 @@ logger = logging.getLogger(__name__)
 def sweep_tenant_migration_artifacts_task():
     from .selfhost_move import sweep_selfhost_move_artifacts
     from .selfhost_move_recovery import fail_interrupted_selfhost_move_exports
+    from .source_gate_sweep import release_interrupted_freezes
     from .tenant_dump_database_cleanup import sweep_stale_databases
     from .tenant_dump_staging import sweep_stale_staging
 
     removed = 0
     for sweep in (sweep_stale_staging, sweep_stale_databases, fail_interrupted_selfhost_move_exports,
-                  sweep_selfhost_move_artifacts):
+                  release_interrupted_freezes, sweep_selfhost_move_artifacts):
         try:
             removed += sweep()
         except Exception as exc:

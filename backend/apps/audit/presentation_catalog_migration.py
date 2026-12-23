@@ -75,6 +75,8 @@ ENTRIES = (
     P("tenant_migration.source_gate_capture_released", gettext_noop("Tenant migration source gate capture released"),
       ),
     P("tenant_migration.source_gate_closed", gettext_noop("Tenant migration source gate closed")),
+    P("tenant_migration.source_gate_failed_run_released",
+      gettext_noop("Write freeze ended after a failed export or capture"), ("purpose",)),
     P("tenant_migration.source_gate_migrated_out", gettext_noop("Tenant migration source gate migrated out")),
     P("tenant_migration.source_gate_recovery_command", gettext_noop("Tenant migration source gate recovery command"),
       ),

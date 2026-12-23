@@ -126,6 +126,9 @@ def manage(actor, subject, event_id):
                                                  "the approval first."), "code": "cost_approved"})
     if link is None:
         return _create_as_manager(subject, event, actor)
+    if event is None and link.cost_approvals.exists():  # a delete would cascade the append-only history
+        raise ValidationError({"detail": gettext("This link has cost approval history, so it is kept. Move it to "
+                                                 "another event instead."), "code": "cost_history"})
     if event is None:
         MachineEventLink.objects.filter(pk=link.pk).delete()
         action, result = "machine_event.cleared", None

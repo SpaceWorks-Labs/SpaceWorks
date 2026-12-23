@@ -160,7 +160,9 @@ def test_cost_approval_is_a_record_only_and_locks_the_link_until_withdrawn():
         services.manage(w.staff, session, None)
     assert caught.value.detail["code"] == "cost_approved"
     machine_use_costs.decide(w.staff, w.event, link.pk, "withdrawn")
-    assert services.manage(w.staff, session, None) is None
+    with pytest.raises(ValidationError) as kept:  # B02 F6: the history keeps the link
+        services.manage(w.staff, session, None)
+    assert kept.value.detail["code"] == "cost_history"
     assert actions("machine_event.cost_approved").count() == 1 and actions("machine_event.cost_withdrawn").count() == 1
 
 

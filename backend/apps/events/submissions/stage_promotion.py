@@ -31,9 +31,11 @@ def _next_ranked(current, keep):
 
 
 def promote_next(*, actor, event_id, stage_id, values):
+    from apps.events import event_authority
     port = boundary()
     digest = canonical_digest({"promote": stage_id, "withdrawn": values["withdrawn_submission_id"]})
     with port.locked(actor=actor, event_id=event_id, team_id=None, action="stage_shortlist") as ctx:
+        event_authority.require(actor, ctx.event, None)  # Promoting publishes: the full event manager's.
         replay = port.receipt(event_id=event_id, actor_id=actor.pk, operation_id=str(values["operation_id"]), digest=digest)
         if replay is not None:  # References only are stored; rebuild the answer from the live shortlist.
             from .stage_shortlists import _stage, projection
@@ -68,11 +70,15 @@ def promote_next(*, actor, event_id, stage_id, values):
         for item in promoted:
             StageShortlistEntry.objects.create(shortlist=row, submission=pool[item["snapshot_id"]],
                                                snapshot_id=item["snapshot_id"], source_rank=item["rank"])
+        from .promotion_fees import reopen_entry_fees
+        refunded = reopen_entry_fees(event=ctx.event, actor=actor,
+                                     projects=[pool[item["snapshot_id"]] for item in promoted])
         announcement = StageShortlistAnnouncement.objects.create(event=ctx.event, shortlist=row,
                                                                  published_at=timezone.now(), published_by=actor)
         record(actor, "event.submission_stage.shortlist_promoted", makerspace=ctx.event.makerspace, target=row,
                meta={"event_id": ctx.event.pk, "stage_id": stage.pk, "shortlist_id": row.pk,
-                     "withdrawn_submission_id": withdrawn.pk, "count": len(promoted)})
+                     "withdrawn_submission_id": withdrawn.pk, "count": len(promoted),
+                     "fee_refunded_submission_ids": refunded})
         from apps.events.judging.options import option
         if option(ctx.event, "shortlist_email"):
             from apps.events.judging.boundary import notice

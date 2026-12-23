@@ -54,7 +54,10 @@ def raise_charge(*, event, subject_type, subject_id, member, amount, actor, audi
     if not amount or Decimal(amount) <= 0 or not charge_tracking_enabled(event.makerspace, "events"):
         return None
     lock_makerspace(event.makerspace_id, role="write", no_key=True)
-    repeatable = subject_type in REPEATABLE_SUBJECTS
+    existing = find_charge(event, subject_type, subject_id)
+    # B04-F6: a voided entry fee is raised again (a promoted project); a paid or waived one never is.
+    repeatable = subject_type in REPEATABLE_SUBJECTS or bool(
+        subject_type == "submission_fee" and existing is not None and existing.status == Payment.Status.CANCELED)
     if repeatable:
         type(event).objects.select_for_update().only("pk").get(pk=event.pk)
     existing = find_charge(event, subject_type, subject_id, locked=repeatable)

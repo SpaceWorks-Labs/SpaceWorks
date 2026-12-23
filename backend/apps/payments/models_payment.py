@@ -163,7 +163,8 @@ class Payment(models.Model):
                 name="payment_one_per_subject",
             ),
             models.CheckConstraint(
-                condition=models.Q(programme_generation=0) | models.Q(subject_type__in=("team_registration", "event_deposit", "booking")),
+                condition=models.Q(programme_generation=0) | models.Q(
+                    subject_type__in=("team_registration", "event_deposit", "booking", "submission_fee")),
                 name="payment_programme_generation_subject",
             ),
             models.UniqueConstraint(

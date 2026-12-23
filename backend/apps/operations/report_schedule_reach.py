@@ -44,6 +44,21 @@ def manageable(user, queryset):
     return queryset.filter(Q(created_by_id=user.pk) | Q(makerspace_id__in=managed or []))
 
 
+def manager_reaches(user, schedule, definition):
+    """Decision 2228: who may see, fetch or run again a schedule they manage.
+
+    Its creator, anyone with no unit limit, or a limited reader whose own reach covers the file's.
+    """
+    from apps.makerspaces.member_unit_scope import allowed_user_ids
+
+    if schedule.created_by_id == user.pk:
+        return True
+    action = definition.required_action if definition else rbac.Action.MANAGE_MAKERSPACE
+    if allowed_user_ids(user, schedule.makerspace_id, action) is None:
+        return True
+    return definition is not None and recipient_reaches(user, schedule, definition)
+
+
 def _machine_reach_covers(user, creator, makerspace_id):
     from apps.machines import role_scope
     wide, narrow = role_scope.manage_scope_for(user, makerspace_id), role_scope.manage_scope_for(creator, makerspace_id)

@@ -17,7 +17,7 @@ from apps.makerspaces.guards import require_module
 from apps.operations.models_report_schedules import ReportSchedule
 from apps.operations.report_delivery_retention import delete_schedule
 from apps.operations.report_registry import REPORT_DEFINITIONS, REPORT_REGISTRY
-from apps.operations.report_schedule_reach import manageable
+from apps.operations.report_schedule_reach import manageable, manager_reaches
 from apps.operations.report_schedule_services import run_schedule
 from apps.operations.serializers_report_schedules import (
     ReportDeliverySerializer,
@@ -54,6 +54,8 @@ def _scoped_schedule(user, pk):
         user, action, ReportSchedule.objects.select_related("makerspace", "destination", "created_by")
     )
     schedule = get_object_or_404(queryset, pk=pk)
+    if not manager_reaches(user, schedule, definition):
+        raise Http404  # decision 2228: a file wider than the reader's own reach is not theirs to manage
     require_module(schedule.makerspace, "reports")
     return schedule
 
@@ -99,8 +101,11 @@ class ReportScheduleListCreateView(RecentReauthenticationMixin, generics.ListCre
         rows = ReportSchedule.objects.none()
         for action in {REPORT_REGISTRY[key].required_action for key in keys}:
             rows = rows | rbac.scope_by_action(self.request.user, action, ReportSchedule.objects.all())
+        schedules = manageable(self.request.user, rows).filter(makerspace=makerspace, report_key__in=keys)
+        wider = [row.pk for row in schedules.select_related("created_by")
+                 if not manager_reaches(self.request.user, row, REPORT_REGISTRY[row.report_key])]
         return (
-            manageable(self.request.user, rows).filter(makerspace=makerspace, report_key__in=keys)
+            schedules.exclude(pk__in=wider)
             .select_related("destination", "created_by")
             .order_by("-created_at", "-id")
         )

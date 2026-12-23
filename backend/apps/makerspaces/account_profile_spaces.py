@@ -25,9 +25,23 @@ def _public_role_title(membership):
     return role.name if role is not None else str(membership.get_role_display())
 
 
+def _listed(**who):
+    return MakerspaceMembership.all_tracks.filter(status="active", **who).filter(
+        servable_q("makerspace"), makerspace__hidden_from_central_directory=False)
+
+
+def listed_user_ids(makerspace_id, user_ids):
+    """Which of these people the space lists, in one query (the batch form of `listed_space_ids`)."""
+    return set(_listed(makerspace_id=makerspace_id, user_id__in=user_ids).values_list("user_id", flat=True))
+
+
+def listed_person_ids(makerspace_ids):
+    """Everyone these spaces list, as a subquery."""
+    return _listed(makerspace_id__in=makerspace_ids).order_by().values("user_id")
+
+
 def listed_memberships(user):
-    return (MakerspaceMembership.all_tracks.filter(user=user, status="active")
-            .filter(servable_q("makerspace"), makerspace__hidden_from_central_directory=False)
+    return (_listed(user=user)
             .select_related("makerspace", "assigned_role").order_by("makerspace__name", "track"))
 
 

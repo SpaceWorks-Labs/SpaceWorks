@@ -62,7 +62,8 @@ def catering(event):
 def public_crew(event, *, require_switch=True):
     from apps.makerspaces.models_profiles import PublicHandle
     from apps.makerspaces.account_profile import public_display_name_for_user
-    from apps.makerspaces.account_profile_spaces import listed_space_ids
+    from apps.makerspaces.account_profile_minors import open_web_profiles
+    from apps.makerspaces.account_profile_spaces import listed_user_ids
     from apps.makerspaces.public_profile_access import account_is_open_web
     from apps.events.models_participation import EventParticipationSettings
     # The per-event block reads the event's switch; a Pages section is its own opt-in (#165 auto).
@@ -72,12 +73,16 @@ def public_crew(event, *, require_switch=True):
                                           staff_hidden=False).order_by("position", "pk")
     handles = {claim.user_id: claim for claim in PublicHandle.objects.filter(
         user_id__in=rows.values("member_id")).select_related("user")}
+    # Loaded once for the whole section: this page is anonymous, so its cost must not grow with the crew.
+    accounts = {row.user_id: row for row in open_web_profiles().filter(user_id__in=handles)}
+    listed = listed_user_ids(event.makerspace_id, list(handles))
     result, kinds = [], _kinds_on(event)
     for crew in rows:
         claim = handles.get(crew.member_id)
         # Open-web audience: the account profile is open AND the person is an active member of this space.
-        if (claim is not None and account_is_open_web(claim.user)
-                and event.makerspace_id in listed_space_ids(claim.user)):
+        account = accounts.get(crew.member_id)
+        if (claim is not None and account is not None and claim.user_id in listed
+                and account_is_open_web(claim.user, has_handle=True, account=account)):
             result.append({"handle": claim.handle, "display_name": public_display_name_for_user(claim.user, claim.handle),
                            "crew_role": crew.crew_role, "kind": crew.kind if kinds else None})
     return result

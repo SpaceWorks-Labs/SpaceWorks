@@ -83,3 +83,28 @@ def test_foreign_device_other_space_and_anonymous_are_refused_and_change_nothing
     assert APIClient().delete(f"{URL}/{pk}").status_code == 401
     assert APIClient().post(URL, BODY, format="json").status_code == 401
     assert PushDevice.objects.get(pk=pk).active is True
+
+
+def test_a_token_left_by_an_unregistered_account_moves_to_the_next_one_and_cancels_queued_work():
+    from apps.integrations.models_tracking import PushDeliveryAttempt
+    from apps.integrations.models import NotificationDeliveryLog
+
+    space, me, client = _world("fm-push-handover")
+    old_id = client.post(URL, BODY, format="json").data["id"]
+    old = PushDevice.objects.get(pk=old_id)
+    log = NotificationDeliveryLog.objects.create(
+        makerspace=space, channel="native_push", feature="printing", event="submitted", text_body="queued for me")
+    attempt = PushDeliveryAttempt.objects.create(delivery_log=log, push_device=old, recipient=me, status="failed")
+    assert client.delete(f"{URL}/{old_id}").status_code == 204
+    other = push_member("fm-push-handover-other", space)
+    other_client, _ = device_client(other, space)
+    taken = other_client.post(URL, BODY, format="json")
+    assert taken.status_code == 201 and taken.data["id"] != old_id
+    old.refresh_from_db()
+    attempt.refresh_from_db()
+    assert old.user_id == me.pk and not old.active and old.token_ciphertext == ""
+    assert attempt.status == "skipped" and attempt.last_error == "device_reassigned"
+    new = PushDevice.objects.get(pk=taken.data["id"])
+    assert new.user_id == other.pk and new.active and new.get_token() == BODY["token"]
+    audit = AuditLog.objects.filter(action="push.device_registered", makerspace=space).order_by("-pk").first()
+    assert audit.meta["replaced_device_id"] == old_id

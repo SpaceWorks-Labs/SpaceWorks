@@ -48,6 +48,28 @@ def _fingerprint(provider, environment, raw):
     return hmac.new(key.encode(), value, hashlib.sha256).hexdigest()
 
 
+def _retire(device):
+    """Free the token of a row its owner has unregistered or signed out of.
+
+    The old row and its delivery history stay with the previous account; it loses the token and
+    everything still queued on it, so none of that person's notices can follow the phone.
+    """
+    from apps.integrations.models_tracking import PushDeliveryAttempt
+    from apps.notifications.models_push import MemberPushDelivery
+
+    PushDeliveryAttempt.objects.filter(push_device=device).exclude(status__in=("sent", "skipped")).update(
+        status="skipped", last_error="device_reassigned", lease_token=None, lease_until=None,
+    )
+    MemberPushDelivery.objects.filter(push_device=device).exclude(
+        status__in=("sent", "failed", "skipped", "canceled"),
+    ).update(status="canceled", retryable=False, last_error="device_reassigned",
+             lease_token=None, lease_until=None)
+    MemberPushDelivery.objects.filter(push_device=device, status="failed").update(retryable=False)
+    device.token_fingerprint = f"retired:{device.pk}"
+    device.token_ciphertext = ""
+    device.save(update_fields=["token_fingerprint", "token_ciphertext", "updated_at"])
+
+
 class PushDeviceListCreateView(APIView):
     permission_classes = [IsDeviceAccessToken]
     throttle_classes = [ScopedRateThrottle]
@@ -76,15 +98,19 @@ class PushDeviceListCreateView(APIView):
                     provider=data["provider"], environment=data["environment"],
                     token_fingerprint=fingerprint,
                 ).first()
-                created = device is None
+                retired = None
                 if device is not None and device.user_id != request.user.pk:
-                    return Response(
-                        {
-                            'detail': gettext('The push token is owned by another account.'),
-                            'code': 'push_token_ownership_conflict',
-                        },
-                        status=status.HTTP_409_CONFLICT,
-                    )
+                    if device.active:
+                        return Response(
+                            {
+                                'detail': gettext('The push token is owned by another account.'),
+                                'code': 'push_token_ownership_conflict',
+                            },
+                            status=status.HTTP_409_CONFLICT,
+                        )
+                    _retire(device)
+                    retired, device = device.pk, None
+                created = device is None
                 device = device or PushDevice(
                     makerspace_id=membership.makerspace_id,
                     provider=data["provider"], environment=data["environment"],
@@ -104,6 +130,7 @@ class PushDeviceListCreateView(APIView):
                     meta={
                         'provider': device.provider,
                         'environment': device.environment,
+                        **({'replaced_device_id': retired} if retired else {}),
                     },
                 )
         except (APIException, SourceMigrationGateClosed, SourceMigrationGateUnavailable):

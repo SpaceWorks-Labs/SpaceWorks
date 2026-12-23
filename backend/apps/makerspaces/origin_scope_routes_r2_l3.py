@@ -58,6 +58,6 @@ MODEL_LOOKUPS = {
         "admin-event-badge-desk", "admin-event-badge-print-receipts",
     )},
     **{name: ("events.EventIdCard", "makerspace_id") for name in (
-        "admin-event-id-card", "admin-event-id-card-revoke", "admin-event-id-card-download", "admin-event-id-card-photo",
+        "admin-event-id-card", "admin-event-id-card-revoke", "admin-event-id-card-reissue", "admin-event-id-card-download", "admin-event-id-card-photo",
     )},
 }

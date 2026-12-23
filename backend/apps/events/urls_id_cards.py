@@ -3,7 +3,7 @@ from django.urls import path
 
 from apps.card_designs.views_staff_photo import EventCardStaffPhotoView
 
-from .id_cards_views import (EventCardDesignsView, EventCardJobView, EventCardScanView, EventIdCardDetailView,
+from .id_cards_views import (EventCardDesignsView, EventCardJobView, EventCardScanView, EventIdCardDetailView, EventIdCardReissueView,
                              EventIdCardDownloadView, EventIdCardListView, EventIdCardRevokeView)
 from .id_cards_preview import EventCardSheetPreviewView
 from .id_cards_views_settings import EventCardExtrasView, EventCardSettingsView
@@ -17,6 +17,7 @@ urlpatterns = [
     path("events/<int:pk>/card-jobs/preview", EventCardSheetPreviewView.as_view(), name="admin-event-card-job-preview"),
     path("events/<int:pk>/check-in/card-scan", EventCardScanView.as_view(), name="admin-event-card-scan"),
     path("event-id-cards/<int:pk>", EventIdCardDetailView.as_view(), name="admin-event-id-card"),
+    path("event-id-cards/<int:pk>/reissue", EventIdCardReissueView.as_view(), name="admin-event-id-card-reissue"),
     path("event-id-cards/<int:pk>/revoke", EventIdCardRevokeView.as_view(), name="admin-event-id-card-revoke"),
     path("event-id-cards/<int:pk>/photo", EventCardStaffPhotoView.as_view(), name="admin-event-id-card-photo"),
     path("event-id-cards/<int:pk>/download", EventIdCardDownloadView.as_view(), name="admin-event-id-card-download"),

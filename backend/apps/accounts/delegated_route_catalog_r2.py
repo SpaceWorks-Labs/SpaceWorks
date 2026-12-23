@@ -171,7 +171,7 @@ admin-id-programme-approval admin-id-programme-cards admin-id-programme-decide a
 admin-id-programme-import admin-id-programme-card-jobs admin-id-programme-card admin-id-programme-card-download
 admin-id-programme-card-email admin-id-programme-card-photo-request admin-event-card-designs
 admin-event-card-settings admin-event-id-cards admin-event-id-card-extras admin-event-card-jobs
-admin-event-card-scan admin-event-id-card admin-event-id-card-revoke admin-event-id-card-download
+admin-event-card-scan admin-event-id-card admin-event-id-card-revoke admin-event-id-card-reissue admin-event-id-card-download
 admin-id-programme-card-photo admin-event-id-card-photo""".split())
 # Release-2 lane L6, paid ticketing v2: add-ons, sales rules, the order list, desk collection and
 # the guest pay link are run by every organiser holding the event's registration grant (each view

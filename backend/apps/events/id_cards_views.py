@@ -138,6 +138,16 @@ class EventIdCardRevokeView(APIView):
         return Response(EventIdCardSerializer(card, context={"request": request}).data)
 
 
+class EventIdCardReissueView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(tags=TAGS, summary="Issue a new card after one was revoked", request=None,
+                   responses={200: EventIdCardSerializer, **errors(400, 401, 403, 404)})
+    def post(self, request, pk):
+        card = id_cards.reissue(request.user, organiser_card(request.user, pk))
+        return Response(EventIdCardSerializer(card, context={"request": request}).data)
+
+
 class EventIdCardDetailView(APIView):
     permission_classes = [IsAuthenticated]
 

@@ -41,15 +41,42 @@ def has_published_design(event):
                                   card_role__isnull=True, archived_at__isnull=True, published_document__isnull=False).exists()
 
 
-def _role(event, registration):
+#: Revocations the system makes. Any other reason was given by a person, and that card stays
+#: revoked until staff press Reissue (decision 2197).
+SYSTEM_REVOKE_REASONS = ("Registration ended.", "Ticket transferred.", "event_cancelled")
+
+
+def _held_back(event):
+    """(registration, holder) pairs whose latest card a person revoked."""
+    latest = {}
+    for registration_id, person_id, status, reason in EventIdCard.objects.filter(event=event).order_by("pk").values_list(
+            "registration_id", "person_id", "status", "revoked_reason"):
+        latest[registration_id, person_id] = status == EventIdCard.Status.REVOKED and reason not in SYSTEM_REVOKE_REASONS
+    return {key for key, held in latest.items() if held}
+
+
+def _role(event, registration, facts=None):
     from .id_cards_roles import detect_role
-    return detect_role(event, registration)
+    return detect_role(event, registration, facts)
+
+
+def _issue_locked(actor, event, registration, facts=None):
+    from apps.card_designs.lifecycle import on_issue
+    from apps.card_designs.notifications import card_issued
+    card = EventIdCard.objects.create(event=event, makerspace_id=event.makerspace_id, registration=registration,
+                                      person_id=registration.member_id, role=_role(event, registration, facts),
+                                      printed_name=registration.name or "", valid_until=valid_until(event))
+    on_issue("event_card", card)
+    audit.record(actor, "event_card.issued", makerspace=event.makerspace, target=card,
+                 meta={"card_id": card.pk, "event_id": event.pk, "registration_id": registration.pk})
+    transaction.on_commit(lambda pk=card.pk: card_issued("event_card", pk), robust=True)
+    return card
 
 
 @transaction.atomic
 def reconcile_event(event_id, actor=None):
     """Issue missing cards and revoke cards of registrations that ended. -> (issued, revoked)."""
-    from apps.card_designs.lifecycle import on_issue, on_revoke
+    from apps.card_designs.lifecycle import on_revoke
     from apps.card_designs.switches import event_cards_on
     seed = Event.objects.only("makerspace_id", "series_id").filter(pk=event_id).first()
     if seed is None:
@@ -64,17 +91,16 @@ def reconcile_event(event_id, actor=None):
     live = {card.registration_id: card for card in EventIdCard.objects.select_for_update().filter(
         event=event, status=EventIdCard.Status.ACTIVE)}
     confirmed = EventRegistration.objects.filter(event=event, status__in=CONFIRMED)
+    held = _held_back(event)
+    missing = [row for row in confirmed.exclude(pk__in=list(live)) if (row.pk, row.member_id) not in held]
     issued = 0
-    for registration in confirmed.exclude(pk__in=list(live)):
-        card = EventIdCard.objects.create(event=event, makerspace_id=event.makerspace_id, registration=registration,
-                                          person_id=registration.member_id, role=_role(event, registration),
-                                          printed_name=registration.name or "", valid_until=valid_until(event))
-        on_issue("event_card", card)
-        audit.record(actor, "event_card.issued", makerspace=event.makerspace, target=card,
-                     meta={"card_id": card.pk, "event_id": event.pk, "registration_id": registration.pk})
-        from apps.card_designs.notifications import card_issued
-        transaction.on_commit(lambda pk=card.pk: card_issued("event_card", pk), robust=True)
-        issued += 1
+    if missing:
+        from .id_cards_role_facts import RoleFacts
+        from .id_cards_roles import role_badges_enabled
+        facts = RoleFacts(event, missing, badges=role_badges_enabled(event))
+        for registration in missing:
+            _issue_locked(actor, event, registration, facts)
+            issued += 1
     still_confirmed = set(confirmed.filter(pk__in=live).values_list('pk', flat=True)) if live else set()
     ended = [card for registration_id, card in live.items() if registration_id not in still_confirmed]
     for card in ended:
@@ -106,6 +132,22 @@ def revoke(actor, card, reason):
     _revoke_locked(actor, card, reason.strip())
     on_revoke("event_card", card)
     return card
+
+
+@transaction.atomic
+def reissue(actor, card):
+    """Staff give back a card to someone whose card was revoked (decision 2197)."""
+    from apps.card_designs.switches import event_cards_on
+    event = lock_event_parent(card.event).get()
+    require_live_output(event)
+    old = EventIdCard.objects.select_for_update(of=("self",)).select_related("registration").get(pk=card.pk, event=event)
+    registration = old.registration
+    if (old.status != EventIdCard.Status.REVOKED or registration.status not in CONFIRMED
+            or old.person_id != registration.member_id or not has_published_design(event)
+            or not event_cards_on(event.makerspace)):
+        raise ValidationError({"detail": gettext("This card cannot be issued again."), "code": "card_not_reissuable"})
+    live = EventIdCard.objects.filter(registration=registration, status=EventIdCard.Status.ACTIVE).first()
+    return live or _issue_locked(actor, event, registration)
 
 
 def revoke_for_cancellation_locked(event, *, actor):

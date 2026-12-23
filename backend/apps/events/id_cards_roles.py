@@ -12,6 +12,7 @@ from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
 
+from .id_cards_role_facts import RoleFacts
 from .models import EventIdCard
 
 Role = EventIdCard.Role
@@ -24,32 +25,17 @@ def role_badges_enabled(event):
     return role_badges_on(event.makerspace)
 
 
-def _assignment_roles(event, member_id):
-    if not member_id:
-        return set()
-    from .contributions.models_roles import EventRoleAssignment
-    return set(EventRoleAssignment.objects.filter(event=event, member_id=member_id, state="approved").values_list(
-        "role", flat=True))
-
-
-def _speaker(event, member_id):
-    try:
-        from .speaker_identity_models import EventSpeaker
-        return bool(member_id) and EventSpeaker.objects.filter(event=event, user_id=member_id).exists()
-    except Exception:
-        return False
-
-
-def detect_role(event, registration):
-    """-> an `EventIdCard.Role` value for this registration."""
-    from .contributions.crew_reads import crew_kind_for, crew_labels
-    crew = crew_labels(event, [registration.pk]).get(registration.pk)
-    kind = crew_kind_for(event, registration.pk) if crew is not None else ""
-    if not role_badges_enabled(event):
+def detect_role(event, registration, facts=None):
+    """-> an `EventIdCard.Role` value for this registration. `facts` is a preloaded `RoleFacts`."""
+    facts = facts or RoleFacts(event, [registration], badges=role_badges_enabled(event))
+    crew = facts.crew.get(registration.pk)
+    kind = facts.kinds.get(registration.pk, "")
+    speaker = registration.member_id in facts.speakers
+    if not facts.badges:
         if crew is not None:
             return Role.MENTOR if kind == "mentor" or crew == "Mentor" else Role.CREW
-        return Role.SPEAKER if _speaker(event, registration.member_id) else Role.ATTENDEE
-    assigned = _assignment_roles(event, registration.member_id)
+        return Role.SPEAKER if speaker else Role.ATTENDEE
+    assigned = facts.assigned.get(registration.member_id, set())
     if "co_organizer" in assigned or kind == "organiser":
         return Role.ORGANISER
     for contributor, role in CONTRIBUTOR_ROLES.items():
@@ -57,21 +43,24 @@ def detect_role(event, registration):
             return role
     if crew is not None:
         return KIND_ROLES.get(kind) or (Role.MENTOR if crew == "Mentor" else Role.CREW)
-    return Role.SPEAKER if _speaker(event, registration.member_id) else Role.ATTENDEE
+    return Role.SPEAKER if speaker else Role.ATTENDEE
 
 
 def redetect(event, actor=None):
     """Re-run role detection for this event's live cards that were not set by hand. -> number changed."""
     if not role_badges_enabled(event):
         return 0
-    changed = 0
-    for card in EventIdCard.objects.select_for_update().select_related("registration").filter(
-            event=event, status=EventIdCard.Status.ACTIVE, role_locked=False):
-        role = detect_role(event, card.registration)
-        if role != card.role:
-            _change(actor, card, role)
-            changed += 1
-    return changed
+    live = EventIdCard.objects.filter(event=event, status=EventIdCard.Status.ACTIVE, role_locked=False)
+    cards = list(live.select_related("registration"))
+    facts = RoleFacts(event, [card.registration for card in cards], badges=True)
+    wanted = {card.pk: detect_role(event, card.registration, facts) for card in cards}
+    stale = [card.pk for card in cards if wanted[card.pk] != card.role]
+    if not stale:
+        return 0
+    changed = list(live.select_for_update().filter(pk__in=stale))  # lock only the cards that change
+    for card in changed:
+        _change(actor, card, wanted[card.pk])
+    return len(changed)
 
 
 def _change(actor, card, role):

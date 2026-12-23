@@ -1,3 +1,5 @@
+from contextlib import nullcontext
+
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
@@ -13,6 +15,7 @@ from apps.makerspaces.models import Makerspace
 from apps.operations import services
 from apps.operations.models import StockTransfer
 from apps.operations.serializers import GenericObjectSerializer, StockTransferCreateSerializer, StockTransferSerializer
+from apps.tenant_rls.context import tenant_context
 
 
 OPERATION_ERROR_RESPONSES = {
@@ -95,6 +98,14 @@ class StockTransferDetailView(generics.RetrieveAPIView):
         return queryset.filter(Q(source_makerspace_id__in=scope) | Q(destination_makerspace_id__in=scope))
 
     def get_object(self):
+        # The request is bound to the source space, which hides the destination staff's own role from them.
+        # Read under exactly the spaces this one transfer names; the action check below still decides.
+        ends = StockTransfer.objects.filter(pk=self.kwargs["pk"]).values_list(
+            "makerspace_id", "source_makerspace_id", "destination_makerspace_id").first()
+        with tenant_context(set(ends) - {None}, label="stock.transfer_detail") if ends else nullcontext():
+            return self._readable_transfer()
+
+    def _readable_transfer(self):
         # 593: local staff without the action get 403, but the module's 404 answers first (673). Source or destination
         # staff holding the action already see the row through get_queryset(); only everyone else meets the gate (1102).
         if not self.get_queryset().filter(pk=self.kwargs["pk"]).exists():

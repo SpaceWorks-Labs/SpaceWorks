@@ -1,6 +1,3 @@
-import hashlib
-import json
-
 from django.utils.translation import gettext
 from django.db import transaction
 from django.utils import timezone
@@ -19,16 +16,23 @@ from apps.makerspaces.models import Makerspace
 from apps.operations.exceptions import OperationsInvalidTransition
 from apps.operations.models import InventoryAdjustment, StockTransfer, StockTransferLine
 from apps.operations.services_shared import _container
+from apps.operations.services_transfer_replay import transfer_fingerprints
 from apps.operations.services_transfer_splits import move_quantity_stock
+from apps.tenant_rls.context import tenant_context
 
 
 def apply_stock_transfer(actor, makerspace, data):
-    with transaction.atomic():
-        destination_makerspace_id = data.get("destination_makerspace_id") or makerspace.id
+    destination_makerspace_id = data.get("destination_makerspace_id") or makerspace.id
+    tenant_ids = {makerspace.pk, destination_makerspace_id}
+    action = (rbac.Action.TRANSFER_STOCK if destination_makerspace_id != makerspace.pk
+              else rbac.Action.EDIT_INVENTORY)
+    # The request is bound to the source space only. Widen it to exactly these two spaces, and
+    # only for an actor who may act in both, or row-level security refuses the credit side.
+    if not all(rbac.can(actor, action, tenant_id) for tenant_id in tenant_ids):
+        raise NotFound()
+    with tenant_context(tenant_ids, label="stock.transfer"), transaction.atomic():
         # Fence both tenants before any product locks; opposite-direction moves
         # acquire the same ordered locks and serialize with API product creators.
-        action = (rbac.Action.TRANSFER_STOCK if destination_makerspace_id != makerspace.pk
-                  else rbac.Action.EDIT_INVENTORY)
         scoped_spaces = rbac.scope_by_action(actor, action, Makerspace.objects.all(), field="id")
         spaces = list(lock_makerspace_rows((makerspace.pk, destination_makerspace_id), role="write", rows=scoped_spaces))
         locked_spaces = {space.pk: space for space in spaces}
@@ -38,7 +42,7 @@ def apply_stock_transfer(actor, makerspace, data):
         # Both endpoints are locked: no credit into a disabled destination module.
         for space in spaces:
             require_module(space, "stock_transfers")
-        key_hash, request_hash = _transfer_fingerprints(actor, data, destination_makerspace_id)
+        key_hash, request_hash = transfer_fingerprints(actor, data, destination_makerspace_id)
         if key_hash:
             previous = StockTransfer.objects.filter(makerspace=makerspace, idempotency_key_hash=key_hash).first()
             if previous is not None:
@@ -89,24 +93,6 @@ def apply_stock_transfer(actor, makerspace, data):
                 meta={"source_makerspace_id": makerspace.id},
             )
         return transfer
-
-
-def _transfer_fingerprints(actor, data, destination_makerspace_id):
-    if not (key := data.get("idempotency_key")):
-        return "", ""
-    payload = {
-        "destination_makerspace_id": destination_makerspace_id,
-        "source_container_id": data.get("source_container_id"),
-        "destination_container_id": data.get("destination_container_id"),
-        "reason": data["reason"],
-        "lines": [
-            {"quantity": 1, "from_status": "", "to_status": "", "notes": "", **line}
-            for line in data["lines"]
-        ],
-    }
-    key_hash = hashlib.sha256(f"{actor.pk}:{key}".encode()).hexdigest()
-    request_hash = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
-    return key_hash, request_hash
 
 
 def _transfer_quantity(line_data):

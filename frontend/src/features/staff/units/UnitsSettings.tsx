@@ -3,7 +3,7 @@ import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { EmptyState, ErrorText } from "../../../components/ui";
+import { ActionControl, EmptyState, ErrorText } from "../../../components/ui";
 import { isSurfaceOff } from "../../../lib/api";
 import { UnitEditDialog, type UnitEditTarget } from "./UnitEditDialog";
 import { UnitLevelsEditor } from "./UnitLevelsEditor";
@@ -51,9 +51,8 @@ export function UnitsSettings({ makerspaceId, canManage }: { makerspaceId: numbe
   const full = limit !== null && used >= limit;
   const topKind = levelLabel(levels, 0, () => t`unit`);
   const actionError = (moving ? null : move.error) ?? archive.error ?? restore.error;
-  const add = editable ? <button type="button" className="desk-button-primary min-h-11" disabled={full}
-    title={full ? t`This space has reached its allowance of units.` : undefined}
-    onClick={() => setEditing({ kind: "create", parent: null })}>{t`Add ${topKind}`}</button> : null;
+  const add = editable ? <ActionControl primary className="min-h-11" action={{ label: t`Add ${topKind}`, disabled: full,
+    disabledReason: t`This space has reached its allowance of units.`, onClick: () => setEditing({ kind: "create", parent: null }) }} /> : null;
   return <div className="grid gap-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <p className="text-sm text-muted">

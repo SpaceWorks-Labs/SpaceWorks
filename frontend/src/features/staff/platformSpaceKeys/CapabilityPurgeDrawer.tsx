@@ -46,7 +46,7 @@ export function CapabilityPurgeDrawer({ card, onClose }: { card: Pick<HealthCard
         </div>}
     </div>
     {chosen ? <TypedConfirmDialog title={t`Purge ${ph({ capabilityLabel: capabilityLabel(chosen.key) })} data`} confirmLabel={t`Purge for good`} expected={chosen.key}
-      what={t`capability key`} pending={purge.isPending} error={purge.error} onCancel={() => setChosen(null)}
+      hint={t`The capability key, exactly.`} pending={purge.isPending} error={purge.error} onCancel={() => setChosen(null)}
       message={<>{t`This deletes, at ${ph({ cardName: card.name })}: ${ph({ counts: counts(chosen) })}. It cannot be undone.`}</>}
       onConfirm={typed => purge.mutate({ key: chosen.key, confirm: typed },
         { onSuccess: () => { toast(t`${ph({ capabilityLabel: capabilityLabel(chosen.key) })} data purged.`); setChosen(null); } })} /> : null}

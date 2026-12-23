@@ -1,7 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
-import { Callout, DetailDrawer, ErrorText, KeyValueCard, RelativeTime } from "../../../components/ui";
+import { ActionControl, Callout, DetailDrawer, ErrorText, KeyValueCard, RelativeTime } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
 import type { HealthCard } from "../platformSpaces/spacesApi";
 import { keyActions } from "./keyCopy";
@@ -43,9 +43,9 @@ export function SpaceKeysDrawer({ card, onClose }: { card: HealthCard; onClose: 
         <div className="flex flex-wrap gap-2">{keyActions().map(row => {
           const blocked = Boolean(data.running) && row.action !== "rotate_publishable_key";
           const off = Boolean(row.needsPii) && !data.pii_encryption_enabled;
-          return <button key={row.action} type="button" className={row.action === "emergency_rekey" ? "desk-button-danger-outline" : "desk-button"}
-            disabled={blocked || off} title={off ? t`Scoped encryption is off on this deployment.` : blocked ? t`A key job is still running.` : undefined}
-            onClick={() => { rotate.reset(); setAction(row.action); }}>{row.label}…</button>;
+          return <ActionControl key={row.action} action={{ label: row.label, confirms: true, tone: row.action === "emergency_rekey" ? "danger" : "default",
+            disabled: blocked || off, disabledReason: off ? t`Scoped encryption is off on this deployment.` : t`A key job is still running.`,
+            onClick: () => { rotate.reset(); setAction(row.action); } }} />;
         })}</div>
       </section>
       <section aria-labelledby="space-key-jobs" className="grid gap-3">
@@ -57,7 +57,7 @@ export function SpaceKeysDrawer({ card, onClose }: { card: HealthCard; onClose: 
         <StaleArchivesList card={card} rows={data.stale_archives} />
       </section>
     </div>}
-    {chosen ? <TypedConfirmDialog title={chosen.label} confirmLabel={chosen.label} expected={card.slug} what={t`space's web address name`}
+    {chosen ? <TypedConfirmDialog title={chosen.label} confirmLabel={chosen.label} expected={card.slug} hint={t`The space's web address name, exactly.`}
       message={chosen.message} pending={rotate.isPending} error={rotate.error} onCancel={() => setAction(null)}
       onConfirm={typed => rotate.mutate({ action: chosen.action, confirm_slug: typed },
         { onSuccess: () => { toast(t`${ph({ chosenLabel: chosen.label })}: started.`); setAction(null); } })} /> : null}

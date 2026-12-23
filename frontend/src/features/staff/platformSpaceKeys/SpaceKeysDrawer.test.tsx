@@ -33,7 +33,12 @@ describe("SpaceKeysDrawer", () => {
   it("shows job progress and holds rotations while a job runs", async () => {
     renderWith(<SpaceKeysDrawer card={card} onClose={() => {}} />);
     expect(await screen.findByText(/40 records done/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Rotate the data key…" })).toBeDisabled();
+    // screens-04 F29: the reason is readable by keyboard and touch, not only in a tooltip.
+    const held = screen.getByRole("button", { name: "Rotate the data key…" });
+    expect(held).toHaveAttribute("aria-disabled", "true");
+    expect(held).toHaveAccessibleDescription("A key job is still running.");
+    fireEvent.click(held);
+    expect(screen.queryByRole("dialog", { name: "Rotate the data key" })).toBeNull();
     expect(screen.getByRole("button", { name: "Rotate the browser key…" })).toBeEnabled();
   });
 

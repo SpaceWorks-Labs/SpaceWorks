@@ -1,6 +1,6 @@
 import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DetailDrawer, ErrorBlock, ListRow, StatusPill } from "../../../components/ui";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { toast } from "../../../components/ui/toastStore";
@@ -13,6 +13,12 @@ type Plan = { key: string; summary: string; installed: boolean };
 type Preview = { key: string; counts: Record<string, number>; private_keys: number; public_keys: number;
   pending_shop_charges: number };
 type PurgeRead = { plans: Plan[]; preview: Preview | null };
+
+/** "events.EventRegistration" reads as "Event registration"; the preview counts records, not Python classes. */
+function recordName(model: string) {
+  const words = (model.split(".").pop() ?? model).replace(/_/g, " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
 
 export function ModulePurgeDrawer({ spaceId, name, labels, onClose }: {
   spaceId: number; name: string; labels: Record<string, string>; onClose: () => void;
@@ -34,6 +40,9 @@ export function ModulePurgeDrawer({ spaceId, name, labels, onClose }: {
       void client.invalidateQueries({ queryKey: ["modules", spaceId] });
     } });
   const preview = previewQuery.data?.preview;
+  // The preview opens below a long module list: bring it into view and move the reader to it.
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (selected) heading.current?.focus(); }, [selected]);
   const label = (key: string) => labels[key] ?? key;
   const counts = Object.entries(preview?.counts ?? {});
   const hasData = Boolean(counts.length || preview?.private_keys || preview?.public_keys || preview?.pending_shop_charges);
@@ -47,12 +56,12 @@ export function ModulePurgeDrawer({ spaceId, name, labels, onClose }: {
           <button type="button" className="desk-button" onClick={() => { purge.reset(); setSelected(plan.key); }}
             aria-label={t`Preview purge of ${ph({ label: label(plan.key) })}`}>{t`Preview`}</button>} />)}
       {selected ? <section className="grid gap-2" aria-label={t`Purge preview`} aria-busy={previewQuery.isFetching}>
-        <h3 className="title-section">{t`Purge preview for ${ph({ label: label(selected) })}`}</h3>
+        <h3 ref={heading} tabIndex={-1} className="title-section">{t`Purge preview for ${ph({ label: label(selected) })}`}</h3>
         {previewQuery.isLoading ? <LogoLoader label={t`Counting rows and files`} size={48} /> : null}
         <ErrorBlock error={previewQuery.error} onRetry={() => void previewQuery.refetch()} />
         {preview && !previewQuery.error ? <>
           {hasData ? <dl className="grid gap-2">{counts.map(([model, count]) => <div key={model} className="flex flex-wrap justify-between gap-2">
-            <dt className="break-all">{model}</dt><dd>{formatNumber(count)}</dd></div>)}
+            <dt className="break-words">{recordName(model)}</dt><dd>{formatNumber(count)}</dd></div>)}
             {preview.private_keys ? <div><dt>{t`Private storage keys`}</dt><dd>{formatNumber(preview.private_keys)}</dd></div> : null}
             {preview.public_keys ? <div><dt>{t`Public storage keys`}</dt><dd>{formatNumber(preview.public_keys)}</dd></div> : null}
             {preview.pending_shop_charges ? <div><dt>{t`Pending shop charges to void`}</dt><dd>{formatNumber(preview.pending_shop_charges)}</dd></div> : null}
@@ -62,7 +71,7 @@ export function ModulePurgeDrawer({ spaceId, name, labels, onClose }: {
         </> : null}
       </section> : null}
     </div>
-    {confirming && preview ? <TypedConfirmDialog title={t`Purge ${ph({ label: label(preview.key) })} data`} expected={preview.key} what={t`module key`}
+    {confirming && preview ? <TypedConfirmDialog title={t`Purge ${ph({ label: label(preview.key) })} data`} expected={preview.key} hint={t`The module key, exactly.`}
       message={t`This permanently deletes the data in the preview for ${name}.`} confirmLabel={t`Purge for good`}
       pending={purge.isPending} error={purge.error} onConfirm={purge.mutate} onCancel={() => setConfirming(false)} /> : null}
   </DetailDrawer>;

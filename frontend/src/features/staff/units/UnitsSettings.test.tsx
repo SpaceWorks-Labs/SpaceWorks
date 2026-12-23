@@ -42,6 +42,14 @@ beforeEach(() => {
 });
 
 describe("member units tree editor (parity O-F1)", () => {
+  it("says why no unit can be added once the allowance is used up (screens-04 F29)", async () => {
+    list = { ...list, limit: 3 };
+    renderIt();
+    const add = await screen.findByRole("button", { name: "Add District" });
+    expect(add).toHaveAttribute("aria-disabled", "true");
+    expect(add).toHaveAccessibleDescription("This space has reached its allowance of units.");
+  });
+
   it("shows the tree in order with codes and level names, and creates a top-level unit", async () => {
     renderIt();
     const tree = await screen.findByRole("list", { name: "Member units" });

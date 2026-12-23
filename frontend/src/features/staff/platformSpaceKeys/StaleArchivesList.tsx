@@ -39,7 +39,7 @@ export function StaleArchivesList({ card, rows }: { card: HealthCard; rows: Stal
         </div>} />;
     })}
     {pending ? <TypedConfirmDialog title={pending.action === "purge" ? t`Purge this archive` : t`Re-encrypt this archive`}
-      confirmLabel={pending.action === "purge" ? t`Purge for good` : t`Re-encrypt`} expected={card.slug} what={t`space's web address name`}
+      confirmLabel={pending.action === "purge" ? t`Purge for good` : t`Re-encrypt`} expected={card.slug} hint={t`The space's web address name, exactly.`}
       message={pending.action === "purge" ? t`The archive's files are deleted now. It can no longer be restored.`
         : t`The archive is opened with this server's key and written again to today's keys, in the background.`}
       pending={job.isPending} error={job.error} onCancel={() => setPending(null)}

@@ -16,7 +16,7 @@ import { isRetryable } from "../../../../lib/api/errors";
 function RetireDialog({ destination, onClose }: { destination: Destination; onClose: () => void }) {
   const retire = useRetireDestination();
   return <TypedConfirmDialog title={t`Retire ${ph({ destinationName: destination.name })}`} confirmLabel={t`Retire destination`} expected={destination.name}
-    what={t`destination name`} pending={retire.isPending} error={retire.error} onCancel={onClose}
+    hint={t`The destination name, exactly.`} pending={retire.isPending} error={retire.error} onCancel={onClose}
     message={t`Pushing stops and the stored keys are wiped. Copies already in the bucket stay there; the journal is kept. This cannot be undone: register a new destination to resume.`}
     onConfirm={() => retire.mutate(destination.id, { onSuccess: () => { toast(t`Destination retired.`); onClose(); } })} />;
 }

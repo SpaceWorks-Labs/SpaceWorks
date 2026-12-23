@@ -22,7 +22,8 @@ it("loads row counts before enabling typed confirmation", async () => {
   expect(screen.queryByRole("button", { name: "Purge module data…" })).toBeNull();
   fireEvent.click(await screen.findByRole("button", { name: "Preview purge of Bookings" }));
   const preview = await screen.findByRole("region", { name: "Purge preview" });
-  expect(await within(preview).findByText("bookings.Booking")).toBeVisible();
+  expect(await within(preview).findByText("Booking")).toBeVisible();
+  expect(within(preview).getByRole("heading", { name: "Purge preview for Bookings" })).toHaveFocus(); // screens-04 F30
   expect(within(preview).getByText("2")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Preview purge of Membership" })).toBeNull();
   fireEvent.click(within(preview).getByRole("button", { name: "Purge module data…" }));

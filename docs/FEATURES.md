@@ -57,6 +57,11 @@ Telegram group, QR namespace and audit scope. Queries and actions are scoped to 
 
   **Free / paid:** Works free. No fee is charged for this feature. Online payments are optional.
 
+- **Languages.** English and German. Each person picks their language, a space sets its default, and
+  text or help that has no German yet shows in English. See [Languages and translations](i18n.md).
+
+  **Free / paid:** Works free. No fee is charged for this feature. Online payments are optional.
+
 - **Live work and search.** Staff queues, loans and check-ins update after commit through Redis-backed
   Server-Sent Events, falling back to polling. Inventory, machine and event lists support `?q=`
   full-text search with typo tolerance. Boxes, tools and individual assets have QR/scan history.

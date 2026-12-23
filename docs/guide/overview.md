@@ -25,11 +25,12 @@ The central idea is **traceability of physical handovers**. Every time hardware 
 Space Works is built from **modules** you switch on only when you need them. See [choosing modules](../choosing-modules.md) and the [module reference](../MODULES.md) for the full list. In broad strokes:
 
 - **Inventory and loans**: items, QR-tracked units, containers and kits, requests, handover, returns, stocktake, consumables.
-- **Machines**: job requests, quotes, queues, sessions, certifications, maintenance and repairs.
+- **Machines**: job requests, quotes, queues, sessions, machine access, maintenance and repairs.
 - **Events and bookings**: public event pages, tickets, registration, check-in, bookable rooms and resources.
 - **Membership and money**: plans, renewals, member cards, charges, receipts, and an optional online payment rail.
 - **Communication**: email, chat rooms (Telegram, Slack, Discord, Mattermost), SMS and WhatsApp, push and webhooks.
 - **Reports and analytics**: built-in reports plus read-only database access for Metabase or Grafana.
+- **Languages**: English and German. Text that has no German yet shows in English.
 
 ## Ideas worth knowing before you start
 

@@ -6,6 +6,16 @@
 
 ## Condensed changelog (newest first — full detail in `git log`)
 
+- **2026-12-23 — Audit fixes, second round, and the documentation set for 1.0.0.** Fixes from line-by-line and
+  screen audits across accounts, events, payments, lending, machines, members, messaging, hosting and the web app,
+  with German translations beside English (commits `4d9cae5b9` to `a7a51ef56`; later fixes are one commit each).
+  Every backend app and frontend feature folder gained a README, operators gained [runbooks](runbooks/README.md),
+  and tests now check that the engineer documents match the code.
+
+- **2026-12-18 — Audit fixes, first round.** Fixes grouped by area: core accounts and API clients, money, events,
+  operations, data export and hosting, remaining apps, tests and the web app with a new API schema (commits
+  `8ab4d9f5c` to `15129345d`).
+
 - **2026-12-14 — EP-14 fx/lim lanes.** Restored box quota enforcement under the tenant lock, defaulted locked tenant writes to concealment, added audited renewal credit recovery and event sponsor management, queued private report exports, added module uninstall previews and purge controls, and wired in pre-1.0 repair, explicit release rollback and dev mail capture.
 
 - **2026-12-02 -- 1.0.0 coverage programme (decisions 1139-1240).** The edit-flow guard (`tests/flows/test_edit_flow_coverage.py`, backend and frontend) now

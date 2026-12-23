@@ -19,17 +19,17 @@ publication are release gates recorded outside this file. The 0.11.0 candidate w
 folded into 1.0.0; the last published release is 0.9.3. 1.0.0 adds the decision-216 module
 interconnections (event/booking loan context, equipment kits, the event–booking link, related facts,
 linked finance and loan-context reports) — see the [1.0.0 notes](release-1.0.0.md). Counted from the
-code on 2026-11-08 unless noted:
+code on 2026-12-23:
 
-- **Modules and features.** 36 module keys in 12 console areas (6 core); 209 feature keys, of which the
-  staff console shows 208 (`machines.integrations` is control-plane only).
+- **Modules and features.** 36 module keys and 280 feature keys (`module_registry_catalog.MODULES`,
+  `capabilities.FEATURE_DEFINITIONS`).
 - **Roles.** Ten built-in roles: Space Manager, Inventory Manager, Machine Manager, Event Manager,
   Booking Manager, Handover, Technician, Shop Manager, Fundraising and Member.
-- **API.** 1,827 OpenAPI paths (2026-11-09); schema version `1.0.0` once `frontend/openapi-schema.json`
-  is regenerated.
-- **Audit.** 1,311 reviewed audit actions plus 59 shared-service prefixes
+- **API.** 2,346 paths and 2,979 operations in the committed `frontend/openapi-schema.json`.
+- **Audit.** 1,848 reviewed audit actions plus 79 shared-service prefixes
   ([audit action reference](audit-action-reference.md)).
-- **Help.** 122 English in-app help articles in 13 role sections ([user manuals](USER-MANUALS.md)).
+- **Help.** 160 in-app help articles in 13 role sections, in English and German ([user manuals](USER-MANUALS.md)).
+- **Languages.** English and German. A text without a German translation shows in English ([translations](i18n.md)).
 
 The owner decisions closing the candidate (#203–#210) add the separate **Inventory** page, light mode by
 default, per-area public-stat settings, the shared listing banner, Shop pickup fulfilment, listing photos
@@ -293,12 +293,10 @@ remains held pending [replay sign-off](notification-reconciliation-rollout.md).
 
 ## Observability (phase 0 of the 2026-09-03 forward plan)
 
-**Wave 6 platform monitoring lane (uncommitted; coordinator verification pending).**
-The central staff console adds a superadmin-only platform dashboard and read-only
-problem checks, plus scoped Usage & limits for makerspace managers. No tenant can be
-hidden from the platform (#110). Checks run every 15 minutes in beat and
-cron; beat completion telemetry now shares the scheduler journal. Implementation,
-thresholds and unsupported MFA/TLS signals: [platform monitoring](platform-monitoring.md).
+The central staff console has a superadmin-only platform dashboard and read-only problem checks, plus
+scoped Usage & limits for makerspace managers. No tenant can be hidden from the platform (#110). Checks run
+every 15 minutes in beat and cron. Implementation, thresholds and unsupported MFA/TLS signals:
+[platform monitoring](platform-monitoring.md); what to do about an alert: [runbooks](runbooks/README.md).
 
 Every request carries an `X-Request-ID` (honoured from a proxy when it is short plain ASCII, minted
 otherwise), bound in `config/request_id.py` and echoed on the response. Log lines are JSON in production
@@ -306,8 +304,9 @@ otherwise), bound in `config/request_id.py` and echoed on the response. Log line
 the worker (`config/celery_signals.py`). Audit rows are correlated **through the log line**
 (`audit_recorded` with the row's `event_uuid`), not by writing the id into `meta`, so the attested record
 is unchanged. `GET /api/v1/metrics/` serves Prometheus text behind `METRICS_TOKEN` (404 when unset);
-`SENTRY_DSN` opts into error tracking with PII off. Tests run locally before pushing
-(`./scripts/dev.sh test`, `./scripts/dev.sh e2e`), not in Actions. The release workflow builds/publishes
+`SENTRY_DSN` opts into error tracking with PII off. The Tests workflow runs the
+backend and frontend suites in GitHub Actions; the browser suite runs locally only (`./scripts/dev.sh e2e`).
+The release workflow builds/publishes
 backend/frontend images, creates the GitHub Release, promotes rolling tags and optionally deploys via
 the self-hosted runner; `security-audit.yml` runs `pip-audit` on PRs.
 
@@ -316,8 +315,7 @@ phrase and exclusion syntax, typo-tolerant on the name) through `apps/inventory/
 directory matches identity fields only. The staff console holds one Server-Sent Events stream
 (`/api/v1/live/`, `frontend/src/lib/live.ts`) and invalidates the matching TanStack queries when an audit
 row commits, so queues update without polling; the stream runs on the dedicated `live` compose service and
-falls back to polling (503) on a deployment without Redis. Public routes are lazy chunks and the eleven
-over-ceiling frontend files were split.
+falls back to polling (503) on a deployment without Redis. Public routes are lazy chunks.
 
 **Audit explorer (phase 10).** `/api/v1/admin/audit-logs` keeps its URL, pagination and fields but now
 returns catalogue-projected `meta` (unknown or dynamically built actions expose `{}`) plus `action_label`,
@@ -357,7 +355,7 @@ raised once at close, optional deposit-blocks-issue gate), membership plans and 
 renewal charge and an optional lapsed-members-cannot-borrow rule, public invitation requests (throttled,
 honeypot, PII-encrypted) feeding the existing invitation path, provenance on every report export and
 scheduled report delivery to a destination or email list as a signed link. `Warranty.vendor_contact` stays
-non-PII by decision 6 (`docs/INVARIANTS.md`). Phases 7–11 are planned and PAUSED by owner instruction.
+non-PII by decision 6 (`docs/INVARIANTS.md`).
 
 Stack (in use):
 
@@ -367,7 +365,8 @@ Stack (in use):
 - **Database:** PostgreSQL 16 (via `docker-compose.yml`)
 - **Styling:** Tailwind CSS 4 (CSS-first; `src/index.css` uses `@import "tailwindcss"` + `@config
   "../tailwind.config.ts"`; PostCSS via `@tailwindcss/postcss`) with CSS-variable light/dark theme tokens.
-  The theme follows the OS theme until the user chooses; the choice is persisted locally (#77).
+  Light is the default. A person can choose light, dark or the device setting, kept locally; until then a
+  space's public pages use that space's default look (`frontend/src/lib/theme.ts`).
 - **API documentation:** drf-spectacular / OpenAPI (snapshot `frontend/openapi-schema.json` + generated
   `frontend/src/generated/api.ts`; regenerate both when routes/models change — spectacular needs
   `--format openapi-json`).
@@ -376,27 +375,11 @@ Stack (in use):
   callbacks; decisions are made in the staff console or `/control/`.
 
 
-**Phase 7d lane (2026-10-10, uncommitted and awaiting coordinator DB verification).** Added tenant-gated
-one-minute offline detection, signed-heartbeat recovery, bounded auth retention, default-off devices
-notifications/templates, an identity Devices console and offline failure classification in module
-operational health. No public endpoint or report schema added. Printer/label UI requires 7b/7c,
-absent from this 7a-based lane. Generated API snapshots remain coordinator-owned.
+**Devices.** Devices sign in with rotating credentials and send signed heartbeats. A per-minute check marks a
+device offline and the next signed heartbeat marks it online again. Device notifications are off by default.
+See the [device protocol](device-protocol.md) and [device adapters](device-adapters/README.md).
 
-
-## Cloud integration in progress (2026-10-18)
-
-The cloud/integration tree contains runtime/database, storage, HTTP mail, jobs/tick, recipes and static/UI lanes.
-Shared models/migrations/settings/routes/mail/images/health/panels are being integrated. Defaults remain host/full.
-Additional managed/full and managed/free images declare amd64/arm64 with build-time static; no publication occurs here.
-
-All nine cloud/VPS lanes are now combined. Closure source adds durable encrypted object staging, managed
-writer/presign drain and supervised reconciliation, bounded catalog/domain/work adapters, physical storage
-and provider-account mail accounting, C5 privileged active-database targeting and C17 real scheduler/worker
-diagnostics. Full retains its task calendars, cache/queue choices, upload limits and host recovery authority;
-the host beat wrapper adds observation with the same persistent schedule.
-
-This is not an AO24/AO25 or launch acceptance pass. Incoming Pages, Events submission runtime and
-reimbursement packages are absent here, so those programme entries remain inactive. Real Docker/provider/
-VM/browser/recovery evidence remains required. The release process regenerates OpenAPI/client/catalogue hash
-in Docker; those generated artifacts were deliberately left untouched. See [hosting](deploy/cloud-overview.md),
-[free limits](deploy/cloud-free.md) and [recovery](deploy/cloud-recovery.md).
+**Managed hosting.** Besides the usual host installation there are managed/full and managed/free images for
+amd64 and arm64, with durable object staging, bounded catalogue jobs and a real scheduler and worker check.
+A real provider, virtual machine and recovery run is still a release check, not something the code proves. See
+[hosting](deploy/cloud-overview.md), [free limits](deploy/cloud-free.md) and [recovery](deploy/cloud-recovery.md).

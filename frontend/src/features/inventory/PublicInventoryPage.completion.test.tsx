@@ -24,7 +24,7 @@ it("clears the real page cart and draft when contextual success arrives while th
   let finish!: (body: unknown) => void;
   mock.member.mockReset(); mock.member.mockImplementation((path: string) => {
     if (path === "/auth/me") return Promise.resolve({ id: 1, username: "member", email: "member@example.test", display_name: "Member", phone: "", email_verified: true, kind: "person" });
-    if (path.includes("equipment-kits")) return Promise.resolve({ results: [], next: null, previous: null });
+    if (path.includes("equipment-kits")) return Promise.resolve({ results: [{ id: 9, name: "Materials", version: 2, lines: [] }], next: null, previous: null });
     if (path.endsWith("/requests/contextual")) return new Promise(resolve => { finish = resolve; });
     return Promise.resolve({ results: [] });
   });
@@ -33,13 +33,14 @@ it("clears the real page cart and draft when contextual success arrives while th
   fireEvent.click(await screen.findByRole("button", { name: "Add Drill" }));
   fireEvent.click(screen.getByRole("button", { name: "Review request" }));
   fireEvent.change(await screen.findByPlaceholderText("What do you need these items for?"), { target: { value: "Workshop" } });
-  fireEvent.click(await screen.findByRole("button", { name: "Submit equipment request" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Materials" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Submit request" }));
   await waitFor(() => expect(finish).toBeDefined());
   fireEvent.click(screen.getByRole("button", { name: "Close" }));
   await act(async () => { finish({ kind: "request", public_token: "private-token", status: "pending_approval", replayed: false }); });
   fireEvent.click(screen.getByRole("button", { name: "Review request" }));
   expect((await screen.findByPlaceholderText("What do you need these items for?")) as HTMLInputElement).toHaveValue("");
-  expect(screen.getByRole("button", { name: "Submit equipment request" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Submit request" })).toBeDisabled();
   expect(screen.queryByText("Drill", { selector: "li" })).toBeNull();
 });
 
@@ -57,7 +58,7 @@ it("retains one contextual consumable-plan confirmation after the sheet closes",
   fireEvent.click(screen.getByRole("button", { name: "Review request" }));
   fireEvent.change(await screen.findByPlaceholderText("What do you need these items for?"), { target: { value: "Workshop" } });
   fireEvent.click(await screen.findByRole("button", { name: "Materials" }));
-  fireEvent.click(screen.getByRole("button", { name: "Submit equipment request" }));
+  fireEvent.click(screen.getByRole("button", { name: "Submit request" }));
   await waitFor(() => expect(finish).toBeDefined());
   fireEvent.click(screen.getByRole("button", { name: "Close" }));
   await act(async () => { finish({ kind: "consumable_plan", plan_id: 12, replayed: false }); });

@@ -1,10 +1,17 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
-import { ContextualRequest } from "./ContextualRequest";
+import { useState, type ComponentProps } from "react";
+import { ContextualRequest as Linked, type ContextualChoice } from "./ContextualRequest";
 import { PendingIntake, type SelfBody } from "./contextualIntake";
 const mock = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../lib/api", () => ({ memberRequest: mock.request, staffRequest: vi.fn() }));
+
+/** The panel owns the one submit button; this stands in for it. */
+function ContextualRequest(props: Omit<ComponentProps<typeof Linked>, "onChoice">) {
+  const [choice, setChoice] = useState<ContextualChoice>();
+  return <><Linked {...props} onChoice={setChoice} /><button disabled={!choice?.ready} onClick={() => choice?.submit()}>Submit equipment request</button></>;
+}
 
 it("sends selected owner event and booking together and retries unchanged after failure", async () => {
   const booking = "22222222-2222-4222-8222-222222222222";
@@ -17,7 +24,7 @@ it("sends selected owner event and booking together and retries unchanged after 
     throw new Error(`Unexpected route ${path}`);
   });
   const complete = vi.fn(); const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><ContextualRequest scope="person:1:forge" slug="forge" makerspaceId={1} eventsEnabled bookingsEnabled fields={{ items: [{ product_id: 2, quantity: 1 }], requested_for: "Build" }} canSubmit admitted={() => true} pendingOwner={new PendingIntake()} onLock={vi.fn()} onDenied={vi.fn()} onComplete={complete} /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><ContextualRequest scope="person:1:forge" slug="forge" makerspaceId={1} eventsEnabled bookingsEnabled fields={{ items: [{ product_id: 2, quantity: 1 }], requested_for: "Build" }} admitted={() => true} pendingOwner={new PendingIntake()} onLock={vi.fn()} onDenied={vi.fn()} onComplete={complete} /></QueryClientProvider>);
   await screen.findByRole("option", { name: "Workshop" });
   await screen.findByRole("option", { name: /Room/ });
   fireEvent.change(screen.getByLabelText("Your event"), { target: { value: "3" } });
@@ -44,7 +51,7 @@ it.each([
     throw new Error(`Unexpected route ${path}`);
   });
   const done = vi.fn(); const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><ContextualRequest scope="person:1:forge" slug="forge" makerspaceId={1} eventsEnabled bookingsEnabled fields={{ items: [{ product_id: 2, quantity: 1 }], requested_for: "Build" }} canSubmit admitted={() => true} pendingOwner={new PendingIntake()} onLock={vi.fn()} onDenied={vi.fn()} onComplete={done} /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><ContextualRequest scope="person:1:forge" slug="forge" makerspaceId={1} eventsEnabled bookingsEnabled fields={{ items: [{ product_id: 2, quantity: 1 }], requested_for: "Build" }} admitted={() => true} pendingOwner={new PendingIntake()} onLock={vi.fn()} onDenied={vi.fn()} onComplete={done} /></QueryClientProvider>);
   await screen.findByRole("option", { name: "Workshop" });
   await screen.findByRole("option", { name: /Room/ });
   if (event) fireEvent.change(screen.getByLabelText("Your event"), { target: { value: String(event) } });
@@ -65,7 +72,7 @@ it("retains an uncertain intent across sheet unmount and retries its exact UUID"
     throw new Error(`Unexpected route ${path}`);
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const ui = () => <QueryClientProvider client={client}><ContextualRequest scope="person:1:forge" slug="forge" makerspaceId={1} eventsEnabled bookingsEnabled={false} fields={{ items: [{ product_id: 2, quantity: 1 }], requested_for: "Build" }} canSubmit admitted={() => true} pendingOwner={owner} onLock={vi.fn()} onDenied={vi.fn()} onComplete={vi.fn()} /></QueryClientProvider>;
+  const ui = () => <QueryClientProvider client={client}><ContextualRequest scope="person:1:forge" slug="forge" makerspaceId={1} eventsEnabled bookingsEnabled={false} fields={{ items: [{ product_id: 2, quantity: 1 }], requested_for: "Build" }} admitted={() => true} pendingOwner={owner} onLock={vi.fn()} onDenied={vi.fn()} onComplete={vi.fn()} /></QueryClientProvider>;
   const first = render(ui()); await screen.findByRole("option", { name: "Workshop" });
   fireEvent.change(screen.getByLabelText("Your event"), { target: { value: "3" } });
   fireEvent.click(screen.getByRole("button", { name: "Submit equipment request" }));
@@ -83,7 +90,7 @@ it("never replays a retained request after actor scope changes", async () => {
   owner.begin("person:1:forge", { operation_id: "11111111-1111-4111-8111-111111111111", event_registration_id: 3, booking_token: null, items: [{ product_id: 2, quantity: 1 }], requested_for: "Build" });
   mock.request.mockReset(); mock.request.mockResolvedValue({ results: [], next: null, previous: null });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><ContextualRequest scope="person:2:forge" slug="forge" makerspaceId={1} eventsEnabled={false} bookingsEnabled={false} fields={{ items: [{ product_id: 2, quantity: 1 }], requested_for: "Build" }} canSubmit admitted={() => true} pendingOwner={owner} onLock={vi.fn()} onDenied={vi.fn()} onComplete={vi.fn()} /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><ContextualRequest scope="person:2:forge" slug="forge" makerspaceId={1} eventsEnabled={false} bookingsEnabled={false} fields={{ items: [{ product_id: 2, quantity: 1 }], requested_for: "Build" }} admitted={() => true} pendingOwner={owner} onLock={vi.fn()} onDenied={vi.fn()} onComplete={vi.fn()} /></QueryClientProvider>);
   expect(screen.queryByRole("button", { name: "Retry the same request" })).toBeNull();
   expect(owner.current("person:1:forge")).toBeUndefined();
   expect(mock.request.mock.calls.some(call => String(call[0]).endsWith("/requests/contextual"))).toBe(false);
@@ -99,7 +106,7 @@ it("keeps an uncertain operation locked when a later retry is denied", async () 
     throw new Error(`Unexpected route ${path}`);
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><ContextualRequest scope="person:1:forge" slug="forge" makerspaceId={1} eventsEnabled bookingsEnabled={false} fields={{ items: [{ product_id: 2, quantity: 1 }], requested_for: "Build" }} canSubmit admitted={() => true} pendingOwner={owner} onLock={locked} onDenied={denied} onComplete={vi.fn()} /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><ContextualRequest scope="person:1:forge" slug="forge" makerspaceId={1} eventsEnabled bookingsEnabled={false} fields={{ items: [{ product_id: 2, quantity: 1 }], requested_for: "Build" }} admitted={() => true} pendingOwner={owner} onLock={locked} onDenied={denied} onComplete={vi.fn()} /></QueryClientProvider>);
   await screen.findByRole("option", { name: "Workshop" });
   fireEvent.change(screen.getByLabelText("Your event"), { target: { value: "3" } });
   fireEvent.click(screen.getByRole("button", { name: "Submit equipment request" }));
@@ -118,7 +125,7 @@ it("releases a first definitive validation failure for correction", async () => 
     return Promise.reject(Object.assign(new Error("invalid"), { status: 400 }));
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><ContextualRequest scope="person:1:forge" slug="forge" makerspaceId={1} eventsEnabled bookingsEnabled={false} fields={{ items: [{ product_id: 2, quantity: 1 }], requested_for: "Build" }} canSubmit admitted={() => true} pendingOwner={owner} onLock={vi.fn()} onDenied={denied} onComplete={vi.fn()} /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><ContextualRequest scope="person:1:forge" slug="forge" makerspaceId={1} eventsEnabled bookingsEnabled={false} fields={{ items: [{ product_id: 2, quantity: 1 }], requested_for: "Build" }} admitted={() => true} pendingOwner={owner} onLock={vi.fn()} onDenied={denied} onComplete={vi.fn()} /></QueryClientProvider>);
   await screen.findByRole("option", { name: "Workshop" });
   fireEvent.change(screen.getByLabelText("Your event"), { target: { value: "3" } });
   fireEvent.click(screen.getByRole("button", { name: "Submit equipment request" }));

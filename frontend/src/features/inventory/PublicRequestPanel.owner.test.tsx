@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { expect, it, vi } from "vitest";
 import { PublicRequestPanel } from "./PublicRequestPanel";
 import { notifySessionCleared } from "../../lib/api/sessionContext";
@@ -10,7 +11,7 @@ vi.mock("../../lib/api/sessionTokens", () => ({ hasSessionIdentity: () => true, 
 vi.mock("../../lib/api", () => ({ memberRequest: mock.member }));
 vi.mock("./api", () => ({ submitPublicRequest: mock.submit }));
 vi.mock("./ContextualRequest", () => ({ ContextualRequest: ({ scope, onSuccess }: { scope: string; onSuccess: (result: unknown, scope: string) => void }) => { mock.contexts(); return <div>Context intake<button onClick={() => onSuccess({ kind: "consumable_plan", plan_id: 1, replayed: false }, scope)}>Complete plan</button></div>; } }));
-vi.mock("./BorrowRequestCard", () => ({ BorrowRequestCard: ({ canSubmit, onSubmit }: { canSubmit: boolean; onSubmit: () => void }) => <button disabled={!canSubmit} onClick={onSubmit}>Ordinary submit</button> }));
+vi.mock("./BorrowRequestCard", () => ({ BorrowRequestCard: ({ canSubmit, onSubmit, extraFields }: { canSubmit: boolean; onSubmit: () => void; extraFields?: ReactNode }) => <>{extraFields}<button disabled={!canSubmit} onClick={onSubmit}>Ordinary submit</button></> }));
 vi.mock("./PublicToolScanPanel", () => ({ PublicToolScanPanel: () => null }));
 vi.mock("../payments/PricePreview", () => ({ PricePreview: () => null }));
 vi.mock("./useRequestDraft", () => ({ useRequestDraft: () => ({ requestedFor: "Workshop", setRequestedFor: vi.fn(), submitted: false, setSubmitted: vi.fn(), website: "", setWebsite: vi.fn(), pickup: { from: "", until: "" }, setPickup: vi.fn() }) }));

@@ -1,4 +1,4 @@
-import { ph, t } from "@lingui/core/macro";
+import { t } from "@lingui/core/macro";
 import { SegmentedControl } from "../../components/ui";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -12,7 +12,8 @@ import { useRequestDraft, type RequestDraft } from "./useRequestDraft";
 import { useContactRequest } from "./useContactRequest";
 import { PricePreview } from "../payments/PricePreview";
 import { PickupWindowFields, pickupWindowPayload, pickupWindowProblem } from "./PickupWindowFields";
-import { ContextualRequest } from "./ContextualRequest";
+import { ContextualRequest, type ContextualChoice } from "./ContextualRequest";
+import { UnknownOutcomeNotice } from "./UnknownOutcomeNotice";
 import { ConsumableKitPlan } from "./ConsumableKitPlan";
 import { type PendingIntake, type SelfBody, type SelfResult } from "./contextualIntake";
 import { useIntakeScope } from "./useIntakeScope";
@@ -22,13 +23,11 @@ import { getSessionOwner, hasSessionIdentity } from "../../lib/api/sessionTokens
 import { onSessionCleared } from "../../lib/api/sessionContext";
 import { memberRequest } from "../../lib/api";
 import { eligibilityMessage, refusalCode } from "../../lib/eligibilityCopy";
-import { acquireOrdinary, notifyOrdinary, ordinaryEntry } from "./ordinaryRequestFence";
+import { acquireOrdinary, ordinaryEntry } from "./ordinaryRequestFence";
 import { tenantPath, useOptionalTenant } from "../../lib/tenant";
 import { stashCartForSignIn } from "./publicInventory/cartHandoff";
-import { formatDateTime } from "../../lib/format";
 import { accountStatusRefusal, StructuredApiError } from "../../lib/api/errors";
 import { useOutstandingSelfCheckout } from "../members/borrowingHistoryApi";
-import { statusStageLabel } from "../../components/ui/StatusStepper";
 import { DEFAULT_PRESETS, presenceKeys, usePresenceCurrent, type PresenceCurrent } from "../presence/api";
 import { PresenceCheckInSheet } from "../presence/PresenceCheckInSheet";
 import { useTenantBootstrap } from "./usePublicInventory";
@@ -55,8 +54,7 @@ type PublicRequestPanelProps = {
   modules?: readonly string[];
   /** Single-item forms submit ordinary requests; contextual kits belong to the catalogue. */
   contextual?: boolean;
-  pendingOwner?: PendingIntake<SelfBody>;
-  contextualLocked?: boolean;
+  pendingOwner?: PendingIntake<SelfBody>; contextualLocked?: boolean;
   onContextLock?: () => void;
   onContextDone?: () => void;
   onContextSuccess?: (result: SelfResult, scope: string) => void;
@@ -65,13 +63,8 @@ type PublicRequestPanelProps = {
 };
 
 export function PublicRequestPanel({
-  items,
-  makerspaceSlug,
-  onClear,
-  disabled = false,
-  requestAccess,
-  activeTab: controlledTab,
-  onActiveTabChange,
+  items, makerspaceSlug, onClear, disabled = false, requestAccess,
+  activeTab: controlledTab, onActiveTabChange,
   draft: draftProp,
   features, contextual = true,
   makerspaceId, modules = [], pendingOwner, contextualLocked: parentLocked, onContextLock, onContextDone, onContextSuccess, planConfirmed, onNewRequest,
@@ -88,8 +81,6 @@ export function PublicRequestPanel({
   const ordinaryScope = JSON.stringify([session.context, session.owner, makerspaceSlug, makerspaceId ?? null]);
   const ordinary = ordinaryEntry(ordinaryScope);
   useSyncExternalStore(listener => { ordinary.listeners.add(listener); return () => { ordinary.listeners.delete(listener); }; }, () => ordinary.busy ? "busy" : ordinary.unknown ? "unknown" : "idle");
-  const [history, setHistory] = useState<{ scope: string; rows: { id: number; status: string; created_at: string }[] }>();
-  const [historyError, setHistoryError] = useState(false);
   const identityAdmitted = () => {
     const current = getSessionOwner("person");
     const verified = queryClient.getQueryState<{ id: number }>(["member", "cards-account"]);
@@ -194,9 +185,14 @@ export function PublicRequestPanel({
   const presence = usePresenceCurrent(makerspaceSlug, checkPresence && activeTab === "borrow" && items.length > 0);
   const needsPresence = checkPresence && presence.data?.active === false;
   const bootstrap = useTenantBootstrap(makerspaceSlug, needsPresence && checkInScope === scope);
+  // One submit button for the panel: a chosen event, booking or kit sends the contextual request instead (screens-09 F6).
+  const [choice, setChoice] = useState<ContextualChoice>();
+  const contextualShown = Boolean(contextual && !contactMode && makerspaceId && verifiedOwner);
+  const linked = contextualShown && choice?.chosen ? choice : undefined;
+  const fields = { requested_for: requestedFor.trim(), items: items.map(item => ({ product_id: item.productId, quantity: item.quantity })), website, ...(reservations ? pickupWindowPayload(pickup) : {}) };
   const canSubmit =
     requestedFor.trim().length > 0 &&
-    items.length > 0 &&
+    (linked ? linked.ready : items.length > 0) &&
     contact.ready &&
     !accountRefusal && (contactMode || verifiedOwner && !identity.error) &&
     !(reservations && pickupWindowProblem(pickup)) &&
@@ -252,25 +248,29 @@ export function PublicRequestPanel({
                   items={items}
                   requestedFor={requestedFor}
                   submitError={canCheckIn && presenceRefused ? undefined : eligibilityMessage(submitMutation.error) ?? submitMutation.error?.message}
-                  submitPending={submitMutation.isPending}
+                  submitPending={submitMutation.isPending || Boolean(contextualShown && choice?.sending)}
                   submitted={submitted}
                   historyHref={!contactMode ? tenantPath(tenantMode, makerspaceSlug, "member/loans/history") : undefined}
                   totalItems={totalItems}
                   onClear={onClear}
                   onRequestedForChange={setRequestedFor}
-                  onSubmit={() => { if (contactMode) { submitMutation.mutate({ owner: "" }); return; } if (!identityAdmitted() || (pendingOwner ?? localOwner).current(scope)) return; const done = acquireOrdinary(scope); if (!done) return; submitMutation.mutate({ owner: session.owner ?? "", done }); }}
+                  onSubmit={() => { if (linked) { linked.submit(); return; } if (contactMode) { submitMutation.mutate({ owner: "" }); return; } if (!identityAdmitted() || (pendingOwner ?? localOwner).current(scope)) return; const done = acquireOrdinary(scope); if (!done) return; submitMutation.mutate({ owner: session.owner ?? "", done }); }}
                   website={website}
                   onWebsiteChange={setWebsite}
                   contact={contact.details}
-                  extraFields={<>{reservations ? <PickupWindowFields value={pickup} onChange={setPickup} /> : null}
+                  extraFields={<>
+                    {contextualShown && makerspaceId ? <ContextualRequest key={`${scope}:${modules.includes("events")}:${modules.includes("bookings")}`} scope={scope} slug={makerspaceSlug} makerspaceId={makerspaceId}
+                      eventsEnabled={modules.includes("events")} bookingsEnabled={modules.includes("bookings")} fields={fields} onChoice={setChoice} admitted={admitted} pendingOwner={pendingOwner ?? localOwner}
+                      onLock={() => { setLockedScope(scope); setPlanSubmitted(undefined); onNewRequest?.(); onContextLock?.(); }} onDenied={() => { setLockedScope(undefined); onContextDone?.(); }} onSuccess={contextSuccess} /> : null}
+                    {reservations ? <PickupWindowFields value={pickup} onChange={setPickup} /> : null}
                     {needsPresence && items.length ? <button type="button" className="desk-button" onClick={() => setCheckInScope(scope)}>{t`Check in to borrow`}</button> : null}</>}
                 />
                 {needsPresence && checkInScope === scope && !bootstrap.isLoading ? <PresenceCheckInSheet open slug={makerspaceSlug} member
                   presets={presence.data?.presets?.length ? presence.data.presets : DEFAULT_PRESETS} optOutAllowed={presence.data?.personal_opt_out_allowed}
                   selfCheckIn={Boolean(bootstrap.data?.makerspace.geofence_enabled)} onClose={() => setCheckInScope(undefined)} /> : null}
-                {ordinary.unknown && !ordinary.busy ? <LiveStatus as="div" className="mt-3 grid gap-2 text-sm"><p className="text-ink">{t`The previous request may have been submitted. Review your borrowing history before making another.`}</p><button type="button" className="desk-button w-fit" onClick={() => { if (!identityAdmitted() || !makerspaceId) return; setHistoryError(false); void memberRequest<{ results: { id: number; status: string; created_at: string }[] }>(`/member/makerspaces/${makerspaceId}/borrowing-history?period=all&page=1`).then(page => { if (identityAdmitted()) setHistory({ scope, rows: page.results }); }).catch(() => setHistoryError(true)); }}>{t`Load my borrowing history`}</button>{historyError ? <p className="text-danger" role="alert">{t`History is unavailable. Try again before starting another request.`}</p> : null}{history?.scope === scope ? <>{history.rows.length ? <ul className="grid gap-1">{history.rows.map(row => <li key={row.id}>{t`Request #${ph({ id: row.id })}`} · {statusStageLabel(row.status)} · {formatDateTime(row.created_at)}</li>)}</ul> : <p className="text-muted">{t`No earlier requests found.`}</p>}<a className="desk-button w-fit" href={tenantPath(tenantMode, makerspaceSlug, "member/loans/history")}>{t`Open full borrowing history`}</a><button type="button" className="desk-button w-fit" onClick={() => { if (!identityAdmitted() || ordinary.busy) return; ordinary.unknown = false; setHistory(undefined); notifyOrdinary(ordinary); }}>{t`I reviewed my history; start another request`}</button></> : null}</LiveStatus> : null}
+                {ordinary.unknown && !ordinary.busy ? <UnknownOutcomeNotice scope={scope} ordinary={ordinary} makerspaceId={makerspaceId} admitted={identityAdmitted}
+                  historyHref={tenantPath(tenantMode, makerspaceSlug, "member/loans/history")} /> : null}
                 {contextualLocked && !modules.includes("events") && !modules.includes("bookings") ? <LiveStatus>{t`A previous request may have been submitted. Review your request history before making another.`}</LiveStatus> : null}
-                {contextual && !contactMode && makerspaceId && verifiedOwner ? <ContextualRequest key={`${scope}:${modules.includes("events")}:${modules.includes("bookings")}`} scope={scope} slug={makerspaceSlug} makerspaceId={makerspaceId} eventsEnabled={modules.includes("events")} bookingsEnabled={modules.includes("bookings")} fields={{ requested_for: requestedFor.trim(), items: items.map(item => ({ product_id: item.productId, quantity: item.quantity })), website, ...(reservations ? pickupWindowPayload(pickup) : {}) }} canSubmit={requestedFor.trim().length > 0 && !(reservations && pickupWindowProblem(pickup)) && !submitMutation.isPending} admitted={admitted} pendingOwner={pendingOwner ?? localOwner} onLock={() => { setLockedScope(scope); setPlanSubmitted(undefined); onNewRequest?.(); onContextLock?.(); }} onDenied={() => { setLockedScope(undefined); onContextDone?.(); }} onSuccess={contextSuccess} /> : null}
                 <PricePreview className="mt-4" makerspaceSlug={makerspaceSlug} request={{ domain: "loans", items: items.map(item => ({ product_id: item.productId, quantity: item.quantity })) }} />
               </div>
             ) : null}

@@ -16,6 +16,7 @@ from apps.evidence.responses import storage_unavailable_response
 from apps.evidence.storage import StorageUnavailable
 from apps.makerspaces import membership_renewal_conditions as conditions
 from apps.makerspaces.self_service_access import own_membership
+from apps.makerspaces.throttles import MemberImagePresignThrottle
 
 STATUS = inline_serializer("MemberRenewalStatus", {
     "term_id": serializers.IntegerField(), "plan_name": serializers.CharField(),
@@ -69,6 +70,7 @@ class MemberRenewalView(APIView):
 
 class MemberRenewalPhotoPresignView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [MemberImagePresignThrottle]
 
     @extend_schema(tags=["Member account"], summary="Upload URL for the renewal photo",
                    request=RenewalPhotoPresignSerializer,

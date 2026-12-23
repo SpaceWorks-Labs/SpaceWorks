@@ -52,3 +52,14 @@ it("rejects an oversized CSV before reading it and resets the picker", () => {
   expect(read).not.toHaveBeenCalled();
   expect(request).not.toHaveBeenCalled();
 });
+
+it("says how many skipped rows are not listed (screens-08 F29)", async () => {
+  vi.mocked(staffRequest).mockReset().mockResolvedValue({ headers: ["Name", "Email"], rows: [], rows_total: 60, mapping: { name: 0, email: 1 }, to_create: 0,
+    skipped: Array.from({ length: 60 }, (_, index) => ({ row: index + 2, reason: "bad_email" })) });
+  const programme = { id: 9, form_schema: [] } as unknown as Programme;
+  render(<QueryClientProvider client={new QueryClient()}><ProgrammeImport programme={programme} onDone={vi.fn()} /></QueryClientProvider>);
+  const file = new File(["data"], "people.csv");
+  Object.defineProperty(file, "text", { value: async () => "Name,Email" });
+  fireEvent.change(screen.getByLabelText(/CSV file/), { target: { files: [file] } });
+  expect(await screen.findByText("and 10 more")).toBeVisible();
+});

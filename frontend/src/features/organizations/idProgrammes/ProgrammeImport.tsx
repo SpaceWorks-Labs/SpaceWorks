@@ -82,7 +82,8 @@ export function ProgrammeImport({ programme, onDone, sheetImport = false }: {
         : projected ? <p className="text-sm text-ink">{t`${ph({ rowsTotal: data.rows_total })} rows. ${ph({ projectedCount: projected.count })} will be added and ${ph({ skippedCount: projected.skipped.length })} skipped.`}</p> : null}
       {dryRun.error ? <ErrorBlock error={dryRun.error} /> : null}
       {projected?.skipped.length ? <ul className="max-h-32 overflow-y-auto text-xs text-muted">
-        {projected.skipped.slice(0, 50).map((row) => <li key={row.row}>{t`Row ${ph({ row: row.row })}: ${ph({ reason: REASONS()[row.reason] ?? row.reason })}`}</li>)}</ul> : null}
+        {projected.skipped.slice(0, 50).map((row) => <li key={row.row}>{t`Row ${ph({ row: row.row })}: ${ph({ reason: REASONS()[row.reason] ?? row.reason })}`}</li>)}
+        {projected.skipped.length > 50 ? <li>{t`and ${ph({ hiddenRows: projected.skipped.length - 50 })} more`}</li> : null}</ul> : null}
       <ScrollRegion label={t`Import preview`} className="rounded-card border border-line">
         <table className="w-full text-left text-xs"><thead className="bg-surface text-muted"><tr>
           {data.headers.map((header, index) => <th key={index} className="p-2">{header}</th>)}</tr></thead>

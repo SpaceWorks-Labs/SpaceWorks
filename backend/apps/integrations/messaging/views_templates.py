@@ -9,7 +9,7 @@ from apps.openapi_errors import errors
 from .projections import PROJECTION_KEYS
 from .serializers import MessagingCatalogEntrySerializer, WhatsAppBindingSerializer, WhatsAppBindingPageSerializer
 from .templates import WHATSAPP_LANGUAGES, save_binding
-from .views_settings import staff_space
+from .views_settings import settings_space, staff_space
 
 
 class WhatsAppTemplateListView(APIView):
@@ -17,7 +17,7 @@ class WhatsAppTemplateListView(APIView):
 
     @extend_schema(tags=["Messaging"], summary="List WhatsApp template bindings", responses={200: WhatsAppBindingPageSerializer, **errors(401, 403, 404)})
     def get(self, request, makerspace_id):
-        space = staff_space(request.user, makerspace_id)
+        space = settings_space(request.user, makerspace_id)
         paginator = PageNumberPagination()
         paginator.page_size = 24
         rows = WhatsAppTemplateBinding.objects.filter(makerspace=space).order_by("pk")
@@ -45,7 +45,7 @@ class WhatsAppTemplateCatalogView(APIView):
 
     @extend_schema(tags=["Messaging"], summary="List reviewable messaging template events", responses={200: MessagingCatalogEntrySerializer(many=True), **errors(401, 403, 404)})
     def get(self, request, makerspace_id):
-        staff_space(request.user, makerspace_id)
+        settings_space(request.user, makerspace_id)
         return Response([{"feature": feature, "event": event, "audience": audience,
                           "allowed_projection_keys": keys, "supported_languages": WHATSAPP_LANGUAGES}
                          for (feature, event, audience), keys in sorted(PROJECTION_KEYS.items())])

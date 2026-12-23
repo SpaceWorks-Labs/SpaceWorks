@@ -12,6 +12,8 @@ import { FlagsSection } from "../FlagsDisputes";
 import { FyReceiptsSetting } from "../FyReceiptsSetting";
 import { GstinCheck } from "../GstinCheck";
 import { LedgerEntriesSection } from "../LedgerEntriesSection";
+import { ownStatus } from "../../../test/announcer";
+// Decision 2178: the always-mounted announcer region repeats status text; these queries read the screen's own node.
 
 // Decisions 1121-1123: finance edit flows in each state, with plain refusals, a guarded double submit and fresh data.
 const { staffRequest, downloadStaffFile } = vi.hoisted(() => ({ staffRequest: vi.fn(), downloadStaffFile: vi.fn() }));
@@ -84,7 +86,7 @@ describe("one event's budget (EventMoneySection)", () => {
   });
   const open = async (access: FinanceAccess) => {
     wrap(<EventMoneySection makerspaceId={1} access={access} />);
-    fireEvent.change(screen.getByLabelText("Event number"), { target: { value: "5" } });
+    fireEvent.change(await screen.findByLabelText("Event number"), { target: { value: "5" } });
     await screen.findByText(/Hack Night/);
   };
   it("a recorder sets a budget once, the amount clears, and the event money is fetched again", async () => {
@@ -114,7 +116,7 @@ describe("one event's budget (EventMoneySection)", () => {
   it("an event with no money says so, and a budget can still be set", async () => {
     staffRequest.mockResolvedValue([]);
     wrap(<EventMoneySection makerspaceId={1} access={manager} />);
-    fireEvent.change(screen.getByLabelText("Event number"), { target: { value: "5" } });
+    fireEvent.change(await screen.findByLabelText("Event number"), { target: { value: "5" } });
     expect(await screen.findByText("No money recorded for this event yet.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Set budget" })).toBeInTheDocument();
   });
@@ -141,7 +143,7 @@ describe("unexpected online payments (FlagsSection)", () => {
     expect(within(confirm).getByText(/100\.00.*resolves the flag permanently/)).toBeVisible();
     expect(writes()).toHaveLength(0);
     fireEvent.click(within(confirm).getByRole("button", { name: "Issue receipt" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Decision saved.");
+    await waitFor(() => expect(ownStatus()).toHaveTextContent("Decision saved."));
     expect(JSON.parse(String(writes()[0][1].body))).toEqual({ resolution: "issue_received" });
     expect(staffRequest.mock.calls.filter(([, init]) => !init?.method).length).toBeGreaterThan(1);
   });
@@ -264,5 +266,26 @@ describe("expenses and receipts (LedgerEntriesSection)", () => {
     await screen.findByText("Fix the saw");
     expect(screen.queryByRole("button", { name: "Void" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Record money" })).toBeNull();
+  });
+  it("offers Void only in the areas this person records in (screens-09 F17)", async () => {
+    serve([entry({ id: 9, domain: "machines", description: "Fix the saw" }), entry({ id: 10, domain: "general", description: "Buy glue" })]);
+    wrap(<LedgerEntriesSection makerspaceId={1} access={{ ...viewer, record_domains: ["machines"] }} />);
+    await screen.findByText("Buy glue");
+    expect(screen.getAllByRole("button", { name: "Void" })).toHaveLength(1);
+    expect(within(screen.getByText("Fix the saw").closest("li")!).getByRole("button", { name: "Void" })).toBeInTheDocument();
+  });
+  it("starts the next void with an empty reason and no old refusal (screens-09 F17)", async () => {
+    serve([entry({ id: 9 }), entry({ id: 10, description: "Buy glue" })], apiError(409, { detail: "This entry is already void." }));
+    wrap(<LedgerEntriesSection makerspaceId={1} access={manager} />);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Void" }))[0]);
+    let dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Why is it void?"), { target: { value: "Entered twice" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Void entry" }));
+    await within(dialog).findByRole("alert");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Keep it" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Void" })[1]);
+    dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText("Why is it void?")).toHaveValue("");
+    expect(within(dialog).queryByRole("alert")).toBeNull();
   });
 });

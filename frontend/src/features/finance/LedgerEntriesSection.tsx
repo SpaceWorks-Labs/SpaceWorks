@@ -44,6 +44,9 @@ export function LedgerEntriesSection({ makerspaceId, access, timeZone }: { maker
   };
   const domains = access.everything ? Object.keys(DOMAIN_LABELS) : access.domains;
   const canRecord = access.record_everything || access.record_domains.length > 0;
+  // The server voids only in the areas this person records in; seeing an entry is not enough.
+  const canVoid = (entry: LedgerEntry) => access.record_everything || access.record_domains.includes(entry.domain);
+  const askVoid = (entry: LedgerEntry) => { setReason(""); voidEntry.reset(); setVoiding(entry); };
   return <div className="grid min-w-0 gap-4">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <Field label={t`Area`}><select className="desk-input" value={domain} onChange={event => { setDomain(event.target.value); setPage(1); }}>
@@ -73,7 +76,7 @@ export function LedgerEntriesSection({ makerspaceId, access, timeZone }: { maker
           {entry.has_receipt ? <button type="button" className="desk-button-ghost" onClick={() => void openReceipt(entry)}>
             {entry.receipt_kind === "pdf" ? <FileText aria-hidden="true" size={16} /> : <Receipt aria-hidden="true" size={16} />}
             {entry.receipt_kind === "pdf" ? t`Receipt (PDF)` : t`Receipt`}</button> : null}
-          {!entry.voided_at && canRecord ? <button type="button" className="desk-button-ghost" onClick={() => setVoiding(entry)}>{t`Void`}</button> : null}
+          {!entry.voided_at && canVoid(entry) ? <button type="button" className="desk-button-ghost" onClick={() => askVoid(entry)}>{t`Void`}</button> : null}
         </div>
       </li>)}
     </ul>

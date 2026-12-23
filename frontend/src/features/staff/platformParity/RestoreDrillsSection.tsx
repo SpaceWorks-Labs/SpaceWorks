@@ -53,6 +53,8 @@ function Reports() {
   const rows = list.data?.results ?? [];
   return <section className="grid gap-3" aria-labelledby="drill-reports-heading">
     <h3 id="drill-reports-heading" className="title-section">{t`Drill reports`}</h3>
+    <p className="text-sm text-muted">
+      {t`A passed drill proves that the backup opens, its rows fit and its files are intact. It does not check the database's own rules about when a row may be added, or links to accounts and other spaces.`}</p>
     {list.isLoading ? <LogoLoader size={48} className="min-h-24 py-3" />
       : list.isError ? <ErrorText resource={t`drill reports`} onRetry={isRetryable(list.error) ? () => { void list.refetch(); } : undefined} />
       : !rows.length ? <EmptyState message={t`No drills have run yet.`} />

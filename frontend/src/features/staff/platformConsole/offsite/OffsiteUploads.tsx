@@ -11,7 +11,7 @@ import { isRetryable } from "../../../../lib/api/errors";
 
 const STATES = (): Record<string, [string, Tone]> => ({
   pending: [t`Pending`, "neutral"], uploading: [t`Uploading`, "info"], bytes_verified: [t`Verified copy`, "success"],
-  abandoned: [t`Abandoned`, "warn"], deleted: [t`Deleted by retention`, "neutral"],
+  suspect: [t`Failed its last check`, "danger"], abandoned: [t`Abandoned`, "warn"], deleted: [t`Deleted by retention`, "neutral"],
 });
 
 /** Offsite error codes (backup offsite_client): ours by name, the bucket's own as `s3_<Code>`; unknown codes show raw. */

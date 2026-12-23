@@ -13,6 +13,10 @@ export type SpaceRestorePreview = {
     /** U-D: accounts merged into another since the archive, and where their rows now point. */
     merged_since: number; merged_followed: { account: string; survivor: string }[] };
   money_after_restore_point: FlaggedMoney[];
+  /** Money tables the restore leaves alone; `returned` rows were lost live and come back from the backup. */
+  money_kept: Array<{ label: string; live: number; returned: number }>;
+  /** Record types the backup does not contain; their live rows are kept. */
+  not_in_backup: Array<{ label: string; live: number }>;
   evidence_after_restore_point: number;
   objects: { count: number; bytes: number };
   inbound_relinked: number;

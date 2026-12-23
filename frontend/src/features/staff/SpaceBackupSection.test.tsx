@@ -24,6 +24,8 @@ const PREVIEW = { snapshot_at: "2026-10-29T01:00:00Z", models: [{ label: "hardwa
   totals: { archived_rows: 2, live_rows: 3, removed_rows: 1, added_rows: 0 }, memberships: { removed: 0, restored: 0 },
   accounts: { referenced: 1, reattributed: 0, erased_since: 0 },
   money_after_restore_point: [{ model: "payments.Payment", pk: "9", created_at: "2026-10-29T02:00:00Z", amount: "5.00", currency: "usd", status: "pending" }],
+  money_kept: [{ label: "payments.LedgerEntry", live: 4, returned: 0 }, { label: "payments.Payment", live: 6, returned: 2 }],
+  not_in_backup: [{ label: "events.EventStageForm", live: 3 }],
   evidence_after_restore_point: 1, objects: { count: 1, bytes: 10 }, inbound_relinked: 0, blocking: [], blocking_count: 0, blocked: false };
 const RESTORE = { id: "r-1", makerspace: 7, makerspace_slug: "lab", makerspace_name: "Lab", archive: "a-1", source: "space_archive",
   safety_archive: null, stage: "preview_ready", snapshot_at: PREVIEW.snapshot_at, preview: PREVIEW, progress: {}, report: {},
@@ -58,7 +60,12 @@ describe("one-space backup and restore", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Restore…" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspace/7/restores",
       { method: "POST", body: JSON.stringify({ archive: "a-1" }) }));
-    expect(await screen.findByText(/1 payment record\(s\)/)).toBeVisible();
+    expect(await screen.findByText(/after the restore point”: 1\./)).toBeVisible();
+    // B16 F2, F3: the money that stays, and the record types this backup does not hold.
+    expect(screen.getByText(/stay as they are now: events\.EventStageForm/)).toBeVisible();
+    fireEvent.click(screen.getByText("Money records kept as they are now"));
+    expect(screen.getByText("payments.LedgerEntry: 4 kept")).toBeVisible();
+    expect(screen.getByText("payments.Payment: 6 kept, 2 missing ones come back")).toBeVisible();
     const restore = screen.getByRole("button", { name: "Restore this space" });
     // Blocked with a reason: focusable (aria-disabled), and a click confirms nothing.
     expect(restore).toHaveAttribute("aria-disabled", "true");

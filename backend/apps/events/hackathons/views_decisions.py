@@ -7,6 +7,7 @@ from . import admission_decisions, admission_rsvp
 from .admission_errors import check_version
 from .admission_models import HackathonApplication, HackathonApplicationCohort
 from .admission_transactions import require_programme
+from .application_scope import require_applications, require_subjects
 from .api_base import AdminView, ProgrammeCommandThrottle
 from .api_schema import AggregateSerializer, BatchSerializer, ERRORS
 from .api_schema_details import PreviewSerializer
@@ -38,6 +39,12 @@ def project_batch(row):
                           for d in decisions]}
 
 
+def require_batch(actor, event, batch_id):
+    batch = get_object_or_404(ApplicationDecisionBatch, pk=batch_id, event=event)
+    require_subjects(actor, event, list(batch.decisions.values("application_id", "cohort_id")))
+    return batch
+
+
 def staff_application(row):
     return {"id": row.pk, "event_id": row.event_id, "version": row.version, "state": row.state,
             "allowed_actions": [], "rsvp_due_at": row.rsvp_due_at}
@@ -50,6 +57,7 @@ class DecisionPreviewView(AdminView):
     def post(self, request, pk):
         event, _ = self.admin_target(request, pk)
         data = self.command_data(request, StageInput)
+        require_subjects(request.user, event, data["decisions"])
 
         def calculate(event, _actor):
             config = require_programme(event)
@@ -72,8 +80,10 @@ class DecisionStageView(AdminView):
 
     @extend_schema(summary="Stage application decisions", tags=["Event programme review"], request=StageInput, responses={201: BatchSerializer, **ERRORS})
     def post(self, request, pk):
-        self.admin_target(request, pk)
-        row = admission_decisions.stage(event_id=pk, actor=request.user, data=self.command_data(request, StageInput))
+        event, _ = self.admin_target(request, pk)
+        data = self.command_data(request, StageInput)
+        require_subjects(request.user, event, data["decisions"])
+        row = admission_decisions.stage(event_id=pk, actor=request.user, data=data)
         return Response(project_batch(row), status=201)
 
 
@@ -83,8 +93,10 @@ class DecisionReleaseView(AdminView):
 
     @extend_schema(summary="Release application decisions", tags=["Event programme review"], request=BatchInput, responses={200: BatchSerializer, **ERRORS})
     def post(self, request, pk):
-        self.admin_target(request, pk)
-        row = admission_decisions.finish_batch(event_id=pk, actor=request.user, data=self.command_data(request, BatchInput), cancel=self.cancel)
+        event, _ = self.admin_target(request, pk)
+        data = self.command_data(request, BatchInput)
+        require_batch(request.user, event, data["batch_id"])
+        row = admission_decisions.finish_batch(event_id=pk, actor=request.user, data=data, cancel=self.cancel)
         return Response(project_batch(row))
 
 
@@ -97,7 +109,7 @@ class DecisionDetailView(AdminView):
     @extend_schema(summary="Read an application decision batch", tags=["Event programme review"], request=None, responses={200: BatchSerializer, **ERRORS})
     def get(self, request, pk, batch_id):
         event, _ = self.admin_target(request, pk)
-        return Response(project_batch(get_object_or_404(ApplicationDecisionBatch, pk=batch_id, event=event)))
+        return Response(project_batch(require_batch(request.user, event, batch_id)))
 
 
 class ExtendRsvpView(AdminView):
@@ -105,7 +117,8 @@ class ExtendRsvpView(AdminView):
 
     @extend_schema(summary="Extend an offer response deadline", tags=["Event programme review"], request=ExtendRsvpInput, responses={200: AggregateSerializer, **ERRORS})
     def post(self, request, pk, application_id):
-        self.admin_target(request, pk)
+        event, _ = self.admin_target(request, pk)
+        require_applications(request.user, event, application_ids=[application_id])
         return Response(staff_application(admission_rsvp.extend_rsvp(event_id=pk, application_id=application_id,
             actor=request.user, data=self.command_data(request, ExtendRsvpInput))))
 
@@ -116,6 +129,7 @@ class StaffRsvpView(AdminView):
     @extend_schema(summary="Respond to an offer for an applicant", tags=["Event programme review"], request=StaffRsvpInput, responses={200: AggregateSerializer, **ERRORS},
                    description="Accepting can return 409 stage_incomplete or stage_policy_invalid.")
     def post(self, request, pk, application_id):
-        self.admin_target(request, pk)
+        event, _ = self.admin_target(request, pk)
+        require_applications(request.user, event, application_ids=[application_id])
         return Response(staff_application(admission_rsvp.rsvp(event_id=pk, application_id=application_id,
             actor=request.user, data=self.command_data(request, StaffRsvpInput))))

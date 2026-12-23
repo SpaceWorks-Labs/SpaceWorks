@@ -33,8 +33,10 @@ def _admission_on(space):
 def _applications(actor, space, now):
     from apps.events.hackathons.admission_models import HackathonApplication
 
-    return HackathonApplication.objects.filter(event__in=_managed_events(actor, space), state="submitted") \
-        .select_related("event", "member")
+    from apps.events.hackathons.application_scope import narrow_applications
+
+    rows = HackathonApplication.objects.filter(event__in=_managed_events(actor, space), state="submitted")
+    return narrow_applications(rows, actor, space.pk).select_related("event", "member")
 
 
 EVENT_APPLICATION = Source(

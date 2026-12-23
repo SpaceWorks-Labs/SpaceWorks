@@ -6,6 +6,7 @@ from rest_framework.response import Response
 from apps.events import event_authority
 from . import review_workflow
 from .admission_models import HackathonApplication
+from .application_scope import narrow_applications, require_applications, require_subjects
 from .admission_transactions import require_review_owner
 from .api_base import AdminView, ProgrammeCommandThrottle, paginated
 from .api_schema import ERRORS, ReviewSerializer
@@ -38,6 +39,7 @@ class ApplicationListView(AdminView):
                 else:
                     allowed_ids.update(assignment.cohort.applications.values_list("pk", flat=True))
             rows = rows.filter(pk__in=allowed_ids)
+        rows = narrow_applications(rows, request.user, event.makerspace_id)
         def project(app):
             result = project_application(app, config)
             own_review = ApplicationReviewAssignment.objects.filter(event=event, reviewer=request.user).filter(
@@ -61,8 +63,10 @@ class ReviewAssignView(AdminView):
     @extend_schema(summary="Assign application reviewers", tags=["Event programme review"], request=ReviewAssignInput,
                    responses={200: AssignmentResultSerializer, **ERRORS})
     def post(self, request, pk):
-        self.admin_target(request, pk)
-        return Response(review_workflow.assign(event_id=pk, actor=request.user, data=self.command_data(request, ReviewAssignInput)))
+        event, _ = self.admin_target(request, pk)
+        data = self.command_data(request, ReviewAssignInput)
+        require_subjects(request.user, event, data["subjects"])
+        return Response(review_workflow.assign(event_id=pk, actor=request.user, data=data))
 
 
 class ReviewView(AdminView):
@@ -72,11 +76,14 @@ class ReviewView(AdminView):
     def get(self, request, pk, review_id):
         event, config = self.admin_target(request, pk)
         row = get_object_or_404(ApplicationReviewAssignment, event=event, pk=review_id, reviewer=request.user)
+        require_applications(request.user, event, application_ids=[row.application_id], cohort_ids=[row.cohort_id])
         return Response(project_assignment(row, actor=request.user, config=config))
 
     @extend_schema(summary="Submit an application review", tags=["Event programme review"], request=ReviewInput, responses={200: ReviewSerializer, **ERRORS})
     def patch(self, request, pk, review_id):
         event, config = self.admin_target(request, pk)
         require_review_owner(event, review_id, request.user)
+        held = get_object_or_404(ApplicationReviewAssignment, event=event, pk=review_id)
+        require_applications(request.user, event, application_ids=[held.application_id], cohort_ids=[held.cohort_id])
         row = review_workflow.submit(event_id=pk, review_id=review_id, actor=request.user, data=self.command_data(request, ReviewInput))
         return Response(project_review_result(row, actor=request.user, config=config))

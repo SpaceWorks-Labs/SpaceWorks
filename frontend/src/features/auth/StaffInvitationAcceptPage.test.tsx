@@ -40,6 +40,21 @@ describe("staff invitation acceptance (signed in + fresh email code)", () => {
     expect(document.body.textContent).not.toMatch(/password/i);
   });
 
+  it("accepts with Enter in the code box, once the code is complete (screens-08 F21)", async () => {
+    api.refreshAccessToken.mockResolvedValue(true);
+    api.memberRequest.mockResolvedValue({ challenge_required: true, detail: "Sent." });
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Email me a code" }));
+    const code = await screen.findByLabelText("6-digit code");
+    fireEvent.change(code, { target: { value: "123" } });
+    fireEvent.submit(code.closest("form")!);
+    expect(api.memberRequest).toHaveBeenCalledTimes(1);
+    fireEvent.change(code, { target: { value: "123456" } });
+    fireEvent.submit(code.closest("form")!);
+    await waitFor(() => expect(api.memberRequest).toHaveBeenCalledTimes(2));
+    expect(JSON.parse(api.memberRequest.mock.calls[1][1].body)).toMatchObject({ code: "123456" });
+  });
+
   it("explains an email mismatch and offers another account", async () => {
     api.refreshAccessToken.mockResolvedValue(true);
     api.memberRequest.mockRejectedValue(new StructuredApiError(403, { code: "invite_email_mismatch", detail: "x" }));

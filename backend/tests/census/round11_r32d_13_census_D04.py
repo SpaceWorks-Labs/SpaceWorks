@@ -121,7 +121,7 @@ def move_export_task(case, patch):
     from apps.tenant_migration import tasks
     clock, seen = [], []
     patch.setattr(timezone, "now", lambda: clock.append(1) or case.now)
-    patch.setattr("apps.tenant_migration.selfhost_move.run_export", lambda move_id, recipient, actor_id: seen.append((move_id, recipient, actor_id)) or NS(status="exported"))
+    patch.setattr("apps.tenant_migration.selfhost_move.run_export", lambda move_id, recipient, actor_id, attempt=None: seen.append((move_id, recipient, actor_id)) or NS(status="exported"))
     assert tasks.run_selfhost_move_export_task("m1", "age1xyz", 7) == "exported" and seen == [("m1", "age1xyz", 7)] and clock == [], case.name
 
 

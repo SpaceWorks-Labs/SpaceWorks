@@ -70,7 +70,7 @@ def assert_control(case, prepared, response, witness):
     elif case == SESSION_SETTINGS:
         assert data == prepared.body
     elif case == USAGE:
-        assert witness.pk in {row["id"] for row in data}
+        assert witness.pk in {row["id"] for row in data["results"]}  # decision 2096: paged envelope
     elif case == WARRANTY:
         assert (data["id"], data["machine_id"]) == (witness.pk, witness.machine_id)
     elif case == OVERDUE:

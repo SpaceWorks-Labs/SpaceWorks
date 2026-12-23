@@ -98,12 +98,12 @@ def release_after(ctx, at, outcome, value):
 def move_ctx(case):
     from apps.tenant_migration.models_selfhost_move import SelfHostMoveRequest
     world = seed_world(case.now)
-    move = SelfHostMoveRequest.objects.create(makerspace=world.space, status="approved")
+    move = SelfHostMoveRequest.objects.create(makerspace=world.space, status="exporting")  # _finish records an export run
     return NS(case=case, end=case.bounds[1], world=world, move=move)
 
 
 def reset_move(ctx):
-    type(ctx.move).objects.filter(pk=ctx.move.pk).update(status="approved", exported_at=None, failure_code="")
+    type(ctx.move).objects.filter(pk=ctx.move.pk).update(status="exporting", exported_at=None, failure_code="")
 
 
 def finish_move(invoke, ctx, at):

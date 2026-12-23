@@ -121,6 +121,8 @@ def declarations_of(serializer, field):
         if filename is None or not Path(filename).resolve().is_relative_to(BACKEND):
             continue
         relative = Path(filename).resolve().relative_to(BACKEND).as_posix()
+        if "site-packages" in Path(relative).parts:
+            continue  # an installed library inside a local virtualenv under backend/, never project source
         for node in ast.walk(trees[relative]):
             if isinstance(node, ast.ClassDef) and node.name == cls.__name__:
                 for item in node.body:

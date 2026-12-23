@@ -119,6 +119,9 @@ EXEMPTIONS = {
     "apps/makerspaces/minors.py::_revoke_for_new_guardian": (
         "601351c7ee1c60c0db2519f65c2c8b7b637f9b8e7b94e49d3a0a94df999e72f6",
         "Only call:now stamps revoked_at on the live consents; which consents are revoked is decided by guardian identity (user id or name), not by any comparison, window or boundary on time."),
+    "apps/payments/event_pass_attribution.py::allocate": (
+        "dcdaa46cea2dec2cd864ccc388167753704d5ef28c9598cfdb298528e99b01b3",
+        "Only temporal-comparison is money arithmetic (a refund amount against the pinned dues, signs of minor units); no clock, date or window is read (persona-fx-events-r2 F2; arithmetic proven DB-free in tests/events/test_persona_fx_events_r2_money.py)."),
 }
 # Review citations for exemptions that continue to pass the current-source classifier.
 DERIVED_REVERIFICATIONS = {

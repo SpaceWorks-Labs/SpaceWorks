@@ -72,6 +72,7 @@ REGISTRATIONS = (
     ('apps/maintenance/repairs/loan_borrower_notices.py::register', 'c937b98d54a15aa07b4ec35840f479d0ca51a42a2d8b43499c3110f0b152ecaf'),
     ('apps/maintenance/repairs/notify.py::register', '5a31739fba0de3e388096ac477dd19686b446ce3cf09e867650e9981a8d5821e'),
     ('apps/maintenance/repairs/repair_closed_notices.py::register', 'c937b98d54a15aa07b4ec35840f479d0ca51a42a2d8b43499c3110f0b152ecaf'),
+    ('apps/maintenance/repairs/machine_outage_notices.py::register', 'c937b98d54a15aa07b4ec35840f479d0ca51a42a2d8b43499c3110f0b152ecaf'),
     ('apps/maintenance/repairs/room_outage_notices.py::register', 'c937b98d54a15aa07b4ec35840f479d0ca51a42a2d8b43499c3110f0b152ecaf'),
     ('apps/makerspaces/notifications_guardian.py::register', 'd2fbd43a9e19ea77952e886a4b38947c1551b839ad97109c25fd8bb076ec1cc5'),
     ('apps/makerspaces/notifications_guest_passes.py::register', '585a573529ceb2b9f16b60fc08db7679e0447e07d1f1a07c378a58277d32bd41'),
@@ -96,4 +97,5 @@ REGISTRATIONS = (
     ('apps/presence/notifications.py::register', 'd2fbd43a9e19ea77952e886a4b38947c1551b839ad97109c25fd8bb076ec1cc5'),
     ('apps/shop/notices.py::register', 'bde1fa564a83bd22c59508a049b7cca5b5241c7de3032b43fd422f1ad07f92c7'),
     ('apps/tenant_migration/selfhost_move_notifications.py::register', 'c94f0a5bdf4d718f23078ee374b4d32425845a3a2cb1323df76dc33e9a1af7e8'),
+    ('apps/events/collaboration_notices.py::register', 'c937b98d54a15aa07b4ec35840f479d0ca51a42a2d8b43499c3110f0b152ecaf'),
 )

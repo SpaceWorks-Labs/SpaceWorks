@@ -48,6 +48,7 @@ EVENTS = (
     ('payments', 'refund_request_received'),
     ('payments', 'refund_request_approved'),
     ('payments', 'refund_request_declined'),
+    ('payments', 'refund_case_opened_member'),
     ('payments', 'refund_approval_failed'),
     ('payments', 'paid_claim_received'),
     ('payments', 'paid_claim_confirmed'),

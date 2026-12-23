@@ -111,7 +111,8 @@ function screenNames(node: ts.Node | undefined): string[] {
   if (ts.isJsxSelfClosingElement(node)) return [node.tagName.getText()];
   if (ts.isJsxElement(node)) {
     const tag = node.openingElement.tagName.getText();
-    if (tag === "Suspense") return node.children.flatMap(child =>
+    // KeyedRoute only remounts its child when the route params change; the child is the mounted screen.
+    if (tag === "Suspense" || tag === "KeyedRoute") return node.children.flatMap(child =>
       ts.isJsxElement(child) || ts.isJsxSelfClosingElement(child) ? screenNames(child) : []);
     return [tag];
   }

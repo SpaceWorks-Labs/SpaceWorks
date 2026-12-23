@@ -35,6 +35,7 @@ ROWS = (
     (_A + "views_machine_service_actions", "MachineServiceCompleteView", "POST", _MACHINES),
     (_A + "views_machine_service_actions", "MachineServiceFailView", "POST", _MACHINES),
     (_A + "views_machine_service_actions", "MachineServiceReprintView", "POST", _MACHINES),
+    (_A + "views_machine_service_actions", "MachineServiceCloseFailedView", "POST", _MACHINES),  # persona-fx-machines r2 F2
     (_A + "views_machine_service_actions", "MachineServiceCancelView", "POST", _MACHINES),
     (_A + "views_machine_service_actions", "MachineServiceCollectView", "POST", (("all", ("collect_service_request",)),)),
     (_P + "views_anthias", "AnthiasPlayersView", "GET POST", _SETTINGS),

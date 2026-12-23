@@ -72,7 +72,7 @@ GAPS = {
     'apps/accounts/mfa_challenges.py::_locked': ('5e420b28859807f5a99596c2c173c448c808c3de5df38978adc255c4cc55eac7', 'CENSUS-D04-PROOF-71', 'No executable DST/month/year boundary adapter; signals: call:now, temporal-comparison.'),
     'apps/accounts/mfa_challenges.py::_finish': ('f80f70030f19ccce467f982acdcc63e2d850a8176991fda47642b64d82979f53', 'CENSUS-D04-PROOF-72', 'No executable DST/month/year boundary adapter; signals: call:now.'),
     'apps/accounts/mfa_grace.py::_due': ('e3e98f119275f073c59988291f3154345ca0c2a4d47de5ed44d5ab646b48f42f', 'CENSUS-D04-PROOF-73', 'No executable DST/month/year boundary adapter; signals: name.'),
-    'apps/accounts/mfa_grace.py::open_grace': ('82301c8625380c776862fd3edf1d23662027860013af203a0ab0a14a38b1896c', 'CENSUS-D04-PROOF-74', 'No executable DST/month/year boundary adapter; signals: call:now, name.'),
+    'apps/accounts/mfa_grace.py::open_grace': ('5111c6a604add65a527835ba7384f3c5137b3f899fc8473663e63720c4dc77af', 'CENSUS-D04-PROOF-74', 'No executable DST/month/year boundary adapter; signals: call:now, name.'),
     'apps/accounts/mfa_grace.py::close_grace': ('9ffdbe6006b3ff046dfcfecedb241ae8853d74eae91623764f258a37b7135626', 'CENSUS-D04-PROOF-75', 'No executable DST/month/year boundary adapter; signals: call:now, call:timedelta, name, temporal-comparison.'),
     'apps/accounts/mfa_grace.py::grace_ends_at': ('9fce2df97b936aea1560e311f63a3f864d8889c88180a6aab3432db0becb4939', 'CENSUS-D04-PROOF-76', 'No executable DST/month/year boundary adapter; signals: name.'),
     'apps/accounts/mfa_grace.py::is_open': ('9dd31dddcc14d4537be3b757d99f4b3624cc5467fd47b266c52d2e7e0f988d2c', 'CENSUS-D04-PROOF-77', 'No executable DST/month/year boundary adapter; signals: call:now, temporal-comparison.'),

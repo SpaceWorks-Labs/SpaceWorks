@@ -189,7 +189,8 @@ describe(`D12 every ${mode} production route, at the real fetch boundary`, () =>
         const action = actionFor(row);
         if (action?.file) {
           const { label } = action.file;
-          await waitFor(() => expect(screen.getByLabelText(label)).toBeDisabled());
+          // Same settle budget as the other state waits: under a full census run the 1 s default flaked once.
+          await waitFor(() => expect(screen.getByLabelText(label)).toBeDisabled(), { timeout: PRESENT });
           expect(screen.getByText(`Uploading ${action.file.name}...`, { exact: true })).toHaveAttribute("role", "status");
         } else if (action) {
           // ActionControl's documented pending state is a named, disabled,
@@ -215,7 +216,8 @@ describe(`D12 every ${mode} production route, at the real fetch boundary`, () =>
         await assertSettled();
         const action = actionFor(row);
         if (action) {
-          expect(screen.getByText(action.idle, { exact: true })).toBeVisible();
+          // The shared LiveAnnouncer repeats empty copy in one sr-only status span; assert the visible copy itself.
+          expect(screen.getByText(action.idle, { exact: true, ignore: "script, style, .sr-only" })).toBeVisible();
           expect(network.domain().filter(exchange => exchange.method !== "GET")).toEqual([]);
           if (row.screen === "EventCheckInStationPage") {
             expect(await screen.findByRole("button", { name: action.button })).toBeVisible();

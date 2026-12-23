@@ -15,7 +15,8 @@ CASES = COLLABORATION | {
 
 def series_values(start):
     # 1290 sweep: send a finite recurrence with its local date/time and timezone in the proper fields; backend/apps/events/serializers_series.py:53-58 and services_recurrence.py:141-150
-    return {"title": "D07 recurring workshop", "location": "Workshop", "registration_audience": "members",
+    # persona-fx-events-r2 F12: `accounts`, since `members` is refused while the world space lacks membership (2150).
+    return {"title": "D07 recurring workshop", "location": "Workshop", "registration_audience": "accounts",
             "recurrence_timezone": "UTC", "recurrence_rule": "FREQ=WEEKLY;COUNT=1",
             "dtstart_local_date": start.date().isoformat(), "dtstart_local_time": "12:00:00",
             "duration_minutes": 60}

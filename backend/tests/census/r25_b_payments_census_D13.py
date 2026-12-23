@@ -290,7 +290,7 @@ CASES = {
     'r25b_member_claim': space_case(PAY + 'views_offline.py', 'MemberPaidClaimView.post',
                                     ('feature:billing.offline_claims',), _member_claim,
                                     features=DONATION_FEATURES, seed=seed_member_payment),
-    'r25b_live_link': space_case(PAY + 'views_pay_links.py', 'live_link', ('feature:billing.pay_links',), _live_link,
+    'r25b_live_link': space_case(PAY + 'pay_links.py', 'require_live_link', ('feature:billing.pay_links',), _live_link,
                                  features=('billing.pay_links',), seed=seed_pay_link),
     'r25b_link_claim': space_case(PAY + 'views_pay_links.py', 'PublicPayLinkClaimView.post',
                                   ('feature:billing.offline_claims',), _link_claim,

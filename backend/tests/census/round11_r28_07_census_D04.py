@@ -14,9 +14,10 @@ _E = "events."
 HOLD = timedelta(minutes=30)
 
 
-def _space(label):
-    from tests.events.orders_helpers import l6_space
-    space = l6_space(label + uuid4().hex[:6])
+def _space(label, patch):
+    """An L6 space with a live events rail (decision 2144: a hold is taken only when the buyer can pay online)."""
+    from tests.events.orders_helpers import l6_space, live_rail
+    space = live_rail(l6_space(label + uuid4().hex[:6]), patch)
     from apps.makerspaces.models import Makerspace
     Makerspace.objects.filter(pk=space.pk).update(timezone="America/New_York")
     space.refresh_from_db()
@@ -27,7 +28,7 @@ def place_order(invoke, case, patch):
     from apps.events.models import EventCheckoutHold
     from tests.events.orders_helpers import ticketed_event, verified
     end = case.bounds[1]
-    _, event, staff, ticket = ticketed_event(_space("co-"), amount=30)
+    _, event, staff, ticket = ticketed_event(_space("co-", patch), amount=30)
     for at in (end - EDGE, end, end + EDGE):
         buyer = verified("buyer" + uuid4().hex[:8])
         freeze(patch, at)
@@ -42,7 +43,7 @@ def place_pass_order(invoke, case, patch):
     from tests.events.orders_helpers import make_staff, verified
     from tests.events.test_series_passes import _series
     end = case.bounds[1]
-    space = _space("pa-")
+    space = _space("pa-", patch)
     series = _series(space, make_staff(space))
     pass_type = EventPassType.objects.create(makerspace=space, series=series, name="Season", amount=30, sales_end_at=end)
     for at, on_sale in zip((end - EDGE, end, end + EDGE), (True, False, False), strict=True):

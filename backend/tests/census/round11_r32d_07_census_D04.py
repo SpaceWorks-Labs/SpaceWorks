@@ -3,7 +3,8 @@
 * ``abandoned_upload_cleanup.sweep_abandoned_evidence_uploads``  an unconsumed upload is swept only STRICTLY after ``created_at + 7 days`` (``created_at < now - days``, elapsed days); the photo is
   built at the right time under a frozen clock because evidence rows are immutable
 * ``abandoned_upload_state.complete``  the permanent receipt is reserved at the call instant: ``next_reconcile_at = now + 360 min`` (elapsed), the photo row and its quota are gone
-* ``reports._rolled_buckets``  a persisted day bucket counts only while ``bucket_start < rolled_through`` (a bucket AT the watermark is live data) and inside ``[start, end)`` of the range
+* ``reports._rolled_buckets``  a persisted day bucket counts only while ``bucket_start < rolled_through`` (a bucket AT the watermark is live data) and inside ``[start, end)`` of the range;
+  no longer a D04 operation since decision 2082, so ``tests/evidence/test_report_bucket_boundaries_r2.py`` runs this proof
 * ``retention_models.ReceiptQuerySet.reconcile_update``  stamps ``updated_at`` with the call instant unless the caller gives one; any non-scheduling field is refused
 * ``finalization._recover_or_wait``  waits (sleeping) while the monotonic clock is below the deadline and refuses at the deadline (``>=``)
 * ``tasks.cleanup_abandoned_evidence_uploads_task``  (no database) runs the receipt reconciler first, then the sweep, both with the same dry-run flag and batch; reads no clock
@@ -68,12 +69,12 @@ def complete(case, patch):
         assert receipt.next_reconcile_at == at + RECONCILE_INTERVAL and receipt.last_reconciled_at is None, (case.name, at)
 
 
-def _rollup(space, metric, bucket):
+def _rollup(space, metric, bucket, cutoff):
     from apps.operations.models import ReportMetricRollup
     from apps.operations.report_rollups import REPORT_KEY, SOURCE_MODULE
     return ReportMetricRollup.objects.create(
         makerspace=space, source_module=SOURCE_MODULE, report_key=REPORT_KEY, metric_key=metric, bucket_start=bucket, grain="day", dimension_key="issue",
-        dimensions={"evidence_type": "issue"}, value=Decimal(1), sample_count=1, revision=1, source_cutoff=bucket, checksum="r32d")
+        dimensions={"evidence_type": "issue"}, value=Decimal(1), sample_count=1, revision=1, source_cutoff=cutoff, checksum="r32d")
 
 
 def _metrics(buckets):
@@ -86,10 +87,16 @@ def rolled(case, patch):
     from apps.operations.models import ReportRollupCursor
     from apps.operations.report_rollups import SOURCE_MODULE
     start, end = case.bounds
+    from apps.operations.report_rollup_zones import next_boundary, segments
     space = Makerspace.objects.create(name="r32d-roll", slug="r32d-" + uuid4().hex[:10])
-    cursor = ReportRollupCursor.objects.create(makerspace=space, source_module=SOURCE_MODULE, rolled_through=end + timedelta(days=30))
-    for name, at in (("before_start", start - EDGE), ("at_start", start), ("last_in", end - EDGE), ("at_end", end)):
-        _rollup(space, name, at)
+    edges_ = (("before_start", start - EDGE), ("at_start", start), ("last_in", end - EDGE), ("at_end", end))
+    # Only revisions on the cursor's bucket grid, with the grid's end, are read (line-operations-01-r3 F3, r4 F2):
+    # a zone cut at each edge makes it a bucket boundary without changing the zone.
+    zones = [{"from": None, "zone": "UTC"}] + [{"from": at.isoformat(), "zone": "UTC"} for _, at in edges_]
+    cursor = ReportRollupCursor.objects.create(makerspace=space, source_module=SOURCE_MODULE,
+                                               rolled_through=end + timedelta(days=30), bucket_zones=zones)
+    for name, at in edges_:
+        _rollup(space, name, at, next_boundary(segments(cursor), at))
     got = _metrics(_rolled_buckets(space.pk, (start, end), cursor))
     assert got == {"at_start", "last_in"}, (case.name, got)
     cursor.rolled_through = end
@@ -146,7 +153,6 @@ _E = "evidence."
 CASES = {
     key(_E + "abandoned_upload_cleanup", "sweep_abandoned_evidence_uploads"): sweep,
     key(_E + "abandoned_upload_state", "complete"): complete,
-    key(_E + "reports", "_rolled_buckets"): rolled,
     key(_E + "retention_models", "ReceiptQuerySet.reconcile_update"): reconcile_update,
     key(_E + "finalization", "_recover_or_wait"): recover_or_wait,
     key(_E + "tasks", "cleanup_abandoned_evidence_uploads_task"): cleanup_task,

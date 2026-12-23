@@ -1,0 +1,10 @@
+"""D04 rows for operations added by line-operations-01-r2 (F1 grouped usage snapshot, F2 local-day evidence rollups)."""
+
+GAPS = {
+    'apps/makerspaces/usage_snapshot_grouped.py::_bookings': ('527993956549c070f8077307741fd69b2e2d4833fa48af468623da25e38710aa', 'CENSUS-D04-PROOF-176420', 'No executable DST/month/year boundary adapter; signals: call:now, query:ends_at__gt. Grouped twin of the single-space bookings counter; test_platform_dashboard_grouped_r2 pins the two equal.'),
+    'apps/makerspaces/usage_snapshot_grouped.py::_events': ('50427220580632ced816e1a1c6c69c807e0d9b51a0f28034152589ba89df813e', 'CENSUS-D04-PROOF-176421', 'No executable DST/month/year boundary adapter; signals: call:now, query:ends_at__gte. Grouped twin of the single-space events counter; test_platform_dashboard_grouped_r2 pins the two equal.'),
+    'apps/makerspaces/usage_snapshot_grouped.py::_local_day_rows': ('e30e26eb28d3fc1d8ca52fc5226e8624e89f323cf093d4cbed57e7d1ba5df675', 'CENSUS-D04-PROOF-176422', 'No executable DST/month/year boundary adapter; signals: call:date, call:now, call:to_local. Each space reads its own local day (to_local), as the single-space counter does.'),
+    'apps/makerspaces/usage_snapshot_grouped.py::_print_requests': ('14572327783938c3df1f4d07dfec8dbb357b71552899cbb20902ced109fea2e5', 'CENSUS-D04-PROOF-176423', 'No executable DST/month/year boundary adapter; signals: call:now, temporal-comparison. UTC calendar month, the same window as the single-space print counter.'),
+    'apps/operations/report_rollup_zones.py::day_bounds': ('ea8c322f3fbecd2883ed177fbd1c51c2b643eb9c0e412eb0f128d846b17f9ea2', 'CENSUS-D04-PROOF-176424', 'No executable DST/month/year boundary adapter; signals: call:local_day_bounds. Local midnight to next local midnight in the named zone (decision 2082); test_report_rollup_zones_unit covers Kolkata and New York.'),
+    'apps/operations/report_rollup_zones.py::local_date': ('a7cc3ea7051a0c3cbc5266fd081b109fc26196269d24a5c04feed62682ba053e', 'CENSUS-D04-PROOF-176425', 'No executable DST/month/year boundary adapter; signals: call:date, call:to_local. The date is read after an explicit-zone conversion (to_local).'),
+}

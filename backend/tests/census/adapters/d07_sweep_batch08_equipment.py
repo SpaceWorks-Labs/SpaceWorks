@@ -119,7 +119,8 @@ def assert_control(op, prepared, response, witness):
     name, method = case = op.bare_name, op.method
     data, body = response.data, prepared.body
     if case in {(DOCUMENTS, "GET"), ERRORS, (OPERATORS, "GET"), POOL_LIST, (USAGE, "GET")}:
-        assert witness.pk in {row["id"] for row in data}
+        rows = data["results"] if case in {ERRORS, (USAGE, "GET")} else data  # decision 2096: paged envelope
+        assert witness.pk in {row["id"] for row in rows}
     elif case == (DOCUMENTS, "POST"):
         from tests.census.adapters.d07_subject_builders_r14c import MACHINE_PDF
 

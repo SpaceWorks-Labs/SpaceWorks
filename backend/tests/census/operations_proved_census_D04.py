@@ -40,7 +40,7 @@ OPERATIONS = {
     'apps/makerspaces/opening_hours.py::next_opening': '718c06256506ccf0b589c1caa6486fe82ef3e36e7b129ab47efccdca4d91bfb9',
     'apps/makerspaces/opening_hours.py::previous_close': 'b67d32ec929912432755124fb715391ed3b20e19fa835db28f221b8946ba69b7',
     'apps/makerspaces/private_upload_transport.py::bounded_not_after': '6cd2858a987ac7e835e6ba79185a730b28967e590298b08cd04076a63657fd23',
-    'apps/managed_hosting/enforcement.py::_month_start': '57732e27ac8ffc9464585f023fd24c2a0af2ffc923d42ee5d5c1b62dfb4589a0',
+    'apps/managed_hosting/enforcement.py::_month_start': '03ce0844c5cabd946ac235741c95972c982570b4e3a25177a8a14b5b200d452c',
     'apps/managed_hosting/extra_quota_counters.py::month_start': 'ffb47e9c809aa842bc4af0b89c9b2211079692ba8afddb249559b74fe33d99be',
     'apps/managed_hosting/platform_limits.py::_month_start': '53b848dbcb0f23bb70ecc8e88d30972787a223155c5b525ae4727979b9a2cd48',
     'apps/managed_hosting/space_quotas.py::month_start': '06f5b988030688bc6d69b785e77529a31adaef642f30575b6e9c43366e610056',

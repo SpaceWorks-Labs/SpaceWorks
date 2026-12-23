@@ -32,7 +32,12 @@ def new_event(world, *, publish=False, approval=False, capacity=8, amount=Decima
     target = services.create_event(makerspace=world.space, actor=world.actor, title="D07 workshop",
         description="", location="Workshop", location_kind="indoor", is_public=True,
         starts_at=start, ends_at=start + timedelta(hours=2), capacity=capacity,
-        registration_audience="members", registration_requires_approval=approval, payment_amount=amount)
+        registration_audience="accounts", registration_requires_approval=approval, payment_amount=amount)
+    # persona-fx-events-r2 F12: `members` is refused as an explicit choice while the world space has no membership
+    # module (decision 2150), so the event is created for accounts and keeps its earlier members-only audience as a
+    # stored value, which the refusal never touches.
+    type(target).objects.filter(pk=target.pk).update(registration_audience="members")
+    target.refresh_from_db()
     return services.publish(target, actor=world.actor) if publish else target
 
 

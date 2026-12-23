@@ -35,7 +35,7 @@ EXEMPTIONS = {
         '375176dfcddaf6f1836aaaf1fb2ea65a529f66d92fcf69499dc503fc439a7f1c',
         '@transaction.atomic and the row comes from _locked (select_for_update); _transition validates the state machine on the locked row'),
     'apps/hosting_requests/workflow.py::cancel_invitation::save#1': (
-        '71380113f0d6556c1e0012baaf4ac0219588138749fe3018803e253554f3b3a0',
+        '0c656e3878ecc190b3d163f76e95df9f6910b7c299197e340ac36b934e6f91d2',
         '@transaction.atomic and the row comes from _locked (select_for_update) with the scope re-checked after the lock'),
     'apps/hosting_requests/workflow.py::create_invitation::save#1': (
         '497c47929951ea7e312d29ad059e2cb2d2019083d82840b01986cb0eb913871b',
@@ -47,7 +47,7 @@ EXEMPTIONS = {
         '91d340233ec86eaec12606f465980d8cd67ba457ae7a33816a98b36bc2b59e5e',
         '@transaction.atomic and the row comes from _locked (select_for_update); created_makerspace is checked on the locked row'),
     'apps/hosting_requests/workflow.py::request_changes::save#1': (
-        'ec64d01cd94bf007e5122ccb4a77c9ade0828a3c996be6eeea410c628f45ac92',
+        '83a8ed6b8a5b4a93d0a17e2d04745d0c2c2a00872c3a3a1ddd1f38b830dbb028',
         '@transaction.atomic and the row comes from _locked (select_for_update) before the state change and token rotation'),
     'apps/hosting_requests/workflow.py::resubmit::save#1': (
         '3be48a4f2e93d614e5c474651b27e345c0401f19d3add45ac67c2465b3e11f1f',
@@ -179,9 +179,10 @@ EXEMPTIONS = {
     'apps/integrations/notification_slack_oauth.py::install_challenge::create#1': (
         '43b258ae40d6cce987e9d3d78584701c95938de3c69f689e310e1584d686b025',
         'the function takes select_for_update (config = ChannelConfiguration.objects.select_for_update().get(pk=config.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
-    'apps/integrations/notification_wa_meta_ingress.py::_retry_failure::save#1': (
-        '78cc472cfef6d7b3c28757d6b10bfef64dd0991d448e9c46898940b33ef41a38',
-        'the function takes select_for_update (for delivery in rows.select_for_update():) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
+    # line-messages-02-r2: _retry_failure was removed; its save now happens in _apply_fact.
+    'apps/integrations/notification_wa_callback_apply.py::_apply_fact::save#1': (
+        'eee10ca0f2edf3ffb961e087b7c42d4cab121baebea97df940c21c3d8954a77f',
+        'its only caller apply_whatsapp_callback takes select_for_update (Delivery.objects.filter(wanted, ...).select_for_update(of=("self",))) on the delivery row before calling it, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/integrations/notification_wa_twilio_templates.py::refresh_approvals::update#1': (
         '80ed9883e203e74d1cff08076026fd4252763b1c3764a5c994493cf245e0bd9c',
         'the function takes select_for_update (current = rbac.scope_notification_policy(ChannelConfiguration.objects.select_for_update(),) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),

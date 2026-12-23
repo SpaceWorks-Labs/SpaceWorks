@@ -104,7 +104,7 @@ WRITERS = (
     ('apps/events/checkin_lists.py::update', '1c0098d172c609749f50222b3e4172642c36a4cf931d687ab16be2f22c635b9c'),
     ('apps/events/collaborator_services.py::invite_collaborators', 'ae717c666c9c568a7b952a8c43524fcfcb0d9f3a2c1d763d5660cf62752e7365'),
     ('apps/events/collaborator_services.py::remove_collaborator', '7d23cdc90300b899a3f5839db1986a608db4b7fc44e086cbacee6c5fe858dd78'),
-    ('apps/events/collaborator_services.py::respond_to_invitation', 'ff751acb4f3942e792257a70e0bcc606bb4d10ca669dd71a8a7b1c0c9223cf51'),
+    ('apps/events/collaborator_services.py::respond_to_invitation', '3f84e990a3c8e2e842e5d1ac246ccae1ec61c57a12442fce0468e75a62dfe8aa'),
     ('apps/events/contracts/clone_registration.py::copy_programme_locked', 'dd6faa5bf94da132fc5ec5237dac78de53910a1ae84c266f42009fffcc7359c1'),
     ('apps/events/contributions/clone.py::copy_definitions_locked', '2202117fb4a69607777307702107d91e44cf9cb2c0f471d717d8ab3a541c1de5'),
     ('apps/events/contributions/commands.py::run', '7eb089b6209e1dc3e566ea45cf20d5aa4f293a3e43f3a5f76562153a598163ec'),

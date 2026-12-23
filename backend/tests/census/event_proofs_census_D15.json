@@ -921,6 +921,12 @@
     "once_or_absence": true
    }
   ],
+  "refund_case_opened_member": [
+   {
+    "citation": "tests/payments/test_persona_fx_events_refund_notices.py::test_cancelling_a_paid_event_tells_each_payer_once_and_never_states_the_amount",
+    "once_or_absence": true
+   }
+  ],
   "refund_due_opened": [
    {
     "citation": "tests/payments/test_notice_proofs_d15_refunds.py::test_refund_due_opened_reaches_exact_staff_once_and_a_repeated_assessment_none",

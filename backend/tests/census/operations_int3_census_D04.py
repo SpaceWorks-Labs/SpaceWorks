@@ -84,8 +84,10 @@ OPERATIONS = {
     'apps/makerspaces/showcase_teammate_consent.py::mark_seen': 'c4cf6c07e7aec9066f58d33e7f48c847156c97dbd0fced2aadd6da873382de6a',
     'apps/member_answers/reminders.py::claim_round': '8901f9e83c87d50602a4a1c43cec581dae97c9d4519b568683137f109a6ac83d',
     'apps/member_answers/reminders.py::send_details_reminders': '45d4e04c4a27a20b5cabafd67c3b48f6dd109dbec4f3443a9ee606d8de8b4c89',
-    'apps/notifications/notice_sweeps.py::run_notice_announcements': '7e4159e48450306c0ae49a4b267282ecdd2d2bc5d60415035119db0989e6fa7c',
-    'apps/notifications/notices.py::_announce_if_due': 'b26b8af513e081f76d55fde7db5dadf53b247607a78bba432d17060551c97401',
+    # line-messages-02-r3 F1: a poster without authority falls back to the space (decision 2075); time rule unchanged, starts_at <= now inclusive
+    'apps/notifications/notice_sweeps.py::run_notice_announcements': '3ec576b7983725f42af3064e5518423565a5ae77e01cbc79534a1d98664df60a',
+    # line-messages-02-r3 F1: `system=True` announces as the space; time rule unchanged, live window checks untouched
+    'apps/notifications/notices.py::_announce_if_due': '9f2e3d8bb3e29b5f24b0d7b5aea8f651e80af2f1af032b3263cde2033dd9105c',
     'apps/notifications/notices.py::live_q': '60d4598ed5a42232086411d99a2017692b5112b56f4e673e91d2bfcd6e69e01c',
     'apps/notifications/notices.py::member_notices': '02f031e53eea47a246ad09ae03a89de973397adf7561a2850939e84a9fab9dd7',
     'apps/notifications/notices.py::post': '5f00dd9e16dd007430777cc924c65bf8003ab6ab1923a94c597841a5c08c1299',

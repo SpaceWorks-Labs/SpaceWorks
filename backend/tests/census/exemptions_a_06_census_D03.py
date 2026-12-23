@@ -190,7 +190,7 @@ EXEMPTIONS = {
         'e311ce748dd95f5e980d57372ec3013bfec4002e758be0e189fc4cc8136330ca',
         'the function takes select_for_update (assets = list(project.assets.select_for_update().filter(pk__in=project.asset_ids).order_by) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/submissions/workflow.py::command::save#1': (
-        '9800a42da488c98c63aefe0eccb49dc3a579de762e55cc29d0f2ed505b24cbe5',
+        'c1c7e424484324c1e59ae37e852ce7382c4eda0d037b69bbe69baf3fa6c307a5',
         'the function takes select_for_update (project = HackathonSubmission.objects.select_for_update().get(pk=project.pk, event_id=even) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/submissions/workflow.py::transition_review_locked::save#1': (
         '4e96ac3280ab3bf2bfb7d3e7bee25337a6366a164e8ddbc56b96db2ccc29e698',

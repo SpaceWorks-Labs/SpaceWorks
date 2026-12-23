@@ -2,12 +2,6 @@
 EXEMPTIONS = {
     'apps/card_designs/holders_member.py::fmt_date#date-extraction:2': ('4d695b502bb42951f9701b46181e5e95043620cd928d1bfc58411ba8eb33bc80',
         'Fallback branch only: every instant caller passes makerspace and takes the to_local branch; a datetime reaching here is an already-local wall time (event tickets pass _event_local) or a plain date, and .date() does not convert zones.'),
-    'apps/evidence/reports.py::_live_buckets#date-extraction:1': ('444db4f87facbfc07f7fa7f1dd5217496ac204ecfd6eb57305cc8bd827742125',
-        'Live half of the evidence compliance report: must use the same deployment-zone accounting day as the persisted rollups (report_rollups._day_start) or one day would split across the rolled and live halves.'),
-    'apps/evidence/reports.py::_live_buckets#date-extraction:2': ('c7299b379735be6933d64887679543bfc7b7900a8a88d585e6b9e3e7c3e43c1f',
-        'Attached-count half of the live evidence report: same deployment-zone accounting day as the rolled buckets (report_rollups._day_start), so created and attached counts land in the same bucket.'),
-    'apps/evidence/reports.py::_rolled_buckets#date-extraction:1': ('8724b4eefb1f1ad8531860a2add467c9f081abd1f95cdb4620d1d3fa88316580',
-        'Evidence compliance is bucketed by the DEPLOYMENT-zone day by design: persisted rollups are keyed by report_rollups._day_start (current timezone), so the rolled and live halves share one accounting day; re-bucketing to space-local days needs a rollup rebuild (owner call, listed in the round-2 report).'),
     'apps/makerspaces/profile_activity_public.py::daily_activity#date-extraction:1': ('4ddeced673f66084f02cb7110b5d85b4c5a9e4248bb8a0bba766698d66c9df12',
         "The instant is converted with astimezone(tz) before the day is read, and tz is the viewer's home-space ZoneInfo from activity_window/_timezone (explicit zone, UTC only when the account has no home space)."),
     'apps/managed_hosting/billing.py::enforce_overdue#calendar-bypass:1': ('c8cf7f1d9f976ac0b6993a99701462e541d699a10a4bb27a26ffe08e61bb987a',

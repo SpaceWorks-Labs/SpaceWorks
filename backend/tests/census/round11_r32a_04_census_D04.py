@@ -8,8 +8,8 @@
 * ``reports_completeness_ops.build_certification_holders``  a grant is ``expired`` exactly when ``expires_at <= now``
 * ``reports_revenue_by_plan.build_revenue_by_plan``  money moved is placed in the LOCAL month of its date
 * ``serializers_report_schedules.ReportDeliverySerializer.get_download_url``  the link is withheld once ``expires_at <= now``
-* ``report_rollups.finalize_evidence_rollups`` / ``satisfy_retention_fence`` / ``cloud_jobs.rollups.chunk``  evidence rollups use the DEPLOYMENT zone's day
-  (policy_06: by design), proven with the deployment zone set to New York; ``tasks.finalize_report_rollups_task`` forwards each reports-live tenant
+* ``report_rollups.finalize_evidence_rollups`` / ``satisfy_retention_fence`` / ``cloud_jobs.rollups.chunk``  evidence rollups use the SPACE's local day
+  (decision 2082; the world's space is in New York); ``tasks.finalize_report_rollups_task`` forwards each reports-live tenant
 """
 from collections import Counter
 from datetime import datetime, time, timedelta

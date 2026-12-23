@@ -128,7 +128,7 @@ CALLERS = (
     ('apps/events/staged_forms/stage_workflow.py::activate_locked', 'f92f9a33db3156cbdf746ae87942c73af64b34a1b6b57fbc4720ac3e272246e0'),
     ('apps/events/staged_forms/stage_workflow.py::reconcile_deadlines_locked', '9fe48f31b15aa983a66d1556e67aa6f2c8d50edade5cae0d14a8c2d248ac353b'),
     ('apps/events/submissions/deadlines.py::lock_event_submissions', '574623f54a18077203875b4bc2870de4375831b01569889d94ff955f20431523'),
-    ('apps/events/submissions/workflow.py::command', '9800a42da488c98c63aefe0eccb49dc3a579de762e55cc29d0f2ed505b24cbe5'),
+    ('apps/events/submissions/workflow.py::command', 'c1c7e424484324c1e59ae37e852ce7382c4eda0d037b69bbe69baf3fa6c307a5'),
     ('apps/events/tasks_invites.py::_send_all', 'a58d8796938013ef9414211723b171039430faafd70dfbdc837cc9c13a6e9179'),
     ('apps/events/transfers.py::offer_transfer', '4aeaf7ef9db01019d826269dba49810dd7ccb47bd7879f48984672ddaa52b029'),
     ('apps/events/venue_step.py::_link_new', 'db9e5b023f1b1c9dbdf8de56ad05b44280fc7964afa4d36e33b900803eae701d'),
@@ -161,6 +161,5 @@ CALLERS = (
     ('apps/hosting_requests/notifications.py::schedule_rejected', 'cfa5a1eaca1e51224e2650aa28183c5eaa5533088ef9570527ad9ac162e2341e'),
     ('apps/hosting_requests/notifications.py::schedule_verify', 'aeac13833a6274c4c8210cc31f7aef81270d965b7e3be6185a60991b8cd5f8d1'),
     ('apps/hosting_requests/notifications.py::send_invitation', '77a6cfec6e07401dce0292332deb8da9d87fb15e6125f4c959e00374c429bf9b'),
-    ('apps/hosting_requests/provision.py::_invite_governor', '3f14df2cfd6add76384c43f2c467750b3522187521a59a2323208dd49aaaa07a'),
     ('apps/id_programmes/invites.py::_send_invite', 'b259f6ce0ee587285fdfec4cc11d0157e2bad72ab0656d6bae413a28e30c0996'),
 )

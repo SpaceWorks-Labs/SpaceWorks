@@ -1,11 +1,14 @@
-"""Round 27 shard 06 (decisions 627, 760, 996): half-open windows over persisted rows, three small readers.
+"""Round 27 shard 06 (decisions 627, 760, 996): half-open windows over persisted rows, two small readers.
 
 Each is built from rows at the edges of the New York scenario day and compared with the stated rule (a stranger tenant's row must never appear):
 
 * ``schedule._shifts``                    shifts overlap ``[low, high)``: ``starts_at < high`` and ``ends_at > low`` (touching an edge is outside)
 * ``sources_events._registrations``       a pending / waitlisted registration is listed while its event has not ended: ``event.ends_at >= now`` (INCLUSIVE at ``now``)
-* ``reports_health._maintenance_rows``    ``maintenance_logs`` count ``performed_at`` in ``[start, end)``; ``maintenance_overdue_schedules`` count ``next_due < today`` (a LOCAL date,
-                                          strict: due today is not overdue)
+
+``reports_health._maintenance_rows`` left the D04 inventory with persona-fx-machines r2 F5: its overdue count now
+reads ``maintenance.meters.calendar_due_q`` (due today counts, usage-only schedules never do), so it carries no time
+signal of its own. ``tests/operations/test_persona_fx_machines_report_overdue.py`` proves that rule, and keeps the
+former ``health_rows`` case (log window, stranger space, overdue edges) as a plain test outside ``CASES``.
 """
 from datetime import timedelta
 from uuid import uuid4
@@ -13,7 +16,6 @@ from uuid import uuid4
 from tests.census.adapters.d04_callables import callable_case
 from tests.census.adapters.d04_world import seed_world
 from tests.census.round11_mk_world_census_D04 import fill
-from tests.census.round11_mm_world_census_D04 import new_machine
 from tests.census.round11_op_world_census_D04 import HOUR, event, registration
 from tests.census.scenarios_census_D04 import EDGE, key
 
@@ -65,35 +67,9 @@ def listed_registrations(invoke, case, patch):
             assert foreign.pk not in found, (case.name, status, at, "foreign tenant")
 
 
-def health_rows(invoke, case, patch):
-    from apps.maintenance.models import MaintenanceLog
-    start, end = case.bounds
-    own, stranger = seed_world(case.now), seed_world(case.now)
-    machine, other = new_machine(own.space, "r27")[1], new_machine(stranger.space, "r27")[1]
-
-    def figures(window, today):
-        row = next(item for item in invoke([own.space.pk, stranger.space.pk], window, today) if item["makerspace_id"] == own.space.pk)
-        return row["maintenance_logs"], row["maintenance_overdue_schedules"]
-    seen = figures((start, end), case.date)
-    assert seen == (0, 0), (case.name, seen)
-    for i, (at, counted) in enumerate(((start - EDGE, False), (start, True), (end - EDGE, True), (end, False))):
-        fill(MaintenanceLog, ctx_of(own), machine=machine, performed_at=at)
-        fill(MaintenanceLog, ctx_of(stranger), machine=other, performed_at=at)
-        now = figures((start, end), case.date)[0]
-        assert (now > seen[0]) is counted, (case.name, at)
-        seen = (now, seen[1])
-    from apps.maintenance.models import MaintenanceSchedule
-    for due, overdue in ((case.date - DAY, True), (case.date, False), (case.date + DAY, False)):
-        before = figures((start, end), case.date)[1]
-        MaintenanceSchedule.objects.create(machine=machine, description="census", interval_days=7, next_due=due)
-        MaintenanceSchedule.objects.create(machine=other, description="census", interval_days=7, next_due=due)
-        assert (figures((start, end), case.date)[1] > before) is overdue, (case.name, due)
-
-
-_S, _R, _H = "operations.schedule", "operations.requests_hub.sources_events", "operations.reports_health"
+_S, _R = "operations.schedule", "operations.requests_hub.sources_events"
 CASES = {
     key(_S, "_shifts"): callable_case(key(_S, "_shifts"), shifts_window),
     key(_R, "_registrations"): callable_case(key(_R, "_registrations"), listed_registrations),
-    key(_H, "_maintenance_rows"): callable_case(key(_H, "_maintenance_rows"), health_rows),
 }
 DATABASE_CASES = set(CASES)

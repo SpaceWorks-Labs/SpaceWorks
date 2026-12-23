@@ -4,7 +4,8 @@
 * ``bookings.queue_filters.queue_window``  ``upcoming`` keeps ``ends_at >= now``, ``past`` keeps ``ends_at < now`` (the row's own end instant is the edge)
 * ``hardware_requests.queue_filters.RequestQueueFilter._due``  ``overdue=true`` keeps ``return_due_at < now``
 * ``hardware_requests.queue_filters.RequestQueueFilter._created_range``  ``created_after`` is the space's LOCAL midnight (inclusive), ``created_before`` the next local midnight (exclusive)
-* ``evidence.reports._live_buckets``  a photo is counted for ``[start, end)`` of the range: ``created_at >= start`` and ``created_at < end``
+* ``evidence.reports._live_buckets``  a photo is counted for ``[start, end)`` of the range: ``created_at >= start`` and ``created_at < end``;
+  no longer a D04 operation since decision 2082 (it reads no clock), so ``tests/evidence/test_report_bucket_boundaries_r2.py`` runs this proof
 
 Rows are real persisted rows of a fresh tenant; the verdict is the membership of THIS row in the real function's result.
 """
@@ -95,6 +96,5 @@ CASES = {
     key(_B, "queue_window"): callable_case(key(_B, "queue_window"), window),
     key(_H, "RequestQueueFilter._due"): callable_case(key(_H, "RequestQueueFilter._due"), overdue),
     key(_H, "RequestQueueFilter._created_range"): callable_case(key(_H, "RequestQueueFilter._created_range"), created_range),
-    key(_E, "_live_buckets"): callable_case(key(_E, "_live_buckets"), live_buckets),
 }
 DATABASE_CASES = set(CASES)

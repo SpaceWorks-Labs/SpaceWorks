@@ -2,7 +2,8 @@
 
 * ``notification_email_source._finish_locked``  a sent mail stamps the leg's ``accepted_at`` with the mail's own ``sent_at`` (the clock only when it has none)
 * ``notification_destination_events.apply_destination_event``  an opt-out revokes endpoints whose newest proof is at or before the decision instant (inclusive); the decision instant defaults to the clock
-* ``notification_wa_meta_ingress._retry_failure``  a transient failure re-arms the leg ``min(30 * 2 ** attempts, 3600)`` ELAPSED seconds after the clock
+* ``notification_wa_callback_apply._apply_fact``  a transient failure re-arms the leg ``min(30 * 2 ** attempts, 3600)`` ELAPSED seconds after the clock
+  (the work of the removed ``notification_wa_meta_ingress._retry_failure``; re-pointed in line-messages-02-r2, same assertion)
 """
 from datetime import timedelta
 from types import SimpleNamespace as NS
@@ -60,9 +61,9 @@ def retry_failure(invoke, case, patch):
         world = mk_world(case)
         config = _config(world, "whatsapp", provider="meta", enabled=True, personal_enabled=True, integration_identity="r22a-meta")
         leg = _leg(world, state="accepted", attempt_count=attempts, integration_generation=config.generation, integration_identity=config.integration_identity, provider_id="")
-        row = {"id": "wamid." + uuid4().hex[:8], "errors": [{"code": 131000, "title": "Something went wrong"}]}
-        event = NS(delivery_id=leg.pk, delivery_attempt=None, provider_timestamp=None)
-        assert invoke(config, row, event) is True, (case.name, attempts)
+        event = NS(state="failed", provider_id="wamid." + uuid4().hex[:8])  # Meta code 131000: transient
+        # (row, envelope, event, attempt, historical, phone, observation, moment, fallback); not terminal
+        assert invoke(leg, leg.envelope, event, attempts, False, "", {"error_code": "131000"}, None, None) is False, (case.name, attempts)
         got = NotificationDelivery.objects.get(pk=leg.pk)
         assert got.next_attempt_at == end + timedelta(seconds=min(30 * 2 ** attempts, 3600)), (case.name, attempts)  # elapsed seconds, capped at an hour
         assert (got.state, got.retryable, got.claim_until) == ("retrying", True, None), case.name
@@ -76,6 +77,6 @@ def _case(module, name, run):
 CASES = dict((
     _case("integrations.notification_email_source", "_finish_locked", finish_locked),
     _case("integrations.notification_destination_events", "apply_destination_event", destination_event),
-    _case("integrations.notification_wa_meta_ingress", "_retry_failure", retry_failure),
+    _case("integrations.notification_wa_callback_apply", "_apply_fact", retry_failure),
 ))
 DATABASE_CASES = set(CASES)

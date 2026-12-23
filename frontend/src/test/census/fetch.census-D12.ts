@@ -23,15 +23,20 @@ const definitions = resolve(repo, "backend/apps/makerspaces");
 const files = readdirSync(definitions);
 const definitionText = (prefix: string) => files.filter(file => file.startsWith(prefix) && file.endsWith(".py"))
   .map(file => readFileSync(resolve(definitions, file), "utf8")).join("\n");
-const modules = [...definitionText("module_registry").matchAll(/ModuleDefinition\(\s*["']([\w]+)["']/g)].map(match => match[1]);
+// A definition may name its key through a constant in makerspaces/constants.py (MEMBER_ACCOUNTS_MODULE,
+// MACHINE_TIME_BOOKING_FEATURE, ...); resolve it exactly as the registry does.
+const constants: Record<string, string> = Object.fromEntries([...definitionText("constants").matchAll(/^([A-Z][A-Z0-9_]*)\s*=\s*["']([\w.]+)["']/gm)]
+  .map(match => [match[1], match[2]]));
+const modules = [...definitionText("module_registry").matchAll(/ModuleDefinition\(\s*(?:["']([\w]+)["']|([A-Z][A-Z0-9_]*)\b)/g)]
+  .map(match => match[1] ?? constants[match[2]] ?? (() => { throw new Error(`D12 unresolved module constant ${match[2]}`); })());
 const capabilityText = definitionText("capability_definitions");
 // Decision 319: registered retired keys always read off, even in a fully enabled world.
 const retired = new Set([...(capabilityText.match(/RETIRED_FEATURES\s*=\s*frozenset\(\{([\s\S]*?)\}\)/)?.[1] ?? "")
   .matchAll(/["']([\w.]+)["']/g)].map(match => match[1]));
 // Extension registries receive FeatureDefinition under a factory parameter
 // (`feature`, `f`, ...). Match their first dotted key as well as direct calls.
-const features = [...capabilityText.matchAll(/\b\w+\(\s*["']([\w]+\.[\w.]+)["']/g)]
-  .map(match => match[1]).filter(key => !retired.has(key));
+const features = [...capabilityText.matchAll(/\b\w+\(\s*(?:["']([\w]+\.[\w.]+)["']|([A-Z][A-Z0-9_]*)\s*,)/g)]
+  .map(match => match[1] ?? constants[match[2]]).filter(key => key?.includes(".") && !retired.has(key));
 const actions = [...readFileSync(resolve(repo, "backend/apps/accounts/rbac_actions.py"), "utf8")
   .matchAll(/^\s+[A-Z_]+\s*=\s*"([a-z_]+)"/gm)].map(match => match[1]);
 export const BOOTSTRAP = {

@@ -10,13 +10,11 @@ UTC date) and a ``(start, end)`` range keeps only ``[start, end)``. Only the mak
 * ``reports_ab_movements.build_stocktake_variance``         ``StocktakeSession.completed_at`` (through its line)
 * ``reports_ab_procurement.build_procurement_performance``  ``ToBuyItem.created_at``
 * ``reports_machine_maintenance_v2.build_maintenance_activity``  ``MaintenanceLog.performed_at``
-* ``reports_maintenance.build_maintenance_activity``        the log range clip, and ``overdue`` against the LOCAL today
 """
 from uuid import uuid4
 
-from tests.census.adapters.d04_callables import callable_case
 from tests.census.round11_mk_world_census_D04 import fill, mk_world, stamp
-from tests.census.round11_mm_world_census_D04 import local_clock, new_machine
+from tests.census.round11_mm_world_census_D04 import new_machine
 from tests.census.round11_r10_world_census_D04 import bucketed_case
 from tests.census.round11_r5_world_census_D04 import make, tenants
 from tests.census.round11_r8_world_census_D04 import product_of
@@ -56,24 +54,6 @@ def _log_rows(result):
     return [(row["period"], row["log_count"]) for row in result.records if row.get("period") and row.get("log_count")]
 
 
-def maintenance_v1(invoke, case, patch):
-    from apps.maintenance.models import MaintenanceLog, MaintenanceSchedule
-    own = tenants(mk_world(case))[0]
-    start, end = case.bounds
-    machine = new_machine(own.space, "act")[1]
-    for at in (start - EDGE, start, end - EDGE, end):
-        fill(MaintenanceLog, own.ctx, machine=machine, performed_at=at)
-    MaintenanceSchedule.objects.create(machine=machine, description="census", interval_days=7, next_due=case.date)
-    for at, overdue in ((end - EDGE, 0), (end, 1)):
-        local_clock(patch, at)
-        from django.utils import timezone
-        patch.setattr(timezone, "now", lambda at=at: at)
-        row = [r for r in invoke(own.space.pk, date_range=(start, end)).records if r["machine_id"] == machine.pk][0]
-        assert (row["log_count"], row["overdue_schedules"]) == (2, overdue), (case.name, at)  # [start, end)
-    full = [r for r in invoke(own.space.pk).records if r["machine_id"] == machine.pk][0]
-    assert full["log_count"] == 4, case.name
-
-
 def _scan(tenant, value):
     from apps.boxes.models import QrCode, QrScanEvent
     code = fill(QrCode, tenant.ctx, makerspace=tenant.space, target_type="box", target_id=uuid4().int % 2_000_000_000 + 1)
@@ -95,6 +75,4 @@ _TABLE = (
 )
 CASES = {key(module, name): bucketed_case(key(module, name), maker, extract, **options)
          for module, name, maker, extract, options in _TABLE}
-CASES[key("operations.reports_maintenance", "build_maintenance_activity")] = callable_case(
-    key("operations.reports_maintenance", "build_maintenance_activity"), maintenance_v1)
 DATABASE_CASES = set(CASES)

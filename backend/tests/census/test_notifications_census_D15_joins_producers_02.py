@@ -49,6 +49,7 @@ PRODUCERS = (
     (('payments', 'refund_request_approved'), ('apps/payments/notifications_refund_cases.py::notify_refund_case', 'apps/payments/services_refund_decisions.py::_approve_locked')),
     (('payments', 'refund_request_declined'), ('apps/payments/notifications_refund_cases.py::notify_refund_case', 'apps/payments/services_refund_decisions.py::decline_case')),
     (('payments', 'refund_approval_failed'), ('apps/payments/notifications_refund_cases.py::notify_refund_case', 'apps/payments/services_refund_cases.py::mark_approval_failed')),
+    (('payments', 'refund_case_opened_member'), ('apps/payments/notifications_refund_cases.py::notify_member_case_opened', 'apps/payments/services_refund_cases.py::open_due_case', 'apps/payments/services_refund_partial.py::add_due_share')),
     (('payments', 'paid_claim_received'), ('apps/payments/notifications_l5.py::_notify', 'apps/payments/notifications_l5.py::notify_capture_flag', 'apps/payments/notifications_l5.py::notify_claim')),
     (('payments', 'paid_claim_confirmed'), ('apps/payments/notifications_l5.py::_notify', 'apps/payments/notifications_l5.py::notify_capture_flag', 'apps/payments/notifications_l5.py::notify_claim')),
     (('payments', 'paid_claim_rejected'), ('apps/payments/notifications_l5.py::_notify', 'apps/payments/notifications_l5.py::notify_capture_flag', 'apps/payments/notifications_l5.py::notify_claim')),

@@ -14,13 +14,12 @@ from .servability import is_servable
 from .hosting import canonical_host, is_infra_host
 
 
-def account_is_open_web(user, *, has_handle=None, account=None, minors_need_guardian=True):
+def account_is_open_web(user, *, has_handle=None, account=None):
     """The OPEN-WEB audience (logged out, decisions 303b/303c): visible, consented, listable, with a handle.
 
     A minor without a current guardian consent is never on it (decisions 336a, 2199), the same check
     `account_profile_access.can_read` makes. ``has_handle`` and ``account`` let a list caller load the
-    handles and ``open_web_profiles()`` rows once instead of once per person. Only the presence TV passes
-    ``minors_need_guardian=False``: what that screen shows is the owner's own design.
+    handles and ``open_web_profiles()`` rows once instead of once per person.
     """
     from .account_profile_minors import guardian_consented, open_web_profiles
     from .account_profile_read import account_is_listable
@@ -30,7 +29,7 @@ def account_is_open_web(user, *, has_handle=None, account=None, minors_need_guar
     if not (account and account.is_visible and account.public_visible and account.public_consented_at
             and account_is_listable(user)):
         return False
-    if minors_need_guardian and account.recorded_minor and not guardian_consented(user):
+    if account.recorded_minor and not guardian_consented(user):
         return False
     return has_handle if has_handle is not None else PublicHandle.objects.filter(user_id=user.pk).exists()
 

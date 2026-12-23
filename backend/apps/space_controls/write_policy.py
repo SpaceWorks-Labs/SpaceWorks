@@ -8,6 +8,9 @@ notification delivery. So no view, task or message needs its own patch.
 
 * SUSPENDED refuses writes except the permits below, including settlement, privacy
   retention and the superadmin's own controls.
+* A space made read-only BECAUSE a hosting invoice is overdue may still open that invoice's
+  online checkout (``PAYMENT_ROUTES``, decision 2212). Nothing else opens, and a space that
+  is read-only for another reason, paused or archived gains nothing from it.
 * READ-ONLY refuses only where enforcement is switched on: unsafe HTTP requests (except
   exports and the space controls) and scheduled sweeps that create records. Delivery of
   existing messages, expiry, retention and settlement keep running: they create nothing new.
@@ -23,6 +26,7 @@ SUSPENDED = "suspended"
 BOTH = frozenset({READ_ONLY, SUSPENDED})
 ARCHIVED_SETTLEMENT = "archived_settlement"
 PAUSED_RETENTION = "paused_retention"
+HOSTING_PAYMENT = "hosting_payment"
 
 _enforce_read_only = ContextVar("space_controls_enforce_read_only", default=False)
 _permits = ContextVar("space_controls_permits", default=frozenset())
@@ -38,6 +42,8 @@ admin-space-purge admin-space-transfer-ownership admin-space-plan admin-platform
 SETTLEMENT_ROUTES = frozenset("""
 stripe-webhook razorpay-webhook managed-hosting-stripe-webhook managed-hosting-razorpay-webhook
 """.split())
+# Paying the hosting invoice is the only way out of payment-overdue read-only.
+PAYMENT_ROUTES = frozenset({"admin-makerspace-hosting-invoice-checkout"})
 # Read-only means "view and export": producing an export file or opening a PII window
 # creates no domain record. Opt-outs and provider bounce receipts only PROTECT people
 # (stop mail to them), so they keep working too.
@@ -110,12 +116,20 @@ def require_open_space():
         _require_open.reset(token)
 
 
+@contextmanager
+def _hosting_payment_context():
+    with enforcing_read_only(), permitted({HOSTING_PAYMENT}):
+        yield
+
+
 def http_context(path, view_name):
     """The write context for one unsafe HTTP request (entered by the gate middleware)."""
     if view_name in SETTLEMENT_ROUTES:
         return permitted(BOTH | {ARCHIVED_SETTLEMENT})
     if view_name in CONTROL_ROUTES:
         return permitted(BOTH)
+    if view_name in PAYMENT_ROUTES:
+        return _hosting_payment_context()
     if view_name in READ_ONLY_ROUTES:
         return nullcontext()
     return enforcing_read_only()
@@ -158,18 +172,20 @@ def assert_space_writable(makerspace_id):
     if BOTH <= permits:
         return
     from apps.makerspaces.models import Makerspace
+    from .models import SpaceControlState
 
     row = Makerspace.objects.filter(pk=makerspace_id).values_list(
-        "lifecycle_state", "control_state__read_only_at",
+        "lifecycle_state", "control_state__read_only_at", "control_state__read_only_source",
     ).first()
     if row is None:
         return
-    lifecycle_state, read_only_at = row
+    lifecycle_state, read_only_at, read_only_source = row
     from .errors import SpaceReadOnly, SpaceSuspended
 
+    paying = HOSTING_PAYMENT in permits and read_only_source == SpaceControlState.ReadOnlySource.PAYMENT_OVERDUE
     if lifecycle_state == Makerspace.LifecycleState.SUSPENDED and SUSPENDED not in permits:
         restricted, refusal = SUSPENDED, SpaceSuspended
-    elif read_only_at is not None and _enforce_read_only.get() and READ_ONLY not in permits:
+    elif read_only_at is not None and _enforce_read_only.get() and READ_ONLY not in permits and not paying:
         restricted, refusal = READ_ONLY, SpaceReadOnly
     else:
         return

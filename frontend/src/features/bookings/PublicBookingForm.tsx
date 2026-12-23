@@ -67,6 +67,8 @@ export function PublicBookingForm({ makerspaceSlug, space, showCalendar = true, 
   const [standardErrors, setStandardErrors] = useState<StandardErrors>({});
   const [answerErrors, setAnswerErrors] = useState<Record<string, string>>({});
   const successRef = useRef<HTMLDivElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [refusals, setRefusals] = useState(0);
   const booking = useSubmitPublicBooking(makerspaceSlug, space.public_token);
   const apiError = booking.error instanceof StructuredApiError ? booking.error : null;
   const serverAnswerErrors = customAnswerErrors(apiError?.body.custom_answers);
@@ -74,6 +76,10 @@ export function PublicBookingForm({ makerspaceSlug, space, showCalendar = true, 
   useEffect(() => {
     if (booking.data) successRef.current?.focus();
   }, [booking.data]);
+  // screens-07 F15: a form refused by its own checks or by the server puts the person on the first field to fix.
+  useEffect(() => {
+    if (refusals || booking.error) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [refusals, booking.error]);
 
   if (booking.data) {
     const pending = booking.data.status === "pending";
@@ -104,7 +110,7 @@ export function PublicBookingForm({ makerspaceSlug, space, showCalendar = true, 
     const nextAnswers = validateCustomAnswers(space.custom_form, answers);
     setStandardErrors(nextStandard);
     setAnswerErrors(nextAnswers);
-    if (Object.keys(nextStandard).length || Object.keys(nextAnswers).length) return;
+    if (Object.keys(nextStandard).length || Object.keys(nextAnswers).length) { setRefusals(count => count + 1); return; }
 
     booking.mutate({
       starts_at: startIso!,
@@ -120,7 +126,7 @@ export function PublicBookingForm({ makerspaceSlug, space, showCalendar = true, 
   return (
     <div data-replay-block className="grid gap-4">
       {showCalendar ? <AvailabilityCalendar makerspaceSlug={makerspaceSlug} publicToken={space.public_token} /> : null}
-      <form className="@container grid min-w-0 gap-4 rounded-lg border border-brand bg-bg p-4" onSubmit={submit} noValidate>
+      <form ref={formRef} className="@container grid min-w-0 gap-4 rounded-lg border border-brand bg-bg p-4" onSubmit={submit} noValidate>
         <div>
           <h3 className="title-section">{t`Request this space`}</h3>
           <p className="mt-1 text-sm text-muted">{zone ? t`Times are in the space's time zone (${zone}).` : t`Times are shown in your device timezone.`}</p>

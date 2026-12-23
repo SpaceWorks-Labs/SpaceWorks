@@ -6,7 +6,7 @@ import { BookingReschedule } from "./BookingReschedule";
 import type { MemberBooking } from "./MyBookings";
 
 const { memberRequest } = vi.hoisted(() => ({ memberRequest: vi.fn() }));
-vi.mock("../../lib/api", () => ({ memberRequest }));
+vi.mock("../../lib/api", async original => ({ ...await original<typeof import("../../lib/api")>(), memberRequest }));
 
 const booking = { public_token: "own-token", space_name: "Room", timezone: "Asia/Kolkata" } as MemberBooking;
 function show(onClose = vi.fn()) {

@@ -5,8 +5,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { memberRequest } from "../../lib/api";
 import { StructuredApiError } from "../../lib/api/errors";
 import { eligibilityMessage } from "../../lib/eligibilityCopy";
-import { wallTimeToIso } from "../../lib/format";
+import { formatDateTime, wallTimeToIso } from "../../lib/format";
 import type { MemberBooking } from "./MyBookings";
+import { AvailabilityCalendar } from "./AvailabilityCalendar";
 import { bookingRefusalText } from "./bookingRefusals";
 import { changedConfirmation, StaffPriceConfirmation } from "../staff/StaffPriceConfirmation";
 import type { StaffBookingQuote } from "../staff/staffBookingApi";
@@ -42,8 +43,10 @@ export function BookingReschedule({ booking, slug, onClose }: { booking: MemberB
   } });
   return <Modal open title={t`Reschedule booking`} onClose={onClose}><form className="mt-3 grid gap-2 rounded-lg border border-line p-3" aria-label={t`Reschedule booking`} onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
     <p className="text-sm">{t({ id: "bookings.reschedule.intro", message: `Move ${ph({ spaceName: booking.space_name })}. If the new time changes the price, you confirm it first. The approval status stays the same.` })}</p>
+    {booking.starts_at ? <p className="text-sm font-semibold">{t`Booked now: ${ph({ start: formatDateTime(booking.starts_at, { dateStyle: "medium", timeStyle: "short", timeZone: zone }) })} – ${ph({ end: formatDateTime(booking.ends_at, { dateStyle: "medium", timeStyle: "short", timeZone: zone }) })}`}</p> : null}
     <label className="grid gap-1 text-sm">{zone ? t`New start (${zone})` : t`New start (your local time)`}<input className="desk-input w-full min-w-0" type="datetime-local" required value={start} onChange={(event) => { setStart(event.target.value); setConfirmation(null); }} /></label>
     <label className="grid gap-1 text-sm">{zone ? t`New end (${zone})` : t`New end (your local time)`}<input className="desk-input w-full min-w-0" type="datetime-local" required min={start} value={end} onChange={(event) => { setEnd(event.target.value); setConfirmation(null); }} /></label>
+    {booking.space_token ? <AvailabilityCalendar makerspaceSlug={slug} publicToken={booking.space_token} /> : null}
     {confirmation ? <StaffPriceConfirmation confirmation={confirmation} approval={booking.status === "pending"} machine={booking.machine_time} /> : null}
     {save.error ? <p role="alert" className="text-danger">{priceText(save.error, confirmation !== null) ?? eligibilityMessage(save.error) ?? bookingRefusalText(save.error) ?? overlapText(save.error) ?? t`Couldn't reschedule this booking. Try again.`}</p> : null}
     <div className="flex flex-wrap gap-2 [&>button]:flex-1 sm:[&>button]:flex-none"><button className="desk-button-primary" disabled={save.isPending}>{confirmation ? t({ id: "bookings.reschedule.confirmPrice", message: "Confirm price and save new time" }) : t`Save new time`}</button><button className="desk-button-ghost" type="button" disabled={save.isPending} onClick={onClose}>{t`Keep current time`}</button></div>

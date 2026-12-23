@@ -11,6 +11,9 @@ from apps.bookings.constants import LIVE_BOOKING_STATUSES
 
 class MemberBookingSerializer(serializers.ModelSerializer):
     space_name = serializers.CharField(source='space.name', read_only=True)
+    space_token = serializers.UUIDField(
+        source='space.public_token', read_only=True,
+        help_text="The booked resource's public token. Its availability route still applies the space's own publishing rules.")
     timezone = serializers.CharField(source='space.makerspace.timezone', read_only=True)
     cancellation_cutoff_at = serializers.SerializerMethodField()
     can_cancel = serializers.SerializerMethodField()
@@ -58,7 +61,7 @@ class MemberBookingSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Booking
-        fields = ('public_token', 'space_name', 'timezone', 'starts_at', 'ends_at',
+        fields = ('public_token', 'space_name', 'space_token', 'timezone', 'starts_at', 'ends_at',
                   'status', 'cancellation_cutoff_at', 'can_cancel', 'confirmation_available',
                   'decision_reason', 'departed_at', 'can_checkout', 'departure_outcome', 'machine_time',
                   'hosts_event')

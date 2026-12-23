@@ -6,7 +6,7 @@ import { BookingReschedule } from "./BookingReschedule";
 import type { MemberBooking } from "./MyBookings";
 
 const { memberRequest } = vi.hoisted(() => ({ memberRequest: vi.fn() }));
-vi.mock("../../lib/api", () => ({ memberRequest }));
+vi.mock("../../lib/api", async (original) => ({ ...(await original<typeof import("../../lib/api")>()), memberRequest }));
 
 it("keeps the editor open on conflict and refreshes booking and availability caches on success", async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

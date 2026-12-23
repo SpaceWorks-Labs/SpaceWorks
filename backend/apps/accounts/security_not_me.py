@@ -75,9 +75,9 @@ def mfa_reset_contacts(user):
     from apps.accounts.rbac import is_space_manager_identity
     from apps.makerspaces.models import MakerspaceMembership
     spaces = []
-    # Community or staff rows: the person's whole relation to each space (never all_tracks,
-    # which is reserved for capture, migration and purge).
-    memberships = (MakerspaceMembership.both_tracks().filter(user=user, status="active")
+    # Staff rows only: the rule (``mfa_reset.rule_for``) lets a Space Manager reset only
+    # someone who staffs their space, so a community membership names nobody.
+    memberships = (MakerspaceMembership.staff_tracks.filter(user=user, status="active")
                    .select_related("makerspace").order_by("makerspace__name"))
     for membership in memberships[:20]:
         space = membership.makerspace

@@ -9,7 +9,7 @@ import { browserSessionIdentity } from "../../lib/api/reauthentication";
 import { eventErrorText } from "../staff/eventUi";
 import { isRetryable } from "../../lib/api/errors";
 
-// Keep in step with SECURITY_ACTIONS in accounts/security_activity.py.
+// Covers every name in SECURITY_ACTIONS (accounts/security_activity.py).
 const activityLabels = () => new Map([
   ["auth.login_succeeded", t`Signed in`],
   ["auth.login_failed", t`Sign-in failed`],
@@ -48,6 +48,17 @@ const activityLabels = () => new Map([
   ["user.password_changed", t`Password changed`],
   ["user.password_reset_via_email", t`Password reset by email`],
   ["user.password_reset", t`Password reset`],
+  ["auth.logout_all", t({ id: "account.activity.logoutAll", message: "Signed out everywhere" })],
+  ["auth.not_me_used", t({ id: "account.activity.notMe", message: "Account secured from a security email" })],
+  ["account.session_revoked", t({ id: "account.activity.sessionEnded", message: "Session ended" })],
+  ["member.phone_verified", t({ id: "account.activity.phoneLinked", message: "Phone number linked" })],
+  ["member.phone_unlinked", t({ id: "account.activity.phoneUnlinked", message: "Phone number unlinked" })],
+  ["member.email_verified", t({ id: "account.activity.emailVerified", message: "Email address verified" })],
+  ["auth.passkey_registered", t({ id: "account.activity.passkeyAdded", message: "Passkey added" })],
+  ["auth.passkey_renamed", t({ id: "account.activity.passkeyRenamed", message: "Passkey renamed" })],
+  ["auth.passkey_removed", t({ id: "account.activity.passkeyRemoved", message: "Passkey removed" })],
+  ["auth.passkey_login_succeeded", t({ id: "account.activity.passkeyLogin", message: "Signed in with a passkey" })],
+  ["auth.passkey_login_failed", t({ id: "account.activity.passkeyLoginFailed", message: "Passkey sign-in failed" })],
 ]);
 
 export function SecurityActivityPage() {

@@ -4,7 +4,6 @@ from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, gate_local_any_action
 from apps.admin_api.serializers_member_memberships import (
     WitnessWaiverRequestSerializer,
@@ -12,9 +11,7 @@ from apps.admin_api.serializers_member_memberships import (
 )
 from apps.admin_api.views_roles import ERRORS
 from apps.makerspaces.models import MakerspaceMembership
-from apps.makerspaces.waiver_services import witness_waiver_acceptance
-
-WITNESS_ACTIONS = (rbac.Action.MANAGE_MEMBERS, rbac.Action.MANAGE_MAKERSPACE, rbac.Action.ISSUE_DIRECT_LOAN)
+from apps.makerspaces.waiver_services import WITNESS_ACTIONS, witness_waiver_acceptance
 
 
 class AdminWitnessWaiverAcceptanceView(APIView):

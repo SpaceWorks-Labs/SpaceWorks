@@ -13,6 +13,8 @@ from apps.audit import services as audit
 from apps.makerspaces.models import MakerspaceMembership, MakerspaceWaiver
 from apps.makerspaces.staff_authority import lock_and_validate_staff_authority
 
+WITNESS_ACTIONS = (rbac.Action.MANAGE_MEMBERS, rbac.Action.MANAGE_MAKERSPACE, rbac.Action.ISSUE_DIRECT_LOAN)
+
 
 def publish_waiver(actor, makerspace, body, version):
     body, version = (body or "").strip(), (version or "").strip()
@@ -65,6 +67,15 @@ def accept_waiver(actor_membership):
         return membership, waiver
 
 
+def _require_witness_scope(actor, membership):
+    """A unit- or group-limited staff member witnesses only for the people they lead; else the missing-row 404."""
+    from apps.makerspaces.member_unit_scope import member_in_scope
+
+    if not any(rbac.can(actor, action, membership.makerspace_id) and member_in_scope(actor, membership, action)
+               for action in WITNESS_ACTIONS):
+        raise NotFound()
+
+
 def witness_waiver_acceptance(actor, membership_id):
     """Record server-derived legal evidence with authority rechecked under row locks."""
     with transaction.atomic():
@@ -79,14 +90,13 @@ def witness_waiver_acceptance(actor, membership_id):
         authority = lock_and_validate_staff_authority(
             actor=actor,
             makerspace_id=makerspace_id,
-            allowed_actions=frozenset(
-                {rbac.Action.MANAGE_MEMBERS, rbac.Action.MANAGE_MAKERSPACE, rbac.Action.ISSUE_DIRECT_LOAN}
-            ),
+            allowed_actions=frozenset(WITNESS_ACTIONS),
         )
         makerspace, locked_actor = authority.makerspace, authority.actor
         membership = MakerspaceMembership.objects.select_for_update().get(
             pk=membership_id
         )
+        _require_witness_scope(locked_actor, membership)
         require_member_account(membership.user)
         if membership.makerspace_id != makerspace.id:
             raise PermissionDenied()

@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from apps.core.lock_order import lock_related_makerspaces
 from apps.accounts import rbac
+from apps.accounts.claim_scope import narrow_codes, require_in_scope
 from apps.accounts.models import MemberClaimCode, User
 from apps.accounts.models_devices import DeviceGrant
 from apps.accounts.models_social import SocialIdentity
@@ -102,6 +103,7 @@ def issue_claim_code(*, actor, makerspace_id: int, membership_id: int) -> Issued
             makerspace_id=makerspace_id,
             allowed_actions=frozenset({rbac.Action.ISSUE_DIRECT_LOAN}),
         )
+        require_in_scope(authority.actor, authority.makerspace.pk, membership_id)
         membership = _locked_target(authority.makerspace.pk, membership_id)
 
         # One current physical credential per membership. This also makes re-issuing a
@@ -143,7 +145,7 @@ def active_claim_codes(*, actor, makerspace_id: int):
         from rest_framework.exceptions import PermissionDenied
 
         raise PermissionDenied()
-    return (
+    return narrow_codes(
         MemberClaimCode.objects.select_related("membership__user", "issued_by")
         .filter(
             membership__makerspace_id=makerspace_id,
@@ -151,7 +153,8 @@ def active_claim_codes(*, actor, makerspace_id: int):
             revoked_at__isnull=True,
             expires_at__gt=timezone.now(),
         )
-        .order_by("-issued_at")
+        .order_by("-issued_at"),
+        actor, makerspace_id,
     )
 
 
@@ -173,6 +176,7 @@ def revoke_claim_code(*, actor, makerspace_id: int, claim_id: int) -> MemberClai
             from rest_framework.exceptions import NotFound
 
             raise NotFound()
+        require_in_scope(authority.actor, authority.makerspace.pk, claim.membership_id)
         if claim.revoked_at is None:
             _revoke_locked_claim(
                 claim, now=timezone.now(), actor=authority.actor

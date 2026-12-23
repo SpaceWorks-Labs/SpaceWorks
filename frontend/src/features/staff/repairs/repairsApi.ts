@@ -23,7 +23,7 @@ export type IssueDetail = Issue & {
   description: string; resolution: string; reporter_email: string; quote_amount: string | null; quote_currency: string;
   quote_note: string; quote_contact_id: number | null; payout_entry_id: number | null; reporter_notified_at: string | null;
   events: IssueEvent[]; photos: { id: number; stage: string; url: string; created_at: string }[];
-  dispatches: { id: number; contact_id: number; contact_name: string; channel: string; status: "delivered" | "failed";
+  dispatches: { id: number; contact_id: number; contact_name: string; channel: string; status: "queued" | "sending" | "delivered" | "failed";
     failure_code: string; sent_at: string }[];
   parts: { id: number; kind: "used" | "needed"; name: string; quantity: number; to_buy_item_id: number | null }[];
   viewer_role: "manager" | "technician"; default_contact_ids: number[];
@@ -95,7 +95,7 @@ export function useOpenIssue(msId: number) {
 export async function uploadIssuePhoto(msId: number, file: File) {
   const staged = await staffRequest<{ photo_token: string; upload: PrintUpload; max_bytes: number }>(
     `/admin/makerspaces/${msId}/issues/photos`, { method: "POST", body: JSON.stringify({ content_type: imageUploadMime(file), size: file.size }) });
-  if (file.size > staged.max_bytes) throw new Error(t`${ph({ fileName: file.name })} is larger than ${ph({ maxBytes: Math.floor(staged.max_bytes / 1_048_576) })} MB.`);
+  if (file.size > staged.max_bytes) throw new Error(t`${ph({ fileName: file.name })} is larger than ${ph({ maxMegabytes: Math.floor(staged.max_bytes / 1_048_576) })} MB.`);
   await uploadToStorage({ ...staged.upload, fields: staged.upload.fields ?? {} }, file);
   return staged.photo_token;
 }

@@ -157,7 +157,8 @@ The flow is authorization code with **PKCE (S256, required)**:
    `code`, `redirect_uri`, `client_id`, `code_verifier`, and the secret for confidential apps).
 3. Call the API with `Authorization: Bearer swoa_...` (1 hour). Refresh with
    `grant_type=refresh_token`; each refresh returns a **new** refresh token and a reused one
-   ends the whole chain. Revoke with `POST /api/v1/oauth/revoke/`.
+   ends the whole chain. Revoke with `POST /api/v1/oauth/revoke/`. A confidential app can ask whether a
+   token is still live with `POST /api/v1/oauth/introspect/` and its client credentials.
 
 ```python
 r = requests.post(f"{BASE}/api/v1/oauth/token/", data={

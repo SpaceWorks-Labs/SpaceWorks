@@ -164,6 +164,8 @@ def start(service_request, actor, machine_scope, *, machine_id=None, estimated_m
         if pool is not None or planned_grams is not None or planned_quantity is not None:
             if pool is None or (planned_grams is None) == (planned_quantity is None):
                 raise ServiceConsumptionInvalid("A consumable pool and exactly one planned quantity must be supplied together.")
+            from apps.machines.consumable_stock import return_before_run
+            return_before_run(locked, actor, pool)
             from apps.machines.service_consumable_pools import reserve_for_request
             try:
                 reserve_for_request(locked, actor, pool=pool, planned_grams=planned_grams,

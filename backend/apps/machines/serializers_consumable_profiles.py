@@ -86,6 +86,8 @@ class MemberJobConsumableSerializer(serializers.Serializer):
 
 class MemberReportableConsumableSerializer(MemberJobConsumableSerializer):
     recorded_quantity = serializers.DecimalField(max_digits=16, decimal_places=3, allow_null=True)
+    # True while `recorded_quantity` is only the member's own report, not yet confirmed by staff.
+    awaiting_confirmation = serializers.BooleanField()
 
 
 class JobConsumableUsageSerializer(serializers.ModelSerializer):
@@ -99,6 +101,7 @@ class JobConsumablesSerializer(serializers.Serializer):
     profile = ConsumableDefinitionSerializer(many=True)
     estimates = JobConsumableUsageSerializer(many=True)
     actuals = JobConsumableUsageSerializer(many=True)
+    claims = JobConsumableUsageSerializer(many=True)
     missing_required = serializers.ListField(child=serializers.CharField())
 
 
@@ -119,6 +122,9 @@ class MachineTypeTemplateSerializer(serializers.Serializer):
     customised = serializers.BooleanField(read_only=True)
     based_on = serializers.CharField(read_only=True)
     is_active = serializers.BooleanField(required=False, default=True)
+    create_only = serializers.BooleanField(
+        required=False, default=False, write_only=True,
+        help_text="Save a new template: refused with 409 `template_exists` when the key is already used here.")
 
 
 class ApplyMachineTypeTemplateSerializer(serializers.Serializer):

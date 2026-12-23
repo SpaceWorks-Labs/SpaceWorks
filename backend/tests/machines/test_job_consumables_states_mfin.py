@@ -52,7 +52,8 @@ def test_the_member_may_still_report_use_on_a_completed_job_and_it_is_member_sou
     response = command(w.client, "member-machine-job-consumables", "post", [row.pk], ENTRIES)
     assert response.status_code == 200, (response.status_code, response.data)
     saved = ServiceRequestConsumableUsage.objects.get(service_request=row)
-    assert (saved.key, str(saved.quantity), saved.phase, saved.source) == ("paper", "2.000", "actual", "member")
+    # Decision 2193: a member's report is a claim until staff record the actual.
+    assert (saved.key, str(saved.quantity), saved.phase, saved.source) == ("paper", "2.000", "claim", "member")
 
 
 @pytest.mark.parametrize("state", ["cancelled", "rejected", "failed"])

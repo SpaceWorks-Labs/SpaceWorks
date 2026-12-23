@@ -32,9 +32,12 @@ MEMBER_STATUSES = (MachineServiceRequest.Status.ACCEPTED, MachineServiceRequest.
                    MachineServiceRequest.Status.COMPLETED)
 
 
-# Decision 1229: staff may not record actual use on a job that ended without a completed run.
+# Decision 1229: staff may not record actual use on a job that ended without a completed run ...
 NO_ACTUALS_STATUSES = (MachineServiceRequest.Status.CANCELLED, MachineServiceRequest.Status.REJECTED,
                        MachineServiceRequest.Status.FAILED)
+# ... nor on one staff have not taken on yet: recording draws stock.
+NOT_ACCEPTED_STATUSES = (MachineServiceRequest.Status.PENDING, MachineServiceRequest.Status.CHANGES_REQUESTED,
+                         MachineServiceRequest.Status.QUOTED)
 
 
 def snapshot(row):
@@ -43,6 +46,7 @@ def snapshot(row):
     actuals = usage.latest(row, usage.ACTUAL)
     recorded = {item.definition_id for item in actuals}
     return {"profile": profile, "estimates": usage.latest(row, usage.ESTIMATE), "actuals": actuals,
+            "claims": usage.pending_claims(row),
             "missing_required": [item.key for item in profile if item.required and item.pk not in recorded]}
 
 
@@ -68,10 +72,12 @@ class StaffJobConsumablesView(APIView):
 
     @extend_schema(tags=["Admin machine service"], summary="Record estimates or actual use for a job",
                    description="Actuals are recorded once per consumable and draw linked stock; an identical "
-                               "repeat is a no-op, a different one answers 400 consumable_already_recorded.",
+                               "repeat is a no-op, a different one answers 400 consumable_already_recorded. "
+                               "`claims` in the response are member reports no actual has settled yet.",
                    request=RecordConsumablesSerializer,
                    responses={200: JobConsumablesSerializer, **ERRORS,
-                              409: OpenApiResponse(description="service_invalid_transition: actual use on a cancelled, rejected or failed job (1229, 1234).")})
+                              409: OpenApiResponse(description="service_invalid_transition: actual use on a job that is not yet accepted, "
+                                                           "or was cancelled, rejected or failed (1229, 1234).")})
     def post(self, request, makerspace_id, pk):
         row = self._job(request, makerspace_id, pk)
         payload = RecordConsumablesSerializer(data=request.data)
@@ -84,9 +90,11 @@ class StaffJobConsumablesView(APIView):
             if payload.validated_data["phase"] == "estimate":
                 usage.record_estimates(locked, request.user, entries, source="staff")
             else:
-                if locked.status in NO_ACTUALS_STATUSES:
+                if locked.status in NO_ACTUALS_STATUSES + NOT_ACCEPTED_STATUSES:
                     from .service_errors import ServiceInvalidTransition
-                    raise ServiceInvalidTransition("A job that did not complete cannot take actual consumables.")
+                    raise ServiceInvalidTransition(
+                        gettext("Record actual use once the job is accepted.") if locked.status in NOT_ACCEPTED_STATUSES
+                        else gettext("A job that did not complete cannot take actual consumables."))
                 usage.record_actuals(locked, request.user, entries, source="staff")
         return Response(JobConsumablesSerializer(snapshot(locked)).data)
 
@@ -97,7 +105,8 @@ class MemberJobConsumablesView(APIView):
     throttle_scope = "public_request_submit"
 
     @extend_schema(tags=["Public machine service"], summary="Report what your own job used",
-                   description="Only consumables this machine type lets members report, once each.",
+                   description="Only consumables this machine type lets members report. A report is a claim (`phase: "
+                               "claim`): it draws no stock and sets no price until staff record the actual.",
                    request=ConsumableEntrySerializer(many=True, max_length=100), responses={200: JobConsumableUsageSerializer(many=True), **ERRORS})
     def post(self, request, pk):
         from .views_service_cancel import _owned, _require_owner_session
@@ -113,5 +122,6 @@ class MemberJobConsumablesView(APIView):
             if locked.status not in MEMBER_STATUSES:
                 raise ValidationError({"detail": gettext("You can report use once staff have accepted the job."),
                                        "code": "job_not_running"})
-            usage.record_actuals(locked, user, _entries(payload.validated_data), source="member")
-        return Response(JobConsumableUsageSerializer(usage.latest(row, usage.ACTUAL), many=True).data)
+            usage.record_claims(locked, user, _entries(payload.validated_data))
+        return Response(JobConsumableUsageSerializer(
+            usage.latest(row, usage.ACTUAL) + usage.pending_claims(row), many=True).data)

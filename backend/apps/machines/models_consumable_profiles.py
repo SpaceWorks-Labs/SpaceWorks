@@ -74,6 +74,8 @@ class ServiceRequestConsumableUsage(models.Model):
     class Phase(models.TextChoices):
         ESTIMATE = "estimate", "Estimate"
         ACTUAL = "actual", "Actual"
+        # Decision 2193: what a member says they used; draws no stock and sets no price.
+        CLAIM = "claim", "Member report"
 
     makerspace = models.ForeignKey("makerspaces.Makerspace", on_delete=models.PROTECT, related_name="+")
     service_request = models.ForeignKey("machines.MachineServiceRequest", on_delete=models.PROTECT,

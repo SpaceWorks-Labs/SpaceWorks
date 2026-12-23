@@ -21,6 +21,32 @@ from .consumable_profiles import POOL_UNITS
 logger = logging.getLogger(__name__)
 
 
+def return_before_run(service_request, actor, pool):
+    """Put back what profile actuals drew from `pool` BEFORE this job's run reserved it.
+
+    The run's reservation and its reconcile are the one draw for that pool; without this a figure
+    recorded before the start would leave stock twice.
+    """
+    from django.db.models import Sum
+
+    from .models import MachineConsumableAdjustment, MachineConsumablePool
+    from .service_metering import _apply
+    drawn = -(MachineConsumableAdjustment.objects.filter(
+        service_request=service_request, consumable_pool=pool, usage_entry__isnull=True,
+        kind=MachineConsumableAdjustment.Kind.MANUAL,
+    ).aggregate(total=Sum("quantity_delta"))["total"] or Decimal(0))
+    if drawn <= 0:
+        return None
+    locked = MachineConsumablePool.objects.select_for_update(of=("self",)).select_related("makerspace").get(
+        pk=pool.pk, makerspace_id=service_request.makerspace_id)
+    back = min(drawn, locked.initial_grams - locked.remaining_grams)
+    if not locked.is_active or back <= 0:
+        return None
+    return _apply(locked, actor, kind=MachineConsumableAdjustment.Kind.MANUAL, delta=back,
+                  service_request=service_request,
+                  reason=f"Machine job {service_request.pk}: counted by the run's own reservation")
+
+
 def draw(service_request, actor, definition, quantity):
     if definition.consumable_pool_id and definition.consumable_pool_id != service_request.run_consumable_pool_id:
         return _draw_pool(service_request, actor, definition, quantity)

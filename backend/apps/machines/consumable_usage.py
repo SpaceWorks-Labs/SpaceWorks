@@ -2,9 +2,10 @@
 
 * Estimates (member at intake, staff when quoting, or from the job file) are append-only; the
   latest per consumable is the one a quote prices.
-* An actual is recorded ONCE per job and consumable (DB-enforced): staff at completion, the
-  member for consumables the type lets members report, or the machine adapter's `job.report`.
-  Recording it draws stock in the same transaction -- a linked pool through the pool ledger
+* A member's own report (consumables the type lets members report) is a `claim` (decision 2193):
+  it draws no stock and sets no price; staff confirm or correct it by recording the actual.
+* An actual is recorded ONCE per job and consumable (DB-enforced): staff at completion, or the
+  machine adapter's `job.report`. Recording it draws stock in the same transaction -- a linked pool through the pool ledger
   (low-stock alerts included), a linked inventory item through Inventory Availability -- unless
   the pool is the one the job already reserved, which the legacy reconcile path debits.
 * Money is not moved here: `priced_items` feeds the pricing kernel, and the charge is raised
@@ -23,7 +24,7 @@ from .consumable_profiles import parse_quantity, selected_attributes
 from .models_consumable_profiles import MachineTypeConsumable, ServiceRequestConsumableUsage as Usage
 from .service_errors import ServiceConsumptionInvalid
 
-ESTIMATE, ACTUAL = Usage.Phase.ESTIMATE, Usage.Phase.ACTUAL
+ESTIMATE, ACTUAL, CLAIM = Usage.Phase.ESTIMATE, Usage.Phase.ACTUAL, Usage.Phase.CLAIM
 MAX_ENTRIES = 32
 
 
@@ -110,15 +111,53 @@ def validate_actuals(service_request, entries, *, source):
     }
     pending = []
     for definition, quantity, attributes in parsed:
-        if source != "staff" and source not in definition.record_by:
-            raise ValidationError({"consumables": gettext("{name} is recorded by staff.").format(
-                name=definition.name), "code": "consumable_recorder_not_allowed"})
+        _require_recorder(definition, source)
         existing = recorded.get(definition.pk)
         if existing is None:
             pending.append((definition, quantity, attributes))
-        elif existing.quantity != quantity or existing.source != source or existing.attributes != attributes:
+        # Staff may confirm a figure someone else recorded; it already drew its stock, so nothing moves.
+        elif (existing.quantity != quantity or existing.attributes != attributes
+              or source not in (existing.source, "staff")):
             raise _already_recorded(definition)
     return pending
+
+
+def _require_recorder(definition, source):
+    if source != "staff" and source not in definition.record_by:
+        raise ValidationError({"consumables": gettext("{name} is recorded by staff.").format(
+            name=definition.name), "code": "consumable_recorder_not_allowed"})
+
+
+def record_claims(service_request, actor, entries):
+    """A member's own report (decision 2193): kept beside the job until staff record the actual.
+
+    A newer claim replaces an older one; once an actual exists only an identical repeat is accepted.
+    """
+    created = []
+    with transaction.atomic():
+        for definition, quantity, attributes in parse_entries(service_request.makerspace, type_of(service_request),
+                                                              entries):
+            _require_recorder(definition, "member")
+            rows = Usage.objects.filter(service_request=service_request, definition=definition)
+            actual = rows.filter(phase=ACTUAL).first()
+            prior = actual or rows.filter(phase=CLAIM).last()
+            if prior is not None and prior.quantity == quantity and prior.attributes == attributes:
+                continue
+            if actual is not None:
+                raise _already_recorded(definition)
+            created.append(_row(service_request, definition, quantity, attributes, phase=CLAIM, source="member"))
+        if created:
+            audit.record(actor, "machine_service.consumables_recorded", makerspace=service_request.makerspace,
+                         target=service_request, meta={"source": "member", "phase": "claim",
+                                                       "keys": [row.key for row in created],
+                                                       "quantities": [str(row.quantity) for row in created]})
+    return created
+
+
+def pending_claims(service_request):
+    """The latest member report per consumable that no actual has settled yet."""
+    settled = {row.definition_id for row in latest(service_request, ACTUAL)}
+    return [row for row in latest(service_request, CLAIM) if row.definition_id not in settled]
 
 
 def _already_recorded(definition):
@@ -151,14 +190,16 @@ MEMBER_REPORT_STATUSES = ("accepted", "in_progress", "completed")
 
 
 def member_reportable(service_request):
-    """Consumables the member may report on their own job, each with its recorded actual (or None)."""
+    """Consumables the member may report on their own job, each with what is recorded or reported (or None)."""
     if service_request.status not in MEMBER_REPORT_STATUSES:
         return []
     actuals = {row.definition_id: row.quantity for row in latest(service_request, ACTUAL)}
+    claims = {row.definition_id: row.quantity for row in pending_claims(service_request)}
     rows = [row for row in definitions(service_request.makerspace, type_of(service_request))
             if "member" in row.record_by]
     for row in rows:
-        row.recorded_quantity = actuals.get(row.pk)
+        row.recorded_quantity = actuals.get(row.pk, claims.get(row.pk))
+        row.awaiting_confirmation = row.pk in claims
     return rows
 
 

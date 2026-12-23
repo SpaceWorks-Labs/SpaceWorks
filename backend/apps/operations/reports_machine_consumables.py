@@ -28,6 +28,8 @@ def build_machine_consumables(makerspace_id, *, limit=None, date_range=None, act
                  .select_related("definition__machine_type").order_by("created_at", "id"))
         groups, estimates = {}, {}
         for row in usage:
+            if row.phase == Usage.Phase.CLAIM:
+                continue  # an unconfirmed member report is not use (decision 2193)
             identity = (row.makerspace_id, row.definition.machine_type_id, row.key, row.unit)
             group = groups.setdefault(identity, {
                 "makerspace_id": row.makerspace_id, "machine_type": row.definition.machine_type.name, "key": row.key,

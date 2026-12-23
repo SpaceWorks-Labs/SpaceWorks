@@ -9,7 +9,9 @@ never through `view_audit` (decision 242(h)).
 
 from django.core.exceptions import PermissionDenied
 
+from apps.accounts import rbac
 from apps.machines import role_scope
+from apps.makerspaces.member_unit_scope import narrow_by_unit_lookup
 from apps.operations.report_types import ReportResult
 from apps.operations.reports_machine_common import requests, spaces
 from apps.makerspaces.models import Makerspace
@@ -72,6 +74,9 @@ def build_certification_holders(makerspace_id, *, limit=None, date_range=None, a
             certification_type__makerspace_id=space.pk, revoked_at__isnull=True,
         ).select_related("certification_type__machine_type", "membership__user").order_by(
             "certification_type__machine_type__name", "certification_type__name", "membership__user__username")
+        if actor is not None:
+            grants = narrow_by_unit_lookup(grants, actor, space.pk, "membership__unit_assignment__unit__path",
+                                           rbac.Action.MANAGE_MACHINES)
         for grant in grants:
             machine_type = grant.certification_type.machine_type
             if not role_scope.scope_covers_type(scope, machine_type):

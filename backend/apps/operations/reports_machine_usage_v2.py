@@ -2,7 +2,7 @@
 
 from decimal import Decimal
 
-from .reports_machine_common import hours, measured_service_hours, result, spaces
+from .reports_machine_common import hours, measured_service_hours, result, spaces, unit_people
 from .reports_machine_facts import booking_facts, manual_facts, service_facts
 
 DIMENSIONS = ("period", "measure", "machine_id", "machine_name", "machine_type_id", "machine_type")
@@ -87,7 +87,10 @@ def _top_five_series(rows):
 def build_machine_usage_members(makerspace_id, *, limit=None, date_range=None, grain="day", actor=None):
     groups = {}
     for space, scope in spaces(makerspace_id, ("machines",), actor, identities=True, area_named=True):
+        people = unit_people(space, actor)
         for fact in usage_facts(space, scope, date_range, grain):
+            if people is not None and fact["member_id"] not in people:
+                continue
             # Null is an explicit unattributed bucket, never requester or logged_by.
             key = (fact["period"], fact["member_id"], fact["measure"], fact["machine_type_id"])
             target = groups.setdefault(key, {field: fact[field] for field in MEMBER_FIELDS[:-2]})

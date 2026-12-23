@@ -17,7 +17,7 @@ from apps.machines import sessions_state as state
 from apps.machines.models import MachineSession
 from apps.makerspaces.local_time import next_open_interval, to_local
 from apps.makerspaces.opening_hours import has_hours
-from .reports_machine_common import hours, machines, result, space_ids, spaces
+from .reports_machine_common import hours, machines, result, space_ids, spaces, unit_people
 
 SESSION_FIELDS = ("session_id", "started_at", "ended_at", "machine_id", "machine_name", "machine_type", "member_id",
                   "member_name", "source", "minutes", "stop_reason", "flagged")
@@ -68,8 +68,11 @@ def build_machine_sessions(makerspace_id, *, limit=None, date_range=None, actor=
     rows, now = [], timezone.now()
     for space, scope in spaces(makerspace_id, ("machines",), actor, identities=True):
         start, end = window(date_range, now)
+        people = unit_people(space, actor)
         for row in _sessions(space, scope, start, end):
             member_id, member_name = _person(row)
+            if people is not None and member_id not in people:
+                continue
             rows.append({"makerspace_id": row.makerspace_id, "session_id": row.pk, "started_at": row.started_at,
                          "ended_at": row.ended_at, "machine_id": row.machine_id, "machine_name": row.machine.name,
                          "machine_type": row.machine_type.name, "member_id": member_id, "member_name": member_name,
@@ -171,8 +174,11 @@ def build_machine_session_flagged(makerspace_id, *, limit=None, date_range=None,
     rows, now = [], timezone.now()
     for space, scope in spaces(makerspace_id, ("machines",), actor, identities=True):
         start, end = window(date_range, now)
+        people = unit_people(space, actor)
         for row in _sessions(space, scope, start, end).filter(flagged=True):
             member_id, member_name = _person(row)
+            if people is not None and member_id not in people:
+                continue
             corrected = state.effective_minutes(row)
             rows.append({"makerspace_id": row.makerspace_id, "session_id": row.pk, "started_at": row.started_at,
                          "ended_at": row.ended_at, "machine_id": row.machine_id, "machine_name": row.machine.name,

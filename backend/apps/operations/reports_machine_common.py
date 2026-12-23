@@ -63,6 +63,13 @@ def spaces(makerspace_id, modules, actor=None, *, identities=False, area_named=F
         yield space, scope
 
 
+def unit_people(space, actor):
+    """Decision 2204: None = everyone, else the user ids a unit-limited viewer may be shown by name."""
+    from apps.makerspaces.member_unit_scope import allowed_user_ids
+
+    return None if actor is None else allowed_user_ids(actor, space.pk, rbac.Action.MANAGE_MACHINES)
+
+
 def machines(space, scope):
     return Machine.objects.filter(makerspace_id__in=space_ids(space)).filter(scope_q(
         scope, machine_id_paths=("pk",), type_id_paths=("machine_type_id",), makerspace_field="makerspace_id",

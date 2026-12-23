@@ -18,7 +18,7 @@ from django.utils import timezone
 
 from apps.machines.models import MachineUsageEntry
 from .report_types import ReportNotFound
-from .reports_machine_common import machines, requests, result, space_ids, spaces
+from .reports_machine_common import machines, requests, result, space_ids, spaces, unit_people
 from .reports_machine_sessions import window
 
 EVENT_FIELDS = ("event_id", "event_title", "machine_type", "sessions", "bookings", "requests", "machine_minutes",
@@ -80,8 +80,9 @@ def build_event_machine_use(makerspace_id, *, subject_kind, subject_id, limit=No
     for space, scope in spaces(makerspace_id, ("machines", "events"), actor, identities=True):
         event = get_object_or_404(Event, makerspace=space, pk=subject_id)
         allowed = set(_scoped_links(space, scope).filter(event=event).values_list("pk", flat=True))
+        people = unit_people(space, actor)
         for row in rows_for(event):
-            if row["link_id"] not in allowed:
+            if row["link_id"] not in allowed or (people is not None and row["person_id"] not in people):
                 continue
             charge = row["charge"] or {}
             rows.append({

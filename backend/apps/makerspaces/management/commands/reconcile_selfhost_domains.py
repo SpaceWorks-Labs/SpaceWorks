@@ -4,6 +4,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
+from apps.audit import services as audit
 from apps.core.lock_order import lock_makerspaces
 from apps.makerspaces.hosting import invalidate
 from apps.makerspaces.models import Makerspace
@@ -28,9 +29,13 @@ class Command(BaseCommand):
             try:
                 with transaction.atomic():
                     lock_makerspaces((pk,), role="write", serialize=True)
-                    updated += candidates.filter(pk=pk).update(
+                    promoted = candidates.filter(pk=pk).update(
                         frontend_domain_status=Makerspace.DomainStatus.VERIFIED, domain_verified_at=timezone.now(),
                     )
+                    if promoted:
+                        space = Makerspace.objects.get(pk=pk)
+                        audit.record(None, "makerspace.domain_reconciled", makerspace=space, target=space)
+                    updated += promoted
             except (NotFound, SourceMigrationGateClosed):
                 continue
         invalidate()

@@ -23,6 +23,7 @@ ENTRIES = (
     P("makerspace.archived", gettext_noop("Makerspace archived")),
     P("makerspace.capabilities_changed", gettext_noop("Makerspace capabilities changed")),
     P("makerspace.created", gettext_noop("Makerspace created")),
+    P("makerspace.domain_reconciled", gettext_noop("Makerspace custom domain marked verified")),
     P("makerspace.domain_verify_attempt", gettext_noop("Makerspace domain verify attempt"), ("status",)),
     P("makerspace.features_changed", gettext_noop("Makerspace features changed"),
       ("turned_on", "turned_off", "scope", "authority", "via")),

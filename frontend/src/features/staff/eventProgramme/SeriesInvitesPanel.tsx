@@ -6,6 +6,7 @@ import { staffRequest } from "../../../lib/api";
 import { formatDateTime } from "../../../lib/format";
 import type { Paginated } from "../eventsApiTypes";
 import { eventErrorText } from "../eventUi";
+import { EventTimeInput } from "../../events/EventTimeInput";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { isRetryable } from "../../../lib/api/errors";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
@@ -25,20 +26,21 @@ export function parseEmails(text: string) {
  * The series allowlist (parity E-F3, B12): an address on it may register for every occurrence of an invite-only
  * series. Entries keep a digest of the address only, so the list shows when each was added, never the email.
  */
-export function SeriesInvitesPanel({ seriesId, disabled = false }: { seriesId: number; disabled?: boolean }) {
+export function SeriesInvitesPanel({ seriesId, disabled = false, timeZone }: { seriesId: number; disabled?: boolean; timeZone?: string }) {
   const client = useQueryClient();
   const [page, setPage] = useState(1);
   const [text, setText] = useState("");
-  const [expires, setExpires] = useState("");
+  const [expires, setExpires] = useState<string | null>(null);
   const [result, setResult] = useState("");
   const key = ["event-series-invites", seriesId];
   const rows = useQuery({ queryKey: [...key, page], retry: false,
     queryFn: () => staffRequest<Paginated<SeriesInvite>>(`/admin/event-series/${seriesId}/invites/?page=${page}`) });
   const add = useMutation({
     mutationFn: (emails: string[]) => staffRequest<{ created: SeriesInvite[]; skipped: number }>(`/admin/event-series/${seriesId}/invites/`,
-      { method: "POST", body: JSON.stringify({ emails, ...(expires ? { expires_at: new Date(expires).toISOString() } : {}) }) }),
+      { method: "POST", body: JSON.stringify({ emails, ...(expires ? { expires_at: expires } : {}) }) }),
     onSuccess: data => {
-      setText("");
+      // What was not an address stays in the box, so it can be corrected.
+      setText(value => parseEmails(value).invalid.join("\n"));
       setResult(`${plural(ph({ createdCount: data.created.length }), { one: "# address added.", other: "# addresses added." })}${data.skipped ? ` ${plural(ph({ skipped: data.skipped }), { one: "# was already on the list.", other: "# were already on the list." })}` : ""}`);
       void client.invalidateQueries({ queryKey: key });
     },
@@ -56,8 +58,7 @@ export function SeriesInvitesPanel({ seriesId, disabled = false }: { seriesId: n
       <label className="grid gap-1 text-sm font-semibold">{t`Email addresses`}
         <textarea className="desk-input min-h-28 font-normal" value={text} disabled={disabled} onChange={event => setText(event.target.value)}
           placeholder={t`One per line, or separated by commas`} /></label>
-      <label className="grid gap-1 text-sm font-semibold sm:max-w-xs">{t`Invitation ends (optional)`}
-        <input className="desk-input font-normal" type="datetime-local" value={expires} disabled={disabled} onChange={event => setExpires(event.target.value)} /></label>
+      <EventTimeInput label={t`Invitation ends (optional)`} value={expires} timeZone={timeZone} disabled={disabled} onChange={setExpires} />
       <p className="text-sm text-muted" aria-live="polite">{parsed.valid.length ? plural(ph({ validCount: parsed.valid.length }), { one: "# address ready to add.", other: "# addresses ready to add." }) : t`Paste the addresses to invite.`}
         {parsed.invalid.length ? ` ${t`Not an address: ${ph({ invalid: parsed.invalid.slice(0, 3).join(", ") })}`}` : ""}</p>
       {tooMany ? <p role="alert" className="text-sm text-danger">{t`Add at most ${MAX_BATCH} addresses at a time.`}</p> : null}

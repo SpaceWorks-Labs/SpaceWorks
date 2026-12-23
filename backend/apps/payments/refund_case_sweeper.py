@@ -16,6 +16,7 @@ from apps.makerspaces.models import Makerspace
 from apps.payments.checkout_subject import cancelled_bookings, cancelled_registrations
 from apps.payments.models import Payment, RefundCase
 from apps.payments.reconciliation import cancel_pending
+from apps.payments.refund_policy import assess
 from apps.payments.refund_cancellation import record_pending_release_failure
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
 from apps.payments.constants import PAID_PAYMENT_STATUSES
@@ -44,7 +45,7 @@ def sweep_since(now):
     return None if watermark is None else max(now - LOOKBACK, watermark)
 
 
-def missed_registration_cases(space, *, since, limit):
+def missed_registration_cases(space, *, since):
     """`(payment, reason_code, cancelled_at)` for paid, cancelled registrations with no due case."""
     from apps.events.models import Event, EventRegistration
 
@@ -62,12 +63,12 @@ def missed_registration_cases(space, *, since, limit):
         payments = (Payment.objects.filter(
             makerspace=space, subject_type=Payment.SubjectType.EVENT_REGISTRATION,
             subject_id__in=list(cancelled), status__in=PAID_PAYMENT_STATUSES,
-        ).exclude(refund_cases__kind=RefundCase.Kind.DUE).order_by("pk")[:limit])
+        ).exclude(refund_cases__kind=RefundCase.Kind.DUE).order_by("pk"))
         found.extend((payment, reason, cancelled[payment.subject_id]) for payment in payments)
     return found
 
 
-def missed_membership_cases(space, *, since, limit):
+def missed_membership_cases(space, *, since):
     """Paid term charges of recently cancelled terms -- the term's own renewal and the one
     that bought it -- that have no due case yet."""
     from apps.audit.models import AuditLog
@@ -91,7 +92,7 @@ def missed_membership_cases(space, *, since, limit):
         Q(subject_type=Payment.SubjectType.MEMBERSHIP_TERM, subject_id__in=list(subjects))
         | Q(subject_type=Payment.SubjectType.MEMBERSHIP_TERM_START, subject_id__in=started),
         makerspace=space, status__in=PAID_PAYMENT_STATUSES,
-    ).exclude(refund_cases__kind=RefundCase.Kind.DUE).order_by("pk")[:limit])
+    ).exclude(refund_cases__kind=RefundCase.Kind.DUE).order_by("pk"))
     return [(payment, RefundCase.ReasonCode.MEMBERSHIP_CANCELLED, subjects[payment.subject_id]) for payment in payments]
 
 
@@ -176,12 +177,20 @@ def rebuild_missed_refund_cases(*, makerspace_id=None, limit=200, now=None):
                     except Exception:
                         counts["failed"] += 1
                         logger.exception("membership_admission_refund_rebuild_failed", extra={"payment_id": payment.pk})
-                found = missed_registration_cases(space, since=since, limit=limit) if events_live else []
-                for payment, reason, cancelled_at in [*found, *missed_membership_cases(space, since=since, limit=limit)]:
+                found = missed_registration_cases(space, since=since) if events_live else []
+                attempted = 0
+                for payment, reason, cancelled_at in [*found, *missed_membership_cases(space, since=since)]:
+                    if attempted >= limit:
+                        break
+                    at = None if reason == RefundCase.ReasonCode.EVENT_CANCELLED else cancelled_at
                     try:
-                        case = open_due_case(payment, reason_code=reason, actor=None,
-                                             cancelled_at=None if reason == RefundCase.ReasonCode.EVENT_CANCELLED
-                                             else cancelled_at)
+                        # A charge the policy owes nothing on leaves no marker and is found again
+                        # every run, so it must not use up the run's limit.
+                        if assess(payment, reason_code=reason, cancelled_at=at)[0] <= 0:
+                            counts["skipped"] += 1
+                            continue
+                        attempted += 1
+                        case = open_due_case(payment, reason_code=reason, actor=None, cancelled_at=at)
                         counts["opened" if case else "skipped"] += 1
                     except Exception as exc:
                         counts["failed"] += 1

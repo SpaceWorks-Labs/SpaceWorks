@@ -73,3 +73,14 @@ def test_a_long_or_circular_chain_still_yields_every_row_once():
     assert [row["pk"] for row in guards.parents_first(model, chain)] == list(range(1, 3001))
     loop = [{"pk": 1, "fields": {"amends": 2}}, {"pk": 2, "fields": {"amends": 1}}]
     assert {row["pk"] for row in guards.parents_first(model, loop)} == {1, 2}
+
+
+def test_gallery_rows_go_in_after_the_snapshot_content_their_guard_reads():
+    from apps.backup.space_restore_plan import KEPT_LIVE, restorable_labels
+    from apps.tenant_migration.dependency_order import topologically_sort_models
+    by_key = topologically_sort_models([apps.get_model(label) for label in (*restorable_labels(), *KEPT_LIVE)])
+    ordered = guards.insert_order(by_key)
+    assert sorted(m._meta.label for m in ordered) == sorted(m._meta.label for m in by_key)
+    position = {model._meta.label: index for index, model in enumerate(ordered)}
+    for label, first in guards.INSERT_AFTER.items():
+        assert all(position[label] > position[other] for other in first), label

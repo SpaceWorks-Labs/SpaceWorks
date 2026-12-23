@@ -55,6 +55,16 @@ FACTS_IN_THE_ROW = {
     "payments_document_guard": "documents are kept live; a lost one must match its payment",
     "payments_manual_refund_guard": "refunds are kept live; a lost one must fit its payment",
 }
+# Guards that read a restorable table inserted later than their own, reviewed one by one: a row that is
+# not there yet passes, belongs to another branch of a shared function, or its pointer is set afterwards.
+READS_A_LATER_TABLE = POINTER_SET_AFTERWARDS | {
+    "booking_website_integrity", "event_website_integrity", "event_website_owner_window",
+    "events_applicationdecision_scope_guard",       # an absent application is not compared
+    "events_attendance_correction_watermark_guard",  # skipped while restoring
+    "events_peopleschoice_scope_guard", "events_project_pii_fence", "events_stage_scope_guard",
+    "events_submission_asset_guard",
+    "payments_document_guard",                      # kept live: re-inserted only if a document was lost
+}
 
 
 def decided(function):

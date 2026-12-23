@@ -2,6 +2,7 @@
 
 Needs PostgreSQL 16: the guards are triggers.
 """
+import re
 from datetime import timedelta
 from uuid import uuid4
 
@@ -11,10 +12,11 @@ from django.db import DatabaseError, connection, transaction
 from django.utils import timezone
 
 from apps.backup.space_restore_apply import apply_space_restore
-from apps.backup.space_restore_guards import SETTING
+from apps.backup.space_restore_guards import SETTING, insert_order
 from apps.backup.space_restore_plan import KEPT_LIVE, restorable_labels
 from apps.core.lock_order import lock_makerspace
-from tests.backup.restore_insert_guards import decided
+from apps.tenant_migration.dependency_order import topologically_sort_models
+from tests.backup.restore_insert_guards import READS_A_LATER_TABLE, decided
 from tests.backup.space_restore_helpers import build_space_archive, fingerprint
 from tests.events.pairwise_helpers import judge_command, pairwise_round, pairwise_world
 
@@ -55,6 +57,21 @@ def test_walk_every_insert_guard_on_a_restorable_table_is_decided():
     assert functions, "the guards must be installed for this test to mean anything"
     undecided = sorted(name for name in functions if not decided(name))
     assert not undecided, f"decide in restore_insert_guards.py how a restore passes: {undecided}"
+
+
+def test_walk_no_insert_guard_reads_a_table_restored_after_its_own():
+    models = insert_order(topologically_sort_models(
+        [apps.get_model(label) for label in (*restorable_labels(), *KEPT_LIVE)]))
+    position = {model._meta.db_table: index for index, model in enumerate(models)}
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT DISTINCT c.relname, p.proname, p.prosrc FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid "
+            "JOIN pg_proc p ON p.oid = t.tgfoid WHERE NOT t.tgisinternal AND c.relname = ANY(%s) "
+            "AND t.tgtype & 2 = 2 AND t.tgtype & 4 = 4", [list(position)])
+        guards = cursor.fetchall()
+    early = {(table, function, read) for table, function, source in guards if function not in READS_A_LATER_TABLE
+             for read in re.findall(r"(?:FROM|JOIN)\s+(\w+)", source) if position.get(read, -1) > position[table]}
+    assert not early, f"order these in space_restore_guards.INSERT_AFTER, or review the guard: {sorted(early)}"
 
 
 def test_a_closed_judging_round_comes_back(settings, monkeypatch, tmp_path):
@@ -112,11 +129,21 @@ def test_an_expired_project_file_comes_back_with_its_reservation(settings, monke
         asset_uuid=asset.public_id, asset_label="events.SubmissionAsset", asset_id_snapshot=asset.pk,
         event_id_snapshot=world.event.pk, makerspace_id_snapshot=world.space.pk, object_key=asset.object_key,
         staging_key=asset.staging_key, verification_key=asset.verification_key, initial_bytes=1)
+    consent = _model("GalleryConsent").objects.create(
+        event=world.event, team=snapshot.submission.team, snapshot=snapshot)
+    item = _model("GalleryConsentItem").objects.create(consent=consent, asset=asset, active=True, generation=1)
+    publication = _model("GalleryPublication").objects.create(event=world.event, published_at=now)
+    entry = _model("GalleryEntry").objects.create(
+        event=world.event, publication=publication, snapshot=snapshot, title="Rover",
+        description="A rover", metadata_generation=1)
+    shown = _model("GalleryEntryAsset").objects.create(entry=entry, asset=asset, consent_generation=1)
     _model("SubmissionAsset").objects.filter(pk=asset.pk).update(state="expired", expired_at=now, deleted_at=now)
 
     _round_trip(world.space, tmp_path)
 
     assert _model("SnapshotAsset").objects.filter(snapshot=snapshot, asset_id=asset.pk).exists()
+    assert _model("GalleryConsentItem").objects.filter(pk=item.pk).exists()
+    assert _model("GalleryEntryAsset").objects.filter(pk=shown.pk).exists()
     with pytest.raises(DatabaseError), transaction.atomic():
         asset.pk, asset._state.adding = None, True
         asset.save(force_insert=True)  # outside a restore the identity stays reserved

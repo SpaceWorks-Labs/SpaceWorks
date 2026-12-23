@@ -1,7 +1,7 @@
 """Insert archived rows past the guards that judge a NEW row by today's state.
 
 BEFORE INSERT triggers run row by row and cannot be deferred, so a restore needs two
-things the rest of the application must never have (decision 2202):
+things the rest of the application must never have (decision 2202), and one rule of order:
 
 * ``restoring_space`` names the makerspace being restored in a transaction-local setting.
   Seven guards (``migrations/_space_restore_insert_guards.py``) accept a row of exactly
@@ -12,6 +12,8 @@ things the rest of the application must never have (decision 2202):
   point at each other). The row goes in without the pointer and one UPDATE sets it, which
   runs the same guard again. A row that points at its own table goes in parents first,
   because history rows refuse any later UPDATE.
+* ``INSERT_AFTER`` names tables whose guard reads another table that no foreign key links
+  to it, so ordering by foreign keys alone would insert them too early.
 """
 
 from contextlib import contextmanager
@@ -29,6 +31,24 @@ DEFERRED_POINTERS = {
     "events.StageFormResponse": ("current_submitted_revision",),
     "payments.EventPayoutObligation": ("current_revision",),
 }
+# A gallery shows only what its frozen snapshot holds.
+SNAPSHOT_CONTENT = ("events.SnapshotAsset", "events.SnapshotLink")
+INSERT_AFTER = {
+    "events.GalleryConsentItem": SNAPSHOT_CONTENT,
+    "events.GalleryEntryAsset": SNAPSHOT_CONTENT,
+    "events.GalleryEntryLink": SNAPSHOT_CONTENT,
+}
+
+
+def insert_order(models):
+    """``models`` (sorted by foreign key) with each ``INSERT_AFTER`` table behind those it reads."""
+    ordered = [model for model in models if model._meta.label not in INSERT_AFTER]
+    for model in models:
+        first = INSERT_AFTER.get(model._meta.label)
+        if first:
+            behind = [index for index, other in enumerate(ordered) if other._meta.label in first]
+            ordered.insert(max(behind, default=len(ordered) - 1) + 1, model)
+    return ordered
 
 
 @contextmanager

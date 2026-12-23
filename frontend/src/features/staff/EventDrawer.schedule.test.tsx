@@ -83,7 +83,7 @@ describe("event schedule permissions", () => {
     expect(update.mutate).toHaveBeenCalledExactlyOnceWith({
       starts_at: new Date("2026-10-21T10:00").toISOString(),
       ends_at: new Date("2026-10-21T12:00").toISOString(),
-    });
+    }, expect.anything());
   });
 
   it("lets detail-only staff save details while locking dates and price", () => {
@@ -95,7 +95,7 @@ describe("event schedule permissions", () => {
     fireEvent.change(field("Title"), { target: { value: "Renamed" } });
     fireEvent.change(field(/Event time zone/), { target: { value: "Asia/Kolkata" } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    expect(update.mutate).toHaveBeenCalledExactlyOnceWith({ title: "Renamed", timezone_name: "Asia/Kolkata" });
+    expect(update.mutate).toHaveBeenCalledExactlyOnceWith({ title: "Renamed", timezone_name: "Asia/Kolkata" }, expect.anything());
   });
 
   it.each(["publish_schedule", "edit_details"])("gates occurrence resets for %s", (permission) => {

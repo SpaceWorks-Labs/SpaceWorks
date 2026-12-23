@@ -1,3 +1,4 @@
+import { EventTimeZone } from "../events/EventTimeInput";
 import { ph, t } from "@lingui/core/macro";
 import { EventReadinessPanel, EventDayPanel } from "./eventProgramme";
 import { useEffect, useState } from "react";
@@ -35,6 +36,7 @@ import {
 } from "./eventsApi";
 import type { EventPatch } from "./eventsApi";
 import { eventErrorText } from "./eventUi";
+import { ChangedElsewhereNote, useServerDraft } from "./useServerDraft";
 import { EventProgrammePanel } from "./eventProgramme/EventProgrammePanel";
 import { EventStaffLists } from "./eventProgramme/EventStaffLists";
 import { EventDisclosure } from "./EventDisclosure";
@@ -65,7 +67,8 @@ export function EventDrawer({ eventId, makerspaceId, onClose, onOpenSeries, enab
   const eventQuery = useEvent(eventId);
   const event = eventQuery.data;
   const access = eventAccess(event ?? { staff_permissions: [], can_manage_staff: false });
-  const [values, setValues] = useState(emptyEventForm);
+  // Untouched fields follow the server; typed ones survive a photo upload or another person's save (screens-01a F4).
+  const { values, setValues, changedElsewhere, reseed } = useServerDraft(event ? valuesFor(event) : undefined, event?.updated_at, emptyEventForm);
   const [websitePublication, setWebsitePublication] = useState<{ publish_website: boolean; website_revision?: number } | undefined>();
   const [confirm, setConfirm] = useState<Action | null>(null);
   const update = useUpdateEvent(makerspaceId, eventId);
@@ -80,12 +83,11 @@ export function EventDrawer({ eventId, makerspaceId, onClose, onOpenSeries, enab
   const bookingsOn = enabledModules.includes("bookings");
   const machinesOn = enabledModules.includes("machines");
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- the form is reseeded only when the server revision (event.updated_at) changes; depending on the event object would wipe in-progress edits on every refetch
-  useEffect(() => { if (event) setValues(valuesFor(event)); }, [event?.updated_at]);
   useEffect(() => setWebsitePublication(undefined), [eventId]);
-  const lifecycle = confirm === "publish" ? publish : confirm === "cancel" ? cancel : complete;
+  const lifecycle = confirm === "cancel" ? cancel : complete;
   const readOnly = event?.status === "cancelled" || event?.status === "completed";
-  const actionError = update.error || publish.error || cancel.error || complete.error;
+  // screens-01a F3, F13: publish, cancel and complete show their refusal inside their own dialog.
+  const actionError = update.error;
   // Lane L24: a cheaper event price may owe paid seats without a ticket type a refund.
   const drop = usePriceDropCheck(makerspaceId);
   // Sends only the fields that changed, so a grant-limited editor never sends what they may not touch.
@@ -99,7 +101,7 @@ export function EventDrawer({ eventId, makerspaceId, onClose, onOpenSeries, enab
     if (!Object.keys(changed).length) { onSaved?.(); return; }
     const cheaper = changed.payment_amount !== undefined && Number(changed.payment_amount) < Number(event.payment_amount);
     if (cheaper && !(await drop.check(`/admin/events/${event.id}/`, "PATCH", changed))) return;
-    if (onSaved) update.mutate(changed, { onSuccess: onSaved }); else update.mutate(changed);
+    update.mutate(changed, { onSuccess: () => { reseed(); onSaved?.(); } });
   };
 
   const series = event?.series_summary;
@@ -115,7 +117,7 @@ export function EventDrawer({ eventId, makerspaceId, onClose, onOpenSeries, enab
     ...(surfaces.checkInTab ? [{ key: "checkin", label: t`Check-in` }] : []),
   ], sections, surfaces.credentials.label);
   const canSaveEssentials = (access.edit || access.publish) && !readOnly;
-  return <ProgrammeSessionBoundary error={eventQuery.error}>
+  return <EventTimeZone.Provider value={event?.timezone_name || undefined}><ProgrammeSessionBoundary error={eventQuery.error}>
     <div onClickCapture={tabs.onClickCapture}>
       <DetailLayout title={event?.title ?? t`Event details`} back={{ label: t`All events`, onClick: onClose }}
         identity={event ? { kind: "date", date: event.starts_at } : undefined}
@@ -128,7 +130,8 @@ export function EventDrawer({ eventId, makerspaceId, onClose, onOpenSeries, enab
           // Ending an event is routine on event day, so it sits one click away in the header, not only in Settings.
           overflow: event?.status === "published" && access.publish ? [{ label: t`Complete event`, confirms: true, onClick: () => setConfirm("complete") },
             { label: t`Cancel event`, confirms: true, tone: "danger", onClick: () => setConfirm("cancel") }] : undefined }}
-        banner={readOnly ? { size: "banner", tone: "warn", lead: t`This event is ${ph({ status: event?.status })}. It can’t be edited.` } : undefined}
+        banner={readOnly ? { size: "banner", tone: "warn", lead: event?.status === "cancelled" ? t`This event was cancelled. It can’t be edited.`
+          : event?.status === "completed" ? t`This event is completed. It can’t be edited.` : t`This event can’t be edited now.` } : undefined}
         danger={tabs.section === "settings" && event?.status === "published" && access.publish ? [{ title: t`Cancel event`, consequence: t`Registrants are notified and registration closes.`, action: { label: t`Cancel event`, onClick: () => setConfirm("cancel") } }] : []}
         aside={event && tabs.active === "overview" ? <EventAtAGlance event={event} onCheckIn={checkable && access.checkIn ? () => tabs.select("checkin") : undefined} /> : undefined}
         main={event ? <div className="grid gap-6">
@@ -165,6 +168,7 @@ export function EventDrawer({ eventId, makerspaceId, onClose, onOpenSeries, enab
             ? <EventAddonPanel key={`${event.id}:${tabs.section}`} event={event} makerspaceId={makerspaceId} section={tabs.section} access={access}
               staffClaims={(enabledFeatures ?? []).includes("events.staff_claims")} /> : null}
           {tabs.section && sections[tabs.section] ? <EventParticipationSection key={`${event.id}:l21a:${tabs.section}`} event={event} section={tabs.section} access={access} features={enabledFeatures} /> : null}
+          <ChangedElsewhereNote show={changedElsewhere && !update.isPending} />
           {actionError ? <p role="alert" className="text-sm text-danger">{eventErrorText(actionError)}</p> : null}
         </div> : null} />
     </div>
@@ -174,6 +178,7 @@ export function EventDrawer({ eventId, makerspaceId, onClose, onOpenSeries, enab
       onPublish={options => publish.mutate({ ...websitePublication, ...options }, { onSuccess: () => setConfirm(null) })} />
     <EventVenueOffersDialog makerspaceId={makerspaceId} eventId={eventId} offers={offers} onClose={() => setOffers([])}
       onReviewFee={sections.tickets ? () => { setOffers([]); tabs.select("tickets"); } : undefined} />
-    <ConfirmDialog open={confirm !== null && confirm !== "publish"} title={confirmCopy(confirm).title} message={confirmCopy(confirm).message} confirmLabel={confirmCopy(confirm).label} tone={confirm === "cancel" ? "danger" : "default"} pending={lifecycle.isPending} onCancel={() => setConfirm(null)} onConfirm={() => { const options = { onSettled: () => setConfirm(null) }; if (confirm === "publish") publish.mutate(websitePublication, options); else lifecycle.mutate(undefined, options); }} />
-  </ProgrammeSessionBoundary>;
+    <ConfirmDialog open={confirm !== null && confirm !== "publish"} title={confirmCopy(confirm).title} message={confirmCopy(confirm).message} confirmLabel={confirmCopy(confirm).label} tone={confirm === "cancel" ? "danger" : "default"} pending={lifecycle.isPending} error={lifecycle.error ? new Error(eventErrorText(lifecycle.error)) : undefined}
+      onCancel={() => { lifecycle.reset(); setConfirm(null); }} onConfirm={() => lifecycle.mutate(undefined, { onSuccess: () => setConfirm(null) })} />
+  </ProgrammeSessionBoundary></EventTimeZone.Provider>;
 }

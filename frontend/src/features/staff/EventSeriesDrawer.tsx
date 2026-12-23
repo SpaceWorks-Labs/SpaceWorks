@@ -28,6 +28,7 @@ import {
   type EventSeriesPreview,
 } from "./eventSeriesApi";
 import { eventErrorText } from "./eventUi";
+import { ChangedElsewhereNote, useServerDraft } from "./useServerDraft";
 import { pageStickyActions } from "./stickyActions";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
@@ -37,12 +38,16 @@ const recurrenceFields = [
   "recurrence_rule", "recurrence_timezone", "dtstart_local_date", "dtstart_local_time", "duration_minutes",
 ] as const;
 
-function confirmCopy(action: Action | null) {
-  if (action === "publish") return { title: t`Publish recurring series`, message: t`This will publish the series and its applicable occurrences.` };
-  if (action === "complete") return { title: t`Complete recurring series`, message: t`This will complete the series and its applicable occurrences.` };
-  if (action === "cancel") return { title: t`Cancel recurring series`, message: t`This will cancel the series and its applicable occurrences.` };
-  if (action === "extend") return { title: t`Extend recurring series`, message: t`This will extend the series and its applicable occurrences.` };
-  return { title: t`Change recurring series`, message: t`This will change the series and its applicable occurrences.` };
+/** screens-01a F13: each confirmation says what happens and names its own action. */
+function confirmCopy(action: Action | null, upcoming: number) {
+  if (action === "publish") return { title: t`Publish recurring series`, message: t`This will publish the series and its applicable occurrences.`, label: t`Publish series` };
+  if (action === "complete") return { title: t`Complete recurring series`, message: t`The series closes and creates no more occurrences. Every occurrence must already be completed or cancelled. This cannot be undone.`, label: t`Complete series` };
+  if (action === "cancel") return { title: t`Cancel recurring series`, message: plural(ph({ upcomingCount: upcoming }), {
+    one: "# upcoming occurrence will be cancelled. Its registrants are notified, their passes stop working, and paid tickets open refund cases. This cannot be undone.",
+    other: "# upcoming occurrences will be cancelled. Their registrants are notified, their passes stop working, and paid tickets open refund cases. This cannot be undone.",
+  }), label: t`Cancel series` };
+  if (action === "extend") return { title: t`Extend recurring series`, message: t`This will extend the series and its applicable occurrences.`, label: t`Extend now` };
+  return { title: t`Change recurring series`, message: t`This will change the series and its applicable occurrences.`, label: t`Confirm` };
 }
 
 export function EventSeriesDrawer({ seriesId, makerspaceId, onClose, onSelectOccurrence, enabledFeatures = [] }: {
@@ -59,15 +64,14 @@ export function EventSeriesDrawer({ seriesId, makerspaceId, onClose, onSelectOcc
   const preview = usePreviewEventSeries(seriesId);
   const [schedule, setSchedule] = useState<{ payload: Partial<EventSeriesPayload>; plan: EventSeriesPreview } | null>(null);
   const saving = preview.isPending || update.isPending;
-  const [values, setValues] = useState(emptySeriesForm);
+  // Untouched fields follow the server; typed ones survive a photo upload or another person's save (screens-01a F4).
+  const { values, setValues, changedElsewhere, reseed } = useServerDraft(query.data ? valuesForSeries(query.data) : undefined, query.data?.updated_at, emptySeriesForm);
   const [confirm, setConfirm] = useState<Action | null>(null);
   const publish = useEventSeriesAction(makerspaceId, seriesId, "publish");
   const cancel = useEventSeriesAction(makerspaceId, seriesId, "cancel");
   const complete = useEventSeriesAction(makerspaceId, seriesId, "complete");
   const extend = useEventSeriesAction(makerspaceId, seriesId, "extend");
   const action = confirm === "publish" ? publish : confirm === "cancel" ? cancel : confirm === "complete" ? complete : extend;
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- the form is reseeded only when the server revision (query.data.updated_at) changes; depending on the data object would wipe in-progress edits on every refetch
-  useEffect(() => { if (query.data) setValues(valuesForSeries(query.data)); }, [query.data?.updated_at]);
   const terminal = query.data?.status === "cancelled" || query.data?.status === "completed";
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -78,21 +82,20 @@ export function EventSeriesDrawer({ seriesId, makerspaceId, onClose, onSelectOcc
     if (Object.keys(changed).length === 0) return;
     preview.reset();
     if (!recurrenceFields.some(field => field in changed)) {
-      update.mutate(changed);
+      update.mutate(changed, { onSuccess: reseed });
       return;
     }
     const patch = { ...changed, effective_from: new Date().toISOString() };
     update.reset();
     preview.mutate(patch, { onSuccess: plan => {
       if (plan.cancelled_dates.length) setSchedule({ payload: patch, plan });
-      else update.mutate(patch);
+      else update.mutate(patch, { onSuccess: reseed });
     } });
   };
   // r2 F10: a schedule refusal sits on its own control in EventSeriesFields; the alert carries only the rest,
   // as the create form does (EventsPanel).
   const formError = preview.error || (!schedule ? update.error : null);
-  const alertText = formError ? placeFieldErrors(formError, SERIES_SCHEDULE_FIELDS, eventErrorText(formError)).general
-    : action.error ? eventErrorText(action.error) : "";
+  const alertText = formError ? placeFieldErrors(formError, SERIES_SCHEDULE_FIELDS, eventErrorText(formError)).general : "";
   // Tabs and lifecycle actions follow the series staff grant the API enforces (eventStaffPermissions).
   const showWebsite = Boolean(query.data?.website_enabled) && (access.edit || access.publish);
   const showSettings = access.edit || access.publish;
@@ -106,6 +109,7 @@ export function EventSeriesDrawer({ seriesId, makerspaceId, onClose, onSelectOcc
     ...(showInvites ? [{ key: "invites", label: t`Invitations` }] : []),
     ...(access.manager ? [{ key: "team", label: t`Team` }] : []),
     ...(showSettings ? [{ key: "settings", label: t`Settings` }] : [])], "occurrences");
+  const copy = confirmCopy(confirm, query.data?.future_occurrence_count ?? 0);
   return <>
     <div onClickCapture={tabs.onClickCapture}><DetailLayout title={query.data?.title ?? t`Recurring series`} back={{ label: t`All events`, onClick: onClose }}
       identity={{ kind: "icon", icon: "Calendar", tone: "accent" }}
@@ -115,13 +119,13 @@ export function EventSeriesDrawer({ seriesId, makerspaceId, onClose, onSelectOcc
       actions={{ primary: !access.publish ? undefined : query.data?.status === "draft" ? { label: t`Publish series`, confirms: true, onClick: () => setConfirm("publish") } : query.data?.status === "published" ? { label: t`Extend now`, onClick: () => setConfirm("extend") } : undefined,
         overflow: query.data?.status === "published" && access.publish ? [{ label: t`Complete series`, confirms: true, onClick: () => setConfirm("complete") },
           { label: t`Cancel series`, confirms: true, tone: "danger", onClick: () => setConfirm("cancel") }] : undefined }}
-      banner={query.data?.last_generation_error_code ? { size: "banner", tone: "danger", lead: t`Automatic extension needs attention (${ph({ lastGenerationErrorCode: query.data.last_generation_error_code })}).`,
+      banner={query.data?.last_generation_error_code ? { size: "banner", tone: "danger", lead: t`The last automatic extension failed.`,
         body: t`Correct the schedule in Settings, then use Extend now.`, action: query.data.status === "published" && access.publish ? { label: t`Extend now`, onClick: () => setConfirm("extend") } : undefined } : undefined}
       danger={tabs.active === "settings" && query.data?.status === "published" && access.publish ? [{ title: t`Cancel series`, consequence: t`Future occurrences close and registrants are notified.`, action: { label: t`Cancel series`, onClick: () => setConfirm("cancel") } }] : []}
       main={query.data ? <div className="grid gap-5">
         {access.registrations && tabs.active === "guests" ? <SeriesGuestList seriesId={seriesId} /> : null}
         {showPasses && tabs.active === "passes" ? <SeriesPassTypes seriesId={seriesId} disabled={terminal} seriesPublic={query.data.is_public} /> : null}
-        {showInvites && tabs.active === "invites" ? <SeriesInvitesPanel seriesId={seriesId} disabled={terminal} /> : null}
+        {showInvites && tabs.active === "invites" ? <SeriesInvitesPanel seriesId={seriesId} disabled={terminal} timeZone={query.data.recurrence_timezone} /> : null}
         {tabs.active === "occurrences" ? <SeriesMoneyCard money={query.data.money} /> : null}
         {tabs.active === "occurrences" ? <EventOrganizationAudience event={query.data} pending={update.isPending} onReconfigure={access.edit ? () => update.mutate({ registration_audience: "participating_organizations" }) : undefined} /> : null}
         {showSettings && tabs.active === "settings" ? <div className="grid gap-5">
@@ -130,6 +134,7 @@ export function EventSeriesDrawer({ seriesId, makerspaceId, onClose, onSelectOcc
         {query.data.status === "published" && access.publish ? <button className="desk-button justify-self-start" type="button" onClick={() => setConfirm("complete")}>{t`Complete series`}</button> : null}
         </div> : null}
         {showWebsite && tabs.active === "website" ? <EventWebsiteEditor key={`series:${seriesId}`} target={{ kind: "event-series", id: seriesId, makerspaceId }} canEdit={access.edit} canPublish={access.publish} status={query.data.status} inheritedImage={{ url: query.data.image_url ?? null, alt: query.data.title }} /> : null}
+        <ChangedElsewhereNote show={changedElsewhere && !saving} />
         {alertText ? <p className="text-sm text-danger" role="alert">{alertText}</p> : null}
         {tabs.active === "occurrences" ? <section><h2 className="title-panel">{t`Occurrences`}</h2><p className="mt-1 text-sm text-muted">{t`Choose a date to edit or cancel only that occurrence.`}</p>
           {occurrences.isLoading ? <LogoLoader size={48} className="min-h-24 py-3" /> : null}
@@ -143,12 +148,13 @@ export function EventSeriesDrawer({ seriesId, makerspaceId, onClose, onSelectOcc
           {tabs.active === "team" ? <EventStaffAccess target={{ kind: "series", id: seriesId }} /> : null}
         </> : null}
       </div> : null} /></div>
-    <ConfirmDialog open={confirm !== null} title={confirmCopy(confirm).title} message={confirmCopy(confirm).message} confirmLabel={t`Confirm`} tone={confirm === "cancel" ? "danger" : "default"} pending={action.isPending} onCancel={() => setConfirm(null)} onConfirm={() => action.mutate(undefined, { onSettled: () => setConfirm(null) })} />
+    <ConfirmDialog open={confirm !== null} title={copy.title} message={copy.message} confirmLabel={copy.label} tone={confirm === "cancel" ? "danger" : "default"} pending={action.isPending} error={action.error ? new Error(eventErrorText(action.error)) : undefined}
+      onCancel={() => { action.reset(); setConfirm(null); }} onConfirm={() => action.mutate(undefined, { onSuccess: () => setConfirm(null) })} />
     {schedule ? <Modal open title={t`Confirm schedule change`} busy={update.isPending} onClose={() => setSchedule(null)}
       footer={<div className="desk-actions">
         <button className="desk-button" type="button" disabled={update.isPending} onClick={() => setSchedule(null)}>{t`Keep current schedule`}</button>
         <button className="desk-button-danger" type="button" disabled={update.isPending}
-          onClick={() => update.mutate(schedule.payload, { onSuccess: () => setSchedule(null) })}>{t`Save schedule change`}</button>
+          onClick={() => update.mutate(schedule.payload, { onSuccess: () => { reseed(); setSchedule(null); } })}>{t`Save schedule change`}</button>
       </div>}>
       <p>{plural(ph({ cancelledDatesCount: schedule.plan.cancelled_dates.length }), { one: "# occurrence will be cancelled.", other: "# occurrences will be cancelled." })}
         {" "}{plural(ph({ liveRegistrationCount: schedule.plan.live_registration_count }), { one: "# active registration is affected.", other: "# active registrations are affected." })}</p>

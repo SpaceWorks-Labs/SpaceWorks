@@ -55,7 +55,7 @@ describe("series grant boundaries", () => {
     fireEvent.change(screen.getByLabelText("Duration (minutes)"), { target: { value: "90" } });
     fireEvent.click(screen.getByRole("button", { name: "Save future occurrences" }));
     expect(preview).toHaveBeenCalledWith({ duration_minutes: 90, effective_from: expect.any(String) }, expect.anything());
-    expect(update).toHaveBeenCalledWith(preview.mock.calls[0][0]);
+    expect(update).toHaveBeenCalledWith(preview.mock.calls[0][0], expect.anything());
   });
   it("lets detail grants edit descriptions without rescheduling", () => {
     mount(["edit_details"]);
@@ -65,7 +65,7 @@ describe("series grant boundaries", () => {
     expect(screen.getByLabelText("Price per occurrence")).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Description"), { target: { value: "An updated description" } });
     fireEvent.click(screen.getByRole("button", { name: "Save future occurrences" }));
-    expect(update).toHaveBeenCalledWith({ description: "An updated description" });
+    expect(update).toHaveBeenCalledWith({ description: "An updated description" }, expect.anything());
     expect(preview).not.toHaveBeenCalled();
   });
   it("requires confirmation for the exact dates returned by preview", () => {

@@ -2,8 +2,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, expect, it, vi } from 'vitest'
 
-const { request } = vi.hoisted(() => ({ request: vi.fn() }))
-vi.mock('../../../lib/api', () => ({ staffRequest: request, staffRequestBlob: vi.fn() }))
+const { request, blob } = vi.hoisted(() => ({ request: vi.fn(), blob: vi.fn() }))
+vi.mock('../../../lib/api', () => ({ staffRequest: request, staffRequestBlob: blob }))
 vi.mock('./EventCardApproval', () => ({ EventCardApproval: () => null }))
 vi.mock('./EventCardExtras', () => ({ EventCardExtras: () => null }))
 vi.mock('../../../components/card-designer/CardDesigner', async () => {
@@ -90,4 +90,28 @@ it.each(['draft', 'cancelled'])('prevents issuance and new print jobs for a %s e
   expect(screen.getByRole('button', { name: 'Issue cards now' })).toBeDisabled()
   expect(screen.getByRole('button', { name: /^All cards \(PDF\)/ })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'All cards (ZIP)' })).toBeDisabled()
+})
+
+it('gives a revoked card back only through Reissue (decision 2197)', async () => {
+  const fallback = stubEventApi().getMockImplementation()!
+  request.mockImplementation(async (path: string) => {
+    if (path === '/admin/events/7/id-cards') return [{ ...card, status: 'revoked', registration: 9 }]
+    if (path === '/admin/event-id-cards/5/reissue') return { ...card, id: 6 }
+    return fallback(path)
+  })
+  showPanel({})
+  fireEvent.click(await screen.findByRole('button', { name: 'Reissue card for Asha' }))
+  await waitFor(() => expect(request).toHaveBeenCalledWith('/admin/event-id-cards/5/reissue', { method: 'POST' }))
+})
+
+it('says when a card download fails, and names every role in words (screens-03 F27, F29)', async () => {
+  stubEventApi()
+  blob.mockRejectedValue(new Error('The card file is not ready.'))
+  showPanel({})
+  expect(await screen.findByRole('option', { name: 'Attendees' })).toBeInTheDocument()
+  expect(screen.getByRole('option', { name: 'Judges' })).toBeInTheDocument()
+  expect(screen.queryByRole('option', { name: 'Crews' })).toBeNull()
+  fireEvent.click(await screen.findByRole('button', { name: 'Actions for Asha' }))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Download PDF' }))
+  expect(await screen.findByText('The card file is not ready.')).toBeVisible()
 })

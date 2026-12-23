@@ -186,3 +186,17 @@ def test_request_reference_paths_are_declared_request_remaps():
 
 def test_phase_ten_ships_no_target_links():
     assert all(entry.link_resolver is None for entry in PRESENTATION_CATALOG.values())
+
+
+def test_a_retired_action_stays_readable_with_its_reviewed_metadata():
+    # line-messages-02-r4 F1: nothing emits notice.announce_skipped any more, but stored rows keep their label.
+    projection = presentation.project(_row("notice.announce_skipped", {"notice_id": 7, "title": "x"}))
+    assert projection.action_label == "Pinned notice not announced: its poster can no longer manage members"
+    assert projection.meta == {"notice_id": 7}
+    assert projection.meta_redacted is True
+
+
+def test_a_retired_action_emitted_again_is_reported():
+    discovery = _discovery({"notice.announce_skipped"}, {("notice.announce_skipped", "notice_id")})
+    errors = presentation_catalog_errors(discovery=discovery, sites=[])
+    assert any("retired audit action is emitted again" in error for error in errors)

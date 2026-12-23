@@ -103,6 +103,8 @@ ENTRIES = (
     P('event.shift.waitlist_promoted', gettext_noop('Event shift waitlist promoted')),
     P('event.shift.withdrawn_with_role', gettext_noop('Event shift withdrawn with role')),
     P('event.submission_integrity_flagged', gettext_noop('Event submission integrity flagged')),
+    # Alias: staff locks before 2026-12-19 were written as event.submission_lock.
+    P('event.submission_lock', gettext_noop('Event submission locked')),
     P('event.submission_locked', gettext_noop('Event submission locked')),
     P('event.submission_review_transition', gettext_noop('Event submission review transition')),
     P('event.submission_triaged', gettext_noop('Event submission triaged')),

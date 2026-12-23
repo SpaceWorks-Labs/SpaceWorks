@@ -12,6 +12,11 @@ ENTRIES = (
     P("inventory.stock_observed", gettext_noop("Inventory stock observed")),
     P("asset.issued", gettext_noop("Asset issued"),
       ("qr_id", "request_id", "request_item_id"), request_refs=("request_id",)),
+    # persona-fx-lending-r3 F4. `asset.lost` is written by declare-lost and by a return that marks a unit missing
+    # (return_helpers.record_asset_return), so its label covers both. `item.missing` is also written by the
+    # `item.{issue_type}` wrapper sites, so the dynamic policy denies it and it may permit no metadata.
+    P("asset.lost", gettext_noop("Asset lost"), ("request_id", "product_id", "declared_lost")),
+    P("item.missing", gettext_noop("Item missing")),
     P("asset_units.generated", gettext_noop("Asset units generated"), ("count",)),
     P("box.assigned", gettext_noop("Box assigned"), ("box_id",)),
     P("box.scanned", gettext_noop("Box scanned"), ("box_id", "request_id"), request_refs=("request_id",)),
@@ -48,6 +53,7 @@ ENTRIES = (
     P("asset.problem_report_triaged", gettext_noop("Asset problem report triaged")),
     P("inventory.asset_updated", gettext_noop("Inventory asset updated"), ("fields", "product_id")),
     P("inventory.bulk_imported", gettext_noop("Inventory bulk imported"), ("created", "updated")),
+    P("bulk_import.payload_erased", gettext_noop("Erased account's inventory import data removed"), ("count",)),
     P("bulk_import.payload_expired", gettext_noop("Expired inventory import data removed"), ("count",)),
     P("inventory.bulk_import_sheet_read", gettext_noop("Inventory import spreadsheet read"), ("columns", "rows")),
     P("inventory.created", gettext_noop("Inventory created")),
@@ -108,4 +114,6 @@ ENTRIES = (
     P("stocktake.completed", gettext_noop("Stocktake completed")),
     P("stocktake.created", gettext_noop("Stocktake created")),
     P("stocktake.line_counted", gettext_noop("Stocktake line counted"), ("line_id",)),
+    P("stocktake.cancelled", gettext_noop("Stocktake cancelled"), ("previous_status",)),
+    P("stocktake.line_removed", gettext_noop("Stocktake count line removed"), ("line_id",)),
 )

@@ -30,6 +30,7 @@ NON_LITERAL_META_ACTIONS = frozenset({
     "loan.close_charges_failed",
     "managed_hosting.invoice_created",
     "machine_service.agent_report_applied",
+    "machine_service.agent_report_refused",
     "membership.extended",
     "membership.volunteer_hours_logged",
     "organization.invitation_created",
@@ -38,6 +39,7 @@ NON_LITERAL_META_ACTIONS = frozenset({
     "shop.refund_requested",
     "space_control.schedule_cancelled",
     "user.access_restored",
+    "user.password_reset",
     "user.access_restricted",
     "warranty.document_added",
     "warranty.document_removed",
@@ -102,6 +104,8 @@ NON_LITERAL_META_ACTIONS = frozenset({
 
 # Every constant a resolvable dynamic action (``a if x else b``) can produce.
 DYNAMIC_EXACT_ACTIONS = frozenset({
+    "container.moved",
+    "container.updated",
     "event.reimbursement.deadline_deferred",
     "event.reimbursement.deadline_failed",
     "finance.event_payout.cancelled",
@@ -133,8 +137,10 @@ DYNAMIC_EXACT_ACTIONS = frozenset({
     "event.calendar_feed_rotated",
     "event.collaboration_accepted",
     "event.collaboration_declined",
+    "event.collaboration_left",
     "event.series_collaboration_accepted",
     "event.series_collaboration_declined",
+    "event.series_collaboration_left",
     "event.series_organizer_created",
     "event.series_organizer_updated",
     "machine_type_pricing.set",
@@ -213,6 +219,7 @@ WRAPPER_SITE_PREFIXES = {
     "hardware_requests/return_helpers.py": ("item.",),
     "hardware_requests/direct_loan_returns.py": (REQUEST_RETURNED_ACTION, REQUEST_PARTIALLY_RETURNED_ACTION, REQUEST_CLOSED_WITH_ISSUE_ACTION),
     "hardware_requests/self_checkout_returns.py": (REQUEST_RETURNED_ACTION, REQUEST_PARTIALLY_RETURNED_ACTION, REQUEST_CLOSED_WITH_ISSUE_ACTION),
+    "hardware_requests/lost_workflow.py": (REQUEST_RETURNED_ACTION, REQUEST_PARTIALLY_RETURNED_ACTION, REQUEST_CLOSED_WITH_ISSUE_ACTION),
     "hardware_requests/return_workflow.py": (
         REQUEST_RETURNED_ACTION,
         REQUEST_PARTIALLY_RETURNED_ACTION,

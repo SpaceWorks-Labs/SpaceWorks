@@ -9,6 +9,7 @@ from .presentation_catalog_types import P
 
 _GIFT = ("donation_id", "payment_id", "amount", "currency", "source", "campaign_id", "pledge_id", "guest",
          "tax_receipt_requested")
+# Idempotency fingerprints stay in the stored meta (the replay lookup reads them) but are never shown.
 _PLEDGE = ("pledge_id", "status")
 
 ENTRIES = (

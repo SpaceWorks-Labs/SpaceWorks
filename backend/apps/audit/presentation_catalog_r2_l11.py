@@ -26,6 +26,6 @@ ENTRIES = (
     P("selfhost_move.exported", gettext_noop("Move export finished"), ("status", "artifact_sha256")),
     P("selfhost_move.export_failed", gettext_noop("Move export failed"), ("status", "failure_code")),
     P("selfhost_move.downloaded", gettext_noop("Move export downloaded"), ("status", "artifact_sha256")),
-    P("selfhost_move.artifact_discarded", gettext_noop("Move export file deleted"), ("status",)),
+    P("selfhost_move.artifact_discarded", gettext_noop("Move export file deleted")),
     P("selfhost_move.imported", gettext_noop("Space imported from a move"), ("status", "source_archive_digest", "people")),
 )

@@ -87,6 +87,7 @@ from .presentation_catalog_staff_roles import ENTRIES as _STAFF_ROLES
 from .presentation_catalog_r2_l25 import ENTRIES as _R2_L25
 from .presentation_catalog_platform_overview import ENTRIES as _PLATFORM_OVERVIEW
 from .presentation_catalog_r2_superadmin import ENTRIES as _R2_SUPERADMIN
+from .presentation_catalog_lp01r2 import ENTRIES as _LP01R2
 from .presentation_catalog_r2_control import ENTRIES as _R2_CONTROL
 from .presentation_catalog_r2_parity import ENTRIES as _R2_PARITY
 from .presentation_catalog_r2_certificates import ENTRIES as _R2_CERTIFICATES
@@ -118,6 +119,7 @@ from .presentation_catalog_consumable_profiles import ENTRIES as _CONSUMABLE_PRO
 from .presentation_catalog_machine_event import ENTRIES as _MACHINE_EVENT
 from .presentation_catalog_r5_notices import ENTRIES as _R5_NOTICES
 from .presentation_catalog_application_files import ENTRIES as _APPLICATION_FILES  # decision 989
+from .presentation_catalog_retired import RETIRED_ACTIONS, RETIRED_ENTRIES as _RETIRED
 
 PRESENTATION_CATALOG = _compose(
     _PROGRAMME,
@@ -171,6 +173,7 @@ PRESENTATION_CATALOG = _compose(
     _PLATFORM_OVERVIEW,
     _R2_PEOPLES_CHOICE,
     _R2_SUPERADMIN,
+    _LP01R2,
     _R2_CONTROL,
     _R2_PARITY,
     _R2_CERTIFICATES,
@@ -181,6 +184,7 @@ PRESENTATION_CATALOG = _compose(
     _CONSUMABLE_PROFILES,
     _R5_NOTICES,
     _APPLICATION_FILES,
+    _RETIRED,
 )
 
 
@@ -190,6 +194,7 @@ __all__ = [
     "LINK_RESOLVERS",
     "NON_LITERAL_META_ACTIONS",
     "PRESENTATION_CATALOG",
+    "RETIRED_ACTIONS",
     "UNRECOGNIZED_LABEL",
     "WRAPPER_SITE_PREFIXES",
     "AuditPresentation",

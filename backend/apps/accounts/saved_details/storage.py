@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from apps.makerspaces.private_upload_transport import ObjectLocator, UploadDescriptor
 from apps.object_storage import delete_all_versions
+from apps.storage_capabilities.direct_uploads import direct_upload
 
 from .errors import SavedDetailsError, unavailable
 from .pdf_validation import validate_pdf
@@ -34,10 +35,14 @@ def client(*, public=False, timeout_seconds=2):
 
 def initialize(asset):
     try:
-        result = client(public=True).generate_presigned_post(
-            Bucket=bucket(), Key=asset.staging_key, Fields={"Content-Type": "application/pdf"},
-            Conditions=[{"Content-Type": "application/pdf"}, ["content-length-range", asset.size_bytes, asset.size_bytes]], ExpiresIn=600,
-        )
+        signer = client(public=True)
+        with direct_upload(signer, backend_client=client(), bucket=bucket(), key=asset.staging_key,
+                           max_bytes=asset.size_bytes, ttl=600):
+            result = signer.generate_presigned_post(
+                Bucket=bucket(), Key=asset.staging_key, Fields={"Content-Type": "application/pdf"},
+                Conditions=[{"Content-Type": "application/pdf"},
+                            ["content-length-range", asset.size_bytes, asset.size_bytes]], ExpiresIn=600,
+            )
         return UploadDescriptor(method="POST", url=result["url"], fields=result["fields"],
                                 expires_at=timezone.now() + timedelta(minutes=10), generation=asset.generation)
     except Exception as exc:

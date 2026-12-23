@@ -6,6 +6,7 @@ from botocore.config import Config
 from django.conf import settings
 from apps.makerspaces.private_upload_transport import ObjectLocator, UploadDescriptor, UploadRequest, PrivateTransportError
 from apps.object_storage import delete_all_versions
+from apps.storage_capabilities.direct_uploads import direct_upload
 
 
 def client(*, public=False):
@@ -40,10 +41,13 @@ class FinanceStorage:
         if seconds <= 0:
             raise PrivateTransportError("asset_expired", 410)
         try:
-            response = (self.browser or client(public=True)).generate_presigned_post(Bucket=self.bucket,
-                Key=request.staging.key, Fields={"Content-Type": request.mime},
-                Conditions=[{"Content-Type": request.mime}, ["content-length-range", request.size_bytes, request.size_bytes]],
-                ExpiresIn=seconds)
+            signer = self.browser or client(public=True)
+            with direct_upload(signer, backend_client=self.sdk, bucket=self.bucket, key=request.staging.key,
+                               max_bytes=request.size_bytes, ttl=seconds):
+                response = signer.generate_presigned_post(Bucket=self.bucket,
+                    Key=request.staging.key, Fields={"Content-Type": request.mime},
+                    Conditions=[{"Content-Type": request.mime},
+                                ["content-length-range", request.size_bytes, request.size_bytes]], ExpiresIn=seconds)
             return UploadDescriptor(method="POST", url=response["url"], fields=response["fields"],
                 expires_at=timezone.now() + timedelta(seconds=seconds), generation=request.generation)
         except Exception:

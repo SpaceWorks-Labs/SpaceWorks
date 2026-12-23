@@ -1,8 +1,9 @@
-"""Private S3 adapter for the existing model-free transport seam; no ORM."""
+"""Private S3 adapter for the existing model-free transport seam; upload admission is `direct_upload`."""
 from datetime import UTC, datetime, timedelta
 import hashlib
 from django.conf import settings
 from apps.makerspaces.private_upload_transport import UploadDescriptor, PrivateTransportError
+from apps.storage_capabilities.direct_uploads import direct_upload
 
 
 def storage():
@@ -27,9 +28,11 @@ class StageStorage:
         if seconds <= 0:
             raise PrivateTransportError("asset_expired", 410)
         try:
-            value = self.browser_client.generate_presigned_post(Bucket=self.bucket, Key=request.staging.key,
-                Fields={"Content-Type": request.mime}, Conditions=[{"Content-Type": request.mime},
-                    ["content-length-range", request.size_bytes, request.size_bytes]], ExpiresIn=seconds)
+            with direct_upload(self.browser_client, backend_client=self.client, bucket=self.bucket,
+                               key=request.staging.key, max_bytes=request.size_bytes, ttl=seconds):
+                value = self.browser_client.generate_presigned_post(Bucket=self.bucket, Key=request.staging.key,
+                    Fields={"Content-Type": request.mime}, Conditions=[{"Content-Type": request.mime},
+                        ["content-length-range", request.size_bytes, request.size_bytes]], ExpiresIn=seconds)
             return UploadDescriptor(method="POST", url=value["url"], fields=value["fields"],
                                     expires_at=now + timedelta(seconds=seconds), generation=request.generation)
         except Exception as exc:

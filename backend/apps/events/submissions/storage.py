@@ -1,7 +1,7 @@
 """S3 upload transport; clients must use two-second connect/read timeouts.
 
 Keys are server generated, staging is the only signed write destination. This
-adapter contains no authorization or ORM work. Conditional-copy failures retry;
+adapter contains no authorization; `direct_upload` admits each signed URL. Conditional-copy failures retry;
 they never fall back to copying a mutable latest source.
 """
 from dataclasses import dataclass
@@ -10,6 +10,7 @@ import hashlib
 import math
 
 from apps.maker_formats.range_reader import S3RangeReader
+from apps.storage_capabilities.direct_uploads import direct_upload
 from .errors import SubmissionError
 
 SINGLE_LIMIT = 25 * 1024 ** 2
@@ -47,13 +48,14 @@ class EventAssetStorage:
         seconds = self.write_ttl(asset, now=now)
         try:
             if asset.declared_bytes < SINGLE_LIMIT:
-                result = self.browser_client.generate_presigned_post(
-                    Bucket=self.bucket, Key=asset.staging_key,
-                    Fields={"Content-Type": asset.declared_mime},
-                    Conditions=[{"Content-Type": asset.declared_mime},
-                                ["content-length-range", asset.declared_bytes, asset.declared_bytes]],
-                    ExpiresIn=seconds,
-                )
+                with self._admitted(asset, seconds):
+                    result = self.browser_client.generate_presigned_post(
+                        Bucket=self.bucket, Key=asset.staging_key,
+                        Fields={"Content-Type": asset.declared_mime},
+                        Conditions=[{"Content-Type": asset.declared_mime},
+                                    ["content-length-range", asset.declared_bytes, asset.declared_bytes]],
+                        ExpiresIn=seconds,
+                    )
                 return {"method": "POST", **result, "expires_at": (now + timedelta(seconds=seconds)).isoformat()}, "", 0
             part_size = max(DEFAULT_PART, math.ceil(asset.declared_bytes / 10000 / 1024 ** 2) * 1024 ** 2)
             result = self.client.create_multipart_upload(Bucket=self.bucket, Key=asset.staging_key,
@@ -63,17 +65,25 @@ class EventAssetStorage:
         except Exception as exc:
             raise SubmissionError("storage_unavailable", 503) from exc
 
+    def _admitted(self, asset, seconds, *, method="post"):
+        return direct_upload(self.browser_client, backend_client=self.client, bucket=self.bucket, key=asset.staging_key,
+                             max_bytes=asset.declared_bytes, ttl=seconds, method=method)
+
     def sign_parts(self, asset, numbers):
         seconds = self.write_ttl(asset, now=datetime.now(UTC))
         count = math.ceil(asset.declared_bytes / asset.part_size) if asset.part_size else 0
         if (not asset.multipart_upload_id or not isinstance(numbers, list) or not 1 <= len(numbers) <= 100 or
                 any(type(n) is not int or not 1 <= n <= count for n in numbers) or len(set(numbers)) != len(numbers)):
             raise SubmissionError("invalid_parts")
+        sizes = {n: min(asset.part_size, asset.declared_bytes - (n - 1) * asset.part_size) for n in numbers}
         try:
-            return [{"part_number": n, "size_bytes": min(asset.part_size, asset.declared_bytes - (n - 1) * asset.part_size),
-                     "url": self.browser_client.generate_presigned_url("upload_part", Params={
-                         "Bucket": self.bucket, "Key": asset.staging_key, "UploadId": asset.multipart_upload_id,
-                         "PartNumber": n}, ExpiresIn=seconds, HttpMethod="PUT")} for n in numbers]
+            # The signed Content-Length makes storage refuse a part of any other size (aud-security P2-F29).
+            with self._admitted(asset, seconds, method="multipart"):
+                return [{"part_number": n, "size_bytes": sizes[n],
+                         "url": self.browser_client.generate_presigned_url("upload_part", Params={
+                             "Bucket": self.bucket, "Key": asset.staging_key, "UploadId": asset.multipart_upload_id,
+                             "PartNumber": n, "ContentLength": sizes[n]}, ExpiresIn=seconds, HttpMethod="PUT")}
+                        for n in numbers]
         except Exception as exc:
             raise SubmissionError("storage_unavailable", 503) from exc
 

@@ -13,6 +13,8 @@ from rest_framework.exceptions import APIException, ValidationError
 from apps.evidence.image_validation import image_mime_from_bytes
 from apps.events.certificate_storage import _client, staging_key
 from apps.object_storage import delete_all_versions
+from apps.storage_capabilities.contracts import CapabilityError
+from apps.storage_capabilities.direct_uploads import direct_upload
 
 MAX_BYTES = 10 * 1024 * 1024
 MAX_PIXELS = 16_000_000
@@ -26,12 +28,15 @@ class ArtworkUnavailable(APIException):
 
 def upload_url(row, *, content_type, content_length):
     try:
-        return _client(settings.AWS_S3_PUBLIC_ENDPOINT_URL).generate_presigned_url(
-            "put_object", Params={"Bucket": settings.AWS_STORAGE_BUCKET_NAME,
-                                  "Key": staging_key(row.object_key), "ContentType": content_type,
-                                  "ContentLength": content_length}, ExpiresIn=600,
-        )
-    except (BotoCoreError, ClientError) as exc:
+        signer, bucket = _client(settings.AWS_S3_PUBLIC_ENDPOINT_URL), settings.AWS_STORAGE_BUCKET_NAME
+        with direct_upload(signer, backend_client=_client(settings.AWS_S3_ENDPOINT_URL), bucket=bucket,
+                           key=staging_key(row.object_key), max_bytes=content_length, ttl=600, method="put"):
+            return signer.generate_presigned_url(
+                "put_object", Params={"Bucket": bucket,
+                                      "Key": staging_key(row.object_key), "ContentType": content_type,
+                                      "ContentLength": content_length}, ExpiresIn=600,
+            )
+    except (BotoCoreError, ClientError, CapabilityError) as exc:
         raise ArtworkUnavailable from exc
 
 

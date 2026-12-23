@@ -111,3 +111,12 @@ def test_staff_api_creates_and_archives_and_audits():
     assert client(sm).delete(f"/api/v1/admin/shop/products/{pk}/").status_code == 200
     actions = set(AuditLog.objects.filter(makerspace=space).values_list("action", flat=True))
     assert {"shop.product_created", "shop.variant_created", "shop.product_archived"} <= actions
+
+
+def test_patching_in_a_variant_without_a_price_is_a_400_naming_price():
+    space = shop_space("cat-noprice", "shop.online")
+    sm = manager(space)
+    row = save_product(space, {"name": "Tee", "price": Decimal("10")}, actor=sm)
+    response = client(sm).patch(f"/api/v1/admin/shop/products/{row.pk}/", {"variants": [{"name": "XL"}]}, format="json")
+    assert response.status_code == 400 and "price" in response.json()
+    assert row.variants.count() == 1

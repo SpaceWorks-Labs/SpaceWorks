@@ -69,6 +69,8 @@ def _check_options(options):
 
 def _save_variant(space, product, data, actor, variant=None):
     created = variant is None
+    if created and data.get("price") is None:  # a PATCH is partial, but a new variant is not
+        raise ValidationError({"price": gettext("Enter a price for the new variant.")})
     touched = [name for name in VARIANT_FIELDS if name in data]
     currency = MakerspacePaymentSettings.for_makerspace(space).default_currency
     if "price" in data:

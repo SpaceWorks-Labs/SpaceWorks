@@ -53,7 +53,7 @@ export const publicRoutes: readonly Screen[] = [
     fixture: "website", eventStationWork: true, patterns: [], ready: "Welcome them in",
   }),
   publicScreen("Booking discovery", "/discover/bookings"),
-  tenant("Booking catalogue", "/bookings", { overlay: { open: "Choose a time", expect: "Close booking form", role: "button" } }),
+  tenant("Booking catalogue", "/bookings"),
   tenant("Booking resource", "/bookings/:resourceToken", { readyFromSeed: "bookableSpace",
     overlay: { open: "Choose a time", expect: "Choose a time", belowWidth: 768 } }),
   tenant("Machine catalogue", "/machines"),

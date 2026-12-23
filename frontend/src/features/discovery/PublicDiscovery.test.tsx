@@ -72,17 +72,17 @@ it("replaces the history entry for search and month edits and preserves Back to 
   expect(screen.getByText("Woodwork", { selector: ".title-section" })).toBeVisible();
 });
 
-it("filters bookable spaces by name and kind and reuses the booking form", async () => {
+it("filters bookable spaces by name and kind and opens the resource page to book", async () => {
   request.mockResolvedValue(page([space("Bench A"), space("Meeting A", "meeting")]));
   show("/m/lab/bookings?q=a&filter=meeting");
   expect(await screen.findByText("Meeting A", { selector: ".title-section" })).toBeVisible();
   expect(screen.queryByText("Bench A", { selector: ".title-section" })).toBeNull();
+  // screens-07 F5: one page per resource, with its rules; the filtered list stays one step back.
   fireEvent.click(screen.getByText("Choose a time"));
-  expect(screen.getByRole("heading", { name: "Booking form" })).toBeVisible();
-  expect(screen.getByRole("heading", { name: "Meeting A", level: 1 })).toBeVisible();
-  expect(screen.getByText("?q=a&filter=meeting&space=Meeting+A")).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "Close booking form" }));
+  expect(screen.queryByText("Meeting A", { selector: ".title-section" })).toBeNull();
+  fireEvent.click(screen.getByText("Back"));
   expect(screen.getByText("?q=a&filter=meeting")).toBeVisible();
+  expect(await screen.findByText("Meeting A", { selector: ".title-section" })).toBeVisible();
 });
 
 it("shows busy intervals without exposing disabled booker names or promising availability", async () => {

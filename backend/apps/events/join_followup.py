@@ -9,6 +9,7 @@ sends twice. The notice names the event and links to the member area; it carries
 from datetime import timedelta
 
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from apps.integrations.notification_links import local_link
 from apps.integrations.notification_sources import NotificationSource, register_source
@@ -32,9 +33,10 @@ def _load(envelope):
 
 def _content(row):
     space = row.event.makerspace
-    text = (f"Thanks for coming to {row.event.title} at {space.name}. If you enjoyed it, you can join "
-            f"{space.name} as a member and keep building with us.")
-    return body(f"Join {space.name}", text, local_link(space, "member"))
+    values = {"title": row.event.title, "space": space.name}
+    text = gettext("Thanks for coming to %(title)s at %(space)s. If you enjoyed it, you can join "
+                   "%(space)s as a member and keep building with us.") % values
+    return body(gettext("Join %(space)s") % values, text, local_link(space, "member"))
 
 
 def _funnel_live(space):

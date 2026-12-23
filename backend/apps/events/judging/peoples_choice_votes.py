@@ -9,7 +9,7 @@ void keeps the row, so a voided voter cannot simply vote again. A ballot may be 
 voting closes. Audit rows name the event only, never the project chosen.
 """
 
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 from django.http import Http404
 from django.utils import timezone
 
@@ -26,12 +26,12 @@ from .serializers import validated
 from .serializers_peoples_choice import PeoplesChoiceBallotRead, PeoplesChoiceVoteInput
 
 MESSAGES = {
-    "off": "People's choice voting is not running for this event.",
-    "not_open": "People's choice voting has not opened yet.",
-    "closed": "People's choice voting has closed.",
-    "published": "The People's choice result is published; voting has ended.",
-    "attendees_only": "Only checked-in attendees can vote in this People's choice.",
-    "voided": "Your People's choice vote was voided by the organisers.",
+    "off": gettext_lazy("People's choice voting is not running for this event."),
+    "not_open": gettext_lazy("People's choice voting has not opened yet."),
+    "closed": gettext_lazy("People's choice voting has closed."),
+    "published": gettext_lazy("The People's choice result is published; voting has ended."),
+    "attendees_only": gettext_lazy("Only checked-in attendees can vote in this People's choice."),
+    "voided": gettext_lazy("Your People's choice vote was voided by the organisers."),
 }
 _STATE_REFUSAL = {"off": "off", "scheduled": "not_open", "closed": "closed", "published": "published"}
 

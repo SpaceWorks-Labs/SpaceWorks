@@ -3,6 +3,8 @@
 Account notices only (envelopes, the member's chosen channels). The live check re-reads the registration: it
 must still exist, belong to the recipient and sit in a servable space with events on.
 """
+from django.utils.translation import gettext
+
 from apps.integrations.notification_links import local_link
 from apps.integrations.notification_outbox import emit
 from apps.integrations.fanout_jobs import deferred_fanout
@@ -13,14 +15,16 @@ EVENTS = ("pay_window_opened", "pay_window_expired")
 
 def _copy(registration, event_name):
     from apps.makerspaces.local_time import to_local
-    title = registration.event.title
+    values = {"title": registration.event.title}
     if event_name == "pay_window_opened":
-        until = to_local(registration.event.makerspace, registration.pay_by).strftime("%d %b %Y %H:%M") if registration.pay_by else ""
-        return (f"Pay to keep your place at {title}",
-                f"Your place at {title} is held until {until}. Pay before then or it goes to the next person.")
-    return (f"Your place at {title} was released",
-            f"The payment window for {title} ran out, so your place was given to the next person. "
-            "You can register again while places last.")
+        values["until"] = (to_local(registration.event.makerspace, registration.pay_by).strftime("%d %b %Y %H:%M")
+                           if registration.pay_by else "")
+        return (gettext("Pay to keep your place at %(title)s") % values,
+                gettext("Your place at %(title)s is held until %(until)s. Pay before then or it goes to the next "
+                        "person.") % values)
+    return (gettext("Your place at %(title)s was released") % values,
+            gettext("The payment window for %(title)s ran out, so your place was given to the next person. "
+                    "You can register again while places last.") % values)
 
 
 def _current(registration, event_name):

@@ -102,9 +102,13 @@ def notify_linked_booking(event, change):
 @safe_adapter
 def _loan_notice(row, event, change):
     request, space = row.request, event.makerspace
-    subject = f"The event for your loan #{request.pk} {WORDS[change].split()[-1]}"
-    text = (f"The event your loan #{request.pk} is linked to {WORDS[change]}. Your due date has not "
-            "changed; the space will tell you if it does.")
+    if change == "cancelled":
+        subject = gettext("The event for your loan #%(id)s was cancelled") % {"id": request.pk}
+        first = gettext("The event your loan #%(id)s is linked to was cancelled.") % {"id": request.pk}
+    else:
+        subject = gettext("The event for your loan #%(id)s was rescheduled") % {"id": request.pk}
+        first = gettext("The event your loan #%(id)s is linked to was rescheduled.") % {"id": request.pk}
+    text = f"{first} " + gettext("Your due date has not changed; the space will tell you if it does.")
     return loan_fanout(space=space, feature="hardware_requests", stream="hardware", event=EVENT, kind=LOAN_SOURCE,
                        source=str(row.pk), version=_revision(event, change), subject=row, owner=request.requester,
                        own=body(subject, text, local_link(space, "member")),

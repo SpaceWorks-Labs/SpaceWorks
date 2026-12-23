@@ -4,6 +4,7 @@ from django.db import transaction
 from django.db.models import Q
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import serializers, status
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -149,7 +150,10 @@ class MemberJobListView(APIView):
     throttle_scope = "request_status"
 
     @extend_schema(tags=["Member machine service"], summary="My machine jobs",
-                   parameters=[OpenApiParameter("makerspace", int, required=False)],
+                   description="With `page`, answers the paged form `{count, next, previous, results}` (24 per "
+                               "page). Without it, a plain list of the newest 100.",
+                   parameters=[OpenApiParameter("makerspace", int, required=False),
+                               OpenApiParameter("page", int, required=False)],
                    responses={200: MemberJobSerializer(many=True), **ERRORS})
     def get(self, request):
         user = _require_owner_session(request)
@@ -158,7 +162,14 @@ class MemberJobListView(APIView):
         if space.isdecimal():
             digits = space.lstrip("0") or "0"
             rows = rows.none() if len(digits) > 19 else rows.filter(makerspace_id=int(digits))
-        response = Response(_render(rows.order_by("-created_at", "-pk")[:100], user, many=True))
+        rows = rows.order_by("-created_at", "-pk")
+        if "page" in request.query_params:
+            paginator = PageNumberPagination()
+            paginator.page_size = 24
+            page = paginator.paginate_queryset(rows, request, view=self)
+            response = paginator.get_paginated_response(_render(page, user, many=True))
+        else:
+            response = Response(_render(rows[:100], user, many=True))
         response["Cache-Control"] = "no-store"
         return response
 

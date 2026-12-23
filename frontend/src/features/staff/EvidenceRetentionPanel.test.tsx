@@ -34,7 +34,8 @@ function renderPanel() {
         policy_days: days,
         cutoff: "2025-09-02T10:00:00Z",
         object_candidates: days === 90 ? 24 : 4,
-        candidate_bytes: 2_097_152,
+        // P6-F10: 2,000,000 bytes is 2 MB (decimal); the old 2^20 divisor read it as 1.9 MB.
+        candidate_bytes: 2_000_000,
         has_more: false,
         abandoned_upload_cutoff: "2026-08-26T10:00:00Z",
         abandoned_upload_candidates: 3,

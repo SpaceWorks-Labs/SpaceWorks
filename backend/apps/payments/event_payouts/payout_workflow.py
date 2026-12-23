@@ -2,6 +2,7 @@
 from uuid import uuid4
 from django.utils import timezone
 from apps.audit.services import record as audit
+from .authority import refuse_own
 from .errors import require
 from .ledger_math import Entry, validate_append, validate_record_metadata
 from .payout_models import EventPayoutEntry
@@ -33,6 +34,7 @@ def _append(*, request, obligation_id, data, entry_id):
                     "state": ctx.obligation.state, "entry_id": str(prior.pk)}
         if ctx.replay:
             return ctx.replay
+        refuse_own(ctx.actor, ctx.obligation.owner_member_id)
         ctx.cas()
         row = ctx.obligation
         require(row.state != "cancelled", "obligation_cancelled")

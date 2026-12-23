@@ -22,6 +22,7 @@ from apps.payments.event_payouts.errors import require
 from apps.payments.event_payouts.validation import minor
 from .config_models import ReimbursementProgramme
 from .eligibility import validate_categories
+from .person_scope import narrow
 from .pools import lock_pools, pool_for
 from .request_models import GrantRequest
 from .transactions import command
@@ -29,9 +30,13 @@ from .transactions import command
 ELIGIBLE_REGISTRATION_STATUSES = ("pending_approval", "registered", "waitlisted", "attended")
 
 
-def _registration(event, actor, registration_id):
+def _registration(event, actor, registration_id, finance):
     rows = EventRegistration.objects.filter(event=event, status__in=ELIGIBLE_REGISTRATION_STATUSES)
-    row = rows.filter(pk=registration_id).first() if registration_id else rows.filter(member=actor).first()
+    if registration_id:  # someone outside a unit-limited filer's unit is as missing as an unknown id
+        rows = rows.filter(member=actor) | narrow(rows, actor, event, finance)
+        row = rows.filter(pk=registration_id).first()
+    else:
+        row = rows.filter(member=actor).first()
     require(row is not None, "staff_claim_registration_required", status=404 if registration_id else 409)
     require(row.member_id is not None, "staff_claim_payee_needs_account", status=409)
     return row
@@ -55,7 +60,7 @@ def file_claim(*, request, event_id, data):
     require_module(seed.makerspace, "event_reimbursements")
     _require_staff_claims(seed.makerspace)
     amount = minor(data["amount_minor"])
-    seed_registration = _registration(seed, request.user, data.get("beneficiary_registration_id"))
+    seed_registration = _registration(seed, request.user, data.get("beneficiary_registration_id"), finance)
     with command(event_id=event_id, actor=request.user, request=request, data=data, action="staff_claim.file",
                  permission="review_reimbursements", finance=finance,
                  account_ids=(seed_registration.member_id,)) as ctx:

@@ -8,7 +8,14 @@ from apps.integrations.notification_sources import NotificationSource
 from apps.makerspaces.platform import module_enabled
 from apps.makerspaces.servability import is_servable
 from .config_models import ReimbursementProgramme
+from .person_scope import narrow
 from apps.integrations.fanout_jobs import deferred_fanout
+
+
+def _may_open(user, claim, event):
+    """A unit-limited reviewer is not told about a claim their queue hides."""
+    finance = rbac.can(user, rbac.Action.VIEW_FINANCE, event.makerspace_id)
+    return narrow(type(claim).objects.filter(pk=claim.pk), user, event, finance).exists()
 
 
 @deferred_fanout()
@@ -19,7 +26,7 @@ def enqueue_locked(programme, *, operation_id, kind, claim=None):
     event = "reimbursement." + (kind if kind in {"claim_submitted", "claim_appealed"} else "queue")
     rows = []
     for recipient in reviewers(programme, event):
-        if claim is not None and recipient.pk == claim.member_id:
+        if claim is not None and (recipient.pk == claim.member_id or not _may_open(recipient, claim, programme.event)):
             continue
         revision = claim.version if claim is not None else programme.version
         context = {"event_id": programme.event_id, "kind": kind}
@@ -45,9 +52,10 @@ def eligible(envelope):
         return False
     if envelope.context.get("claim_id"):
         from .claim_models import ReimbursementClaim
-        return ReimbursementClaim.objects.filter(pk=envelope.context["claim_id"], event=row.event,
+        claim = ReimbursementClaim.objects.filter(pk=envelope.context["claim_id"], event=row.event,
             version=envelope.context["claim_revision"], state__in=("submitted", "under_review")).exclude(
-                member_id=envelope.recipient_id).exists()
+                member_id=envelope.recipient_id).first()
+        return claim is not None and _may_open(envelope.recipient, claim, row.event)
     return str(row.version) == envelope.revision
 
 

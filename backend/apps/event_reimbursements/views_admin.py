@@ -11,6 +11,7 @@ from .config_models import ReimbursementProgramme
 from .request_models import GrantRequest
 from .claim_models import ReimbursementClaim
 from .projections import programme_detail, request_detail, claim_detail
+from .person_scope import narrow
 from .queue_filters import CLAIM_QUEUE_STATES, REQUEST_QUEUE_STATES, filtered, state_parameter
 
 
@@ -34,11 +35,20 @@ class ProgrammeView(PrivateView):
         return Response(programme_workflow.configure(request=request, event_id=pk, data=body(request, f.ProgrammeFinanceCommand)))
 
 
+def _visible_requests(request, event, finance):
+    return narrow(GrantRequest.objects.filter(event=event), request.user, event, finance)
+
+
+def _visible_claims(request, event, finance):
+    rows = narrow(ReimbursementClaim.objects.filter(event=event), request.user, event, finance)
+    return rows if finance else rows.exclude(state__in=("draft", "open"))
+
+
 class RequestListView(PrivateView):
     @extend_schema(tags=TAGS, summary="List travel support requests", parameters=[state_parameter(REQUEST_QUEUE_STATES)], responses={200: REQUEST_PAGE, **ERRORS})
     def get(self, request, pk):
         event, finance = admin_event(request, pk)
-        rows, counts = filtered(request, GrantRequest.objects.filter(event=event).exclude(state="draft")
+        rows, counts = filtered(request, _visible_requests(request, event, finance).exclude(state="draft")
             .order_by("submitted_at", "pk"), REQUEST_QUEUE_STATES)
         response = paginated(request, rows, lambda row: request_detail(row, sensitive=finance, screening=True))
         response.data["state_counts"] = counts
@@ -48,8 +58,8 @@ class RequestListView(PrivateView):
 class AwardDecisionView(PrivateView):
     @extend_schema(tags=TAGS, summary="Decide a travel support request", parameters=IDEMPOTENCY, request=f.AwardDecisionCommand, responses={200: s.CommandResult, **ERRORS})
     def post(self, request, pk, request_id):
-        event, _ = admin_event(request, pk)
-        get_object_or_404(GrantRequest, pk=request_id, event=event)
+        event, finance = admin_event(request, pk)
+        get_object_or_404(_visible_requests(request, event, finance), pk=request_id)
         return Response(award_workflow.decide(request=request, event_id=pk, request_id=request_id,
             data=body(request, f.AwardDecisionCommand)))
 
@@ -58,23 +68,18 @@ class ClaimListView(PrivateView):
     @extend_schema(tags=TAGS, summary="List reimbursement claims", parameters=[state_parameter(CLAIM_QUEUE_STATES)], responses={200: reads.ClaimPage, **ERRORS})
     def get(self, request, pk):
         event, finance = admin_event(request, pk)
-        rows, counts = filtered(request, ReimbursementClaim.objects.filter(event=event).exclude(state__in=("draft", "open"))
+        rows, counts = filtered(request, _visible_claims(request, event, finance).exclude(state__in=("draft", "open"))
             .order_by("submitted_at", "pk"), CLAIM_QUEUE_STATES)
         response = paginated(request, rows, lambda row: claim_detail(row, finance=finance, detail=False))
         response.data["state_counts"] = counts
         return response
 
 
-def _visible_claims(event, finance):
-    rows = ReimbursementClaim.objects.filter(event=event)
-    return rows if finance else rows.exclude(state__in=("draft", "open"))
-
-
 class ClaimDetailView(PrivateView):
     @extend_schema(tags=TAGS, summary="Read a reimbursement claim", responses={200: CLAIM_DETAIL, **ERRORS})
     def get(self, request, pk, claim_id):
         event, finance = admin_event(request, pk)
-        row = get_object_or_404(_visible_claims(event, finance), pk=claim_id)
+        row = get_object_or_404(_visible_claims(request, event, finance), pk=claim_id)
         return Response(claim_detail(row, finance=finance))
 
 
@@ -83,7 +88,7 @@ class ClaimReviewView(PrivateView):
         parameters=IDEMPOTENCY, request=REVIEW, responses={200: s.CommandResult, **ERRORS})
     def post(self, request, pk, claim_id):
         event, finance = admin_event(request, pk)
-        get_object_or_404(_visible_claims(event, finance), pk=claim_id)
+        get_object_or_404(_visible_claims(request, event, finance), pk=claim_id)
         data = body(request, f.ClaimReviewCommand)
         if data["mode"] == "recommend":
             return Response(claim_workflow.recommend(event_id=pk, actor=request.user, request=request, claim_id=claim_id, data=data))
@@ -94,7 +99,8 @@ class ClaimExtendView(PrivateView):
     @extend_schema(tags=TAGS, summary="Extend a claim deadline", description=FINANCE, parameters=IDEMPOTENCY, request=f.ClaimDeadlineCommand,
                    responses={200: s.CommandResult, **ERRORS})
     def post(self, request, pk, claim_id):
-        admin_event(request, pk, finance_only=True, retained_finance=True)
+        event, finance = admin_event(request, pk, finance_only=True, retained_finance=True)
+        get_object_or_404(_visible_claims(request, event, finance), pk=claim_id)
         return Response(claim_workflow.extend(request=request, event_id=pk, claim_id=claim_id, data=body(request, f.ClaimDeadlineCommand)))
 
 
@@ -102,7 +108,8 @@ class AttendanceAttestView(PrivateView):
     @extend_schema(tags=TAGS, summary="Attest claim attendance", description=FINANCE, parameters=IDEMPOTENCY, request=f.AttendanceAttestationCommand,
                    responses={201: s.CommandResult, **ERRORS})
     def post(self, request, pk, claim_id):
-        admin_event(request, pk, finance_only=True)
+        event, finance = admin_event(request, pk, finance_only=True)
+        get_object_or_404(_visible_claims(request, event, finance), pk=claim_id)
         return Response(claim_workflow.attest(request=request, event_id=pk, claim_id=claim_id,
             data=body(request, f.AttendanceAttestationCommand)), status=201)
 
@@ -111,7 +118,8 @@ class ReceiptOverrideView(PrivateView):
     @extend_schema(tags=TAGS, summary="Override receipt allocations", description=FINANCE, parameters=IDEMPOTENCY, request=f.ReceiptAllocationOverrideCommand,
                    responses={201: s.CommandResult, **ERRORS})
     def post(self, request, pk, claim_id):
-        admin_event(request, pk, finance_only=True)
+        event, finance = admin_event(request, pk, finance_only=True)
+        get_object_or_404(_visible_claims(request, event, finance), pk=claim_id)
         return Response(claim_workflow.receipt_override(request=request, event_id=pk, claim_id=claim_id,
             data=body(request, f.ReceiptAllocationOverrideCommand)), status=201)
 
@@ -120,7 +128,8 @@ class CorrectDecisionView(PrivateView):
     @extend_schema(tags=TAGS, summary="Correct a claim decision", description=FINANCE, parameters=IDEMPOTENCY, request=f.CorrectClaimDecisionCommand,
                    responses={200: s.CommandResult, **ERRORS})
     def post(self, request, pk, claim_id):
-        admin_event(request, pk, finance_only=True)
+        event, finance = admin_event(request, pk, finance_only=True)
+        get_object_or_404(_visible_claims(request, event, finance), pk=claim_id)
         return Response(claim_workflow.decide(request=request, event_id=pk, claim_id=claim_id,
             data=body(request, f.CorrectClaimDecisionCommand), correction=True))
 
@@ -140,8 +149,8 @@ class DirectBookingView(PrivateView):
     @extend_schema(tags=TAGS, summary="Record organiser-booked travel", description=FINANCE + " Never sends money: the space already paid the vendor.",
                    parameters=IDEMPOTENCY, request=hm.DirectBookingCommand, responses={200: s.CommandResult, **ERRORS})
     def post(self, request, pk, request_id):
-        event, _ = admin_event(request, pk, finance_only=True)
-        get_object_or_404(GrantRequest, pk=request_id, event=event)
+        event, finance = admin_event(request, pk, finance_only=True)
+        get_object_or_404(_visible_requests(request, event, finance), pk=request_id)
         return Response(direct_booking.record(request=request, event_id=pk, request_id=request_id,
                                               data=body(request, hm.DirectBookingCommand)))
 
@@ -151,8 +160,8 @@ class DirectBookingCancelView(PrivateView):
     @extend_schema(tags=TAGS, summary="Cancel organiser-booked travel", description=FINANCE, parameters=IDEMPOTENCY, request=hm.DirectBookingCancelCommand,
                    responses={200: s.CommandResult, **ERRORS})
     def post(self, request, pk, request_id):
-        event, _ = admin_event(request, pk, finance_only=True)
-        get_object_or_404(GrantRequest, pk=request_id, event=event)
+        event, finance = admin_event(request, pk, finance_only=True)
+        get_object_or_404(_visible_requests(request, event, finance), pk=request_id)
         return Response(direct_booking.cancel(request=request, event_id=pk, request_id=request_id,
                                               data=body(request, hm.DirectBookingCancelCommand)))
 

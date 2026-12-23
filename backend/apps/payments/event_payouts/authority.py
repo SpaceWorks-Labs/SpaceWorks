@@ -1,5 +1,5 @@
 """Core finance authority never depends on event grants or the payments rail."""
-from apps.accounts.staff_identity import is_person, is_platform
+from apps.accounts.staff_identity import actor_ids_for, is_person, is_platform
 from apps.accounts import rbac
 from apps.accounts.account_kind_guards import require_member_account
 from apps.accounts.reauthentication import binding, require_recent_reauth
@@ -10,6 +10,12 @@ from apps.makerspaces.models import MakerspaceMembership
 from apps.payments.payout_session import full_session
 from .errors import require
 from django.utils import timezone
+
+
+def refuse_own(actor, member_id):
+    """Nobody awards, approves, attests or pays money to themselves, superadmins included (the rule of
+    decision 2187; merged accounts count as the same person). Another finance holder decides."""
+    require(member_id is None or member_id not in actor_ids_for(actor), "self_decision", status=403)
 
 
 def require_payout_session(request):

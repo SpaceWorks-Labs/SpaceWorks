@@ -1,5 +1,6 @@
 """Exceptional finance commands and owner withdrawal share canonical parents."""
 from django.utils import timezone
+from apps.payments.event_payouts.authority import refuse_own
 from apps.payments.event_payouts.errors import require
 from apps.payments.event_payouts.attachment_models import FinanceAttachment
 from apps.payments.event_payouts.receipt_models import ReceiptUse, ReceiptAllocationOverride, ReceiptAllocation
@@ -8,6 +9,7 @@ from .claim_models import ReimbursementClaim
 from .claim_decision_models import ClaimAttendanceAttestation
 from .budget_models import BudgetReservation
 from .budget_service import release_locked
+from .person_scope import narrow
 from .transactions import command, changed
 from .notices import enqueue_locked
 
@@ -43,6 +45,7 @@ def attest(*, request, event_id, claim_id, data):
         action=f"claim.attest:{claim_id}", finance=True, account_ids=(seed.member_id,)) as ctx:
         if ctx.replay:
             return ctx.replay
+        refuse_own(ctx.actor, seed.member_id)
         _, _, _, claim = lock_claim_parents(ctx.event, claim_id=claim_id)
         ctx.cas(claim)
         registration = EventRegistration.objects.get(pk=data["registration_id"], event=ctx.event, member_id=claim.member_id)
@@ -70,15 +73,17 @@ def receipt_override(*, request, event_id, claim_id, data):
     asset_seed = FinanceAttachment.objects.filter(pk=data["asset_id"], makerspace_id=seed.event.makerspace_id,
         owner_member_id=seed.member_id, binding_kind="claim", binding_uuid=seed.uuid,
         purpose="reimbursement_receipt").values_list("generation", "sha256").first()
-    owners = list(ReimbursementClaim.objects.filter(event__makerspace_id=seed.event.makerspace_id,
-        uuid__in=ids).values_list("member_id", flat=True))
-    event_ids = list(ReimbursementClaim.objects.filter(event__makerspace_id=seed.event.makerspace_id,
-        uuid__in=ids).values_list("event_id", flat=True))
+    # A claim outside a unit-limited actor's unit stays out of the set, so it answers like a missing one below.
+    named = list(narrow(ReimbursementClaim.objects.filter(event__makerspace_id=seed.event.makerspace_id, uuid__in=ids),
+        request.user, seed.event, True).values_list("uuid", "member_id", "event_id"))
+    visible, owners, event_ids = ([row[index] for row in named] for index in range(3))
     with command(event_id=event_id, actor=request.user, request=request, data=data,
         action=f"claim.receipt_override:{claim_id}", finance=True, account_ids=(*owners, seed.member_id),
         additional_event_ids=event_ids) as ctx:
         if ctx.replay:
             return ctx.replay
+        for member_id in {seed.member_id, *owners}:
+            refuse_own(ctx.actor, member_id)
         from .config_models import ReimbursementProgramme
         from .budget_models import ReimbursementBudgetPool
         from .request_models import GrantRequest
@@ -90,7 +95,7 @@ def receipt_override(*, request, event_id, claim_id, data):
         list(GrantAward.objects.select_for_update(of=("self",)).filter(claim__uuid__in=ids,
             request__event__makerspace_id=ctx.event.makerspace_id).order_by("pk"))
         claims = list(ReimbursementClaim.objects.select_for_update(of=("self",)).filter(event__makerspace_id=ctx.event.makerspace_id,
-            uuid__in=ids).order_by("pk"))
+            uuid__in=visible).order_by("pk"))
         claim = next((row for row in claims if row.pk == claim_id and row.event_id == event_id), None)
         require(claim is not None, "not_found", status=404)
         ctx.cas(claim)

@@ -57,11 +57,11 @@ export function PaymentDocuments({ makerspaceId, audience, initiallyExpanded = f
       </select>
     </label><QueryContent state={documents.isLoading ? { status: "loading" } : documents.error
       ? { status: "error", error: isRetryable(documents.error) ? (t`Couldn't load documents. Try again.`) : (documents.error instanceof Error ? documents.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(documents.error) ? () => { void documents.refetch(); } : undefined } : { status: "ready" }}
-      isEmpty={documents.data?.count === 0} empty={{ message: t`No issued documents match this filter.` }}>
+      isEmpty={documents.data?.count === 0} empty={{ message: kind ? t`No issued documents match this filter.` : t`No documents yet.` }}>
       <div className="grid gap-3">{documents.data?.results.map(document => <ListRow key={document.id}
         title={`${kindLabel(document.kind)} ${document.number}`}
         identity={{ kind: "date", date: document.issued_at }}
-        meta={<><span className="tabular-nums">{formatMoney(document.amount, document.currency)}</span>{document.status ? <span>{document.status}</span> : null}<span aria-hidden="true"> · </span><RelativeTime date={document.issued_at} /></>}
+        meta={<><span className="tabular-nums">{formatMoney(document.amount, document.currency)}</span>{document.status ? <><span aria-hidden="true"> · </span><span>{document.status}</span></> : null}<span aria-hidden="true"> · </span><RelativeTime date={document.issued_at} /></>}
         right={<button className="desk-button" type="button" disabled={download.isPending} onClick={() => download.mutate(document)}>{t`Download PDF`}</button>} />)}</div>
       {documents.data ? <PagePager page={page} setPage={setPage} count={documents.data.count} next={documents.data.next} /> : null}
     </QueryContent></> : null}

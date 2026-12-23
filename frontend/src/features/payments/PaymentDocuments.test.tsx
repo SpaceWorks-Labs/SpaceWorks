@@ -36,6 +36,20 @@ describe("Payment documents", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Document kind" }), { target: { value: "bill" } });
     await waitFor(() => expect(api.memberRequest).toHaveBeenCalledWith("/member/makerspaces/7/payment-documents?page=1&kind=bill"));
   });
+  it("separates the status from the amount and blames no filter for an empty list (screens-08 F32)", async () => {
+    api.memberRequest.mockResolvedValueOnce({ count: 1, next: null, previous: null, results: [{ ...receipt, kind: "bill", amount: "500.00", status: "Unpaid" }] })
+      .mockResolvedValue({ count: 0, next: null, previous: null, results: [] });
+    const first = mount("member");
+    fireEvent.click(screen.getByRole("button", { name: "Show documents" }));
+    await screen.findByText("Unpaid");
+    expect(first.container.textContent).toMatch(/500\.00 · Unpaid/);
+    first.unmount();
+    mount("member");
+    fireEvent.click(screen.getByRole("button", { name: "Show documents" }));
+    expect(await screen.findByText("No documents yet.")).toBeVisible();
+    fireEvent.change(screen.getByRole("combobox", { name: "Document kind" }), { target: { value: "bill" } });
+    expect(await screen.findByText("No issued documents match this filter.")).toBeVisible();
+  });
   it.each(["staff", "member"] as const)("requests %s grants and fetches PDF with authentication", async audience => {
     mount(audience);
     fireEvent.click(screen.getByRole("button", { name: "Show documents" }));

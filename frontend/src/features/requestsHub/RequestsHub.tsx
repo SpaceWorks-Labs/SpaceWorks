@@ -1,6 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { ListLayout } from "../../components/layouts";
+import { blockingError, refreshFailedCallout } from "../../components/layouts/refreshFailure";
 import { isRetryable } from "../../lib/api/errors";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import { useUrlListState } from "../../lib/useUrlListState";
@@ -52,7 +53,7 @@ export function RequestsHub({ makerspace, allowedTabs, guestOnly, singleTenantLo
     header={{ title: t`Requests`, subtitle: t`Everything waiting for your decision, across the areas you look after.`,
       meta: data ? <LiveStatus as="span">{t`${ph({ total: data.total })} waiting`}</LiveStatus> : undefined }}
     callout={failed ? { size: "inline", tone: "warn", lead: t`Some requests couldn't load: ${failed}.`,
-      body: t`Everything else is listed. Try again in a moment.`, action: { label: t`Try again`, onClick: () => { void hub.refetch(); } } } : undefined}
+      body: t`Everything else is listed. Try again in a moment.`, action: { label: t`Try again`, onClick: () => { void hub.refetch(); } } } : refreshFailedCallout(hub)}
     filters={{
       search: { label: t`Search requests`, value: search, onChange: setSearch, placeholder: t`Name, item, event or number` },
       sort: <HubSort value={values.ordering} onChange={value => list.setFilter("ordering", value)} />,
@@ -63,7 +64,7 @@ export function RequestsHub({ makerspace, allowedTabs, guestOnly, singleTenantLo
     // Counts per type as the shared tab strip: "All" plus every type with something waiting (or chosen).
     tabs={hubTabs(types, data?.total ?? 0, values.type)} activeTab={values.type || "all"}
     onTabChange={key => list.update({ type: key === "all" ? "" : key, status: "" })}
-    state={hub.isLoading ? { status: "loading" } : hub.error && !data
+    state={hub.isLoading ? { status: "loading" } : blockingError(hub)
       ? { status: "error", error: hub.error instanceof Error ? hub.error.message : t`Couldn't load requests.`,
         onRetry: isRetryable(hub.error) ? () => { void hub.refetch(); } : undefined }
       : { status: "ready" }}

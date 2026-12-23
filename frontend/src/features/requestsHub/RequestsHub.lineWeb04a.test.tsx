@@ -76,3 +76,19 @@ it("still confirms the decision when the row unmounted before the answer came ba
   answer({ decided: 1, ids: [12] });
   await waitFor(() => expect(toastSpy).toHaveBeenCalledTimes(1));
 });
+
+it("keeps the rows and says the list is old when a refresh fails (screens-08 F33)", async () => {
+  const { StructuredApiError } = await import("../../lib/api/errors");
+  const row = { type: "loan_request", area: "lending", id: "12", title: "Oscilloscope", subtitle: "", status: "pending_approval",
+    created_at: "2026-11-18T10:00:00Z", due_at: null, overdue: false, requester: { id: 3, name: "Grace Hopper" }, assignee: null,
+    link: { tab: "requests", filters: { id: "12" } }, quick_actions: [] };
+  api.staffRequest.mockReset().mockResolvedValue({ count: 1, next: null, previous: null, page: 1, page_size: 24, results: [row], total: 1, errors: [], types: [] });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/m/lab/admin/decisions"]}>
+    <RequestsHub makerspace={{ id: 4, slug: "lab" }} guestOnly={false} singleTenantLocked={false} /></MemoryRouter></QueryClientProvider>);
+  expect(await screen.findByText("Oscilloscope")).toBeVisible();
+  api.staffRequest.mockRejectedValue(new StructuredApiError(503, { detail: "Unavailable" }));
+  await client.invalidateQueries();
+  expect(await screen.findByText(/Couldn't refresh/)).toBeVisible();
+  expect(screen.getByText("Oscilloscope")).toBeVisible();
+});

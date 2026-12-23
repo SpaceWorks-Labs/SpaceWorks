@@ -8,6 +8,8 @@ receipt identifies the payer's own handle without printing their number.
 
 import re
 
+from apps.payments.provider_values import provider_dict
+
 NETWORKS = {"visa": "Visa", "mastercard": "Mastercard", "amex": "Amex", "american_express": "Amex",
             "rupay": "RuPay", "discover": "Discover", "diners": "Diners", "jcb": "JCB", "unionpay": "UnionPay",
             "maestro": "Maestro"}
@@ -31,6 +33,7 @@ def mask_vpa(vpa):
 
 def stripe_label(obj):
     """From a Charge, or a PaymentIntent carrying its charge (`charges.data[0]` / `latest_charge`)."""
+    obj = provider_dict(obj)
     if not isinstance(obj, dict):
         return ""
     charge = obj

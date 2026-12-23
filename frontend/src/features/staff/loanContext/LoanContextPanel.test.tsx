@@ -6,7 +6,7 @@ import { StaffListContext } from "../StaffListContext";
 import { LoanContextPanel } from "./LoanContextPanel";
 
 const mocks = vi.hoisted(() => ({ request: vi.fn() }));
-vi.mock("../../../lib/api", () => ({ staffRequest: mocks.request }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<typeof import("../../../lib/api")>()), staffRequest: mocks.request }));
 vi.mock("./scope", () => ({ useSessionScope: () => ({ context: "person", generation: 1 }) }));
 const generation = "11111111-1111-4111-8111-111111111111";
 const booking = (id: number, revision = 1) => ({ active: true, generation, revision, booking_id: id, can_write: true });
@@ -33,16 +33,16 @@ it("hides late actor A response immediately after actor B or tenant changes", as
 });
 
 it("hides a populated context when permission fails or module turns off", async () => {
-  mocks.request.mockResolvedValueOnce(booking(71)).mockRejectedValue(new Error("403"));
+  mocks.request.mockResolvedValueOnce(booking(71)).mockRejectedValue(Object.assign(new Error("denied"), { status: 403 }));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const rendered = render(view(client, 1));
   await screen.findByText("Booking #71");
   await act(async () => { await client.invalidateQueries({ queryKey: ["loan-context"] }); });
-  await screen.findByText("Context is unavailable for this access.");
+  await screen.findByText("Your role can't see which booking this loan is linked to.");
   expect(screen.queryByText("Booking #71")).toBeNull();
   rendered.rerender(view(client, 1, 1, []));
   expect(screen.queryByText("Booking #71")).toBeNull();
-  expect(screen.queryByLabelText("Booking context")).toBeNull();
+  expect(screen.queryByLabelText("Linked booking")).toBeNull();
 });
 
 it("does not replay a conflicting write and keeps the draft for explicit review", async () => {
@@ -52,15 +52,29 @@ it("does not replay a conflicting write and keeps the draft for explicit review"
   render(view(client, 1));
   await screen.findByText("Booking #7");
   fireEvent.click(screen.getByRole("button", { name: "Edit or remove" }));
-  expect(screen.getByText("Proposed booking #7")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Save context" }));
-  await screen.findByRole("button", { name: "Review latest state" });
+  expect(screen.getByText("You chose: Booking #7")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Save link" }));
+  await screen.findByRole("button", { name: "Check the latest state" });
   await waitFor(() => expect(mocks.request).toHaveBeenCalledTimes(3));
-  expect(screen.getByText("Proposed booking #7")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Save context" })).toBeDisabled();
+  expect(screen.getByText("You chose: Booking #7")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Save link" })).toBeDisabled();
   expect(mocks.request.mock.calls.filter(call => call[1]?.method === "PUT")).toHaveLength(1);
 });
 
+
+it("offers a retry on an outage, first or later, and never locks the panel (screens-04 F12)", async () => {
+  const outage = Object.assign(new Error("Server error"), { status: 500 });
+  mocks.request.mockRejectedValueOnce(outage).mockResolvedValueOnce(booking(71)).mockRejectedValueOnce(outage).mockResolvedValueOnce(booking(71));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(view(client, 1));
+  fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+  await screen.findByText("Booking #71");
+  await act(async () => { await client.invalidateQueries({ queryKey: ["loan-context"] }); });
+  expect(screen.queryByText(/Your role can't see/)).toBeNull();
+  fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+  await screen.findByText("Booking #71");
+  expect(screen.getByRole("button", { name: "Edit or remove" })).toBeEnabled();
+});
 
 it.each([
   { status: 403, code: "permission_denied" },
@@ -73,13 +87,13 @@ it.each([
   render(view(client, 1));
   await screen.findByText("Booking #71");
   fireEvent.click(screen.getByRole("button", { name: "Edit or remove" }));
-  expect(screen.getByText("Proposed booking #71")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Save context" }));
-  await screen.findByText("Context is unavailable for this access.");
+  expect(screen.getByText("You chose: Booking #71")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Save link" }));
+  await screen.findByText("Your role can't see which booking this loan is linked to.");
   expect(screen.queryByText("Booking #71")).toBeNull();
-  expect(screen.queryByText("Proposed booking #71")).toBeNull();
-  expect(screen.queryByRole("button", { name: "Save context" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Choose a different resource" })).toBeNull();
+  expect(screen.queryByText("You chose: Booking #71")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Save link" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Choose/ })).toBeNull();
   expect(mocks.request).toHaveBeenCalledTimes(2); // no pending reread needed to conceal
   expect(client.getQueriesData({ queryKey: ["loan-context"] }).every(([, data]) => data === undefined)).toBe(true);
 });
@@ -91,9 +105,9 @@ it("shows actionable validation without pretending the context changed", async (
   render(view(client, 1));
   await screen.findByText("Booking #7");
   fireEvent.click(screen.getByRole("button", { name: "Edit or remove" }));
-  fireEvent.click(screen.getByRole("button", { name: "Save context" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save link" }));
   await screen.findByText("The selected participant does not belong to this event.");
-  expect(screen.queryByRole("button", { name: "Review latest state" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Check the latest state" })).toBeNull();
   expect(mocks.request).toHaveBeenCalledTimes(2);
 });
 
@@ -107,7 +121,7 @@ it("shows a hidden-participant event read-only without exposing its presence", a
   expect(screen.getByText("Participant details are unavailable for this access.")).toBeTruthy();
   expect(screen.getByText("Changes require the appropriate request and event registration permissions and an editable request.")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Edit or remove" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Choose a different resource" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Choose/ })).toBeNull();
   expect(mocks.request).toHaveBeenCalledTimes(1);
 });
 
@@ -119,7 +133,7 @@ it("allows server-authorized event editing with participant visibility", async (
   render(view(client, 1, 1, ["events"], ["accept_request", "manage_events"]));
   await screen.findByText("Event #31");
   fireEvent.click(screen.getByRole("button", { name: "Edit or remove" }));
-  expect(screen.getByRole("button", { name: "Save context" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Save link" })).toBeEnabled();
   await screen.findByRole("button", { name: "No participant" });
 });
 
@@ -142,8 +156,9 @@ it("starts participant pagination at page one when the selected event changes", 
   await screen.findByRole("button", { name: "First" });
   fireEvent.click(screen.getByRole("button", { name: "Next" }));
   await screen.findByRole("button", { name: "Second" });
-  fireEvent.click(screen.getByRole("button", { name: "Choose a different resource" }));
+  fireEvent.click(screen.getByRole("button", { name: "Choose another event" }));
   fireEvent.click(await screen.findByRole("button", { name: "Other event" }));
+  expect(screen.getByText("You chose: Other event")).toBeTruthy();
   fireEvent.click(await screen.findByRole("button", { name: "Other participant" }));
   expect(screen.getByRole("button", { name: "Other participant" })).toHaveAttribute("aria-pressed", "true");
   expect(mocks.request).toHaveBeenCalledWith("/admin/events/32/registrations/?page=1");

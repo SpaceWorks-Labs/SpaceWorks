@@ -5,6 +5,14 @@ import { Choices, Participants } from "./Choices";
 import { deleteContext, getContext, putContext, type Context, type Domain } from "./api";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { ErrorBlock } from "../../../components/ui/ErrorBlock";
+
+const OFF_CODES = ["module_disabled", "feature_disabled", "capability_disabled"];
+/** Only a refusal conceals the editor. An outage or a dropped connection is an error the desk can retry. */
+const isDenial = (error: unknown) => {
+  const { status, code } = (error ?? {}) as { status?: number; code?: string };
+  return status === 401 || status === 403 || status === 404 || OFF_CODES.includes(code ?? "");
+};
 
 export function DomainPanel({ tenant, request, domain, scope }: { tenant: number; request: number; domain: Domain; scope: string }) {
   const client = useQueryClient();
@@ -12,6 +20,8 @@ export function DomainPanel({ tenant, request, domain, scope }: { tenant: number
   const [target, setTarget] = useState<number | undefined>();
   const [participant, setParticipant] = useState<number | null | undefined>(undefined);
   const [base, setBase] = useState<Context | null>(null);
+  // What the person picked, in words. The server names a link by number only.
+  const [names, setNames] = useState<Record<number, string>>({});
   const [choosing, setChoosing] = useState(false);
   const [needsReview, setNeedsReview] = useState(false);
   const [pending, setPending] = useState(false);
@@ -19,9 +29,7 @@ export function DomainPanel({ tenant, request, domain, scope }: { tenant: number
   const [message, setMessage] = useState("");
   const key = ["loan-context", scope, domain, intended ?? "discovery"] as const;
   const query = useQuery({ queryKey: key, queryFn: () => getContext(tenant, request, domain, intended), enabled: !denied, retry: false });
-  const error = query.error as { status?: number; code?: string } | null;
-  const blocked = query.isError && (Boolean(query.data) || error?.status === 403
-    || ["module_disabled", "feature_disabled", "capability_disabled"].includes(error?.code ?? ""));
+  const blocked = query.isError && isDenial(query.error);
   useEffect(() => {
     if (!blocked) return;
     setDenied(true); setBase(null); setTarget(undefined); setParticipant(undefined);
@@ -34,7 +42,8 @@ export function DomainPanel({ tenant, request, domain, scope }: { tenant: number
   const selected = current?.active ? domain === "event" ? current.event_id : current.booking_id : intended;
   const editAllowed = Boolean(current?.can_write);
   const currentMatchesBase = Boolean(base && current && base.generation === current.generation && base.revision === current.revision);
-  const choose = (id: number) => {
+  const choose = (id: number, name: string) => {
+    setNames(known => ({ ...known, [id]: name }));
     setTarget(id); setChoosing(false); setMessage("");
     if (!current?.active) { setBase(null); setIntended(id); }
     else { setBase(current); setParticipant(id === selected ? current.participant_registration_id ?? null : undefined); }
@@ -49,11 +58,10 @@ export function DomainPanel({ tenant, request, domain, scope }: { tenant: number
     try {
       const next = remove ? await deleteContext(tenant, request, domain, id, base) : await putContext(tenant, request, domain, id, participant ?? null, base);
       client.setQueryData(key, next); setBase(null); setTarget(undefined); setNeedsReview(false);
-      setMessage(remove ? t`Context removed.` : t`Context saved.`);
+      setMessage(remove ? t`Link removed.` : t`Link saved.`);
     } catch (caught) {
       const failure = caught as { status?: number; code?: string; message?: string };
-      if (failure?.status === 401 || failure?.status === 403 || failure?.status === 404
-          || ["module_disabled", "feature_disabled", "capability_disabled"].includes(failure?.code ?? "")) {
+      if (isDenial(caught)) {
         // A known loss of access must conceal the entire editor before any reread.
         setDenied(true); setBase(null); setTarget(undefined); setParticipant(undefined);
         setIntended(undefined); setChoosing(false); setNeedsReview(false); setMessage("");
@@ -61,35 +69,39 @@ export function DomainPanel({ tenant, request, domain, scope }: { tenant: number
         client.removeQueries({ queryKey: ["loan-context-choices", scope] });
         client.removeQueries({ queryKey: ["loan-context-participants", scope] });
       } else if (failure?.status === 400) {
-        setMessage(failure.message || t`Check the selected context and try again.`);
+        setMessage(failure.message || t`Check what you chose and try again.`);
       } else {
         // Conflict, busy lock and unknown transport outcome require a fresh comparison.
-        setNeedsReview(true); setMessage(t`The context may have changed. Review the latest state before trying again.`);
+        setNeedsReview(true); setMessage(t`Someone may have changed this link. Check the latest state before trying again.`);
         await query.refetch();
       }
     } finally { setPending(false); }
   };
-  if (denied) return <section className="grid gap-3 rounded-xl border border-line p-4" aria-label={domain === "event" ? t`Event context` : t`Booking context`}>
-    <h3 className="title-section">{domain === "event" ? t`Event context` : t`Booking context`}</h3>
-    <LiveStatus>{t`Context is unavailable for this access.`}</LiveStatus>
+  const heading = domain === "event" ? t`Linked event` : t`Linked booking`;
+  const refused = domain === "event" ? t`Your role can't see which event this loan is linked to.` : t`Your role can't see which booking this loan is linked to.`;
+  const nameOf = (id: number) => names[id] ?? (domain === "event" ? t`Event #${id}` : t`Booking #${id}`);
+  if (denied) return <section className="grid gap-3 rounded-xl border border-line p-4" aria-label={heading}>
+    <h3 className="title-section">{heading}</h3>
+    <LiveStatus>{refused}</LiveStatus>
   </section>;
-  return <section className="grid gap-3 rounded-xl border border-line p-4" aria-label={domain === "event" ? t`Event context` : t`Booking context`}>
-    <h3 className="title-section">{domain === "event" ? t`Event context` : t`Booking context`}</h3>
-    {query.isPending ? <LogoLoader label={t`Loading context…`} size={48} className="min-h-16 py-3" /> : query.isError ? <LiveStatus>{t`Context is unavailable for this access.`}</LiveStatus> : current?.active ? <>
-      {selected !== undefined ? <p>{domain === "event" ? t`Event #${selected}` : t`Booking #${selected}`}</p> : null}
+  return <section className="grid gap-3 rounded-xl border border-line p-4" aria-label={heading}>
+    <h3 className="title-section">{heading}</h3>
+    {query.isPending ? <LogoLoader label={domain === "event" ? t`Loading the linked event…` : t`Loading the linked booking…`} size={48} className="min-h-16 py-3" /> : query.isError ? (blocked ? <LiveStatus>{refused}</LiveStatus>
+      : <ErrorBlock error={query.error} resource={domain === "event" ? t`the linked event` : t`the linked booking`} onRetry={() => { void query.refetch(); }} />) : current?.active ? <>
+      {selected !== undefined ? <p>{nameOf(selected)}</p> : null}
       {domain === "event" && current.may_view_participant === false ? <p>{t`Participant details are unavailable for this access.`}</p> : null}
       {domain === "event" && !current.can_write ? <p>{t`Changes require the appropriate request and event registration permissions and an editable request.`}</p> : null}
       {domain === "event" && current.may_view_participant && current.participant_registration_id ? <p>{t`Participant #${ph({ participantRegistrationId: current.participant_registration_id })}`}</p> : null}
-    </> : <p>{t`No linked context.`}</p>}
-    {target && base && current ? <p>{domain === "event" ? t`Proposed event #${target}` : t`Proposed booking #${target}`}</p> : null}
+    </> : <p>{domain === "event" ? t`This loan is not linked to an event.` : t`This loan is not linked to a booking.`}</p>}
+    {target && current && (base || !current.active) ? <p>{t`You chose: ${ph({ choice: nameOf(target) })}`}</p> : null}
     {message ? <LiveStatus>{message}</LiveStatus> : null}
-    {needsReview && current ? <button className="desk-button" type="button" onClick={review}>{t`Review latest state`}</button> : null}
-    {!blocked && (!current?.active || editAllowed) && !pending ? <button className="desk-button w-fit" type="button" aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>{t`Choose a different resource`}</button> : null}
-    {choosing && !blocked ? <Choices tenant={tenant} domain={domain} scope={scope} onSelect={choose} /> : null}
-    {target && current && !current.active && intended === target && !base && current.can_write ? <button className="desk-button" type="button" onClick={() => { setBase(current); setParticipant(undefined); }}>{t`Prepare link`}</button> : null}
+    {needsReview && current ? <button className="desk-button" type="button" onClick={review}>{t`Check the latest state`}</button> : null}
+    {!query.isError && (!current?.active || editAllowed) && !pending ? <button className="desk-button w-fit" type="button" aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>{current?.active || target ? domain === "event" ? t`Choose another event` : t`Choose another booking` : domain === "event" ? t`Choose an event` : t`Choose a booking`}</button> : null}
+    {choosing && !query.isError ? <Choices tenant={tenant} domain={domain} scope={scope} onSelect={choose} /> : null}
+    {target && current && !current.active && intended === target && !base && current.can_write ? <button className="desk-button" type="button" onClick={() => { setBase(current); setParticipant(undefined); }}>{domain === "event" ? t`Link this event` : t`Link this booking`}</button> : null}
     {target && base && editAllowed && domain === "event" ? <Participants key={`${scope}:${target}`} eventId={target} scope={scope} value={participant} onChange={setParticipant} /> : null}
-    {target && base && editAllowed ? <button className="desk-button-brand" type="button" disabled={pending || needsReview || !currentMatchesBase || (domain === "event" && participant === undefined)} onClick={() => void mutate(false)}>{t`Save context`}</button> : null}
-    {current?.active && editAllowed ? <button className="desk-button" type="button" disabled={pending || needsReview || !currentMatchesBase} onClick={() => void mutate(true)}>{t`Remove context`}</button> : null}
+    {target && base && editAllowed ? <button className="desk-button-brand" type="button" disabled={pending || needsReview || !currentMatchesBase || (domain === "event" && participant === undefined)} onClick={() => void mutate(false)}>{t`Save link`}</button> : null}
+    {current?.active && editAllowed ? <button className="desk-button" type="button" disabled={pending || needsReview || !currentMatchesBase} onClick={() => void mutate(true)}>{t`Remove link`}</button> : null}
     {current?.active && editAllowed && !base ? <button className="desk-button" type="button" onClick={() => { setBase(current); setTarget(selected); setParticipant(current.participant_registration_id ?? null); }}>{t`Edit or remove`}</button> : null}
   </section>;
 }

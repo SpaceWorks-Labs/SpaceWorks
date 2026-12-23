@@ -112,3 +112,12 @@ def test_frozen_space_refuses_before_creating_organization_link_or_audit():
         assign_owner_organization(actor, space.pk, new_name="Frozen")
     assert not Organization.objects.exists() and not OrganizationMakerspace.objects.exists()
     assert AuditLog.objects.count() == before
+
+
+@pytest.mark.parametrize("review", ["pending_review", "changes_requested", "suspended"])
+def test_an_unapproved_organization_cannot_become_an_owner(review):
+    actor, space, org = superadmin(), make_makerspace(f"owner-{review[:6]}"), make_organization(f"org-{review[:6]}")
+    Organization.objects.filter(pk=org.pk).update(review_status=review)
+    with pytest.raises(OrganizationConflict):
+        assign_owner_organization(actor, space.pk, organization_id=org.pk)
+    assert not OrganizationMakerspace.objects.filter(makerspace=space).exists()

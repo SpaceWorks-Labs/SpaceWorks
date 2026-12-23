@@ -169,4 +169,4 @@ an existing destination. Choosing 2 emits the contract in
 Editable templates cannot alter v2 field names or inject contact/credential fields.
 
 For which notices each module sends (inventory, events, bookings, membership, shop, repairs) see
-[notification-coverage.md](notification-coverage.md#release-0120-coverage-by-module-decision-221f).
+[notification-coverage.md](notification-coverage.md#release-100-coverage-by-module-decision-221f).

@@ -51,7 +51,7 @@ export function BroadcastComposer({ makerspaceId, eventId, initial, existing, on
   const patch = (value: Partial<BroadcastDraft>) => setDraft({ ...draft, ...value });
   const loadTemplate = (template: BroadcastTemplate) => patch({ subject: template.subject, body: template.body, statuses: template.statuses, attendance: template.attendance, design: template.design });
   function submit() {
-    if (saved) { autosave.flush(); onSaved(saved); return; }
+    if (saved) { void autosave.flush().then(row => { if (row) onSaved(row); }); return; }
     const digest = JSON.stringify(draft);
     if (lastAttempt.current.digest !== digest) lastAttempt.current = { digest, id: crypto.randomUUID() };
     create.mutate({ operation_id: lastAttempt.current.id, draft }, { onSuccess: row => { setSaved(row); onSaved(row); } });
@@ -79,7 +79,7 @@ export function BroadcastComposer({ makerspaceId, eventId, initial, existing, on
     <div className="flex flex-col gap-3 border-t border-line pt-3 sm:flex-row sm:items-center">
       <p role="status" aria-live="polite" aria-atomic="true" className={`flex flex-1 flex-wrap items-center gap-x-1.5 text-sm ${autosave.state.conflict || autosave.state.failed ? "text-danger" : "text-muted"}`}>
         <span>{status}</span>
-        {autosave.state.failed && autosave.dirty && !autosave.state.conflict ? <><span aria-hidden="true">·</span><button type="button" className="font-semibold text-ink underline underline-offset-4" onClick={autosave.flush}>{t`Retry`}</button></> : null}
+        {autosave.state.failed && autosave.dirty && !autosave.state.conflict ? <><span aria-hidden="true">·</span><button type="button" className="font-semibold text-ink underline underline-offset-4" onClick={() => { void autosave.flush(); }}>{t`Retry`}</button></> : null}
       </p>
       <div className="flex flex-wrap items-center justify-end gap-2">
         {saved || written ? <button className="desk-button-danger-outline" type="button" disabled={discard.isPending} onClick={() => setPending({ kind: "discard" })}>{t`Discard draft…`}</button> : null}

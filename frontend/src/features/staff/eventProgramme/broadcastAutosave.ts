@@ -15,7 +15,9 @@ export const draftComplete = (draft: BroadcastDraft) => !!draft.subject.trim() &
 
 /**
  * Server-side draft autosave (X41, parity B22): a versioned PATCH of the author's own private draft. A draft
- * belongs to its author only (others get a 404), there is one per author and event, and `flush` saves now.
+ * belongs to its author only (others get a 404), there is one per author and event. Only one save runs at a
+ * time, so each one carries the version the last returned; `flush` saves the newest text and resolves with the
+ * stored draft, or with null when it could not be saved.
  */
 export function useDraftAutosave(tenant: number, event: number, saved: BroadcastCampaign | null, draft: BroadcastDraft, onSaved: (row: BroadcastCampaign) => void) {
   const client = useQueryClient();
@@ -23,6 +25,8 @@ export function useDraftAutosave(tenant: number, event: number, saved: Broadcast
   const version = useRef(saved?.version ?? 0);
   const last = useRef(saved ? draftDigest(saved) : "");
   const savedId = useRef(saved?.id ?? null);
+  const latest = useRef(draft); latest.current = draft;
+  const running = useRef<Promise<BroadcastCampaign | null> | null>(null);
   // A newly opened or reopened draft is the saved baseline; any difference from it is unsaved work.
   if (saved && saved.id !== savedId.current) { savedId.current = saved.id; last.current = draftDigest(saved); version.current = saved.version; }
   const save = useMutation({
@@ -33,16 +37,26 @@ export function useDraftAutosave(tenant: number, event: number, saved: Broadcast
   useEffect(() => { if (saved && saved.version > version.current) version.current = saved.version; }, [saved]);
   const digest = draftDigest(draft);
   const dirty = digest !== last.current;
-  const ready = !!saved && saved.status === "draft" && dirty && draftComplete(draft) && !state.conflict;
-  const flush = () => {
-    if (!ready || last.current === digest) return;
-    last.current = digest;
+  const ready = !!saved && saved.status === "draft" && dirty && draftComplete(draft) && !state.conflict && !state.saving;
+  const send = async (stored: BroadcastCampaign | null): Promise<BroadcastCampaign | null> => {
+    const next = latest.current;
+    if (!stored || stored.status !== "draft" || !draftComplete(next)) return null;
+    if (last.current === draftDigest(next)) return stored;
+    last.current = draftDigest(next);
     setState(value => ({ ...value, saving: true, failed: false }));
-    save.mutate({ operation_id: crypto.randomUUID(), expected_version: version.current, draft: content(draft) });
+    try { return await save.mutateAsync({ operation_id: crypto.randomUUID(), expected_version: version.current, draft: content(next) }); }
+    catch { return null; }
+  };
+  const flush = (): Promise<BroadcastCampaign | null> => {
+    if (state.conflict) return Promise.resolve(null);
+    const run = running.current ? running.current.then(send) : send(saved);
+    running.current = run;
+    void run.finally(() => { if (running.current === run) running.current = null; });
+    return run;
   };
   useEffect(() => {
     if (!ready || state.failed) return;
-    const timer = setTimeout(flush, DELAY_MS);
+    const timer = setTimeout(() => { void flush(); }, DELAY_MS);
     return () => clearTimeout(timer);
     // `flush` reads the latest render; the digest captures every content change.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `flush` is recreated every render and would restart the debounce timer on each one

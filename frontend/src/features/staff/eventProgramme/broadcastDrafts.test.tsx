@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { staffRequest } from "../../../lib/api";
 import { BroadcastComposer } from "./BroadcastComposer";
@@ -52,4 +52,29 @@ it("formats the message from the toolbar into the safe subset", () => {
   fireEvent.change(screen.getByLabelText("Link destination"), { target: { value: "{{ ticket_url }}" } });
   fireEvent.click(screen.getByRole("button", { name: "Add link" }));
   expect(message.value).toContain("[Your ticket]({{ ticket_url }})");
+});
+
+it("saves one draft at a time, then the newest text with the version the server returned (F6)", async () => {
+  vi.useFakeTimers();
+  try {
+    const answers: ((row: BroadcastCampaign) => void)[] = [];
+    const sent: { expected_version: number; draft: { body: string } }[] = [];
+    vi.mocked(staffRequest).mockImplementation((_path, init) => init?.method === "PATCH"
+      ? new Promise(resolve => { sent.push(JSON.parse(String(init.body))); answers.push(resolve as never); }) : Promise.resolve([]) as never);
+    const review = vi.fn();
+    mount(<BroadcastComposer makerspaceId={9} eventId={42} existing={draft} onSaved={review} />);
+    const type = (value: string) => fireEvent.change(screen.getByLabelText("Message"), { target: { value } });
+    type("Hello one"); await act(() => vi.advanceTimersByTimeAsync(1600));
+    type("Hello two"); await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(sent).toHaveLength(1);
+    // "Save and review" waits for the newest text, never opening the older copy.
+    fireEvent.click(screen.getByRole("button", { name: "Save and review" }));
+    expect(review).not.toHaveBeenCalled();
+    await act(async () => { answers[0]({ ...draft, body: "Hello one", version: 4 }); await vi.advanceTimersByTimeAsync(10); });
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toMatchObject({ expected_version: 4, draft: { body: "Hello two" } });
+    await act(async () => { answers[1]({ ...draft, body: "Hello two", version: 5 }); await vi.advanceTimersByTimeAsync(10); });
+    expect(review).toHaveBeenLastCalledWith(expect.objectContaining({ version: 5, body: "Hello two" }));
+    expect(screen.queryByText(/changed in another tab/)).toBeNull();
+  } finally { vi.useRealTimers(); }
 });

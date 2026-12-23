@@ -14,6 +14,7 @@ from apps.audit import services as audit
 from apps.makerspaces import role_services
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.membership_address_release import release_moved_address
+from apps.makerspaces.membership_plan_policy import plan_policy
 from apps.makerspaces.membership_activation import _activate_membership
 from apps.makerspaces.membership_revocation import (  # noqa: F401 - re-export barrel
     revoke_membership,
@@ -139,7 +140,8 @@ def refer_membership(actor, makerspace, invite_email):
                 makerspace=makerspace, user=target, invite_email=email,
                 kind=MembershipRequest.Kind.INVITE, state=MembershipRequest.State.INVITED,
                 invited_by=actor, assigned_role=role,
-                auto_activate_on_claim=not policy.configured or policy.join_mode == "open",
+                auto_activate_on_claim=not policy.configured or plan_policy(
+                    makerspace, policy.default_plan, policy).join_mode == "open",  # the plan's joining rule
             )
         except IntegrityError as exc:
             raise ValidationError({"detail": gettext("An open invitation already exists.")}, code="conflict") from exc

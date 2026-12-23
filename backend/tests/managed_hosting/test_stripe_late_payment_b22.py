@@ -24,7 +24,7 @@ def test_a_late_success_is_a_payment(monkeypatch):
 
 
 @pytest.mark.parametrize(("event_type", "payment_status"), [
-    ("checkout.session.completed", "unpaid"), ("checkout.session.async_payment_failed", "unpaid"),
+    ("checkout.session.completed", "unpaid"),  # a failed delayed payment releases the page: test_b25_failed_async_checkout
     ("checkout.session.expired", "unpaid"), ("checkout.session.async_payment_succeeded", "unpaid"),
 ])
 def test_nothing_else_settles_an_invoice(monkeypatch, event_type, payment_status):

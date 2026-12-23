@@ -4,7 +4,8 @@ from django.db.models import Q
 from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.core.lock_order import lock_makerspace
-from apps.payments.checkout_expiry import forget_closed_checkout
+from apps.payments.checkout_expiry import forget_closed_checkout, release_failed_checkout
+from apps.payments.checkout_superseded import close_superseded_checkout
 from apps.payments.models import Payment
 from apps.payments.services_refund_webhooks import (  # noqa: F401  (_record_once re-exported)
     STRIPE_REFUND_EVENT_TYPES,
@@ -111,6 +112,8 @@ def apply_webhook_event(
         if not _record_once(makerspace, event_id):
             return None
         if event_type in {"payment_intent.payment_failed", "checkout.session.async_payment_failed"}:
+            if event_type == "checkout.session.async_payment_failed":
+                release_failed_checkout(payment, session_id, intent_id)
             from apps.payments.failure_notifications import record_payment_failure
             return record_payment_failure(payment, event_id=event_id, provider="stripe")
         if event_type == "checkout.session.expired":
@@ -136,6 +139,9 @@ def apply_webhook_event(
                 event_id=event_id,
                 intent_id=intent_id,
             )
+        newer = payment.stripe_checkout_session_id
+        if session_id and newer and newer != session_id:  # late success of an earlier page
+            close_superseded_checkout(payment, newer)
         return settle_capture(payment, provider=Payment.Provider.STRIPE, capture_id=intent_id,
                               event_id=event_id, minor=minor, currency=currency, method_label=stripe_label(obj))
 

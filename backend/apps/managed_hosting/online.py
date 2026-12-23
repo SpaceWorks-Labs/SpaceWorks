@@ -1,9 +1,6 @@
 """Payer-opened Stripe and Razorpay checkout for hosting invoices, with signed settlement."""
 
 from django.utils.translation import gettext
-import hashlib
-import hmac
-import json
 import logging
 import time
 
@@ -22,7 +19,9 @@ from apps.tenant_migration.gate_errors import SourceMigrationGateError
 from .availability import public_base_url, require_online_billing
 from .billing import restore_checkout_marker
 from .models import HostingInvoice, HostingInvoiceReceipt, PlatformHostingBillingSettings
+from .online_release import release_failed_checkout
 from .online_unapplied import flag_unapplied
+from .online_verify import verify_razorpay, verify_stripe  # noqa: F401  (re-exported)
 
 logger = logging.getLogger(__name__)
 TIMEOUT = 15
@@ -222,48 +221,14 @@ def _razorpay_link(settings_row, invoice, back):
     return body["id"], body["short_url"]
 
 
-def verify_stripe(payload, signature):
-    import stripe
-
-    settings_row = PlatformHostingBillingSettings.load()
-    secret = settings_row.secret("stripe_webhook_secret")
-    if not secret:
-        raise ValueError("No Stripe webhook secret.")
-    event = stripe.Webhook.construct_event(payload, signature, secret)
-    if event["type"] not in ("checkout.session.completed", "checkout.session.async_payment_succeeded"):  # or paid later
-        return None
-    session = event["data"]["object"]
-    if hasattr(session, "to_dict"):
-        session = session.to_dict()
-    if session.get("payment_status") != "paid":
-        return None
-    return {"invoice_id": (session.get("metadata") or {}).get("hosting_invoice_id"),
-            "amount_minor": session.get("amount_total"), "currency": (session.get("currency") or "").upper(),
-            "reference": session.get("payment_intent") or session["id"], "method": HostingInvoiceReceipt.Method.ONLINE_STRIPE}
-
-
-def verify_razorpay(payload, signature):
-    secret = PlatformHostingBillingSettings.load().secret("razorpay_webhook_secret")
-    if not secret or not signature:
-        raise ValueError("Missing Razorpay secret or signature.")
-    expected = hmac.new(secret.encode(), payload, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(expected.encode(), signature.encode("utf-8", "replace")):
-        raise ValueError("Razorpay signature mismatch.")
-    body = json.loads(payload.decode() or "{}")
-    if body.get("event") != "payment_link.paid":
-        return None
-    link = ((body.get("payload") or {}).get("payment_link") or {}).get("entity") or {}
-    payment = ((body.get("payload") or {}).get("payment") or {}).get("entity") or {}
-    return {"invoice_id": (link.get("notes") or {}).get("hosting_invoice_id"),
-            "amount_minor": payment.get("amount"), "currency": (payment.get("currency") or "").upper(),
-            "reference": payment.get("id") or link.get("id"), "method": HostingInvoiceReceipt.Method.ONLINE_RAZORPAY}
-
-
 @permitted(BOTH | {ARCHIVED_SETTLEMENT})
 def settle(event):
     """Apply one verified paid event; returns True when this call settled the invoice."""
-    from .billing import _settle
+    from .billing import _clear_checkout, _settle
     if not event or not str(event.get("invoice_id") or "").isdigit():
+        return False
+    if event.get("failed_session"):
+        release_failed_checkout(int(event["invoice_id"]), event["failed_session"])
         return False
     with transaction.atomic():
         invoice = lock_audited_rows(HostingInvoice.objects.filter(pk=int(event["invoice_id"])), role="write", for_pii=True).first()
@@ -279,6 +244,8 @@ def settle(event):
                         received_on=timezone.localdate(), amount_minor=invoice.amount_minor, note="", actor=None)
         except IntegrityError:
             return False
+        if getattr(event, "session_id", None) not in (None, invoice.provider_session_id):
+            _clear_checkout(invoice, None)  # a late success of an earlier page: close the newer one
     return True
 
 

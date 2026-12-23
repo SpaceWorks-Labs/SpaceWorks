@@ -8,6 +8,8 @@ ENTRIES = (
     P("qr.asset_created", gettext_noop("Asset QR code created")),
     P("kiosk.station_session_ended", gettext_noop("Kiosk station session ended"), ("leases_revoked",)),
     P("managed_hosting.invoice_checkout_started", gettext_noop("Hosting invoice checkout opened"), ("provider",)),
+    P("managed_hosting.invoice_checkout_released", gettext_noop("Hosting invoice checkout released after a failed payment"),
+      ("provider",)),
     P("managed_hosting.invoice_payment_mismatch", gettext_noop("Hosting payment differs from invoice; needs reconciliation"),
       ("method", "reference", "paid_amount_minor", "paid_currency", "invoice_amount_minor", "invoice_currency")),
     P("shop.receipt_emailed", gettext_noop("Shop receipt emailed"), ("guest_email_saved",)),
@@ -90,6 +92,6 @@ ENTRIES = (
     P("staff_card.revoke_failed", gettext_noop("Staff card revocation failed")),
     P("staff_card.roles_sync_failed", gettext_noop("Staff card role sync failed")),
     P("wallet_pass.push_failed", gettext_noop("Wallet pass update push failed"),
-      ("pass_id", "platform", "attempts", "gave_up")),
+      ("pass_id", "platform", "attempts", "gave_up", "void_open")),
     P("warranty.document_delete_failed", gettext_noop("Warranty document deletion failed")),
 )

@@ -5,7 +5,6 @@ from django.db.models.functions import Cast
 from django.utils.crypto import salted_hmac
 from django.http import Http404
 from django.shortcuts import get_object_or_404
-from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import generics
@@ -20,7 +19,9 @@ from apps.makerspaces.models import Makerspace
 from apps.procurement.serializers import ToBuyItemSerializer
 from apps.procurement import access
 from apps.procurement.models import ToBuyItem
-from apps.procurement.services_bought import OPEN, cost_currencies, purchase_entries, purchase_recorded
+from apps.procurement.services_bought import (
+    OPEN, cost_currencies, purchase_entries, purchase_recorded, stamp_progress,
+)
 from apps.procurement.views_common import (
     KIND_PARAM,
     PROCUREMENT_ERROR_RESPONSES,
@@ -135,6 +136,7 @@ class ToBuyListCreateView(generics.ListCreateAPIView):
             retry_meta = {"retry_key": key_hash, "retry_digest": digest}
         currencies = cost_currencies(ToBuyItem(makerspace=makerspace), serializer.validated_data)
         item = serializer.save(makerspace=makerspace, kind=kind, created_by=actor, **currencies)
+        stamp_progress(item, actor)
         audit.record(actor, "procurement.item_added", makerspace=makerspace, target=item, meta=retry_meta)
 
 
@@ -243,20 +245,7 @@ class ToBuyDetailView(generics.RetrieveUpdateDestroyAPIView):
         access.validate_machine_type_provenance(serializer.instance, machine_type)
         previous_status = item.status
         item = serializer.save(**cost_currencies(item, changes))
-        updates = []
-        now = timezone.now()
-        if previous_status != item.status and item.status == ToBuyItem.Status.ORDERED and item.ordered_at is None:
-            item.ordered_at = now
-            item.purchaser = self.request.user
-            updates.extend(["ordered_at", "purchaser"])
-        if previous_status != item.status and item.status == ToBuyItem.Status.RECEIVED and item.received_at is None:
-            item.received_at = now
-            updates.append("received_at")
-            if item.purchaser_id is None:
-                item.purchaser = self.request.user
-                updates.append("purchaser")
-        if updates:
-            item.save(update_fields=[*updates, "updated_at"])
+        stamp_progress(item, self.request.user, previous_status)
         audit.record(self.request.user, "procurement.item_updated", makerspace=item.makerspace, target=item, meta={
             "previous_status": previous_status, "status": item.status, "quantity": item.quantity,
             "estimated_unit_cost": str(item.estimated_unit_cost) if item.estimated_unit_cost is not None else None,

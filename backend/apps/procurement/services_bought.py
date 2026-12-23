@@ -106,6 +106,28 @@ def _restock(actor, item, refill_amount):
     return None, None
 
 
+def stamp_progress(item, actor, previous_status=None):
+    """Date an item that was just ordered or received, on creation as on a later change.
+
+    A row received without a date (older data) is dated before it leaves that status: the date is
+    what keeps a cancelled purchase and its receipts (``ever_received``).
+    """
+    if previous_status == item.status:
+        return
+    updates, now = [], timezone.now()
+    if item.status == ToBuyItem.Status.ORDERED and item.ordered_at is None:
+        item.ordered_at, item.purchaser = now, actor
+        updates.extend(["ordered_at", "purchaser"])
+    if ToBuyItem.Status.RECEIVED in (item.status, previous_status) and item.received_at is None:
+        item.received_at = now
+        updates.append("received_at")
+        if item.purchaser_id is None:
+            item.purchaser = actor
+            updates.append("purchaser")
+    if updates:
+        item.save(update_fields=[*updates, "updated_at"])
+
+
 @transaction.atomic
 def mark_bought(actor, item, *, amount, currency, method, reference="", receipt_id=None, vendor_id=None,
                 vendor_name="", refill_amount=None, entry_date=None):

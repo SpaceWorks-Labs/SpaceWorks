@@ -368,10 +368,10 @@ def test_foreign_cash_collector_returns_the_same_refusal_as_a_missing_user(monke
         force_authenticate(request, user=actor)
         return sheet.CashHandoverView.as_view(permission_classes=[])(request, makerspace_id=4)
 
-    monkeypatch.setattr(sheet, "get_object_or_404", lambda *args, **kwargs: collector)
+    accounts = SimpleNamespace(filter=lambda **query: SimpleNamespace(
+        first=lambda: collector if query["pk"] == collector.pk else None))
+    monkeypatch.setattr(sheet, "User", SimpleNamespace(objects=accounts))
     out_of_scope = post(2)
-    from django.http import Http404
-    monkeypatch.setattr(sheet, "get_object_or_404", Mock(side_effect=Http404))
     missing = post(3)
     assert (out_of_scope.status_code, out_of_scope.data["code"]) == (404, "not_found")
     assert out_of_scope.data == missing.data

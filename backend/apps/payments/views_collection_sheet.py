@@ -3,7 +3,6 @@ is off and across tenants; both need `record_payment` in the space. Every row of
 ordinary offline-settlement service, so the two-person confirmation stays in force (see `collection_sheet`)."""
 
 from django.http import Http404
-from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -64,8 +63,9 @@ class CashHandoverView(APIView):
         if collector_id != request.user.pk and unit_paths_for(
                 request.user, space.pk, rbac.Action.RECORD_PAYMENT) is not None:
             raise Http404()  # parity O-B3: a unit-scoped collector records only their own hand-overs
-        collector = get_object_or_404(User, pk=collector_id, is_active=True)
-        if not rbac.can(collector, rbac.Action.RECORD_PAYMENT, space.pk):
+        # One bare 404 for an unknown account and one that does not collect here, so its text never tells them apart.
+        collector = User.objects.filter(pk=collector_id, is_active=True).first()
+        if collector is None or not rbac.can(collector, rbac.Action.RECORD_PAYMENT, space.pk):
             raise Http404()
         entry = cash_handover.record_cash_handover(
             actor=request.user, space=space, collector=collector, amount=data["amount"],

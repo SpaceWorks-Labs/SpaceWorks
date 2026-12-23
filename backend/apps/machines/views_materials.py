@@ -16,6 +16,7 @@ from apps.audit.services import record
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import require_feature, require_module, require_module_for_servable, require_module_locked
 from apps.makerspaces.lookup import get_public_makerspace
+from apps.makerspaces.member_activity_service import active_membership
 from apps.makerspaces.platform import feature_enabled
 from apps.makerspaces.models import Makerspace
 from apps.openapi import PUBLIC_API_AUTH_PARAMETERS
@@ -140,6 +141,7 @@ class PublicTypeIntakeView(APIView):
     throttle_scope = "public_read"
 
     @extend_schema(summary="Get public machine intake and materials", auth=[], request=None,
+                   description="Anonymous while the public site is on; a signed-in active member also reads it while off.",
                    parameters=PUBLIC_API_AUTH_PARAMETERS, responses={200: PublicTypeIntakeSerializer, **ERRORS})
     def get(self, request, makerspace_slug, type_id):
         space = get_public_makerspace(makerspace_slug)
@@ -147,7 +149,9 @@ class PublicTypeIntakeView(APIView):
         require_module_for_servable(space, "machine_service")
         from apps.makerspaces.editions import require_public_surface
         require_public_surface("machines")
-        if not space.public_site_enabled:
+        # A signed-in member fills the same job form while the public site is off.
+        member = request.user.is_authenticated and active_membership(request.user, space.pk) is not None
+        if not space.public_site_enabled and not member:
             raise ValidationError({"detail": gettext("Public site is disabled.")})
         machine_type = type_for(space, type_id)
         from .models import Machine
@@ -158,6 +162,9 @@ class PublicTypeIntakeView(APIView):
         if not published and is_printer_type(machine_type) and module_enabled(space, "machine_service"):
             from .public_printer_service import public_queues
             published = public_queues(space).exists()
+        if not published and member:
+            from .job_intake import job_queues
+            published = any(queue.machine_type_id == machine_type.pk for queue in job_queues(space))
         if not published:
             raise NotFound()
         return Response({"materials": catalogue(space, machine_type), "intake_schema":

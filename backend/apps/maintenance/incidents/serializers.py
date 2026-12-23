@@ -6,6 +6,8 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework import serializers
 
+from apps.accounts.pii_presentation import PiiMaskingSerializerMixin
+
 from .models import Incident, IncidentAction
 
 
@@ -25,8 +27,10 @@ class IncidentActionSerializer(serializers.ModelSerializer):
         return _name(obj.assignee)
 
 
-class IncidentSerializer(serializers.ModelSerializer):
+class IncidentSerializer(PiiMaskingSerializerMixin, serializers.ModelSerializer):
     """The staff reading: every field, with the follow-up actions."""
+
+    pii_account_fields = ("reporter_name", "involved_name", "involved_note")
 
     reporter_name = serializers.SerializerMethodField()
     involved_name = serializers.SerializerMethodField()

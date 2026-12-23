@@ -21,7 +21,7 @@ from apps.bookings.models import BookableSpace, Booking
 from apps.events.models import Event
 from apps.hardware_requests.models import HardwareRequest
 from apps.machines.models import Machine
-from apps.makerspaces.models import GuestPass, Makerspace
+from apps.makerspaces.models import GuestPass, Makerspace, MakerspaceMembership
 from apps.makerspaces.servability import servable_queryset
 from apps.openapi_errors import errors
 
@@ -36,12 +36,22 @@ from django.utils.translation import gettext
 
 STAFF_TAGS, MEMBER_TAGS = ["Admin maintenance incidents"], ["Member incident reports"]
 LINK_MODELS = {"guest_pass": GuestPass, "machine": Machine, "room": BookableSpace, "event": Event, "loan": HardwareRequest,
-               "booking": Booking, "involved_user": User, "sponsor_user": User}
+               "booking": Booking}
 
 
 # Records are resolved inside the incident's space, so another space's id is a plain 404
-# (never a 400 that confirms it exists elsewhere). People are checked by `_require_person`.
-LINK_SPACE_FIELDS = {"booking": "space__makerspace", "involved_user": None, "sponsor_user": None}
+# (never a 400 that confirms it exists elsewhere). People go through `_person`.
+LINK_SPACE_FIELDS = {"booking": "space__makerspace"}
+PEOPLE = ("involved_user", "sponsor_user")
+
+
+def _person(space, name, user_id):
+    """A person of this space, or the refusal `services._require_person` gives: an account id that does not
+    exist and one that belongs to nobody here read the same."""
+    row = MakerspaceMembership.all_tracks.filter(makerspace=space, user_id=user_id).select_related("user").first()
+    if row is None:
+        raise ValidationError({name: gettext("Choose a person who belongs to this makerspace.")})
+    return row.user
 
 
 def _fields(data, space):
@@ -49,9 +59,11 @@ def _fields(data, space):
     out = {}
     for key, value in data.items():
         name = key[:-3] if key.endswith("_id") else key
-        if name in LINK_MODELS:
+        if name in PEOPLE:
+            out[name] = None if value is None else _person(space, name, value)
+        elif name in LINK_MODELS:
             field = LINK_SPACE_FIELDS.get(name, "makerspace")
-            rows = LINK_MODELS[name].objects.filter(**{field: space}) if field else LINK_MODELS[name].objects.all()
+            rows = LINK_MODELS[name].objects.filter(**{field: space})
             out[name] = None if value is None else get_object_or_404(rows, pk=value)
         elif name == "repair_issue":
             from apps.maintenance.models import IssueReport
@@ -65,7 +77,7 @@ def _page(request, view, rows, serializer):
     paginator = PageNumberPagination()
     paginator.page_size = 24
     page = paginator.paginate_queryset(rows, request, view=view)
-    return paginator.get_paginated_response(serializer(page, many=True).data)
+    return paginator.get_paginated_response(serializer(page, many=True, context={"request": request}).data)
 
 
 def _staff_space(actor, makerspace_id):
@@ -130,7 +142,7 @@ class IncidentListView(APIView):
         serializer = StaffIncidentCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         incident = services.report(request.user, space, **_fields(serializer.validated_data, space))
-        return Response(IncidentSerializer(incident).data, status=status.HTTP_201_CREATED)
+        return Response(IncidentSerializer(incident, context={"request": request}).data, status=status.HTTP_201_CREATED)
 
 
 class IncidentDetailView(APIView):
@@ -139,7 +151,8 @@ class IncidentDetailView(APIView):
     @extend_schema(tags=STAFF_TAGS, summary="One incident with its follow-up actions", request=None,
                    responses={200: IncidentSerializer, **errors(401, 403, 404)})
     def get(self, request, pk):
-        return Response(IncidentSerializer(_staff_incident(request.user, pk, read_only=True)).data)
+        return Response(IncidentSerializer(
+            _staff_incident(request.user, pk, read_only=True), context={"request": request}).data)
 
     @extend_schema(tags=STAFF_TAGS, summary="Triage: status, severity, links, resolution",
                    request=StaffIncidentUpdateSerializer,
@@ -148,7 +161,9 @@ class IncidentDetailView(APIView):
         row = _staff_incident(request.user, pk)
         serializer = StaffIncidentUpdateSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
-        return Response(IncidentSerializer(services.update(request.user, row, **_fields(serializer.validated_data, row.makerspace))).data)
+        return Response(IncidentSerializer(
+            services.update(request.user, row, **_fields(serializer.validated_data, row.makerspace)),
+            context={"request": request}).data)
 
 
 class IncidentActionListView(APIView):
@@ -165,7 +180,6 @@ class IncidentActionListView(APIView):
         if data.get("assignee_id"):
             # m27: the assignee must hold an active membership in this space; any other id answers the same
             # 400 as a missing one, so the id space cannot be probed for existence.
-            from apps.makerspaces.models import MakerspaceMembership
             # Staff live on the staff track (decision 63), so both tracks count.
             if not MakerspaceMembership.all_tracks.filter(makerspace_id=row.makerspace_id, status="active",
                                                           user_id=data["assignee_id"]).exists():

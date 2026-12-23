@@ -51,7 +51,12 @@ def handle_stripe_paid_after_terminal(payment, *, event_id, intent_id=None):
             "resolved_status": payment.status,
         },
     )
-    if prior_status == Payment.Status.PAID_OFFLINE and not _recorded(
+    # The twin of the Razorpay rule below: a different capture on a row already paid online is
+    # money to give back, whether or not `billing.capture_flags` is on.
+    settled = {payment.stripe_payment_intent_id, payment.external_payment_id} - {None, ""}
+    second_capture = prior_status == Payment.Status.PAID_ONLINE and bool(capture_id and settled) \
+        and capture_id not in settled
+    if (prior_status == Payment.Status.PAID_OFFLINE or second_capture) and not _recorded(
             payment, "payment.double_paid_refund_required", capture_id):
         audit.record(
             None,

@@ -36,6 +36,18 @@ def _amount(minor, currency, payment):
     return Decimal(int(minor)).scaleb(-minor_unit_exponent(currency)).quantize(Decimal("0.001"))
 
 
+FINAL_STATUSES = ("won", "lost", "closed")
+
+
+def _reopens_a_closed_dispute(dispute, status, raw_status):
+    """An older event retried after the close: providers do not deliver in order, and the
+    stored event id only stops an exact replay. The one real reopening is a Stripe inquiry
+    (`warning_closed`) later escalated into a dispute, whose status is no longer `warning_*`."""
+    if dispute.status not in FINAL_STATUSES or status in FINAL_STATUSES:
+        return False
+    return dispute.provider_status != "warning_closed" or str(raw_status or "").startswith("warning_")
+
+
 def is_disputed(payment):
     """True while a dispute on the charge is unresolved (shown on tickets and charges)."""
     return PaymentDispute.objects.filter(payment=payment, status__in=("open", "under_review")).exists()
@@ -63,12 +75,14 @@ def record_dispute_event(payment, *, provider, dispute_id, raw_status, event_id,
         return dispute
     PaymentDisputeEvent.objects.create(dispute=dispute, status=status, provider_status=str(raw_status or "")[:32],
                                        provider_event_id=event_id, amount=_amount(minor, currency, payment))
-    if not created and (dispute.status, dispute.provider_status) != (status, str(raw_status or "")[:32]):
+    stale = not created and _reopens_a_closed_dispute(dispute, status, raw_status)
+    if not created and not stale and (dispute.status, dispute.provider_status) != (status, str(raw_status or "")[:32]):
         dispute.status, dispute.provider_status = status, str(raw_status or "")[:32]
         dispute.save(update_fields=["status", "provider_status", "updated_at"])
     if not created:
         audit.record(None, "payment.dispute_updated", makerspace=payment.makerspace, target=payment,
-                     meta={"dispute_id": dispute.pk, "provider": provider, "status": status, "provider_event": event_id})
+                     meta={"dispute_id": dispute.pk, "provider": provider, "status": dispute.status,
+                           "provider_event": event_id})
     else:
         audit.record(None, "payment.dispute_opened", makerspace=payment.makerspace, target=payment,
                      meta={"dispute_id": dispute.pk, "provider": provider, "status": status, "provider_event": event_id})

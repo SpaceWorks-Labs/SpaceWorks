@@ -4,7 +4,8 @@ A provider tells us a payer disputed a charge. The ledger records it, flags the 
 (and so any ticket or booking it paid for), and notifies staff. It never cancels the
 subject, never refunds, and never changes the Payment: the provider moves the disputed
 money itself, and the outcome arrives as later status events. `PaymentDisputeEvent` is
-the append-only history; `PaymentDispute.status` is the latest of it.
+the append-only history; `PaymentDispute.status` is the latest of it, except that a late
+old event never reopens a closed dispute.
 """
 
 from django.utils.translation import gettext, gettext_noop

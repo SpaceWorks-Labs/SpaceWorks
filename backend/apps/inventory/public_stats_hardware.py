@@ -10,6 +10,7 @@ from apps.hardware_requests.models import HardwareRequestItem
 from apps.hardware_requests.self_checkout_models import PublicToolLoan
 from apps.inventory.models import InventoryProduct, PublicAvailabilityMode
 from apps.makerspaces.account_profile import public_display_name_for_user
+from apps.makerspaces.account_profile_minors import minor_account_ids
 from apps.makerspaces.local_time import local_day_bounds, to_local
 from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
@@ -115,11 +116,17 @@ def current_loans(makerspace):
         .filter(outstanding__gt=0)
         .order_by('-request__issued_at', 'request_id', 'id')
     )
+    items = [(item, _public_tool_loan(item.request)) for item in queryset]
+    minors = set()
+    if makerspace.public_stats_show_holder_names:
+        # The space opted in to naming borrowers; that is not a guardian's consent to name a child.
+        minors = minor_account_ids({
+            pk for item, loan in items for pk in (item.request.requester_id, loan and loan.requester_id) if pk})
     rows = []
-    for item in queryset:
-        loan = _public_tool_loan(item.request)
-        holder_name = 'Member'
-        if makerspace.public_stats_show_holder_names:
+    for item, loan in items:
+        holder_name = gettext('Member')
+        if (makerspace.public_stats_show_holder_names
+                and not minors & {item.request.requester_id, loan and loan.requester_id}):
             holder_name = public_display_name(
                 request=item.request,
                 requester=(loan.requester if loan else item.request.requester),

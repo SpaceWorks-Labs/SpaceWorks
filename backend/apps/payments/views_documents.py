@@ -59,11 +59,14 @@ class DocumentPdfUnavailable(APIException):
 
 def scoped_documents(user, makerspace_id, audience):
     if audience == "staff":
+        from apps.makerspaces.member_unit_scope import narrow_user_queryset
+
         if not active_user(user):
             raise PermissionDenied(gettext("An active staff account is required."))
         if rbac.can(user, rbac.Action.VIEW_FINANCE, makerspace_id):
-            return rbac.scope_by_action(user, rbac.Action.VIEW_FINANCE, PaymentDocument.objects.all(),
+            rows = rbac.scope_by_action(user, rbac.Action.VIEW_FINANCE, PaymentDocument.objects.all(),
                                         field="makerspace_id").filter(makerspace_id=makerspace_id)
+            return narrow_user_queryset(rows, user, makerspace_id, "payment__member_id", rbac.Action.VIEW_FINANCE)
         # Audit 0.12.0 C-6 (decisions 241, 242(a)): an area owner who settles or refunds their
         # own area's charges reads those charges' bills, receipts and credit notes -- the same
         # rows the own-area queue admits (machine-type narrowed, never donations).

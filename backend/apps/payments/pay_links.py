@@ -23,6 +23,7 @@ from apps.audit import services as audit
 from apps.makerspaces.platform import feature_enabled
 from apps.payments.models import Payment, PaymentPayLink
 from apps.payments.reconciliation import PaymentConflict
+from apps.payments.unit_payer_scope import require_payer_in_scope
 
 DEFAULT_DAYS = 14
 MAX_DAYS = 60
@@ -67,6 +68,7 @@ def create_link(*, actor, makerspace_id, payment_id, days=DEFAULT_DAYS, email=""
     if payment is None:
         from rest_framework.exceptions import NotFound
         raise NotFound(gettext("Payment not found."))
+    require_payer_in_scope(actor, payment)
     _require_record_authority(actor, [payment])
     if payment.status != Payment.Status.PENDING:
         raise PayLinkRefused(gettext("Only a pending charge can be paid by link."), "payment_terminal")

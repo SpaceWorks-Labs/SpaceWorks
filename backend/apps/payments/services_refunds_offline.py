@@ -14,13 +14,15 @@ from apps.core.lock_order import lock_makerspace_rows
 from apps.payments.exceptions_refunds import RefundCaseConflict, RefundNotAllowed
 from apps.payments.models import Payment, Refund
 from apps.payments.serializers_refunds_offline import PaymentOfflineRefundSerializer
+from apps.payments.unit_payer_scope import narrow_payments, require_payer_in_scope
 
 
-def offline_refund_queryset(actor):
+def offline_refund_queryset(actor, makerspace_id=None):
     """Manual money-out requires RECORD_PAYMENT, including after rail removal.
 
     Lane L22 (#137): a subject's own cash authority (`CASH_RECORD_ACTIONS`, the Shop
     Manager for shop orders) also records that subject's cash refunds, and nothing else.
+    With a space, a unit-limited actor gets only their own unit's charges, as for waive.
     """
     from apps.payments.reconciliation_authority import CASH_RECORD_ACTIONS
 
@@ -28,6 +30,8 @@ def offline_refund_queryset(actor):
     for subject_type, action in CASH_RECORD_ACTIONS.items():
         rows = rows | rbac.scope_by_action(actor, action, Payment.objects.filter(subject_type=subject_type),
                                            field="makerspace_id")
+    if makerspace_id is not None:
+        rows = narrow_payments(rows, actor, makerspace_id, rbac.Action.RECORD_PAYMENT)
     return rows
 
 
@@ -46,6 +50,7 @@ def record_offline_refund(payment, *, amount, reason, receipt, actor, release_de
     )
     if locked is None:
         raise NotFound(gettext("Payment not found."))
+    require_payer_in_scope(actor, locked)
     if not rbac.can(actor, rbac.Action.RECORD_PAYMENT, locked.makerspace_id):
         # Decision 242(c): an area manager's own cash authority, narrowed by machine type.
         from apps.payments.reconciliation_authority import _require_subject_authority
@@ -123,6 +128,7 @@ def amend_offline_refund(payment, *, refund_id, receipt, actor):
     ).first()
     if locked is None:
         raise NotFound(gettext("Payment not found."))
+    require_payer_in_scope(actor, locked)
     if not rbac.can(actor, rbac.Action.RECORD_PAYMENT, locked.makerspace_id):
         # Audit 0.12.0 C-4: an area owner who recorded a cash refund (242(c)) may correct its
         # receipt, under the same subject authority (machine-type narrowed) that recorded it.

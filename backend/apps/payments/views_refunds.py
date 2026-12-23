@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.admin_api.permissions import IsActiveStaff
+from apps.accounts import rbac
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.payments.models import Payment
 from apps.payments.reconciliation import _require_subject_authority
@@ -16,6 +17,7 @@ from apps.payments.serializers_reconciliation import (
 )
 from apps.payments.services_refunds import refund_payment
 from apps.payments.subjects import resolve_subject_labels
+from apps.payments.unit_payer_scope import narrow_payments
 
 
 class PaymentRefundView(APIView):
@@ -45,11 +47,8 @@ class PaymentRefundView(APIView):
     def post(self, request, makerspace_id, payment_id):
         payload = PaymentRefundRequestSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
-        payment = (
-            Payment.objects.select_related("makerspace")
-            .filter(makerspace_id=makerspace_id, pk=payment_id)
-            .first()
-        )
+        rows = Payment.objects.select_related("makerspace").filter(makerspace_id=makerspace_id, pk=payment_id)
+        payment = narrow_payments(rows, request.user, makerspace_id, rbac.Action.RECORD_PAYMENT).first()
         if payment is None:
             raise NotFound(gettext("Payment not found."))
         _require_subject_authority(request.user, [payment])

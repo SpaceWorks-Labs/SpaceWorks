@@ -60,7 +60,7 @@ class PaymentOfflineRefundView(APIView):
         payload = PaymentOfflineRefundSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         # Scope before retrieval; guessing a foreign payment id cannot disclose it.
-        allowed = offline_refund_queryset(request.user)
+        allowed = offline_refund_queryset(request.user, makerspace_id)
         payment = allowed.select_related("makerspace").filter(pk=payment_id, makerspace_id=makerspace_id).first()
         if payment is None:
             _refuse_without_money_out_action(request.user, makerspace_id)
@@ -107,7 +107,7 @@ class PaymentRefundAmendView(APIView):
     def post(self, request, makerspace_id, payment_id, refund_id):
         payload = PaymentRefundAmendSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
-        allowed = offline_refund_queryset(request.user)
+        allowed = offline_refund_queryset(request.user, makerspace_id)
         payment = allowed.filter(pk=payment_id, makerspace_id=makerspace_id).first()
         if payment is None:
             _refuse_without_money_out_action(request.user, makerspace_id)

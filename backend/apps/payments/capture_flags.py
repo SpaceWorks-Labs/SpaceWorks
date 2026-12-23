@@ -13,6 +13,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
+from apps.accounts import rbac
 from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 from apps.payments.exceptions_refunds import RefundCaseConflict
@@ -159,6 +160,11 @@ def resolve_flag(*, actor, makerspace_id, flag_id, resolution, note="", amount=N
     lock_makerspaces((makerspace_id,), role="write", serialize=issue_document)
     payment = Payment.objects.select_for_update(of=("self",)).select_related("makerspace").get(pk=flag.payment_id)
     flag = Flag.objects.select_for_update().get(pk=flag.pk)
+    from apps.payments.unit_payer_scope import payer_user_ids
+
+    payers = payer_user_ids(actor, makerspace_id, rbac.Action.RECORD_PAYMENT)
+    if payers is not None and payment.member_id not in payers:
+        raise NotFound(gettext("Capture flag not found."))  # another unit's charge, as for waive
     if not flag.is_open:
         raise FlagConflict(gettext("This flag has already been resolved."), "capture_flag_resolved")
     if resolution == Flag.Resolution.REFUND_CASE:

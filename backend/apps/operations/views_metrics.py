@@ -48,22 +48,6 @@ class _Exposition:
         return "\n".join(self.lines) + "\n"
 
 
-def _celery_queue_lengths():
-    """Queue depth from the broker; empty when the deployment runs tasks eagerly."""
-    if getattr(settings, "CELERY_TASK_ALWAYS_EAGER", False):
-        return []
-    try:
-        import redis
-    except ImportError:  # pragma: no cover - redis is a hard requirement in practice
-        return []
-    queue = getattr(settings, "CELERY_TASK_DEFAULT_QUEUE", None) or "celery"
-    try:
-        client = redis.Redis.from_url(settings.CELERY_BROKER_URL, socket_timeout=1, socket_connect_timeout=1)
-        return [({"queue": queue}, int(client.llen(queue)))]
-    except Exception:  # broker unreachable: report nothing rather than fail the scrape
-        return []
-
-
 def _collect():
     from apps.evidence.retention_models import EvidenceObjectRetentionState
     from apps.hardware_requests.models import HardwareRequest
@@ -72,14 +56,18 @@ def _collect():
 
     since = timezone.now() - timedelta(hours=1)
     out = _Exposition()
+    from .metrics_ops import add_operational_gauges, broker_samples
     from .metrics_push import push_outcome_samples
     out.gauge("spaceworks_push_delivery_outcomes", "Current per-device push outcome counts by platform (both ledgers).", push_outcome_samples())
 
+    queue_lengths, broker_up = broker_samples()
     out.gauge(
         "spaceworks_celery_queue_length",
         "Messages waiting in the Celery broker queue.",
-        _celery_queue_lengths(),
+        queue_lengths,
     )
+    out.gauge("spaceworks_celery_broker_up", "1 when the Celery broker answers.", broker_up)
+    add_operational_gauges(out)
     out.gauge(
         "spaceworks_hardware_requests",
         "Hardware requests by workflow status.",
@@ -153,7 +141,8 @@ class MetricsView(APIView):
         tags=["Health"],
         summary="Prometheus metrics",
         description=(
-            "Prometheus text exposition of queue depth, request states, notification "
+            "Prometheus text exposition of queue depth, broker and worker health, scheduled tasks, "
+            "the deployment backup, request states, notification "
             "delivery outcomes, storage accounting and evidence retention. Requires the "
             "deployment's METRICS_TOKEN as a bearer token; 404 when no token is configured."
         ),

@@ -104,6 +104,8 @@ PROCUREMENT_RECEIPT_ALLOWED_MIME = env.list(
 )
 PUBLIC_IMAGE_BUCKET = env("PUBLIC_IMAGE_BUCKET", default="public-images")
 assert_distinct_storage_buckets(AWS_STORAGE_BUCKET_NAME, PUBLIC_IMAGE_BUCKET)
+# True ranks a public item with a hidden count as zero in ?sort=most_used and ?sort=popular.
+PUBLIC_INVENTORY_SORT_VISIBLE_ONLY = env.bool("PUBLIC_INVENTORY_SORT_VISIBLE_ONLY", default=False)
 PUBLIC_IMAGE_BASE_URL = env("PUBLIC_IMAGE_BASE_URL", default="")
 PUBLIC_IMAGE_MAX_BYTES = env.int("PUBLIC_IMAGE_MAX_BYTES", default=10485760)
 PUBLIC_IMAGE_URL_TTL_SECONDS = env.int("PUBLIC_IMAGE_URL_TTL_SECONDS", default=300)

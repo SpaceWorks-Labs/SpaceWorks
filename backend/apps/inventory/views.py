@@ -159,7 +159,7 @@ class PublicInventoryListView(ListAPIView):
             metric = Coalesce(request_count, 0)
         else:
             return queryset if query and sort is None else queryset.order_by("name", "pk")
-        if getattr(settings, "PUBLIC_INVENTORY_SORT_VISIBLE_ONLY", False):
+        if settings.PUBLIC_INVENTORY_SORT_VISIBLE_ONLY:
             metric = Case(When(public_availability_mode=PublicAvailabilityMode.EXACT_COUNT,
                                show_public_count=True, event_only=False, then=metric),
                           default=Value(0), output_field=IntegerField())

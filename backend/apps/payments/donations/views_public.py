@@ -27,6 +27,7 @@ from django.contrib.auth.models import AnonymousUser
 from apps.apiclients.throttling import ClientTierRateThrottle
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER, SubmissionKey
+from apps.hardware_requests.throttles import DonationCodeClientThrottle
 from apps.makerspaces.platform import feature_enabled
 from apps.tenant_migration.gate_runtime import tenant_write
 
@@ -125,6 +126,7 @@ class DonationPageView(_Read, APIView):
 
 
 class DonationEmailCodeView(_Give, APIView):
+    throttle_classes = [ClientTierRateThrottle, DonationCodeClientThrottle]
     permission_classes = [AllowAny]
     authentication_classes = []
 

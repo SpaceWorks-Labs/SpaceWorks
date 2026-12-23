@@ -8,6 +8,7 @@ makerspace's signed-in staff by their shared egress IP.
 from rest_framework.throttling import SimpleRateThrottle
 
 from apps.accounts.audit_events import fingerprint
+from apps.hardware_requests.constants import DONATION_CODES_PER_CLIENT
 
 
 class _AnonymousIpThrottle(SimpleRateThrottle):
@@ -25,6 +26,16 @@ class AnonymousRequestIpBurstThrottle(_AnonymousIpThrottle):
 
 class AnonymousRequestIpHourThrottle(_AnonymousIpThrottle):
     scope = "anonymous_request_ip_hour"
+
+
+class DonationCodeClientThrottle(SimpleRateThrottle):
+    """Donation codes one client may ask for, beside the shared submission budget (aud-security F5)."""
+
+    scope = "donation_code"
+    rate = DONATION_CODES_PER_CLIENT
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
 
 
 class AnonymousRequestEmailThrottle(SimpleRateThrottle):

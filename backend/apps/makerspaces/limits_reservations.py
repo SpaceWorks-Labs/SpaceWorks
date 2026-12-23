@@ -1,10 +1,12 @@
 import logging
+import math
 
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
 from apps.core.lock_order import lock_makerspaces
+from apps.makerspaces.constants import ACCOUNT_CODE_MAIL_SHARE_PERCENT
 
 logger = logging.getLogger(__name__)
 
@@ -66,8 +68,12 @@ def reserve_notification_quota(makerspace, channel) -> bool:
         return True
 
 
-def reserve_platform_otp_quota() -> bool:
-    """Reserve one globally capped platform OTP email in managed mode."""
+def reserve_platform_otp_quota(*, account_mail: bool = True) -> bool:
+    """Reserve one globally capped platform OTP email in managed mode.
+
+    ``account_mail=False`` is a code anyone can ask for without an account: it stops at the share kept for
+    sign-up and recovery mail.
+    """
     from apps.makerspaces import domain_verification
 
     if domain_verification.is_self_host():
@@ -83,7 +89,8 @@ def reserve_platform_otp_quota() -> bool:
                 day=timezone.now().date()
             )
             counter = DailyOtpEmailCounter.objects.select_for_update().get(pk=counter.pk)
-            if counter.count >= limit:
+            reserved = 0 if account_mail else math.ceil(limit * ACCOUNT_CODE_MAIL_SHARE_PERCENT / 100)
+            if counter.count >= limit - reserved:
                 return False
             counter.count += 1
             counter.save(update_fields=["count"])

@@ -36,4 +36,13 @@ describe("SupervisedSessionsPage", () => {
     expect(screen.queryByRole("textbox", { name: "Machine number" })).toBeNull();
     expect(api.memberRequest).toHaveBeenCalledWith("/member/makerspaces/1/supervised-sessions?status=open&page=1&machine=3");
   });
+
+  it("names the machine, and never shows its number (screens-09 F14)", async () => {
+    api.features = ["machines.supervised_sessions"];
+    api.memberRequest.mockImplementation(async (path: string) => path.includes("/machines/3/") ? { machine_id: 3, machine_name: "Laser A" }
+      : path.includes("/machine-use/events/") ? [] : { count: 0, next: null, previous: null, results: [] });
+    show("/m/lab/machines/3/supervise");
+    expect(await screen.findByRole("heading", { name: "Supervise Laser A" })).toBeInTheDocument();
+    expect(screen.queryByText(/#3/)).toBeNull();
+  });
 });

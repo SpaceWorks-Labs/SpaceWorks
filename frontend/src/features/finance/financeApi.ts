@@ -44,6 +44,7 @@ export type Dispute = {
   currency: string; reason: string; status: "open" | "under_review" | "won" | "lost" | "closed";
   provider_status: string; evidence_due_at: string | null; opened_at: string;
 };
+export type FinanceEventOption = { id: number; title: string; starts_at: string };
 export type EventMoney = {
   event_id: number; event: string; currency: string; income: string; refunds: string; other_income: string;
   expenses: string; payouts: string; spent: string; budget: string | null; budget_left: string | null; net: string;
@@ -114,6 +115,9 @@ export const financeApi = {
   resolveFlag: (id: number, flag: number, body: { resolution: string; note?: string }) =>
     staffRequest<CaptureFlag>(`${space(id)}/capture-flags/${flag}/resolve`, post(body)),
   disputes: (id: number, page = 1, status = "") => staffRequest<Page<Dispute>>(`${space(id)}/disputes${listSearch(page, status)}`),
+  /** The console's own events list, newest first; it answers only the events this person may see. */
+  eventOptions: (id: number, q: string) => staffRequest<{ next: string | null; results: FinanceEventOption[] }>(
+    `/admin/makerspaces/${id}/events/?ordering=-starts_at${q ? `&q=${encodeURIComponent(q)}` : ""}`),
   eventMoney: (id: number, event: number) => staffRequest<EventMoney[]>(`${space(id)}/finance/events/${event}`),
   setBudget: (id: number, event: number, currency: string, amount: string) =>
     staffRequest(`${space(id)}/finance/events/${event}/budget`, { method: "PUT", body: JSON.stringify({ currency, amount }) }),

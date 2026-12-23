@@ -5,6 +5,7 @@ import { Field } from "../../components/ui";
 import { supervisedErrorMessage, useOpenSupervisedSession, type SupervisedSession } from "./api";
 import { SupervisedMachineSelect } from "./SupervisedMachineSelect";
 import { BoxArt } from "../../components/BoxSpinner";
+import { EventPurposePicker } from "../machine-event-use/EventPurposePicker";
 
 /** "Start a supervised session": a certified instructor opens one on a machine, optionally for
  *  an event. `machineId` is fixed on a machine's own page; elsewhere the machine is chosen from the
@@ -17,7 +18,6 @@ export function SupervisedStartForm({ makerspaceId, machineId, onOpened }: {
   const [note, setNote] = useState("");
   const [event, setEvent] = useState("");
   const target = machineId ?? (/^\d+$/.test(machine) ? Number(machine) : 0);
-  const digits = (value: string) => value.replace(/\D/g, "");
   return <form className="grid gap-4 rounded-xl border border-line bg-panel p-4" aria-labelledby="supervised-start-title" onSubmit={submit => {
     submit.preventDefault();
     if (!target || open.isPending) return;
@@ -30,9 +30,7 @@ export function SupervisedStartForm({ makerspaceId, machineId, onOpened }: {
     </div>
     <div className="grid gap-4 sm:grid-cols-2">
       {machineId ? null : <SupervisedMachineSelect makerspaceId={makerspaceId} value={machine} onChange={setMachine} />}
-      <Field label={t`Event number (optional)`} hint={t`If this session is part of a workshop event.`}>
-        <input className="desk-input" inputMode="numeric" pattern="[0-9]*" value={event} onChange={change => setEvent(digits(change.target.value))} />
-      </Field>
+      <EventPurposePicker makerspaceId={makerspaceId} value={event} onChange={setEvent} disabled={open.isPending} />
     </div>
     <Field label={t`Note (optional)`}>
       <input className="desk-input" maxLength={300} value={note} onChange={change => setNote(change.target.value)} />

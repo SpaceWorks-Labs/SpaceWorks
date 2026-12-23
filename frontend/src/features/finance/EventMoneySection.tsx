@@ -8,6 +8,7 @@ import { currencyExponent } from "../../lib/money";
 import { formatMoney } from "../staff/paymentsApi";
 import { financeApi, financeError, type FinanceAccess } from "./financeApi";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { FinanceEventPicker } from "./FinanceEventPicker";
 
 /** The budget line as one message with named amounts, not "Budget " glued to a value (line-web-02-r2 F7). */
 function budgetText(budget: string | null, budgetLeft: string | null, currency: string) {
@@ -37,8 +38,7 @@ export function EventMoneySection({ makerspaceId, access }: { makerspaceId: numb
   });
   const canBudget = access.record_everything || access.record_domains.includes("events");
   return <div className="grid min-w-0 gap-4">
-    <Field label={t`Event number`} hint={t`Shown on the event's page in the console.`}><input className="desk-input" inputMode="numeric"
-      value={eventId} onChange={event => setEventId(event.target.value.replace(/\D/g, ""))} /></Field>
+    <FinanceEventPicker makerspaceId={makerspaceId} value={eventId} onChange={setEventId} />
     {money.isLoading ? <LiveStatus className="text-sm text-muted">{t`Loading event finances…`}</LiveStatus> : null}
     {download.error ? <p role="alert" className="text-sm text-danger">{t`The money report could not be downloaded.`}</p> : null}
     {money.error ? <p role="alert" className="text-sm text-danger">{financeError(money.error)}</p> : null}

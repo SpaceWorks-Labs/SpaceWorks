@@ -117,4 +117,28 @@ describe("SupervisedWorkspace", () => {
     fireEvent.change(await screen.findByRole("textbox", { name: "Supervisee's account number" }), { target: { value: "22" } });
     expect(screen.getByRole("button", { name: "Add supervisee" })).toBeEnabled();
   });
+
+  it("picks the event by its title, not by a number (screens-09 F14)", async () => {
+    api.memberRequest.mockImplementation((path: string, init?: RequestInit) => Promise.resolve(init?.method === "POST" ? session()
+      : path.includes("/machine-use/events/") ? [{ id: 44, title: "Laser night", starts_at: "2026-11-10T17:00:00Z", ends_at: null }]
+      : path.startsWith("/member/supervised-sessions/5") ? session() : page([])));
+    show({ machineId: 3 });
+    fireEvent.change(await screen.findByRole("combobox", { name: "This is for an event" }), { target: { value: "44" } });
+    expect(screen.queryByRole("textbox", { name: /Event number/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Open session" }));
+    await waitFor(() => expect(calls("POST")).toContainEqual(["/member/machines/3/supervised-sessions", JSON.stringify({ event_id: 44 })]));
+  });
+
+  it("forgets the picked machine when the machine list turns a page (screens-09 F14)", async () => {
+    const machine = (id: number, name: string) => ({ id, name, machine_type: { name: "Laser", icon: "" }, image_url: null, status: "idle", usage_hours: "1.00" });
+    api.memberRequest.mockImplementation((path: string) => Promise.resolve(path.includes("/machine-use/events/") ? []
+      : path.startsWith("/member/makerspaces/1/machines?") ? { count: 30, next: path.includes("page=2") ? null : "x", previous: null, results: [path.includes("page=2") ? machine(8, "Laser B") : machine(3, "Laser A")] } : page([])));
+    show();
+    await screen.findByRole("option", { name: "Laser A · Laser" });
+    fireEvent.change(screen.getByRole("combobox", { name: "Machine" }), { target: { value: "3" } });
+    expect(screen.getByRole("button", { name: "Open session" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: /Next/ }));
+    await screen.findByRole("option", { name: "Laser B · Laser" });
+    expect(screen.getByRole("button", { name: "Open session" })).toBeDisabled();
+  });
 });

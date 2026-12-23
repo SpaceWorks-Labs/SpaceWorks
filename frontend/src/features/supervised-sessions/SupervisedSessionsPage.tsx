@@ -1,16 +1,22 @@
 import { t } from "@lingui/core/macro";
 import { isRetryable } from "../../lib/api/errors";
+import { useQuery } from "@tanstack/react-query";
 import { useParams, useSearchParams } from "react-router-dom";
 
 import { DetailLayout } from "../../components/layouts";
 import { MemberJobsShell, type MemberJobsContext } from "../machine-jobs/MemberJobsShell";
+import { fetchSessionPreview, sessionKeys } from "../machine-sessions/api";
 import { SupervisedWorkspace } from "./SupervisedWorkspace";
 
 const FEATURE = "machines.supervised_sessions";
 
 function Supervised({ context, machineId, sessionId }: { context: MemberJobsContext; machineId?: number; sessionId: number | null }) {
   const on = (context.features ?? []).includes(FEATURE);
-  return <DetailLayout title={machineId ? t`Supervise machine #${machineId}` : t`Supervised sessions`}
+  // The machine's own name, from the preview its "Use this machine" page shows; without one, plain words.
+  const machine = useQuery({ queryKey: sessionKeys.preview(machineId ?? 0), queryFn: () => fetchSessionPreview(machineId ?? 0),
+    enabled: on && context.ready && Boolean(machineId), retry: false });
+  const machineName = machine.data?.machine_name;
+  return <DetailLayout title={!machineId ? t`Supervised sessions` : machineName ? t`Supervise ${machineName}` : t`Supervise this machine`}
     back={{ label: t`Member area`, href: context.path("member") }} identity={{ kind: "icon", icon: "HardHat", tone: "accent" }}
     meta={[t`Lead a workshop: add the people you supervise and record each use of the machine.`]}
     state={context.bootstrapError ? { status: "error", error: isRetryable(context.bootstrapFailure) ? t`Couldn't load this makerspace. Try again.` : context.bootstrapFailure?.message, onRetry: context.onRetryBootstrap }

@@ -36,6 +36,7 @@ export function SupervisedMachineSelect({ makerspaceId, value, onChange }: {
           {row.name} · {row.machine_type.name}{statusNote(row.status, row.tagged_out)}</option>)}
       </select>
     </Field>
-    <PagePager page={page} setPage={setPage} next={machines.data?.next} />
+    {/* A machine picked on another page is not in this list, so it must not stay chosen unseen. */}
+    <PagePager page={page} setPage={next => { onChange(""); setPage(next); }} next={machines.data?.next} />
   </div>;
 }

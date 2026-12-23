@@ -29,7 +29,7 @@ it("defaults a new event budget to USD in a space with older INR transactions", 
   staffRequest.mockResolvedValue([{ event_id: 5, event: "Open studio", currency: "inr", income: "20", refunds: "0", other_income: "0",
     expenses: "5", payouts: "5", spent: "10", budget: null, budget_left: null, net: "10" }]);
   show(<EventMoneySection makerspaceId={1} access={access} />);
-  fireEvent.change(screen.getByLabelText("Event number"), { target: { value: "5" } });
+  fireEvent.change(await screen.findByLabelText("Event number"), { target: { value: "5" } });
   expect(await screen.findByLabelText("Budget currency")).toHaveValue("usd");
 });
 

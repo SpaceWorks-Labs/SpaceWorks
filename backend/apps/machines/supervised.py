@@ -264,10 +264,10 @@ def start_use(session, user, *, actor, note=""):
 
 @transaction.atomic
 def end_use(use, *, actor):
-    lock_makerspaces((use.session.makerspace_id,), role="write")
-    use = SupervisedUse.objects.select_for_update(of=("self",)).select_related(
-        "session__machine__machine_type", "session__makerspace").get(pk=use.pk)
-    session = use.session
+    # Lock order for the whole feature: the session, then its uses.
+    session = _locked(use.session)
+    use = SupervisedUse.objects.select_for_update(of=("self",)).get(pk=use.pk, session=session)
+    use.session = session
     require_supervised(session.makerspace)
     _lead(actor, session)
     if use.ended_at is not None:

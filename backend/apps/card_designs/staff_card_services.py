@@ -190,4 +190,7 @@ def bulk_issue(actor, makerspace_id, membership_ids):
 
 
 def _reason(exc):
+    from .numbering import CardNumberExhausted
+    if isinstance(exc, CardNumberExhausted):
+        return "card_number_exhausted"
     return "already_issued" if isinstance(exc, StaffCardAlreadyIssued) else "not_eligible"

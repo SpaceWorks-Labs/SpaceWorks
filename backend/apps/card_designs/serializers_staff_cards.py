@@ -43,7 +43,8 @@ class StaffCardBulkIssueSerializer(serializers.Serializer):
 
 class StaffCardSkippedSerializer(serializers.Serializer):
     membership_id = serializers.IntegerField()
-    reason = serializers.ChoiceField(choices=("not_found", "quota", "already_issued", "not_eligible"))
+    reason = serializers.ChoiceField(choices=("not_found", "quota", "already_issued", "not_eligible",
+                                               "card_number_exhausted"))
 
 
 class StaffCardBulkResultSerializer(serializers.Serializer):

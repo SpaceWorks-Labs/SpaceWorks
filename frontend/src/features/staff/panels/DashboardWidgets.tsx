@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { consoleSessionHref } from "../../../lib/api/sessionContext";
 import type { ReactNode } from "react";
 import { ListRow, RelativeTime, ErrorBlock, type Action } from "../../../components/ui";
@@ -45,23 +45,27 @@ export function DashboardActivity({ makerspace, guestOnly, singleTenantLocked, c
 export function DashboardDueBack({ makerspace, guestOnly, singleTenantLocked, children }: Routing & {
   children: (sections: DashboardLayoutProps["main"]) => ReactNode;
 }) {
-  const loans = usePaginatedQuery<HardwareRequest>({ key: ["active", makerspace.id],
-    path: `/admin/makerspace/${makerspace.id}/active-loans`, page: 1, ordering: "return_due_at" });
-  const now = Date.now();
-  const dated = loans.results.filter(row => row.return_due_at && Number.isFinite(Date.parse(row.return_due_at)));
-  const overdue = dated.filter(row => Date.parse(row.return_due_at!) < now).slice(0, 5);
-  const soon = dated.filter(row => Date.parse(row.return_due_at!) >= now && Date.parse(row.return_due_at!) <= now + 3 * 86400000).slice(0, 5);
+  // screens-02a F6: each group is asked for on its own, so a page full of overdue loans cannot hide the ones due soon.
+  const group = (filter: string) => ({ key: ["active", makerspace.id], page: 1, pageSize: 5, ordering: "return_due_at",
+    path: `/admin/makerspace/${makerspace.id}/active-loans?${filter}` });
+  const late = usePaginatedQuery<HardwareRequest>(group("overdue=true"));
+  const today = usePaginatedQuery<HardwareRequest>(group("due=today"));
+  const later = usePaginatedQuery<HardwareRequest>(group("due=soon"));
+  const loans = [late, today, later];
+  const overdue = late.results;
+  const soon = [...today.results, ...later.results].slice(0, 5);
+  const error = loans.find(query => query.error)?.error;
   const href = consoleSessionHref(`${staffTabPath("requests", guestOnly, makerspace.slug, singleTenantLocked)}?queue=active&ordering=return_due_at`);
   const rows = (items: HardwareRequest[]) => <div className="grid gap-3">{items.map(row => <ListRow key={row.id}
     title={row.requester_display || row.requester_username} identity={{ kind: "date", date: row.return_due_at! }}
-    href={`${href}&id=${row.id}`} meta={`Request #${row.id} · ${row.items.map(item => `${item.product_name} × ${item.issued_quantity}`).join(", ")}`}
+    href={`${href}&id=${row.id}`} meta={`${t`Request #${ph({ id: row.id })}`} · ${row.items.map(item => `${item.product_name} × ${item.issued_quantity}`).join(", ")}`}
     right={<RelativeTime date={row.return_due_at!} />} />)}</div>;
-  if (loans.isLoading || loans.error) return children([{ title: t`Due back`, empty: { message: t`No loans due in the next 3 days.` },
-    content: loans.error ? <ErrorBlock error={loans.error} resource={t`due loans`} onRetry={isRetryable(loans.error) ? () => { void loans.refetch(); } : undefined} />
+  if (error || loans.some(query => query.isLoading)) return children([{ title: t`Due back`, empty: { message: t`Nothing is due in the next 3 days.` },
+    content: error ? <ErrorBlock error={error} resource={t`due loans`} onRetry={isRetryable(error) ? () => { loans.forEach(query => { if (query.error) void query.refetch(); }); } : undefined} />
       : <LogoLoader label={t`Loading due loans`} size={48} className="min-h-24 py-3" /> }]);
   return children([
     ...(overdue.length ? [{ title: t`Overdue`, action: { label: t`See all →`, href }, content: rows(overdue), empty: { message: t`No overdue loans.` } }] : []),
     { title: t`Due within 3 days`, action: { label: t`See all →`, href }, content: rows(soon), isEmpty: !soon.length,
-      empty: { message: t`Nothing needs you right now. New requests and due-backs will show up here.` } },
+      empty: { message: t`Nothing is due in the next 3 days.` } },
   ]);
 }

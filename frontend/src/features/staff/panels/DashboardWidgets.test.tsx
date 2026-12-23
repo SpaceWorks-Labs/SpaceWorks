@@ -40,11 +40,11 @@ it("shows projected audit fields without metadata and links to the scoped audit 
   expect(screen.getByRole("link", { name: "See all activity →" })).toHaveAttribute("href", "/m/lab/admin/audit");
 });
 it("loads due loans with the existing active prefix and deep links to the active tab", async () => {
-  request.mockImplementation(async (path: string) => path.endsWith("dashboard") ? { scope_mode: "full" }
+  request.mockImplementation(async (path: string) => path.endsWith("dashboard") ? { scope_mode: "full" } : !path.includes("due=today") ? page
     : { ...page, results: [{ id: 42, requester_username: "Meera", return_due_at: new Date(Date.now() + 86400000).toISOString(), items: [] }] });
   show(["issue_request"], ["requests"]);
   expect(await screen.findByRole("link", { name: /Meera/ })).toHaveAttribute("href", "/m/lab/admin/requests?queue=active&ordering=return_due_at&id=42");
-  expect(request).toHaveBeenCalledWith("/admin/makerspace/3/active-loans?page=1&page_size=24&ordering=return_due_at");
+  expect(request).toHaveBeenCalledWith("/admin/makerspace/3/active-loans?due=today&page=1&page_size=5&ordering=return_due_at");
 });
 it("quick add reuses existing creation targets and supports closing the chooser", async () => {
   show(["edit_inventory", "manage_events"], ["inventory", "events"]);
@@ -53,4 +53,13 @@ it("quick add reuses existing creation targets and supports closing the chooser"
   expect(screen.getByRole("link", { name: "New item" })).toHaveAttribute("href", "/m/lab/admin/inventory?create=item");
   fireEvent.keyDown(document, { key: "Escape" });
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+it("still shows a loan due soon when many are overdue (screens-02a F6)", async () => {
+  const loan = (id: number, name: string, days: number) => ({ id, requester_username: name, return_due_at: new Date(Date.now() + days * 86400000).toISOString(), items: [] });
+  request.mockImplementation(async (path: string) => path.endsWith("dashboard") ? { scope_mode: "full" }
+    : path.includes("overdue=true") ? { ...page, count: 30, results: [1, 2, 3, 4, 5].map(id => loan(id, `Late ${id}`, -id)) }
+    : path.includes("due=soon") ? { ...page, count: 1, results: [loan(42, "Meera", 2)] } : page);
+  show(["issue_request"], ["requests"]);
+  expect(await screen.findByRole("link", { name: /Meera/ })).toBeVisible();
+  expect(screen.queryByText("Nothing needs you right now.")).toBeNull();
 });

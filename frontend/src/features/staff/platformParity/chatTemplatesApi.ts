@@ -4,6 +4,8 @@ import type { Page } from "./parityRequest";
 
 export type ChatTemplate = { id: number; feature: string; event: string; text_body: string; is_active: boolean; updated_at: string };
 export type ChatTemplateBody = Omit<ChatTemplate, "id" | "updated_at">;
+/** A feature and event the server accepts a template for. */
+export type ChatTemplateChoice = Pick<ChatTemplate, "feature" | "event">;
 /** "platform": the superadmin console path; "space": a Space Manager's own space (#190 follow-up). */
 export type ChatTemplateSurface = "platform" | "space";
 
@@ -16,7 +18,7 @@ function send<T>(surface: ChatTemplateSurface, path: string, init: RequestInit) 
 
 export function useChatTemplates(spaceId: number, page: number, surface: ChatTemplateSurface = "platform") {
   return useQuery({ queryKey: [...key(spaceId, surface), page],
-    queryFn: () => send<Page<ChatTemplate>>(surface, `${base(spaceId, surface)}?page=${page}`, {}) });
+    queryFn: () => send<Page<ChatTemplate> & { choices?: ChatTemplateChoice[] }>(surface, `${base(spaceId, surface)}?page=${page}`, {}) });
 }
 
 /** Create when `id` is null, otherwise a partial change of that row. */

@@ -20,7 +20,7 @@ from apps.accounts.reauthentication_permissions import RecentReauthenticationMix
 from apps.admin_api.permissions import IsActiveSuperAdmin
 from apps.audit import services as audit
 from apps.core.lock_order import lock_makerspaces
-from apps.integrations.chat_templates import validate_chat_template_string
+from apps.integrations.chat_templates import chat_template_choices, validate_chat_template_string
 from apps.integrations.models_chat_templates import ChatTemplate
 from apps.makerspaces.models import Makerspace
 from apps.openapi_errors import errors
@@ -51,6 +51,19 @@ class ChatTemplateSerializer(serializers.ModelSerializer):
         return attrs
 
 
+class ChatTemplateChoiceSerializer(serializers.Serializer):
+    feature = serializers.CharField()
+    event = serializers.CharField()
+
+
+class ChatTemplatePageSerializer(serializers.Serializer):
+    count = serializers.IntegerField()
+    next = serializers.URLField(allow_null=True)
+    previous = serializers.URLField(allow_null=True)
+    results = ChatTemplateSerializer(many=True)
+    choices = ChatTemplateChoiceSerializer(many=True, help_text="Every feature and event a template may be written for.")
+
+
 class ChatTemplateListBase(GenericAPIView):
     """Shared with the Space Manager editor (``views_space_chat_templates``); ``_space`` decides who may."""
 
@@ -60,11 +73,13 @@ class ChatTemplateListBase(GenericAPIView):
         return get_object_or_404(Makerspace, pk=makerspace_id)
 
     @extend_schema(tags=TAGS, summary="List a space's chat message templates",
-                   responses={200: ChatTemplateSerializer(many=True), **errors(401, 403, 404)})
+                   responses={200: ChatTemplatePageSerializer, **errors(401, 403, 404)})
     def get(self, request, makerspace_id):
         space = self._space(request, makerspace_id)
         page = self.paginate_queryset(ChatTemplate.objects.filter(makerspace=space))
-        return self.get_paginated_response(ChatTemplateSerializer(page, many=True).data)
+        response = self.get_paginated_response(ChatTemplateSerializer(page, many=True).data)
+        response.data["choices"] = chat_template_choices()
+        return response
 
     @extend_schema(tags=TAGS, summary="Add a chat message template for one event",
                    request=ChatTemplateSerializer, responses={201: ChatTemplateSerializer, **errors(400, 401, 403, 404)})

@@ -16,7 +16,12 @@ from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.makerspaces.servability import servable_queryset
 from apps.openapi_errors import errors
 
-from .views_platform_chat_templates import ChatTemplateDetailBase, ChatTemplateListBase, ChatTemplateSerializer
+from .views_platform_chat_templates import (
+    ChatTemplateDetailBase,
+    ChatTemplateListBase,
+    ChatTemplatePageSerializer,
+    ChatTemplateSerializer,
+)
 
 TAGS = ["Makerspaces"]
 
@@ -29,7 +34,7 @@ class _SpaceScoped:
 
 @extend_schema_view(
     get=extend_schema(tags=TAGS, summary="List this space's chat message templates",
-                      responses={200: ChatTemplateSerializer(many=True), **errors(401, 403, 404)}),
+                      responses={200: ChatTemplatePageSerializer, **errors(401, 403, 404)}),
     post=extend_schema(tags=TAGS, summary="Add a chat message template for one event in this space",
                        request=ChatTemplateSerializer, responses={201: ChatTemplateSerializer, **errors(400, 401, 403, 404, 423)}),
 )

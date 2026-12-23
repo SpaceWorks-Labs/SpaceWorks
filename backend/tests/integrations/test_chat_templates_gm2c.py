@@ -84,3 +84,12 @@ def test_a_space_manager_is_refused_on_the_superadmin_path_and_an_archived_space
     unknown = boss.post(_own(Makerspace(pk=MISSING)), BODY, format="json")
     assert (closed.status_code, closed.json()) == (unknown.status_code, unknown.json()) == (404, unknown.json())
     assert not ChatTemplate.objects.exists() and _audits("chat_template.saved") == 1  # the one live PATCH above; the refused add and edit wrote none
+
+
+def test_both_lists_carry_the_choices_the_editor_offers(root):
+    """screens-04 F22: feature and event come from the server, never from free text."""
+    lab = space("gm2c-chat-choices")
+    for client, path in ((api(root), _platform(lab)), (api(manager(lab)), _own(lab))):
+        page = client.get(path).json()
+        assert {"feature": "certifications", "event": "expiring"} in page["choices"]
+        assert page["count"] == 0

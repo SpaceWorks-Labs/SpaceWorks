@@ -4,6 +4,8 @@ import { useState } from "react";
 import { CollapsibleSection, EmptyState, ErrorText, ListRow, Pagination, RelativeTime, StatusPill } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
 import { ActionDialog } from "../platformSpaces/ActionDialog";
+import { categoryLabel } from "../../notifications/channelCatalog";
+import { notificationEventLabel } from "../../notifications/notificationEventLabels";
 import { ChatTemplateForm } from "./ChatTemplateForm";
 import { useChatTemplates, useDeleteChatTemplate, type ChatTemplate, type ChatTemplateSurface } from "./chatTemplatesApi";
 import { PAGE_SIZE } from "./parityRequest";
@@ -16,7 +18,7 @@ type Scope = { spaceId: number; surface: ChatTemplateSurface };
 function DeleteDialog({ spaceId, surface, row, onClose }: Scope & { row: ChatTemplate; onClose: () => void }) {
   const remove = useDeleteChatTemplate(spaceId, surface);
   return <ActionDialog title={t`Delete this template`} confirmLabel={t`Delete template`} tone="danger" pending={remove.isPending}
-    error={remove.error} onCancel={onClose} message={t`${ph({ feature: row.feature })} · ${ph({ event: row.event })}: this event goes back to the built-in text.`}
+    error={remove.error} onCancel={onClose} message={t`${ph({ feature: categoryLabel(row.feature) })} · ${ph({ event: notificationEventLabel(row.event) })}: this event goes back to the built-in text.`}
     onSubmit={() => remove.mutate(row.id, { onSuccess: () => { toast(t`Template deleted.`); onClose(); } })} />;
 }
 
@@ -34,24 +36,25 @@ export function ChatTemplateList({ space, surface = "platform" }: { space: Picke
   const [deleting, setDeleting] = useState<ChatTemplate | null>(null);
   const list = useChatTemplates(space.id, page, surface);
   const rows = list.data?.results ?? [];
+  const choices = list.data?.choices ?? [];
   const name = space.name;
   return <div className="grid gap-3">
-    <CollapsibleSection title={t`New template`} open={adding} onToggle={() => setAdding(!adding)}><ChatTemplateForm spaceId={space.id} surface={surface} /></CollapsibleSection>
+    <CollapsibleSection title={t`New template`} open={adding} onToggle={() => setAdding(!adding)}><ChatTemplateForm spaceId={space.id} surface={surface} choices={choices} /></CollapsibleSection>
     {list.isLoading ? <LogoLoader size={48} className="min-h-24 py-3" />
       : list.isError ? <ErrorText resource={t`chat templates`} onRetry={isRetryable(list.error) ? () => { void list.refetch(); } : undefined} />
       : !rows.length ? <EmptyState message={t`${name} uses the built-in text for every event.`} />
       : <div className="grid gap-3">{rows.map(row => <div key={row.id} className="grid gap-2">
-        <ListRow title={`${row.feature} · ${row.event}`}
+        <ListRow title={`${categoryLabel(row.feature)} · ${notificationEventLabel(row.event)}`}
           meta={<><ChangedAt at={row.updated_at} /> · {row.text_body.length > 120 ? `${row.text_body.slice(0, 120)}…` : row.text_body}</>}
           right={<div className="flex flex-wrap items-center gap-2">
             <StatusPill label={row.is_active ? t`In use` : t`Not in use`} tone={row.is_active ? "success" : "neutral"} />
-            <button type="button" className="desk-button" aria-label={t`Edit the ${ph({ event: row.event })} template`} aria-expanded={editing === row.id}
+            <button type="button" className="desk-button" aria-label={t`Edit the ${ph({ event: notificationEventLabel(row.event) })} template`} aria-expanded={editing === row.id}
               onClick={() => setEditing(editing === row.id ? null : row.id)}>{t`Edit`}</button>
-            <button type="button" className="desk-button-danger-outline" aria-label={t`Delete the ${ph({ event: row.event })} template`}
+            <button type="button" className="desk-button-danger-outline" aria-label={t`Delete the ${ph({ event: notificationEventLabel(row.event) })} template`}
               onClick={() => setDeleting(row)}>{t`Delete…`}</button>
           </div>} />
         {editing === row.id ? <div className="rounded-xl border border-line bg-panel">
-          <ChatTemplateForm spaceId={space.id} surface={surface} row={row} onDone={() => setEditing(null)} />
+          <ChatTemplateForm spaceId={space.id} surface={surface} row={row} choices={choices} onDone={() => setEditing(null)} />
         </div> : null}
       </div>)}</div>}
     <Pagination page={page} totalPages={Math.max(1, Math.ceil((list.data?.count ?? 0) / PAGE_SIZE))} onChange={setPage}

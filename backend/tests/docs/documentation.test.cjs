@@ -14,17 +14,22 @@ function declarations(file, constructor) {
   const result = spawnSync("python", ["-c", `
 import ast, json, sys
 tree = ast.parse(open(sys.argv[1], encoding="utf-8").read())
+# A key may be written as a shared constant (MEMBER_ACCOUNTS_MODULE), so look those up too.
+shared = ast.parse(open(sys.argv[3], encoding="utf-8").read())
+names = {node.targets[0].id: node.value.value for node in shared.body if isinstance(node, ast.Assign)
+         and isinstance(node.targets[0], ast.Name) and isinstance(node.value, ast.Constant)}
 rows = []
 for call in ast.walk(tree):
     if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Name):
         continue
     if call.func.id != sys.argv[2]:
         continue
-    args = [arg.value if isinstance(arg, ast.Constant) else None for arg in call.args]
+    args = [arg.value if isinstance(arg, ast.Constant) else names.get(getattr(arg, "id", None)) for arg in call.args]
     kwargs = {kw.arg: kw.value.value for kw in call.keywords if isinstance(kw.value, ast.Constant)}
     rows.append({"args": args, "kwargs": kwargs})
 print(json.dumps(rows))
-`, path.join(root, file), constructor], { encoding: "utf8" });
+`, path.join(root, file), constructor,
+    path.join(root, "backend/apps/makerspaces/constants.py")], { encoding: "utf8" });
   assert.equal(result.status, 0, result.stderr || result.error?.message);
   return JSON.parse(result.stdout);
 }

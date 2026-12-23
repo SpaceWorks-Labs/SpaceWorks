@@ -36,6 +36,10 @@ Use the web superadmin console for day-to-day platform operations. The Django co
 - Check `GET /api/v1/health/` (alive) and `GET /api/v1/health/readiness/` (ready) after every update or restore. The superadmin **Platform dashboard** runs the deeper checks every 15 minutes: backups, off-site copies, scheduler, updates, email, storage and domain. [Platform monitoring](platform-monitoring.md) · [Monitoring and analytics](monitoring-and-analytics.md)
 - Trace a failed request with its `X-Request-ID` through the API and worker logs, and read recorded actions in the audit log. [Logging and audit](logging-and-audit.md) · [Audit action reference](audit-action-reference.md)
 
+## When something breaks
+
+The [runbooks](runbooks/README.md) give the first check, the commands and the recovery test for each incident: a failed backup, a restore, a leaked key, stuck jobs, full storage, a failed upgrade and a closed recovery gate.
+
 ## Operate a space
 
 In the web superadmin console, open **Platform → Spaces** and choose the space.

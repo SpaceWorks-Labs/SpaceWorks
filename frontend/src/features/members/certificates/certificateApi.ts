@@ -10,15 +10,23 @@ export type HolderCertificate = { id: number; event_id: number; event_title: str
 const base = (makerspaceId: number) => `/member/makerspaces/${makerspaceId}/certificates/`;
 export const holderKey = (makerspaceId: number) => ["member", makerspaceId, "certificates"] as const;
 
-export function useMyCertificates(makerspaceId: number) {
-  return useQuery({ queryKey: holderKey(makerspaceId), queryFn: () => memberRequest<HolderCertificate[]>(base(makerspaceId)), retry: false });
+export type HolderPage = { count: number; results: HolderCertificate[] };
+export const HOLDER_PAGE_SIZE = 50;
+
+export function useMyCertificates(makerspaceId: number, page = 1) {
+  return useQuery({ queryKey: [...holderKey(makerspaceId), page], retry: false, queryFn: async (): Promise<HolderPage> => {
+    // The endpoint answers a page when asked for one, and a plain list otherwise.
+    const data = await memberRequest<HolderPage | HolderCertificate[]>(`${base(makerspaceId)}?page=${page}`);
+    return Array.isArray(data) ? { count: data.length, results: data } : data;
+  } });
 }
 
 export function useHolderName(makerspaceId: number) {
   const client = useQueryClient();
   return useMutation({ mutationFn: ({ id, show }: { id: number; show: boolean }) => memberRequest<HolderCertificate>(
     `${base(makerspaceId)}${id}/holder-name/`, { method: "POST", body: JSON.stringify({ show }) }),
-  onSuccess: (row) => client.setQueryData<HolderCertificate[]>(holderKey(makerspaceId), (rows) => rows?.map((item) => item.id === row.id ? row : item)) });
+  onSuccess: (row) => client.setQueriesData<HolderPage>({ queryKey: holderKey(makerspaceId) },
+    (data) => data && { ...data, results: data.results.map((item) => item.id === row.id ? row : item) }) });
 }
 
 function save(blob: Blob, filename: string) {

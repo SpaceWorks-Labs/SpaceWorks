@@ -18,6 +18,7 @@ function show(node: React.ReactNode) {
 }
 
 const path = "/member/makerspaces/7/certificates/";
+const listPath = `${path}?page=1`;
 const row: HolderCertificate = { id: 12, event_id: 2, event_title: "Workshop", event_date: "2026-10-01",
   issuer_name: "Lab", kind: "attendee", kind_title: "Attendance", award: "", status: "active",
   issued_at: "2026-10-01T00:00:00Z", revision: 1, serial: "ABCD", verifiable: true, verify_url: "https://test.example/verify", holder_name_public: false };
@@ -40,7 +41,7 @@ it("publishes the holder name once and updates the cached certificate", async ()
   const saved = { ...row, holder_name_public: true };
   finish(saved);
   await waitFor(() => expect(toggle).toBeChecked());
-  expect(client.getQueryData(holderKey(7))).toEqual([saved]);
+  expect(client.getQueryData([...holderKey(7), 1])).toEqual({ count: 1, results: [saved] });
 });
 
 it("only offers preparation before rendering and hides actions when revoked", async () => {
@@ -60,13 +61,13 @@ it("only offers preparation before rendering and hides actions when revoked", as
 
 it("requests the exact PDF endpoint and reloads the holder list", async () => {
   const hash = window.location.hash;
-  request.mockImplementation(async url => url === path ? [row] : { url: "#certificate-ready" });
+  request.mockImplementation(async url => url === listPath ? [row] : { url: "#certificate-ready" });
   const invalidate = vi.spyOn(show(<MyCertificates makerspaceId={7} />), "invalidateQueries");
   try {
     fireEvent.click(await screen.findByRole("button", { name: "Download PDF" }));
     await waitFor(() => expect(window.location.hash).toBe("#certificate-ready"));
     expect(request.mock.calls).toEqual([
-      [path], ["/member/makerspaces/7/event-certificates/12/download/"], [path],
+      [listPath], ["/member/makerspaces/7/event-certificates/12/download/"], [listPath],
     ]);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: holderKey(7) });
   } finally {

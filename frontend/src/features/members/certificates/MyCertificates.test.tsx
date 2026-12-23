@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { memberRequest } from "../../../lib/api";
 import { MyCertificates } from "./MyCertificates";
@@ -24,4 +24,15 @@ it("renders a certificate's event date as the stored calendar day", async () => 
     date.mockRestore();
     languages.mockRestore();
   }
+});
+
+it("pages past the first fifty certificates", async () => {
+  vi.mocked(memberRequest).mockImplementation(async (url) => ({ count: 51, results: [{ id: String(url).endsWith("page=2") ? 2 : 1,
+    status: "active", kind_title: String(url).endsWith("page=2") ? "Oldest one" : "Newest one",
+    event_title: "Open Day", event_date: "2026-12-01", issuer_name: "Workshop", verifiable: false }] }));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><MyCertificates makerspaceId={7} /></QueryClientProvider>);
+  expect(await screen.findByText("Newest one")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: /next/i }));
+  expect(await screen.findByText("Oldest one")).toBeVisible();
 });

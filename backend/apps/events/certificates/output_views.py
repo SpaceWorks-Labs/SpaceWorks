@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo
 from django.http import HttpResponse
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, PolymorphicProxySerializer, extend_schema
 from rest_framework.exceptions import NotFound
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -15,10 +15,15 @@ from apps.events.profile_photos.views import private
 from apps.events.throttles import CredentialRenderThrottle
 from . import holder
 from .owner_queries import require_member_space
-from .output_serializers import HolderCertificateSerializer, CertificateHolderNameSerializer
+from .output_serializers import (CertificateHolderNameSerializer, HolderCertificatePageSerializer,
+                                 HolderCertificateSerializer)
 from .verification import VerifyThrottle, verified_row
 
 TAGS = ["Event certificates"]
+PAGE = 50
+MINE = PolymorphicProxySerializer(
+    component_name="MyCertificateList", resource_type_field_name=None, many=False,
+    serializers=[HolderCertificateSerializer(many=True), HolderCertificatePageSerializer])
 PNG = OpenApiResponse(OpenApiTypes.BINARY, description="PNG image.")
 
 
@@ -41,12 +46,26 @@ class MyCertificatesView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(summary="List my event certificates",
-                   tags=TAGS, responses={200: HolderCertificateSerializer(many=True), **ERRORS},
-                   description="Your certificates issued through this space, every kind, newest first.")
+                   tags=TAGS, responses={200: MINE, **ERRORS},
+                   parameters=[OpenApiParameter("page", int, required=False)],
+                   description="Your certificates issued through this space, every kind, newest first. With `page`, "
+                               "a page of 50 with the total count; without it, a plain list of the newest 200.")
     def get(self, request, makerspace_id):
         space = require_member_space(request.user, makerspace_id)
-        rows = [holder.project(row) for row in holder.owned(request.user, space)[:200]]
-        return private(Response(HolderCertificateSerializer(rows, many=True).data))
+        owned = holder.owned(request.user, space)
+        if "page" not in request.query_params:
+            rows = [holder.project(row) for row in owned[:200]]
+            return private(Response(HolderCertificateSerializer(rows, many=True).data))
+        try:
+            page = max(1, int(request.query_params["page"]))
+        except ValueError:
+            page = 1
+        total = owned.count()
+        chosen = owned[(page - 1) * PAGE:page * PAGE] if (page - 1) * PAGE < total else ()
+        return private(Response(HolderCertificatePageSerializer({
+            "count": total, "next": str(page + 1) if page * PAGE < total else None,
+            "previous": str(page - 1) if page > 1 else None,
+            "results": [holder.project(row) for row in chosen]}).data))
 
 
 class MyCertificatePngView(APIView):

@@ -25,6 +25,13 @@ class HolderCertificateSerializer(serializers.Serializer):
     holder_name_public = serializers.BooleanField()
 
 
+class HolderCertificatePageSerializer(serializers.Serializer):
+    count = serializers.IntegerField()
+    next = serializers.CharField(allow_null=True)
+    previous = serializers.CharField(allow_null=True)
+    results = HolderCertificateSerializer(many=True)
+
+
 class CertificateHolderNameSerializer(StrictSerializer):
     show = serializers.BooleanField(help_text="Show your name on the public verification page and share image.")
 

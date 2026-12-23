@@ -40,6 +40,13 @@ class PiiKeyUnavailable(PiiUnavailable):
         super().__init__("Protected data is unavailable.")
 
 
+class PiiKeyReferenced(PiiKeyUnavailable):
+    """A key version cannot be disabled yet; the text names a model field, never a value."""
+
+    def __init__(self, needed_by):
+        PiiUnavailable.__init__(self, f"This key version still protects {needed_by}, so it stays usable.")
+
+
 class UnmappedPiiModel(PiiUnavailable):
     """A ScopedPiiModelMixin subclass reached save() with no registered fields.
 

@@ -93,7 +93,8 @@ def test_preflight_refuses_live_envelope_using_disabled_version():
     with enabled_encryption():
         row = make_request(space, user)
         rotate_dek(space.pk)
-        disable_dek(space.pk, 1)
+        # disable_dek refuses a key that live rows still name (backend-B22 F3); older data may already be so.
+        MakerspaceEncryptionKey.objects.filter(makerspace=space, version=1).update(status="disabled")
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT requester_name FROM hardware_requests_hardwarerequest "

@@ -1,32 +1,27 @@
 """Finishing a key job: retire what nothing references any more, record it, tell the managers."""
 
-from django.apps import apps
+import logging
+
 from django.utils import timezone
 
 from apps.audit import services as audit
 
 from .crypto import PiiUnavailable
+from .key_references import reference_to
 from .models import MakerspaceEncryptionKey
 from .models_rotation import KeyRotationJob
-from .registry import fields_for_label, registered_labels
 
 Kind = KeyRotationJob.Kind
+logger = logging.getLogger(__name__)
 
 
 def version_referenced(makerspace_id, version):
-    """True while any mapped envelope of the space still names ``version``."""
-    prefix = f"pii:gcm:v1:{version}:"
-    for label in registered_labels():
-        try:
-            model = apps.get_model(label)
-        except LookupError:
-            continue
-        fields = fields_for_label(label)
-        path = fields[0].makerspace_path.replace(".", "__")
-        rows = model._base_manager.filter(**{path: makerspace_id})
-        if any(rows.filter(**{f"{field.field_name}__startswith": prefix}).exists() for field in fields):
-            return True
-    return False
+    """True while any stored value of the space, history included, still needs ``version``."""
+    needed_by = reference_to(makerspace_id, version)
+    if needed_by is not None:
+        logger.info("encryption_key_version_retained", extra={
+            "makerspace_id": makerspace_id, "version": version, "needed_by": needed_by})
+    return needed_by is not None
 
 
 def _retire_old_versions(job):

@@ -18,6 +18,8 @@ import { TimelineEditor } from "./TimelineEditor";
 import { VisibilityPanel } from "./VisibilityPanel";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useUnsavedChanges } from "../../events/stagedForms/UnsavedChanges";
 
 const PROFILE_FIELDS = ["status", "status_note", "headline", "institution", "bio", "domains",
   "skills", "links", "interests", "languages", "github_username"] as const;
@@ -29,6 +31,7 @@ function ProfileForm({ profile }: { profile: AccountProfile }) {
   const [draft, setDraft] = useState<ProfileDraft>(() => seedDraft(profile));
   // Set by any edit, cleared by a save or discard. An avatar upload refetches the profile; a dirty form must keep its text.
   const [dirty, setDirty] = useState(false);
+  useUnsavedChanges(dirty);
   useEffect(() => { if (!dirty) setDraft(seedDraft(profile)); }, [profile, dirty]);
   const edit = (changes: Partial<ProfileDraft>) => { setDirty(true); setDraft(current => ({ ...current, ...changes })); };
   const errors = placeFieldErrors(patch.error, PROFILE_FIELDS);
@@ -48,6 +51,7 @@ function ProfileForm({ profile }: { profile: AccountProfile }) {
     <SkillsLinksFields draft={draft} onChange={edit} errorFor={errors.on} />
     <ActivityFields draft={draft} onChange={edit} githubVerified={Boolean(profile.github_verified)} savedGithub={profile.github_username ?? ""} githubError={errors.on("github_username")} />
     {errors.general ? <p role="alert" className="text-sm text-danger">{errors.general}</p> : null}
+    {patch.isSuccess && !dirty ? <LiveStatus className="text-sm text-muted">{t`Profile saved.`}</LiveStatus> : null}
     {dirty || patch.isPending ? <SettingsActions pending={patch.isPending} disabled={badLink} onSave={save}
       onDiscard={() => { setDirty(false); setDraft(seedDraft(profile)); patch.reset(); }} /> : null}
   </div>;

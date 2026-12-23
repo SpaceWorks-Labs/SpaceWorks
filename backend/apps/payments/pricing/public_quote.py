@@ -14,6 +14,7 @@ damage / lost policy.
 
 from django.db.models import Q
 from django.http import Http404
+from django.utils.translation import gettext
 
 from apps.makerspaces.platform import module_enabled
 from apps.payments.pricing import resolver
@@ -124,7 +125,9 @@ def _policy(card, domain):
     damage, lost = card.default("damage"), card.default("lost")
     return {"late_per_day": late.amount, "late_cap": late.cap, "grace_days": late.grace,
             "damage_default": damage.amount, "lost_default": lost.amount,
-            "damage_lost_text": "Staff set damage and lost charges at return, only with a return photo."}
+            "damage_lost_text": gettext(
+                "A late fee runs until the item is returned or declared lost, then stops. Staff set damage and lost "
+                "charges with a return photo, or with the issue photo when an item is declared lost.")}
 
 
 def _refund_summary(space, domain):

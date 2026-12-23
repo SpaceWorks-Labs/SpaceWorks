@@ -74,7 +74,7 @@ def checkout_tool(makerspace, requester, payload, *, evidence_id, remark="", kit
         mark_consumed(evidence)
         qr = _locked_qr(makerspace, payload)
         if qr_has_active_loan(makerspace, qr):
-            raise InvalidTransition("This QR code is already checked out.")
+            raise InvalidTransition(gettext("This QR code is already checked out."))
 
         target_label, product_quantities, asset_ids, container = _checkout_target(qr)
         # Decision 977: the "loans" audience rule (a refusal rolls back the evidence consumption above).

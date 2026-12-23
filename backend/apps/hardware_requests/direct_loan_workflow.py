@@ -116,7 +116,7 @@ def issue_direct_loan(
             require_reviewed_box_free(container, reveal_holder=False)
             if active_public_container_loan_exists(container):
                 raise InvalidTransition(
-                    "That container is already out on another direct handout."
+                    gettext("That container is already out on another direct handout.")
                 )
 
         # A container-only handout (no QRs, no items) assigns an EMPTY vessel. If the box
@@ -136,8 +136,8 @@ def issue_direct_loan(
             )
             if has_contents:
                 raise RequestValidationError(
-                    "Container is not empty. Scan the box QR to hand out its contents, "
-                    "or empty the container before assigning it on its own."
+                    gettext("Container is not empty. Scan the box QR to hand out its contents, "
+                            "or empty the container before assigning it on its own.")
                 )
 
         requester = borrower
@@ -160,7 +160,7 @@ def issue_direct_loan(
                     raise InvalidTransition(gettext("Scanned box does not match the selected container."),
                                             replay_code="qr_mismatch")
             if qr_has_active_loan(makerspace, qr):
-                raise InvalidTransition("One scanned QR code is already checked out.")
+                raise InvalidTransition(gettext("One scanned QR code is already checked out."))
             label, quantities, target_asset_ids, target_container = _checkout_target(
                 qr, require_public=False, stock_before=stock_before,
             )
@@ -168,7 +168,7 @@ def issue_direct_loan(
                 if loan_container is None:
                     loan_container = target_container
                 elif loan_container.id != target_container.id:
-                    raise InvalidTransition("Only one handout container can be checked out at a time.")
+                    raise InvalidTransition(gettext("Only one handout container can be checked out at a time."))
             labels.append(label)
             product_quantities.update(quantities)
             asset_ids.extend(target_asset_ids)
@@ -230,7 +230,7 @@ def issue_direct_loan(
                 )
         except IntegrityError as exc:
             raise InvalidTransition(
-                "That container is already out on another direct handout."
+                gettext("That container is already out on another direct handout.")
             ) from exc
         for qr in qrs:
             QrScanEvent.objects.create(
@@ -283,7 +283,7 @@ def _manual_product(makerspace, product_id):
     ).first()
     if product is None:
         raise RequestValidationError(
-            "Manual product is not in this makerspace or is archived."
+            gettext("Manual product is not in this makerspace or is archived.")
         )
     if product.tracking_mode == TrackingMode.INDIVIDUAL:
         raise RequestValidationError(

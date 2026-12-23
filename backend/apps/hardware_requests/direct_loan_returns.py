@@ -50,7 +50,7 @@ def return_direct_loan(
 ):
     notes = str(notes or "").strip()
     if not notes:
-        raise RequestValidationError("Return notes are required.")
+        raise RequestValidationError(gettext("Return notes are required."))
     operation = return_operation(operation_key, notes=notes, qr_payload=qr_payload,
                                  capture_source=capture_source, resolutions=resolutions,
                                  allow_partial=allow_partial, kit_checklist=kit_checklist)
@@ -161,7 +161,7 @@ def _require_full_resolution(request, validated):
             continue
         if resolved_by_item.get(item.pk) != remaining:
             raise ReturnValidationError(
-                "Direct loan returns must resolve every outstanding unit."
+                gettext("Direct loan returns must resolve every outstanding unit.")
             )
 
 

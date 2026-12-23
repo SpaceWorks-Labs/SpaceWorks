@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 
 import { formatDate } from "../../../../lib/format";
@@ -44,12 +44,12 @@ export function MachineGlance({ machine, makerspaceId, tabs, onJump, maintenance
   const cards: Card[] = [
     ...(queue && tabs.includes("Related") ? [{ key: "jobs", label: t`Service queue`, tab: "Related" as const,
       value: String(queue.length), tone: "neutral" as const,
-      detail: queue.length && queue.eta_minutes !== null ? t`Clears in about ${plural(queue.eta_minutes, { one: "# minute", other: "# minutes" })}` : t`Jobs waiting for this machine`,
+      detail: queue.length && queue.eta_minutes !== null ? t`Clears in about ${plural(ph({ etaMinutes: queue.eta_minutes }), { one: "# minute", other: "# minutes" })}` : t`Jobs waiting for this machine`,
     }] : []),
     ...(maintenanceAllowed && tabs.includes("Maintenance") ? [{ key: "maintenance", label: t`Maintenance`, tab: "Maintenance" as const,
       value: schedules.isError ? dash : String(overdue), tone: overdue ? "danger" as const : "neutral" as const,
       detail: schedules.isError ? t`Couldn’t load schedules` : overdue ? plural(overdue, { one: "# task overdue", other: "# tasks overdue" })
-        : nextDue ? t`Next due ${formatDate(nextDue)}` : t`No schedule set`,
+        : nextDue ? t`Next due ${ph({ nextDue: formatDate(nextDue) })}` : t`No schedule set`,
     }] : []),
     ...(sessionsShown ? [{ key: "sessions", label: t`Sessions`, tab: "Sessions" as const,
       value: liveCount === undefined ? dash : String(liveCount), tone: reviewCount ? "attention" as const : "neutral" as const,
@@ -76,7 +76,7 @@ export function MachineGlance({ machine, makerspaceId, tabs, onJump, maintenance
       {cards.map(card => <li key={card.key}>
         <button type="button" onClick={() => onJump(card.tab)}
           className="block min-h-28 w-full min-w-0 rounded-xl border border-line bg-panel p-4 text-left hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-          aria-label={t`${card.label}: ${card.value}. ${card.detail}. Open the ${card.label} tab.`}>
+          aria-label={t`${ph({ cardLabel: card.label })}: ${ph({ cardValue: card.value })}. ${ph({ cardDetail: card.detail })}. Open the ${ph({ cardLabel: card.label })} tab.`}>
           <span className="block text-sm text-muted">{card.label}</span>
           <span className={`mt-2 block font-display text-heading font-semibold tabular-nums ${card.tone === "danger" ? "text-danger" : "text-ink"}`}>{card.value}</span>
           <span className={`mt-1 block text-sm ${card.tone === "neutral" ? "text-muted" : card.tone === "danger" ? "text-danger" : "text-ink"}`}>{card.detail}</span>

@@ -26,7 +26,8 @@ function panel() {
 it("exports the selected report from the page header and opens schedules in a drawer", async () => {
   panel();
   const action = await screen.findByRole("button", { name: /^Export$/ });
-  await waitFor(() => expect(action).toBeEnabled());
+  // A blocked action is aria-disabled (still "enabled" to the DOM), so wait for the block itself to lift.
+  await waitFor(() => { expect(action).toBeEnabled(); expect(action).not.toHaveAttribute("aria-disabled"); });
   fireEvent.click(action);
   await waitFor(() => expect(download).toHaveBeenCalledWith("/admin/makerspace/7/reports/most-lent/export?format=csv&grain=day", "most-lent.csv"));
   const schedule = screen.getAllByRole("button", { name: /Schedule/ })[0];

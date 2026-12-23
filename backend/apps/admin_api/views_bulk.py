@@ -12,7 +12,7 @@ from apps.accounts import rbac
 from apps.admin_api import bulk_import
 from apps.admin_api.bulk_import_parsers import InvalidImportEncoding
 from apps.admin_api.models import BulkImportJob
-from apps.admin_api.permissions import IsActiveStaff, require_action
+from apps.admin_api.permissions import IsActiveStaff, gate_local_space
 from apps.admin_api.serializers_bulk import (
     BulkImportApplyRefusalSerializer,
     BulkImportApplyResultSerializer,
@@ -22,8 +22,6 @@ from apps.admin_api.serializers_bulk import (
     BulkImportPreviewSerializer,
 )
 from apps.admin_api.tasks import process_bulk_import_job
-from apps.makerspaces.guards import require_module
-from apps.makerspaces.models import Makerspace
 from apps.openapi import BULK_IMPORT_ROWS_EXAMPLE
 from apps.openapi_errors import errors
 
@@ -45,10 +43,7 @@ def _rows_from_upload(uploaded_file):
 
 
 def _authorized_makerspace(request, makerspace_id):
-    makerspace = get_object_or_404(Makerspace, pk=makerspace_id)
-    require_module(makerspace, "bulk_import")
-    require_action(request.user, rbac.Action.EDIT_INVENTORY, makerspace_id)
-    return makerspace
+    return gate_local_space(request.user, rbac.Action.EDIT_INVENTORY, makerspace_id, "bulk_import")
 
 
 class BulkImportPreviewView(APIView):

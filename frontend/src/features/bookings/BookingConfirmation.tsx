@@ -1,5 +1,5 @@
 import { formatDateTime } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Card, ConfirmDialog, ErrorText, TicketCard } from "../../components/ui";
@@ -7,6 +7,7 @@ import { memberRequestBlob } from "../../lib/api";
 import { bookingStatusLabel } from "./bookingStatusLabel";
 import { confirmationPath, downloadBookingFile, useBookingConfirmation } from "./bookingConfirmationApi";
 import { LogoLoader } from "../../components/LogoLoader";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 function ConfirmationQr({ slug, token, revision }: { slug: string; token: string; revision: string }) {
   const [url, setUrl] = useState("");
@@ -55,8 +56,8 @@ export function BookingConfirmation({ slug, token, onClose }: { slug: string; to
             <dd className="mt-1 break-words text-sm font-semibold text-ink">{field.value}</dd></div>)}</dl>
           <p className="text-sm text-muted">{caption}</p></Card>}
       {booking.description ? <p className="whitespace-pre-wrap text-sm">{booking.description}</p> : null}
-      {booking.arrived_at ? <p role="status" className="text-sm text-success-ink">{t`Arrival recorded. Completion is recorded separately by staff.`}</p> : null}
-      {booking.can_cancel ? <p className="text-sm text-muted">{t`Cancel or reschedule in My bookings before ${formatDateTime(booking.cancellation_cutoff_at, { timeZone: booking.timezone })}.`}</p> : null}
+      {booking.arrived_at ? <LiveStatus className="text-sm text-success-ink">{t`Arrival recorded. Completion is recorded separately by staff.`}</LiveStatus> : null}
+      {booking.can_cancel ? <p className="text-sm text-muted">{t`Cancel or reschedule in My bookings before ${ph({ dateTime: formatDateTime(booking.cancellation_cutoff_at, { timeZone: booking.timezone }) })}.`}</p> : null}
       <div className="flex flex-wrap gap-2">
         <a className="desk-button" href={booking.google_calendar_url} target="_blank" rel="noreferrer">{t`Google Calendar`}</a>
         <button type="button" className="desk-button" disabled={download.isPending} onClick={() => download.mutate("ics")}>{t`Download calendar`}</button>

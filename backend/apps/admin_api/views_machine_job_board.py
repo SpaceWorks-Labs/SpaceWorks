@@ -59,6 +59,8 @@ class BoardSerializer(serializers.Serializer):
     review = MachineServiceRequestSerializer(many=True)
     waiting_on_member = MachineServiceRequestSerializer(many=True)
     ready = MachineServiceRequestSerializer(many=True)
+    # persona-fx-machines F7: failed jobs whose follow-up is `staff_decide` and not yet re-run.
+    needs_decision = MachineServiceRequestSerializer(many=True)
     overdue_pickup_ids = serializers.ListField(child=serializers.IntegerField())
     no_show_member_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), max_length=1000)
 
@@ -83,13 +85,14 @@ class JobBoardView(APIView):
         jobs = _manage_queryset(request.user, space.pk).filter(typed)
         live = list(jobs.filter(status__in=(Status.PENDING, Status.ACCEPTED, Status.IN_PROGRESS,
                                             Status.CHANGES_REQUESTED, Status.QUOTED, Status.COMPLETED)).order_by(*ordering()))
+        undecided = list(_needs_decision(jobs))
         scope = role_scope.scope_q_for(role_scope.manage_scope_for(request.user, space.pk),
                                        machine_id_paths=("pk",), type_id_paths=("machine_type_id",))
         machines = list(Machine.objects.filter(scope, makerspace=space, machine_type=machine_type, is_active=True))
         context = {"queue_snapshot": queue_snapshot_for(live, machines=machines), "payments_by_subject_id": {
             payment.subject_id: payment for payment in Payment.objects.filter(
                 makerspace=space, subject_type=Payment.SubjectType.MACHINE_SERVICE_REQUEST,
-                subject_id__in=[row.pk for row in live])}}
+                subject_id__in=[row.pk for row in live + undecided])}}
         by_status = {status: [row for row in live if row.status == status] for status in Status.values}
         lanes = [{"machine_id": machine.pk, "machine_name": machine.name, "status": machine.status,
                   "locked_out": bool(blocking_schedules(machine)),
@@ -105,10 +108,22 @@ class JobBoardView(APIView):
             "review": by_status[Status.PENDING],
             "waiting_on_member": by_status[Status.CHANGES_REQUESTED] + by_status[Status.QUOTED],
             "ready": ready,
+            "needs_decision": undecided,
             "overdue_pickup_ids": [row.pk for row in ready if row.completed_at and row.completed_at <= cutoff],
             "no_show_member_ids": _no_shows(space, members),
         }
         return Response(BoardSerializer(data, context=context).data)
+
+
+def _needs_decision(jobs):
+    """Failed with no automatic follow-up (no fault given, or the free re-runs used up), and no
+    re-run made since: staff must decide, so the board keeps them in view (persona-fx-machines F7)."""
+    from django.db.models import Exists, OuterRef
+    from django.db.models.functions import Coalesce
+    rerun = MachineServiceRequest.objects.filter(
+        reprint_of_id=Coalesce(OuterRef("reprint_of_id"), OuterRef("pk")), pk__gt=OuterRef("pk"))
+    return jobs.filter(status=Status.FAILED, failure_outcome="staff_decide").exclude(
+        Exists(rerun)).order_by("-failed_at", "-pk")[:100]
 
 
 def _no_shows(space, members):

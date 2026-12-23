@@ -9,6 +9,7 @@ from apps.inventory.search import SEARCH_CONFIG, apply_q
 from apps.makerspaces.editions import require_public_surface
 from apps.apiclients.throttling import ClientTierRateThrottle
 from apps.machines.models import Machine
+from apps.machines.public_filters import KIND_PARAMETER, PublicMachinePagination, filter_kind, public_kinds
 from apps.machines.serializers_public_machines import PublicMachineSerializer
 from apps.machines.usage_totals import annotate_machine_usage
 from apps.makerspaces.lookup import get_public_makerspace
@@ -33,9 +34,11 @@ from apps.openapi import PUBLIC_API_AUTH_PARAMETERS
             name='q', type=str, location=OpenApiParameter.QUERY, required=False,
             description='Full-text search with typo tolerance in the name. Deployments can limit search to the public name.',
         ),
+        KIND_PARAMETER,
     ],
     responses={
         200: PublicMachineSerializer(many=True),
+        400: OpenApiResponse(ErrorSerializer, description="Invalid `kind` filter."),
         404: OpenApiResponse(ErrorSerializer, description="Public makerspace not found, or the machines module "
                              "is turned off (`module_disabled`)."),
         401: OpenApiResponse(ErrorSerializer, description="Invalid API credentials."),
@@ -48,6 +51,7 @@ class PublicMachineListView(ListAPIView):
     throttle_classes = [ClientTierRateThrottle]
     throttle_scope = 'public_read'
     serializer_class = PublicMachineSerializer
+    pagination_class = PublicMachinePagination
 
     def get_queryset(self):
         makerspace = get_public_makerspace(self.kwargs['makerspace_slug'])
@@ -55,14 +59,14 @@ class PublicMachineListView(ListAPIView):
         require_module_for_servable(makerspace, 'machines')
         if not makerspace.public_site_enabled:
             raise Http404
+        listed = Machine.objects.select_related('machine_type').filter(
+            makerspace=makerspace,
+            is_public=True,
+            is_active=True,
+        )
+        self.public_kinds = public_kinds(listed)
         queryset = annotate_machine_usage(
-            Machine.objects.select_related('machine_type')
-            .filter(
-                makerspace=makerspace,
-                is_public=True,
-                is_active=True,
-            )
-            .order_by('name', 'id')
+            filter_kind(listed, self.request).order_by('name', 'id')
         )
         query = self.request.query_params.get('q', '')
         if not query.strip():

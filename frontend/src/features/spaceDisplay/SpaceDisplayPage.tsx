@@ -5,6 +5,7 @@ import { tenantDefaultMode } from "../../lib/useTenantBranding";
 import { DisplayCanvas } from "./DisplayCanvas";
 import { useDisplayScreen } from "./useDisplayScreen";
 import type { DisplayTheme } from "./api";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /** Burn-in safety: the whole layout steps along a small loop every minute (a few px, never read as movement). */
 const DRIFT = [[0, 0], [10, 6], [16, 0], [10, -6], [0, -10], [-10, -6], [-16, 0], [-10, 6]] as const;
@@ -24,9 +25,18 @@ export function resolveTheme(theme: DisplayTheme, spaceTheme: unknown): DisplayT
   return "dark";
 }
 
-function useNow(everyMs: number) {
+/** P4-F9: ticks every `everyMs` and also just after each minute boundary, so the HH:mm clock is never a minute behind. */
+export function useNow(everyMs: number) {
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => { const id = window.setInterval(() => setNow(Date.now()), everyMs); return () => window.clearInterval(id); }, [everyMs]);
+  useEffect(() => {
+    let id = 0;
+    const schedule = () => {
+      const toMinute = 60_000 - (Date.now() % 60_000) + 5;
+      id = window.setTimeout(() => { setNow(Date.now()); schedule(); }, Math.min(everyMs, toMinute));
+    };
+    schedule();
+    return () => window.clearTimeout(id);
+  }, [everyMs]);
   return now;
 }
 
@@ -48,9 +58,11 @@ export function SpaceDisplayPage() {
   const theme = resolveTheme(paired?.config.theme ?? "dark", paired?.space.theme);
   return <main className={`${THEME_CLASS[theme]} min-h-screen p-10 2xl:p-16`} style={{ transform: `translate(${dx}px, ${dy}px)` }} aria-label={t`Space display`} data-theme-name={theme}>
     <header className="mb-10 flex items-center justify-between gap-6">
-      <p className={`text-2xl font-semibold 2xl:text-4xl ${theme === "brand" ? "text-accent" : ""}`}>{paired ? paired.space.name : t`Space Works display`}</p>
+      {/* aud-a11y F8: the paired screen's page title is its space name; the unpaired state has its own h1 below. */}
+      {paired ? <h1 className={`text-2xl font-semibold 2xl:text-4xl ${theme === "brand" ? "text-accent" : ""}`}>{paired.space.name}</h1>
+        : <p className={`text-2xl font-semibold 2xl:text-4xl ${theme === "brand" ? "text-accent" : ""}`}>{t`Space Works display`}</p>}
       <p className="flex items-center gap-4 text-xl text-muted 2xl:text-3xl">
-        {view.reconnecting ? <span role="status" className="rounded-full border border-warn px-3 py-1 text-warn-ink">{t`Reconnecting…`}</span> : null}
+        {view.reconnecting ? <LiveStatus as="span" className="rounded-full border border-warn px-3 py-1 text-warn-ink">{t`Reconnecting…`}</LiveStatus> : null}
         <time className="tabular-nums" dateTime={new Date(now).toISOString()}>{clock}</time>
       </p>
     </header>
@@ -58,9 +70,9 @@ export function SpaceDisplayPage() {
       : state?.state === "unclaimed" ? <section className="grid max-w-3xl gap-6" aria-labelledby="tv-pair">
         <h1 id="tv-pair" className="text-4xl font-semibold">{t`Pair this screen`}</h1>
         <p className="text-2xl text-muted">{t`In the staff console, open Settings, then Display screens, and enter this code.`}</p>
-        <p aria-label={t`Pairing code`} className="font-mono text-8xl font-bold tracking-widest tabular-nums">{state.code}</p>
+        <p className="font-mono text-8xl font-bold tracking-widest tabular-nums"><span className="sr-only">{t`Pairing code`} </span>{state.code}</p>
       </section>
-        : <p role="status" className="text-3xl text-muted">{view.linkRevoked ? t`This screen address is no longer valid. Ask a manager for a new one.`
-          : view.reset ? t`Getting a new pairing code…` : view.reconnecting ? t`Can't reach the server. Trying again…` : t`Starting…`}</p>}
+        : <LiveStatus className="text-3xl text-muted">{view.linkRevoked ? t`This screen address is no longer valid. Ask a manager for a new one.`
+          : view.reset ? t`Getting a new pairing code…` : view.reconnecting ? t`Can't reach the server. Trying again…` : t`Starting…`}</LiveStatus>}
   </main>;
 }

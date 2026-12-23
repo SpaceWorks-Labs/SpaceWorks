@@ -1,10 +1,10 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { machineRefusalText } from "../../machineRefusals";
 import { machineStatusLabel } from "./machineStatusLabel";
-import { ListRow, RelativeTime, StatusPill } from "../../../../components/ui";
+import { ListRow, PagePager, RelativeTime, StatusPill } from "../../../../components/ui";
 import { MachineTabContent } from "./MachineTabContent";
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { addMachineErrorLog, collectionResults, getMachineErrorLogs, machineKeys } from "../../machinesApi";
 import { BoxArt } from "../../../../components/BoxSpinner";
@@ -13,11 +13,15 @@ export function ErrorsTab({ machineId, canOperate }: { machineId: number; canOpe
   const queryClient = useQueryClient();
   const [severity, setSeverity] = useState("error");
   const [message, setMessage] = useState("");
+  const [page, setPage] = useState(1);
+  // The error log is paged (24 a page, newest first, decision 2096); the page is part of the key.
   const logs = useQuery({
-    queryKey: machineKeys.errors(machineId),
-    queryFn: () => getMachineErrorLogs(machineId),
+    queryKey: [...machineKeys.errors(machineId), page],
+    queryFn: () => getMachineErrorLogs(machineId, page),
+    placeholderData: keepPreviousData,
   });
   const items = collectionResults(logs.data);
+  const pageInfo = logs.data && !Array.isArray(logs.data) ? logs.data : undefined;
   const add = useMutation({
     mutationFn: () => addMachineErrorLog(machineId, {
       severity: severity.trim(),
@@ -25,6 +29,7 @@ export function ErrorsTab({ machineId, canOperate }: { machineId: number; canOpe
     }),
     onSuccess: async () => {
       setMessage("");
+      setPage(1);
       await queryClient.invalidateQueries({ queryKey: machineKeys.errors(machineId) });
     },
   });
@@ -35,10 +40,11 @@ export function ErrorsTab({ machineId, canOperate }: { machineId: number; canOpe
       <MachineTabContent query={logs} resource={t`error logs`} empty={!items.length} message={t`No errors logged. Add a log when something needs attention.`}>
       <div className="grid gap-2">
         {items.map((entry) => (
-          <ListRow key={entry.id} title={entry.message} meta={<>{entry.logged_by_username ? t`Logged by ${entry.logged_by_username} · ` : ""}<RelativeTime date={entry.created_at} exact /></>}
+          <ListRow key={entry.id} title={entry.message} meta={<>{entry.logged_by_username ? t`Logged by ${ph({ loggedByUsername: entry.logged_by_username })} · ` : ""}<RelativeTime date={entry.created_at} exact /></>}
             right={<StatusPill label={machineStatusLabel(entry.severity)} tone={entry.severity === "warning" ? "warn" : entry.severity === "info" ? "info" : "danger"} />} />
         ))}
       </div>
+      <PagePager page={page} setPage={setPage} count={pageInfo?.count} next={pageInfo?.next} disabled={logs.isFetching} />
       </MachineTabContent>
       {canOperate ? (
         <form className="mt-3 grid gap-2" onSubmit={(event) => { event.preventDefault(); add.mutate(); }}>

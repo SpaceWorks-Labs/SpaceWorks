@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Download } from "lucide-react";
 
@@ -37,7 +37,7 @@ export function JobFilesDialog({ title, files, onClose, upload }: { title: strin
     {!files.length ? <p className="text-sm text-muted">{t`No files on this job yet.`}</p> : null}
     <ul className="grid gap-4" aria-label={t`Job files`}>
       {files.map(file => {
-        const filename = file.original_filename.trim() ? file.original_filename : t`Attachment #${file.id}`;
+        const filename = file.original_filename.trim() ? file.original_filename : t`Attachment #${ph({ fileId: file.id })}`;
         return <li key={file.id} className="grid gap-3 rounded-xl border border-line bg-surface p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="min-w-0 [overflow-wrap:anywhere]"><span className="font-semibold text-ink">{filename}</span>

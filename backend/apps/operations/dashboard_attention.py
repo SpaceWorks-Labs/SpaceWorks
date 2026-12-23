@@ -93,9 +93,11 @@ def machines(actor, space, now):
                                 ("jobs_awaiting_collection", "completed")):
                 out.append(item(key, jobs.filter(status=status).count(), "machines", work_queue=key))
         if feature_enabled(space, MACHINES_MAINTENANCE):
+            from apps.maintenance.meters import due_queryset
             from apps.maintenance.models import MaintenanceSchedule
-            schedules = MaintenanceSchedule.objects.filter(
-                machine__in=fleet, is_active=True, next_due__lt=to_local(space, now).date())
+            # persona-fx-machines F9: the Technician list's rule (calendar or usage meter).
+            schedules = due_queryset(MaintenanceSchedule.objects.filter(machine__in=fleet, is_active=True),
+                                     to_local(space, now).date())
             out.append(item("maintenance_overdue", schedules.count(), "machines", work_queue="maintenance_overdue"))
         soon = MachineAccessGrant.objects.filter(  # decision 319: machine access, not certifications
             makerspace=space, revoked_at__isnull=True, expires_at__gte=now,

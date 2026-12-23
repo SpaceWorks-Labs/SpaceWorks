@@ -52,12 +52,15 @@ it("a refused download shows the refusal", async () => {
   show();
   blob.mockRejectedValue(new Error("Calendar unavailable"));
   fireEvent.click(await screen.findByRole("button", { name: "Download calendar" }));
-  expect(await screen.findByText("Calendar unavailable")).toBeInTheDocument();
+  // The refusal reads in product words; the raw error text never reaches the page.
+  expect(await screen.findByText("Couldn't complete this booking action. Try again.")).toBeInTheDocument();
+  expect(screen.queryByText("Calendar unavailable")).toBeNull();
 });
 
 it("shows the load failure and no booking details when the confirmation is refused", async () => {
   request.mockRejectedValue(new Error("Booking cancelled"));
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><BookingConfirmation slug="lab" token="tok" /></QueryClientProvider>);
-  expect(await screen.findByText("Booking cancelled")).toBeInTheDocument();
+  expect(await screen.findByText("Couldn't complete this booking action. Try again.")).toBeInTheDocument();
+  expect(screen.queryByText("Booking cancelled")).toBeNull();
   expect(screen.queryByText("Download calendar")).toBeNull();
 });

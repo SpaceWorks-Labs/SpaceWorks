@@ -1,0 +1,32 @@
+import { ph, t } from "@lingui/core/macro";
+
+import { ListRow, StatusPill } from "../../../components/ui";
+import { formatDate } from "../../../lib/format";
+import {
+  STATUS_LABELS, statusTone, useMoveWorkOrder, useWorkOrders,
+} from "../panels/machine/workOrders/workOrdersApi";
+
+/**
+ * persona-fx-machines F11: the work orders assigned to me that no repair issue carries (an issue's
+ * order already shows as that issue above). The server scopes the rows (`assignee=me`); start and
+ * resume go through the same work-order status route as the Machines console.
+ */
+export function MyWorkOrders({ makerspaceId }: { makerspaceId: number }) {
+  const query = useWorkOrders(makerspaceId, "assignee=me&status=open,in_progress,on_hold");
+  const move = useMoveWorkOrder();
+  const rows = query.data ?? [];
+  if (!rows.length) return null;
+  return <section className="grid gap-3" aria-labelledby="my-work-orders">
+    <h3 id="my-work-orders" className="title-section">{t({ id: "repairs.myWorkOrders.title", message: "Work orders assigned to you" })}</h3>
+    {move.error ? <p role="alert" className="text-sm text-danger">{move.error.message}</p> : null}
+    <ul className="grid gap-2">{rows.map(order => <li key={order.id}><ListRow title={order.title}
+      identity={{ kind: "icon", icon: "Wrench", tone: "accent" }}
+      meta={[order.subject_label, order.due_on ? t`Due ${ph({ dueOn: formatDate(new Date(`${order.due_on}T00:00:00`)) })}` : ""].filter(Boolean).join(" · ")}
+      right={<span className="flex flex-wrap items-center gap-2">
+        <StatusPill tone={statusTone(order.status)} label={STATUS_LABELS[order.status]} />
+        {order.status !== "in_progress" ? <button type="button" className="desk-button-ghost min-h-11" disabled={move.isPending}
+          onClick={() => move.mutate({ id: order.id, status: "in_progress" })}>
+          {order.status === "on_hold" ? t`Resume work` : t`Start work`}</button> : null}
+      </span>} /></li>)}</ul>
+  </section>;
+}

@@ -54,7 +54,8 @@ def test_dashboard_counts_device_failures_and_parent_fallback_without_double_cou
     archived = report_space("fr-dashboard-archived")
     staff_push_log(archived, outcomes=("failed",))
     type(archived).objects.filter(pk=archived.pk).update(archived_at=timezone.now())
-    monkeypatch.setattr("apps.operations.platform_dashboard.usage_snapshot", lambda _: {"resources": []})
+    monkeypatch.setattr("apps.operations.platform_dashboard.usage_snapshots",
+                        lambda spaces: {space.pk: {"resources": []} for space in spaces})
 
     result = build_platform_dashboard()
 

@@ -2,7 +2,7 @@
 // machine to its printer, follow progress, and apply a reported result through the normal
 // job workflow (completion, usage and consumables are applied server-side).
 import { LogoLoader } from "../../../../../components/LogoLoader";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { ErrorBlock, StatusPill } from "../../../../../components/ui";
@@ -91,7 +91,7 @@ function SendJob({ makerspaceId, machineTypeId, bindings, label }: {
     <label className="grid gap-1 text-xs font-semibold text-muted"><span>{t`Running job`}</span>
       <select className="desk-input min-h-11" value={requestId} disabled={!binding} onChange={event => setRequestId(event.target.value)}>
         <option value="">{binding && !running.length ? t`Nothing running on this machine` : t`Choose a job…`}</option>
-        {running.map(job => <option key={job.id} value={job.id}>{job.title || t`Request ${job.id}`}</option>)}</select></label>
+        {running.map(job => <option key={job.id} value={job.id}>{job.title || t`Request ${ph({ jobId: job.id })}`}</option>)}</select></label>
     <label className="grid gap-1 text-xs font-semibold text-muted"><span>{t`Printer job name`}</span>
       <input className="desk-input min-h-11" value={externalId} maxLength={120} placeholder={t`File or job name on the printer`}
         onChange={event => setExternalId(event.target.value)} /></label>

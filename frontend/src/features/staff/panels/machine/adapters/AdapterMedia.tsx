@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -55,7 +55,7 @@ export function DetectionList({ rows }: { rows: Detection[] }) {
   if (!rows.length) return <p className="text-sm text-muted">{t`No detections.`}</p>;
   return <ul className="grid gap-2" aria-label={t`Detections`}>{rows.map(row => <li key={row.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-panel p-3">
     <StatusPill label={detectionKindLabel(row.kind)} tone={detectionTone(row.kind)} />
-    <span className="text-sm tabular-nums">{t`${Math.round(row.confidence * 100)}% sure`}</span>
+    <span className="text-sm tabular-nums">{t`${ph({ confidence: Math.round(row.confidence * 100) })}% sure`}</span>
     <span className="text-sm text-muted"><RelativeTime date={row.observed_at} /></span>
     {row.note ? <span className="text-sm">{row.note}</span> : null}
   </li>)}</ul>;
@@ -77,7 +77,7 @@ const RANGES = [{ hours: 1, label: () => t`Last hour` }, { hours: 24, label: () 
 export function chartOf(data: Telemetry): ChartData {
   const points = data.points.map(row => ({ x: Date.parse(row.ts), label: row.ts, value: Math.round(row.avg * 10) / 10 }));
   const name = data.selected;
-  return { xKind: "time", xLabel: t`Time`, summary: t`${points.length} points for ${name}.`, series: points.length ? [{ id: name, label: name, unit: name.startsWith("temp.") ? "°C" : "", panelKey: name, points }] : [] };
+  return { xKind: "time", xLabel: t`Time`, summary: t`${ph({ pointsCount: points.length })} points for ${name}.`, series: points.length ? [{ id: name, label: name, unit: name.startsWith("temp.") ? "°C" : "", panelKey: name, points }] : [] };
 }
 
 /** Temperatures, power and sensor readings over time, thinned out as they age (raw 24 h, 1 minute 7 days, 15 minutes 90 days). */

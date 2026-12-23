@@ -1,7 +1,7 @@
 """Supervised machine sessions at workshops (decision 223 (d), P2).
 
-A certified instructor (a staff operator of the machine, or a member holding the machine's
-certification) opens a session on one machine, optionally for an event, and adds
+A certified instructor (a staff operator of the machine, a member holding the machine's
+certification, or a member with a live access grant on it -- decision 2140) opens a session on one machine, optionally for an event, and adds
 supervisees. A supervisee may use the machine only while the session is open
 (`may_use_supervised`, the predicate guest "supervised" machine mode calls); each use is a
 `SupervisedUse` recorded under the instructor. The machine is exclusive: a supervised
@@ -47,11 +47,25 @@ def require_supervised(makerspace):
 
 
 def may_instruct(actor, machine):
-    """Staff operator of this machine, or an active member certified on its type."""
+    """Staff operator of this machine, an active member certified on its type, or (decision 2140,
+    persona-fx-machines F14) an active member with a live personal or type ACCESS GRANT on it.
+    Open access ("open to all members") never qualifies: it says anyone may use, not that this
+    person was trained."""
     if actor is None or not getattr(actor, "is_authenticated", False):
         return False
     return bool(access.can_operate_machine(actor, machine)
-                or holds_certification(actor, machine.machine_type, machine.makerspace, include_guest=False))
+                or holds_certification(actor, machine.machine_type, machine.makerspace, include_guest=False)
+                or _granted_member(actor, machine))
+
+
+def _granted_member(actor, machine):
+    from apps.presence.guard import MemberPresenceRequired, WaiverAcceptanceRequired, require_active_member
+    from .access_grants import can_use
+    try:
+        require_active_member(actor, machine.makerspace)
+    except (MemberPresenceRequired, WaiverAcceptanceRequired):
+        return False
+    return can_use(actor, machine, include_open=False)[0]
 
 
 def open_session_for(machine):

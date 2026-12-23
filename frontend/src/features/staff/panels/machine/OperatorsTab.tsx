@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { machineRefusalText } from "../../machineRefusals";
 import { ConfirmDialog, ListRow, OverflowMenu } from "../../../../components/ui";
 import { MachineTabContent } from "./MachineTabContent";
@@ -91,8 +91,8 @@ export function OperatorsTab({ machineId, canDelegate }: { machineId: number; ca
       ) : null}
       {candidates.error instanceof Error ? <p role="alert" className="mt-2 text-sm text-danger">{candidates.error.message}</p> : null}
       {add.error instanceof Error ? <p role="alert" className="mt-2 text-sm text-danger">{machineRefusalText(add.error)}</p> : null}
-      <ConfirmDialog open={removing !== null} tone="danger" title={t`Remove ${removing?.username ?? ""}?`}
-        message={t`${removing?.username ?? ""} loses ${levelLabel(removing?.access_level ?? "")} access to this machine now. You can add them again later.`}
+      <ConfirmDialog open={removing !== null} tone="danger" title={t`Remove ${ph({ removingUsername: removing?.username ?? "" })}?`}
+        message={t`${ph({ removingUsername: removing?.username ?? "" })} loses ${ph({ levelLabel: levelLabel(removing?.access_level ?? "") })} access to this machine now. You can add them again later.`}
         confirmLabel={remove.isPending ? t`Removing…` : t`Remove`} pending={remove.isPending} error={remove.error ? new Error(machineRefusalText(remove.error)) : undefined}
         onCancel={() => { setRemoving(null); remove.reset(); }}
         onConfirm={() => { if (removing) remove.mutate(removing.user); }} />

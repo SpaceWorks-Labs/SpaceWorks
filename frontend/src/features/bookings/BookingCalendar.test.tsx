@@ -23,10 +23,11 @@ it("shows a newly issued private link and clears it after revocation", async () 
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const { unmount } = render(<QueryClientProvider client={client}><BookingCalendar slug="forge" /></QueryClientProvider>);
   try {
-    await waitFor(() => expect(screen.getByRole("button", { name: "Create calendar link" })).toBeEnabled());
+    await waitFor(() => { expect(screen.getByRole("button", { name: "Create calendar link" })).toBeEnabled(); expect(screen.getByRole("button", { name: "Create calendar link" })).not.toHaveAttribute("aria-disabled"); });
     fireEvent.click(screen.getByRole("button", { name: "Create calendar link" }));
     expect(await screen.findByLabelText("Private calendar URL")).toHaveValue("https://example.test/private.ics");
     fireEvent.click(await screen.findByRole("button", { name: "Revoke calendar link" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Revoke link" }));
     await waitFor(() => expect(screen.queryByLabelText("Private calendar URL")).toBeNull());
     expect(memberRequest).toHaveBeenCalledWith("/public/forge/my-bookings/calendar/", { method: "DELETE" });
   } finally { unmount(); client.clear(); }
@@ -41,7 +42,7 @@ it("conceals a private URL on owner change and ignores a late issue response aft
   const view = () => <QueryClientProvider client={client}><BookingCalendar slug="forge" /></QueryClientProvider>;
   const mounted = render(view());
   try {
-    await waitFor(() => expect(screen.getByRole("button", { name: "Create calendar link" })).toBeEnabled());
+    await waitFor(() => { expect(screen.getByRole("button", { name: "Create calendar link" })).toBeEnabled(); expect(screen.getByRole("button", { name: "Create calendar link" })).not.toHaveAttribute("aria-disabled"); });
     fireEvent.click(screen.getByRole("button", { name: "Create calendar link" }));
     await waitFor(() => expect(memberRequest).toHaveBeenCalledWith(expect.any(String), { method: "POST" }));
     act(() => { session.owner = "2"; notify(); session.owner = "1"; notify(); });
@@ -51,7 +52,7 @@ it("conceals a private URL on owner change and ignores a late issue response aft
     memberRequest.mockImplementation((_path: string, options?: { method: string }) => Promise.resolve(
       options?.method === "POST" ? { feed_url: "https://example.test/fresh.ics" } : { enabled: false },
     ));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Create calendar link" })).toBeEnabled());
+    await waitFor(() => { expect(screen.getByRole("button", { name: "Create calendar link" })).toBeEnabled(); expect(screen.getByRole("button", { name: "Create calendar link" })).not.toHaveAttribute("aria-disabled"); });
     fireEvent.click(screen.getByRole("button", { name: "Create calendar link" }));
     expect(await screen.findByLabelText("Private calendar URL")).toHaveValue("https://example.test/fresh.ics");
   } finally { mounted.unmount(); client.clear(); session.owner = "1"; }
@@ -65,8 +66,9 @@ it("keeps the issued link on a same-owner refresh", async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const mounted = render(<QueryClientProvider client={client}><BookingCalendar slug="forge" /></QueryClientProvider>);
   try {
-    await waitFor(() => expect(screen.getByRole("button", { name: "Rotate calendar link" })).toBeEnabled());
+    await waitFor(() => { expect(screen.getByRole("button", { name: "Rotate calendar link" })).toBeEnabled(); expect(screen.getByRole("button", { name: "Rotate calendar link" })).not.toHaveAttribute("aria-disabled"); });
     fireEvent.click(screen.getByRole("button", { name: "Rotate calendar link" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Rotate link" }));
     expect(await screen.findByLabelText("Private calendar URL")).toHaveValue("https://example.test/private.ics");
     act(() => notify());
     expect(screen.getByLabelText("Private calendar URL")).toHaveValue("https://example.test/private.ics");

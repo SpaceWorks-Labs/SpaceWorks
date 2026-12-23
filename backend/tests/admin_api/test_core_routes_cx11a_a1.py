@@ -113,8 +113,8 @@ def test_core_admin_route_keeps_authorized_effect_on_off_and_restored(case, swit
                     assert model("MakerspaceWaiver").objects.filter(pk=waiver.pk).count() == 1
             elif name == "admin-membership-list-create":
                 if method == "get":
-                    assert {r["id"] for r in data} == {m.pk for m in memberships}
-                    assert len(data) == 3
+                    assert {r["id"] for r in data["results"]} == {m.pk for m in memberships}
+                    assert data["count"] == len(data["results"]) == 3
                 else:
                     saved = model("MakerspaceMembership").objects.get(pk=data["id"])
                     assert (saved.user.username, saved.assigned_role_id, saved.status, saved.track) == (

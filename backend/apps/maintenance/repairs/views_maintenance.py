@@ -71,6 +71,15 @@ class MachineDueSerializer(serializers.Serializer):
     machine_name = serializers.CharField()
     description = serializers.CharField()
     next_due = serializers.DateField()
+    # persona-fx-machines F9: a usage schedule is judged by its meter, not its date.
+    trigger = serializers.CharField()
+    overdue = serializers.BooleanField()
+    usage_hours = serializers.DecimalField(max_digits=12, decimal_places=2, allow_null=True)
+    job_count = serializers.IntegerField(allow_null=True)
+    meter_hours = serializers.DecimalField(max_digits=12, decimal_places=2, allow_null=True,
+                                           help_text="Use since the last completion; null for a date-only schedule.")
+    meter_jobs = serializers.IntegerField(allow_null=True)
+    blocks_use = serializers.BooleanField(help_text="Locks the machine out once due (persona-fx-machines F10).")
 
 
 class MyMaintenanceSerializer(serializers.Serializer):
@@ -195,6 +204,17 @@ class MachineScheduleRunView(APIView):
                         status=status.HTTP_201_CREATED)
 
 
+def _machine_due(row, today, meters_on, calendar_due):
+    metered = meters_on and row.trigger != "days"
+    meter_due = metered and ((row.usage_hours is not None and row.meter_hours >= row.usage_hours)
+                             or (row.job_count is not None and row.meter_jobs >= row.job_count))
+    return {"id": row.pk, "machine_id": row.machine_id, "machine_name": row.machine.name,
+            "description": row.description, "next_due": row.next_due, "trigger": row.trigger,
+            "overdue": bool(calendar_due(row, today) or meter_due), "usage_hours": row.usage_hours,
+            "job_count": row.job_count, "meter_hours": row.meter_hours if metered else None,
+            "meter_jobs": row.meter_jobs if metered else None, "blocks_use": row.blocks_use}
+
+
 class MyMaintenanceView(APIView):
     permission_classes = [IsActiveStaff]
 
@@ -207,14 +227,13 @@ class MyMaintenanceView(APIView):
         machine_rows = []
         if areas.on(space, areas.MAINTENANCE[areas.MACHINES]):
             machines = manageable_or_covered_machines(request.user, space, rbac.Action.RUN_MAINTENANCE)
-            schedules = MaintenanceSchedule.objects.filter(machine__in=machines, is_active=True).select_related(
-                "machine",
-            ).order_by("next_due", "id")[:500]
-            machine_rows = [
-                {"id": row.pk, "machine_id": row.machine_id, "machine_name": row.machine.name,
-                 "description": row.description, "next_due": row.next_due}
-                for row in schedules
-            ]
+            from apps.maintenance.meters import calendar_due, with_meter_readings
+            from apps.makerspaces.platform import feature_enabled
+            from apps.makerspaces.local_time import local_now
+            today, meters_on = local_now(space).date(), feature_enabled(space, "maintenance.meters")
+            schedules = with_meter_readings(MaintenanceSchedule.objects.filter(
+                machine__in=machines, is_active=True)).select_related("machine").order_by("next_due", "id")[:500]
+            machine_rows = [_machine_due(row, today, meters_on, calendar_due) for row in schedules]
         return Response({"machine_schedules": machine_rows, "schedules": SubjectScheduleSerializer(
             svc.visible_schedules(request.user, space), many=True).data})
 

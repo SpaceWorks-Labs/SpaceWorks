@@ -29,7 +29,7 @@ function respond(overrides: Record<string, unknown> = {}) {
     if (path === "/admin/adapters/a1") return adapter;
     if (path.includes("/machines") || path.includes("machine-types")) return { results: [{ id: 7, name: "Prusa MK4", is_active: true, machine_type: { id: 3 } }] };
     if (path.includes("/inventory")) return { results: [{ id: 1, name: "Drill", storage_location: "Shelf B2" }, { id: 2, name: "Saw", storage_location: "Shelf C1" }] };
-    if (path.endsWith("/adapter-credentials")) return [];
+    if (path.includes("/adapter-credentials")) return { count: 0, next: null, previous: null, results: [] };
     if (path.includes("/memberships")) return { results: [{ id: 1, user: { id: 9, display_name: "Asha Rao", username: "asha" } }] };
     if (path.endsWith("/poses") || path.endsWith("/commands") || path.endsWith("/events")) return [];
     if (path.endsWith("/position")) return { pose: { pan: 10, tilt: 20 } };

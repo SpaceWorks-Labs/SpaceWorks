@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useSearchParams } from "react-router-dom";
 
 import { DetailDrawer, KeyValueCard, StatusBadge } from "../../../../components/ui";
@@ -25,7 +25,7 @@ export function JobFacts({ job }: { job: JobRow }) {
     ...(job.requester_name || job.requester?.display ? [{ label: t`Member`, value: job.requester_name || job.requester?.display }] : []),
     ...(job.created_at ? [{ label: t`Requested`, value: formatDateTime(job.created_at) }] : []),
     ...(job.needed_by ? [{ label: t`Needed by`, value: formatDate(job.needed_by) }] : []),
-    ...(job.estimated_minutes ? [{ label: t`Estimated time`, value: t`${job.estimated_minutes} min` }] : []),
+    ...(job.estimated_minutes ? [{ label: t`Estimated time`, value: t`${ph({ estimatedMinutes: job.estimated_minutes })} min` }] : []),
     ...(job.copies && job.copies > 1 ? [{ label: t`Copies`, value: String(job.copies) }] : []),
     ...(job.files ? [{ label: t`Files`, value: String(job.files.length) }] : []),
     ...(job.payment ? [{ label: t`Payment`, value: job.payment.status === "pending" ? t`Waiting for payment` : t`Recorded` }] : []),
@@ -35,7 +35,7 @@ export function JobFacts({ job }: { job: JobRow }) {
     <KeyValueCard title={t`Job`} items={items} />
     {job.description ? <p className="whitespace-pre-wrap break-words text-sm">{job.description}</p> : null}
     <JobSubmissionDetails payload={job.capability_payload} description={job.description} />
-    {job.reason ? <p className="text-sm text-muted">{t`Note from staff: ${job.reason}`}</p> : null}
+    {job.reason ? <p className="text-sm text-muted">{t`Note from staff: ${ph({ jobReason: job.reason })}`}</p> : null}
   </div>;
 }
 

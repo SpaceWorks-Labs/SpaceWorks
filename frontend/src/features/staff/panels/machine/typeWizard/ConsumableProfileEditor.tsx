@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { LogoLoader } from "../../../../../components/LogoLoader";
@@ -7,6 +7,7 @@ import { ConsumableRowEditor } from "./ConsumableRowEditor";
 import { useConsumableProfile, useProfileMutations, type ConsumableDefinition } from "./consumablesApi";
 import { draftBody, draftFromRow } from "./profileDraft";
 import { KINDS, unitShort } from "./profileUnits";
+import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
 const message = (error: unknown) => error instanceof Error ? error.message : undefined;
 
@@ -46,11 +47,11 @@ export function ConsumableProfileEditor({ makerspaceId, typeId, currency, readOn
         <RowSummary row={row} />
         {readOnly ? null : <div className="flex flex-wrap gap-2">
           <button type="button" className="desk-button-ghost min-h-11" onClick={() => { setNotice(""); setEditing(row.id); }}>{t`Edit`}</button>
-          <button type="button" className="desk-button-ghost min-h-11" aria-label={t`Move ${row.name} up`} disabled={index === 0 || update.isPending} onClick={() => move(index, -1)}>{t`Up`}</button>
-          <button type="button" className="desk-button-ghost min-h-11" aria-label={t`Move ${row.name} down`} disabled={index === rows.length - 1 || update.isPending} onClick={() => move(index, 1)}>{t`Down`}</button>
+          <button type="button" className="desk-button-ghost min-h-11" aria-label={t`Move ${ph({ name: row.name })} up`} disabled={index === 0 || update.isPending} onClick={() => move(index, -1)}>{t`Up`}</button>
+          <button type="button" className="desk-button-ghost min-h-11" aria-label={t`Move ${ph({ name: row.name })} down`} disabled={index === rows.length - 1 || update.isPending} onClick={() => move(index, 1)}>{t`Down`}</button>
           <button type="button" className="desk-button-danger min-h-11" onClick={() => setRemoving(row)}>{t`Remove`}</button></div>}</>}
     </li>)}</ul>
-    {notice ? <p role="status" className="text-sm text-muted">{notice}</p> : null}
+    {notice ? <LiveStatus className="text-sm text-muted">{notice}</LiveStatus> : null}
     {!readOnly && editing === "new" ? <ConsumableRowEditor makerspaceId={makerspaceId} typeId={typeId} isNew currency={currency} saving={create.isPending} error={message(create.error)}
       onCancel={() => setEditing(null)} onSave={draft => create.mutate(draftBody(draft, rows.length), done)} /> : null}
     {!readOnly && editing === null ? <div><button type="button" className="desk-button min-h-11" onClick={() => { create.reset(); setEditing("new"); }}>{t`Add a custom consumable`}</button></div> : null}

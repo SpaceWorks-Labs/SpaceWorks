@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -15,6 +15,7 @@ import {
   type MachineType,
 } from "../../machinesApi";
 import { BoxArt } from "../../../../components/BoxSpinner";
+import { LiveStatus } from "../../../../components/ui/LiveStatus";
 
 type Props = {
   makerspaceId: number;
@@ -140,7 +141,7 @@ export function MachineCreateForm({ makerspaceId, machineType, onCreated, onDone
         }}
       >
         <h3 className="title-section sm:col-span-2" id={`add-machine-${machineType.id}`}>
-          {t`Add ${machineType.name}`}
+          {t`Add ${ph({ machineTypeName: machineType.name })}`}
         </h3>
         <label className="sr-only" htmlFor={`machine-name-${machineType.id}`}>{t`Machine name`}</label>
         <label className="eyebrow grid gap-1" htmlFor={`machine-name-${machineType.id}`}>
@@ -184,7 +185,7 @@ export function MachineCreateForm({ makerspaceId, machineType, onCreated, onDone
           type="submit"
           disabled={create.isPending || !name.trim() || !!createdMachine}
         >
-          {create.isPending ? t`Adding ${machineType.name}...` : createdMachine ? t`Machine created` : t`Add ${machineType.name}`}
+          {create.isPending ? t`Adding ${ph({ machineTypeName: machineType.name })}...` : createdMachine ? t`Machine created` : t`Add ${ph({ machineTypeName: machineType.name })}`}
         </button>
         {placed.general ? (
           <p role="alert" className="text-sm text-danger sm:col-span-2">{placed.general}</p>
@@ -193,13 +194,12 @@ export function MachineCreateForm({ makerspaceId, machineType, onCreated, onDone
 
       {createdMachine ? (
         <div className="grid gap-5 border-t border-line pt-4">
-          <p
+          <LiveStatus
             ref={confirmationRef}
             tabIndex={-1}
-            role="status"
             className={`rounded-lg bg-success px-3 py-2 text-on-success ${focusRing}`}
           >
-            {t`${createdMachine.name} was created. Photo and warranty details are optional.`}</p>
+            {t`${ph({ createdMachineName: createdMachine.name })} was created. Photo and warranty details are optional.`}</LiveStatus>
 
           <section className="grid gap-3">
             <h3 className="title-section">{t`Machine photo`}</h3>
@@ -234,7 +234,7 @@ export function MachineCreateForm({ makerspaceId, machineType, onCreated, onDone
             {warranty.isSuccess ? <p className="text-sm text-success-ink">{t`Warranty details saved.`}</p> : null}
             {warranty.error instanceof Error ? (
               <p className="text-sm text-danger" role="alert">
-                {t`${createdMachine.name} is still created. Warranty details were not saved: ${warranty.error.message}`}
+                {t`${ph({ createdMachineName: createdMachine.name })} is still created. Warranty details were not saved: ${ph({ errorMessage: warranty.error.message })}`}
               </p>
             ) : null}
           </form>

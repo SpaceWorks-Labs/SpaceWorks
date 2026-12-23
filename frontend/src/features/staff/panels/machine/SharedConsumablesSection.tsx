@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState, type Dispatch, type SetStateAction } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -108,7 +108,7 @@ export function ConsumablePoolList({ makerspaceId, pools, visible = true, canEdi
             <article className="overflow-hidden rounded-xl border border-line bg-bg" key={pool.id}>
               <div className={`flex items-center justify-between gap-2 px-3 py-1.5 tabular-nums text-xs font-semibold ${state.band}`}>
                 <span>{state.label}</span>
-                <span>{t`${Math.round(percent)}% remaining`}</span>
+                <span>{t`${ph({ percent: Math.round(percent) })}% remaining`}</span>
               </div>
               <div className="grid gap-3 p-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { DataTable, StatusPill } from "../../../components/ui";
 import { STICKY_FIRST_COLUMN } from "../matrixColumns";
 import { SelectedReportPanel as Panel } from "./OperationsReportSelection";
@@ -61,7 +61,7 @@ function PaymentChart({ rows }: { rows: PaymentReportRow[] }) {
       <h4 className="eyebrow">{currency.toUpperCase()}</h4>
       <div className="mt-2 grid gap-4 lg:grid-cols-2">
         <BarChart rows={group.map((row) => ({ label: paymentStatusLabel(row.status), value: row.payment_count }))} valueLabel={t`payments`} />
-        <BarChart rows={group.map((row) => ({ label: paymentStatusLabel(row.status), value: Number(row.amount_total) }))} valueLabel={t`${currency.toUpperCase()} total`} />
+        <BarChart rows={group.map((row) => ({ label: paymentStatusLabel(row.status), value: Number(row.amount_total) }))} valueLabel={t`${ph({ currency: currency.toUpperCase() })} total`} />
       </div>
       {/* Where settled money actually came from -- cash vs UPI vs card -- which is what
           reconciles against a physical cash box. Only settled rows carry a method, so a
@@ -69,7 +69,7 @@ function PaymentChart({ rows }: { rows: PaymentReportRow[] }) {
       {methodSlices(group).length ? (
         <div className="mt-4">
           <h5 className="eyebrow">{t`Settled by method`}</h5>
-          <PieChart rows={methodSlices(group)} valueLabel={t`${currency.toUpperCase()} settled`} />
+          <PieChart rows={methodSlices(group)} valueLabel={t`${ph({ currency: currency.toUpperCase() })} settled`} />
         </div>
       ) : null}
     </section>

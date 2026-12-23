@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -10,9 +10,10 @@ import type { PaginatedResponse } from "../../../../../types/inventory";
 import type { MaintenanceSchedule, ScheduleInput } from "../maintenanceApi";
 import type { MaintenanceSpec } from "./templatesApi";
 import type { StepProps } from "./wizardTypes";
+import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
 const DAY = 86_400_000;
-const intervalText = (item: MaintenanceSpec) => item.trigger === "days" ? t`every ${item.interval} days` : item.trigger === "usage_hours" ? t`every ${item.interval} machine hours` : t`every ${item.interval} jobs`;
+const intervalText = (item: MaintenanceSpec) => item.trigger === "days" ? t`every ${ph({ interval: item.interval })} days` : item.trigger === "usage_hours" ? t`every ${ph({ interval: item.interval })} machine hours` : t`every ${ph({ interval: item.interval })} jobs`;
 
 /** A template maintenance row as the existing schedule body; hour and job triggers keep a 30-day calendar fallback. */
 export function scheduleBody(item: MaintenanceSpec, now = new Date()): ScheduleInput {
@@ -47,7 +48,7 @@ export function StepMaintenance({ ctx }: StepProps) {
     const failed = results.flatMap((result, index) => result.status === "rejected" ? [
       result.reason instanceof Error ? `${mine[index].name} · ${result.reason.message}` : mine[index].name,
     ] : []);
-    if (failed.length) throw new Error(t`Schedules could not be saved for ${failed.join(", ")}`);
+    if (failed.length) throw new Error(t`Schedules could not be saved for ${ph({ failed: failed.join(", ") })}`);
     return item.title;
   }, onSuccess: title => setDone(current => [...current, title]) });
   return <div className="grid gap-3">
@@ -55,7 +56,7 @@ export function StepMaintenance({ ctx }: StepProps) {
     {!items.length ? <p className="text-sm text-muted">{t`The template has no maintenance checklist. Add schedules on each machine's Maintenance tab.`}</p> : null}
     <ul className="grid gap-2">{items.map(item => <li key={item.title} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-3 text-sm">
       <span className="min-w-0 break-words"><strong>{item.title}</strong> <span className="text-muted">{intervalText(item)}</span></span>
-      {done.includes(item.title) ? <span role="status" className="text-success-ink">{t`Created`}</span> :
+      {done.includes(item.title) ? <LiveStatus as="span" className="text-success-ink">{t`Created`}</LiveStatus> :
         <button type="button" className="desk-button min-h-11" disabled={!mine.length || create.isPending} onClick={() => create.mutate(item)}>
           {create.isPending && create.variables === item ? <><BoxArt size={16} mono />{t`Creating…`}</> : t`Create on every machine`}</button>}
     </li>)}</ul>

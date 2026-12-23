@@ -26,6 +26,7 @@ it("blocks Save while every public page section is unticked", async () => {
 
   const save = await screen.findByRole("button", { name: "Save page settings" });
   expect(save).toBeEnabled();
+  expect(save).not.toHaveAttribute("aria-disabled");
   for (const name of ["Here now", "Machines now", "Events calendar"]) {
     fireEvent.click(screen.getByRole("checkbox", { name }));
   }
@@ -36,5 +37,24 @@ it("blocks Save while every public page section is unticked", async () => {
 
   fireEvent.click(screen.getByRole("checkbox", { name: "Here now" }));
   expect(save).toBeEnabled();
+  expect(save).not.toHaveAttribute("aria-disabled");
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
+});
+
+it("P4-F12: a cleared refresh box stays empty, shows an error and blocks Save instead of sending 0", async () => {
+  vi.spyOn(nowConfigApi, "get").mockResolvedValue({ sections: ["here_now"], privacy: "profiles", refresh_seconds: 30 });
+  const put = vi.spyOn(nowConfigApi, "put");
+  render(<QueryClientProvider client={new QueryClient()}><PublicPageSettings makerspaceId={7} /></QueryClientProvider>);
+  const save = await screen.findByRole("button", { name: "Save page settings" });
+  const refresh = screen.getByRole("textbox", { name: "Refresh every (seconds)" });
+  fireEvent.change(refresh, { target: { value: "" } });
+  expect(refresh).toHaveValue("");
+  expect(refresh).toHaveAttribute("aria-invalid", "true");
+  expect(screen.getByText("Enter a number.")).toBeInTheDocument();
+  fireEvent.click(save);
+  expect(put).not.toHaveBeenCalled();
+  fireEvent.change(refresh, { target: { value: "5" } });
+  expect(screen.getByText("Enter a number from 10 to 600.")).toBeInTheDocument();
+  fireEvent.click(save);
+  expect(put).not.toHaveBeenCalled();
 });

@@ -54,7 +54,8 @@ def schedule_blocks(row, today, grace_days, *, meters_on, reading):
     """
     if not (row.is_active and row.blocks_use):
         return False
-    if row.trigger in ("days", "both") and row.next_due <= today - timedelta(days=grace_days or 0):
+    from apps.maintenance.meters import calendar_due  # persona-fx-machines F10: one date rule with the screens
+    if calendar_due(row, today - timedelta(days=grace_days or 0)):
         return True
     if row.trigger == "days" or not meters_on:
         return False

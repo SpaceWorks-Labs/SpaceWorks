@@ -6,6 +6,7 @@ import { BoxArt } from "../../../../../components/BoxSpinner";
 import { Callout, Field } from "../../../../../components/ui";
 import { adapterErrorMessage } from "./adapterCopy";
 import { adapterKeys, adaptersApi, type Binding, type SafetyConfig } from "./adaptersApi";
+import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
 const whole = (value: string, max: number) => { const n = Number(value); return value.trim() === "" ? null : Number.isInteger(n) && n >= 1 && n <= max ? n : undefined; };
 
@@ -38,7 +39,7 @@ export function ShelfPointerLimits({ makerspaceId, binding }: { makerspaceId: nu
       <input className="desk-input w-32" inputMode="numeric" value={seconds} placeholder={t`No limit`} onChange={event => setSeconds(event.target.value)} /></Field>
     {secondsNow === undefined ? <p role="alert" className="text-xs text-danger">{t`Use a whole number from 1 to 600, or leave it empty.`}</p> : null}
     {save.isError ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(save.error)}</p> : null}
-    {save.isSuccess ? <p role="status" className="text-sm text-muted">{t`Saved.`}</p> : null}
+    {save.isSuccess ? <LiveStatus className="text-sm text-muted">{t`Saved.`}</LiveStatus> : null}
     <button type="submit" className="desk-button justify-self-start" disabled={save.isPending || powerNow === undefined || secondsNow === undefined}>
       {save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save laser limits`}</button>
   </form>;

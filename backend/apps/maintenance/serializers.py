@@ -58,8 +58,8 @@ class MaintenanceScheduleSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.BooleanField())
     def get_overdue(self, obj):
-        from .meters import meter_due
-        return bool(obj.is_active and ((obj.trigger in ("days", "both") and obj.next_due < self.context["today"]) or meter_due(obj)))
+        from .meters import due
+        return bool(due(obj, self.context["today"]))  # persona-fx-machines F10: one rule with the lockout
 
 
 class MaintenanceLogDocumentSerializer(serializers.ModelSerializer):

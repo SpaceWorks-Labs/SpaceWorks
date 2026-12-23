@@ -4,6 +4,7 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { ErrorBlock, Field } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
 import { presenceKeys } from "../presence/api";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Preference = { hidden_from_screens: boolean };
 
@@ -30,6 +31,6 @@ export function StaffScreenPrivacy({ makerspaceId, slug, accountId }: { makerspa
         onChange={event => save.mutate(event.target.checked)} />
     </Field> : null}
     {save.error ? <ErrorBlock error={save.error} /> : null}
-    {save.isSuccess ? <p role="status" className="text-sm">{t`Screen privacy saved.`}</p> : null}
+    {save.isSuccess ? <LiveStatus className="text-sm">{t`Screen privacy saved.`}</LiveStatus> : null}
   </div>;
 }

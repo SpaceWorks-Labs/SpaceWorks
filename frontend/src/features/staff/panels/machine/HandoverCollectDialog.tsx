@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
@@ -28,7 +28,7 @@ export function HandoverCollectDialog({ job, makerspaceId, onDone, onClose }: {
     onSuccess: onDone,
   });
   const code = errorCode(collect.error);
-  return <Modal open title={t`Hand over: ${job.title}`} onClose={onClose}>
+  return <Modal open title={t`Hand over: ${ph({ jobTitle: job.title })}`} onClose={onClose}>
     <form className="grid gap-4" onSubmit={event => { event.preventDefault(); collect.mutate(); }}>
       <JobActionFields action="collect" values={values} set={patch => setValues(current => ({ ...current, ...patch }))}
         machines={[]} pools={[]} unitLabel="" hasPool={false} showOverride={false} />

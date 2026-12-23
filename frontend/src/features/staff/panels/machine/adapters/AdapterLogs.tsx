@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -53,7 +53,7 @@ export function AdapterLogs({ makerspaceId, adapter }: { makerspaceId: number; a
     {!lists && query.isLoading ? <LogoLoader label={t`Loading…`} size={48} className="min-h-16 py-3" /> : null}
     {lists ? null : kind === "commands" ? <ul className="grid gap-2" aria-label={t`Commands`}>{commandRows.map(row => <li key={row.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-panel p-3">
       <div className="min-w-0 flex-1"><p className="font-semibold break-words">{row.command} <span className="font-normal text-muted">· {row.capability}</span></p>
-        <p className="text-sm text-muted">{nameOf(row.binding)} · <RelativeTime date={row.created_at} />{row.result_code ? ` · ${row.result_code}` : ""}{row.attempts > 1 ? ` · ${plural(row.attempts, { one: "# attempt", other: "# attempts" })}` : ""}</p></div>
+        <p className="text-sm text-muted">{nameOf(row.binding)} · <RelativeTime date={row.created_at} />{row.result_code ? ` · ${row.result_code}` : ""}{row.attempts > 1 ? ` · ${plural(ph({ attempts: row.attempts }), { one: "# attempt", other: "# attempts" })}` : ""}</p></div>
       <StatusPill label={statusLabel(row.status)} tone={commandTone(row.status)} /></li>)}</ul>
       : <ul className="grid gap-2" aria-label={kinds.find(row => row.key === kind)?.label}>{eventRows.map((row: AdapterEvent) => <li key={row.id} className="grid gap-1 rounded-2xl border border-line bg-panel p-3">
         <p className="font-semibold break-words">{row.event_type} <span className="font-normal text-muted">· {row.capability}</span></p>

@@ -11,6 +11,7 @@ import { WatchViewer, type WatchTransport } from "./WatchViewer";
 import { watchAnnouncement, watchClock } from "./watchAnnouncement";
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { useOperationId } from "../../../eventProgramme/useOperationId";
+import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
 const isCamera = (caps: string[]) => caps.includes("media.snapshot") || caps.includes("media.stream");
 
@@ -57,7 +58,7 @@ export function AdapterWatch({ makerspaceId, adapter, recordingEnabled, switches
       <WatchViewer transport={transport} label={t`Camera view`} audio={watch?.talk ? "talk" : watch?.audio ? "listen" : "off"} muted={muted} mic={mic} />
       {watch?.audio ? <AudioLive watchId={watch.id} talk={Boolean(watch.talk)} muted={muted} onMute={setMuted} mic={mic} /> : null}
       {watch?.record ? <Callout size="inline" tone="danger" lead={t`This watch is being recorded.`} body={t`The recording is private to staff and deleted ${RECORDING_DAYS} days after the watch. Starting it is in the audit log.`} /> : null}
-      {asked ? <p role="status" className="text-sm text-muted">{asked}</p> : null}
+      {asked ? <LiveStatus className="text-sm text-muted">{asked}</LiveStatus> : null}
       <div className="flex flex-wrap gap-2">
         <button type="button" className="desk-button" disabled={still.isPending} onClick={() => { if (watch) still.mutate(watch.id); }}>{t`Request a fresh still`}</button>
         <button type="button" className="desk-button-danger" disabled={stop.isPending} onClick={() => stop.mutate()}>{t`Stop watching`}</button></div>
@@ -72,7 +73,7 @@ export function AdapterWatch({ makerspaceId, adapter, recordingEnabled, switches
         canRecord={Boolean(switches?.audioRecording)} record={recordingEnabled && record} value={audio} onChange={setAudio} />
       {recordingEnabled ? <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={record} onChange={event => setRecord(event.target.checked)} />
         <span><strong>{t`Also record this watch`}</strong><span className="block text-muted">{t`Off by default. A recording is private to staff, kept for ${RECORDING_DAYS} days, then deleted. Anyone in the frame is recorded, so tell them.`}</span></span></label> : null}
-      {watch?.ended_at ? <p role="status" className="text-sm text-muted">{t`The last watch has ended.`}</p> : null}
+      {watch?.ended_at ? <LiveStatus className="text-sm text-muted">{t`The last watch has ended.`}</LiveStatus> : null}
       {!canStart ? <p className="text-sm text-muted">{t`Starting a watch requires an enabled camera on an active adapter.`}</p> : null}
       <button type="submit" className="desk-button-primary justify-self-start" disabled={!canStart || start.isPending}>{start.isPending ? <><BoxArt size={16} mono />{t`Starting…`}</> : record && recordingEnabled ? t`Start watching and recording` : t`Start watching`}</button>
     </form>}

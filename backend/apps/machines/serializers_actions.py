@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from django.utils import timezone
 from django.utils.translation import gettext
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.machines.models_usage import MachineDocument
@@ -33,6 +34,29 @@ class SetStatusSerializer(serializers.Serializer):
 
     class Meta:
         validators = [validate_expected_back_at]
+
+
+class MachineAffectedBookingSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    starts_at = serializers.DateTimeField()
+    ends_at = serializers.DateTimeField()
+    status = serializers.CharField()
+
+
+class MachineStatusResultSerializer(MachineSerializer):
+    """persona-fx-machines F1: the machine, plus the bookings its going out of service affects.
+
+    Listed only to staff holding `manage_bookings` (who decide on them), as on the service-state
+    page; empty otherwise and on every transition that is not into a downtime state."""
+    affected_bookings = serializers.SerializerMethodField()
+
+    class Meta(MachineSerializer.Meta):
+        fields = [*MachineSerializer.Meta.fields, "affected_bookings"]
+
+    @extend_schema_field(MachineAffectedBookingSerializer(many=True))
+    def get_affected_bookings(self, machine):
+        rows = getattr(machine, "affected_bookings", None) or []
+        return MachineAffectedBookingSerializer(rows, many=True).data
 
 
 class MachinePublicitySerializer(serializers.Serializer):

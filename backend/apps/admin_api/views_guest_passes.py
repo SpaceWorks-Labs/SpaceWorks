@@ -16,12 +16,14 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from apps.accounts import rbac
 from apps.accounts.models import User
 from apps.admin_api.permissions import IsActiveStaff
 from apps.core.ascii_int import ascii_int
 from apps.admin_api.views_membership_l4_common import staff_space
 from apps.admin_api.views_roles import ERRORS
 from apps.makerspaces import guest_pass_day, guest_pass_issue, guest_pass_lifecycle
+from apps.makerspaces.member_unit_scope import narrow_user_queryset
 from apps.makerspaces.models import DayPassProduct, GuestPass
 from apps.makerspaces.serializers_guest_passes import (
     DeskSaleSerializer, PurchaseResultSerializer, RevokeInputSerializer, StaffIssueSerializer, StaffPassSerializer,
@@ -30,15 +32,17 @@ from apps.payments.money import minor_unit_exponent
 from django.utils.translation import gettext
 
 TAG = "Admin guest passes"
+MEMBERS = rbac.Action.MANAGE_MEMBERS
 
 
 class _Pager(PageNumberPagination):
     page_size = 24
 
 
-def _resolve_user(data, space, key_prefix="holder"):
+def _resolve_user(actor, data, space, key_prefix="holder"):
     users = User.objects.filter(account_kind="member", is_active=True, retired_at__isnull=True,
                                 merged_into__isnull=True)
+    users = narrow_user_queryset(users, actor, space.pk, "pk", MEMBERS)  # 963: out of scope = no such account
     if data.get(f"{key_prefix}_id"):
         # Final audit 0.12.0: an id names only someone already tied to THIS space (a pass or a
         # membership row here). A bare platform id would let staff step through other tenants'
@@ -52,9 +56,14 @@ def _resolve_user(data, space, key_prefix="holder"):
     return user
 
 
-def _row(space, pass_id):
+def _passes(actor, space):
+    """The space's passes whose holder is inside the actor's unit scope (a guest is in no unit)."""
+    return narrow_user_queryset(GuestPass.objects.filter(makerspace=space), actor, space.pk, "holder_id", MEMBERS)
+
+
+def _row(actor, space, pass_id):
     return get_object_or_404(
-        GuestPass.objects.select_related("holder", "sponsor", "product", "makerspace"), pk=pass_id, makerspace=space)
+        _passes(actor, space).select_related("holder", "sponsor", "product", "makerspace"), pk=pass_id)
 
 
 class GuestPassListView(APIView):
@@ -76,7 +85,7 @@ class GuestPassListView(APIView):
                    responses={200: StaffPassSerializer(many=True), **ERRORS})
     def get(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, "guest_passes")
-        rows = GuestPass.objects.filter(makerspace=space).select_related("holder", "sponsor", "product")
+        rows = _passes(request.user, space).select_related("holder", "sponsor", "product")
         for field, allowed in (("status", GuestPass.Status.values), ("kind", GuestPass.Kind.values)):
             value = request.query_params.get(field)
             if value in allowed:
@@ -109,12 +118,14 @@ class GuestPassListView(APIView):
         values = data.validated_data
         # A sponsor is someone with a membership row HERE: a bare platform id must not reveal (404 vs refusal)
         # whether an account exists in another tenant.
-        sponsor = (get_object_or_404(User.objects.filter(makerspace_memberships__makerspace=space).distinct(),
-                                     pk=values["sponsor_id"]) if "sponsor_id" in values else None)
+        sponsors = narrow_user_queryset(User.objects.filter(makerspace_memberships__makerspace=space),
+                                        request.user, space.pk, "pk", MEMBERS)
+        sponsor = (get_object_or_404(sponsors.distinct(), pk=values["sponsor_id"])
+                   if "sponsor_id" in values else None)
         row, created = guest_pass_issue.issue_staff_pass(
-            request.user, space, _resolve_user(values, space), day=values.get("day"), sponsor=sponsor,
+            request.user, space, _resolve_user(request.user, values, space), day=values.get("day"), sponsor=sponsor,
             operation_id=values.get("operation_id"))
-        return Response(StaffPassSerializer(_row(space, row.pk)).data,
+        return Response(StaffPassSerializer(_row(request.user, space, row.pk)).data,
                         status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 
 
@@ -129,8 +140,8 @@ class GuestPassRevokeView(APIView):
         space = staff_space(request.user, makerspace_id, "guest_passes")
         data = RevokeInputSerializer(data=request.data)
         data.is_valid(raise_exception=True)
-        guest_pass_lifecycle.revoke_pass(request.user, _row(space, pass_id), data.validated_data["reason"])
-        return Response(StaffPassSerializer(_row(space, pass_id)).data)
+        guest_pass_lifecycle.revoke_pass(request.user, _row(request.user, space, pass_id), data.validated_data["reason"])
+        return Response(StaffPassSerializer(_row(request.user, space, pass_id)).data)
 
 
 class GuestPassDeskWaiverView(APIView):
@@ -142,12 +153,14 @@ class GuestPassDeskWaiverView(APIView):
                    request=None, responses={200: StaffPassSerializer, **ERRORS})
     def post(self, request, makerspace_id, pass_id):
         space = staff_space(request.user, makerspace_id, "guest_passes")
-        guest_pass_lifecycle.stamp_waiver(request.user, _row(space, pass_id), at_desk=True)
-        return Response(StaffPassSerializer(_row(space, pass_id)).data)
+        guest_pass_lifecycle.stamp_waiver(request.user, _row(request.user, space, pass_id), at_desk=True)
+        return Response(StaffPassSerializer(_row(request.user, space, pass_id)).data)
 
 
 class GuestPassDeskSaleView(APIView):
     permission_classes = [IsActiveStaff]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "member_card_resolve"  # holder_email is a people lookup: same budget as the roster
 
     @extend_schema(tags=[TAG], summary="Sell a day pass at the desk",
                    description="Requires manage_members and membership.day_passes. A priced pass records the "
@@ -162,7 +175,7 @@ class GuestPassDeskSaleView(APIView):
         values = data.validated_data
         product = get_object_or_404(DayPassProduct, pk=values["product_id"], makerspace=space)
         row, payment = guest_pass_day.sell_day_pass(
-            request.user, space, _resolve_user(values, space), product, day=values.get("day"),
+            request.user, space, _resolve_user(request.user, values, space), product, day=values.get("day"),
             operation_id=values.get("operation_id"))
         return Response(PurchaseResultSerializer({
             "pass_id": row.pk, "status": row.status, "payment_id": payment.pk if payment else None,

@@ -19,6 +19,7 @@ from apps.admin_api.views_membership_plans import _gated_makerspace
 from apps.admin_api.views_roles import ERRORS
 from apps.audit import services as audit
 from apps.makerspaces.guards import require_module_locked
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.models import MembershipPlan
 
 
@@ -30,6 +31,7 @@ def _plan(actor, pk):
 
 def _set_archived(actor, plan, archived):
     _gated_makerspace(actor, plan.makerspace_id, rbac.Action.MANAGE_MAKERSPACE)
+    require_space_wide(actor, plan.makerspace_id, rbac.Action.MANAGE_MAKERSPACE)  # decision 2188
     with transaction.atomic():
         makerspace = require_module_locked(plan.makerspace_id, "membership")
         plan = MembershipPlan.objects.select_for_update().get(pk=plan.pk)

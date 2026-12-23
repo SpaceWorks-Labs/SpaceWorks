@@ -103,7 +103,7 @@ export const adaptersApi = {
   position: (binding: string) => staffRequest<{ pose: Pose["pose"] | null }>(`/admin/adapter-bindings/${binding}/position`),
   indicate: (binding: string, body: { mode: IndicateMode; target_type: string; target_id: string; duration_seconds?: number }) =>
     staffRequest<AdapterCommand>(`/admin/adapter-bindings/${binding}/indicate`, send("POST", body)),
-  credentials: (makerspace: number) => staffRequest<Credential[]>(`${space(makerspace)}/adapter-credentials`),
+  credentials: (makerspace: number, page: number) => staffRequest<Page<Credential>>(`${space(makerspace)}/adapter-credentials?page=${page}`),
   addCredential: (makerspace: number, body: { user_id: number; kind: "nfc" | "pin"; secret: string; label?: string }) =>
     staffRequest<Credential>(`${space(makerspace)}/adapter-credentials`, send("POST", body)),
   disableCredential: (id: string) => staffRequest<Credential>(`/admin/adapter-credentials/${id}`, send("DELETE")),

@@ -20,7 +20,7 @@ beforeEach(() => { memberRequest.mockReset(); });
 it("offers to create a calendar link when none is enabled, and no revoke", async () => {
   memberRequest.mockResolvedValue({ enabled: false });
   show();
-  await waitFor(() => expect(screen.getByRole("button", { name: "Create calendar link" })).toBeEnabled());
+  await waitFor(() => { expect(screen.getByRole("button", { name: "Create calendar link" })).toBeEnabled(); expect(screen.getByRole("button", { name: "Create calendar link" })).not.toHaveAttribute("aria-disabled"); });
   expect(screen.queryByRole("button", { name: "Revoke calendar link" })).toBeNull();
 });
 
@@ -28,6 +28,10 @@ it("offers rotate and revoke when a link is enabled, and rotating shows the new 
   memberRequest.mockImplementation(async (_path: string, options?: { method: string }) => options?.method === "POST" ? { feed_url: "https://example.test/new.ics" } : { enabled: true });
   const invalidate = show();
   fireEvent.click(await screen.findByRole("button", { name: "Rotate calendar link" }));
+  // Rotating kills the old link, so it asks first and writes nothing until confirmed.
+  expect(await screen.findByRole("dialog", { name: "Rotate calendar link?" })).toBeVisible();
+  expect(memberRequest).not.toHaveBeenCalledWith(expect.any(String), { method: "POST" });
+  fireEvent.click(screen.getByRole("button", { name: "Rotate link" }));
   expect(await screen.findByLabelText("Private calendar URL")).toHaveValue("https://example.test/new.ics");
   expect(screen.getByRole("button", { name: "Revoke calendar link" })).toBeInTheDocument();
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ["member", "forge", "booking-calendar", "person", "1"] });
@@ -40,7 +44,10 @@ it("shows a refused revoke and keeps the link", async () => {
   });
   show();
   fireEvent.click(await screen.findByRole("button", { name: "Revoke calendar link" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("Could not revoke");
+  fireEvent.click(await screen.findByRole("button", { name: "Revoke link" }));
+  // The refusal reads in product words, never the raw error text.
+  expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't change the calendar link. Try again.");
+  expect(screen.queryByText("Could not revoke")).toBeNull();
   expect(screen.getByRole("button", { name: "Revoke calendar link" })).toBeInTheDocument();
 });
 

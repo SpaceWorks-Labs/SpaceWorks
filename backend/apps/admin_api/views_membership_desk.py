@@ -3,6 +3,7 @@
 `manage_members` in the space; each route 404s when its switch is off. Bulk decisions
 also need a recent re-authentication, exactly like the single approve route.
 """
+from django.http import Http404
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.response import Response
@@ -21,6 +22,7 @@ from apps.admin_api.views_membership_l4_common import scoped_row, staff_membersh
 from apps.admin_api.views_roles import ERRORS
 from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER, SubmissionKey
 from apps.makerspaces import membership_renewal_desk as desk, membership_titles
+from apps.makerspaces.member_unit_scope import narrow_by_unit_lookup, require_space_wide
 from apps.makerspaces.models import MembershipInviteLink, MembershipTitle
 
 TAGS = ["Admin memberships"]
@@ -39,6 +41,7 @@ class MembershipTitleListView(APIView):
                    request=MembershipTitleSerializer, responses={201: MembershipTitleSerializer, **ERRORS})
     def post(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, "titles")
+        require_space_wide(request.user, space.pk, rbac.Action.MANAGE_MEMBERS)  # decision 2188
         data = MembershipTitleSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         title = membership_titles.save_title(request.user, space, data.validated_data)
@@ -52,6 +55,7 @@ class MembershipTitleDetailView(APIView):
                    request=MembershipTitleSerializer, responses={200: MembershipTitleSerializer, **ERRORS})
     def patch(self, request, pk):
         title = scoped_row(request.user, MembershipTitle.objects.all(), pk, "titles")
+        require_space_wide(request.user, title.makerspace_id, rbac.Action.MANAGE_MEMBERS)  # decision 2188
         data = MembershipTitleSerializer(title, data=request.data, partial=True)
         data.is_valid(raise_exception=True)
         title = membership_titles.save_title(request.user, title.makerspace, data.validated_data, title=title)
@@ -62,7 +66,13 @@ class MembershipTitleDetailView(APIView):
                    request=None, responses={200: MembershipTitleSerializer, **ERRORS})
     def delete(self, request, pk):
         title = scoped_row(request.user, MembershipTitle.objects.all(), pk, "titles")
+        require_space_wide(request.user, title.makerspace_id, rbac.Action.MANAGE_MEMBERS)  # decision 2188
         return Response(MembershipTitleSerializer(membership_titles.set_archived(request.user, title, True)).data)
+
+
+def _scoped_links(actor, queryset, makerspace_id):
+    """A unit-limited actor sees only links preset to a unit inside their scope."""
+    return narrow_by_unit_lookup(queryset, actor, makerspace_id, "unit__path", rbac.Action.MANAGE_MEMBERS)
 
 
 class InviteLinkListView(APIView):
@@ -72,7 +82,8 @@ class InviteLinkListView(APIView):
                    responses={200: InviteLinkSerializer(many=True), **ERRORS})
     def get(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, "admission_tools")
-        rows = MembershipInviteLink.objects.filter(makerspace=space).select_related("plan")
+        rows = _scoped_links(request.user, MembershipInviteLink.objects.filter(makerspace=space), space.pk)
+        rows = rows.select_related("plan")
         return Response(InviteLinkSerializer(rows, many=True).data)
 
     @extend_schema(tags=TAGS, summary="Create a multi-use membership invite link",
@@ -97,6 +108,8 @@ class InviteLinkRevokeView(APIView):
     def post(self, request, pk):
         from apps.makerspaces.membership_invite_links import revoke_link
         link = scoped_row(request.user, MembershipInviteLink.objects.all(), pk, "admission_tools")
+        if not _scoped_links(request.user, MembershipInviteLink.objects.filter(pk=link.pk), link.makerspace_id).exists():
+            raise Http404()  # out of the actor's unit: the same answer as no such link
         return Response(InviteLinkSerializer(revoke_link(request.user, link)).data)
 
 

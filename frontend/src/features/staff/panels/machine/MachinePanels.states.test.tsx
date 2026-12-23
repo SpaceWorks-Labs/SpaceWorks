@@ -84,6 +84,37 @@ describe("ErrorsTab states", () => {
   });
 });
 
+/** A two-page log (decision 2096): page 1 has `first`, page 2 has `second`, 30 rows in all. */
+const twoPages = (first: object, second: object) => staffRequest.mockImplementation(async (path: string, init?: { method?: string }) =>
+  (init?.method ?? "GET") !== "GET" ? {} : path.endsWith("page=2")
+    ? { count: 30, next: null, previous: "p1", results: [second] } : { count: 30, next: "p2", previous: null, results: [first] });
+
+describe("machine logs are paged (decision 2096)", () => {
+  beforeEach(() => { staffRequest.mockReset(); });
+  const row = (id: number, message: string) => ({ id, severity: "error", message, hours: "1", note: message, source: "manual",
+    logged_by_username: null, created_at: new Date().toISOString() });
+
+  it("reaches the second page of the error log", async () => {
+    twoPages(row(1, "Newest fault"), row(2, "Older fault"));
+    wrap(<ErrorsTab machineId={4} canOperate={false} />);
+    expect(await screen.findByText("Newest fault")).toBeVisible();
+    expect(sent("GET", "/admin/machines/4/error-logs?page=1")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Older fault")).toBeVisible();
+    expect(sent("GET", "/admin/machines/4/error-logs?page=2")).toHaveLength(1);
+  });
+
+  it("reaches the second page of the usage log", async () => {
+    twoPages(row(1, "Newest run"), row(2, "Older run"));
+    wrap(<UsageTab machineId={4} makerspaceId={1} canOperate={false} />);
+    expect(await screen.findByText("Newest run")).toBeVisible();
+    expect(screen.getByRole("navigation", { name: "Pagination" })).toHaveTextContent("Page 1 of 2");
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Older run")).toBeVisible();
+    expect(sent("GET", "/admin/machines/4/usage?page=2")).toHaveLength(1);
+  });
+});
+
 describe("UsageTab states", () => {
   beforeEach(() => { staffRequest.mockReset(); });
 

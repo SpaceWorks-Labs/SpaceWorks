@@ -23,7 +23,7 @@ from apps.admin_api.views_machine_service_common import (
     _readable_or_collectable_request,
     _response,
 )
-from apps.machines import role_scope, service_workflow
+from apps.machines import role_scope, service_workflow, service_workflow_failure
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER, SubmissionKey
 from apps.machines.models import MachineServiceRequest
@@ -75,6 +75,8 @@ class _MachineServiceActionView(APIView):
                                       operation="machine_job_reprint", payload={"job_id": row.pk})
             row = service_workflow.create_reprint(row, request.user, key=key)
             row = _manageable_request(request.user, row.pk)
+        elif self.operation == "close_failed":
+            row = service_workflow_failure.close_failed(row, request.user)
         elif self.operation == "cancel":
             row = service_workflow.cancel(row, request.user, reason=data.get("reason", ""),
                                          consumed_quantity=data.get("consumed_quantity"))
@@ -168,6 +170,25 @@ class MachineServiceCancelView(_MachineServiceActionView):
                      "(0 to the held amount), which stays taken from stock and is costed but never "
                      "charged. A running job's machine is freed. Idempotent."),
         request=ServiceCancelSerializer, responses={200: MachineServiceRequestSerializer, **SERVICE_ERRORS},
+    )
+    def post(self, request, pk, *args, **kwargs):
+        return super().post(request, pk, *args, **kwargs)
+
+
+class MachineServiceCloseFailedView(_MachineServiceActionView):
+    operation = "close_failed"
+
+    @extend_schema(
+        tags=["Admin machine service"], summary="Close a failed job that waits on a staff decision",
+        description=("persona-fx-machines r2 F2. Manage-scoped staff only (404 outside machine scope). Only a "
+                     "FAILED job whose `failure_outcome` is `staff_decide` closes; it becomes `closed` and leaves "
+                     "the Queue board's `needs_decision` column. Audited as `machine_service.failed_closed`. "
+                     "Idempotent: closing a closed job answers 200 and writes nothing. Any other job is 409 "
+                     "`service_invalid_transition`."),
+        request=EmptyServiceActionSerializer,
+        responses={200: MachineServiceRequestSerializer, **SERVICE_ERRORS, 409: OpenApiResponse(
+            ErrorSerializer, description="service_invalid_transition: the job is not a failed job awaiting a decision.",
+        )},
     )
     def post(self, request, pk, *args, **kwargs):
         return super().post(request, pk, *args, **kwargs)

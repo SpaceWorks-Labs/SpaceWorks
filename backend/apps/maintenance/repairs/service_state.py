@@ -5,7 +5,8 @@
   machine-service queue and ETA kernel count only machines with capacity, so the queue
   recomputes on its next read (#44). A running machine is refused. While it is under repair,
   new bookings of its time are refused (`machines.booking_gate`); the bookings already made
-  until it is expected back are returned for staff, and their bookers emailed, as for a room.
+  until it is expected back are returned for staff, and their bookers emailed, as for a room
+  (by `machines.out_of_service`, for every status change, not only this page).
 * Unit: `availability.move_asset_status` (available <-> maintenance).
 * Item: `availability.move_available_to_needs_fix` / `repair_from_needs_fix` for a count.
 * Room: an outage that blocks (default) or warns; the affected bookings are returned for
@@ -45,16 +46,11 @@ def _machine(actor, machine, in_service, reason, expected_back_at):
         raise errors.bad_state("The machine is running a job; finish or stop it first.", "machine_running")
     if machine.status == "maintenance":
         return machine.status, []
-    change_status(machine, "maintenance", source="service_state", actor=actor, reason=reason,
-                  expected_back_at=expected_back_at)
-    return machine.status, _machine_bookings(machine, expected_back_at)
-
-
-def _machine_bookings(machine, expected_back_at):
-    from apps.machines.booking_gate import bookings_in_repair
-    bookings = bookings_in_repair(machine, expected_back_at)
-    notify.bookers_machine_repair(machine, bookings, expected_back_at)
-    return bookings
+    # persona-fx-machines F1: `change_status` itself stops sessions and tells bookers and
+    # booking staff (once, for every caller), and returns the affected bookings.
+    bookings = change_status(machine, "maintenance", source="service_state", actor=actor, reason=reason,
+                             expected_back_at=expected_back_at)
+    return machine.status, bookings
 
 
 def _asset(asset, in_service):

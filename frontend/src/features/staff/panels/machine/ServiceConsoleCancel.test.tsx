@@ -26,9 +26,10 @@ beforeEach(() => {
       rows = [{ ...rows[0], status: "cancelled", eta: null }];
       return rows[0];
     }
-    if (path.includes("machine-service/requests")) return rows;
+    // Both service lists are the standard page envelope (decision 2096).
+    if (path.includes("machine-service/requests")) return { count: rows.length, next: null, previous: null, results: rows };
     if (path.includes("machine-service-report")) return { printer_metrics: [] };
-    return [];
+    return { count: 0, next: null, previous: null, results: [] };
   });
 });
 

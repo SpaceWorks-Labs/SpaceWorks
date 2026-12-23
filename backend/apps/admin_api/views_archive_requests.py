@@ -2,12 +2,11 @@ from django.utils.translation import gettext
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import generics, serializers, status
-from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, gate_local_space
 from apps.makerspaces import archive_requests
 from apps.makerspaces.models import MakerspaceArchiveRequest
 from apps.makerspaces.servability import servable_queryset
@@ -90,17 +89,12 @@ class MakerspaceArchiveRequestListCreateView(generics.ListCreateAPIView):
     pagination_class = None
 
     def _makerspace(self):
-        makerspace = get_object_or_404(
-            servable_queryset(),
-            pk=self.kwargs["makerspace_id"],
-        )
         # Action-based, NOT `is_space_manager_identity`. That helper documents itself as
         # deliberately not inferring identity from actions, so it refuses a custom role
         # granted MANAGE_MAKERSPACE -- which is exactly the Part L custom-role architecture
         # this project runs on. Authority here is the action, not a built-in role name.
-        if not rbac.can(self.request.user, rbac.Action.MANAGE_MAKERSPACE, makerspace.pk):
-            raise PermissionDenied(gettext("Managing archive requests requires MANAGE_MAKERSPACE."))
-        return makerspace
+        return gate_local_space(self.request.user, rbac.Action.MANAGE_MAKERSPACE,
+                                self.kwargs["makerspace_id"], None, queryset=servable_queryset())
 
     def get_queryset(self):
         makerspace = self._makerspace()
@@ -169,13 +163,9 @@ class MakerspaceArchiveRequestWithdrawView(APIView):
         },
     )
     def post(self, request, makerspace_id, pk, *args, **kwargs):
-        makerspace = get_object_or_404(
-            servable_queryset(),
-            pk=makerspace_id,
-        )
         # Same action-based gate as the list/create view above.
-        if not rbac.can(request.user, rbac.Action.MANAGE_MAKERSPACE, makerspace.pk):
-            raise PermissionDenied(gettext("Managing archive requests requires MANAGE_MAKERSPACE."))
+        makerspace = gate_local_space(request.user, rbac.Action.MANAGE_MAKERSPACE, makerspace_id, None,
+                                      queryset=servable_queryset())
         archive_request = get_object_or_404(
             MakerspaceArchiveRequest,
             pk=pk,

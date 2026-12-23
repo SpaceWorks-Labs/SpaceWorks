@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -13,7 +13,7 @@ type Member = { id: number; user: { id: number; display_name: string; username: 
 
 /** The holder's name (`user_name`, UX-PRO-FIX-2 K9), falling back to the account id (`user`). */
 export const credentialPerson = (row: Pick<Credential, "user" | "user_name">): string =>
-  row.user_name || (typeof row.user === "number" ? t`Member #${row.user}` : t`Unknown member`);
+  row.user_name || (typeof row.user === "number" ? t`Member #${ph({ user: row.user })}` : t`Unknown member`);
 
 function AddCredential({ makerspaceId }: { makerspaceId: number }) {
   const client = useQueryClient();
@@ -76,11 +76,16 @@ function CredentialRow({ row, makerspaceId }: { row: Credential; makerspaceId: n
 
 /** Members' door and machine credentials (decision 312, child switch `machines.integrations.access`): digests only, never the secret. */
 export function AdapterCredentials({ makerspaceId }: { makerspaceId: number }) {
-  const list = useQuery({ queryKey: adapterKeys.credentials(makerspaceId), queryFn: () => adaptersApi.credentials(makerspaceId) });
+  const [page, setPage] = useState(1);
+  const list = useQuery({ queryKey: [...adapterKeys.credentials(makerspaceId), page], queryFn: () => adaptersApi.credentials(makerspaceId, page) });
+  const rows = list.data?.results ?? [];
   return <div className="grid gap-6">
     <AddCredential makerspaceId={makerspaceId} />
     {list.isError ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(list.error)}</p> : null}
-    {list.data?.length ? <ul className="grid gap-3" aria-label={t`Credentials`}>{list.data.map(row => <CredentialRow key={row.id} row={row} makerspaceId={makerspaceId} />)}</ul>
+    {rows.length ? <ul className="grid gap-3" aria-label={t`Credentials`}>{rows.map(row => <CredentialRow key={row.id} row={row} makerspaceId={makerspaceId} />)}</ul>
       : <p className="text-sm text-muted">{list.isLoading ? t`Loading…` : t`No credentials yet.`}</p>}
+    {list.data && (list.data.previous || list.data.next) ? <div className="flex gap-2">
+      <button type="button" className="desk-button" disabled={!list.data.previous} onClick={() => setPage(page - 1)}>{t`Previous`}</button>
+      <button type="button" className="desk-button" disabled={!list.data.next} onClick={() => setPage(page + 1)}>{t`Next`}</button></div> : null}
   </div>;
 }

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 
 import { getOperatorCandidates, machineKeys } from "../../../machinesApi";
@@ -24,7 +24,7 @@ export function WorkOrderAssignee({ order, disabled }: { order: WorkOrder; disab
         {rows.map(row => <option key={row.user_id} value={row.user_id}>{row.display_name}{row.display_name !== row.username ? ` (${row.username})` : ""}</option>)}
       </select>
     </label>
-    {candidates.isError ? <p className="text-sm text-muted">{t`Staff choices are unavailable: ${candidates.error.message}`}</p> : null}
+    {candidates.isError ? <p className="text-sm text-muted">{t`Staff choices are unavailable: ${ph({ errorMessage: candidates.error.message })}`}</p> : null}
     {assign.error ? <p role="alert" className="text-sm text-danger">{assign.error.message}</p> : null}
   </div>;
 }

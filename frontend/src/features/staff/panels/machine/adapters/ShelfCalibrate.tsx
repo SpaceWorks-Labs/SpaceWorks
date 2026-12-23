@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -78,7 +78,7 @@ export function ShelfCalibrate({ makerspaceId, binding }: { makerspaceId: number
           setAxes(Object.fromEntries(Object.entries(row.pose).map(([key, value]) => [key, String(value)]))); aim.mutate(row.pose); }}>{t`Re-calibrate`}</button>
         {clearing?.id === row.id ? <span className="flex gap-2"><button type="button" className="desk-button" onClick={() => setClearing(null)}>{t`Keep`}</button>
           <button type="button" className="desk-button-danger" disabled={clear.isPending} onClick={() => clear.mutate(row)}>{t`Clear position`}</button></span>
-          : <button type="button" className="desk-button" aria-label={t`Clear ${label(row.target_type as TargetType, null, row.target_id)}`} onClick={() => setClearing(row)}>{t`Clear`}</button>}
+          : <button type="button" className="desk-button" aria-label={t`Clear ${ph({ label: label(row.target_type as TargetType, null, row.target_id) })}`} onClick={() => setClearing(row)}>{t`Clear`}</button>}
       </li>)}</ul> : <p className="text-sm text-muted">{poses.isLoading ? t`Loading…` : t`No positions saved yet. Aim the pointer at a shelf, then save it.`}</p>}
     </section>
   </div>;

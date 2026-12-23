@@ -74,6 +74,14 @@ def owner_authorized(row, space):
     return active_user(row.owner)
 
 
+def _reader_authorized(actor, space, state):
+    try:
+        authorize_view(actor, space, state)
+    except (APIException, Http404):
+        return False
+    return True
+
+
 class SavedReportViewListCreateView(APIView):
     permission_classes = [IsActiveStaff]
 
@@ -81,20 +89,20 @@ class SavedReportViewListCreateView(APIView):
                    responses={200: SavedReportViewListSerializer, **ERRORS})
     def get(self, request, makerspace_id):
         space = space_for_views(request.user, makerspace_id)
-        owners, rows = {}, []
-        for row in accessible_report_views(request.user, space):
-            key = (row.owner_id, row.state.get("report_key"), str(row.state.get("filters", {})))
-            if key not in owners:
-                owners[key] = owner_authorized(row, space)
-            if owners[key]:
-                try:
-                    authorize_view(request.user, space, row.state)
-                except (APIException, Http404):
-                    continue
-                rows.append(row)
+        # line-operations-02-r2 F2: the report keys the reader may open are filtered and paginated in
+        # SQL; only the page's rows get the owner and subject re-checks, memoised per distinct state.
         pager = StaffListPagination()
-        page = pager.paginate_queryset(rows, request, view=self)
-        return pager.get_paginated_response(SavedReportViewSerializer(page, many=True).data)
+        page = pager.paginate_queryset(accessible_report_views(request.user, space), request, view=self)
+        owners, readers, rows = {}, {}, []
+        for row in page:
+            state = (row.state.get("report_key"), str(row.state.get("filters", {})))
+            if (row.owner_id, *state) not in owners:
+                owners[(row.owner_id, *state)] = owner_authorized(row, space)
+            if state not in readers:
+                readers[state] = _reader_authorized(request.user, space, row.state)
+            if owners[(row.owner_id, *state)] and readers[state]:
+                rows.append(row)
+        return pager.get_paginated_response(SavedReportViewSerializer(rows, many=True).data)
 
     @extend_schema(tags=["Reports"], request=SavedReportViewSerializer, responses={201: SavedReportViewSerializer, **ERRORS})
     @transaction.atomic

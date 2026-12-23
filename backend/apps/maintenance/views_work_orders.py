@@ -157,7 +157,8 @@ class WorkOrderListView(APIView):
                                OpenApiParameter("page", int, required=False), *QUEUE_PARAMETERS],
                    responses={200: WorkOrderPageSerializer, **ERRORS})
     def get(self, request, makerspace_id):
-        rows = narrow_orders(visible(request.user, _space(request.user, makerspace_id)), request.query_params)
+        rows = narrow_orders(visible(request.user, _space(request.user, makerspace_id)), request.query_params,
+                             request.user)
         if machine_id := ascii_int(request.query_params.get("machine")):
             rows = rows.filter(machine_id=machine_id)
         counts = status_counts(rows)

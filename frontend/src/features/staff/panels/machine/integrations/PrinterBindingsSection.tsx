@@ -1,7 +1,7 @@
 // Which enrolled printer device drives which machine of this type. A connected printer can be
 // sent the in-progress job running on its machine, and reports the result back; staff apply a
 // reported result (or let it apply itself). Needs devices + machines + machine_service.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -36,7 +36,7 @@ export function PrinterBindingsSection({ makerspaceId, machineTypeId, machines }
     <ul className="grid gap-2" aria-label={t`Connected printers`}>
       {rows.map(row => <li key={row.id} className="flex flex-wrap items-center gap-3 rounded-control border border-line p-3">
         <span className="min-w-0 flex-1 text-sm"><strong className="block text-ink">{deviceName(row.device)}</strong>
-          <span className="text-muted">{t`Drives ${machineName(row.machine)}`}</span></span>
+          <span className="text-muted">{t`Drives ${ph({ machineName: machineName(row.machine) })}`}</span></span>
         <StatusPill tone={row.enabled ? "success" : "neutral"} label={row.enabled ? t`On` : t`Off`} />
         <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" checked={row.enabled}
           disabled={change.isPending} onChange={event => change.mutate({ id: row.id, patch: { enabled: event.target.checked } })} />{t`Connected`}</label>

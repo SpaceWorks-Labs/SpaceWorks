@@ -6,6 +6,7 @@ import { OpeningHoursPanel, PublicStatsPanel } from "./DisplayPanelsMore";
 import { InventoryHighlightsPanel, SponsorsPanel } from "./DisplayPanelsExtra";
 import { availablePanels } from "./useDisplayScreen";
 import type { DisplayPanel, DisplayState } from "./api";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Paired = Extract<DisplayState, { state: "paired" }>;
 
@@ -46,7 +47,7 @@ export function DisplayCanvas({ state, now, paused = false }: { state: Paired; n
   const panels = availablePanels(state);
   const { layout, slide_seconds: slides, rotation_seconds: fallback } = state.config;
   const index = usePlaylist(layout === "playlist" ? panels : [], slides ?? {}, fallback, paused);
-  if (!panels.length) return <p className="text-3xl text-muted" role="status">{t`Nothing to show right now.`}</p>;
+  if (!panels.length) return <LiveStatus className="text-3xl text-muted">{t`Nothing to show right now.`}</LiveStatus>;
   if (layout === "grid") {
     return <div className="grid gap-10 xl:grid-cols-2">{panels.map((panel) => <div key={panel} className="min-w-0"><Slide panel={panel} state={state} now={now} /></div>)}</div>;
   }

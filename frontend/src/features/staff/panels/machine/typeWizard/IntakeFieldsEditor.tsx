@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -6,6 +6,7 @@ import { BoxArt } from "../../../../../components/BoxSpinner";
 import { LogoLoader } from "../../../../../components/LogoLoader";
 import { staffRequest } from "../../../../../lib/api";
 import type { IntakeFieldSpec } from "./templatesApi";
+import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
 const TYPES = (): [IntakeFieldSpec["type"], string][] => [["text", t`Text`], ["number", t`Number`], ["integer", t`Whole number`], ["choice", t`Choice`], ["boolean", t`Yes or no`]];
 export type Row = IntakeFieldSpec & { choicesText: string };
@@ -17,9 +18,9 @@ export function intakeProblem(rows: Row[]): string {
   const keys = new Set<string>();
   for (const row of rows) {
     if (!row.label.trim() || !/^[a-z][a-z0-9_]*$/.test(row.key)) return t`Every field needs a label and a key made of lowercase letters, digits and underscores.`;
-    if (keys.has(row.key)) return t`Two fields use the key ${row.key}.`;
+    if (keys.has(row.key)) return t`Two fields use the key ${ph({ key: row.key })}.`;
     keys.add(row.key);
-    if (row.type === "choice" && !row.choicesText.split(",").some(choice => choice.trim())) return t`The choice field ${row.label} needs at least one choice.`;
+    if (row.type === "choice" && !row.choicesText.split(",").some(choice => choice.trim())) return t`The choice field ${ph({ label: row.label })} needs at least one choice.`;
   }
   return "";
 }
@@ -67,8 +68,8 @@ export function IntakeFieldsEditor({ makerspaceId, typeId }: { makerspaceId: num
     {saved.isError ? <p role="alert" className="text-sm text-danger">{saved.error.message}</p> : null}
     <IntakeRows rows={rows} setRows={setRows} extra={<button type="button" className="desk-button-primary min-h-11" disabled={!!problem || save.isPending} onClick={() => save.mutate()}>
         {save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save intake fields`}</button>} />
-    {problem ? <p role="status" className="text-sm text-muted">{problem}</p> : null}
+    {problem ? <LiveStatus className="text-sm text-muted">{problem}</LiveStatus> : null}
     {save.error ? <p role="alert" className="text-sm text-danger">{save.error.message}</p> : null}
-    {save.isSuccess ? <p role="status" className="text-sm text-success-ink">{t`Intake fields saved.`}</p> : null}
+    {save.isSuccess ? <LiveStatus className="text-sm text-success-ink">{t`Intake fields saved.`}</LiveStatus> : null}
   </section>;
 }

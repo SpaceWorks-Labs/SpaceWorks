@@ -3,8 +3,9 @@
 The 3D-printer form and the generic machine-service form both end here, so every type
 shares the same gate, queue, quote rule, files and timeline:
 
-* members only: a member of THIS makerspace, checked in now, waiver signed when waivers
-  are on (`require_public_machine_requester`, the existing presence gate);
+* members only: a member of THIS makerspace, waiver signed when waivers are on, from
+  anywhere (decision 2132); a guest-pass holder must be checked in now
+  (`require_public_machine_requester`);
 * `machines.job_requests` on, and the machine type accepting jobs (per-type setting);
 * at most `max_open_jobs` unfinished jobs per member and type when the space set one;
 * files checked against the type's `maker_formats` groups before they attach.

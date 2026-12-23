@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import type { ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
@@ -66,6 +66,6 @@ export function AdapterDetail({ makerspaceId, adapterId, switches, onBack }: {
       </div> : null}
       danger={data && !revoked ? [{ title: t`Revoke this adapter`, consequence: t`The bridge stops working at once. Its history stays in the logs. This cannot be undone.`,
         action: { label: t`Revoke adapter`, pending: revoke.isPending, onClick: () => revoke.mutate(),
-          confirm: { title: t`Revoke ${data.name}?`, message: t`The bridge will be cut off immediately. To use that hardware again you will enrol a new bridge and bind it again.`, confirmLabel: t`Revoke adapter` } } }] : undefined} />
+          confirm: { title: t`Revoke ${ph({ name: data.name })}?`, message: t`The bridge will be cut off immediately. To use that hardware again you will enrol a new bridge and bind it again.`, confirmLabel: t`Revoke adapter` } } }] : undefined} />
   </>;
 }

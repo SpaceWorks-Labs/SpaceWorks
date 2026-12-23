@@ -103,7 +103,8 @@ def file_report_with_status(space, *, reporter, source, origin, subject_type, su
             makerspace=space, area=area, subject_type=subject_type, source=source, reporter=reporter,
             reporter_name=str(reporter_name or "")[:200], reporter_email=str(reporter_email or "")[:254],
             title=str(title).strip()[:200], description=str(description).strip()[:4000],
-            **{ORIGIN_FIELDS.get(source, source): origin}, **_subject_fields(subject_type, subject))
+            **({ORIGIN_FIELDS.get(source, source): origin} if origin is not None else {}),  # F12: a machine has no origin row
+            **_subject_fields(subject_type, subject))
         photos.attach(issue, validated, "reported", reporter)
         history.step(issue, "reported", reporter, "issue.reported",
                      meta={"source": source, "subject_type": subject_type, "photos": len(validated),

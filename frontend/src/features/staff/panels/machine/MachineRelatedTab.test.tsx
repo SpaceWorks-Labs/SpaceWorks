@@ -34,7 +34,10 @@ describe("MachineRelatedTab (MC11)", () => {
   beforeEach(() => {
     api.staffRequest.mockReset();
     api.staffRequest.mockImplementation((path: string) => Promise.resolve(path.includes("machine-service")
-      ? [job(1, 12), job(2, 99), job(3, 12, "collected")]
+      // The machine-service list is the standard page envelope (decision 2096); the tab reads its newest page.
+      // `counts` covers every page (paged-lists-r1 F1): 9 + 2 open jobs on this machine, most of them on later pages.
+      ? { count: 3, next: null, previous: null, results: [job(1, 12), job(2, 99), job(3, 12, "collected")],
+        counts: { statuses: { in_progress: 9, pending: 2, collected: 40 }, total: 51, unpaid: 0 } }
       : { count: 1, next: null, previous: null, results: [{ id: 8, machine: 12, title: "Guard left open", status: "reported", occurred_at: "2026-11-02T10:00:00Z" }] }));
   });
 
@@ -42,9 +45,10 @@ describe("MachineRelatedTab (MC11)", () => {
     show(["machines", "incidents", "repairs", "tobuy"]);
     expect(await screen.findByText("Job 1")).toBeInTheDocument();
     expect(screen.queryByText("Job 2")).toBeNull();
-    expect(api.staffRequest).toHaveBeenCalledWith("/admin/makerspaces/4/machine-service/requests?machine=12", expect.anything());
+    expect(api.staffRequest).toHaveBeenCalledWith("/admin/makerspaces/4/machine-service/requests?job_machine=12&counts=true", expect.anything());
     const related = screen.getByRole("region", { name: "Related" });
     expect(within(related).getByRole("link", { name: /Service queue/ })).toHaveAttribute("href", "/m/lab/admin/machines/3-laser/queue");
+    expect(within(related).getByRole("link", { name: /Service queue/ })).toHaveTextContent("11");
     expect(within(related).getByRole("link", { name: /Machine access/ })).toHaveAttribute("href", "/m/lab/admin/machines/3-laser/access");
     expect(await within(related).findByRole("link", { name: /Incidents/ })).toHaveAttribute("href", "/m/lab/admin/incidents?machine=12");
     expect(within(related).getByRole("link", { name: /To-Buy/ })).toBeInTheDocument();

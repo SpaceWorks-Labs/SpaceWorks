@@ -20,6 +20,8 @@ from apps.operations.views_platform_tenant_reports import (
 )
 from apps.admin_api.search import StaffSearchView
 from apps.operations.views_saved_views import SavedViewDetailView, SavedViewListCreateView
+from apps.operations.views_qr_batch_bulk import QrPrintBatchBulkItemsView
+from apps.operations.views_stocktake_cancel import StocktakeCancelView, StocktakeLineDeleteView
 from apps.operations.views_live import LiveStreamView
 from apps.operations.views_metrics import MetricsView
 from apps.operations.views_report_schedules import (
@@ -86,6 +88,8 @@ urlpatterns = [
     path("admin/stocktakes/<int:pk>/complete", views.StocktakeCompleteView.as_view(), name="stocktake-complete"),
     path("admin/stocktakes/<int:pk>/approve", views.StocktakeApproveView.as_view(), name="stocktake-approve"),
     path("admin/stocktakes/<int:pk>/apply-adjustments", views.StocktakeApplyAdjustmentsView.as_view(), name="stocktake-apply-adjustments"),
+    path("admin/stocktakes/<int:pk>/cancel", StocktakeCancelView.as_view(), name="stocktake-cancel"),
+    path("admin/stocktakes/<int:pk>/count-lines/<int:line_id>", StocktakeLineDeleteView.as_view(), name="stocktake-count-line-delete"),
     path("admin/ledger/export", views.AggregateLedgerExportView.as_view(), name="ledger-export-aggregate"),
     path("admin/ledger", views.AggregateLedgerView.as_view(), name="ledger-aggregate"),
     path("admin/analytics/<slug:report_key>", views.AggregateAnalyticsView.as_view(), name="analytics-aggregate"),
@@ -131,5 +135,6 @@ urlpatterns = [
     path("admin/makerspace/<int:makerspace_id>/qr-print-batches", views.QrPrintBatchListCreateView.as_view(), name="qr-print-batches"),
     path("admin/qr-print-batches/<int:pk>", views.QrPrintBatchDetailView.as_view(), name="qr-print-batch-detail"),
     path("admin/qr-print-batches/<int:pk>/items", views.QrPrintBatchItemView.as_view(), name="qr-print-batch-items"),
+    path("admin/qr-print-batches/<int:pk>/items/bulk", QrPrintBatchBulkItemsView.as_view(), name="qr-print-batch-items-bulk"),
     path("admin/qr-print-batches/<int:pk>/download", views.QrPrintBatchDownloadView.as_view(), name="qr-print-batch-download"),
 ]

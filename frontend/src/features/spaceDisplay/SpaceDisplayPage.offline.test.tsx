@@ -24,7 +24,7 @@ it("reports a failed first poll while the browser is offline and recovers when t
     onlineManager.setOnline(true);
     await act(async () => { await vi.advanceTimersByTimeAsync(RETRY_MS + 20); });
     expect(screen.getByRole("heading", { name: /^Pair this screen$/ })).toBeInTheDocument();
-    expect(screen.getByLabelText("Pairing code")).toHaveTextContent("PAIR42");
+    expect(screen.getByText(/PAIR42/)).toHaveTextContent("Pairing code PAIR42");
     expect(screen.queryByText("Reconnecting…", { exact: true })).not.toBeInTheDocument();
   } finally {
     cleanup();

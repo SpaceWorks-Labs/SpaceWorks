@@ -29,7 +29,7 @@ from apps.machines import access
 from apps.machines.access_grants_services import bulk_grant, can_grant, revoke_access
 from apps.machines.models import Machine, MachineAccessGrant, MachineType
 from apps.makerspaces.guards import require_module
-from apps.makerspaces.member_unit_scope import narrow_memberships
+from apps.makerspaces.member_unit_scope import narrow_memberships, narrow_user_queryset, require_user_in_scope
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
 from apps.openapi_errors import errors
 
@@ -37,73 +37,17 @@ from apps.openapi_errors import errors
 NOT_A_MEMBER = "An active member of this makerspace is required."
 
 
-def _name(user):
-    return (user.display_name or user.get_full_name() or user.username) if user else ""
-
-
-def grant_status(row, now=None):
-    if row.revoked_at is not None:
-        return "revoked"
-    return "live" if row.is_live(now) else "expired"
-
-
-class MachineAccessGrantSerializer(serializers.ModelSerializer):
-    member_name = serializers.SerializerMethodField()
-    machine_name = serializers.CharField(source="machine.name", default=None, read_only=True)
-    machine_type_name = serializers.CharField(source="machine_type.name", default=None, read_only=True)
-    granted_by_name = serializers.SerializerMethodField()
-    status = serializers.SerializerMethodField()
-
-    class Meta:
-        model = MachineAccessGrant
-        fields = ["id", "member", "member_name", "machine", "machine_name", "machine_type", "machine_type_name",
-                  "granted_by_name", "granted_at", "expires_at", "note", "source", "revoked_at", "status"]
-
-    def get_member_name(self, obj) -> str:
-        return _name(obj.member)
-
-    def get_granted_by_name(self, obj) -> str:
-        return _name(obj.granted_by)
-
-    def get_status(self, obj) -> str:
-        return grant_status(obj)
-
-
-class MachineAccessGrantPageSerializer(serializers.Serializer):
-    count = serializers.IntegerField()
-    next = serializers.CharField(allow_null=True)
-    previous = serializers.CharField(allow_null=True)
-    results = MachineAccessGrantSerializer(many=True)
-
-
-class MachineAccessCreateSerializer(serializers.Serializer):
-    member_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), max_length=200, required=False, default=list)
-    # The member register selects memberships, not accounts: either id list works (same space only).
-    membership_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), max_length=200, required=False, default=list)
-    machine_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
-    machine_type_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
-    expires_at = serializers.DateTimeField(required=False, allow_null=True)
-    note = serializers.CharField(required=False, allow_blank=True, max_length=1000, default="")
-
-    def validate(self, attrs):
-        if not attrs["member_ids"] and not attrs["membership_ids"]:
-            raise serializers.ValidationError({"member_ids": gettext("Choose at least one member.")})
-        return attrs
-
-
-class MachineAccessGrantFailureSerializer(serializers.Serializer):
-    member_id = serializers.IntegerField()
-    membership_id = serializers.IntegerField(required=False, help_text="Present only for an admitted member.")
-    detail = serializers.CharField()
-
-
-class MachineAccessCreateResultSerializer(serializers.Serializer):
-    granted = MachineAccessGrantSerializer(many=True)
-    failed = MachineAccessGrantFailureSerializer(many=True)
-
-
-class OpenAccessSerializer(serializers.Serializer):
-    open_to_all_members = serializers.BooleanField()
+from apps.admin_api.serializers_machine_access import (  # noqa: F401 -- re-exported for existing importers
+    MachineAccessCreateResultSerializer,
+    MachineAccessCreateSerializer,
+    MachineAccessGrantFailureSerializer,
+    MachineAccessGrantPageSerializer,
+    MachineAccessGrantSerializer,
+    MachineAccessRevokeSerializer,
+    OpenAccessSerializer,
+    _name,
+    grant_status,
+)
 
 
 def _space(user, makerspace_id):
@@ -115,12 +59,31 @@ def _space(user, makerspace_id):
     return space
 
 
-def _allowed(user, space, rows):
+def _allowed(user, space, rows, *, machine=None):
+    """`(rows, revocable)`: the grants the caller may see, and `(machine_ids, type_ids)` they may also revoke.
+
+    persona-fx-machines F15: on one machine's Access tab (`machine`), a type-wide grant of its type is
+    READ for anyone who may grant on that machine -- it clears that machine too -- but only someone who
+    may grant on the type revokes it (`can_grant`, unchanged)."""
     machines = Machine.objects.filter(makerspace=space, pk__in=rows.order_by().values("machine_id"))
     types = MachineType.objects.filter(pk__in=rows.order_by().values("machine_type_id"))
     machine_ids = [row.pk for row in machines.select_related("machine_type") if can_grant(user, space, machine=row)]
     type_ids = [row.pk for row in types if can_grant(user, space, machine_type=row)]
-    return rows.filter(Q(machine_id__in=machine_ids) | Q(machine_type_id__in=type_ids))
+    visible = Q(machine_id__in=machine_ids) | Q(machine_type_id__in=type_ids)
+    if machine is not None and can_grant(user, space, machine=machine):
+        visible |= Q(machine__isnull=True, machine_type_id=machine.machine_type_id)
+    return rows.filter(visible), (set(machine_ids), set(type_ids))
+
+
+def _narrow(space, rows, key, value):
+    """`machine_id` also lists that machine's type-wide grants; `machine_type_id` also lists its machines'."""
+    if key == "machine_id":
+        machine = Machine.objects.select_related("machine_type").filter(makerspace=space, pk=value).first()
+        type_id = machine.machine_type_id if machine else None
+        return rows.filter(Q(machine_id=value) | Q(machine__isnull=True, machine_type_id=type_id)), machine
+    if key == "machine_type_id":
+        return rows.filter(Q(machine_type_id=value) | Q(machine__machine_type_id=value)), None
+    return rows.filter(**{key: value}), None
 
 
 class MachineAccessView(APIView):
@@ -140,13 +103,15 @@ class MachineAccessView(APIView):
         space = _space(request.user, makerspace_id)
         rows = MachineAccessGrant.objects.filter(makerspace=space).select_related(
             "member", "machine", "machine_type", "granted_by", "makerspace")
+        machine = None
         for key in ("machine_id", "machine_type_id", "member_id"):
             raw = request.query_params.get(key)
             if raw:
                 value = ascii_int(raw)
                 if value is None:
                     raise serializers.ValidationError({key: gettext("Must be a number.")})
-                rows = rows.filter(**{key: value})
+                rows, found = _narrow(space, rows, key, value)
+                machine = found or machine
         source = request.query_params.get("source")
         if source:
             # `source=migration` is the "review converted grants" list (decision 335(a)).
@@ -162,11 +127,13 @@ class MachineAccessView(APIView):
             rows = rows.filter(expires_at__lte=now, revoked_at__isnull=True)
         elif wanted != "all":
             raise serializers.ValidationError({"status": gettext("Unknown grant status.")})
-        rows = _allowed(request.user, space, rows)
+        rows = narrow_user_queryset(rows, request.user, space.pk, "member_id", "manage_machines")  # decision 963
+        rows, revocable = _allowed(request.user, space, rows, machine=machine)
         paginator = PageNumberPagination()
         paginator.page_size = 24
         page = paginator.paginate_queryset(rows, request, view=self)
-        return paginator.get_paginated_response(MachineAccessGrantSerializer(page, many=True).data)
+        return paginator.get_paginated_response(
+            MachineAccessGrantSerializer(page, many=True, context={"revocable": revocable}).data)
 
     @extend_schema(tags=["Admin machines"], summary="Grant machine access to one or many members",
                    request=MachineAccessCreateSerializer,
@@ -209,8 +176,12 @@ class MachineAccessView(APIView):
 class MachineAccessRevokeView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Admin machines"], summary="Revoke a machine access grant", request=None,
-                   responses={200: MachineAccessGrantSerializer, **errors(401, 403, 404)})
+    @extend_schema(tags=["Admin machines"], summary="Revoke a machine access grant",
+                   description="Decision 2137: `reason` is required (400 when blank) and audited. The member's live "
+                               "sessions on machines this grant no longer admits stop now (staff reason, flagged for "
+                               "review).",
+                   request=MachineAccessRevokeSerializer,
+                   responses={200: MachineAccessGrantSerializer, **errors(400, 401, 403, 404)})
     def post(self, request, pk):
         row = get_or_bare_404(rbac.scope_by_makerspace(request.user, MachineAccessGrant.objects.select_related(
             "machine", "machine_type", "makerspace", "member"), makerspace_field="makerspace_id"), pk=pk)
@@ -218,7 +189,11 @@ class MachineAccessRevokeView(APIView):
         # A grant outside the caller's machine scope is as absent as one in another space (L-M4).
         if not can_grant(request.user, row.makerspace, machine=row.machine, machine_type=row.machine_type):
             raise Http404
-        return Response(MachineAccessGrantSerializer(revoke_access(request.user, row)).data)
+        require_user_in_scope(request.user, row.makerspace_id, row.member_id, "manage_machines")  # decision 963
+        body = MachineAccessRevokeSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        return Response(MachineAccessGrantSerializer(
+            revoke_access(request.user, row, reason=body.validated_data["reason"])).data)
 
 
 class MachineOpenAccessView(APIView):

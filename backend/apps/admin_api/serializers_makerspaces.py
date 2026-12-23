@@ -190,7 +190,7 @@ class MakerspaceSerializer(
             "default_locale",
             "country",
             "opening_hours",
-            "map_url",
+            "map_url", "accessibility_notes",
             "geofence_latitude",
             "geofence_longitude",
             "geofence_radius_m",

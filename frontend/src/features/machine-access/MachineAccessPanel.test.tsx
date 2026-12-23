@@ -28,6 +28,15 @@ describe("machine access (decision 319)", () => {
     expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/2/machine-access?status=live&page=1");
   });
 
+  it("marks a type-wide grant on one machine's list and offers no revoke without type scope (F15)", async () => {
+    vi.mocked(staffRequest).mockResolvedValue({ count: 1, next: null, previous: null, results: [{ ...grant, can_revoke: false }] });
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MachineAccessPanel makerspaceId={2} targets={targets} machineId={8} /></QueryClientProvider>);
+    expect(await screen.findByText("Via type")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Revoke access" })).toBeNull();
+    expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/2/machine-access?status=live&page=1&machine_id=8");
+  });
+
   it("lists only grants converted from certifications for review (decision 335a)", async () => {
     vi.mocked(staffRequest).mockResolvedValue({ count: 1, next: null, previous: null, results: [{ ...grant, source: "migration" }] });
     show();
@@ -51,8 +60,20 @@ describe("machine access (decision 319)", () => {
       ? { ...grant, status: "revoked" } : { count: 1, next: null, previous: null, results: [grant] });
     show();
     fireEvent.click(await screen.findByRole("button", { name: "Revoke access" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Revoke" }));
-    await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/machine-access/5/revoke", { method: "POST" }));
+    // Decision 2137: a reason is required before Revoke is enabled, and it is sent.
+    expect(screen.getByRole("button", { name: "Revoke" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "Unsafe use" } });
+    fireEvent.click(screen.getByRole("button", { name: "Revoke" }));
+    await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/machine-access/5/revoke",
+      { method: "POST", body: JSON.stringify({ reason: "Unsafe use" }) }));
+  });
+
+  it("warns when a type-wide grant still gives the member access (decision 2137)", async () => {
+    const own = { ...grant, id: 6, machine: 8, machine_name: "Laser 1", machine_type: null, machine_type_name: null };
+    vi.mocked(staffRequest).mockResolvedValue({ count: 2, next: null, previous: null, results: [own, grant] });
+    show();
+    fireEvent.click((await screen.findAllByRole("button", { name: "Revoke access" }))[0]);
+    expect(await screen.findByText(/they still have access through: Every Laser machine/)).toBeVisible();
   });
 
   it("gives access to a found member for a chosen type, with a note", async () => {

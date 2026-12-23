@@ -1,7 +1,8 @@
 """Who may report a problem, and with what (#103).
 
 Only the people who USED the thing: the borrower of that loan, the booker of that
-booking, the owner of that machine job, the member of that machine session. A member is matched by account; in a space
+booking, the owner of that machine job, the member of that machine session -- and, for a machine,
+any active member of its space (decision 2139, `machine_subject`). A member is matched by account; in a space
 without member accounts the borrower (or a guest booker) is matched by the email they
 proved with the one-time code (#80). Anything else is `reporter_not_eligible`, and an id
 outside this space reads exactly like one that does not exist.
@@ -96,3 +97,23 @@ def session_subject(space, session_id, *, member):
     if session is None or member is None or effective_member_id(session) != member.pk:
         raise errors.not_eligible()
     return session, "machine", session.machine
+
+
+def machine_subject(space, machine_id, *, member):
+    """Decision 2139 (persona-fx-machines F12): any ACTIVE member of the space reports a broken machine
+    of that space, used or not. Identity, membership and waiver come from the presence guard; an
+    inactive or foreign machine reads like one that does not exist."""
+    from apps.machines.models import Machine
+    from apps.presence.guard import MemberPresenceRequired, WaiverAcceptanceRequired, require_active_member
+    if member is None:
+        raise errors.not_eligible()
+    try:
+        require_active_member(member, space)
+    except WaiverAcceptanceRequired:
+        pass  # the membership is active; a missing waiver blocks using a machine, not reporting it broken
+    except MemberPresenceRequired:
+        raise errors.not_eligible() from None
+    machine = Machine.objects.filter(makerspace=space, is_active=True, pk=machine_id).first()
+    if machine is None:
+        raise errors.not_eligible()
+    return None, "machine", machine

@@ -7,6 +7,7 @@ import { useConsumableStock } from "./consumablesApi";
 import { blankDraft, draftProblem, keyFromName, withUnit, type ProfileDraft } from "./profileDraft";
 import { ESTIMATE_BY, KINDS, RECORD_BY, UNITS, type ConsumableUnit, type EstimateBy, type RecordBy } from "./profileUnits";
 import { StockLinkPicker } from "./StockLinkPicker";
+import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
 /** One profile row's form: used for a new custom row and for editing an existing one (the key and a used row's unit are fixed). */
 export function ConsumableRowEditor({ makerspaceId = 0, typeId = 0, initial, isNew, unitLocked = false, currency, templateMode = false, saving, error, onSave, onCancel }: {
@@ -46,7 +47,7 @@ export function ConsumableRowEditor({ makerspaceId = 0, typeId = 0, initial, isN
         <input type="checkbox" checked={draft.record_by.includes(value)} onChange={event => toggleRecord(value, event.target.checked)} />{label}</label>)}</div></fieldset>
     <AttributeChips value={draft.attributes} onChange={attributes => set({ attributes })} />
     {templateMode ? null : <StockLinkPicker makerspaceId={makerspaceId} typeId={typeId} draft={draft} onChange={set} />}
-    {problem ? <p className="text-sm text-muted" role="status">{problem}</p> : null}
+    {problem ? <LiveStatus className="text-sm text-muted">{problem}</LiveStatus> : null}
     {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
     <div className="flex flex-wrap justify-end gap-2">
       <button type="button" className="desk-button-ghost min-h-11" onClick={onCancel}>{t`Cancel`}</button>

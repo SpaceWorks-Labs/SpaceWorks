@@ -54,7 +54,16 @@ def rows_from_upload(uploaded_file):
         return delimited_rows(data, "\t")
     if name.endswith(".xlsx"):
         return xlsx_rows(data)
-    return delimited_rows(data, ",")
+    return delimited_rows(data, None)
+
+
+def sniff_delimiter(text):
+    """`,` `;` or tab from the header line (German Excel saves CSV with `;`); comma when unsure."""
+    header = text.split("\n", 1)[0]
+    try:
+        return csv.Sniffer().sniff(header, delimiters=",;\t").delimiter
+    except csv.Error:
+        return ","
 
 
 def delimited_rows(data, delimiter):
@@ -66,6 +75,7 @@ def delimited_rows(data, delimiter):
         except UnicodeDecodeError:
             raise InvalidImportEncoding(gettext("Save the file as CSV UTF-8 and try again.")) from None
     rows = []
+    delimiter = delimiter or sniff_delimiter(text)
     reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=delimiter, strict=True)
     for row in csv_records(reader):
         if is_blank_row(row):

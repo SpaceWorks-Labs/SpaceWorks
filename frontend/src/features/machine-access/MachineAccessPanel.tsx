@@ -1,17 +1,29 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { ConfirmDialog, EmptyState, PagePager, StatusPill } from "../../components/ui";
+import { EmptyState, PagePager, StatusPill } from "../../components/ui";
 import { formatDate } from "../../lib/format";
 import { accessKeys, listAccess, revokeAccess, type AccessStatus, type MachineAccessGrant } from "./api";
 import { MachineAccessGrantForm, type AccessTarget } from "./MachineAccessGrantForm";
+import { RevokeAccessDialog } from "./RevokeAccessDialog";
 import { LogoLoader } from "../../components/LogoLoader";
 
 const everyMachineOf = (typeName: string | null) => { const label = typeName ?? ""; return t`Every ${label} machine`; };
 
 const statusLabel = (status: AccessStatus) => status === "live" ? t`Has access` : status === "expired" ? t`Expired` : t`Revoked`;
 const targetName = (row: MachineAccessGrant) => row.machine_name ?? everyMachineOf(row.machine_type_name);
+
+/** Other live grants on this page that still admit the member where `row` did (decision 2137 warning). */
+function stillThrough(row: MachineAccessGrant | null, rows: MachineAccessGrant[], targets: AccessTarget) {
+  if (!row || row.status !== "live") return [];
+  const typeOf = (machine: number | null) => targets.machines.find(entry => entry.id === machine)?.machine_type ?? null;
+  const covered = row.machine !== null ? { machines: [row.machine], type: typeOf(row.machine) } : { machines: [], type: row.machine_type };
+  return rows.filter(other => other.id !== row.id && other.member === row.member && other.status === "live" && (
+    (other.machine === null && other.machine_type !== null && other.machine_type === covered.type)
+    || (other.machine !== null && (covered.machines.includes(other.machine) || (row.machine === null && typeOf(other.machine) === covered.type)))
+  )).map(targetName);
+}
 
 /** Who may use which machine (decision 319). Staff-only; a Machine Manager sees only their own machine scope. */
 type PanelProps = {
@@ -32,7 +44,7 @@ function ScopedMachineAccessPanel({ makerspaceId, targets, machineId, machineTyp
   const [revoking, setRevoking] = useState<MachineAccessGrant | null>(null);
   const filters = { machineId, machineTypeId, memberId, status, page, ...(convertedOnly ? { source: "migration" as const } : {}) };
   const rows = useQuery({ queryKey: accessKeys.list(makerspaceId, filters), queryFn: () => listAccess(makerspaceId, filters) });
-  const revoke = useMutation({ mutationFn: (row: MachineAccessGrant) => revokeAccess(row.id),
+  const revoke = useMutation({ mutationFn: ({ row, reason }: { row: MachineAccessGrant; reason: string }) => revokeAccess(row.id, reason),
     onSuccess: async () => { setRevoking(null); await client.invalidateQueries({ queryKey: accessKeys.all(makerspaceId) }); } });
   const emptyMessage = convertedOnly ? t`No carried-over access matches these filters.`
     : status === "expired" ? t`No expired access.`
@@ -53,19 +65,18 @@ function ScopedMachineAccessPanel({ makerspaceId, targets, machineId, machineTyp
     <ul className="grid gap-2">{(rows.data?.results ?? []).map(row => <li key={row.id} className="grid gap-1 rounded-lg border border-line p-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2"><strong>{row.member_name}</strong>
         <span className="flex flex-wrap gap-1">{row.source === "migration" ? <StatusPill label={t`Carried over`} tone="info" /> : null}
+          {machineId && row.machine === null ? <StatusPill label={t({ id: "machineAccess.viaType", message: "Via type" })} tone="info" /> : null}
           <StatusPill label={statusLabel(row.status)} tone={row.status === "live" ? "success" : "warn"} /></span></div>
-      <p className="text-muted">{targetName(row)} · {t`Given ${formatDate(row.granted_at)}`}{row.granted_by_name ? t` by ${row.granted_by_name}` : ""} · {row.expires_at ? t`Ends ${formatDate(row.expires_at)}` : t`No end date`}</p>
+      <p className="text-muted">{targetName(row)} · {t`Given ${ph({ grantedAt: formatDate(row.granted_at) })}`}{row.granted_by_name ? t` by ${ph({ grantedByName: row.granted_by_name })}` : ""} · {row.expires_at ? t`Ends ${ph({ expiresAt: formatDate(row.expires_at) })}` : t`No end date`}</p>
       {row.note ? <p>{row.note}</p> : null}
-      {row.status !== "revoked" ? <div><button className="desk-button-danger min-h-11" disabled={revoke.isPending} onClick={() => setRevoking(row)}>{t`Revoke access`}</button></div> : null}
+      {row.status !== "revoked" && row.can_revoke !== false ? <div><button className="desk-button-danger min-h-11" disabled={revoke.isPending} onClick={() => setRevoking(row)}>{t`Revoke access`}</button></div> : null}
     </li>)}</ul>
     {rows.data ? <PagePager page={page} setPage={setPage} count={rows.data.count} next={rows.data.next} disabled={rows.isFetching} /> : null}
     {rows.error instanceof Error ? <p role="alert" className="text-sm text-danger">{rows.error.message}</p> : null}
     {revoke.error instanceof Error && !revoking ? <p role="alert" className="text-sm text-danger">{revoke.error.message}</p> : null}
     {showForm ? <MachineAccessGrantForm makerspaceId={makerspaceId} targets={targets} fixed={fixed} preselected={preselected} /> : null}
-    <ConfirmDialog open={revoking !== null} title={t`Revoke machine access?`} message={revoking?.status === "expired"
-      // UI-EDIT-A: an expired grant already ended; revoking it only records the withdrawal.
-      ? t`This access has already ended. Revoking it records that it was withdrawn; the record stays in history.`
-      : t`The member can no longer use this machine, starting now. The record stays in history.`}
-      confirmLabel={t`Revoke`} tone="danger" pending={revoke.isPending} error={revoke.error} onConfirm={() => { if (revoking) revoke.mutate(revoking); }} onCancel={() => setRevoking(null)} />
+    <RevokeAccessDialog key={revoking?.id ?? "none"} grant={revoking} stillThrough={stillThrough(revoking, rows.data?.results ?? [], targets)}
+      pending={revoke.isPending} error={revoke.error} onConfirm={reason => { if (revoking) revoke.mutate({ row: revoking, reason }); }}
+      onCancel={() => { revoke.reset(); setRevoking(null); }} />
   </section>;
 }

@@ -11,7 +11,7 @@ from rest_framework.views import APIView
 from apps.inventory.search import apply_q
 from apps.accounts import rbac
 from apps.admin_api.machine_access import resolve_machine
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, deny_local
 from apps.audit import services as audit
 from apps.machines import access
 from apps.machines.models import Machine, MachineType
@@ -70,6 +70,12 @@ def _machine_types_for(makerspace_id):
             MachineType.objects.filter(makerspace__isnull=True))
 
 
+def _require_space_standing(actor, makerspace_id):
+    """No standing and an unused id answer the same 404, before the module gate can say anything (593, 733)."""
+    if not access.can_see_machines(actor, makerspace_id):
+        deny_local(actor, makerspace_id, before=lambda space_id: require_module(space_id, 'machines'))
+
+
 class MachineListCreateView(APIView):
     permission_classes = [IsActiveStaff]
 
@@ -86,9 +92,8 @@ class MachineListCreateView(APIView):
         responses={200: MachineListResponseSerializer},
     )
     def get(self, request, makerspace_id, *args, **kwargs):
+        _require_space_standing(request.user, makerspace_id)
         require_module(makerspace_id, 'machines')
-        if not access.can_see_machines(request.user, makerspace_id):
-            raise PermissionDenied()
         queryset = access.scope_machines_for_actor(
             request.user,
             Machine.objects.select_related('makerspace', 'machine_type', 'warranty')
@@ -134,6 +139,7 @@ class MachineListCreateView(APIView):
         },
     )
     def post(self, request, makerspace_id, *args, **kwargs):
+        _require_space_standing(request.user, makerspace_id)
         makerspace = require_module(makerspace_id, 'machines')
         serializer = MachineSerializer(data=request.data, context={'machine_types': _machine_types_for(makerspace_id)})
         serializer.is_valid(raise_exception=True)

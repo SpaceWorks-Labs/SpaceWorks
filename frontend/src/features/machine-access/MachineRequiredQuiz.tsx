@@ -1,10 +1,11 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 
 import { ErrorBlock, PagePager, SearchField } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
 import type { Page } from "./api";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Quiz = { id: number; title: string };
 type Setting = { required_quiz: Quiz | null; quizzes_enabled: boolean };
@@ -37,9 +38,9 @@ export function MachineRequiredQuiz({ machineId }: { machineId: number }) {
     <h3 className="title-section">{t`Required test`}</h3>
     <ErrorBlock error={choices.error} onRetry={() => { void choices.refetch(); }} />
     <ErrorBlock error={save.error} />
-    {choices.isPending ? <p role="status">{t`Loading test requirement…`}</p> : null}
+    {choices.isPending ? <LiveStatus>{t`Loading test requirement…`}</LiveStatus> : null}
     {setting ? <p className="text-sm text-muted">
-      {setting.required_quiz ? t`Members must pass ${setting.required_quiz.title} before using this machine.` : t`No test is required.`}
+      {setting.required_quiz ? t`Members must pass ${ph({ requiredQuizTitle: setting.required_quiz.title })} before using this machine.` : t`No test is required.`}
       {!setting.quizzes_enabled && setting.required_quiz ? <span className="block">{t`Tests are disabled. Access stays blocked until tests are enabled or the requirement is removed.`}</span> : null}
     </p> : null}
     {setting?.quizzes_enabled ? <div className="grid gap-3 sm:grid-cols-2">

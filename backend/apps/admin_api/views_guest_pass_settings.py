@@ -18,6 +18,7 @@ from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.views_member_memberships import _makerspace
 from apps.admin_api.views_membership_l4_common import staff_space
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.platform import module_enabled
 from apps.admin_api.views_roles import ERRORS
 from apps.makerspaces import guest_pass_day, guest_pass_policy
@@ -29,6 +30,10 @@ MANAGE = rbac.Action.MANAGE_MAKERSPACE
 
 
 WAIVER_ONLY_FIELDS = frozenset({"waiver_required_on_site", "waiver_gate_without_passes"})
+
+
+def _require_space_wide(user, space):
+    require_space_wide(user, space.pk, MANAGE)  # decision 2188: fees and the waiver gate are space-wide
 
 
 def _policy_space(user, makerspace_id):
@@ -61,6 +66,7 @@ class GuestPassPolicyView(APIView):
                    request=GuestPassPolicySerializer(partial=True), responses={200: GuestPassPolicySerializer, **ERRORS})
     def patch(self, request, makerspace_id):
         space, waiver_only = _policy_space(request.user, makerspace_id)
+        _require_space_wide(request.user, space)
         if waiver_only and isinstance(request.data, Mapping):
             extra = sorted(set(request.data) - WAIVER_ONLY_FIELDS)
             if extra:
@@ -89,6 +95,7 @@ class DayPassProductListView(APIView):
                    request=DayPassProductSerializer, responses={201: DayPassProductSerializer, **ERRORS})
     def post(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, "day_passes", MANAGE)
+        _require_space_wide(request.user, space)
         data = DayPassProductSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         return Response(DayPassProductSerializer(
@@ -103,6 +110,7 @@ class DayPassProductDetailView(APIView):
                    request=DayPassProductSerializer(partial=True), responses={200: DayPassProductSerializer, **ERRORS})
     def patch(self, request, makerspace_id, product_id):
         space = staff_space(request.user, makerspace_id, "day_passes", MANAGE)
+        _require_space_wide(request.user, space)
         product = get_object_or_404(DayPassProduct, pk=product_id, makerspace=space)
         data = DayPassProductSerializer(product, data=request.data, partial=True)
         data.is_valid(raise_exception=True)
@@ -118,5 +126,6 @@ class DayPassProductArchiveView(APIView):
                    request=None, responses={200: DayPassProductSerializer, **ERRORS})
     def post(self, request, makerspace_id, product_id):
         space = staff_space(request.user, makerspace_id, "day_passes", MANAGE)
+        _require_space_wide(request.user, space)
         product = get_object_or_404(DayPassProduct, pk=product_id, makerspace=space)
         return Response(DayPassProductSerializer(guest_pass_day.archive_product(request.user, product)).data)

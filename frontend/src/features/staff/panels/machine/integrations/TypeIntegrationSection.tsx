@@ -1,7 +1,7 @@
 // The machine-type integration foundation (`machines.integrations`, off by default): bind the
 // printer agent to this type, switch it on, and read the live status its printers report.
 import { LogoLoader } from "../../../../../components/LogoLoader";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { ConfirmDialog, ErrorBlock, RelativeTime, StatusPill } from "../../../../../components/ui";
@@ -49,15 +49,15 @@ function StatusTable({ rows, loading, error }: { rows: IntegrationStatus[]; load
   return <ul className="grid gap-2" aria-label={t`Printer status`}>
     {rows.map(row => {
       const snap = row.snapshot;
-      const temps = snap ? [snap.nozzle_temp_c && t`Nozzle ${snap.nozzle_temp_c} °C`, snap.bed_temp_c && t`Bed ${snap.bed_temp_c} °C`,
-        snap.chamber_temp_c && t`Chamber ${snap.chamber_temp_c} °C`].filter(Boolean).join(" · ") : "";
+      const temps = snap ? [snap.nozzle_temp_c && t`Nozzle ${ph({ nozzleTempC: snap.nozzle_temp_c })} °C`, snap.bed_temp_c && t`Bed ${ph({ bedTempC: snap.bed_temp_c })} °C`,
+        snap.chamber_temp_c && t`Chamber ${ph({ chamberTempC: snap.chamber_temp_c })} °C`].filter(Boolean).join(" · ") : "";
       return <li key={row.device_id} className="grid gap-1 rounded-control border border-line p-3 text-sm">
         <div className="flex flex-wrap items-center gap-2"><strong className="min-w-0 flex-1 text-ink">{row.device_name} · {row.machine_name}</strong>
           <StatusPill tone={snap?.state === "printing" ? "accent" : snap?.state === "error" || snap?.state === "failed" ? "danger" : "neutral"}
             label={snap ? states[snap.state] ?? t`Unknown status` : t`No status yet`} /></div>
         <span className="text-muted">{row.last_seen_at ? <>{t`Last seen `}<RelativeTime date={row.last_seen_at} /></> : t`No heartbeat yet`}
           {snap?.progress_percent != null ? ` · ${snap.progress_percent}%` : ""}
-          {snap?.layer_total ? ` · ${t`layer ${snap.layer_current ?? 0} of ${snap.layer_total}`}` : ""}</span>
+          {snap?.layer_total ? ` · ${t`layer ${ph({ layerCurrent: snap.layer_current ?? 0 })} of ${ph({ layerTotal: snap.layer_total })}`}` : ""}</span>
         {temps ? <span className="text-muted">{temps}</span> : null}
         {snap?.spools.length ? <span className="text-muted">{snap.spools.map(spool =>
           `#${spool.slot} ${[spool.material, spool.colour].filter(Boolean).join(" ")}${spool.remaining_percent != null ? ` ${spool.remaining_percent}%` : ""}`).join(" · ")}</span> : null}

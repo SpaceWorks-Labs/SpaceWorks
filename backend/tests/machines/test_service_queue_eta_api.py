@@ -67,7 +67,7 @@ def test_one_snapshot_agrees_across_status_member_staff_and_summaries(frozen):
     row = next(item for item in activity["machine_service_requests"] if item["request_id"] == case.target.pk)
     assert row["eta"]["start_in_minutes"] == 50 and row["can_cancel"] is True and row["queue_position"] == 3
     staff = authenticated_client(w.staff).get(
-        f"/api/v1/admin/makerspaces/{w.space.pk}/machine-service/requests?machine_type_id={w.kind.pk}").json()
+        f"/api/v1/admin/makerspaces/{w.space.pk}/machine-service/requests?machine_type_id={w.kind.pk}").json()["results"]
     staff_row = next(item for item in staff if item["id"] == case.target.pk)
     assert staff_row["eta"]["finish_in_minutes"] == 65
     summaries = machine_queue_summaries_for(w.machines, now=NOW)
@@ -161,7 +161,8 @@ def test_collect_only_staff_get_no_live_queue_or_summaries(frozen):
     start(done, w.staff, role_scope.EXEMPT, machine_id=w.machines[1].pk)
     complete(done, w.staff, actual_minutes=10, consumptions=[])
     collector, _ = staff_for_actions(w.space, f"eta-collector-{uuid4().hex[:6]}", [Action.COLLECT_SERVICE_REQUEST])
-    rows = authenticated_client(collector).get(f"/api/v1/admin/makerspaces/{w.space.pk}/machine-service/requests").json()
+    rows = authenticated_client(collector).get(
+        f"/api/v1/admin/makerspaces/{w.space.pk}/machine-service/requests").json()["results"]
     assert [row["status"] for row in rows] == ["completed"] and rows[0]["eta"] is None
 
 

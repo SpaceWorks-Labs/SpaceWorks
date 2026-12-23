@@ -1,6 +1,5 @@
 """Shared authorization and response helpers for staff machine-service views."""
 
-from django.conf import settings
 from django.utils.translation import gettext
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse
@@ -29,7 +28,8 @@ SERVICE_ERRORS = {
     409: OpenApiResponse(ErrorSerializer, description="Service workflow conflict."),
 }
 SERVICE_FILTERS = [
-    OpenApiParameter("status", str, OpenApiParameter.QUERY),
+    OpenApiParameter("status", str, OpenApiParameter.QUERY,
+                     description="One status, or several separated by commas."),
     OpenApiParameter("machine", int, OpenApiParameter.QUERY),
     OpenApiParameter("bucket", int, OpenApiParameter.QUERY),
     OpenApiParameter("queue", int, OpenApiParameter.QUERY),
@@ -63,9 +63,9 @@ def _visible_makerspace(actor, makerspace_id, action=rbac.Action.MANAGE_MACHINES
 
 
 def _requester_scope(queryset, actor, makerspace_id):
-    if getattr(settings, "MACHINE_SERVICE_REQUESTER_SCOPE_REQUIRED", False):
-        return narrow_user_queryset(queryset, actor, makerspace_id, "requester_id", "manage_machines")
-    return queryset
+    # Decision 963 everywhere (line-operations-03-r2, P3-F12): the list, queue board, detail and every job action
+    # see the same requester-narrowed set, so a unit-limited lead cannot reach an out-of-scope job by id.
+    return narrow_user_queryset(queryset, actor, makerspace_id, "requester_id", "manage_machines")
 
 
 def _manage_queryset(actor, makerspace_id):

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -47,9 +47,9 @@ export function StaffSessionCard({ session, makerspaceId }: { session: StaffSess
           {when(session.started_at)} · {duration(session.minutes)} · {SOURCES()[session.source]}
           {session.stop_reason ? ` · ${STOP_REASONS()[session.stop_reason] ?? session.stop_reason}` : ""}
           {session.amount != null && session.rate ? ` · ${money(session.amount, session.rate.currency)}` : ""}
-          {session.service_request_id ? t` · job #${session.service_request_id}` : ""}
+          {session.service_request_id ? t` · job #${ph({ serviceRequestId: session.service_request_id })}` : ""}
         </p>
-        {corrections.length ? <p className="mt-1 text-sm text-muted">{t`Corrected from ${duration(session.duration_minutes)}:${" "}${corrections[corrections.length - 1].reason} (${corrections[corrections.length - 1].actor_name})`}</p> : null}
+        {corrections.length ? <p className="mt-1 text-sm text-muted">{t`Corrected from ${ph({ duration: duration(session.duration_minutes) })}:${ph({ space: " " })}${ph({ correctionReason: corrections[corrections.length - 1].reason })} (${ph({ actorName: corrections[corrections.length - 1].actor_name })})`}</p> : null}
       </div>
       {statusPill(session)}
     </div>

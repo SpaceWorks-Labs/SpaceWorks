@@ -11,7 +11,7 @@ from apps.makerspaces import limits
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.platform import module_enabled
 from apps.makerspaces.servability import servable_queryset
-from apps.makerspaces.usage_snapshot import usage_snapshot
+from apps.makerspaces.usage_snapshot import usage_snapshots
 from apps.operations.platform_signals import (
     backup_snapshot, offsite_snapshot, scheduler_snapshot,
 )
@@ -51,8 +51,10 @@ def _usage_block(spaces):
         return cached[1], cached[2]
     totals = Counter()
     tenants = []
+    # Decision 2080: one aggregate query per counter for every space, not spaces x keys queries.
+    snapshots = usage_snapshots(spaces)
     for space in spaces:
-        usage = usage_snapshot(space)
+        usage = snapshots[space.pk]
         totals.update({row["key"]: row["used"] for row in usage["resources"]
                        if row["used"] is not None})
         tenants.append({"id": space.pk, "name": space.name, "slug": space.slug,

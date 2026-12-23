@@ -184,6 +184,7 @@ def _machine_rows(ids, date_range, type_ids=None):
 
 
 def _maintenance_rows(ids, date_range, today, type_ids=None):
+    from apps.maintenance.meters import calendar_due_q
     from apps.maintenance.models import MaintenanceLog, MaintenanceSchedule
     from .reports_maintenance import cost_summary, maintenance_costs
 
@@ -194,7 +195,7 @@ def _maintenance_rows(ids, date_range, today, type_ids=None):
     log_counts = logs.filter(machine__makerspace_id=OuterRef("pk")).order_by().values(
         "machine__makerspace_id",
     ).annotate(count=Count("id"))
-    schedules = MaintenanceSchedule.objects.filter(machine__makerspace_id=OuterRef("pk"), is_active=True, next_due__lt=today).filter(kind).values("machine__makerspace_id").annotate(count=Count("id"))
+    schedules = MaintenanceSchedule.objects.filter(machine__makerspace_id=OuterRef("pk"), is_active=True).filter(calendar_due_q(today), kind).values("machine__makerspace_id").annotate(count=Count("id"))
     rows = list(Makerspace.objects.filter(id__in=ids).values("id").annotate(
         logs=Coalesce(Subquery(log_counts.values("count")[:1]), Value(0)),
         overdue=Coalesce(Subquery(schedules.values("count")[:1]), Value(0)),

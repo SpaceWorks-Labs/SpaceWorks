@@ -26,18 +26,21 @@ const respond = (overrides: Record<string, unknown> = {}) => staffRequest.mockIm
   if (path.includes("machine-types")) return { results: [{ id: 3, name: "FDM printer" }] };
   if (path.includes("/machines")) return { results: [{ id: 7, name: "Prusa", is_active: true, machine_type: { id: 3 } }] };
   if (path.includes("/jobs")) return { count: 0, next: null, previous: null, results: [] };
-  if (path.endsWith("/adapter-credentials") || path.includes("/artifacts")) return path.includes("/artifacts") ? { results: [] } : [];
+  if (path.includes("/adapter-credentials")) return { count: 0, next: null, previous: null, results: [] };
+  if (path.includes("/artifacts")) return { results: [] };
   return {};
 });
 const sent = (method: string, path: string) => staffRequest.mock.calls.filter(([url, init]) => url === path && (init?.method ?? "GET") === method);
 const credential = (over: Record<string, unknown>) => ({ id: "c", user: 9, user_name: "Asha", kind: "nfc", label: "", locked_until: null, last_used_at: null, disabled_at: null, created_at: now, ...over });
 
+const paged = (results: unknown[], next: string | null = null) => ({ count: results.length, next, previous: null, results });
+
 describe("AdapterCredentials states", () => {
   beforeEach(() => { staffRequest.mockReset(); respond(); });
 
   it("tells active, locked and disabled credentials apart and offers disabling only on the living ones", async () => {
-    respond({ "GET /admin/makerspace/1/adapter-credentials": [credential({ id: "c1" }), credential({ id: "c2", user_name: "", kind: "pin", locked_until: new Date(Date.now() + 3_600_000).toISOString() }),
-      credential({ id: "c3", disabled_at: now })] });
+    respond({ "GET /admin/makerspace/1/adapter-credentials": paged([credential({ id: "c1" }), credential({ id: "c2", user_name: "", kind: "pin", locked_until: new Date(Date.now() + 3_600_000).toISOString() }),
+      credential({ id: "c3", disabled_at: now })]) });
     wrap(<AdapterCredentials makerspaceId={1} />);
     const list = await screen.findByRole("list", { name: "Credentials" });
     expect(within(list).getByText("Active")).toBeVisible();
@@ -48,7 +51,7 @@ describe("AdapterCredentials states", () => {
   });
 
   it("disables a credential after a confirmation and shows a refusal beside it", async () => {
-    respond({ "GET /admin/makerspace/1/adapter-credentials": [credential({ id: "c1" })], "DELETE /admin/adapter-credentials/c1": new StructuredApiError(404, { detail: "Gone already." }) });
+    respond({ "GET /admin/makerspace/1/adapter-credentials": paged([credential({ id: "c1" })]), "DELETE /admin/adapter-credentials/c1": new StructuredApiError(404, { detail: "Gone already." }) });
     wrap(<AdapterCredentials makerspaceId={1} />);
     fireEvent.click(await screen.findByRole("button", { name: "Disable NFC tag for Asha" }));
     expect(sent("DELETE", "/admin/adapter-credentials/c1")).toHaveLength(0);
@@ -67,6 +70,13 @@ describe("AdapterCredentials states", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add credential" }));
     expect(await screen.findByText("That PIN is too easy to guess. Choose another.")).toBeVisible();
     expect(screen.getByLabelText("PIN")).toHaveValue("123456");
+  });
+
+  it("pages through the credentials", async () => {
+    respond({ "GET /admin/makerspace/1/adapter-credentials": paged([credential({ id: "c1" })], "next") });
+    wrap(<AdapterCredentials makerspaceId={1} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Next" }));
+    await waitFor(() => expect(sent("GET", "/admin/makerspace/1/adapter-credentials?page=2")).toHaveLength(1));
   });
 
   it("says there are none yet when the space has no credentials", async () => {

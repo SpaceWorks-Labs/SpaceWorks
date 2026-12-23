@@ -37,7 +37,7 @@ def set_status(machine, actor, status, *, reason="", expected_back_at=None):
     from .status_tracking import change_status, require_no_running_job
     if status != Machine.Status.RUNNING:
         require_no_running_job(machine)
-    change_status(machine, status, source="manual", actor=actor, reason=reason, expected_back_at=expected_back_at)
+    machine.affected_bookings = change_status(machine, status, source="manual", actor=actor, reason=reason, expected_back_at=expected_back_at)  # F1
     return machine
 
 

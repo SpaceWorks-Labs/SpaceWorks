@@ -1,5 +1,5 @@
 import { formatDate, formatDateTime } from "../../../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { DetailLayout } from "../../../../../components/layouts";
@@ -31,7 +31,7 @@ export function WorkOrderDetail({ order, state, onBack }: { order: WorkOrder | u
     identity={{ kind: "icon", icon: "Wrench", tone: "accent" }} state={order || state.status !== "ready" ? state : { status: "error", error: t`This work order is not in your scope any more.` }}
     status={order ? <><StatusPill tone={statusTone(order.status)} label={STATUS_LABELS[order.status]} />
       <StatusPill tone={priorityTone(order.priority)} label={`${PRIORITY_LABELS[order.priority]} priority`} /></> : undefined}
-    meta={order ? [order.subject_label, order.due_on ? t`Due ${formatDate(new Date(`${order.due_on}T00:00:00`))}` : t`No due date`] : undefined}
+    meta={order ? [order.subject_label, order.due_on ? t`Due ${ph({ dueOn: formatDate(new Date(`${order.due_on}T00:00:00`)) })}` : t`No due date`] : undefined}
     actions={{ primary, overflow }}
     main={order ? <div className="grid gap-6">
       {move.error ? <p role="alert" className="text-sm text-danger">{move.error.message}</p> : null}

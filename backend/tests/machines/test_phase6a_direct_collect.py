@@ -118,7 +118,7 @@ def test_hybrid_direct_collect_unions_completed_rows_but_not_management_or_files
 
     listed = client.get(_list_url(space))
     assert listed.status_code == 200
-    assert {row["id"] for row in listed.data} == {
+    assert {row["id"] for row in listed.data["results"]} == {
         own_pending.pk,
         other_completed.pk,
     }
@@ -173,7 +173,7 @@ def test_implied_collect_does_not_add_completed_rows_outside_machine_scope():
     client = authenticated_client(actor)
 
     listed = client.get(_list_url(space))
-    assert {row["id"] for row in listed.data} == {own.pk}
+    assert {row["id"] for row in listed.data["results"]} == {own.pk}
     assert client.get(_detail_url(hidden)).status_code == 404
     assert client.post(
         _action_url(hidden, "collect"), {}, format="json"
@@ -209,7 +209,7 @@ def test_scoped_staff_does_not_widen_on_an_IMPLIED_collect_grant():
     client = authenticated_client(scoped_staff)
     listed = client.get(_list_url(space))
     assert listed.status_code == 200
-    assert {row["id"] for row in listed.data} == {own.pk}
+    assert {row["id"] for row in listed.data["results"]} == {own.pk}
     assert client.get(_detail_url(other_completed)).status_code == 404
     assert client.post(
         _action_url(other_completed, "collect"), {}, format="json"
@@ -262,7 +262,7 @@ def test_handover_management_partition_assigned_scope_matrix_and_exemptions():
     for actor, visible_ids in expected.items():
         response = authenticated_client(actor).get(_list_url(space))
         assert response.status_code == 200
-        assert {row["id"] for row in response.data} == visible_ids
+        assert {row["id"] for row in response.data["results"]} == visible_ids
     assert authenticated_client(one_type).get(_detail_url(rows[2])).status_code == 404
 
     assigned_space_manager = staff(space, "phase6a-matrix-space", "space_manager", access_status="active")[0]
@@ -277,7 +277,7 @@ def test_handover_management_partition_assigned_scope_matrix_and_exemptions():
     all_ids = {row.pk for row in rows}
     for actor in (assigned_space_manager, superadmin):
         response = authenticated_client(actor).get(_list_url(space))
-        assert {row["id"] for row in response.data} == all_ids
+        assert {row["id"] for row in response.data["results"]} == all_ids
 
     with rejected_account_rows():
         MakerspaceMembership.staff_tracks.filter(pk=legacy_membership.pk).update(assigned_role=None)

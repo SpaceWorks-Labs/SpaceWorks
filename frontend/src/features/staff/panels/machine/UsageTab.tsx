@@ -1,10 +1,10 @@
 import { t } from "@lingui/core/macro";
 import { machineRefusalText } from "../../machineRefusals";
 import { UsageAttributionFields } from "./UsageAttributionFields";
-import { ListRow, RelativeTime } from "../../../../components/ui";
+import { ListRow, PagePager, RelativeTime } from "../../../../components/ui";
 import { MachineTabContent } from "./MachineTabContent";
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { addMachineUsage, collectionResults, getMachineUsage, machineKeys } from "../../machinesApi";
 import { BoxArt } from "../../../../components/BoxSpinner";
@@ -19,11 +19,15 @@ export function UsageTab({ machineId, makerspaceId, canOperate }: {
   const [note, setNote] = useState("");
   const [member, setMember] = useState("");
   const [startedAt, setStartedAt] = useState("");
+  const [page, setPage] = useState(1);
+  // The usage log is paged (24 a page, newest first, decision 2096); the page is part of the key.
   const usage = useQuery({
-    queryKey: machineKeys.usage(machineId),
-    queryFn: () => getMachineUsage(machineId),
+    queryKey: [...machineKeys.usage(machineId), page],
+    queryFn: () => getMachineUsage(machineId, page),
+    placeholderData: keepPreviousData,
   });
   const items = collectionResults(usage.data);
+  const pageInfo = usage.data && !Array.isArray(usage.data) ? usage.data : undefined;
   const add = useMutation({
     mutationFn: () => addMachineUsage(machineId, { hours, note: note.trim(), member: member ? Number(member) : undefined, started_at: startedAt ? new Date(startedAt).toISOString() : undefined }),
     onSuccess: async () => {
@@ -31,6 +35,7 @@ export function UsageTab({ machineId, makerspaceId, canOperate }: {
       setNote("");
       setMember("");
       setStartedAt("");
+      setPage(1);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: machineKeys.usage(machineId) }),
         queryClient.invalidateQueries({ queryKey: machineKeys.detail(machineId) }),
@@ -49,6 +54,7 @@ export function UsageTab({ machineId, makerspaceId, canOperate }: {
             right={<RelativeTime date={entry.created_at} exact />} />
         ))}
       </div>
+      <PagePager page={page} setPage={setPage} count={pageInfo?.count} next={pageInfo?.next} disabled={usage.isFetching} />
       </MachineTabContent>
       {canOperate ? (
         <form className="mt-3 grid gap-2 sm:grid-cols-[8rem_minmax(0,1fr)_auto] sm:items-end"

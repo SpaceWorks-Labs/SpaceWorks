@@ -1,18 +1,17 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { PublicLayout } from "../../components/layouts";
 import { ThemeToggle } from "../../components/ThemeToggle";
 import { EmptyState, ErrorText, ListRow, PagePager } from "../../components/ui";
 import { publicV1Request } from "../../lib/api";
+import type { Paginated } from "../../lib/usePaginatedQuery";
 import { LICENSE_URL } from "../inventory/PublicPageChrome";
 import { LogoLoader } from "../../components/LogoLoader";
 import { SearchField } from "../../components/ui/SearchField";
 import { isRetryable } from "../../lib/api/errors";
 
-type Results = { count: number; next: string | null; previous: string | null; results: {
-  title: string; description: string; url: string; location: string; makerspace_name: string;
-}[] };
+type Results = Paginated<{ title: string; description: string; url: string; location: string; makerspace_name: string }>;
 const field = "grid min-w-0 flex-1 basis-40 gap-1 text-sm font-semibold sm:flex-none";
 
 /** The deployment's resource directory: the sibling of Discover events, on the same public layout. */
@@ -40,7 +39,7 @@ export function BookingDiscoverPage() {
       {query.isLoading ? <LogoLoader label={t`Loading resources`} size={48} className="min-h-20 py-3" /> : null}
       {query.error ? <ErrorText message={isRetryable(query.error) ? (t`Unable to discover resources.`) : (query.error instanceof Error ? query.error.message : t`This content is no longer available for your access.`)} onRetry={isRetryable(query.error) ? () => { void query.refetch(); } : undefined} /> : null}
       {!query.error && query.data ? <section aria-labelledby="discover-resources-results" className="grid gap-3">
-        <h2 id="discover-resources-results" className="title-panel">{plural(query.data.count, { one: "# resource", other: "# resources" })}</h2>
+        <h2 id="discover-resources-results" className="title-panel">{plural(ph({ count: query.data.count }), { one: "# resource", other: "# resources" })}</h2>
         {query.data.results.map((row) => <ListRow key={row.url} href={row.url} title={row.title}
           identity={{ kind: "icon", icon: "Calendar", tone: "info" }}
           meta={<><span>{[row.makerspace_name, row.location].filter(Boolean).join(" · ")}</span>

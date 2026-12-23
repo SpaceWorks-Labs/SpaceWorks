@@ -156,6 +156,21 @@ def bookers_machine_repair(machine, bookings, expected_back_at=None):
     return sent
 
 
+def bookers_machine_back(machine, bookings):
+    """persona-fx-machines F1: the bookers told the machine was out of service hear it is back."""
+    space, sent = machine.makerspace, 0
+    for booking in bookings:
+        if not booking.email:
+            continue
+        with override_for(makerspace=space):
+            subject = gettext("{name} is back in service").format(name=machine.name)[:200]
+            body = gettext("{name} at {space} is back in service. Your booking #{id} is still on.").format(
+                name=machine.name, space=space.name, id=booking.pk)
+        sent += _email(space, booking.email, subject, body, event="machine_back_in_service", feature="bookings",
+                       recipient_id=booking.member_id)
+    return sent
+
+
 def register():
     register_source(KIND, NotificationSource(eligible))
     from .room_outage_notices import register as register_outage_notices

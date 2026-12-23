@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { DetailLayout } from "../../../components/layouts";
@@ -32,7 +32,7 @@ export function IssueDetail({ id, makerspaceId, timeZone, onBack }: { id: number
     status={issue ? <><StatusPill tone={stateTone(issue.state)} label={STATE_LABELS[issue.state]} />
       {issue.quote_state !== "none" ? <StatusPill tone={issue.quote_state === "approved" ? "success" : issue.quote_state === "declined" ? "danger" : "warn"}
         label={issue.quote_state === "pending" ? t`Quote awaiting approval` : issue.quote_state === "approved" ? t`Quote approved` : t`Quote declined`} /> : null}</> : undefined}
-    meta={issue ? [`${AREA_LABELS[issue.area]}: ${issue.subject_label}`, issue.reporter_name ? t`Reported by ${issue.reporter_name}` : t`Opened by staff`] : undefined}
+    meta={issue ? [`${AREA_LABELS[issue.area]}: ${issue.subject_label}`, issue.reporter_name ? t`Reported by ${ph({ reporterName: issue.reporter_name })}` : t`Opened by staff`] : undefined}
     actions={actions}
     main={issue ? <div className="grid gap-6">
       {step.error ? <p role="alert" className="text-sm text-danger">{step.error.message}</p> : null}

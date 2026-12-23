@@ -122,8 +122,9 @@ class QrPrintBatchItemView(APIView):
         space = require_module_locked(batch.makerspace_id, "qr_print_batches")
         require_action(request.user, rbac.Action.MANAGE_QR, space.pk)
         qr = get_object_or_404(QrCode, pk=serializer.validated_data["qr_code_id"], makerspace=batch.makerspace)
-        if qr.target_type not in {QrCode.TargetType.PRODUCT, QrCode.TargetType.ASSET}:
-            raise ValidationError(gettext("QR print batches only accept inventory item or unit QR codes."))
+        # Container (box) labels print through batches too (persona-fx-lending F2); member cards never do.
+        if qr.target_type not in {QrCode.TargetType.PRODUCT, QrCode.TargetType.ASSET, QrCode.TargetType.BOX}:
+            raise ValidationError(gettext("QR print batches only accept inventory item, unit or container QR codes."))
         item = services.add_qr_to_batch(
             batch,
             qr,

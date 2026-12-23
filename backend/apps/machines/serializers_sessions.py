@@ -163,6 +163,8 @@ class SessionPreviewSerializer(serializers.Serializer):
     can_start = serializers.BooleanField()
     refusal = SessionRefusalSerializer(allow_null=True)
     live_session = MemberSessionSerializer(allow_null=True)
+    may_instruct = serializers.BooleanField(
+        default=False, help_text="May lead a supervised session here (decision 2140); false while the feature is off.")
 
 
 class SessionStartSerializer(serializers.Serializer):

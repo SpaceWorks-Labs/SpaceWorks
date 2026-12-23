@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { DangerZone, SettingsRow, SettingsSection, SettingsActions, StatCard } from "../../../../components/ui";
 import { PublicMachineDisclosure } from "./PublicMachineDisclosure";
 import { useEffect, useState } from "react";
@@ -134,8 +134,8 @@ export function OverviewTab({ machine, makerspaceId, canManageMachines, canEdit,
         consequence={machine.is_active ? t`Takes this machine out of service and off the public page.` : t`Returns this machine to service.`}
         action={{ label: machine.is_active ? t`Retire` : t`Reactivate`, pending: lifecycle.isPending, onClick: () => lifecycle.mutate(machine.is_active ? "retire" : "unretire"),
           confirm: machine.is_active
-            ? { title: t`Retire ${machine.name}?`, message: t`It stops taking jobs and leaves the public page. You can reactivate it later.` }
-            : { title: t`Reactivate ${machine.name}?`, message: t`It returns to service and can take jobs again.` } }} /> : null}
+            ? { title: t`Retire ${ph({ machineName: machine.name })}?`, message: t`It stops taking jobs and leaves the public page. You can reactivate it later.` }
+            : { title: t`Reactivate ${ph({ machineName: machine.name })}?`, message: t`It returns to service and can take jobs again.` } }} /> : null}
     </div>
   );
 }

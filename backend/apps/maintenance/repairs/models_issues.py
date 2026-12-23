@@ -41,6 +41,7 @@ class IssueReport(ScopedPiiModelMixin, models.Model):
         BOOKING = "booking", "Booking"
         MACHINE_JOB = "machine_job", gettext_noop("Machine job")
         SESSION = "session", gettext_noop("Machine session")
+        MACHINE = "machine", gettext_noop("Machine (member report)")  # decision 2139
         STAFF = "staff", "Staff"
 
     class QuoteState(models.TextChoices):

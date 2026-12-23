@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { machineStatusLabel } from "./machineStatusLabel";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -90,7 +90,7 @@ export function MachineDrawer({
     status={details ? <><StatusBadge status={details.status} label={machineStatusLabel(details.status)} />{!details.is_active ? <StatusPill label={t`Retired`} tone="warn" /> : null}{maintenanceAllowed ? <LockoutBadge machineId={machineId} /> : null}</> : undefined}
     // UX-B: the quick toggle is only idle <-> running; a machine in maintenance or offline leaves that state through its own flow.
     actions={{ primary: details?.can_operate && !retired && ["idle", "running"].includes(details.status) ? { label: details.status === "idle" ? t`Mark running` : t`Mark idle`, pending: changeStatus.isPending, onClick: () => changeStatus.mutate() } : undefined }}
-    meta={details ? [details.machine_type.name, plural(Number(details.usage_hours), { one: "# total hour", other: "# total hours" })] : undefined}
+    meta={details ? [details.machine_type.name, plural(ph({ usageHours: Number(details.usage_hours) }), { one: "# total hour", other: "# total hours" })] : undefined}
     /* Phones keep the shared tab bar's single scrolling row (eight tabs wrapped into three ragged
        rows there); from `sm` the drawer is wide enough that every tab fits once wrapped, so the
        row wraps instead of hiding tabs behind a scroll. */

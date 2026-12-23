@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.admin_api.machine_access import refuse_if_retired
+from apps.admin_api.list_options import PAGE_PARAMETER, page_schema, paginated_response
 from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.admin_api.serializers_machine_service_printer import (
     PrinterPoolCorrectionSerializer, PrinterPoolCreateSerializer, PrinterPoolSerializer,
@@ -192,12 +193,14 @@ class MachineServiceTypedManualUsageView(APIView):
 
     @extend_schema(
         summary="List typed manual machine usage",
+        operation_id="api_v1_admin_makerspaces_machine_service_typed_manual_usage_list",  # published name (2157)
         tags=["Admin machine service"],
         parameters=[
             OpenApiParameter("machine_type", str, OpenApiParameter.QUERY),
             OpenApiParameter("machine_type_id", int, OpenApiParameter.QUERY),
+            PAGE_PARAMETER,
         ],
-        responses={200: TypedManualUsageResponseSerializer(many=True)},
+        responses={200: page_schema("TypedManualUsagePage", TypedManualUsageResponseSerializer)},
     )
     def get(self, request, makerspace_id):
         space = _space(request.user, makerspace_id)
@@ -221,7 +224,8 @@ class MachineServiceTypedManualUsageView(APIView):
         else:
             machine_type = request.query_params.get("machine_type", PRINTER_SLUG)
             rows = rows.filter(machine__machine_type__slug=machine_type)
-        return Response(TypedManualUsageResponseSerializer(rows, many=True).data)
+        return paginated_response(request, self, rows.order_by("-created_at", "-pk"),
+                                  lambda page: TypedManualUsageResponseSerializer(page, many=True).data)
 
     @extend_schema(summary="Log typed manual machine usage", tags=["Admin machine service"], request=TypedManualUsageSerializer,
                    responses={201: TypedManualUsageResponseSerializer, 400: OpenApiResponse(

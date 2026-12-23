@@ -15,6 +15,9 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); });
 
 it("splits a real tenant daylight-saving fallback month into bounded windows and deduplicates bookings", () => {
+  // Only a booking that crosses the split point (16 October, 00:00 London = 15 October 23:00 UTC) comes back from both windows.
+  const crossing = { starts_at: "2026-10-15T22:00:00Z", ends_at: "2026-10-16T02:00:00Z", booker_name: null };
+  vi.mocked(usePublicAvailability).mockReturnValue({ data: { availability: [crossing] }, isLoading: false, error: null } as ReturnType<typeof usePublicAvailability>);
   render(<SpaceDiscoveryCalendar slug="lab" space={space} month="2026-10" timeZone="Europe/London" />);
   const calls = vi.mocked(usePublicAvailability).mock.calls;
   expect(calls).toHaveLength(2);

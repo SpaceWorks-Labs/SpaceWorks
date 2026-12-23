@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import type { InventoryHighlightsData, SponsorsWallData } from "./api";
 
 const heading = "mb-6 text-4xl font-semibold text-ink";
@@ -9,7 +9,7 @@ type Availability = InventoryHighlightsData["items"][number]["availability"];
 const availabilityText = (availability: Availability): string => {
   if (!availability) return "";
   return availability.mode === "exact_count" && typeof availability.count === "number"
-    ? t`${availability.count} available` : availability.label;
+    ? t`${ph({ availabilityCount: availability.count })} available` : availability.label;
 };
 
 /** A few public catalogue items with their public availability. Never locations, boxes or hidden counts. */

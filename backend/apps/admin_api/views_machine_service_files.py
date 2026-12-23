@@ -24,8 +24,9 @@ from apps.evidence.responses import storage_unavailable_response
 from apps.evidence.storage import StorageUnavailable
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.machines import role_scope, service_storage
-from apps.machines.models import ServiceRequestFile
+from apps.machines.models import MachineServiceRequest, ServiceRequestFile
 from apps.makerspaces.guards import require_module
+from apps.makerspaces.member_unit_scope import narrow_user_queryset
 
 
 FILE_ERRORS = {
@@ -62,7 +63,18 @@ def _manageable_file(actor, pk, *, attached=False):
     # A service file is the requester's uploaded design. It follows the machine that will
     # run it, so a role scoped to the laser cutters cannot pull down printer CAD.
     scoped_files = _narrow_files_to_machine_scope(actor, scoped_files)
+    scoped_files = _narrow_files_to_member_scope(actor, scoped_files, visible.makerspace_id)
     return get_object_or_404(scoped_files, pk=visible.pk)
+
+
+def _narrow_files_to_member_scope(actor, queryset, makerspace_id):
+    """Decision 963: a job's file follows its requester, a file not yet on a job follows its uploader."""
+    jobs = narrow_user_queryset(MachineServiceRequest.objects.filter(makerspace_id=makerspace_id),
+                                actor, makerspace_id, "requester_id", "manage_machines")
+    uploads = narrow_user_queryset(ServiceRequestFile.objects.filter(service_request__isnull=True),
+                                   actor, makerspace_id, "owner_user_id", "manage_machines")
+    uploads = uploads | ServiceRequestFile.objects.filter(service_request__isnull=True, owner_user_id=actor.pk)
+    return queryset.filter(Q(service_request__in=jobs) | Q(pk__in=uploads.values("pk")))
 
 
 def _narrow_files_to_machine_scope(actor, queryset):

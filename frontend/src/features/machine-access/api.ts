@@ -8,6 +8,8 @@ export type MachineAccessGrant = {
   machine_type: number | null; machine_type_name: string | null;
   granted_by_name: string; granted_at: string; expires_at: string | null;
   note: string; source: "staff" | "migration"; revoked_at: string | null; status: AccessStatus;
+  /** persona-fx-machines F15: false for a type-wide grant shown on a machine to someone without type scope. */
+  can_revoke?: boolean;
 };
 export type Page<T> = { count: number; next: string | null; previous: string | null; results: T[] };
 export type AccessFilters = { machineId?: number; machineTypeId?: number; memberId?: number; status?: AccessStatus | "all"; source?: "migration"; page?: number };
@@ -32,8 +34,9 @@ export function listAccess(space: number, filters: AccessFilters) {
 }
 export const grantAccess = (space: number, input: GrantInput) =>
   staffRequest<GrantResult>(`/admin/makerspaces/${space}/machine-access`, { method: "POST", body: JSON.stringify(input) });
-export const revokeAccess = (id: number) =>
-  staffRequest<MachineAccessGrant>(`/admin/machine-access/${id}/revoke`, { method: "POST" });
+/** Decision 2137: the reason is required and audited. */
+export const revokeAccess = (id: number, reason: string) =>
+  staffRequest<MachineAccessGrant>(`/admin/machine-access/${id}/revoke`, { method: "POST", body: JSON.stringify({ reason }) });
 export const findCandidates = (space: number, q: string) =>
   staffRequest<{ results: Candidate[] }>(`/admin/makerspaces/${space}/machine-access/candidates?q=${encodeURIComponent(q)}`);
 export const setOpenToAll = (machineId: number, open: boolean) =>

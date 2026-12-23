@@ -6,6 +6,7 @@ import { Callout } from "../../../../../components/ui";
 import { adapterErrorMessage } from "./adapterCopy";
 import type { WatchAudio } from "./adaptersApi";
 import { AUDIO_RECORDING_DAYS, mediaApi } from "./adaptersMediaApi";
+import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
 /** What the viewer may choose when opening a watch (decision 321a). Listening is off unless chosen; talk implies listening. */
 export function AudioOptions({ canListen, canTalk, canRecord, record, value, onChange }: {
@@ -42,7 +43,7 @@ export function AudioLive({ watchId, talk, muted, onMute, mic }: { watchId: stri
     press.mutate(active);
   };
   useEffect(() => () => { if (held.current && mic.current) mic.current.enabled = false; }, [mic]);
-  return <div className="grid gap-2" aria-label={t`Sound controls`}>
+  return <div className="grid gap-2" role="group" aria-label={t`Sound controls`}>
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" className="desk-button" aria-pressed={muted} onClick={() => onMute(!muted)}>{muted ? t`Unmute` : t`Mute`}</button>
       {talk ? <button type="button" className={holding ? "desk-button-danger" : "desk-button-primary"} aria-pressed={holding}
@@ -50,7 +51,7 @@ export function AudioLive({ watchId, talk, muted, onMute, mic }: { watchId: stri
         onKeyDown={event => { if ((event.key === " " || event.key === "Enter") && !event.repeat) { event.preventDefault(); set(true); } }}
         onKeyUp={event => { if (event.key === " " || event.key === "Enter") set(false); }}>{holding ? t`Talking… release to stop` : t`Hold to talk`}</button> : null}
     </div>
-    {talk && holding ? <p role="status" className="text-sm font-semibold text-danger">{t`The device can hear you now.`}</p> : null}
+    {talk && holding ? <LiveStatus className="text-sm font-semibold text-danger">{t`The device can hear you now.`}</LiveStatus> : null}
     {press.isError ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(press.error)}</p> : null}
   </div>;
 }

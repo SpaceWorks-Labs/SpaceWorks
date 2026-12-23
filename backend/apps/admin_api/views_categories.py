@@ -6,7 +6,7 @@ from rest_framework import generics
 from rest_framework.exceptions import ValidationError
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff, require_action
+from apps.admin_api.permissions import IsActiveStaff, gate_local_space, require_action
 from apps.admin_api.serializers_inventory import CategoryAdminSerializer
 from apps.audit import services as audit
 from apps.inventory.models import Category
@@ -21,8 +21,7 @@ class CategoryListCreateView(generics.ListCreateAPIView):
 
     def get_queryset(self):
         makerspace_id = self.kwargs["makerspace_id"]
-        require_module(makerspace_id, "public_inventory")
-        require_action(self.request.user, rbac.Action.VIEW_INVENTORY, makerspace_id)
+        gate_local_space(self.request.user, rbac.Action.VIEW_INVENTORY, makerspace_id, "public_inventory")
         return (
             Category.objects.filter(makerspace_id=makerspace_id)
             .annotate(product_count=Count("products"))
@@ -37,8 +36,7 @@ class CategoryListCreateView(generics.ListCreateAPIView):
     @transaction.atomic
     def perform_create(self, serializer):
         makerspace_id = self.kwargs["makerspace_id"]
-        require_module(makerspace_id, "public_inventory")
-        require_action(self.request.user, rbac.Action.EDIT_INVENTORY, makerspace_id)
+        gate_local_space(self.request.user, rbac.Action.EDIT_INVENTORY, makerspace_id, "public_inventory")
         try:
             with transaction.atomic():
                 instance = serializer.save(makerspace_id=makerspace_id)

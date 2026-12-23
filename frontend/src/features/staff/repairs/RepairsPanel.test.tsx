@@ -45,9 +45,26 @@ describe("RepairsPanel", () => {
     expect(await screen.findByRole("button", { name: "Item schedule" })).toBeVisible();
   });
 
+  it("lists a work order assigned to the Technician under My jobs and starts it (persona-fx-machines F11)", async () => {
+    const order = { id: 31, subject_type: "machine", subject_id: 2, subject_label: "Laser A", title: "Replace belt",
+      description: "", priority: "normal", status: "open", takes_machine_down: false, due_on: null, assignee_id: 7,
+      resolution: "", schedule_id: null, log_id: null, created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-01T10:00:00Z",
+      started_at: null, closed_at: null };
+    api.staffRequest.mockImplementation((path: string) => Promise.resolve(String(path).includes("/work-orders")
+      ? { count: 1, next: null, previous: null, results: [order] } : { count: 0, next: null, previous: null, results: [] }));
+    show(["work_repairs"]);
+    expect(await screen.findByRole("heading", { name: "Work orders assigned to you" })).toBeVisible();
+    expect(screen.getByText("Replace belt")).toBeVisible();
+    expect(api.staffRequest).toHaveBeenCalledWith("/admin/makerspaces/4/work-orders?assignee=me&status=open,in_progress,on_hold");
+    fireEvent.click(screen.getByRole("button", { name: "Start work" }));
+    await waitFor(() => expect(api.staffRequest).toHaveBeenCalledWith("/admin/work-orders/31/status",
+      { method: "POST", body: JSON.stringify({ status: "in_progress" }) }));
+  });
+
   it("gives a Technician My jobs and the maintenance due, never the queue or the directory", async () => {
     api.staffRequest.mockImplementation((path: string) => Promise.resolve(String(path).includes("my-maintenance")
-      ? { machine_schedules: [], schedules: [] } : { count: 1, next: null, previous: null, results: [issue()] }));
+      ? { machine_schedules: [], schedules: [] } : String(path).includes("/work-orders")
+      ? { count: 0, next: null, previous: null, results: [] } : { count: 1, next: null, previous: null, results: [issue()] }));
     const { container } = show(["work_repairs", "run_maintenance", "set_service_state"]);
     expect(await screen.findByText("Lens cracked")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "My jobs" })).toBeInTheDocument();

@@ -206,7 +206,7 @@ def test_rollup_does_not_create_cursor_before_source_admission(monkeypatch):
     monkeypatch.setattr(rollups, "live_space_ids", Mock(return_value=[12]))
     monkeypatch.setattr(rollups, "servable_queryset", lambda query: query)
     monkeypatch.setattr(rollups, "fanout_tenant_write", Mock(return_value=nullcontext(False)))
-    monkeypatch.setattr(rollups.ReportRollupCursor.objects, "get_or_create", cursor)
+    monkeypatch.setattr(rollups, "prepare_cursor", cursor)  # the cursor is created only through prepare_cursor
 
     result = rollups.chunk(context)
 
@@ -305,6 +305,7 @@ def test_user_access_step_up_is_default_off_and_checks_opt_in(monkeypatch, setti
     monkeypatch.setattr(views_user_access, "require_recent_reauth", proof)
     view = view_class()
     request = SimpleNamespace(method="POST")
+    settings.ADMIN_USER_ACCESS_REAUTH_REQUIRED = False  # the opt-out (default ON since decision 2160)
     view.initial(request)
     proof.assert_not_called()
 
@@ -329,6 +330,7 @@ def test_platform_step_up_only_gates_patch_when_enabled(monkeypatch, settings, m
     monkeypatch.setattr(module, "require_recent_reauth", proof)
     view = view_class()
     view.request = SimpleNamespace(method="PATCH")
+    settings.PLATFORM_SETTINGS_REAUTH_REQUIRED = False  # the opt-out (default ON since decision 2160)
     assert view.get_object() is stored
     proof.assert_not_called()
 
@@ -354,14 +356,12 @@ def test_platform_stripe_step_up_keeps_self_hosted_response_concealed(monkeypatc
     proof.assert_not_called()
 
 
-def test_strict_machine_scope_reuses_list_requester_lookup(monkeypatch, settings):
+def test_strict_machine_scope_reuses_list_requester_lookup(monkeypatch):
+    # Always on since line-operations-03-r2 (P3-F12): no switch, the list's lookup applies to every job path.
     rows = Mock()
     scoped_rows = Mock()
     narrow = Mock(return_value=scoped_rows)
     monkeypatch.setattr(views_machine_service_common, "narrow_user_queryset", narrow)
     actor = object()
-    assert views_machine_service_common._requester_scope(rows, actor, 42) is rows
-    narrow.assert_not_called()
-    settings.MACHINE_SERVICE_REQUESTER_SCOPE_REQUIRED = True
     assert views_machine_service_common._requester_scope(rows, actor, 42) is scoped_rows
     narrow.assert_called_once_with(rows, actor, 42, "requester_id", "manage_machines")

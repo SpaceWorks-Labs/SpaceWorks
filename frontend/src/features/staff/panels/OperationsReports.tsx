@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { ReportAreaSections } from "./ReportAreaSections";
 import { ReportSelectionProvider } from "./OperationsReportSelection";
 import { useMemo, useEffect, useState } from "react";
@@ -121,7 +121,7 @@ export function OperationsReports({
       actions={{ primary: { label: t`Export`, pending: exportReport.isPending, pendingLabel: t`Exporting…`,
         disabled: !canExport, disabledReason: !canExport ? t`Choose an available exportable report.` : undefined, onClick: () => exportSelected(formats[0] ?? "csv") },
         secondary: !aggregate && reportsEnabled ? { label: t`Schedule…`, onClick: () => setSchedulesOpen(true) } : undefined,
-        overflow: [...(canExport ? formats.map(format => ({ label: t`Export ${format.toUpperCase()}`, onClick: () => exportSelected(format) })) : []),
+        overflow: [...(canExport ? formats.map(format => ({ label: t`Export ${ph({ format: format.toUpperCase() })}`, onClick: () => exportSelected(format) })) : []),
           ...(availableExports.length ? [{ label: t`Export any report`, confirms: true, onClick: () => setExportsOpen(true) }] : [])] }}
       aside={<OperationsReportNavigation reports={shownReports} selected={selectedReport} onSelect={selectReport} pinned={pinned} onTogglePin={togglePin} />}
       main={<ReportSelectionProvider selected={selectedReport} columns={columns} grain={effectiveGrain} catalog={catalogEntries}
@@ -170,7 +170,7 @@ export function OperationsReports({
           </div>
         </div>
         {catalog.error ? <div role="alert" className="mt-3 flex flex-wrap items-center gap-3 text-sm text-danger">
-          <p>{isRetryable(catalog.error) ? t`Couldn't load reports. Try again.${catalog.error instanceof Error && catalog.error.message ? ` ${catalog.error.message}` : ""}` : (catalog.error instanceof Error ? catalog.error.message : t`This content is no longer available for your access.`)}</p>
+          <p>{isRetryable(catalog.error) ? t`Couldn't load reports. Try again.${ph({ error: catalog.error instanceof Error && catalog.error.message ? ` ${catalog.error.message}` : "" })}` : (catalog.error instanceof Error ? catalog.error.message : t`This content is no longer available for your access.`)}</p>
           {isRetryable(catalog.error) ? <button type="button" className="desk-button" onClick={() => void catalog.refetch()}>{t`Retry`}</button> : null}
         </div> : null}
         {selectedReport === "member-retention" ? <label className="eyebrow grid gap-1 mt-3">{t`Retention months (blank: 3, 6, 12)`}<input className="desk-input" type="number" min={1} max={120} value={months} onChange={(event) => setMonths(event.target.value)} /></label> : null}
@@ -187,7 +187,7 @@ export function OperationsReports({
         base={analyticsBase} period={{ start: startDate, end: endDate, grain: effectiveGrain }} makerspaceId={aggregate ? undefined : makerspace.id}
         filters={{ ...(selectedReport === "member-retention" && months ? { months } : {}),
           ...(selectedReport === "payment-reconciliation" ? { status: paymentStatus, subject_type: paymentSubject } : {}) }} /> : null}
-      {exportReport.error ? <p role="alert" className="text-sm text-danger">{t`Couldn't export this report: ${exportReport.error.message}`}</p> : null}
+      {exportReport.error ? <p role="alert" className="text-sm text-danger">{t`Couldn't export this report: ${ph({ errorMessage: exportReport.error.message })}`}</p> : null}
     {exportReport.dialog}
     {availableExports.length ? <DetailLayout presentation="drawer" open={exportsOpen} onClose={() => setExportsOpen(false)}
       title={t`Export reports`} state={{ status: "ready" }} main={<OperationsReportExports reports={availableExports} selectedReport={selectedReport}

@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { ConfirmDialog } from "../../../../../components/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -8,6 +8,7 @@ import { MachineAccessPanel } from "../../../../machine-access/MachineAccessPane
 import { getMachines, machineKeys } from "../../../machinesApi";
 import { yesNo } from "./ReadOnlyStep";
 import type { StepProps } from "./wizardTypes";
+import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
 /** Step 6: who may use machines of this type, through the decision-319 screens (grants) and the per-machine open-to-all switch. */
 export function StepAccess({ ctx }: StepProps) {
@@ -29,7 +30,7 @@ export function StepAccess({ ctx }: StepProps) {
     },
   });
   return <div className="grid gap-4">
-    {access ? <p className="text-sm text-muted">{t`The template suggests: open to all members ${yesNo(access.open_to_all_members)}, supervised use ${yesNo(access.supervised)}.`}</p> : null}
+    {access ? <p className="text-sm text-muted">{t`The template suggests: open to all members ${ph({ yesNo: yesNo(access.open_to_all_members) })}, supervised use ${ph({ supervised: yesNo(access.supervised) })}.`}</p> : null}
     <div className="grid gap-2 rounded-lg border border-line p-3">
       <p className="text-sm text-muted">{t`Open to all members lets any active member use a machine without being given access. It is set per machine.`}</p>
       <div className="flex flex-wrap gap-2">
@@ -37,13 +38,13 @@ export function StepAccess({ ctx }: StepProps) {
         <button type="button" className="desk-button-ghost min-h-11" disabled={!mine.length || openAll.isPending} onClick={() => openAll.mutate(false)}>{t`Require access for every machine`}</button></div>
       {!mine.length && machines.isSuccess ? <p className="text-xs text-muted">{t`No machines of this type yet. Add them in the last step, then come back.`}</p> : null}
       <ConfirmDialog open={confirmOpen} title={t`Open every machine of this type?`}
-        message={plural(mine.length, { one: "# machine will be open to every active member.", other: "# machines will be open to every active member." })}
+        message={plural(ph({ mineCount: mine.length }), { one: "# machine will be open to every active member.", other: "# machines will be open to every active member." })}
         confirmLabel={t`Open machines`} onCancel={() => setConfirmOpen(false)}
         onConfirm={() => { setConfirmOpen(false); openAll.mutate(true); }} />
       {openAll.data?.length ? <ul role="alert" className="text-sm text-danger">
         {openAll.data.map(failure => <li key={failure.id}>{failure.name} · {failure.reason}</li>)}
       </ul> : null}
-      {openAll.isSuccess && !openAll.data.length ? <p role="status" className="text-sm text-success-ink">{t`Access updated.`}</p> : null}
+      {openAll.isSuccess && !openAll.data.length ? <LiveStatus className="text-sm text-success-ink">{t`Access updated.`}</LiveStatus> : null}
       {openAll.error ? <p role="alert" className="text-sm text-danger">{openAll.error.message}</p> : null}
     </div>
     <MachineAccessPanel makerspaceId={ctx.makerspaceId} machineTypeId={type.id}

@@ -16,6 +16,9 @@ from apps.makerspaces.lookup import get_public_makerspace
 from apps.makerspaces.platform import feature_enabled
 from apps.openapi import PUBLIC_API_AUTH_PARAMETERS
 from .models import Machine, MachineDowntime
+from .public_filters import (
+    KIND_PARAMETER, TRAINING_PARAMETER, PublicMachinePagination, filter_kind, filter_training, public_kinds,
+)
 from .serializers_public_detail import PublicMachineDetailSerializer
 from .usage_totals import annotate_machine_usage
 
@@ -41,6 +44,9 @@ class PublicMachineDetailMixin:
         machines = rbac.scope_public_catalogue(
             Machine.objects.select_related("machine_type", "makerspace"), space,
         ).filter(is_public=True, is_active=True).order_by("name", "pk")
+        if getattr(self, "list_filters", False):
+            self.public_kinds = public_kinds(machines)
+            machines = filter_training(filter_kind(machines, self.request), self.request, space)
         open_downtime = MachineDowntime.objects.filter(
             makerspace=space, machine_id=OuterRef("pk"), ended_at__isnull=True,
         ).values("expected_back_at")
@@ -66,7 +72,11 @@ class PublicMachineDetailView(PublicMachineDetailMixin, generics.RetrieveAPIView
 
 
 class PublicMachineDetailListView(PublicMachineDetailMixin, generics.ListAPIView):
+    list_filters = True
+    pagination_class = PublicMachinePagination
+
     @extend_schema(summary="List public machine details", request=None, auth=[],
-                   parameters=PUBLIC_API_AUTH_PARAMETERS, responses={200: PublicMachineDetailSerializer(many=True), **ERRORS})
+                   parameters=[*PUBLIC_API_AUTH_PARAMETERS, KIND_PARAMETER, TRAINING_PARAMETER],
+                   responses={200: PublicMachineDetailSerializer(many=True), **ERRORS})
     def get(self, request, *args, **kwargs):
         return super().get(request, *args, **kwargs)

@@ -7,6 +7,9 @@ import { useProfileMutations } from "./consumablesApi";
 import { useApplyTemplate, useDeleteTemplate, useSaveTemplate } from "./templatesApi";
 import { setupKey, uploadTypeDocument, useApplyBookingDefaults, useSaveTypeSetup } from "./typeSetupApi";
 
+// Presigned transfers follow only this deployment's storage origins (lib/storageUpload.ts, lib/urlSafety.ts).
+beforeEach(() => { vi.stubEnv("VITE_EVENT_UPLOAD_ORIGINS", "https://s3.example"); });
+
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
 vi.mock("../../../../../lib/api", async original => ({ ...(await original<object>()), staffRequest }));
 const last = () => staffRequest.mock.calls.at(-1) as [string, { method: string; body?: string }];

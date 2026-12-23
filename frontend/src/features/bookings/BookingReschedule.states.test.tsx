@@ -31,10 +31,10 @@ it("reads the new time on the space's clock and sends it as UTC", async () => {
 });
 
 it("explains a refused move past the cancellation cutoff in the server's words and keeps the editor open", async () => {
-  memberRequest.mockRejectedValue(new StructuredApiError(409, { detail: "The reschedule cutoff has passed.", code: "invalid_transition" }));
+  memberRequest.mockRejectedValue(new StructuredApiError(409, { detail: "The booking reschedule cutoff has passed.", code: "reschedule_cutoff_passed" }));
   const { onClose, invalidate } = show();
   pick();
-  expect(await screen.findByRole("alert")).toHaveTextContent("The reschedule cutoff has passed.");
+  expect(await screen.findByRole("alert")).toHaveTextContent("It is too late to move this booking: the reschedule cutoff has passed.");
   expect(onClose).not.toHaveBeenCalled();
   expect(invalidate).not.toHaveBeenCalled();
 });

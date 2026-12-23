@@ -3,6 +3,7 @@ from django.urls import path
 from apps.admin_api.views_machine_service import (
     MachineServiceAcceptView,
     MachineServiceCancelView,
+    MachineServiceCloseFailedView,
     MachineServiceCollectView,
     MachineServiceCompleteView,
     MachineServiceFailView,
@@ -95,6 +96,11 @@ urlpatterns = [
         "machine-service/requests/<int:pk>/reprint",
         MachineServiceReprintView.as_view(),
         name="admin-machine-service-request-reprint",
+    ),
+    path(
+        "machine-service/requests/<int:pk>/close-failed",
+        MachineServiceCloseFailedView.as_view(),
+        name="admin-machine-service-request-close-failed",
     ),
     path(
         "makerspaces/<int:makerspace_id>/machine-service/consumable-pools",

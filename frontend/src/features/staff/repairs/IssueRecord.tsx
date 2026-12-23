@@ -1,6 +1,6 @@
 import { formatCalendarDate, formatDateTime } from "../../../lib/format";
 import { formatMoney } from "../../../lib/money";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { KeyValueCard, StatusPill } from "../../../components/ui";
 import { CHANNEL_LABELS, type Channel } from "../technicians/techniciansApi";
 import { useCrossLink } from "../crossLinks/staffHref";
@@ -25,7 +25,7 @@ export function IssueRecord({ issue }: { issue: IssueDetail }) {
     <section className="grid gap-2" aria-label={t`Report`}>
       <p className="whitespace-pre-wrap break-words">{issue.description || t`No details given.`}</p>
       {issue.viewer_role === "manager" && issue.reporter_email
-        ? <p className="text-sm text-muted">{t`Reporter's email: ${issue.reporter_email}`}</p> : null}
+        ? <p className="text-sm text-muted">{t`Reporter's email: ${ph({ reporterEmail: issue.reporter_email })}`}</p> : null}
     </section>
     {issue.photos.length ? <section aria-label={t`Photos`} className="flex flex-wrap gap-3">
       {issue.photos.map(photo => photo.url ? <a key={photo.id} href={photo.url} target="_blank" rel="noreferrer">
@@ -39,9 +39,9 @@ export function IssueRecord({ issue }: { issue: IssueDetail }) {
       ...(issue.resolution ? [{ label: issue.state === "rejected" ? t`Reason` : t`Fix`, value: issue.resolution }] : []),
       ...(machineHref ? [{ label: t`Machine`, value: <a className="text-accent-ink underline underline-offset-4" href={machineHref}>{issue.subject_label}</a> }] : []),
       ...(issue.work_order_id ? [{ label: t`Work order`, value: orderHref
-        ? <a className="text-accent-ink underline underline-offset-4" href={orderHref}>{t`Open work order ${issue.work_order_id}`}</a> : t`Work order ${issue.work_order_id}` }] : []),
+        ? <a className="text-accent-ink underline underline-offset-4" href={orderHref}>{t`Open work order ${ph({ workOrderId: issue.work_order_id })}`}</a> : t`Work order ${ph({ workOrderId: issue.work_order_id })}` }] : []),
       { label: t`Reported`, value: when(issue.created_at) },
-      ...(issue.fixed_at ? [{ label: t`Fixed`, value: issue.reporter_notified_at ? t`${when(issue.fixed_at)} · reporter told` : when(issue.fixed_at) }] : []),
+      ...(issue.fixed_at ? [{ label: t`Fixed`, value: issue.reporter_notified_at ? t`${ph({ when: when(issue.fixed_at) })} · reporter told` : when(issue.fixed_at) }] : []),
     ]} />
     {issue.parts.length ? <section aria-label={t`Parts`} className="grid gap-1">
       <h2 className="title-section">{t`Parts`}</h2>
@@ -52,7 +52,7 @@ export function IssueRecord({ issue }: { issue: IssueDetail }) {
       <h2 className="title-section">{t`Sent to technicians`}</h2>
       {issue.dispatches.map(row => <p key={row.id} className="flex flex-wrap items-center gap-2 text-sm">
         <span>{row.contact_name} · {CHANNEL_LABELS()[row.channel as Channel] ?? row.channel} · {when(row.sent_at)}</span>
-        <StatusPill tone={row.status === "delivered" ? "success" : "danger"} label={row.status === "delivered" ? t`Sent` : (row.failure_code ? t`Failed: ${row.failure_code.replace(/_/g, " ")}` : t`Failed`)} />
+        <StatusPill tone={row.status === "delivered" ? "success" : "danger"} label={row.status === "delivered" ? t`Sent` : (row.failure_code ? t`Failed: ${ph({ failureCode: row.failure_code.replace(/_/g, " ") })}` : t`Failed`)} />
       </p>)}
     </section> : null}
     <section aria-label={t`History`} className="grid gap-2">
@@ -61,7 +61,7 @@ export function IssueRecord({ issue }: { issue: IssueDetail }) {
         {issue.events.map(event => <li key={event.id} className="rounded-xl border border-line bg-panel p-3 text-sm">
           <p className="font-semibold">{eventLabels()[event.kind] ?? event.kind}
             <span className="font-normal text-muted"> · {[event.actor_name, event.contact_name].filter(Boolean).join(" for ")} · <time dateTime={event.created_at}>{when(event.created_at)}</time></span></p>
-          {event.occurred_on ? <p className="text-muted">{t`Visit on ${formatCalendarDate(event.occurred_on)}`}</p> : null}
+          {event.occurred_on ? <p className="text-muted">{t`Visit on ${ph({ occurredOn: formatCalendarDate(event.occurred_on) })}`}</p> : null}
           {event.amount ? <p>{formatMoney(event.amount, event.currency)}</p> : null}
           {event.note ? <p className="whitespace-pre-wrap break-words">{event.note}</p> : null}
         </li>)}

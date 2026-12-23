@@ -1,7 +1,9 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { LiveAnnouncer } from "../../components/ui/EmptyState";
+import { announcerRegion } from "../../test/announcer";
 import { PublicBookingForm } from "./PublicBookingForm";
 import type { PublicBookableSpace } from "./publicBookingsApi";
 
@@ -48,6 +50,19 @@ describe("booking success says how to pay", () => {
     expect(screen.queryByText(/Pay online there/)).toBeNull();
     expect(screen.queryByText(/only be charged/)).toBeNull();
   });
+});
+
+// Decision 2178: the success card mounted with its own status region, so screen readers never read it.
+it("reads the booking result through the region mounted before it, and still focuses the card", async () => {
+  state.owes = false;
+  state.data = undefined;
+  const view = render(<LiveAnnouncer><PublicBookingForm makerspaceSlug="lab" space={space} showCalendar={false} /></LiveAnnouncer>);
+  const region = announcerRegion();
+  expect(region).toBeEmptyDOMElement();
+  state.data = { status: "confirmed" };
+  view.rerender(<LiveAnnouncer><PublicBookingForm makerspaceSlug="lab" space={space} showCalendar={false} /></LiveAnnouncer>);
+  await waitFor(() => expect(region).toHaveTextContent("Space booked"));
+  expect(document.activeElement).toHaveTextContent("Your selected slot is confirmed and booked.");
 });
 
 describe("the server's recorded amount wins over the client quote", () => {

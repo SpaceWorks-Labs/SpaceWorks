@@ -1,10 +1,11 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../../../lib/api";
 import { imageUploadMime } from "../../../../components/ui/galleryUpload";
 import { loadDocumentInWindow } from "../../machineDocumentsApi";
 import { machineKeys } from "../../machinesApi";
+import { uploadToStorage } from "../../../../lib/storageUpload";
 
 export type MaintenanceDocument = {
   id: number;
@@ -240,15 +241,15 @@ export function useDeleteMaintenanceDocument(machineId: number, logId: number) {
 
 export async function uploadToContract(file: File, contract: UploadContract) {
   if (contract.upload.method === "PUT") {
-    const response = await fetch(contract.upload.url, {
+    const response = await uploadToStorage(contract.upload.url, {
       method: "PUT", body: file, headers: contract.upload.headers,
     });
-    if (!response.ok) throw new Error(t`Storage upload failed (${response.status})`);
+    if (!response.ok) throw new Error(t`Storage upload failed (${ph({ status: response.status })})`);
     return;
   }
   const body = new FormData();
   Object.entries(contract.upload.fields ?? {}).forEach(([key, value]) => body.append(key, value));
   body.append("file", file);
-  const response = await fetch(contract.upload.url, { method: "POST", body });
-  if (!response.ok) throw new Error(t`Storage upload failed (${response.status})`);
+  const response = await uploadToStorage(contract.upload.url, { method: "POST", body });
+  if (!response.ok) throw new Error(t`Storage upload failed (${ph({ status: response.status })})`);
 }

@@ -32,8 +32,9 @@ export type PublicAvailability = {
   ends_at: string;
   timezone: string;
   opening_intervals: { starts_at: string; ends_at: string }[];
-  /** `tentative`: a pending event hold (decision 223 m); its `booker_name` is always null. */
-  availability: { starts_at: string; ends_at: string; booker_name: string | null; tentative?: boolean }[] | null;
+  /** `tentative`: a pending event hold (decision 223 m); its `booker_name` is always null.
+   *  `booking_id`: opaque, stable per booking (decision 2093); absent on servers that predate it. */
+  availability: { booking_id?: string; starts_at: string; ends_at: string; booker_name: string | null; tentative?: boolean }[] | null;
   /** Time the room cannot be booked; never detailed. Absent on servers that predate it. */
   unavailable?: PublicBusyBlock[];
 };

@@ -51,11 +51,11 @@ it("shows the player test outcome, syncs and confirms removal before deleting", 
   fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
   expect(await screen.findByText("That address is not allowed (loopback, link-local or cloud metadata).")).toBeVisible();
   const sync = screen.getByRole("button", { name: "Sync now" });
-  await waitFor(() => expect(sync).toBeEnabled());
+  await waitFor(() => { expect(sync).toBeEnabled(); expect(sync).not.toHaveAttribute("aria-disabled"); });
   fireEvent.click(sync);
   await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(2));
   const remove = screen.getByRole("button", { name: /^Remove…?$/ });
-  await waitFor(() => expect(remove).toBeEnabled());
+  await waitFor(() => { expect(remove).toBeEnabled(); expect(remove).not.toHaveAttribute("aria-disabled"); });
   fireEvent.click(remove);
   const dialog = () => within(screen.getByRole("dialog", { name: "Remove this player?" }));
   expect(dialog().getByText("Space Works removes this player from the space and tries to delete the web assets it created on the player.")).toBeVisible();
@@ -99,6 +99,7 @@ it("edits a player without prefilling or sending its stored password", async () 
   finish({ ...player, name: "Upstairs" });
   await waitFor(() => expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: anthiasKeys.players(5) }));
   expect(await row.findByRole("button", { name: "Edit player" })).toBeEnabled();
+  expect(row.getByRole("button", { name: "Edit player" })).not.toHaveAttribute("aria-disabled");
 });
 
 it("keeps the edit open on a typed refusal and replaces unknown player error codes with plain language", async () => {

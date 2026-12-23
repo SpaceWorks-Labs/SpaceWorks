@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { BoxArt } from "../../../../components/BoxSpinner";
@@ -8,6 +8,7 @@ import { EntryFields } from "../../../machine-consumables/EntryFields";
 import { entriesPayload, entriesProblem, unitText, type EntryValues } from "../../../machine-consumables/entries";
 import { useJobConsumables, useRecordJobConsumables, type ConsumableUsage } from "./jobConsumablesApi";
 import type { StaffJob } from "./machineJobsApi";
+import { LiveStatus } from "../../../../components/ui/LiveStatus";
 
 function UsageList({ rows, empty }: { rows: ConsumableUsage[]; empty: string }) {
   if (!rows.length) return <p className="text-sm text-muted">{empty}</p>;
@@ -28,17 +29,17 @@ export function JobConsumablesDialog({ job, makerspaceId, onClose }: { job: Staf
     const empty = !entriesPayload(rows, values).length;
     return <div className="grid gap-3">
       <EntryFields rows={rows} values={values} onChange={set} disabled={record.isPending} />
-      {problem ? <p role="status" className="text-sm text-muted">{problem}</p> : null}
+      {problem ? <LiveStatus className="text-sm text-muted">{problem}</LiveStatus> : null}
       <div><button type="button" className="desk-button-primary min-h-11" disabled={!!problem || empty || record.isPending} onClick={() => save(phase, values, () => set({}))}>
         {record.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : phase === "estimate" ? t`Record estimates` : t`Record amounts used`}</button></div>
     </div>;
   };
-  return <Modal open title={t`Consumables: ${job.title}`} onClose={onClose}>
+  return <Modal open title={t`Consumables: ${ph({ jobTitle: job.title })}`} onClose={onClose}>
     <div className="grid gap-5">
       {data.isLoading ? <LogoLoader label={t`Loading consumables…`} size={48} className="min-h-16 py-3" /> : null}
       {data.isError ? <p role="alert" className="text-sm text-danger">{data.error.message}</p> : null}
       {data.data ? <>
-        {data.data.missing_required.length ? <p role="status" className="rounded-md border border-line bg-surface p-3 text-sm">{t`Still to record before the job can be completed: ${data.data.missing_required.join(", ")}`}</p> : null}
+        {data.data.missing_required.length ? <LiveStatus className="rounded-md border border-line bg-surface p-3 text-sm">{t`Still to record before the job can be completed: ${ph({ missingRequired: data.data.missing_required.join(", ") })}`}</LiveStatus> : null}
         <section className="grid gap-2"><h3 className="title-section">{t`Estimated`}</h3><UsageList rows={data.data.estimates} empty={t`Nothing estimated yet.`} /></section>
         <section className="grid gap-2"><h3 className="title-section">{t`Used`}</h3><UsageList rows={data.data.actuals} empty={t`Nothing recorded as used yet.`} /></section>
         {rows.length ? <>

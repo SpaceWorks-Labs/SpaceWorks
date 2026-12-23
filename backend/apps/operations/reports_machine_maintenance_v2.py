@@ -4,9 +4,10 @@ from collections import defaultdict
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
-from django.db.models import Count, Q
+from django.db.models import Count
 from django.utils import timezone
 
+from apps.maintenance.meters import calendar_due_q
 from apps.maintenance.models import MaintenanceLog, MaintenanceSchedule
 from .reports_common import apply_range, period_expression
 from .reports_machine_common import machines, result, spaces
@@ -54,7 +55,7 @@ def build_maintenance_activity(makerspace_id, *, limit=None, date_range=None, gr
         schedules = {s["machine_id"]: s for s in MaintenanceSchedule.objects.filter(
             machine_id__in=catalog, is_active=True,
         ).order_by().values("machine_id").annotate(
-            active=Count("pk"), overdue=Count("pk", filter=Q(next_due__lt=today)),
+            active=Count("pk"), overdue=Count("pk", filter=calendar_due_q(today)),  # r2 F5: the tile's date rule
         )}
         groups = defaultdict(list)
         logs = apply_range(MaintenanceLog.objects.filter(machine_id__in=catalog), "performed_at", date_range)

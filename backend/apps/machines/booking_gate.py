@@ -13,8 +13,8 @@ resource linked to the machine (`BookableSpace.machine`, `machines.time_booking`
 Inert when `machines.time_booking` or the `bookings` app is off: nothing can be booked,
 so nothing is enforced -- exactly release 1's behaviour.
 
-A machine out of service for repair (`status == "maintenance"`, set by repairs'
-`service_state`) refuses NEW bookings of its time that overlap the repair window
+A machine out of service (`status` in `MACHINE_DOWNTIME_STATES`: maintenance or offline, set from
+the machine drawer, a work order or repairs' `service_state`) refuses NEW bookings of its time that overlap the repair window
 (`refuse_if_under_repair`, called from bookings admission), and the bookings already inside
 it are listed to staff (`bookings_in_repair`), as a blocking room outage does.
 """
@@ -25,6 +25,7 @@ from rest_framework import status
 from rest_framework.exceptions import APIException
 from apps.makerspaces.constants import MACHINE_TIME_BOOKING_FEATURE
 from apps.bookings.constants import BOOKING_CONFIRMED
+from apps.machines.constants import MACHINE_DOWNTIME_STATES
 
 MACHINE_ACCESS_BOOKING_STATUSES = (BOOKING_CONFIRMED,)
 
@@ -72,11 +73,12 @@ UNDER_REPAIR = "maintenance"
 
 
 def repair_window(machine):
-    """``(started_at, expected_back_at)`` while the machine is under repair, else None.
+    """``(started_at, expected_back_at)`` while the machine is out of service, else None.
 
     Either bound is None when unknown (no open downtime row: `machines.maintenance` off).
+    persona-fx-machines F2: "offline" blocks too, not only "maintenance".
     """
-    if machine.status != UNDER_REPAIR:
+    if machine.status not in MACHINE_DOWNTIME_STATES:
         return None
     from .models import MachineDowntime
     row = MachineDowntime.objects.filter(machine=machine, ended_at__isnull=True).first()

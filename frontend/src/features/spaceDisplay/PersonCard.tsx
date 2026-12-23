@@ -23,7 +23,7 @@ export function PersonCard({ card, tv = false }: { card: Card; tv?: boolean }) {
       <span className={`block break-words font-semibold text-ink ${tv ? "text-3xl" : "text-base"}`}>{card.display_name}</span>
       {card.headline ? <span className={`block break-words text-muted ${tv ? "text-xl" : "text-sm"}`}>{card.headline}</span> : null}
       {line ? <span className={`block break-words text-ink ${tv ? "text-lg" : "text-sm"}`}>{line}</span> : null}
-      {card.skills.length ? <span className="mt-1 flex flex-wrap gap-1" aria-label={t`Skills`}>
+      {card.skills.length ? <span className="mt-1 flex flex-wrap gap-1"><span className="sr-only">{t`Skills`}</span>
         {card.skills.map((skill) => <span key={skill} className={`rounded-full border border-line px-2 py-0.5 text-muted ${tv ? "text-base" : "text-xs"}`}>{skill}</span>)}
       </span> : null}
     </span>

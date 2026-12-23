@@ -138,9 +138,10 @@ def _finalize(session, actor):
     return billing.raise_charge(session, minutes=minutes, member=member, actor=actor)
 
 
-def stop(session, *, actor, reason, at=None, minutes=None, flag=False):
+def stop(session, *, actor, reason, at=None, minutes=None, flag=False, cause=None):
     """Close a live session once. Auto-stop reasons (or ``flag``, e.g. adapter minutes that disagree with the
-    wall clock, decision 336h) flag it for staff review, so its charge waits for a staff confirmation."""
+    wall clock, decision 336h) flag it for staff review, so its charge waits for a staff confirmation.
+    ``cause`` names why staff-side code stopped it (machine out of service, access revoked: decision 2137)."""
     _machine, Session, _amendment, _usage = _models()
     with transaction.atomic():
         _fence(session.makerspace_id)
@@ -154,9 +155,11 @@ def stop(session, *, actor, reason, at=None, minutes=None, flag=False):
         session.flagged = flag or reason in Session.AUTO_STOP_REASONS
         session.duration_minutes = max(int(minutes if minutes is not None else elapsed), 0)
         session.save(update_fields=["ended_at", "stop_reason", "stopped_by", "flagged", "duration_minutes"])
+        # Literal actions and meta keys, so the audit presentation and reference guards can read them.
         if session.flagged:
             audit.record(actor, "machine_session.auto_stopped", makerspace=session.makerspace, target=session, meta={
-                "session_id": session.pk, "machine_id": session.machine_id, "reason": reason, "minutes": session.duration_minutes})
+                "session_id": session.pk, "machine_id": session.machine_id, "reason": reason,
+                "minutes": session.duration_minutes, "cause": cause})
         else:
             audit.record(actor, "machine_session.stopped", makerspace=session.makerspace, target=session, meta={
                 "session_id": session.pk, "machine_id": session.machine_id, "reason": reason, "minutes": session.duration_minutes})

@@ -23,7 +23,7 @@ describe("revoking access by grant state", () => {
   it("a live grant warns the member loses access now", async () => {
     show(grant);
     fireEvent.click(await screen.findByRole("button", { name: "Revoke access" }));
-    expect(await screen.findByText("The member can no longer use this machine, starting now. The record stays in history.")).toBeInTheDocument();
+    expect(await screen.findByText("The member can no longer use this machine, starting now. A session they are running stops. The record stays in history.")).toBeInTheDocument();
   });
 
   it("an expired grant says it already ended and revoking only records the withdrawal", async () => {
@@ -41,6 +41,7 @@ describe("revoking access by grant state", () => {
   it("shows a refused revoke once, inside the dialog", async () => {
     show(grant, () => Promise.reject(new StructuredApiError(409, { code: "invalid_transition", detail: "Already revoked." })));
     fireEvent.click(await screen.findByRole("button", { name: "Revoke access" }));
+    fireEvent.change(await screen.findByLabelText("Reason"), { target: { value: "Left the space" } });
     fireEvent.click(await screen.findByRole("button", { name: "Revoke" }));
     const dialog = await screen.findByRole("dialog");
     expect(await within(dialog).findByText("Already revoked.")).toBeInTheDocument();

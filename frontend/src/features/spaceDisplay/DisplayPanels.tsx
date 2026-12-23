@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { formatLocale } from "../../lib/format";
 import type { DisplayCalendar, DisplayEvent, HereNow, MachinesNow } from "./api";
 import { machineStatusLabel } from "./MachinesNowSection";
@@ -27,7 +27,7 @@ export function HereNowPanel({ data }: { data: HereNow }) {
 export function MachinesPanel({ data }: { data: MachinesNow }) {
   return <section aria-labelledby="tv-machines" className="grid gap-6">
     <h2 id="tv-machines" className={heading}>{t`Machines now`}</h2>
-    <p className="text-3xl text-ink">{t`${data.free} free · ${data.in_use} in use · ${data.out_of_service} out of service`}</p>
+    <p className="text-3xl text-ink">{t`${ph({ free: data.free })} free · ${ph({ inUse: data.in_use })} in use · ${ph({ outOfService: data.out_of_service })} out of service`}</p>
     <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{data.items.map((item) =>
       <li key={`${item.name}-${item.type}`} className="flex items-center justify-between gap-4 rounded-xl border border-line bg-panel p-5">
         <span className="min-w-0"><span className="block break-words text-2xl font-semibold text-ink">{item.name}</span><span className="block text-lg text-muted">{item.type}</span></span>

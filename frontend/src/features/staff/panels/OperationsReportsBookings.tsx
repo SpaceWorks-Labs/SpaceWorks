@@ -29,7 +29,7 @@ export function BookingUtilizationSummary({ rows, data }: { rows: BookingUtiliza
   return <>
     <StatCards stats={[["Reserved hours", sum(rows, "reserved_hours")], ["Completed hours", sum(rows, "completed_hours")], ["Upcoming", sum(rows, "upcoming")], ["No-shows", sum(rows, "no_show")]]} />
     <div className="mt-4 grid gap-4 lg:grid-cols-2">
-      <BarChart rows={rows.filter((row) => row.reservation_utilization_percent !== null).map((row) => ({ label: row.space_name, value: row.reservation_utilization_percent ?? 0 }))} valueLabel="% reserved" />
+      <BarChart rows={rows.filter((row) => row.reservation_utilization_percent !== null).map((row) => ({ label: row.space_name, value: row.reservation_utilization_percent ?? 0 }))} valueLabel={t`% reserved`} />
       <BarChart rows={rows.filter((row) => row.no_show_rate_percent !== null).map((row) => ({ label: row.space_name, value: row.no_show_rate_percent ?? 0 }))} valueLabel="% no-show" />
     </div>
     <ReportTable data={data} />

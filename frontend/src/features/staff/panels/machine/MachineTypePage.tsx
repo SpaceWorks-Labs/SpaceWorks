@@ -1,5 +1,5 @@
 import { ItemEligibility } from "../../eligibility/ItemEligibility";
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { QueueSummary } from "../../../machine-service/QueueSummary";
 import { machineStatusLabel } from "./machineStatusLabel";
 import { MaterialCataloguePanel } from "./MaterialCataloguePanel";
@@ -116,8 +116,8 @@ export function MachineTypePage({ enabledFeatures = [], makerspaceId, canManage,
       </Tabs>
     </section> : null}
     {service ? isBuiltinPrinterType(machineType) ?
-      <PrinterServiceConsole visible={view.active === "queue"} makerspaceId={makerspaceId} canManage={canManage} printingEnabled={printingEnabled} reportsEnabled={reportsEnabled} machineType={machineType} machines={allMachines} pools={formPools} draft={draft} setDraft={setDraft} queueStatus={queueStatus} logging={logging} onLogging={setLogging} /> :
-      <MachineServiceConsole visible={view.active === "queue"} makerspaceId={makerspaceId} canManage={canManage} machineType={machineType} machines={allMachines} pools={formPools} draft={draft} setDraft={setDraft} queueStatus={queueStatus} logging={logging} onLogging={setLogging} /> : null}
+      <PrinterServiceConsole visible={view.active === "queue"} makerspaceId={makerspaceId} canManage={canManage} printingEnabled={printingEnabled} reportsEnabled={reportsEnabled} machineType={machineType} machines={allMachines} pools={formPools} draft={draft} setDraft={setDraft} queueStatus={queueStatus} logging={logging} onLogging={setLogging} boardHref={view.tabs.find(tab => tab.key === "board")?.href} /> :
+      <MachineServiceConsole visible={view.active === "queue"} makerspaceId={makerspaceId} canManage={canManage} machineType={machineType} machines={allMachines} pools={formPools} draft={draft} setDraft={setDraft} queueStatus={queueStatus} logging={logging} onLogging={setLogging} boardHref={view.tabs.find(tab => tab.key === "board")?.href} /> : null}
     {service ? <JobBoard visible={view.active === "board"} makerspaceId={makerspaceId} machineType={machineType} machines={allMachines} pools={formPools}
       batchEnabled={enabledFeatures.includes("machines.batch_start")} /> : null}
     {service ? <>
@@ -150,7 +150,7 @@ export function MachineTypePage({ enabledFeatures = [], makerspaceId, canManage,
   return <div onClickCapture={view.onClickCapture}>
     <DetailLayout title={indexHref ? machineType.name : t`Machines`} identity={machineTypeIdentity(machineType)}
       back={indexHref ? { label: t`All machine types`, href: indexHref } : undefined}
-      meta={[...(indexHref ? [] : [machineType.name]), plural(allMachines.length, { one: "# machine", other: "# machines" }), t`${allMachines.filter(machine => machine.status === "running").length} running`]}
+      meta={[...(indexHref ? [] : [machineType.name]), plural(ph({ allMachinesCount: allMachines.length }), { one: "# machine", other: "# machines" }), t`${ph({ allMachinesCount: allMachines.filter(machine => machine.status === "running").length })} running`]}
       actions={{ primary: canManage && machineType.can_create_machine === true ? { label: t`Add machine`, icon: "Plus", onClick: () => setCreating(true) } : undefined,
         secondary: service && view.active === "queue" ? { label: t`Log usage`, onClick: () => setLogging(true) } : undefined,
         overflow: onWorkOrders || onSessions ? [...(onWorkOrders ? [{ label: t`Work orders`, onClick: onWorkOrders }] : []),

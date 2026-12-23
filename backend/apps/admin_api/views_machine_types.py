@@ -10,7 +10,7 @@ from rest_framework.views import APIView
 
 from apps.core.lock_order import lock_makerspaces
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, deny_local
 from apps.admin_api.serializers_machine_types import MachineTypeAccessSerializer
 from apps.audit import services as audit
 from apps.machines import access, role_scope
@@ -34,9 +34,9 @@ class MachineTypeListCreateView(APIView):
         responses={200: MachineTypeAccessSerializer(many=True)},
     )
     def get(self, request, makerspace_id, *args, **kwargs):
+        if not access.can_see_machines(request.user, makerspace_id):  # no standing: 404 before the module gate
+            deny_local(request.user, makerspace_id, before=lambda space_id: require_module(space_id, 'machines'))
         require_module(makerspace_id, 'machines')
-        if not access.can_see_machines(request.user, makerspace_id):
-            raise PermissionDenied()
         applicable = list(MachineType.objects.filter(
             Q(makerspace__isnull=True) | Q(makerspace_id=makerspace_id)
         ))

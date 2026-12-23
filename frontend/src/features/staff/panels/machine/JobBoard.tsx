@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState, type ReactNode } from "react";
 
 import type { PrinterPool } from "../../../../generated/api";
@@ -23,7 +23,8 @@ type Props = {
   batchEnabled: boolean; visible?: boolean;
 };
 
-/** The per-type queue board (#141): machine lanes, the ordered queue, review, waiting on member and ready to collect. */
+/** The per-type queue board (#141): machine lanes, the ordered queue, review, waiting on member, ready to collect and
+ * failed jobs that need a staff decision (persona-fx-machines F7). */
 export function JobBoard({ makerspaceId, machineType, machines, pools, batchEnabled, visible = true }: Props) {
   const board = useJobBoard(makerspaceId, machineType.id, visible);
   const direct = useJobAction(makerspaceId, machineType.id);
@@ -63,14 +64,15 @@ export function JobBoard({ makerspaceId, machineType, machines, pools, batchEnab
       onChange: checked => setSelected(current => checked ? [...current, job.id] : current.filter(id => id !== job.id)) } : undefined} />;
   const waiting = [...data.queue, ...data.lanes.flatMap(lane => lane.assigned)];
   // The open files dialog follows the live board, so a file staff just added shows up.
-  const everyJob = [...waiting, ...data.lanes.flatMap(lane => lane.running), ...data.review, ...data.waiting_on_member, ...data.ready];
+  const decide = data.needs_decision ?? [];
+  const everyJob = [...waiting, ...data.lanes.flatMap(lane => lane.running), ...data.review, ...data.waiting_on_member, ...data.ready, ...decide];
   const filesJob = filesOf ? everyJob.find(job => job.id === filesOf.id) ?? filesOf : null;
   const chosen = waiting.filter(job => selected.includes(job.id));
   return <div className="grid gap-6">
     {direct.error ? <ErrorBlock error={direct.error} /> : null}
     <p aria-live="polite" className="sr-only">{drag.announcement}</p>
     {batchEnabled ? <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface p-3 text-sm">
-      <span>{chosen.length ? plural(chosen.length, { one: "# queued job selected.", other: "# queued jobs selected." }) : t`Select two or more queued jobs to run them together.`}</span>
+      <span>{chosen.length ? plural(ph({ chosenCount: chosen.length }), { one: "# queued job selected.", other: "# queued jobs selected." }) : t`Select two or more queued jobs to run them together.`}</span>
       <button type="button" className="desk-button-primary" disabled={chosen.length < 2} onClick={() => setBatching(true)}>{t`Start as batch`}</button>
       {chosen.length ? <button type="button" className="desk-button-ghost" onClick={() => setSelected([])}>{t`Clear selection`}</button> : null}
     </div> : null}
@@ -90,6 +92,9 @@ export function JobBoard({ makerspaceId, machineType, machines, pools, batchEnab
       <Column title={t`To review`} count={data.review.length} empty={t`No new requests to review.`}>{data.review.map(job => card(job))}</Column>
       <Column title={t`Waiting on member`} count={data.waiting_on_member.length} empty={t`No jobs waiting for changes or a quote decision.`}>{data.waiting_on_member.map(job => card(job))}</Column>
       <Column title={t`Ready to collect`} count={data.ready.length} empty={t`Nothing waiting for pickup.`}>{data.ready.map(job => card(job))}</Column>
+      {decide.length ? <Column title={t({ id: "machines.board.needsDecision", message: "Needs a decision" })} count={decide.length} empty=""
+        hint={t({ id: "machines.board.needsDecisionHint", message: "These failed with no automatic re-run. Reprint the job, settle its charge, or close it." })}>
+        {decide.map(job => card(job))}</Column> : null}
     </div>
     {consumablesOf ? <JobConsumablesDialog job={consumablesOf} makerspaceId={makerspaceId} onClose={() => setConsumablesOf(null)} /> : null}
     {dialog ? <JobActionDialog key={`${dialog.job.id}-${dialog.action}`} job={dialog.job} action={dialog.action} makerspaceId={makerspaceId} typeId={machineType.id}

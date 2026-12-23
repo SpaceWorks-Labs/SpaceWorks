@@ -13,6 +13,7 @@ import { initialJobValues, jobActionBody, jobFormBlocker, type DialogAction, typ
 import { actionErrorHelp } from "./jobLabels";
 import { errorCode, useJobAction, type StaffJob } from "./machineJobsApi";
 import { BoxArt } from "../../../../components/BoxSpinner";
+import { LiveStatus } from "../../../../components/ui/LiveStatus";
 
 // Functions, not module constants: a module-level `t` keeps the locale it was imported in (UX-B P2).
 const titles = (): Record<DialogAction, string> => ({
@@ -54,7 +55,7 @@ export function JobActionDialog({ job, action: initialAction, makerspaceId, type
   const poolMachine = action === "start" ? values.machine_id : String(job.preassigned_machine_id ?? job.assigned_machine?.id ?? machines[0]?.id ?? "");
   return <Modal open title={`${titles()[action]}: ${job.title}`} onClose={onClose}>
     <form className="grid gap-4" onSubmit={event => { event.preventDefault(); if (!blocker) submit(); }}>
-      {notice ? <p role="status" className="rounded-md border border-line bg-surface p-3 text-sm">{notice}</p> : null}
+      {notice ? <LiveStatus className="rounded-md border border-line bg-surface p-3 text-sm">{notice}</LiveStatus> : null}
       <JobActionFields action={action} values={values} set={set} machines={machines} pools={pools(poolMachine)}
         unitLabel={unitLabel} hasPool={hasPool} showOverride={action === "accept" && (code === "job_too_long" || values.override_length)} />
       {CONSUMABLE_ACTIONS.includes(action) && profileRows.length ? <section className="grid gap-2" aria-label={t`Consumables`}>

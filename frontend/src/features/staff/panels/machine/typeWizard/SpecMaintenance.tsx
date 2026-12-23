@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 
 import type { MaintenanceSpec } from "./templatesApi";
 
@@ -13,7 +13,7 @@ export function SpecMaintenance({ items, onChange }: { items: MaintenanceSpec[];
       <label className="grid gap-1 text-sm sm:col-span-3">{t`Title`}<input className="desk-input" value={item.title} maxLength={200} onChange={event => patch(index, { title: event.target.value })} /></label>
       <label className="grid gap-1 text-sm">{t`Counted in`}<select className="desk-input" value={item.trigger} onChange={event => patch(index, { trigger: event.target.value as MaintenanceSpec["trigger"] })}>
         {TRIGGERS().map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-      <label className="grid gap-1 text-sm">{t`Every`}<input className="desk-input tabular-nums" inputMode="numeric" aria-label={t`Interval for maintenance item ${index + 1}`} value={Number.isNaN(item.interval) ? "" : item.interval}
+      <label className="grid gap-1 text-sm">{t`Every`}<input className="desk-input tabular-nums" inputMode="numeric" aria-label={t`Interval for maintenance item ${ph({ number: index + 1 })}`} value={Number.isNaN(item.interval) ? "" : item.interval}
         onChange={event => patch(index, { interval: Number(event.target.value) })} /></label>
       <div className="flex items-end"><button type="button" className="desk-button-danger min-h-11" onClick={() => onChange(items.filter((_, at) => at !== index))}>{t`Remove item`}</button></div>
     </div>)}

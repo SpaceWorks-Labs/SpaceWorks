@@ -4,10 +4,12 @@ import { useState } from "react";
 import { LogoLoader } from "../../components/LogoLoader";
 import { ActionControl, ErrorBlock, ErrorText, Field } from "../../components/ui";
 import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
+import { parseIntegerDraft } from "../../lib/integerDraft";
 import { anthiasKeys, NOW_SECTIONS, nowConfigApi, type NowConfig, type NowSection } from "./anthiasApi";
 import type { DisplayPrivacy } from "./api";
 import { privacyLabel } from "./DisplayConfigFields";
 import { PanelOrderEditor } from "./PanelOrderEditor";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export const nowSectionLabel = (key: NowSection): string => ({ here_now: t`Here now`, machines: t`Machines now`, events: t`Events calendar`,
   public_stats: t`Public stats`, opening_hours: t`Opening hours` })[key];
@@ -22,18 +24,20 @@ function Form({ makerspaceId, initial }: { makerspaceId: number; initial: NowCon
       client.invalidateQueries({ queryKey: ["space-now"], predicate: query => query.queryKey[2] === "config" })]) });
   const errors = placeFieldErrors(save.error, ["privacy", "refresh_seconds"]);
   const noSections = sections.length === 0;
+  // P4-F12: an empty or out-of-range refresh is caught here, never sent as Number("") = 0.
+  const refreshProblem = parseIntegerDraft(refresh, 10, 600).error ?? undefined;
   return <div className="grid gap-3 sm:grid-cols-2">
     <PanelOrderEditor legend={t`Sections, in order`} all={NOW_SECTIONS} value={sections} label={nowSectionLabel} onChange={setSections} />
     <div className="grid content-start gap-3">
       <Field label={t`Who Here now shows`} error={errors.on("privacy")} hint={t`Never shows more than a visitor could see before.`}>
         <select className="desk-input" value={privacy} onChange={(e) => setPrivacy(e.target.value as DisplayPrivacy)}>
           {(["profiles", "first_names", "counts"] as const).map((p) => <option key={p} value={p}>{privacyLabel(p)}</option>)}</select></Field>
-      <Field label={t`Refresh every (seconds)`} error={errors.on("refresh_seconds")} hint={t`Between 10 and 600.`}>
+      <Field label={t`Refresh every (seconds)`} error={errors.on("refresh_seconds") ?? refreshProblem} hint={t`Between 10 and 600.`}>
         <input className="desk-input" inputMode="numeric" value={refresh} onChange={(e) => setRefresh(e.target.value.replace(/\D/g, ""))} /></Field>
     </div>
-    {noSections ? <p className="text-sm text-danger" role="status">{t`Choose at least one section, or turn the public page off.`}</p>
+    {noSections ? <LiveStatus className="text-sm text-danger">{t`Choose at least one section, or turn the public page off.`}</LiveStatus>
       : errors.general ? <ErrorText message={errors.general} onRetry={isRetryable(save.error) ? () => save.mutate() : undefined} /> : null}
-    <div><ActionControl primary action={{ label: t`Save page settings`, pending: save.isPending, disabled: noSections, onClick: () => save.mutate() }} /></div>
+    <div><ActionControl primary action={{ label: t`Save page settings`, pending: save.isPending, disabled: noSections || Boolean(refreshProblem), onClick: () => save.mutate() }} /></div>
   </div>;
 }
 

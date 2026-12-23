@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { Badge } from "../../../../../components/ui";
@@ -28,10 +28,10 @@ export function SpecConsumables({ rows, onChange }: { rows: Row[]; onChange: (ne
           {row.required ? <Badge tone="warn">{t`Required`}</Badge> : null}</div>
         <p className="text-sm text-muted">{[KINDS().find(([kind]) => kind === row.kind)?.[1], row.unit ? unitShort(row.unit) : "", row.key].filter(Boolean).join(" · ")}</p>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="desk-button-ghost min-h-11" aria-label={t`Edit consumable ${row.name ?? row.key ?? ""}`} onClick={() => setEditing(index)}>{t`Edit`}</button>
-          <button type="button" className="desk-button-ghost min-h-11" aria-label={t`Move ${row.name ?? row.key ?? ""} up`} disabled={index === 0} onClick={() => move(index, -1)}>{t`Up`}</button>
-          <button type="button" className="desk-button-ghost min-h-11" aria-label={t`Move ${row.name ?? row.key ?? ""} down`} disabled={index === rows.length - 1} onClick={() => move(index, 1)}>{t`Down`}</button>
-          <button type="button" className="desk-button-danger min-h-11" aria-label={t`Remove consumable ${row.name ?? row.key ?? ""}`} onClick={() => onChange(rows.filter((_, at) => at !== index))}>{t`Remove`}</button></div></>}
+          <button type="button" className="desk-button-ghost min-h-11" aria-label={t`Edit consumable ${ph({ name: row.name ?? row.key ?? "" })}`} onClick={() => setEditing(index)}>{t`Edit`}</button>
+          <button type="button" className="desk-button-ghost min-h-11" aria-label={t`Move ${ph({ name: row.name ?? row.key ?? "" })} up`} disabled={index === 0} onClick={() => move(index, -1)}>{t`Up`}</button>
+          <button type="button" className="desk-button-ghost min-h-11" aria-label={t`Move ${ph({ name: row.name ?? row.key ?? "" })} down`} disabled={index === rows.length - 1} onClick={() => move(index, 1)}>{t`Down`}</button>
+          <button type="button" className="desk-button-danger min-h-11" aria-label={t`Remove consumable ${ph({ name: row.name ?? row.key ?? "" })}`} onClick={() => onChange(rows.filter((_, at) => at !== index))}>{t`Remove`}</button></div></>}
     </li>)}</ul>
     {editing === "new" ? <ConsumableRowEditor templateMode isNew saving={false} onCancel={done} onSave={draft => { onChange([...rows, toRow(draft)]); done(); }} />
       : editing === null ? <div><button type="button" className="desk-button min-h-11" onClick={() => setEditing("new")}>{t`Add a consumable`}</button></div> : null}

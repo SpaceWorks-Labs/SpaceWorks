@@ -9,6 +9,7 @@ import { getMachineTypePricing, machineKeys, setMachineTypePricing } from "../..
 import { usePriceDropCheck } from "../../../priceDrop/usePriceDropCheck";
 import { useStaffChargesOn } from "../../../useStaffChargesOn";
 import type { StepProps } from "./wizardTypes";
+import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
 const CHARGE_BY = (): Record<string, string> => ({ time: t`by machine time`, material: t`by material used`, job: t`per job`, none: t`not charged` });
 
@@ -37,7 +38,7 @@ export function StepPricing({ ctx }: StepProps) {
       <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={draft.enabled ?? row?.payment_enabled ?? false} onChange={event => setDraft({ ...draft, enabled: event.target.checked })} />{t`Enable payment`}</label>
       <div><button type="submit" className="desk-button-primary min-h-11" disabled={save.isPending || drop.checking}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save pricing`}</button></div>
     </form>
-    {save.isSuccess ? <p role="status" className="text-sm text-success-ink">{t`Pricing saved.`}</p> : null}
+    {save.isSuccess ? <LiveStatus className="text-sm text-success-ink">{t`Pricing saved.`}</LiveStatus> : null}
     {[pricing.error, save.error].map((error, index) => error ? <p key={index} role="alert" className="text-sm text-danger">{error.message}</p> : null)}
     {drop.dialog}
   </div>;

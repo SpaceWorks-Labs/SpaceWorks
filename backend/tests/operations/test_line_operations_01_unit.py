@@ -310,14 +310,14 @@ class AdminAndLiveTests(TestCase):
         cache.clear()
         try:
             with patch.object(dashboard, "module_enabled", return_value=True), \
-                 patch.object(dashboard, "usage_snapshot", return_value={
+                 patch.object(dashboard, "usage_snapshots", return_value={1: {
                      "resources": [{"key": "machines", "used": 3}],
-                 }) as snapshot:
+                 }}) as snapshot:
                 first = dashboard._usage_block([space])
                 second = dashboard._usage_block([space])
             self.assertEqual(first, second)
             self.assertEqual(second[0], {"machines": 3})
-            snapshot.assert_called_once_with(space)
+            snapshot.assert_called_once_with([space])
         finally:
             cache.clear()
 

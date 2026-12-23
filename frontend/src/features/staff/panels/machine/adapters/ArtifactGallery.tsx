@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -18,7 +18,7 @@ export function artifactKindLabel(kind: ArtifactKind | string): string {
     default: return kind;
   }
 }
-const sizeLabel = (bytes: number) => bytes >= 1_048_576 ? t`${(bytes / 1_048_576).toFixed(1)} MB` : t`${Math.max(1, Math.round(bytes / 1024))} KB`;
+const sizeLabel = (bytes: number) => bytes >= 1_048_576 ? t`${ph({ bytes: (bytes / 1_048_576).toFixed(1) })} MB` : t`${ph({ bytes: Math.max(1, Math.round(bytes / 1024)) })} KB`;
 
 /** The private bytes of one artifact through a short-lived URL: images and video inline, audio with controls, bundles as a download. */
 function ArtifactPlayer({ row, getUrl }: { row: Artifact; getUrl: (id: string) => Promise<ArtifactUrl> }) {
@@ -42,9 +42,9 @@ export function ArtifactGallery({ rows, getUrl }: { rows: Artifact[]; getUrl: (i
     {rows.map(row => <li key={row.id} className="grid content-start gap-2 rounded-2xl border border-line bg-panel p-3">
       <p className="font-medium">{artifactKindLabel(row.kind)}</p>
       <p className="text-xs text-muted">{sizeLabel(row.size_bytes)} · <RelativeTime date={row.created_at} />
-        {row.service_request_id ? <> · {t`Job ${row.service_request_id}`}</> : null}</p>
+        {row.service_request_id ? <> · {t`Job ${ph({ serviceRequestId: row.service_request_id })}`}</> : null}</p>
       <ArtifactPlayer row={row} getUrl={getUrl} />
-      <p className="text-xs text-muted">{t`Private. Kept ${ARTIFACT_DAYS[row.kind] ?? 0} days, then deleted.`}</p>
+      <p className="text-xs text-muted">{t`Private. Kept ${ph({ artifactDay: ARTIFACT_DAYS[row.kind] ?? 0 })} days, then deleted.`}</p>
     </li>)}
   </ul>;
 }

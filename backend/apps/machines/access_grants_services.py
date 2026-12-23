@@ -104,7 +104,23 @@ def revoke_access(actor, grant, *, reason=""):
     record(actor, "machine_access.revoked", makerspace=row.makerspace, target=row,
            meta={"member_id": row.member_id, "reason": str(reason)[:500]})
     notify_access(row, "revoked")
+    _stop_unadmitted_sessions(actor, row)
     return row
+
+
+def _stop_unadmitted_sessions(actor, row):
+    """Decision 2137 (persona-fx-machines F4): the dialog says "starting now", so the member's live
+    sessions on machines this grant no longer admits (no other grant, not open to all) stop now."""
+    from .access_grants import can_use
+    from .models import Machine
+    from .out_of_service import stop_open_sessions
+    machines = Machine.objects.filter(makerspace_id=row.makerspace_id, sessions__member_id=row.member_id,
+                                      sessions__ended_at__isnull=True).select_related("makerspace").distinct()
+    machines = machines.filter(pk=row.machine_id) if row.machine_id else machines.filter(
+        machine_type_id=row.machine_type_id)
+    for machine in machines.order_by("pk"):
+        if not can_use(row.member, machine)[0]:
+            stop_open_sessions(machine, actor, cause="access_revoked", member=row.member_id)
 
 
 def bulk_grant(actor, makerspace, members, *, machine=None, machine_type=None, expires_at=None, note=""):

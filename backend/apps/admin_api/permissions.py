@@ -112,6 +112,16 @@ def gate_local_any_action(user, actions, queryset, *, field="makerspace_id", bef
     return row
 
 
+def gate_local_space(user, action, makerspace_id, module, *, queryset=None):
+    """The makerspace named in a URL: no standing and unused id are the same bare 404 (593, 733), then the module."""
+    from apps.makerspaces.guards import require_module
+    from apps.makerspaces.models import Makerspace
+    space = gate_local_action(
+        user, action, Makerspace.objects.all() if queryset is None else queryset, field="id", pk=makerspace_id,
+        before=None if module is None else lambda space_id: require_module(space_id, module))
+    return space if module is None else require_module(space, module)
+
+
 def require_user_access_mutation(actor, target):
     # A person holding staff roles is managed through the staff-role lifecycle, so the
     # community restrict/restore switch never silently removes someone's staff access.

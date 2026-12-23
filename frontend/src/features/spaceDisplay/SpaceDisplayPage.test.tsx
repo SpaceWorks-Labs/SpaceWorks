@@ -31,7 +31,7 @@ describe("SpaceDisplayPage", () => {
     vi.spyOn(displayScreenApi, "state").mockResolvedValue({ state: "unclaimed", code: "K7M2QX", code_expires_at: "2026-11-11T12:00:00Z" });
     renderDisplay();
     await flush();
-    expect(screen.getByLabelText("Pairing code")).toHaveTextContent("K7M2QX");
+    expect(screen.getByText(/K7M2QX/)).toHaveTextContent("Pairing code K7M2QX");
     expect(window.localStorage.getItem(TOKEN_KEY)).toBe("secret");
   });
 
@@ -41,7 +41,7 @@ describe("SpaceDisplayPage", () => {
     renderDisplay(true);
     await flush();
     expect(register).toHaveBeenCalledTimes(1);
-    expect(screen.getByLabelText("Pairing code")).toHaveTextContent("K7M2QX");
+    expect(screen.getByText(/K7M2QX/)).toHaveTextContent("Pairing code K7M2QX");
   });
 
   it("polls with the secret as an argument (header), never building a path from it", async () => {
@@ -61,6 +61,8 @@ describe("SpaceDisplayPage", () => {
     renderDisplay();
     await flush();
     expect(screen.getByText("Lab")).toBeInTheDocument();
+    // aud-a11y F8: the paired screen has a page title (h1), not only panel h2s.
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Lab");
     expect(screen.getByText("2 here now")).toBeInTheDocument();
   });
 

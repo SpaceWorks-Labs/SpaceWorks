@@ -26,11 +26,18 @@ def require_public_machine_requester(user, makerspace):
     require_public_intake_available(makerspace)
     from apps.makerspaces.minors_guard import require_minor_clearance  # decision 223 (k)
     require_minor_clearance(user, makerspace, "machine")
-    from apps.presence.guard import MemberPresenceRequired
+    from apps.presence.guard import MemberPresenceRequired, require_active_member
     from apps.presence.guest_guard import require_member_or_guest
     if claim_context(user) is not None:
         raise MemberPresenceRequired()
-    return require_member_or_guest(user, makerspace)  # decision 223: a live guest pass is admitted too
+    try:
+        # Decision 2132 (persona-fx-machines F5): an active member asks for a job from home --
+        # membership and waiver still checked here, eligibility by the caller. Running the
+        # machine (a session) still needs a check-in.
+        return require_active_member(user, makerspace)
+    except MemberPresenceRequired:
+        # A guest-pass holder keeps the presence path: `planning` would skip the guest waiver.
+        return require_member_or_guest(user, makerspace)  # decision 223: a live guest pass is admitted too
 
 
 def require_guest_job(active, user, makerspace, machine_type, *, machine=None):

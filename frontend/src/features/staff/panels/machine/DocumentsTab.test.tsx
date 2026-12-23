@@ -7,6 +7,7 @@ const { getDocs, removeDoc, getUrl } = vi.hoisted(() => ({ getDocs: vi.fn(), rem
 vi.mock("../../machinesApi", async original => ({ ...(await original<object>()), getMachineDocuments: getDocs, deleteMachineDocument: removeDoc, getMachineDocumentUrl: getUrl }));
 
 beforeEach(() => {
+  vi.stubEnv("VITE_EVENT_UPLOAD_ORIGINS", "https://files.example");
   getDocs.mockReset(); removeDoc.mockReset(); getUrl.mockReset();
   getDocs.mockResolvedValue([{ id: 5, original_filename: "manual.pdf", doc_type: "manual", size_bytes: 2048 }]);
   removeDoc.mockResolvedValue(undefined);

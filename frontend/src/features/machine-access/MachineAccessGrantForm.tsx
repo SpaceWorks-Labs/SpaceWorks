@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -49,16 +49,16 @@ export function MachineAccessGrantForm({ makerspaceId, targets, fixed, preselect
     <label className="grid gap-1 text-sm">{t`Find members`}
       <SearchField className="desk-input" value={search} onChange={event => setSearch(event.target.value)} placeholder={t`Search by name`} /></label>
     {search.trim() && candidates.data ? <ul className="flex flex-wrap gap-2" aria-label={t`Matching members`}>{candidates.data.results.map(row =>
-      <li key={row.user_id}><button type="button" className="desk-button-ghost min-h-11" onClick={() => add(row)}>{t`Add ${row.name}`}</button></li>)}</ul> : null}
+      <li key={row.user_id}><button type="button" className="desk-button-ghost min-h-11" onClick={() => add(row)}>{t`Add ${ph({ name: row.name })}`}</button></li>)}</ul> : null}
     {chosen.length ? <ul className="flex flex-wrap gap-2" aria-label={t`Members to give access`}>{chosen.map(row =>
       <li key={row.user_id} className="flex items-center gap-1 rounded-full border border-line px-3 py-1 text-sm">{row.name}
-        <button type="button" className="min-h-11 px-1 text-muted" aria-label={t`Remove ${row.name}`} onClick={() => setChosen(chosen.filter(item => item.user_id !== row.user_id))}>×</button></li>)}</ul> : null}
+        <button type="button" className="min-h-11 px-1 text-muted" aria-label={t`Remove ${ph({ name: row.name })}`} onClick={() => setChosen(chosen.filter(item => item.user_id !== row.user_id))}>×</button></li>)}</ul> : null}
     <div className="grid gap-3 sm:grid-cols-2">
       <label className="grid gap-1 text-sm">{t`Access ends (optional)`}<input className="desk-input" type="date" value={expires} onChange={event => setExpires(event.target.value)} /></label>
       <label className="grid gap-1 text-sm">{t`Note (optional)`}<input className="desk-input" maxLength={1000} value={note} onChange={event => setNote(event.target.value)} /></label>
     </div>
     <button className="desk-button-primary w-fit" disabled={!effectiveTarget || !chosen.length || save.isPending}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Give access`}</button>
-    {save.data?.failed.length ? <p role="alert" className="text-sm text-danger">{t`Some members could not be given access: ${save.data.failed.map(row => row.detail).join(" ")}`}</p> : null}
+    {save.data?.failed.length ? <p role="alert" className="text-sm text-danger">{t`Some members could not be given access: ${ph({ failed: save.data.failed.map(row => row.detail).join(" ") })}`}</p> : null}
     {save.error instanceof Error ? <p role="alert" className="text-sm text-danger">{save.error.message}</p> : null}
   </form>;
 }

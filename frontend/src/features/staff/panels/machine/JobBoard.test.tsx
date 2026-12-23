@@ -36,6 +36,30 @@ describe("JobBoard", () => {
     staffRequest.mockImplementation(async (path: string) => path.includes("/board?") ? board : {});
   });
 
+  it("keeps failed jobs that need a decision in view, with Reprint (persona-fx-machines F7)", async () => {
+    staffRequest.mockImplementation(async (path: string) => path.includes("/board?")
+      ? { ...board, needs_decision: [job(6, "Bracket", "failed", { failure_outcome: "staff_decide" })] } : {});
+    renderBoard();
+    expect(await screen.findByRole("heading", { name: /Needs a decision/ })).toBeVisible();
+    expect(screen.getByText("Bracket")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Reprint" }));
+    await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/machine-service/requests/6/reprint", { method: "POST", body: "{}" }));
+  });
+
+  it("closes a decided failed job, so it leaves Needs a decision (persona-fx-machines r2 F2)", async () => {
+    let closed = false;
+    staffRequest.mockImplementation(async (path: string) => {
+      if (path.endsWith("/close-failed")) { closed = true; return job(6, "Bracket", "failed", { failure_outcome: "closed" }); }
+      return path.includes("/board?")
+        ? { ...board, needs_decision: closed ? [] : [job(6, "Bracket", "failed", { failure_outcome: "staff_decide" })] } : {};
+    });
+    renderBoard();
+    fireEvent.click(await screen.findByRole("button", { name: "Close Bracket without a re-run" }));
+    await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/machine-service/requests/6/close-failed", { method: "POST", body: "{}" }));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: /Needs a decision/ })).not.toBeInTheDocument());
+    expect(screen.queryByText("Bracket")).not.toBeInTheDocument();
+  });
+
   it("lays out lanes, queue, review, waiting and ready with their flags", async () => {
     renderBoard();
     expect(await screen.findByRole("heading", { name: "Laser A" })).toBeVisible();

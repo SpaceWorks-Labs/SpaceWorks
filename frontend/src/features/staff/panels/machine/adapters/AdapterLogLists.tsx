@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -48,7 +48,7 @@ export function AccessLog({ makerspaceId, adapter, nameOf }: { makerspaceId: num
     {rows.isLoading ? <LogoLoader label={t`Loading…`} size={48} className="min-h-16 py-3" /> : null}
     <ul className="grid gap-2" aria-label={t`Access decisions`}>{rows.data?.results.map(row => <li key={row.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-panel p-3">
       <div className="min-w-0 flex-1"><p className="font-semibold break-words">{row.reason.replace(/_/g, " ")}</p>
-        <p className="text-sm text-muted">{nameOf(row.binding)} · {row.credential_type} · {row.member !== null ? t`Member #${row.member}` : t`Unknown credential`} · <RelativeTime date={row.created_at} /></p></div>
+        <p className="text-sm text-muted">{nameOf(row.binding)} · {row.credential_type} · {row.member !== null ? t`Member #${ph({ member: row.member })}` : t`Unknown credential`} · <RelativeTime date={row.created_at} /></p></div>
       <StatusPill label={row.allowed ? t`Allowed` : t`Denied`} tone={row.allowed ? "success" : "danger"} /></li>)}</ul>
     {rows.isSuccess && !rows.data.results.length ? <p className="text-sm text-muted">{t`Nothing matches.`}</p> : null}
     <Pager page={page} data={rows.data} setPage={setPage} />
@@ -71,7 +71,7 @@ export function UsageLog({ makerspaceId, adapter, nameOf }: { makerspaceId: numb
     {rows.isLoading ? <LogoLoader label={t`Loading…`} size={48} className="min-h-16 py-3" /> : null}
     <ul className="grid gap-2" aria-label={t`Usage`}>{rows.data?.results.map(row => <li key={row.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-panel p-3">
       <div className="min-w-0 flex-1"><p className="font-semibold break-words">{nameOf(row.binding)}</p>
-        <p className="text-sm text-muted"><RelativeTime date={row.started_at} />{row.active_minutes !== null ? ` · ${t`${row.active_minutes} min active`}` : ""}{row.idle_minutes !== null ? ` · ${t`${row.idle_minutes} min idle`}` : ""}{row.error_code ? ` · ${row.error_code}` : ""}</p></div>
+        <p className="text-sm text-muted"><RelativeTime date={row.started_at} />{row.active_minutes !== null ? ` · ${t`${ph({ activeMinutes: row.active_minutes })} min active`}` : ""}{row.idle_minutes !== null ? ` · ${t`${ph({ idleMinutes: row.idle_minutes })} min idle`}` : ""}{row.error_code ? ` · ${row.error_code}` : ""}</p></div>
       <StatusPill label={row.outcome} tone={row.error_code ? "danger" : "neutral"} /></li>)}</ul>
     {rows.isSuccess && !rows.data.results.length ? <p className="text-sm text-muted">{t`Nothing matches.`}</p> : null}
     <Pager page={page} data={rows.data} setPage={setPage} />

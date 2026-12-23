@@ -46,9 +46,11 @@ it("pairs a typed code, guards the pending write and refreshes the screen and pl
   const { invalidate } = mount(<DisplaysSettings makerspaceId={5} />);
   const code = screen.getByRole("textbox", { name: "Pairing code" });
   const pair = screen.getByRole("button", { name: /Pair screen/ });
-  expect(pair).toBeDisabled();
+  // Blocked with a visible reason: focusable and aria-disabled; while the write is pending it is disabled outright.
+  expect(pair).toHaveAttribute("aria-disabled", "true");
+  expect(pair).toHaveAccessibleDescription("Enter the code shown on the screen and choose a section.");
   fireEvent.change(code, { target: { value: "ab1234" } });
-  await waitFor(() => expect(pair).toBeEnabled());
+  await waitFor(() => expect(pair).not.toHaveAttribute("aria-disabled"));
   fireEvent.click(pair);
   await waitFor(() => expect(pair).toBeDisabled());
   fireEvent.click(pair);
@@ -69,7 +71,7 @@ it("provisions a link without posting a pairing code and reveals only the newly 
   });
   mount(<DisplaysSettings makerspaceId={5} />);
   const makeLink = screen.getByRole("button", { name: "Make a screen link" });
-  await waitFor(() => expect(makeLink).toBeEnabled());
+  await waitFor(() => { expect(makeLink).toBeEnabled(); expect(makeLink).not.toHaveAttribute("aria-disabled"); });
   fireEvent.click(makeLink);
   expect(await screen.findByRole("textbox", { name: "Screen address" })).toHaveValue(issued);
   expect(screen.queryByDisplayValue(row.url)).not.toBeInTheDocument();
@@ -100,7 +102,7 @@ it("reuses the provision key when a link request returns an outage", async () =>
   });
   const { client } = mount(<DisplaysSettings makerspaceId={5} />);
   const makeLink = screen.getByRole("button", { name: "Make a screen link" });
-  await waitFor(() => expect(makeLink).toBeEnabled());
+  await waitFor(() => { expect(makeLink).toBeEnabled(); expect(makeLink).not.toHaveAttribute("aria-disabled"); });
   fireEvent.click(makeLink);
   expect(await screen.findByText("Screen links are unavailable.")).toBeVisible();
   expect(client.getMutationCache().getAll()[0]?.state.error).toMatchObject({ status: 503, code: "unavailable" });
@@ -127,7 +129,7 @@ it.each([
   const input = screen.getByRole("textbox", { name: "Pairing code" });
   fireEvent.change(input, { target: { value: "AB1234" } });
   const pair = screen.getByRole("button", { name: /Pair screen/ });
-  await waitFor(() => expect(pair).toBeEnabled());
+  await waitFor(() => expect(pair).not.toHaveAttribute("aria-disabled"));
   fireEvent.click(pair);
   expect(await screen.findByText(copy)).toBeVisible();
   expect(client.getMutationCache().getAll()[0]?.state.error).toMatchObject({ status, code });
@@ -151,10 +153,12 @@ it("shows loading and empty states, and blocks screen creation when public displ
   await waitFor(() => expect(finish).toBeTypeOf("function"));
   finish({ displays: [], enabled: false });
   expect(await screen.findByText("No screens yet")).toBeVisible();
-  expect(screen.getByText("Turn on public displays to pair a screen or make a screen link.", { selector: "p" })).toBeVisible();
+  // The notice is carried by each blocked action (one per button), not repeated in a separate paragraph.
+  expect(screen.getAllByText("Turn on public displays to pair a screen or make a screen link.")).toHaveLength(2);
   for (const name of ["Pair screen", "Make a screen link"]) {
     const button = screen.getByRole("button", { name });
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).toHaveAccessibleDescription("Turn on public displays to pair a screen or make a screen link.");
     fireEvent.click(button);
   }
   expect(writes()).toEqual([]);
@@ -200,7 +204,7 @@ it("cancels screen unpairing and confirms both link rotation and unpairing", asy
   fireEvent.click(rotate.getByRole("button", { name: "Replace" }));
   await waitFor(() => expect(onIssued).toHaveBeenCalledExactlyOnceWith(issued));
   const launcher = screen.getByRole("button", { name: /^Unpair…?$/ });
-  await waitFor(() => expect(launcher).toBeEnabled());
+  await waitFor(() => { expect(launcher).toBeEnabled(); expect(launcher).not.toHaveAttribute("aria-disabled"); });
   fireEvent.click(launcher);
   fireEvent.click(unpair().getByRole("button", { name: "Unpair" }));
   await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(2));

@@ -8,6 +8,9 @@ import { downtimeKeys, useUpdateDowntime } from "./machineDowntimeApi";
 import { useCreateMaintenanceSchedule, useDeactivateMaintenanceSchedule, useFinalizeMaintenanceDocument, useLogMaintenance,
   useMaintenanceDocumentUrl, usePresignMaintenanceDocument, useUpdateMaintenanceSchedule } from "./maintenanceApi";
 
+// Presigned transfers follow only this deployment's storage origins (lib/storageUpload.ts, lib/urlSafety.ts).
+beforeEach(() => { vi.stubEnv("VITE_EVENT_UPLOAD_ORIGINS", "https://files.example"); });
+
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
 vi.mock("../../../../lib/api", async original => ({ ...(await original<object>()), staffRequest }));
 

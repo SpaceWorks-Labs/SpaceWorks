@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -9,6 +9,7 @@ import type { AdapterSummary, Binding } from "./adaptersApi";
 import { mediaApi, mediaKeys, type ConfigVersion } from "./adaptersMediaApi";
 import { useTargetLabel } from "./bindingTargets";
 import { BoxArt } from "../../../../../components/BoxSpinner";
+import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
 const healthTone = (health: string | undefined) => health === "ok" ? "success" as const : health === "degraded" ? "warn" as const : health === "failing" ? "danger" as const : "neutral" as const;
 export const healthLabel = (health: string | undefined) => health === "ok" ? t`Healthy` : health === "degraded" ? t`Degraded` : health === "failing" ? t`Failing` : t`Not reported`;
@@ -24,7 +25,7 @@ export function AdapterDiagnostics({ makerspaceId, adapter, bundles }: { makersp
   const list = useQuery({ queryKey: mediaKeys.artifacts(binding?.id ?? "", "log_bundle"), queryFn: () => mediaApi.artifacts(binding!.id, "log_bundle"), enabled: Boolean(binding) && bundles, refetchInterval: ask.isSuccess ? 10_000 : false });
   const dropped = adapter.telemetry_dropped_7d ?? 0;
   return <div className="grid gap-4">
-    {dropped > 0 ? <Callout size="inline" tone="warn" lead={t`${dropped.toLocaleString()} telemetry samples dropped: limit reached`}
+    {dropped > 0 ? <Callout size="inline" tone="warn" lead={t`${ph({ dropped: dropped.toLocaleString() })} telemetry samples dropped: limit reached`}
       body={t`In the last 7 days. This space reached its telemetry limit, so new readings were not stored. Ask the platform operator to raise it.`} /> : null}
     <dl className="grid gap-2 rounded-2xl border border-line bg-panel p-4 text-sm sm:grid-cols-2">
       <div><dt className="text-muted">{t`Health`}</dt><dd><StatusPill label={healthLabel(adapter.health)} tone={healthTone(adapter.health)} /></dd></div>
@@ -38,7 +39,7 @@ export function AdapterDiagnostics({ makerspaceId, adapter, bundles }: { makersp
       {rows.length > 1 ? <Field label={t`Target`}><select className="desk-input" value={binding.id} onChange={event => setPicked(event.target.value)}>
         {rows.map(row => <option key={row.id} value={row.id}>{label(row.target_type, row.machine_id, row.target_id, row.external_ref)}</option>)}</select></Field> : null}
       <button type="button" className="desk-button-primary justify-self-start" disabled={ask.isPending || !bundles} onClick={() => ask.mutate()}>{ask.isPending ? <><BoxArt size={16} mono />{t`Asking…`}</> : t`Request log bundle`}</button>
-      {ask.isSuccess ? <p role="status" className="text-sm text-muted">{t`Requested. It appears below when the adapter uploads it.`}</p> : null}
+      {ask.isSuccess ? <LiveStatus className="text-sm text-muted">{t`Requested. It appears below when the adapter uploads it.`}</LiveStatus> : null}
       {ask.isError ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(ask.error)}</p> : null}
       {bundles ? <ArtifactGallery rows={list.data?.results ?? []} getUrl={mediaApi.artifactUrl} /> : null}
     </section> : <p className="text-sm text-muted">{t`No target on this adapter reports diagnostics.`}</p>}
@@ -65,7 +66,7 @@ export function AdapterOfflineConfig({ makerspaceId, adapter }: { makerspaceId: 
       <p className="text-sm text-muted">{t`A short-lived signed list of card digests lets a door or machine decide while offline. It holds no PINs and no personal data, and a revoked card disappears at the next sync.`}</p>
       {caches.length ? <ul className="grid gap-2">{caches.map(row => <li key={row.id} className="rounded-xl border border-line bg-panel p-3 text-sm">
         <p className="font-medium">{label(row.target_type, row.machine_id, row.target_id, row.external_ref)}</p>
-        {row.offline_cache ? <p className="text-muted">{t`${row.offline_cache.entry_count} cards · last synced`} <RelativeTime date={row.offline_cache.issued_at} />
+        {row.offline_cache ? <p className="text-muted">{t`${ph({ entryCount: row.offline_cache.entry_count })} cards · last synced`} <RelativeTime date={row.offline_cache.issued_at} />
           {" · "}{new Date(row.offline_cache.expires_at).getTime() < Date.now() ? t`expired` : t`expires`} <span className="lowercase"><RelativeTime date={row.offline_cache.expires_at} /></span></p> : <p className="text-muted">{t`Never synced.`}</p>}
       </li>)}</ul> : <p className="text-sm text-muted">{t`No target on this adapter uses an offline cache.`}</p>}
     </section>
@@ -78,7 +79,7 @@ export function AdapterOfflineConfig({ makerspaceId, adapter }: { makerspaceId: 
       </form>
       {push.isError ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(push.error)}</p> : null}
       <ul className="grid gap-2" aria-label={t`Pushed versions`}>{(versions.data ?? []).map(row => <li key={row.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-panel p-3 text-sm">
-        <strong>{t`Version ${row.version}`}</strong><StatusPill label={ackLabel(row)} tone={row.ack_outcome === "applied" ? "success" : row.ack_outcome === "rejected" ? "danger" : "warn"} />
+        <strong>{t`Version ${ph({ version: row.version })}`}</strong><StatusPill label={ackLabel(row)} tone={row.ack_outcome === "applied" ? "success" : row.ack_outcome === "rejected" ? "danger" : "warn"} />
         <span className="text-muted"><RelativeTime date={row.created_at} /></span>{row.ack_detail ? <span>{row.ack_detail}</span> : null}</li>)}</ul>
     </section>
   </div>;

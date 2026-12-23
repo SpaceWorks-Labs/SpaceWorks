@@ -1,5 +1,5 @@
 import { formatLocale } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useId, useState } from "react";
 
 import { ErrorText } from "../../components/ui";
@@ -68,7 +68,7 @@ export function DepartureSummary({ departure }: { departure: BookingDeparture })
   return (
     <p className="text-sm">
       <span className="font-semibold">{OUTCOME_LABELS[departure.outcome]}</span>
-      {" · "}{departure.source === "member" ? t`reported by the booker` : t`recorded by ${departure.recorded_by}`}
+      {" · "}{departure.source === "member" ? t`reported by the booker` : t`recorded by ${ph({ recordedBy: departure.recorded_by })}`}
       {" · "}{new Date(departure.recorded_at).toLocaleString(formatLocale())}
       {departure.remark ? <span className="mt-1 block whitespace-pre-wrap text-muted">“{departure.remark}”</span> : null}
     </p>

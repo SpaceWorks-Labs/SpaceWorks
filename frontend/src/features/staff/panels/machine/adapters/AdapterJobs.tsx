@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -39,7 +39,7 @@ export function AdapterJobs({ makerspaceId, binding, disabled }: { makerspaceId:
         <label className="grid gap-1 text-xs font-semibold text-muted"><span>{t`Running job`}</span>
           <select className="desk-input min-h-11" value={requestId} disabled={disabled} onChange={event => setRequestId(event.target.value)}>
             <option value="">{running.length ? t`Choose a job…` : t`Nothing running on this machine`}</option>
-            {running.map(job => <option key={job.id} value={job.id}>{job.title || t`Request ${job.id}`}</option>)}</select></label>
+            {running.map(job => <option key={job.id} value={job.id}>{job.title || t`Request ${ph({ jobId: job.id })}`}</option>)}</select></label>
         <button type="submit" className="desk-button min-h-11" disabled={disabled || !requestId || send.isPending}>{send.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send to adapter`}</button>
         <label className="grid gap-1 text-xs font-semibold text-muted"><span>{t`Show`}</span>
           <select className="desk-input min-h-11" value={state} onChange={event => { setState(event.target.value); setPage(1); }}>
@@ -51,7 +51,7 @@ export function AdapterJobs({ makerspaceId, binding, disabled }: { makerspaceId:
       <ul className="grid gap-2" aria-label={t`Adapter jobs`}>{rows.map(job => <li key={job.id} className="flex flex-wrap items-center gap-2 rounded-control border border-line p-3">
         <span className="min-w-0 flex-1"><strong className="block text-ink">{job.service_request_name}</strong>
           <span className="text-muted">{job.progress_percent !== null && job.state === "awaiting" ? `${job.progress_percent}%` : job.outcome === "completed" ? t`Completed` : job.outcome === "failed" ? t`Failed` : ""}
-            {job.command_error ? ` ${t`Adapter error: ${job.command_error}`}` : ""}{job.failure_reason ? ` ${job.failure_reason}` : ""}</span></span>
+            {job.command_error ? ` ${t`Adapter error: ${ph({ commandError: job.command_error })}`}` : ""}{job.failure_reason ? ` ${job.failure_reason}` : ""}</span></span>
         <StatusPill tone={STATE[job.state].tone} label={STATE[job.state].label} />
         {job.state === "reported" || job.state === "needs_review" ? <button type="button" className="desk-button-primary min-h-11" disabled={apply.isPending}
           onClick={() => apply.mutate({ apply: job.id }, { onSuccess: refresh })}>{job.state === "needs_review" ? t`Review and apply` : t`Approve result`}</button> : null}

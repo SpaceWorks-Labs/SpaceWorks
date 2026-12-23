@@ -27,7 +27,7 @@ export function SpecEditor({ spec, onChange, problems, serverSection, serverText
 }) {
   const set = <K extends keyof TemplateSpec>(key: K, value: TemplateSpec[K]) => onChange({ ...spec, [key]: value });
   const section = (id: SpecSection, children: ReactNode) => <Section id={id} problem={problems[id]} server={serverSection === id ? serverText : undefined}>{children}</Section>;
-  return <div className="grid gap-2" aria-label={t`Template settings`}>
+  return <section className="grid gap-2" aria-label={t`Template settings`}>
     {section("basics", <SpecBasics value={spec.basics} onChange={value => set("basics", value)} />)}
     {section("consumables", <SpecConsumables rows={spec.consumables} onChange={value => set("consumables", value)} />)}
     {section("intake_fields", <SpecIntake fields={spec.intake_fields} onChange={value => set("intake_fields", value)} />)}
@@ -39,5 +39,5 @@ export function SpecEditor({ spec, onChange, problems, serverSection, serverText
     {section("job", <SpecJob value={spec.job} onChange={value => set("job", value)} />)}
     {section("notifications", <SpecNotifications value={spec.notifications} onChange={value => set("notifications", value)} />)}
     {section("documents", <SpecDocuments value={spec.documents} onChange={value => set("documents", value)} />)}
-  </div>;
+  </section>;
 }

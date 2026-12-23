@@ -8,6 +8,7 @@ import { adapterErrorMessage } from "../adapters/adapterCopy";
 import { adapterKeys, adaptersApi } from "../adapters/adaptersApi";
 import { ReadOnlyStep, yesNo } from "./ReadOnlyStep";
 import type { StepProps } from "./wizardTypes";
+import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
 const minutes = (value: string) => { const n = Number(value); return value.trim() !== "" && Number.isInteger(n) && n >= 1 && n <= 1440 ? n : undefined; };
 
@@ -40,7 +41,7 @@ function SafetyForm({ ctx }: StepProps) {
     <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={form.clear} onChange={event => setDraft({ ...form, clear: event.target.checked })} />{t`Work area must be confirmed clear before it starts`}</label>
     <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={form.filter} onChange={event => setDraft({ ...form, filter: event.target.checked })} />{t`Filter must be healthy before it starts`}</label>
     {save.isError || profile.isError ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(save.error ?? profile.error)}</p> : null}
-    {save.isSuccess && !draft ? <p role="status" className="text-sm text-success-ink">{t`Saved.`}</p> : null}
+    {save.isSuccess && !draft ? <LiveStatus className="text-sm text-success-ink">{t`Saved.`}</LiveStatus> : null}
     <div><button type="submit" className="desk-button-primary min-h-11" disabled={save.isPending}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save safety defaults`}</button></div>
   </form>;
 }

@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 
 import type { IceServer, Signal } from "./adaptersApi";
+import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
 /** How a viewer talks to the signaling relay: staff use the staff session, a job owner the member session. */
 export type WatchTransport = {
@@ -106,8 +107,8 @@ export function WatchViewer({ transport, label, audio = "off", muted = true, mic
       <video ref={video} className={mode === "live" ? "size-full object-contain" : "hidden"} autoPlay playsInline muted={audio === "off" || muted} aria-label={label} />
       {mode === "stills" && frame ? <img src={frame} alt={label} className="size-full object-contain" /> : null}
       {mode === "connecting" || (mode === "stills" && !frame) || mode === "ended"
-        ? <p className="p-4 text-center text-sm text-muted" role="status">{mode === "connecting" ? t`Connecting to the camera…`
-          : mode === "ended" ? t`This watch has ended.` : t`Waiting for the camera to send a picture…`}</p> : null}
+        ? <LiveStatus className="p-4 text-center text-sm text-muted">{mode === "connecting" ? t`Connecting to the camera…`
+          : mode === "ended" ? t`This watch has ended.` : t`Waiting for the camera to send a picture…`}</LiveStatus> : null}
     </div>
     <figcaption className="text-xs text-muted" aria-live="polite">{mode === "live" ? t`Live` : mode === "stills" ? t`Live video is not available, so the picture refreshes every few seconds.` : ""}</figcaption>
   </figure>;

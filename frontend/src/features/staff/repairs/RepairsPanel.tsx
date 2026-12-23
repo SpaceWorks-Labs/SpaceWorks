@@ -10,6 +10,7 @@ import { TechnicianDefaults, type Area } from "../technicians/TechnicianDefaults
 import { IssueDetail } from "./IssueDetail";
 import { IssueQueue } from "./IssueQueue";
 import { MaintenanceView } from "./MaintenanceView";
+import { MyWorkOrders } from "./MyWorkOrders";
 import { AreaOverview } from "../areaOverview/AreaOverview";
 
 const REPAIRS = ["machines.repairs", "inventory.repairs", "bookings.room_repairs"];
@@ -52,6 +53,7 @@ export function RepairsPanel({ makerspace, actions }: { makerspace: Makerspace; 
     {views.length > 1 ? <SegmentedControl label={t`Repairs view`} value={view} options={views} onChange={value => set("rp_view", value)} /> : null}
     {view === "queue" || view === "mine" ? <IssueQueue makerspace={makerspace} mine={view === "mine"} canOpen={manager && repairsOn}
       onOpen={id => set("issue", String(id))} /> : null}
+    {view === "mine" ? <MyWorkOrders makerspaceId={makerspace.id} /> : null}
     {view === "technicians" ? <TechniciansPanel makerspace={makerspace} canSetCoverage={has("manage_makerspace")} /> : null}
     {view === "technicians" ? <TechnicianDefaults makerspaceId={makerspace.id} areas={DEFAULT_AREAS
       .filter(([, action, feature]) => has(action) && featureEnabled(features, feature)).map(([area]) => area)} /> : null}

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ListLayout } from "../../../../components/layouts";
@@ -24,7 +24,7 @@ export function MachineBookingsScreen({ makerspaceId, onBack }: { makerspaceId: 
     state={opsQueryState(bookings, "bookings")} isEmpty={!rows.length} empty={{ message: t`No machine-time bookings.` }}
     body={{ kind: "rows", rows: <>
       {rows.map(row => <ListRow key={row.id} title={row.machine_name}
-        meta={[row.member_name || t`Booking #${row.id}`, formatDateTime(row.starts_at), formatDateTime(row.ends_at)].join(" · ")}
+        meta={[row.member_name || t`Booking #${ph({ id: row.id })}`, formatDateTime(row.starts_at), formatDateTime(row.ends_at)].join(" · ")}
         right={<StatusPill tone={row.status === "confirmed" ? "success" : "neutral"} label={bookingStatusLabel(row.status)} />} />)}
       {bookings.data ? <Pagination page={page} onChange={setPage} count={bookings.data.count} pageSize={PAGE_SIZE}
         totalPages={Math.ceil(bookings.data.count / PAGE_SIZE)} disabled={bookings.isFetching} /> : null}

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 
 import { RelativeTime, StatusPill } from "../../../../../components/ui";
@@ -20,7 +20,7 @@ export function eta(status: BindingStatus): string {
   const seconds = status.eta_seconds;
   if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds < 0) return "";
   const minutes = Math.round(seconds / 60);
-  return minutes < 1 ? t`under a minute left` : minutes < 90 ? t`about ${minutes} min left` : t`about ${Math.round(minutes / 6) / 10} hours left`;
+  return minutes < 1 ? t`under a minute left` : minutes < 90 ? t`about ${minutes} min left` : t`about ${ph({ minutes: Math.round(minutes / 6) / 10 })} hours left`;
 }
 /** Interlocks that are NOT safe, in words. */
 export function openInterlocks(status: BindingStatus): string[] {
@@ -45,7 +45,7 @@ function BindingStatusCard({ binding, name, makerspaceId, adapterId, disabled, r
     </header>
     {status ? <div className="grid gap-3">
       {percent !== null ? <div className="grid gap-1"><ProgressBar value={percent / 100} label={t`Progress of ${name}`} />
-        <p className="text-sm text-muted">{t`${Math.round(percent)}% done`}{eta(status) ? ` · ${eta(status)}` : ""}</p></div> : null}
+        <p className="text-sm text-muted">{t`${ph({ percent: Math.round(percent) })}% done`}{eta(status) ? ` · ${eta(status)}` : ""}</p></div> : null}
       {temps.length ? <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">{temps.map(([key, value]) => <div key={key} className="flex gap-1">
         <dt className="text-muted">{humanKey(key)}</dt><dd className="tabular-nums">{value}°C</dd></div>)}</dl> : null}
       {status.error_codes?.length ? <ul className="flex flex-wrap gap-2" aria-label={t`Errors`}>{status.error_codes.map(code =>

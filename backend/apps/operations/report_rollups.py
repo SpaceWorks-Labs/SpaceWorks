@@ -13,6 +13,7 @@ from apps.evidence.models import EvidenceObjectRetentionState, EvidencePhoto
 from apps.hardware_requests.models import HardwareRequest, RequesterAccountability, ReturnEvent
 from apps.hardware_requests.self_checkout_models import PublicToolLoan
 from apps.operations.models import ReportMetricRollup, ReportRollupCursor
+from apps.operations.report_rollup_zones import boundary_at_or_before, next_boundary, record_zone, segments
 
 
 SOURCE_MODULE = "evidence_uploads"
@@ -27,24 +28,36 @@ METRICS = (
 
 
 def finalize_evidence_rollups(makerspace, *, through=None, start_at=None, actor=None):
-    through = _day_start(through or timezone.now())
     with transaction.atomic():
-        lock_makerspaces((makerspace.pk,), role="write")
-        cursor, _ = ReportRollupCursor.objects.select_for_update().get_or_create(
-            makerspace=makerspace, source_module=SOURCE_MODULE
-        )
+        cursor = prepare_cursor(makerspace)
+        # Decision 2082: buckets are the space's local days (report_rollup_zones), each
+        # finalised only once it is over.
+        zones = segments(cursor)
+        through = boundary_at_or_before(zones, _aware(through or timezone.now()))
         start = _rollup_start(makerspace, cursor, through, start_at)
         changed = 0
         bucket = start
         while bucket < through:
-            changed += _finalize_bucket(makerspace, bucket, bucket + timedelta(days=1), actor)
-            bucket += timedelta(days=1)
+            end = next_boundary(zones, bucket)
+            changed += _finalize_bucket(makerspace, bucket, end, actor)
+            bucket = end
         if cursor.rolled_through is None or through > cursor.rolled_through:
             cursor.rolled_through = through
         cursor.last_success_at = timezone.now()
         cursor.last_error_code = ""
-        cursor.save(update_fields=("rolled_through", "last_success_at", "last_error_code", "updated_at"))
+        cursor.save(update_fields=("rolled_through", "last_success_at", "last_error_code", "bucket_zones", "updated_at"))
     return changed
+
+
+def prepare_cursor(makerspace):
+    """Lock the space and its cursor, and record the space's bucket zone (caller holds a transaction)."""
+    lock_makerspaces((makerspace.pk,), role="write")
+    cursor, _ = ReportRollupCursor.objects.select_for_update().get_or_create(
+        makerspace=makerspace, source_module=SOURCE_MODULE
+    )
+    if record_zone(cursor, makerspace):
+        cursor.save(update_fields=("bucket_zones", "updated_at"))
+    return cursor
 
 
 @transaction.atomic
@@ -62,9 +75,9 @@ def record_rollup_failure(makerspace, started_at):
 
 
 def satisfy_retention_fence(makerspace, cutoff, *, actor=None):
-    cutoff = _day_start(cutoff)
     finalize_evidence_rollups(makerspace, through=cutoff, actor=actor)
     cursor = ReportRollupCursor.objects.get(makerspace=makerspace, source_module=SOURCE_MODULE)
+    cutoff = boundary_at_or_before(segments(cursor), _aware(cutoff))
     if cursor.rolled_through is None or cursor.rolled_through < cutoff or cursor.last_error_code:
         raise RuntimeError("Evidence retention is blocked by an incomplete report rollup fence.")
     audit.record(actor, "report.retention_fence_satisfied", makerspace=makerspace, meta={
@@ -74,15 +87,23 @@ def satisfy_retention_fence(makerspace, cutoff, *, actor=None):
 
 
 def _rollup_start(makerspace, cursor, through, requested):
-    if requested is not None:
-        return min(_day_start(requested), through)
+    zones = segments(cursor)
+    if requested is not None and cursor.rolled_through is not None:
+        return min(boundary_at_or_before(zones, _aware(requested)), through)
     earliest = EvidencePhoto.objects.filter(makerspace=makerspace).order_by("created_at").values_list("created_at", flat=True).first()
+    if requested is not None:
+        # line-operations-01-r4 F1: a cursor's first watermark means "finalised from the first photo",
+        # so days before an explicit start are not left below the watermark unfinalised.
+        starts = [boundary_at_or_before(zones, _aware(requested))]
+        if earliest is not None:
+            starts.append(boundary_at_or_before(zones, earliest))
+        return min(*starts, through)
     if earliest is None:
         return through
-    earliest = _day_start(earliest)
+    earliest = boundary_at_or_before(zones, earliest)
     if cursor.rolled_through is None:
         return earliest
-    return max(earliest, min(cursor.rolled_through - REFINALIZE_LOOKBACK, through))
+    return max(earliest, min(boundary_at_or_before(zones, cursor.rolled_through - REFINALIZE_LOOKBACK), through))
 
 
 def _finalize_bucket(makerspace, start, end, actor):
@@ -128,7 +149,8 @@ def _append_revision(makerspace, metric, start, cutoff, dimension_key, dimension
         bucket_start=start, grain=ReportMetricRollup.Grain.DAY,
         dimension_key=dimension_key,
     ).order_by("-revision").first()
-    if previous and previous.checksum == checksum:
+    # line-operations-01-r4 F2: an equal value over other bounds (an imported legacy day) is a new revision.
+    if previous and previous.checksum == checksum and previous.source_cutoff == cutoff:
         return 0
     revision = previous.revision + 1 if previous else 1
     rollup = ReportMetricRollup.objects.create(
@@ -162,7 +184,12 @@ def _checksum(metric, dimensions, value, samples):
     return hashlib.sha256(payload.encode()).hexdigest()
 
 
+def _aware(value):
+    return timezone.make_aware(value) if timezone.is_naive(value) else value
+
+
 def _day_start(value):
+    """The deployment zone's day start: the bucket rule before decision 2082 (legacy cursors)."""
     if timezone.is_naive(value):
         value = timezone.make_aware(value)
     return value.astimezone(timezone.get_current_timezone()).replace(hour=0, minute=0, second=0, microsecond=0)

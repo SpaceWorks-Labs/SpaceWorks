@@ -112,12 +112,18 @@ class MemberSessionPreviewView(_MemberView):
                 "digest": rate.digest if rate is not None else "",
                 "max_minutes": policy_for(machine.makerspace, machine.machine_type).session_max_minutes,
                 "closes_at": closing_time(machine.makerspace, timezone.now()), "can_start": problem is None,
-                "refusal": problem, "live_session": None}
+                "refusal": problem, "live_session": None, "may_instruct": _may_instruct(user, machine)}
         body = SessionPreviewSerializer(data).data
         body["live_session"] = _render(live) if live is not None else None
         response = Response(body)
         response["Cache-Control"] = "no-store"
         return response
+
+
+def _may_instruct(user, machine):
+    """persona-fx-machines F14: the "Lead a supervised session" link shows only to people who qualify."""
+    from .supervised import may_instruct, supervised_on
+    return bool(supervised_on(machine.makerspace) and may_instruct(user, machine))
 
 
 class MemberSessionStartView(_MemberView):

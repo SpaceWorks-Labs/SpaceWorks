@@ -29,7 +29,7 @@ def test_print_type_drilldown_includes_queue_jobs_without_slug_collision():
     path = f"/api/v1/admin/makerspaces/{space.pk}/machine-service/requests"
     response = authenticated_client(actor).get(path, {"status": "in_progress", "machine_type_id": printer.pk})
     assert response.status_code == 200
-    assert [row["id"] for row in response.data] == [wanted.pk]
+    assert [row["id"] for row in response.data["results"]] == [wanted.pk]
 
 
 def test_out_of_stock_drilldown_means_exactly_zero_and_includes_archived_when_requested():

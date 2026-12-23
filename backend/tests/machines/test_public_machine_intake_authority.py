@@ -1,4 +1,4 @@
-"""Decision 142: public intake requires local membership and an open local visit."""
+"""Decision 142: public intake requires local membership (an open local visit only for a guest pass, 2132)."""
 import pytest
 
 from apps.machines.models import MachineServiceRequest, ServiceRequestFile
@@ -37,18 +37,15 @@ def test_unavailable_precedes_real_upload_or_submit(disabled):
     assert not ServiceRequestFile.objects.filter(makerspace=w.space).exists()
 
 
-def test_active_local_membership_still_needs_open_local_session():
+def test_active_local_member_asks_for_a_job_without_checking_in_2132():
+    """Decision 2132 (persona-fx-machines F5): a member plans a job from home; no check-in refusal."""
     w = world("intake-visit", printing=True, membership=True)
     enable(w.space, "membership", "presence", "printing")
     membership = community_member(w.space, "intake-member")
     client = authenticated_client(membership.user)
     for path, payload in post_paths(w):
         result = client.post(path, payload, format="json")
-        assert result.status_code == 403, (path, result.content)
-        assert result.json()["code"] == "presence_required"
-    assert not MachineServiceRequest.objects.filter(makerspace=w.space).exists()
-    assert not ServiceRequestFile.objects.filter(makerspace=w.space).exists()
-    check_in(w.space, membership)
+        assert (result.json() or {}).get("code") != "presence_required", (path, result.content)
     response = client.get(f"/api/v1/public/{w.space.slug}/machine-jobs/types")
     assert response.status_code == 200
 
@@ -67,7 +64,7 @@ def test_foreign_membership_does_not_authorize_local_intake():
     assert not ServiceRequestFile.objects.filter(makerspace=w.space).exists()
 
 
-def test_revocation_expiry_and_current_waiver_are_checked_before_staging():
+def test_revocation_expiry_and_current_waiver_are_checked_before_staging(monkeypatch):
     w = world("intake-recheck", membership=True)
     enable(w.space, "membership", "presence")
     membership = community_member(w.space, "local")
@@ -87,9 +84,10 @@ def test_revocation_expiry_and_current_waiver_are_checked_before_staging():
     from apps.presence.models import PresenceSession
     from django.utils import timezone
     PresenceSession.objects.filter(member=membership.user, makerspace=w.space).update(expires_at=timezone.now())
-    denied = client.post(path, payload, format="json")
-    assert denied.status_code == 403 and denied.json()["code"] == "presence_required"
-    assert not ServiceRequestFile.objects.filter(makerspace=w.space).exists()
+    # Decision 2132: an ended visit no longer refuses a member's job intake.
+    monkeypatch.setattr("apps.machines.service_storage.presigned_upload", lambda *args: {"url": "https://upload.test"})
+    admitted = client.post(path, payload, format="json")
+    assert admitted.status_code != 403 and (admitted.json() or {}).get("code") != "presence_required", admitted.content
 
 
 def test_printer_upload_uses_job_capability_before_storage(monkeypatch):

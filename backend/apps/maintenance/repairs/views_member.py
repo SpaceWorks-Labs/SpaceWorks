@@ -1,7 +1,7 @@
 """Members report a problem with what they used, and see their own reports (#103).
 
-A member reports from their own loan, booking, machine job or machine session; anything else answers
-`reporter_not_eligible`. Claim sessions (kiosk walk-in claims) never report. Members
+A member reports from their own loan, booking, machine job or machine session, or (decision 2139) on any
+machine of a space where they are an active member; anything else answers `reporter_not_eligible`. Claim sessions (kiosk walk-in claims) never report. Members
 never see staff notes, technicians, quotes or who works the job -- only the state.
 """
 
@@ -67,6 +67,9 @@ def report_subject(space, data, *, member=None, email_key=None, email=None):
     if data.get("machine_session_id"):
         origin, subject_type, subject = reporting.session_subject(space, data["machine_session_id"], member=member)
         return "session", origin, subject_type, subject
+    if data.get("machine_id"):
+        origin, subject_type, subject = reporting.machine_subject(space, data["machine_id"], member=member)
+        return "machine", origin, subject_type, subject
     origin, subject_type, subject = reporting.job_subject(space, data["machine_job_id"], member=member)
     return "machine_job", origin, subject_type, subject
 
@@ -94,7 +97,7 @@ class MemberIssueListView(APIView):
                     break
         return Response(MemberIssueReportSerializer(visible, many=True).data)
 
-    @extend_schema(tags=TAGS, summary="Report a problem with my loan, booking, machine job or machine session",
+    @extend_schema(tags=TAGS, summary="Report a problem with my loan, booking, machine job, machine session or a machine of my space",
                    parameters=[OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER,
                                                 description="Optional replay key for this report, at most 64 characters.")],
                    request=IssueReportCreateSerializer,

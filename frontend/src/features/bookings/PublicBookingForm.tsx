@@ -21,6 +21,7 @@ import { tenantPath, useOptionalTenant } from "../../lib/tenant";
 import { isPriceChanged, PriceChangedNotice } from "../payments/PriceChangedNotice";
 import { BoxArt } from "../../components/BoxSpinner";
 import { BookingEventPicker } from "../machine-event-use/BookingEventPicker";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type StandardErrors = Partial<Record<"starts_at" | "ends_at", string>>;
 
@@ -77,7 +78,7 @@ export function PublicBookingForm({ makerspaceSlug, space, showCalendar = true, 
   if (booking.data) {
     const pending = booking.data.status === "pending";
     return (
-      <div data-replay-block ref={successRef} className={`rounded-lg border ${pending ? "border-warn bg-warn-soft" : "border-success bg-success-soft"} p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus`} role="status" tabIndex={-1}>
+      <LiveStatus as="div" data-replay-block ref={successRef} className={`rounded-lg border ${pending ? "border-warn bg-warn-soft" : "border-success bg-success-soft"} p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus`} tabIndex={-1}>
         <h3 className="title-section">{pending ? t`Booking request received` : t`Space booked`}</h3>
         <p className="mt-1 text-sm text-muted">
           {pending ? t`Staff must approve this request before the slot is confirmed.` : t`Your selected slot is confirmed and booked.`}
@@ -85,7 +86,7 @@ export function PublicBookingForm({ makerspaceSlug, space, showCalendar = true, 
         {/* The server's recorded amount wins over the client's live quote when it sent one. */}
         {(booking.data.amount_due === undefined ? owes : Number(booking.data.amount_due ?? 0) > 0) ? <PayNextStep paymentsHref={paymentsHref} pending={pending} /> : null}
         {booking.data.public_token && booking.data.confirmation_available ? <BookingConfirmation slug={makerspaceSlug} token={booking.data.public_token} /> : null}
-      </div>
+      </LiveStatus>
     );
   }
 

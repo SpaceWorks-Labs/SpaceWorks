@@ -59,7 +59,7 @@ def apply_members(actor, makerspace, raw_rows, mapping, *, record_only_rows=(), 
         space = require_membership_feature_locked(makerspace.pk, "import")
         from apps.admin_api.bulk_import_members_units import attach_unit, resolve_import_unit
         unit = resolve_import_unit(actor, space, unit_id, verify)  # parity O-B1; None without a unit
-        state = existing_state(space)
+        state = existing_state(space, actor)
         planned = plan_rows(space, raw_rows, mapping, existing=state)
         role = _member_role(space)
         batch = MembershipImportBatch.objects.create(makerspace=space, file_name=file_name[:200],

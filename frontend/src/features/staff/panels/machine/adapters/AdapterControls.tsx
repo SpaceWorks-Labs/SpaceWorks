@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -6,6 +6,7 @@ import { ConfirmDialog } from "../../../../../components/ui";
 import { adapterErrorMessage, controlLabel } from "./adapterCopy";
 import { adapterKeys, adaptersApi, type Binding } from "./adaptersApi";
 import { useOperationId } from "../../../eventProgramme/useOperationId";
+import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
 type Pending = { capability: string; command: string; params: Record<string, unknown>; label: string; danger?: boolean };
 const UNLOCK_SECONDS = [5, 10, 30, 60];
@@ -22,7 +23,7 @@ export function AdapterControls({ makerspaceId, adapterId, binding, name, disabl
   const run = useMutation({ mutationFn: ({ capability, command, params }: Pending) => adaptersApi.command(
     binding.id, capability, command, params, operationId({ binding: binding.id, capability, command, params }),
   ),
-    onSuccess: (_row, action) => { operationId(null); setSent(t`${action.label} sent to ${name}.`); setPending(null);
+    onSuccess: (_row, action) => { operationId(null); setSent(t`${ph({ actionLabel: action.label })} sent to ${name}.`); setPending(null);
       void client.invalidateQueries({ queryKey: adapterKeys.commands(makerspaceId, adapterId) }); },
     onError: () => setPending(null) });
   const control = binding.capabilities.includes("control");
@@ -44,9 +45,9 @@ export function AdapterControls({ makerspaceId, adapterId, binding, name, disabl
         <button type="button" className="desk-button" disabled={disabled || run.isPending} onClick={() => { setSent(""); setPending(unlock); }}>{unlock.label}</button></> : null}
     </div>
     {run.isError ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(run.error)}</p> : null}
-    {sent ? <p role="status" className="text-sm text-muted">{sent}</p> : null}
+    {sent ? <LiveStatus className="text-sm text-muted">{sent}</LiveStatus> : null}
     <ConfirmDialog open={pending !== null} tone={pending?.danger ? "danger" : "default"} pending={run.isPending}
-      title={t`${pending?.label ?? ""}: ${name}?`} confirmLabel={pending?.label ?? t`Confirm`}
+      title={t`${ph({ pendingLabel: pending?.label ?? "" })}: ${name}?`} confirmLabel={pending?.label ?? t`Confirm`}
       message={pending?.command === "unlock" ? t`The door opens for ${seconds} seconds. This is recorded in the audit log with your name.`
         : pending?.danger ? t`This can stop work that is in progress. The command goes to the bridge and is recorded in the audit log with your name.`
           : t`The command goes to the bridge and is recorded in the audit log with your name.`}

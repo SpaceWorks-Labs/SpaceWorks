@@ -1,5 +1,5 @@
 import { formatCalendarDate, localDateIn } from "../../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { MaintenanceMeterFields } from "./MaintenanceMeterFields";
 import { useId, useState } from "react";
 
@@ -66,7 +66,8 @@ export function MaintenanceSchedules({
           {...wire("description").control}
         />{wire("description").message}
       </label>
-      <label className="eyebrow grid gap-1">
+      {/* persona-fx-machines F9: a usage-only schedule is judged by its meter, so no date inputs. */}
+      {value.trigger !== "usage" ? <label className="eyebrow grid gap-1">
         {t`Interval (days)`}<input
           className="desk-input"
           type="number"
@@ -76,9 +77,9 @@ export function MaintenanceSchedules({
           required
           {...wire("interval_days").control}
         />{wire("interval_days").message}
-      </label>
+      </label> : null}
       {metersEnabled ? <MaintenanceMeterFields value={value} change={change} wire={wire} /> : null}
-      <label className="eyebrow grid gap-1">
+      {value.trigger !== "usage" ? <><label className="eyebrow grid gap-1">
         {t`Recurrence anchor`}<select className="desk-input" value={value.anchor ?? "completion"} onChange={(event) => change({ ...value, anchor: event.target.value as ScheduleInput["anchor"] })} {...wire("anchor").control}>
           <option value="completion">{t`From completion date`}</option>
           <option value="calendar">{t`Fixed calendar (skip missed dates)`}</option>
@@ -93,7 +94,7 @@ export function MaintenanceSchedules({
           required
           {...wire("next_due").control}
         />{wire("next_due").message}
-      </label>
+      </label></> : null}
       <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-3">
         <input type="checkbox" checked={value.blocks_use ?? false} onChange={(event) => change({ ...value, blocks_use: event.target.checked })} />
         {t`Lock the machine out when overdue`}</label>
@@ -133,8 +134,8 @@ export function MaintenanceSchedules({
             </form>
           ) : (
             <ListRow title={schedule.description} meta={<span>
-                  {schedule.trigger !== "days" && schedule.trigger ? t`Usage: ${[schedule.usage_hours && `${schedule.usage_hours} hours`, schedule.job_count && `${schedule.job_count} jobs`].filter(Boolean).join(" or ")}. ` : ""}
-                  {schedule.trigger !== "usage" ? (schedule.anchor === "calendar" ? t`Every ${schedule.interval_days} days (fixed calendar) · ${formatDate(schedule.next_due)}` : t`Every ${schedule.interval_days} days (from completion) · ${formatDate(schedule.next_due)}`) : t`Resets when maintenance is completed.`}
+                  {schedule.trigger !== "days" && schedule.trigger ? t`Usage: ${ph({ usageThresholds: [schedule.usage_hours && `${schedule.usage_hours} hours`, schedule.job_count && `${schedule.job_count} jobs`].filter(Boolean).join(" or ") })}. ` : ""}
+                  {schedule.trigger !== "usage" ? (schedule.anchor === "calendar" ? t`Every ${ph({ intervalDays: schedule.interval_days })} days (fixed calendar) · ${ph({ nextDue: formatDate(schedule.next_due) })}` : t`Every ${ph({ intervalDays: schedule.interval_days })} days (from completion) · ${ph({ nextDue: formatDate(schedule.next_due) })}`) : t`Resets when maintenance is completed.`}
                   {schedule.blocks_use ? t` · Locks the machine when overdue` : ""}
                 </span>}
               right={<div className="flex flex-wrap items-center gap-2"><StatusPill

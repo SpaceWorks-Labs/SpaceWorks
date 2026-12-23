@@ -1,5 +1,5 @@
 import { formatCalendarDate, formatDate } from "../../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { EmptyState } from "../../../../components/ui/EmptyState";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -36,7 +36,7 @@ export function CertificationGrants({ typeId, active }: { typeId: number; active
     {grants.isLoading ? <LogoLoader label={t`Loading training records…`} size={48} className="min-h-16 py-3" /> : null}
     {grants.isSuccess && !grants.data.count ? <EmptyState message={t`No grants yet.`} /> : null}
     <ul className="grid gap-2">{grants.data?.results.map((grant) => <li key={grant.id} className="rounded-lg border border-line p-3 text-sm">
-      <strong>{grant.member_name}</strong><p className="text-muted">{t`Granted ${formatDate(grant.granted_at)} · `}{grant.revoked_at ? t`Revoked` : grant.is_live ? t`Valid` : t`Expired`} · {grant.expires_at ? t`Expires ${formatCalendarDate(grant.expires_at)}` : t`No expiry`}</p>
+      <strong>{grant.member_name}</strong><p className="text-muted">{t`Granted ${ph({ grantedAt: formatDate(grant.granted_at) })} · `}{grant.revoked_at ? t`Revoked` : grant.is_live ? t`Valid` : t`Expired`} · {grant.expires_at ? t`Expires ${ph({ expiresAt: formatCalendarDate(grant.expires_at) })}` : t`No expiry`}</p>
       {grant.notes ? <p>{grant.notes}</p> : null}
       <div className="mt-2 flex flex-wrap gap-2">{active ? <button className="desk-button-ghost" disabled={mutate.isPending} onClick={() => setAction({ id: grant.id, kind: "renew" })}>{t`Renew`}</button> : null}{!grant.revoked_at ? <button className="desk-button-danger" disabled={mutate.isPending} onClick={() => setAction({ id: grant.id, kind: "revoke" })}>{t`Revoke`}</button> : null}</div>
     </li>)}</ul>

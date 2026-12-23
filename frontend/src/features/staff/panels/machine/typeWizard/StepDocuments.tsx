@@ -6,6 +6,7 @@ import { LogoLoader } from "../../../../../components/LogoLoader";
 import { TypeDocuments } from "./TypeDocuments";
 import { useSaveTypeSetup, useTypeSetup, type TypeSetup } from "./typeSetupApi";
 import type { StepProps } from "./wizardTypes";
+import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
 type Form = { notes: string; atSession: boolean; atJob: boolean };
 
@@ -28,7 +29,7 @@ function NotesForm({ ctx, setup }: StepProps & { setup: TypeSetup }) {
     <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={form.atSession} onChange={event => set({ atSession: event.target.checked })} />{t`Show the notes when a member starts a session`}</label>
     <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={form.atJob} onChange={event => set({ atJob: event.target.checked })} />{t`Show the notes when a member requests a job`}</label>
     {save.error ? <p role="alert" className="text-sm text-danger">{save.error.message}</p> : null}
-    {save.isSuccess && !dirty ? <p role="status" className="text-sm text-success-ink">{t`Training notes saved.`}</p> : null}
+    {save.isSuccess && !dirty ? <LiveStatus className="text-sm text-success-ink">{t`Training notes saved.`}</LiveStatus> : null}
     <div><button type="submit" className="desk-button-primary min-h-11" disabled={!dirty || tooLong || save.isPending}>
       {save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save training notes`}</button></div>
   </form>;

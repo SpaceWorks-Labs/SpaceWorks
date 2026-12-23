@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -70,7 +70,7 @@ export function AdapterWebhook({ makerspaceId, adapterId }: { makerspaceId: numb
     {current ? <section className="grid gap-2" aria-label={t`Deliveries`}><h3 className="title-section">{t`Deliveries`}</h3>
       {deliveries.data?.results.length ? <ul className="grid gap-2">{deliveries.data.results.map(row => <li key={row.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-panel p-3">
         <div className="min-w-0 flex-1"><p className="font-semibold">{row.type}</p>
-          <p className="text-sm text-muted"><RelativeTime date={row.created_at} />{` · ${row.attempts === 1 ? t`1 attempt` : t`${row.attempts} attempts`}`}{row.last_status_code ? ` · ${t`HTTP ${row.last_status_code}`}` : ""}{row.last_error ? ` · ${row.last_error}` : ""}</p></div>
+          <p className="text-sm text-muted"><RelativeTime date={row.created_at} />{` · ${row.attempts === 1 ? t`1 attempt` : t`${ph({ attempts: row.attempts })} attempts`}`}{row.last_status_code ? ` · ${t`HTTP ${ph({ lastStatusCode: row.last_status_code })}`}` : ""}{row.last_error ? ` · ${row.last_error}` : ""}</p></div>
         <StatusPill label={row.status === "delivered" ? t`Delivered` : row.status === "dead" ? t`Gave up` : t`Pending`} tone={row.status === "delivered" ? "success" : row.status === "dead" ? "danger" : "warn"} /></li>)}</ul>
         : <p className="text-sm text-muted">{deliveries.isLoading ? t`Loading…` : t`Nothing has been sent yet.`}</p>}
     </section> : null}

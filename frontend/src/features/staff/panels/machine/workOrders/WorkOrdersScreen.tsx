@@ -1,5 +1,5 @@
 import { formatCalendarDate } from "../../../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
@@ -73,7 +73,7 @@ export function WorkOrdersScreen({ makerspaceId, machines, onBack }: { makerspac
 
 export function WorkOrderRow({ order, onOpen }: { order: WorkOrder; onOpen: () => void }) {
   return <ListRow title={order.title} onClick={onOpen} identity={{ kind: "icon", icon: "Wrench", tone: "accent" }}
-    meta={[order.subject_label, order.due_on ? t`Due ${formatCalendarDate(order.due_on)}` : "", order.takes_machine_down ? t`Takes the machine down` : ""].filter(Boolean).join(" · ")}
+    meta={[order.subject_label, order.due_on ? t`Due ${ph({ dueOn: formatCalendarDate(order.due_on) })}` : "", order.takes_machine_down ? t`Takes the machine down` : ""].filter(Boolean).join(" · ")}
     right={<span className="flex flex-wrap gap-1.5"><StatusPill tone={statusTone(order.status)} label={STATUS_LABELS[order.status]} />
       {order.priority !== "normal" ? <StatusPill tone={priorityTone(order.priority)} label={PRIORITY_LABELS[order.priority]} /> : null}</span>} />;
 }

@@ -118,7 +118,7 @@ def test_manual_usage_list_returns_only_entries_for_scoped_machines(scoped_lab):
     )
 
     assert response.status_code == 200
-    assert {row["id"] for row in response.data} == {laser_entry.pk}
+    assert {row["id"] for row in response.data["results"]} == {laser_entry.pk}
 
 
 def test_manual_usage_submission_rejects_an_out_of_scope_machine(scoped_lab):
@@ -259,7 +259,7 @@ def test_service_requests_filter_by_machine_type_id_not_slug(scoped_lab):
     response = _client(manager).get(f"{url}?machine_type_id={global_type.pk}")
 
     assert response.status_code == 200
-    returned = {row["id"] for row in response.json()}
+    returned = {row["id"] for row in response.json()["results"]}
     only_global = {
         row.pk
         for row in MachineServiceRequest.objects.filter(assigned_machine=global_machine)

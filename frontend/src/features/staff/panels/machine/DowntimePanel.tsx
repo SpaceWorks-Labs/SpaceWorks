@@ -1,5 +1,5 @@
 import { formatDate, formatDateTime } from "../../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { ErrorBlock, StatCard, StatusPill } from "../../../../components/ui";
@@ -7,6 +7,7 @@ import { localInputValue, useMachineDowntime, useMachineLockout, useUpdateDownti
 import { LogoLoader } from "../../../../components/LogoLoader";
 import { BoxArt } from "../../../../components/BoxSpinner";
 import { isRetryable } from "../../../../lib/api/errors";
+import { LiveStatus } from "../../../../components/ui/LiveStatus";
 
 const when = (iso: string | null) => iso ? formatDateTime(iso) : "";
 
@@ -23,7 +24,7 @@ export function LockoutNotice({ machineId }: { machineId: number }) {
   return <section className="grid gap-2 rounded-xl border border-line bg-surface p-3" aria-label={t`Lockout`}>
     <StatusPill tone="danger" label={t`Locked out`} />
     <p className="text-sm">{t`Jobs cannot start on this machine until this overdue maintenance is done:`}</p>
-    <ul className="grid gap-1 text-sm">{lockout.data.schedules.map(row => <li key={row.id}>{t`${row.description} · due ${formatDate(new Date(`${row.next_due}T00:00:00`))}`}</li>)}</ul>
+    <ul className="grid gap-1 text-sm">{lockout.data.schedules.map(row => <li key={row.id}>{t`${ph({ description: row.description })} · due ${ph({ nextDue: formatDate(new Date(`${row.next_due}T00:00:00`)) })}`}</li>)}</ul>
   </section>;
 }
 
@@ -36,8 +37,8 @@ export function DowntimePanel({ machineId, canEdit }: { machineId: number; canEd
   return <section className="grid gap-3" aria-labelledby={`downtime-${machineId}`}>
     <h3 id={`downtime-${machineId}`} className="title-section">{t`Downtime`}</h3>
     <div className="grid gap-3 sm:grid-cols-2">
-      <StatCard label={t`Uptime, last ${summary.days} days`} value={`${summary.uptime_percent.toFixed(1)}%`} />
-      <StatCard label={t`Average time to repair`} value={summary.mean_hours_to_repair === null ? t`No repairs yet` : t`${summary.mean_hours_to_repair.toFixed(1)} h`} />
+      <StatCard label={t`Uptime, last ${ph({ days: summary.days })} days`} value={`${summary.uptime_percent.toFixed(1)}%`} />
+      <StatCard label={t`Average time to repair`} value={summary.mean_hours_to_repair === null ? t`No repairs yet` : t`${ph({ meanHoursToRepair: summary.mean_hours_to_repair.toFixed(1) })} h`} />
     </div>
     {!periods.length ? <p className="text-sm text-muted">{t`No downtime recorded.`}</p> : <ul className="grid gap-2">{periods.map(period =>
       <li key={period.id} className="grid gap-2 rounded-xl border border-line p-3">
@@ -47,7 +48,7 @@ export function DowntimePanel({ machineId, canEdit }: { machineId: number; canEd
         </div>
         {!period.ended_at && canEdit ? <OpenPeriodForm key={period.id} machineId={machineId} period={period} /> : <>
           {period.reason ? <p className="text-sm">{period.reason}</p> : null}
-          {period.expected_back_at && !period.ended_at ? <p className="text-sm text-muted">{t`Expected back ${when(period.expected_back_at)}`}</p> : null}
+          {period.expected_back_at && !period.ended_at ? <p className="text-sm text-muted">{t`Expected back ${ph({ when: when(period.expected_back_at) })}`}</p> : null}
         </>}
       </li>)}</ul>}
   </section>;
@@ -62,7 +63,7 @@ function OpenPeriodForm({ machineId, period }: { machineId: number; period: Down
     <label className="eyebrow grid gap-1">{t`Reason`}<input className="desk-input" maxLength={300} value={reason} onChange={event => setReason(event.target.value)} /></label>
     <label className="eyebrow grid gap-1">{t`Expected back`}<input className="desk-input w-full min-w-0" type="datetime-local" value={back} onChange={event => setBack(event.target.value)} /></label>
     <button className="desk-button-primary w-fit" disabled={update.isPending}>{update.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save downtime`}</button>
-    {update.isSuccess ? <p role="status" className="self-center text-sm">{t`Saved.`}</p> : null}
+    {update.isSuccess ? <LiveStatus className="self-center text-sm">{t`Saved.`}</LiveStatus> : null}
     {update.error ? <p role="alert" className="text-sm text-danger sm:col-span-2">{update.error.message}</p> : null}
   </form>;
 }

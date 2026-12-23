@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 
 import { LogoLoader } from "../../../../../components/LogoLoader";
 import { Badge } from "../../../../../components/ui";
@@ -26,7 +26,7 @@ export function StepTemplate({ makerspaceId, selected, onSelect, existing, apply
     {templates.isError ? <p role="alert" className="text-sm text-danger">{templates.error.message}</p> : null}
     <ul role="radiogroup" aria-label={t`Templates`} className="grid gap-2 sm:grid-cols-2">
       {existing ? null : card(BLANK, t`Start blank`, t`An empty machine type. You add the consumables and settings yourself.`, () => onSelect(null))}
-      {rows.map(row => card(row.key, row.name, row.description || `${plural(row.spec.consumables.length, { one: "# consumable", other: "# consumables" })}`,
+      {rows.map(row => card(row.key, row.name, row.description || `${plural(ph({ consumablesCount: row.spec.consumables.length }), { one: "# consumable", other: "# consumables" })}`,
         () => onSelect(row), row.customised ? t`Your copy` : row.is_builtin ? undefined : t`Custom`))}
     </ul>
     {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}

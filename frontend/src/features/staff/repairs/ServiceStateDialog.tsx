@@ -1,5 +1,5 @@
 import { formatLocale } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { Modal, SegmentedControl } from "../../../components/ui";
@@ -46,7 +46,7 @@ export function ServiceStateDialog({ issue, makerspaceId, onClose }: { issue: Is
   const counted = issue.subject_type === "inventory_product";
   return <Modal open title={t`In or out of service`} onClose={onClose}>
     {result ? <div className="grid gap-3">
-      <p>{t`Done: ${issue.subject_label} is now ${result.state.replace(/[_:]/g, " ")}.`}</p>
+      <p>{t`Done: ${ph({ subjectLabel: issue.subject_label })} is now ${ph({ state: result.state.replace(/[_:]/g, " ") })}.`}</p>
       {result.affected_bookings.length ? <div className="grid gap-1"><p className="font-semibold">{t`Bookings inside the outage`}</p>
         {result.affected_bookings.map(row => <p key={row.id} className="text-sm">#{row.id} · {new Date(row.starts_at).toLocaleString(formatLocale())} ({row.status})</p>)}
         <p className="text-sm text-muted">{t`Their bookers were emailed. Cancel or keep each one from the Bookings tab.`}</p></div> : null}

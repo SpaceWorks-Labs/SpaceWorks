@@ -20,6 +20,7 @@ from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.views_member_memberships import _makerspace
 from apps.admin_api.views_roles import ERRORS
 from apps.audit import services as audit
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.financial_year import SETTING_KEY, SETTING_MODULE, fy_bounds, fy_label, fy_presets
 from apps.makerspaces.local_time import local_now
 from apps.makerspaces.settings_authority import assert_setting_write, record_change
@@ -76,6 +77,7 @@ class FinancialYearView(APIView):
     def put(self, request, makerspace_id):
         space = _readable_space(request.user, makerspace_id)
         decision = assert_setting_write(request.user, space, SETTING_MODULE, SETTING_KEY)
+        require_space_wide(request.user, space.pk, rbac.Action.MANAGE_MAKERSPACE)  # decision 2188
         serializer = FinancialYearSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         month = serializer.validated_data["financial_year_start_month"]

@@ -124,7 +124,9 @@ def test_optional_and_required_query_ids_handle_invalid_digits():
 def test_machine_repeat_uses_status_locked_in_database(monkeypatch):
     w = world("audit-state-repeat")
     affected = Mock(return_value=[])
-    monkeypatch.setattr(service_state, "_machine_bookings", affected)
+    # persona-fx-machines F1: the shared out-of-service hook replaced the page's own copy.
+    from apps.machines import out_of_service
+    monkeypatch.setattr(out_of_service, "on_status_change", affected)
     for _ in range(2):
         result = service_state.set_state(w.manager, w.space, subject_type="machine", subject=w.machine, in_service=False)
         assert result == {"state": "maintenance", "outage": None, "bookings": []}

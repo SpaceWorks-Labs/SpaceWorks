@@ -1,5 +1,5 @@
 import { formatCalendarDate, localDateIn } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -16,8 +16,20 @@ import { MaintenanceFeedControl } from "../panels/machine/MaintenanceFeedControl
 
 type Schedule = { id: number; subject_type: string; subject_id: number; subject_label: string; description: string;
   interval_days: number; next_due: string; is_active: boolean };
-type MachineDue = { id: number; machine_id: number; machine_name: string; description: string; next_due: string };
-type Due = { kind: "machine" | "item"; id: number; label: string; description: string; next_due: string; schedule?: Schedule };
+/** persona-fx-machines F9/F10: the server judges a machine schedule (date or usage meter) and says so. */
+type MachineDue = { id: number; machine_id: number; machine_name: string; description: string; next_due: string;
+  trigger?: "days" | "usage" | "both"; overdue?: boolean; usage_hours?: string | null; job_count?: number | null;
+  meter_hours?: string | null; meter_jobs?: number | null; blocks_use?: boolean };
+type Due = { kind: "machine" | "item"; id: number; label: string; description: string; next_due: string; schedule?: Schedule; machine?: MachineDue };
+
+/** "32 of 50 h" / "4 of 10 jobs" for a usage schedule; null for a date-only one. */
+function meterReading(row: MachineDue): string | null {
+  if (row.trigger !== "usage" && row.trigger !== "both") return null;
+  const parts = [];
+  if (row.usage_hours != null && row.meter_hours != null) { const used = Number(row.meter_hours).toFixed(0); const limit = Number(row.usage_hours).toFixed(0); parts.push(t({ id: "maintenance.meter.hours", message: `${used} of ${limit} h` })); }
+  if (row.job_count != null && row.meter_jobs != null) { const used = row.meter_jobs; const limit = row.job_count; parts.push(t({ id: "maintenance.meter.jobs", message: `${used} of ${limit} jobs` })); }
+  return parts.length ? parts.join(" · ") : null;
+}
 
 /** m13: "today" is the space's local date, so Overdue / Due today agree with the server. */
 const today = (timeZone?: string) => localDateIn(timeZone);
@@ -42,7 +54,7 @@ export function MaintenanceView({ makerspace, manager }: { makerspace: Makerspac
     onSuccess: () => { setRunning(null); void client.invalidateQueries({ queryKey: key }); },
   });
   const rows: Due[] = [
-    ...(query.data?.machine_schedules ?? []).map(row => ({ kind: "machine" as const, id: row.id, label: row.machine_name, description: row.description, next_due: row.next_due })),
+    ...(query.data?.machine_schedules ?? []).map(row => ({ kind: "machine" as const, id: row.id, label: row.machine_name, description: row.description, next_due: row.next_due, machine: row })),
     // Managers also see paused schedules, so they can edit and resume them.
     ...(query.data?.schedules ?? []).filter(row => subjectVisible(row.subject_type) && (row.is_active || manager))
       .map(row => ({ kind: "item" as const, id: row.id, label: row.subject_label, description: row.description, next_due: row.next_due, schedule: row })),
@@ -58,14 +70,15 @@ export function MaintenanceView({ makerspace, manager }: { makerspace: Makerspac
       state={opsQueryState(query, "maintenance")} isEmpty={!rows.length} empty={{ message: t`Nothing is scheduled here yet.` }}
       body={{ kind: "rows", rows: rows.map(row => <ListRow key={`${row.kind}-${row.id}`} title={row.description}
         onClick={() => row.schedule && !row.schedule.is_active ? setEditing(row.schedule) : setRunning(row)}
-        identity={{ kind: "icon", icon: "Wrench", tone: "accent" }} meta={t`${row.label} · due ${formatCalendarDate(row.next_due)}`}
+        identity={{ kind: "icon", icon: "Wrench", tone: "accent" }} meta={dueMeta(row)}
         right={<span className="flex flex-wrap items-center gap-2">
           {row.schedule && !row.schedule.is_active ? <StatusPill tone="neutral" label={t`Paused`} />
+            : row.machine?.overdue !== undefined ? machinePill(row.machine, today(makerspace.timezone))
             : row.next_due < today(makerspace.timezone) ? <StatusPill tone="danger" label={t`Overdue`} /> : row.next_due === today(makerspace.timezone) ? <StatusPill tone="warn" label={t`Due today`} /> : null}
-          {manager && row.schedule ? <button type="button" className="desk-button-ghost min-h-11" aria-label={t`Edit schedule: ${row.description}`}
+          {manager && row.schedule ? <button type="button" className="desk-button-ghost min-h-11" aria-label={t`Edit schedule: ${ph({ description: row.description })}`}
             onClick={() => setEditing(row.schedule ?? null)}>{t`Edit`}</button> : null}
         </span>} />) }} />
-    {running && (!running.schedule || subjectVisible(running.schedule.subject_type)) ? <StepDialog title={t`Log: ${running.description}`} submitLabel={t`Log maintenance`} makerspaceId={makerspace.id}
+    {running && (!running.schedule || subjectVisible(running.schedule.subject_type)) ? <StepDialog title={t`Log: ${ph({ description: running.description })}`} submitLabel={t`Log maintenance`} makerspaceId={makerspace.id}
       fields={[{ name: "summary", label: t`What was done`, kind: "textarea", required: true }, { name: "parts_note", label: t`Parts and notes (optional)`, kind: "textarea" },
         { name: "cost", label: t`Cost (optional)`, kind: "number" }, { name: "cost_method", label: t`Paid by`, kind: "select", options: COST_METHODS }]}
       note="A cost is recorded as maintenance spending in the finance ledger."
@@ -76,6 +89,22 @@ export function MaintenanceView({ makerspace, manager }: { makerspace: Makerspac
       onSaved={() => { setAdding(null); void client.invalidateQueries({ queryKey: key }); }} /> : null}
     {coveredFeed ? <div className="mt-4"><MaintenanceFeedControl makerspaceId={makerspace.id} /></div> : null}
   </>;
+}
+
+function dueMeta(row: Due) {
+  const reading = row.machine ? meterReading(row.machine) : null;
+  const label = row.label;
+  if (reading && row.machine?.trigger === "usage") return t({ id: "maintenance.meta.usage", message: `${label} · ${reading}` });
+  const date = formatCalendarDate(row.next_due);
+  return reading ? t({ id: "maintenance.meta.both", message: `${label} · due ${date} · ${reading}` }) : t`${label} · due ${date}`;
+}
+
+/** The server's verdict for a machine schedule; on the due day a locking schedule says so (F10). */
+function machinePill(row: MachineDue, day: string) {
+  if (!row.overdue) return null;
+  const dateDue = row.trigger !== "usage" && row.next_due === day;
+  if (dateDue && row.blocks_use) return <StatusPill tone="danger" label={t({ id: "maintenance.locksToday", message: "Locks today" })} />;
+  return dateDue ? <StatusPill tone="warn" label={t`Due today`} /> : <StatusPill tone="danger" label={t`Overdue`} />;
 }
 
 function NewSchedule({ kind, makerspaceId, timeZone, onClose, onSaved }: {
@@ -102,7 +131,7 @@ function EditSchedule({ schedule, makerspaceId, onClose, onSaved }: {
 }) {
   const save = useMutation({ mutationFn: (body: Record<string, unknown>) => staffRequest(`/admin/subject-maintenance/${schedule.id}`,
     { method: "PATCH", body: JSON.stringify(body) }), onSuccess: onSaved });
-  return <StepDialog title={t`Edit schedule: ${schedule.subject_label}`} submitLabel={t`Save schedule`} makerspaceId={makerspaceId}
+  return <StepDialog title={t`Edit schedule: ${ph({ subjectLabel: schedule.subject_label })}`} submitLabel={t`Save schedule`} makerspaceId={makerspaceId}
     pending={save.isPending} error={save.error?.message} onClose={onClose}
     fields={[
       { name: "description", label: t`What to do`, kind: "text", required: true, initial: schedule.description },

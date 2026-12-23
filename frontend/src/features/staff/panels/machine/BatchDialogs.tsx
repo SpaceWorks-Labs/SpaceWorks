@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import type { PrinterPool } from "../../../../generated/api";
@@ -34,12 +34,12 @@ export function BatchStartDialog({ jobs, makerspaceId, typeId, machines, pools, 
       ...(hasPool && plan.quantity ? { [printer ? "planned_grams" : "planned_quantity"]: plan.quantity } : {}),
     }]; })),
   }, { onSuccess: () => onClose(true) });
-  return <Modal open size="xl" title={t`Start ${jobs.length} jobs as one batch`} onClose={() => onClose(false)}>
+  return <Modal open size="xl" title={t`Start ${ph({ jobsCount: jobs.length })} jobs as one batch`} onClose={() => onClose(false)}>
     <form className="grid gap-4" onSubmit={event => { event.preventDefault(); if (machineId) submit(); }}>
       <label className="eyebrow grid gap-1">{t`Machine`}<select className="desk-input" value={machineId} onChange={event => setMachineId(event.target.value)}>
         <option value="">{t`Choose a machine`}</option>{machines.map(machine => <option key={machine.id} value={machine.id}>{machine.name}</option>)}</select></label>
       <ul className="grid gap-3" aria-label={t`Jobs in this batch`}>{jobs.map(job => { const plan = plans[job.id]; return <li key={job.id} className="grid gap-2 rounded-xl border border-line p-3 sm:grid-cols-3">
-        <p className="title-section sm:col-span-3">{job.title} <span className="text-sm font-normal text-muted">{t`· ${percent(Number(plan.estimated_minutes || 0), total)}% of the run`}</span></p>
+        <p className="title-section sm:col-span-3">{job.title} <span className="text-sm font-normal text-muted">{t`· ${ph({ estimatedMinutes: percent(Number(plan.estimated_minutes || 0), total) })}% of the run`}</span></p>
         <label className="eyebrow grid gap-1">{t`Estimated minutes`}<input className="desk-input" inputMode="numeric" value={plan.estimated_minutes} onChange={event => update(job.id, { estimated_minutes: event.target.value })} /></label>
         {hasPool ? <><label className="eyebrow grid gap-1">{t`Pool`}<select className="desk-input" value={plan.consumable_pool_id} onChange={event => update(job.id, { consumable_pool_id: event.target.value })}>
           <option value="">{t`No pool`}</option>{pools(machineId).map(pool => <option key={pool.id} value={pool.id}>{poolLabel(pool)}</option>)}</select></label>
@@ -86,7 +86,7 @@ export function BatchCompleteDialog({ batchId, jobs, makerspaceId, typeId, unitL
         <span className="title-section">{job.title}</span>
         {adjust ? <label className="eyebrow grid gap-1">{t`Minutes`}<input className="desk-input" inputMode="decimal" value={value(job.id, "minutes")}
           onChange={event => setManual(current => ({ ...current, [job.id]: { minutes: event.target.value, quantity: value(job.id, "quantity") } }))} /></label>
-          : <span className="text-sm">{t`${minuteSplit[job.id]} min`}</span>}
+          : <span className="text-sm">{t`${ph({ minuteSplit: minuteSplit[job.id] })} min`}</span>}
         {hasPool && quantity ? adjust ? <label className="eyebrow grid gap-1">{unitLabel}<input className="desk-input" inputMode="decimal" value={value(job.id, "quantity")}
           onChange={event => setManual(current => ({ ...current, [job.id]: { minutes: value(job.id, "minutes"), quantity: event.target.value } }))} /></label>
           : <span className="text-sm">{quantitySplit[job.id]} {unitLabel}</span> : null}

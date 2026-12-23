@@ -22,20 +22,25 @@ export const draftOf = (row: AdminDisplay): Draft => ({ name: row.name, panels: 
   announcement: row.announcement, layout: row.layout, theme: row.theme, privacy: row.privacy, refresh: String(row.refresh_seconds),
   slides: Object.fromEntries(Object.entries(row.slide_seconds).map(([k, v]) => [k, String(v)])) });
 
+// P4-F4: slide timings belong to the playlist layout only; other layouts leave the saved timings untouched.
 export function toInput(draft: Draft): DisplayConfigInput {
   const slides = Object.fromEntries(draft.panels.filter((p) => draft.slides[p]).map((p) => [p, Number(draft.slides[p])]));
-  return { name: draft.name, panels: draft.panels, rotation_seconds: Number(draft.rotation), announcement: draft.announcement,
+  const input: DisplayConfigInput = { name: draft.name, panels: draft.panels, rotation_seconds: Number(draft.rotation), announcement: draft.announcement,
     layout: draft.layout, theme: draft.theme, privacy: draft.privacy, refresh_seconds: Number(draft.refresh), slide_seconds: slides };
+  if (draft.layout !== "playlist") { delete input.rotation_seconds; delete input.slide_seconds; }
+  return input;
 }
 
 export const displayConfigFields = ["name", "refresh_seconds", "rotation_seconds", "slide_seconds", "announcement"] as const;
 
 const within = (value: string, min: number, max: number) => Number.isInteger(Number(value)) && Number(value) >= min && Number(value) <= max;
 export function displayConfigProblems(draft: Draft) {
+  // P4-F4: the slide fields render only for the playlist layout, so only that layout checks them.
+  const playlist = draft.layout === "playlist";
   return {
     refresh: within(draft.refresh, 10, 600) ? undefined : t`Enter a whole number from 10 to 600.`,
-    rotation: within(draft.rotation, 5, 120) ? undefined : t`Enter a whole number from 5 to 120.`,
-    slides: draft.panels.some(panel => draft.slides[panel] && !within(draft.slides[panel]!, 5, 120))
+    rotation: !playlist || within(draft.rotation, 5, 120) ? undefined : t`Enter a whole number from 5 to 120.`,
+    slides: playlist && draft.panels.some(panel => draft.slides[panel] && !within(draft.slides[panel]!, 5, 120))
       ? t`Enter between 5 and 120 seconds for each slide, or leave it blank.` : undefined,
   };
 }

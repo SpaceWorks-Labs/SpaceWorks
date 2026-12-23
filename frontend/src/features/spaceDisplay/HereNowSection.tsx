@@ -5,6 +5,7 @@ import { PatchMoment } from "../../components/delight/PatchMoment";
 import { MakerspaceSection } from "../public/MakerspaceSection";
 import { useHereNow, type DisplayPrivacy } from "./api";
 import { othersLabel, PersonCard } from "./PersonCard";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /**
  * "Here now" on the space's public page (decision 307a/b). The server decides who is named for this
@@ -23,13 +24,13 @@ export function HereNowSection({ slug, enabled, privacy, refreshMs }: {
     {total === 0
       ? <div className="flex items-center gap-4 rounded-2xl border border-dashed border-line p-5">
         <PatchMoment className="sw-features-patch" />
-        <p role="status" className="text-[15px] text-muted">{t`No one is checked in right now.`}</p>
+        <LiveStatus className="text-[15px] text-muted">{t`No one is checked in right now.`}</LiveStatus>
       </div>
       : <div className="grid gap-3">
         {people.length ? <ul aria-label={t`People here now`} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {people.map((card) => <li key={`${card.handle ?? card.display_name}-${card.since}`}><PersonCard card={card} /></li>)}
         </ul> : null}
-        {others ? <p role="status" className="text-sm font-semibold text-ink">{othersLabel(others, people.length > 0)}</p> : null}
+        {others ? <LiveStatus className="text-sm font-semibold text-ink">{othersLabel(others, people.length > 0)}</LiveStatus> : null}
         {privacy === "profiles" && query.data.audience === "public" && others ? <p className="text-sm text-muted">{t`Sign in to see more of who is here.`}</p> : null}
       </div>}
   </MakerspaceSection>;

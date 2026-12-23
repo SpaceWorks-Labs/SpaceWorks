@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Modal } from "../../../components/ui";
 import { uploadIssuePhoto } from "./repairsApi";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 export type StepField = {
   name: string; label: string; kind: "text" | "textarea" | "number" | "date" | "datetime" | "select" | "photos" | "checkbox";
@@ -54,7 +55,7 @@ export function StepDialog({ title, submitLabel, fields, makerspaceId, pending, 
     <form className="grid gap-3" onSubmit={event => { event.preventDefault(); if (!missing) void submit(); }}>
       {fields.map(field => <FieldInput key={field.name} field={field} value={values[field.name] ?? ""} set={set} onFiles={next => { setFiles(next); setUploadError(""); }} />)}
       {note ? <p className="text-sm text-muted">{note}</p> : null}
-      {uploading ? <p role="status" className="text-sm text-muted">{t`Uploading photos…`}</p> : null}
+      {uploading ? <LiveStatus className="text-sm text-muted">{t`Uploading photos…`}</LiveStatus> : null}
       {uploadError ? <p role="alert" className="text-sm text-danger">{uploadError}</p> : null}
       {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
       <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">

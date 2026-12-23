@@ -37,17 +37,21 @@ class IssueReportCreateSerializer(serializers.Serializer):
     machine_job_id = serializers.IntegerField(min_value=1, max_value=MAX_BIGINT, required=False)
     machine_session_id = serializers.IntegerField(
         min_value=1, max_value=MAX_BIGINT, required=False, help_text="One of my machine sessions (needs machines.sessions on).")
+    machine_id = serializers.IntegerField(
+        min_value=1, max_value=MAX_BIGINT, required=False,
+        help_text="Any machine of this space; an active member may report it unused (decision 2139).")
     product_id = serializers.IntegerField(min_value=1, max_value=MAX_BIGINT, required=False)
     asset_id = serializers.IntegerField(min_value=1, max_value=MAX_BIGINT, required=False)
     title = serializers.CharField(max_length=200)
-    description = serializers.CharField(max_length=4000)
+    # persona-fx-machines F12: "What's wrong" is enough; details are optional.
+    description = serializers.CharField(max_length=4000, required=False, allow_blank=True, default="")
     photos = PHOTOS
 
     def validate(self, attrs):
-        sources = [name for name in ("loan_id", "booking_id", "booking_token", "machine_job_id", "machine_session_id")
-                   if attrs.get(name)]
+        sources = [name for name in ("loan_id", "booking_id", "booking_token", "machine_job_id", "machine_session_id",
+                                     "machine_id") if attrs.get(name)]
         if len(sources) != 1:
-            raise serializers.ValidationError({"source": gettext("Report from one loan, booking, machine job or machine session.")})
+            raise serializers.ValidationError({"source": gettext("Report from one loan, booking, machine job, machine session or machine.")})
         return attrs
 
 
@@ -57,6 +61,7 @@ class PublicIssueReportCreateSerializer(IssueReportCreateSerializer):
     email_code = serializers.CharField(max_length=12)
     machine_job_id = None
     machine_session_id = None
+    machine_id = None
 
     def validate(self, attrs):
         if len([name for name in ("loan_id", "booking_id", "booking_token") if attrs.get(name)]) != 1:

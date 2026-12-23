@@ -48,7 +48,6 @@ export function DisplaysSettings({ makerspaceId, spaceName = "" }: { makerspaceI
     description={t`Show who is here, events, machines and public stats on a TV. A screen shows only what a visitor who is not signed in can see.`}>
     {list.isError ? <ErrorBlock error={list.error} onRetry={() => { void list.refetch(); }} /> : null}
     {list.isLoading ? <LogoLoader label={t`Loading screens…`} size={48} className="min-h-16 py-3" /> : null}
-    {list.data?.enabled === false ? <p role="status" className="py-3 text-sm text-muted">{offNotice}</p> : null}
     <div className="grid gap-3 py-3">
       <h3 className="text-base font-semibold">{t`Add a screen`}</h3>
       <Field label={t`Pairing code`} error={errors.on("code")} hint={t`Open /display on a TV or kiosk browser and enter the code it shows. Or make a link instead, for players that cannot type a code, such as Anthias.`}>

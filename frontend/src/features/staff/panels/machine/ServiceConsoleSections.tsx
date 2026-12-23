@@ -23,13 +23,27 @@ export const jobStatusLabel = (status: string) => statuses().find(item => item.k
 const emptyCopy = (): Record<string, string> => ({
   active: t`No jobs waiting, running or needing a reprint. New requests land here.`, all: t`No jobs yet. New requests land here.`,
 });
-export function ServiceQueueTabs({ rows, children, initialStatus = "active" }: {
+/** The `counts` block of `GET .../machine-service/requests?counts=true`: every page, not the loaded one. */
+export type ServiceJobCounts = { statuses: Record<string, number>; total: number; unpaid: number };
+/** The list's `status` query value for a tab (paged-lists-r1): none for every job, the group's statuses for Active. */
+export const serviceStatusParam = (key: string) => (key === "all" ? "" : key === "active" ? [...ACTIVE].join(",") : key);
+/** A tab's count from the server's counts (every page), never from the one page on screen. */
+export const serviceTabCount = (counts: ServiceJobCounts | undefined, key: string) => counts === undefined ? undefined
+  : key === "all" ? counts.total : key === "active" ? [...ACTIVE].reduce((total, item) => total + (counts.statuses[item] ?? 0), 0)
+  : counts.statuses[key] ?? 0;
+/** Status tabs over a job list. A paged console passes `status`/`onStatusChange` (the server filters by
+ * `serviceStatusParam`) and the server `counts`; without them the tabs filter and count `rows` locally. */
+export function ServiceQueueTabs({ rows, children, initialStatus = "active", status: controlled, onStatusChange, counts }: {
   rows: MachineServiceRequest[] | undefined; children: (rows: MachineServiceRequest[] | undefined) => ReactNode; initialStatus?: string;
+  status?: string; onStatusChange?: (status: string) => void; counts?: ServiceJobCounts;
 }) {
-  const [status, setStatus] = useState(serviceQueueStatusKeys.includes(initialStatus) ? initialStatus : "active");
+  const [own, setOwn] = useState(serviceQueueStatusKeys.includes(initialStatus) ? initialStatus : "active");
+  const status = controlled ?? own;
+  const setStatus = onStatusChange ?? setOwn;
   const visible = rows?.filter(row => matches(status, row.status));
+  const count = (key: string) => (onStatusChange ? serviceTabCount(counts, key) : rows?.filter(row => matches(key, row.status)).length);
   return <div className="grid gap-4"><Tabs activeKey={status} label={t`Job status`} onChange={setStatus}
-    tabs={statuses().map(item => ({ ...item, href: "#", count: rows?.filter(row => matches(item.key, row.status)).length }))}>
+    tabs={statuses().map(item => ({ ...item, href: "#", count: count(item.key) }))}>
     {visible?.length === 0 ? <EmptyState message={emptyCopy()[status] ?? t`No jobs in this state.`} /> : children(visible)}
   </Tabs></div>;
 }

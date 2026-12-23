@@ -28,8 +28,18 @@ def _set_integration_secrets(instance, values):
 
 
 class MakerspaceMutationMixin:
-    def _validate_event_default(self, instance, values):
-        if values.get("event_default_registration_audience") == "participating_organizations":
+    def _validate_event_default(self, instance, values, previous=None):
+        audience = values.get("event_default_registration_audience")
+        if audience == "members" and previous != "members":
+            # Decision 2150: without the membership module nobody can register as a member, so `members` is
+            # refused as the new default (a stored value still saves untouched), like `refuse_members_audience`.
+            from apps.events.audience_default import CODE
+            from apps.makerspaces.platform import module_enabled
+            if not module_enabled(instance, "membership"):
+                raise serializers.ValidationError({"event_default_registration_audience": [gettext(
+                    "Membership is off in this space, so nobody can register as a member. Choose another audience.")],
+                    "code": CODE})
+        if audience == "participating_organizations":
             from apps.makerspaces.platform import feature_enabled
             if not feature_enabled(instance, "events.organization_audience"):
                 raise serializers.ValidationError({"event_default_registration_audience": gettext("Enable organization audience first.")})
@@ -56,7 +66,10 @@ class MakerspaceMutationMixin:
             fields.extend(("email_provider", "email_provider_config"))
         if fields:
             instance.save(update_fields=fields)
-        self._validate_event_default(instance, validated_data)
+        # A new space starts from the model default (`members`); `effective_default_audience` reads it as
+        # `accounts` while membership is off, so creation is never refused for it.
+        default = Makerspace._meta.get_field("event_default_registration_audience").default
+        self._validate_event_default(instance, validated_data, previous=default)
         if (domain_verification.is_self_host() and instance.frontend_domain
                 and domain_verification.is_operator(self.context["request"].user)):
             instance.frontend_domain_status = Makerspace.DomainStatus.VERIFIED
@@ -110,6 +123,7 @@ class MakerspaceMutationMixin:
                 from apps.makerspaces.switch_off_guards import require_switch_off_allowed
                 require_switch_off_allowed(locked.pk, validated_data["enabled_features"])
             old_domain = locked.frontend_domain
+            old_audience = locked.event_default_registration_audience
             actor = self.context["request"].user
             is_superadmin = actor.is_superuser or actor.role == User.Role.SUPERADMIN
             from apps.integrations.email_provider_serializers import apply_provider_update
@@ -121,7 +135,7 @@ class MakerspaceMutationMixin:
                 backfill_if_newly_limited(locked, locked.resource_limit_overrides, validated_data["resource_limit_overrides"])
             for field, value in validated_data.items():
                 setattr(locked, field, value)
-            self._validate_event_default(locked, validated_data)
+            self._validate_event_default(locked, validated_data, previous=old_audience)
             if (
                 "frontend_domain" in validated_data
                 and validated_data["frontend_domain"] != old_domain

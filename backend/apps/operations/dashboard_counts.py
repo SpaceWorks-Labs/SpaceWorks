@@ -221,13 +221,14 @@ def build_dashboard(
         _failed(counts, "warranty", makerspace, exc)
     if include_machines and feature_enabled(makerspace, MACHINES_MAINTENANCE):
         try:
+            from apps.maintenance.meters import due_queryset
             from apps.maintenance.models import MaintenanceSchedule
 
-            schedules = scope(MaintenanceSchedule.objects.filter(
+            # persona-fx-machines F9: the list's own rule (calendar or usage meter), so tile and list agree.
+            schedules = due_queryset(scope(MaintenanceSchedule.objects.filter(
                 machine__makerspace=makerspace,
                 is_active=True,
-                next_due__lt=today,
-            ), field="machine__makerspace_id")
+            ), field="machine__makerspace_id"), today)
             # Always scoped: a maintenance schedule names a machine, so there is no
             # non-machine remainder a mixed role could be entitled to.
             if scoped:

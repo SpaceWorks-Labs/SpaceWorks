@@ -26,6 +26,8 @@ export type BoardLane = { machine_id: number; machine_name: string; status: stri
 export type JobBoard = {
   machine_type_id: number; lanes: BoardLane[]; queue: StaffJob[]; review: StaffJob[]; waiting_on_member: StaffJob[];
   ready: StaffJob[]; overdue_pickup_ids: number[]; no_show_member_ids: number[];
+  /** persona-fx-machines F7: failed jobs that staff must decide on (no automatic re-run or charge). */
+  needs_decision?: StaffJob[];
 };
 
 export type JobSettings = {
@@ -35,7 +37,7 @@ export type JobSettings = {
 };
 
 export type BoardAction = "accept" | "reject" | "start" | "complete" | "fail" | "collect" | "quote" | "request-changes"
-  | "queue-now" | "reorder" | "urgent" | "assign" | "uncollected";
+  | "queue-now" | "reorder" | "urgent" | "assign" | "uncollected" | "reprint" | "close-failed";
 
 export const jobBoardKey = (makerspaceId: number, typeId: number) => ["machine-job-board", makerspaceId, typeId] as const;
 export const jobSettingsKey = (makerspaceId: number, typeId: number) => ["machine-job-settings", makerspaceId, typeId] as const;

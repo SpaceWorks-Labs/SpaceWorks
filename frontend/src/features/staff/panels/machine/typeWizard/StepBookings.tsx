@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { BoxArt } from "../../../../../components/BoxSpinner";
@@ -6,6 +6,7 @@ import { LogoLoader } from "../../../../../components/LogoLoader";
 import { ConfirmDialog } from "../../../../../components/ui";
 import { useApplyBookingDefaults, useSaveTypeSetup, useTypeSetup, type ApprovalMode, type TypeSetup } from "./typeSetupApi";
 import type { StepProps } from "./wizardTypes";
+import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
 type Form = { slot: string; before: string; after: string; mode: ApprovalMode };
 
@@ -53,14 +54,14 @@ function BookingsForm({ ctx, setup }: StepProps & { setup: TypeSetup }) {
       <select className="desk-input" value={form.mode} onChange={event => set({ mode: event.target.value as ApprovalMode })}>
         <option value="">{t`No default`}</option><option value="instant">{t`Confirmed straight away`}</option><option value="approve">{t`Staff approve each booking`}</option></select></label>
     {save.error ? <p role="alert" className="text-sm text-danger">{save.error.message}</p> : null}
-    {save.isSuccess && !dirty ? <p role="status" className="text-sm text-success-ink">{t`Booking defaults saved.`}</p> : null}
+    {save.isSuccess && !dirty ? <LiveStatus className="text-sm text-success-ink">{t`Booking defaults saved.`}</LiveStatus> : null}
     <div className="flex flex-wrap gap-2">
       <button type="submit" className="desk-button-primary min-h-11" disabled={invalid || save.isPending || !dirty}>
         {save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save booking defaults`}</button>
       <button type="button" className="desk-button min-h-11" disabled={dirty || fresh || apply.isPending} onClick={() => { apply.reset(); setConfirming(true); }}>{t`Apply to existing spaces`}</button></div>
     {dirty ? <p className="text-xs text-muted">{t`Save before applying to existing spaces.`}</p> : null}
-    {apply.isSuccess ? <p role="status" className="text-sm text-success-ink">{apply.data.spaces.length
-      ? plural(apply.data.spaces.length, { one: "Updated # existing bookable space.", other: "Updated # existing bookable spaces." }) : t`This type has no bookable spaces to update.`}</p> : null}
+    {apply.isSuccess ? <LiveStatus className="text-sm text-success-ink">{apply.data.spaces.length
+      ? plural(ph({ spacesCount: apply.data.spaces.length }), { one: "Updated # existing bookable space.", other: "Updated # existing bookable spaces." }) : t`This type has no bookable spaces to update.`}</LiveStatus> : null}
     {apply.error ? <p role="alert" className="text-sm text-danger">{apply.error.message}</p> : null}
     <ConfirmDialog open={confirming} title={t`Apply to existing spaces?`} confirmLabel={t`Apply`} pending={apply.isPending}
       message={t`This overwrites the slot length, buffers and approval rule of every bookable space of this machine type that already exists. You need booking authority to do this.`}

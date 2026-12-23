@@ -5,6 +5,7 @@ the uploaded file on the server (CSV, TSV or .xlsx, #123) or, under
 `membership.import_sheets` (L13), a public Google Sheet's CSV export; the preview is a
 dry run that writes nothing, the apply writes the whole file in one transaction.
 """
+from django.db.models import Case, When
 from django.utils.translation import gettext
 import json
 
@@ -19,6 +20,8 @@ from apps.accounts import rbac
 from apps.admin_api import bulk_import_members as planner
 from apps.admin_api import import_sources
 from apps.admin_api.bulk_import_members_apply import apply_members
+from apps.admin_api.bulk_import_members_units import in_scope_imports
+from apps.admin_api.list_options import PAGE_PARAMETER, page_schema, paginated_response
 from apps.admin_api.bulk_import_parsers import (
     MAX_IMPORT_ROWS, MAX_IMPORT_UPLOAD_BYTES, InvalidImportEncoding, rows_from_upload,
 )
@@ -97,7 +100,7 @@ class MemberImportPreviewView(APIView):
     def post(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, "import")
         _upload, rows, headers, mapping, _data, sheet = _read(request, space)
-        planned = planner.plan_rows(space, rows, mapping, existing=planner.existing_state(space))
+        planned = planner.plan_rows(space, rows, mapping, existing=planner.existing_state(space, request.user))
         return Response({**planner.preview_payload(headers, mapping, planned),
                          **(sheet.response_fields() if sheet else {})})
 
@@ -131,25 +134,32 @@ class ImportedMemberListView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=TAGS, summary="Imported members waiting to accept, and record-only rows",
-                   responses={200: ImportedMemberSerializer(many=True), **ERRORS})
+                   description="24 rows a page. A unit-limited actor sees only rows in their own units.",
+                   parameters=[PAGE_PARAMETER],
+                   responses={200: page_schema("PaginatedImportedMemberList", ImportedMemberSerializer), **ERRORS})
     def get(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, "import")
         rows = ImportedMember.objects.filter(makerspace=space).exclude(status=ImportedMember.Status.CANCELLED)
-        return Response(ImportedMemberSerializer(rows.select_related("plan")[:500], many=True,
-                                                 context={"request": request}).data)
+        rows = in_scope_imports(request.user, space, rows).select_related("plan").order_by("-created_at", "-pk")
+        return paginated_response(request, self, rows, lambda page: ImportedMemberSerializer(
+            page, many=True, context={"request": request}).data)
 
 
 class ErasureQueueView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=TAGS, summary="Erasure requests in this space",
-                   responses={200: StaffErasureSerializer(many=True), **ERRORS})
+                   description="24 rows a page, undecided requests first.", parameters=[PAGE_PARAMETER],
+                   responses={200: page_schema("PaginatedStaffErasureList", StaffErasureSerializer), **ERRORS})
     def get(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, "erasure")
         rows = MembershipErasureRequest.objects.filter(makerspace=space).select_related("membership__user")
         rows = narrow_by_unit_lookup(rows, request.user, space.pk, "membership__unit_assignment__unit__path",
                                      rbac.Action.MANAGE_MEMBERS)
-        return Response(StaffErasureSerializer(rows[:200], many=True, context={"request": request}).data)
+        rows = rows.order_by(Case(When(status=MembershipErasureRequest.Status.REQUESTED, then=0), default=1),
+                             "-created_at", "-pk")
+        return paginated_response(request, self, rows, lambda page: StaffErasureSerializer(
+            page, many=True, context={"request": request}).data)
 
 
 class ErasureDecisionView(APIView):

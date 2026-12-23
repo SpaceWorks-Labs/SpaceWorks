@@ -74,6 +74,10 @@ class ReportRollupCursor(models.Model):
     rolled_through = models.DateTimeField(null=True, blank=True)
     last_success_at = models.DateTimeField(null=True, blank=True)
     last_error_code = models.CharField(max_length=64, blank=True, default="")
+    # Decision 2082: the zone each run of day buckets used, oldest first, as
+    # [{"from": <ISO instant or null>, "zone": <IANA name>}]. Empty: every bucket so far
+    # used the deployment zone (the cursor predates local days). Append-only in effect.
+    bucket_zones = models.JSONField(default=list, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

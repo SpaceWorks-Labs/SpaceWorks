@@ -6,6 +6,7 @@ import { fetchSessionSettings, saveSessionSettings, sessionErrorMessage, session
 import { errorCode } from "../machineJobsApi";
 import { LogoLoader } from "../../../../../components/LogoLoader";
 import { BoxArt } from "../../../../../components/BoxSpinner";
+import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
 const READ_ONLY = (): Record<string, string> => ({
   setting_not_delegated: t`Only the Space Manager, or a manager they have handed this setting to, can change it.`,
@@ -33,8 +34,8 @@ export function SessionSettingsEditor({ makerspaceId, machineTypeId, visible = t
           onChange={event => setMinutes(event.target.value)} disabled={save.isPending || Boolean(lock)} /></label>
       {!lock ? <button className="desk-button-primary" disabled={save.isPending}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save`}</button> : null}
     </form> : null}
-    {save.isSuccess ? <p role="status" className="mt-2 text-sm">{t`Session setting saved.`}</p> : null}
-    {lock ? <p role="status" className="mt-2 text-sm">{lock}</p> : null}
+    {save.isSuccess ? <LiveStatus className="mt-2 text-sm">{t`Session setting saved.`}</LiveStatus> : null}
+    {lock ? <LiveStatus className="mt-2 text-sm">{lock}</LiveStatus> : null}
     {query.error ? <p role="alert" className="mt-2 text-sm text-danger">{sessionErrorMessage(query.error)}</p> : null}
     {save.error && !lock ? <p role="alert" className="mt-2 text-sm text-danger">{sessionErrorMessage(save.error)}</p> : null}
   </section>;

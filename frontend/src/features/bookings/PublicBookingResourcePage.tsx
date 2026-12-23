@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useParams } from "react-router-dom";
 import { PublicDetailLayout, PublicLayout } from "../../components/layouts";
 import { PageMetadata } from "../../components/PageMetadata";
@@ -20,6 +20,13 @@ import { usePublicBookingResource } from "./bookingWebsiteApi";
 import { photosSection } from "./spacePhotosSection";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
+
+type BookingRules = { minimum_minutes: number; maximum_minutes: number; lead_minutes: number; advance_days: number };
+
+/** One sentence with named placeholders (line-web-02-r2 F7), so a translator can reorder every part. */
+function bookingRulesText({ minimum_minutes: minimum, maximum_minutes: maximum, lead_minutes: lead, advance_days: advance }: BookingRules) {
+  return t`${minimum}–${maximum} minutes; request at least ${lead} minutes ahead, up to ${advance} days ahead.`;
+}
 
 export function PublicBookingResourcePage() {
   const { slug = "", resourceToken = "" } = useParams();
@@ -57,8 +64,8 @@ export function PublicBookingResourcePage() {
           ...photosSection(resource),
           { id: "about", label: t`About this resource`, content: <p className="whitespace-pre-wrap leading-7">{resource.description}</p> },
           { id: "rules", label: t`Booking rules`, content: <div className="grid gap-2 leading-7">
-            <p>{t`${resource.rules.minimum_minutes}–${resource.rules.maximum_minutes} minutes; request at least ${resource.rules.lead_minutes} minutes ahead, up to ${resource.rules.advance_days} days ahead.`}</p>
-            <p>{t`Changes and cancellation close ${resource.rules.cancellation_cutoff_hours} hours before the start. `}{approval ? t`Staff approval is required.` : t`Available times confirm immediately.`}</p>
+            <p>{bookingRulesText(resource.rules)}</p>
+            <p>{plural(ph({ cancellationCutoffHours: resource.rules.cancellation_cutoff_hours }), { one: "Changes and cancellation close # hour before the start.", other: "Changes and cancellation close # hours before the start." })}{" "}{approval ? t`Staff approval is required.` : t`Available times confirm immediately.`}</p>
           </div> },
           ...(resource.website ? [{ id: "details", label: t`Resource details`, content: <BookingResourceWebsite page={resource.website} slug={tenantSlug} /> }] : []),
           { id: "availability", label: t`Availability`, content: <AvailabilityCalendar makerspaceSlug={tenantSlug} publicToken={resource.public_token} /> },

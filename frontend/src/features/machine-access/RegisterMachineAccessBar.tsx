@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -40,7 +40,7 @@ export function RegisterMachineAccessBar({ makerspaceId, selected, onDone, onRem
   });
   if (!selected.length && !open) return null;
   return <>
-    {selected.length > 0 ? <button type="button" className="desk-button w-fit" onClick={() => { save.reset(); setRemaining(null); setOpen(true); }}>{t`Give machine access to ${selected.length} selected`}</button> : null}
+    {selected.length > 0 ? <button type="button" className="desk-button w-fit" onClick={() => { save.reset(); setRemaining(null); setOpen(true); }}>{t`Give machine access to ${ph({ count: selected.length })} selected`}</button> : null}
     <Modal open={open} title={t`Give machine access`} onClose={() => setOpen(false)}>
       <form className="grid gap-3" onSubmit={event => { event.preventDefault(); if (target && !save.isPending) save.mutate(); }}>
         <label className="grid gap-1 text-sm">{t`Machine or machine type`}
@@ -53,9 +53,9 @@ export function RegisterMachineAccessBar({ makerspaceId, selected, onDone, onRem
         <label className="grid gap-1 text-sm">{t`Note (optional)`}<input className="desk-input" maxLength={1000} value={note} onChange={event => setNote(event.target.value)} /></label>
         <button className="desk-button-primary w-fit" disabled={!target || save.isPending}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Give access`}</button>
         {save.data?.failed.length ? <div role="alert" className="text-sm text-danger">
-          <p>{plural(save.data.failed.length, { one: "# member could not be given access.", other: "# members could not be given access." })}</p>
+          <p>{plural(ph({ failedCount: save.data.failed.length }), { one: "# member could not be given access.", other: "# members could not be given access." })}</p>
           <ul>{save.data.failed.map(row => <li key={row.member_id}>
-            {row.membership_id != null && memberName?.(row.membership_id) || t`Member #${row.member_id}`} · {row.detail}
+            {row.membership_id != null && memberName?.(row.membership_id) || t`Member #${ph({ memberId: row.member_id })}`} · {row.detail}
           </li>)}</ul>
         </div> : null}
         {save.error instanceof Error ? <p role="alert" className="text-sm text-danger">{save.error.message}</p> : null}

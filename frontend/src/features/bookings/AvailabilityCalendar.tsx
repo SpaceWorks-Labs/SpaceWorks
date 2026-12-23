@@ -1,5 +1,5 @@
 import { formatLocale } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { useMemo, useState } from "react";
 
@@ -57,7 +57,7 @@ export function AvailabilityCalendar({ makerspaceSlug, publicToken }: {
         </div>
       ) : null}
       {availability.data?.opening_intervals ? <div className="mt-3 text-sm text-muted">
-        <p className="font-semibold">{t`Opening times (${availability.data.timezone})`}</p>
+        <p className="font-semibold">{t`Opening times (${ph({ timezone: availability.data.timezone })})`}</p>
         {availability.data.opening_intervals.length === 0 ? <p>{t`The makerspace is closed in this window.`}</p> : <ul>{availability.data.opening_intervals.map((interval) => <li key={interval.starts_at}>{intervalLabel(interval.starts_at, interval.ends_at, availability.data.timezone)}</li>)}</ul>}
       </div> : null}
       {/* Closed time is already the gaps in the opening times above; list only the other blocks,

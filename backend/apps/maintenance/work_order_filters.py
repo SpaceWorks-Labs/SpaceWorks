@@ -11,15 +11,20 @@ from rest_framework.exceptions import ValidationError
 
 from apps.core.ascii_int import ascii_int
 
-from .models import WorkOrder
+from .models import IssueReport, WorkOrder
+from .repairs.authority import assigned_q
 
 QUEUE_PARAMETERS = [
     OpenApiParameter("id", int, required=False, description="Only this work order (a stable link)."),
     OpenApiParameter("q", str, required=False, description="Title contains this text, or `#<number>`."),
+    OpenApiParameter("assignee", str, required=False, enum=["me"],
+                     description="`me`: only orders assigned to the caller, leaving out an order whose repair "
+                                 "issue is already in the caller's My jobs (no duplicate). An issue's order "
+                                 "assigned directly still lists. persona-fx-machines F11, r2 F1."),
 ]
 
 
-def narrow_orders(rows, params):
+def narrow_orders(rows, params, actor=None):
     if raw := params.get("id"):
         order_id = ascii_int(raw)
         if order_id is None:
@@ -30,6 +35,12 @@ def narrow_orders(rows, params):
         if order_id := ascii_int(term.lstrip("#")):
             match |= Q(pk=order_id)
         rows = rows.filter(match)
+    if params.get("assignee") == "me":
+        rows = rows.filter(assignee_id=getattr(actor, "pk", None))
+        if actor is not None:
+            # Subquery, not exclude(assigned_q(..., prefix="issue__")): excluding across the multi-valued
+            # assignments relation inverts badly (r2 F1, amends decision 2167).
+            rows = rows.exclude(issue__pk__in=IssueReport.objects.filter(assigned_q(actor)).values("pk"))
     return rows
 
 

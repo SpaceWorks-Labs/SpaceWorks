@@ -2,12 +2,14 @@
 
 * `resolve_import_unit(actor, space, unit_id, verify)` -- the unit rows land in (None when no unit was chosen).
   Needs `membership.units`; the unit must be active, in this space and inside the importer's own subtree.
+* `in_scope_imports(actor, space, queryset)` -- the imported rows a unit-limited actor may see or change.
 * `attach_unit(imported, unit, verify)` -- records the unit. In verify mode the row is a RECORD_ONLY entry
   (no invitation, no email) with review `pending`; nothing reaches the person until a lead approves it.
 * `approve_review` / `reject_review` -- the unit lead's decision (audited as `member_unit.import_reviewed`).
   Approval sends the normal invitation; the unit is copied to the membership when the person accepts.
 """
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext
 
@@ -24,6 +26,7 @@ REVIEW = ImportedMemberUnit.Review
 
 def resolve_import_unit(actor, space, unit_id, verify):
     if unit_id in (None, ""):
+        scope.require_space_wide(actor, space.pk, "manage_members")  # 2188: a unit-limited importer names a unit
         if verify:
             raise UnitError("import_verify_needs_unit", gettext("Verify mode needs the unit that will review the rows."))
         return None
@@ -33,6 +36,18 @@ def resolve_import_unit(actor, space, unit_id, verify):
     if unit is None or not scope.unit_in_scope(actor, space.pk, unit, "manage_members"):
         raise UnitError("member_unit_missing", gettext("Choose an active unit you may place members in."))
     return unit
+
+
+def in_scope_imports(actor, space, queryset):
+    """`ImportedMember` rows inside the actor's scope: the accepted member's unit, else the row's own unit.
+    A row with neither is hidden from a unit-limited actor (decision 2188)."""
+    allowed = scope.allowed_member_ids(actor, space.pk, "manage_members")
+    if allowed is None:
+        return queryset
+    waiting = scope.narrow_by_unit_lookup(
+        ImportedMemberUnit.objects.filter(makerspace=space, imported__membership__isnull=True),
+        actor, space.pk, "unit__path", "manage_members")
+    return queryset.filter(Q(membership_id__in=allowed) | Q(pk__in=waiting.values("imported_id")))
 
 
 def attach_unit(imported, unit, verify):

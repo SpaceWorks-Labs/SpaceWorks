@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { ListRow, OverflowMenu } from "../../../../components/ui";
 import { MachineTabContent } from "./MachineTabContent";
 import { useRef, useState } from "react";
@@ -57,7 +57,7 @@ export function DocumentsTab({ machineId, canEdit }: { machineId: number; canEdi
             meta={`${document.doc_type === "sop" ? t`SOP` : t`Manual`} · ${formatBytes(document.size_bytes)}`} right={<div className="flex flex-wrap gap-2">
               <button className="desk-button" type="button" disabled={view.isPending} onClick={() => view.mutate({ id: document.id, tab: window.open("", "_blank") })}>{t`View`}</button>
               {canEdit ? <OverflowMenu actions={[{ label: t`Delete`, tone: "danger", confirms: true, disabled: remove.isPending, disabledReason: t`Wait for the current change to finish.`,
-                confirm: { title: t`Delete ${document.original_filename}?`, message: t`The file is removed from this machine for good. Upload it again if you still need it.`, confirmLabel: t`Delete document` },
+                confirm: { title: t`Delete ${ph({ originalFilename: document.original_filename })}?`, message: t`The file is removed from this machine for good. Upload it again if you still need it.`, confirmLabel: t`Delete document` },
                 onClick: () => remove.mutate(document.id) }]} /> : null}
             </div>} />
         ))}

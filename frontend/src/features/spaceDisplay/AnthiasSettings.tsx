@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { formatLocale } from "../../lib/format";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -6,6 +6,7 @@ import { ActionControl, ErrorBlock, ErrorText, Field } from "../../components/ui
 import { isRetryable, placeFieldErrors, StructuredApiError } from "../../lib/api/errors";
 import { toast } from "../../components/ui/toastStore";
 import { anthiasApi, anthiasKeys, type AnthiasPlayer, type AnthiasTest } from "./anthiasApi";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 const REASONS = (): Record<string, string> => ({
   invalid_host: t`Use http:// or https:// and a host, for example http://192.168.1.20.`,
@@ -40,15 +41,15 @@ function PlayerRow({ makerspaceId, player, onChanged }: { makerspaceId: number; 
   } });
   const failed = [test, sync, remove].find(action => action.error);
   const busy = test.isPending || sync.isPending || remove.isPending || update.isPending;
-  const status = player.status === "ok" ? t`In sync` : player.status === "error" ? t`Error: ${reasonText(player.last_error)}` : t`Not synced yet`;
+  const status = player.status === "ok" ? t`In sync` : player.status === "error" ? t`Error: ${ph({ reasonText: reasonText(player.last_error) })}` : t`Not synced yet`;
   return <li className="grid gap-2 rounded-xl border border-line bg-panel p-4">
     <p className="flex flex-wrap items-baseline justify-between gap-2"><span className="font-semibold">{player.name}</span>
       <span className="break-all font-mono text-xs text-muted">{player.host_url}</span></p>
     <p className={`text-sm ${player.status === "error" ? "text-danger" : "text-muted"}`} role="status">{status}
       {player.last_synced_at ? ` · ${new Date(player.last_synced_at).toLocaleString(formatLocale())}` : ""}</p>
-    {player.api_version ? <p className="text-xs text-muted">{t`Anthias ${player.anthias_version || "?"}, API ${player.api_version}`}</p> : null}
-    {tested ? <p role="status" className={`text-sm ${tested.ok ? "text-success-ink" : "text-danger"}`}>
-      {tested.ok ? t`Connected. Anthias ${tested.anthias_version || "?"}, API ${tested.api_version}.` : reasonText(tested.reason)}</p> : null}
+    {player.api_version ? <p className="text-xs text-muted">{t`Anthias ${ph({ anthiasVersion: player.anthias_version || "?" })}, API ${ph({ apiVersion: player.api_version })}`}</p> : null}
+    {tested ? <LiveStatus className={`text-sm ${tested.ok ? "text-success-ink" : "text-danger"}`}>
+      {tested.ok ? t`Connected. Anthias ${ph({ anthiasVersion: tested.anthias_version || "?" })}, API ${ph({ apiVersion: tested.api_version })}.` : reasonText(tested.reason)}</LiveStatus> : null}
     {failed ? <ErrorBlock error={failed.error} onRetry={busy ? undefined : () => failed.mutate()} /> : null}
     {form ? <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => {
       event.preventDefault();

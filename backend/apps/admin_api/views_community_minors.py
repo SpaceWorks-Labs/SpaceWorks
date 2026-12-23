@@ -19,22 +19,27 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.accounts.models import User
+from apps.accounts.reauthentication import require_recent_reauth
+from apps.admin_api.guardian_terms_preview import (
+    GuardianTermsPublishInputSerializer, GuardianTermsPublishPreviewSerializer, publish_preview,
+)
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.views_member_memberships import _makerspace
 from apps.admin_api.views_membership_l4_common import staff_space
 from apps.admin_api.views_roles import ERRORS
 from apps.makerspaces import community_policy, minors
 from apps.makerspaces.guards import require_module
+from apps.makerspaces.member_unit_scope import narrow_user_queryset, require_space_wide
 from apps.makerspaces.models import GuardianConsent, GuardianConsentTerms, MinorProfile
 from apps.makerspaces.serializers_community import (
-    CommunityPolicySerializer, ConsentInputSerializer, ConsentSerializer, GuardianTermsInputSerializer,
-    GuardianTermsSerializer, MinorProfileSerializer, MinorRecordInputSerializer, minors_queryset,
+    CommunityPolicySerializer, ConsentInputSerializer, ConsentSerializer, GuardianTermsSerializer, MinorProfileSerializer, MinorRecordInputSerializer, minors_queryset,
     staff_minor_payload, user_name,
 )
 from django.utils.translation import gettext
 
 TAG = "Admin community"
 MANAGE = rbac.Action.MANAGE_MAKERSPACE
+MEMBERS = rbac.Action.MANAGE_MEMBERS
 
 
 class _Pager(PageNumberPagination):
@@ -55,17 +60,25 @@ def _connected_to_space(users, space):
         | Q(pk__in=PresenceSession.objects.filter(makerspace=space).values("account_id")))
 
 
-def _person(space, user_id=None, email=None):
+def _person(actor, space, user_id=None, email=None, on_record=None):
+    """`on_record` is the guardian already named on the minor: keeping them is not a new lookup."""
     users = _connected_to_space(User.objects.filter(
         account_kind="member", is_active=True, retired_at__isnull=True, merged_into__isnull=True), space)
+    if not (user_id and user_id == on_record):  # unit scope: out of scope answers like no such account
+        users = narrow_user_queryset(users, actor, space.pk, "pk", MEMBERS)
     user = users.filter(pk=user_id).first() if user_id else users.filter(email__iexact=email).first()
     if user is None:
         raise NotFound(gettext("No account matches that person."))
     return user
 
 
-def _profile(space, profile_id):
-    return get_object_or_404(minors_queryset(space), pk=profile_id)
+def _minors(actor, space):
+    """The space's minor records inside the actor's unit scope (decision 2188)."""
+    return narrow_user_queryset(minors_queryset(space), actor, space.pk, "user_id", MEMBERS)
+
+
+def _profile(actor, space, profile_id):
+    return get_object_or_404(_minors(actor, space), pk=profile_id)
 
 
 class CommunityPolicyView(APIView):
@@ -83,11 +96,14 @@ class CommunityPolicyView(APIView):
 
     @extend_schema(tags=[TAG], summary="Change the community policy",
                    description="Partial update; changing a setting of a switched-off feature is refused with "
-                               "`feature_disabled`. Audited with the changed field names.",
+                               "`feature_disabled`. `volunteer_minutes_per_credit` is 0 (conversion off) or at "
+                               "least 15; a smaller value is a 400 on that field. Audited with the changed "
+                               "field names.",
                    request=CommunityPolicySerializer(partial=True), responses={200: CommunityPolicySerializer, **ERRORS})
     def patch(self, request, makerspace_id):
         space = _makerspace(request.user, makerspace_id, MANAGE)
         require_module(space, "membership")
+        require_space_wide(request.user, space.pk, MANAGE)
         data = CommunityPolicySerializer(community_policy.policy_for(space), data=request.data, partial=True)
         data.is_valid(raise_exception=True)
         return Response(CommunityPolicySerializer(
@@ -107,7 +123,7 @@ class MinorProfileListView(APIView):
     def get(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, "minors")
         pager = _Pager()
-        page = pager.paginate_queryset(minors_queryset(space), request)
+        page = pager.paginate_queryset(_minors(request.user, space), request)
         return pager.get_paginated_response([staff_minor_payload(row) for row in page])
 
     @extend_schema(tags=[TAG], summary="Record a person as a minor",
@@ -120,9 +136,11 @@ class MinorProfileListView(APIView):
         data = MinorRecordInputSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         values = dict(data.validated_data)
-        user = _person(space, values.pop("user_id", None), values.pop("user_email", None))
+        user = _person(request.user, space, values.pop("user_id", None), values.pop("user_email", None))
         guardian_id = values.pop("guardian_user_id", None)
-        guardian = _person(space, guardian_id) if guardian_id else None
+        current = minors.profile_for(space, user)
+        guardian = _person(request.user, space, guardian_id,
+                           on_record=current.guardian_user_id if current else None) if guardian_id else None
         profile = minors.record_minor(request.user, space, user, guardian_user=guardian, **values)
         return Response(staff_minor_payload(profile), status=status.HTTP_201_CREATED)
 
@@ -135,7 +153,7 @@ class MinorClearView(APIView):
                    request=None, responses={200: MinorProfileSerializer, **ERRORS})
     def post(self, request, makerspace_id, profile_id):
         space = staff_space(request.user, makerspace_id, "minors")
-        row = minors.clear_minor(request.user, _profile(space, profile_id))
+        row = minors.clear_minor(request.user, _profile(request.user, space, profile_id))
         return Response(staff_minor_payload(row))
 
 
@@ -167,7 +185,7 @@ class MinorConsentRecordView(APIView):
                    responses={200: ConsentHistorySerializer(many=True), **ERRORS})
     def get(self, request, makerspace_id, profile_id):
         space = staff_space(request.user, makerspace_id, "minors")
-        profile = _profile(space, profile_id)
+        profile = _profile(request.user, space, profile_id)
         now = timezone.now()
         rows = profile.consents.select_related("guardian_user", "recorded_by", "revoked_by")
         return Response([_consent_row(row, now) for row in rows])
@@ -183,7 +201,7 @@ class MinorConsentRecordView(APIView):
         data.is_valid(raise_exception=True)
         values = data.validated_data
         consent = minors.sign_consent(
-            request.user, _profile(space, profile_id), values["signed_name"], accepted=values["accepted"],
+            request.user, _profile(request.user, space, profile_id), values["signed_name"], accepted=values["accepted"],
             method=GuardianConsent.Method.STAFF_RECORDED, operation_id=values.get("operation_id") or None)
         return Response(ConsentSerializer(consent).data, status=status.HTTP_201_CREATED)
 
@@ -196,7 +214,8 @@ class GuardianConsentRevokeView(APIView):
                    request=None, responses={200: ConsentSerializer, **ERRORS})
     def post(self, request, makerspace_id, consent_id):
         space = staff_space(request.user, makerspace_id, "minors")
-        row = get_object_or_404(GuardianConsent.objects.select_related("makerspace"), pk=consent_id, makerspace=space)
+        row = get_object_or_404(GuardianConsent.objects.select_related("makerspace"), pk=consent_id, makerspace=space,
+                                profile__in=_minors(request.user, space))
         return Response(ConsentSerializer(minors.revoke_consent(request.user, row)).data)
 
 
@@ -212,13 +231,23 @@ class GuardianTermsView(APIView):
         return Response(GuardianTermsSerializer(GuardianConsentTerms.objects.filter(makerspace=space), many=True).data)
 
     @extend_schema(tags=[TAG], summary="Publish new guardian-consent text",
-                   description="Requires manage_makerspace. The previous version is kept and superseded; "
-                               "guardians are asked to sign again, like a new waiver. Audited.",
-                   request=GuardianTermsInputSerializer, responses={201: GuardianTermsSerializer, **ERRORS})
+                   description="Requires manage_makerspace and a recent re-authentication (403 "
+                               "`recent_reauth_required`, decisions 2058/2093). The previous version is kept and "
+                               "superseded; guardians are asked to sign again, like a new waiver. Audited. With "
+                               "`dry_run: true` nothing is written or audited: the 200 answer counts the live "
+                               "consents that would lapse and the guardian accounts that would be e-mailed.",
+                   request=GuardianTermsPublishInputSerializer,
+                   responses={201: GuardianTermsSerializer, 200: GuardianTermsPublishPreviewSerializer, **ERRORS})
     def post(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, "minors", MANAGE)
-        data = GuardianTermsInputSerializer(data=request.data)
+        require_space_wide(request.user, space.pk, MANAGE)
+        data = GuardianTermsPublishInputSerializer(data=request.data)
         data.is_valid(raise_exception=True)
+        # After the space check (a foreign or switched-off space stays a plain 404) and the field check.
+        require_recent_reauth(request)
+        if data.validated_data["dry_run"]:
+            return Response(GuardianTermsPublishPreviewSerializer(
+                publish_preview(space, version=data.validated_data["version"])).data)
         terms = minors.publish_terms(request.user, space, data.validated_data["body"],
                                      data.validated_data["version"])
         return Response(GuardianTermsSerializer(terms).data, status=status.HTTP_201_CREATED)

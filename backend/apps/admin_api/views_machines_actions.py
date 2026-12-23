@@ -5,8 +5,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.admin_api.machine_access import resolve_machine
+from apps.admin_api.list_options import PAGE_PARAMETER, page_schema, paginated_response
 from apps.admin_api.permissions import IsActiveStaff
 from apps.machines import access, services
+from apps.accounts import rbac
+from apps.machines.serializers_actions import MachineStatusResultSerializer
 from apps.machines.serializers import (
     LogErrorSerializer,
     LogUsageSerializer,
@@ -34,7 +37,7 @@ class MachineSetStatusView(APIView):
         request=SetStatusSerializer,
         responses={
             403: OpenApiResponse(description="Staff in this makerspace without manage_machines (593(1), 744). An unknown machine, one outside your scope, a foreign makerspace or a non-staff caller answers 404."),
-            200: MachineSerializer,
+            200: MachineStatusResultSerializer,
             400: OpenApiResponse(description='Invalid machine status or machine_job_in_progress.'),
         },
     )
@@ -51,7 +54,10 @@ class MachineSetStatusView(APIView):
             reason=serializer.validated_data['reason'],
             expected_back_at=serializer.validated_data['expected_back_at'],
         )
-        return Response(MachineSerializer(machine, context={'request': request}).data)
+        # persona-fx-machines F1: affected bookings only for staff who decide on them.
+        if not rbac.can(request.user, rbac.Action.MANAGE_BOOKINGS, machine.makerspace_id):
+            machine.affected_bookings = []
+        return Response(MachineStatusResultSerializer(machine, context={'request': request}).data)
 
 
 class MachineRetireView(APIView):
@@ -92,13 +98,15 @@ class MachineUsageView(APIView):
     @extend_schema(
         tags=['Admin machines'],
         summary='List machine usage entries',
+        operation_id='api_v1_admin_machines_usage_list',  # keeps the published name (2157)
         request=None,
-        responses={403: OpenApiResponse(description="Staff in this makerspace without manage_machines (593(1), 744). An unknown machine, one outside your scope, a foreign makerspace or a non-staff caller answers 404."), 200: MachineUsageEntrySerializer(many=True)},
+        responses={403: OpenApiResponse(description="Staff in this makerspace without manage_machines (593(1), 744). An unknown machine, one outside your scope, a foreign makerspace or a non-staff caller answers 404."), 200: page_schema('MachineUsageEntryPage', MachineUsageEntrySerializer)}, parameters=[PAGE_PARAMETER],
     )
     def get(self, request, pk, *args, **kwargs):
         machine = _resolved_machine(request.user, pk)
-        entries = machine.usage_entries.select_related('logged_by').all()
-        return Response(MachineUsageEntrySerializer(entries, many=True).data)
+        entries = machine.usage_entries.select_related('logged_by').order_by('-created_at', '-pk')
+        return paginated_response(request, self, entries,
+                                  lambda page: MachineUsageEntrySerializer(page, many=True).data)
 
     @extend_schema(
         tags=['Admin machines'],
@@ -138,13 +146,14 @@ class MachineErrorLogView(APIView):
     @extend_schema(
         tags=['Admin machines'],
         summary='List machine error logs',
+        operation_id='api_v1_admin_machines_error_logs_list',  # keeps the published name (2157)
         request=None,
-        responses={403: OpenApiResponse(description="Staff in this makerspace without manage_machines (593(1), 744). An unknown machine, one outside your scope, a foreign makerspace or a non-staff caller answers 404."), 200: MachineErrorLogSerializer(many=True)},
+        responses={403: OpenApiResponse(description="Staff in this makerspace without manage_machines (593(1), 744). An unknown machine, one outside your scope, a foreign makerspace or a non-staff caller answers 404."), 200: page_schema('MachineErrorLogPage', MachineErrorLogSerializer)}, parameters=[PAGE_PARAMETER],
     )
     def get(self, request, pk, *args, **kwargs):
         machine = _resolved_machine(request.user, pk)
-        rows = machine.error_logs.select_related('logged_by').all()
-        return Response(MachineErrorLogSerializer(rows, many=True).data)
+        rows = machine.error_logs.select_related('logged_by').order_by('-created_at', '-pk')
+        return paginated_response(request, self, rows, lambda page: MachineErrorLogSerializer(page, many=True).data)
 
     @extend_schema(
         tags=['Admin machines'],

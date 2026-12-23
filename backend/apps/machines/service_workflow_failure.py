@@ -15,16 +15,18 @@ The member sees the outcome on the job timeline.
 
 from apps.machines.service_errors import ServiceConsumptionInvalid
 from apps.machines.constants import MACHINE_JOB_FAILURE_CODES
+from django.utils.translation import gettext
 
 SPACE, MEMBER = "space", "member"
+STAFF_DECIDE, CLOSED = "staff_decide", "closed"
 
 
 def validate_failure(code, fault):
     code, fault = str(code or "").strip(), str(fault or "").strip()
     if code and code not in MACHINE_JOB_FAILURE_CODES:
-        raise ServiceConsumptionInvalid("Unknown failure reason.")
+        raise ServiceConsumptionInvalid(gettext("Unknown failure reason."))
     if fault and fault not in (SPACE, MEMBER):
-        raise ServiceConsumptionInvalid("Fault must be the space's or the member's.")
+        raise ServiceConsumptionInvalid(gettext("Fault must be the space's or the member's."))
     return code or "other", fault
 
 
@@ -90,3 +92,30 @@ def after_fail(row, actor):
         return payment
     _set_outcome(row, "staff_decide")
     return None
+
+
+def close_failed(service_request, actor):
+    """persona-fx-machines r2 F2: staff settle a failed job that waits on their decision.
+
+    Only a FAILED job whose outcome is `staff_decide` may close; it becomes `closed`, so the
+    Queue board's "Needs a decision" column drops it. Idempotent: closing a closed job writes nothing.
+    """
+    from django.db import transaction
+    from django.utils.translation import gettext
+
+    from apps.machines.models import MachineServiceRequest
+    from apps.machines.service_errors import ServiceInvalidTransition
+    from apps.machines.service_workflow_helpers import (
+        _assert_request_write_allowed, _audit_transition, _locked_request, _require_module,
+    )
+    with transaction.atomic():
+        _assert_request_write_allowed(service_request)
+        locked = _locked_request(service_request)
+        _require_module(locked.makerspace)
+        if locked.status != MachineServiceRequest.Status.FAILED or locked.failure_outcome not in (STAFF_DECIDE, CLOSED):
+            raise ServiceInvalidTransition(gettext("Only a failed job that waits on a staff decision can be closed."))
+        if locked.failure_outcome == CLOSED:
+            return locked
+        _set_outcome(locked, CLOSED)
+        _audit_transition(actor, locked, "failed_closed", extra={"machine_id": locked.assigned_machine_id})
+    return locked

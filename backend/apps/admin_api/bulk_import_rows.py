@@ -119,7 +119,13 @@ def _normalize_row(makerspace, row, mapping):
             data[field] = _int_value(data[field], field, errors)
     for field in ["is_public", "public_self_checkout_enabled", "show_public_count"]:
         if field in data:
-            data[field] = _bool_value(data[field])
+            parsed = _bool_value(data[field])
+            if parsed is None:
+                # An unknown word keeps the default rather than silently meaning "no".
+                warnings[field] = gettext("Use yes or no (ja/nein, true/false, 1/0). The default was kept.")
+                del data[field]
+            else:
+                data[field] = parsed
     data.setdefault("is_public", True)
     data.setdefault("public_self_checkout_enabled", False)
     data.setdefault("show_public_count", False)
@@ -171,10 +177,16 @@ def _int_value(value, field, errors):
     return parsed
 
 
+TRUE_WORDS = {"1", "true", "yes", "y", "ja", "x", "wahr"}
+FALSE_WORDS = {"0", "false", "no", "n", "nein", "falsch", ""}
+
+
 def _bool_value(value):
+    """True/False for a known word (English or German spreadsheet habits), None for anything else."""
     if isinstance(value, bool):
         return value
-    return str(value).strip().lower() in {"1", "true", "yes", "y"}
+    word = "" if value is None else str(value).strip().lower()
+    return True if word in TRUE_WORDS else False if word in FALSE_WORDS else None
 
 
 def _existing_names(makerspace, rows, mapping):

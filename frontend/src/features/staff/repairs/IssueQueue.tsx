@@ -1,5 +1,5 @@
 import { formatDate } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { ListLayout } from "../../../components/layouts";
@@ -69,7 +69,7 @@ export function IssueQueue({ makerspace, mine, canOpen, onOpen }: {
         </div> }}
       filtered={narrowed}
       state={opsQueryState(query, mine ? "your jobs" : "repairs")} isEmpty={!rows.length}
-      empty={{ message: mine ? t`Nothing is assigned to you right now.` : filter.key === "open" ? t`No issues here. Members' reports land in this queue.` : t`Nothing in “${filter.label}” right now.` }}
+      empty={{ message: mine ? t`Nothing is assigned to you right now.` : filter.key === "open" ? t`No issues here. Members' reports land in this queue.` : t`Nothing in “${ph({ filterLabel: filter.label })}” right now.` }}
       filteredEmpty={{ message: t`No repairs match these filters.`, action: { label: t`Clear filters`, onClick: clear } }}
       pagination={query.data && query.data.count > 24 ? { page, pageSize: 24, count: query.data.count, onChange: next => list.setPage(next) } : undefined}
       body={{ kind: "rows", rows: rows.map(issue => <IssueRow key={issue.id} issue={issue} onOpen={() => onOpen(issue.id)} />) }} />
@@ -95,6 +95,6 @@ function IssueRow({ issue, onOpen }: { issue: Issue; onOpen: () => void }) {
     right={<span className="flex flex-wrap items-center gap-1.5"><StatusPill tone={stateTone(issue.state)} label={STATE_LABELS[issue.state]} />
       {issue.quote_state === "pending" ? <StatusPill tone="warn" label={t`Quote to approve`} /> : null}
       {issue.priority === "urgent" || issue.priority === "high" ? <StatusPill tone="danger" label={issue.priority === "urgent" ? t`Urgent` : t`High`} /> : null}
-      {subjectHref ? <RouteLink href={subjectHref} className="desk-button-ghost inline-flex min-h-11 items-center">{t`Open ${issue.subject_label}`}</RouteLink> : null}
+      {subjectHref ? <RouteLink href={subjectHref} className="desk-button-ghost inline-flex min-h-11 items-center">{t`Open ${ph({ subjectLabel: issue.subject_label })}`}</RouteLink> : null}
     </span>} />;
 }

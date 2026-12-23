@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -34,8 +34,8 @@ export function TypeDocuments({ makerspaceId, typeId }: { makerspaceId: number; 
     {docs.isSuccess && !docs.data.length ? <p className="text-sm text-muted">{t`No documents yet. Upload a manual or training sheet below.`}</p> : null}
     <ul className="grid gap-2">{(docs.data ?? []).map(doc => <li key={doc.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-3 text-sm">
       <span className="min-w-0 break-words"><strong>{doc.title}</strong> <span className="text-muted">{[doc.original_filename, formatBytes(doc.size_bytes), doc.member_visible ? t`Members can open it` : t`Staff only`].join(" · ")}</span></span>
-      <span className="flex flex-wrap gap-2"><button type="button" className="desk-button min-h-11" disabled={open.isPending} aria-label={t`Open ${doc.title}`} onClick={() => open.mutate({ id: doc.id, tab: window.open("", "_blank") })}>{t`Open`}</button>
-        <button type="button" className="desk-button-danger min-h-11" aria-label={t`Delete ${doc.title}`} onClick={() => { remove.reset(); setRemoving(doc); }}>{t`Delete`}</button></span></li>)}</ul>
+      <span className="flex flex-wrap gap-2"><button type="button" className="desk-button min-h-11" disabled={open.isPending} aria-label={t`Open ${ph({ docTitle: doc.title })}`} onClick={() => open.mutate({ id: doc.id, tab: window.open("", "_blank") })}>{t`Open`}</button>
+        <button type="button" className="desk-button-danger min-h-11" aria-label={t`Delete ${ph({ docTitle: doc.title })}`} onClick={() => { remove.reset(); setRemoving(doc); }}>{t`Delete`}</button></span></li>)}</ul>
     <form className="grid gap-2 rounded-lg border border-line p-3 sm:grid-cols-2" onSubmit={event => { event.preventDefault(); upload.mutate(); }}>
       <label className="grid gap-1 text-sm">{t`File`}<input ref={input} className="desk-input" type="file" accept={machineDocumentAccept} onChange={event => setFile(event.target.files?.[0] ?? null)} /></label>
       <label className="grid gap-1 text-sm">{t`Title`}<input className="desk-input" value={title} maxLength={200} placeholder={file?.name ?? ""} onChange={event => setTitle(event.target.value)} /></label>

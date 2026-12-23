@@ -31,6 +31,10 @@ export type ServiceDraft = {
     /** Cancel of a RUNNING job: confirmed material used so far, and the held amount it may not exceed. */
     consumed_quantity: string;
     cancel_hold: string;
+    /** Decision 2138: Fail records what went wrong and whose fault; Complete records the pickup place. */
+    code?: string;
+    fault?: string;
+    pickup_location?: string;
   };
   manual: {
     member?: string;

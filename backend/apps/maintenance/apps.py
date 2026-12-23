@@ -13,6 +13,10 @@ class MaintenanceConfig(AppConfig):
         from .repairs.notify import register
 
         register()
+        # persona-fx-machines F1: the booking staff summary when a machine goes out of service.
+        from .repairs.machine_outage_notices import register as register_machine_outage
+
+        register_machine_outage()
         # GAP2 M2: item and room maintenance reminders (delivery re-checks the occurrence).
         from .reminders_subjects import register as register_subject_reminders
 

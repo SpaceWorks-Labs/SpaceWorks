@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../../lib/api";
@@ -95,7 +95,7 @@ export function useOpenIssue(msId: number) {
 export async function uploadIssuePhoto(msId: number, file: File) {
   const staged = await staffRequest<{ photo_token: string; upload: PrintUpload; max_bytes: number }>(
     `/admin/makerspaces/${msId}/issues/photos`, { method: "POST", body: JSON.stringify({ content_type: imageUploadMime(file), size: file.size }) });
-  if (file.size > staged.max_bytes) throw new Error(t`${file.name} is larger than ${Math.floor(staged.max_bytes / 1_048_576)} MB.`);
+  if (file.size > staged.max_bytes) throw new Error(t`${ph({ fileName: file.name })} is larger than ${ph({ maxBytes: Math.floor(staged.max_bytes / 1_048_576) })} MB.`);
   await uploadToStorage({ ...staged.upload, fields: staged.upload.fields ?? {} }, file);
   return staged.photo_token;
 }

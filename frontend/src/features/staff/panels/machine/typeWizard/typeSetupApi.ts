@@ -1,7 +1,8 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../../../../lib/api";
+import { uploadToStorage } from "../../../../../lib/storageUpload";
 
 /** A machine type's setup (decisions 341/343): booking defaults for new bookable spaces, training notes and where members see them. */
 export type ApprovalMode = "" | "instant" | "approve";
@@ -42,14 +43,14 @@ export async function uploadTypeDocument(makerspaceId: number, typeId: number, f
     send("POST", { filename: file.name, content_type: file.type || "application/octet-stream", size: file.size }));
   const { upload } = presigned;
   if (upload.method === "PUT") {
-    const response = await fetch(upload.url, { method: "PUT", body: file, headers: upload.headers });
-    if (!response.ok) throw new Error(t`Storage upload failed (${response.status})`);
+    const response = await uploadToStorage(upload.url, { method: "PUT", body: file, headers: upload.headers });
+    if (!response.ok) throw new Error(t`Storage upload failed (${ph({ status: response.status })})`);
   } else {
     const form = new FormData();
     Object.entries(upload.fields ?? {}).forEach(([key, value]) => form.append(key, value));
     form.append("file", file);
-    const response = await fetch(upload.url, { method: "POST", body: form });
-    if (!response.ok) throw new Error(t`Storage upload failed (${response.status})`);
+    const response = await uploadToStorage(upload.url, { method: "POST", body: form });
+    if (!response.ok) throw new Error(t`Storage upload failed (${ph({ status: response.status })})`);
   }
   return staffRequest<TypeDocument>(root, send("POST", { object_key: presigned.object_key, title, original_filename: file.name, member_visible: memberVisible }));
 }

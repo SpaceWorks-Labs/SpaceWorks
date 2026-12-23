@@ -1,15 +1,23 @@
 """Staff list, detail, and intake views for machine-service requests."""
 
-from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
-from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.staff_identity import person_q
 from apps.accounts import rbac
 from apps.accounts.models import User
+from apps.admin_api.list_options import PAGE_PARAMETER, page_schema, paginated_response
+from apps.admin_api.machine_service_list_filters import (
+    JOB_COUNTS_FIELD,
+    JOB_LIST_FILTERS,
+    SEARCH_INCOMPLETE_FIELD,
+    job_counts,
+    narrow_jobs,
+    search_incomplete,
+    wants_counts,
+)
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.serializers_machine_service import (
     MachineServiceRequestSerializer,
@@ -18,7 +26,6 @@ from apps.admin_api.serializers_machine_service import (
 from apps.admin_api.views_machine_service_common import (
     SERVICE_ERRORS,
     SERVICE_FILTERS,
-    _query_int,
     _read_or_collect_queryset,
     _readable_or_collectable_request,
     _response,
@@ -26,7 +33,7 @@ from apps.admin_api.views_machine_service_common import (
 )
 from apps.machines import role_scope, service_workflow
 from apps.machines.models import Machine
-from apps.makerspaces.member_unit_scope import narrow_memberships, narrow_user_queryset
+from apps.makerspaces.member_unit_scope import narrow_memberships
 from apps.makerspaces.models import MakerspaceMembership
 from apps.payments.models import Payment
 
@@ -37,54 +44,41 @@ class MachineServiceRequestListCreateView(APIView):
     @extend_schema(
         tags=["Admin machine service"],
         summary="List machine service requests",
-        parameters=SERVICE_FILTERS,
-        responses={200: MachineServiceRequestSerializer(many=True), **SERVICE_ERRORS},
+        operation_id="api_v1_admin_makerspaces_machine_service_requests_list",  # keeps the published name (2157)
+        description="Newest first, paginated like every staff list: `{count, next, previous, results}`, 24 per page. "
+        "Every filter narrows the scoped set before paging; `counts=true` adds the status-tab and unpaid counts.",
+        parameters=[*SERVICE_FILTERS, *JOB_LIST_FILTERS, PAGE_PARAMETER],
+        responses={200: page_schema("MachineServiceRequestPage", MachineServiceRequestSerializer,
+                                    counts=JOB_COUNTS_FIELD, search_incomplete=SEARCH_INCOMPLETE_FIELD),
+                   **SERVICE_ERRORS},
     )
     def get(self, request, makerspace_id, *args, **kwargs):
         makerspace = _visible_makerspace(
             request.user, makerspace_id, rbac.Action.COLLECT_SERVICE_REQUEST
         )
-        rows = _read_or_collect_queryset(request.user, makerspace.pk)
-        # Decision 963: a unit/grouping-limited machine staff member reads only in-scope members' requests.
-        rows = narrow_user_queryset(rows, request.user, makerspace.pk, "requester_id", "manage_machines")
-        status_value = request.query_params.get("status")
-        if status_value not in (None, ""):
-            rows = rows.filter(status=status_value)
-        for name, field in (
-            ("machine", "bucket__machine_id"),
-            ("bucket", "bucket_id"),
-            ("queue", "queue_id"),
-        ):
-            if value := _query_int(request, name):
-                rows = rows.filter(**{field: value})
-        # The id is preferred: slugs are unique only within the global/tenant split.
-        if machine_type_id := _query_int(request, "machine_type_id"):
-            rows = rows.filter(
-                Q(queue__machine_type_id=machine_type_id)
-                | Q(bucket__machine__machine_type_id=machine_type_id)
-                | Q(assigned_machine__machine_type_id=machine_type_id)
-            )
-        elif machine_type := request.query_params.get("machine_type"):
-            rows = rows.filter(
-                Q(queue__machine_type__slug=machine_type)
-                | Q(bucket__machine__machine_type__slug=machine_type)
-                | Q(assigned_machine__machine_type__slug=machine_type)
-            )
-        rows = list(rows.order_by("-created_at"))
-        payments = Payment.objects.filter(
-            makerspace=makerspace,
-            subject_type=Payment.SubjectType.MACHINE_SERVICE_REQUEST,
-            subject_id__in=[row.pk for row in rows],
-        )
-        payment_map = {payment.subject_id: payment for payment in payments}
+        # Decision 963: a unit/grouping-limited machine staff member reads only in-scope members' requests
+        # (applied inside `_read_or_collect_queryset`, the same set the board, detail and actions use).
+        scoped = _read_or_collect_queryset(request.user, makerspace.pk)
+        rows = narrow_jobs(request, scoped, makerspace_id=makerspace.pk)  # paged-lists-r1 F1: filters narrow the scoped set before paging
         from apps.machines.service_queue_eta import queue_snapshot_for
-        return Response(
-            MachineServiceRequestSerializer(
-                rows,
-                many=True,
-                context={"payments_by_subject_id": payment_map, "queue_snapshot": queue_snapshot_for(rows)},
+
+        def serialize(page):
+            payments = Payment.objects.filter(
+                makerspace=makerspace,
+                subject_type=Payment.SubjectType.MACHINE_SERVICE_REQUEST,
+                subject_id__in=[row.pk for row in page],
+            )
+            payment_map = {payment.subject_id: payment for payment in payments}
+            return MachineServiceRequestSerializer(
+                page, many=True,
+                context={"payments_by_subject_id": payment_map, "queue_snapshot": queue_snapshot_for(page)},
             ).data
-        )
+
+        response = paginated_response(request, self, rows.order_by("-created_at", "-pk"), serialize)
+        if wants_counts(request):
+            response.data["counts"] = job_counts(request, makerspace.pk, scoped)
+        response.data["search_incomplete"] = search_incomplete(request)  # paged-lists-r3 F1: on every page
+        return response
 
     @extend_schema(
         tags=["Admin machine service"],

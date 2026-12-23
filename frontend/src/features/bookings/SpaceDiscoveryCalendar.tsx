@@ -45,8 +45,10 @@ export function SpaceDiscoveryCalendar({ slug, space, month, timeZone = "UTC" }:
   if (!availability.data || (split && !remainder.data)) return null;
   const intervals = [...(availability.data.availability ?? [])];
   if (split && remainder.data?.availability) {
-    const identity = (interval: (typeof intervals)[number]) =>
-      JSON.stringify([interval.starts_at, interval.ends_at, interval.booker_name, Boolean(interval.tentative)]);
+    // A booking seen in both windows is one row: by its `booking_id` (decision 2093), or, from a server
+    // that predates it, by its times, name and kind, matched once each so same-time bookings both stay.
+    const identity = (interval: (typeof intervals)[number]) => interval.booking_id
+      ?? JSON.stringify([interval.starts_at, interval.ends_at, interval.booker_name, Boolean(interval.tentative)]);
     const overlap = new Map<string, number>();
     for (const interval of intervals) {
       if (Date.parse(interval.ends_at) <= midpoint.getTime()) continue;
@@ -65,9 +67,11 @@ export function SpaceDiscoveryCalendar({ slug, space, month, timeZone = "UTC" }:
   const time = (at: string) => new Date(at).toLocaleTimeString(formatLocale(), { hour: "2-digit", minute: "2-digit", timeZone });
   const entries = intervals.map((interval, index) => {
     // A pending event hold is labelled "Tentative" and never carries a name (its booker_name is null).
-    const entryLabel = interval.tentative ? t`Tentative ${time(interval.starts_at)}–${time(interval.ends_at)}`
-      : t`Booked ${time(interval.starts_at)}–${time(interval.ends_at)}${space.show_public_booker_names && interval.booker_name ? ` · ${interval.booker_name}` : ""}`;
-    return { id: `${interval.starts_at}-${index}`, startsAt: interval.starts_at, endsAt: interval.ends_at, label: entryLabel };
+    const start = time(interval.starts_at);
+    const end = time(interval.ends_at);
+    const booker = space.show_public_booker_names ? interval.booker_name : null;
+    const entryLabel = interval.tentative ? t`Tentative ${start}–${end}` : booker ? t`Booked ${start}–${end} · ${booker}` : t`Booked ${start}–${end}`;
+    return { id: interval.booking_id ?? `${interval.starts_at}-${index}`, startsAt: interval.starts_at, endsAt: interval.ends_at, label: entryLabel };
   });
   return <div className="mt-5">
     <p className="mb-3 text-sm text-muted">{t`Confirmed bookings only. Empty dates do not guarantee a bookable time; rules are checked when you submit.`}</p>

@@ -16,7 +16,8 @@ const machineType: MachineType = {
 
 function renderConsole(draft = blankServiceDraft(), logging = false) {
   staffRequest.mockImplementation(async (path?: string) =>
-    path?.includes("machine-service/requests") ? [{ id: 4, title: "Laser job", status: "pending", planned_quantity: "20", actual_consumed_quantity: "0" }] : []);
+    ({ count: 1, next: null, previous: null, results: path?.includes("machine-service/requests")
+      ? [{ id: 4, title: "Laser job", status: "pending", planned_quantity: "20", actual_consumed_quantity: "0" }] : [] }));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={client}>
     <MachineServiceConsole makerspaceId={1} canManage machineType={machineType} machines={[]} pools={[]} draft={draft}

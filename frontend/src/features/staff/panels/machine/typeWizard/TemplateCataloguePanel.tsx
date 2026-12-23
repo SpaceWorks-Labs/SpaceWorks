@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { LogoLoader } from "../../../../../components/LogoLoader";
@@ -25,7 +25,7 @@ export function TemplateCataloguePanel({ makerspaceId }: { makerspaceId: number 
           <div className="flex flex-wrap items-center justify-between gap-2"><strong className="min-w-0 break-words">{row.name}</strong>
             <span className="flex flex-wrap gap-1">{row.is_builtin && !row.customised ? <Badge tone="neutral">{t`Built-in`}</Badge> : row.customised ? <Badge tone="info">{t`Customised`}</Badge> : <Badge tone="accent">{t`Your template`}</Badge>}
               {row.is_active ? null : <Badge tone="warn">{t`Hidden`}</Badge>}</span></div>
-          <p className="text-sm text-muted">{[row.category, plural(row.spec.consumables.length, { one: "# consumable", other: "# consumables" }), row.description].filter(Boolean).join(" · ")}</p>
+          <p className="text-sm text-muted">{[row.category, plural(ph({ consumablesCount: row.spec.consumables.length }), { one: "# consumable", other: "# consumables" }), row.description].filter(Boolean).join(" · ")}</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="desk-button min-h-11" onClick={() => { save.reset(); setEditing({ key: row.key, copy: false }); }}>{row.is_builtin && !row.customised ? t`Customise a copy` : t`Edit`}</button>
             <button type="button" className="desk-button-ghost min-h-11" onClick={() => { save.reset(); setEditing({ key: row.key, copy: true }); }}>{t`Duplicate as new`}</button>

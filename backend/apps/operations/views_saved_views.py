@@ -38,10 +38,12 @@ def validate_share(actor, space, shared):
 
 
 def check_owner_view_limit(actor, space):
-    limit = getattr(settings, "SAVED_VIEWS_PER_OWNER_LIMIT", None)
-    if limit is None:
-        return
-    lock_makerspaces((space.pk,), role="write")
+    # Bounded by default (200); list and report views count together. PATCH never moves a row
+    # into this set: owner and makerspace are fixed at create, so only create needs the check.
+    # serialize=True takes FOR NO KEY UPDATE (the report path's mode too), so two creators
+    # for one space cannot both count below the limit and both insert.
+    limit = settings.SAVED_VIEWS_PER_OWNER_LIMIT
+    lock_makerspaces((space.pk,), role="write", serialize=True)
     if SavedView.objects.filter(makerspace=space, owner=actor).count() >= limit:
         raise ValidationError({"code": "limit_reached", "detail": gettext("Delete a saved view before adding another.")})
 

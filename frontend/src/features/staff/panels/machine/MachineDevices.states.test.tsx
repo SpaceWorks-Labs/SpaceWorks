@@ -30,7 +30,12 @@ describe("DeviceIdentitySection states", () => {
     for (const [status, label] of Object.entries(labels)) {
       const { unmount } = wrap(<DeviceIdentitySection device={device(status)} onGrant={vi.fn()} />);
       expect(screen.getByRole("button", { name: label })).toBeVisible();
-      if (status === "revoked") for (const button of screen.getAllByRole("button", { name: /Revoke device/ })) expect(button).toBeDisabled();
+      // A revoked device's Revoke is blocked with its reason: focusable (aria-disabled), and a click opens no confirmation.
+      if (status === "revoked") for (const button of screen.getAllByRole("button", { name: /Revoke device/ })) {
+        expect(button).toHaveAttribute("aria-disabled", "true");
+        fireEvent.click(button);
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      }
       unmount();
     }
   });
@@ -93,6 +98,7 @@ describe("HandoverCollectDialog states", () => {
     expect(await screen.findByText("That pickup code does not match this job. Check it with the member and try again.")).toBeVisible();
     expect(onDone).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Mark collected" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Mark collected" })).not.toHaveAttribute("aria-disabled");
   });
 });
 
@@ -111,7 +117,7 @@ describe("MaintenanceFeedControl states", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Create calendar link" }));
     expect(await screen.findByLabelText("Private maintenance calendar URL")).toHaveValue("https://x.example/feed/abc");
     const revoke = await screen.findByRole("button", { name: "Revoke calendar link" });
-    await waitFor(() => expect(revoke).toBeEnabled());
+    await waitFor(() => { expect(revoke).toBeEnabled(); expect(revoke).not.toHaveAttribute("aria-disabled"); });
     fireEvent.click(revoke);
     fireEvent.click(within(await screen.findByRole("dialog", { name: "Revoke calendar link?" })).getByRole("button", { name: "Revoke link" }));
     await waitFor(() => expect(screen.queryByLabelText("Private maintenance calendar URL")).toBeNull());

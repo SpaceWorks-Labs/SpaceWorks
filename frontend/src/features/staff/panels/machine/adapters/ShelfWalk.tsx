@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
@@ -8,6 +8,7 @@ import { adapterKeys, adaptersApi, type Binding, type IndicateMode, type TargetT
 import { useTargetOptions } from "./bindingTargets";
 import { PointerTargetSelect } from "./PointerTargetSelect";
 import { LogoLoader } from "../../../../../components/LogoLoader";
+import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
 const SECONDS = 60;
 
@@ -27,7 +28,7 @@ export function ShelfWalk({ makerspaceId, binding }: { makerspaceId: number; bin
   return <div className="grid gap-4">
     <p className="text-sm text-muted">{t`The pointer visits each storage location for ${SECONDS} seconds. Locations without a saved position are skipped with a note.`}</p>
     {current ? <div className="grid gap-3 rounded-2xl border border-line bg-panel p-4" aria-live="polite">
-      <p className="text-sm text-muted">{t`Location ${(index ?? 0) + 1} of ${options.length}`}</p>
+      <p className="text-sm text-muted">{t`Location ${ph({ number: (index ?? 0) + 1 })} of ${ph({ count: options.length })}`}</p>
       <p className="title-section break-words">{current.label}</p>
       {calibrated.has(current.value) ? <StatusPill label={t`Pointing now`} tone="success" /> : <StatusPill label={t`No saved position. Calibrate it first.`} tone="warn" />}
       {point.isError ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(point.error)}</p> : null}
@@ -59,7 +60,7 @@ export function ShelfIndicate({ makerspaceId, binding }: { makerspaceId: number;
       <Field label={t`For how long (seconds)`}><input className="desk-input" type="number" min={1} max={600} value={seconds} onChange={event => setSeconds(Math.min(600, Math.max(1, Number(event.target.value) || 1)))} /></Field>
     </div>
     {run.isError ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(run.error)}</p> : null}
-    {done && !run.isError ? <p role="status" className="text-sm text-muted">{done}</p> : null}
+    {done && !run.isError ? <LiveStatus className="text-sm text-muted">{done}</LiveStatus> : null}
     <div className="flex flex-wrap gap-2">
       <button type="button" className="desk-button-primary" disabled={!target || run.isPending} onClick={() => { setDone(""); run.mutate(mode); }}>{t`Indicate`}</button>
       <button type="button" className="desk-button" disabled={!target || run.isPending} onClick={() => { setDone(""); run.mutate("clear"); }}>{t`Stop pointing`}</button>

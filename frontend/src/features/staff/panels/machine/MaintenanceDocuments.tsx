@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 
 import { ConfirmDialog } from "../../../../components/ui";
@@ -72,7 +72,7 @@ export function MaintenanceDocuments({
         <div key={document.id} className="flex flex-wrap items-center gap-2 text-xs">
           <span className="min-w-0 flex-1 break-words text-muted">
             {document.original_filename ? <>{document.original_filename} · {formatBytes(document.size_bytes)}</>
-              : t`Attachment #${document.id} · ${formatBytes(document.size_bytes)}`}
+              : t`Attachment #${ph({ documentId: document.id })} · ${ph({ sizeBytes: formatBytes(document.size_bytes) })}`}
           </span>
           <button className="desk-button-ghost" type="button" disabled={view.isPending} onClick={() => view.mutate({ id: document.id, tab: window.open("", "_blank") })}>
             {t`Download`}</button>

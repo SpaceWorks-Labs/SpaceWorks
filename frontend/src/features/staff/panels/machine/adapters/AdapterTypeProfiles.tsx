@@ -9,6 +9,7 @@ import { adapterKeys, adaptersApi } from "./adaptersApi";
 import { LogoLoader } from "../../../../../components/LogoLoader";
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { isRetryable } from "../../../../../lib/api/errors";
+import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
 const toMinutes = (value: string) => { const n = Number(value); return value.trim() !== "" && Number.isInteger(n) && n >= 1 && n <= 1440 ? n : undefined; };
 
@@ -38,7 +39,7 @@ function ProfileForm({ makerspaceId, typeId, name }: { makerspaceId: number; typ
     <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.filter} onChange={event => setDraft({ ...form, filter: event.target.checked })} />{t`Filter must be healthy before it starts`}</label>
     <p className="text-sm text-muted">{t`These defaults apply to machines of this type in this space. An adapter target can override them in its own safety settings.`}</p>
     {save.isError || profile.isError ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(save.error ?? profile.error)}</p> : null}
-    {save.isSuccess && !draft ? <p role="status" className="text-sm text-muted">{t`Saved.`}</p> : null}
+    {save.isSuccess && !draft ? <LiveStatus className="text-sm text-muted">{t`Saved.`}</LiveStatus> : null}
     <button type="submit" className="desk-button-primary justify-self-start" disabled={save.isPending}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save defaults`}</button>
   </form>;
 }

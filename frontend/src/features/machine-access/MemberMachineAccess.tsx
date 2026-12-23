@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 
 import { EmptyState, ListRow, StatusPill } from "../../components/ui";
@@ -22,7 +22,7 @@ export function MemberMachineAccess({ makerspaceId }: { makerspaceId: number }) 
     <ul className="mt-3 grid gap-3">{query.data?.grants.map(row => <li key={row.id}><ListRow
       title={row.machine_name ?? everyMachineOf(row.machine_type_name)}
       identity={{ kind: "icon", icon: "Wrench", tone: row.status === "live" ? "success" : "neutral" }}
-      meta={<>{t`Given ${formatDate(row.granted_at)}`}<span className="block">{row.expires_at ? t`Ends ${formatDate(row.expires_at)}` : t`No end date`}</span>
+      meta={<>{t`Given ${ph({ grantedAt: formatDate(row.granted_at) })}`}<span className="block">{row.expires_at ? t`Ends ${ph({ expiresAt: formatDate(row.expires_at) })}` : t`No end date`}</span>
         {row.status === "expired" ? <span className="mt-1 block text-warn-ink">{t`This access has ended. Ask a space manager to renew it.`}</span> : null}</>}
       right={<StatusPill label={row.status === "live" ? t`Has access` : t`Ended`} tone={row.status === "live" ? "success" : "warn"} />} />
       {row.machine_id && heldSince.has(row.machine_id) ? <div className="mt-2"><LockedOutBanner since={heldSince.get(row.machine_id)} /></div> : null}</li>)}</ul>

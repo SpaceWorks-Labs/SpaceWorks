@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 
 import { entriesPayload, entriesProblem, missingRequired, type EntryValues } from "../../../machine-consumables/entries";
 import type { JobConsumables } from "./jobConsumablesApi";
@@ -16,7 +16,7 @@ export function consumableBlocker(action: DialogAction, data: JobConsumables | u
   const typed = entriesProblem(rows, entries, false);
   if (typed || action !== "complete") return typed;
   const pending = missingRequired(rows.filter(row => data.missing_required.includes(row.key)), entries);
-  return pending.length ? t`Record ${pending.map(row => row.name).join(", ")} before completing.` : "";
+  return pending.length ? t`Record ${ph({ pending: pending.map(row => row.name).join(", ") })} before completing.` : "";
 }
 
 export const consumableEntries = (action: DialogAction, data: JobConsumables | undefined, entries: EntryValues) =>

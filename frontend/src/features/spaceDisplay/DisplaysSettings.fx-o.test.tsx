@@ -44,8 +44,13 @@ it("places a server refusal on the refresh field and stops a locally invalid sub
   const refresh = await list.findByLabelText("Refresh data every (seconds)");
   const save = list.getByRole("button", { name: "Save changes" });
   fireEvent.change(refresh, { target: { value: "5" } });
-  expect(save).toBeDisabled();
+  // Blocked with a visible reason: aria-disabled, described, and a click sends nothing.
+  expect(save).toHaveAttribute("aria-disabled", "true");
+  expect(save).toHaveAccessibleDescription("Choose a section and check the display settings.");
+  fireEvent.click(save);
+  expect(request.mock.calls.filter(([, init]) => init?.method === "PATCH")).toEqual([]);
   fireEvent.change(refresh, { target: { value: "45" } });
+  expect(save).not.toHaveAttribute("aria-disabled");
   fireEvent.click(save);
   await list.findByText("Choose a slower refresh.");
   expect(refresh).toHaveAccessibleDescription(/Choose a slower refresh/);

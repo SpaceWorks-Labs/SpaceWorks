@@ -91,28 +91,30 @@ def promotion_preview(*, event, config):
 
 
 def promote_waiters(*, event_id, actor, data):
-    """Staff explicit FIFO release uses the same decision service and N reviews."""
+    """Staff explicit FIFO release uses the same decision service and N reviews.
+
+    A group that cannot be offered now is skipped and recorded, as automatic promotion does.
+    """
     from .admission_transactions import command
-    from .admission_decisions import release_decision_locked
-    from .review_models import ApplicationDecision, ApplicationDecisionBatch
+    from .admission_promotion import offer_group_locked, skipped_group_locked, waiting_groups, waitlist_in_order
+    from .review_models import ApplicationDecisionBatch
     from .admission_errors import check_version
     with command(event_id=event_id, actor=actor, data=data, action="waitlist.promote", permission="review_applications", capability_command="hackathons.admission_maintenance.promote_waiters") as ctx:
         if ctx.reference:
             return get_object_or_404(ApplicationDecisionBatch, pk=ctx.reference["id"], event=ctx.event)
         check_version(ctx.config, data["expected_version"])
-        selection = promotion_preview(event=ctx.event, config=ctx.config)
         batch = ApplicationDecisionBatch.objects.create(event=ctx.event, actor=actor)
-        for kind, pk in selection["selected"]:
-            from .admission_models import HackathonApplicationCohort
-            model = HackathonApplicationCohort if kind == "cohort" else HackathonApplication
-            subject = model.objects.get(pk=pk, event=ctx.event)
-            selector = {"cohort": subject} if kind == "cohort" else {"application": subject}
-            decision = ApplicationDecision.objects.create(batch=batch, **selector, outcome="offer",
-                expected_subject_version=subject.version, reason_code="waitlist_fifo")
-            release_decision_locked(ctx, decision)
+        offered = skipped = 0
+        for app, subject, people in waiting_groups(list(waitlist_in_order(ctx.event))):
+            reason = offer_group_locked(ctx, app, subject, people, reason_code="waitlist_fifo", batch=batch)
+            if reason:
+                skipped_group_locked(ctx, app, people, reason)
+                skipped += 1
+            else:
+                offered += 1
         batch.state, batch.committed_at = "committed", timezone.now()
         batch.save()
-        record(ctx, "waitlist_promoted", batch, count=len(selection["selected"]), skipped=len(selection["skipped"]))
+        record(ctx, "waitlist_promoted", batch, count=offered, skipped=skipped)
         ctx.finish("decision_batch", batch.pk)
         return batch
 

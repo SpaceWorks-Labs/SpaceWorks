@@ -119,7 +119,7 @@ function BulkDecisionPanel({ title, rows, decisions, path, onDone }: BarProps) {
           disabled={blocked} onClick={() => { if (needsConfirmation) { setKeepMembership(null); setConfirming(decision); } else submit(decision); }}>
           {`${decision.label}${needsConfirmation ? "…" : ""} (${selected.length})`}</button>;
       })}</div>
-      <LiveStatus className="text-sm text-muted">{decide.isPending ? t`Deciding ${ph({ count: selected.length })}…` : decide.isSuccess ? t`Done: ${ph({ decided: decide.data.decided })} decided.` : t`${ph({ count: selected.length })} selected`}</LiveStatus>
+      <LiveStatus className="text-sm text-muted">{decide.isPending ? t`Deciding ${ph({ count: selected.length })}…` : decide.isSuccess && !selected.length ? t`Done: ${ph({ decided: decide.data.decided })} decided.` : t`${ph({ count: selected.length })} selected`}</LiveStatus>
       {errors.general ? <ErrorText message={errors.general} onRetry={retry} /> : null}
     </fieldset> : null}
     <ConfirmDialog open={Boolean(confirming) && !chooseMembership} tone="danger" pending={decide.isPending}

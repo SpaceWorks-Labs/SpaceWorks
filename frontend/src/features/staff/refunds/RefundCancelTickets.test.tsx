@@ -49,6 +49,16 @@ describe("refund approval can cancel the tickets (parity C18)", () => {
     await waitFor(() => expect(approveBody()).not.toHaveProperty("cancel_tickets"));
   });
 
+  it("an Approve refusal does not follow the switch to Decline", async () => {
+    staffRequest.mockRejectedValue(new StructuredApiError(409, { detail: "The provider refused the refund." }));
+    mount(ticketCase, false);
+    chooseApproval();
+    fireEvent.click(screen.getByRole("button", { name: /Refund \$30\.00/ }));
+    expect(await screen.findByRole("alert")).toBeVisible();
+    fireEvent.click(screen.getByRole("radio", { name: "Decline" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+
   it("hides the tick when the switch is off or the charge is not an event ticket", () => {
     const { unmount } = mount(ticketCase, false);
     chooseApproval();

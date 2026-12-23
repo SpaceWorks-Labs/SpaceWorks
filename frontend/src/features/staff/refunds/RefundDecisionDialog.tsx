@@ -84,11 +84,11 @@ export function RefundDecisionDialog({ makerspaceId, refundCase, onClose, cancel
         <legend className="font-semibold">{t`Decision`}</legend>
         <label className="flex min-h-11 items-center gap-2">
           <input type="radio" name="refund-decision" checked={mode === "approve"}
-            onChange={() => { setMode("approve"); setProblem(null); }} />{t`Approve`}
+            onChange={() => { setMode("approve"); setProblem(null); mutation.reset(); }} />{t`Approve`}
         </label>
         <label className="flex min-h-11 items-center gap-2">
           <input type="radio" name="refund-decision" checked={mode === "decline"}
-            onChange={() => { setMode("decline"); setProblem(null); }} />{t`Decline`}
+            onChange={() => { setMode("decline"); setProblem(null); mutation.reset(); }} />{t`Decline`}
         </label>
       </fieldset>
       {mode === "approve" ? <>

@@ -65,6 +65,19 @@ describe("decision 242 / U5: bulk decisions", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Nothing was changed. Request 2 could not be decided: Request is no longer pending.");
   });
 
+  it("counts the next selection instead of repeating the last batch's result", async () => {
+    staffRequest.mockResolvedValue({ decided: 2, ids: [1, 2] });
+    mount();
+    fireEvent.click(screen.getByRole("button", { name: "Decide several at once" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Request 1" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Request 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Accept (2)" }));
+    expect(await screen.findByText("Done: 2 decided.")).toBeVisible();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Request 3" }));
+    expect(screen.queryByText("Done: 2 decided.")).toBeNull();
+    expect(screen.getByText("1 selected")).toBeVisible();
+  });
+
   it("stays out of the way with fewer than two waiting rows", () => {
     mount(vi.fn(), rows.slice(0, 1));
     expect(screen.queryByRole("button", { name: "Decide several at once" })).toBeNull();

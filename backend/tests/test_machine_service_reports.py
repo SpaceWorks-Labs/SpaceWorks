@@ -58,7 +58,7 @@ def test_scope_date_boundaries_and_completed_failed_hours():
     other_target = machine(other)
     start = timezone.now().replace(microsecond=0)
     service_request(space, target, status="completed", created_at=start, completed_at=start, actual=90)
-    failed = service_request(space, target, status="failed", created_at=start - timedelta(days=1), failed_at=start + timedelta(hours=1), estimated=120, percent=25)
+    failed = service_request(space, target, status="failed", created_at=start - timedelta(days=1), failed_at=start + timedelta(hours=1), estimated=120, actual=30, percent=25)
     service_request(space, target, status="pending", created_at=start + timedelta(days=1))
     service_request(other, other_target, status="completed", created_at=start, completed_at=start, actual=60)
 
@@ -67,6 +67,7 @@ def test_scope_date_boundaries_and_completed_failed_hours():
     machine_row = rows(report, "machine")[0]
     assert status["submitted"] == 1
     assert machine_row["completed_hours"] == 1.5
+    # The minutes run entered on the fail form (30), not estimate x percent (backend-B18 F7).
     assert machine_row["failed_partial_hours"] == 0.5
     assert machine_row["total_recorded_service_hours"] == 2.0
     assert machine_row["failure_rate"] == 50.0
@@ -145,3 +146,11 @@ def test_report_uses_no_plaintext_pii_columns_when_snapshots_are_encrypted():
                 [row.pk],
             )
             assert all(is_envelope(value) for value in cursor.fetchone())
+
+
+def test_a_job_nobody_collected_still_counts_as_completed():
+    space = make_space("service-report-uncollected")
+    start = timezone.now().replace(microsecond=0)
+    service_request(space, machine(space), status="uncollected", created_at=start, completed_at=start, actual=30)
+    status = rows(build_machine_service_report(space.id, date_range=(start, start + timedelta(days=1))), "status")[0]
+    assert (status["submitted"], status["completed"]) == (1, 1)

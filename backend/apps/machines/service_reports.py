@@ -3,7 +3,7 @@
 from collections import defaultdict
 from decimal import Decimal
 
-from django.db.models import Count, DecimalField, ExpressionWrapper, F, FloatField, IntegerField, OuterRef, Q, Subquery, Sum, Value
+from django.db.models import Count, DecimalField, F, IntegerField, OuterRef, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
 from apps.machines import role_scope
 from apps.machines.report_actor_scope import actor_machine_scope as _actor_machine_scope
@@ -104,7 +104,7 @@ def build_printer_service_report(makerspace_id, *, limit=None, date_range=None, 
         values.insert(0, "makerspace_id")
     rows = requests.values(*values).annotate(
         completed_minutes=Coalesce(Sum("actual_minutes", filter=Q(status__in=COMPLETED)), Value(0)),
-        failed_minutes=Coalesce(Sum(ExpressionWrapper(F("actual_minutes") * F("fail_percent_complete") / Value(100.0), output_field=FloatField()), filter=Q(status=MachineServiceRequest.Status.FAILED)), Value(0.0)),
+        failed_minutes=Coalesce(Sum("actual_minutes", filter=Q(status=MachineServiceRequest.Status.FAILED)), Value(0)),
         grams=Coalesce(Sum("actual_consumed_grams"), Value(Decimal("0.00"), output_field=DecimalField(max_digits=12, decimal_places=2))),
     )
     if printer_type is None:
@@ -170,7 +170,9 @@ def _status_rows(ids, aggregate, date_range, machine_scope=None):
         submitted=Count("id", filter=created),
         accepted=Count("id", filter=created & Q(status=MachineServiceRequest.Status.ACCEPTED)),
         in_progress=Count("id", filter=created & Q(status=MachineServiceRequest.Status.IN_PROGRESS)),
-        completed=Count("id", filter=created & Q(status=MachineServiceRequest.Status.COMPLETED)),
+        # A not-collected job was completed; it has no column of its own.
+        completed=Count("id", filter=created & Q(status__in=(MachineServiceRequest.Status.COMPLETED,
+                                                               MachineServiceRequest.Status.UNCOLLECTED))),
         collected=Count("id", filter=created & Q(status=MachineServiceRequest.Status.COLLECTED)),
         rejected=Count("id", filter=created & Q(status=MachineServiceRequest.Status.REJECTED)),
         failed=Count("id", filter=created & Q(status=MachineServiceRequest.Status.FAILED)),
@@ -186,15 +188,13 @@ def _machine_rows(ids, aggregate, date_range, machine_scope=None):
     requests = MachineServiceRequest.objects.filter(
         assigned_machine_id=OuterRef("pk"), makerspace_id=OuterRef("makerspace_id"),
     ).order_by().values("assigned_machine_id")
-    partial_minutes = ExpressionWrapper(
-        F("estimated_minutes") * F("fail_percent_complete") / Value(100.0), output_field=FloatField()
-    )
     stats = requests.annotate(
         requested=Count("id", filter=created),
         completed_count=Count("id", filter=completed & Q(status__in=COMPLETED)),
         failed_count=Count("id", filter=failed & Q(status=MachineServiceRequest.Status.FAILED)),
         completed_minutes=Coalesce(Sum("actual_minutes", filter=completed & Q(status__in=COMPLETED)), Value(0)),
-        failed_minutes=Coalesce(Sum(partial_minutes, filter=failed & Q(status=MachineServiceRequest.Status.FAILED)), Value(0.0)),
+        # "Minutes run" as entered on the fail form, the same figure the price and machine usage use.
+        failed_minutes=Coalesce(Sum("actual_minutes", filter=failed & Q(status=MachineServiceRequest.Status.FAILED)), Value(0)),
     )
     qs = Machine.objects.filter(
         makerspace_id__in=ids,
@@ -208,7 +208,7 @@ def _machine_rows(ids, aggregate, date_range, machine_scope=None):
         completed_count=Coalesce(Subquery(stats.values("completed_count")[:1], output_field=IntegerField()), Value(0)),
         failed_count=Coalesce(Subquery(stats.values("failed_count")[:1], output_field=IntegerField()), Value(0)),
         completed_minutes=Coalesce(Subquery(stats.values("completed_minutes")[:1], output_field=IntegerField()), Value(0)),
-        failed_minutes=Coalesce(Subquery(stats.values("failed_minutes")[:1], output_field=FloatField()), Value(0.0)),
+        failed_minutes=Coalesce(Subquery(stats.values("failed_minutes")[:1], output_field=IntegerField()), Value(0)),
     )
     return [_record("machine", row, aggregate) for row in qs]
 

@@ -22,7 +22,8 @@ def _finished(event, ticket, now):
     from .capacity import ticket_spots_left
     if ticket.sales_end_at is not None and ticket.sales_end_at <= now:
         return True
-    return ticket.capacity > 0 and ticket_spots_left(event, ticket) == 0
+    # Fewer seats left than one ticket holds is sold out, as the shop says.
+    return ticket.capacity > 0 and ticket_spots_left(event, ticket) < ticket.seats_per_ticket
 
 
 def blocked_tiers(event, *, now=None):

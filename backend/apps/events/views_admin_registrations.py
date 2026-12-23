@@ -11,7 +11,7 @@ from apps.accounts.models import User
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.serializers_payment_summary import scoped_payment_context
 from apps.events import services
-from apps.events import event_authority
+from apps.events import event_authority, person_admission
 from apps.events.models import EventRegistration
 from apps.events.exceptions import DuplicateRegistration
 from apps.events.event_permissions import MANAGE_REGISTRATIONS, CHECK_IN
@@ -54,7 +54,8 @@ def _filtered_registrations(queryset, params):
         from django.db.models import Q
         queryset = queryset.filter(
             Q(member__username__icontains=term) | Q(member__first_name__icontains=term)
-            | Q(member__last_name__icontains=term) | Q(member__email__icontains=term))
+            | Q(member__last_name__icontains=term) | Q(member__email__icontains=term)
+            | Q(member__display_name__icontains=term))
     if params.get("group") == "ticket_type":
         queryset = queryset.order_by("ticket_type_id", "created_at", "id")
     return queryset
@@ -131,8 +132,8 @@ class EventRegistrationListView(APIView):
         from apps.makerspaces.member_unit_scope import require_user_in_scope
         require_user_in_scope(request.user, event.makerspace_id, serializer.validated_data["member_id"], 'manage_events')
         if event.registration_audience != "members":
-            account = get_object_or_404(User.objects.filter(
-                person_q(), is_active=True, access_status=User.AccessStatus.ACTIVE), pk=serializer.validated_data["member_id"])
+            # aud-security P2-F1: never any account id of the deployment, only someone this event can see.
+            account = person_admission.registrable_account(event, serializer.validated_data["member_id"])
         else:
             account = get_object_or_404(
                 MakerspaceMembership.objects.select_related('user').filter(person_q("user__"),
@@ -159,6 +160,7 @@ class EventRegistrationListView(APIView):
                 form_payload=serializer.validated_data.get('form_payload'),
                 actor=request.user,
                 staff_registration=True,
+                account_contact=person_admission.shares_contact(event, account),
                 operation_id=serializer.validated_data.get("operation_id"),
             )
         except DuplicateRegistration:

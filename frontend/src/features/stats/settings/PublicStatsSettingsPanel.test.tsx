@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { StructuredApiError } from "../../../lib/api/errors";
 import type { PublicStatsSettingsResponse } from "./api";
 
 const mocks = vi.hoisted(() => ({ staffRequest: vi.fn() }));
@@ -44,6 +45,30 @@ beforeEach(() => {
 });
 
 describe("Settings › Public stats (#170)", () => {
+  it("offers Retry for a failed load (screens-08 F18)", async () => {
+    mocks.staffRequest.mockRejectedValueOnce(new StructuredApiError(503, { detail: "Unavailable" }));
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("checkbox", { name: "Publish public stats" })).toBeVisible();
+  });
+
+  it("explains why an unpublished page cannot be previewed, and confirms a save (screens-08 F18)", async () => {
+    const off = response();
+    off.settings.enabled = false;
+    mocks.staffRequest.mockImplementation((_path: string, init?: RequestInit) => {
+      if (init?.method === "PATCH") off.settings = { ...off.settings, ...JSON.parse(String(init.body)) };
+      return Promise.resolve({ ...off });
+    });
+    show();
+    const preview = await screen.findByRole("link", { name: "Preview the stats page" });
+    expect(preview).toHaveAttribute("aria-disabled", "true");
+    expect(preview).toHaveAccessibleDescription(/Publish public stats and save first/);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Publish public stats" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save public stats" }));
+    expect(await screen.findByText("Public stats settings saved.")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Preview the stats page" })).not.toHaveAttribute("aria-disabled");
+  });
+
   function granular() {
     const data = response({ can_edit: false });
     data.choices.widgets = [
@@ -115,7 +140,7 @@ describe("Settings › Public stats (#170)", () => {
   });
 
   it("is read-only for anyone but the Space Manager and links the previews", async () => {
-    mocks.staffRequest.mockResolvedValue(response({ can_edit: false }));
+    mocks.staffRequest.mockResolvedValue(response({ can_edit: false, settings: { ...response().settings, tv_mode_enabled: true } }));
     show();
     expect(await screen.findByText("These public stats settings are read-only for your account.")).toBeVisible();
     expect(screen.getByRole("checkbox", { name: "Publish public stats" })).toBeDisabled();

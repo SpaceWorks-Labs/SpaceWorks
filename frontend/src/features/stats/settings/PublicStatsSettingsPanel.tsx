@@ -1,6 +1,6 @@
 import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
-import { ActionControl, Callout, Field, SettingsRow, StatusPill } from "../../../components/ui";
+import { ActionControl, Callout, ErrorBlock, Field, SettingsRow, StatusPill } from "../../../components/ui";
 import { SectionOrderList } from "./SectionOrderList";
 import { usePublicStatsSettings, useSavePublicStatsSettings, type PublicStatsSettings } from "./api";
 import { PublicStatsVisibilityControls } from "./PublicStatsVisibilityControls";
@@ -8,6 +8,7 @@ import { publicStatsPatch, statsDecision, statsEditable } from "./visibility";
 import { useTenantPath } from "../../../lib/tenant";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /**
  * Settings › Public stats (#170): page on/off, the sections and their order, the one fixed
@@ -19,7 +20,7 @@ export function PublicStatsSettingsPanel({ makerspaceId, slug, area }: { makersp
   const save = useSavePublicStatsSettings(makerspaceId);
   const [draft, setDraft] = useState<Partial<PublicStatsSettings> | null>(null);
   useEffect(() => { setDraft(null); }, [makerspaceId, area]);
-  if (!query.data) return query.error ? <p role="alert" className="py-4 text-sm text-danger">{query.error.message}</p>
+  if (!query.data) return query.error ? <ErrorBlock className="py-4" error={query.error} onRetry={() => { void query.refetch(); }} />
     : <LogoLoader label={t`Loading public stats settings…`} size={48} className="min-h-16 py-3" />;
   const { choices } = query.data;
   const editable = (field: string) => !area && statsEditable(statsDecision(query.data!, "settings", field));
@@ -46,7 +47,8 @@ export function PublicStatsSettingsPanel({ makerspaceId, slug, area }: { makersp
         <StatusPill label={value.enabled ? t`On` : t`Off`} tone={value.enabled ? "success" : "neutral"} />
         <label className="flex min-h-11 items-center gap-3 text-sm font-semibold"><input type="checkbox" checked={value.enabled}
           disabled={!editable("enabled")} onChange={event => set({ enabled: event.target.checked })} />{t`Publish public stats`}</label>
-        <ActionControl action={{ label: t`Preview the stats page`, href: path("stats"), external: true }} />
+        <ActionControl action={{ label: t`Preview the stats page`, href: path("stats"), external: true,
+          disabled: !settings.enabled, disabledReason: t`Publish public stats and save first. The page does not exist while it is off.` }} />
       </div>
     </SettingsRow>
     <SettingsRow label={t`Sections and order`} helper={t`Tick the sections to show and move them into the order you want. A section whose module is off stays hidden.`}>
@@ -80,7 +82,8 @@ export function PublicStatsSettingsPanel({ makerspaceId, slug, area }: { makersp
           <input type="number" className="desk-input max-w-40" min={choices.tv_refresh_min} max={choices.tv_refresh_max}
             value={value.tv_refresh_seconds} disabled={!editable("tv_refresh_seconds")}
             onChange={event => set({ tv_refresh_seconds: Number(event.target.value) })} /></Field>
-        <ActionControl action={{ label: t`Preview TV mode`, href: path("stats/tv"), external: true }} />
+        <ActionControl action={{ label: t`Preview TV mode`, href: path("stats/tv"), external: true,
+          disabled: !settings.enabled || !settings.tv_mode_enabled, disabledReason: t`Publish public stats, turn on TV mode and save first.` }} />
       </div>
     </SettingsRow>
     </> : null}
@@ -91,6 +94,7 @@ export function PublicStatsSettingsPanel({ makerspaceId, slug, area }: { makersp
         onClick={() => changed && save.mutate(patch, { onSuccess: () => setDraft(null) })}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save public stats`}</button>
       {draft ? <button type="button" className="desk-button" onClick={() => setDraft(null)}>{t`Discard`}</button> : null}
     </div> : null}
+    {save.isSuccess && !changed ? <LiveStatus className="text-sm text-muted">{t`Public stats settings saved.`}</LiveStatus> : null}
     {save.error ? <p role="alert" className="text-sm text-danger">{save.error.message}</p> : null}
   </div>;
 }

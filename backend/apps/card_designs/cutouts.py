@@ -12,7 +12,7 @@ from apps.core.lock_order import lock_audited_rows, lock_makerspaces
 from apps.audit import services as audit
 
 from .holders import spec_for
-from .cutout_variants import input_mime, photo_variant_bytes
+from .cutout_variants import input_mime, may_send_photo, photo_variant_bytes
 from .image_adapter import client, provider
 from .image_adapter.errors import AdapterError
 from .models_cutout import CardPhotoCutout
@@ -192,6 +192,8 @@ def run(cutout_id):
         return _fail(row, "photo_missing" if not data else ("not_configured" if config is None else "input_not_allowed"))
     if _live(row.pk, attempt=row.attempts) is None:
         return None
+    if not may_send_photo(kind, card):  # the card or account may have ended while the job waited
+        return _fail(row, "card_revoked")
     try:
         png, width, height = client.remove_background(config, data, mime)
     except AdapterError as exc:

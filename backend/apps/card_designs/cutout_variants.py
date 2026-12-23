@@ -28,3 +28,12 @@ def photo_variant_bytes(kind, card, variant="auto"):
     if not cutout_on(own[1].makerspace, own[0]):
         return None
     return read_optional(row.cutout_key)
+
+
+def may_send_photo(kind, card):
+    """Read again right before the photo leaves: not a revoked card, not an account being deleted."""
+    from .holders import spec_for
+    from .wallet.content import holder_departed
+    spec = spec_for(kind)
+    fresh = spec.model().objects.filter(pk=card.pk).first()
+    return fresh is not None and spec.standing(fresh) != "revoked" and not holder_departed(kind, fresh)

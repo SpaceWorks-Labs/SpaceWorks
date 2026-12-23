@@ -2,11 +2,13 @@
 from unittest.mock import Mock
 
 import pytest
+from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.card_designs import job_runner, staff_card_services
 from apps.card_designs.models import CardJob
 from apps.card_designs.numbering import CardNumberExhausted
+from apps.events.models import Event, EventIdCard
 from apps.makerspaces import member_card_services
 from apps.makerspaces.models import MakerspaceMembership
 from tests.card_designs.flow_cd_world import pair, rich_world, send
@@ -54,6 +56,8 @@ def test_emailing_a_revoked_card_says_it_was_revoked():
 
 def test_a_revoked_cards_photo_is_not_sent_to_the_eraser():
     w = rich_world("b17-eraser")
-    member_card_services.revoke_card(w.sm, w.mc)
-    answer = send(w.mem, "member-card-photo-cutout", {"kind": "member_card", "card_id": w.mc.pk}, {"consent": True})
+    Event.objects.filter(pk=w.event.pk).update(status="published")
+    EventIdCard.objects.filter(pk=w.ec.pk).update(photo_object_key="card-photos/e", status="revoked",
+                                                 revoked_at=timezone.now())
+    answer = send(w.mem, "member-card-photo-cutout", {"kind": "event_card", "card_id": w.ec.pk}, {"consent": True})
     assert answer.status_code == 404

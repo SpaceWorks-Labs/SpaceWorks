@@ -99,6 +99,7 @@ class StageAssignmentSerializer(serializers.Serializer):
     version = serializers.IntegerField()
     state = serializers.CharField()
     due_at = serializers.DateTimeField()
+    timezone_name = serializers.CharField(required=False)
     opens_at = serializers.DateTimeField()
     due_revision = serializers.IntegerField()
     pinned_form_revision_id = serializers.IntegerField()
@@ -164,8 +165,30 @@ class StageDefinitionSerializer(serializers.ModelSerializer):
 _STAGE_FORM_PROPERTIES = FORM_V2_EDITOR_SCHEMA["properties"]
 
 
+class StageActivationSkipSerializer(serializers.Serializer):
+    participant_id = serializers.IntegerField()
+    reason = serializers.CharField()
+    retrying = serializers.BooleanField()
+
+
+class StageActivationRunSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    state = serializers.ChoiceField(choices=("pending", "completed", "partial", "cancelled"))
+    due_at = serializers.DateTimeField()
+    created_at = serializers.DateTimeField()
+    participant_count = serializers.IntegerField()
+    processed_count = serializers.IntegerField()
+    skipped = StageActivationSkipSerializer(many=True)
+
+
 class StageDefinitionDetailSerializer(StageDefinitionSerializer):
     schema = serializers.SerializerMethodField()
+    activation_runs = serializers.SerializerMethodField()
+
+    @extend_schema_field(StageActivationRunSerializer(many=True))
+    def get_activation_runs(self, obj):
+        from .activation_runs import recent_runs
+        return StageActivationRunSerializer(recent_runs(obj), many=True).data
 
     @extend_schema_field({
         **FORM_V2_EDITOR_SCHEMA,
@@ -185,4 +208,4 @@ class StageDefinitionDetailSerializer(StageDefinitionSerializer):
         return obj.current_revision.schema if obj.current_revision_id else None
 
     class Meta(StageDefinitionSerializer.Meta):
-        fields = (*StageDefinitionSerializer.Meta.fields, "schema")
+        fields = (*StageDefinitionSerializer.Meta.fields, "schema", "activation_runs")

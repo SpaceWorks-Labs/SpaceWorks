@@ -9,6 +9,7 @@ from apps.hardware_requests.serializers import ReturnItemResolutionSerializer
 from apps.hardware_requests.return_helpers import remaining_quantity
 from apps.inventory.models import InventoryAsset, TrackingMode
 from apps.inventory.kit_serializers import KitCountsField
+from apps.makerspaces.waiver_state import active_waiver_for, current_acceptance
 
 
 class DirectLoanItemSerializer(serializers.Serializer):
@@ -192,6 +193,8 @@ class DirectLoanMemberSerializer(serializers.Serializer):
     is_walk_in = serializers.BooleanField(source="user.is_walk_in", read_only=True)
     is_guest_pass = serializers.SerializerMethodField()
     pass_valid_until = serializers.SerializerMethodField()
+    waiver_current = serializers.SerializerMethodField(
+        help_text="Whether the member's acceptance of the active waiver is on file, signed or witnessed.")
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
@@ -202,6 +205,15 @@ class DirectLoanMemberSerializer(serializers.Serializer):
 
     def get_is_guest_pass(self, obj) -> bool:
         return bool(getattr(obj, "is_guest_pass", False))
+
+    def get_waiver_current(self, obj) -> bool:
+        # screens-01a F12: the desk is not asked to witness a waiver that is already recorded.
+        if getattr(obj, "id", None) is None:
+            return False
+        waivers = self.__dict__.setdefault("_active_waivers", {})  # one lookup per listing, not per row
+        if obj.makerspace_id not in waivers:
+            waivers[obj.makerspace_id] = active_waiver_for(obj.makerspace_id)
+        return current_acceptance(obj, active_waiver=waivers[obj.makerspace_id])
 
     @extend_schema_field({"type": "string", "format": "date-time", "nullable": True})
     def get_pass_valid_until(self, obj):

@@ -1,7 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { StatusPill } from "../../components/ui";
+import { ActionControl, StatusPill } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
 import { formatDate } from "../../lib/format";
 import { EvidenceUpload } from "./panels/EvidenceUpload";
@@ -57,14 +57,19 @@ export function DirectLoanBorrowerExtras({ makerspaceId, member, onBorrowerIdCha
       if (!member || member.membership_id === null) throw new Error(t`Select a member first.`);
       return staffRequest(`/admin/memberships/${member.membership_id}/waiver/witness`, { method: "POST", body: JSON.stringify({}) });
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["members", makerspaceId] }),
+    onSuccess: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["members", makerspaceId] }),
+      queryClient.invalidateQueries({ queryKey: ["direct-loan-members", makerspaceId] }),
+    ]),
   });
   return (
     <>
       {guest ? <div className="mt-2"><StatusPill tone="info" label={guest} /></div> : null}
       {member && member.membership_id !== null ? (
-        <button className="desk-button mt-2" type="button" disabled={witnessWaiver.isPending} onClick={() => witnessWaiver.mutate()}>
-          {t`Record witnessed waiver acceptance`}</button>
+        member.waiver_current ? <p className="mt-2 text-sm text-muted">{t`This member has accepted the current waiver.`}</p>
+          : <div className="mt-2"><ActionControl action={{ label: t`Record witnessed waiver acceptance`, disabled: witnessWaiver.isPending, onClick: () => witnessWaiver.mutate(),
+            confirm: { title: t`Did ${ph({ name: member.display_name || member.username })} accept the waiver in front of you?`,
+              message: t`This records you as the witness that they accepted this space's current waiver. It is kept as evidence and cannot be undone here.`, confirmLabel: t`Record acceptance` } }} /></div>
       ) : null}
       {witnessWaiver.isSuccess ? <p className="mt-2 text-sm text-success-ink">{t`Waiver acceptance recorded.`}</p> : null}
       {witnessWaiver.error ? <p className="mt-2 text-sm text-danger">{witnessWaiver.error.message}</p> : null}
@@ -118,15 +123,15 @@ export function DirectLoanItemLines({
         <button className="desk-button" type="button" onClick={onAdd}>{t`Add item`}</button>
       </div>
       <div className="grid gap-2">
-        {lineRows.map((line) => {
+        {lineRows.map((line, index) => {
           const selectedLineProduct = productById.get(Number(line.productId));
           const selectedIndividual = selectedLineProduct?.tracking_mode === "individual";
           return (
             <div key={line.key} className="grid gap-2 @xl:grid-cols-[minmax(0,1fr)_auto_auto] @xl:items-center">
-              <ProductSearchPicker makerspaceId={makerspaceId} label={t`Product`} value={selectedLineProduct ?? null}
+              <ProductSearchPicker makerspaceId={makerspaceId} label={lineRows.length > 1 ? t`Product ${ph({ number: index + 1 })}` : t`Product`} value={selectedLineProduct ?? null}
                 onChange={(product) => onPick(line.key, product)} />
-              <QuantityStepper aria-label={t`Quantity`} label="quantity" min={1} value={line.quantity} disabled={selectedIndividual} onValueChange={(value) => onUpdate(line.key, { quantity: value })} />
-              <button className="desk-button" type="button" onClick={() => onRemove(line.key)}>{t`Remove`}</button>
+              <QuantityStepper aria-label={t`Quantity`} label={t`quantity`} min={1} value={line.quantity} disabled={selectedIndividual} onValueChange={(value) => onUpdate(line.key, { quantity: value })} />
+              <button className="desk-button" type="button" aria-label={t`Remove ${ph({ item: selectedLineProduct?.name ?? t`item ${ph({ number: index + 1 })}` })}`} onClick={() => onRemove(line.key)}>{t`Remove`}</button>
               {selectedLineProduct ? <p className="text-xs text-muted @xl:col-span-3">{selectedIndividual ? t`Individual | scan unit QR` : t`Count`}</p> : null}
             </div>
           );
@@ -161,7 +166,7 @@ export function DirectLoanQrSection({
             {scanned.map((item) => (
               <span key={item.payload} className="inline-flex min-w-0 max-w-full items-center gap-2 rounded-md border border-line bg-surface px-3 py-1 text-sm text-ink [overflow-wrap:anywhere]">
                 {item.label}
-                <button className="desk-button-ghost px-2 text-danger" type="button" onClick={() => onRemoveScanned(item.payload)}>{t`Remove`}</button>
+                <button className="desk-button-ghost px-2 text-danger" type="button" aria-label={t`Remove ${ph({ item: item.label })}`} onClick={() => onRemoveScanned(item.payload)}>{t`Remove`}</button>
               </span>
             ))}
           </div>

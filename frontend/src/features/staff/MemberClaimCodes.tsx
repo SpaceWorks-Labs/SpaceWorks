@@ -1,5 +1,6 @@
 import { formatLocale } from "../../lib/format";
 import { ph, t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -19,6 +20,8 @@ export type ClaimableMember = {
   is_walk_in: boolean;
   is_guest_pass?: boolean;
   pass_valid_until?: string | null;
+  /** The active waiver is already accepted, signed or witnessed (screens-01a F12). */
+  waiver_current?: boolean;
 };
 
 type ClaimCode = {
@@ -119,7 +122,7 @@ export function MemberClaimCodes({ makerspaceId }: { makerspaceId: number }) {
         {active.data?.map((claim) => (
           <ListRow key={claim.id} title={claim.member_display_name}
             identity={{ kind: "avatar", name: claim.member_display_name, seed: String(claim.membership_id) }}
-            meta={<span className="flex flex-wrap items-center gap-2"><StatusPill label={t`Active`} tone="success" /><span>{t`Expires `}<RelativeTime date={claim.expires_at} /></span></span>}
+            meta={<span className="flex flex-wrap items-center gap-2"><StatusPill label={t`Active`} tone="success" /><span><Trans>Expires <RelativeTime date={claim.expires_at} /></Trans></span></span>}
             right={<button className="desk-button" type="button" disabled={revoke.isPending} onClick={() => setRevokeClaim(claim)}>{t`Revoke`}</button>} />
         ))}
         {active.isLoading ? <LogoLoader label={t`Loading active claim codes…`} size={48} className="min-h-16 py-3" /> : null}

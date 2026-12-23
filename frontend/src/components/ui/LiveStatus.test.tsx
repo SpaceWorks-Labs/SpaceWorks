@@ -35,6 +35,22 @@ describe("LiveStatus (decision 2178)", () => {
     await waitFor(() => expect(region).toHaveTextContent("Saved again"));
   });
 
+  it("takes a message back out of the region once it leaves the screen, so nothing stale is left to read", async () => {
+    function Notice() {
+      const [shown, setShown] = useState(true);
+      return <>
+        <button type="button" onClick={() => setShown(false)}>Dismiss</button>
+        {shown ? <LiveStatus>Contact the makerspace</LiveStatus> : <p>Pick up at the space</p>}
+      </>;
+    }
+    const { container } = render(<LiveAnnouncer><Notice /></LiveAnnouncer>);
+    const region = announcerRegion(container);
+    await waitFor(() => expect(region).toHaveTextContent("Contact the makerspace"));
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(region).toBeEmptyDOMElement();
+    expect(screen.queryByText("Contact the makerspace")).toBeNull();
+  });
+
   it("reads two paragraphs as two sentences", async () => {
     const { container } = render(<LiveAnnouncer><LiveStatus as="div"><p>Fees waived.</p><p>{1} refund case opened</p></LiveStatus></LiveAnnouncer>);
     await waitFor(() => expect(announcerRegion(container).textContent).toBe("Fees waived. 1 refund case opened"));

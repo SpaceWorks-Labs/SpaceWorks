@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { ActionControl } from "./ActionControl";
 import type { EmptyProps } from "./types";
 const Announce = createContext<((message: string) => void) | null>(null);
+const Withdraw = createContext<((message: string) => void) | null>(null);
 
 /**
  * One always-mounted polite region for everything below it: a message is heard because only the region's text changes.
@@ -24,18 +25,30 @@ export function LiveAnnouncer({ children, independent = false }: { children: Rea
       pending.current = [];
     });
   }, []);
+  // A message whose screen text is gone leaves the region, so browse mode never meets a stale copy. Emptying is silent.
+  const withdraw = useCallback((text: string) => {
+    pending.current = pending.current.filter(item => item !== text);
+    setMessage(current => (current.includes(text) ? "" : current));
+  }, []);
   useEffect(() => () => {
     if (frame.current !== null) window.cancelAnimationFrame(frame.current);
     frame.current = null;
     pending.current = [];
   }, []);
   if (parent) return <>{children}</>;
-  return <Announce.Provider value={announce}>{children}<span role="status" aria-atomic="true" className="sr-only">{message}</span></Announce.Provider>;
+  return <Announce.Provider value={announce}><Withdraw.Provider value={withdraw}>{children}
+    <span role="status" aria-atomic="true" className="sr-only" data-live-announcer="">{message}</span>
+  </Withdraw.Provider></Announce.Provider>;
 }
 
 /** The nearest announcer's `announce`, or null when nothing above mounts one. */
 export function useAnnouncer() {
   return useContext(Announce);
+}
+
+/** Takes a message back out of the nearest announcer's region once it is no longer on screen. */
+export function useAnnouncementWithdraw() {
+  return useContext(Withdraw);
 }
 
 export function useStatusAnnouncement(message: string | undefined) {

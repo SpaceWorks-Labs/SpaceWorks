@@ -1,5 +1,5 @@
 import { createElement, useCallback, useEffect, useRef, type HTMLAttributes, type ReactNode, type RefObject } from "react";
-import { useAnnouncer } from "./EmptyState";
+import { useAnnouncementWithdraw, useAnnouncer } from "./EmptyState";
 
 type StatusTag = "p" | "div" | "span" | "li" | "section" | "output" | "strong" | "small" | "td" | "dd" | "em" | "b" | "aside"
   | "footer" | "header" | "ul" | "ol";
@@ -27,6 +27,7 @@ function spokenText(element: HTMLElement) {
  */
 export function LiveStatus({ as = "p", children, ref, ...rest }: LiveStatusProps) {
   const announce = useAnnouncer();
+  const withdraw = useAnnouncementWithdraw();
   const node = useRef<HTMLElement | null>(null);
   const attach = useCallback((element: HTMLElement | null) => {
     node.current = element;
@@ -36,9 +37,13 @@ export function LiveStatus({ as = "p", children, ref, ...rest }: LiveStatusProps
   const said = useRef("");
   useEffect(() => {
     const text = node.current ? spokenText(node.current) : "";
-    if (text && text !== said.current) announce?.(text);
+    if (text === said.current) return;
+    if (said.current) withdraw?.(said.current);
+    if (text) announce?.(text);
     said.current = text;
   });
+  // Gone from the screen means gone from the announcer too, so nothing stale is left to read.
+  useEffect(() => () => { if (said.current) withdraw?.(said.current); }, [withdraw]);
   const live = announce ? { "aria-live": "off" as const } : {};
   return createElement(as, { ...rest, ...live, role: "status", ref: attach }, children);
 }

@@ -51,7 +51,8 @@ class Command(BaseCommand):
             self.stdout.write(
                 self.style.WARNING(
                     "This reopens tenant writes only after the expired-lease and "
-                    "advisory-lock proofs succeed."
+                    "advisory-lock proofs succeed. Archives exported before now can then "
+                    "no longer retire this space."
                 )
             )
             if input("Type the makerspace slug to confirm: ").strip() != makerspace.slug:
@@ -80,3 +81,7 @@ class Command(BaseCommand):
         self.stdout.write(
             self.style.SUCCESS(f"Reopened source migration gate for {makerspace.slug}.")
         )
+        self.stdout.write(self.style.WARNING(
+            "Archives exported before now are out of date. To move this space, export again and "
+            "pair again. Do not import an earlier self-host move file: it misses every later change."
+        ))

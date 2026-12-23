@@ -84,8 +84,9 @@ def test_archive_over_http_retires_the_quiesced_source_without_self_deadlock():
     actor = superadmin("cutdl-archive")
     space = Makerspace.objects.create(name="Archive HTTP", slug="cutdl-archive")
     pairing, _target, _private = source_pairing(actor, space)
-    _quiesced_gate(space, actor, uuid.uuid4(), token=1)
-    _export(space, actor, uuid.uuid4())
+    owner = uuid.uuid4()
+    _quiesced_gate(space, actor, owner)
+    _export(space, actor, owner)
 
     response = _client(actor).post(reverse("tenant-migration-source-archive", args=(space.pk, pairing.pk)), {}, format="json")
 
@@ -101,7 +102,9 @@ def test_recover_over_http_reopens_the_archived_source_without_self_deadlock():
     actor = superadmin("cutdl-recover")
     space = Makerspace.objects.create(name="Recover HTTP", slug="cutdl-recover")
     pairing, target, target_private = source_pairing(actor, space)
-    _quiesced_gate(space, actor, uuid.uuid4(), token=1)
+    owner = uuid.uuid4()
+    _quiesced_gate(space, actor, owner)
+    _export(space, actor, owner)
     cutover.retire_source(pairing=pairing, makerspace=space, actor=actor)
     abort = signed_envelope(pairing, MigrationReceipt.Operation.TARGET_ABORT, target, target_private)
 

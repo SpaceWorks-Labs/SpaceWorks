@@ -17,6 +17,7 @@ from apps.tenant_migration.models import (
 )
 from apps.tenant_migration.protocol_errors import TransitionConflictError
 from tests.tenant_migration.protocol_helpers import (
+    DIGEST,
     bind_job_state,
     import_job,
     signed_envelope,
@@ -35,11 +36,15 @@ def encryption_key(settings):
 
 def _quiesce_source(source, actor):
     now = timezone.now()
+    owner_id = uuid.uuid4()
     return SourceMigrationGate.objects.create(
         makerspace=source,
         state=SourceMigrationGate.State.QUIESCED,
-        owner_id=uuid.uuid4(),
+        owner_id=owner_id,
         fencing_token=1,
+        archive_records=[
+            {"archive_digest": DIGEST, "owner_id": str(owner_id), "fencing_token": 1}
+        ],
         actor=actor,
         heartbeat_at=now,
         lease_expires_at=now + timedelta(hours=1),

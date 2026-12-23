@@ -91,9 +91,7 @@ class SourceArchiveView(MigrationAPIView):
     def post(self, request, makerspace_id, pairing_id):
         space = self.makerspace
         pair = get_object_or_404(MigrationPairing, pk=pairing_id)
-        if not TenantMigrationExportJob.objects.filter(
-            export_job__makerspace=space, archive_digest=pair.archive_digest,
-        ).exists():
+        if pair.source_tenant_id != str(space.pk):
             raise Http404()
         try:
             receipt = cutover.retire_source(pairing=pair, makerspace=space, actor=request.user)

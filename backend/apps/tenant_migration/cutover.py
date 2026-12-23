@@ -7,6 +7,7 @@ from apps.accounts.models import User
 from apps.audit import services as audit
 from apps.makerspaces import lifecycle
 from apps.makerspaces.models import Makerspace
+from apps.tenant_migration.cutover_authority import require_archive_authority
 from apps.tenant_migration.gate_locks import acquire_exclusive
 from apps.tenant_migration.models_protocol import (
     MigratedOutHandoff,
@@ -52,12 +53,15 @@ def retire_source(*, pairing, makerspace, actor):
     gate = SourceMigrationGate.objects.filter(makerspace=locked_space).first()
     if gate is None or gate.state != SourceMigrationGate.State.QUIESCED:
         raise TransitionConflictError(
-            "Source cutover requires a quiesced source migration gate."
+            "Source cutover requires a quiesced source migration gate. "
+            "Export again and pair again."
         )
+    # Not the gate's own values: the owner and token the pairing's archive was made under.
+    owner_id, fencing_token = require_archive_authority(gate, pairing.archive_digest)
     mark_migrated_out(
         locked_space.pk,
-        gate.owner_id,
-        gate.fencing_token,
+        owner_id,
+        fencing_token,
         actor=actor,
     )
     lifecycle._archive_locked(locked_space, actor, archived_at=timezone.now())

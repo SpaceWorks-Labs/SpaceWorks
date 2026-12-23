@@ -10,6 +10,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
@@ -22,7 +23,10 @@ from apps.makerspaces import limits
 
 from .admission import compute_pending_closure, validate_snapshot_approval
 from .archive_envelope import build_tenant_migration_archive
+from .cutover_authority import EXPORT_AGAIN, manifest_authority
+from .gate_errors import SourceMigrationOwnershipError
 from .models_protocol import DisclosureClosureApproval, TenantMigrationExportJob
+from .models_source_gate import SourceMigrationGate
 from .protocol_errors import (
     ClosureAdmissionError,
     ClosureChangedError,
@@ -118,7 +122,7 @@ def run_migration_export_job(job_id):
 
 
 def claim_completed_export(*, migration_export, actor):
-    """Reassert the archive's fenced Part 9 gate authority before cutover."""
+    """Renew the lease of the gate this archive was made under, and only that gate."""
     _require_superadmin(actor)
     migration = TenantMigrationExportJob.objects.select_related(
         "export_job__makerspace"
@@ -130,26 +134,23 @@ def claim_completed_export(*, migration_export, actor):
     ):
         raise TransitionConflictError("The migration archive is not complete.")
 
-    gate_data = (export_job.manifest or {}).get("source", {}).get("gate", {})
-    try:
-        owner_id = uuid.UUID(str(gate_data["owner_id"]))
-        fencing_token = int(gate_data["fencing_token"])
-    except (KeyError, TypeError, ValueError) as exc:
-        raise TransitionConflictError(
-            "The migration archive has no valid source-gate authority."
-        ) from exc
-    if fencing_token < 1:
+    authority = manifest_authority(export_job.manifest)
+    if authority is None:
         raise TransitionConflictError(
             "The migration archive has no valid source-gate authority."
         )
 
-    lease = source_gate.claim(
-        export_job.makerspace,
-        actor,
-        owner_id=owner_id,
-        fencing_token=fencing_token,
-    )
-    return source_gate.heartbeat(lease)
+    # Renew only. Claiming here would close a gate that was reopened, and freeze a space
+    # whose archive is already out of date.
+    owner_id, fencing_token = authority
+    try:
+        return source_gate.heartbeat(source_gate.GateLease(
+            makerspace_id=export_job.makerspace_id, owner_id=owner_id,
+            fencing_token=fencing_token, state=SourceMigrationGate.State.QUIESCED,
+            lease_expires_at=None,
+        ))
+    except (SourceMigrationGate.DoesNotExist, SourceMigrationOwnershipError) as exc:
+        raise SourceMigrationOwnershipError(gettext(EXPORT_AGAIN)) from exc
 
 
 def _require_superadmin(actor):

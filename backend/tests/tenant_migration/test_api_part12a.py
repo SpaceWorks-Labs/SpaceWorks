@@ -178,19 +178,19 @@ def test_quiesce_endpoint_reasserts_the_archive_gate_lease(monkeypatch):
         target_age_recipient="age1targetrecipient000000000000",
         archive_digest="b" * 64,
     )
-    lease = object()
     calls = []
 
-    def claim(claimed_space, claimed_actor, **authority):
-        calls.append((claimed_space, claimed_actor, authority))
-        return lease
+    def claim(*_args, **_kwargs):
+        raise AssertionError("renewing a lease must never close the gate again")
 
     monkeypatch.setattr(
         "apps.tenant_migration.services_export_job.source_gate.claim", claim
     )
     monkeypatch.setattr(
         "apps.tenant_migration.services_export_job.source_gate.heartbeat",
-        lambda claimed_lease: calls.append(("heartbeat", claimed_lease)) or lease,
+        lambda lease: calls.append(
+            (lease.makerspace_id, lease.owner_id, lease.fencing_token)
+        ) or lease,
     )
 
     response = client_for(actor).post(
@@ -200,14 +200,7 @@ def test_quiesce_endpoint_reasserts_the_archive_gate_lease(monkeypatch):
     )
 
     assert response.status_code == 200
-    assert calls == [
-        (
-            space,
-            actor,
-            {"owner_id": owner_id, "fencing_token": 7},
-        ),
-        ("heartbeat", lease),
-    ]
+    assert calls == [(space.pk, owner_id, 7)]
 
 
 def test_openapi_documents_every_part12a_route():

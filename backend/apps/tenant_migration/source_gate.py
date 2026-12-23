@@ -90,6 +90,7 @@ def claim(
         gate.presign_drain_until = now + timedelta(seconds=drain_seconds)
         gate.quiesced_at = None
         gate.reopened_at = None
+        gate.archive_records = []
         gate.save()
         audit.record(
             actor,

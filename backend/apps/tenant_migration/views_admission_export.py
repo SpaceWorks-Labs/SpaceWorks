@@ -132,7 +132,7 @@ class MigrationExportListCreateView(MigrationAPIView):
         rows = DataExportJob.objects.filter(
             makerspace_id=makerspace_id, fidelity="PORTABLE",
             migration_export__isnull=False,
-        ).select_related("migration_export")[:20]
+        ).select_related("migration_export", "makerspace__source_migration_gate")[:20]
         audit.record(
             request.user, "tenant_migration.exports_read", makerspace=space, target=space,
             meta={"export_count": len(rows), "format_version": 1},
@@ -174,7 +174,7 @@ class MigrationExportDetailView(MigrationAPIView):
     @extend_schema(tags=["Tenant migration"], summary="Read a PORTABLE migration export job", responses={200: MigrationExportJobSerializer, 404: NOT_FOUND, **AUTH_ERRORS})
     def get(self, request, makerspace_id, job_id):
         job = get_object_or_404(
-            DataExportJob.objects.select_related("migration_export"),
+            DataExportJob.objects.select_related("migration_export", "makerspace__source_migration_gate"),
             pk=job_id, makerspace_id=makerspace_id, fidelity="PORTABLE",
             migration_export__isnull=False,
         )

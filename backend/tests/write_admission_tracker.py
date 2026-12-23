@@ -203,6 +203,10 @@ PRODUCTION_ALLOWLIST = {
         "Appends the verified target activation receipt in the same transaction.",
     ("tenant_migration/target_cutover.py", "_abort_target_transaction", "INSERT", AUDIT_TABLE):
         "Appends the authorized target abort receipt in the same transaction.",
+    ("tenant_migration/cutover_authority.py", "record_command_archive", "UPDATE", "tenant_migration_sourcemigrationgate"):
+        "Records a command-line archive under the exclusive source lock and its live owner and fence.",
+    ("tenant_migration/cutover_authority.py", "record_command_archive", "INSERT", AUDIT_TABLE):
+        "Appends the receipt of a recorded command-line archive in the same transaction.",
     **{
         ("tenant_migration/source_gate.py", function, operation, table): reason
         for function, operation, table, reason in (

@@ -70,6 +70,8 @@ ENTRIES = (
       )),
     P("tenant_migration.pairings_read", gettext_noop("Tenant migration pairings read"),
       ("format_version", "pairing_count")),
+    P("tenant_migration.source_gate_archive_recorded", gettext_noop("Tenant migration source gate archive recorded"),
+      ("archive_digest", "fencing_token")),
     P("tenant_migration.source_gate_capture_released", gettext_noop("Tenant migration source gate capture released"),
       ),
     P("tenant_migration.source_gate_closed", gettext_noop("Tenant migration source gate closed")),

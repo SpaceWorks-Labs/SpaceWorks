@@ -15,6 +15,7 @@ from apps.tenant_migration.archive_envelope import (
     MigrationArchiveError,
     build_tenant_migration_archive,
 )
+from apps.tenant_migration.cutover_authority import record_command_archive
 from apps.tenant_migration.gate_errors import SourceMigrationGateError
 from apps.tenant_migration.object_export import SourceMigrationObjectError
 from apps.tenant_migration.preflight import SourcePreflightError
@@ -53,6 +54,7 @@ class Command(BaseCommand):
                 gate_owner_id=owner_id,
                 gate_fencing_token=options.get("fencing_token"),
             )
+            record_command_archive(makerspace, digest, manifest["source"]["gate"])
         except (
             SourcePreflightError,
             MigrationArchiveError,

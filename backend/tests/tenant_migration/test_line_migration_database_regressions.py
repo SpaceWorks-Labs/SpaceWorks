@@ -32,7 +32,7 @@ from apps.tenant_migration.protocol_errors import TransitionConflictError
 from apps.tenant_migration.row_references import _remap_foreign_keys
 from apps.tenant_migration.target_creation import _available_slug
 from tests.encryption.conftest import enabled_encryption
-from tests.tenant_migration.protocol_helpers import signed_envelope, source_pairing, superadmin, target_pairing
+from tests.tenant_migration.protocol_helpers import DIGEST, signed_envelope, source_pairing, superadmin, target_pairing
 from tests.tenant_migration.test_cutover import _quiesce_source
 
 
@@ -56,8 +56,11 @@ def test_a_reopened_source_needs_a_new_pairing_and_can_retire_again(settings):
     response = protocol_error(caught.value)
     assert response.status_code == 409
     assert response.data["code"] == "tenant_migration_conflict"
+    gate.refresh_from_db()
+    owner_id = uuid.uuid4()
     SourceMigrationGate.objects.filter(pk=gate.pk).update(
-        state=SourceMigrationGate.State.QUIESCED, owner_id=uuid.uuid4(),
+        state=SourceMigrationGate.State.QUIESCED, owner_id=owner_id,
+        archive_records=[{"archive_digest": DIGEST, "owner_id": str(owner_id), "fencing_token": gate.fencing_token}],
         quiesced_at=timezone.now(), lease_expires_at=timezone.now() + timedelta(hours=1),
     )
     replacement, _, _ = source_pairing(actor, source)

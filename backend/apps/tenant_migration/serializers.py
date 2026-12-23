@@ -7,6 +7,7 @@ from apps.data_export.models import DataExportJob
 
 from .models_import_job import ImportIdentityDecision, TenantImportJob
 from .models_protocol import DisclosureClosureApproval, MigrationPairing
+from .serializers_source_freeze import SourceFreezeSerializer
 from apps.core.input_bounds import MaxItemsValidator, bounded_json_dict
 
 
@@ -107,7 +108,7 @@ class MigrationExportCreateSerializer(serializers.Serializer):
     target_age_recipient = serializers.CharField(max_length=256, write_only=True)
 
 
-class MigrationExportJobSerializer(serializers.ModelSerializer):
+class MigrationExportJobSerializer(SourceFreezeSerializer, serializers.ModelSerializer):
     source_retention_notice = serializers.SerializerMethodField()
     closure_digest = serializers.CharField(source="migration_export.closure_digest")
     format_version = serializers.IntegerField(source="migration_export.format_version")
@@ -118,7 +119,7 @@ class MigrationExportJobSerializer(serializers.ModelSerializer):
         fields = (
             "id", "status", "failure_code", "failure_detail", "manifest",
             "closure_digest", "archive_digest", "format_version",
-            "source_retention_notice",
+            "source_retention_notice", "source_freeze", "source_freeze_seconds_left",
             "created_at", "started_at", "completed_at", "expires_at",
         )
 

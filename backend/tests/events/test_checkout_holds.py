@@ -70,3 +70,21 @@ def test_buyer_abandons_an_unpaid_order():
         "makerspace_id": space.pk, "order_id": order.pk}), {}, format="json")
     assert response.status_code == 200 and response.data["status"] == "cancelled"
     assert order_payment(order).status == "canceled"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_expiry_closes_the_checkout_with_no_transaction_open(monkeypatch):
+    from django.db import connection
+    from apps.payments import reconciliation_rail
+
+    space, event, _staff, ticket = ticketed_event(amount=10, capacity=1)
+    place(verified("buyer"), event, [{"ticket_type_id": ticket.pk, "quantity": 1}])
+    order = EventOrder.objects.get()
+    EventCheckoutHold.objects.filter(order=order).update(expires_at=timezone.now() - timedelta(seconds=1))
+    seen = []
+    monkeypatch.setattr(reconciliation_rail, "_expire_checkout_best_effort",
+                        lambda payment: seen.append(connection.in_atomic_block) or False)
+    sweep_order_checkouts_task()
+    order.refresh_from_db()
+    assert seen == [False]
+    assert order.status == "expired" and order_payment(order).status == "canceled"

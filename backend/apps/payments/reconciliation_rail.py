@@ -4,6 +4,8 @@ Split out of `reconciliation.py` at the 300-line ceiling.
 """
 
 import logging
+from dataclasses import dataclass
+from datetime import datetime
 
 from django.utils import timezone
 
@@ -86,3 +88,29 @@ def _expire_checkout_best_effort(payment, *, require_remote_close=False):
             "payment_checkout_expiry_failed", extra={"payment_id": payment.pk}
         )
     return False
+
+
+_RAIL_HANDLES = ("provider", "online_rail", "external_order_id", "stripe_checkout_session_id",
+                 "stripe_payment_intent_id")
+
+
+@dataclass(frozen=True)
+class ClosedRail:
+    """The result of closing one charge's rail before any row lock was taken."""
+
+    payment_id: int
+    handles: tuple
+    expired_at: datetime | None
+    closed: bool
+
+    def covers(self, payment):
+        """False once the charge gained another live page or intent since it was closed."""
+        return payment.pk == self.payment_id and self.handles == tuple(
+            getattr(payment, name) for name in _RAIL_HANDLES)
+
+
+def close_rail_unlocked(payment):
+    """Provider I/O for callers that must not hold locks across it; hand the result to `cancel_pending`."""
+    closed = _expire_checkout_best_effort(payment)
+    return ClosedRail(payment.pk, tuple(getattr(payment, name) for name in _RAIL_HANDLES),
+                      payment.stripe_checkout_session_expired_at, closed)

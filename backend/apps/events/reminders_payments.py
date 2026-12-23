@@ -39,12 +39,29 @@ def expire(order_id):
     order = EventOrder.objects.select_related("event", "series").filter(pk=order_id).first()
     if order is None:
         return None
+    rail = _close_expired_rail(order)
     if order.series_id:
-        return _expire_series(order.series, actor=None, order_id=order_id)
-    return _expire_event(order.event, actor=None, order_id=order_id)
+        return _expire_series(order.series, actor=None, order_id=order_id, rail=rail)
+    return _expire_event(order.event, actor=None, order_id=order_id, rail=rail)
 
 
-def _expire_locked(order_id, actor):
+def _close_expired_rail(order):
+    """Expire the hosted page or intent BEFORE the event lock: provider I/O never runs under it."""
+    from apps.payments.models import Payment
+    from apps.payments.reconciliation_rail import close_rail_unlocked
+    from apps.tenant_migration.gate_runtime import assert_write_allowed
+    from .orders_settlement import order_payment
+    if order.status != EventOrder.Status.PENDING or not EventCheckoutHold.objects.filter(
+            order=order, released_at__isnull=True, expires_at__lte=timezone.now()).exists():
+        return None
+    payment = order_payment(order)
+    if payment is None or payment.status != Payment.Status.PENDING:
+        return None
+    assert_write_allowed(order.makerspace_id)
+    return close_rail_unlocked(payment)
+
+
+def _expire_locked(order_id, actor, rail):
     from apps.payments.reconciliation import cancel_pending
     from .notices_r2_l6 import order_notice
     from .orders_settlement import order_payment, release_hold, settle_locked
@@ -60,8 +77,11 @@ def _expire_locked(order_id, actor):
     if hold is None:
         return order
     if payment is not None and payment.status not in PAID_OR_WAIVED_PAYMENT_STATUSES:
+        # A charge or rail that appeared after the unlocked close waits for the next sweep.
+        if payment.status == "pending" and (rail is None or not rail.covers(payment)):
+            return order
         payment = cancel_pending(makerspace=order.makerspace, subject_type="event_order",
-                                 subject_id=order.pk, actor=actor)
+                                 subject_id=order.pk, actor=actor, rail=rail)
     if payment is not None and payment.status in PAID_OR_WAIVED_PAYMENT_STATUSES:
         return settle_locked(order, actor=actor)
     release_hold(hold, EventCheckoutHold.Reason.EXPIRED)
@@ -75,13 +95,13 @@ def _expire_locked(order_id, actor):
 
 
 @event_write
-def _expire_event(event, *, actor, order_id):
-    return _expire_locked(order_id, actor)
+def _expire_event(event, *, actor, order_id, rail=None):
+    return _expire_locked(order_id, actor, rail)
 
 
 @event_write
-def _expire_series(series, *, actor, order_id):
-    return _expire_locked(order_id, actor)
+def _expire_series(series, *, actor, order_id, rail=None):
+    return _expire_locked(order_id, actor, rail)
 
 
 def due_expiries(limit):

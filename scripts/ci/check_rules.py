@@ -10,6 +10,8 @@
 4. No double-encoded UTF-8 (Windows-1252 mojibake) in tracked text files: sequences such
    as an en dash that was re-read as three Latin-1 characters mean a file was saved
    through the wrong codec. Fix the character, not the check.
+5. Nothing stray at the top of backend/: a tracked file or folder there must be in
+   BACKEND_TOP_LEVEL (a probe's output, x.json, was once committed that way).
 
 Only tracked files are measured, so the local-only test trees (backend/tests/,
 frontend/src/**/*.test.ts(x)) never affect the result.
@@ -32,6 +34,12 @@ SOURCE_SUFFIXES = {".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".css"}
 # Files allowed over the ceiling, each with its reason. Keep this list short: an
 # entry that drops back under the ceiling fails the check so it gets removed.
 ALLOWLIST: dict[str, str] = {}
+
+# Everything that belongs directly under backend/. Add a name here only on purpose.
+BACKEND_TOP_LEVEL = {
+    ".dockerignore", ".env.example", "Dockerfile", "README.md", "apps", "cloud_contracts", "config",
+    "conftest.py", "locale", "manage.py", "pytest.ini", "requirements.txt", "scripts", "templates", "tests",
+}
 
 
 def repo_root() -> str:
@@ -229,9 +237,27 @@ def check_mojibake(root: str) -> list[str]:
     return ["mojibake"]
 
 
+def stray_backend_entries(paths: list[str]) -> list[str]:
+    return sorted(p for p in paths if p.startswith("backend/") and p.split("/")[1] not in BACKEND_TOP_LEVEL)
+
+
+def check_backend_top_level(root: str) -> list[str]:
+    out = subprocess.run(["git", "-C", root, "ls-files", "-z", "--", "backend"], check=True, capture_output=True)
+    tracked = [p for p in out.stdout.decode("utf-8").split("\0") if p and os.path.isfile(os.path.join(root, p))]
+    stray = stray_backend_entries(tracked)
+    print("[backend top level] only known files and folders directly under backend/")
+    for path in stray:
+        print(f"  FAIL: {path}")
+        annotate(path, "Stray file under backend/; remove it, or add its name to BACKEND_TOP_LEVEL on purpose")
+    if not stray:
+        print("  ok")
+    return ["backend top level"] if stray else []
+
+
 def main() -> int:
     root = repo_root()
-    failures = check_ceiling(root) + check_twin_docs(root) + check_no_planning_files(root) + check_mojibake(root)
+    failures = (check_ceiling(root) + check_twin_docs(root) + check_no_planning_files(root) + check_mojibake(root)
+                + check_backend_top_level(root))
     if failures:
         print(f"Rules failed: {', '.join(failures)}")
         return 1

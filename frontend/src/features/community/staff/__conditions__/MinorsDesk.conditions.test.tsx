@@ -243,7 +243,7 @@ it("preserves the minor record inputs and places a refused birth date on its fie
   expect(birth).toHaveAttribute("aria-invalid", "true");
   expect(birth).toHaveValue("1999-11-01");
   expect(staffRequest).toHaveBeenCalledExactlyOnceWith(record, { method: "POST", body: JSON.stringify({
-    user_id: 40, guardian_name: "", guardian_email: "", guardian_phone: "", date_of_birth: "1999-11-01",
+    user_id: 40, date_of_birth: "1999-11-01",
   }) });
   expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   expect(saved).not.toHaveBeenCalled();

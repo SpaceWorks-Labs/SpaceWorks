@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ConfirmDialog, EmptyState, ErrorText, StatusPill } from "../../../components/ui";
 import { isRetryable } from "../../../lib/api/errors";
 import { formatDate } from "../../../lib/format";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 import { guestErrorText } from "../../guestPasses/api";
 import { MembershipPagination } from "../../staff/MembershipPagination";
 import { communityKeys, communityStaffApi, type Consent, type MinorProfile } from "../api";
@@ -15,8 +16,8 @@ import { LogoLoader } from "../../../components/LogoLoader";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /** Age and guardian as one message with named parts, never a `t` glued into a template (line-web-02-r2 F7, P2-F21). */
-function minorSummaryText({ age, guardian_name, guardian_email }: MinorProfile) {
-  const guardian = guardian_name || guardian_email;
+function minorSummaryText({ age, guardian_name, guardian_account_name, guardian_email }: MinorProfile) {
+  const guardian = guardian_name || guardian_account_name || guardian_email;
   if (age !== null) return guardian ? t`Age ${age} · Guardian: ${guardian}` : t`Age ${age} · No guardian recorded`;
   return guardian ? t`Declared under age · Guardian: ${guardian}` : t`Declared under age · No guardian recorded`;
 }
@@ -31,12 +32,14 @@ export function MinorsDesk({ makerspaceId, canManageMakerspace }: { makerspaceId
   const [page, setPage] = useState(1);
   const [clearing, setClearing] = useState<MinorProfile | null>(null);
   const [recording, setRecording] = useState(false);
+  const [editing, setEditing] = useState<MinorProfile | null>(null);
   const [consentFor, setConsentFor] = useState<MinorProfile | null>(null);
   const [historyFor, setHistoryFor] = useState<number | null>(null);
   const [lastConsent, setLastConsent] = useState<{ profile: number; consent: Consent } | null>(null);
   // Revoking the current consent refuses the minor again, so it is confirmed like the history list.
   const [revoking, setRevoking] = useState<{ minor: MinorProfile; consentId: number } | null>(null);
   const minors = useQuery({ queryKey: communityKeys.minors(makerspaceId, page), queryFn: () => communityStaffApi.minors(makerspaceId, page) });
+  const leaving = useStepBackPage(minors, page, setPage);
   const refresh = () => client.invalidateQueries({ queryKey: communityKeys.all(makerspaceId) });
   const clear = useMutation({ mutationFn: (profileId: number) => communityStaffApi.clearMinor(makerspaceId, profileId), onSuccess: () => { setClearing(null); return refresh(); } });
   const revoke = useMutation({ mutationFn: (consentId: number) => communityStaffApi.revokeConsent(makerspaceId, consentId),
@@ -50,7 +53,7 @@ export function MinorsDesk({ makerspaceId, canManageMakerspace }: { makerspaceId
         {minors.isSuccess ? <button type="button" className="desk-button-primary min-h-11" onClick={() => setRecording(true)}>{t`Record a minor`}</button> : null}
       </div>
       {minors.isLoading ? <LogoLoader label={t`Loading minors…`} size={48} className="min-h-16 py-3" /> : null}
-      {minors.isError ? <ErrorText message={guestErrorText(minors.error)}
+      {minors.isError && !leaving ? <ErrorText message={guestErrorText(minors.error)}
         onRetry={isRetryable(minors.error) ? () => void minors.refetch() : undefined} /> : null}
       {minors.isSuccess && !rows.length ? <EmptyState message={t`No minors recorded.`} /> : null}
       <ul className="grid gap-3">
@@ -67,6 +70,7 @@ export function MinorsDesk({ makerspaceId, canManageMakerspace }: { makerspaceId
               : row.consent_state === "valid" ? <StatusPill tone="success" label={row.consent_valid_until ? t`Consent until ${ph({ date: formatDate(row.consent_valid_until) })}` : t`Consent on file`} />
               : <StatusPill tone="warn" label={t`Consent needed`} />}
             {!row.cleared_at ? <>
+              <button type="button" className="desk-button min-h-11" onClick={() => setEditing(row)}>{t`Edit record`}</button>
               <button type="button" className="desk-button min-h-11" onClick={() => setConsentFor(row)}>{t`Record desk signature`}</button>
               {row.current_consent_id !== null && lastConsent?.profile !== row.id ? <button type="button" className="desk-button-ghost min-h-11" disabled={revoke.isPending}
                 onClick={() => { if (row.current_consent_id !== null) confirmRevoke(row, row.current_consent_id); }}>{t`Revoke consent`}</button> : null}
@@ -94,6 +98,7 @@ export function MinorsDesk({ makerspaceId, canManageMakerspace }: { makerspaceId
       message={t`The minor is refused again until a guardian signs a new consent. The revoked consent stays in the history.`}
       onCancel={() => { revoke.reset(); setRevoking(null); }} onConfirm={() => { if (revoking) revoke.mutate(revoking.consentId); }} />
     {minors.isSuccess && recording ? <RecordMinorDialog makerspaceId={makerspaceId} onClose={() => setRecording(false)} onSaved={() => { setRecording(false); void refresh(); }} /> : null}
+    {minors.isSuccess && editing ? <RecordMinorDialog makerspaceId={makerspaceId} minor={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void refresh(); }} /> : null}
     {minors.isSuccess && consentFor ? <DeskConsentDialog makerspaceId={makerspaceId} minor={consentFor} onClose={() => setConsentFor(null)}
       onSaved={(consent) => { setLastConsent({ profile: consentFor.id, consent }); setConsentFor(null); void refresh(); }} /> : null}
   </div>;

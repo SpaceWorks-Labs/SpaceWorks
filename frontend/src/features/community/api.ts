@@ -11,7 +11,7 @@ export type CommunityPolicy = {
 };
 export type MinorProfile = {
   id: number; user_id: number; user_name: string; age: number | null; declared_under_age: boolean;
-  guardian_user_id: number | null; guardian_name: string; guardian_email: string; guardian_phone: string;
+  guardian_user_id: number | null; guardian_account_name?: string; guardian_name: string; guardian_email: string; guardian_phone: string;
   consent_state: "valid" | "none"; consent_valid_until: string | null; consent_terms_version: string | null;
   /** The live consent (1.0.0): the one staff may revoke from the list. */
   current_consent_id: number | null; current_consent_version: string | null; current_consent_signed_at: string | null;
@@ -19,7 +19,9 @@ export type MinorProfile = {
 };
 export type MinorInput = {
   user_email?: string; user_id?: number; date_of_birth?: string; declared_under_age?: boolean;
-  guardian_name?: string; guardian_email?: string; guardian_phone?: string;
+  guardian_user_id?: number; guardian_name?: string; guardian_email?: string; guardian_phone?: string;
+  /** Takes the guardian off and ends the consent; sent on its own. */
+  remove_guardian?: boolean;
 };
 export type GuardianTerms = { id: number; version: string; body: string; is_active: boolean; created_at: string; superseded_at: string | null };
 /** The dry run of a publish (decision 2093): live consents that lapse, guardian accounts e-mailed. */

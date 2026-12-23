@@ -1,0 +1,63 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
+
+import { staffRequest } from "../../../lib/api";
+import { MinorsDesk } from "./MinorsDesk";
+
+vi.mock("../../../lib/api", async (original) => ({ ...(await original<typeof import("../../../lib/api")>()), staffRequest: vi.fn() }));
+
+const minor = { id: 6, user_id: 40, user_name: "Sam Young", age: 14, declared_under_age: false, guardian_user_id: null as number | null,
+  guardian_account_name: "", guardian_name: "Pat Young", guardian_email: "pat@example.org", guardian_phone: "555 0100", consent_state: "valid",
+  consent_valid_until: "2027-10-01T00:00:00Z", consent_terms_version: "v1", current_consent_id: 27, current_consent_version: "v1",
+  current_consent_signed_at: "2026-10-01T09:00:00Z", cleared_at: null, created_at: "2026-11-01T00:00:00Z" };
+
+async function openEdit(changes: Partial<typeof minor> = {}) {
+  vi.mocked(staffRequest).mockImplementation(async (path: string) => path.includes("/minors?")
+    ? { count: 1, next: null, previous: null, results: [{ ...minor, ...changes }] } : path.endsWith("/guardian-terms") ? [] : {});
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <MinorsDesk makerspaceId={3} canManageMakerspace /></QueryClientProvider>);
+  fireEvent.click(await screen.findByRole("button", { name: "Edit record" }));
+  return screen.findByRole("dialog", { name: "Edit the record of Sam Young" });
+}
+const posted = async () => {
+  const find = () => vi.mocked(staffRequest).mock.calls.find(([path, options]) => String(path).endsWith("/minors") && options?.method === "POST");
+  await waitFor(() => expect(find()).toBeTruthy());
+  return JSON.parse(find()![1]!.body as string);
+};
+beforeEach(() => { vi.mocked(staffRequest).mockReset(); });
+
+// screens-07 F1: the only way to correct a birth date used to send three blank guardian fields.
+it("corrects a birth date without touching the guardian", async () => {
+  const dialog = await openEdit();
+  expect(within(dialog).getByLabelText("Guardian's name")).toHaveValue("Pat Young");
+  expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
+  fireEvent.change(within(dialog).getByLabelText("Date of birth"), { target: { value: "2012-03-01" } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  expect(await posted()).toEqual({ user_id: 40, date_of_birth: "2012-03-01" });
+});
+
+it("warns that a different guardian ends the consent on file", async () => {
+  const dialog = await openEdit();
+  expect(within(dialog).queryByText("Saving ends the consent on file.")).toBeNull();
+  fireEvent.change(within(dialog).getByLabelText("Guardian's name"), { target: { value: "Lee Other" } });
+  expect(within(dialog).getByText("Saving ends the consent on file.")).toBeVisible();
+});
+
+it("keeps the linked guardian account when only the phone is cleared", async () => {
+  const dialog = await openEdit({ guardian_user_id: 5, guardian_account_name: "Ada Account", guardian_name: "" });
+  expect(within(dialog).getByLabelText("Guardian's name")).toHaveValue("Ada Account");
+  fireEvent.change(within(dialog).getByLabelText("Guardian's phone"), { target: { value: "" } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  expect(await posted()).toEqual({ user_id: 40, guardian_phone: "", guardian_user_id: 5 });
+});
+
+it("removes a guardian only through its own confirmed action", async () => {
+  const dialog = await openEdit();
+  fireEvent.change(within(dialog).getByLabelText("Guardian's name"), { target: { value: "" } });
+  expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Remove guardian" }));
+  const confirm = await screen.findByRole("dialog", { name: "Remove the guardian of Sam Young?" });
+  fireEvent.click(within(confirm).getByRole("button", { name: "Remove guardian" }));
+  expect(await posted()).toEqual({ user_id: 40, remove_guardian: true });
+});

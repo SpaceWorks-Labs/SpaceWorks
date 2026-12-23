@@ -60,7 +60,10 @@ def _safe_section(builder):
 
 
 def _email_section(makerspace):
-    stalled_before = timezone.now() - timedelta(minutes=EMAIL_STALLED_MINUTES)
+    now = timezone.now()
+    stalled_before = now - timedelta(minutes=EMAIL_STALLED_MINUTES)
+    # Quiet-hours, digest and backed-off mail waits on purpose; it has not stalled.
+    waiting = Q(error__startswith="deferred:") | Q(email_retry_at__gt=now)
     counts = EmailLog.objects.filter(makerspace=makerspace).aggregate(
         total=Count("id"),
         pending=Count("id", filter=Q(status=EmailLog.Status.PENDING)),
@@ -69,7 +72,7 @@ def _email_section(makerspace):
         failed=Count("id", filter=Q(status=EmailLog.Status.FAILED)),
         stalled=Count(
             "id",
-            filter=Q(status=EmailLog.Status.PENDING, created_at__lt=stalled_before),
+            filter=Q(status=EmailLog.Status.PENDING, created_at__lt=stalled_before) & ~waiting,
         ),
     )
     last_failure = (

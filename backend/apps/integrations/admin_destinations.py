@@ -15,6 +15,7 @@ from apps.integrations.webhook_validation import (
     UnsafeWebhookUrl,
     resolve_webhook_target,
 )
+from apps.integrations.webhook_secrets import generate_signing_secret
 from apps.makerspaces.admin_limits import CapacityAdminMixin
 from config.admin_access import SuperuserOnlyModelAdmin
 from django.utils.translation import gettext
@@ -77,6 +78,10 @@ class NotificationDestinationAdminForm(forms.ModelForm):
             instance.webhook_url = ""
         else:
             instance.telegram_chat_id = ""
+        # A signed webhook with no secret never delivers. The value is not shown here; a space
+        # manager rotates it in the console to read one for the receiver.
+        if instance.channel == ChatNotificationChannel.WEBHOOK and not instance.signing_secret:
+            instance.set_signing_secret(generate_signing_secret())
         if commit:
             instance.save()
         return instance

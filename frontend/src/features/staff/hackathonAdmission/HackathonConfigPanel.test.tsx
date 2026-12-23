@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { staffRequest } from '../../../lib/api'
+import { EventTimeZone } from '../../events/EventTimeInput'
 import { HackathonConfigPanel } from './HackathonConfigPanel'
 
 vi.mock('../../../lib/api', async original => ({ ...await original<typeof import('../../../lib/api')>(), staffRequest: vi.fn(), memberRequest: vi.fn() }))
@@ -67,13 +68,38 @@ describe('HackathonConfigPanel', () => {
     mount({ stages: 2 })
     await screen.findByLabelText('Days to RSVP after release')
     await waitFor(() => expect(screen.queryByLabelText('Late submission policy')).toBeNull())
-    expect(screen.queryByLabelText('Submission deadline (UTC)')).toBeNull()
-    expect(screen.getByLabelText('Applications open (UTC)')).toBeTruthy()
+    expect(screen.queryByLabelText('Submission deadline')).toBeNull()
+    expect(screen.getByLabelText('Applications open')).toBeTruthy()
     expect(screen.getByText(/several submission stages/)).toBeTruthy()
   })
 
   it('shows the load error with a retry', async () => {
     mount({ cfg: new Error('Config unavailable.') })
     expect(await screen.findByText(/Config unavailable/)).toBeTruthy()
+  })
+
+  it('sends the version the edit started from, so a colleague\'s later save is refused, not overwritten (F33)', async () => {
+    let version = 5
+    vi.mocked(staffRequest).mockReset().mockImplementation(async (path: string) => (path.includes('submission-stages') ? { stages: [{ id: 1 }] } : config({ version })) as never)
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(<QueryClientProvider client={client}><HackathonConfigPanel eventId={42} FormEditor={() => <div>form editor</div>} mlhPresets={[]} /></QueryClientProvider>)
+    fireEvent.change(await screen.findByLabelText('Days to RSVP after release'), { target: { value: '7' } })
+    version = 6
+    await act(() => client.refetchQueries())
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(vi.mocked(staffRequest).mock.calls.some(([, o]) => o?.method === 'PATCH')).toBe(true))
+    expect(JSON.parse(String(vi.mocked(staffRequest).mock.calls.find(([, o]) => o?.method === 'PATCH')![1]?.body)).expected_version).toBe(5)
+  })
+
+  it('takes times on the event clock and the storage budget in MB (F17, F21)', async () => {
+    vi.mocked(staffRequest).mockReset().mockImplementation(async (path: string) => (path.includes('submission-stages') ? { stages: [{ id: 1 }] } : config()) as never)
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><EventTimeZone.Provider value="Asia/Kolkata">
+      <HackathonConfigPanel eventId={42} FormEditor={() => <div>form editor</div>} mlhPresets={[]} /></EventTimeZone.Provider></QueryClientProvider>)
+    fireEvent.change(await screen.findByLabelText('Submission deadline'), { target: { value: '2026-12-20T18:00' } })
+    fireEvent.change(screen.getByLabelText(/Storage budget in MB/), { target: { value: '500' } })
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(vi.mocked(staffRequest).mock.calls.some(([, o]) => o?.method === 'PATCH')).toBe(true))
+    expect(JSON.parse(String(vi.mocked(staffRequest).mock.calls.find(([, o]) => o?.method === 'PATCH')![1]?.body)))
+      .toMatchObject({ submission_deadline: '2026-12-20T12:30:00.000Z', storage_budget_bytes: 524288000 })
   })
 })

@@ -24,7 +24,7 @@ const DECIDABLE = ['submitted', 'waitlisted', 'rejected']
 export function AdmissionPanel({ makerspaceId, eventId, configVersion, reviewers, onReview, onSelectApplication, canManage = false }: {
   makerspaceId: number; eventId: number; configVersion: number; reviewers: Array<{ id: number; label: string }>
   onReview: (reviewId: number) => void
-  onSelectApplication?: (subject: { id: number; version: number }) => void
+  onSelectApplication?: (subject: { id: number; version: number; name: string }) => void
   canManage?: boolean
 }) {
   const [params, setParams] = useSearchParams()
@@ -88,7 +88,7 @@ export function AdmissionPanel({ makerspaceId, eventId, configVersion, reviewers
         </span>
         <span className="flex flex-wrap gap-2">
           {application.review_id ? <button type="button" className="desk-button-primary" onClick={() => onReview(application.review_id!)}>{t`Open my review`}</button> : null}
-          {onSelectApplication && application.state === 'offered' ? <button type="button" className="desk-button" onClick={() => onSelectApplication({ id: application.id, version: application.version })}>{t`RSVP tools`}</button> : null}
+          {onSelectApplication && application.state === 'offered' ? <button type="button" className="desk-button" onClick={() => onSelectApplication({ id: application.id, version: application.version, name: application.alias })}>{t`RSVP tools`}</button> : null}
           {canManage && application.draft_batch_id ? <button type="button" className="desk-button" onClick={() => setResumeBatchId(application.draft_batch_id!)}>{t`Resume private batch #${ph({ draftBatchId: application.draft_batch_id })}`}</button> : null}
         </span>
       </div></Card>)}

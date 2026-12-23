@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { StructuredApiError } from "../../../../lib/api/errors";
 import { DecisionBatchPanel } from "../DecisionBatchPanel";
 import { RsvpOverridePanel } from "../RsvpOverridePanel";
+import { EventTimeZone } from "../../../events/EventTimeInput";
 
 // UIEB-EP: staff hackathon admission edits (RSVP on behalf, private decision batches). Mocked at `staffRequest`.
 const api = vi.hoisted(() => ({ staffRequest: vi.fn() }));
@@ -19,41 +20,61 @@ beforeEach(() => { api.staffRequest.mockReset(); });
 
 function rsvp() {
   const { c, invalidate } = client();
-  render(<QueryClientProvider client={c}><RsvpOverridePanel eventId={4} applicationId={9} version={2} /></QueryClientProvider>);
+  render(<QueryClientProvider client={c}><EventTimeZone.Provider value="Asia/Kolkata"><RsvpOverridePanel eventId={4} applicationId={9} version={2} name="Applicant 7F" /></EventTimeZone.Provider></QueryClientProvider>);
   return invalidate;
 }
 
+const record = () => {
+  fireEvent.click(screen.getByRole("button", { name: "Record RSVP on behalf" }));
+  fireEvent.click(screen.getByRole("button", { name: "Record reply" }));
+};
+
 describe("RSVP assistance", () => {
+  it("says whom it helps, and records a reply after an extension with the newer version (screens-03 F24)", async () => {
+    api.staffRequest.mockResolvedValue({ id: 9, version: 3 });
+    rsvp();
+    expect(screen.getByRole("heading", { name: "RSVP help for Applicant 7F" })).toBeVisible();
+    fireEvent.change(screen.getByLabelText("New deadline"), { target: { value: "2026-12-20T10:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Extend RSVP deadline" }));
+    expect(await screen.findByText("New deadline recorded for Applicant 7F.")).toBeVisible();
+    fireEvent.change(screen.getByLabelText("Participant decision"), { target: { value: "decline" } });
+    fireEvent.click(screen.getByRole("button", { name: "Record RSVP on behalf" }));
+    expect(api.staffRequest).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/Applicant 7F gives up the offered place/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Record reply" }));
+    await waitFor(() => expect(api.staffRequest).toHaveBeenCalledTimes(2));
+    expect(JSON.parse(api.staffRequest.mock.calls[1][1].body)).toMatchObject({ expected_version: 3, decision: "decline" });
+  });
   it("extending needs a deadline first, then posts the reason and reloads the admission list", async () => {
     api.staffRequest.mockResolvedValue({});
     const invalidate = rsvp();
     expect(screen.getByRole("button", { name: "Extend RSVP deadline" })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("New deadline (UTC)"), { target: { value: "2026-12-20T10:00" } });
+    fireEvent.change(screen.getByLabelText("New deadline"), { target: { value: "2026-12-20T10:00" } });
     fireEvent.click(screen.getByRole("button", { name: "Extend RSVP deadline" }));
     await waitFor(() => expect(api.staffRequest).toHaveBeenCalledWith("/admin/events/4/applications/9/extend-rsvp/", expect.anything()));
     const body = JSON.parse(api.staffRequest.mock.calls[0][1].body);
-    expect(body).toMatchObject({ expected_version: 2, reason_code: "participant_requested", rsvp_due_at: "2026-12-20T10:00:00.000Z" });
+    expect(body).toMatchObject({ expected_version: 2, reason_code: "participant_requested", rsvp_due_at: "2026-12-20T04:30:00.000Z" });
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["staff-event-admission", 4] }));
   });
   it("records the participant's decision on their behalf with the chosen reason", async () => {
     api.staffRequest.mockResolvedValue({});
     rsvp();
     fireEvent.change(screen.getByLabelText("Participant decision"), { target: { value: "waitlist" } });
-    fireEvent.click(screen.getByRole("button", { name: "Record RSVP on behalf" }));
+    record();
     await waitFor(() => expect(api.staffRequest).toHaveBeenCalledWith("/admin/events/4/applications/9/rsvp-on-behalf/", expect.anything()));
     expect(JSON.parse(api.staffRequest.mock.calls[0][1].body)).toMatchObject({ decision: "waitlist", expected_version: 2 });
   });
   it("a stale version reads as plain copy, never the raw code", async () => {
     api.staffRequest.mockRejectedValue(new StructuredApiError(409, { detail: "raw", code: "stale_version" }));
     rsvp();
-    fireEvent.click(screen.getByRole("button", { name: "Record RSVP on behalf" }));
+    record();
     expect(await screen.findByText("This changed since you opened it. Refresh and try again.")).toBeVisible();
   });
   it("sends one command while the first is in flight", async () => {
     const wait = never();
     api.staffRequest.mockReturnValue(wait.promise);
     rsvp();
-    fireEvent.click(screen.getByRole("button", { name: "Record RSVP on behalf" }));
+    record();
     await waitFor(() => expect(screen.getByRole("button", { name: "Record RSVP on behalf" })).toBeDisabled());
     expect(api.staffRequest).toHaveBeenCalledTimes(1);
     wait.finish({});

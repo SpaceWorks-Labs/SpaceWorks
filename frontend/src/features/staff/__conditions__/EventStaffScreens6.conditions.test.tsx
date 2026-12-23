@@ -64,7 +64,7 @@ describe("hackathon admission settings", () => {
     panel();
     expect(await screen.findByText(/This event has several submission stages/)).toBeVisible();
     expect(screen.queryByLabelText("Submission grace minutes")).toBeNull();
-    expect(screen.queryByLabelText("Submission deadline (UTC)")).toBeNull();
+    expect(screen.queryByLabelText("Submission deadline")).toBeNull();
   });
   it("a stale version is refused in plain words in an alert, and the draft stays", async () => {
     panel(undefined, () => Promise.reject(new StructuredApiError(409, { detail: "x", code: "stale_version" })));

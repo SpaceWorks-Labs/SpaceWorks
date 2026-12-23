@@ -4,6 +4,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { FormPageLayout } from '../../../components/layouts'
 import { ErrorText } from '../../../components/ui'
 import { CommandSession } from '../../events/hackathonAdmission/transport'
+import { EventTimeInput } from '../../events/EventTimeInput'
+import { useUnsavedChanges } from '../../events/stagedForms/UnsavedChanges'
 import { commandErrorText } from '../../events/programmeCommandErrors'
 import { MlhPresetPicker, type ProgrammeMlhPreset } from './MlhPresetPicker'
 import { RubricEditor } from './RubricEditor'
@@ -19,9 +21,10 @@ const defaults: Partial<Config> = { enabled: false, review_mode: 'rolling', revi
   team_eligibility: 'confirmed', attendance_required: true, late_policy: 'reject', submission_grace_minutes: 0,
   review_rubric: { revision: 1, criteria: [] }, application_form: [], offer_capacity: null }
 const dateFields = ['application_opens_at', 'application_closes_at', 'team_lock_at', 'submission_opens_at', 'submission_deadline'] as const
-const dateFieldLabel = (key: string) => ({ application_opens_at: t`Applications open (UTC)`, application_closes_at: t`Applications close (UTC)`,
-  team_lock_at: t`Teams lock (UTC)`, submission_opens_at: t`Submissions open (UTC)`, submission_deadline: t`Submission deadline (UTC)` } as Record<string, string>)[key]
-  ?? t`${ph({ key: key.replace(/_/g, ' ') })} (UTC)`
+const dateFieldLabel = (key: string) => ({ application_opens_at: t`Applications open`, application_closes_at: t`Applications close`,
+  team_lock_at: t`Teams lock`, submission_opens_at: t`Submissions open`, submission_deadline: t`Submission deadline` } as Record<string, string>)[key]
+  ?? t`${ph({ key: key.replace(/_/g, ' ') })}`
+const MEGABYTE = 1024 * 1024
 const WINDOW_KEYS = ['submission_opens_at', 'submission_deadline', 'submission_grace_minutes', 'late_policy']
 
 export function HackathonConfigPanel({ eventId, FormEditor, mlhPresets }: { eventId: number; FormEditor: ProgrammeFormEditor; mlhPresets: readonly ProgrammeMlhPreset[] }) {
@@ -31,12 +34,14 @@ export function HackathonConfigPanel({ eventId, FormEditor, mlhPresets }: { even
   useEffect(() => { if (query.data && !dirty) { setDraft({ ...defaults, ...query.data }); setBody(query.data.coc?.body ?? '') } }, [query.data, dirty])
   const set = <K extends keyof Config>(key: K, value: Config[K]) => { setDraft(d => ({ ...d, [key]: value })); setDirty(true) }
   const save = useMutation({ mutationFn: () => {
-    const { id: _id, event_id: _event, version, state: _state, coc: _coc, counts: _counts, allowed_actions: _actions, ...all } = draft
+    const { id: _id, event_id: _event, version, state: _state, coc, counts: _counts, allowed_actions: _actions, ...all } = draft
     const editable = multiStage ? Object.fromEntries(Object.entries(all).filter(([key]) => !WINDOW_KEYS.includes(key))) : all
     return commands.current.send('/api/v1/admin/events/' + eventId + '/hackathon/', 'PATCH', {
-      ...editable, expected_version: query.data?.version ?? 0,
-      ...(body !== query.data?.coc?.body ? { coc_body: body } : {}) }, true)
-  }, onSuccess: () => { setDirty(false); void client.invalidateQueries({ queryKey: ['staff-event-admission', eventId] }) } })
+      ...editable, // The version and conduct text this draft started from: a colleague's later save is refused, not overwritten.
+      expected_version: version ?? 0,
+      ...(body !== (coc?.body ?? '') ? { coc_body: body } : {}) }, true)
+  }, onSuccess: async () => { await client.invalidateQueries({ queryKey: ['staff-event-admission', eventId] }); setDirty(false) } })
+  useUnsavedChanges(dirty)
   return <FormPageLayout header={{ title: t`Hackathon admission`, subtitle: t`Applications, review and teams stay inside this event.` }}
     state={query.isLoading ? { status: 'loading' } : query.error ? { status: 'error', error: query.error.message, onRetry: isRetryable(query.error) ? () => { void query.refetch() } : undefined } : { status: 'ready' }}
     submit={{ label: t`Save admission settings`, disabled: !dirty, pending: save.isPending, onClick: () => save.mutate() }}
@@ -69,15 +74,13 @@ export function HackathonConfigPanel({ eventId, FormEditor, mlhPresets }: { even
       </fieldset>
       <fieldset className="grid gap-3"><legend className="title-section mb-3">{t`Application and submission windows`}</legend>
         {multiStage ? <p className="text-sm text-muted">{t`This event has several submission stages. Each stage's window, grace and late policy are set in Submission stages below.`}</p> : null}
-        {dateFields.filter(key => !multiStage || !WINDOW_KEYS.includes(key)).map(key => <label className="grid gap-1 text-sm text-ink" key={key}>{dateFieldLabel(key)}
-          <input type="datetime-local" className="desk-input" value={draft[key] ? new Date(draft[key]!).toISOString().slice(0, 16) : ''}
-            onChange={e => set(key, e.target.value ? new Date(e.target.value + 'Z').toISOString() : null)} /></label>)}
+        {dateFields.filter(key => !multiStage || !WINDOW_KEYS.includes(key)).map(key => <EventTimeInput key={key} label={dateFieldLabel(key)} value={draft[key] ?? null} onChange={value => set(key, value)} />)}
         {multiStage ? null : <><label className="grid gap-1 text-sm text-ink">{t`Late submission policy`}<select className="desk-input" value={draft.late_policy} onChange={e => set('late_policy', e.target.value as Config['late_policy'])}>
           <option value="reject">{t`Reject late submissions`}</option><option value="accept_flagged">{t`Accept and flag late submissions`}</option></select></label>
         <label className="grid gap-1 text-sm text-ink">{t`Submission grace minutes`}<input type="number" className="desk-input" min={0} max={1440} value={draft.submission_grace_minutes} onChange={e => set('submission_grace_minutes', Number(e.target.value))} /></label></>}
       </fieldset>
       <fieldset className="grid gap-3"><legend className="title-section mb-3">{t`Project file limits`}</legend>
-        <label className="grid gap-1 text-sm text-ink">{t`Storage budget in bytes (blank uses the deployment limit)`}<input type="number" min={1} step={1} className="desk-input" value={draft.storage_budget_bytes ?? ''} onChange={e => set('storage_budget_bytes', e.target.value ? Number(e.target.value) : null)} /></label>
+        <label className="grid gap-1 text-sm text-ink">{t`Storage budget in MB (blank uses the deployment limit)`}<input type="number" min={0.1} step="any" className="desk-input" value={draft.storage_budget_bytes ? Math.round(draft.storage_budget_bytes / MEGABYTE * 100) / 100 : ''} onChange={e => set('storage_budget_bytes', e.target.value ? Math.max(1, Math.round(Number(e.target.value) * MEGABYTE)) : null)} /></label>
         <p className="text-sm text-muted">{t`The server enforces the deployment's ceiling and counts stored files plus active upload reservations.`}</p>
       </fieldset>
       <MlhPresetPicker presets={mlhPresets} value={draft.optional_mlh_schema ?? {}} disabled={save.isPending}

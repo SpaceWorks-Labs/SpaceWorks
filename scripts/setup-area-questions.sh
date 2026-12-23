@@ -58,10 +58,7 @@ ask_inventory_settings() {
 }
 
 ask_machines_settings() {
-  area_note 'Certification gating blocks use until a member is certified for that machine type.'
-  area_bool features machines.certifications 'Enforce machine certification gating?' Y || return 1
   area_note 'Reminder leads apply to existing built-in and local machine types; change them later per type.'
-  area_number machine_policy cert_reminder_days 'Certification expiry reminder lead (days; 0 disables advance notice)' 14 0 365 || return 1
   area_number machine_policy reminder_lead_days 'Maintenance reminder lead (days; 0 disables advance notice)' 7 0 365 || return 1
 }
 

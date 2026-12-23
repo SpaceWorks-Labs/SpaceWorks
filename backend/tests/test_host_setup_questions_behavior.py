@@ -28,12 +28,12 @@ def host_environment(**extra):
 
 def defaults():
     # model, website, HTTPS, storage, outside-services gate, control plane, loopback, organization,
-    # space name, MFA, providers; product page at /; 31 area answers; admin/email/password; repo/runner/proceed.
-    return ["", "", "", "", "", "", "", "Test Organization", "", ""] + [""] * 32 + ["", "owner@example.org", "", "", "", ""]
+    # space name, MFA, providers; product page at /; 29 area answers; admin/email/password; repo/runner/proceed.
+    return ["", "", "", "", "", "", "", "Test Organization", "", ""] + [""] * 30 + ["", "owner@example.org", "", "", "", ""]
 
 
 def question_tail():
-    return [""] * 32 + ["", "owner@example.org", "private-password", "", "", ""]
+    return [""] * 30 + ["", "owner@example.org", "private-password", "", "", ""]
 
 
 # The first prompt is "Use quick setup?"; "n" takes the full questionnaire these tests pin.

@@ -20,11 +20,7 @@ Docker Compose V2 and curl through apt, dnf/yum, pacman or zypper after confirma
 curl (or wget) and tar must already exist to read the questions. It supports x86_64 and aarch64.
 It prints the dependency plan before making changes.
 
-**macOS:** install and start Docker Desktop before running the installer:
-
-1. Go to **https://www.docker.com/products/docker-desktop/**.
-2. Download the version for your Mac and run it. The defaults are fine.
-3. **Start Docker Desktop** and wait until it says it's running (a whale icon appears in your menu bar).
+**Mac:** a Mac cannot run a SpaceWorks server. Use a Linux computer or a small rented server.
 
 ## Step 2 — Run the installer
 
@@ -207,7 +203,7 @@ You have two good options before giving up:
 
 ## Everyday operations
 
-- **Start it / after a reboot:** Docker Desktop can auto-start the app, or run
+- **Start it / after a reboot:** the app starts with Docker. If it does not, run
   `scripts/spaceworks-compose.sh bundled up -d`.
 - **Stop it:** `scripts/spaceworks-compose.sh bundled down`
   (your data is safe — it's kept in a database volume).
@@ -238,7 +234,7 @@ Older installs that already run directly on Windows can still be updated; see th
 
 ## Something went wrong?
 
-- **"Docker is not running"** — open Docker Desktop and wait for it to start, then try again.
+- **"Docker is not running"** — run `sudo systemctl start docker`, then try again.
 - **The page won't load** — give it another minute on first run; image download and startup take time.
 - **See what's happening:** run
   `scripts/spaceworks-compose.sh bundled logs backend`.
@@ -258,7 +254,7 @@ sign-in and the member area. Membership adds plans, vouching, renewals and the m
 | Area question | Follow-ups in order (defaults) | Editable later |
 | --- | --- | --- |
 | Use Inventory? [Y/n] | Maximum active loans [0]; outstanding items [0] (zero = unlimited); loan length [7 days]; maximum renewals [1]; renewal length [7 days]; self-checkout [Y/n]; kiosk [Y/n]; deposit mode [none] (`none/fixed/per_product`); fixed amount [0.00] if fixed; late fee/day [0.00]; cap [0.00] (zero = uncapped); fee grace [0 days]; require deposit settlement before issue [y/N] if using deposits; charge currency [usd]; borrow requests [accounts] (with Membership off, any signed-in account may ask) | General / loan policy, Features, loan charges, Borrow request access, Location & hours |
-| Use Machines? [Y/n] | Maintenance reminder lead [7 days]; zero turns advance notices off. Setup also still asks two older certification questions. Their answers have no effect: machine use is now [given by staff](how-to/machine-access.md). | Machine-type reminder policy, Machine access |
+| Use Machines? [Y/n] | Maintenance reminder lead [7 days]; zero turns advance notices off. Who may use a machine is not a setup question: staff [give access](how-to/machine-access.md) later. | Machine-type reminder policy |
 | Use Events? [y/N] | New event audience [accounts] (`members/accounts/invite`); ticket currency [usd], reusing the shared charge currency if already answered. Promo codes, ticket types and offline check-in enabled. | Event defaults, each event/series, Location & hours |
 | Use Bookings? [y/N] | No numeric follow-up: buffers and cancellation cutoff belong to each bookable resource; there is no space-level default. Recurring bookings enabled. | Bookable resource editor |
 | Use Membership? [y/N] | Join mode [approval] (`approval/vouch/open/invite_only/closed`); if vouching: vouches [1], voucher tenure [30 days], pending applicants/voucher [3], vouch validity [30 days], vouches replace staff approval [y/N]; application form [Y/n] (editable question: why join); create first plan [y/N] (skippable); if chosen: name [Standard], interval [monthly] (`monthly/yearly/custom_days`), custom days [30] if applicable, amount [0.00], currency [usd], auto-renew [Y/n]; if renewing: open window [7 days], grace [0 days], retries [0], reminders before [14,7,1], after [none]. If Inventory is on, confirm who can submit requests [members]. | Membership admission and form builder, membership plans, Features |

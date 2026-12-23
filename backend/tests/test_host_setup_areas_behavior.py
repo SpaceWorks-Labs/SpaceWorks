@@ -15,7 +15,7 @@ AREAS = ["inventory", "machines", "events", "bookings", "membership", "payments"
 def default_area_answers():
     # Everything shortcut; Inventory + its policies/charges/access; Machines + its reminder policy;
     # the other six areas; organization and notifications.
-    return [""] * 30
+    return [""] * 28
 
 
 def run_questionnaire(directory, area_answers=None, prefix=None, cancel=False, edition="makerspace", payments=False):
@@ -61,8 +61,12 @@ class SetupAreaHostTests(unittest.TestCase):
         self.assertEqual(answers["areas"], ["inventory", "machines", "reports"])
         self.assertEqual(answers["request_access"], "accounts")
         self.assertEqual(answers["settings"]["loan_policy"]["loan_renewal_mode"], "auto")
-        self.assertEqual(answers["settings"]["machine_policy"]["cert_reminder_days"], 14)
+        self.assertEqual(answers["settings"]["machine_policy"], {"reminder_lead_days": 7})
         self.assertNotIn("security.staff_mfa_required", answers["settings"].get("features", {}))
+        # Machine certifications are retired (decision 319), so setup must not offer them.
+        self.assertNotIn("machines.certifications", answers["settings"].get("features", {}))
+        self.assertNotIn("ertification gating", result.stdout)
+        self.assertNotIn("Certification expiry", result.stdout)
         self.assertIn("Areas: inventory,machines,reports; edition: makerspace", result.stdout)
         self.assertIn("Maximum active loans per borrower: 0", result.stdout)
         self.assertNotIn("private-password", result.stdout)
@@ -112,9 +116,9 @@ class SetupAreaHostTests(unittest.TestCase):
     def test_shared_charge_ticket_and_checkout_currency_is_not_overwritten(self):
         areas = default_area_answers()
         areas[13] = "inr"
-        areas[19] = "y"
-        areas.insert(20, "accounts")
-        areas[23] = "y"
+        areas[17] = "y"
+        areas.insert(18, "accounts")
+        areas[21] = "y"
         result = run_questionnaire(self.root, areas, payments=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         data = json.loads((self.root / "areas.json").read_text())
@@ -124,19 +128,19 @@ class SetupAreaHostTests(unittest.TestCase):
         self.assertIn("STRIPE_DEFAULT_CURRENCY=inr", (self.root / ".spaceworks-answers").read_text())
 
     def test_everything_selects_all_areas_and_keeps_followups_in_order(self):
-        # All shortcut; 13 inventory, 3 machine, 1 event, 4 membership,
+        # All shortcut; 13 inventory, 1 machine, 1 event, 4 membership,
         # then organization and the five always-on setting answers.
-        result = run_questionnaire(self.root, ["yes"] + [""] * 27, payments=True)
+        result = run_questionnaire(self.root, ["yes"] + [""] * 25, payments=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         data = json.loads((self.root / "areas.json").read_text())
         self.assertEqual(data["areas"], AREAS)
         self.assertEqual(data["request_access"], "members")
         self.assertEqual(data["settings"]["loan_policy"]["default_loan_days"], 7)
-        self.assertEqual(data["settings"]["machine_policy"]["cert_reminder_days"], 14)
+        self.assertEqual(data["settings"]["machine_policy"], {"reminder_lead_days": 7})
         self.assertEqual(data["settings"]["space"]["event_default_registration_audience"], "accounts")
         self.assertEqual(data["settings"]["admission"]["join_mode"], "approval")
         self.assertNotIn("security.staff_mfa_required", data["settings"].get("features", {}))
-        prompts = ["Maximum active loans per borrower", "Enforce machine certification gating?",
+        prompts = ["Maximum active loans per borrower", "Maintenance reminder lead",
                    "Default registration audience", "Bookings and recurring bookings are enabled",
                    "How people join", "Online payments enable checkout", "Reports and saved report views",
                    "Telegram, Slack, Mattermost", "Label this as an organization", "Quiet hours start"]
@@ -213,7 +217,7 @@ module_change_one test-space
         self.assertEqual(document["areas"], ["machines"])
         self.assertEqual(document["configure_areas"], [])
         self.assertEqual(document["settings"], {})
-        self.assertNotIn("Certification expiry reminder lead", result.stdout)
+        self.assertNotIn("Maintenance reminder lead", result.stdout)
 
     def test_menu_scripting_areas_and_unknown_area_refusal(self):
         states = dict.fromkeys(["inventory", "machines", "events", "bookings", "membership", "payments", "reports", "chat"], "off")

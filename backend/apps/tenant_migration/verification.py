@@ -1,6 +1,6 @@
 """Pre-commit, database-only verification for tenant materialization."""
 
-from itertools import batched
+from itertools import batched, chain
 
 from django.apps import apps
 from django.db.models import Count
@@ -15,6 +15,7 @@ from apps.encryption.registry import all_fields
 
 from .blind_indexes import verify_event_hashes
 from .insertion_errors import ImportVerificationError, PrimaryKeyMapUnavailable
+from .purged_payment_subjects import marker_records
 from .verification_authority import _verify_authority
 from .omitted_fields import NULL, OMITTED_FIELD_RECONSTRUCTIONS
 
@@ -106,7 +107,7 @@ def _verify_blind_index_generation(target):
 
 def _verify_external_references(archive, target, job):
     expected = sum(
-        1 for _row in archive.json_lines("migration/external_references.jsonl")
+        1 for _row in chain(archive.json_lines("migration/external_references.jsonl"), marker_records(archive))
     )
     actual = target.external_tenant_references.filter(
         source_archive_digest=job.source_archive_digest

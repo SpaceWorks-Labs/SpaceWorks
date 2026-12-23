@@ -10,6 +10,7 @@ from .archive_stream import PortableArchive
 from .blind_indexes import rebuild_blind_indexes
 from .dependency_order import exported_models_in_dependency_order
 from .external_materialization import materialize_external_references
+from .finalization_retry import resumable_finalization
 from .identity_resolution import (
     RequiredIdentitySet,
     preallocate_walk_in_ids,
@@ -56,8 +57,6 @@ def materialize_tenant(
     if batch_size < 1:
         raise ValueError("batch_size must be positive.")
     try:
-        from .venue_fee_import_preflight import refuse_orphan_venue_payments
-        refuse_orphan_venue_payments(archive)
         object_plan = prepare_import_objects(archive, job)
         with transaction.atomic():
             locked_job = TenantImportJob.objects.select_for_update().get(pk=job.pk)
@@ -192,8 +191,9 @@ def materialize_tenant(
             )
             if run_lock is not None:
                 run_lock.require_retained()
-        promoted = promote_import_objects(locked_job)
-        finalize_import_job(locked_job, actor=locked_job.actor)
+        with resumable_finalization(locked_job.pk):
+            promoted = promote_import_objects(locked_job)
+            finalize_import_job(locked_job, actor=locked_job.actor)
         return MaterializationResult(
             **{
                 **result.__dict__,

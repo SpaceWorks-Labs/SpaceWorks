@@ -100,6 +100,12 @@ EDGE_SCHEMAS = {
 }
 
 
+# Written by the importer for money whose subject was purged, never by the exporter's
+# cross-tenant references, so it stays outside EDGE_SCHEMAS.
+PURGED_SUBJECT_EDGE = ("payments.Payment", "subject_id")
+PURGED_SUBJECT_STATE = "purged"
+
+
 def validate_snapshot(source_model_label, field_name, snapshot):
     """Reject snapshots that do not exactly match their declared edge schema."""
     edge = (source_model_label, field_name)
@@ -110,7 +116,7 @@ def validate_snapshot(source_model_label, field_name, snapshot):
         declared = USER_EDGES.get((Fidelity.PORTABLE, source_model_label, field_name))
         if declared is not None and declared.included:
             return
-    schema = EDGE_SCHEMAS.get(edge)
+    schema = SOURCE_REFERENCE if edge == PURGED_SUBJECT_EDGE else EDGE_SCHEMAS.get(edge)
     if schema is None:
         raise ValidationError({"snapshot": gettext('Unknown external reference edge: {edge!r}.').format(edge=edge)})
     _validate_value(snapshot, schema, path="snapshot")

@@ -107,6 +107,11 @@ class TransactionPkMap:
                 model, list(zip(source_batch, target_batch, strict=True))
             )
 
+    def reserve_inert(self, model):
+        """One target ID that no row will ever use, for a source row that no longer exists."""
+        require_import_transaction(self.using)
+        return self._reserve_target_pks(model, 1)[0]
+
     def lookup(self, model, source_pk):
         require_import_transaction(self.using)
         with self.connection.cursor() as cursor:

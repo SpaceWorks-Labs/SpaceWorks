@@ -14,6 +14,7 @@ class ReferenceState:
         self.archive = archive
         self.member_role_pk = None
         self.unresolved_audit_meta_ids = 0
+        self.purged_payment_subjects = {}
         self.connection = require_import_transaction(using)
         with self.connection.cursor() as cursor:
             cursor.execute(
@@ -102,18 +103,6 @@ class ReferenceState:
             "kind": row[0],
             "detail": json.loads(detail) if isinstance(detail, str) else detail,
         }
-
-    def has_any(self, model_label, source_object_ids, field_name):
-        """One indexed lookup for a bounded caller-supplied batch of source IDs."""
-        if not source_object_ids:
-            return False
-        with self.connection.cursor() as cursor:
-            cursor.execute(
-                f"SELECT 1 FROM {TABLE_NAME} WHERE source_model_label=%s "
-                "AND field_name=%s AND source_object_id=ANY(%s) LIMIT 1",
-                [model_label, field_name, [str(value) for value in source_object_ids]],
-            )
-            return cursor.fetchone() is not None
 
     def record_equipment_materialized(self, label, pairs):
         """Record only source/target pairs actually inserted in this transaction."""

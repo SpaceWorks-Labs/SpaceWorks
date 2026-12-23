@@ -3,6 +3,7 @@ import json
 from django.apps import apps
 from apps.accounts.models import User
 from .insertion_errors import ImportVerificationError
+from .purged_payment_subjects import is_purged, verify_inert
 from .references import (AUDIT_TARGET_DISPOSITIONS, SOURCE_LOCAL_SNAPSHOT_FIELDS,
                          DISCRIMINATOR_REFERENCES, PAYMENT_SUBJECT_REFERENCES, normalize_audit_target_type)
 from .audit_references import AuditReferenceDisposition
@@ -59,10 +60,13 @@ def _verify_semantic_row(label, source, actual, pk_map, references):
         if actual["source_id"] != pk_map.lookup(target, source["source_id"]):
             raise ImportVerificationError("A consumable cost source reference is invalid.")
     if label == "payments.Payment":
-        target_label = PAYMENT_SUBJECT_REFERENCES[source["subject_type"]]
-        expected = pk_map.lookup(apps.get_model(target_label), source["subject_id"])
-        if actual["subject_id"] != expected:
-            raise ImportVerificationError("A payment subject reference is invalid.")
+        if is_purged(source, references):
+            verify_inert(source, actual, pk_map, references)
+        else:
+            target_label = PAYMENT_SUBJECT_REFERENCES[source["subject_type"]]
+            expected = pk_map.lookup(apps.get_model(target_label), source["subject_id"])
+            if actual["subject_id"] != expected:
+                raise ImportVerificationError("A payment subject reference is invalid.")
     elif label == "machines.ServiceRequestFile" and source["owner_user_id"]:
         expected = pk_map.lookup(User, source["owner_user_id"])
         if actual["owner_user_id"] != expected:

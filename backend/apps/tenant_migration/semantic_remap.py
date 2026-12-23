@@ -40,10 +40,12 @@ def remap_semantic_references(label, source, row, pk_map, references):
         from .semantic_finance import remap_event_snapshot
         remap_event_snapshot(row, pk_map)
     if label == "payments.Payment":
-        if references.get(label, source["id"], "subject_id"):
-            return False
-        target = apps.get_model(PAYMENT_SUBJECT_REFERENCES[row["subject_type"]])
-        row["subject_id"] = pk_map.lookup(target, row["subject_id"])
+        from .purged_payment_subjects import inert_subject_id, is_purged
+        if is_purged(source, references):
+            row["subject_id"] = inert_subject_id(source, pk_map, references)
+        else:
+            target = apps.get_model(PAYMENT_SUBJECT_REFERENCES[row["subject_type"]])
+            row["subject_id"] = pk_map.lookup(target, row["subject_id"])
     elif label == "machines.ConsumableCostRecord":
         from .tracking_references import COST_SOURCE_MODELS
         target = apps.get_model(COST_SOURCE_MODELS[row["source_kind"]])

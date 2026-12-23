@@ -1,102 +1,81 @@
-"""Venue debt must never silently disappear at portable-import materialization."""
+"""Venue debt must never silently disappear at portable-import materialization. No database.
+
+The importer used to refuse the whole archive when a venue payment's fee was gone. Decision 2214:
+every payment for a purged subject travels, marked as purged.
+"""
+from types import SimpleNamespace
+from unittest.mock import Mock
+
 import pytest
 
-from apps.tenant_migration.insertion_errors import VenueFeeDebtProvenanceUnavailable
-from apps.tenant_migration.venue_fee_import_preflight import refuse_orphan_venue_payments
-from apps.tenant_migration.views_common import protocol_error
+from apps.tenant_migration import purged_payment_subjects as purged
+from apps.tenant_migration.insertion_errors import ImportVerificationError
+from apps.tenant_migration.row_dispositions import row_disposition
+from apps.tenant_migration.schemas import validate_snapshot
+from apps.tenant_migration.semantic_remap import remap_semantic_references
 
-pytestmark = pytest.mark.django_db(transaction=True)
-
-
-class Archive:
-    def __init__(self, payments, provenance=(), external=()):
-        self.payments = payments
-        self.sidecars = {"migration/reference_provenance.jsonl": provenance,
-                         "migration/external_references.jsonl": external}
-
-    def raw_rows(self, label):
-        assert label == "payments.Payment"
-        yield from self.payments
-
-    def json_lines(self, path):
-        yield from self.sidecars[path]
+SUBJECTS = ("event_venue_fee", "booking", "event_registration", "machine_service_request")
 
 
-def marker(pk, *, reported_type="event_venue_fee"):
+def marker(pk, **detail):
     return {"source_model_label": "payments.Payment", "source_object_id": str(pk),
-            "field_name": "subject_id", "kind": "orphaned_payment_subject",
-            "detail": {"subject_type": reported_type}}
+            "field_name": "subject_id", "kind": "orphaned_payment_subject", "detail": detail}
 
 
-@pytest.mark.parametrize("sidecar", ["provenance", "external"])
-def test_venue_orphan_is_refused_with_precise_non_sensitive_code(sidecar):
-    archive = Archive([{"id": "41", "subject_type": "event_venue_fee"}], **{sidecar: [marker(41)]})
-    with pytest.raises(VenueFeeDebtProvenanceUnavailable) as caught:
-        refuse_orphan_venue_payments(archive)
-    response = protocol_error(caught.value)
-    assert response.status_code == 409
-    assert response.data["code"] == "venue_fee_payment_provenance_unavailable"
-    assert "41" not in response.data["detail"]
+def _references(*orphans):
+    known = {(str(row["source_object_id"]), row["field_name"]): row for row in orphans}
+    return SimpleNamespace(purged_payment_subjects={}, get=lambda _label, pk, field: known.get((str(pk), field)))
 
 
-def test_actual_payment_type_overrides_untrusted_sidecar_and_other_types_are_unchanged():
-    payments = [{"id": "1", "subject_type": "booking"}, {"id": "2", "subject_type": "event_venue_fee"}]
-    refuse_orphan_venue_payments(Archive(payments, [marker(1)]))
-    with pytest.raises(VenueFeeDebtProvenanceUnavailable):
-        refuse_orphan_venue_payments(Archive(payments, [marker(2, reported_type="booking")]))
-    refuse_orphan_venue_payments(Archive(payments))  # retained venue fee is not an orphan
+def _payment(pk, subject_type="booking", subject_id=70):
+    return {"id": str(pk), "subject_type": subject_type, "subject_id": subject_id, "event_id_snapshot": None}
 
 
-def test_check_continues_after_a_full_batch():
-    references = [marker(i, reported_type="booking") for i in range(1, 502)]
-    payments = [{"id": str(i), "subject_type": "booking"} for i in range(1, 501)]
-    payments.append({"id": "501", "subject_type": "event_venue_fee"})
-    with pytest.raises(VenueFeeDebtProvenanceUnavailable):
-        refuse_orphan_venue_payments(Archive(payments, references))
+@pytest.mark.parametrize("subject_type", SUBJECTS)
+def test_a_payment_for_a_purged_subject_is_kept_and_points_at_nothing_live(subject_type):
+    source = _payment(41, subject_type)
+    references = _references(marker(41))
+    pk_map = Mock(reserve_inert=Mock(return_value=9001), lookup=Mock(side_effect=AssertionError("no live subject")))
+    row = dict(source)
+    assert row_disposition("payments.Payment", source, references) == "insert"
+    assert remap_semantic_references("payments.Payment", source, row, pk_map, references)
+    assert row["subject_id"] == 9001
 
 
-def test_refusal_happens_before_object_preparation_or_target_creation(monkeypatch):
-    from types import SimpleNamespace
-    from apps.tenant_migration import materialization
-
-    archive = Archive([{"id": "9", "subject_type": "event_venue_fee"}], [marker(9)])
-    monkeypatch.setattr(materialization, "PortableArchive", lambda _: archive)
-    stages, cleanup = [], []
-    monkeypatch.setattr(materialization, "prepare_import_objects", lambda *_: stages.append("objects"))
-    monkeypatch.setattr(materialization, "create_target_makerspace", lambda *_args, **_kwargs: stages.append("target"))
-    monkeypatch.setattr(materialization, "handle_materialization_failure", lambda **kw: cleanup.append(kw["error"]))
-    with pytest.raises(VenueFeeDebtProvenanceUnavailable):
-        materialization.materialize_tenant("unused", SimpleNamespace(pk=1), ())
-    assert stages == [] and len(cleanup) == 1
+def test_every_charge_of_one_purged_subject_keeps_one_id():
+    references = _references(marker(1), marker(2), marker(3))
+    pk_map = Mock(reserve_inert=Mock(side_effect=[501, 502]))
+    ids = [purged.inert_subject_id(_payment(pk, subject_id=subject), pk_map, references)
+           for pk, subject in ((1, 70), (2, 70), (3, 71))]
+    assert ids == [501, 501, 502]
 
 
-def test_preflight_temp_index_is_removed_inside_an_outer_transaction():
-    from django.db import transaction
-    from apps.tenant_migration.reference_state import ReferenceState, TABLE_NAME
-    from django.db import connection
-
-    good = Archive([{"id": "2", "subject_type": "event_venue_fee"}])
-    bad = Archive([{"id": "9", "subject_type": "event_venue_fee"}], [marker(9)])
-    with transaction.atomic():
-        with pytest.raises(VenueFeeDebtProvenanceUnavailable):
-            refuse_orphan_venue_payments(bad)
-        refuse_orphan_venue_payments(good)
-        # The actual importer may create its ReferenceState in the same transaction.
-        state = ReferenceState(good)
-        assert not state.has_any("payments.Payment", ["2"], "subject_id")
-        with connection.cursor() as cursor:
-            cursor.execute(f"DROP TABLE {TABLE_NAME}")
+def test_a_retained_subject_is_still_remapped():
+    source = _payment(2, "event_venue_fee")
+    row = dict(source)
+    remap_semantic_references("payments.Payment", source, row, Mock(lookup=Mock(return_value=880)), _references())
+    assert row["subject_id"] == 880
 
 
-def test_preexisting_import_index_is_not_dropped_on_name_collision():
-    from django.db import DatabaseError, connection, transaction
-    from apps.tenant_migration.reference_state import ReferenceState, TABLE_NAME
+@pytest.mark.parametrize("live,stored,refused", [(False, 501, False), (True, 501, True), (False, 502, True)])
+def test_the_import_refuses_when_the_kept_payment_points_at_a_live_record(monkeypatch, live, stored, refused):
+    model = Mock()
+    model._base_manager.filter.return_value.exists.return_value = live
+    monkeypatch.setattr(purged.apps, "get_model", lambda _label: model)
+    pk_map, references = Mock(reserve_inert=Mock(return_value=501)), _references(marker(1))
+    if refused:
+        with pytest.raises(ImportVerificationError):
+            purged.verify_inert(_payment(1), {"subject_id": stored}, pk_map, references)
+    else:
+        purged.verify_inert(_payment(1), {"subject_id": stored}, pk_map, references)
 
-    existing = Archive([{"id": "8", "subject_type": "booking"}], [marker(8)])
-    with transaction.atomic():
-        state = ReferenceState(existing)
-        with pytest.raises(DatabaseError):
-            refuse_orphan_venue_payments(Archive([]))
-        assert state.has_any("payments.Payment", ["8"], "subject_id")
-        with connection.cursor() as cursor:
-            cursor.execute(f"DROP TABLE {TABLE_NAME}")
+
+def test_the_marker_names_the_purged_record():
+    other = {**marker(9), "source_model_label": "audit.AuditLog"}
+    record = marker(41, source_target_id="70", subject_type="booking", subject_label="Laser room",
+                    target_model_label="bookings.Booking")
+    [found] = purged.marker_records(SimpleNamespace(json_lines=lambda _path: iter([other, record])))
+    assert found["target_model_label"] == "payments.Payment" and found["target_object_id"] == "41"
+    assert found["snapshot"] == {"source_id": 70, "target_model_label": "bookings.Booking",
+                                 "state": "purged", "label": "Laser room"}
+    validate_snapshot(found["source_model_label"], found["field_name"], found["snapshot"])

@@ -1,11 +1,14 @@
 """Persist typed cross-tenant snapshots after their local anchors exist."""
 
+from itertools import chain
+
 from django.apps import apps
 from django.core.exceptions import ValidationError
 
 from .models import ExternalTenantReference
 from .schemas import validate_snapshot
 from .insertion_errors import ArchiveFormatError, PrimaryKeyMapUnavailable
+from .purged_payment_subjects import marker_records
 
 _REQUIRED_FIELDS = (
     "source_model_label", "source_object_id", "field_name", "snapshot",
@@ -16,7 +19,7 @@ _REQUIRED_FIELDS = (
 def materialize_external_references(archive, job, target, pk_map, *, batch_size=500):
     pending = []
     inserted = 0
-    for record in archive.json_lines("migration/external_references.jsonl"):
+    for record in chain(archive.json_lines("migration/external_references.jsonl"), marker_records(archive)):
         for field in _REQUIRED_FIELDS:
             if not isinstance(record, dict) or field not in record:
                 raise ArchiveFormatError(f"Missing external reference field {field}.")

@@ -1,0 +1,58 @@
+"""Why one certificate of a batch could not be made, in words staff can act on."""
+from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
+from django.core.exceptions import ValidationError as ModelValidationError
+from django.http import Http404
+from django.utils.translation import gettext
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+
+from apps.events.credentials.errors import ProgrammeConflict
+from apps.events.exceptions import EventInvalidTransition
+
+# Refusals that answer the same way on every retry. Anything else (a database or key outage) is left
+# to abort the chunk so it is tried again. A cancelled event fails the item, not the worker.
+PERMANENT = (ProgrammeConflict, NotFound, EventInvalidTransition, PermissionDenied, ValidationError,
+             ModelValidationError, DjangoPermissionDenied, Http404)
+
+
+def code_for(error):
+    if isinstance(error, ValidationError):
+        detail = error.detail if isinstance(error.detail, dict) else {}
+        return "layout_does_not_fit" if "layout" in detail else "certificate_invalid"
+    if isinstance(error, ModelValidationError):
+        return "certificate_invalid"
+    return "certificate_ineligible"
+
+
+def reason_for(code):
+    if code == "layout_does_not_fit":
+        return gettext("Their details do not fit the certificate design. Enlarge the text box, then issue again.")
+    if code == "certificate_invalid":
+        return gettext("The certificate could not be made. Check the recipient's name and the design, then issue again.")
+    return gettext("This person is no longer eligible for this certificate.")
+
+
+def describe(batch, *, viewer=None):
+    """The first 100 failed items with the person's name; a unit-limited viewer sees only their own unit."""
+    from apps.events import unit_scope
+    from apps.events.contributions.models_roles import EventRoleAssignment
+    from apps.events.models_registration import EventRegistration
+
+    rows = list(batch.items.filter(state="failed").order_by("pk")[:100])
+    if not rows:
+        return []
+    ids = {kind: [row.subject_id for row in rows if row.subject_kind == kind]
+           for kind in ("registration", "role_assignment")}
+    people = {("registration", row.pk): (row.member_id, row.name) for row in
+              EventRegistration.objects.filter(event_id=batch.event_id, pk__in=ids["registration"])}
+    people.update({("role_assignment", row.pk): (row.member_id, row.member.display_name or row.member.username)
+                   for row in EventRoleAssignment.objects.filter(
+                       event_id=batch.event_id, pk__in=ids["role_assignment"]).select_related("member")})
+    allowed = None if viewer is None else unit_scope.allowed_ids(viewer, batch.event.makerspace_id)
+    result = []
+    for row in rows:
+        member_id, name = people.get((row.subject_kind, row.subject_id), (None, ""))
+        if allowed is not None and member_id not in allowed:
+            name = ""
+        result.append({"id": row.pk, "error_code": row.error_code, "reason": reason_for(row.error_code),
+                       "subject_kind": row.subject_kind, "subject_id": row.subject_id, "name": name or ""})
+    return result

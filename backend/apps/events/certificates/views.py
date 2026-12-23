@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.admin_api.permissions import IsActiveStaff
-from apps.events import event_authority
+from apps.events import event_authority, unit_scope
 from apps.events.event_permissions import CHECK_IN, EDIT_DETAILS
 from apps.events.credentials.views import ERRORS, CommandResultSerializer
 from apps.events.models_certificates import EventAttendanceCertificate
@@ -48,7 +48,7 @@ class BulkIssueView(APIView):
         serializer.is_valid(raise_exception=True)
         values = dict(serializer.validated_data)
         batch = batches.enqueue(pk, actor=request.user, **values)
-        return private(Response(batches.project(batch), status=202))
+        return private(Response(batches.project(batch, viewer=request.user), status=202))
 
 
 class BatchView(APIView):
@@ -58,7 +58,8 @@ class BatchView(APIView):
                    tags=["Event certificates"], responses={200: BatchSerializer, **ERRORS})
     def get(self, request, pk, batch_id):
         event = event_authority.get_event(request.user, pk, None)
-        return private(Response(batches.project(get_object_or_404(CertificateIssueBatch, pk=batch_id, event=event))))
+        batch = get_object_or_404(CertificateIssueBatch, pk=batch_id, event=event)
+        return private(Response(batches.project(batch, viewer=request.user)))
 
 
 class PrintCreateView(APIView):
@@ -68,9 +69,10 @@ class PrintCreateView(APIView):
     @extend_schema(summary="Create a badge print job",
                    tags=["Event credentials"], request=PrintCreateSerializer, responses={202: PrintAcceptedSerializer, **ERRORS})
     def post(self, request, pk):
-        event_authority.get_event(request.user, pk, CHECK_IN)  # authorize before validating the body (1169)
+        event = event_authority.get_event(request.user, pk, CHECK_IN)  # authorize before validating the body (1169)
         serializer = PrintCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        unit_scope.require_registrations(request.user, event, serializer.validated_data["registration_ids"])
         job = print_workflow.create(pk, actor=request.user, **serializer.validated_data)
         job = print_workflow.render(job, actor=request.user)
         return private(Response({"job_id": job.pk, "state": job.state,

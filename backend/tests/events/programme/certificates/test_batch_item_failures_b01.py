@@ -1,0 +1,49 @@
+"""backend-B01 F2: one certificate that cannot be made fails alone, with a reason staff can read."""
+from uuid import uuid4
+
+import pytest
+from django.db import OperationalError
+from rest_framework.exceptions import ValidationError
+
+from apps.events import services_certificates
+from apps.events.certificates.batches import enqueue, project, run_chunk
+from tests.events.checkin_helpers import make_event, make_member, make_space, make_staff, register
+
+pytestmark = pytest.mark.django_db(transaction=True)
+
+
+def _batch(monkeypatch, slug, fail):
+    monkeypatch.setattr("apps.events.certificates.tasks.dispatch_batch", lambda batch_id: None)
+    real = services_certificates.validate_certificate_layout
+
+    def validate(row):
+        if row.recipient_name == "Too Long":
+            raise fail
+        return real(row)
+
+    monkeypatch.setattr(services_certificates, "validate_certificate_layout", validate)
+    space = make_space(slug)
+    event, actor = make_event(space), make_staff(space)
+    for username, name in (("long", "Too Long"), ("short", "Ada")):
+        register(event, make_member(space, username=username, display_name=name), status="attended")
+    return enqueue(event.pk, actor=actor, operation_id=uuid4(), expected_version=event.version, subjects=[],
+                   all_attended=True, confirmed_count=2, publish_event_details=True), actor
+
+
+def test_a_name_that_does_not_fit_fails_only_that_certificate(monkeypatch):
+    batch, actor = _batch(monkeypatch, "b01-layout", ValidationError({"layout": "Text does not fit."}))
+    batch = run_chunk(batch.pk)
+    data = project(batch, viewer=actor)
+    assert (batch.state, data["completed"]) == ("completed", 1)
+    [failure] = data["failures"]
+    assert (failure["name"], failure["error_code"]) == ("Too Long", "layout_does_not_fit")
+    assert failure["reason"]
+
+
+def test_a_database_error_still_rolls_the_chunk_back_for_a_retry(monkeypatch):
+    batch, _actor = _batch(monkeypatch, "b01-transient", OperationalError("connection lost"))
+    with pytest.raises(OperationalError):
+        run_chunk(batch.pk)
+    batch.refresh_from_db()
+    assert batch.state == "queued"
+    assert set(batch.items.values_list("state", flat=True)) == {"queued"}

@@ -5,7 +5,8 @@ export type IssueGroup = "attendance" | "participants" | "awards" | "roles";
 export type PlannedRow = { subject_kind: "registration" | "role_assignment"; subject_id: number; kind: string;
   award_id: number | null; result_revision_id: number | null; name: string; kind_title: string; award?: string; reason?: string };
 export type IssuePlan = { event_version: number; recipients: PlannedRow[]; skipped: PlannedRow[]; counts: Record<string, number> };
-export type Batch = { id: number; state: string; total: number; completed: number; failures: { id: number; error_code: string }[] };
+export type Batch = { id: number; state: string; total: number; completed: number;
+  failures: { id: number; error_code: string; reason: string; name: string; subject_id: number }[] };
 export type IssuedRow = { id: number; recipient_name: string; kind: string; kind_title: string; award: string; status: string;
   revision: number; issued_at: string; public_verification_enabled: boolean; revocation_reason: string };
 
@@ -38,10 +39,10 @@ export function useBatch(eventId: number, batchId: number | null) {
     refetchInterval: (query) => query.state.data?.state === "completed" || query.state.error ? false : 3000 });
 }
 
-export function useIssued(eventId: number, page: number, kind: string) {
-  return useQuery({ queryKey: ["events", "credentials", eventId, "issued", page, kind],
+export function useIssued(eventId: number, page: number, kind: string, term = "") {
+  return useQuery({ queryKey: ["events", "credentials", eventId, "issued", page, kind, term],
     queryFn: () => staffRequest<{ count: number; next: string | null; previous: string | null; results: IssuedRow[] }>(
-      `${base(eventId)}issued/?${new URLSearchParams({ page: String(page), ...(kind ? { kind } : {}) })}`) });
+      `${base(eventId)}issued/?${new URLSearchParams({ page: String(page), ...(kind ? { kind } : {}), ...(term ? { q: term } : {}) })}`) });
 }
 
 export async function savePng(eventId: number, row: IssuedRow) {

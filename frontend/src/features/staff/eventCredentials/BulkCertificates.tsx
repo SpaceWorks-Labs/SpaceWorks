@@ -66,6 +66,9 @@ export function BulkCertificates({ eventId }: { eventId: number }) {
         ? batch.data.failures.length ? t`Done: ${ph({ completed: batch.data.completed })} of ${ph({ total: batch.data.total })} issued, ${ph({ failuresCount: batch.data.failures.length })} need review.` : t`Done: ${ph({ completed: batch.data.completed })} of ${ph({ total: batch.data.total })} issued.`
         : batch.data.failures.length ? t`Issuing: ${ph({ completed: batch.data.completed })} of ${ph({ total: batch.data.total })} issued, ${ph({ failuresCount: batch.data.failures.length })} need review.` : t`Issuing: ${ph({ completed: batch.data.completed })} of ${ph({ total: batch.data.total })} issued.`}
         {" "}{t`Certificates waiting for a signatory's approval are issued as soon as they approve.`}</LiveStatus> : null}
+      {batch.data?.failures.length ? <ul className="grid gap-1 text-sm" aria-label={t`Certificates that were not issued`}>
+        {batch.data.failures.map((row) => <li key={row.id}>
+          <span className="font-semibold text-ink">{row.name || t`Recipient ${ph({ subjectId: row.subject_id })}`}</span>: <span className="text-muted">{row.reason}</span></li>)}</ul> : null}
       {error ? <p role="alert" className="text-sm text-danger">{error.message}</p> : null}
       <IssuedCertificatesList eventId={eventId} />
       <CertificatePublicationControls eventId={eventId} />

@@ -10,7 +10,7 @@ from rest_framework.exceptions import NotFound, ValidationError
 from apps.audit.services import record
 from apps.events.credentials.boundary import advance, event_command, require_version
 from apps.events.credentials.errors import ProgrammeConflict
-from apps.events.exceptions import EventInvalidTransition
+from . import item_failures
 from .issuance import create_for_subject_locked
 from .models import CertificateIssueBatch, CertificateIssueBatchItem, EventCertificatePublicationPolicy
 from .subjects import require_subject
@@ -99,13 +99,13 @@ def run_chunk(batch_id):
     admit_capabilities(event_authority.get_event(identity.actor, identity.event_id, None), "certificates.batches.run_chunk",
         actor=identity.actor, revalidate=lambda fresh: event_authority.require(fresh_actor(identity.actor), fresh, None))
     candidates = list(identity.items.filter(state="queued").order_by("pk")[:CHUNK_SIZE])
-    preparations = {}
+    preparations, unprepared = {}, {}
     for item in candidates:
         try:
             preparations[item.pk] = prepare_issuance(identity.event_id,
                 [{"subject_kind": item.subject_kind, "subject_id": item.subject_id, "kind": item.kind}], actor=identity.actor)
-        except NotFound:
-            preparations[item.pk] = None
+        except item_failures.PERMANENT as error:
+            preparations[item.pk], unprepared[item.pk] = None, item_failures.code_for(error)
     accounts = {pk for prep in preparations.values() if prep for pk in prep.account_ids}
 
     def revalidate(event):
@@ -123,17 +123,21 @@ def run_chunk(batch_id):
         batch.save(update_fields=("state",))
         record(actor, "event.certificate_batch_started", makerspace=event.makerspace, target=batch)
         for item in items:
-            try:
-                prepared = preparations[item.pk]
-                if prepared is None:
-                    raise NotFound()
-                item.certificate = create_for_subject_locked(event,
-                    subject_kind=item.subject_kind, subject_id=item.subject_id, kind=item.kind,
-                    award_id=item.award_id, result_revision_id=item.result_revision_id, actor=actor,
-                    public_verification_enabled=batch.public_verification_enabled, prepared=prepared)
-                item.state = "completed"
-            except (ProgrammeConflict, NotFound, EventInvalidTransition):  # a cancelled event fails the item, not the worker
-                item.state, item.error_code = "failed", "certificate_ineligible"
+            prepared = preparations[item.pk]
+            if prepared is None:
+                item.state, item.error_code = "failed", unprepared[item.pk]
+            else:
+                try:
+                    # A savepoint per certificate: one that cannot be made undoes only itself. A database
+                    # error is not caught, so the chunk rolls back and the next tick retries it.
+                    with transaction.atomic():
+                        item.certificate = create_for_subject_locked(event,
+                            subject_kind=item.subject_kind, subject_id=item.subject_id, kind=item.kind,
+                            award_id=item.award_id, result_revision_id=item.result_revision_id, actor=actor,
+                            public_verification_enabled=batch.public_verification_enabled, prepared=prepared)
+                    item.state = "completed"
+                except item_failures.PERMANENT as error:
+                    item.state, item.error_code = "failed", item_failures.code_for(error)
             item.save(update_fields=("certificate", "state", "error_code"))
             record(actor, "event.certificate_batch_item_processed", makerspace=event.makerspace,
                    target=item, meta={"state": item.state, "error_code": item.error_code})
@@ -151,8 +155,8 @@ def attended_subjects(event_id):
             .order_by("pk").values_list("pk", flat=True)[:MAX_BATCH+1]]
 
 
-def project(batch):
+def project(batch, *, viewer=None):
     return {"id": batch.pk, "event_id": batch.event_id, "version": batch.version,
             "state": batch.state, "allowed_actions": [],
             "total": batch.items.count(), "completed": batch.items.filter(state="completed").count(),
-            "failures": [{"id": row.pk, "error_code": row.error_code} for row in batch.items.filter(state="failed")[:100]]}
+            "failures": item_failures.describe(batch, viewer=viewer)}

@@ -32,6 +32,10 @@ class BulkIssueSerializer(CredentialCommandSerializer):
 class BatchFailureSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     error_code = serializers.CharField()
+    reason = serializers.CharField()
+    subject_kind = serializers.ChoiceField(choices=("registration", "role_assignment"))
+    subject_id = serializers.IntegerField()
+    name = serializers.CharField(allow_blank=True)
 
 
 class BatchSerializer(serializers.Serializer):

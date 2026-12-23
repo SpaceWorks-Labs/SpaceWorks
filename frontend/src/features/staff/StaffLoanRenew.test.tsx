@@ -38,3 +38,11 @@ it.each([
   expect(await screen.findByRole("alert")).toHaveTextContent(copy);
   expect(screen.queryByText(/Server English/)).not.toBeInTheDocument();
 });
+
+it("says that the loan was renewed (screens-01b F34)", async () => {
+  request.mockResolvedValue({ renewal_count: 1 });
+  const { ToastHost } = await import("../../components/ui/ToastHost");
+  render(<QueryClientProvider client={new QueryClient()}><StaffLoanRenew makerspaceId={7} requestId={12} /><ToastHost /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Renew loan" }));
+  expect(await screen.findByText("Loan renewed.")).toBeInTheDocument();
+});

@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../lib/api";
 import { BoxArt } from "../../components/BoxSpinner";
+import { toast } from "../../components/ui/toastStore";
 import { renewalRefusalText } from "./lendingRefusals";
 
 export function StaffLoanRenew({ makerspaceId, requestId }: { makerspaceId: number; requestId: number }) {
@@ -19,6 +20,7 @@ export function StaffLoanRenew({ makerspaceId, requestId }: { makerspaceId: numb
     },
     onSuccess: async () => {
       operation.current = undefined;
+      toast(t`Loan renewed.`);
       await Promise.all([
         client.invalidateQueries({ queryKey: ["active", makerspaceId] }),
         client.invalidateQueries({ queryKey: ["direct-loans", makerspaceId] }),

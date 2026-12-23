@@ -45,7 +45,7 @@ export function SettingsAuthorityCard({ makerspaceId }: { makerspaceId: number }
           className="flex min-h-11 min-w-0 items-center gap-2 rounded-control border border-line px-3 text-sm text-ink">
           <span className="min-w-0 [overflow-wrap:anywhere]">{row.grantee_name || t`Former account`}</span>
           <button type="button" className="desk-button-ghost" disabled={update.isPending}
-            aria-label={t`Remove ${ph({ granteeName: row.grantee_name })} from ${ph({ moduleManagerLabel: MODULE_MANAGER_LABELS[module] })}`}
+            aria-label={t`Remove ${ph({ granteeName: row.grantee_name || t`Former account` })} from ${ph({ moduleManagerLabel: MODULE_MANAGER_LABELS[module] })}`}
             onClick={() => save(module, ids.filter(id => id !== row.grantee))}>{t`Remove`}</button>
         </li>)}</ul> : <p className="text-sm text-muted">{t`Only you can change these.`}</p>}
         {options.length ? <div className="flex min-w-0 flex-wrap items-end gap-2">

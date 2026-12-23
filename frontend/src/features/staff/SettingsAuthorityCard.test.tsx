@@ -54,3 +54,10 @@ it("removes a person's grant, keeping the others", async () => {
     method: "PUT", body: JSON.stringify({ module: "events", grantee_ids: [] }),
   }));
 });
+
+it("names the remove button for a person whose account is gone (screens-01b F34)", async () => {
+  vi.mocked(staffRequest).mockResolvedValue({ ...data, grants: [{ ...data.grants[0], grantee_name: null }] } as never);
+  mount();
+  expect((await screen.findAllByRole("button", { name: /^Remove Former account from/ })).length).toBeGreaterThan(0);
+  expect(screen.queryByRole("button", { name: /null/ })).toBeNull();
+});

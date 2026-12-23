@@ -35,6 +35,7 @@ THROTTLES = [AnonymousRequestIpBurstThrottle, AnonymousRequestIpHourThrottle]
 
 class PublicIssuePhotoSerializer(IssuePhotoUploadSerializer):
     contact_email = serializers.EmailField(max_length=254)
+    email_code = serializers.RegexField(r"^\d{6}$", write_only=True)
 
 
 def _space(slug):
@@ -55,17 +56,21 @@ def _email_key(space, email):
 class PublicIssuePhotoUploadView(APIView):
     permission_classes = [AllowAny]
     throttle_classes = THROTTLES
+    throttle_signed_in_contacts = True
 
-    @extend_schema(tags=TAGS, summary="Presign a private photo for an account-less report", auth=[{"jwtAuth": []}, {}],
+    @extend_schema(tags=TAGS, summary="Presign a private photo for an account-less report (email-code verified)", auth=[{"jwtAuth": []}, {}],
                    parameters=PUBLIC_API_AUTH_PARAMETERS, request=PublicIssuePhotoSerializer,
                    responses={201: IssuePhotoUploadResponseSerializer, **ERRORS,
                    400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
                    409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached."),
                    503: OpenApiResponse(ErrorSerializer, description="Storage unavailable.")})
     def post(self, request, makerspace_slug):
+        from apps.hardware_requests.contact_verification import check_code
         space = _space(makerspace_slug)
         body = PublicIssuePhotoSerializer(data=request.data)
         body.is_valid(raise_exception=True)
+        # Each presign reserves the space's storage, so the address is proven first; the report spends the code.
+        check_code(space, body.validated_data["contact_email"], body.validated_data["email_code"])
         owner = photos.owner_for_email(_email_key(space, body.validated_data["contact_email"]))
         try:
             data = photos.issue_upload(space, body.validated_data["content_type"], owner, **({"size": body.validated_data.get("size")} if body.validated_data.get("size") is not None else {}))
@@ -77,12 +82,13 @@ class PublicIssuePhotoUploadView(APIView):
 class PublicIssueReportView(APIView):
     permission_classes = [AllowAny]
     throttle_classes = THROTTLES
+    throttle_signed_in_contacts = True
 
     @extend_schema(tags=TAGS, summary="Report a problem with my loan or booking (email-code verified)",
                    auth=[{"jwtAuth": []}, {}], parameters=PUBLIC_API_AUTH_PARAMETERS,
                    request=PublicIssueReportCreateSerializer, responses={201: IssueReportCreatedSerializer, **ERRORS})
     def post(self, request, makerspace_slug):
-        from apps.hardware_requests.contact_verification import consume_code
+        from apps.hardware_requests.contact_verification import check_code, consume_code
         space = _space(makerspace_slug)
         body = PublicIssueReportCreateSerializer(data=request.data)
         body.is_valid(raise_exception=True)
@@ -90,10 +96,12 @@ class PublicIssueReportView(APIView):
         email = data["contact_email"]
         key = _email_key(space, email)
         # Prove the address FIRST, so an unproven caller learns nothing about whose loan is whose.
-        consume_code(space, email, data["email_code"])
+        # It is only spent once the report is known to be valid: a refused photo or loan keeps the code usable.
+        check_code(space, email, data["email_code"])
         source, origin, subject_type, subject = report_subject(space, data, email_key=key, email=email)
         areas.require(space, areas.REPORTING[areas.SUBJECT_AREA[subject_type]])
         validated = photos.validate(space, data["photos"], photos.owner_for_email(key))
+        consume_code(space, email, data["email_code"])
         issue = svc.file_report(space, reporter=None, source=source, origin=origin, subject_type=subject_type,
                                 subject=subject, title=data["title"], description=data["description"],
                                 validated=validated, reporter_name=data["contact_name"], reporter_email=email)
@@ -112,6 +120,7 @@ def _opt_in_response(contact, token):
 class TechnicianOptInView(APIView):
     permission_classes = [AllowAny]
     throttle_classes = THROTTLES
+    throttle_signed_in_contacts = True
 
     @extend_schema(tags=TAGS, summary="What a technician's opt-in link is for", auth=[],
                    responses={200: TechnicianOptInPageSerializer, 404: OpenApiResponse(description="Invalid or expired.")})

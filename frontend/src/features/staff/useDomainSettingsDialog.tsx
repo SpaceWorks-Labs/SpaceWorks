@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from "react";
+import { t } from "@lingui/core/macro";
+import { useRef, useState, type ReactNode } from "react";
 
-import { Modal } from "../../components/ui";
+import { ConfirmDialog, Modal } from "../../components/ui";
 import type { Action } from "../../components/ui/types";
 import { DomainSettingsSection } from "./DomainSettingsSection";
 import { AreaPricingSection } from "./areaPayments/AreaPricingSection";
@@ -23,6 +24,8 @@ export function useDomainSettingsDialog(
 ): { actions: Action[]; dialog: ReactNode } {
   // Decision 255: Settings › Areas links here with `?settings=open`, so the dialog opens on arrival.
   const [open, setOpen] = useState(() => new URLSearchParams(window.location.search).get("settings") === "open");
+  const [leaving, setLeaving] = useState(false);
+  const content = useRef<HTMLDivElement>(null);
   const title = DOMAIN_TITLES[domain];
   const close = () => {
     setOpen(false);
@@ -31,12 +34,16 @@ export function useDomainSettingsDialog(
     url.searchParams.delete("settings");
     window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
   };
+  // F35: the dialog never closes over unsaved edits; each editor marks its own with `data-settings-unsaved`.
+  const requestClose = () => { if (content.current?.querySelector("[data-settings-unsaved]")) setLeaving(true); else close(); };
   return {
     actions: allowed ? [{ label: title, icon: "Settings", onClick: () => setOpen(true) }] : [],
-    dialog: <Modal open={open && allowed} title={title} size="xl" onClose={close}>
-      {open && allowed ? <><DomainSettingsSection makerspaceId={makerspaceId} domain={domain} />
+    dialog: <><Modal open={open && allowed} title={title} size="xl" onClose={requestClose}>
+      {open && allowed ? <div ref={content} className="contents"><DomainSettingsSection makerspaceId={makerspaceId} domain={domain} />
         <AreaPricingSection makerspaceId={makerspaceId} domain={domain} />{extra}
-        {publicStats ? <PublicStatsSettingsPanel makerspaceId={makerspaceId} slug="" area={domain} /> : null}</> : null}
-    </Modal>,
+        {publicStats ? <PublicStatsSettingsPanel makerspaceId={makerspaceId} slug="" area={domain} /> : null}</div> : null}
+    </Modal>
+      <ConfirmDialog open={leaving} tone="danger" title={t`Close without saving?`} message={t`You have unsaved changes in these settings. They will be lost.`}
+        confirmLabel={t`Discard changes`} cancelLabel={t`Keep editing`} onCancel={() => setLeaving(false)} onConfirm={() => { setLeaving(false); close(); }} /></>,
   };
 }

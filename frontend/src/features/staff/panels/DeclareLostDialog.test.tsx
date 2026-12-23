@@ -26,3 +26,15 @@ it("declares a tool lost with a reason and remark and no photo (decision 2129)",
     body: JSON.stringify({ reason: "stolen", remark: "Taken from the bike rack.", item_ids: [3] }) }));
   await waitFor(() => expect(onDone).toHaveBeenCalled());
 });
+
+it("does not carry one request's refusal to the next (screens-02a F21)", async () => {
+  staffRequest.mockReset().mockRejectedValue(new Error("Already declared."));
+  const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+  const dialog = (next: HardwareRequest) => <QueryClientProvider client={client}><DeclareLostDialog row={next} open makerspaceId={7} onClose={vi.fn()} onDone={vi.fn()} /></QueryClientProvider>;
+  const view = render(dialog(row));
+  fireEvent.change(screen.getByLabelText("Remark"), { target: { value: "Taken from the bike rack." } });
+  fireEvent.click(screen.getByRole("button", { name: "Declare lost" }));
+  expect(await screen.findByText("Already declared.")).toBeInTheDocument();
+  view.rerender(dialog({ ...row, id: 13 }));
+  await waitFor(() => expect(screen.queryByText("Already declared.")).toBeNull());
+});

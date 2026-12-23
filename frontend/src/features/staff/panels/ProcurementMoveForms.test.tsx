@@ -1,8 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ProcurementMoveModal } from "./ProcurementMoveModal";
+import type { ToBuyItem } from "./ProcurementPanelRows";
+import type { Makerspace } from "./shared";
 import { HardwareMoveForm, type HardwareForm } from "./ProcurementMoveForms";
 
 // UX-B 1.0.0 open P2: moving a bought item into inventory uses the item editor's Show-count rule
@@ -53,4 +56,16 @@ describe("procurement move: public count gate", () => {
     expect(showCount()).toBeDisabled();
     expect(screen.getByText("Show count applies only to a public item set to Exact count.")).toBeVisible();
   });
+});
+
+it("does not carry one item's refusal to the next (screens-02a F21)", async () => {
+  request.mockImplementation(async (_path: string, init?: RequestInit) => { if (init?.method === "POST") throw new Error("Already moved."); return { count: 0, results: [] }; });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const modal = (id: number) => <QueryClientProvider client={client}><ProcurementMoveModal item={{ id, name: "Drill bits", kind: "hardware", status: "received", quantity: 1, receipts: [] } as unknown as ToBuyItem}
+    makerspace={{ id: 7, slug: "forge" } as Makerspace} onClose={vi.fn()} onMoved={vi.fn()} /></QueryClientProvider>;
+  const view = render(modal(1));
+  fireEvent.click(screen.getByRole("button", { name: /^Move/ }));
+  expect(await screen.findByText("Already moved.")).toBeInTheDocument();
+  view.rerender(modal(2));
+  await waitFor(() => expect(screen.queryByText("Already moved.")).toBeNull());
 });

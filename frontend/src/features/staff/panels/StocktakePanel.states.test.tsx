@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { StocktakePanel } from "./StocktakeSessionPanel";
@@ -67,4 +67,22 @@ it("lets staff cancel the Start count dialog without creating a session", async 
   fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
   await waitFor(() => expect(screen.queryByRole("button", { name: "Start stocktake" })).not.toBeInTheDocument());
   expect(request).not.toHaveBeenCalledWith("/admin/makerspace/7/stocktakes", expect.objectContaining({ method: "POST" }));
+});
+
+it("does not show a failed Apply when Cancel count opens (screens-02a F21)", async () => {
+  setup({ isSuperadmin: true }, [row(3, "approved")]);
+  const answer = request.getMockImplementation()!;
+  request.mockImplementation(async (path: string, init?: { method?: string }) => {
+    if (path.endsWith("/apply-adjustments")) throw new Error("Stock moved since the count.");
+    return path.endsWith("/stocktakes/3") ? row(3, "approved") : answer(path, init);
+  });
+  fireEvent.click(await screen.findByText("Count 3"));
+  fireEvent.click(await screen.findByRole("button", { name: /Apply adjustments/ }));
+  const apply = screen.getByRole("dialog");
+  fireEvent.click(within(apply).getByRole("button", { name: "Apply adjustments" }));
+  expect(await within(apply).findByText("Stock moved since the count.")).toBeInTheDocument();
+  fireEvent.click(within(apply).getByRole("button", { name: "Cancel" }));
+  fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: /Cancel count/ }));
+  expect(within(screen.getByRole("dialog")).queryByText("Stock moved since the count.")).toBeNull();
 });

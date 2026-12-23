@@ -27,14 +27,14 @@ export function DeclareLostDialog({ row, open, makerspaceId, onClose, onDone }: 
   const [remark, setRemark] = useState("");
   const [chosen, setChosen] = useState<number[]>([]);
   const [problem, setProblem] = useState("");
-  useEffect(() => { if (open) { setReason("not_returned"); setRemark(""); setProblem(""); setChosen(lines.map(item => item.id)); } },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset once per opening, not on every row re-render
-    [open, row.id]);
   const declare = useMutation({
     mutationFn: () => staffRequest(`/admin/requests/${row.id}/declare-lost`, { method: "POST",
       body: JSON.stringify({ reason, remark: remark.trim(), item_ids: chosen }) }),
     onSuccess: () => { invalidateRequestQueues(queryClient, makerspaceId, { inventory: true, ledger: true, needsFix: false }, row); onDone(); },
   });
+  useEffect(() => { if (open) { setReason("not_returned"); setRemark(""); setProblem(""); setChosen(lines.map(item => item.id)); declare.reset(); } },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset once per opening, not on every row re-render
+    [open, row.id]);
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!chosen.length) return setProblem(t`Choose at least one item that is lost.`);

@@ -1,5 +1,5 @@
 import { QueryErrors } from "../../../components/ui/QueryErrors";
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -34,7 +34,7 @@ export function StocktakePanel({ makerspace, isSuperadmin = false, canConfigure 
   const [skippedLines, setSkippedLines] = useState<SkippedLine[]>([]);
   const [blind, setBlind] = useState("");
   const discipline = makerspace.enabled_features?.includes("stocktake.discipline");
-  const [createNotes, setCreateNotes] = useState("Cycle count");
+  const [createNotes, setCreateNotes] = useState(() => t`Cycle count`);
   const [createContainerId, setCreateContainerId] = useState("");
   const list = useUrlListState({ status: "", page: "1" });
   const stocktakes = usePaginatedQuery<StocktakeRow>({
@@ -80,13 +80,13 @@ export function StocktakePanel({ makerspace, isSuperadmin = false, canConfigure 
   const nextAction = (row: StocktakeRow) => {
     if (row.status === "counting") return { label: t`Complete count`, pending: action.isPending, onClick: () => action.mutate(`/admin/stocktakes/${row.id}/complete`) };
     if ((isSuperadmin || canConfigure) && row.status === "completed") return { label: t`Approve`, pending: action.isPending, onClick: () => action.mutate(`/admin/stocktakes/${row.id}/approve`) };
-    if ((isSuperadmin || canConfigure || row.approval_required === false) && row.status === "approved") return { label: t`Apply adjustments`, confirms: true, pending: action.isPending, onClick: () => setApplyTarget(row.id) };
+    if ((isSuperadmin || canConfigure || row.approval_required === false) && row.status === "approved") return { label: t`Apply adjustments`, confirms: true, pending: action.isPending, onClick: () => { action.reset(); setApplyTarget(row.id); } };
     return undefined;
   };
   const add = { label: t`Start count`, onClick: () => setCreateOpen(true) };
   // persona-fx-lending F11: any count not yet applied can be cancelled (the server checks starter or approver).
   const cancelAction = (row: StocktakeRow) => row.status === "applied" || row.status === "cancelled" ? []
-    : [{ label: t`Cancel count`, tone: "danger" as const, confirms: true, onClick: () => setCancelTarget(row.id) }];
+    : [{ label: t`Cancel count`, tone: "danger" as const, confirms: true, onClick: () => { action.reset(); setCancelTarget(row.id); } }];
   const detail = <><Modal open={createOpen} onClose={() => setCreateOpen(false)} title={t`Start count`} footer={<div className="flex flex-wrap justify-end gap-2"><button type="button" className="desk-button" disabled={create.isPending} onClick={() => setCreateOpen(false)}>{t`Cancel`}</button><button type="button" className="desk-button-primary" disabled={create.isPending} onClick={() => create.mutate()}>{create.isPending ? <><BoxArt size={16} mono />{t`Starting…`}</> : t`Start stocktake`}</button></div>}>
     <div className="grid gap-4"><Field label={t`Session notes`}><input className="desk-input" value={createNotes} onChange={event => setCreateNotes(event.target.value)} /></Field>
       <Field label={t`Container`}><select className="desk-input" value={createContainerId} onChange={event => setCreateContainerId(event.target.value)}><option value="">{t`All containers`}</option>{containers.data?.results.map(row => <option key={row.id} value={row.id}>{row.label}</option>)}</select></Field>
@@ -95,11 +95,11 @@ export function StocktakePanel({ makerspace, isSuperadmin = false, canConfigure 
     </Modal>
     {shelfChecks ? <DetailDrawer open={checksOpen} onClose={() => setChecksOpen(false)} title={t`Check shelves`}><ShelfChecksPanel makerspaceId={makerspace.id} /></DetailDrawer> : null}
     {discipline && canConfigure ? <DetailDrawer open={policyOpen} onClose={() => setPolicyOpen(false)} title={t`Count policy and schedule`}><StocktakeDiscipline makerspaceId={makerspace.id} /></DetailDrawer> : null}
-    <ConfirmDialog open={applyTarget !== null} title={selected?.lines ? t`Apply ${ph({ linesCount: selected.lines.filter(line => line.variance_quantity != null && line.variance_quantity !== 0).length })} adjustments?` : t`Apply adjustments?`} message={t`Inventory numbers will change to match this approved count. This can't be undone here; a later count corrects any mistake.`} confirmLabel={t`Apply adjustments`} pending={action.isPending} error={action.error} onCancel={() => setApplyTarget(null)} onConfirm={() => { if (applyTarget) action.mutate(`/admin/stocktakes/${applyTarget}/apply-adjustments`); }} />
+    <ConfirmDialog open={applyTarget !== null} title={selected?.lines ? plural(ph({ linesCount: selected.lines.filter(line => line.variance_quantity != null && line.variance_quantity !== 0).length }), { one: "Apply # adjustment?", other: "Apply # adjustments?" }) : t`Apply adjustments?`} message={t`Inventory numbers will change to match this approved count. This can't be undone here; a later count corrects any mistake.`} confirmLabel={t`Apply adjustments`} pending={action.isPending} error={action.error} onCancel={() => { action.reset(); setApplyTarget(null); }} onConfirm={() => { if (applyTarget) action.mutate(`/admin/stocktakes/${applyTarget}/apply-adjustments`); }} />
     <Modal open={skippedLines.length > 0} onClose={() => setSkippedLines([])} title={t`Skipped stocktake lines`}>
       <ul className="grid gap-2">{skippedLines.map(line => <li key={line.line_id}>{t`Line ${ph({ lineId: line.line_id })}`}. {line.reason}</li>)}</ul>
     </Modal>
-    <ConfirmDialog open={cancelTarget !== null} title={t`Cancel this count?`} message={t`Nothing on the shelves or in the inventory changes. The count stays in the Cancelled list.`} confirmLabel={t`Cancel count`} cancelLabel={t`Keep counting`} tone="danger" pending={action.isPending} error={action.error} onCancel={() => setCancelTarget(null)} onConfirm={() => { if (cancelTarget) action.mutate(`/admin/stocktakes/${cancelTarget}/cancel`); }} />
+    <ConfirmDialog open={cancelTarget !== null} title={t`Cancel this count?`} message={t`Nothing on the shelves or in the inventory changes. The count stays in the Cancelled list.`} confirmLabel={t`Cancel count`} cancelLabel={t`Keep counting`} tone="danger" pending={action.isPending} error={action.error} onCancel={() => { action.reset(); setCancelTarget(null); }} onConfirm={() => { if (cancelTarget) action.mutate(`/admin/stocktakes/${cancelTarget}/cancel`); }} />
     {applyTarget === null && cancelTarget === null ? <ErrorText message={actionError} /> : null}
   </>;
   if (openId) return <><DetailLayout title={selected?.notes || t`Stocktake session`} back={{ label: t`All counts`, onClick: close }}
@@ -115,7 +115,7 @@ export function StocktakePanel({ makerspace, isSuperadmin = false, canConfigure 
     filteredEmpty={{ message: list.values.status === "completed" ? t`Nothing waiting for approval.` : t`No counts in this stage.`, action: { label: t`Clear filters`, href: href("") } }}
     tabs={["", "draft", "counting", "completed", "approved", "applied", "cancelled"].map(key => ({ key, label: ({ "": t`All`, draft: t`Draft`, counting: t`Counting`, completed: t`Needs approval`, approved: t`Ready to apply`, applied: t`Applied`, cancelled: t`Cancelled` } as Record<string, string>)[key], href: href(key) }))} activeTab={list.values.status}
     body={{ kind: "rows", rows: stocktakes.results.map(row => <ListRow key={row.id} title={row.notes || t`Count of ${ph({ label: containers.data?.results.find(container => container.id === row.container)?.label ?? t`all containers` })}`}
-      identity={{ kind: "icon", icon: "Circle", tone: "accent" }} meta={<>#{row.id} · {row.container ? containers.data?.results.find(container => container.id === row.container)?.label : t`All containers`}{row.started_at ? <> {t` · Started `}<RelativeTime date={row.started_at} /></> : null}{row.lines ? t` · ${ph({ linesCount: row.lines.length })} lines counted` : ""}</>}
+      identity={{ kind: "icon", icon: "Circle", tone: "accent" }} meta={<>#{row.id} · {row.container ? containers.data?.results.find(container => container.id === row.container)?.label : t`All containers`}{row.started_at ? <> {t` · Started `}<RelativeTime date={row.started_at} /></> : null}{row.lines ? ` · ${plural(ph({ linesCount: row.lines.length }), { one: "# line counted", other: "# lines counted" })}` : ""}</>}
       onClick={() => setParams(current => { current.set("session", String(row.id)); return current; })}
       right={<div className="flex items-center gap-3"><StatusPill label={stocktakeStatusLabel(row.status)} />
         {(() => { const next = canCount(row.status) ? undefined : nextAction(row);

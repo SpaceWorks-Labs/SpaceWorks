@@ -1,4 +1,4 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { ErrorBlock, Field, ListRow, RelativeTime, SettingsRow, StatusPill } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
 import { SettingsLayout } from "../../../components/layouts";
@@ -20,12 +20,12 @@ export function StocktakeDiscipline({ makerspaceId }: { makerspaceId: number }) 
   const policy = useQuery({ queryKey: ["stocktake-policy", makerspaceId], queryFn: () => staffRequest<Policy>(`${base}/stocktake-policy`) });
   const schedules = usePaginatedQuery<Schedule>({ key: ["stocktake-schedules", makerspaceId], path: `${base}/stocktake-schedules`, resetKey: String(makerspaceId) });
   const [draft, setDraft] = useState<Policy>({ blind_default: false, variance_threshold: null });
-  const [name, setName] = useState("Cycle count");
+  const [name, setName] = useState(() => t`Cycle count`);
   const [days, setDays] = useState(30);
   const [due, setDue] = useState("");
   useEffect(() => { if (policy.data) setDraft(policy.data); }, [policy.data]);
   const save = useMutation({ mutationFn: () => staffRequest(`${base}/stocktake-policy`, { method: "PUT", body: JSON.stringify(draft) }), onSuccess: () => { toast(t`Count policy saved.`); client.invalidateQueries({ queryKey: ["stocktake-policy", makerspaceId] }); } });
-  const create = useMutation({ mutationFn: () => staffRequest(`${base}/stocktake-schedules`, { method: "POST", body: JSON.stringify({ name, interval_days: days, next_due: due, blind: draft.blind_default }) }), onSuccess: () => { toast(t`Count schedule updated.`); client.invalidateQueries({ queryKey: ["stocktake-schedules", makerspaceId] }); } });
+  const create = useMutation({ mutationFn: () => staffRequest(`${base}/stocktake-schedules`, { method: "POST", body: JSON.stringify({ name, interval_days: days, next_due: due, blind: draft.blind_default }) }), onSuccess: () => { setName(t`Cycle count`); setDays(30); setDue(""); toast(t`Count schedule updated.`); client.invalidateQueries({ queryKey: ["stocktake-schedules", makerspaceId] }); } });
   const toggle = useMutation({ mutationFn: (row: Schedule) => staffRequest(`${base}/stocktake-schedules/${row.id}`, { method: "PATCH", body: JSON.stringify({ is_active: !row.is_active }) }), onSuccess: () => { toast(t`Count schedule updated.`); client.invalidateQueries({ queryKey: ["stocktake-schedules", makerspaceId] }); } });
   return <SettingsLayout header={{ title: t`Count policy and schedule`, subtitle: t`Choose how counts are checked and when the next one is due.` }} state={inventoryQueryState(policy, "count policy")}
     sections={[{ id: "policy", title: t`Count policy`, rows: <>
@@ -35,12 +35,12 @@ export function StocktakeDiscipline({ makerspaceId }: { makerspaceId: number }) 
     { id: "schedules", title: t`Schedules`, rows: <div className="grid gap-6">
       <form className="grid gap-4" onSubmit={event => { event.preventDefault(); create.mutate(); }}>
         <SettingsRow label={t`Next count`}><Field label={t`Count name`}><input required className="desk-input" value={name} onChange={event => setName(event.target.value)} /></Field></SettingsRow>
-        <SettingsRow label={t`Repeat interval`}><Field label={t`Every days`}><input required type="number" min={1} className="desk-input" value={days} onChange={event => setDays(Number(event.target.value))} /></Field></SettingsRow>
+        <SettingsRow label={t`Repeat interval`}><Field label={t`Days between counts`}><input required type="number" min={1} className="desk-input" value={days} onChange={event => setDays(Number(event.target.value))} /></Field></SettingsRow>
         <SettingsRow label={t`Start date`}><Field label={t`First count due`}><input required type="date" className="desk-input" value={due} onChange={event => setDue(event.target.value)} /></Field></SettingsRow>
         <button className="desk-button" disabled={create.isPending}>{create.isPending ? <><BoxArt size={16} mono />{t`Scheduling…`}</> : t`Schedule count`}</button>
         {create.error ? <ErrorBlock error={create.error} /> : null}
       </form>
-      {schedules.results.map(row => <ListRow key={row.id} title={row.name} meta={<>{t`Due `}<RelativeTime date={row.next_due} /> {t` · Every ${ph({ intervalDays: row.interval_days })} days`}</>}
+      {schedules.results.map(row => <ListRow key={row.id} title={row.name} meta={<>{t`Due `}<RelativeTime date={row.next_due} /> · {plural(ph({ intervalDays: row.interval_days }), { one: "Every day", other: "Every # days" })}</>}
         right={<div className="flex flex-wrap items-center gap-2"><StatusPill label={row.is_active ? t`Active` : t`Paused`} tone={row.is_active ? "success" : "neutral"} /><button className="desk-button-ghost" disabled={toggle.isPending} onClick={() => toggle.mutate(row)}>{toggle.isPending && toggle.variables?.id === row.id ? t`Updating…` : row.is_active ? t`Pause schedule` : t`Enable schedule`}</button></div>} />)}
       <Pagination page={schedules.page} totalPages={schedules.totalPages} count={schedules.count} pageSize={schedules.pageSize} onChange={schedules.setPage} />
       {schedules.error ? <ErrorBlock error={schedules.error} resource={t`schedules`} onRetry={isRetryable(schedules.error) ? () => { void schedules.refetch(); } : undefined} /> : null}{toggle.error ? <ErrorBlock error={toggle.error} /> : null}

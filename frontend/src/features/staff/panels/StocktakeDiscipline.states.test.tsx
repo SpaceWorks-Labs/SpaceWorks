@@ -73,3 +73,11 @@ it("a paused schedule offers Enable schedule", async () => {
   expect(await screen.findByRole("button", { name: "Enable schedule" })).toBeInTheDocument();
   expect(screen.getByText("Paused")).toBeInTheDocument();
 });
+
+it("empties the schedule form after saving, so a second press adds nothing (screens-02a F21)", async () => {
+  serve();
+  setup();
+  fireEvent.change(await screen.findByLabelText("First count due"), { target: { value: "2026-12-20" } });
+  fireEvent.click(screen.getByRole("button", { name: "Schedule count" }));
+  await waitFor(() => expect(screen.getByLabelText("First count due")).toHaveValue(""));
+});

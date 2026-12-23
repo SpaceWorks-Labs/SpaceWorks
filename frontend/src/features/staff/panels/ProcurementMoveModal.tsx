@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -31,11 +31,6 @@ export function ProcurementMoveModal({ item, makerspace, onClose, onMoved }: {
   const [hardware, setHardware] = useState<HardwareForm>(() => hardwareDefaults(null));
   const [printing, setPrinting] = useState<PrintingForm>(printingDefaults);
 
-  useEffect(() => {
-    setHardware(hardwareDefaults(item));
-    setPrinting(printingDefaults());
-  }, [item]);
-
   const categories = useStaffGet<CategoryListResponse>(["categories", makerspace.id], `/admin/makerspace/${makerspace.id}/categories`, open && isHardware);
   const printers = useStaffGet<ListResponse<PrinterOption>>(["printer-machines", makerspace.id], `/admin/makerspace/${makerspace.id}/machines?machine_type=3d_printer`, open && !isHardware);
 
@@ -65,11 +60,20 @@ export function ProcurementMoveModal({ item, makerspace, onClose, onMoved }: {
     },
   });
 
+  useEffect(() => {
+    setHardware(hardwareDefaults(item));
+    setPrinting(printingDefaults());
+    // The last item's refusal does not belong to this one.
+    moveHardware.reset();
+    movePrinting.reset();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per item; the mutations are new objects every render
+  }, [item]);
+
   const pending = moveHardware.isPending || movePrinting.isPending;
   const error = moveHardware.error ?? movePrinting.error;
   const canSubmit = isHardware ? canSubmitHardware(hardware) : canSubmitPrinting(printing);
 
-  return <FlowLayout presentation="dialog" open={open} title={isHardware ? t`Move to inventory` : t`Move to printing`} subject={item ? `${item.name} · ${item.quantity} received` : ""}
+  return <FlowLayout presentation="dialog" open={open} title={isHardware ? t`Move to inventory` : t`Move to printing`} subject={item ? t`${ph({ name: item.name })} · ${ph({ quantity: item.quantity })} received` : ""}
     state={{ status: "ready" }} steps={[{ key: "destination", label: t`Choose a destination`, state: "current" }]} current="destination" onCancel={onClose}
     footer={{ next: { label: t`Move`, pending, pendingLabel: t`Moving…`, disabled: !canSubmit, disabledReason: t`Choose a destination and complete the required fields.`, onClick: () => isHardware ? moveHardware.mutate() : movePrinting.mutate() } }}
     work={<div className="grid gap-4">{isHardware ? <HardwareMoveForm form={hardware} setForm={setHardware} makerspaceId={makerspace.id} categories={categoryResults(categories.data)} />

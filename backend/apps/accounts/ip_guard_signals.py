@@ -24,10 +24,24 @@ def _record(request, identifier):
         logger.exception("ip_guard_failure_not_recorded")
 
 
+def _audit_control_failure(request, identifier):
+    """The API doors audit their own failures; Django's ``/control/login/`` page has nobody else to (P2-F24)."""
+    if getattr(getattr(request, "resolver_match", None), "view_name", "") != "admin:login":
+        return
+    from apps.accounts import audit_events
+
+    try:
+        audit_events.record_auth_event(None, "auth.login_failed", meta={
+            "username_hash": audit_events.fingerprint(str(identifier)), "surface": "control"})
+    except Exception:
+        logger.exception("control_login_failure_not_audited")
+
+
 def on_login_failed(sender, credentials=None, request=None, **kwargs):
     credentials = credentials if isinstance(credentials, dict) else {}
     identifier = credentials.get("username") or credentials.get("email") or ""
     _record(request, identifier if isinstance(identifier, str) else "")
+    _audit_control_failure(request, identifier)
 
 
 def on_login_refused(sender, request=None, user_hint=None, reason=None, **kwargs):

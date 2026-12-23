@@ -110,7 +110,8 @@ describe("makerspace page", () => {
     show();
     const rail = await screen.findByRole("list", { name: "Upcoming events" });
     const card = within(rail).getByRole("article", { name: "Hacktoberfest Meetup" });
-    expect(within(card).getByText((_, node) => node?.tagName === "TIME" && node.textContent?.replace(/\s/g, " ") === "17 Oct · 10:00 AM – 1:30 PM")).toBeVisible();
+    // line-web-04a P2-F3: the reader's locale words it (en-US here), not a fixed en-GB date with en-US time.
+    expect(within(card).getByText((_, node) => node?.tagName === "TIME" && node.textContent?.replace(/\s/g, " ") === "Oct 17 · 10:00 AM – 1:30 PM")).toBeVisible();
     expect(within(card).getByText("TinkerSpace, Kochi")).toBeVisible();
     expect(within(card).getAllByRole("listitem").map((chip) => chip.textContent)).toEqual(["Bootcamp", "Public", "offline"]);
     expect(within(card).getByText("₹250.00")).toBeVisible();

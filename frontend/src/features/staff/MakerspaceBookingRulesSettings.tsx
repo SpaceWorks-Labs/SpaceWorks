@@ -13,6 +13,7 @@ import { bookingKeys } from "./bookingsApi";
 import type { Paginated } from "./eventsApiTypes";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
+import { parseIntegerDraft } from "../../lib/integerDraft";
 
 type SpaceRules = {
   id: number;
@@ -43,7 +44,8 @@ type RuleDraft = Record<NumberRuleField, string> & {
 };
 type FieldErrors = Partial<Record<RuleField, string>>;
 
-const NUMBER_FIELDS: Array<{ key: NumberRuleField; label: string; min: number }> = [
+// Built per render so the labels follow a locale switch.
+const NUMBER_FIELDS = (): Array<{ key: NumberRuleField; label: string; min: number }> => [
   { key: "min_booking_duration_minutes", label: t`Minimum booking duration (minutes)`, min: 1 },
   { key: "max_booking_duration_minutes", label: t`Maximum booking duration (minutes)`, min: 1 },
   { key: "booking_lead_time_minutes", label: t`Booking lead time (minutes)`, min: 0 },
@@ -52,7 +54,9 @@ const NUMBER_FIELDS: Array<{ key: NumberRuleField; label: string; min: number }>
   { key: "buffer_after_minutes", label: t`Cleanup after (minutes)`, min: 0 },
   { key: "cancellation_cutoff_hours", label: t`Cancellation cutoff (hours before start)`, min: 0 },
 ];
-const RULE_FIELDS: RuleField[] = [...NUMBER_FIELDS.map(({ key }) => key), "approval_mode"];
+const NUMBER_KEYS: NumberRuleField[] = ["min_booking_duration_minutes", "max_booking_duration_minutes", "booking_lead_time_minutes",
+  "max_booking_advance_days", "buffer_before_minutes", "buffer_after_minutes", "cancellation_cutoff_hours"];
+const RULE_FIELDS: RuleField[] = [...NUMBER_KEYS, "approval_mode"];
 
 export function MakerspaceBookingRulesSettings({ makerspace }: { makerspace: Pick<Makerspace, "id"> }) {
   const [page, setPage] = useState(1);
@@ -113,13 +117,7 @@ function SpaceRuleRow({ makerspaceId, space }: { makerspaceId: number; space: Sp
       staffRequest<SpaceRules>(`/admin/spaces/${space.id}/booking-rules/`, {
         method: "PATCH",
         body: JSON.stringify({
-          min_booking_duration_minutes: Number(draft.min_booking_duration_minutes),
-          max_booking_duration_minutes: Number(draft.max_booking_duration_minutes),
-          booking_lead_time_minutes: Number(draft.booking_lead_time_minutes),
-          max_booking_advance_days: Number(draft.max_booking_advance_days),
-          buffer_before_minutes: Number(draft.buffer_before_minutes),
-          buffer_after_minutes: Number(draft.buffer_after_minutes),
-          cancellation_cutoff_hours: Number(draft.cancellation_cutoff_hours),
+          ...Object.fromEntries(NUMBER_KEYS.map((key) => [key, Number(draft[key])])),
           approval_mode: draft.approval_mode,
         }),
       }),
@@ -139,7 +137,12 @@ function SpaceRuleRow({ makerspaceId, space }: { makerspaceId: number; space: Sp
     },
   });
   const dirty = JSON.stringify(draft) !== JSON.stringify(draftFromSpace(space));
-  const submit = () => { if (dirty && !updateRules.isPending) updateRules.mutate(); };
+  // P7-F2: an emptied box is refused here, never sent as 0 (0 cutoff = "cancel any time").
+  const fields = NUMBER_FIELDS();
+  const localErrors: FieldErrors = Object.fromEntries(fields.map(({ key, min }) => [key, parseIntegerDraft(draft[key], min).error ?? undefined]));
+  const invalid = fields.some(({ key }) => localErrors[key]);
+  const submit = () => { if (dirty && !invalid && !updateRules.isPending) updateRules.mutate(); };
+  const errorId = (key: RuleField) => `booking-rule-${space.id}-${key}-error`;
 
   return (
     <form
@@ -151,11 +154,13 @@ function SpaceRuleRow({ makerspaceId, space }: { makerspaceId: number; space: Sp
     >
       <h4 className="text-sm font-semibold text-ink">{space.name}</h4>
       <div className="grid min-w-0 gap-3 @md:grid-cols-2">
-        {NUMBER_FIELDS.map(({ key, label, min }) => (
+        {fields.map(({ key, label, min }) => { const error = localErrors[key] ?? fieldErrors[key]; return (
           <label className="grid min-w-0 content-start gap-1 text-sm text-ink" key={key}>
             <span className="font-semibold">{label}</span>
             <input
-              aria-label={`${label} for ${space.name}`}
+              aria-label={t`${ph({ fieldLabel: label })} for ${ph({ spaceName: space.name })}`}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? errorId(key) : undefined}
               className="desk-input"
               type="number"
               min={min}
@@ -163,13 +168,16 @@ function SpaceRuleRow({ makerspaceId, space }: { makerspaceId: number; space: Sp
               disabled={updateRules.isPending}
               onChange={(event) => setDraft((current) => ({ ...current, [key]: event.target.value }))}
             />
-            {fieldErrors[key] ? <span className="text-xs text-danger">{fieldErrors[key]}</span> : null}
+            {/* P7-F5: the error is tied to its input, so a screen reader hears which field failed. */}
+            {error ? <span id={errorId(key)} className="text-xs text-danger">{error}</span> : null}
           </label>
-        ))}
+        ); })}
         <label className="grid min-w-0 content-start gap-1 text-sm text-ink">
           <span className="font-semibold">{t`Approval mode`}</span>
           <select
             aria-label={t`Approval mode for ${ph({ spaceName: space.name })}`}
+            aria-invalid={fieldErrors.approval_mode ? true : undefined}
+            aria-describedby={fieldErrors.approval_mode ? errorId("approval_mode") : undefined}
             className="desk-input"
             value={draft.approval_mode}
             disabled={updateRules.isPending}
@@ -182,12 +190,12 @@ function SpaceRuleRow({ makerspaceId, space }: { makerspaceId: number; space: Sp
             <option value="approve">{t`Staff approval required`}</option>
           </select>
           {fieldErrors.approval_mode ? (
-            <span className="text-xs text-danger">{fieldErrors.approval_mode}</span>
+            <span id={errorId("approval_mode")} className="text-xs text-danger">{fieldErrors.approval_mode}</span>
           ) : null}
         </label>
       </div>
       <div>
-        <SettingsEditorActions dirty={dirty} onDiscard={() => { setDraft(draftFromSpace(space)); setFieldErrors({}); setRowError(""); }} pending={updateRules.isPending} disabled={updateRules.isPending} />
+        <SettingsEditorActions dirty={dirty} onDiscard={() => { setDraft(draftFromSpace(space)); setFieldErrors({}); setRowError(""); }} pending={updateRules.isPending} disabled={updateRules.isPending || invalid} />
       </div>
       {rowError ? <ErrorText message={rowError} onRetry={isRetryable(updateRules.error) && dirty ? submit : undefined} /> : null}
     </form>
@@ -211,7 +219,7 @@ function parseRuleErrors(error: unknown): { fieldErrors: FieldErrors; rowError: 
   if (!(error instanceof StructuredApiError) || error.status !== 400) {
     return {
       fieldErrors: {},
-      rowError: error instanceof Error ? error.message : "Unable to save booking rules.",
+      rowError: error instanceof Error ? error.message : t`Unable to save booking rules.`,
     };
   }
 

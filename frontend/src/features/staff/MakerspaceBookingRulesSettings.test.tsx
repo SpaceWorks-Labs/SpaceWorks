@@ -1,0 +1,38 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
+import { StructuredApiError } from "../../lib/api";
+import { MakerspaceBookingRulesSettings } from "./MakerspaceBookingRulesSettings";
+
+const { request } = vi.hoisted(() => ({ request: vi.fn() }));
+vi.mock("../../lib/api", async original => ({ ...await original<typeof import("../../lib/api")>(), staffRequest: request }));
+const rules = { id: 5, name: "Studio", is_active: true, approval_mode: "instant", min_booking_duration_minutes: 30,
+  max_booking_duration_minutes: 120, booking_lead_time_minutes: 0, max_booking_advance_days: 14,
+  buffer_before_minutes: 0, buffer_after_minutes: 0, cancellation_cutoff_hours: 24 };
+const mount = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
+  <MakerspaceBookingRulesSettings makerspace={{ id: 7 }} /></QueryClientProvider>);
+const patches = () => request.mock.calls.filter(([, init]) => init?.method === "PATCH");
+
+it("P7-F2: an emptied cancellation cutoff is refused with a field error, never sent as 0 (cancel any time)", async () => {
+  request.mockResolvedValue({ count: 1, next: null, previous: null, results: [rules] });
+  mount();
+  const cutoff = await screen.findByRole("spinbutton", { name: "Cancellation cutoff (hours before start) for Studio" });
+  fireEvent.change(cutoff, { target: { value: "" } });
+  expect(cutoff).toHaveAttribute("aria-invalid", "true");
+  expect(cutoff).toHaveAccessibleDescription("Enter a number.");
+  fireEvent.submit(cutoff.closest("form")!);
+  expect(patches()).toEqual([]);
+});
+
+it("P7-F5: a server refusal on one field is tied to that input", async () => {
+  request.mockImplementation(async (_path: string, init?: RequestInit) => {
+    if (init?.method === "PATCH") throw new StructuredApiError(400, { max_booking_duration_minutes: ["Must be at least the minimum."] });
+    return { count: 1, next: null, previous: null, results: [rules] };
+  });
+  mount();
+  const max = await screen.findByRole("spinbutton", { name: "Maximum booking duration (minutes) for Studio" });
+  fireEvent.change(max, { target: { value: "20" } });
+  fireEvent.submit(max.closest("form")!);
+  await vi.waitFor(() => expect(max).toHaveAttribute("aria-invalid", "true"));
+  expect(max).toHaveAccessibleDescription("Must be at least the minimum.");
+});

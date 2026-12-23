@@ -9,6 +9,10 @@ export const CONSUMABLE_ACTIONS: DialogAction[] = ["quote", "complete", "fail"];
 
 export const activeRows = (data: JobConsumables | undefined) => (data?.profile ?? []).filter(row => row.is_active);
 
+/** The member's unconfirmed reports as form values, so staff confirm or correct them when the job ends (decision 2193). */
+export const claimedValues = (data: JobConsumables | undefined): EntryValues => Object.fromEntries(
+  (data?.claims ?? []).map(claim => [claim.key, { quantity: String(Number(claim.quantity)), attributes: { ...claim.attributes } }]));
+
 /** Why a dialog action cannot be sent yet because of consumables, or empty. Completing needs every required row recorded, now or earlier. */
 export function consumableBlocker(action: DialogAction, data: JobConsumables | undefined, entries: EntryValues): string {
   if (!data || !CONSUMABLE_ACTIONS.includes(action)) return "";

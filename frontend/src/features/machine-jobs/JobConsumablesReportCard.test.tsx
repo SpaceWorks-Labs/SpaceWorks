@@ -40,6 +40,12 @@ describe("member reports what their job used (decision 341)", () => {
     await waitFor(() => expect(onUpdated).toHaveBeenCalled());
   });
 
+  it("keeps an unconfirmed report correctable and says it awaits staff (decision 2193)", () => {
+    show([row({ recorded_quantity: "5.000", awaiting_confirmation: true })]);
+    expect(screen.getByText(/waiting for staff to confirm/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Report use" })).toBeTruthy();
+  });
+
   it("shows recorded amounts instead of a field", () => {
     show([row({ recorded_quantity: "1.250" })]);
     expect(screen.getByText(/1.250/)).toBeTruthy();

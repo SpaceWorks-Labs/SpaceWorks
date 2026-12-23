@@ -6,9 +6,11 @@ import { poolQueryKey } from "./servicePools";
 import type { ConsumableDefinition } from "./typeWizard/consumablesApi";
 
 /** One recorded amount of a profile consumable on a job (decision 341). */
-export type ConsumableUsage = { id: number; key: string; name: string; kind: string; unit: string; phase: "estimate" | "actual"; quantity: string;
+export type ConsumableUsage = { id: number; key: string; name: string; kind: string; unit: string; phase: "estimate" | "actual" | "claim"; quantity: string;
   attributes: Record<string, string>; source: string; unit_price: string | null; created_at: string };
-export type JobConsumables = { profile: ConsumableDefinition[]; estimates: ConsumableUsage[]; actuals: ConsumableUsage[]; missing_required: string[] };
+export type JobConsumables = { profile: ConsumableDefinition[]; estimates: ConsumableUsage[]; actuals: ConsumableUsage[]; missing_required: string[];
+  /** Member reports no recorded actual has settled yet (decision 2193). */
+  claims?: ConsumableUsage[] };
 
 const path = (makerspaceId: number, jobId: number) => `/admin/makerspaces/${makerspaceId}/machine-jobs/${jobId}/consumables`;
 export const jobConsumablesKey = (makerspaceId: number, jobId: number) => ["machine-job-consumables", makerspaceId, jobId] as const;

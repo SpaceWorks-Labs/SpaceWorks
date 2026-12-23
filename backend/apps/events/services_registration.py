@@ -42,6 +42,7 @@ def register(
     invite_code=None, ticket_type_id=None, promo_code=None,
     host_waiver_id=None, host_waiver_version=None, host_waiver_accepted=False, repair_duplicate=False, form_payload=None,
     inline_forms=None, operation_id=None, quote_digest=None, registration_form_intent=None,
+    account_contact=True,
 ):
     """Register someone for an event.
 
@@ -51,6 +52,9 @@ def register(
     the public. Every other rule (published, not ended, capacity, duplicates, the
     custom form, the write fence, and payment) is identical, because this is the same
     service and the state machine has one home.
+
+    `account_contact=False` (staff naming someone from outside the host space) leaves the
+    account's own email and phone out: staff type the contact that person gave them.
 
     An authenticated owner's live-row retry may renew consent after signup closes,
     until the published event ends. It preserves the saved answers and admission state.
@@ -86,12 +90,12 @@ def register(
         # Account first, caller's value as the fallback -- the same rule as `phone` just
         # below, and for the same reason: a walk-in record may carry neither, and the
         # registration model requires both.
-        email = member.email or email
+        email = (member.email if account_contact else "") or email
         # The account wins, but a caller-supplied number is kept as the fallback: a
         # registration needs a contact number (`EventRegistration.phone` is non-blank),
         # and an account without one would otherwise be a dead end nobody at the desk
         # could resolve. The public path passes none, so it is unchanged.
-        phone = member.phone or phone
+        phone = (member.phone if account_contact else "") or phone
     name = (name or "").strip()
     normalized_email = (email or "").strip().lower()
     phone = (phone or "").strip()

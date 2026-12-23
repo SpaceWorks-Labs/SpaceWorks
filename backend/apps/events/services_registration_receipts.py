@@ -34,6 +34,8 @@ def command_digest(function, values, *, legacy=False):
                if key not in {"actor", "event", "operation_id", "registration_form_intent"}}
     if payload.get("quote_digest") is None:
         payload.pop("quote_digest", None)  # Keep the digest of existing staff receipts.
+    if payload.get("account_contact", True):
+        payload.pop("account_contact", None)  # Same: only the exception is part of the command.
     if not legacy and is_self_registration(function, values):
         form = dict(payload.pop("form_payload") or {})
         answers = payload.pop("custom_answers")

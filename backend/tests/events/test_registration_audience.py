@@ -40,10 +40,12 @@ def test_accounts_registration_cannot_bypass_account_standing(field, value):
     assert signup(open_event(space), user).status_code == 403
 
 
-def test_staff_can_register_an_account_without_inventing_a_membership():
+def test_staff_can_register_a_returning_attendee_without_inventing_a_membership():
     space = event_space()
     staff, user = make_staff(space), account()
     event = open_event(space)
+    assert signup(event, user).status_code == 201
+    event.registrations.update(status="cancelled")
     event.is_public = False
     event.save(update_fields=["is_public"])
     response = client_for(staff).post(reverse("admin-event-registration-list", args=[event.pk]), {"member_id": user.pk}, format="json")

@@ -14,6 +14,7 @@ from apps.events.models import EventCommandReceipt
 from apps.hardware_requests.exceptions import workflow_exception_handler
 from apps.makerspaces.guards import SurfaceOff
 from tests.events.collab_helpers import make_staff
+from tests.events.organization_audience_helpers import local
 from tests.events.ticketing_helpers import account, event_space, open_event
 
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_events]
@@ -26,7 +27,7 @@ def world(settings, role):
     space = event_space("wave-i-roles")
     space.enabled_features += ["events.volunteering", "events.mentoring"]
     space.save(update_fields=["enabled_features"])
-    event, owner = open_event(space), account("wave-i-role-owner")
+    event, owner = open_event(space), local(space, "wave-i-role-owner")
     manager = make_staff(space)
     row = save_role(actor=manager, event_id=event.pk, payload={"operation_id": uuid4(),
         "expected_version": 0, "member_id": owner.pk, "role": role}).row

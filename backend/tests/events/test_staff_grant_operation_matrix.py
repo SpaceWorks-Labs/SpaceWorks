@@ -13,6 +13,7 @@ from apps.events.services import mark_attended
 from apps.events.services_certificates import create_pending
 from apps.events.services_checkin_roster import issue_roster
 from tests.events.collab_helpers import client_for
+from tests.events.organization_audience_helpers import local
 from tests.events.staff_grant_helpers import grant_fixture
 from tests.events.ticketing_helpers import account
 from tests.events.test_image import mock_public_storage
@@ -77,7 +78,7 @@ def test_each_permission_allows_its_operations_and_denies_every_other(held, requ
             registration = mark_attended(registration, actor=manager)
         registration.save(update_fields=["status"])
     elif route == "admin-event-registration-list" and method == "post":
-        other_attendee = account("matrix-new-attendee")
+        other_attendee = local(event.makerspace, "matrix-new-attendee")
         data = {"member_id": other_attendee.pk}
     elif route == "admin-event-feedback-responses":
         EventFeedbackSurvey.objects.create(event=event, title="Feedback", questions=QUESTIONS)

@@ -8,7 +8,7 @@ from apps.audit.models import AuditLog
 from apps.events import services
 from apps.events.invites import create_invite
 from tests.events.collab_helpers import client_for
-from tests.events.organization_audience_helpers import audience_fixture, direct
+from tests.events.organization_audience_helpers import audience_fixture, direct, local
 from tests.events.ticketing_helpers import signup
 
 pytestmark = pytest.mark.django_db
@@ -22,7 +22,7 @@ def test_invite_consumption_uses_initiating_actor(path, initiator, reuse_cancell
     if path == "invite_code":
         event.registration_audience = "invite"
         event.save(update_fields=["registration_audience"])
-    user = direct(orgs[0])
+    user = local(event.makerspace) if path == "invite_code" else direct(orgs[0])
     user.email_verified_at = timezone.now()
     user.save(update_fields=["email_verified_at"])
     actor = manager if initiator == "staff" else user
@@ -31,7 +31,9 @@ def test_invite_consumption_uses_initiating_actor(path, initiator, reuse_cancell
     def register(code):
         payload = {"invite_code": code} if path != "automatic_email" else {}
         if initiator == "staff":
-            return client_for(manager).post(url, {"member_id": user.pk, **payload}, format="json")
+            # Staff may name only a person they can see, and type the contact of one from outside the space.
+            contact = {"email": user.email, "phone": "12345678"}
+            return client_for(manager).post(url, {"member_id": user.pk, **contact, **payload}, format="json")
         return signup(event, user, **payload)
 
     if reuse_cancelled:

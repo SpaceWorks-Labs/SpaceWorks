@@ -30,6 +30,7 @@ from .serializers_email_templates import (
     EmailTemplatePreviewRequestSerializer,
     EmailTemplatePreviewResponseSerializer,
     EmailTemplateUpdateSerializer,
+    template_problem,
 )
 
 STREAM_ACTIONS = {
@@ -182,7 +183,7 @@ def _space_detail_payload(makerspace, stream, audience, key):
         "html_body": row.html_body if row else entry.default_html,
         "is_active": row.is_active if row else True, "is_overridden": row is not None,
         "default_subject": entry.default_subject, "default_text": entry.default_text,
-        "default_html": entry.default_html,
+        "default_html": entry.default_html, "problem": template_problem(row),
     }
 
 
@@ -218,7 +219,7 @@ def _type_detail_payload(makerspace, machine_type, stream, audience, key):
         "html_body": row.html_body if row else fallback[2],
         "is_active": row.is_active if row else True, "is_overridden": row is not None,
         "default_subject": fallback[0], "default_text": fallback[1],
-        "default_html": fallback[2],
+        "default_html": fallback[2], "problem": template_problem(row),
     }
 
 
@@ -259,7 +260,7 @@ def _list_payload(actor, makerspace, visible_streams):
             row = type_rows.get((stream, audience, key, machine_type.pk))
             types.append({"id": machine_type.pk, "name": machine_type.name,
                           "is_active": row.is_active if row else True,
-                          "is_overridden": row is not None})
+                          "is_overridden": row is not None, "problem": template_problem(row)})
         if not can_edit_default and not types:
             continue
         row = space_rows.get((stream, audience, key))
@@ -269,6 +270,7 @@ def _list_payload(actor, makerspace, visible_streams):
             "stream": stream, "audience": audience, "key": key, "label": gettext(entry.label),
             "is_active": row.is_active if row and can_edit_default else True,
             "is_overridden": row is not None if can_edit_default else False,
+            "problem": template_problem(row) if can_edit_default else "",
             "can_edit_space_default": can_edit_default, "overridable_types": types,
         })
     return sorted(payload, key=lambda item: (item["stream"], item["audience"], item["key"]))

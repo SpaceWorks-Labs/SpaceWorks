@@ -13,11 +13,23 @@ from rest_framework import serializers
 from apps.integrations.email_templates_registry import validate_email_template_strings
 
 
+def template_problem(row):
+    """Why sending skips this stored template and uses the built-in text; "" when it is used."""
+    if row is None:
+        return ""
+    try:
+        validate_email_template_strings(row.stream, row.audience, row.key, row.subject, row.text_body, row.html_body)
+    except DjangoValidationError as exc:
+        return " ".join(exc.messages)
+    return ""
+
+
 class MachineTypeOptionSerializer(serializers.Serializer):
     id = serializers.IntegerField(read_only=True)
     name = serializers.CharField(read_only=True)
     is_active = serializers.BooleanField(read_only=True)
     is_overridden = serializers.BooleanField(read_only=True)
+    problem = serializers.CharField(read_only=True)
 
 
 class EmailTemplateDetailSerializer(serializers.Serializer):
@@ -35,6 +47,7 @@ class EmailTemplateDetailSerializer(serializers.Serializer):
     default_subject = serializers.CharField(read_only=True)
     default_text = serializers.CharField(read_only=True)
     default_html = serializers.CharField(read_only=True)
+    problem = serializers.CharField(read_only=True)
 
 
 class EmailTemplateListItemSerializer(serializers.Serializer):
@@ -44,6 +57,7 @@ class EmailTemplateListItemSerializer(serializers.Serializer):
     label = serializers.CharField(read_only=True)
     is_active = serializers.BooleanField(read_only=True)
     is_overridden = serializers.BooleanField(read_only=True)
+    problem = serializers.CharField(read_only=True)
     can_edit_space_default = serializers.BooleanField(read_only=True)
     overridable_types = MachineTypeOptionSerializer(many=True, read_only=True)
 

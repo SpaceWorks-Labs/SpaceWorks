@@ -6,8 +6,9 @@ worker processes. Four rules, all enforced here:
 * only the tags and filters in ``_library`` exist, so ``lorem``, ``load``, ``include``, ``debug``,
   ``widthratio``, ``center`` and every other builtin is a syntax error that names it;
 * values are plain data: a dotted name reads data and never calls a method;
-* the source size, the loop and node count, the text produced and the text filtered are capped,
-  and each cap is checked while rendering, before the work is done;
+* cost has a hard limit (2238), the same on save and on send, so a stored, imported or restored
+  template is held to it too: source size, number and length of tags, unclosed openers, loop and
+  lookup steps, filter calls, text produced and filtered, and render time;
 * there is no loader. The one shipped wrapper (``email/base.html``) is matched literally, its body
   is rendered here, and the trusted base is put around the result.
 
@@ -16,6 +17,7 @@ Built-in default templates are our own code and keep using the default Django en
 import contextvars
 import functools
 import re
+import time as clock
 import uuid
 from collections.abc import Mapping
 from datetime import date, datetime, time, timedelta
@@ -25,7 +27,8 @@ from types import SimpleNamespace
 from django.template import Context, Engine, Library, Template, TemplateSyntaxError
 from django.template import defaultfilters, defaulttags
 from django.template.base import (
-    BaseContext, Lexer, Parser, TextNode, Variable, VariableDoesNotExist, VariableNode,
+    BaseContext, FilterExpression, Lexer, Parser, TextNode, TokenType, Variable,
+    VariableDoesNotExist, VariableNode,
 )
 from django.utils.functional import Promise
 from django.utils.safestring import SafeData, mark_safe
@@ -33,7 +36,14 @@ from django.utils.translation import gettext
 
 MAX_SOURCE_CHARS = 200_000
 MAX_OUTPUT_CHARS = 1_000_000
-MAX_STEPS = 20_000
+MAX_STEPS = 50_000
+MAX_SECONDS = 2.0
+# Django's lexer and parser are quadratic in the length of one tag, and in the number of openers
+# that never close on their line; these three keep that part of the cost small.
+MAX_TAGS = 2_000
+MAX_TAG_CHARS = 500
+MAX_UNCLOSED = 100
+_DELIMITERS = (("{{", "}}"), ("{%", "%}"), ("{#", "#}"))
 MAX_FILTER_CHARS = 2_000_000
 MAX_DATE_FORMAT_CHARS = 64
 
@@ -55,13 +65,14 @@ class _Budget:
     def __init__(self):
         self.steps = self.output = self.filtered = 0
         self.exceeded = False
+        self.deadline = clock.monotonic() + MAX_SECONDS
 
     def charge(self, *, steps=0, output=0, filtered=0):
         self.steps += steps
         self.output += output
         self.filtered += filtered
         if (self.exceeded or self.steps > MAX_STEPS or self.output > MAX_OUTPUT_CHARS
-                or self.filtered > MAX_FILTER_CHARS):
+                or self.filtered > MAX_FILTER_CHARS or clock.monotonic() > self.deadline):
             self.exceeded = True
             raise _over_budget()
 
@@ -132,9 +143,20 @@ def _restrict(value):
     return _DataVariable(value.var) if isinstance(value, Variable) else value
 
 
+class _ChargedExpression(FilterExpression):
+    """Every lookup of a ``{{ }}``, condition, ``with`` or ``firstof`` value costs steps."""
+
+    __slots__ = ()
+
+    def resolve(self, context, ignore_failures=False):
+        _budget.get().charge(steps=1 + len(self.token) // 50)
+        return super().resolve(context, ignore_failures)
+
+
 class _SandboxParser(Parser):
     def compile_filter(self, token):
         expression = super().compile_filter(token)
+        expression.__class__ = _ChargedExpression
         expression.var = _restrict(expression.var)
         expression.filters = [
             (function, [(lookup, _restrict(argument) if lookup else argument)
@@ -188,7 +210,8 @@ def _bounded(name, function):
     def wrapper(value, *args, **kwargs):
         if name in ("date", "time") and args and len(str(args[0])) > MAX_DATE_FORMAT_CHARS:
             raise TemplateSyntaxError(gettext("A date format is too long."))
-        _budget.get().charge(filtered=_size(value) + sum(_size(arg) for arg in args))
+        # A call on empty text is not free: count at least one, and the call itself as a step.
+        _budget.get().charge(steps=1, filtered=max(1, _size(value) + sum(_size(arg) for arg in args)))
         return function(value, *args, **kwargs)
 
     return wrapper
@@ -207,9 +230,29 @@ _LIBRARY = _library()
 _ENGINE = Engine(loaders=[], libraries={}, debug=False)
 
 
+def _refuse_slow_source(source):
+    """One pass over the lines: openers with no closer after them on the same line."""
+    unclosed = 0
+    for line in source.split("\n"):
+        for opener, closer in _DELIMITERS:
+            last = line.rfind(closer)
+            unclosed += line.count(opener, max(last, 0))
+        if unclosed > MAX_UNCLOSED:
+            raise TemplateSyntaxError(gettext("This template has too many tags that are never closed."))
+
+
 class _SandboxTemplate(Template):
     def compile_nodelist(self):
-        return _SandboxParser(Lexer(self.source).tokenize(), {}, [_LIBRARY], self.origin).parse()
+        tokens = Lexer(self.source).tokenize()
+        tags = [item for item in tokens if item.token_type != TokenType.TEXT]
+        if len(tags) > MAX_TAGS:
+            raise TemplateSyntaxError(gettext("This template has too many tags."))
+        if any(len(item.contents) > MAX_TAG_CHARS for item in tags):
+            raise TemplateSyntaxError(gettext("A tag in this template is too long."))
+        try:
+            return _SandboxParser(tokens, {}, [_LIBRARY], self.origin).parse()
+        except RecursionError:
+            raise TemplateSyntaxError(gettext("This template is nested too deeply.")) from None
 
 
 def render_tenant(source, context, *, autoescape=False, use_tz=None):
@@ -220,6 +263,7 @@ def render_tenant(source, context, *, autoescape=False, use_tz=None):
     wrapper = _WRAPPER.match(source)
     if wrapper:
         source = wrapper.group(2)
+    _refuse_slow_source(source)
     budget = _Budget()
     token = _budget.set(budget)
     try:

@@ -7,12 +7,14 @@ import pytest
 from django.core.exceptions import ValidationError
 from django.template import Context, Template, TemplateSyntaxError
 
+from apps.admin_api.serializers_email_templates import template_problem
 from apps.integrations import sandbox_templates as sandbox
 from apps.integrations.broadcasts_templates import EVENT_STARTER_TEMPLATES
 from apps.integrations.email_templates import render_preview
 from apps.integrations.email_templates_registry import iter_entries, validate_email_template_strings
 from apps.integrations.email_templates_registry_helpers import bag
 from apps.integrations.event_labels import with_event_label
+from apps.integrations.models import EmailTemplate
 from apps.integrations.sandbox_templates import render_tenant
 
 ENTRIES = list(iter_entries())
@@ -127,3 +129,46 @@ def test_the_shipped_wrapper_is_kept_and_values_stay_escaped():
 def test_preview_refuses_a_padding_attack():
     with pytest.raises(TemplateSyntaxError, match="lorem"):
         render_preview("hardware", "requester", "request_issued", "s", "{% lorem 3 w %}", "")
+
+
+@pytest.mark.parametrize("source", [
+    '{{ ""' + "|lower" * 30 + " }}",
+    '{% if ""' + "|lower" * 30 + " %}y{% endif %}",
+])
+def test_filters_on_empty_text_are_not_free(source, monkeypatch):
+    monkeypatch.setattr(sandbox, "MAX_FILTER_CHARS", 25)
+    with pytest.raises(TemplateSyntaxError, match="too much"):
+        render_tenant(source, {})
+
+
+def test_every_value_looked_up_costs_a_step(monkeypatch):
+    monkeypatch.setattr(sandbox, "MAX_STEPS", 200)
+    with pytest.raises(TemplateSyntaxError, match="too much"):
+        render_tenant('{% for a in word %}{% firstof' + ' ""' * 30 + " %}{% endfor %}", {"word": "abcdefghij"})
+
+
+@pytest.mark.parametrize("source,message", [
+    ("{{" * 101 + "\n}}", "never closed"),
+    ("{% if 1 %}{% endif %}" * 6, "too many tags"),
+    ("{{ a" + " " * 40 + "|lower }}", "tag in this template is too long"),
+])
+def test_sources_that_are_slow_to_split_are_refused(source, message, monkeypatch):
+    monkeypatch.setattr(sandbox, "MAX_TAGS", 10)
+    monkeypatch.setattr(sandbox, "MAX_TAG_CHARS", 30)
+    with pytest.raises(TemplateSyntaxError, match=message):
+        render_tenant(source, {})
+
+
+def test_render_time_is_limited(monkeypatch):
+    monkeypatch.setattr(sandbox, "MAX_SECONDS", -1)
+    with pytest.raises(TemplateSyntaxError, match="too much"):
+        render_tenant("{{ a }}", {"a": "b"})
+
+
+def test_a_stored_template_that_sending_skips_is_named():
+    row = EmailTemplate(stream="hardware", audience="requester", key="request_issued",
+                        subject="s", text_body="{% lorem 3 w %}", html_body="")
+    assert "lorem" in template_problem(row)
+    row.text_body = "Hello"
+    assert template_problem(row) == ""
+    assert template_problem(None) == ""

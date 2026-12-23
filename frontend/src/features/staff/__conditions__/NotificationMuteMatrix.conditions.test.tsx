@@ -29,7 +29,11 @@ describe("recipient mutes (NotificationMuteMatrix)", () => {
     staffRequest.mockImplementation(async (_path: string, init?: RequestInit) => init?.method === "PATCH" ? never() : rules());
     fireEvent.click(await screen.findByRole("checkbox", { name: /^Mute Space managers:/ }));
     await waitFor(() => expect(client.getQueryData<ReturnType<typeof rules>>(key)?.mutes).toHaveLength(1));
-    expect(screen.getByRole("checkbox", { name: /^Unmute Space managers:/ })).toBeDisabled();
+    // screens-01b F26: same name in both states, and the box keeps the focus while it saves; a second press sends nothing.
+    const box = screen.getByRole("checkbox", { name: /^Mute Space managers:/ });
+    expect(box).toBeEnabled();
+    expect(box).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(box);
     expect(staffRequest.mock.calls.filter(([, init]) => init?.method === "PATCH")).toHaveLength(1);
   });
   it("a refused mute is put back and the server's sentence is shown", async () => {

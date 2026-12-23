@@ -15,9 +15,9 @@ export function NotificationMuteTable({ entry, mutes, emailEnabled, disabledMess
         && mute.event === eventName && mute.audience === entry.audience);
       return <label className="inline-flex min-h-11 min-w-11 items-center justify-center">
         <input aria-describedby={!emailEnabled ? disabledMessageId : undefined}
-          aria-label={checked ? t`Unmute ${ph({ targetLabel: targetLabel(target) })}: ${ph({ notificationEventLabel: notificationEventLabel(eventName) })}` : t`Mute ${ph({ targetLabel: targetLabel(target) })}: ${ph({ notificationEventLabel: notificationEventLabel(eventName) })}`}
-          type="checkbox" checked={checked} disabled={pending || !emailEnabled}
-          onChange={event => onChange({ target, stream: entry.stream, event: eventName, audience: entry.audience, muted: event.target.checked })} />
+          aria-label={t`Mute ${ph({ targetLabel: targetLabel(target) })}: ${ph({ notificationEventLabel: notificationEventLabel(eventName) })}`}
+          type="checkbox" checked={checked} disabled={!emailEnabled} aria-disabled={pending || undefined}
+          onChange={event => { if (!pending) onChange({ target, stream: entry.stream, event: eventName, audience: entry.audience, muted: event.target.checked }); }} />
       </label>;
     } })),
   ]} caption={t`Muted ${ph({ muteStreamLabel: muteStreamLabel(entry.stream) })} emails by recipient and event. Checked means muted.`} emptyTitle={t`No recipient mutes yet.`} />;

@@ -93,10 +93,11 @@ export function NotificationChannelPreferences({ makerspaceId, rules }: Props) {
         ...rules.channels.map(channel => ({ key: channel.key, header: channel.label, className: MATRIX_TOGGLE_CELL,
           render: (feature: NotificationRulesResponse["features"][number]) => {
             const checked = preferenceCell(rules.preferences, feature.key, channel.key)?.enabled ?? false;
+            // F26: the name never changes with the state, and a save in flight does not disable the box under the focus.
             return <label className="inline-flex min-h-11 min-w-11 items-center justify-center">
-              <input className="h-4 w-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" aria-label={checked ? t`Disable ${ph({ channelLabel: channel.label })} for ${ph({ featureLabel: feature.label })}` : t`Enable ${ph({ channelLabel: channel.label })} for ${ph({ featureLabel: feature.label })}`}
-                type="checkbox" checked={checked} disabled={updatePreference.isPending}
-                onChange={event => updatePreference.mutate({ feature: feature.key, channel: channel.key, enabled: event.target.checked })} />
+              <input className="h-4 w-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" aria-label={t`${ph({ channelLabel: channel.label })} for ${ph({ featureLabel: feature.label })}`}
+                type="checkbox" checked={checked} aria-disabled={updatePreference.isPending || undefined}
+                onChange={event => { if (!updatePreference.isPending) updatePreference.mutate({ feature: feature.key, channel: channel.key, enabled: event.target.checked }); }} />
             </label>;
           } })),
       ]} caption={t`Notification channels enabled per feature. Checked means enabled.`} emptyTitle={t`No notification channels yet.`} />

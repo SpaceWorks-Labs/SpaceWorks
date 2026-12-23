@@ -14,27 +14,43 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.accounts.staff_identity import actor_ids_for
+from config.locale_resolution import override_for
 
 from . import REGISTRY_VERSION
 from .archive import source_value, transform_value
 from .datasets import DATASETS
 from .fields import EXTERNAL_REFERENCES
 from .runner import ExportDeadlineExceeded
+from .subject_left_out import left_out_report
+from .subject_person_paths import own_rows
+from .subject_private_columns import hidden_columns
 from .subject_selectors import subject_query
 from .types import Fidelity, Redacted
+
+
+# Card columns that are the organiser's private note or an internal key, not the holder's data.
+HOLDER_PRIVATE = {
+    "id_programmes.IdProgrammeCard": {"status_reason", "email_digest", "invite_digest", "photo_object_key"},
+    "events.EventIdCard": {"revoked_reason", "revoked_by", "photo_object_key"},
+}
 
 
 def project_subject_row(dataset, row, subject_id, *, subject_ids=None):
     if subject_ids is None:
         subject_ids = {subject_id}
     result = {}
+    hidden = hidden_columns(dataset.model, row, subject_ids)
     for column in dataset.columns:
         source = column.sources[0]
+        if source in hidden:
+            continue
         if dataset.model == "makerspaces.GuestPass" and source == "issuing_intent":
             continue
         if dataset.model in {"events.EventLoanContext", "bookings.BookingLoanContext"} and source in {"event", "participant_registration", "booking", "revision"}:
             continue
         if dataset.model == "events.EventBookingDecision" and source in {"event", "booking", "intent", "operation_id", "generation", "revision"}:
+            continue
+        if source in HOLDER_PRIVATE.get(dataset.model, ()):
             continue
         if "__" in source:
             # Derived other-actor names never enter a subject's global-user closure.
@@ -119,6 +135,20 @@ def build_subject_archive(job, *, monotonic=time.monotonic):
                         count += 1
                     output.write(b"]")
                 counts[label] = count
+            for label, query, fields in own_rows(job.requested_by, job.makerspace_id):
+                count = 0
+                with archive.open("own_records/" + label + ".json", "w") as output:
+                    output.write(b"[")
+                    for row in query.iterator(chunk_size=settings.DATA_EXPORT_PAGE_SIZE):
+                        if monotonic() >= deadline:
+                            raise ExportDeadlineExceeded(label, sum(counts.values()) + count)
+                        if count:
+                            output.write(b",")
+                        value = {name: getattr(row, name) for name in fields}
+                        output.write(json.dumps(value, cls=DjangoJSONEncoder, ensure_ascii=False).encode())
+                        count += 1
+                    output.write(b"]")
+                counts[label] = count
             # M17: the account-level global profile is the person's own data too (decision 336f).
             from .subject_account_profile import account_profile_records
             for section, rows in account_profile_records(job.requested_by).items():
@@ -133,6 +163,8 @@ def build_subject_archive(job, *, monotonic=time.monotonic):
                 "omissions": "Credentials, other people's identities, tenant configuration, "
                              "anonymous records without proven ownership, and photo/file bytes.",
             }
+            with override_for(user=job.requested_by):
+                manifest["left_out"] = left_out_report()
             archive.writestr("manifest.json", json.dumps(manifest, cls=DjangoJSONEncoder))
         return path, manifest, tempdir
     except Exception:

@@ -74,6 +74,8 @@ SUBJECT_PATHS = {
     "machines.ServiceRequestConsumption": ("service_request__member",),
     "makerspaces.MakerspaceMembership": ("user",),
     "makerspaces.MemberCard": ("membership__user",),
+    "id_programmes.IdProgrammeCard": ("user",),
+    "events.EventIdCard": ("person", "registration__member"),
     # Decision 345(b): the member's own background-eraser opt-out (a privacy choice) for the card that owns the photo.
     "card_designs.CardPhotoEraserOptOut": ("member_card__membership__user", "programme_card__user", "event_card__person"),
     "makerspaces.MemberProfile": ("membership__user",),
@@ -98,6 +100,8 @@ from .classification_join_b import SUBJECT_PATHS as _JOIN_B_SUBJECTS  # noqa: E4
 SUBJECT_PATHS.update(_JOIN_B_SUBJECTS)
 from .classification_member_answers import SUBJECT_PATHS as _MEMBER_ANSWERS_SUBJECTS  # noqa: E402
 SUBJECT_PATHS.update(_MEMBER_ANSWERS_SUBJECTS)
+from .subject_person_paths import PATHS as _PERSON_PATHS, REACHED_THROUGH, reached_through_ids  # noqa: E402
+SUBJECT_PATHS.update(_PERSON_PATHS)
 
 
 def subject_query(model, user, makerspace_id):
@@ -121,6 +125,8 @@ def subject_query(model, user, makerspace_id):
             target_type="makerspaces.makerspacemembership",
             target_id__in=[str(pk) for pk in memberships.values_list("pk", flat=True)],
         )
+    elif label in REACHED_THROUGH:
+        own = Q(pk__in=reached_through_ids(label, ids))
     else:
         paths = SUBJECT_PATHS.get(label)
         if not paths:

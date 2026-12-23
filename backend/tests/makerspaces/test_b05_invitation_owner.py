@@ -1,5 +1,6 @@
 """An invitation linked to another account is not offered to the address's new owner (backend-B05-r2 F4)."""
 import pytest
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.makerspaces import membership_services
@@ -19,6 +20,8 @@ def test_an_invitation_linked_to_another_account_is_neither_listed_nor_claimable
     newcomer = user("b05-newcomer")
     newcomer.email = address
     newcomer.save(update_fields=["email"])
+    newcomer.email_verified_at = timezone.now()  # a changed address clears it
+    newcomer.save(update_fields=["email_verified_at"])
     api = APIClient()
     api.force_authenticate(newcomer)
     listed = api.get("/api/v1/memberships/invitations")

@@ -39,6 +39,8 @@ class TenantImportJob(models.Model):
     status = models.CharField(max_length=32, choices=Status.choices, default=Status.PENDING)
     run_request = models.JSONField(default=dict, blank=True)
     run_attempt = models.UUIDField(null=True, blank=True)
+    # Transient failures after the commit; finalization_retry gives up at its maximum.
+    finalization_attempts = models.PositiveSmallIntegerField(default=0)
     # SET_NULL is deliberate: PROTECT would make tenant purge impossible. CASCADE would
     # not solve the wider lifecycle either, because failed/abandoned pre-tenant jobs have
     # no makerspace FK and would still retain attacker-supplied identity data forever.

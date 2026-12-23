@@ -17,6 +17,7 @@ from rest_framework.exceptions import NotFound
 
 from apps.core.lock_order import lock_makerspaces
 from apps.makerspaces.account_profile import public_display_name_for_snapshot
+from apps.makerspaces.account_profile_minors import minor_without_consent
 
 from .holders import registered
 from .models import CardVerifyCheckDay, CardVerifyToken
@@ -109,6 +110,9 @@ def check(token, request=None):
         user = get_user_model().objects.filter(pk=account_id).first()
         if user is not None and user.deletion_requested_at:
             name = photo = None  # a deleted account shows no person, also before the purge runs
+        elif user is not None and minor_without_consent(user):
+            # Decision 2233: the card is still confirmed, the child is not shown.
+            name, photo = gettext("Name withheld") if name else None, None
         elif name:
             name = public_display_name_for_snapshot(name, user)
     if name or photo:

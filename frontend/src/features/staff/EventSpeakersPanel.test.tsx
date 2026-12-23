@@ -80,9 +80,9 @@ describe("event speakers", () => {
 
   it("removes a speaker only after confirmation", async () => {
     setup();
-    expect(screen.getByText(/Removing a speaker leaves their separate Team check-in grant active/)).toBeVisible();
+    expect(screen.getByText(/Removing a speaker ends the check-in access their speaker role gave/)).toBeVisible();
     fireEvent.click(await screen.findByRole("button", { name: "Remove Grace Hopper" }));
-    expect(within(screen.getByRole("dialog")).getByText(/Team check-in grant stays active; revoke check-in access on the Team tab/)).toBeVisible();
+    expect(within(screen.getByRole("dialog")).getByText(/Check-in access from the speaker role ends; access granted on the Team tab stays/)).toBeVisible();
     expect(request.mock.calls.some(([path]) => String(path).endsWith("/remove/"))).toBe(false);
     fireEvent.click(await screen.findByRole("button", { name: "Remove speaker" }));
     await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/event-speakers/1/remove/", { method: "POST", body: "{}" }));

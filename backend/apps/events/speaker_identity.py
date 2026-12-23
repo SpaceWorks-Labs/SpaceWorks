@@ -21,9 +21,11 @@ from apps.audit.services import record
 from apps.makerspaces.resource_grants_services import _audit as grant_audit, credential_digest
 
 from . import event_authority
+from .contributions.grant_sources import revoke_speaker_sources, speaker_granted
 from .event_permissions import CHECK_IN, EDIT_DETAILS
 from .models import EventPageSection, EventStaffGrant, EventSpeaker
 from .services_staff_grants import ADAPTER, _locked_target
+from .staff_grant_notice import queue_revocation
 
 CLAIM_LIFETIME = timedelta(days=14)
 NAMESPACE = "events.speaker"
@@ -74,18 +76,18 @@ def _require_link_authority(actor, event, grant_check_in):
         raise PermissionDenied(gettext("Only an event manager can also grant check-in access."))
 
 
-def _ensure_check_in_grant(event, user, granted_by):
+def _ensure_check_in_grant(event, speaker, granted_by):
     grant = EventStaffGrant.objects.select_for_update().filter(
-        event=event, user=user, revoked_at__isnull=True).first()
-    if grant is None:
+        event=event, user_id=speaker.user_id, revoked_at__isnull=True).first()
+    created = grant is None
+    if created:
         grant = EventStaffGrant.objects.create(
-            makerspace=event.makerspace, event=event, user=user, permissions=[CHECK_IN],
+            makerspace=event.makerspace, event=event, user_id=speaker.user_id, permissions=[],
             granted_by=granted_by, role_label="speaker")
-        grant_audit(ADAPTER, granted_by, "created", grant)
-    elif CHECK_IN not in grant.permissions:
-        grant.permissions = sorted({*grant.permissions, CHECK_IN})
-        grant.save(update_fields=["permissions"])
-        grant_audit(ADAPTER, granted_by, "updated", grant)
+    held = CHECK_IN in grant.permissions
+    speaker_granted(grant=grant, speaker=speaker, actor=granted_by)
+    if created or not held:
+        grant_audit(ADAPTER, granted_by, "created" if created else "updated", grant)
     return grant
 
 
@@ -113,7 +115,7 @@ def assign_speaker(event, *, actor, user, name="", section_slug="", grant_check_
     record(actor, "event.speaker_assigned", makerspace=event.makerspace, target=speaker,
            meta={"linked_via": "staff_assigned", "grants_check_in": grant_check_in})
     if grant_check_in:
-        _ensure_check_in_grant(event, account, actor)
+        _ensure_check_in_grant(event, speaker, actor)
     return speaker
 
 
@@ -159,7 +161,7 @@ def claim_speaker(token, *, actor):
         # Like an invite redemption: the creator's CURRENT authority must still cover it.
         creator = User.objects.filter(pk=speaker.assigned_by_id).first()
         if creator and event_authority.can_manage_grants(creator, event) and event_authority.can(creator, event, CHECK_IN):
-            _ensure_check_in_grant(event, actor, creator)
+            _ensure_check_in_grant(event, speaker, creator)
     return speaker
 
 
@@ -172,4 +174,8 @@ def remove_speaker(speaker, *, actor):
         row.removed_at, row.removed_by = timezone.now(), actor
         row.save(update_fields=["removed_at", "removed_by"])
         record(actor, "event.speaker_removed", makerspace=event.makerspace, target=row)
+        for grant in revoke_speaker_sources(actor=actor, speaker=row):
+            # Same rule as a Team-tab revoke: tell them only when no other source keeps access.
+            if not grant.permissions:
+                queue_revocation(actor, grant, event)
     return row

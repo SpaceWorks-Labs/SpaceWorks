@@ -24,7 +24,7 @@ FIELD_NAMES = {
     'events.EventRequirementOverride': frozenset('id version kind reference_id reason created_at event makerspace assignment shift actor'.split()),
     'events.EventRolePosting': frozenset('id version role title description briefing skills visibility approval_required opens_at closes_at requirements permission_preset form_schema state event makerspace permission_issuer'.split()),
     'events.EventRoleAssignment': frozenset('id version origin role state approved_at submitted_at consent_revision application_notes answers form_schema_version answer_locked_at date_review_required display_on_page skills availability imported_inert delegated_permissions track_ids event makerspace member posting sponsor approved_by presentation host_waiver host_waiver_version_accepted host_waiver_accepted_at'.split()),
-    'events.EventGrantEntitlement': frozenset('id version source_kind permissions track_ids valid_from valid_until revoked_at event makerspace series grant role_assignment shift_signup created_by revoked_by'.split()),
+    'events.EventGrantEntitlement': frozenset('id version source_kind permissions track_ids valid_from valid_until revoked_at event makerspace series grant role_assignment shift_signup speaker created_by revoked_by'.split()),
     'events.EventSponsor': frozenset('id version label logo_reference page_reference active event makerspace organization'.split()),
     'events.EventSponsorTrack': frozenset('id version event makerspace sponsor track'.split()),
     'events.EventShift': frozenset('id version kind starts_at ends_at zone task capacity signup_deadline waitlist_enabled approval_required requirements permission_preset grace_minutes state event makerspace posting mentor_assignment'.split()),

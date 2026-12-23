@@ -82,9 +82,11 @@ class EventGrantEntitlement(EventBound):
     series = models.ForeignKey("events.EventSeries", null=True, blank=True, on_delete=models.CASCADE)
     grant = models.ForeignKey("events.EventStaffGrant", on_delete=models.CASCADE,
                               related_name="entitlements")
-    source_kind = models.CharField(max_length=8, choices=[(x, x) for x in ("manual", "role", "shift")])
+    source_kind = models.CharField(max_length=8, choices=[(x, x) for x in ("manual", "role", "shift", "speaker")])
     role_assignment = models.ForeignKey(EventRoleAssignment, null=True, blank=True, on_delete=models.CASCADE)
     shift_signup = models.ForeignKey("events.EventShiftSignup", null=True, blank=True, on_delete=models.CASCADE)
+    speaker = models.ForeignKey("events.EventSpeaker", null=True, blank=True, on_delete=models.CASCADE,
+                                related_name="entitlements")
     permissions = models.JSONField(default=list, blank=True)
     track_ids = models.JSONField(default=list, blank=True)
     valid_from = models.DateTimeField(null=True, blank=True)
@@ -101,14 +103,21 @@ class EventGrantEntitlement(EventBound):
                 | Q(event__isnull=True, series__isnull=False, source_kind="manual")),
                 name="event_entitlement_one_target"),
             models.CheckConstraint(condition=(
-                Q(source_kind="manual", role_assignment__isnull=True, shift_signup__isnull=True)
-                | Q(source_kind="role", role_assignment__isnull=False, shift_signup__isnull=True)
-                | Q(source_kind="shift", role_assignment__isnull=True, shift_signup__isnull=False)),
+                Q(source_kind="manual", role_assignment__isnull=True, shift_signup__isnull=True,
+                  speaker__isnull=True)
+                | Q(source_kind="role", role_assignment__isnull=False, shift_signup__isnull=True,
+                    speaker__isnull=True)
+                | Q(source_kind="shift", role_assignment__isnull=True, shift_signup__isnull=False,
+                    speaker__isnull=True)
+                | Q(source_kind="speaker", role_assignment__isnull=True, shift_signup__isnull=True,
+                    speaker__isnull=False)),
                 name="event_entitlement_source_shape"),
             models.UniqueConstraint(fields=["role_assignment"],
                 condition=Q(revoked_at__isnull=True, source_kind="role"), name="event_entitlement_live_role"),
             models.UniqueConstraint(fields=["shift_signup"],
                 condition=Q(revoked_at__isnull=True, source_kind="shift"), name="event_entitlement_live_shift"),
+            models.UniqueConstraint(fields=["speaker"],
+                condition=Q(revoked_at__isnull=True, source_kind="speaker"), name="event_entitlement_live_speaker"),
             models.UniqueConstraint(fields=["grant"], condition=Q(revoked_at__isnull=True,
                 source_kind="manual"), name="event_entitlement_live_manual"),
             models.CheckConstraint(condition=(Q(valid_from__isnull=True) | Q(valid_until__isnull=True)

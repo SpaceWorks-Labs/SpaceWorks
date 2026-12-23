@@ -47,6 +47,36 @@ def manual_changed(*, grant, permissions, actor, operation):
     write_union(grant)
 
 
+def speaker_granted(*, grant, speaker, actor):
+    """The speaker credit is the source of its own door access; nothing else is widened.
+
+    Callers hold the event lock. A live source is left alone, so a replay writes nothing.
+    """
+    if not EventGrantEntitlement.objects.select_for_update().filter(
+            speaker=speaker, source_kind="speaker", revoked_at__isnull=True).exists():
+        source = EventGrantEntitlement.objects.create(grant=grant, event_id=grant.event_id,
+            makerspace_id=grant.makerspace_id, source_kind="speaker", speaker=speaker,
+            permissions=["check_in"], created_by=actor)
+        record(actor, "event.entitlement.created", makerspace=grant.makerspace, target=source,
+            meta={"source_kind": "speaker", "permissions": ["check_in"]})
+    write_union(grant)
+
+
+def revoke_speaker_sources(*, actor, **where):
+    """Withdraw speaker-sourced access (by ``speaker`` or ``grant``). Returns the grants touched."""
+    grants = {}
+    for source in EventGrantEntitlement.objects.select_for_update().filter(
+            source_kind="speaker", revoked_at__isnull=True, **where).order_by("pk"):
+        source.revoked_at, source.revoked_by = timezone.now(), actor
+        source.save(update_fields=["revoked_at", "revoked_by"])
+        record(actor, "event.entitlement.revoked", makerspace=source.makerspace, target=source,
+            meta={"source_kind": "speaker"})
+        grants[source.grant_id] = source.grant
+    for grant in grants.values():
+        write_union(grant)
+    return list(grants.values())
+
+
 class GrantSources:
     def ensure_container_locked(self, *, event_id, member_id, actor_id, locks):
         assert_lock_context(locks)

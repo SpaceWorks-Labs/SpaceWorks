@@ -50,6 +50,9 @@ def _candidates(*, at=None, discovery=False):
             shift_signup__shift__state="open", shift_signup__shift__kind="volunteer",
             shift_signup__shift__starts_at__lte=at, shift_signup__shift__ends_at__gt=at,
             shift_signup__attendance__state__in=["scheduled", "checked_in"])
+        | Q(source_kind="speaker", speaker__removed_at__isnull=True, speaker__grants_check_in=True,
+            speaker__user_id=F("grant__user_id"), speaker__event_id=F("event_id"),
+            speaker__makerspace_id=F("makerspace_id"))
     ).filter(~Q(source_kind="role") | ~Q(role_assignment__role="sponsor_rep")
              | Q(role_assignment__sponsor__active=True))
 
@@ -101,6 +104,11 @@ def active_entitlements(*, at=None, scope_grants=None, event_id=None, series_id=
             return checked[source.pk]
         if source.pk in visiting or not event_authority._active(source.created_by):
             return False
+        if source.source_kind == "speaker":
+            # A speaker's access is the door only, and lapses with the event.
+            if (not set(source.permissions) <= {"check_in"} or source.event.status != "published"
+                    or source.event.ends_at <= (at or timezone.now())):
+                return False
         if source.source_kind in ("role", "shift"):
             from apps.makerspaces.platform import feature_enabled
             event = source.event
@@ -254,7 +262,9 @@ def subset_validator(*, actor, target, permissions, operation, row):
     desired = set(permissions)
     if row is not None:
         if operation in ("update_permissions", "revoke_grant"):
-            old = EventGrantEntitlement.objects.filter(grant_id=row.pk, source_kind="manual",
+            # Revoking the grant also withdraws a speaker's door access, so the actor must cover it.
+            kinds = ("manual", "speaker") if operation == "revoke_grant" else ("manual",)
+            old = EventGrantEntitlement.objects.filter(grant_id=row.pk, source_kind__in=kinds,
                 revoked_at__isnull=True).values_list("permissions", flat=True)
             desired.update(p for values in old for p in values)
         else:

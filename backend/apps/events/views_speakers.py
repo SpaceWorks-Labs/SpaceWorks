@@ -72,7 +72,7 @@ class EventSpeakerRemoveView(APIView):
 
     @extend_schema(summary="Remove an event speaker", tags=TAGS, request=EmptyActionSerializer, responses={200: EventSpeakerSerializer, **ERRORS},
                    description="Remove a speaker link or withdraw an unclaimed invitation. Soft and audited; "
-                               "any check-in grant stays on the Team tab.")
+                               "the check-in access the speaker role gave ends with it; access granted on the Team tab stays.")
     def post(self, request, pk):
         row = manageable_event_code(request.user, EventSpeaker.objects.all(), pk, EDIT_DETAILS)
         EmptyActionSerializer(data=request.data).is_valid(raise_exception=True)

@@ -16,7 +16,7 @@ from .event_permissions import PERMISSIONS
 from .models import EventStaffGrant, EventStaffGrantInvite
 from .staff_grant_locks import lock_authority
 from .contributions.authority import subset_validator
-from .contributions.grant_sources import manual_changed
+from .contributions.grant_sources import manual_changed, revoke_speaker_sources
 
 logger = logging.getLogger(__name__)
 
@@ -168,9 +168,10 @@ def revoke_grant(grant, *, actor):
         row = EventStaffGrant.objects.select_for_update().get(pk=grant.pk)
         lifecycle._require_subset(ADAPTER, actor, target, (), operation="revoke_grant", row=row, authority_locked=True)
         from .contributions.models_roles import EventGrantEntitlement
-        manual = EventGrantEntitlement.objects.select_for_update().filter(grant=row, source_kind="manual")
+        manual = EventGrantEntitlement.objects.select_for_update().filter(
+            grant=row, source_kind__in=("manual", "speaker"))
         if not manual.filter(revoked_at__isnull=True).exists():
-            if manual.exists():
+            if manual.filter(source_kind="manual").exists():
                 return row  # an exact replay of a finished manual revocation: no second write, audit or notice
             live = EventGrantEntitlement.objects.select_for_update().filter(grant=row, revoked_at__isnull=True)
             if live.exists():
@@ -179,6 +180,11 @@ def revoke_grant(grant, *, actor):
                 raise ValidationError({"detail": gettext("This access comes from a role or shift, not a manual grant.")})
             if not row.permissions:
                 return row  # already empty: a replay, so no second audit row or authority-loss mail
+        # Withdrawing the grant withdraws the speaker's door access too, and the credit stops asking for it.
+        from .models import EventSpeaker
+        EventSpeaker.objects.filter(event_id=row.event_id, user_id=row.user_id,
+                                    grants_check_in=True).update(grants_check_in=False)
+        revoke_speaker_sources(actor=actor, grant=row)
         manual_changed(grant=row, permissions=(), actor=actor, operation="revoke_grant")
         record(actor, "event.staff_grant_manual_revoked", makerspace=row.makerspace, target=row)
         # Decision 628 / 605(a): the mandatory notice says staff authority was LOST, so it is queued only

@@ -16,9 +16,9 @@ Audit rows are append-only during normal operation. Archiving a space keeps its 
 
 1. Copy the response's `X-Request-ID`. Keep the time, route and status code if you are reporting an incident.
 2. Search the backend or live service logs for the ID. In JSON logs, filter on `request_id`.
-3. If the request queued work, search the worker logs for the same ID. Celery copies the ID into task headers and binds it for the duration of the task.
+3. If the request queued work, search the worker logs for the same ID. Celery copies the ID into task headers and binds it for the duration of the task. Every line written inside a task also carries `task_id` and `task_name`, which is how to follow a task that the scheduler started (it has no request ID). Gunicorn's access lines end in `request_id=...`.
 
-Production defaults to JSON lines. Each record includes the UTC timestamp, severity, logger, message and request ID. `LOG_JSON` changes the format and `LOG_LEVEL` sets the minimum level, which defaults to `INFO`. A line without request context uses `-` for the request ID.
+Production defaults to JSON lines. Each record includes the UTC timestamp, severity, logger, message and request ID. `LOG_JSON` changes the format and `LOG_LEVEL` sets the minimum level, which defaults to `INFO`. The same settings apply to the Celery worker and beat; their `-l` option does not change the level. A line without request context uses `-` for the request ID.
 
 On a full VPS installation, the production Compose file rotates application container logs at 10 MB per file and keeps up to five files. The TLS Caddy overlay uses up to three 10 MB files. Cloud and Kubernetes installations use their provider's logging and retention settings. Export any incident evidence you need before it rotates.
 

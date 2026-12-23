@@ -1,4 +1,5 @@
 from ipaddress import ip_address
+from time import monotonic
 
 from django.db import DatabaseError
 from drf_spectacular.utils import OpenApiResponse, extend_schema
@@ -13,6 +14,23 @@ from apps.openapi_errors import errors
 from apps.operations.serializers import GenericObjectSerializer, HealthSerializer, ReadinessSerializer
 from apps.operations.serializers_health import ReadinessFailureSerializer
 from config.client_ip import get_throttle_client_ip
+
+
+# A full readiness scan reads every encrypted row when PII encryption is on, and probes come every few
+# seconds. Only a success is remembered, per process.
+ENCRYPTION_READY_SECONDS = 60
+_encryption_ready_until = 0.0
+
+
+def _assert_encryption_ready():
+    from apps.encryption.readiness import assert_ready
+
+    global _encryption_ready_until
+    now = monotonic()
+    if now < _encryption_ready_until:
+        return
+    assert_ready()
+    _encryption_ready_until = now + ENCRYPTION_READY_SECONDS
 
 
 class ReadinessThrottle(SimpleRateThrottle):
@@ -71,7 +89,6 @@ class ReadinessView(APIView):
         from apps.backup.host_readiness import HostReadinessError, assert_host_ready
         from apps.backup.managed.admission import ManagedAdmissionError
         from apps.encryption.crypto import PiiUnavailable
-        from apps.encryption.readiness import assert_ready
 
         try:
             assert_host_ready(settings.SPACEWORKS_HOST_MARKER_PATH)
@@ -79,7 +96,7 @@ class ReadinessView(APIView):
                 from .cloud_runtime import check, assert_scheduler_adapters_ready
                 check()
                 assert_scheduler_adapters_ready()
-            assert_ready()
+            _assert_encryption_ready()
         except (HostReadinessError, ManagedAdmissionError, PiiUnavailable) as exc:
             payload = {"status": "unavailable", "code": "readiness_unavailable"}
             if _may_read_readiness_detail(request):

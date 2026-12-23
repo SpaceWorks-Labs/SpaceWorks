@@ -45,6 +45,9 @@ def disable_axes_by_default(settings, request):
 
 def _reset_axes_state(request):
     cache.clear()
+    # Readiness remembers a passed encryption scan for a minute; one test's success must not answer for another.
+    from apps.operations import views_health
+    views_health._encryption_ready_until = 0.0
     # The cron-mode channel-usage buffer is per-process: counts recorded against one test's (rolled
     # back) space would otherwise be written by a later test and fail its deferred FK check at teardown.
     from apps.accounts import channel_usage

@@ -1,6 +1,12 @@
 """Gunicorn worker recycling for prometheus-client's shared worker directory."""
 import os
 
+# Gunicorn's default access line plus the response's X-Request-ID, so an access line can be joined to the
+# application's log lines for the same request.
+access_log_format = (
+    '%(h)s %(l)s %(u)s %(t)s "%(r)s" %(s)s %(b)s "%(f)s" "%(a)s" request_id=%({x-request-id}o)s'
+)
+
 
 def child_exit(server, worker):
     if os.environ.get("PROMETHEUS_MULTIPROC_DIR"):

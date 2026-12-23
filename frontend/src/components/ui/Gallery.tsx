@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState, type KeyboardEvent } from "react";
 import { ChevronLeft, ChevronRight, Images } from "lucide-react";
 
@@ -61,7 +61,7 @@ function PhotoButton({ photo, index, count, onOpen, large = false }: {
   photo: GalleryPhoto; index: number; count: number; onOpen: (id: number) => void; large?: boolean;
 }) {
   const [failedSrc, setFailedSrc] = useState<string>();
-  const name = photo.caption ? t`Open ${photo.caption}` : t`Open photo ${index + 1} of ${count}`;
+  const name = photo.caption ? t`Open ${ph({ caption: photo.caption })}` : t`Open photo ${ph({ number: index + 1 })} of ${count}`;
   return (
     <button type="button" onClick={() => onOpen(photo.id)} aria-label={name}
       className={`group block w-full overflow-hidden rounded-lg border border-line bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${large ? "aspect-[4/3] sm:aspect-auto sm:h-full sm:min-h-64" : "aspect-square"}`}>
@@ -87,7 +87,7 @@ export function GalleryViewer({ photos, index, onIndex, label }: {
   };
   return (
     <Modal open={photo !== undefined} onClose={() => onIndex(null)} onKeyDown={onKeyDown} size="xl"
-      title={photo ? t`${label} — ${(index ?? 0) + 1} of ${photos.length}` : label}>
+      title={photo ? t`${label} — ${ph({ number: (index ?? 0) + 1 })} of ${ph({ photosCount: photos.length })}` : label}>
       {photo ? (
         <div className="grid gap-3">
           <img src={photo.url} alt={photo.caption ?? ""} className="max-h-[70vh] w-full rounded-lg bg-surface object-contain" />

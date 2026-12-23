@@ -1,9 +1,15 @@
-import { t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
+import { formatLocale } from "../../../lib/format";
 import { useState } from "react";
 import type { SchemaNode } from "./apiReferenceModel";
 import { childrenOf, enumValues, isExpandable, isNullable, resolveSchema, typeLabel, type SchemaField, type Schemas } from "./apiSchema";
 
 type TreeProps = { schema: SchemaNode; schemas: Schemas; seen?: readonly string[]; depth?: number };
+
+/** The allowed values as a locale "or" list, each value kept as code (line-web-02-r2 F7, P2-F21: no English ", " join). */
+function enumParts(values: string[]) {
+  return new Intl.ListFormat(formatLocale(), { type: "disjunction", style: "long" }).formatToParts(values);
+}
 
 function FieldMeta({ field, schemas }: { field: SchemaField; schemas: Schemas }) {
   const resolved = resolveSchema(field.schema, schemas).schema;
@@ -17,8 +23,9 @@ function FieldMeta({ field, schemas }: { field: SchemaField; schemas: Schemas })
     {resolved.readOnly || field.schema.readOnly ? <span className="text-xs text-muted">{t`read-only`}</span> : null}
     {description ? <span className="basis-full text-sm text-muted [overflow-wrap:anywhere]">{description}</span> : null}
     {values.length ? <span className="basis-full text-sm text-muted">{t`One of:`}{" "}
-      {values.slice(0, 24).map((value, index) => <span key={value}>{index ? ", " : ""}<code className="code-text text-ink">{value}</code></span>)}
-      {values.length > 24 ? ` … (${values.length})` : null}</span> : null}
+      {enumParts(values.slice(0, 24)).map((part, index) => part.type === "element"
+        ? <code key={index} className="code-text text-ink">{part.value}</code> : <span key={index}>{part.value}</span>)}
+      {values.length > 24 ? <>{" "}{plural(ph({ count: values.length }), { one: "… (# value in all)", other: "… (# values in all)" })}</> : null}</span> : null}
   </>;
 }
 

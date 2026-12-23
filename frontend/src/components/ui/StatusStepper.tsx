@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 const STAGE_COUNT = 4;
 const stageLabels = () => [t`Requested`, t`Approved`, t`Collected`, t`Returned`];
 
@@ -10,6 +10,8 @@ export function requestStatusLabel(status: string): string {
     case "accepted": return t`Accepted`;
     case "rejected": return t`Rejected`;
     case "issued": return t`Issued`;
+    // A self-checkout / direct-handout loan (PublicToolLoan.Status).
+    case "checked_out": return t`On loan`;
     case "partially_returned": return t`Partially returned`;
     case "returned": return t`Returned`;
     case "closed_with_issue": return t`Closed with issue`;
@@ -88,7 +90,7 @@ export function StatusStepper({ status }: { status: string }) {
 
   return (
     <nav
-      aria-label={t`Request status: ${statusStageLabel(status)}`}
+      aria-label={t`Request status: ${ph({ statusStageLabel: statusStageLabel(status) })}`}
       className="w-full"
     >
       <ol className="grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] items-start gap-2">

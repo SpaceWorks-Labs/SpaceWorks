@@ -60,12 +60,15 @@ it("Escape closes mobile drawer and restores menu focus; collapsed contents unmo
 });
 it("More unmounts hidden links, persists per user, and auto-expands for the active route", () => {
   const section = { key: "inventory", label: "Inventory", items: [item("a"), item("b"), item("c"), item("d")], more: [item("hidden")] };
-  const view = render(<MemoryRouter><Sidebar {...props()} nav={[section]} /></MemoryRouter>);
+  // Persisted per account id, never under the person's name (P5-F6: no personal data in storage keys).
+  const owner = { ...user, id: 7 };
+  const view = render(<MemoryRouter><Sidebar {...props()} user={owner} nav={[section]} /></MemoryRouter>);
   expect(screen.queryByRole("link", { name: "hidden" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /More/ })); expect(screen.getByRole("link", { name: "hidden" })).toBeInTheDocument();
-  expect(localStorage.getItem("sidebar:Casey:inventory")).toBe("open");
+  expect(localStorage.getItem("sidebar:account:7:inventory")).toBe("open");
+  expect(Object.keys(localStorage).some(key => key.includes("Casey"))).toBe(false);
   fireEvent.click(screen.getByRole("button", { name: /More/ })); expect(screen.queryByRole("link", { name: "hidden" })).toBeNull();
-  view.rerender(<MemoryRouter><Sidebar {...props()} nav={[section]} activeKey="hidden" /></MemoryRouter>);
+  view.rerender(<MemoryRouter><Sidebar {...props()} user={owner} nav={[section]} activeKey="hidden" /></MemoryRouter>);
   expect(screen.getByRole("link", { name: "hidden" })).toHaveAttribute("aria-current", "page");
 });
 it("full-permission tenant staff at 1280x600 keeps every nav destination keyboard-focusable in the sole scroller", () => {

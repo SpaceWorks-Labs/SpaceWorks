@@ -55,11 +55,25 @@ config_path="${TENANT_CONFIG_PATH:-/usr/share/nginx/html/config.js}"
 validate_api_url "$api_url"
 validate_tenant_token "$tenant_token"
 
+# The browser sends presigned uploads to, and follows signed downloads from, object storage only at
+# this deployment's storage origin (lib/urlSafety.ts, lib/storageUpload.ts). Prebuilt images have no
+# build-time VITE_EVENT_UPLOAD_ORIGINS, so the origin of the backend's AWS_S3_PUBLIC_ENDPOINT_URL is
+# published here at runtime.
+storage_origins=""
+storage_endpoint="${AWS_S3_PUBLIC_ENDPOINT_URL:-}"
+if [ -n "$storage_endpoint" ]; then
+  validate_js_string "AWS_S3_PUBLIC_ENDPOINT_URL" "$storage_endpoint"
+  storage_origin="$(printf '%s' "$storage_endpoint" | tr '[:upper:]' '[:lower:]' | sed -n 's|^\(https\{0,1\}://[^/?#@]\{1,\}\)\([/?#].*\)\{0,1\}$|\1|p')"
+  [ -n "$storage_origin" ] || fail "AWS_S3_PUBLIC_ENDPOINT_URL must be an http(s) URL"
+  storage_origins="\"$(json_escape "$storage_origin")\""
+fi
+
 cat > "$config_path" <<EOF
 window.__TENANT__ = {
   apiUrl: "$(json_escape "$api_url")",
   tenantToken: "$(json_escape "$tenant_token")",
   originBootstrap: $origin_bootstrap,
+  storageOrigins: [$storage_origins],
   uiDelightEnabled: $delight_enabled,
   uiEasterEggsEnabled: $eggs_enabled
 };

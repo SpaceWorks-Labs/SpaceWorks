@@ -86,11 +86,13 @@ describe("client-only eggs", () => {
   it("supports normal toggle, sequence, dismissal and expiration without network", () => {
     vi.useFakeTimers(); const fetch = vi.fn(); vi.stubGlobal("fetch", fetch);
     const storage = vi.spyOn(Storage.prototype, "setItem");
-    render(<EggHarness />); fireEvent.click(screen.getByRole("button", { name: "Maker mode: off" }));
-    expect(screen.getByRole("button", { name: "Maker mode: on" })).toBeTruthy();
+    // A fixed name with aria-pressed carrying the state (no double announcement).
+    render(<EggHarness />); expect(screen.getByRole("button", { name: "Maker mode" })).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(screen.getByRole("button", { name: "Maker mode" }));
+    expect(screen.getByRole("button", { name: "Maker mode" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "Dismiss maker mode" }));
-    konami(); expect(screen.getByRole("button", { name: "Maker mode: on" })).toBeTruthy();
-    act(() => vi.advanceTimersByTime(12000)); expect(screen.getByRole("button", { name: "Maker mode: off" })).toBeTruthy();
+    konami(); expect(screen.getByRole("button", { name: "Maker mode" })).toHaveAttribute("aria-pressed", "true");
+    act(() => vi.advanceTimersByTime(12000)); expect(screen.getByRole("button", { name: "Maker mode" })).toHaveAttribute("aria-pressed", "false");
     for (let i = 0; i < 7; i++) fireEvent.click(screen.getByRole("button", { name: "Logo" }));
     expect(screen.getByText("Space Works 1.2.3")).toBeTruthy(); expect(fetch).not.toHaveBeenCalled();
     // The logo count survives a logo link's page load, so it writes only its own sessionStorage keys.
@@ -101,12 +103,15 @@ describe("client-only eggs", () => {
     const result = render(<EggHarness />);
     const editor = screen.getByRole("textbox");
     ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"].forEach(key => fireEvent.keyDown(editor, { key }));
-    expect(screen.queryByRole("button", { name: "Maker mode: on" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Maker mode" })).toHaveAttribute("aria-pressed", "false");
     for (const path of ["/kiosk", "/admin/scanner", "/events/x/check-in", "/payments/checkout", "/m/x/checkin", "/events/x?tab=checkin"]) expect(eggsAllowed(path)).toBe(false);
+    // The platform console and the presence wall (a TV display) are blocked; a slug containing "now" is not.
+    for (const path of ["/superadmin", "/now", "/now/", "/m/forge/now", "/m/forge/now?x=1"]) expect(eggsAllowed(path), path).toBe(false);
+    for (const path of ["/m/build-now", "/m/forge/events/now-what", "/m/forge"]) expect(eggsAllowed(path), path).toBe(true);
     result.rerender(<EggHarness path="/payments/checkout" />); konami();
-    expect(screen.queryByText("Built by makers")).toBeNull(); expect(screen.queryByRole("button", { name: "Maker mode: off" })).toBeNull();
+    expect(screen.queryByText("Built by makers")).toBeNull(); expect(screen.queryByRole("button", { name: "Maker mode" })).toBeNull();
     result.rerender(<DelightProvider eggsEnabled={false}><EggHarness /></DelightProvider>); konami();
-    expect(screen.queryByRole("button", { name: "Maker mode: off" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Maker mode" })).toBeNull();
   });
 });
 
@@ -119,9 +124,10 @@ it("sounds default off, require user activation and tolerate missing audio", asy
 it("enables result playback only after explicit sound preference and hides controls flag-off", () => {
   const result = render(<SuccessCard kind="success" name="Alex" message="Checked in." resultId="recorded" />);
   expect(screen.getByRole("button", { name: "Play result sound" })).toBeDisabled();
-  fireEvent.click(screen.getByRole("button", { name: "Door sounds: off" }));
+  expect(screen.getByRole("button", { name: "Door sounds" })).toHaveAttribute("aria-pressed", "false");
+  fireEvent.click(screen.getByRole("button", { name: "Door sounds" }));
   expect(screen.getByRole("button", { name: "Play result sound" })).toBeEnabled();
-  expect(screen.getByRole("button", { name: "Door sounds: on" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", { name: "Door sounds" })).toHaveAttribute("aria-pressed", "true");
   result.rerender(<DelightProvider enabled={false}><SuccessCard kind="success" name="Alex" message="Checked in." resultId="recorded" /></DelightProvider>);
   expect(screen.queryByRole("button", { name: "Play result sound" })).toBeNull();
   expect(screen.getByText("Checked in.")).toBeTruthy();
@@ -145,7 +151,8 @@ it("keeps all pack fixtures accessible with reduced motion", async () => {
   const result = render(<DelightFixtures />);
   expect(result.container.querySelector(".sw-delight-result")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Open the workshop logbook" }));
-  fireEvent.click(screen.getByRole("button", { name: "Workshop companion: off" }));
+  fireEvent.click(screen.getByRole("button", { name: "Workshop companion" }));
+  expect(screen.getByRole("button", { name: "Workshop companion" })).toHaveAttribute("aria-pressed", "true");
   fireEvent.click(screen.getByRole("button", { name: "Print a tiny layer stack" }));
   expect(result.container.querySelector(".sw-delight-logbook")).toBeNull();
   await expectNoA11yViolations(result.container);

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { currentSessionContext, type SessionContext } from "../../lib/api/sessionContext";
 export type Toast = { id: number; message: string; tone: "success" | "error" | "info"; undo?: () => Promise<unknown>; undoKey?: string; busy?: boolean;
   action?: { label: string; onClick(): void } };
@@ -81,7 +81,7 @@ export async function undoToast(id: number) {
     toast(t`Action undone.`);
   } catch (error) {
     if (startedIn !== state().session) return;
-    state().rows = state().rows.map(value => value.id === id ? { id, tone: "error", message: error instanceof Error ? t`Could not undo: ${error.message}` : t`Could not undo. Please refresh and try again.` } : value);
+    state().rows = state().rows.map(value => value.id === id ? { id, tone: "error", message: error instanceof Error ? t`Could not undo: ${ph({ errorMessage: error.message })}` : t`Could not undo. Please refresh and try again.` } : value);
     publish();
   }
 }

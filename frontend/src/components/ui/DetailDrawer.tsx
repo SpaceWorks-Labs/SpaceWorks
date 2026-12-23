@@ -10,6 +10,7 @@ import {
   subscribe,
   trapDialogFocus,
 } from "./dialogFocus";
+import { LiveAnnouncer } from "./EmptyState";
 import { usePresence } from "../../lib/motion";
 import { revealFieldAboveKeyboard } from "./keyboardSafe";
 import { OverlayPortal } from "./OverlayPortal";
@@ -102,6 +103,7 @@ export function DetailDrawer({ open, title, onClose, children, edge = "right" }:
            it can never exceed the screen on a small display. */
         className="sw-fx-drawer absolute right-0 top-0 flex h-full w-full md:max-w-[min(48rem,100vw)] flex-col border-l border-line bg-panel shadow-overlay focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       >
+        <LiveAnnouncer independent>
         {/* Full screen on phones, so the header and body pad for the notch and home indicator. */}
         <header className="flex shrink-0 items-center gap-3 border-b border-line pt-[max(1rem,env(safe-area-inset-top))] pr-[max(1.25rem,env(safe-area-inset-right))] pb-4 pl-[max(1.25rem,env(safe-area-inset-left))] md:pt-4">
           <h2 id={titleId} className="title-panel min-w-0 truncate" title={title}>
@@ -115,6 +117,7 @@ export function DetailDrawer({ open, title, onClose, children, edge = "right" }:
             and pushing content out past the panel edge. */}
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-5 pr-[max(1.25rem,env(safe-area-inset-right))] pb-[max(1.25rem,env(safe-area-inset-bottom))] pl-[max(1.25rem,env(safe-area-inset-left))]"
           onFocus={revealFieldAboveKeyboard}>{children}</div>
+        </LiveAnnouncer>
       </aside>
     </div>
     </OverlayPortal>

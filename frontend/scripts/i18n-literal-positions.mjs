@@ -13,6 +13,9 @@
 import ts from "typescript";
 
 export const DISPLAY_ATTRIBUTE = /^(aria-(label|description|placeholder|roledescription|valuetext)|alt|title|placeholder|label|description|hint|helpText|helperText|heading|subheading|subtitle|caption|eyebrow|kicker|message|tooltip|summary|lede|lead|tagline|emptyText|emptyLabel|emptyMessage|emptyTitle|emptyDescription|confirmLabel|cancelLabel|submitLabel|actionLabel|loadingLabel|pendingLabel|searchLabel|successMessage|errorMessage|disabledReason|consequence|doneContent|helper|body|intro|footnote|legend|prompt)$/;
+/** line-web-02-r6 F3: any other camel-case prop whose name ends like copy (`recentTitle`, `cameraLabel`, `inheritLabel`). */
+export const DISPLAY_ATTRIBUTE_SUFFIX = /[a-z](Label|Title|Text|Message|Heading|Caption|Hint|Placeholder|Alt)$/;
+export const isDisplayAttribute = (attr) => DISPLAY_ATTRIBUTE.test(attr) || DISPLAY_ATTRIBUTE_SUFFIX.test(attr);
 export const DISPLAY_PROPERTY = /^(label|header|title|description|placeholder|hint|helpText|helperText|heading|subheading|subtitle|caption|eyebrow|message|tooltip|summary|lede|lead|tagline|emptyText|emptyLabel|emptyMessage|emptyTitle|emptyDescription|confirmLabel|cancelLabel|submitLabel|actionLabel|pendingLabel|searchLabel|ariaLabel|successMessage|errorMessage|disabledReason|consequence|doneContent|body|text|blurb|note|detail|reason|question|answer|cta|helper|error|intro|prompt)$/;
 export const COPY_MAP = /(LABELS?|COPY|TEXTS?|MESSAGES?|TITLES?|DESCRIPTIONS?|HINTS?|NAMES|HEADINGS?|BLURBS?|CAPTIONS?|Labels|Copy|Messages|Titles|Descriptions|Hints|Names)$/;
 export const LABEL_FUNCTION = /(Label|Text|Message|Title|Description|Copy|Hint|Caption|Summary|Heading|Error|Reason|Notice|Blurb|Sentence|Phrase|Explanation|Status|Wording)$/;
@@ -71,6 +74,8 @@ export function proseLiterals(expr) {
     return isProse(text) ? [expr] : [];
   }
   if (ts.isConditionalExpression(expr)) return [...proseLiterals(expr.whenTrue), ...proseLiterals(expr.whenFalse)];
+  // line-web-02-r6 F3: both sides of a `+` join, so a sentence glued around a value is seen.
+  if (ts.isBinaryExpression(expr) && expr.operatorToken.kind === ts.SyntaxKind.PlusToken) return [...proseLiterals(expr.left), ...proseLiterals(expr.right)];
   if (ts.isBinaryExpression(expr) && [ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken, ts.SyntaxKind.AmpersandAmpersandToken].includes(expr.operatorToken.kind)) {
     return [...(expr.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ? [] : proseLiterals(expr.left)), ...proseLiterals(expr.right)];
   }
@@ -121,7 +126,7 @@ export function visitPositions(sourceFile, { onText, onLiteral }) {
   const visit = (node) => {
     if (ts.isJsxText(node)) {
       if (isProse(node.text)) onText(node);
-    } else if (ts.isJsxAttribute(node) && node.initializer && DISPLAY_ATTRIBUTE.test(name(node.name))) {
+    } else if (ts.isJsxAttribute(node) && node.initializer && isDisplayAttribute(name(node.name))) {
       literal(ts.isJsxExpression(node.initializer) ? node.initializer.expression : node.initializer, "attribute");
     } else if (ts.isJsxExpression(node) && node.expression && (ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent))) {
       // Literal template identifiers in a code sample are protocol syntax, never translatable prose.

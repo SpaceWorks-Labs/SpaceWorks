@@ -1,5 +1,5 @@
 import { QueryErrors } from "../../components/ui/QueryErrors";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Link } from "react-router-dom";
 import { AnimatedLogoMark } from "../../components/brand/AnimatedLogoMark";
 import { isDirectoryOff, usePublicOrganizationDirectory } from "../organizations/publicDirectoryApi";
@@ -58,7 +58,7 @@ export function HubFooter() {
         </Link>
         <p className="max-w-xs text-sm leading-6 text-muted">{t`Open-source software for makerspaces, fab labs and community workshops.`}</p>
       </div>
-      {columns(directory, hosting, !landing.loading && landing.enabled).map(column => <nav key={column.title} aria-label={t`Footer: ${column.title}`} className="grid content-start gap-1">
+      {columns(directory, hosting, !landing.loading && landing.enabled).map(column => <nav key={column.title} aria-label={t`Footer: ${ph({ columnTitle: column.title })}`} className="grid content-start gap-1">
         <h2 className="title-section mb-2">{column.title}</h2>
         {column.links.map(link => link.external
           ? <ExternalLink key={link.label} href={link.to} label={link.external} iconSize={14} className="sw-hub-footer-link">{link.label}</ExternalLink>

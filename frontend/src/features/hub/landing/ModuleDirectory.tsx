@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Link } from "react-router-dom";
 import { moduleKeys, moduleLabel } from "../../../lib/moduleLabels";
 import { featureCatalogue } from "../featuresPage/catalogue";
@@ -13,7 +13,7 @@ export function ModuleDirectory() {
   const keys = moduleKeys();
   return <section className="mt-16" aria-labelledby="landing-modules-title">
     <h3 id="landing-modules-title" className="title-section">{t`Every module, with or without it`}</h3>
-    <p className="mt-4 max-w-3xl text-muted">{t`${keys.length} modules share one system. Six core modules always protect the handover workflow; the rest are optional. Switching a module off hides its surfaces and keeps its data. Deleting its rows is a separate superadmin action.`}</p>
+    <p className="mt-4 max-w-3xl text-muted">{t`${ph({ keysCount: keys.length })} modules share one system. Six core modules always protect the handover workflow; the rest are optional. Switching a module off hides its surfaces and keeps its data. Deleting its rows is a separate superadmin action.`}</p>
     <p className="mt-4 max-w-3xl text-muted">{t`Maintenance, To-Buy, warranty and repairs are feature switches under their parent areas, rather than separate modules.`}</p>
     <Link to="/features" className="sw-hub-inline-link mt-4 inline-block">{t`Explore every module and feature switch`}</Link>
     <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

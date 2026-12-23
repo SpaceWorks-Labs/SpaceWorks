@@ -11,7 +11,7 @@ type StaffPayment = { id: number; status: string; settlement: { method: string; 
 
 test.beforeEach(async ({ page }) => { await blockThirdParty(page); });
 
-const rowFor = (page: Page, id: number) => page.getByRole("row").filter({ has: page.getByLabel(`Select row ${id}`) });
+const rowFor = (page: Page, id: number) => page.getByRole("row").filter({ has: page.getByLabel(new RegExp(`, charge ${id}$`)) });
 
 for (const viewport of [{ width: 1280, height: 900 }, { width: 375, height: 812 }]) {
   test(`settle with a receipt, correct it, and waive only after confirming (${viewport.width}px)`, async ({ page, request }) => {

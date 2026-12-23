@@ -12,6 +12,7 @@ import { fenceWebTelemetry, installWebTelemetryBoundary } from "./lib/telemetry/
 import { installAnalyticsNavigationGuard } from "./lib/webAnalytics";
 import { PwaRegistration } from "./components/PwaRegistration";
 import { ToastHost } from "./components/ui/ToastHost";
+import { LiveAnnouncer } from "./components/ui/EmptyState";
 import "./index.css";
 import { cleanupLegacyAccessToken } from "./lib/api";
 import { queryClient } from "./lib/queryClient";
@@ -50,7 +51,8 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
           <WebTelemetry />
           <PwaRegistration />
           <ToastHost />
-          <App />
+          {/* Decision 2178: one always-mounted polite region for every route; AppShell and LayoutFrame defer to it. */}
+          <LiveAnnouncer><App /></LiveAnnouncer>
           </SessionBoundary>
         </BrowserRouter>
       </TenantProvider>

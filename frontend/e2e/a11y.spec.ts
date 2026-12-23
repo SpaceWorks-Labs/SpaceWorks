@@ -4,8 +4,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { SEED, openRequestsTab, staffLogin } from "./helpers";
 import { MEMBER, StaffApi, submitSignIn } from "./r2";
 
-// WCAG 2.1 AA in a real browser (colour contrast included, which jsdom cannot compute).
-const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
+// WCAG 2.2 AA in a real browser (colour contrast included, which jsdom cannot compute).
+const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 async function expectClean(page: Page) {
   // The shell keeps one empty sr-only live region for announcements; only an alert with text is an error.

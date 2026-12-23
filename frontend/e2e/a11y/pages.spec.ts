@@ -5,8 +5,8 @@ import { SEED } from "../helpers";
 import { staffConsole } from "../r2";
 
 // TEST-LEVELS: the pages e2e/a11y.spec.ts does not reach (landing, space list, one public item, staff dashboard),
-// WCAG 2.1 AA in a real browser, light and dark. Added as a new file so the existing spec stays untouched.
-const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
+// WCAG 2.2 AA in a real browser, light and dark. Added as a new file so the existing spec stays untouched.
+const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 async function expectClean(page: Page) {
   // The dashboard fires a few dozen widget requests; on a dev stack they need more than the default 10 s.

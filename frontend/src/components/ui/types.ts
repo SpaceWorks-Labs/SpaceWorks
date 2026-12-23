@@ -14,7 +14,9 @@ export type Tab = { key: string; label: string; href?: string; count?: number };
 export type Stat = { label: string; value: number | string; of?: number; progress?: number;   // 0–1
   tone?: "neutral" | "attention" | "danger" | "success"; href?: string };               // tone colours the number only
 export type CalloutProps = { size: "banner" | "panel" | "card" | "inline"; tone: "warn" | "danger" | "success";
-  lead: string; body?: string; action?: Action };                                       // ≤1 per screen
+  lead: string; body?: string; action?: Action;                                        // ≤1 per screen
+  /** "status" when the callout appears in response to what the user did, so screen readers announce it. */
+  role?: "status" };
 export type Identity = { kind: "date"; date: string; timeZone?: string } | { kind: "image"; src: string } |
   { kind: "icon"; icon: IconName; tone: Tone } | { kind: "avatar"; name: string; seed: string } |
   { kind: "code"; code: string };

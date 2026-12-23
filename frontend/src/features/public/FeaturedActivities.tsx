@@ -12,6 +12,7 @@ import { eventActionLabel } from "../inventory/PublicEventCard";
 import { MakerspaceSection } from "./MakerspaceSection";
 import { deliveryLabel } from "../events/publicSurface";
 import { isRetryable } from "../../lib/api/errors";
+import { formatLocale } from "../../lib/format";
 
 const PUBLIC_EVENTS_PATH: ApiPath = "/api/v1/public/{makerspace_slug}/events/";
 export const FEATURED_LIMIT = 6;
@@ -30,8 +31,9 @@ export function useFeaturedEvents(slug: string, enabled: boolean) {
 /** "17 Oct · 10:00 AM – 1:30 PM" in the makerspace's zone; a multi-day event names both dates. */
 export function eventWhen(event: PublicEventDetail, timeZone?: string) {
   const zone = timeZone || undefined;
-  const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: zone });
-  const time = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: zone });
+  // The reader's locale words the date and picks 12- or 24-hour time; the zone stays the space's.
+  const day = new Intl.DateTimeFormat(formatLocale(), { day: "numeric", month: "short", timeZone: zone });
+  const time = new Intl.DateTimeFormat(formatLocale(), { hour: "numeric", minute: "2-digit", timeZone: zone });
   const start = new Date(event.starts_at);
   const end = new Date(event.ends_at);
   const sameDay = day.format(start) === day.format(end);
@@ -46,7 +48,7 @@ function chips(event: PublicEventDetail) {
   return [...new Set(labels.map((label) => label.trim()))].slice(0, 3);
 }
 
-function FeaturedEventCard({ event, href, timeZone, showPrice }: { event: PublicEventDetail; href: string; timeZone?: string; showPrice: boolean }) {
+function FeaturedEventCard({ event, href, timeZone, showPrice, ordersEnabled }: { event: PublicEventDetail; href: string; timeZone?: string; showPrice: boolean; ordersEnabled: boolean }) {
   const titleId = `featured-${event.public_token}`;
   return <li className="flex w-[85%] shrink-0 snap-start sm:w-80 md:w-auto">
     <article aria-labelledby={titleId} className="desk-panel flex w-full min-w-0 flex-col overflow-hidden">
@@ -67,7 +69,7 @@ function FeaturedEventCard({ event, href, timeZone, showPrice }: { event: Public
         </ul> : null}
         <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-2">
           {showPrice ? <EventPrice inline amount={event.payment_amount} currency={event.currency} tickets={event.ticket_types} ticketRequired={event.ticket_selection_required} /> : <span />}
-          <RouteLink className={event.registration_open ? "desk-button-brand" : "desk-button"} href={href} aria-describedby={titleId}>{eventActionLabel(event)}</RouteLink>
+          <RouteLink className={event.registration_open ? "desk-button-brand" : "desk-button"} href={href} aria-describedby={titleId}>{eventActionLabel(event, ordersEnabled)}</RouteLink>
         </div>
       </div>
       {/* Decorative: the title already names the event. The banner sits at the foot, as in the reference. */}
@@ -76,14 +78,15 @@ function FeaturedEventCard({ event, href, timeZone, showPrice }: { event: Public
   </li>;
 }
 
-type Props = { slug: string; path: (part?: string) => string; timeZone?: string };
+/** `ordersEnabled`: the space sells ticket orders, so a full orderable event reads "Sold out" (decision 2141). */
+type Props = { slug: string; path: (part?: string) => string; timeZone?: string; ordersEnabled?: boolean };
 
 /**
  * Upcoming public events as a rail: swipeable on phones, a grid from tablet up. The section is
  * absent, not empty, while loading and when nothing is coming up, so the page never shows a
  * placeholder heading over nothing. The endpoint already returns only public, published, not-yet-ended events.
  */
-export function FeaturedActivities({ slug, path, timeZone }: Props) {
+export function FeaturedActivities({ slug, path, timeZone, ordersEnabled = false }: Props) {
   const events = useFeaturedEvents(slug, true);
   const showPrice = useChargesOn("events", slug); // #184
   if (events.isLoading) return null;
@@ -96,7 +99,7 @@ export function FeaturedActivities({ slug, path, timeZone }: Props) {
   if (!upcoming.length) return null;
   return <MakerspaceSection id="featured" title={t`Featured activities`} more={{ label: t`All events`, href: path("events") }}>
     <ul aria-label={t`Upcoming events`} className="relative flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 max-sm:-mx-4 max-sm:scroll-px-4 max-sm:px-4 md:grid md:grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] md:overflow-visible md:pb-0">
-      {upcoming.map((event) => <FeaturedEventCard key={event.public_token} event={event} href={path(`events/${event.public_token}`)} timeZone={timeZone} showPrice={showPrice} />)}
+      {upcoming.map((event) => <FeaturedEventCard key={event.public_token} event={event} href={path(`events/${event.public_token}`)} timeZone={timeZone} showPrice={showPrice} ordersEnabled={ordersEnabled} />)}
     </ul>
   </MakerspaceSection>;
 }

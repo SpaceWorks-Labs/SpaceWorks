@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { formatLocale } from "../../lib/format";
 import type { Interval, OpeningHours } from "../staff/makerspaceProfileForm";
 
@@ -37,7 +37,7 @@ export function summariseHours(hours: OpeningHours | undefined, timeZone?: strin
   const todays = exceptions[date] ?? weekly[weekday];
   const weekdayNames = new Intl.DateTimeFormat(formatLocale(), { weekday: "long", timeZone: "UTC" });
   return {
-    today: todays?.length ? t`Open today ${ranges(todays)}` : t`Closed today`,
+    today: todays?.length ? t`Open today ${ph({ ranges: ranges(todays) })}` : t`Closed today`,
     week: WEEKDAYS.map((key, index) => ({
       // January 5, 2026 was a Monday. The fixed week only supplies weekday names.
       day: weekdayNames.format(Date.UTC(2026, 0, 5 + index)),

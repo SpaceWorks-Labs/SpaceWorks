@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useContext } from "react";
 import { CircleHelp } from "lucide-react";
 import { HELP_FEATURE, helpHref } from "./helpPaths";
@@ -51,5 +51,5 @@ export function ScreenHelp({ screen, className = "flex justify-end" }: { screen:
   const entry = STAFF_SUBSCREEN_HELP[screen];
   if (!place || !entry || !helpCentreOn(place.makerspace)) return null;
   // A sub-screen link sits below the console's own "Help": name its topic so the two differ.
-  return <div className={className}><HelpLink article={entry.article} label={t`Help with ${entry.topic}`} showLabel {...place} /></div>;
+  return <div className={className}><HelpLink article={entry.article} label={t`Help with ${ph({ topic: entry.topic })}`} showLabel {...place} /></div>;
 }

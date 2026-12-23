@@ -18,3 +18,12 @@ it.each(["panel", "card", "inline"] as const)("supports the %s anatomy and optio
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
   await expectNoA11yViolations(container);
 });
+
+it("puts an optional status role on its root, and no role without it (paged-lists-r4)", async () => {
+  const { container, rerender } = render(<Callout size="inline" tone="warn" lead="Some matches may be missing." role="status" />);
+  expect(screen.getByRole("status")).toBe(container.firstElementChild);
+  expect(screen.getByRole("status")).toHaveTextContent("Some matches may be missing.");
+  await expectNoA11yViolations(container);
+  rerender(<Callout size="inline" tone="warn" lead="Some matches may be missing." />);
+  expect(container.firstElementChild).not.toHaveAttribute("role");
+});

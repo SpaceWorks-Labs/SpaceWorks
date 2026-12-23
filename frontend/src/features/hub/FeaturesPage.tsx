@@ -6,7 +6,7 @@ import { PageMetadata } from "../../components/PageMetadata";
 import { PatchMoment } from "../../components/delight/PatchMoment";
 import { moduleLabel } from "../../lib/moduleLabels";
 import { TransitionLink } from "../../lib/motion";
-import { featureCatalogue, newInRelease } from "./featuresPage/catalogue";
+import { featureCatalogue, NEW_IN_RELEASE, newInRelease } from "./featuresPage/catalogue";
 import { moduleSummary } from "./featuresPage/featureSummary";
 import { ModuleCard } from "./featuresPage/ModuleCard";
 import { featuresByModule } from "./featuresPage/moduleFeatures";
@@ -19,6 +19,7 @@ import { ProductGuide } from "./landing/ProductGuide";
 import "./hub.css";
 import "./featuresPage/features.css";
 import { SearchField } from "../../components/ui/SearchField";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /**
  * /features (decisions 306 and 328 b): every module as a card, grouped like the module switch screens, each
@@ -65,7 +66,7 @@ export function FeaturesPage() {
         </nav>}
       </section>
       {needle ? null : <section aria-labelledby="new-title" className="sw-hub-wrap sw-features-new">
-        <h2 id="new-title" className="title-section">{t`New in 1.0.0`}</h2>
+        <h2 id="new-title" className="title-section">{t`New in ${NEW_IN_RELEASE}`}</h2>
         <ul>{newInRelease().map(item => <li key={item.title} data-new={item.module}>
           <TransitionLink to={`/features/${moduleSlug(item.module)}`} className="font-semibold text-ink">{item.title}</TransitionLink>
           <span className="text-sm text-muted">{item.line}</span></li>)}</ul>
@@ -78,7 +79,7 @@ export function FeaturesPage() {
           </div>
           <ul className="sw-features-grid" data-count={Math.min(group.modules.length, 3)}>{group.modules.map(key => <ModuleCard key={key} module={key} solo={group.modules.length === 1} />)}</ul>
         </section>)}
-        {visible.length ? null : <p role="status" className="sw-features-empty">{t`No module matches "${query}". Try a shorter word.`}</p>}
+        {visible.length ? null : <LiveStatus className="sw-features-empty">{t`No module matches "${query}". Try a shorter word.`}</LiveStatus>}
       </div>
       {needle ? null : <section className="sw-hub-wrap" aria-labelledby="features-guide-title">
         <h2 id="features-guide-title" className="title-section">{t`One connected makerspace`}</h2>

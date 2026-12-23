@@ -279,8 +279,14 @@ export class StaffApi {
 
   /** `id` is the membership id, `user.id` the account id. */
   async membershipOf(account = MEMBER): Promise<MembershipRow> {
-    const rows = rowsOf(await this.get<MembershipRow[] | { results: MembershipRow[] }>(`/admin/makerspaces/${this.makerspaceId}/memberships`));
-    const row = rows.find((item) => item.user?.username === account.username || item.user?.email === account.email);
+    // The list is paged (24 a page, decision 2096): read every page until the member turns up.
+    let row: MembershipRow | undefined;
+    for (let page = 1; !row; page += 1) {
+      const body = await this.get<MembershipRow[] | { results: MembershipRow[]; next: string | null }>(
+        `/admin/makerspaces/${this.makerspaceId}/memberships?page=${page}`);
+      row = rowsOf(body).find((item) => item.user?.username === account.username || item.user?.email === account.email);
+      if (Array.isArray(body) || !body.next) break;
+    }
     expect(row, `membership for ${account.username} not found`).toBeTruthy();
     return row!;
   }

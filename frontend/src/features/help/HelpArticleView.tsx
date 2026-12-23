@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { PublicLayout } from "../../components/layouts";
 import { RouteLink } from "../../components/ui/RouteLink";
@@ -34,7 +34,7 @@ export function HelpArticleView({ chrome, article, section, visible, loading, si
   if (!visible) {
     return <PublicLayout {...chrome} header={{ eyebrow: section.title, title: article.title }} breadcrumb={crumbs} state={{ status: "ready" }}>
       <div className="grid gap-3 rounded-2xl border border-line bg-surface p-5">
-        <p><Trans>This article is written for <strong>{section.title}</strong>, or for a feature this space has not switched on.</Trans></p>
+        <p><Trans>This article is written for <strong>{ph({ sectionTitle: section.title })}</strong>, or for a feature this space has not switched on.</Trans></p>
         <p className="text-muted">{signedIn
           ? t`Your account doesn't hold that role here. Ask your Space Manager if you think it should.`
           : <Trans>If you hold that role, <RouteLink className={`${LINK} font-semibold underline`} href={memberHref}>sign in</RouteLink> and open this link again.</Trans>}</p>
@@ -45,7 +45,7 @@ export function HelpArticleView({ chrome, article, section, visible, loading, si
     <article className="grid gap-10">
       <HelpArticleBody body={article.body} hrefFor={hrefFor} />
       {siblings.length ? <nav aria-labelledby="help-more" className="grid gap-3 border-t border-line pt-6">
-        <h2 id="help-more" className="title-section">{t`More in ${section.title}`}</h2>
+        <h2 id="help-more" className="title-section">{t`More in ${ph({ sectionTitle: section.title })}`}</h2>
         <ul className="grid gap-1.5 text-sm">
           {siblings.map(item => <li key={item.id}><RouteLink className={LINK} href={hrefFor(item.id)}>{item.title}</RouteLink></li>)}
         </ul>

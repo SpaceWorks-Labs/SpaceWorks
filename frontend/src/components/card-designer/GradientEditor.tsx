@@ -1,5 +1,5 @@
 // Edit a gradient: linear or radial, angle or centre and radius, and 2 to 6 colour stops (overlays add per-stop alpha).
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 
 import type { GradientSpec } from "./cardTypes";
 import { ColourInput, NumberInput, SelectInput } from "./inspectorFields";
@@ -27,7 +27,7 @@ export function GradientEditor({ value, onChange, readOnly, alpha }: {
           onChange={(radius_pct) => onChange({ ...value, radius_pct })} />
       </div>}
     {value.stops.map((stop, index) => <div key={index} className={`grid items-end gap-2 ${alpha ? "grid-cols-[1fr_4.5rem_4.5rem]" : "grid-cols-[1fr_5.5rem]"}`}>
-      <ColourInput label={t`Stop ${index + 1}`} value={stop.colour} disabled={readOnly} onChange={(colour) => colour && setStop(index, { colour })} />
+      <ColourInput label={t`Stop ${ph({ number: index + 1 })}`} value={stop.colour} disabled={readOnly} onChange={(colour) => colour && setStop(index, { colour })} />
       <NumberInput label={t`At`} unit="%" value={stop.at} min={0} max={100} step={5} disabled={readOnly} onChange={(at) => setStop(index, { at })} />
       {alpha ? <NumberInput label={t`Opacity`} unit="%" value={stop.alpha_pct ?? 100} min={0} max={100} step={5} disabled={readOnly}
         onChange={(alpha_pct) => setStop(index, { alpha_pct })} /> : null}

@@ -31,7 +31,7 @@ test("staff record an in-person payment with a receipt, and the member downloads
   await test.step("staff mark the charge paid in person", async () => {
     await staffConsole(page, "payments");
     await expect(page.getByRole("heading", { name: "Payments", exact: true }).first()).toBeVisible();
-    const row = page.getByRole("row").filter({ has: page.getByLabel(`Select row ${charge.id}`) });
+    const row = page.getByRole("row").filter({ has: page.getByLabel(new RegExp(`, charge ${charge.id}$`)) });
     await expect(row).toBeVisible();
     await row.getByRole("button", { name: "Mark paid" }).click();
     const dialog = page.getByRole("dialog", { name: "Record payment" });

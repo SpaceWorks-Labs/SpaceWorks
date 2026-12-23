@@ -34,7 +34,7 @@ test("an owed event charge survives Events going off and on, and staff can still
     await test.step("staff still see it on the Payments screen", async () => {
       await staffConsole(page, "payments");
       await expect(page.getByRole("heading", { name: "Payments", exact: true }).first()).toBeVisible();
-      await expect(page.getByRole("row").filter({ has: page.getByLabel(`Select row ${charge.id}`) })).toBeVisible();
+      await expect(page.getByRole("row").filter({ has: page.getByLabel(new RegExp(`, charge ${charge.id}$`)) })).toBeVisible();
     });
   } finally {
     await staff.installModules("events");

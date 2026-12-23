@@ -19,7 +19,7 @@ test("rail off, charges on: the debt is listed with Mark paid and no pay link", 
   for (const viewport of [{ width: 1280, height: 900 }, { width: 375, height: 812 }]) {
     await page.setViewportSize(viewport);
     await staffConsole(page, "payments");
-    const line = page.getByRole("row").filter({ has: page.getByLabel(`Select row ${charge.id}`) });
+    const line = page.getByRole("row").filter({ has: page.getByLabel(new RegExp(`, charge ${charge.id}$`)) });
     await expect(line.getByRole("button", { name: "Mark paid" })).toBeVisible();
     await line.getByRole("button", { name: /Actions for/ }).click();
     await expect(page.getByRole("menuitem", { name: "Pay link" })).toHaveCount(0);

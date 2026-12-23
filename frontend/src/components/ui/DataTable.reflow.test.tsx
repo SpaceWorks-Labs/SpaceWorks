@@ -34,7 +34,7 @@ function PresentationTable() {
 it("names headerless column pickers and removes hidden columns from the one DOM", async () => {
   const { container } = render(<MemoryRouter><PresentationTable /></MemoryRouter>);
   fireEvent.click(screen.getByText("Columns"));
-  const picker = screen.getByRole("checkbox", { name: "actions" });
+  const picker = screen.getByRole("checkbox", { name: "Actions" }); // translated label, never the raw column key
   expect(picker).toBeChecked();
   fireEvent.click(picker);
   expect(screen.queryByRole("button", { name: "View" })).not.toBeInTheDocument();

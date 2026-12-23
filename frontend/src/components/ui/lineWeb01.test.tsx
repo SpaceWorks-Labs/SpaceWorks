@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { Calendar } from "lucide-react";
 import { ActionControl } from "./ActionControl";
@@ -111,7 +112,8 @@ it("names a selectable row for the person in it", () => {
 
 it("lets a user collapse the open More group containing the active page", () => {
   const item = (key: string) => ({ key, label: key, href: "/" + key, icon: Calendar });
-  render(<SidebarSection owner="" activeKey="Fifth" section={{ key: "many", items: ["First", "Second", "Third", "Fourth"].map(item), more: [item("Fifth")] }} />);
+  // Sidebar links navigate through the router (view transitions), so the section renders inside one.
+  render(<MemoryRouter><SidebarSection owner="" activeKey="Fifth" section={{ key: "many", items: ["First", "Second", "Third", "Fourth"].map(item), more: [item("Fifth")] }} /></MemoryRouter>);
   const toggle = screen.getByRole("button", { name: /More/ });
   expect(toggle).toHaveAttribute("aria-expanded", "true");
   fireEvent.click(toggle);
@@ -269,7 +271,8 @@ it("requests only the theme's artwork and blocks delight on operational paths", 
       <DelightArt name="welcome" /><ThemeToggle />
     </DelightProvider>);
     expect(Array.from(view.container.querySelectorAll("img")).map(img => img.getAttribute("src"))).toEqual(["/dark.svg"]);
-    expect(screen.getByRole("button", { name: "Switch to light mode" })).toBeVisible();
+    // The visible word stays the accessible name (WCAG 2.5.3); the action is its description.
+    expect(screen.getByRole("button", { name: "Light" })).toHaveAccessibleDescription("Switch to light mode");
     expect(["/m/demo/admin", "/m/demo/stats/tv", "/m/demo/display", "/m/demo/kiosk", "/m/demo/presence"].map(eggsAllowed))
       .toEqual([false, false, false, false, false]);
   } finally { chooseTheme("light"); }

@@ -49,7 +49,6 @@ export function FlowLayout({ title, subject, steps, current, onStepSelect, work,
         className="min-w-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
         <QueryContent {...query}><Card>{result ? <ResultPanel {...result} /> : work}</Card></QueryContent>
         {error ? <div className="mt-4" role="alert"><Callout {...error} /></div> : null}
-        {next.disabled && next.disabledReason && !result ? <p className="mt-4 text-sm text-muted">{next.disabledReason}</p> : null}
         <div className="sw-sticky-footer mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line bg-panel pt-4">
           <ActionControl action={{ label: result ? t`Done` : t`Cancel`, onClick: cancel, disabled: busy }} />
           {!result ? <div className="ml-auto flex flex-wrap items-center justify-end gap-3">

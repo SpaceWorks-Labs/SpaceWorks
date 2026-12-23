@@ -54,6 +54,13 @@ for (const [prop, copy] of [
   });
 }
 
+test("copy-named props and `+` joined sentences are display copy (line-web-02-r6 F3)", () => {
+  const found = scan(`<X recentTitle="Recent scans" />;
+    <img alt={"Photo of " + name} />;
+    <X trueLabel={t\`On\`} cameraLabel={t\`Hold the code inside the frame\`} className={"flex " + gap} />;`);
+  assert.deepEqual(found, [{ line: 1, category: "attribute" }, { line: 2, category: "attribute" }]);
+});
+
 test("marked, code-like and reasoned literals pass", () => {
   const found = scan(`import { t } from "@lingui/core/macro";
     export const A = () => <div aria-label={t\`Close dialog\`} className="flex gap-2"><p>{t\`Save\`}</p></div>;

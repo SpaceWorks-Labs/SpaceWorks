@@ -13,6 +13,7 @@ import { allDocs, DOCS_VERSION, groupAnchor, groupLabel, neighbours } from "./do
 import { editUrl } from "./docsLinks";
 import type { DocEntry } from "./docsTypes";
 import { loaders } from "virtual:spaceworks-docs-pages";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 // The Markdown renderer (react-markdown + GFM) is its own chunk, so the docs home never loads it.
 const DocsMarkdown = lazy(() => import("./DocsMarkdown").then(m => ({ default: m.DocsMarkdown })));
@@ -53,8 +54,11 @@ export function DocArticle({ entry }: { entry: DocEntry }) {
     if (target) target.scrollIntoView({ block: "start" });
     else window.scrollTo({ top: 0 });
   }, [ready, hash, entry.id]);
+  // Named placeholders (line-web-02-r2 F7, P2-F21): the catalogue carries `{title}` and `{updated}`, never `{0}`.
+  const title = entry.title;
+  const updated = entry.updated ? formatCalendarDate(entry.updated) : "";
   return <div className="sw-doc-page">
-    <PageMetadata title={t`${entry.title} · Space Works docs`} description={entry.summary || entry.title} path={`/docs/${entry.id}`} siteName="Space Works" />
+    <PageMetadata title={t`${title} · Space Works docs`} description={entry.summary || entry.title} path={`/docs/${entry.id}`} siteName="Space Works" />
     <article className="min-w-0" aria-labelledby="doc-title">
       <nav aria-label={t`Breadcrumb`} className="sw-doc-crumbs">
         <Link to="/docs">{t`Docs`}</Link><span aria-hidden="true">/</span>
@@ -65,7 +69,7 @@ export function DocArticle({ entry }: { entry: DocEntry }) {
       {entry.summary ? <p className="sw-doc-summary">{entry.summary}</p> : null}
       <div className="sw-doc-meta">
         <span className="sw-doc-version">{t`Version ${DOCS_VERSION}`}</span>
-        {entry.updated ? <span>{t`Updated ${formatCalendarDate(entry.updated)}`}</span> : null}
+        {updated ? <span>{t`Updated ${updated}`}</span> : null}
         <a href={editUrl(entry.source)} target="_blank" rel="noreferrer noopener" className="sw-doc-edit">
           <Pencil size={14} aria-hidden="true" />{t`Edit this page on GitHub`}<span className="sr-only">{t`(opens in a new tab)`}</span></a>
       </div>
@@ -75,9 +79,9 @@ export function DocArticle({ entry }: { entry: DocEntry }) {
           <div className="sw-doc-callout-body"><p>{t`Check your connection and try again.`}</p>
             <button type="button" className="desk-button mt-3" onClick={() => setAttempt(value => value + 1)}>{t`Try again`}</button></div>
         </div>
-        : <div role="status" className="grid gap-3 py-6" aria-label={t`Loading page`}>
+        : <LiveStatus as="div" className="grid gap-3 py-6" aria-label={t`Loading page`}>
           {[80, 95, 70, 88].map(width => <span key={width} className="block h-4 rounded bg-surface" style={{ width: `${width}%` }} />)}
-        </div>}
+        </LiveStatus>}
       <nav aria-label={t`Previous and next pages`} className="sw-doc-pager">
         {previous ? <Link to={`/docs/${previous.id}`} rel="prev" className="sw-doc-pager-link">
           <span className="flex items-center gap-1 text-sm text-muted"><ArrowLeft size={14} aria-hidden="true" />{t`Previous`}</span>

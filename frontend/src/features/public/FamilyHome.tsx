@@ -1,5 +1,5 @@
-import { t } from "@lingui/core/macro";
-import { LogoLoader } from "../../components/LogoLoader";
+import { ph, t } from "@lingui/core/macro";
+import { PatchWalkLoader } from "../../components/delight/PatchWalkLoader";
 import { lazy } from "react";
 import { Navigate, useParams, useSearchParams } from "react-router-dom";
 import { PublicLayout } from "../../components/layouts";
@@ -8,6 +8,7 @@ import { publicFamilies, publicHome } from "../../lib/publicHome";
 import { useTenantBootstrap } from "../inventory/usePublicInventory";
 import { MakerspacePage } from "./MakerspacePage";
 import { isRetryable } from "../../lib/api/errors";
+import { publicErrorState } from "../inventory/publicErrorState";
 
 const PublicBookingsPage = lazy(() => import("../bookings/PublicBookingsPage").then(m => ({ default: m.PublicBookingsPage })));
 
@@ -21,8 +22,9 @@ export function FamilyHome() {
   const memberHref = tenant.mode === "single" ? "/member" : `/m/${slug}/member`;
   const [params] = useSearchParams();
   if (!bootstrap) {
-    if (bootstrapQuery.error) return <PublicLayout state={{ status: "error", error: isRetryable(bootstrapQuery.error) ? (t`Couldn't load this space. Try again.`) : (bootstrapQuery.error instanceof Error ? bootstrapQuery.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(bootstrapQuery.error) ? () => void bootstrapQuery.refetch() : undefined }}
-      makerspace={{ name: "Space Works", slug, homeHref }} headerAction={{ label: t`Sign in`, href: memberHref }} nav={[]} header={{ title: isRetryable(bootstrapQuery.error) ? t`We couldn't load this space` : (bootstrapQuery.error instanceof Error ? bootstrapQuery.error.message : t`This content is no longer available for your access.`) }}
+    // persona-fx-public (decided class): typed, translated copy per failure, never the raw request error text.
+    if (bootstrapQuery.error) return <PublicLayout state={publicErrorState(bootstrapQuery.error, { surface: "makerspace" }, () => void bootstrapQuery.refetch())}
+      makerspace={{ name: "Space Works", slug, homeHref }} headerAction={{ label: t`Sign in`, href: memberHref }} nav={[]} header={{ title: isRetryable(bootstrapQuery.error) ? t`We couldn't load this space` : t`This space isn't available` }}
       footer={{ credit: "Powered by Space Works", links: [] }}><span /></PublicLayout>;
     return <RouteFallback />;
   }
@@ -32,11 +34,11 @@ export function FamilyHome() {
   const organizationPage = tenant.mode === "central" ? bootstrap.makerspace.organization_page_slug : null;
   if (bootstrap.makerspace.kind === "organization" && organizationPage) return <Navigate replace to={`/o/${encodeURIComponent(organizationPage)}`} />;
   if (publicHome(bootstrap) === "makerspace") return <MakerspacePage />;
-  return <PublicLayout state={{ status: "ready" }} isEmpty empty={{ message: t`${bootstrap.branding.display_name || bootstrap.makerspace.name} hasn't published anything yet. Check back soon.` }}
+  return <PublicLayout state={{ status: "ready" }} isEmpty empty={{ message: t`${ph({ brandingDisplayName: bootstrap.branding.display_name || bootstrap.makerspace.name })} hasn't published anything yet. Check back soon.` }}
     makerspace={{ name: bootstrap.branding.display_name || bootstrap.makerspace.name, slug, homeHref }} headerAction={{ label: t`Sign in`, href: memberHref }} nav={[]}
     header={{ title: bootstrap.branding.display_name || bootstrap.makerspace.name }} footer={{ credit: "Powered by Space Works", links: [] }}><span /></PublicLayout>;
 }
 
 export function RouteFallback() {
-  return <LogoLoader label={t`Opening Space Works…`} className="min-h-dvh content-center" />;
+  return <PatchWalkLoader label={t`Opening Space Works…`} />;
 }

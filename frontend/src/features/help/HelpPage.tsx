@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useLocation, useParams } from "react-router-dom";
 import { PublicLayout } from "../../components/layouts";
 import { PageMetadata } from "../../components/PageMetadata";
@@ -70,7 +70,7 @@ export function HelpPage() {
     const article = visibleArticle ?? helpArticle(id);
     const section = SECTION_BY_ID.get(sectionId);
     return <>
-      <PageMetadata title={article?.title ? t`${article.title} · ${spaceName} help` : t`Help · ${spaceName} help`} description={article?.summary ?? ""} path={hrefFor(id)} />
+      <PageMetadata title={article?.title ? t`${ph({ articleTitle: article.title })} · ${spaceName} help` : t`Help · ${spaceName} help`} description={article?.summary ?? ""} path={hrefFor(id)} />
       <HelpArticleView chrome={chrome} article={article} section={section} visible={Boolean(visibleArticle)}
         loading={readerLoading} signedIn={reader.signedIn} memberHref={memberHref}
         siblings={articles.filter(item => item.section === sectionId && item.id !== id)} hrefFor={hrefFor} />

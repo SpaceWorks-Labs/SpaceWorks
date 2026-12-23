@@ -1,7 +1,7 @@
 // The Brand rail panel (CARD-STUDIO-CANVA B1-B5): the space logo (upload with crop, or make one), colours drawn from it with AA
 // hints, saved colours, heading and body fonts, and "Apply brand to both sides". Saves carry `expected_revision`, so two
 // people editing the kit cannot silently overwrite each other (a 409 says so and the kit reloads).
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { BoxSpinner } from "../BoxSpinner";
@@ -31,7 +31,7 @@ export function BrandPanel({ design, document, update, readOnly }: PanelProps) {
   function applyBrand() {
     const result = applyBrandFonts(document, { heading: kit?.heading_font, body: kit?.body_font });
     if (result.changed) update(() => result.document);
-    setApplied(result.changed ? plural(result.changed, {
+    setApplied(result.changed ? plural(ph({ changed: result.changed }), {
       one: "Brand fonts applied to # text layer on the front and back.",
       other: "Brand fonts applied to # text layers on the front and back.",
     }) : t`Nothing to change: the text already uses the brand fonts.`);

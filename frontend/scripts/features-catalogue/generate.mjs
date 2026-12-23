@@ -30,9 +30,13 @@ const esc = text => text.replace(/\\/g, "\\\\").replace(/`/g, "\\`").replace(/\$
 
 function moduleKeys() {
   const keys = [];
+  // A definition names its key as a string or as a shared constant from makerspaces/constants.py.
+  const names = Object.fromEntries([...read(`${apps}/makerspaces/constants.py`).matchAll(/^(\w+) = "(\w+)"$/gm)].map(match => [match[1], match[2]]));
   for (const file of pyFiles(`${apps}/makerspaces`).filter(name => /module_registry_\w+\.py$/.test(name))) {
     for (const chunk of read(file).split("ModuleDefinition(").slice(1)) {
-      const key = /^\s*"(\w+)"/.exec(chunk)?.[1];
+      const named = /^\s*(?:"(\w+)"|(\w+)\s*,)/.exec(chunk);
+      const key = named?.[1] ?? (named?.[2] ? names[named[2]] : undefined);
+      if (named?.[2] && !key) throw new Error(`unresolved module key constant ${named[2]}`);
       if (key && /group=GROUP_/.test(chunk)) keys.push(key);
     }
   }

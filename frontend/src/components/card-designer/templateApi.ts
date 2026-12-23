@@ -1,26 +1,27 @@
 // Server state for the studio's templates (spec section 10): built-in rows plus this space's own, saved from a
 // design, imported from a file, duplicated, exported and applied (keeping the design's data-field bindings).
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import type { TemplateApplied, TemplateRow } from "../../generated/api";
 import { staffRequest } from "../../lib/api";
 import { StructuredApiError } from "../../lib/api/errors";
 import type { CardDesign, CardDocument } from "./cardTypes";
 import { designKey } from "./designerApi";
+import { usePagedList } from "./pagedList";
 
 export type StudioTemplate = Pick<TemplateRow, "source" | "key" | "kind"> &
   Partial<Omit<TemplateRow, "id" | "source" | "key" | "kind">> & { id: number | string; label?: string; document?: CardDocument };
-export type TemplateFilter = { kind?: "card" | "certificate"; stock?: string };
+export type TemplateFilter = { kind?: "card" | "certificate"; stock?: string; source?: TemplateRow["source"] };
 
 const root = (makerspaceId: number) => `/admin/makerspaces/${makerspaceId}/card-templates`;
 const listKey = (makerspaceId: number) => ["card-templates", makerspaceId] as const;
 export const templateName = (item: StudioTemplate) => item.name ?? item.label ?? "";
 
+/** Template summaries (no documents), the standard page at a time (24): `fetchNextPage` loads the next. */
 export function useStudioTemplates(makerspaceId: number | undefined, filter: TemplateFilter, enabled = true) {
   const query = new URLSearchParams(Object.entries(filter).filter(([, value]) => value) as [string, string][]).toString();
-  return useQuery({ queryKey: [...listKey(makerspaceId ?? 0), filter], enabled: enabled && makerspaceId !== undefined,
-    queryFn: () => staffRequest<StudioTemplate[] | { results: StudioTemplate[] }>(`${root(makerspaceId!)}${query ? `?${query}` : ""}`)
-      .then((body) => (Array.isArray(body) ? body : body.results)) });
+  return usePagedList<StudioTemplate>([...listKey(makerspaceId ?? 0), filter], `${root(makerspaceId ?? 0)}${query ? `?${query}` : ""}`,
+    { enabled: enabled && makerspaceId !== undefined });
 }
 
 function useTemplateMutation<T, V>(makerspaceId: number, run: (variables: V) => Promise<T>) {

@@ -43,7 +43,7 @@ it("announces offline queued work and supports the PIN keypad", async () => {
     lock={{ title: "Enter PIN", helper: "Ask staff for the PIN.", pinLength: 4, pending: false, onSubmit: unlock }}
     work={{ capture: <p>Capture waits for unlock.</p>, panel: <p role="status">Local queue storage unavailable.</p> }} />);
   expect(screen.getByText("Offline · 2 queued")).toBeInTheDocument();
-  expect(screen.getByRole("status")).toHaveTextContent("Local queue storage unavailable.");
+  expect(screen.getByText("Local queue storage unavailable.")).toHaveAttribute("role", "status");
   expect(screen.queryByText("Capture waits for unlock.")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Open station" })).toBeDisabled();
   for (const key of ["1", "2", "3", "4"]) fireEvent.click(screen.getByRole("button", { name: key }));

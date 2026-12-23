@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { ArrowRight, Check } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -58,9 +58,9 @@ export function AreasSection() {
             <ul className="grid gap-3">{area.points.map(point => <li key={point} className="flex items-start gap-3 text-ink">
               <Check size={18} className="mt-1 shrink-0 text-accent-ink" aria-hidden="true" />{point}</li>)}</ul>
             <Link to={DOCS_LINKS.search(area.docsQuery)} className="desk-button-ghost w-fit -ml-3 gap-2">
-              {t`Read the ${area.name} docs`}<ArrowRight size={16} aria-hidden="true" /></Link>
+              {t`Read the ${ph({ areaName: area.name })} docs`}<ArrowRight size={16} aria-hidden="true" /></Link>
           </div>
-          <figure className="sw-hub-record" aria-label={t`Sample ${area.name} record`}>
+          <figure className="sw-hub-record" aria-label={t`Sample ${ph({ areaName: area.name })} record`}>
             <figcaption className="border-b border-line px-5 py-4 font-semibold text-ink">{area.record.title}</figcaption>
             <ul>{area.record.rows.map(row => <li key={row.label} className="flex items-center justify-between gap-4 border-b border-line px-5 py-4 last:border-b-0">
               <span className="min-w-0 text-ink">{row.label}</span>

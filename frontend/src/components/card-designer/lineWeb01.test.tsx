@@ -145,7 +145,7 @@ it("names picture actions and initially mounts no more than one screen of thumbn
     created_at: "2026-12-01T00:00:00Z", mean_colour: "#FFFFFF",
   } satisfies CardLibraryAsset));
   const load = vi.fn(async (id: string) => "/asset/" + id);
-  request.mockResolvedValueOnce(assets);
+  request.mockResolvedValueOnce({ count: 200, next: "/next", previous: null, results: assets.slice(0, 24) });
   render(<StudioAssetsProvider value={{ load, upload: vi.fn() }}>
     <AssetLibrary designId={1} side={doc([]).front} stock="a6-portrait" readOnly={false}
       onBackground={vi.fn()} onAdd={vi.fn()} onAssetColour={vi.fn()} />

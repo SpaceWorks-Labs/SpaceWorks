@@ -129,7 +129,7 @@ it("lists space template summaries without requesting a document for every card"
   const rows = Array.from({ length: 30 }, (_, index) => ({ source: "space", id: index + 10, name: `Template ${index + 1}` }));
   api.staffRequest.mockImplementation(async (path: string) => {
     if (path.endsWith("/templates")) return [];
-    if (path.includes("/admin/makerspaces/1/card-templates")) return rows;
+    if (path === "/admin/makerspaces/1/card-templates?kind=card&source=space&page=1") return { count: 30, next: "/next", previous: null, results: rows.slice(0, 24) };
     throw new Error(`unexpected ${path}`);
   });
   wrap(<StudioTemplates design={design} makerspaceId={1} values={{ name: "Asha" }} open
@@ -141,10 +141,18 @@ it("lists space template summaries without requesting a document for every card"
 });
 
 it("shows the prefix of a live numbering scheme with no pattern", async () => {
-  api.staffRequest.mockResolvedValue({ default: { prefix: "DEMO-", pattern: "", draft_prefix: "DEMO-", draft_pattern: "",
+  // The server issues no numbers from a prefix alone (an empty pattern is "no scheme"), so nothing claims to be live;
+  // with a pattern the prefix fills its {PREFIX} token.
+  api.staffRequest.mockResolvedValue({ default: { prefix: "DEMO", pattern: "", draft_prefix: "DEMO", draft_pattern: "",
+    title_id: null, published_at: "2026-12-01T00:00:00Z", pending: false, preview: [] }, titles: [] });
+  const view = wrap(<NumberingPanel makerspaceId={1} titleId={null} canEdit={false} />);
+  expect(await screen.findByRole("textbox", { name: "Prefix" })).toHaveValue("DEMO");
+  expect(screen.queryByText(/^Live now:/)).not.toBeInTheDocument();
+  view.unmount();
+  api.staffRequest.mockResolvedValue({ default: { prefix: "DEMO", pattern: "{PREFIX}{SEQ:3}", draft_prefix: "DEMO", draft_pattern: "{PREFIX}{SEQ:3}",
     title_id: null, published_at: "2026-12-01T00:00:00Z", pending: false, preview: [] }, titles: [] });
   wrap(<NumberingPanel makerspaceId={1} titleId={null} canEdit={false} />);
-  expect(await screen.findByText("Live now: DEMO-")).toBeVisible();
+  expect(await screen.findByText("Live now: DEMO{SEQ:3}")).toBeVisible();
 });
 
 describe("sheet preview", () => {

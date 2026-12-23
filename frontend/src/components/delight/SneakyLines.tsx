@@ -1,16 +1,11 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { useEffect } from "react";
 import { toast } from "../ui/toastStore";
-import { useOptionalTenant } from "../../lib/tenant";
-import { localHour } from "./StatusDetails";
-import { eggsAllowed, useDelight } from "./DelightProvider";
 
-// Easter-egg one-liners. Both sit behind the eggs flag and never run on kiosk, scanner,
+// Easter-egg one-liner. It sits behind the eggs flag and never runs on kiosk, scanner,
 // checkout or payment paths. "Once per session" is remembered in sessionStorage when it is
 // available and in memory otherwise.
 const SUDO_KEY = "sw.delight.sudo-make";
-const LATE_KEY = "sw.delight.late-shift";
 const seen = new Set<string>();
 function once(key: string) {
   if (seen.has(key)) return false;
@@ -37,18 +32,4 @@ export function SudoMake({ allowed }: { allowed: boolean }) {
     return () => document.removeEventListener("input", typed, true);
   }, [allowed]);
   return null;
-}
-
-/** A quiet, visible line on the staff dashboard between midnight and 4 am, local time, with a
- * keyboard-reachable dismiss that holds for the session. */
-export function LateShiftLine({ now = new Date(), timeZone }: { now?: Date; timeZone?: string }) {
-  const tenant = useOptionalTenant();
-  const { enabled, eggsEnabled, timeZone: showingZone } = useDelight();
-  const [hidden, setHidden] = useState(() => !once(LATE_KEY));
-  if (!enabled || !eggsEnabled || hidden || localHour(now, timeZone ?? showingZone ?? tenant?.bootstrap?.makerspace.timezone) >= 4 || !eggsAllowed(window.location.pathname)) return null;
-  return <p className="flex items-center gap-2 text-sm text-muted">
-    <span>{t`Late shift? The solder's still warm.`}</span>
-    <button type="button" aria-label={t`Dismiss`} className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-      onClick={() => { remember(LATE_KEY); setHidden(true); }}><X size={14} aria-hidden="true" /></button>
-  </p>;
 }

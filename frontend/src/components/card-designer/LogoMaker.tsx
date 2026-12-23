@@ -1,7 +1,7 @@
 // The simple logo maker (CARD-STUDIO-CANVA B4): initials on a shape, with an optional icon, drawn live and saved as the
 // space logo through the existing logo route. No artwork leaves the browser until "Save as the space logo".
 import { formatNumber } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 
 import { useSaveLogo, type SpaceBrandKit } from "./brandApi";
@@ -11,6 +11,7 @@ import { ColourInput, SelectInput } from "./inspectorFields";
 import { initialsOf, layout, LOGO_SHAPES, MAX_INITIALS, pairRatio, renderLogoPng, shapePath, fontFace, logoWeight, type LogoShape, type LogoSpec } from "./logoCanvas";
 import { StudioFontPicker } from "./StudioFontPicker";
 import { MINIMUM_RATIO } from "./contrast";
+import { LiveStatus } from "../ui/LiveStatus";
 
 const SHAPE_LABELS = (): Record<LogoShape, string> => ({ circle: t`Circle`, rounded: t`Rounded square`, hexagon: t`Hexagon`, star: t`Star` });
 const PREVIEW = 160;
@@ -66,13 +67,13 @@ export function LogoMaker({ designId, kit, disabled, onSaved }: { designId: numb
     <ColourInput label={t`Shape colour`} value={spec.background} disabled={disabled} onChange={(value) => value && patch({ background: value })} />
     <ColourInput label={t`Letter colour`} value={spec.foreground} disabled={disabled} onChange={(value) => value && patch({ foreground: value })} />
     <p role="status" className={`text-xs ${ratio >= MINIMUM_RATIO ? "text-success-ink" : "text-warn-ink"}`}>
-      {ratio >= MINIMUM_RATIO ? t`Readable: contrast ${formatNumber(ratio, { maximumFractionDigits: 1, minimumFractionDigits: 1 })}:1 (AA).` : t`Hard to read: contrast ${formatNumber(ratio, { maximumFractionDigits: 1, minimumFractionDigits: 1 })}:1; aim for ${MINIMUM_RATIO}:1 or more.`}</p>
+      {ratio >= MINIMUM_RATIO ? t`Readable: contrast ${ph({ ratio: formatNumber(ratio, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) })}:1 (AA).` : t`Hard to read: contrast ${ph({ ratio: formatNumber(ratio, { maximumFractionDigits: 1, minimumFractionDigits: 1 }) })}:1; aim for ${MINIMUM_RATIO}:1 or more.`}</p>
     <StudioFontPicker family={spec.font} weight={logoWeight(spec.font)} disabled={disabled} onChange={(font) => patch({ font })} />
     <IconPicker label={t`Icon (optional)`} value={spec.icon ?? ""} disabled={disabled} onPick={(icon) => patch({ icon })} />
     {spec.icon ? <button type="button" className="desk-button-ghost min-h-11" disabled={disabled} onClick={() => patch({ icon: undefined })}>{t`Remove the icon`}</button> : null}
     <button type="button" className="desk-button-primary min-h-11" disabled={disabled || busy || !spec.initials} onClick={() => void saveLogo()}>
       {busy ? t`Saving…` : t`Save as the space logo`}</button>
     {failure ? <p role="alert" className="text-xs text-danger">{failure}</p> : null}
-    {save.isSuccess ? <p role="status" className="text-sm text-muted">{t`Saved. Every logo layer set to "The space's logo" now shows it.`}</p> : null}
+    {save.isSuccess ? <LiveStatus className="text-sm text-muted">{t`Saved. Every logo layer set to "The space's logo" now shows it.`}</LiveStatus> : null}
   </fieldset>;
 }

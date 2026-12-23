@@ -1,9 +1,25 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { expectNoA11yViolations } from "../../test/axe";
+import { CenteredCardLayout } from "./CenteredCardLayout";
 import { LayoutGalleryExample } from "./LayoutGalleryExamples";
 
+const LOGO = { name: "Space Works — Open makerspace listing" };
+
 describe("CenteredCardLayout", () => {
+  it("draws the brand logo on a standalone page only, never inside a shell or the console", () => {
+    const card = (standalone?: boolean) => <CenteredCardLayout standalone={standalone} title="Card" body="Body"
+      primary={{ label: "Continue", href: "/next" }} state={{ status: "ready" }} />;
+    const page = render(card());
+    expect(screen.getAllByRole("link", LOGO)).toHaveLength(1);
+    expect(screen.getByRole("link", LOGO)).toHaveAttribute("href", "/");
+    page.unmount();
+    render(card(false));
+    expect(screen.getByRole("heading", { level: 1, name: "Card" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", LOGO)).not.toBeInTheDocument();
+    expect(screen.queryByRole("main")).not.toBeInTheDocument();
+  });
+
   it("renders slots, one heading, one main and a focusable skip target", async () => {
     const { container } = render(<LayoutGalleryExample example="Centered card" />);
     expect(screen.getByText("Sample content")).toBeInTheDocument();

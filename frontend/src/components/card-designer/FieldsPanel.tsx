@@ -1,7 +1,7 @@
 // The Fields panel: every merge field a card can print, grouped, each chip showing the value for the person being previewed.
 // Click a chip to add a data-field layer on the side you are editing; with one plain text layer selected a second button
 // inserts the field into that text. Opt-in fields (blood group, emergency contact) say they print only for holders who agreed.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Lock } from "lucide-react";
 
 import { fieldsFor } from "./dataFields";
@@ -40,7 +40,7 @@ export function FieldsPanel({ design, document, sideName, selection, editing, va
   const insert = (key: string) => insertable && editing.patchOne(insertable.id, { text: `${insertable.text ?? ""}{{${key}}}` });
   const groups = [...groupList.map((group) => ({ ...group, fields: group.keys.flatMap((key) => (byKey.has(key) ? [byKey.get(key)!] : [])) })),
     { id: "answers", title: () => t`Programme answers`, keys: [], fields: answers }].filter((group) => group.fields.length);
-  return <div className="grid gap-4" aria-label={t`Fields`}>
+  return <section className="grid gap-4" aria-label={t`Fields`}>
     <p className="text-xs text-muted">{certificate ? t`Click a field to add it to the certificate. Each shows the value for the recipient you are previewing.`
       : sideName === "front" ? t`Click a field to add it to the front. Each shows the value for the person you are previewing.`
         : t`Click a field to add it to the back. Each shows the value for the person you are previewing.`}</p>
@@ -56,9 +56,9 @@ export function FieldsPanel({ design, document, sideName, selection, editing, va
             <span className="min-w-0 max-w-[45%] truncate text-xs text-muted">{OPT_IN.has(field.key) ? t`Sample` : values[field.key] || t`(empty)`}</span>
           </button>
           {insertable ? <button type="button" disabled={readOnly} className="desk-button-ghost min-h-11 px-2 text-xs"
-            aria-label={t`Insert ${field.label} into the selected text`} onClick={() => insert(field.key)}>{t`Insert`}</button> : null}
+            aria-label={t`Insert ${ph({ fieldLabel: field.label })} into the selected text`} onClick={() => insert(field.key)}>{t`Insert`}</button> : null}
         </li>)}
       </ul>
     </section>)}
-  </div>;
+  </section>;
 }

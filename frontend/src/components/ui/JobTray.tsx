@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { LoaderCircle } from "lucide-react";
@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { staffRequest } from "../../lib/api";
 import { dismissJob, jobRunning, jobStore, updateJob, type TrayJob } from "./jobStore";
 import { isRetryable, StructuredApiError } from "../../lib/api/errors";
+import { LiveStatus } from "./LiveStatus";
 
 function useJobStatus(job: TrayJob, poll = true) {
   const failures = useRef(0);
@@ -47,7 +48,7 @@ function JobStatus({ job, poll = true }: { job: TrayJob; poll?: boolean }) {
   return <li className="flex flex-wrap items-center gap-3 border-t border-line p-3">
     <span>{job.label}</span><span className="text-sm text-muted">{jobStatusLabel(job.status)}</span>
     {query.error ? <><span className="text-sm text-danger">{t`Could not check progress.`}</span>{isRetryable(query.error) ? <button className="desk-button" onClick={() => void query.refetch()}>{t`Retry status`}</button> : null}</> : null}
-    <button className="desk-button-ghost" aria-label={t`Dismiss ${job.label}`} onClick={() => dismissJob(job.key)}>{t`Dismiss`}</button>
+    <button className="desk-button-ghost" aria-label={t`Dismiss ${ph({ jobLabel: job.label })}`} onClick={() => dismissJob(job.key)}>{t`Dismiss`}</button>
   </li>;
 }
 export function JobTray({ makerspaceId, presentation = "details" }: { makerspaceId: number; presentation?: "details" | "pill" }) {
@@ -61,13 +62,13 @@ export function JobTray({ makerspaceId, presentation = "details" }: { makerspace
     <button type="button" className="desk-button w-full rounded-full text-sm" aria-haspopup="dialog" onClick={() => setOpen(true)}>
       <LoaderCircle aria-hidden="true" size={24} />{t`Background jobs (${running} running)`}</button>
     {open ? createPortal(<Modal open title={t`Background jobs`} onClose={() => setOpen(false)}>
-      <p role="status" aria-live="polite" className="text-sm">{jobs.map(row => t`${row.label}: ${jobStatusLabel(row.status)}`).join(". ")}</p>
+      <LiveStatus aria-live="polite" className="text-sm">{jobs.map(row => t`${ph({ label: row.label })}: ${ph({ jobStatusLabel: jobStatusLabel(row.status) })}`).join(". ")}</LiveStatus>
       <ul>{jobs.map(job => <JobStatus key={job.key} job={job} poll={false} />)}</ul>
     </Modal>, document.body) : null}
   </>;
   return <details className="mx-5 my-3 rounded-xl border border-line bg-panel">
     <summary className="min-h-11 cursor-pointer p-3">{t`Background jobs (${running} running)`}</summary>
-    <p role="status" aria-live="polite" className="px-3 text-sm">{jobs.map(row => t`${row.label}: ${jobStatusLabel(row.status)}`).join(". ")}</p>
+    <p role="status" aria-live="polite" className="px-3 text-sm">{jobs.map(row => t`${ph({ label: row.label })}: ${ph({ jobStatusLabel: jobStatusLabel(row.status) })}`).join(". ")}</p>
     <ul>{jobs.map(job => <JobStatus key={job.key} job={job} />)}</ul>
   </details>;
 }

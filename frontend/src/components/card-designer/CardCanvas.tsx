@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useCallback, useId, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 
 import type { Guides, Layer, Side, SideName, Watermark } from "./cardTypes";
@@ -96,13 +96,13 @@ export function CardCanvas({ side, designId, values, mono, stock, selection, gri
       active.patches = result.patches;
       setFeedback({ guides: result.guides, hints: result.hints,
         gaps: result.box ? nearestGaps(side, result.box, active.layers.map((item) => item.id)) : [],
-        readout: result.box ? { box: result.box, text: t`X ${mm(result.box.x)} · Y ${mm(result.box.y)} mm` } : null });
+        readout: result.box ? { box: result.box, text: t`X ${ph({ x: mm(result.box.x) })} · Y ${ph({ y: mm(result.box.y) })} mm` } : null });
     } else if (active.mode === "resize") {
       const size = resizeLayer(side, start, dx, dy, { gridMm, stock, shift: event.shiftKey, free: event.altKey });
       active.patches = { [start.id]: size };
       const resized = { x: start.x_mm, y: start.y_mm, w: size.w_mm, h: size.h_mm };
       setFeedback({ guides: [], hints: [], gaps: nearestGaps(side, resized, [start.id]), readout: { box: resized,
-        text: t`W ${mm(size.w_mm)} × H ${mm(size.h_mm)} mm` } });
+        text: t`W ${ph({ widthMm: mm(size.w_mm) })} × H ${ph({ heightMm: mm(size.h_mm) })} mm` } });
     } else {
       const rect = surface.current!.getBoundingClientRect();
       const centre = { x: rect.left + (start.x_mm + start.w_mm / 2) * px, y: rect.top + (start.y_mm + start.h_mm / 2) * px };

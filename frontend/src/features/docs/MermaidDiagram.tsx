@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { Maximize2, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { currentTheme, subscribeTheme } from "../../lib/theme";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 // Mermaid is ~1 MB of JavaScript: it loads only when a page actually contains a diagram, from its
 // own chunk, and re-renders when the theme flips. `securityLevel: "strict"` keeps diagram labels as
@@ -71,7 +72,7 @@ export function MermaidDiagram({ code }: { code: string }) {
     return <figure className="sw-doc-code"><figcaption className="sw-doc-code-bar"><span className="sw-doc-code-lang">{t`Diagram source (could not draw it)`}</span></figcaption>
       <pre className="sw-doc-pre" tabIndex={0}><code>{code}</code></pre></figure>;
   }
-  if (!state.svg) return <div role="status" className="sw-doc-diagram text-sm text-muted">{t`Drawing diagram…`}</div>;
+  if (!state.svg) return <LiveStatus as="div" className="sw-doc-diagram text-sm text-muted">{t`Drawing diagram…`}</LiveStatus>;
   const size = naturalSize(state.svg);
   return <figure className="sw-doc-diagram">
     <button type="button" className="sw-doc-diagram-enlarge" onClick={() => setEnlarged(true)} aria-label={t`View diagram full size`}>

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "../../lib/i18n";
 import { HelpPage } from "./HelpPage";
 
-vi.mock("../../lib/tenant", () => ({ useTenant: () => ({ mode: "central" }) }));
+vi.mock("../../lib/tenant", () => ({ useTenant: () => ({ mode: "central" }), useOptionalTenant: () => ({ mode: "central" }) }));
 vi.mock("./useHelpReader", async () => {
   const { ANONYMOUS_READER } = await import("./helpAudience");
   return { useHelpReader: () => ({ reader: ANONYMOUS_READER, loading: false }) };

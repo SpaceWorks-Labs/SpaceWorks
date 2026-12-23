@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { Check, Circle } from "lucide-react";
 import { formatLocale } from "../../lib/format";
 import { useOptionalTenant } from "../../lib/tenant";
@@ -27,7 +27,7 @@ export function SetupChecklist({ steps }: { steps: SetupStep[] }) {
   return <section aria-label={t`Set up your space`} className="rounded-2xl border border-line bg-panel p-5">
     <h2 className="title-section">{t`Set up your space`}</h2><ol className="mt-3 grid gap-2">{visible.map(step => <li key={step.key}>
       <a href={step.href} className="flex min-h-11 items-center gap-3 rounded-control text-accent-ink underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-        {step.done ? <Check size={20} aria-hidden="true" /> : <Circle size={20} aria-hidden="true" />}<span>{step.done ? t`${step.label} — complete` : step.label}</span>
+        {step.done ? <Check size={20} aria-hidden="true" /> : <Circle size={20} aria-hidden="true" />}<span>{step.done ? t`${ph({ stepLabel: step.label })} — complete` : step.label}</span>
       </a></li>)}</ol>
   </section>;
 }

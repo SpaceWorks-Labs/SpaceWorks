@@ -1,6 +1,6 @@
 // Preflight: the checks list. Choosing an issue with a layer selects that layer (switching
 // side if needed) so the inspector shows what to change.
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { CircleAlert, Info, ShieldCheck, TriangleAlert } from "lucide-react";
 
 import type { SideName } from "./cardTypes";
@@ -37,7 +37,7 @@ export function PreflightPanel({ issues, onPick }: { issues: Issue[]; onPick: (s
         </>;
         return <li key={issue.id}>
           <button type="button" onClick={() => onPick(issue.side, issue.layerId)}
-            aria-label={t`${look.label}: ${issue.message}`}
+            aria-label={t`${ph({ lookLabel: look.label })}: ${ph({ issueMessage: issue.message })}`}
             aria-description={issue.layerId ? t`Select the layer.` : issue.side === "front" ? t`Show the front.` : t`Show the back.`}
             className="flex min-h-11 w-full items-start gap-2 rounded-control px-2 py-2 text-left text-sm text-ink hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
             {body}</button>

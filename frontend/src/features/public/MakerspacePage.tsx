@@ -1,9 +1,6 @@
 import { t } from "@lingui/core/macro";
-import { LogoLoader } from "../../components/LogoLoader";
+import { PatchWalkLoader } from "../../components/delight/PatchWalkLoader";
 import { publicErrorState } from "../inventory/publicErrorState";
-import { TenantHubLinks } from "../hub/TenantHubLinks";
-import { useLandingEnabled } from "../hub/useLandingEnabled";
-import { GITHUB_URL } from "../hub/hubLinks";
 import { ClosedNoticeBanner } from "./ClosedNoticeBanner";
 import { PublicSpaceNotices } from "../community/notices/PublicSpaceNotices";
 import { OpenNowIndicator } from "./OpenNowIndicator";
@@ -41,7 +38,6 @@ import { isRetryable } from "../../lib/api/errors";
  */
 export function MakerspacePage({ profileSlug, profileOnly = false }: { profileSlug?: string; profileOnly?: boolean } = {}) {
   const { slug } = useParams();
-  const landing = useLandingEnabled();
   const tenant = useTenant();
   const makerspaceSlug = profileSlug ?? (tenant.mode === "single" ? tenant.slug : slug ?? "");
   const path = useTenantPath(makerspaceSlug);
@@ -57,7 +53,7 @@ export function MakerspacePage({ profileSlug, profileOnly = false }: { profileSl
     if (bootstrapQuery.error) return <PublicLayout state={publicErrorState(bootstrapQuery.error, { surface: "makerspace" }, () => { void bootstrapQuery.refetch(); })}
       makerspace={{ name: "Space Works", slug: makerspaceSlug, homeHref: path() }} nav={[]}
       header={{ title: t`Public page` }} footer={{ links: [] }}><span /></PublicLayout>;
-    return <LogoLoader label={t`Opening Space Works…`} className="min-h-dvh content-center" />;
+    return <PatchWalkLoader label={t`Opening Space Works…`} />;
   }
   const families = new Set(publicFamilies(bootstrap));
   const name = bootstrap.branding.display_name || bootstrap.makerspace.name || formatSlug(makerspaceSlug) || nounTitleOf(bootstrap.makerspace);
@@ -77,22 +73,23 @@ export function MakerspacePage({ profileSlug, profileOnly = false }: { profileSl
     <ClosedNoticeBanner bootstrap={bootstrap} />
     {bootstrap.features.includes("notifications.notice_board") ? <PublicSpaceNotices slug={makerspaceSlug} /> : null}
     <OpenNowIndicator bootstrap={bootstrap} />
-    {families.has("events") ? <FeaturedActivities slug={makerspaceSlug} path={path} timeZone={bootstrap.makerspace.timezone} /> : null}
+    {families.has("events") ? <FeaturedActivities slug={makerspaceSlug} path={path} timeZone={bootstrap.makerspace.timezone} ordersEnabled={bootstrap.features.includes("events.orders")} /> : null}
     <SpaceNowSections slug={makerspaceSlug} bootstrap={bootstrap} path={path} />
     <MakerspaceAreas links={chrome.nav.filter(link => link.href !== path())} />
     {families.has("machines") ? <MachinesSection path={path} /> : null}
     {families.has("bookings") ? <SpacesSection slug={makerspaceSlug} path={path} /> : null}
     {families.has("membership") ? <MembershipSection policy={bootstrap.makerspace.membership_policy} path={path} /> : null}
-    {families.has("membership") && bootstrap.features?.includes("membership.day_passes") ? <PublicDayPasses slug={makerspaceSlug} memberHref={path("member")} /> : null}
+    {families.has("membership") && bootstrap.features?.includes("membership.day_passes") ? <PublicDayPasses slug={makerspaceSlug} memberHref={path("member#day-passes")} /> : null}
+    {/* persona-fx-public F11: a published page keeps the hours and contact strip, not only the unpublished one. */}
+    <ContactSection bootstrap={bootstrap} withHours={Boolean(published)} />
   </div>;
-  const page = <PublicLayout {...chrome} footer={{ ...chrome.footer, links: [...chrome.footer.links.filter(link => link.href !== "/about"),
-      { label: t`Docs`, href: "/docs" }, { label: t`GitHub`, href: GITHUB_URL, external: true },
-      { label: t`Features`, href: "/features" }, { label: t`Spaces`, href: "/spaces" },
-      ...(!landing.loading && landing.enabled ? [{ label: t`About`, href: "/about" }] : [])] }} width="wide" state={{ status: "ready" }}
+  // persona-fx-public F8: a space's home is the space's, not the product's: no product bar before the skip link and
+  // no product links in its footer; the layout's single "Powered by Space Works" credit stays.
+  const page = <PublicLayout {...chrome} width="wide" state={{ status: "ready" }}
     hero={published ? <PublicPageHero page={published} slug={makerspaceSlug} actions={actions} bannerUrl={bootstrap.makerspace.cover_image_url} /> : <MakerspaceHeader name={name} bootstrap={bootstrap} actions={actions} />}>
     {published ? <div className="grid gap-8"><PublicPageSections sections={published.sections} functional={functional} token={published.publication_token} slug={makerspaceSlug}
       image={(url, alt) => <PageImage url={url} alt={alt} slug={makerspaceSlug} token={published.publication_token} />} />
-      <PageShare title={published.title} description={published.description} canonicalUrl={published.canonical_url} image={published.cover ? <PageImage url={published.cover.url} alt={published.cover.alt} slug={makerspaceSlug} token={published.publication_token} /> : undefined} /></div> : <>{functional}<ContactSection bootstrap={bootstrap} /></>}
+      <PageShare title={published.title} description={published.description} canonicalUrl={published.canonical_url} image={published.cover ? <PageImage url={published.cover.url} alt={published.cover.alt} slug={makerspaceSlug} token={published.publication_token} /> : undefined} /></div> : functional}
   </PublicLayout>;
 
   // Only the profile-only route depends on the page endpoint. The overview never
@@ -102,6 +99,6 @@ export function MakerspacePage({ profileSlug, profileOnly = false }: { profileSl
   return <div style={published ? pageStyle : brandStyle}>
     <PageMetadata title={published?.title ?? name} description={published?.description ?? (bootstrap.branding.welcome_body || (spaceKindOf(bootstrap.makerspace) === "organization" ? t`Events, rooms and membership with ${name}.` : t`Events, tools and spaces at ${name}.`))} path={published?.canonical_url ?? path()}
       image={published?.cover?.url ?? (published ? null : bootstrap.makerspace.cover_image_url || bootstrap.makerspace.logo_url)} imageAlt={published?.cover?.alt} siteName={name} />
-    <TenantHubLinks />{page}
+    {page}
   </div>;
 }

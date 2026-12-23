@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { DelightArt } from "./Artwork";
 import { useDelight, useReducedMotion } from "./DelightProvider";
+import { LiveStatus } from "../ui/LiveStatus";
 
 export function Companion() {
   const [on, setOn] = useState(false);
@@ -25,6 +26,6 @@ export function Companion() {
     }}><span aria-hidden="true" className={`pointer-events-none absolute h-16 w-16 ${!reduced && pose === "companionWalk" ? "sw-delight-walk" : ""}`} style={{ left: `${reduced ? 50 : position}%` }}>
       <DelightArt name={reduced && pose !== "companionPrint" ? "companionNap" : pose} className="h-16 w-16" /></span></div>
       <button type="button" className="desk-button" onClick={() => setPose("companionPrint")}>{t`Print a tiny layer stack`}</button>
-      <span className="sr-only" role="status">{pose === "companionPrint" ? t`The workshop companion printed a tiny layer stack.` : ""}</span></> : null}
+      <LiveStatus as="span" className="sr-only">{pose === "companionPrint" ? t`The workshop companion printed a tiny layer stack.` : ""}</LiveStatus></> : null}
   </div>;
 }

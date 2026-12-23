@@ -12,7 +12,7 @@ vi.mock("../../lib/api", async () => ({
   bootstrapTenant,
   refreshAccessToken: async () => false,
 }));
-vi.mock("../../lib/tenant", () => ({ useTenant: () => ({ mode: "central" }) }));
+vi.mock("../../lib/tenant", () => ({ useTenant: () => ({ mode: "central" }), useOptionalTenant: () => ({ mode: "central" }) }));
 vi.mock("../NotFoundPage", () => ({ NotFoundPage: () => <h1>Page not found</h1> }));
 
 const space = {

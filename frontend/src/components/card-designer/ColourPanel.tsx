@@ -1,6 +1,6 @@
 // The Colours rail panel (K1-K3): every colour the design uses on BOTH sides, the eyedropper, and "Replace everywhere" (one undo
 // step). The same colour list feeds the swatch row under every colour field through ColourToolsProvider.
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useCallback, useMemo, useState } from "react";
 
 import { formatLocale } from "../../lib/format";
@@ -47,7 +47,7 @@ export function ColourPanel({ design, document, sideName, update, readOnly }: Pa
             className={`flex min-h-11 w-full items-center gap-2 rounded-control border px-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-focus ${source === colour.hex ? "border-accent-ink bg-panel" : "border-line"}`}>
             <span aria-hidden="true" className="h-6 w-6 shrink-0 rounded-control border border-line" style={{ background: rgbCss(colour.hex) }} />
             <span className="code-text">{colour.hex}</span>
-            <span className="ml-auto text-xs text-muted">{plural(colour.count, { one: `# use on ${sides(colour.hex)}`, other: `# uses on ${sides(colour.hex)}` })}</span>
+            <span className="ml-auto text-xs text-muted">{plural(ph({ colourCount: colour.count }), { one: `# use on ${ph({ sides: sides(colour.hex) })}`, other: `# uses on ${ph({ sides: sides(colour.hex) })}` })}</span>
           </button>
         </li>)}
       </ul> : <p className="text-sm text-muted">{t`No colours yet.`}</p>}

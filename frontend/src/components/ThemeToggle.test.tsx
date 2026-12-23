@@ -48,6 +48,7 @@ describe("theme preference", () => {
   it("saves a click and shares it between toggles", async () => {
     dispose = initializeTheme();
     render(<><ThemeToggle /><ThemeToggle variant="icon" /></>);
+    expect(screen.getByRole("button", { name: "Dark" })).toHaveAccessibleDescription("Switch to dark mode");
     fireEvent.click(screen.getByRole("button", { name: "Dark" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Switch to light mode" })).toBeVisible());
     expect(localStorage.getItem(THEME_KEY)).toBe("dark");

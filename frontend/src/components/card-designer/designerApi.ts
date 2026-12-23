@@ -1,12 +1,13 @@
 // Server state for one card design (TanStack Query). Saves are compare-and-swap on
 // `revision`: a 409 means someone else saved, and the designer offers to reload.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type { CardAsset, CardAssetUpload, CardDesignImportResult } from "../../generated/api";
 import { staffRequest, staffRequestBlob } from "../../lib/api";
 import { revisionsKey } from "./designerHistoryApi";
 import type { CardDesign, CardDocument, CardTemplate } from "./cardTypes";
+import { uploadToStorage } from "../../lib/storageUpload";
 
 const base = (id: number) => `/admin/card-designs/${id}`;
 export const designKey = (id: number) => ["card-design", id] as const;
@@ -75,14 +76,14 @@ export async function uploadAsset(id: number, kind: "background" | "watermark" |
     method: "POST", body: JSON.stringify({ kind, content_type: file.type || "application/octet-stream", size: file.size }),
   });
   if (presign.method === "PUT") {
-    const upload = await fetch(presign.url, { method: "PUT", body: file, headers: presign.headers });
-    if (!upload.ok) throw new Error(t`Upload failed (${upload.status})`);
+    const upload = await uploadToStorage(presign.url, { method: "PUT", body: file, headers: presign.headers });
+    if (!upload.ok) throw new Error(t`Upload failed (${ph({ uploadStatus: upload.status })})`);
   } else {
     const form = new FormData();
     Object.entries(presign.fields ?? {}).forEach(([key, value]) => form.append(key, value));
     form.append("file", file);
-    const upload = await fetch(presign.url, { method: "POST", body: form });
-    if (!upload.ok) throw new Error(t`Upload failed (${upload.status})`);
+    const upload = await uploadToStorage(presign.url, { method: "POST", body: form });
+    if (!upload.ok) throw new Error(t`Upload failed (${ph({ uploadStatus: upload.status })})`);
   }
   return staffRequest<CardAsset>(
     `${base(id)}/assets/finalize`, { method: "POST", body: JSON.stringify({ asset_id: presign.asset_id }) });

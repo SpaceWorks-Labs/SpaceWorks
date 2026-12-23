@@ -1,6 +1,6 @@
 // QUICK mode: the few choices most people need, without the canvas. Style (templates), colours, paper and
 // orientation, what is shown, data fields, logo and background images. Everything is still the same document.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { RotateCw } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
@@ -13,6 +13,7 @@ import { stocksFor } from "./cardGeometry";
 import { ColourInput, SelectInput, Toggle } from "./inspectorFields";
 import { brandSwatches, quickItems, setAccentColour, setBackgroundColour, setTextColour, turnPaper, turnPaperStretch } from "./quickEdits";
 import type { DesignerEditing } from "./useDesignerEditing";
+import { LiveStatus } from "../ui/LiveStatus";
 
 type Update = (change: (current: CardDocument) => CardDocument) => void;
 
@@ -21,7 +22,7 @@ function Swatches({ label, value, onPick, disabled }: { label: string; value?: s
     <legend className="text-xs font-semibold text-muted">{label}</legend>
     <div className="flex flex-wrap gap-1.5">
       {brandSwatches().map((swatch) => <button key={swatch.key} type="button" aria-pressed={value?.toUpperCase() === swatch.hex}
-        aria-label={t`${label}: ${swatch.label}`} title={swatch.label} onClick={() => onPick(swatch.hex)}
+        aria-label={t`${label}: ${ph({ swatchLabel: swatch.label })}`} title={swatch.label} onClick={() => onPick(swatch.hex)}
         className={`h-11 w-11 rounded-full border-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${value?.toUpperCase() === swatch.hex ? "border-accent-ink" : "border-line"}`}
         style={{ background: swatch.hex }} />)}
     </div>
@@ -43,7 +44,7 @@ export function QuickPanel({ document, sideName, domain, designId, editing, upda
   const accent = side.layers.find((layer) => layer.kind === "band" || layer.kind === "shape")?.fill;
   const items = quickItems(side.layers);
   const setHidden = (layer: Layer, hidden: boolean) => editing.patchOne(layer.id, { hidden });
-  return <div className="grid gap-5" aria-label={t`Quick design`}>
+  return <section className="grid gap-5" aria-label={t`Quick design`}>
     <section className="grid gap-2"><h3 className="text-sm font-semibold text-ink">{t`Style`}</h3>
       <p className="text-xs text-muted">{t`Start from a ready-made look, then adjust the rest here.`}</p>{templates}</section>
     <section className="grid gap-3"><h3 className="text-sm font-semibold text-ink">{t`Colours`}</h3>
@@ -64,7 +65,7 @@ export function QuickPanel({ document, sideName, domain, designId, editing, upda
         <button type="button" className="desk-button-ghost min-h-11" disabled={readOnly} title={t`Scale every layer by the width and height instead of re-laying out`}
           onClick={() => { update((current) => turnPaperStretch(current)); setNote(""); }}>{t`Stretch instead`}</button>
       </div>
-      {note ? <p role="status" className="text-xs text-muted">{note}</p> : null}
+      {note ? <LiveStatus className="text-xs text-muted">{note}</LiveStatus> : null}
     </section>
     <section className="grid gap-1"><h3 className="text-sm font-semibold text-ink">{t`What is shown`}</h3>
       {items.length ? items.map((layer) => <Toggle key={layer.id} label={layerName(layer)} checked={!layer.hidden} disabled={readOnly}
@@ -83,5 +84,5 @@ export function QuickPanel({ document, sideName, domain, designId, editing, upda
         onUploaded={(asset_id, mean) => { onAssetColour(asset_id, mean);
           update((current) => withSide(current, sideName, (value) => ({ ...value, background: { kind: "image", asset_id, fit: "cover", dim_pct: 0, fallback: mean } }))); }} />
     </section>
-  </div>;
+  </section>;
 }

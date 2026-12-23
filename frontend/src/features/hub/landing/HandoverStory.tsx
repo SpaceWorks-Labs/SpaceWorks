@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Camera, Check, ClipboardCheck, PackageCheck, QrCode, RotateCcw, Send } from "lucide-react";
 import { useState } from "react";
 
@@ -65,7 +65,7 @@ export function HandoverStory({ reached: controlled, onReach }: Props) {
       <p className="text-sm text-muted">{done ? t`Four entries, written in order, never edited.` : t`No scan and photo, no handover.`}</p>
       {done
         ? <button type="button" className="desk-button gap-2" onClick={() => go(1)}><RotateCcw size={16} aria-hidden="true" />{t`Start again`}</button>
-        : <button type="button" className="desk-button-primary" onClick={() => go(reached + 1)}>{t`Next step: ${all[reached].label}`}</button>}
+        : <button type="button" className="desk-button-primary" onClick={() => go(reached + 1)}>{t`Next step: ${ph({ allLabel: all[reached].label })}`}</button>}
     </div>
   </section>;
 }

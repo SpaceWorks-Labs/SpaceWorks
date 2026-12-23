@@ -16,7 +16,7 @@ async function loadStation(page: Page, requestId: number) {
   await page.getByLabel("Request number").fill(String(requestId));
   await page.getByRole("button", { name: "Load request" }).click();
   await expect(page.getByRole("region", { name: `Request #${requestId}` })).toBeVisible();
-  await page.getByRole("button", { name: "Continue with encrypted queue" }).click();
+  await page.getByRole("button", { name: "Continue with the handovers saved on this device" }).click();
   await expect(page.getByLabel("Loaded handover")).toBeVisible();
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
 }
@@ -41,7 +41,7 @@ test("production kiosk survives outage, replays once and resolves revoked-QR evi
   await page.getByRole("combobox", { name: "Operation", exact: true }).selectOption("assign_box");
   await page.getByLabel("Scan box or return QR").fill(kiosk.success.box_code);
   await page.getByRole("button", { name: "Queue handover" }).click();
-  await expect(page.getByRole("row").filter({ hasText: "Sequence 1" })).toContainText("Queued");
+  await expect(page.getByRole("row").filter({ hasText: "Handover 1" })).toContainText("Queued");
   await page.getByRole("combobox", { name: "Operation", exact: true }).selectOption("reviewed_issue");
   await page.getByLabel("Evidence photo", { exact: true }).setInputFiles(EVIDENCE_FIXTURE);
   await page.getByLabel("Remark", { exact: true }).fill("Offline issue photo");
@@ -71,7 +71,7 @@ test("production kiosk survives outage, replays once and resolves revoked-QR evi
 
   await context.setOffline(false);
   await page.getByRole("button", { name: "Retry queued work" }).click();
-  await expect(page.getByRole("row").filter({ hasText: "Sequence 1" })).toContainText("Confirmed", { timeout: 30_000 });
+  await expect(page.getByRole("row").filter({ hasText: "Handover 1" })).toContainText("Confirmed", { timeout: 30_000 });
   await expect(page.getByRole("row").filter({ hasText: "Sequence 2" })).toContainText("Confirmed", { timeout: 30_000 });
   const before = await apiGet<Timeline>(request, token, `/admin/requests/${kiosk.success.request_id}/timeline`);
   expect(before.events.filter((event) => event.kind === "box_scan")).toHaveLength(1);
@@ -107,13 +107,13 @@ test("production kiosk survives outage, replays once and resolves revoked-QR evi
   await page.getByLabel("Asset QRs (one per line)").fill(kiosk.revoked.qr_payload);
   await page.getByLabel("Evidence photo", { exact: true }).setInputFiles(EVIDENCE_FIXTURE);
   await page.getByRole("button", { name: "Queue handover" }).click();
-  await expect(page.getByRole("row").filter({ hasText: "Sequence 1" })).toContainText("Queued");
+  await expect(page.getByRole("row").filter({ hasText: "Handover 1" })).toContainText("Queued");
   // This API context has its own network, so revocation races a genuinely offline page.
   const revoked = await apiPost(request, token, `/admin/qr/${kiosk.revoked.qr_id}/revoke`, {});
   expect(revoked.status(), await revoked.text()).toBe(200);
   await context.setOffline(false);
   await page.getByRole("button", { name: "Retry queued work" }).click();
-  await expect(page.getByRole("row").filter({ hasText: "Sequence 1" })).toContainText("Use the current active QR", { timeout: 30_000 });
+  await expect(page.getByRole("row").filter({ hasText: "Handover 1" })).toContainText("Use the current active QR", { timeout: 30_000 });
   const failures = await apiGet<{ results: ReplayRow[] }>(request, token, `/admin/makerspace/${SEED.makerspaceId}/kiosk-replays/`);
   const failure = failures.results.find((row) => row.subject_request_id === kiosk.revoked.request_id)!;
   expect(failure.failure_code).toBe("qr_revoked"); expect(failure.evidence_id).toBeTruthy();

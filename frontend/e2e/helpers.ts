@@ -7,7 +7,8 @@ declare const process: { env: Record<string, string | undefined> };
 
 // The seed command (backend/apps/operations/management/commands/seed_e2e.py) creates a FRESH
 // makerspace per run; scripts/dev.sh e2e passes --write-json in the backend container and
-// copies its identifiers to e2e/.seed.json. The constants below are the seed's fallbacks.
+// copies its identifiers to e2e/.seed.json. The constants below are the seed's fallbacks; passwords come
+// only from the seed file or E2E_PASSWORD (seed_e2e --password), never from a constant in this file.
 export const API_URL = process.env.E2E_API_URL ?? "http://localhost:8100";
 
 type SeedFile = {
@@ -58,8 +59,8 @@ export const SEED = {
   slug: seedFile?.slug ?? "e2e-space",
   makerspaceId: seedFile?.makerspace_id ?? 0,
   makerspaceName: seedFile?.makerspace_name ?? "E2E Makerspace",
-  manager: seedFile?.manager ?? { username: "e2e_manager", password: process.env.E2E_PASSWORD ?? "e2e-pass-12345" },
-  member: seedFile?.member ?? { username: "e2e_member", password: process.env.E2E_PASSWORD ?? "e2e-pass-12345" },
+  manager: seedFile?.manager ?? { username: "e2e_manager", password: process.env.E2E_PASSWORD ?? "" },
+  member: seedFile?.member ?? { username: "e2e_member", password: process.env.E2E_PASSWORD ?? "" },
   boxCode: seedFile?.box_code ?? "e2e-box-0001",
   boxLabel: seedFile?.box_label ?? "E2E Shelf A",
   product: seedFile?.product ?? "E2E Cordless Drill",

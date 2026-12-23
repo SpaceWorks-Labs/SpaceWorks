@@ -16,15 +16,18 @@ export type CenteredCardLayoutProps = Omit<LayoutProps, "width"> & {
   primary: Action;
   escape?: Action;
   footer?: ReactNode;
+  /** Patch for a full error or welcome page: drawn after the actions, never beside the box logo above. */
+  mascot?: ReactNode;
   width?: 440 | 480 | "wide";
 };
-export function CenteredCardLayout({ media, eyebrow, title, body, content, primary, escape, footer,
+export function CenteredCardLayout({ media, eyebrow, title, body, content, primary, escape, footer, mascot,
   width = 440, standalone = true, ...query }: CenteredCardLayoutProps) {
   return <LayoutFrame standalone={standalone}>
-    <a href="/" aria-label={t`Space Works — Open makerspace listing`} className="mb-8 inline-flex rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+    {/* Only a standalone page draws the brand; inside a shell or the console the shell already does. */}
+    {standalone ? <a href="/" aria-label={t`Space Works — Open makerspace listing`} className="mb-8 inline-flex rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
       <span className="inline-flex sm:hidden"><AnimatedLogoMark variant="stacked" size={180} /></span>
       <span className="hidden sm:inline-flex"><AnimatedLogoMark variant="horizontal" size={288} /></span>
-    </a>
+    </a> : null}
     <div className="grid min-h-[60dvh] items-center">
       <div className={`sw-centered-card ${width === "wide" ? "sw-centered-wide" : width === 480 ? "sw-centered-480" : ""}`}>
         {media ? <div className="mb-6">
@@ -40,6 +43,7 @@ export function CenteredCardLayout({ media, eyebrow, title, body, content, prima
             {footer ? <div className="border-t border-line pt-4 text-sm text-muted">{footer}</div> : null}
           </div>
         </QueryContent>
+        {mascot}
       </div>
     </div>
   </LayoutFrame>;

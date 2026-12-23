@@ -10,6 +10,7 @@ import {
   subscribe,
   trapDialogFocus,
 } from "./dialogFocus";
+import { LiveAnnouncer } from "./EmptyState";
 import { usePresence } from "../../lib/motion";
 import { revealFieldAboveKeyboard } from "./keyboardSafe";
 import { OverlayPortal } from "./OverlayPortal";
@@ -142,6 +143,7 @@ export function Modal({
         data-state={presence.state}
         className={`sw-fx-pop desk-panel shadow-overlay relative flex max-h-full w-full ${maxWidthClass} flex-col overflow-hidden rounded-b-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:max-h-[calc(100dvh-2rem)] sm:rounded-b-xl`}
       >
+        <LiveAnnouncer independent>
         <div className="shrink-0 border-b border-line py-4 pr-16 pl-[max(1.25rem,env(safe-area-inset-left))] sm:px-5">
           <h2 id={titleId} className="title-panel break-words">
             {title}
@@ -153,6 +155,7 @@ export function Modal({
         {/* Phones get a visible close in the sheet's corner. Last in the DOM so the first field still takes initial focus. */}
         <button type="button" aria-label={t`Close dialog`} onClick={requestClose} disabled={busy}
           className="desk-button-ghost absolute top-2.5 right-2.5 min-h-11 min-w-11 px-2"><X aria-hidden="true" size={20} /></button>
+        </LiveAnnouncer>
       </div>
     </div>
     {confirmDiscard ? <ConfirmDialog open={discarding} tone="danger" title={t`Discard changes?`} message={confirmDiscard}

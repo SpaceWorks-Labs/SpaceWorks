@@ -37,7 +37,12 @@ export function useReducedMotion() {
   return useSyncExternalStore(subscribe, () => window.matchMedia?.(query).matches ?? true, () => true);
 }
 
+// The presence wall (`/now`, `/m/<slug>/now`) is a TV display. Matched as a whole path, never as a
+// segment: the split below would also block a space whose slug contains "now" (`/m/build-now`).
+const PRESENCE_WALL = /^\/(?:m\/[^/?#]+\/)?now\/?(?:[?#]|$)/i;
+
 export function eggsAllowed(path: string) {
+  if (PRESENCE_WALL.test(path)) return false;
   const segments = path.toLowerCase().split(/[/?#_=&-]+/);
-  return !segments.some(part => ["kiosk", "display", "tv", "presence", "staff", "admin", "control", "scanner", "scan", "checkin", "check", "checkout", "payment", "payments", "pay"].includes(part));
+  return !segments.some(part => ["kiosk", "display", "tv", "presence", "staff", "admin", "superadmin", "control", "scanner", "scan", "checkin", "check", "checkout", "payment", "payments", "pay"].includes(part));
 }

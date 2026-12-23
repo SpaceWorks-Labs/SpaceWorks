@@ -42,7 +42,7 @@ it.each([[null, path], [8, `${path}/titles/8`]] as const)("saves a draft for tit
   ]);
   finish(saved);
   expect(await screen.findByText("Draft: goes live when this design is published")).toBeVisible();
-  expect(screen.getByText("Live now: {PREFIX}-{SEQ:4}")).toBeVisible();
+  expect(screen.getByText("Live now: LAB-{SEQ:4}")).toBeVisible(); // the live prefix fills {PREFIX}
   expect(invalidate).toHaveBeenCalledWith({ queryKey: key });
 });
 

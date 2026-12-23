@@ -1,7 +1,7 @@
 // Who the designer draws the card for: a sample person (the owner's own sample and neutral names, each with a
 // short and a long form), or one real holder of a card this design prints (their name and number; every
 // other field stays a sample).
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { nameParts, SAMPLE_LONG, SAMPLE_SHORT } from "./dataFields";
 import type { CardHolder } from "./designerHistoryApi";
 
@@ -37,13 +37,13 @@ export function previewValues(person: PreviewPerson, holderValues?: Record<strin
 }
 
 export function previewLabel(person: PreviewPerson) {
-  if (person.kind === "long") return t`${SAMPLE_LONG.name} (long sample)`;
+  if (person.kind === "long") return t`${ph({ sampleLongName: SAMPLE_LONG.name })} (long sample)`;
   if (person.kind === "sample") {
     const found = SAMPLE_PEOPLE.find((item) => item.id === person.id) ?? SAMPLE_PEOPLE[0];
-    return person.long ? t`${found.long} (long sample)` : t`${found.short} (sample)`;
+    return person.long ? t`${ph({ long: found.long })} (long sample)` : t`${ph({ short: found.short })} (sample)`;
   }
   if (person.kind === "holder") return person.holder.name || t`Hidden name`;
-  return t`${SAMPLE_SHORT.name} (sample)`;
+  return t`${ph({ sampleShortName: SAMPLE_SHORT.name })} (sample)`;
 }
 
 /** Client-side search over the returned holders: name, number or label, any word order. */

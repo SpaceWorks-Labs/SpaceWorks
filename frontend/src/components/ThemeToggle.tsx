@@ -28,7 +28,8 @@ export function ThemeToggle({ variant = "text" }: { variant?: "text" | "icon" })
     <button
       className="desk-button"
       type="button"
-      aria-label={theme === "dark" ? t`Switch to light mode` : t`Switch to dark mode`}
+      // The visible word stays the accessible name (WCAG 2.5.3); the action it takes is its description.
+      title={theme === "dark" ? t`Switch to light mode` : t`Switch to dark mode`}
       onClick={event => toggle(event.currentTarget)}
     >
       {theme === "dark" ? t`Light` : t`Dark`}

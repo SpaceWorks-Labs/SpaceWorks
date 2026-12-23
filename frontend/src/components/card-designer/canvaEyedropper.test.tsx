@@ -62,9 +62,9 @@ describe("the eyedropper button", () => {
     const onPick = vi.fn();
     render(<ColourToolsProvider value={{ colours: [{ hex: "#006E63", count: 4, where: [] }, { hex: "#AA0000", count: 1, where: [] }] }}>
       <DocumentColourRow label="Fill" value="#AA0000" onPick={onPick} /></ColourToolsProvider>);
-    fireEvent.click(screen.getByRole("button", { name: "#006E63 (4)" }));
+    fireEvent.click(screen.getByRole("button", { name: "4 uses of #006E63" })); // a translated, pluralised name
     expect(onPick).toHaveBeenCalledWith("#006E63");
-    expect(screen.getByRole("button", { name: "#AA0000 (1)" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "1 use of #AA0000" }).getAttribute("aria-pressed")).toBe("true");
   });
   it("renders no row outside the provider", () => {
     const { container } = render(<DocumentColourRow label="Fill" value={null} onPick={() => undefined} />);

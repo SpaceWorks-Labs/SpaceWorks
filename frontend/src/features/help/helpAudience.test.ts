@@ -43,10 +43,14 @@ describe("help role gating", () => {
   it("shows a Technician the Technician section and no unrelated staff section", () => {
     const sections = sectionIds(["work_repairs", "run_maintenance", "set_service_state"]);
     expect(sections).toContain("technician");
-    for (const other of ["space-manager", "finance", "inventory-manager", "shop-manager", "superadmin", "host-operator"]) {
+    for (const other of ["finance", "inventory-manager", "shop-manager", "superadmin", "host-operator"]) {
       expect(sections).not.toContain(other);
     }
     const technician = readerFromUser(person(["work_repairs"]));
+    // The Requests page serves every staff role (its article names each role's actions), so it is
+    // the one space-manager article a Technician sees; the rest of that section stays hidden.
+    const managerArticles = visibleArticles(articles, technician).filter(article => article.section === "space-manager");
+    expect(managerArticles.map(article => article.id)).toEqual(["space-manager/requests-page"]);
     expect(articles.find(article => article.id === "finance/refunds")).toBeDefined();
     expect(articleVisible(articles.find(article => article.id === "finance/refunds")!, technician)).toBe(false);
   });

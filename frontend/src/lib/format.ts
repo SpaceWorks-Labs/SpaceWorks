@@ -38,6 +38,11 @@ export function formatNumber(value: number, options?: Intl.NumberFormatOptions):
   return new Intl.NumberFormat(formatLocale(), options).format(value);
 }
 
+/** "a, b and c" in the reader's language (Intl.ListFormat), never an English `join(", ")`. */
+export function formatList(items: readonly string[], type: Intl.ListFormatType = "conjunction"): string {
+  return new Intl.ListFormat(formatLocale(), { type, style: "long" }).format(items);
+}
+
 export function formatPercent(value: number, options?: Intl.NumberFormatOptions): string {
   return new Intl.NumberFormat(formatLocale(), { style: "percent", ...options }).format(value);
 }

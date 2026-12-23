@@ -1,6 +1,6 @@
 // Prefix and pattern inputs with token chips, the first problem in plain words and three sample numbers,
 // all updated as the person types. Used by the member-card numbering panel and the staff-card numbering.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 
 import { Field } from "../ui";
 import { patternProblem, samplesOf } from "./numberPattern";
@@ -27,7 +27,7 @@ export function NumberPatternFields({ prefix, pattern, tokens, readOnly, onChang
         onClick={() => onChange({ prefix, pattern: `${pattern}${token}` })}>{token}</button>)}
     </div> : null}
     <p className="text-sm text-muted" aria-live="polite">
-      {samples.length ? t`Next numbers: ${samples.join(", ")}` : problem ? t`Fix the pattern to see sample numbers.` : t`No scheme: numbers keep their default form.`}
+      {samples.length ? t`Next numbers: ${ph({ samples: samples.join(", ") })}` : problem ? t`Fix the pattern to see sample numbers.` : t`No scheme: numbers keep their default form.`}
     </p>
   </div>;
 }

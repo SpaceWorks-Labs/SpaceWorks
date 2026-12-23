@@ -8,6 +8,8 @@ export type TenantBootstrap = {
     timezone?: string;
     opening_hours?: import("../../features/staff/makerspaceProfileForm").OpeningHours;
     map_url?: string;
+    // persona-fx-public F7: present only when the space wrote accessibility notes (step-free access, toilets, parking).
+    accessibility_notes?: string;
     logo_url?: string | null;
     cover_image_url?: string | null;
     geofence_enabled: boolean;

@@ -1,8 +1,8 @@
 // The space's artwork library (decision 344(b)): every background, image and watermark the space uploaded, reusable
 // in this design as a background or an image layer. Deleting gives the storage back and is refused while any design,
 // saved version or template still uses the picture (the server checks; the message says so).
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { t } from "@lingui/core/macro";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import type { CardLibraryAsset } from "../../generated/api";
@@ -16,9 +16,9 @@ import type { Background, Layer, Side } from "./cardTypes";
 import { useAssetUrl } from "./CardLayerView";
 import { MAX_LAYERS, newLayer } from "./designDocument";
 import { UploadButton } from "./BackgroundPicker";
+import { usePagedList } from "./pagedList";
 
 export type LibraryAsset = CardLibraryAsset;
-const PAGE_SIZE = 24;
 
 function pictureLabel(asset: LibraryAsset, position: number) {
   const { width_px: width, height_px: height } = asset;
@@ -28,9 +28,10 @@ function pictureLabel(asset: LibraryAsset, position: number) {
 
 const libraryKey = (designId: number) => ["card-design-asset-library", designId] as const;
 
+/** Every ready picture of the space, a page (24) at a time: "Show more" asks the server for the next page. */
 export function useAssetLibrary(designId: number) {
-  return useQuery({ queryKey: libraryKey(designId), enabled: designId > 0, staleTime: 30_000,
-    queryFn: () => staffRequest<LibraryAsset[]>(`/admin/card-designs/${designId}/asset-library`) });
+  return usePagedList<LibraryAsset>(libraryKey(designId), `/admin/card-designs/${designId}/asset-library`,
+    { enabled: designId > 0, staleTime: 30_000 });
 }
 
 function Thumb({ designId, asset }: { designId: number; asset: LibraryAsset }) {
@@ -49,7 +50,6 @@ export function AssetLibrary({ designId, side, stock, readOnly, onBackground, on
   const library = useAssetLibrary(designId);
   const [message, setMessage] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<{ asset: LibraryAsset; label: string } | null>(null);
-  const [limit, setLimit] = useState(PAGE_SIZE);
   const picture = deleting?.label ?? "";
   const remove = useMutation({
     mutationFn: (assetId: string) => staffRequest<void>(`/admin/card-designs/${designId}/asset-library/${assetId}`, { method: "DELETE" }),
@@ -67,13 +67,13 @@ export function AssetLibrary({ designId, side, stock, readOnly, onBackground, on
       onUploaded={() => void client.invalidateQueries({ queryKey: libraryKey(designId) })} />}
     {library.isLoading ? <BoxSpinner size={24} mono /> : null}
     {library.isError ? <ErrorBlock error={library.error} onRetry={() => void library.refetch()} /> : null}
-    {library.data && !library.data.length ? <p className="text-sm text-muted">{t`No pictures yet.`}</p> : null}
+    {library.data && !library.rows.length ? <p className="text-sm text-muted">{t`No pictures yet.`}</p> : null}
     <ul className="grid grid-cols-2 gap-2">
-      {library.data?.slice(0, limit).map((asset, index) => {
+      {library.rows.map((asset, index) => {
         const label = pictureLabel(asset, index + 1);
         return <li key={asset.asset_id} className="grid gap-1">
         <Thumb designId={designId} asset={asset} />
-        <span className="text-[11px] text-muted">{t`${asset.width_px} × ${asset.height_px} px`}</span>
+        <span className="text-[11px] text-muted">{t`${ph({ widthPx: asset.width_px })} × ${ph({ heightPx: asset.height_px })} px`}</span>
         {readOnly ? null : <div className="grid gap-1">
           <button type="button" className="desk-button-ghost min-h-11 text-xs" aria-label={t`Background: ${label}`} onClick={() => use(asset, "background")}>{t`Background`}</button>
           <button type="button" className="desk-button-ghost min-h-11 text-xs" disabled={full} aria-label={t`Add to card: ${label}`} onClick={() => use(asset, "layer")}>{t`Add to card`}</button>
@@ -84,7 +84,8 @@ export function AssetLibrary({ designId, side, stock, readOnly, onBackground, on
       </li>;
       })}
     </ul>
-    {(library.data?.length ?? 0) > limit ? <button type="button" className="desk-button" onClick={() => setLimit(limit + PAGE_SIZE)}>{t`Show more`}</button> : null}
+    {library.hasNextPage ? <button type="button" className="desk-button" disabled={library.isFetchingNextPage}
+      onClick={() => void library.fetchNextPage()}>{t`Show more`}</button> : null}
     {remove.error ? <ErrorText message={remove.error.message} /> : null}
     <p role="status" className="text-sm text-muted empty:sr-only">{message}</p>
     {/* UX-PRO N6: an in-app confirm instead of window.confirm. */}

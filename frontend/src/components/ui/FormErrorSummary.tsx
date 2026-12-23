@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useId, useRef, type MouseEvent } from "react";
 import { fieldErrors } from "../../lib/api/errors";
 
@@ -39,7 +39,7 @@ export function FormErrorSummary({ error, fields, title = t`Check the highlighte
     <p id={titleId} className="font-semibold">{title}</p>
     <ul className="grid gap-1">
       {items.map(({ key, message, field }) => <li key={key} className="break-words">
-        {field ? <a href={`#${field.id}`} className="underline" onClick={jump(field.id)}>{t`${field.label}: ${message}`}</a> : message}
+        {field ? <a href={`#${field.id}`} className="underline" onClick={jump(field.id)}>{t`${ph({ fieldLabel: field.label })}: ${message}`}</a> : message}
       </li>)}
     </ul>
   </div>;

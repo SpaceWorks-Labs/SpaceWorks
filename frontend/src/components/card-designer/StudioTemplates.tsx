@@ -1,7 +1,7 @@
 // The template gallery: built-in templates, this space's own, and import/export of template files.
 // Applying a space template keeps the design's data-field bindings (fields the template does not place are
 // appended small at the bottom, and listed so nothing is lost silently).
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMemo, useRef, useState } from "react";
 import { Download, LayoutTemplate, Upload } from "lucide-react";
 
@@ -20,6 +20,7 @@ import { useCardFonts } from "./useCardFonts";
 import { Toggle } from "./inspectorFields";
 import { LogoLoader } from "../LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
+import { LiveStatus } from "../ui/LiveStatus";
 
 type Tab = "builtin" | "space";
 
@@ -51,7 +52,6 @@ export function StudioTemplates({ design, makerspaceId, values, flush, revision,
   const [own, setOwn] = useState(false);
   const open = controlled ?? own;
   const setOpen = (next: boolean) => { if (controlled === undefined) setOwn(next); else if (!next) onClose?.(); };
-  const [spaceLimit, setSpaceLimit] = useState(24);
   const [tab, setTab] = useState<Tab>("builtin");
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [keep, setKeep] = useState(true);
@@ -64,8 +64,8 @@ export function StudioTemplates({ design, makerspaceId, values, flush, revision,
   const [deleting, setDeleting] = useState<StudioTemplate | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const builtins = useTemplates(design.id, open);
-  const space = useStudioTemplates(makerspaceId, { kind }, open && tab === "space");
-  const spaceRows = space.data?.filter(item => item.source === "space") ?? [];
+  const space = useStudioTemplates(makerspaceId, { kind, source: "space" }, open && tab === "space");
+  const spaceRows = space.rows.filter(item => item.source === "space");
   const reset = useResetDesign(design.id);
   const apply = useApplyTemplate(design.id);
   const save = useSaveAsTemplate(makerspaceId ?? 0);
@@ -93,7 +93,7 @@ export function StudioTemplates({ design, makerspaceId, values, flush, revision,
 
   const done = (saved: CardDesign & { unplaced_fields?: string[] }) => {
     onAdopt(saved);
-    setNote(saved.unplaced_fields?.length ? t`Applied. These fields were not in the template and were added small at the bottom: ${saved.unplaced_fields.join(", ")}.` : null);
+    setNote(saved.unplaced_fields?.length ? t`Applied. These fields were not in the template and were added small at the bottom: ${ph({ unplacedFields: saved.unplaced_fields.join(", ") })}.` : null);
     if (!saved.unplaced_fields?.length) close();
   };
   const chooseBuiltin = (item: CardTemplate) => run(async () => {
@@ -142,9 +142,9 @@ export function StudioTemplates({ design, makerspaceId, values, flush, revision,
           <ErrorBlock error={new Error(t`Someone else saved this design.`)} />
           <p className="text-sm text-muted">{t`Reload to see their changes.`}</p>
         </> : <ErrorBlock error={error} />}
-        {note ? <p role="status" className="text-sm text-muted">{note}</p> : null}
+        {note ? <LiveStatus className="text-sm text-muted">{note}</LiveStatus> : null}
         {tab === "builtin" ? <>
-          <p className="text-sm text-muted">{t`Shown with ${values.name}. Choosing one replaces the draft; every template stays fully editable.`}</p>
+          <p className="text-sm text-muted">{t`Shown with ${ph({ name: values.name })}. Choosing one replaces the draft; every template stays fully editable.`}</p>
           {builtins.isLoading ? <LogoLoader size={48} className="min-h-40 py-3" /> : null}
           {builtins.data && !shown.length ? <p className="text-sm text-muted">{t`No built-in templates match these colours.`}</p> : null}
           {builtins.isError ? <ErrorBlock error={builtins.error} resource={t`templates`} onRetry={isRetryable(builtins.error) ? () => void builtins.refetch() : undefined} /> : null}
@@ -153,10 +153,10 @@ export function StudioTemplates({ design, makerspaceId, values, flush, revision,
               const { front, mono } = item.document;
               return <li key={`${item.key}-${item.theme}`} className="grid gap-3 rounded-card border border-line bg-surface p-3">
                 <div className="flex justify-center"><CardThumbnail side={front} designId={design.id} values={values} mono={mono}
-                  width={fitInside(190, 140, front.page_width_mm, front.page_height_mm)} label={item.theme === "light" ? t`${item.label}, light, front` : t`${item.label}, dark, front`} /></div>
+                  width={fitInside(190, 140, front.page_width_mm, front.page_height_mm)} label={item.theme === "light" ? t`${ph({ label: item.label })}, light, front` : t`${ph({ label: item.label })}, dark, front`} /></div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-sm font-semibold text-ink">{item.label}</span>
-                  <button type="button" className="desk-button-primary min-h-11" disabled={busy} onClick={() => choose(item.label, () => chooseBuiltin(item))}>{t`Use ${item.label}`}</button>
+                  <button type="button" className="desk-button-primary min-h-11" disabled={busy} onClick={() => choose(item.label, () => chooseBuiltin(item))}>{t`Use ${ph({ label: item.label })}`}</button>
                 </div>
               </li>;
             })}
@@ -178,24 +178,25 @@ export function StudioTemplates({ design, makerspaceId, values, flush, revision,
             {space.data && !spaceRows.length
               ? <p className="text-sm text-muted">{t`No templates saved for this space yet.`}</p> : null}
             <ul className="grid gap-3 sm:grid-cols-2" aria-label={t`This space's templates`}>
-              {spaceRows.slice(0, spaceLimit).map((item) => <SpaceCard key={item.id} item={item}
+              {spaceRows.map((item) => <SpaceCard key={item.id} item={item}
                 busy={busy} onUse={() => choose(templateName(item), () => chooseSpace(item))} onExport={() => void download(item)}
                 onDuplicate={() => void run(() => duplicate.mutateAsync(item.id))} onDelete={() => setDeleting(item)} />)}
             </ul>
-            {spaceRows.length > spaceLimit ? <button type="button" className="desk-button" onClick={() => setSpaceLimit(spaceLimit + 24)}>{t`Show more templates`}</button> : null}
+            {space.hasNextPage ? <button type="button" className="desk-button" disabled={space.isFetchingNextPage}
+              onClick={() => void space.fetchNextPage()}>{t`Show more templates`}</button> : null}
           </>}
         </>}
       </div>
     </Modal>
     <ConfirmDialog open={Boolean(replacement)} title={t`Replace the draft?`} confirmLabel={t`Replace the draft`}
-      message={replacement ? t`Apply ${replacement.name} to this draft? Cards keep using the published version until you publish again.` : ""}
+      message={replacement ? t`Apply ${ph({ replacementName: replacement.name })} to this draft? Cards keep using the published version until you publish again.` : ""}
       onCancel={() => setReplacement(undefined)} onConfirm={() => {
         if (!replacement) return;
         setReplacement(undefined);
         void replacement.apply();
       }} />
     <ConfirmDialog open={deleting !== null} title={t`Delete this template?`} confirmLabel={t`Delete the template`} pending={remove.isPending}
-      message={t`${deleting ? templateName(deleting) : ""} is removed from this space. Designs that already used it are not changed.`}
+      message={t`${ph({ deleting: deleting ? templateName(deleting) : "" })} is removed from this space. Designs that already used it are not changed.`}
       onCancel={() => setDeleting(null)} onConfirm={() => { if (deleting) void run(async () => {
         try { await remove.mutateAsync(deleting.id); } finally { setDeleting(null); }
       }); }} />

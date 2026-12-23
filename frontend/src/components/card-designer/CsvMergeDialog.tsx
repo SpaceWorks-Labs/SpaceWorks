@@ -2,7 +2,7 @@
 // data field, which are ignored, the first cards drawn by the server from the published version), then print every row
 // on the PUBLISHED design: preview and PDF come from the same version and renderer.
 import { useMutation } from "@tanstack/react-query";
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import type { CardCsvMergeReport } from "../../generated/api";
@@ -13,6 +13,7 @@ import { Modal } from "../ui/Modal";
 import type { CardDesign } from "./cardTypes";
 import { saveBlob } from "./designerHistoryApi";
 import { SelectInput, Toggle } from "./inspectorFields";
+import { LiveStatus } from "../ui/LiveStatus";
 
 export type CsvReport = CardCsvMergeReport;
 type Paper = "a4" | "letter" | "per_card";
@@ -68,18 +69,18 @@ export function CsvMergeDialog({ design, open, onClose }: { design: CardDesign; 
         }} />
       </label>
       {fileError ? <ErrorText message={fileError} /> : null}
-      {reading || check.isPending ? <p role="status" className="text-sm text-muted">{t`Checking the file…`}</p> : null}
+      {reading || check.isPending ? <LiveStatus className="text-sm text-muted">{t`Checking the file…`}</LiveStatus> : null}
       {check.error ? <ErrorText message={check.error.message} /> : null}
       {report ? <section className="grid gap-3" aria-label={t`What the file gives`}>
-        <p className="text-sm text-ink">{plural(report.rows, { one: "# card.", other: "# cards." })}</p>
-        <p className="text-sm text-ink">{report.columns.length ? t`Fields filled: ${report.columns.join(", ")}.` : t`No fields filled.`}</p>
-        {report.unknown_columns.length ? <p className="text-sm text-warn-ink">{t`Ignored columns (not a data field): ${report.unknown_columns.join(", ")}.`}</p> : null}
+        <p className="text-sm text-ink">{plural(ph({ rows: report.rows }), { one: "# card.", other: "# cards." })}</p>
+        <p className="text-sm text-ink">{report.columns.length ? t`Fields filled: ${ph({ columns: report.columns.join(", ") })}.` : t`No fields filled.`}</p>
+        {report.unknown_columns.length ? <p className="text-sm text-warn-ink">{t`Ignored columns (not a data field): ${ph({ unknownColumns: report.unknown_columns.join(", ") })}.`}</p> : null}
         {report.published ? null : <p role="alert" className="text-sm text-danger">{t`Publish the design first: a CSV run prints the published version.`}</p>}
         {report.images.length ? <p className="text-xs text-muted">{t`The first cards, drawn from the published version exactly as the PDF prints them.`}</p> : null}
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label={t`First cards`}>
           {report.images.map((image, index) => <li key={index} className="grid gap-1">
-            <img src={image} alt={t`Card for ${report.preview[index]?.name || t`row ${index + 1}`}`} className="w-full rounded-control border border-line" />
-            <span className="truncate text-xs text-muted">{report.preview[index]?.name || t`Card ${index + 1}`}</span>
+            <img src={image} alt={t`Card for ${ph({ indexName: report.preview[index]?.name || t`row ${ph({ number: index + 1 })}` })}`} className="w-full rounded-control border border-line" />
+            <span className="truncate text-xs text-muted">{report.preview[index]?.name || t`Card ${ph({ number: index + 1 })}`}</span>
           </li>)}
         </ul>
         <div className="grid gap-2 sm:grid-cols-2">

@@ -40,9 +40,11 @@ describe("replace image", () => {
     Object.defineProperty(image, "naturalWidth", { value: 300 });
     Object.defineProperty(image, "naturalHeight", { value: 200 });
     fireEvent.load(image);
+    expect(screen.getByRole("slider", { name: /Zoom/ })).toHaveValue("2");
     fireEvent.change(screen.getByRole("slider", { name: /Zoom/ }), { target: { value: "3" } });
     fireEvent.click(screen.getByRole("button", { name: "Apply crop" }));
-    expect(onChange).toHaveBeenCalledWith({ zoom: 3, focal_x_pct: 50, focal_y_pct: 50 });
+    // The dialog opens on the layer's own framing, so an untouched focal point is kept, not reset to the centre.
+    expect(onChange).toHaveBeenCalledWith({ zoom: 3, focal_x_pct: 30, focal_y_pct: 70 });
     await waitFor(() => expect(screen.queryByRole("button", { name: "Apply crop" })).toBeNull());
   });
 

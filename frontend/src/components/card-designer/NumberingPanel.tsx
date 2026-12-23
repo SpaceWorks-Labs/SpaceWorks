@@ -1,6 +1,6 @@
 // Member-card numbering for one design target: the space default, or one title. The draft is saved at once
 // but only reaches issued cards when the design is published (approved), so the panel says so while pending.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -48,7 +48,8 @@ function NumberingDraft({ makerspaceId, titleId, canEdit }: Props) {
       {scheme?.pending ? <Badge tone="warn">{t`Draft: goes live when this design is published`}</Badge> : null}
     </div>
     <NumberPatternFields prefix={draft.prefix} pattern={draft.pattern} tokens={MEMBER_TOKENS} readOnly={!canEdit} onChange={(next) => setEdited(next.prefix === baseline.prefix && next.pattern === baseline.pattern ? undefined : next)} />
-    {scheme && scheme.published_at && (scheme.prefix || scheme.pattern) ? <p className="text-xs text-muted">{t`Live now: ${scheme.prefix + scheme.pattern}`}</p> : null}
+    {/* Only a pattern is live (numbering.scheme_for skips an empty one); the prefix fills its {PREFIX} token. */}
+    {scheme && scheme.published_at && scheme.pattern ? <p className="text-xs text-muted">{t`Live now: ${ph({ pattern: scheme.pattern.replaceAll("{PREFIX}", scheme.prefix) })}`}</p> : null}
     {save.error ? <ErrorBlock error={save.error} /> : null}
     {canEdit ? <button type="button" className="desk-button-primary min-h-11 w-fit" disabled={!changed || invalid || save.isPending}
       onClick={() => save.mutate(draft)}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save draft`}</button> : null}

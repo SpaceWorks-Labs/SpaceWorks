@@ -63,8 +63,12 @@ it("guards dialog Escape and cancellation, and hides a single step", async () =>
     footer={{ next: { label: "Create transfer", disabled: true, disabledReason: "Choose an item first." } }} onCancel={cancel}
     leaveGuard="Your selected items will be left unfinished." />);
   expect(screen.queryByRole("navigation", { name: "Flow steps" })).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Create transfer" })).toBeDisabled();
-  expect(screen.getByText("Choose an item first.", { selector: "p" })).toBeVisible();
+  const create = screen.getByRole("button", { name: "Create transfer" });
+  expect(create).toHaveAttribute("aria-disabled", "true");
+  // The reason is shown once, by the action itself, and is the button's description.
+  expect(screen.getAllByText("Choose an item first.")).toHaveLength(1);
+  expect(screen.getByText("Choose an item first.")).toBeVisible();
+  expect(create).toHaveAccessibleDescription("Choose an item first.");
   fireEvent.keyDown(document, { key: "Escape" });
   expect(cancel).not.toHaveBeenCalled();
   expect(screen.getByRole("dialog", { name: "Leave this task?" })).toBeInTheDocument();

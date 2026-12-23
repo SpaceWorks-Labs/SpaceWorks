@@ -32,7 +32,7 @@ it.each([
   [409, undefined, { revision: "A different revision was saved." }, "Someone else saved this design."],
 ] as const)("prints the %s %s apply-template error inside the modal", async (status, code, body, message) => {
   request.mockImplementation(async (path) => {
-    if (path === "/admin/makerspaces/2/card-templates?kind=card") return [item];
+    if (path === "/admin/makerspaces/2/card-templates?kind=card&source=space&page=1") return { count: 1, next: null, previous: null, results: [item] };
     if (path === "/admin/card-templates/7") return { ...item, document };
     if (path === applyPath) throw new StructuredApiError(status, code ? { ...body, code } : body);
     if (path === "/admin/card-designs/9/templates") return [];

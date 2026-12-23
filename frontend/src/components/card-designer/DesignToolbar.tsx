@@ -1,7 +1,7 @@
 // The slim top bar's tools: undo/redo, zoom, "Preview as", the exact preview, the test print, and a File menu
 // (print-ready PDF and PNG, cards from a CSV, design file, import, calibration sheets, checks, shortcuts). View
 // options live in the canvas bar, card size in the Page tab, templates in the left rail.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 import { Printer, Redo2, Undo2 } from "lucide-react";
 
@@ -15,6 +15,7 @@ import { calibrationSheet, exactPreview, saveBlob, type CalibrationPaper } from 
 import { PreviewAsControl } from "./PreviewAsControl";
 import { isLongPerson, type PreviewPerson } from "./previewPerson";
 import { combineFaces } from "./printSheet";
+import { LiveStatus } from "../ui/LiveStatus";
 
 export type ViewOptions = { side: SideName; showGrid: boolean; gridMm: number; showRulers?: boolean;
   /** Show the front and the back side by side (the side you are editing is the one with the settings). */ both?: boolean };
@@ -98,11 +99,11 @@ export function DesignToolbar({ design, document, view, onAdopt, history, canEdi
     ...(canEdit ? [{ label: t`Cards from a CSV file…`, onClick: () => setCsvOpen(true) },
       { label: t`Download the design file`, onClick: () => void exportFile() },
       { label: t`Import a design file`, onClick: () => fileInput.current?.click() }] : []),
-    ...papers().map((paper) => ({ label: t`Calibration sheet, ${paper.label}`, onClick: () => void calibrate(paper.value) })),
+    ...papers().map((paper) => ({ label: t`Calibration sheet, ${ph({ paperLabel: paper.label })}`, onClick: () => void calibrate(paper.value) })),
   ];
   const menu = [
     ...fileActions.map((action) => ({ ...action, disabled: Boolean(busy) })),
-    { label: checks.count ? t`Checks (${checks.count} to look at)` : t`Checks (all passed)`, onClick: onShowChecks },
+    { label: checks.count ? t`Checks (${ph({ checksCount: checks.count })} to look at)` : t`Checks (all passed)`, onClick: onShowChecks },
     { label: t`Keyboard shortcuts`, onClick: onShortcuts },
   ];
   return <div className="flex flex-wrap items-center gap-2">
@@ -119,7 +120,7 @@ export function DesignToolbar({ design, document, view, onAdopt, history, canEdi
     <input ref={fileInput} type="file" accept="application/json,.json" disabled={Boolean(busy)} className="sr-only" tabIndex={-1} aria-hidden="true"
       onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void importFile(file); }} />
     {csvOpen ? <CsvMergeDialog design={design} open onClose={() => setCsvOpen(false)} /> : null}
-    {busy ? <p role="status" className="basis-full text-sm text-muted">{t`Preparing the file…`}</p> : null}
+    {busy ? <LiveStatus className="basis-full text-sm text-muted">{t`Preparing the file…`}</LiveStatus> : null}
     {message && !messageSlot ? <p role={message.tone === "error" ? "alert" : "status"}
       className={`basis-full text-sm ${message.tone === "error" ? "text-danger" : "text-muted"}`}>{message.text}</p> : null}
   </div>;

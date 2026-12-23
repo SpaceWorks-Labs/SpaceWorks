@@ -24,6 +24,7 @@ vi.mock("../inventory/usePublicInventory", () => ({
 }));
 vi.mock("../publicPages/pageApi", async () => ({ ...await vi.importActual<typeof import("../publicPages/pageApi")>("../publicPages/pageApi"), usePublicPage: () => ({ data: state.published }) }));
 vi.mock("../inventory/PublicRequestPanel", () => ({ PublicRequestPanel: () => <p>Request panel content</p> }));
+vi.mock("../guestPasses/public/PublicDayPasses", () => ({ PublicDayPasses: ({ memberHref }: { memberHref: string }) => <a href={memberHref}>Get a day pass</a> }));
 
 function bootstrap(modules: string[], overrides: Partial<TenantBootstrap["makerspace"]> = {}): TenantBootstrap {
   return {
@@ -278,16 +279,51 @@ it("navigates from the overview to inventory and keeps the existing request flow
   expect(screen.getByRole("dialog", { name: "Your request" })).toHaveTextContent("Request panel content");
 });
 
-it.each([true, false])("keeps hub links in the tenant bar and footer (landing=%s) without replacing tenant navigation", enabled => {
-  landing.enabled = enabled; respond(); show();
-  const hub = screen.getByRole("navigation", { name: "Space Works" });
+// persona-fx-public F8 (reverses the hub-links pin): a space's home carries no product bar or product links;
+// the skip link is the first thing a keyboard reaches, and one "Powered by Space Works" credit stays.
+it.each([true, false])("puts the skip link first and keeps product links off the tenant home (landing=%s)", enabled => {
+  landing.enabled = enabled; respond(); const { container } = show();
+  const focusable = container.querySelector("a[href], button, input, select, textarea, [tabindex]:not([tabindex='-1'])");
+  expect(focusable).toHaveTextContent("Skip to main content");
+  expect(screen.queryByRole("navigation", { name: "Space Works" })).toBeNull();
   const footer = screen.getByRole("navigation", { name: "Footer" });
-  for (const region of [hub, footer]) {
-    for (const [label, href] of [["Docs", "/docs"], ["Features", "/features"], ["Spaces", "/spaces"]]) {
-      expect(within(region).getByRole("link", { name: label })).toHaveAttribute("href", href);
-    }
-    expect(within(region).getByRole("link", { name: /^GitHub/ })).toHaveAttribute("href", "https://github.com/SpaceWorks-Labs/SpaceWorks");
-    expect(within(region).queryByRole("link", { name: "About" }) !== null).toBe(enabled);
-  }
+  for (const label of ["Docs", "Features", "Spaces", "About"]) expect(within(footer).queryByRole("link", { name: label })).toBeNull();
+  expect(within(footer).queryByRole("link", { name: /^GitHub/ })).toBeNull();
+  expect(screen.getByText("Powered by Space Works")).toBeInTheDocument();
   expect(screen.getByRole("navigation", { name: "Public navigation" })).toBeInTheDocument();
+});
+
+describe("persona-fx-public", () => {
+  it("F12: Join now and Request to join open Create account; invitation-only opens sign-in", async () => {
+    for (const [policy, label, href] of [["open", "Join now", "/m/lab/member?mode=signup"], ["request", "Request to join", "/m/lab/member?mode=signup"]] as const) {
+      state.bootstrap = bootstrap(ALL, { membership_policy: policy }); respond();
+      const view = show();
+      const membership = await screen.findByRole("region", { name: "Membership" });
+      expect(within(membership).getByRole("link", { name: label })).toHaveAttribute("href", href);
+      view.unmount();
+    }
+  });
+
+  it("F7: shows the space's accessibility notes beside the address", async () => {
+    state.bootstrap = bootstrap(ALL, { accessibility_notes: "Step-free side entrance. Accessible toilet on the ground floor." }); respond();
+    show();
+    expect(await screen.findByText("Step-free side entrance. Accessible toilet on the ground floor.")).toBeVisible();
+    expect(screen.getAllByText("Accessibility").length).toBeGreaterThan(0);
+  });
+
+  it("F9: Get a day pass lands on the member area's day-pass section", async () => {
+    state.bootstrap = bootstrap(ALL); state.bootstrap.features = [...state.bootstrap.features, "membership.day_passes"]; respond();
+    show();
+    expect(await screen.findByRole("link", { name: "Get a day pass" })).toHaveAttribute("href", "/m/lab/member#day-passes");
+  });
+
+  it("F11: a published custom homepage still shows the opening hours and the address", async () => {
+    state.bootstrap = bootstrap(ALL); respond();
+    state.published = { schema_version: 1, kind: "makerspace", canonical_url: "https://space.test/lab", title: "Welcome to our lab", description: "", publication_token: "t",
+      cover: null, presentation: { accent_choice: "inherit", resolved_theme: { theme_config: {} } },
+      sections: [{ id: "functional", type: "functional_content", enabled: true, payload: { links: [] } }] };
+    show();
+    expect((await screen.findAllByText(/21 Cusat Road, Kochi/)).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("table", { name: "Weekly opening hours" }).length).toBeGreaterThan(0);
+  });
 });

@@ -36,7 +36,11 @@ describe("FeaturesPage", () => {
     const registryDir = resolve(__dirname, "../../../../backend/apps/makerspaces");
     const registry = readdirSync(registryDir).filter(name => /^module_registry.*\.py$/.test(name))
       .map(name => readFileSync(resolve(registryDir, name), "utf8")).join("\n");
-    const keys = [...registry.matchAll(/ModuleDefinition\(\s*"(\w+)"/g)].map(match => match[1]).sort();
+    // A definition names its key as a string or as a shared constant from makerspaces/constants.py.
+    const constants = new Map([...readFileSync(resolve(registryDir, "constants.py"), "utf8").matchAll(/^(\w+) = "(\w+)"$/gm)]
+      .map(match => [match[1], match[2]]));
+    const keys = [...registry.matchAll(/ModuleDefinition\(\s*(?:"(\w+)"|(\w+)\s*,)/g)]
+      .map(match => match[1] ?? constants.get(match[2]) ?? `unresolved:${match[2]}`).sort();
     expect(keys).toContain("public_inventory");
     expect(listed).toEqual(keys);
   });

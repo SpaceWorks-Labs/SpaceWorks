@@ -2,7 +2,7 @@
 // SpaceWorks palette, offered as one-click swatches under every colour field of the studio. The server normalises
 // the space colours to #RRGGBB and the swatch is applied through the same validated path as a typed colour.
 import { useQuery } from "@tanstack/react-query";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { createContext, useContext, type ReactNode } from "react";
 
 import { staffRequest } from "../../lib/api";
@@ -49,8 +49,8 @@ export function BrandSwatchRow({ label, value, onPick, disabled }: {
   const swatches = useContext(BrandContext);
   if (!swatches?.length) return null;
   return <div role="group" aria-label={t`${label}: brand colours`} className="flex flex-wrap gap-1">
-    {swatches.map((swatch) => <button key={swatch.hex} type="button" disabled={disabled} title={t`${swatch.label} (${swatch.hex})`}
-      aria-label={t`${swatch.label} (${swatch.hex})`} aria-pressed={value?.toUpperCase() === swatch.hex}
+    {swatches.map((swatch) => <button key={swatch.hex} type="button" disabled={disabled} title={t`${ph({ swatchLabel: swatch.label })} (${ph({ hex: swatch.hex })})`}
+      aria-label={t`${ph({ swatchLabel: swatch.label })} (${ph({ hex: swatch.hex })})`} aria-pressed={value?.toUpperCase() === swatch.hex}
       onClick={() => onPick(swatch.hex)}
       className={`h-7 w-7 rounded-control border focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:opacity-40 ${value?.toUpperCase() === swatch.hex ? "border-ink ring-2 ring-accent-ink" : "border-line"}`}
       style={{ background: rgbCss(swatch.hex) }} />)}

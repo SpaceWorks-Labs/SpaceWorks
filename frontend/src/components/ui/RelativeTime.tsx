@@ -1,5 +1,5 @@
 import { formatLocale } from "../../lib/format";
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 export type RelativeTimeProps = { date: string | number | Date; now?: string | number | Date;
   /** Also print the exact date and time: audit-grade records must not hide it behind a hover title, which touch screens never show. */
@@ -14,7 +14,7 @@ export function formatRelativeTime(date: Date, now: Date): string {
   const days = Math.round((dayStart(date) - dayStart(now)) / 86400000);
   if (days === -1 && Math.abs(delta) >= 12 * 3600000) return t`Yesterday`;
   if (days === 1 && Math.abs(delta) >= 12 * 3600000) return t`Tomorrow`;
-  if (Math.abs(days) >= 2) return days > 0 ? t`In ${days} days` : t`${-days} days ago`;
+  if (Math.abs(days) >= 2) return days > 0 ? t`In ${days} days` : t`${ph({ days: -days })} days ago`;
   if (minutes < 1) return t`Just now`;
   if (minutes < 60) return delta > 0 ? t`In ${minutes} min` : t`${minutes} min ago`;
   const hours = Math.floor(minutes / 60);

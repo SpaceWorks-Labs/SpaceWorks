@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useSaveLogo } from "./brandApi";
 import { ImageCropDialog } from "./ImageCropDialog";
 import { CROP_ASPECTS } from "./cropTypes";
+import { LiveStatus } from "../ui/LiveStatus";
 
 const ACCEPT = "image/png,image/jpeg,image/webp";
 
@@ -23,7 +24,7 @@ export function LogoUpload({ designId, makerspaceId, disabled }: { designId: num
       }} />
     </label>
     {save.isError ? <p role="alert" className="text-xs text-danger">{save.error instanceof Error ? save.error.message : t`The logo could not be uploaded.`}</p> : null}
-    {save.isSuccess ? <p role="status" className="text-sm text-muted">{t`Logo saved.`}</p> : null}
+    {save.isSuccess ? <LiveStatus className="text-sm text-muted">{t`Logo saved.`}</LiveStatus> : null}
     {file ?
       <ImageCropDialog source={file} mode="bake" aspect={CROP_ASPECTS[0].aspect} shape={round ? "circle" : "rect"}
         onCirclePreviewChange={setRound} onCancel={() => setFile(null)}

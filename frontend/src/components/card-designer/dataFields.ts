@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 // The data fields a card may place (apps/card_designs/data_fields.py) and the sample
 // people the designer previews: a typical name and a long one, to test fitting.
 
@@ -41,7 +41,7 @@ const ONLY_ON: Record<string, string[]> = {
 /** The built-in fields plus a design's own answer fields (programme questions). */
 export function fieldsFor(answers: { key: string; label: string }[] = [], domain?: string) {
   const fits = (key: string) => !domain || !ONLY_ON[key] || ONLY_ON[key].includes(domain);
-  return [...DATA_FIELDS.filter((field) => fits(field.key)), ...answers.map((answer) => ({ key: answer.key, label: t`Answer: ${answer.label}` }))];
+  return [...DATA_FIELDS.filter((field) => fits(field.key)), ...answers.map((answer) => ({ key: answer.key, label: t`Answer: ${ph({ answerLabel: answer.label })}` }))];
 }
 
 export const SAMPLE_SHORT: Record<string, string> = {

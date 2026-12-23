@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Menu, X } from "lucide-react";
 import { MakerspaceBrand } from "../MakerspaceBrand";
@@ -78,7 +78,7 @@ function PublicHeaderBar({ makerspace, nav, account, liveStatus, chrome = "bar" 
   return <header className={chrome === "canvas" ? "bg-bg" : "border-b border-line bg-panel"}>
     <div className="sw-layout sw-layout-wide sw-public-chrome flex min-w-0 items-center gap-3 md:gap-4">
       <RouteLink href={makerspace.homeHref ?? `/m/${makerspace.slug}`}
-        aria-label={centralIdentity ? undefined : t`${makerspace.name} home`}
+        aria-label={centralIdentity ? undefined : t`${ph({ makerspaceName: makerspace.name })} home`}
         className="min-w-0 shrink rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
         {centralIdentity ? <><span className="inline-flex sm:hidden"><AnimatedLogoMark variant="symbol" size={48} /></span>
           <span className="hidden sm:inline-flex"><AnimatedLogoMark variant="horizontal" size={288} /></span></>

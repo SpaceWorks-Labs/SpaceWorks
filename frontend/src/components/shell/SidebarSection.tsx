@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Collapse } from "../ui/Collapse";
@@ -31,7 +31,7 @@ export function SidebarSection({ section, activeKey, owner, onNavigate }: {
           setCollapsedFor(open && containsActive ? activeKey : undefined);
           if (storageKey) writeStorage(storageKey, open ? "closed" : "open");
         }}>
-        <ChevronDown aria-hidden="true" size={24} className={`transition-transform duration-[var(--sw-dur-base)] ${open ? "rotate-180" : ""}`} />{t`More (${section.more.length})`}<span className="sr-only">{" "}{t`in ${section.label ?? ""}`}</span>
+        <ChevronDown aria-hidden="true" size={24} className={`transition-transform duration-[var(--sw-dur-base)] ${open ? "rotate-180" : ""}`} />{t`More (${ph({ moreCount: section.more.length })})`}<span className="sr-only">{" "}{t`in ${ph({ sectionLabel: section.label ?? "" })}`}</span>
       </button>
       <Collapse open={open} id={id}><ul className="space-y-1">{section.more.map(item => <SidebarItem key={item.key} item={item} activeKey={activeKey} onNavigate={onNavigate} />)}</ul></Collapse>
     </> : null}

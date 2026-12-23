@@ -1,6 +1,6 @@
 // Rich text settings: type the text, select a word, then style just that selection (font, weight, colour, size,
 // capitals). Layer-wide spacing, line height, glyph stroke, shadow, highlight bar and underline follow.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 
 import { SegmentedControl } from "../ui/SegmentedControl";
@@ -39,7 +39,7 @@ function SpanStyler({ layer, disabled, onChange }: { layer: Layer; disabled: boo
         onSelect={grab} onKeyUp={grab} onMouseUp={grab}
         onChange={(event) => onChange(layer.spans?.length
           ? { spans: retypeSpans(spans, event.target.value), text: event.target.value } : { text: event.target.value })} />
-      <span className="font-normal">{t`Insert a field with ${"{{name}}"}, ${"{{number}}"} and so on. Select some words to style only them.`}</span>
+      <span className="font-normal">{t`Insert a field with ${ph({ nameToken: "{{name}}" })}, ${ph({ numberToken: "{{number}}" })} and so on. Select some words to style only them.`}</span>
     </label>
     <fieldset className="grid gap-2 rounded-control border border-line p-2" disabled={disabled}>
       <legend className="px-1 text-xs font-semibold text-muted">{selected ? t`Style the selected words` : t`Style all the text`}</legend>
@@ -57,7 +57,7 @@ function SpanStyler({ layer, disabled, onChange }: { layer: Layer; disabled: boo
         <StudioFontPicker family={at.font_family ?? family} weight={at.font_weight ?? layer.font_weight ?? 400}
           onChange={(font_family, font_weight) => apply({ font_family, font_weight })} />
       </details>
-      {layer.spans && layer.spans.length > 1 ? <p className="text-xs text-muted">{t`${layer.spans.length} styled runs.`}</p> : null}
+      {layer.spans && layer.spans.length > 1 ? <p className="text-xs text-muted">{t`${ph({ spansCount: layer.spans.length })} styled runs.`}</p> : null}
     </fieldset>
   </div>;
 }

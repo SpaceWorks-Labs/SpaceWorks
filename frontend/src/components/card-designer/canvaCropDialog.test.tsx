@@ -64,7 +64,11 @@ describe("the crop dialog", () => {
   });
 
   it("resizes the frame with the aspect presets, and Free follows the picture", () => {
-    open();
+    // A layer's zoom/focal crop keeps the layer's own frame, so the presets belong to the bake mode only.
+    const layerCrop = open();
+    expect(screen.queryByRole("group", { name: "Frame shape" })).not.toBeInTheDocument();
+    layerCrop.unmount();
+    open({ mode: "bake" });
     const frame = () => screen.getByTestId("crop-frame") as HTMLElement;
     expect(frame().style.width).toBe(frame().style.height);
     fireEvent.click(screen.getByRole("button", { name: "4:5" }));

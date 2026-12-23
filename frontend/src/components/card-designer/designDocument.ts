@@ -1,7 +1,7 @@
 // Pure edits of a CardDocument: every change returns a new document so undo can keep the old one.
 import { isQrKind } from "./qrKinds";
 import { DATA_FIELDS } from "./dataFields";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import type { CardDocument, Layer, LayerKind, Side, SideName } from "./cardTypes";
 import { newLayerId, qrMinimum, round1, stockSize } from "./cardGeometry";
 
@@ -109,7 +109,7 @@ const NAMES: Record<LayerKind, string> = {
 };
 
 export function layerName(layer: Layer) {
-  return layer.name || (layer.kind === "data_field" && layer.field ? t`Data field: ${DATA_FIELDS.find(field => field.key === layer.field)?.label ?? t`Custom field`}` : NAMES[layer.kind]);
+  return layer.name || (layer.kind === "data_field" && layer.field ? t`Data field: ${ph({ dataFieldLabel: DATA_FIELDS.find(field => field.key === layer.field)?.label ?? t`Custom field` })}` : NAMES[layer.kind]);
 }
 
 /** A new layer of `kind`, centred and sized for the side, with the server's defaults. */

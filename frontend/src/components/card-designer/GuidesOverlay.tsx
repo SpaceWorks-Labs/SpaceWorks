@@ -2,7 +2,7 @@
 // and custom rulers (the bleed band sits outside the trim, in CanvasFrame). Never printed. The drawing is decorative
 // (aria-hidden); each ruler line also has a focusable strip (arrows move it, Delete removes it, drag moves it) and the same
 // numbers live in the Guides panel.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import type { PointerEvent as ReactPointerEvent } from "react";
 
 import type { Guides, SideName } from "./cardTypes";
@@ -22,10 +22,10 @@ function GuideStrips({ rulers, px, handlers, width, height }: { rulers: Guides["
   return <>
     {rulers.map((ruler, index) => {
       const vertical = ruler.axis === "x";
-      const label = vertical ? t`Vertical guide at ${ruler.at_mm} mm` : t`Horizontal guide at ${ruler.at_mm} mm`;
+      const label = vertical ? t`Vertical guide at ${ph({ atMm: ruler.at_mm })} mm` : t`Horizontal guide at ${ph({ atMm: ruler.at_mm })} mm`;
       const keys = vertical ? ["ArrowLeft", "ArrowRight"] : ["ArrowUp", "ArrowDown"];
       return <div key={index} role="separator" tabIndex={handlers.locked ? -1 : 0} aria-orientation={vertical ? "vertical" : "horizontal"}
-        aria-valuemin={0} aria-valuemax={(vertical ? width : height) ?? Math.max(100, ruler.at_mm)} aria-valuenow={ruler.at_mm} aria-valuetext={t`${ruler.at_mm} mm`} aria-label={handlers.locked ? t`${label}, locked` : label}
+        aria-valuemin={0} aria-valuemax={(vertical ? width : height) ?? Math.max(100, ruler.at_mm)} aria-valuenow={ruler.at_mm} aria-valuetext={t`${ph({ atMm: ruler.at_mm })} mm`} aria-label={handlers.locked ? t`${label}, locked` : label}
         className={`absolute focus-visible:outline-2 focus-visible:outline-focus ${handlers.locked ? "" : "pointer-events-auto"} ${vertical ? "cursor-col-resize" : "cursor-row-resize"}`}
         style={vertical ? { left: ruler.at_mm * px - 3, top: 0, bottom: 0, width: 7 } : { top: ruler.at_mm * px - 3, left: 0, right: 0, height: 7 }}
         onPointerDown={(event) => handlers.onStartMove(index, event)}

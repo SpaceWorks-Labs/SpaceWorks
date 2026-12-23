@@ -1,5 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { LogoLoader } from "./components/LogoLoader";
+import { PatchHero } from "./components/delight/PatchHero";
+import { PatchWalkLoader } from "./components/delight/PatchWalkLoader";
 import { ProgrammeDelight } from "./features/events/programme/ProgrammeDelight";
 import { ReauthenticationDialog } from "./features/auth/ReauthenticationDialog";
 import { ChooseUsernameGate } from "./features/profile/username/ChooseUsernameGate";
@@ -48,16 +50,25 @@ export default function App() {
   // updates router context without touching `window.location`, so a non-reactive read left
   // this branch stale and sent every click on the recovery CTA to the not-found page.
   const accountUtility = isAccountUtilityPath(pathname);
+  // The one single-mode bootstrap gate (decision 2101): no route renders until the space's
+  // bootstrap resolved, so single-mode pages may read `tenant.bootstrap` without their own
+  // error branch. Retry refetches the bootstrap in place instead of reloading the page.
+  const bootstrapQuery = tenant.mode === "single" ? tenant.bootstrapQuery : undefined;
+  const retry = { label: t`Retry`, pending: Boolean(bootstrapQuery?.isFetching), pendingLabel: t`Retrying…`,
+    onClick: () => { if (bootstrapQuery) void bootstrapQuery.refetch(); else window.location.reload(); } };
   if (!accountUtility && tenant.mode === "single" && tenant.loading) {
-    return <LogoLoader label={t`Loading site…`} className="min-h-dvh content-center" />;
+    return <PatchWalkLoader label={t`Loading site…`} />;
   }
   if (!accountUtility && tenant.mode === "single" && (tenant.error as { code?: string } | null)?.code === "space_paused") {
-    return <PausedSpacePage primary={{ label: t`Retry`, onClick: () => window.location.reload() }} />;
+    return <PausedSpacePage primary={retry} />;
   }
   if (!accountUtility && tenant.mode === "single" && tenant.error) {
+    // line-web-03-r3 F8: only a 404 means the address is wrong; a network error or an outage asks for a retry.
+    const notFound = (tenant.error as { status?: number }).status === 404;
     return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "TriangleAlert", tone: "danger" }}
-      title={t`Site unavailable`} body={t`This makerspace address could not be found. Check the link, or ask the person who runs the site.`}
-      primary={{ label: t`Retry`, onClick: () => window.location.reload() }} />;
+      title={t`Site unavailable`} body={notFound ? t`This makerspace address could not be found. Check the link, or ask the person who runs the site.`
+        : t`The site could not be loaded. Check your connection, then try again.`}
+      primary={retry} mascot={<PatchHero />} />;
   }
   return <ProgrammeDelight><AppRoutes mode={tenant.mode} landing={<LandingGate landing={<HubLandingPage />} />} /><ReauthenticationDialog /><ChooseUsernameGate /></ProgrammeDelight>;
 }

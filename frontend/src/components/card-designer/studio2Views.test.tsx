@@ -75,7 +75,7 @@ describe("the brand kit", () => {
     api.staffRequest.mockResolvedValue({ colours: [{ label: "Space colour", hex: "#123456" }], logos: [], fonts: [] });
     const onChange = vi.fn();
     wrap(<BrandKitProvider designId={7}><ColourInput label="Fill" value="#FFFFFF" onChange={onChange} /></BrandKitProvider>);
-    fireEvent.click(await screen.findByRole("button", { name: "Space colour #123456" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Space colour (#123456)" }));
     expect(onChange).toHaveBeenCalledWith("#123456");
     expect(api.staffRequest).toHaveBeenCalledWith("/admin/card-designs/7/brand-kit");
   });
@@ -84,19 +84,21 @@ describe("the brand kit", () => {
 describe("the artwork library", () => {
   const asset = { asset_id: "a1", kind: "background", width_px: 1200, height_px: 800, mean_colour: "#336699", size_bytes: 1000, created_at: "2026-11-12T00:00:00Z" };
   it("uses a library picture as the background or a new image layer", async () => {
-    api.staffRequest.mockResolvedValue([asset]);
+    api.staffRequest.mockResolvedValue({ count: 1, next: null, previous: null, results: [asset] });
     api.staffRequestBlob.mockResolvedValue(new Blob(["x"]));
     const onBackground = vi.fn(), onAdd = vi.fn();
     wrap(<AssetLibrary designId={3} side={side([])} stock="cr80-landscape" readOnly={false} onBackground={onBackground} onAdd={onAdd} onAssetColour={vi.fn()} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Background" }));
+    // Each picture action names its picture, so rows read apart.
+    fireEvent.click(await screen.findByRole("button", { name: /^Background: Picture 1, 1200 × 800 px, added / }));
     expect(onBackground).toHaveBeenCalledWith(expect.objectContaining({ kind: "image", asset_id: "a1", fit: "cover" }));
-    fireEvent.click(screen.getByRole("button", { name: "Add to card" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Add to card: Picture 1, 1200 × 800 px, added / }));
     expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ kind: "image", asset_id: "a1" }));
   });
   it("deletes an unused picture after a confirm", async () => {
-    api.staffRequest.mockResolvedValueOnce([asset]).mockResolvedValueOnce(undefined).mockResolvedValue([]);
+    api.staffRequest.mockResolvedValueOnce({ count: 1, next: null, previous: null, results: [asset] }).mockResolvedValueOnce(undefined)
+      .mockResolvedValue({ count: 0, next: null, previous: null, results: [] });
     wrap(<AssetLibrary designId={3} side={side([])} stock="cr80-landscape" readOnly={false} onBackground={vi.fn()} onAdd={vi.fn()} onAssetColour={vi.fn()} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Delete…" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Delete… Picture 1, 1200 × 800 px, added / }));
     expect(api.staffRequest).not.toHaveBeenCalledWith("/admin/card-designs/3/asset-library/a1", { method: "DELETE" });
     fireEvent.click(await screen.findByRole("button", { name: "Delete picture" }));
     await waitFor(() => expect(api.staffRequest).toHaveBeenCalledWith("/admin/card-designs/3/asset-library/a1", { method: "DELETE" }));

@@ -1,6 +1,6 @@
 // The side's layers, top of the stack first: select (Shift/Ctrl/Cmd adds, Alt picks one in a
 // group), reorder, hide, lock, duplicate, delete. Grouped layers carry their group letter.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Fragment, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, Lock, LockOpen, Pencil, Trash2 } from "lucide-react";
 
@@ -52,14 +52,14 @@ export function LayerList({ groups = [], onGroupMeta, layers, selection, onPick,
         const header = firstOfGroup && layer.group && onGroupMeta ? <li key={`group-${layer.group}`} role="presentation"
           className="mt-1 flex flex-wrap items-center gap-1 rounded-control bg-surface px-2">
           <span aria-hidden="true" className="grid h-5 min-w-5 place-items-center rounded border border-accent-ink px-1 text-[11px] font-bold text-accent-ink">{labels[layer.group]}</span>
-          <input className="desk-input m-1 min-h-11 min-w-0 flex-1" maxLength={40} aria-label={t`Name of group ${labels[layer.group]}`} disabled={readOnly}
-            key={groupRow?.name ?? ""} defaultValue={groupRow?.name ?? ""} placeholder={t`Group ${labels[layer.group]}`}
+          <input className="desk-input m-1 min-h-11 min-w-0 flex-1" maxLength={40} aria-label={t`Name of group ${ph({ label: labels[layer.group] })}`} disabled={readOnly}
+            key={groupRow?.name ?? ""} defaultValue={groupRow?.name ?? ""} placeholder={t`Group ${ph({ label: labels[layer.group] })}`}
             onBlur={(event) => { if (event.target.value !== (groupRow?.name ?? "")) onGroupMeta(layer.group as string, { name: event.target.value }); }} />
           {!readOnly ? <>
-            <button type="button" className={tool} aria-label={groupRow?.hidden ? t`Show group ${labels[layer.group]}` : t`Hide group ${labels[layer.group]}`}
+            <button type="button" className={tool} aria-label={groupRow?.hidden ? t`Show group ${ph({ label: labels[layer.group] })}` : t`Hide group ${ph({ label: labels[layer.group] })}`}
               onClick={() => onGroupMeta(layer.group as string, { hidden: !groupRow?.hidden })}>
               {groupRow?.hidden ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}</button>
-            <button type="button" className={tool} aria-label={groupRow?.locked ? t`Unlock group ${labels[layer.group]}` : t`Lock group ${labels[layer.group]}`}
+            <button type="button" className={tool} aria-label={groupRow?.locked ? t`Unlock group ${ph({ label: labels[layer.group] })}` : t`Lock group ${ph({ label: labels[layer.group] })}`}
               onClick={() => onGroupMeta(layer.group as string, { locked: !groupRow?.locked })}>
               {groupRow?.locked ? <Lock size={16} aria-hidden="true" /> : <LockOpen size={16} aria-hidden="true" />}</button>
           </> : null}

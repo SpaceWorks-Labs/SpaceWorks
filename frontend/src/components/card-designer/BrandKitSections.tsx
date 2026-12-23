@@ -1,6 +1,6 @@
 // The colour and font parts of the Brand panel (CARD-STUDIO-CANVA B2, B3): colours drawn from the logo with AA hints, the
 // colours the space saved, and the heading and body fonts. Each change is one save with `expected_revision`.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { MAX_SAVED_COLOURS, type SpaceBrandKit, type BrandKitChange } from "./brandApi";
@@ -22,7 +22,7 @@ export function LogoColours({ kit, disabled, onSave }: { kit: SpaceBrandKit; dis
       <span className="code-text text-sm text-ink">{colour.hex}</span>
       <span className={chip(colour.aa_text_on_white)}>{colour.aa_text_on_white ? t`AA text on white` : t`Low contrast on white`}</span>
       <span className={chip(colour.aa_text_on_dark)}>{colour.aa_text_on_dark ? t`AA text on dark` : t`Low contrast on dark`}</span>
-      <button type="button" className="desk-button-ghost min-h-11 text-xs" aria-label={saved.includes(colour.hex) ? t`Saved ${colour.hex} to the brand colours` : t`Save ${colour.hex} to the brand colours`}
+      <button type="button" className="desk-button-ghost min-h-11 text-xs" aria-label={saved.includes(colour.hex) ? t`Saved ${ph({ hex: colour.hex })} to the brand colours` : t`Save ${ph({ hex: colour.hex })} to the brand colours`}
         disabled={disabled || saved.includes(colour.hex) || saved.length >= MAX_SAVED_COLOURS}
         onClick={() => onSave({ saved_colours: [...saved, colour.hex] })}>{saved.includes(colour.hex) ? t`Saved` : t`Save`}</button>
     </li>)}

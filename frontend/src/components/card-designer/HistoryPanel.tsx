@@ -1,7 +1,7 @@
 // Version history: every saved revision, newest first. Pick one to see it; "Restore this
 // version" saves it as a NEW draft (compare-and-swap on the current revision). Publishing
 // stays separate, so cards keep the published version until someone publishes.
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -97,12 +97,12 @@ export function HistoryPanel({ designId, currentRevision, canEdit, values, prepa
         <button type="button" aria-pressed={chosen === item.revision} onClick={() => setChosen(chosen === item.revision ? null : item.revision)}
           className={`grid min-h-11 w-full gap-1 rounded-control border px-2 py-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-focus ${chosen === item.revision ? "border-accent-ink bg-accent-soft" : "border-transparent hover:bg-hover"}`}>
           <span className="flex flex-wrap items-center gap-1.5">
-            <span className="font-semibold text-ink">{t`Version ${item.revision}`}</span>
+            <span className="font-semibold text-ink">{t`Version ${ph({ revision: item.revision })}`}</span>
             {item.is_current ? <Badge tone="accent">{t`Current`}</Badge> : null}
             {item.is_published ? <Badge tone="success">{t`Published`}</Badge> : null}
             {item.review ? <Badge tone={REVIEW[item.review].tone}>{REVIEW[item.review].label}</Badge> : null}
           </span>
-          <span className="text-xs text-muted">{item.created_by || t`Someone`} · <RelativeTime date={item.created_at} /> · {plural(item.layers, { one: "# layer", other: "# layers" })}</span>
+          <span className="text-xs text-muted">{item.created_by || t`Someone`} · <RelativeTime date={item.created_at} /> · {plural(ph({ layers: item.layers }), { one: "# layer", other: "# layers" })}</span>
         </button>
         {chosen === item.revision ? preview : null}
       </li>)}
@@ -111,7 +111,7 @@ export function HistoryPanel({ designId, currentRevision, canEdit, values, prepa
       pageSize={REVISIONS_PAGE_SIZE} disabled={list.isFetching} onChange={(next) => { setPage(next); setChosen(null); }} /> : null}
     {comparing ? <VersionCompare designId={designId} older={comparing[0]} newer={comparing[1]} values={values}
       onClose={() => setComparing(null)} /> : null}
-    <ConfirmDialog open={confirming} title={t`Restore version ${chosen ?? ""}?`} confirmLabel={t`Restore as a draft`} pending={pending}
+    <ConfirmDialog open={confirming} title={t`Restore version ${ph({ chosen: chosen ?? "" })}?`} confirmLabel={t`Restore as a draft`} pending={pending}
       message={t`It replaces what you are editing now as a new draft. Cards keep the published version until you publish.`}
       onCancel={() => setConfirming(false)} onConfirm={() => void restore()} />
   </div>;

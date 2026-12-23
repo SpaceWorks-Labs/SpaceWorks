@@ -18,7 +18,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 375, height: 812 
       settlement: { method: "cash", reference: unique("UXC").replace(/\s+/g, "-"), received_at: new Date().toISOString() } });
 
     await staffConsole(page, "payments?status=paid_offline");
-    const row = page.getByRole("row").filter({ has: page.getByLabel(`Select row ${charge.id}`) });
+    const row = page.getByRole("row").filter({ has: page.getByLabel(new RegExp(`, charge ${charge.id}$`)) });
     await row.getByRole("button", { name: /Actions for/ }).click();
     await page.getByRole("menuitem", { name: "Refund" }).click();
     const dialog = page.getByRole("dialog", { name: "Refund payment $20.00", exact: true });

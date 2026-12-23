@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import type { ModuleKey } from "../../../lib/retiredModules";
 import { featureCatalogue } from "./catalogue";
 import { featureAreas, moduleDefault } from "./featureAreas";
@@ -16,8 +16,8 @@ export function moduleSummary(key: ModuleKey): ModuleSummary {
 /** "12 features · 4 reports": the parts that are zero are left out. */
 export function summaryLine(summary: ModuleSummary): string {
   const parts = [
-    summary.features ? t`${summary.features} features` : "", summary.reports ? t`${summary.reports} reports` : "",
-    summary.limits ? t`${summary.limits} limits` : "",
+    summary.features ? t`${ph({ features: summary.features })} features` : "", summary.reports ? t`${ph({ reports: summary.reports })} reports` : "",
+    summary.limits ? t`${ph({ limits: summary.limits })} limits` : "",
   ].filter(Boolean);
   return parts.length ? parts.join(" · ") : t`Part of the core`;
 }

@@ -1,7 +1,7 @@
 // Side-by-side version compare (decision 345(d)): two saved versions of a design, front or back, drawn next to each
 // other with what changed outlined (removed and changed on the older one, added and changed on the newer one), and
 // the list of changed layers in words. Read-only: restoring stays in the History panel.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMemo, useState } from "react";
 
 import { ErrorBlock } from "../ui/ErrorBlock";
@@ -38,10 +38,10 @@ function Marked({ document, side, marks, designId, values, label }: {
 
 function ChangeList({ diff }: { diff: SideDiff }) {
   const rows = [
-    ...diff.added.map((layer) => ({ key: `a${layer.id}`, tone: "added" as const, text: t`Added: ${layerName(layer)}` })),
-    ...diff.removed.map((layer) => ({ key: `r${layer.id}`, tone: "removed" as const, text: t`Removed: ${layerName(layer)}` })),
+    ...diff.added.map((layer) => ({ key: `a${layer.id}`, tone: "added" as const, text: t`Added: ${ph({ layerName: layerName(layer) })}` })),
+    ...diff.removed.map((layer) => ({ key: `r${layer.id}`, tone: "removed" as const, text: t`Removed: ${ph({ layerName: layerName(layer) })}` })),
     ...diff.changed.map((change) => ({ key: `c${change.id}`, tone: "changed" as const,
-      text: t`Changed: ${change.name} (${change.kinds.map(changeLabel).join(", ")})` })),
+      text: t`Changed: ${ph({ changeName: change.name })} (${ph({ kinds: change.kinds.map(changeLabel).join(", ") })})` })),
   ];
   return <ul className="grid gap-1 text-sm" aria-label={t`Changed layers`}>
     {diff.background ? <li className="text-ink">{t`The background changed.`}</li> : null}

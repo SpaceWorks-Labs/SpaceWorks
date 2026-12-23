@@ -1,10 +1,11 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { CornerDownLeft, FileText, Hash, SquareTerminal } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { SearchField, searchItemStyle } from "../../components/ui/SearchField";
 import { useTransitionNavigate } from "../../lib/motion";
 import { searchDocs } from "./docsIndex";
 import type { DocsSearchHit } from "./docsTypes";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export function docsSearchShortcut() {
   const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
@@ -84,7 +85,7 @@ export function DocsSearchPalette({ open, initialQuery = "", onClose }: { open: 
             </li>;
           })}
         </ul>
-        : <p role="status" className="sw-search-empty px-5 py-8 text-center text-muted">{t`Nothing matches “${query.trim()}”. Try a shorter word.`}</p>
+        : <LiveStatus className="sw-search-empty px-5 py-8 text-center text-muted">{t`Nothing matches “${ph({ query: query.trim() })}”. Try a shorter word.`}</LiveStatus>
         : <p className="px-5 py-8 text-center text-muted">{t`Type to search every page, section and API endpoint.`}</p>}
       <p className="sw-doc-palette-foot"><span><kbd className="sw-doc-kbd">↑</kbd> <kbd className="sw-doc-kbd">↓</kbd> {t`to move`}</span>
         <span><kbd className="sw-doc-kbd">↵</kbd> {t`to open`}</span></p>

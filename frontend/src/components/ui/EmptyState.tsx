@@ -3,8 +3,14 @@ import { ActionControl } from "./ActionControl";
 import type { EmptyProps } from "./types";
 const Announce = createContext<((message: string) => void) | null>(null);
 
-export function LiveAnnouncer({ children }: { children: ReactNode }) {
-  const parent = useContext(Announce);
+/**
+ * One always-mounted polite region for everything below it: a message is heard because only the region's text changes.
+ * A nested announcer defers to the outer one, except an `independent` one (a modal or drawer panel), whose region must sit
+ * inside the `aria-modal` layer or some screen readers never read it.
+ */
+export function LiveAnnouncer({ children, independent = false }: { children: ReactNode; independent?: boolean }) {
+  const outer = useContext(Announce);
+  const parent = independent ? null : outer;
   const [message, setMessage] = useState("");
   const frame = useRef<number | null>(null);
   const pending = useRef<string[]>([]);
@@ -25,6 +31,11 @@ export function LiveAnnouncer({ children }: { children: ReactNode }) {
   }, []);
   if (parent) return <>{children}</>;
   return <Announce.Provider value={announce}>{children}<span role="status" aria-atomic="true" className="sr-only">{message}</span></Announce.Provider>;
+}
+
+/** The nearest announcer's `announce`, or null when nothing above mounts one. */
+export function useAnnouncer() {
+  return useContext(Announce);
 }
 
 export function useStatusAnnouncement(message: string | undefined) {

@@ -1,5 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { useState, type RefObject } from "react";
+import { LiveStatus } from "./LiveStatus";
 
 function torchSetting(track: MediaStreamTrack | undefined) {
   try { return Boolean((track?.getSettings?.() as (MediaTrackSettings & { torch?: boolean }) | undefined)?.torch); }
@@ -19,5 +20,5 @@ export function CameraTorch({ stream, ready }: { stream: RefObject<MediaStream |
   return <><button className="desk-button min-h-11" type="button" aria-pressed={on} onClick={async () => {
     try { await track!.applyConstraints({ advanced: [{ torch: !on } as MediaTrackConstraintSet] }); setSelection({ track: track!, on: !on }); setError(""); }
     catch { setError(t`Torch unavailable. Continue scanning in better light.`); }
-  }}>{on ? t`Turn torch off` : t`Turn torch on`}</button>{error ? <p role="status">{error}</p> : null}</>;
+  }}>{on ? t`Turn torch off` : t`Turn torch on`}</button>{error ? <LiveStatus>{error}</LiveStatus> : null}</>;
 }

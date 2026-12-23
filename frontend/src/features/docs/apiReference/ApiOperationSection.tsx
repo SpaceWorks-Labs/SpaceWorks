@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { formatList } from "../../../lib/format";
 import type { ApiOperation, ApiResponse, ApiSecurityScheme } from "./apiReferenceModel";
 import { ApiCopyBlock } from "./ApiCopyBlock";
 import { buildCurl } from "./apiCurl";
@@ -6,6 +7,7 @@ import { SchemaBlock } from "./ApiSchemaTree";
 import { typeLabel, type Schemas } from "./apiSchema";
 import { toneMarkClasses } from "../../../components/ui/tones";
 import type { Tone } from "../../../components/ui/types";
+import { ScrollRegion } from "../../../components/ui/ScrollRegion";
 
 const METHOD_TONES: Record<string, Tone> = { GET: "info", POST: "success", PUT: "warn", PATCH: "warn", DELETE: "danger" };
 
@@ -22,9 +24,11 @@ function Paragraphs({ text }: { text: string }) {
 function Auth({ operation, schemes }: { operation: ApiOperation; schemes: { [name: string]: ApiSecurityScheme } }) {
   const names = operation.security;
   if (!names.length) return <p className="text-sm text-muted">{t`No sign-in needed.`}</p>;
+  // Any one of the schemes admits the call: a locale "or" list, not an English join (line-web-02-r2 F7).
+  const methods = formatList(names, "disjunction");
   return <details className="text-sm">
     <summary className="cursor-pointer rounded-control font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-      {operation.anonymous ? t`Sign-in optional · ${names.join(", ")}` : t`Sign-in required · ${names.join(", ")}`}
+      {operation.anonymous ? t`Sign-in optional · ${methods}` : t`Sign-in required · ${methods}`}
     </summary>
     <ul className="mt-2 grid gap-2">{names.map(name => <li key={name} className="text-muted">
       <span className="code-text font-semibold text-ink">{name}</span>
@@ -63,7 +67,7 @@ export function ApiOperationSection({ operation, schemas, schemes, origin }: {
     <Auth operation={operation} schemes={schemes} />
     {operation.parameters.length ? <div className="grid gap-2">
       <h3 className="title-section">{t`Parameters`}</h3>
-      <div className="overflow-x-auto rounded-xl border border-line">
+      <ScrollRegion label={t`Parameters`} className="rounded-xl border border-line">
         <table className="w-full min-w-[560px] text-left text-sm">
           <thead className="bg-surface text-muted"><tr>
             <th scope="col" className="px-3 py-2 font-semibold">{t`Name`}</th>
@@ -79,7 +83,7 @@ export function ApiOperationSection({ operation, schemas, schemes, origin }: {
             <td className="max-w-[48ch] px-3 py-2 text-muted [overflow-wrap:anywhere]">{param.description}</td>
           </tr>)}</tbody>
         </table>
-      </div>
+      </ScrollRegion>
     </div> : null}
     <div className="grid gap-2">
       <h3 className="title-section">{t`Request body`}</h3>

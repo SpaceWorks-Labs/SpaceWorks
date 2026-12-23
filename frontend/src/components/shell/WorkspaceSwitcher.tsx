@@ -1,10 +1,11 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { ChevronsUpDown } from "lucide-react";
 import { ActionControl, IdentityChip } from "../ui";
 import { Disclosure } from "./Disclosure";
 import type { ShellWorkspace } from "./types";
 import { SearchField } from "../ui/SearchField";
+import { LiveStatus } from "../ui/LiveStatus";
 
 export function WorkspaceSwitcher({ workspace }: { workspace?: ShellWorkspace }) {
   const [search, setSearch] = useState("");
@@ -17,7 +18,7 @@ export function WorkspaceSwitcher({ workspace }: { workspace?: ShellWorkspace })
     {workspace.menu.length > 6 ? <SearchField aria-label={t`Find a makerspace`} className="desk-input mb-2 w-full" value={search} onChange={event => setSearch(event.target.value)} /> : null}
     {matches.map(action => <ActionControl key={action.label} action={action} className="w-full justify-start" />)}
     {/* One polite line says how many entries the filter left (announced once per change). */}
-    {search ? <p role="status" className={matches.length ? "sr-only" : "px-2 py-1 text-sm text-muted"}>
-      {matches.length ? plural(matches.length, { one: "# match", other: "# matches" }) : t`No makerspace matches.`}</p> : null}
+    {search ? <LiveStatus className={matches.length ? "sr-only" : "px-2 py-1 text-sm text-muted"}>
+      {matches.length ? plural(ph({ matchesCount: matches.length }), { one: "# match", other: "# matches" }) : t`No makerspace matches.`}</LiveStatus> : null}
   </Disclosure>;
 }

@@ -1,7 +1,7 @@
 // The free card designer: one design (member cards, an ID programme, event cards or tickets).
 // Edits are drafts saved as you go; publishing (or approval) decides what cards print.
 import { formatLocale } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useCallback, useMemo, useRef, useState } from "react";
 
 import { ErrorBlock } from "../ui/ErrorBlock";
@@ -42,6 +42,7 @@ import { collectColours } from "./documentColours";
 import { exactPreview } from "./designerHistoryApi";
 import { ColourToolsProvider } from "./EyedropperButton";
 import { isRetryable } from "../../lib/api/errors";
+import { LiveStatus } from "../ui/LiveStatus";
 
 export function CardDesigner({ designId, canEdit, title, makerspaceId, initialPerson }: { designId: number; canEdit: boolean; title?: string; makerspaceId?: number;
   /** Who the preview starts as (the owner's sample, a long name...); defaults to the short sample. */ initialPerson?: PreviewPerson }) {
@@ -125,11 +126,11 @@ function DesignerBody({ design, canEdit, title, makerspaceId, initialPerson }: {
   const panelBox = "min-h-0 min-w-0 overflow-y-auto overscroll-contain rounded-card border border-line bg-panel p-3 [&_.grid>*]:min-w-0 [&_input]:min-w-0";
 
   return <BrandKitProvider designId={design.id}><ColourToolsProvider value={{ colours: documentColours, proof: design.id > 0 ? proof : undefined }}><GuideLockContext.Provider value={{ locked: guidesLocked, setLocked: setGuidesLocked }}><section ref={scope} className="grid min-w-0 grid-cols-1 gap-3" aria-label={title ?? t`Card designer`}>
-    {working.deviceDraft ? <div role="status" className="flex flex-wrap items-center gap-2 rounded-control border border-warn bg-warn-soft p-3 text-sm text-warn-ink">
-      <span className="min-w-0 flex-1">{t`This device has changes that were not saved (${new Date(working.deviceDraft.savedAt).toLocaleString(formatLocale())}).`}</span>
+    {working.deviceDraft ? <LiveStatus as="div" className="flex flex-wrap items-center gap-2 rounded-control border border-warn bg-warn-soft p-3 text-sm text-warn-ink">
+      <span className="min-w-0 flex-1">{t`This device has changes that were not saved (${ph({ savedAt: new Date(working.deviceDraft.savedAt).toLocaleString(formatLocale()) })}).`}</span>
       <button type="button" className="desk-button min-h-11" onClick={working.restoreDeviceDraft}>{t`Restore them`}</button>
       <button type="button" className="desk-button-ghost min-h-11" onClick={working.discardDeviceDraft}>{t`Discard`}</button>
-    </div> : null}
+    </LiveStatus> : null}
     <p role="note" className="rounded-control border border-warn bg-warn-soft p-3 text-sm text-warn-ink lg:hidden">
       {phone ? t`On a phone you see a preview and can make quick changes (colours, text, paper). Open the studio on a larger screen to move and edit layers.`
         : t`The card studio works best on a larger screen. You can still use it here, one panel at a time.`}</p>
@@ -184,7 +185,7 @@ function DesignerBody({ design, canEdit, title, makerspaceId, initialPerson }: {
                 onGuides={setRulers}
                 selection={selection} gridMm={view.gridMm} showGrid={view.showGrid} zoom={zoom} readOnly={!canEdit || phone}
                 onSelect={select} onPatch={editing.patch} onCheckpoint={working.checkpoint}
-                label={view.side === "front" ? t`Front of the card, ${side.page_width_mm} by ${side.page_height_mm} mm` : t`Back of the card, ${side.page_width_mm} by ${side.page_height_mm} mm`} />
+                label={view.side === "front" ? t`Front of the card, ${ph({ pageWidthMm: side.page_width_mm })} by ${ph({ pageHeightMm: side.page_height_mm })} mm` : t`Back of the card, ${ph({ pageWidthMm: side.page_width_mm })} by ${ph({ pageHeightMm: side.page_height_mm })} mm`} />
                 : <div key={name} className="grid content-start gap-1">
                   <CardCanvas side={document[name]} designId={design.id} values={values} mono={document.mono} stock={document.stock}
                     watermark={document.watermark} sideName={name} photoState={photoState} selection={[]} gridMm={view.gridMm} showGrid={false}
@@ -194,7 +195,7 @@ function DesignerBody({ design, canEdit, title, makerspaceId, initialPerson }: {
                     onClick={() => changeView({ ...view, side: name })}>{name === "front" ? t`Edit the front` : t`Edit the back`}</button>
                 </div>)}
             </div>
-            <p className="text-center text-xs text-muted">{t`The dashed line is the safe area: keep text inside it. Showing ${previewLabel(person)}.`}</p>
+            <p className="text-center text-xs text-muted">{t`The dashed line is the safe area: keep text inside it. Showing ${ph({ previewLabel: previewLabel(person) })}.`}</p>
           </div>
         </div>
       </div>

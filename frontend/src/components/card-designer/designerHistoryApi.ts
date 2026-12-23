@@ -7,6 +7,7 @@ import type { CardDesignRevision, CardDesignRevisionDetail, CardDesignRevisionPa
 import { usePaginatedQuery } from "../../lib/usePaginatedQuery";
 import { staffRequest, staffRequestBlob } from "../../lib/api";
 import type { CardDesign, CardDocument } from "./cardTypes";
+import { usePagedList } from "./pagedList";
 
 const base = (id: number) => `/admin/card-designs/${id}`;
 
@@ -40,9 +41,16 @@ export function restoreRevision(id: number, revision: number, current: number) {
   });
 }
 
-export function useHolders(id: number, enabled = true) {
-  return useQuery({ queryKey: ["card-design-holders", id], enabled, staleTime: 60_000,
-    queryFn: () => staffRequest<CardHolder[]>(`${base(id)}/holders`) });
+/** The holders page's extra flag (until the OpenAPI client is regenerated with CardHolderSamplePage): more member cards
+ *  match than the picker walks, so the person should search to narrow. */
+export type HolderPageExtra = { truncated?: boolean };
+
+/** People with a live card this design prints, a page at a time; `term` (name or card number) is matched by the server
+ *  inside the design's own authority, so anyone is reachable, not only the newest. */
+export function useHolders(id: number, enabled = true, term = "") {
+  const q = term.trim();
+  return usePagedList<CardHolder, HolderPageExtra>(["card-design-holders", id, q],
+    `${base(id)}/holders${q ? `?q=${encodeURIComponent(q)}` : ""}`, { enabled, staleTime: 60_000, keepPrevious: true });
 }
 
 /** The previewed holder's printable values, so the live canvas fills every field (not only name and number). Scoped by the server to

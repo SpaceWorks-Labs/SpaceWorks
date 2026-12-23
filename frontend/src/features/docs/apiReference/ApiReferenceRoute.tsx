@@ -1,5 +1,5 @@
 import { safeDecodeURIComponent } from "../../../lib/urlSafety";
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { loaders, tags, version } from "virtual:spaceworks-api-tags";
@@ -24,7 +24,10 @@ function ApiReferenceIndex() {
   return <div className="grid gap-10">
     <header className="grid max-w-[72ch] gap-3">
       <h1 className="title-page">{t`API reference`}</h1>
-      <p className="text-base leading-7 text-muted">{t`Every endpoint this server exposes, generated from its OpenAPI schema (version ${version}, ${operations} endpoints). Each page lists what an endpoint takes, what it returns, who may call it and a curl request to try it.`}</p>
+      <p className="text-base leading-7 text-muted">{plural(operations, {
+        one: `Every endpoint this server exposes, generated from its OpenAPI schema (version ${version}, # endpoint).`,
+        other: `Every endpoint this server exposes, generated from its OpenAPI schema (version ${version}, # endpoints).`,
+      })}{" "}{t`Each page lists what an endpoint takes, what it returns, who may call it and a curl request to try it.`}</p>
     </header>
     {[...groups].map(([group, items]) => <section key={group || "other"} aria-label={group || t`Other`} className="grid gap-3">
       <h2 className="title-panel">{group || t`Other`}</h2>
@@ -34,11 +37,17 @@ function ApiReferenceIndex() {
             <span className="font-semibold text-ink">{tag.name}</span>
             {tag.description ? <span className="text-sm text-muted">{tag.description}</span> : null}
           </span>
-          <span className="shrink-0 text-sm tabular-nums text-muted">{plural(tag.count, { one: "# endpoint", other: "# endpoints" })}</span>
+          <span className="shrink-0 text-sm tabular-nums text-muted">{plural(ph({ tagCount: tag.count }), { one: "# endpoint", other: "# endpoints" })}</span>
         </Link>
       </li>)}</ul>
     </section>)}
   </div>;
+}
+
+/** "Bookings · 4 endpoints" as one message with named parts (line-web-02-r2 F7, P2-F21). */
+function groupCountText({ group, count }: ApiTagSummary) {
+  const endpoints = plural(count, { one: "# endpoint", other: "# endpoints" });
+  return group ? t`${group} · ${endpoints}` : endpoints;
 }
 
 function BackLink() {
@@ -66,7 +75,7 @@ function ApiTagPage({ summary }: { summary: ApiTagSummary }) {
         <BackLink />
         <h1 className="title-page">{summary.name}</h1>
         {summary.description ? <p className="text-base leading-7 text-muted">{summary.description}</p> : null}
-        <p className="text-sm text-muted">{summary.group ? `${summary.group} · ` : ""}{plural(summary.count, { one: "# endpoint", other: "# endpoints" })}</p>
+        <p className="text-sm text-muted">{groupCountText(summary)}</p>
       </header>
       {state.failed && state.slug === summary.slug ? <div role="alert" className="grid justify-items-start gap-3 rounded-xl border border-danger-line p-4">
         <p className="text-sm text-danger">{t`Couldn't load this section. Check your connection and try again.`}</p>

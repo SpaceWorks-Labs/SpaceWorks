@@ -13,9 +13,7 @@ import { BrandLoader, MoodGlyph } from "./Artwork";
 import { Companion } from "./Companion";
 import { DelightProvider } from "./DelightProvider";
 import { LogoDelight } from "./LogoDelight";
-import { confettiPalette, ReturnConfetti } from "./ReturnConfetti";
-import { ResultPanel } from "../ui/ResultPanel";
-import { LateShiftLine, SudoMake } from "./SneakyLines";
+import { SudoMake } from "./SneakyLines";
 
 // ProgrammeDelight reads the showing space's features through TanStack Query.
 const render = (ui: React.ReactElement) => {
@@ -27,7 +25,8 @@ function motion(reduced: boolean) {
     addEventListener() {}, removeEventListener() {} }));
 }
 const at = (path: string) => window.history.pushState({}, "", path);
-beforeEach(() => { at("/m/forge/admin"); window.sessionStorage.clear(); });
+// A public space page: the staff console is excluded from every delight (decision 2086).
+beforeEach(() => { at("/m/forge"); window.sessionStorage.clear(); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); delete window.__TENANT__; document.documentElement.removeAttribute("data-sw-delight"); });
 const delight = (children: React.ReactNode, eggs = true) => <DelightProvider enabled eggsEnabled={eggs}>{children}</DelightProvider>;
 
@@ -107,7 +106,7 @@ describe("box logo unfold", () => {
   it("keeps counting across the page load a logo link causes, and opens Maker mode where it lands", () => {
     motion(false);
     window.__TENANT__ = { uiDelightEnabled: true, uiEasterEggsEnabled: true };
-    const first = shell("/m/forge/admin");
+    const first = shell("/m/forge/events");
     for (let click = 0; click < 4; click += 1) fireEvent.click(first.container.querySelector("[data-logo]")!);
     first.unmount(); // the link navigated: a fresh page
     const second = shell("/m/forge");
@@ -154,46 +153,6 @@ describe("box logo unfold", () => {
   });
 });
 
-describe("return confetti", () => {
-  it("bursts once, decoratively, then goes away", () => {
-    motion(false);
-    vi.useFakeTimers();
-    const { container } = render(delight(<ReturnConfetti />));
-    const burst = container.querySelector(".sw-confetti-anchor")!;
-    expect(burst).toHaveAttribute("aria-hidden", "true");
-    expect(container.querySelectorAll(".sw-confetti-piece")).toHaveLength(16);
-    expect(container.querySelector(".sw-confetti-box")).not.toBeNull();
-    expect(container.querySelector(".sw-confetti-circle")).not.toBeNull();
-    expect(container.textContent).toBe("");
-    act(() => { vi.advanceTimersByTime(1300); });
-    expect(container.querySelector(".sw-confetti-piece")).toBeNull();
-  });
-
-  it("keeps to teal, orange, sky blue and the panel's ink on a citron or yellow panel", () => {
-    motion(false);
-    const colours = (container: HTMLElement) => new Set([...container.querySelectorAll<HTMLElement>(".sw-confetti-piece")].map(piece => piece.style.getPropertyValue("--piece")));
-    for (const tone of ["success", "warn"] as const) {
-      const { container, unmount } = render(delight(<ResultPanel tone={tone} title="Return recorded" summary={<ReturnConfetti />} next={{ label: "Done", onClick() {} }} />));
-      expect([...colours(container)].sort()).toEqual(["--color-accent", "--color-emphasis", "--color-info", `--color-on-${tone}`].map(token => `rgb(var(${token}))`).sort());
-      unmount();
-    }
-    const plain = render(delight(<ReturnConfetti />)).container;
-    expect(colours(plain)).toContain("rgb(var(--color-success))");
-    expect(confettiPalette("danger")).toContain("--color-warn");
-  });
-
-  it("stays away under reduced motion, with delight off, and on checkout or kiosk paths", () => {
-    motion(true);
-    expect(render(delight(<ReturnConfetti />)).container.innerHTML).toBe("");
-    motion(false);
-    expect(render(<DelightProvider enabled={false}><ReturnConfetti /></DelightProvider>).container.innerHTML).toBe("");
-    for (const path of ["/m/forge/checkout", "/kiosk/abc", "/m/forge/payments"]) {
-      at(path);
-      expect(render(delight(<ReturnConfetti />)).container.innerHTML).toBe("");
-    }
-  });
-});
-
 describe("sneaky lines", () => {
   it("answers sudo make in a search box with one Okay toast a session", () => {
     render(<><SudoMake allowed /><input type="search" aria-label="Search" /><input aria-label="Name" /></>);
@@ -215,33 +174,6 @@ describe("sneaky lines", () => {
     fireEvent.input(screen.getByRole("searchbox"), { target: { value: "sudo make" } });
     expect(toastStore.snapshot().length).toBe(before);
   });
-
-  it("shows a visible late-shift line from midnight to 4 am only, with a keyboard dismiss kept for the session", () => {
-    const night = new Date(2026, 9, 20, 1, 30);
-    const { container, rerender, unmount } = render(delight(<LateShiftLine now={night} />));
-    const line = screen.getByText("Late shift? The solder's still warm.").parentElement!;
-    expect(line.closest("[aria-hidden]")).toBeNull();
-    expect(line).toHaveClass("text-muted");
-    const dismiss = screen.getByRole("button", { name: "Dismiss" });
-    expect(dismiss).not.toHaveAttribute("tabindex");
-    expect(dismiss.className).toContain("focus-visible:outline-focus");
-    rerender(delight(<LateShiftLine now={new Date(2026, 9, 20, 4, 0)} />));
-    expect(container.innerHTML).toBe("");
-    rerender(delight(<LateShiftLine now={night} />, false));
-    expect(container.innerHTML).toBe("");
-    rerender(delight(<LateShiftLine now={night} />));
-    dismiss.focus();
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
-    expect(container.innerHTML).toBe("");
-    unmount();
-    expect(render(delight(<LateShiftLine now={night} />)).container.innerHTML).toBe("");
-    expect(window.sessionStorage.getItem("sw.delight.late-shift")).toBe("1");
-  });
-
-  it("never shows on kiosk paths", () => {
-    at("/m/forge/kiosk/abc");
-    expect(render(delight(<LateShiftLine now={new Date(2026, 9, 20, 2, 0)} />)).container.innerHTML).toBe("");
-  });
 });
 
 describe("first-load stagger", () => {
@@ -260,7 +192,9 @@ describe("first-load stagger", () => {
     expect(render(delight(<StaggerGroup><p>a</p></StaggerGroup>)).container.firstElementChild).not.toHaveClass("sw-stagger");
     motion(false);
     expect(render(<DelightProvider enabled={false}><StaggerGroup><p>a</p></StaggerGroup></DelightProvider>).container.firstElementChild).not.toHaveClass("sw-stagger");
-    at("/kiosk/abc");
-    expect(render(delight(<StaggerGroup><p>a</p></StaggerGroup>)).container.firstElementChild).not.toHaveClass("sw-stagger");
+    for (const path of ["/kiosk/abc", "/m/forge/admin", "/display"]) {
+      at(path);
+      expect(render(delight(<StaggerGroup><p>a</p></StaggerGroup>)).container.firstElementChild).not.toHaveClass("sw-stagger");
+    }
   });
 });

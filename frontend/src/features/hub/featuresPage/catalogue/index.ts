@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import type { ModuleKey } from "../../../../lib/retiredModules";
 import { eventsAndBookings } from "./eventsBookings";
 import { inventorySpine } from "./inventory";
@@ -29,14 +29,21 @@ export function featureCatalogue(): Catalogue {
     const row = REGISTRY[key] ?? { reports: [], views: [], dashboards: [] };
     return [key, { ...content,
       reports: row.reports.map(report => ({ key: report, title: reportTitle(report) })),
-      analytics: [...row.views.map(view => t`${viewTitle(view)} (Metabase view)`), ...row.dashboards.map(board => t`${dashboardTitle(board)} (Grafana)`)],
+      analytics: [...row.views.map(view => t`${ph({ viewTitle: viewTitle(view) })} (Metabase view)`), ...row.dashboards.map(board => t`${ph({ dashboardTitle: dashboardTitle(board) })} (Grafana)`)],
       limits: (MODULE_LIMIT_KEYS[key] ?? []).map(limit => limitLabel(limit)) }];
   })) as Catalogue;
 }
 
 export type NewIn = { module: ModuleKey; title: string; line: string };
 
-/** The "New in 1.0.0" strip: each links to the module page that lists it. */
+/**
+ * The release the "New in" items below (and each module's `newIn` lines) describe. The headings name this, not the
+ * build's VERSION, so a version bump never retitles an old list; `catalogue.release.test.ts` fails until the release
+ * commit refreshes the list and moves this to the new version (line-web-03-r3 F9).
+ */
+export const NEW_IN_RELEASE = "1.0.0";
+
+/** The "New in {NEW_IN_RELEASE}" strip: each links to the module page that lists it. */
 export function newInRelease(): NewIn[] {
   return [
     { module: "membership", title: t`Card Studio and certificates`, line: t`Design member cards, staff IDs and certificates, front and back, with a brand kit and a background eraser for photos.` },

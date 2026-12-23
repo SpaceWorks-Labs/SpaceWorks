@@ -5,6 +5,7 @@ import type { Action } from "../../components/ui";
 import type { TenantBootstrap } from "../../lib/api";
 import { safeUrl } from "./MakerspaceMoreSections";
 import { summariseHours } from "./openingHours";
+import { OpeningHoursDetails } from "./OpeningHoursDetails";
 
 type Props = { name: string; bootstrap: TenantBootstrap; actions: Action[] };
 
@@ -33,16 +34,7 @@ export function MakerspaceHeader({ name, bootstrap, actions }: Props) {
       </div> : null}
       {hours ? <div className="flex min-w-0 items-start gap-2">
         <dt><Clock aria-hidden="true" size={18} className="mt-0.5 text-muted" /><span className="sr-only">{t`Opening hours`}</span></dt>
-        <dd className="min-w-0">
-          <details>
-            <summary className="cursor-pointer rounded-control font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">{hours.today}</summary>
-            <table className="mt-2 text-sm"><caption className="sr-only">{t`Weekly opening hours`}</caption><tbody>
-              {hours.week.map((row) => <tr key={row.day} className={row.isToday ? "font-semibold text-ink" : "text-muted"}>
-                <th scope="row" className="py-0.5 pr-4 text-left font-[inherit]">{row.day}</th><td className="tabular-nums">{row.hours}</td>
-              </tr>)}
-            </tbody></table>
-          </details>
-        </dd>
+        <dd className="min-w-0"><OpeningHoursDetails hours={hours} /></dd>
       </div> : null}
     </dl> : null}
     {actions.length ? <nav aria-label={t`Quick actions`} className="flex flex-wrap gap-2">

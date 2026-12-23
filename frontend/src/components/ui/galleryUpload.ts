@@ -1,5 +1,6 @@
 import { guardNetwork } from "../../lib/api/errors";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
+import { uploadToStorage } from "../../lib/storageUpload";
 /**
  * Shared presign upload for gallery photos. The server answers a presign with an upload
  * target (`{ object_key, upload: { url, method, fields, headers } }`) -- a staging key for
@@ -35,7 +36,9 @@ export function isPublicImageMime(mime: string): boolean {
   return IMAGE_MIME_TYPES.includes(mime);
 }
 
-export async function sendToStorage(presigned: GalleryPresign, file: File, transport: typeof fetch = fetch) {
+type StorageTransport = (url: string, init: RequestInit) => Promise<Response>;
+
+export async function sendToStorage(presigned: GalleryPresign, file: File, transport: StorageTransport = uploadToStorage) {
   const { upload } = presigned;
   let response: Response;
   if (upload.method === "PUT") {
@@ -46,14 +49,14 @@ export async function sendToStorage(presigned: GalleryPresign, file: File, trans
     form.append("file", file);
     response = await guardNetwork(transport(upload.url, { method: "POST", body: form }));
   }
-  if (!response.ok) throw new Error(t`Photo upload failed (${response.status}). Try again.`);
+  if (!response.ok) throw new Error(t`Photo upload failed (${ph({ status: response.status })}). Try again.`);
 }
 
 /** presign -> storage -> attach, as one awaited step so the UI shows a single pending state. */
 export async function uploadGalleryPhoto(file: File, steps: {
   presign: (input: { filename: string; content_type: string; size: number }) => Promise<GalleryPresign>;
   attach: (objectKey: string) => Promise<unknown>;
-  transport?: typeof fetch;
+  transport?: StorageTransport;
 }) {
   const contentType = imageUploadMime(file);
   if (!isPublicImageMime(contentType)) {

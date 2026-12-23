@@ -1,3 +1,5 @@
+import type { Paginated } from "../lib/usePaginatedQuery";
+
 export type Availability =
   | null
   | {
@@ -51,12 +53,8 @@ export type PublicSpaceOffer = "inventory" | "machines" | "events" | "bookings" 
 /** The space's next public event; `public_url` is a relative app path. */
 export type PublicNextEvent = { title: string; starts_at: string; public_url: string };
 
-export type PaginatedResponse<T> = {
-  count: number;
-  next: string | null;
-  previous: string | null;
-  results: T[];
-};
+/** The standard DRF page envelope; an alias of the one shared type (P1-F14, decision 2063). */
+export type PaginatedResponse<T> = Paginated<T>;
 
 export type RequestCartItem = {
   productId: number;

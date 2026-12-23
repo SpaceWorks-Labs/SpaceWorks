@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { ArrowLeft, ArrowRight, Download } from "lucide-react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { PageMetadata } from "../../../components/PageMetadata";
@@ -8,8 +8,8 @@ import { TransitionLink } from "../../../lib/motion";
 import { NotFoundPage } from "../../NotFoundPage";
 import { HubFooter } from "../HubFooter";
 import { HubHeader } from "../HubHeader";
-import { DOCS_LINKS, HUB_VERSION } from "../hubLinks";
-import { featureCatalogue } from "./catalogue";
+import { DOCS_LINKS } from "../hubLinks";
+import { featureCatalogue, NEW_IN_RELEASE } from "./catalogue";
 import { defaultLabel, moduleDocs } from "./featureSummary";
 import { moduleDefault } from "./featureAreas";
 import { moduleMoney, moduleWithout } from "./moduleLifecycle";
@@ -65,7 +65,7 @@ export function FeatureModulePage() {
         </div>
       </section>
       <div className="sw-hub-wrap sw-features-panels">
-        {entry.newIn?.length ? <Panel kind="new" title={t`New in ${HUB_VERSION}`}><Lines items={entry.newIn} empty="" /></Panel> : null}
+        {entry.newIn?.length ? <Panel kind="new" title={t`New in ${NEW_IN_RELEASE}`}><Lines items={entry.newIn} empty="" /></Panel> : null}
         <Panel kind="without" title={t`Without this module`} note={t`Switching a module off keeps its data. Deleting module data is a separate superadmin action.`}>
           <p className="text-muted">{moduleWithout()[key]}</p>
         </Panel>
@@ -74,7 +74,7 @@ export function FeatureModulePage() {
         </Panel>
         <Panel kind="who" title={t`Who uses it`}><Lines items={entry.roles} empty={t`Everyone who signs in.`} /></Panel>
         <Panel kind="integrations" title={t`Integrations`}><Lines items={entry.integrations} empty={t`It works on its own, with nothing to connect.`} /></Panel>
-        <Panel kind="features" title={t`Features (${features.length})`}><FeatureList features={features} /></Panel>
+        <Panel kind="features" title={t`Features (${ph({ featuresCount: features.length })})`}><FeatureList features={features} /></Panel>
         <Panel kind="reports" wide={entry.reports.length > 8} title={t`Reports`}
           note={entry.reports.length ? t`Every report shows on screen, exports to CSV, XLSX or PDF, can be scheduled by email, and reads in Metabase, Grafana or the API. Space managers see their own space; the platform owner sees roll-ups.` : undefined}>
           <Lines items={entry.reports.map(report => report.title)} empty={t`No reports of its own; its activity shows in the module health report.`} /></Panel>

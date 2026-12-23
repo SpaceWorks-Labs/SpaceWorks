@@ -195,7 +195,7 @@ export function featureHelp(key: string): string | undefined {
     case "events.wallet_passes": return t`Wallet passes for event ID cards.`;
     case "membership.import_sheets": return t`Import members from a Google Sheet shared by link.`;
     case "membership.id_programmes_import_sheets": return t`ID-programme import from a public Google Sheet link, fetched once per preview/commit and parsed exactly like a CSV.`;
-    case "events.orders": return t`One order buys several tickets.`;
+    case "events.orders": return t`One order buys several tickets. A full order event shows Sold out: waitlists work only in plain registration mode.`;
     case "events.seat_holds": return t`A checkout holds its seats for 30 minutes and releases them on expiry or failure.`;
     case "events.addons": return t`Kit, lunch, T-shirts with sizes and session seats sold with tickets, with event-local stock.`;
     case "events.series_passes": return t`One pass for every future occurrence of a series.`;
@@ -277,7 +277,7 @@ export function featureHelp(key: string): string | undefined {
     case "events.crew_kinds": return t`Tag each crew member as organiser, volunteer, mentor or judge, shown on the crew list, the public crew section and the crew badge.`;
     case "events.scores_export": return t`Download an event's judging scores as a spreadsheet, without comments or email addresses.`;
     case "events.series_invites": return t`Allow chosen emails to register for every occurrence of an invite-only series, including ones added later.`;
-    case "events.pay_window": return t`A paid place that staff approve or promote from the waitlist is held for 24 hours, then offered to the next person if unpaid.`;
+    case "events.pay_window": return t`A paid place that staff approve, promote from the waitlist or re-accept, or that someone registers for directly, is held for 24 hours, then offered to the next person if unpaid.`;
     case "events.event_saved_views": return t`Save and share filters on one event's guest list, with ready-made presets that show counts.`;
     case "events.discovery_filters": return t`Visitors narrow public event discovery by tag or organiser, and search also finds tags and organiser names.`;
     case "events.space_insights": return t`Top events over six months and the share of returning attendees; small groups are hidden.`;

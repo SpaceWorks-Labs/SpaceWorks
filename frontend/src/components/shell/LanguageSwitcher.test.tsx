@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { SUPPORTED_LOCALES } from "../../generated/locales";
 import { localeSource, setExplicitLocale } from "../../lib/i18n";
 import { expectNoA11yViolations } from "../../test/axe";
 import { LanguageSwitcher } from "./LanguageSwitcher";
@@ -13,7 +14,10 @@ describe("LanguageSwitcher", () => {
     expect(trigger).toHaveAttribute("aria-haspopup", "menu");
     fireEvent.click(trigger);
     const items = screen.getAllByRole("menuitemradio");
-    expect(items.map((item) => item.textContent)).toEqual(["English✓"]);
+    // One entry per registry locale (German joined the registry), only English checked, each in its own language.
+    expect(items.map((item) => item.textContent)).toEqual(SUPPORTED_LOCALES.map((locale) => locale.code === "en" ? `${locale.label}✓` : locale.label));
+    expect(items.map((item) => item.getAttribute("lang"))).toEqual(SUPPORTED_LOCALES.map((locale) => locale.code));
+    expect(items.filter((item) => item.getAttribute("aria-checked") === "true")).toEqual([items[0]]);
     await waitFor(() => expect(items[0]).toHaveFocus());
     expect(items[0]).toHaveAttribute("aria-checked", "true");
     expect(items[0]).toHaveAttribute("lang", "en");

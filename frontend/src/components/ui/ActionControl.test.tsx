@@ -5,10 +5,24 @@ import { expectNoA11yViolations } from "../../test/axe";
 
 it("ActionControl renders its contract and remains accessible", async () => {
   
-  const { container } = render(<ActionControl action={{label:"Save",disabled:true,disabledReason:"Choose an item"}} />);
-  expect(screen.getByRole("button")).toBeDisabled();
-  expect(screen.getByRole("button")).toHaveAccessibleDescription("Choose an item");
+  const click = vi.fn();
+  const { container, rerender } = render(<ActionControl action={{label:"Save",disabled:true,disabledReason:"Choose an item",onClick:click}} />);
+  // A disabled action with a reason stays focusable so its visible reason can be reached (P5-F2).
+  const button = screen.getByRole("button", {name:"Save"});
+  expect(button).toHaveAttribute("aria-disabled", "true");
+  expect(button).toHaveAccessibleDescription("Choose an item");
+  expect(screen.getByText("Choose an item")).toBeVisible();
+  expect(screen.getByText("Choose an item")).not.toHaveClass("sr-only");
+  button.focus();
+  expect(button).toHaveFocus();
+  fireEvent.click(button);
+  expect(click).not.toHaveBeenCalled();
   await expectNoA11yViolations(container);
+  rerender(<ActionControl action={{label:"Save",disabled:true,onClick:click}} />);
+  expect(screen.getByRole("button", {name:"Save"})).toBeDisabled();
+  rerender(<ActionControl action={{label:"Save",pending:true,pendingLabel:"Saving…",disabledReason:"Choose an item",onClick:click}} />);
+  expect(screen.getByRole("button", {name:"Saving…"})).toBeDisabled();
+  expect(screen.queryByText("Choose an item")).not.toBeInTheDocument();
 });
 
 it("blocks pending links, preserves external-link safety and adds the confirmation ellipsis once", async () => {

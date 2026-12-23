@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Circle } from "lucide-react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
@@ -16,7 +16,7 @@ const props = (): Omit<AppShellProps, "children"> => ({
   user: { name: "Casey", role: "Space Manager", menu: [] },
 });
 
-it.each(["light", "dark"] as const)("%s shell replaces loading/error/empty states and retains keyboard navigation", (theme) => {
+it.each(["light", "dark"] as const)("%s shell replaces loading/error/empty states and retains keyboard navigation", async (theme) => {
   chooseTheme(theme);
   const retry = vi.fn();
   const view = render(<MemoryRouter><AppShell {...props()}><Spinner label="Loading reports" /></AppShell></MemoryRouter>);
@@ -32,7 +32,9 @@ it.each(["light", "dark"] as const)("%s shell replaces loading/error/empty state
   expect(retry).toHaveBeenCalledTimes(1);
   view.rerender(<MemoryRouter><AppShell {...props()}><EmptyState message="No reports in this range" /></AppShell></MemoryRouter>);
   expect(screen.queryByRole("alert")).toBeNull();
-  expect(screen.getByRole("status")).toHaveTextContent("No reports in this range");
+  // The layout owns one live region; the empty state announces through it instead of mounting its own.
+  expect(screen.getByText("No reports in this range")).toBeVisible();
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("No reports in this range"));
   const nav = screen.getByRole("navigation", { name: "Staff sections" });
   const link = within(nav).getByRole("link", { name: "Reports" });
   expect(link).toHaveAttribute("aria-current", "page");

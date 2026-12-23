@@ -74,10 +74,13 @@ describe.skipIf(!existsSync(registry))("module groups mirror the backend registr
   it("puts every module in the group its ModuleDefinition names", () => {
     const text = source("module_registry_definitions.py");
     const constants = Object.fromEntries([...text.matchAll(/^(GROUP_\w+) = "(\w+)"$/gm)].map(match => [match[1], match[2]]));
+    // A definition names its key as a string or as a shared constant from makerspaces/constants.py.
+    const keyNames = Object.fromEntries([...source("constants.py").matchAll(/^(\w+) = "(\w+)"$/gm)].map(match => [match[1], match[2]]));
     const found: Record<string, string> = {};
     for (const file of files()) {
       for (const chunk of source(file).split("ModuleDefinition(").slice(1)) {
-        const key = /^\s*"(\w+)"/.exec(chunk)?.[1];
+        const named = /^\s*(?:"(\w+)"|(\w+)\s*,)/.exec(chunk);
+        const key = named?.[1] ?? (named?.[2] ? keyNames[named[2]] ?? `unresolved:${named[2]}` : undefined);
         const group = /group=(GROUP_\w+)/.exec(chunk)?.[1];
         if (key && group) found[key] = constants[group];
       }

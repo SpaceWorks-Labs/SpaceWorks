@@ -47,6 +47,19 @@ describe("useUrlListState", () => {
     expect(screen.getByTestId("url")).toHaveTextContent("q=a+%26+b");
   });
 
+  it("typing in the search replaces the entry, a filter adds one (screens-02a X1)", async () => {
+    const router = createMemoryRouter([{ path: "/", element: <Harness /> }, { path: "/before", element: <p>Before</p> }], { initialEntries: ["/before", "/"], initialIndex: 1 });
+    render(<RouterProvider router={router} />);
+    for (const value of ["l", "la", "las"]) fireEvent.change(screen.getByLabelText("Search"), { target: { value } });
+    expect(screen.getByTestId("url")).toHaveTextContent("q=las");
+    fireEvent.click(screen.getByText("Descending"));
+    fireEvent.click(screen.getByText("Back"));
+    await waitFor(() => expect(screen.getByTestId("state")).toHaveTextContent('"ordering":"name"'));
+    expect(screen.getByLabelText("Search")).toHaveValue("las");
+    fireEvent.click(screen.getByText("Back"));
+    expect(await screen.findByText("Before")).toBeInTheDocument();
+  });
+
   it("rejects invalid and unbounded page numbers", () => {
     for (const page of ["0", "-1", "NaN", "1.5", "10000000"]) expect(readListState(new URLSearchParams({ page }), { page: "1" }).page).toBe("1");
   });

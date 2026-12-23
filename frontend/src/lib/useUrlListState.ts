@@ -2,6 +2,8 @@ import { useSearchParams } from "react-router-dom";
 import type { SetStateAction } from "react";
 
 export type ListState = Record<string, string>;
+/** Text typed letter by letter: `q`, `search`, or a prefixed one such as `requestQ`. */
+const isTyped = (key: string) => key === "q" || key === "search" || key.endsWith("Q");
 const isPage = (key: string) => key === "page" || key.endsWith("Page");
 
 export function readListState<T extends ListState>(params: URLSearchParams, defaults: T): T {
@@ -18,7 +20,9 @@ export function useUrlListState<T extends ListState>(initialDefaults: T, prefix 
   const [params, setParams] = useSearchParams();
   const localParams = (source: URLSearchParams) => new URLSearchParams(Object.keys(defaults).flatMap((key) => source.has(prefix + key) ? [[key, source.get(prefix + key)!]] : []));
   const values = readListState(localParams(params), defaults);
-  const update = (patch: ListState, resetPages = true) => {
+  // screens-02a X1: every letter replaces the current history entry, so Back leaves the list in one step.
+  // A tab, filter or page is a choice and adds an entry.
+  const update = (patch: ListState, resetPages = true, replace = Object.keys(patch).length > 0 && Object.keys(patch).every(isTyped)) => {
     setParams((current) => {
       const next = new URLSearchParams(current);
       const state: ListState = { ...readListState(localParams(current), defaults), ...patch };
@@ -28,7 +32,7 @@ export function useUrlListState<T extends ListState>(initialDefaults: T, prefix 
         else next.set(prefix + key, state[key]);
       });
       return next;
-    });
+    }, { replace });
   };
   const setFilter = (key: string, value: string) => update({ [key]: value });
   const setPage = (page: SetStateAction<number>, key: string = "page") => {
@@ -36,10 +40,12 @@ export function useUrlListState<T extends ListState>(initialDefaults: T, prefix 
     const next = typeof page === "function" ? page(current) : page;
     update({ [key]: String(Math.max(1, next)) }, false);
   };
+  /** Correct the page without a history entry (a page that no longer exists). */
+  const replacePage = (page: number) => update({ page: String(Math.max(1, page)) }, false, true);
   const restore = (state: ListState) => update({ ...defaults, ...Object.fromEntries(Object.entries(state).filter(([key]) => key in defaults)) }, false);
   // Presentation belongs in the URL and SavedView, not API filtering.
   const query = new URLSearchParams(Object.entries(values).filter(([key]) => key !== "columns" && key !== "density")).toString();
-  return { values, page: Number(values.page ?? 1), setPage, setFilter, update, restore, query };
+  return { values, page: Number(values.page ?? 1), setPage, replacePage, setFilter, update, restore, query };
 }
 
 export type UrlListState = { values: ListState; setFilter: (key: string, value: string) => void; restore: (state: ListState) => void };

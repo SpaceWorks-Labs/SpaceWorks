@@ -50,7 +50,7 @@ EDIT_FLOW_MATRIX = {
     ),
     ("admin-event-registration-list", "POST"): E(
         "generic", tenancy=[_ST % "admin-event-registration-list-POST"],
-        states={"live": ["tests/census/test_staff_registration_census_D02.py::test_staff_registration_retry_and_other_member_under_one_operation_id", "tests/events/test_invite_consumption_actor.py::test_invite_consumption_uses_initiating_actor", "tests/events/test_registration_audience.py::test_staff_can_register_an_account_without_inventing_a_membership"]},
+        states={"live": ["tests/census/test_staff_registration_census_D02.py::test_staff_registration_retry_and_other_member_under_one_operation_id", "tests/events/test_invite_consumption_actor.py::test_invite_consumption_uses_initiating_actor", "tests/events/test_registration_audience.py::test_staff_can_register_a_returning_attendee_without_inventing_a_membership"]},
         roles=["tests/test_module_program_security_p11.py::test_a_restricted_member_cannot_be_registered_for_an_event"],
     ),
     ("admin-event-registration-mark-attended", "POST"): E(

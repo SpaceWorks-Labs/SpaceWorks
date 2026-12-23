@@ -59,15 +59,41 @@ it("offers a picker for every audience that needs one and sends the chosen id", 
   const shop = await screen.findByRole("region", { name: "Shop" });
   const audience = within(shop).getByRole("combobox", { name: "Who can use this" });
   const cases: [string, string, string, Record<string, unknown>][] = [
-    ["plans", "Plan", "3", { plan_ids: [3] }], ["units", "Unit", "8", { unit_ids: [8] }],
-    ["smart_group", "Smart group", "5", { smart_group_id: 5 }], ["organisation", "Organisation", "2", { organisation_ids: [2] }],
-    ["certified_for", "Certification", "6", { certification_type_ids: [6] }] ];
+    ["plans", "Gold", "3", { plan_ids: [3] }], ["units", "North", "8", { unit_ids: [8] }],
+    ["smart_group", "Smart group", "5", { smart_group_id: 5 }], ["organisation", "Partner", "2", { organisation_ids: [2] }],
+    ["certified_for", "Laser induction", "6", { certification_type_ids: [6] }] ];
   for (const [value, label, id, extra] of cases) {
     fireEvent.change(audience, { target: { value } });
-    fireEvent.change(await screen.findByLabelText(label), { target: { value: id } });
+    if (value === "smart_group") fireEvent.change(await screen.findByLabelText(label), { target: { value: id } });
+    else fireEvent.click(await screen.findByRole("checkbox", { name: label }));
     vi.mocked(staffRequest).mockClear();
     fireEvent.click(within(shop).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/7/eligibility/shop", {
       method: "PUT", body: JSON.stringify({ item_key: "", rule: { audience: value, ...extra } }) }));
   }
+});
+
+it("shows every saved plan, adds a third, and keeps the extra conditions when the audience changes (screens-04 F15)", async () => {
+  const plans = [{ id: 3, name: "Gold" }, { id: 4, name: "Silver" }, { id: 9, name: "Bronze" }];
+  vi.mocked(staffRequest).mockResolvedValue({ ...data, choices: { ...choices, plans }, areas: [
+    area("booking", { default: { audience: "plans", plan_ids: [3, 4], guardian_consent: true, member_priority_days: 7 } }) ] });
+  mount();
+  expect(await screen.findByRole("checkbox", { name: "Gold" })).toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "Silver" })).toBeChecked();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Bronze" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  const sent = () => vi.mocked(staffRequest).mock.calls.filter(([, init]) => init?.method === "PUT").map(([, init]) => JSON.parse(String(init?.body)).rule);
+  await waitFor(() => expect(sent()[0]).toEqual({ audience: "plans", plan_ids: [3, 4, 9], guardian_consent: true, member_priority_days: 7 }));
+  fireEvent.change(screen.getByRole("combobox", { name: "Who can use this" }), { target: { value: "members" } });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(sent()[1]).toEqual({ audience: "members", guardian_consent: true, member_priority_days: 7 }));
+});
+
+it("names an override by its item, not its key", async () => {
+  vi.mocked(staffRequest).mockResolvedValue({ ...data, areas: [
+    area("booking", { overrides: [{ item_key: "room:4", item_name: "Wood shop", rule: { audience: "staff" } }] }) ] });
+  mount();
+  expect(await screen.findByRole("button", { name: "Remove the override for Wood shop" })).toBeInTheDocument();
+  expect(screen.queryByText(/room:4/)).toBeNull();
 });

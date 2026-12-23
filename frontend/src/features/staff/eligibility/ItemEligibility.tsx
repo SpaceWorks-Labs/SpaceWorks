@@ -1,8 +1,8 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
-import { ConfirmDialog, ErrorText } from "../../../components/ui";
+import { ConfirmDialog, ErrorBlock, ErrorText } from "../../../components/ui";
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { eligibilityApi, eligibilityKeys, useEligibility, type EligibilityRule } from "./eligibilityApi";
 import { AUDIENCE_LABELS, RuleEditor, isIncomplete, ruleFieldNames } from "./RuleEditor";
@@ -16,7 +16,9 @@ export function ItemEligibility({ makerspaceId, area, itemKey }: { makerspaceId:
   const client = useQueryClient();
   const query = useEligibility(makerspaceId);
   const current = query.data?.areas?.find(row => row.area === area);
-  const override = current?.overrides?.find(row => row.item_key === itemKey)?.rule ?? null;
+  const stored = current?.overrides?.find(row => row.item_key === itemKey);
+  const override = stored?.rule ?? null;
+  const itemName = stored?.item_name || itemKey;
   const [draft, setDraft] = useState<EligibilityRule | null | undefined>(undefined);
   const [confirming, setConfirming] = useState<string | null>(null);
   const saving = useRef(false);
@@ -26,6 +28,9 @@ export function ItemEligibility({ makerspaceId, area, itemKey }: { makerspaceId:
     onSuccess: () => { setDraft(undefined); void client.invalidateQueries({ queryKey: eligibilityKeys.all(makerspaceId) }); },
     onSettled: () => { saving.current = false; setConfirming(null); },
   });
+  // A refusal means this person does not manage these settings: show nothing. An outage is an error they can retry.
+  const status = (query.error as { status?: number } | null)?.status;
+  if (query.isError && !query.data && status !== 403 && status !== 404) return <ErrorBlock error={query.error} resource={t`who can use this`} onRetry={() => { void query.refetch(); }} />;
   if (!query.data || !current) return null;
   const fallback = current.default?.audience ?? current.legacy_audience;
   const canSave = !save.isPending && !isIncomplete(rule);
@@ -53,7 +58,7 @@ export function ItemEligibility({ makerspaceId, area, itemKey }: { makerspaceId:
     {errors.general ? <ErrorText message={errors.general} onRetry={canSave && isRetryable(save.error) ? retry : undefined} /> : null}
     <ConfirmDialog open={confirming === itemScope} tone="danger" pending={save.isPending}
       title={t`Remove eligibility override?`} confirmLabel={t`Remove override`}
-      message={t`This removes any eligibility override for ${itemKey}. The item will use the space default. This cannot be undone.`}
+      message={t`This removes any eligibility override for ${ph({ itemKey: itemName })}. The item will use the space default. This cannot be undone.`}
       onCancel={() => setConfirming(null)} onConfirm={() => { if (confirming === itemScope) write(null); }} />
   </section>;
 }

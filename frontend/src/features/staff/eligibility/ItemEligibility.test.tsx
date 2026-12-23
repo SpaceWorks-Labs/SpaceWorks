@@ -45,8 +45,15 @@ it("falls back to the space default when the item has no override, and clears wi
 });
 
 it("renders nothing when the settings cannot be read (not a Space Manager)", async () => {
-  vi.mocked(staffRequest).mockRejectedValue(new Error("forbidden"));
+  vi.mocked(staffRequest).mockRejectedValue(Object.assign(new Error("forbidden"), { status: 403 }));
   mount("room:4");
   await waitFor(() => expect(staffRequest).toHaveBeenCalled());
   expect(screen.queryByRole("region", { name: "Who can use this" })).toBeNull();
+});
+
+it("shows an outage with a retry instead of hiding the section (screens-04 F15)", async () => {
+  vi.mocked(staffRequest).mockRejectedValueOnce(Object.assign(new Error("Server error"), { status: 500 }));
+  mount("room:4");
+  fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+  expect(await screen.findByRole("region", { name: "Who can use this" })).toBeInTheDocument();
 });

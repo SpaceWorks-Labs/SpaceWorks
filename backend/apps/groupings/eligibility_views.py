@@ -46,7 +46,9 @@ def area_serializer(**kwargs):
         "area": serializers.CharField(), "legacy_audience": serializers.CharField(),
         "default": rule_serializer(allow_null=True), "item_prefix": serializers.CharField(allow_null=True),
         "overrides": inline_serializer("EligibilityOverride", {
-            "item_key": serializers.CharField(), "rule": rule_serializer()}, many=True)}, **kwargs)
+            "item_key": serializers.CharField(),
+            "item_name": serializers.CharField(allow_null=True, help_text="Null when the item no longer exists."),
+            "rule": rule_serializer()}, many=True)}, **kwargs)
 
 
 SnapshotSerializer = inline_serializer("EligibilitySettings", {

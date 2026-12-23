@@ -34,7 +34,8 @@ function AreaCard({ makerspaceId, area, choices }: { makerspaceId: number; area:
     removing.current = true;
     clearOverride.mutate(key);
   };
-  const itemKey = removeTarget ?? "";
+  const nameOf = (key: string) => area.overrides.find(item => item.item_key === key)?.item_name || key;
+  const itemKey = nameOf(removeTarget ?? "");
   const label = AREA_LABELS[area.area]?.() ?? area.area;
   const builtIn = AUDIENCE_LABELS[area.legacy_audience]?.() ?? area.legacy_audience;
   // UX-B: a Save 400 sits on the rule field it names; anything else (and a failed override removal) stays in the alert.
@@ -45,8 +46,8 @@ function AreaCard({ makerspaceId, area, choices }: { makerspaceId: number; area:
     <h3 className="title-section">{label}</h3>
     <RuleEditor rule={rule} onChange={setRule} choices={choices} builtIn={builtIn} errorOn={placed.on} />
     {area.overrides.length ? <ul className="grid gap-1 text-sm">{area.overrides.map(item => <li key={item.item_key} className="flex items-center justify-between gap-3">
-      <span>{item.item_key}: {AUDIENCE_LABELS[item.rule.audience]?.() ?? item.rule.audience}</span>
-      <button type="button" className="desk-button" disabled={clearOverride.isPending} aria-label={t`Remove the override for ${ph({ itemKey: item.item_key })}`}
+      <span>{nameOf(item.item_key)}: {AUDIENCE_LABELS[item.rule.audience]?.() ?? item.rule.audience}</span>
+      <button type="button" className="desk-button" disabled={clearOverride.isPending} aria-label={t`Remove the override for ${ph({ itemKey: nameOf(item.item_key) })}`}
         onClick={() => setRemoveTarget(item.item_key)}>{t`Remove override`}</button></li>)}</ul> : null}
     <div><button type="button" className="desk-button-primary min-h-11" disabled={!canSave}
       onClick={submit}>{rule ? t`Save` : t`Use the built-in behaviour`}</button></div>

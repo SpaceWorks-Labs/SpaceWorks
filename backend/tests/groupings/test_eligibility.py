@@ -191,3 +191,18 @@ def test_public_inventory_hook_refuses_and_default_stays_open(world):
     refused = anon.get(path)
     assert refused.status_code == 403 and refused.data["code"] == "sign_in_required"
     assert authenticated_client(member).get(path).status_code == 200
+
+
+def test_an_override_carries_the_items_name_and_null_once_it_is_gone(world):
+    """screens-04 F15: the settings page names what it removes instead of showing `room:12`."""
+    from apps.machines.models import MachineType
+    space, other, staff, _member, _out = world
+    mine = MachineType.objects.create(makerspace=space, slug="laser", name="Laser")
+    foreign = MachineType.objects.create(makerspace=other, slug="lathe", name="Lathe")
+    for pk in (mine.pk, foreign.pk):
+        EligibilityPolicy.objects.create(makerspace=space, area="machine", item_key=f"machine_type:{pk}",
+                                         rule={"audience": "staff"})
+    data = authenticated_client(staff).get(url("admin-eligibility", space)).data
+    rows = next(area for area in data["areas"] if area["area"] == "machine")["overrides"]
+    assert {row["item_key"]: row["item_name"] for row in rows} == {
+        f"machine_type:{mine.pk}": "Laser", f"machine_type:{foreign.pk}": None}

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useId } from "react";
 
 import { wireFieldErrors } from "../fieldErrorWiring";
@@ -17,12 +17,12 @@ const EMPTY: EligibilityChoices = { plans: [], units: [], smart_groups: [], orga
 type Picker = { audience: string; key: "plan_ids" | "unit_ids" | "organisation_ids" | "certification_type_ids" | "smart_group_id";
   list: keyof EligibilityChoices; label: () => string; none: () => string };
 const PICKERS: Picker[] = [
-  { audience: "plans", key: "plan_ids", list: "plans", label: () => t`Plan`, none: () => t`Choose a plan` },
-  { audience: "units", key: "unit_ids", list: "units", label: () => t`Unit`, none: () => t`Choose a unit` },
+  { audience: "plans", key: "plan_ids", list: "plans", label: () => t`Plans`, none: () => t`Choose at least one plan.` },
+  { audience: "units", key: "unit_ids", list: "units", label: () => t`Units`, none: () => t`Choose at least one unit.` },
   { audience: "smart_group", key: "smart_group_id", list: "smart_groups", label: () => t`Smart group`, none: () => t`Choose a group` },
-  { audience: "organisation", key: "organisation_ids", list: "organisations", label: () => t`Organisation`,
-    none: () => t`The organisation that runs this space` },
-  { audience: "certified_for", key: "certification_type_ids", list: "certifications", label: () => t`Certification`, none: () => t`Choose a certification` },
+  { audience: "organisation", key: "organisation_ids", list: "organisations", label: () => t`Organisations`,
+    none: () => t`Nothing ticked means the organisation that runs this space.` },
+  { audience: "certified_for", key: "certification_type_ids", list: "certifications", label: () => t`Certifications`, none: () => t`Choose at least one certification.` },
 ];
 
 /** Whether the rule still lacks a required pick (plans, units, a group, a certification). */
@@ -46,25 +46,36 @@ export function RuleEditor({ rule, onChange, choices, builtIn, errorOn = () => u
   const lists = choices ?? EMPTY;
   const wire = wireFieldErrors(errorOn, useId());
   const patch = (changes: Partial<EligibilityRule>) => onChange({ audience: "members", ...rule, ...changes });
-  const choose = (audience: string) => onChange(audience ? { audience, ...(rule?.min_age ? { min_age: rule.min_age } : {}),
-    ...(rule?.good_standing ? { good_standing: true } : {}) } : null);
-  const picker = PICKERS.find(item => item.audience === rule?.audience);
-  const value = picker && rule ? (picker.key === "smart_group_id" ? rule.smart_group_id : rule[picker.key]?.[0]) ?? "" : "";
-  const pick = (raw: string) => {
-    if (!picker) return;
-    const id = raw ? Number(raw) : undefined;
-    patch(picker.key === "smart_group_id" ? { smart_group_id: id } : { [picker.key]: id ? [id] : [] });
+  // A new audience drops only the old audience's own picks; every extra condition stays as it was set.
+  const choose = (audience: string) => {
+    if (!audience) { onChange(null); return; }
+    const kept: EligibilityRule = { ...rule, audience };
+    for (const item of PICKERS) delete kept[item.key];
+    onChange(kept);
   };
+  const picker = PICKERS.find(item => item.audience === rule?.audience);
+  const chosen = picker && picker.key !== "smart_group_id" ? rule?.[picker.key] ?? [] : [];
+  const toggle = (id: number, on: boolean) => {
+    if (picker && picker.key !== "smart_group_id") patch({ [picker.key]: on ? [...chosen, id] : chosen.filter(item => item !== id) });
+  };
+  const offered = picker ? lists[picker.list] : [];
+  // Keep a saved pick that is no longer offered visible, so it can be taken out instead of being dropped silently.
+  const rows = [...offered, ...chosen.filter(id => !offered.some(row => row.id === id)).map(id => ({ id, name: t`No longer available (number ${ph({ id })})` }))];
   return <div className="grid gap-3">
     <label className="grid gap-1 text-sm">{t`Who can use this`}
       <select className="desk-input" value={rule?.audience ?? ""} onChange={event => choose(event.target.value)} {...wire("audience").control}>
         <option value="">{t`Keep the built-in behaviour (${builtIn})`}</option>
         {AUDIENCES.map(key => <option key={key} value={key}>{AUDIENCE_LABELS[key]()}</option>)}
       </select>{wire("audience").message}</label>
-    {picker ? <label className="grid gap-1 text-sm">{picker.label()}
-      <select className="desk-input" value={value} onChange={event => pick(event.target.value)} {...wire(picker.key).control}>
+    {picker?.key === "smart_group_id" ? <label className="grid gap-1 text-sm">{picker.label()}
+      <select className="desk-input" value={rule?.smart_group_id ?? ""} onChange={event => patch({ smart_group_id: event.target.value ? Number(event.target.value) : undefined })} {...wire(picker.key).control}>
         <option value="">{picker.none()}</option>
-        {lists[picker.list].map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select>{wire(picker.key).message}</label> : null}
+        {offered.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select>{wire(picker.key).message}</label> : null}
+    {picker && picker.key !== "smart_group_id" ? <fieldset className="grid gap-1 text-sm" {...wire(picker.key).control}><legend>{picker.label()}</legend>
+      <p className="text-muted">{chosen.length ? t`Anyone who matches at least one of these.` : picker.none()}</p>
+      <div className="grid max-h-60 gap-1 overflow-y-auto">{rows.map(row => <label key={row.id} className="flex min-h-11 items-center gap-2">
+        <input type="checkbox" className="h-5 w-5 accent-accent" checked={chosen.includes(row.id)} onChange={event => toggle(row.id, event.target.checked)} />{row.name}</label>)}</div>
+      {wire(picker.key).message}</fieldset> : null}
     {rule ? <div className="flex flex-wrap items-end gap-4">
       <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5 accent-accent" checked={Boolean(rule.good_standing)}
         onChange={event => patch({ good_standing: event.target.checked })} {...wire("good_standing").control} />{t`Only members in good standing`}{wire("good_standing").message}</label>

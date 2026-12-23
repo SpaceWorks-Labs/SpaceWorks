@@ -8,7 +8,8 @@ export type EligibilityRule = { audience: string; plan_ids?: number[]; unit_ids?
   certification_type_ids?: number[]; smart_group_id?: number; min_age?: number; guardian_consent?: boolean;
   good_standing?: boolean; member_priority_days?: number };
 export type EligibilityArea = { area: string; legacy_audience: string; default: EligibilityRule | null;
-  item_prefix: string | null; overrides: { item_key: string; rule: EligibilityRule }[] };
+  item_prefix: string | null; /** `item_name` is null once the item is gone; an older server leaves it out. */
+  overrides: { item_key: string; item_name?: string | null; rule: EligibilityRule }[] };
 export type EligibilityChoice = { id: number; name: string };
 export type EligibilityChoices = { plans: EligibilityChoice[]; units: EligibilityChoice[]; smart_groups: EligibilityChoice[];
   organisations: EligibilityChoice[]; certifications: EligibilityChoice[] };

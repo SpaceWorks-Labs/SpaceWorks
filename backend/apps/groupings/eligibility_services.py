@@ -4,6 +4,7 @@ The Space Manager (`manage_makerspace`) edits them. A write runs under the maker
 gate, validates the rule against the space, and records ids and the audience only (never names or conditions).
 `rule=None` removes the row, i.e. goes back to the area's built-in behaviour.
 """
+from django.apps import apps as django_apps
 from django.db import transaction
 from django.utils.translation import gettext
 
@@ -16,8 +17,35 @@ from apps.groupings.models_eligibility import EligibilityPolicy
 MAX_OVERRIDES_PER_AREA = 200
 
 
+# What an override's `<prefix>:<id>` names, per area: app label, model and its display field.
+ITEM_MODELS = {
+    "booking": ("bookings", "BookableSpace", "name"), "event": ("events", "Event", "title"),
+    "loan": ("inventory", "InventoryProduct", "name"), "machine": ("machines", "MachineType", "name"),
+    "shop": ("shop", "ShopProduct", "name"), "volunteering": ("events", "EventRolePosting", "title"),
+    "public_inventory": ("inventory", "InventoryProduct", "name"),
+}
+
+
+def item_names(space, rows):
+    """`{(area, item_key): name}` for overrides whose item still exists in this space (one query per area)."""
+    wanted = {}
+    for row in rows:
+        pk = ascii_int(row.item_key.partition(":")[2])
+        if pk is not None and row.area in ITEM_MODELS:
+            wanted.setdefault(row.area, {})[pk] = row.item_key
+    names = {}
+    for area, keys in wanted.items():
+        label, model, field = ITEM_MODELS[area]
+        if not django_apps.is_installed(f"apps.{label}"):
+            continue
+        found = django_apps.get_model(label, model).objects.filter(makerspace=space, pk__in=keys)
+        names.update({(area, keys[pk]): name for pk, name in found.values_list("pk", field)})
+    return names
+
+
 def snapshot(space):
     rows = list(EligibilityPolicy.objects.filter(makerspace=space))
+    names = item_names(space, rows)
     areas = []
     for area in schema.AREAS:
         mine = [row for row in rows if row.area == area]
@@ -25,7 +53,8 @@ def snapshot(space):
         areas.append({
             "area": area, "legacy_audience": schema.LEGACY_AUDIENCE[area], "default": default,
             "item_prefix": schema.ITEM_PREFIX.get(area),
-            "overrides": [{"item_key": row.item_key, "rule": row.rule} for row in mine if row.item_key],
+            "overrides": [{"item_key": row.item_key, "item_name": names.get((area, row.item_key)), "rule": row.rule}
+                          for row in mine if row.item_key],
         })
     return {"areas": areas, "audiences": list(schema.AUDIENCES), "choices": choices(space)}
 

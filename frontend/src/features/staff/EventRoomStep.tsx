@@ -8,6 +8,7 @@ import { bookingAccess } from "./bookingStaffPermissions";
 import type { BookableSpace, Paginated } from "./bookingsApi";
 import { useEventRoomChoices, type EventRoomChoice, type RoomMode, type RoomStep } from "./eventVenueApi";
 import { EventRoomBookingChoices, EventRoomMemberPrice } from "./EventRoomStepParts";
+import { ReadFailure } from "./ReadFailure";
 import { StaffBookingAvailability } from "./StaffBookingAvailability";
 import { PagePager } from "../../components/ui";
 import { LogoLoader } from "../../components/LogoLoader";
@@ -43,8 +44,10 @@ export function EventRoomStep({ makerspaceId, start, end, capacity, value, onCha
   const [page, setPage] = useState(1);
   const rooms = useQuery({ queryKey: ["bookings", makerspaceId, "spaces", "event-room-step", page], retry: false,
     queryFn: () => staffRequest<Paginated<BookableSpace>>(`/admin/makerspaces/${makerspaceId}/spaces/?page=${page}`) });
+  // screens-01a F11: the chosen room stays named and usable while another page of rooms is showing.
+  const [picked, setPicked] = useState<{ space?: BookableSpace; option: Omit<EventRoomChoice, "status"> } | null>(null);
   const eligible = (rooms.data?.results ?? []).filter(room => room.is_active && room.kind !== "machine" && room.machine == null);
-  const room = eligible.find(row => row.id === value.space_id);
+  const room = eligible.find(row => row.id === value.space_id) ?? (picked?.option.id === value.space_id ? picked.space : undefined);
   // An organizer without the booking role cannot list `spaces/`; a room request reads the
   // id/name/capacity-only room choices instead (1.0.0), so "Request a room" is never empty for them.
   const useChoices = !isSuperadmin && !actions?.includes("manage_bookings") && value.mode === "request";
@@ -52,9 +55,16 @@ export function EventRoomStep({ makerspaceId, start, end, capacity, value, onCha
   const options: Omit<EventRoomChoice, "status">[] = useChoices ? choices.data?.results ?? []
     : eligible.map(row => ({ id: row.id, name: row.name, capacity: row.capacity, needs_approval: row.approval_mode === "approve" }));
   const listing = useChoices ? choices : rooms;
-  const option = options.find(row => row.id === value.space_id);
+  const listed = options.find(row => row.id === value.space_id);
+  const option = listed ?? (picked?.option.id === value.space_id ? picked.option : undefined);
+  const choose = (id: number) => {
+    const next = options.find(row => row.id === id);
+    if (next) setPicked({ space: eligible.find(row => row.id === id), option: next });
+    set({ space_id: id, member_id: 0, booking_id: 0, price_confirmation: "" });
+  };
   const manages = (space?: BookableSpace) => Boolean(isSuperadmin || actions?.includes("manage_bookings") || (space && bookingAccess(space).reservations));
   const canLink = Boolean(isSuperadmin || (actions?.includes("manage_events") && actions.includes("manage_bookings")));
+  const noRooms = t`No rooms are available to you here. Ask a Booking Manager, or create the event without a room.`;
   const startsAt = iso(start);
   const endsAt = iso(end);
   const windowReady = Boolean(startsAt && endsAt && endsAt > startsAt);
@@ -79,10 +89,12 @@ export function EventRoomStep({ makerspaceId, start, end, capacity, value, onCha
     {value.mode !== "none" ? <>
       {!windowReady ? <LiveStatus className="text-muted">{t`Set the event's start and end first to check rooms for that time.`}</LiveStatus> : null}
       {listing.isPending ? <LogoLoader label={t`Loading rooms…`} size={48} className="min-h-16 py-3" /> : null}
-      {listing.isError || (listing.isSuccess && !options.length) ? <p role="alert">{t`No rooms are available to you here. Ask a Booking Manager, or create the event without a room.`}</p> : null}
-      {options.length ? <label className="grid gap-1">{t`Room`}
-        <select className="desk-input" value={value.space_id} onChange={change => set({ space_id: Number(change.target.value), member_id: 0, booking_id: 0, price_confirmation: "" })}>
+      {listing.isError ? <ReadFailure error={listing.error} denied={noRooms} resource={t`the rooms`} onRetry={listing.refetch} /> : null}
+      {listing.isSuccess && !options.length ? <p role="alert">{!useChoices && (page > 1 || rooms.data?.next) ? t`No rooms on this page. Try another page.` : noRooms}</p> : null}
+      {options.length || value.space_id ? <label className="grid gap-1">{t`Room`}
+        <select className="desk-input" value={value.space_id} onChange={change => choose(Number(change.target.value))}>
           <option value={0}>{t`Select a room`}</option>
+          {value.space_id && !listed ? <option value={value.space_id}>{option?.name ?? t`Room #${ph({ id: value.space_id })}`}</option> : null}
           {options.map(row => <option key={row.id} value={row.id}>{row.name}{row.capacity ? ` · ${t`${ph({ capacity: row.capacity })} places`}` : ""}{row.needs_approval ? ` · ${t`needs approval`}` : ""}</option>)}
         </select></label> : null}
       {!useChoices ? <PagePager page={page} setPage={setPage} next={rooms.data?.next} /> : null}

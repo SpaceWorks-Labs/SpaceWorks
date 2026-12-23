@@ -4,6 +4,7 @@ import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EventRoomStep, emptyRoomChoice, roomStepPayload, type RoomChoice } from "./EventRoomStep";
+import { serverError } from "./staffPanelTestkit";
 import { StaffListContext } from "./StaffListContext";
 
 const mock = vi.hoisted(() => ({ request: vi.fn() }));
@@ -29,12 +30,14 @@ function show(actions: string[]) {
 
 const choices = { results: [{ id: 6, name: "Hall", capacity: 20, needs_approval: true, status: "approval_required" }] };
 let spacesDenied = false;
+let spacesAnswer: ((path: string) => unknown) | null = null;
 
 beforeEach(() => {
-  spacesDenied = false;
+  spacesDenied = false; spacesAnswer = null;
   mock.request.mockReset();
   mock.request.mockImplementation(async (path: string) => {
     if (path.startsWith("/admin/makerspaces/3/spaces/")) {
+      if (spacesAnswer) return spacesAnswer(path);
       if (spacesDenied) throw new Error("Not found.");
       return rooms;
     }
@@ -84,5 +87,39 @@ describe("room step", () => {
     fireEvent.click(screen.getByRole("radio", { name: /Request a room/ }));
     expect(await screen.findByRole("combobox", { name: "Room" })).toBeInTheDocument();
     expect(mock.request).not.toHaveBeenCalledWith("/admin/makerspace/3/event-room-choices", expect.anything());
+  });
+});
+
+describe("screens-01a F11", () => {
+  it("keeps naming the chosen room on another page of rooms, and still submits it", async () => {
+    spacesAnswer = (path) => path.endsWith("page=2")
+      ? { ...rooms, count: 25, results: [{ ...rooms.results[0], id: 9, name: "Annexe" }] } : { ...rooms, count: 25, next: "?page=2" };
+    const onChoice = show(["manage_events", "manage_bookings"]);
+    fireEvent.click(screen.getByRole("radio", { name: /Request a room/ }));
+    fireEvent.change(await screen.findByRole("combobox", { name: "Room" }), { target: { value: "6" } });
+    fireEvent.click(screen.getByRole("button", { name: /Next/ }));
+    await screen.findByRole("option", { name: /Annexe/ });
+    expect(screen.getByRole("combobox", { name: "Room" })).toHaveDisplayValue("Hall");
+    expect(roomStepPayload(onChoice.mock.lastCall![0])).toEqual({ mode: "request", space_id: 6 });
+  });
+  it("finds the booking member by search and keeps them named", async () => {
+    const answer = mock.request.getMockImplementation()!;
+    mock.request.mockImplementation(async (path: string) => path.startsWith("/admin/spaces/6/eligible-members/")
+      ? { count: 90, next: null, previous: null, results: path.includes("q=zelda") ? [{ member_id: 88, display_name: "Zelda Quill" }] : [{ member_id: 9, display_name: "Ada" }] }
+      : answer(path));
+    const onChoice = show(["manage_events", "manage_bookings"]);
+    fireEvent.click(screen.getByRole("radio", { name: /Book for a member/ }));
+    fireEvent.change(await screen.findByRole("combobox", { name: "Room" }), { target: { value: "6" } });
+    fireEvent.change(await screen.findByRole("combobox", { name: "Member who books the room" }), { target: { value: "zelda" } });
+    fireEvent.mouseDown(await screen.findByRole("option", { name: "Zelda Quill" }));
+    expect(onChoice).toHaveBeenLastCalledWith(expect.objectContaining({ mode: "book", space_id: 6, member_id: 88 }));
+    expect(screen.getByRole("button", { name: "Remove Zelda Quill" })).toBeInTheDocument();
+  });
+  it("offers Retry when the rooms could not be read, instead of sending people to a Booking Manager", async () => {
+    spacesAnswer = () => { throw serverError(); };
+    show(["manage_events", "manage_bookings"]);
+    fireEvent.click(screen.getByRole("radio", { name: /Request a room/ }));
+    expect(await screen.findByRole("button", { name: "Retry" })).toBeInTheDocument();
+    expect(screen.queryByText(/No rooms are available to you here/)).toBeNull();
   });
 });

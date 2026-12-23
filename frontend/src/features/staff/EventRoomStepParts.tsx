@@ -7,9 +7,9 @@ import { staffRequest } from "../../lib/api";
 import { formatLocale } from "../../lib/format";
 import type { BookableSpace, Booking, Paginated } from "./bookingsApi";
 import type { RoomChoice } from "./EventRoomStep";
-import { previewStaffBookingPrice, useBookingEligibleMembers, type StaffBookingQuote } from "./staffBookingApi";
+import { EligibleMemberPicker } from "./EligibleMemberPicker";
+import { previewStaffBookingPrice, type StaffBookingQuote } from "./staffBookingApi";
 import { StaffPriceConfirmation } from "./StaffPriceConfirmation";
-import { PagePager } from "../../components/ui";
 import { BoxArt } from "../../components/BoxSpinner";
 
 function span(row: { starts_at: string; ends_at: string }) {
@@ -21,8 +21,6 @@ function span(row: { starts_at: string; ends_at: string }) {
 export function EventRoomMemberPrice({ space, startsAt, endsAt, value, onChange }: {
   space: BookableSpace; startsAt: string; endsAt: string; value: RoomChoice; onChange: (patch: Partial<RoomChoice>) => void;
 }) {
-  const [page, setPage] = useState(1);
-  const members = useBookingEligibleMembers(space.id, page);
   const [quote, setQuote] = useState<StaffBookingQuote | null>(null);
   const [error, setError] = useState("");
   const [checking, setChecking] = useState(false);
@@ -49,16 +47,12 @@ export function EventRoomMemberPrice({ space, startsAt, endsAt, value, onChange 
     }
   };
   return <div className="grid gap-2">
-    <label className="grid gap-1">{t`Member who books the room`}
-      <select className="desk-input" value={value.member_id} onChange={change => onChange({ member_id: Number(change.target.value), price_confirmation: "" })}>
-        <option value={0}>{members.isPending ? t`Loading members…` : t`Select a member`}</option>
-        {members.data?.results.map(member => <option key={member.member_id} value={member.member_id}>{member.display_name}</option>)}
-      </select></label>
-    <PagePager page={page} setPage={setPage} next={members.data?.next} />
+    <EligibleMemberPicker spaceId={space.id} label={t`Member who books the room`} memberId={value.member_id}
+      onChange={id => onChange({ member_id: id, price_confirmation: "" })} />
     {value.member_id && !value.price_confirmation ? <button type="button" className="desk-button w-fit" disabled={checking} onClick={() => { void review(); }}>
       {checking ? <><BoxArt size={16} mono />{t`Checking price…`}</> : t`Review room price`}</button> : null}
     {quote && value.price_confirmation ? <StaffPriceConfirmation confirmation={quote} approval={space.approval_mode === "approve"} /> : null}
-    {members.error || error ? <p role="alert" className="text-danger">{error || members.error?.message}</p> : null}
+    {error ? <p role="alert" className="text-danger">{error}</p> : null}
   </div>;
 }
 

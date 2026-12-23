@@ -48,7 +48,7 @@ it("creates a booking at the confirmed price, then links it only after explicit 
       billing_owner: "booking", reservation_state: "pending", sync: "matched", replaceable: false, history: [] } : absent;
     if (path === "/admin/makerspaces/3/spaces/?page=1") return page([room]);
     if (path === "/admin/spaces/6/bookings/?page=1&ordering=starts_at") return page([]);
-    if (path === "/admin/spaces/6/eligible-members/?page=1") return members;
+    if (path === "/admin/spaces/6/eligible-members/") return members;
     if (path === "/admin/spaces/6/bookings/quote/") return quote;
     if (path === "/admin/spaces/6/bookings/" && init?.method === "POST") return { id: 31, space_id: 6, status: "pending" };
     throw new Error(`Unexpected route ${path}`);
@@ -58,9 +58,8 @@ it("creates a booking at the confirmed price, then links it only after explicit 
   await screen.findByRole("option", { name: "Meeting room" });
   fireEvent.change(screen.getByRole("combobox", { name: "Room" }), { target: { value: "6" } });
   fireEvent.click(await screen.findByRole("button", { name: "Book this room for a member" }));
-  fireEvent.change(await screen.findByRole("combobox", { name: "Member" }), { target: { value: "9" } });
-  await screen.findByRole("option", { name: "Ada" });
-  fireEvent.change(screen.getByRole("combobox", { name: "Member" }), { target: { value: "9" } });
+  fireEvent.focus(await screen.findByRole("combobox", { name: "Member" }));
+  fireEvent.mouseDown(await screen.findByRole("option", { name: "Ada" }));
   fireEvent.change(screen.getByLabelText("Starts (your local time)"), { target: { value: "2026-11-20T10:00" } });
   fireEvent.change(screen.getByLabelText("Ends (your local time)"), { target: { value: "2026-11-20T12:00" } });
   fireEvent.click(screen.getByRole("button", { name: "Review price" }));
@@ -88,7 +87,7 @@ it("replaces a rejected linked booking at a confirmed price and shows the retain
     if (path === route) return replaced ? { ...rejected, current_booking_id: 40, reservation_state: "pending", replaceable: false,
       history: [{ booking_id: 12, status: "rejected" }] } : rejected;
     if (path === "/admin/makerspaces/3/spaces/?page=1") return page([room]);
-    if (path === "/admin/spaces/6/eligible-members/?page=1") return members;
+    if (path === "/admin/spaces/6/eligible-members/") return members;
     if (path === "/admin/spaces/6/bookings/quote/") return quote;
     throw new Error(`Unexpected route ${path} ${init?.method ?? "GET"}`);
   });
@@ -97,8 +96,8 @@ it("replaces a rejected linked booking at a confirmed price and shows the retain
   expect(await screen.findByText(/Booking #12 is linked/)).toBeVisible();
   await screen.findByRole("option", { name: "Meeting room" });
   fireEvent.change(screen.getByRole("combobox", { name: "Room" }), { target: { value: "6" } });
-  await screen.findByRole("option", { name: "Ada" });
-  fireEvent.change(screen.getByRole("combobox", { name: "Member" }), { target: { value: "9" } });
+  fireEvent.focus(await screen.findByRole("combobox", { name: "Member" }));
+  fireEvent.mouseDown(await screen.findByRole("option", { name: "Ada" }));
   fireEvent.click(screen.getByRole("button", { name: "Review price" }));
   expect(await screen.findByText("Approval uses this price if booking charges apply.")).toBeInTheDocument();
   expect(posts(`${route}/replacement`)).toHaveLength(0);

@@ -4,7 +4,8 @@ import { useRef, useState } from "react";
 
 import { bookingAccess } from "./bookingStaffPermissions";
 import type { BookableSpace, Paginated } from "./bookingsApi";
-import { useBookingEligibleMembers, type StaffBookingQuote } from "./staffBookingApi";
+import { EligibleMemberPicker } from "./EligibleMemberPicker";
+import type { StaffBookingQuote } from "./staffBookingApi";
 import { changedConfirmation, StaffPriceConfirmation } from "./StaffPriceConfirmation";
 import { StaffBookingAvailability, toLocalInput } from "./StaffBookingAvailability";
 import { machineAccessText } from "./eventEquipment/machineLinkErrors";
@@ -52,7 +53,6 @@ export function EventVenueReplacement({ makerspaceId, eventId, expectedBookingId
 
 function ReplacementForm({ room, makerspaceId, eventId, expectedBookingId, currentWindow, request, onReplaced, workshopLinkId }:
   Omit<Props, "queryKey"> & { room: BookableSpace }) {
-  const [page, setPage] = useState(1);
   const [memberId, setMemberId] = useState("");
   const [start, setStart] = useState(toLocalInput(currentWindow?.starts_at));
   const [end, setEnd] = useState(toLocalInput(currentWindow?.ends_at));
@@ -61,7 +61,6 @@ function ReplacementForm({ room, makerspaceId, eventId, expectedBookingId, curre
   const [message, setMessage] = useState("");
   const ticket = useRef(0);
   const machine = workshopLinkId !== undefined;
-  const members = useBookingEligibleMembers(room.id, page);
   const unconfirm = () => { ticket.current += 1; setConfirmation(null); setMessage(""); };
   const slot = () => ({ member_id: Number(memberId), starts_at: new Date(start).toISOString(), ends_at: new Date(end).toISOString() });
   async function act() {
@@ -90,11 +89,7 @@ function ReplacementForm({ room, makerspaceId, eventId, expectedBookingId, curre
     }
   }
   return <div className="grid gap-2">
-    <label className="grid gap-1 text-sm">{t`Member`}<select className="desk-input" value={memberId} onChange={event => { setMemberId(event.target.value); unconfirm(); }}>
-      <option value="">{members.isLoading ? t`Loading members…` : t`Select a member`}</option>
-      {members.data?.results.map(member => <option key={member.member_id} value={member.member_id}>{member.display_name}</option>)}
-    </select></label>
-    <PagePager page={page} setPage={next => { setPage(next); setMemberId(""); unconfirm(); }} next={members.data?.next} />
+    <EligibleMemberPicker spaceId={room.id} label={t`Member`} memberId={Number(memberId)} onChange={id => { setMemberId(id ? String(id) : ""); unconfirm(); }} />
     <label className="grid gap-1 text-sm">{t`Starts (your local time)`}<input className="desk-input" type="datetime-local" value={start} onChange={event => { setStart(event.target.value); unconfirm(); }} /></label>
     <label className="grid gap-1 text-sm">{t`Ends (your local time)`}<input className="desk-input" type="datetime-local" value={end} onChange={event => { setEnd(event.target.value); unconfirm(); }} /></label>
     <StaffBookingAvailability spaceId={room.id} start={start} end={end} />

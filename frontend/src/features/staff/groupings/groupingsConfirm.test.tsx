@@ -63,7 +63,7 @@ describe("grouping archive confirmation (UX-B 1.0.0)", () => {
   it("confirms smart group archive before sending it", async () => {
     staffRequest.mockImplementation(async (path: string) => path.endsWith("grouping-dimensions")
       ? { dimensions: [dimension], scoped_dimension_ids: [] }
-      : path.endsWith("smart-groups") ? [{ id: 6, name: "Active members", archived: false }] : {});
+      : path.endsWith("smart-groups") ? [{ id: 6, name: "Active members", definition: { field: "status", op: "in", value: ["active"] }, archived: false }] : {});
     wrap(<GroupingsSettings makerspaceId={7} canManage />);
     fireEvent.click(await screen.findByRole("button", { name: "Archive Active members" }));
     const dialog = await screen.findByRole("dialog", { name: "Archive Active members?" });

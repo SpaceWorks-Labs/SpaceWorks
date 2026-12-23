@@ -1,10 +1,12 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ConfirmDialog, EmptyState, ErrorText } from "../../../components/ui";
 import { groupingErrorText, groupingKeys, groupingsApi, useSmartGroups, type GroupingDimension, type SmartCondition, type SmartGroup } from "./groupingsApi";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { smartRuleLines } from "./smartRuleText";
+import { useSmartQuestions, type SmartQuestion } from "./smartQuestions";
 
 type Row = { negate: boolean; field: string; dimension: string; value: string; key: string };
 const EMPTY_ROW: Row = { negate: false, field: "grouping", dimension: "", value: "", key: "" };
@@ -23,7 +25,7 @@ export function rowToCondition(row: Row): SmartCondition | null {
   return leaf && row.negate ? { not: leaf } : leaf;
 }
 
-function Builder({ makerspaceId, dimensions }: { makerspaceId: number; dimensions: GroupingDimension[] }) {
+function Builder({ makerspaceId, dimensions, questions }: { makerspaceId: number; dimensions: GroupingDimension[]; questions: SmartQuestion[] }) {
   const client = useQueryClient();
   const [name, setName] = useState("");
   const [mode, setMode] = useState<"all" | "any">("all");
@@ -46,6 +48,7 @@ function Builder({ makerspaceId, dimensions }: { makerspaceId: number; dimension
     </div>
     {rows.map((row, index) => {
       const dimension = dimensions.find(item => String(item.id) === row.dimension);
+      const options = row.field === "answer" ? questions.find(question => question.id === row.key)?.options ?? [] : [];
       return <div key={index} className="flex flex-wrap items-end gap-3">
         <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5 accent-accent" checked={row.negate}
           onChange={event => set(index, { negate: event.target.checked })} />{t`Not`}</label>
@@ -65,11 +68,15 @@ function Builder({ makerspaceId, dimensions }: { makerspaceId: number; dimension
         </> : row.field === "status" ? <label className="grid gap-1 text-sm">{t`Status`}
           <select className="desk-input" value={row.value} onChange={event => set(index, { value: event.target.value })}>
             <option value="">{t`Choose…`}</option><option value="active">{t`Active`}</option><option value="revoked">{t`Revoked`}</option></select></label> : <>
-          {row.field === "answer" ? <label className="grid gap-1 text-sm">{t`Question id`}
-            <input className="desk-input" value={row.key} maxLength={64} onChange={event => set(index, { key: event.target.value })} /></label> : null}
+          {row.field === "answer" ? <label className="grid gap-1 text-sm">{t`Question`}
+            <select className="desk-input" value={row.key} onChange={event => set(index, { key: event.target.value, value: "" })}>
+              <option value="">{questions.length ? t`Choose…` : t`The application form has no question to match`}</option>
+              {questions.map(question => <option key={question.id} value={question.id}>{question.label}</option>)}</select></label> : null}
           <label className="grid gap-1 text-sm">{row.field === "answer" ? t`Answer` : t`Number`}
-            <input className="desk-input" value={row.value} inputMode={row.field === "answer" ? undefined : "numeric"}
-              onChange={event => set(index, { value: event.target.value })} /></label></>}
+            {options.length ? <select className="desk-input" value={row.value} onChange={event => set(index, { value: event.target.value })}>
+              <option value="">{t`Choose…`}</option>{options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
+              : <input className="desk-input" value={row.value} inputMode={row.field === "answer" ? undefined : "numeric"}
+                onChange={event => set(index, { value: event.target.value })} />}</label></>}
         {rows.length > 1 ? <button type="button" className="desk-button" onClick={() => setRows(current => current.filter((_, i) => i !== index))}>{t`Remove`}</button> : null}
       </div>;
     })}
@@ -84,7 +91,7 @@ function Builder({ makerspaceId, dimensions }: { makerspaceId: number; dimension
 function Preview({ makerspaceId, groupId }: { makerspaceId: number; groupId: number }) {
   const [shown, setShown] = useState(false);
   const count = useQuery({ queryKey: [...groupingKeys.smart(makerspaceId), "preview", groupId], queryFn: () => groupingsApi.preview(makerspaceId, groupId), enabled: shown });
-  return shown ? <LiveStatus as="span" className="text-sm text-muted">{count.data ? t`${ph({ count: count.data.count })} matching members` : count.isError ? t`Couldn't count the matching members.` : t`Counting…`}</LiveStatus>
+  return shown ? <LiveStatus as="span" className="text-sm text-muted">{count.data ? plural(ph({ count: count.data.count }), { one: "# matching member", other: "# matching members" }) : count.isError ? t`Couldn't count the matching members.` : t`Counting…`}</LiveStatus>
     : <button type="button" className="desk-button" onClick={() => setShown(true)}>{t`Preview`}</button>;
 }
 
@@ -92,6 +99,8 @@ function Preview({ makerspaceId, groupId }: { makerspaceId: number; groupId: num
 export function SmartGroupsPanel({ makerspaceId, dimensions }: { makerspaceId: number; dimensions: GroupingDimension[] }) {
   const client = useQueryClient();
   const groups = useSmartGroups(makerspaceId);
+  const questions = useSmartQuestions(makerspaceId);
+  const names = { dimensions, question: (key: string) => questions.find(question => question.id === key)?.label ?? key };
   const [confirm, setConfirm] = useState<SmartGroup | null>(null);
   const archive = useMutation({ mutationFn: (id: number) => groupingsApi.archiveSmartGroup(makerspaceId, id),
     onSuccess: () => { setConfirm(null); void client.invalidateQueries({ queryKey: groupingKeys.smart(makerspaceId) }); } });
@@ -99,7 +108,9 @@ export function SmartGroupsPanel({ makerspaceId, dimensions }: { makerspaceId: n
     <h3 className="title-section">{t`Smart groups`}</h3>
     {groups.isError ? <ErrorText message={groupingErrorText(groups.error)} /> : null}
     {groups.data?.length ? <ul className="grid gap-2">{groups.data.map(group => <li key={group.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line p-3 text-sm">
-      <span className="font-semibold text-ink">{group.name}</span>
+      <div className="grid min-w-0 gap-1"><span className="font-semibold text-ink">{group.name}</span>
+        <ul className="grid gap-1 text-muted" aria-label={t`Rules of ${ph({ groupName: group.name })}`}>{smartRuleLines(group.definition, names).map((line, index) =>
+          <li key={index} className="[overflow-wrap:anywhere]" style={{ paddingInlineStart: `${line.depth}rem` }}>{line.text}</li>)}</ul></div>
       <span className="flex flex-wrap items-center gap-3"><Preview makerspaceId={makerspaceId} groupId={group.id} />
         <button type="button" className="desk-button" disabled={archive.isPending} aria-label={t`Archive ${ph({ groupName: group.name })}`} onClick={() => setConfirm(group)}>{t`Archive`}</button></span>
     </li>)}</ul> : groups.isSuccess ? <EmptyState title={t`No smart groups yet`} description={t`Save a set of conditions to reuse it as a member filter.`} /> : null}
@@ -108,6 +119,6 @@ export function SmartGroupsPanel({ makerspaceId, dimensions }: { makerspaceId: n
       message={t`This removes the smart group from the member register filters until you restore it.`}
       error={archive.error ? new Error(groupingErrorText(archive.error)) : undefined}
       onCancel={() => { setConfirm(null); archive.reset(); }} onConfirm={() => { if (confirm) archive.mutate(confirm.id); }} />
-    <Builder makerspaceId={makerspaceId} dimensions={dimensions} />
+    <Builder makerspaceId={makerspaceId} dimensions={dimensions} questions={questions} />
   </section>;
 }

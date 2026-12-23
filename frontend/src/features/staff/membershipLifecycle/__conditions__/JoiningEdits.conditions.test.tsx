@@ -35,6 +35,20 @@ describe("invite links (InviteLinksManager)", () => {
     expect(screen.getByText("Copy this link now; it is not shown again.")).toBeVisible();
     expect(screen.getByLabelText("Label")).toHaveValue("");
   });
+  it("an expiry chosen in the form reaches the request, and the new link can be copied (screens-04 F26)", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+    serve();
+    wrap(<InviteLinksManager makerspaceId={9} slug="lab" />);
+    fireEvent.change(await screen.findByLabelText("Stops working on (optional)"), { target: { value: "2027-01-15T18:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create link" }));
+    await waitFor(() => expect(writes("POST")).toHaveLength(1));
+    expect(JSON.parse(String(writes("POST")[0][1]?.body)).expires_at).toBe(new Date("2027-01-15T18:00").toISOString());
+    fireEvent.click(await screen.findByRole("button", { name: "Copy link" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining("/m/lab/join?invite=abc123")));
+    expect(await screen.findByRole("button", { name: "Copied" })).toBeVisible();
+    vi.unstubAllGlobals();
+  });
   it("a bad use count keeps Create off, and a field refusal sits on its field", async () => {
     serve(() => { throw apiError(400, { max_uses: ["Ensure this value is at most 10000."] }); });
     wrap(<InviteLinksManager makerspaceId={9} slug="lab" />);

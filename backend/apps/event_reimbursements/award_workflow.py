@@ -90,7 +90,7 @@ def decide(*, request, event_id, request_id, data):
                     "required_submission": programme.required_submission,
                     "required_submission_stage": programme.required_submission_stage,
                     "permitted_venue_sources": programme.permitted_venue_sources, "claim_due_at": programme.claim_due_at.isoformat()},
-                accept_by=accept_by, reason_code=data["reason_code"])
+                accept_by=accept_by, claim_due_at=None, reason_code=data["reason_code"])
             if award:
                 changed(award, **values, due_revision=award.due_revision + 1)
             else:

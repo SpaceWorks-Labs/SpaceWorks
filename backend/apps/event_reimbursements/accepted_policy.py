@@ -3,6 +3,8 @@ from datetime import datetime
 
 
 def claim_due(award, programme):
+    if award.claim_due_at is not None:
+        return award.claim_due_at
     value = award.calculation_snapshot.get("claim_due_at")
     return datetime.fromisoformat(value.replace("Z", "+00:00")) if value else programme.claim_due_at
 

@@ -100,6 +100,28 @@ def configure(*, request, event_id, data):
         return ctx.finish(row, pool_id=pool.pk, pool_version=pool.version)
 
 
+def _resume_award_clock(programme, *, duration):
+    """Give back the paused time to offers awaiting an answer and to accepted awards with no claim yet.
+
+    An offer still has to be answered before the event ends. Returns the awards moved, for the audit entry."""
+    from .accepted_policy import claim_due
+    from .award_models import GrantAward
+    from .work_items import schedule_award_locked
+
+    awards = GrantAward.objects.select_for_update(of=("self",)).select_related("request__event").filter(
+        request__programme=programme, state__in=("offered", "accepted"), claim__isnull=True).order_by("pk")
+    moved = []
+    for award in awards.iterator(chunk_size=100):
+        values = {"claim_due_at": claim_due(award, programme) + duration, "due_revision": award.due_revision + 1}
+        if award.state == "offered":
+            latest = award.request.event.ends_at - timedelta(microseconds=1)
+            values["accept_by"] = max(award.accept_by, min(award.accept_by + duration, latest))
+        changed(award, **values)
+        schedule_award_locked(award)
+        moved.append(award.pk)
+    return moved
+
+
 def _resume_claim_clock(programme, *, space, actor, now):
     from apps.audit.services import record
     from .claim_models import ReimbursementClaim
@@ -107,6 +129,7 @@ def _resume_claim_clock(programme, *, space, actor, now):
 
     duration = now - programme.clock_paused_at
     paused_seconds = str(Decimal(duration // timedelta(microseconds=1)).scaleb(-6))
+    award_ids = _resume_award_clock(programme, duration=duration)
     fields = ("effective_due_at", "info_due_at", "appeal_due_at")
     claims = ReimbursementClaim.objects.select_for_update().filter(
         event_id=programme.event_id, domain_closed_at__isnull=True,
@@ -124,7 +147,8 @@ def _resume_claim_clock(programme, *, space, actor, now):
         record(actor, "event.reimbursement.claim_deadline_resumed", makerspace=space, target=claim,
                meta={"paused_seconds": paused_seconds, "due_revision": claim.due_revision})
     record(actor, "event.reimbursement.claim_clock_resumed", makerspace=space, target=programme,
-           meta={"paused_at": programme.clock_paused_at.isoformat(), "paused_seconds": paused_seconds})
+           meta={"paused_at": programme.clock_paused_at.isoformat(), "paused_seconds": paused_seconds,
+                 "award_ids": award_ids})
     programme.clock_paused_at = None
     programme.save(update_fields=["clock_paused_at"])
 

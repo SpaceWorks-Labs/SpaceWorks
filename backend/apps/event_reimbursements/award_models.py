@@ -21,6 +21,8 @@ class GrantAward(ScopedPiiModelMixin, Versioned):
     accept_by = models.DateTimeField()
     offered_at = models.DateTimeField()
     accepted_at = models.DateTimeField(null=True)
+    # The accepted claim deadline moved on by time the programme was switched off; null = as accepted.
+    claim_due_at = models.DateTimeField(null=True)
     closed_at = models.DateTimeField(null=True)
     reason_code = models.CharField(max_length=64, blank=True)
     note = models.TextField(blank=True)

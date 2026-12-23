@@ -17,6 +17,7 @@ from django.db import transaction
 
 from apps.admin_api.bulk_import_members import existing_state, plan_rows
 from apps.audit import services as audit
+from apps.makerspaces.membership_address_release import release_moved_address
 from apps.makerspaces.membership_features import require_membership_feature_locked
 from apps.makerspaces.models import ImportedMember, MembershipImportBatch, MembershipRequest
 
@@ -25,6 +26,7 @@ DETAIL_FIELDS = ("name", "phone", "state_code", "gstin")
 
 def _invite(actor, space, imported, role):
     from apps.makerspaces.notifications_p2_members import notify_invitation
+    release_moved_address(actor, space, imported.email, None)  # a moved account's row must not keep the address
     if MembershipRequest.objects.filter(makerspace=space, invite_email=imported.email,
                                         state__in=("requested", "invited", "awaiting_vouches", "awaiting_payment", "changes_requested",
                                                   "accepted_awaiting_form", "held")).exists():

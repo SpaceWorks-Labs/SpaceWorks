@@ -164,6 +164,10 @@ prepare_update_runtime() {
       warn "Handle backfill did not finish; run 'python manage.py claim_default_handles' with the management role."
     fi
   fi
+  # No marker file: a second run changes nothing, and a restored older database is cleaned again.
+  if ! "${COMPOSE[@]}" run --rm --no-deps -T "$APP_SERVICE" --role management python manage.py erase_purged_card_details; then
+    warn "Card erasure did not finish; run 'python manage.py erase_purged_card_details' with the management role."
+  fi
 }
 
 start_update_runtime() {

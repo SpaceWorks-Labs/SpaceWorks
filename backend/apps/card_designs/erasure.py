@@ -28,10 +28,10 @@ def erase_for_user(user, makerspace_id):
     for kind, erasure in sorted(erasures().items()):
         rows = erasure.owned(user.pk, makerspace_id).select_for_update(of=("self",)).order_by("pk")
         for card in rows:
-            _erase_card(kind, erasure, card)
+            erase_card(kind, erasure, card)
 
 
-def _erase_card(kind, erasure, card):
+def erase_card(kind, erasure, card, *, actor=None):
     holder = {kind: card}
     key = getattr(card, "photo_object_key", "")
     if key:
@@ -48,7 +48,7 @@ def _erase_card(kind, erasure, card):
     _erase_batch_files(kind, card)
     _void_passes(kind, card)
     erasure.redact(card)
-    audit.record(None, "card.holder_erased", makerspace=card.makerspace, target=card,
+    audit.record(actor, "card.holder_erased", makerspace=card.makerspace, target=card,
                  meta={"card_id": card.pk, "holder_kind": kind})
 
 

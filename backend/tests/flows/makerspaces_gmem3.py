@@ -117,6 +117,9 @@ SPEC = {
     ("command", "claim_default_handles"): _cmd(
         [_CM + "test_claim_default_handles_twice_claims_nothing_new_the_second_time"],
         [_CM + "test_claim_default_handles_twice_claims_nothing_new_the_second_time"]),
+    ("command", "erase_purged_card_details"): _cmd(
+        ["tests/card_designs/test_card_erasure_backfill.py::test_the_upgrade_step_erases_once_and_reports_counts_only"],
+        ["tests/card_designs/test_card_erasure_backfill.py::test_the_upgrade_step_erases_once_and_reports_counts_only"]),
     ("command", "reconcile_selfhost_domains"): _cmd(
         ["tests/test_frontend_domain.py::test_reconcile_command_promotes_selfhost_domains"],
         [_CM + "test_reconcile_selfhost_domains_twice_is_stable"]),

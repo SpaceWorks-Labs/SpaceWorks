@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -39,7 +39,7 @@ export function ImportReviewQueue({ makerspaceId }: { makerspaceId: number }) {
     <div className="grid gap-2">{rows.data?.map(row => {
       const pending = decide.isPending && decide.variables?.id === row.id;
       return <ListRow key={row.id} title={row.name} identity={{ kind: "avatar", name: row.name, seed: String(row.id) }}
-        meta={<>{row.email} · {unitName(row.unit_id)} · {t`imported ${formatDate(row.created_at)}`}</>}
+        meta={<>{row.email} · {unitName(row.unit_id)} · {t`imported ${ph({ createdAt: formatDate(row.created_at) })}`}</>}
         right={<div className="flex flex-wrap gap-2">
           <button type="button" className="desk-button-primary min-h-11" disabled={decide.isPending}
             onClick={() => decide.mutate({ id: row.id, decision: "approve" })}>{pending && decide.variables?.decision === "approve" ? t`Approving…` : t`Approve`}</button>
@@ -51,7 +51,7 @@ export function ImportReviewQueue({ makerspaceId }: { makerspaceId: number }) {
       onRetry={isRetryable(decide.error) ? () => { if (decide.variables) decide.mutate(decide.variables); } : undefined} /></div> : null}
     {/* UX-B P2: a reject cancels the row for good, so it is confirmed; a refusal shows inside the dialog. */}
     <ConfirmDialog open={rejecting !== null} tone="danger" title={t`Reject this imported row?`}
-      message={t`The row for ${rejecting?.name ?? ""} is cancelled and no invitation is sent. To add this person later, import them again.`}
+      message={t`The row for ${ph({ rejectingName: rejecting?.name ?? "" })} is cancelled and no invitation is sent. To add this person later, import them again.`}
       confirmLabel={decide.isPending ? t`Rejecting…` : decide.error && isRetryable(decide.error) ? t`Retry` : t`Reject`} pending={decide.isPending}
       error={decide.error ? new Error(unitErrorText(decide.error)) : undefined}
       onCancel={() => { setRejecting(null); decide.reset(); }}

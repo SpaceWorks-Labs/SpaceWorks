@@ -6,6 +6,7 @@ import { commandError, type EventScope } from "../../events/stagedForms/privateQ
 import { useUnsavedChanges } from "../../events/stagedForms/UnsavedChanges";
 import { stageAdminPath, useMilestoneCommand } from "./api";
 import { parseParticipantIds } from "./StageActivation";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 export function StageMilestones({ scope, eventVersion, allowedActions, onDirtyChange }: { scope: EventScope; eventVersion: number; allowedActions: string[]; onDirtyChange?: (dirty: boolean) => void }) {
   const [participants, setParticipants] = useState("");
   const [published, setPublished] = useState(true);
@@ -25,5 +26,5 @@ export function StageMilestones({ scope, eventVersion, allowedActions, onDirtyCh
       <Field label={t`Milestone action`}><select className="desk-input" value={String(published)} onChange={event => { setPublished(event.target.value === "true"); setConfirmed(false); }}><option value="true">{t`Publish shortlist`}</option><option value="false">{t`Withdraw shortlist`}</option></select></Field>
       <Field label={t`Reason code`}><input className="desk-input" required pattern="[a-z][a-z0-9_]{0,63}" maxLength={64} value={code} onChange={event => setCode(event.target.value)} /></Field>
       <label className="flex min-h-11 items-start gap-3"><input type="checkbox" required checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />{t`I confirm this checklist change for the selected participants.`}</label>
-      {error || mutation.error ? <p role="alert">{error || commandError(mutation.error)}</p> : mutation.isSuccess ? <p role="status">{t`Milestone saved.`}</p> : null}</div>} />;
+      {error || mutation.error ? <p role="alert">{error || commandError(mutation.error)}</p> : mutation.isSuccess ? <LiveStatus>{t`Milestone saved.`}</LiveStatus> : null}</div>} />;
 }

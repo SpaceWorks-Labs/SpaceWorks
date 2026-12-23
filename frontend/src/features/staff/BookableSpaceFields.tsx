@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useId, type ReactNode } from "react";
 import { SettingsRow, SettingsSection } from "../../components/ui";
 import type { BookableSpacePayload } from "./bookingsApi";
@@ -37,7 +37,7 @@ export function BookableSpaceFields({ values, set, machineTypes, typesError, pag
       {machineKind ? null : <SettingsRow label={t`Machine type this room is for`} htmlFor={id + "-machine"} helper={t`Members need machine access for this type to book it.`}>
         <select id={id + "-machine"} className="desk-input w-full" value={values.machine_type ?? ""} onChange={event => set("machine_type", event.target.value ? Number(event.target.value) : null)}>
           <option value="">{t`No machine type`}</option>
-          {values.machine_type && !machineTypes.some(type => type.id === values.machine_type) ? <option value={values.machine_type}>{t`Linked machine type #${values.machine_type}`}</option> : null}
+          {values.machine_type && !machineTypes.some(type => type.id === values.machine_type) ? <option value={values.machine_type}>{t`Linked machine type #${ph({ machineType: values.machine_type })}`}</option> : null}
           {machineTypes.map(type => <option key={type.id} value={type.id}>{type.name}</option>)}
         </select>{typesError ? <p className="mt-2 text-sm text-muted">{t`Machine type choices are unavailable: ${typesError}`}</p> : null}{pagination}
       </SettingsRow>}

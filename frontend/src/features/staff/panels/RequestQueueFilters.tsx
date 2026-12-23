@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { staffRequest } from "../../../lib/api";
@@ -15,11 +15,11 @@ type Patch = (patch: Values) => void;
 /** Removable chips for every filter that is set, so a narrowed queue never looks like the whole queue. */
 export function requestFilterChips(tab: RequestView, values: Values, update: Patch) {
   const chips: { key: string; label: string; onRemove: () => void }[] = [];
-  if (values.status && tab !== "all" && QUEUE_STATUSES[tab].includes(values.status)) chips.push({ key: "status", label: t`status ${requestStatusLabel(values.status)}`, onRemove: () => update({ status: "" }) });
+  if (values.status && tab !== "all" && QUEUE_STATUSES[tab].includes(values.status)) chips.push({ key: "status", label: t`status ${ph({ requestStatusLabel: requestStatusLabel(values.status) })}`, onRemove: () => update({ status: "" }) });
   if (values.due && tab === "active") chips.push({ key: "due", label: values.due === "today" ? t`due today` : t`due soon`, onRemove: () => update({ due: "" }) });
-  if (values.item) chips.push({ key: "item", label: t`item ${values.itemName || `#${values.item}`}`, onRemove: () => update({ item: "", itemName: "" }) });
-  if (values.from) chips.push({ key: "from", label: t`requested from ${values.from}`, onRemove: () => update({ from: "" }) });
-  if (values.to) chips.push({ key: "to", label: t`requested until ${values.to}`, onRemove: () => update({ to: "" }) });
+  if (values.item) chips.push({ key: "item", label: t`item ${ph({ itemName: values.itemName || `#${values.item}` })}`, onRemove: () => update({ item: "", itemName: "" }) });
+  if (values.from) chips.push({ key: "from", label: t`requested from ${ph({ from: values.from })}`, onRemove: () => update({ from: "" }) });
+  if (values.to) chips.push({ key: "to", label: t`requested until ${ph({ to: values.to })}`, onRemove: () => update({ to: "" }) });
   return chips;
 }
 

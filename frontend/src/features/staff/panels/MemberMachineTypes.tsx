@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Callout, ErrorText, Modal } from "../../../components/ui";
@@ -91,7 +91,7 @@ function MachineTypeForm({ msId, scope, onAuthRefresh, onClose }: {
         </label>)}
       </div>)}
     </fieldset> : null}
-    {save.error ? <ErrorText message={conflict ? t`Machine type assignment is no longer applicable. Assign Machine Manager first. ${save.error.message}` : save.error.message} /> : null}
+    {save.error ? <ErrorText message={conflict ? t`Machine type assignment is no longer applicable. Assign Machine Manager first. ${ph({ errorMessage: save.error.message })}` : save.error.message} /> : null}
     <div className="desk-actions flex flex-wrap justify-end gap-2">
       <button type="button" className="desk-button-ghost" disabled={save.isPending} onClick={onClose}>{t`Close`}</button>
       <button type="submit" className="desk-button-primary" disabled={save.isPending || conflict}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save machine types`}</button>

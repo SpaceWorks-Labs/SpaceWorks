@@ -7,6 +7,7 @@ import { staffRequest } from "../../lib/api";
 import { consoleSessionHref } from "../../lib/api/sessionContext";
 import { staffPathState, staffTabPath } from "./staffTabs";
 import { LogoLoader } from "../../components/LogoLoader";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /** Decision 216 item 4: the admission checks a booking would meet, read-only. Submit re-verifies. */
 export type ReadinessCheck = {
@@ -62,9 +63,9 @@ function ReadinessPanel({ path, explicit = false }: { path: string | null; expli
   if (result?.path !== path) return <LogoLoader label={t`Checking room and machine readiness…`} size={48} className="min-h-16 py-3" />;
   // Advisory only: the booking itself re-checks everything. Silent inside the form; a staff
   // member who asked for it explicitly gets an answer either way.
-  if (!result.data) return explicit ? <p className="text-sm text-muted" role="status">{t`Readiness checks are unavailable for your access.`}</p> : null;
+  if (!result.data) return explicit ? <LiveStatus className="text-sm text-muted">{t`Readiness checks are unavailable for your access.`}</LiveStatus> : null;
   const { checks, maintenance_link: link } = result.data;
-  if (!checks.length) return explicit ? <p className="text-sm text-muted" role="status">{t`No readiness checks apply to this booking.`}</p> : null;
+  if (!checks.length) return explicit ? <LiveStatus className="text-sm text-muted">{t`No readiness checks apply to this booking.`}</LiveStatus> : null;
   return <section className="grid gap-2 rounded-md border border-line p-2 text-sm" aria-label={t`Booking readiness`}>
     <ul className="grid gap-1">{checks.map(row => <li key={row.code} className="flex flex-wrap items-center gap-2">
       <StatusPill tone={TONES[row.state]} label={row.state === "ok" ? t`Ready` : row.state === "blocked" ? t`Blocked` : t`Warning`} />

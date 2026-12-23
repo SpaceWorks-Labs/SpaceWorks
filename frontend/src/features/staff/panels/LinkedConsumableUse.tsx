@@ -6,6 +6,7 @@ import { invalidateInventoryViews } from "../queryInvalidation";
 import { submitLinkedUse, fetchLinkedUseSources, type LinkedUseBody, type UseSource } from "./linkedConsumableApi";
 import { PagePager } from "../../../components/ui";
 import { LogoLoader } from "../../../components/LogoLoader";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 function sourceLabel(source: UseSource, position: number) {
   const planned = source.planned_quantity; const used = source.used_quantity;
@@ -51,7 +52,7 @@ export function LinkedConsumableUse({ tenant, product, scope, owner, admitted, a
     release();
     void send(body);
   }
-  if (denied) return <p role="status">{t`Linked use is unavailable for your access.`}</p>;
+  if (denied) return <LiveStatus>{t`Linked use is unavailable for your access.`}</LiveStatus>;
   return <section className="grid gap-2 border-t border-line pt-4" data-replay-block><h3 className="text-sm font-semibold text-ink">{t`Record use against a plan`}</h3>
     {sources.isPending ? <LogoLoader label={t`Loading plans…`} size={48} className="min-h-16 py-3" /> : sources.isError ? <p className="text-sm text-danger" role="alert">{t`Plans are unavailable.`}</p> : <>
       {!sources.data.results.length ? <p className="text-sm text-muted">{t`No open plans or requests use this item.`}</p> : null}
@@ -61,6 +62,6 @@ export function LinkedConsumableUse({ tenant, product, scope, owner, admitted, a
     <label className="grid gap-1 text-sm font-semibold text-ink">{t`How many were used`}<input className="desk-input font-normal" type="number" min="1" max="100000" value={quantity} disabled={busy || uncertain} onChange={event => setQuantity(event.target.value)} /></label>
     <label className="grid gap-1 text-sm font-semibold text-ink">{t`Note (optional)`}<input className="desk-input font-normal" maxLength={200} value={note} disabled={busy || uncertain} onChange={event => setNote(event.target.value)} /></label>
     {uncertain ? <button type="button" className="desk-button w-fit" disabled={busy} onClick={() => { const body = owner.current(scope); if (body) void send(body); }}>{t`Retry the same use`}</button> : <button type="button" className="desk-button-primary w-fit" disabled={busy || !selection || !Number.isInteger(Number(quantity)) || Number(quantity) < 1 || Number(quantity) > 100000} onClick={begin}>{t`Record linked use`}</button>}
-    {message ? <p role="status">{message}</p> : null}
+    {message ? <LiveStatus>{message}</LiveStatus> : null}
   </section>;
 }

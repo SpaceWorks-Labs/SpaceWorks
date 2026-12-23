@@ -9,6 +9,7 @@ import { grantStaffRole, staffRoleErrorText, staffRoleFormErrors, type GrantResu
 import { BoxArt } from "../../../../components/BoxSpinner";
 import { BoxSpinner } from "../../../../components/BoxSpinner";
 import { SearchField } from "../../../../components/ui/SearchField";
+import { LiveStatus } from "../../../../components/ui/LiveStatus";
 
 type MemberOption = { id: number; user: { id: number; username: string; display_name: string } };
 type Person = { id: number; name: string };
@@ -58,7 +59,7 @@ export function StaffRoleGrantDialog({ space, policy, onClose, onDone }: {
           </Field>
           {members.isFetching ? <BoxSpinner label={t`Searching…`} /> : null}
           {members.isError ? <ErrorText message={staffRoleErrorText(members.error)} /> : null}
-          {search.length >= 2 && members.isSuccess && !options.length ? <p role="status" className="text-sm text-muted">{t`No active members match.`}</p> : null}
+          {search.length >= 2 && members.isSuccess && !options.length ? <LiveStatus className="text-sm text-muted">{t`No active members match.`}</LiveStatus> : null}
           {options.length ? <fieldset className="grid gap-2"><legend className="text-sm font-semibold text-ink">{t`Member`}</legend>
             {options.map(option => {
               const name = option.user.display_name || option.user.username;

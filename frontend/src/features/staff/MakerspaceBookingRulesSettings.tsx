@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { SettingsQueryState } from "./SettingsQueryState";
 import { ErrorBlock, ErrorText, Pagination } from "../../components/ui";
 import { SettingsEditorActions } from "./SettingsEditorActions";
@@ -169,7 +169,7 @@ function SpaceRuleRow({ makerspaceId, space }: { makerspaceId: number; space: Sp
         <label className="grid min-w-0 content-start gap-1 text-sm text-ink">
           <span className="font-semibold">{t`Approval mode`}</span>
           <select
-            aria-label={t`Approval mode for ${space.name}`}
+            aria-label={t`Approval mode for ${ph({ spaceName: space.name })}`}
             className="desk-input"
             value={draft.approval_mode}
             disabled={updateRules.isPending}

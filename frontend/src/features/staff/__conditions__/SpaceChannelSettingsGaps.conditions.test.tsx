@@ -156,6 +156,11 @@ describe("chat webhooks (MakerspaceWebhookSettings)", () => {
     serve(undefined, false);
     wrap(<MakerspaceWebhookSettings makerspace={space()} enabledModules={["slack"]} />);
     await screen.findByText("Not configured");
-    expect(screen.getAllByRole("button", { name: /Clear Slack webhook/ })[0]).toBeDisabled();
+    // Blocked with its reason: focusable (aria-disabled), and a click opens no confirmation and clears nothing.
+    const clear = screen.getAllByRole("button", { name: /Clear Slack webhook/ })[0];
+    expect(clear).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(clear);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(writes()).toHaveLength(0);
   });
 });

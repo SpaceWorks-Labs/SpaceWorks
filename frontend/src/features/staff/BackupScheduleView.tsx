@@ -1,9 +1,10 @@
 import { LogoLoader } from "../../components/LogoLoader";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { ErrorText, RelativeTime } from "../../components/ui";
 import { getBackupSchedule } from "./spaceRestoreApi";
 import { isRetryable } from "../../lib/api/errors";
+import { ScrollRegion } from "../../components/ui/ScrollRegion";
 
 /** One schedule view: the whole-platform nightly backup and every space's nightly backup. */
 export function BackupScheduleView({ onPickSpace }: { onPickSpace: (makerspaceId: number) => void }) {
@@ -12,14 +13,14 @@ export function BackupScheduleView({ onPickSpace }: { onPickSpace: (makerspaceId
   const data = schedule.data;
   if (!data) return <LogoLoader label={t`Loading the schedule…`} />;
   return <div className="grid gap-3 text-sm">
-    <p>{t`Automatic backups are `}<strong>{data.automatic_backups_enabled ? t`on` : t`off`}</strong>{t`. Whole platform: ${data.platform_nightly}. Each space: ${data.spaces_nightly}. Nightly backups keep ${data.daily_keep_days} days plus ${data.weekly_keep_weeks} weekly copies; “Back up now” keeps ${data.on_demand_keep_days} days.`}</p>
+    <p>{t`Automatic backups are `}<strong>{data.automatic_backups_enabled ? t`on` : t`off`}</strong>{t`. Whole platform: ${ph({ platformNightly: data.platform_nightly })}. Each space: ${ph({ spacesNightly: data.spaces_nightly })}. Nightly backups keep ${ph({ dailyKeepDays: data.daily_keep_days })} days plus ${ph({ weeklyKeepWeeks: data.weekly_keep_weeks })} weekly copies; “Back up now” keeps ${ph({ onDemandKeepDays: data.on_demand_keep_days })} days.`}</p>
     {!data.server_restore_key_configured ? <p className="text-danger">{t`This server has no restore key, so one-space backups cannot be restored in the app.`}</p> : null}
-    <div className="overflow-x-auto"><table className="w-full text-left">
+    <ScrollRegion label={t`Backups per space`}><table className="w-full text-left">
       <thead><tr><th scope="col" className="py-2">{t`Space`}</th><th scope="col">{t`Last nightly`}</th><th scope="col">{t`Last backup`}</th></tr></thead>
       <tbody>{(data.spaces ?? []).map(row => <tr key={row.makerspace_id} className="border-t border-line">
         <td className="py-2"><button className="underline" type="button" onClick={() => onPickSpace(row.makerspace_id)}>{row.name}</button></td>
         <td>{row.last_nightly_at ? <RelativeTime date={row.last_nightly_at} /> : t`Never`}</td>
         <td>{row.last_backup_at ? <RelativeTime date={row.last_backup_at} /> : t`Never`}</td></tr>)}</tbody>
-    </table></div>
+    </table></ScrollRegion>
   </div>;
 }

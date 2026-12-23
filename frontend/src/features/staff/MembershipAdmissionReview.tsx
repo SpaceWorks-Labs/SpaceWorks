@@ -1,5 +1,5 @@
 import { formatLocale } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import type { MembershipRequest } from "../../generated/api";
@@ -20,7 +20,7 @@ export const MAX_CHANGE_ROUNDS = 3;
 export type ReviewMembershipRequest = Omit<MembershipRequest, "state"> & AdmissionRequest;
 
 export function MembershipVouchers({ vouches }: { vouches?: AdmissionVouch[] }) {
-  return vouches?.length ? <div className="mt-3"><h4 className="text-sm font-semibold text-ink">{t`Vouchers`}</h4><ul className="text-sm text-muted">{vouches.map((vouch) => <li key={`${vouch.voucher_id}:${vouch.created_at}`}>{t`${vouch.voucher_name} · recorded ${new Date(vouch.created_at).toLocaleDateString(formatLocale())} · expires ${new Date(vouch.expires_at).toLocaleDateString(formatLocale())}`}</li>)}</ul></div> : null;
+  return vouches?.length ? <div className="mt-3"><h4 className="text-sm font-semibold text-ink">{t`Vouchers`}</h4><ul className="text-sm text-muted">{vouches.map((vouch) => <li key={`${vouch.voucher_id}:${vouch.created_at}`}>{t`${ph({ voucherName: vouch.voucher_name })} · recorded ${ph({ createdAt: new Date(vouch.created_at).toLocaleDateString(formatLocale()) })} · expires ${ph({ expiresAt: new Date(vouch.expires_at).toLocaleDateString(formatLocale()) })}`}</li>)}</ul></div> : null;
 }
 
 export function MembershipAdmissionReview({ row, makerspaceId, manageable, canViewFinance, canRecordPayment, canWaive, approvePending, declinePending, selectedRole, onApprove, onDecline, askChanges = false, holdRequests = false, onChanged }: {
@@ -56,10 +56,10 @@ export function MembershipAdmissionReview({ row, makerspaceId, manageable, canVi
       </div> : null}</div>} />
     {row.application_answers?.answers.length ? <details><summary className="cursor-pointer text-sm font-semibold text-ink">{t`Application answers`}</summary><div className="mt-3"><CustomAnswersView snapshot={row.application_answers} viewer="reviewer" renderFiles={(answer) => <ApplicationFileLinks value={answer.value} open={async (file) => openFileLink(await reviewApplicationFileLink(row.id, file.asset_id))} />} /></div></details> : null}
     {row.changes_note ? <p className="text-sm text-muted">{row.state === "changes_requested"
-      ? t`Sent back for changes. Waiting for the applicant to edit and resubmit. Your note: “${row.changes_note}”`
-      : t`Resubmitted after changes. Your note was: “${row.changes_note}”`}</p> : null}
-    {formDue ? <p className="text-sm text-muted">{row.form_due_at ? t`Accepted. Waiting for the applicant to complete the form by ${new Date(row.form_due_at).toLocaleDateString(formatLocale())}.` : t`Accepted. Waiting for the applicant to complete the form.`}</p> : null}
-    {held ? <p className="text-sm text-muted">{row.hold_note ? t`On hold. Your note: “${row.hold_note}”` : t`On hold.`}{row.hold_until ? ` ${t`Resumes ${new Date(row.hold_until).toLocaleDateString(formatLocale())}.`}` : ""}</p> : null}
+      ? t`Sent back for changes. Waiting for the applicant to edit and resubmit. Your note: “${ph({ changesNote: row.changes_note })}”`
+      : t`Resubmitted after changes. Your note was: “${ph({ changesNote: row.changes_note })}”`}</p> : null}
+    {formDue ? <p className="text-sm text-muted">{row.form_due_at ? t`Accepted. Waiting for the applicant to complete the form by ${ph({ formDueAt: new Date(row.form_due_at).toLocaleDateString(formatLocale()) })}.` : t`Accepted. Waiting for the applicant to complete the form.`}</p> : null}
+    {held ? <p className="text-sm text-muted">{row.hold_note ? t`On hold. Your note: “${ph({ holdNote: row.hold_note })}”` : t`On hold.`}{row.hold_until ? ` ${t`Resumes ${ph({ holdUntil: new Date(row.hold_until).toLocaleDateString(formatLocale()) })}.`}` : ""}</p> : null}
     {resume.error ? <p role="alert" className="text-sm text-danger">{resume.error.message}</p> : null}
     <MembershipVouchers vouches={row.vouches} />
     {asking ? <RequestChangesDialog makerspaceId={makerspaceId} requestId={row.id} applicant={name} onClose={() => setAsking(false)} onDone={() => onChanged?.()} /> : null}

@@ -6,9 +6,10 @@ import { EventProgrammeAnalytics } from "./eventProgramme/EventProgrammeAnalytic
 import { LogoLoader } from "../../components/LogoLoader";
 import { useReportExportDialog } from "./panels/useReportExportDialog";
 
-const METRICS = [["registrations", "Registrations"], ["registered", "Registered"], ["attended", "Attended"],
-  ["waitlisted", "Waitlisted"], ["cancelled", "Cancelled"], ["feedback_responses", "Feedback responses"],
-  ["attendance_rate_percent", "Completed-event attendance (%)"]] as const;
+// Built per render so each label is translated in the current locale (a module constant would freeze English).
+const metrics = () => [["registrations", t`Registrations`], ["registered", t`Registered`], ["attended", t`Attended`],
+  ["waitlisted", t`Waitlisted`], ["cancelled", t`Cancelled`], ["feedback_responses", t`Feedback responses`],
+  ["attendance_rate_percent", t`Completed-event attendance (%)`]] as const;
 
 export function EventAnalyticsPanel({ makerspaceId, eventId, endsAt, features }: {
   makerspaceId: number; eventId: number; endsAt: string; features: string[];
@@ -23,7 +24,7 @@ export function EventAnalyticsPanel({ makerspaceId, eventId, endsAt, features }:
     <EventProgrammeAnalytics makerspaceId={makerspaceId} eventId={eventId} />
     {query.isLoading ? <LogoLoader label={t`Loading analytics…`} className="min-h-28 py-3" /> : null}
     {query.error ? <p role="alert" className="text-sm text-danger">{eventErrorText(query.error)}</p> : null}
-    {row ? <div className="sw-stats">{METRICS.map(([key, label]) => <StatCard key={key} label={label} value={row[key] == null ? "—" : String(row[key])} />)}</div> : null}
+    {row ? <div className="sw-stats">{metrics().map(([key, label]) => <StatCard key={key} label={label} value={row[key] == null ? "—" : String(row[key])} />)}</div> : null}
     {exports || pdf ? <div className="grid gap-2">
       <p className="text-sm text-muted">{t`Download a report for this event.`}{pdf ? t` The post-event PDF is available once the event has ended.` : ""}</p>
       <div className="flex flex-wrap gap-2">

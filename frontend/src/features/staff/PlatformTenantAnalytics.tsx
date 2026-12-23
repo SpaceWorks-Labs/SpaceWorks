@@ -1,5 +1,5 @@
 import { LogoLoader } from "../../components/LogoLoader";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { staffRequest } from "../../lib/api";
@@ -30,7 +30,7 @@ export function PlatformTenantAnalytics({ space, period, initialReport }: {
   if (!reports.length) return <p>{t`No reports available for this makerspace.`}</p>;
   const report = reports.find(row => row.key === selected) ?? reports[0];
   return <div className="min-w-0 space-y-4">
-    <button type="button" className="desk-button" aria-expanded={showDashboard} onClick={() => setShowDashboard(!showDashboard)}>{t`Open ${space.name} dashboard`}</button>
+    <button type="button" className="desk-button" aria-expanded={showDashboard} onClick={() => setShowDashboard(!showDashboard)}>{t`Open ${ph({ spaceName: space.name })} dashboard`}</button>
     {showDashboard ? <section aria-label={`${space.name} dashboard`}>
       {dashboard.isLoading ? <LogoLoader label={t`Loading dashboard…`} size={48} className="min-h-16 py-3" /> : dashboard.isError ? <div role="alert">
         <p>{isRetryable(dashboard.error) ? t`Couldn't load this makerspace's dashboard.` : (dashboard.error instanceof Error ? dashboard.error.message : t`This content is no longer available for your access.`)}</p>{isRetryable(dashboard.error) ? <button type="button" onClick={() => void dashboard.refetch()}>{t`Retry dashboard`}</button> : null}</div> : dashboard.data ? <>
@@ -41,7 +41,7 @@ export function PlatformTenantAnalytics({ space, period, initialReport }: {
     </section> : null}
     {report.exportable && report.available !== false ? <div className="flex gap-2">{report.allowed_formats.map(format =>
       <button key={format} type="button" className="desk-button"
-        onClick={() => reportExport.open(report.key, format, report.title, periodParams(period, report.grains))}>{t`Export ${format.toUpperCase()}`}</button>)}</div> : null}
+        onClick={() => reportExport.open(report.key, format, report.title, periodParams(period, report.grains))}>{t`Export ${ph({ format: format.toUpperCase() })}`}</button>)}</div> : null}
     {reportExport.dialog}
     <ReportAreaSections reports={reports} selected={!selected ? "" : report.key}
       onSelect={setSelected} period={period} makerspaceId={space.id} base={`${base}/analytics`} />

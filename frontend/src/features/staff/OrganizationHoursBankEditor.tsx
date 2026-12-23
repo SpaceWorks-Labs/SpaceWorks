@@ -1,5 +1,5 @@
 import { LogoLoader } from "../../components/LogoLoader";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState, type FormEvent } from "react";
 
 import { Field, PagePager } from "../../components/ui";
@@ -56,7 +56,7 @@ export function OrganizationHoursBankEditor({ makerspaceId, organizationId }: { 
     <p className="text-xs text-muted">{t`Bookings made for this organization use these hours first; only the rest is charged. Cancelling returns the hours.`}</p>
     <p role="status" className="text-sm">
       {data.configured ? <><span className="tabular-nums">{t`${left} h left of ${pool} h`}</span>
-        {data.period_ends_at ? <span className="text-muted">{t` · resets ${formatDate(data.period_ends_at)}`}</span> : null}</>
+        {data.period_ends_at ? <span className="text-muted">{t` · resets ${ph({ periodEndsAt: formatDate(data.period_ends_at) })}`}</span> : null}</>
         : t`No allowance set yet, so bookings for this organization use no included hours.`}
     </p>
     <form className="grid gap-3 sm:grid-cols-3" onSubmit={saveSubmit}>

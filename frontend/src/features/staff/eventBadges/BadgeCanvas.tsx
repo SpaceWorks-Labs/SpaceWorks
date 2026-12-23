@@ -2,7 +2,7 @@
 // of badge_compile.py), using the card designer's layer views and text fitting. With `interaction`, each item
 // gets a hit box: click to select, drag (pointer capture), or arrow keys to nudge (Shift for 5 grid steps).
 // Without it the badge is a static picture, for the check-in desk preview and printing.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useMemo, useState, type KeyboardEvent, type PointerEvent } from "react";
 import writerWasmUrl from "zxing-wasm/writer/zxing_writer.wasm?url";
 
@@ -54,7 +54,7 @@ function LogoTile({ layer, images, mono, symbol }: { layer: BadgeLayer; images?:
   const tile = layer.tile ? { background: "#FFFFFF" } : undefined;
   if (url) return <div className="h-full w-full" style={tile}><img src={url} alt="" className="h-full w-full object-contain" style={{ filter: mono ? "grayscale(1)" : undefined }} /></div>;
   const sponsor = /^sponsor_(\d)$/.exec(source);
-  const name = sponsor ? t`Sponsor ${sponsor[1]}` : source === "event" ? t`Event logo` : t`Logo`;
+  const name = sponsor ? t`Sponsor ${ph({ sponsor: sponsor[1] })}` : source === "event" ? t`Event logo` : t`Logo`;
   return <div className="grid h-full w-full place-items-center overflow-hidden rounded-[2px] border border-dashed border-[#9AA9A6] text-center text-[9px] leading-tight text-[#4A5F5C]"
     style={tile}>{name}</div>;
 }
@@ -98,7 +98,7 @@ export function BadgeCanvas({ settings, values, pxPerMm, designId, qrValue = nul
 
   const hitProps = (element: BadgeElement) => interaction ? {
     role: "button" as const, tabIndex: 0, "aria-pressed": interaction.selected === element,
-    "aria-label": t`${labels[element]}. Arrow keys move it; hold Shift for bigger steps.`,
+    "aria-label": t`${ph({ label: labels[element] })}. Arrow keys move it; hold Shift for bigger steps.`,
     onPointerDown: (event: PointerEvent<HTMLDivElement>) => {
       if (event.button !== 0) return;
       event.preventDefault();

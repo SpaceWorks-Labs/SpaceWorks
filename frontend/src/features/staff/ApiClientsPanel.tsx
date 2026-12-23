@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiClientCreateCard } from "./ApiClientCreateCard";
@@ -146,7 +146,7 @@ export function ApiClientsPanel({
     <Modal open={Boolean(rotatedSecret)} onClose={() => setRotatedSecret(null)} title={t`New client secret`}>
       {rotatedSecret ? <ApiClientSecretReveal secret={rotatedSecret.client_secret} onDismiss={() => setRotatedSecret(null)} /> : null}
     </Modal>
-    <SettingsLayout header={{ title: t`API access`, subtitle: t`Let your own tools work with ${makerspace.name}, without sharing anyone’s login.` }}
+    <SettingsLayout header={{ title: t`API access`, subtitle: t`Let your own tools work with ${ph({ makerspaceName: makerspace.name })}, without sharing anyone’s login.` }}
       state={{ status: "ready" }} sections={[{ id: "new-client", title: canManageMakerspace ? t`New API client` : t`Request API access`, rows: (<>
           <ApiClientCreateCard
             canManageMakerspace={canManageMakerspace}

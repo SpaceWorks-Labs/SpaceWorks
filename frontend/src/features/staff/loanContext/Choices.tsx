@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { staffRequest } from "../../../lib/api";
@@ -17,7 +17,7 @@ function EventChoices({ tenant, scope, onSelect }: { tenant: number; scope: stri
   return <div className="grid gap-2">{list.isPending ? <LogoLoader label={t`Loading choices…`} size={48} className="min-h-16 py-3" /> : list.isError ? <p role="alert">{t`Choices are unavailable for your access.`}</p> : <>
     {!list.data.results.length ? <p>{t`No choices are available.`}</p> : null}
     <ul className="grid gap-2">{list.data.results.filter(row => Number.isSafeInteger(row.id) && row.id > 0).map(row => <li key={row.id}>
-      <button type="button" className="desk-button" onClick={() => onSelect(row.id)}>{row.title || t`Event #${row.id}`}{row.starts_at ? ` · ${formatDateTime(row.starts_at)}` : ""}</button>
+      <button type="button" className="desk-button" onClick={() => onSelect(row.id)}>{row.title || t`Event #${ph({ id: row.id })}`}{row.starts_at ? ` · ${formatDateTime(row.starts_at)}` : ""}</button>
     </li>)}</ul><Pager previous={list.data.previous} next={list.data.next} count={list.data.count} page={page} setPage={setPage} />
   </>}</div>;
 }
@@ -40,13 +40,13 @@ function BookingChoices({ tenant, scope, onSelect }: { tenant: number; scope: st
     {spaces.isPending ? <LogoLoader label={t`Loading spaces…`} size={48} className="min-h-16 py-3" /> : spaces.isError ? <p role="alert">{t`Spaces are unavailable for your access.`}</p> : <>
       {!spaces.data.results.length ? <p>{t`No spaces are available.`}</p> : null}
       <ul className="grid gap-2">{spaces.data.results.filter(row => Number.isSafeInteger(row.id) && row.id > 0).map(row => <li key={row.id}>
-        <button type="button" className="desk-button" aria-pressed={space === row.id} onClick={() => { setSpace(row.id); setBookingPage(1); }}>{row.name || t`Space #${row.id}`}</button>
+        <button type="button" className="desk-button" aria-pressed={space === row.id} onClick={() => { setSpace(row.id); setBookingPage(1); }}>{row.name || t`Space #${ph({ id: row.id })}`}</button>
       </li>)}</ul><Pager previous={spaces.data.previous} next={spaces.data.next} count={spaces.data.count} page={spacePage} setPage={setSpacePage} />
     </>}
     {space ? bookings.isPending ? <LogoLoader label={t`Loading bookings…`} size={48} className="min-h-16 py-3" /> : bookings.isError ? <p role="alert">{t`Bookings are unavailable for your access.`}</p> : <>
       {!bookings.data.results.length ? <p>{t`No bookings are available.`}</p> : null}
       <ul className="grid gap-2">{bookings.data.results.filter(row => Number.isSafeInteger(row.id) && row.id > 0).map(row => <li key={row.id}>
-        <button type="button" className="desk-button" onClick={() => onSelect(row.id)}>{t`Booking #${row.id}`}{row.starts_at ? ` · ${formatDateTime(row.starts_at)}` : ""}</button>
+        <button type="button" className="desk-button" onClick={() => onSelect(row.id)}>{t`Booking #${ph({ id: row.id })}`}{row.starts_at ? ` · ${formatDateTime(row.starts_at)}` : ""}</button>
       </li>)}</ul><Pager previous={bookings.data.previous} next={bookings.data.next} count={bookings.data.count} page={bookingPage} setPage={setBookingPage} />
     </> : null}
   </div>;
@@ -66,7 +66,7 @@ export function Participants({ eventId, scope, value, onChange }: { eventId: num
     <button type="button" className="desk-button" aria-pressed={value === null} onClick={() => onChange(null)}>{t`No participant`}</button>
     {list.isPending ? <LogoLoader label={t`Loading participants…`} size={48} className="min-h-16 py-3" /> : list.isError ? <p role="alert">{t`Participants are unavailable for your access.`}</p> : <>
       <ul className="grid gap-2">{list.data.results.filter(row => Number.isSafeInteger(row.id) && row.id > 0).map(row => <li key={row.id}>
-        <button type="button" className="desk-button" aria-pressed={value === row.id} onClick={() => onChange(row.id)}>{row.name || t`Participant #${row.id}`}{row.status ? ` · ${opsStatusLabel(row.status)}` : ""}</button>
+        <button type="button" className="desk-button" aria-pressed={value === row.id} onClick={() => onChange(row.id)}>{row.name || t`Participant #${ph({ id: row.id })}`}{row.status ? ` · ${opsStatusLabel(row.status)}` : ""}</button>
       </li>)}</ul><EventPanelPager page={page} setPage={setPage} count={list.data.count} next={list.data.next} />
     </>}
   </fieldset>;

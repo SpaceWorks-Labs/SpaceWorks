@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Callout } from "../../../components/ui";
 import { formatDateTime } from "../../../lib/format";
@@ -16,7 +16,7 @@ export function SigningSecretReveal({ secret, previousValidUntil, onDone }: {
     <Callout size="inline" tone="warn" lead={t`Copy this signing secret now.`}
       body={t`It is shown once and cannot be read again. Your endpoint uses it to check the X-SpaceWorks-Signature header.`} />
     <p className="break-all rounded-control border border-line bg-bg p-2 code-text text-xs text-ink" data-testid="signing-secret">{secret}</p>
-    {previousValidUntil ? <p className="text-sm text-ink">{t`The previous secret keeps working until ${formatDateTime(previousValidUntil)}, so you can switch your endpoint over.`}</p> : null}
+    {previousValidUntil ? <p className="text-sm text-ink">{t`The previous secret keeps working until ${ph({ previousValidUntil: formatDateTime(previousValidUntil) })}, so you can switch your endpoint over.`}</p> : null}
     <div className="flex flex-wrap items-center gap-2">
       <button className="desk-button" type="button" onClick={() => { void copy(); }}>{t`Copy secret`}</button>
       <button className="desk-button-primary" type="button" onClick={onDone}>{t`I've saved it`}</button>

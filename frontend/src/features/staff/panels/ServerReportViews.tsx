@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -43,13 +43,13 @@ export function ServerReportViews({ makerspaceId, state, fields, onColumns, onAp
     {views.isLoading ? <LogoLoader label={t`Loading saved views...`} size={48} className="min-h-16 py-3" /> : null}
     <div className="flex flex-wrap gap-2">{views.data?.results?.map((view) => <div key={view.id} className="flex min-w-0 max-w-full flex-wrap items-center gap-2 rounded border border-line p-2">
       <button className="desk-button-ghost min-w-0 break-words text-left" disabled={open.isPending} onClick={() => open.mutate(view.id)}>{view.name}{view.shared ? " (shared)" : ""}</button>
-      <button className="desk-button-ghost" disabled={remove.isPending} aria-label={t`Delete ${view.name}`} onClick={() => { remove.reset(); setDeleting({ id: view.id, name: view.name }); }}>{t`Delete`}</button>
+      <button className="desk-button-ghost" disabled={remove.isPending} aria-label={t`Delete ${ph({ name: view.name })}`} onClick={() => { remove.reset(); setDeleting({ id: view.id, name: view.name }); }}>{t`Delete`}</button>
     </div>)}</div>
     <PagePager page={page} setPage={setPage} next={views.data?.next} />
     {errors.general ? <ErrorText message={errors.general} onRetry={canSave && isRetryable(save.error) ? submit : undefined} /> : null}
     <ErrorBlock error={open.error} onRetry={() => { if (open.variables !== undefined) open.mutate(open.variables); }} />
     <ErrorBlock error={views.error} onRetry={() => void views.refetch()} />
-    <ConfirmDialog open={Boolean(deleting)} title={t`Delete saved view`} message={deleting ? t`Delete ${deleting.name}? The saved filters and columns will be removed.` : ""}
+    <ConfirmDialog open={Boolean(deleting)} title={t`Delete saved view`} message={deleting ? t`Delete ${ph({ deletingName: deleting.name })}? The saved filters and columns will be removed.` : ""}
       confirmLabel={remove.error && isRetryable(remove.error) ? t`Retry` : t`Delete saved view`} tone="danger" pending={remove.isPending} error={remove.error}
       onConfirm={() => { if (deleting && !remove.isPending) remove.mutate(deleting.id); }} onCancel={() => setDeleting(null)} />
   </div>;

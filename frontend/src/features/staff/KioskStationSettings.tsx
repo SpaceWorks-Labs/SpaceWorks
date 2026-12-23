@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { SettingsQueryState } from "./SettingsQueryState";
 import { SettingsRow } from "../../components/ui";
 import { useState, type FormEvent } from "react";
@@ -8,6 +8,7 @@ import { StatusPill as Badge, ConfirmDialog, ListRow, OverflowMenu, EmptyState, 
 import { staffRequest } from "../../lib/api";
 import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { type Makerspace, useStaffGet } from "./StaffPanels";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type KioskStation = {
   id: number;
@@ -19,6 +20,11 @@ type KioskStation = {
   station_url: string | null;
   pin?: string;
 };
+
+// A new or withdrawn PIN revokes the station credential, and the tablet then deletes its unsynced offline handovers
+// at its next sync (the stolen-tablet case), so both confirmations say so (decision 2177, persona-fx-lending-r3 F6).
+const offlineHandoversDeleted = () => t({ id: "kiosk_station.offline_handovers_deleted",
+  message: "Handovers saved offline on this station that have not reached the server yet are deleted from it. Let it sync first unless the device is lost or stolen." });
 
 // Phase 9b kiosk Station administration. A freshly created or rotated PIN is shown once
 // from the mutation result and never cached; the list query never carries a PIN.
@@ -77,10 +83,10 @@ export function KioskStationSettings({ makerspace }: { makerspace: Makerspace })
       <button className="desk-button-primary" type="submit" disabled={!canCreate}>{t`Create station`}</button>
     </form>
     {createErrors.general ? <ErrorText message={createErrors.general} onRetry={canCreate && isRetryable(create.error) ? createStation : undefined} /> : null}
-    {secret?.pin ? <div className="mt-4 rounded-md border border-line p-3" role="status">
+    {secret?.pin ? <LiveStatus as="div" className="mt-4 rounded-md border border-line p-3">
       <p className="text-sm">{t`PIN for `}<strong>{secret.name}</strong> {t` (shown once): `}<span className="tabular-nums text-lg tracking-widest">{secret.pin}</span></p>
       {secret.station_url ? <p className="mt-1 break-all code-text text-xs text-muted">{secret.station_url}</p> : null}
-    </div> : null}
+    </LiveStatus> : null}
 
     {!stations.isLoading && !stations.error && !stations.data?.length ? <EmptyState message={t`No stations yet. Create your first station.`} /> : null}
     <ErrorBlock error={rotateFor ? null : rotate.error} onRetry={() => { if (rotate.variables !== undefined) rotate.mutate(rotate.variables); }} />
@@ -92,24 +98,24 @@ export function KioskStationSettings({ makerspace }: { makerspace: Makerspace })
           <Badge label={station.kind === "scanner" ? t`Scanner` : t`Handover`} /><Badge label={station.enabled ? t`Enabled` : t`Disabled`} tone={station.enabled ? "success" : "warn"} />
         </span>} right={<div className="flex flex-wrap items-center gap-2">
           <button className="desk-button" type="button" disabled={rotate.isPending} onClick={() => { rotate.reset(); if (station.enabled) setRotateFor(station); else rotate.mutate(station.id); }}>{station.enabled ? t`Rotate PIN` : t`Re-enable with new PIN`}</button>
-          {station.enabled ? <OverflowMenu label={t`Actions for ${station.name}`} actions={[
+          {station.enabled ? <OverflowMenu label={t`Actions for ${ph({ stationName: station.name })}`} actions={[
             { label: t`Reveal PIN`, onClick: () => { reveal.reset(); setRevealFor(station); setPassword(""); } },
             { label: t`Disable`, tone: "danger", onClick: () => disable.mutate(station.id), pending: disable.isPending,
-              confirm: { title: t`Disable station?`, message: t`${station.name} is locked out until it is re-enabled with a new PIN.`, confirmLabel: t`Disable station` } },
+              confirm: { title: t`Disable station?`, message: `${t`${ph({ stationName: station.name })} is locked out until it is re-enabled with a new PIN.`} ${offlineHandoversDeleted()}`, confirmLabel: t`Disable station` } },
           ]} /> : null}
         </div>} />
       </li>)}
     </ul>
     {revealFor ? <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={(event) => { event.preventDefault(); revealPin(); }}>
-      <Field label={t`Your current password to reveal ${revealFor.name}`} error={revealErrors.on("current_password")}><input className="desk-input" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></Field>
+      <Field label={t`Your current password to reveal ${ph({ revealForName: revealFor.name })}`} error={revealErrors.on("current_password")}><input className="desk-input" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></Field>
       <button className="desk-button-primary" type="submit" disabled={reveal.isPending || !password}>{t`Reveal`}</button>
       <button className="desk-button" type="button" onClick={() => setRevealFor(null)}>{t`Cancel`}</button>
       {revealErrors.general ? <ErrorText message={revealErrors.general} onRetry={password && isRetryable(reveal.error) ? revealPin : undefined} /> : null}
     </form> : null}
     <ConfirmDialog open={rotateFor !== null} tone="danger" pending={rotate.isPending} error={rotate.error}
       confirmLabel={rotate.error && isRetryable(rotate.error) ? t`Retry` : t`Rotate PIN`}
-      title={t`Rotate the PIN for ${rotateFor?.name ?? ""}?`}
-      message={t`The current PIN stops working at once. Anyone using this station must enter the new PIN, which is shown once.`}
+      title={t`Rotate the PIN for ${ph({ rotateForName: rotateFor?.name ?? "" })}?`}
+      message={`${t`The current PIN stops working at once. Anyone using this station must enter the new PIN, which is shown once.`} ${offlineHandoversDeleted()}`}
       onCancel={() => { setRotateFor(null); rotate.reset(); }}
       onConfirm={() => { if (rotateFor && !rotate.isPending) rotate.mutate(rotateFor.id, { onSuccess: () => setRotateFor(null) }); }} />
   </div></SettingsRow>;

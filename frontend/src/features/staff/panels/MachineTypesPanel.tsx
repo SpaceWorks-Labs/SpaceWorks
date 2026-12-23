@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -56,14 +56,14 @@ function CapabilityPresetEditors({ config, disabled = false, onChange }: {
   return <div className="grid gap-2 md:grid-cols-2">
     <CapabilityPresetListEditor
       label={t`Materials`}
-      singularLabel="Material"
+      kind="material"
       values={config.accepted_materials ?? []}
       disabled={disabled}
       onChange={(values) => onChange(withPresetList(config, "accepted_materials", values))}
     />
     <CapabilityPresetListEditor
       label={t`Colours`}
-      singularLabel="Colour"
+      kind="colour"
       values={config.accepted_colours ?? []}
       disabled={disabled}
       onChange={(values) => onChange(withPresetList(config, "accepted_colours", values))}
@@ -143,7 +143,7 @@ function CustomTypeRow({ makerspaceId, machineType, canConfigure, currency, draf
       {canConfigure ? <button className="desk-button-primary" type="submit" disabled={rename.isPending || !name.trim()}>{rename.isPending ? <><BoxArt size={16} mono />{t`Saving...`}</> : t`Save type`}</button> : null}
       <label className="eyebrow flex items-center gap-2 md:col-span-4"><input type="checkbox" checked={config.requires_booking} disabled={!canConfigure} onChange={(event) => setConfig({ ...config, requires_booking: event.target.checked })} /> {t` Requires booking (not yet enforced)`}</label>
       <div className="md:col-span-4"><CapabilityPresetEditors config={config} disabled={!canConfigure} onChange={setConfig} /></div>
-      <p className="text-xs text-muted md:col-span-4">{t`Slug: ${machineType.slug} (fixed)`}</p>
+      <p className="text-xs text-muted md:col-span-4">{t`Slug: ${ph({ machineTypeSlug: machineType.slug })} (fixed)`}</p>
       {rename.error instanceof Error ? <p className="text-sm text-danger md:col-span-4">{rename.error.message}</p> : null}
     </form>
     <PricingEditor makerspaceId={makerspaceId} machineType={machineType} currency={currency} canConfigure={canConfigure} draft={pricingDraft} onDraftChange={onPricingChange} />

@@ -40,7 +40,10 @@ describe("AnalyticsPanel", () => {
     renderPanel();
     const frame = await screen.findByTitle("Loans");
     expect(frame.getAttribute("src")).toContain("/embed/dashboard/a.b.c");
-    fireEvent.click(screen.getByRole("tab", { name: "Machines" }));
+    // aud-a11y F4: dashboard choice is a pressed toggle, not a tab with no tab keys or panel.
+    expect(screen.queryAllByRole("tab")).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Machines", pressed: false }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Machines" })).toHaveAttribute("aria-pressed", "true"));
     await waitFor(() => expect(screen.getByTitle("Machines").getAttribute("src")).toContain("d.e.f"));
     expect(screen.queryByRole("button", { name: "Connection settings" })).toBeNull();
   });

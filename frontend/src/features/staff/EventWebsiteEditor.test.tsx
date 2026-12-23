@@ -127,6 +127,7 @@ describe("save and release", () => {
     expect(screen.getByRole("button", { name: "Release saved draft" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Unrelease website" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Save occurrence override" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Save occurrence override" })).not.toHaveAttribute("aria-disabled");
   });
   it("warns when saved draft changes await release", async () => {
     remote = site({ released: true, published_revision_id: "1", draft_revision_id: "2" } as unknown as Partial<EventWebsite>);
@@ -202,7 +203,11 @@ describe("private website images", () => {
     remote = withAssets();
     show();
     const del = await screen.findByRole("button", { name: "Delete Poster" });
-    expect(screen.getByRole("button", { name: /Delete Pinned art \(retained by a revision\)/ })).toBeDisabled();
+    // Blocked with a reason: focusable (aria-disabled), and a click opens no confirmation.
+    const pinned = screen.getByRole("button", { name: /Delete Pinned art \(retained by a revision\)/ });
+    expect(pinned).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(pinned);
+    expect(screen.queryByRole("dialog", { name: "Delete this image?" })).not.toBeInTheDocument();
     fireEvent.click(del);
     // Decision 1121: deleting an image confirms first (it cannot be undone) and sends nothing before that.
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);
@@ -252,6 +257,7 @@ describe("private website images", () => {
     expect(calls.some(c => c.method === "POST")).toBe(false);
     fireEvent.change(replace, { target: { value: "" } });
     expect(upload).toBeEnabled();
+    expect(upload).not.toHaveAttribute("aria-disabled");
   });
   it("uploads a new image without replace_id and ignores a submit with no file", async () => {
     show();
@@ -268,7 +274,11 @@ describe("private website images", () => {
     show();
     await edit();
     expect(screen.getByRole("button", { name: "Upload image (up to 5 MB)" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Delete Poster" })).toBeDisabled();
+    const del = screen.getByRole("button", { name: "Delete Poster" });
+    expect(del).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(del);
+    expect(screen.queryByRole("dialog", { name: "Delete this image?" })).not.toBeInTheDocument();
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
   });
   it("blocks replacing an image on an inherited website", async () => {
     remote = { ...withAssets(), inherited: true } as EventWebsite;

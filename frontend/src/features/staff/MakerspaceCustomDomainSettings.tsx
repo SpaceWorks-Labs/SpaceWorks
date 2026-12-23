@@ -10,6 +10,7 @@ import { staffRequest } from "../../lib/api";
 import type { Makerspace } from "./StaffPanels";
 import { CustomDomainGuide, domainStatusLabel, domainStatusTone, type DomainRecord, type DomainStatus } from "./CustomDomainGuide";
 import { BoxArt } from "../../components/BoxSpinner";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Props = {
   makerspace: Makerspace;
@@ -138,7 +139,7 @@ export function MakerspaceCustomDomainSettings({ makerspace, settings, loading }
         {domainChanged && trimmedDomain ? (
           <p className="text-sm text-muted">{t`Save the domain first; the DNS steps and the verification check appear after.`}</p>
         ) : null}
-        {verifyDetail ? <p role="status" className="text-sm text-ink">{verifyDetail}</p> : null}
+        {verifyDetail ? <LiveStatus className="text-sm text-ink">{verifyDetail}</LiveStatus> : null}
         {updateCustomDomain.error ? (
           <p role="alert" className="text-sm text-danger">{updateCustomDomain.error.message}</p>
         ) : null}

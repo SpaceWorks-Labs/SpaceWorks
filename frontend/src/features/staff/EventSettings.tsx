@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { SettingsRow, SettingsSection } from "../../components/ui";
 import { EventCategoriesField } from "./EventCategoriesField";
 import { EventFields, valuesFor, type EventFormValues } from "./EventFormFields";
@@ -45,7 +45,7 @@ export function EventSettings({ event, makerspaceId, values, setValues, save, pe
       </form>
     </SettingsSection> : null}
     {event.series_summary && overrides.length && !readOnly ? <SettingsSection title={t`Occurrence overrides`} description={t`Reset a field to inherit the current series template again.`}>
-      <div className="flex flex-wrap gap-2">{overrides.map(field => <button key={field} type="button" className="desk-button" disabled={pending} onClick={() => resetField(field)}>{t`Reset ${overrideFieldLabel(field)}`}</button>)}</div>
+      <div className="flex flex-wrap gap-2">{overrides.map(field => <button key={field} type="button" className="desk-button" disabled={pending} onClick={() => resetField(field)}>{t`Reset ${ph({ overrideFieldLabel: overrideFieldLabel(field) })}`}</button>)}</div>
     </SettingsSection> : null}
     {event.status === "published" && access.publish ? <SettingsSection title={t`Finish this event`} description={t`Complete the event after attendance has been recorded.`}><button className="desk-button" type="button" onClick={complete}>{t`Complete`}</button></SettingsSection> : null}
   </div>;

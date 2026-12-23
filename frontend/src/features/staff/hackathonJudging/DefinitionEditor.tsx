@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from 'react';
 import { ErrorBlock, Field, Pagination } from '../../../components/ui';
 import { useDefinitions, useJudging } from './api';
@@ -105,7 +105,7 @@ export function DefinitionEditor({ scope, pairwiseEnabled = false }: { scope: Sc
         <RubricEditor value={criteria} onChange={setCriteria} disabled={mutate.isPending} /></> : null}
       {mode === 'pairwise' ? <><Field label={t`What “better” means (shown to judges)`}><textarea className="desk-input min-h-20" maxLength={500} value={guidance} onChange={e => setGuidance(e.target.value)} /></Field>
         <details><summary className="min-h-11 cursor-pointer py-3 font-semibold">{t`Advanced`}</summary>
-          <Field label={t`Random picks: ${Math.round(Number(exploration) * 100)}%`} hint={t`Share of next projects picked at random among those still needing comparisons.`}>
+          <Field label={t`Random picks: ${ph({ exploration: Math.round(Number(exploration) * 100) })}%`} hint={t`Share of next projects picked at random among those still needing comparisons.`}>
             <input className="min-h-11 w-full" type="range" min={0} max={0.3} step={0.05} value={exploration} onChange={e => setExploration(Number(e.target.value).toFixed(2))} /></Field></details></> : null}
     </> : null}
     <ErrorBlock error={mutate.error || tracks.error || prizes.error || rounds.error} />

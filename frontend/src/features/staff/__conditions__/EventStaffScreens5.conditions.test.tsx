@@ -57,7 +57,9 @@ describe("event ID cards", () => {
   it("issuing says how many cards were issued and withdrawn, and reloads the list", async () => {
     const invalidate = cards([card()]);
     fireEvent.click(await screen.findByRole("button", { name: "Issue cards now" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("2 issued, 1 withdrawn.");
+    // The card list's loader is also a status while it loads, so find the result itself and check it is announced.
+    const result = await screen.findByText("2 issued, 1 withdrawn.");
+    expect(result).toHaveAttribute("role", "status");
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["event-id-cards", 5] });
   });
   it("changing a role sends the new role for that card", async () => {
@@ -113,6 +115,7 @@ describe("check-in list row", () => {
     expect(screen.getByText(/12 collected by 9 of 40 guests/)).toBeVisible();
     expect(screen.getByRole("button", { name: "Archive" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Move Lunch up" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Move Lunch up" })).not.toHaveAttribute("aria-disabled");
   });
   it("archived: read-only with Restore, and no collecting", () => {
     row({ archived: true });
@@ -235,6 +238,7 @@ describe("programme form editor", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Save changes" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("The form changed since you opened it.");
     expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Save changes" })).not.toHaveAttribute("aria-disabled");
   });
   it("Discard drops the edit and hides the save bar", async () => {
     editor();

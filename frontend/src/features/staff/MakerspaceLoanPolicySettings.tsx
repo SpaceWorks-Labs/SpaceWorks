@@ -8,6 +8,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { staffRequest } from "../../lib/api";
 import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { useStaffGet } from "./panels/shared";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export type LoanPolicy = {
   id: number; default_loan_days: number; loan_renewal_mode: "off" | "auto";
@@ -15,6 +16,8 @@ export type LoanPolicy = {
   loan_max_items: number; loan_reminder_offsets_hours: number[]; loan_escalate_overdue_days: number;
   /** Decision 221(a): account-only borrowers renew their own loans. Space Manager only. */
   account_self_renewal?: boolean;
+  /** Decision 2130: pause new loans for a borrower with a loan this many days overdue here (0 = off). */
+  block_new_loans_after_overdue_days?: number;
 };
 const NUMBERS = [
   ["default_loan_days", t`Loan period in days`, 1, 365, null],
@@ -23,6 +26,7 @@ const NUMBERS = [
   ["loan_max_active", t`Maximum active loans (0 = unlimited)`, 0, undefined, "loans.limits"],
   ["loan_max_items", t`Maximum outstanding items (0 = unlimited)`, 0, undefined, "loans.limits"],
   ["loan_escalate_overdue_days", t`Escalate to staff after days overdue (0 = off)`, 0, 365, null],
+  ["block_new_loans_after_overdue_days", t`Pause new loans after days overdue (0 = off, 14 suggested)`, 0, 365, null],
 ] as const;
 
 export function MakerspaceLoanPolicySettings({ makerspaceId, enabledFeatures, enabledModules = [], canManageMakerspace = false }: {
@@ -75,7 +79,7 @@ export function MakerspaceLoanPolicySettings({ makerspaceId, enabledFeatures, en
 
     <div className="grid gap-3 @md:grid-cols-2">
       {visibleNumbers.map(([field, label, min, max]) => <Field key={field} label={label} error={errors.on(field)}>
-        <input className="desk-input" type="number" required min={min} max={max} step="1" value={form[field]} disabled={save.isPending} onChange={(event) => setForm({ ...form, [field]: Number(event.target.value) })} />
+        <input className="desk-input" type="number" required min={min} max={max} step="1" value={form[field] ?? 0} disabled={save.isPending} onChange={(event) => setForm({ ...form, [field]: Number(event.target.value) })} />
       </Field>)}
       {enabledFeatures.includes("loans.renewals") ? <Field label={t`Renewal mode`} error={errors.on("loan_renewal_mode")}><select className="desk-input max-w-full" value={form.loan_renewal_mode} disabled={save.isPending} onChange={(event) => setForm({ ...form, loan_renewal_mode: event.target.value as LoanPolicy["loan_renewal_mode"] })}>
         <option value="off">{t`Off`}</option><option value="auto">{t`Automatic within policy`}</option>
@@ -93,6 +97,6 @@ export function MakerspaceLoanPolicySettings({ makerspaceId, enabledFeatures, en
     <div><SettingsEditorActions dirty={JSON.stringify(form) !== JSON.stringify(query.data) || offsets !== (query.data?.loan_reminder_offsets_hours.join(", ") ?? "0")} onDiscard={() => { setForm(query.data ?? null); setOffsets(query.data?.loan_reminder_offsets_hours.join(", ") ?? "0"); setProblem(""); }} pending={save.isPending} disabled={save.isPending} /></div>
     {problem ? <ErrorText message={problem} /> : null}
     {errors.general ? <ErrorText message={errors.general} onRetry={isRetryable(save.error) ? submit : undefined} /> : null}
-    {save.isSuccess ? <p className="text-sm text-muted" role="status">{t`Loan policy saved.`}</p> : null}
+    {save.isSuccess ? <LiveStatus className="text-sm text-muted">{t`Loan policy saved.`}</LiveStatus> : null}
   </form></SettingsRow></SettingsQueryState>;
 }

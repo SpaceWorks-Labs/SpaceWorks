@@ -14,7 +14,6 @@ export function EventCheckInTab({ event, makerspaceId, active, checkable, canMan
 }) {
   if (!checkable) return active ? <Card><h2 className="title-panel">{t`Check-in opens once the event is published`}</h2>
     <p className="mt-2 text-sm text-muted">{event.offline_checkin_enabled ? t`This event is still a draft. When it is published, this tab gives you the attendance scanner, the checked-in list and offline check-in.` : t`This event is still a draft. When it is published, this tab gives you the attendance scanner and the checked-in list.`}</p></Card> : null;
-  if (!active) return null;
   const counts = event.registration_counts;
   return <>
     {active ? <StatCard label={t`Checked in`} value={counts.attended} of={counts.registered + counts.attended || undefined} /> : null}

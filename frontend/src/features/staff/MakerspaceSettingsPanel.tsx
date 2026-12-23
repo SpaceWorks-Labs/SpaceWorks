@@ -1,6 +1,6 @@
 import { QueryErrors } from "../../components/ui/QueryErrors";
 import { LogoLoader } from "../../components/LogoLoader";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { consoleSessionHref } from "../../lib/api/sessionContext";
 import { useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
@@ -102,7 +102,7 @@ export function MakerspaceSettingsPanel({ makerspace, isSuperadmin, canManageMak
         failure is reported here instead of hiding payments, notifications and the rest. */}
     <SettingsLayout header={{ title: t`${nounTitle} settings`, subtitle: t`Make this space work for your community.`,
       meta: <>{settings.isLoading ? <LogoLoader label={t`Loading settings...`} size={48} className="min-h-16 py-3" /> : null}{settings.error ? <ErrorBlock className="w-full" onRetry={isRetryable(settings.error) ? () => { void settings.refetch(); } : undefined}
-        error={isRetryable(settings.error) ? (new Error(t`Couldn't load the latest settings (${settings.error.message}). Showing the last known values.`)) : settings.error} /> : null}</>,
+        error={isRetryable(settings.error) ? (new Error(t`Couldn't load the latest settings (${ph({ errorMessage: settings.error.message })}). Showing the last known values.`)) : settings.error} /> : null}</>,
       primary: { label: t`View public site`, href: `/m/${makerspace.slug}` } }}
       state={{ status: "ready" }}
       nav={<SettingsSectionNav titles={titles} links={links} active={requested} href={sectionHref} canLeave={canLeave} />}

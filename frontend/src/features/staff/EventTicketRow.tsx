@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { ConfirmDialog, StatusPill } from "../../components/ui";
@@ -52,7 +52,7 @@ export function EventTicketRow({ row, eventId, disabled, currency }: { row: Staf
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
       <div className="min-w-0"><p className="title-section break-words">{row.name}</p>
         <p className="mt-1 text-sm tabular-nums text-muted">{chargesOn ? `${ticketPrice(row.amount, currency)} · ` : ""}{row.audience === "member" ? t`Active members` : t`All accounts`} · {row.capacity
-          ? t`${row.capacity} places · ${row.registration_count ?? 0} registered` : t`Unlimited places · ${row.registration_count ?? 0} registered`}</p></div>
+          ? t`${ph({ capacity: row.capacity })} places · ${ph({ registrationCount: row.registration_count ?? 0 })} registered` : t`Unlimited places · ${ph({ registrationCount: row.registration_count ?? 0 })} registered`}</p></div>
       <div className="flex flex-wrap items-center gap-2">
         {!active ? <StatusPill label={t`Inactive`} /> : null}
         {!disabled && !editing ? <><button className="desk-button" type="button" onClick={open}>{t`Edit ${name}`}</button>

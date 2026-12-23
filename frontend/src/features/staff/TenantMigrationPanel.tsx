@@ -1,5 +1,5 @@
 import { QueryErrors } from "../../components/ui/QueryErrors";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { FlowLayout } from "../../components/layouts";
@@ -74,6 +74,6 @@ export function TenantMigrationPanel({ makerspace }: { makerspace: Makerspace })
       <TenantMigrationImports pairings={pairings.data ?? []} active={current >= 3} phase={current === 3 ? "import" : current === 4 ? "verify" : "cutover"} />
     </div>}
     footer={{ back: current > 0 ? { label: t`Previous step`, onClick: () => go(current - 1) } : undefined,
-      next: { label: current === stages.length - 1 ? t`Review what moves again` : t`Continue to ${stages[current + 1].label.toLowerCase()}`, onClick: () => go((current + 1) % stages.length) } }}
+      next: { label: current === stages.length - 1 ? t`Review what moves again` : t`Continue to ${ph({ stageLabel: stages[current + 1].label.toLowerCase() })}`, onClick: () => go((current + 1) % stages.length) } }}
     onCancel={() => window.history.back()} leaveGuard={t`Your saved migration records stay on the server. Unsaved fields will be lost if you leave this task.`} />}</>;
 }

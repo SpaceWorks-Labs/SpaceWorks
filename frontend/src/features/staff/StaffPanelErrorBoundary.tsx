@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { Component, type ErrorInfo, type ReactNode } from "react";
 
 import { CenteredCardLayout } from "../../components/layouts";
+import { PatchHero } from "../../components/delight/PatchHero";
 
 type Props = {
   children: ReactNode;
@@ -34,10 +35,13 @@ export class StaffPanelErrorBoundary extends Component<Props, State> {
   render() {
     if (!this.state.error) return this.props.children;
 
-    return <CenteredCardLayout standalone={false} state={{ status: "ready" }}
+    // Whole-page use keeps the brand logo and its own <main>; a staff tab or the kiosk boundary draws neither.
+    return <CenteredCardLayout standalone={Boolean(this.props.escapeHref)} state={{ status: "ready" }}
       media={{ icon: "TriangleAlert", tone: "danger" }} title={t`This page couldn't load`}
       body={t`Something went wrong on our side. Reloading usually fixes it.`}
       primary={{ label: t`Reload page`, onClick: () => window.location.reload() }}
-      escape={this.props.escapeHref ? { label: t`Go to the home page`, href: this.props.escapeHref } : undefined} />;
+      escape={this.props.escapeHref ? { label: t`Go to the home page`, href: this.props.escapeHref } : undefined}
+      // Patch only on the whole-page use; never inside a staff panel (PatchHero also skips kiosk and TV routes).
+      mascot={this.props.escapeHref ? <PatchHero /> : undefined} />;
   }
 }

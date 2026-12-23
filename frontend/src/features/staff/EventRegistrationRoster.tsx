@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { DeskBadgeSwitch } from "./eventBadges/DeskBadgeSwitch";
 import { CredentialLostCardActions } from "./eventCredentials/CredentialLostCardActions";
 import { opsStatusLabel } from "./opsPresentation";
@@ -48,13 +48,16 @@ export function EventRegistrationRoster({ visible = true, event, makerspaceId, o
 }) {
   const client = useQueryClient();
   const [rejecting, setRejecting] = useState<EventRegistration | null>(null);
-  const [page, setPage] = useState(1);
+  const [page, setPageState] = useState(1);
   const [adding, setAdding] = useState(false);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [includeAttended, setIncludeAttended] = useState(false);
   const access = eventAccess(event);
   const intakeOwner = useStaffIntakeOwners(makerspaceId);
-  const [filters, setFilters] = useState<RegistrationFilters>({});
+  const [filters, setFilterState] = useState<RegistrationFilters>({});
+  // P6-F4: a badge batch only ever holds guests on screen, so paging or filtering clears the ticks.
+  const setPage = (next: number) => { setPageState(next); setSelectedIds([]); };
+  const setFilters = (next: RegistrationFilters) => { setFilterState(next); setSelectedIds([]); };
   const q = useDebouncedValue((filters.q ?? "").trim());
   const filtered = Boolean(filters.status || filters.ticket_type || q);
   const rows = useEventRegistrations(event.id, page, { status: filters.status, ticket_type: filters.ticket_type, q, group: filters.group });
@@ -104,10 +107,11 @@ export function EventRegistrationRoster({ visible = true, event, makerspaceId, o
       participants={rows.data.results} canEditWindow={access.edit && !["cancelled", "completed"].includes(event.status)} /></div> : null}
     {rows.data?.results.length ? <DataTable data={rows.data.results} columns={[
       // Check-in-only staff may reprint badges for attended guests; full managers select registered guests too.
-      { key: "badge", header: t`Badge`, phone: "lead", render: row => <label className="inline-flex min-h-11 min-w-11 items-center justify-center"><input type="checkbox" aria-label={t`Select ${row.name} for a badge`} disabled={!access.checkIn || (!access.manager ? row.status !== "attended" : row.status !== "registered" && !(includeAttended && row.status === "attended"))} checked={selectedIds.includes(row.id)} onChange={e => setSelectedIds(ids => e.target.checked ? [...ids, row.id] : ids.filter(id => id !== row.id))} /></label> },
+      { key: "badge", header: t`Badge`, phone: "lead", render: row => <label className="inline-flex min-h-11 min-w-11 items-center justify-center"><input type="checkbox" aria-label={t`Select ${ph({ name: row.name })} for a badge`} disabled={!access.checkIn || (!access.manager ? row.status !== "attended" : row.status !== "registered" && !(includeAttended && row.status === "attended"))} checked={selectedIds.includes(row.id)} onChange={e => setSelectedIds(ids => e.target.checked ? [...ids, row.id] : ids.filter(id => id !== row.id))} /></label> },
       { key: "name", header: t`Name`, phone: "title", render: row => <>{row.name}{access.manager ? <PaymentReconcileActions makerspaceId={makerspaceId} payment={row.payment} invalidateKeys={[["event", event.id, "registrations"], ["event", event.id], ["events", makerspaceId]]} /> : null}</> },
       ...(ticketsOn ? [{ key: "ticket", header: t`Ticket`, render: (row: EventRegistration) => row.ticket_type_name || "—" }] : []),
-      { key: "contact", header: t`Contact`, render: row => <><a className="inline-flex min-h-11 items-center [overflow-wrap:anywhere] hover:underline" href={`mailto:${row.email}`}>{row.email}</a><a className="flex min-h-11 items-center text-muted hover:underline" href={`tel:${row.phone}`}>{row.phone}</a></> },
+      // P6-F5: walk-ins may have no email or phone; never render an empty, nameless link.
+      { key: "contact", header: t`Contact`, render: row => !row.email && !row.phone ? <span className="text-muted">—</span> : <>{row.email ? <a className="inline-flex min-h-11 items-center [overflow-wrap:anywhere] hover:underline" href={`mailto:${row.email}`}>{row.email}</a> : null}{row.phone ? <a className="flex min-h-11 items-center text-muted hover:underline" href={`tel:${row.phone}`}>{row.phone}</a> : null}</> },
       { key: "status", header: t`Status`, render: row => <><StatusBadge status={row.status} label={opsStatusLabel(row.status)} /><ParticipationChips row={row} />{row.no_longer_eligible ? <span className="mt-1 block text-xs text-warn-ink">{t`No longer eligible`}</span> : null}<PayByNotice payBy={row.pay_by} audience="staff" /></> },
       { key: "actions", header: t`Action`, render: row => {
         const pending = pendingFor(row.id);
@@ -131,7 +135,7 @@ export function EventRegistrationRoster({ visible = true, event, makerspaceId, o
       } },
     ]} /> : null}
     <ConfirmDialog open={rejecting !== null} tone="danger" title={t`Turn down registration`}
-      message={rejecting ? t`${rejecting.name || t`This person`} will be told their registration for ${event.title} was not approved.` : ""}
+      message={rejecting ? t`${ph({ rejectingName: rejecting.name || t`This person` })} will be told their registration for ${ph({ title: event.title })} was not approved.` : ""}
       confirmLabel={t`Turn down`} pending={reject.isPending} error={reject.error}
       onCancel={() => { setRejecting(null); reject.reset(); }}
       onConfirm={() => { if (rejecting) reject.mutate(rejecting.id, { onSuccess: () => setRejecting(null) }); }} />

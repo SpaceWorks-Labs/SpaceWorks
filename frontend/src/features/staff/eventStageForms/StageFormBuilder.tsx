@@ -10,6 +10,7 @@ import { stageAdminPath, useDefinitionCommand, useStageDefinition } from "./api"
 import { defaultStageSettings, StageSettingsFields } from "./StageSettingsFields";
 import type { StageDefinition, StageSettings } from "./types";
 import { LogoLoader } from "../../../components/LogoLoader";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 export function StageFormBuilder({ scope, stageFormId, allowedActions, onCreated, onDirtyChange }: { scope: EventScope; stageFormId?: number;
   allowedActions: string[]; onCreated: (id: number) => void; onDirtyChange?: (dirty: boolean) => void }) {
@@ -44,7 +45,7 @@ function Builder({ scope, definition, allowedActions, onCreated, onDirtyChange }
       <p className="text-sm text-muted">{t`Submitted answers retain their original revision. Existing assignments keep their pinned questions until explicitly reassigned. Stage forms cannot ask for date of birth or age.`}</p>
       <div className="flex flex-wrap gap-3">{definition && ["publish", "retire"].map(action => actions.includes(`stage_${action}`) ? <button key={action} className="desk-button" type="button" disabled={dirty || mutation.isPending || action === "publish" && !definition.current_revision_id} onClick={() => setTransition(action as "publish" | "retire")}>{action === "publish" ? t`Publish revision` : t`Retire definition`}</button> : null)}
         <button type="button" className="desk-button" disabled={!dirty || mutation.isPending} onClick={() => { if (window.confirm(t`Discard your unsaved changes?`)) { setSettings(definition ? Object.fromEntries(Object.keys(defaultStageSettings()).map(key => [key, definition[key as keyof StageSettings]])) as StageSettings : defaultStageSettings()); setSchema(definition?.schema ?? { ...schema, questions: [] }); setDirty(false); } }}>{t`Discard changes`}</button></div>
-      {dirty ? <p role="status">{t`You have unsaved changes. Save before publishing.`}</p> : mutation.isSuccess ? <p role="status">{t`Changes saved.`}</p> : null}
+      {dirty ? <LiveStatus>{t`You have unsaved changes. Save before publishing.`}</LiveStatus> : mutation.isSuccess ? <LiveStatus>{t`Changes saved.`}</LiveStatus> : null}
       {mutation.error ? <p role="alert">{commandError(mutation.error)}</p> : null}
       <ConfirmDialog open={Boolean(transition)} title={transition === "publish" ? t`Publish this revision?` : t`Retire this definition?`}
         message={transition === "publish" ? t`New eligible assignments will use these questions and timing. Existing assignments retain their pinned revision.` : t`New assignments stop. Existing assignments remain due until explicitly cancelled or reassigned.`}

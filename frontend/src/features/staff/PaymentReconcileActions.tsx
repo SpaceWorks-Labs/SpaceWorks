@@ -14,6 +14,7 @@ import { SettlementDialog } from "./SettlementDialog";
 import { areaErrorText } from "./areaPayments/areaPaymentsApi";
 import { StaffListContext } from "./StaffListContext";
 import { capabilityOn } from "../../lib/features";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /** What a recorded payment means while the space's two-person check is on (decision 242(b)). */
 export const MAKER_CHECKER_NOTICE = t`Recorded. It counts as paid once a second person who can record payments confirms it. Online payment is paused for the member until then.`;
@@ -86,7 +87,7 @@ export function PaymentReconcileActions({
             onConfirm={() => mutation.mutate({ action: "waive" }, { onSettled: () => setWaiving(false) })} />
         </>
       ) : null}
-      {notice ? <span role="status" className="w-full text-muted">{notice}</span> : null}
+      {notice ? <LiveStatus as="span" className="w-full text-muted">{notice}</LiveStatus> : null}
       {mutation.error && !settling ? (
         <span className="text-danger" role="alert">{areaErrorText(mutation.error)}</span>
       ) : null}

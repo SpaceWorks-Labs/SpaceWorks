@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Card, StatusPill } from "../../components/ui";
 import { ticketPrice, useEventTicketing, type StaffTicket } from "./eventTicketingApi";
@@ -54,7 +54,7 @@ function ReadOnlyTicket({ row, showPrice, currency }: { row: StaffTicket; showPr
     <span className="flex flex-wrap items-center gap-2"><strong className="text-ink">{row.name}</strong>
       {row.is_active === false ? <StatusPill tone="neutral" label={t`Not on sale`} /> : null}</span>
     <span className="text-muted">{row.audience === "member" ? t`Active members` : t`All accounts`}
-      {" · "}{row.capacity ? t`${sold} of ${row.capacity} taken` : t`${sold} taken, no limit`}
-      {showPrice ? <>{" · "}{t`Price ${ticketPrice(row.amount, currency)}`}</> : null}</span>
+      {" · "}{row.capacity ? t`${sold} of ${ph({ capacity: row.capacity })} taken` : t`${sold} taken, no limit`}
+      {showPrice ? <>{" · "}{t`Price ${ph({ ticketPrice: ticketPrice(row.amount, currency) })}`}</> : null}</span>
   </li>;
 }

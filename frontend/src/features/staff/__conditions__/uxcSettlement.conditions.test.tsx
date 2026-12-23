@@ -71,7 +71,10 @@ describe("the settlement receipt", () => {
     const received = dialog.querySelector('input[type="datetime-local"]') as HTMLInputElement;
     fireEvent.change(received, { target: { value: "" } });
     expect(within(dialog).getByRole("alert")).toHaveTextContent("Enter the date and time the money was received.");
-    expect(within(dialog).getByRole("button", { name: "Save receipt" })).toBeDisabled();
+    // Blocked with its reason: focusable (aria-disabled), and a click records no receipt.
+    expect(within(dialog).getByRole("button", { name: "Save receipt" })).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save receipt" }));
+    expect(confirm).not.toHaveBeenCalled();
     fireEvent.change(received, { target: { value: "2026-11-20T10:30" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save receipt" }));
     expect(confirm).toHaveBeenCalledWith({ method: "cash", reference: "UTR-9", received_at: new Date("2026-11-20T10:30").toISOString() });

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation } from "@tanstack/react-query";
 import { ErrorText, ListRow, OverflowMenu, RelativeTime, StatusPill, PagePager } from "../../../../components/ui";
 import {
@@ -27,9 +27,9 @@ export function StaffRoleInvitations({ space, data, page, onPage, onChanged, onN
           <StatusPill label={invitationState(row)} tone={row.accepted_at ? "success" : open && !isExpired(row) ? "accent" : "neutral"} />
           {open ? <>
             <button type="button" className="desk-button min-h-11" disabled={pending} onClick={() => resend.mutate(row)}>{t`Resend`}</button>
-            <OverflowMenu label={t`Actions for ${row.email}`} actions={[{ label: t`Revoke`, tone: "danger", disabled: pending,
+            <OverflowMenu label={t`Actions for ${ph({ email: row.email })}`} actions={[{ label: t`Revoke`, tone: "danger", disabled: pending,
               disabledReason: pending ? t`Wait for the current invitation update.` : undefined,
-              confirm: { title: t`Revoke invitation?`, message: t`The invitation sent to ${row.email} stops working. Send a new one if they still need access.`, confirmLabel: t`Revoke` },
+              confirm: { title: t`Revoke invitation?`, message: t`The invitation sent to ${ph({ email: row.email })} stops working. Send a new one if they still need access.`, confirmLabel: t`Revoke` },
               onClick: () => revoke.mutate(row) }]} />
           </> : null}
         </div>} />;

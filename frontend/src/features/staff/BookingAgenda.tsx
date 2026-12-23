@@ -1,5 +1,5 @@
 import { formatLocale } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { ListRow, Pagination, StatusBadge } from "../../components/ui";
 import { QueryContent } from "../../components/layouts/LayoutFrame";
@@ -15,7 +15,7 @@ type Props = { spaceId: number; onOpen: (id: number) => void };
 export function linkedEventText(label: LinkedEventLabel | null | undefined) {
   if (!label) return "";
   if (label.kind === "reserved") return t`Reserved`;
-  return label.event_status === "cancelled" ? t`Event (cancelled): ${label.title ?? ""}` : t`Event: ${label.title ?? ""}`;
+  return label.event_status === "cancelled" ? t`Event (cancelled): ${ph({ labelTitle: label.title ?? "" })}` : t`Event: ${ph({ labelTitle: label.title ?? "" })}`;
 }
 
 /** Upcoming bookings grouped by day. It runs its OWN query (from the start of today, soonest first)

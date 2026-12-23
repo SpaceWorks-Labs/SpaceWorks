@@ -69,3 +69,19 @@ it("hides itself when the server refuses the desk", async () => {
   await vi.waitFor(() => expect(api.staffRequest).toHaveBeenCalled());
   await vi.waitFor(() => expect(container.textContent).toBe(""));
 });
+
+it("P5-F13: a failed desk read that is not a refusal shows Retry instead of vanishing", async () => {
+  api.staffRequest.mockRejectedValueOnce(Object.assign(new Error("boom"), { status: 502 })).mockResolvedValue(desk);
+  view();
+  fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+  expect(await screen.findByText("Event equipment")).toBeInTheDocument();
+});
+
+it("P5-F13: a 403 still offers no desk", async () => {
+  api.staffRequest.mockRejectedValue(Object.assign(new Error("no"), { status: 403 }));
+  const { container } = view();
+  await vi.waitFor(() => expect(api.staffRequest).toHaveBeenCalled());
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+  expect(container.textContent).not.toMatch(/could not be loaded/);
+});

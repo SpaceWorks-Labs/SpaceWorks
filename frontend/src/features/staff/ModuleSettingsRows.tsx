@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { SettingsRow, StatusPill } from "../../components/ui";
 import { toast } from "../../components/ui/toastStore";
 import { moduleList, workflowLabel } from "../../lib/moduleLabels";
@@ -46,8 +46,8 @@ export function ModuleSettingsRow({ module, pending, onChange }: {
             onChange={() => onChange(module.installed ? "uninstall" : "install")} />
           <span className="text-sm text-ink">{pending ? t`Updating…` : module.installed ? t`On` : t`Off`}</span>
         </label>}
-      {module.workflows.length ? <p className="text-sm text-muted">{t`Turns on: ${module.workflows.map(workflowLabel).join(", ")}`}</p> : null}
-      {!module.installed && module.pulls_in.length ? <p className="text-sm text-muted">{t`Also switches on: ${moduleList(module.pulls_in)}`}</p> : null}
+      {module.workflows.length ? <p className="text-sm text-muted">{t`Turns on: ${ph({ workflows: module.workflows.map(workflowLabel).join(", ") })}`}</p> : null}
+      {!module.installed && module.pulls_in.length ? <p className="text-sm text-muted">{t`Also switches on: ${ph({ moduleList: moduleList(module.pulls_in) })}`}</p> : null}
       {reason ? <p id={`module-${module.key}-reason`} className="text-sm text-muted">{reason}</p> : null}
       {!module.installed && module.required_by.length ? <p className="text-sm text-muted">{t`Required by ${requiredBy}`}</p> : null}
     </div>

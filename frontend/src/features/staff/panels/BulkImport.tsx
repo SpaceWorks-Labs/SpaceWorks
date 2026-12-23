@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { invalidateInventoryViews } from "../queryInvalidation";
@@ -11,7 +11,6 @@ import {
   fields,
   hasQrConflicts,
   importFileError,
-  labelFor,
   mapRow,
   parseDelimited,
   parseFileSample,
@@ -24,6 +23,8 @@ import {
 import { type Makerspace } from "./shared";
 import { FlowLayout } from "../../../components/layouts";
 import { ImportSummary, ImportProgress } from "./BulkImportResults";
+import { BulkImportMapStep } from "./BulkImportMapStep";
+import { templateCsv } from "./bulkImportFieldLabels";
 import { isRetryable } from "../../../lib/api/errors";
 
 export function BulkImport({ makerspace }: { makerspace: Makerspace }) {
@@ -64,7 +65,7 @@ export function BulkImport({ makerspace }: { makerspace: Makerspace }) {
       body.append("mapping", JSON.stringify(mapping));
       return staffRequest<BulkImportJob>(`/admin/makerspace/${makerspace.id}/inventory/import/jobs`, { method: "POST", body });
     },
-    onSuccess: (job, _variables, session) => { setStep(job.mode === "apply" ? "import" : "review"); setJobId(job.id); trackJob({ key: `import:${makerspace.id}:${job.id}`, label: t`Inventory ${job.mode} #${job.id}`, makerspaceId: makerspace.id, status: job.status, endpoint: `/admin/makerspace/${makerspace.id}/inventory/import/jobs/${job.id}` }, session); },
+    onSuccess: (job, _variables, session) => { setStep(job.mode === "apply" ? "import" : "review"); setJobId(job.id); trackJob({ key: `import:${makerspace.id}:${job.id}`, label: t`Inventory ${ph({ mode: job.mode })} #${ph({ jobId: job.id })}`, makerspaceId: makerspace.id, status: job.status, endpoint: `/admin/makerspace/${makerspace.id}/inventory/import/jobs/${job.id}` }, session); },
   });
   const jobQuery = useQuery({
     queryKey: ["bulk-import-job", makerspace.id, jobId],
@@ -143,7 +144,7 @@ export function BulkImport({ makerspace }: { makerspace: Makerspace }) {
     onCancel={() => { samplingFile.current = null; setStep("upload"); setSourceRows([]); setSelectedFile(null); setJobId(null); syncMutation.reset(); jobMutation.reset(); }}
     leaveGuard={sourceRows.length && !finish ? t`Leave this import? Your selected file and mapping will be cleared. A running import continues in the background.` : undefined}
     footer={{ back: step === "import" && failure && !pending ? { label: t`Review and try again`, onClick: () => setStep(source === "json" ? "upload" : "map") } : step !== "upload" && step !== "import" ? { label: t`Back`, disabled: pending, onClick: () => setStep(step === "review" ? source === "json" ? "upload" : "map" : "upload") } : undefined,
-      next: { label: step === "upload" ? t`Match columns` : step === "map" ? t`Preview` : step === "review" ? errors > 0 ? plural(Math.max(0, (result?.summary?.total ?? sourceRows.length) - errors), { one: `Import # valid row, skip ${errors}`, other: `Import # valid rows, skip ${errors}` }) : plural(result?.summary?.total ?? sourceRows.length, { one: "Import # row", other: "Import # rows" }) : t`Importing…`,
+      next: { label: step === "upload" ? t`Match columns` : step === "map" ? t`Preview` : step === "review" ? errors > 0 ? plural(ph({ total: Math.max(0, (result?.summary?.total ?? sourceRows.length) - errors) }), { one: `Import # valid row, skip ${errors}`, other: `Import # valid rows, skip ${errors}` }) : plural(ph({ total: result?.summary?.total ?? sourceRows.length }), { one: "Import # row", other: "Import # rows" }) : t`Importing…`,
         pending, pendingLabel: step === "review" ? t`Importing…` : t`Preparing…`, disabled: step === "review" ? !result || qrBlocked : step === "import" || needsFile,
         disabledReason: step === "import" ? t`Wait for the import to finish.` : qrBlocked ? t`Fix the QR code problems in your file, then preview again. QR codes are never skipped or reassigned.` : needsFile ? t`Choose a readable file to continue.` : undefined,
         onClick: () => { if (step === "upload") { if (source === "json") submitJson(false); else if (selectedFile) setStep("map"); else loadRows(parseDelimited(tableText)); } else if (step === "map") preview(); else if (step === "review") { setStep("import"); apply(); } } } }}
@@ -151,6 +152,8 @@ export function BulkImport({ makerspace }: { makerspace: Makerspace }) {
     work={<div className="grid gap-6">
       {step === "upload" ? <>
         <div onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); const file = event.dataTransfer.files[0]; if (file && !pending) chooseFile(file); }}>
+        <a className="desk-button-ghost mb-2 inline-flex" download="inventory-template.csv"
+          href={`data:text/csv;charset=utf-8,${encodeURIComponent(templateCsv(fields))}`}>{t`Download template`}</a>
         <Field label={t`Upload CSV or XLSX`} hint={t`Drop a CSV or Excel file here, or choose a file.`}><input className="desk-input min-h-32 border-dashed" type="file" accept=".csv,.tsv,.xlsx" disabled={pending}
           onChange={event => { const file = event.target.files?.[0]; if (file) chooseFile(file); }} /></Field></div>
         <Field label={t`Paste table`}><textarea className="desk-input min-h-32" value={tableText} onChange={event => { samplingFile.current = null; setSource("table"); setSelectedFile(null); setTableText(event.target.value); }} /></Field>
@@ -159,8 +162,7 @@ export function BulkImport({ makerspace }: { makerspace: Makerspace }) {
           <button className="desk-button" disabled={pending} onClick={() => { samplingFile.current = null; setSource("json"); setSelectedFile(null); submitJson(false); }}>{t`Preview JSON`}</button>
         </details>
       </> : null}
-      {step === "map" ? <div className="grid gap-4 sm:grid-cols-2">{fields.map(field => <Field key={field} label={labelFor(field)}><select className="desk-input" value={mapping[field] ?? ""}
-        onChange={event => setMapping(current => ({ ...current, [field]: event.target.value || undefined }))}><option value="">{t`Do not import`}</option>{headers.map(header => <option key={header} value={header}>{header}</option>)}</select></Field>)}</div> : null}
+      {step === "map" ? <BulkImportMapStep headers={headers} mapping={mapping} onChange={(field, header) => setMapping(current => ({ ...current, [field]: header }))} /> : null}
       {pending || activeJob ? <ImportProgress job={activeJob} loading={pending} /> : null}
       {(step === "review" || step === "import") && result ? <ImportSummary result={result} /> : null}
       <ErrorText message={failure} />{jobQuery.error ? (isRetryable(jobQuery.error) ? <button className="desk-button" onClick={() => { void jobQuery.refetch(); }}>{t`Retry`}</button> : null) : null}

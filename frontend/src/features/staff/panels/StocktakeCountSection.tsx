@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -13,6 +13,8 @@ import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { StocktakeShelfGuide } from "../shelf/StocktakeShelfGuide";
 import { isRetryable } from "../../../lib/api/errors";
+import { LocalSearchPicker } from "./LocalSearchPicker";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 type StocktakeRow = { id: number; status: string; notes: string; container: number | null };
 type StocktakeLine = {
@@ -97,6 +99,14 @@ export function CountSection({ makerspace, stocktakeId, readOnly = false }: { ma
       queryClient.invalidateQueries({ queryKey: ["stocktakes", makerspace.id] });
     },
   });
+  // persona-fx-lending F11: a wrong line can be removed until the count is completed.
+  const remove = useMutation({
+    mutationFn: (lineId: number) => staffRequest(`/admin/stocktakes/${stocktakeId}/count-lines/${lineId}`, { method: "DELETE" }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["stocktake-detail", stocktakeId] });
+      queryClient.invalidateQueries({ queryKey: ["stocktakes", makerspace.id] });
+    },
+  });
   const handleScan = async (payload: string) => {
     if (scanInFlight.current) return;
     scanInFlight.current = true;
@@ -118,7 +128,7 @@ export function CountSection({ makerspace, stocktakeId, readOnly = false }: { ma
         setContainerId(String(result.container_id));
       }
       if (result.type === "asset" && result.asset_id && result.asset_tag) setKnownTags(current => ({ ...current, [result.asset_id!]: result.asset_tag! }));
-      setScanNote({ tone: "ok", text: t`Scanned ${result.asset_tag || result.name || result.label || payload}` });
+      setScanNote({ tone: "ok", text: t`Scanned ${ph({ assetTag: result.asset_tag || result.name || result.label || payload })}` });
     } catch (error) {
       setScanNote({ tone: "error", text: error instanceof Error ? error.message : t`Unable to resolve scanned QR` });
     } finally { scanInFlight.current = false; setScanning(false); }
@@ -143,13 +153,9 @@ export function CountSection({ makerspace, stocktakeId, readOnly = false }: { ma
             <option value="asset">{t`Asset`}</option>
           </select>
         </label>
-        <label className="eyebrow grid gap-1">
-          <span>{mode === "asset" ? t`Product for asset` : t`Product`}</span>
-          <select className="desk-input" value={productId} disabled={products.isLoading} onChange={(event) => { setProductId(event.target.value); setAssetId(""); }}>
-            <option value="">{t`Select product`}</option>
-            {products.data?.results.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
-          </select>
-        </label>
+        <LocalSearchPicker label={mode === "asset" ? t`Product for asset` : t`Product`} placeholder={t`Type a product name`}
+          items={(products.data?.results ?? []).map(product => ({ id: product.id, label: product.name, detail: product.storage_location }))}
+          value={productId} disabled={products.isLoading} onChange={id => { setProductId(id); setAssetId(""); }} />
         {mode === "asset" ? (
           <label className="eyebrow grid gap-1">
             <span>{t`Asset`}</span>
@@ -195,9 +201,10 @@ export function CountSection({ makerspace, stocktakeId, readOnly = false }: { ma
         <button className="desk-button-primary w-full @md:w-auto" disabled={!canSave || record.isPending || readOnly} onClick={() => record.mutate()}>{record.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Record count`}</button>
       </div>
         </div>} /> : null}
-      {scanNote?.tone === "ok" ? <p role="status" className="mt-2 text-sm text-muted">{scanNote.text}</p> : null}
+      {scanNote?.tone === "ok" ? <LiveStatus className="mt-2 text-sm text-muted">{scanNote.text}</LiveStatus> : null}
       {scanNote?.tone === "error" ? <div className="mt-2"><ErrorText message={scanNote.text} /></div> : null}
       {recordError ? <div className="mt-2"><ErrorText message={recordError} /></div> : null}
+      {remove.error ? <div className="mt-2"><ErrorText message={inventoryRefusalText(remove.error)} /></div> : null}
       {detail.error ? null : <><StatRow stats={[{ label: t`Lines counted`, value: lines.length }, ...(!detail.data?.blind ? [{ label: t`Variances`, value: lines.filter(line => line.variance_quantity != null && line.variance_quantity !== 0).length }] : [])]} />
       <h2 className="title-section mt-6">{t`Counted so far`}</h2>
       {lines.length ? <DataTable<StocktakeLine> data={lines} getRowId={line => line.id} columns={[
@@ -208,6 +215,8 @@ export function CountSection({ makerspace, stocktakeId, readOnly = false }: { ma
         { key: "variance_quantity", header: t`Variance`, render: line => <StatusPill label={line.variance_quantity === null ? t`Hidden` : String(line.variance_quantity)} tone={line.variance_quantity ? "warn" : "neutral"} /> },
         { key: "condition", header: t`Condition`, render: line => <StatusPill label={stocktakeConditionLabel(line.condition)} /> },
         { key: "notes", header: t`Notes` },
+        ...(editable ? [{ key: "remove", header: t`Remove`, render: (line: StocktakeLine) => <button type="button" className="desk-button-ghost"
+          aria-label={t`Remove ${ph({ asset: line.asset ? assetName(line.asset) : productName(line.product) })}`} disabled={remove.isPending} onClick={() => remove.mutate(line.id)}>{t`Remove`}</button> }] : []),
       ]} /> : <EmptyState message={t`No counts recorded yet. Scan or pick an item to start.`} />}</>}
 
     </div>

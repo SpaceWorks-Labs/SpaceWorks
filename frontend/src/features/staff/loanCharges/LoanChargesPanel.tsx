@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { HandCoins, Receipt } from "lucide-react";
@@ -16,6 +16,7 @@ import { WaiverHistory } from "./WaiverHistory";
 import { ChargeSettle } from "../areaPayments/ChargeSettle";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 type LoanLike = { id: number; status: string; makerspace_id?: number };
 
@@ -75,7 +76,7 @@ function LoanChargesSection({ makerspaceId, requestId, inDisclosure = false }: {
   if (query.isLoading) return <LogoLoader label={t`Loading charges…`} size={48} className="min-h-16 py-3" />;
   if (query.error) {
     if (isHiddenError(query.error)) return inDisclosure ? <p className="text-sm text-muted">{t`Charges are not available to you for this loan.`}</p> : null;
-    return <p className="text-sm text-danger" role="alert">{isRetryable(query.error) ? t`Couldn't load this loan's charges.${" "}` : (query.error instanceof Error ? query.error.message : t`This content is no longer available for your access.`)}
+    return <p className="text-sm text-danger" role="alert">{isRetryable(query.error) ? t`Couldn't load this loan's charges.${ph({ space: " " })}` : (query.error instanceof Error ? query.error.message : t`This content is no longer available for your access.`)}
       {isRetryable(query.error) ? <button className="desk-button-ghost underline" type="button" onClick={() => void query.refetch()}>{t`Try again`}</button> : null}</p>;
   }
   const data = query.data as LoanCharges | undefined;
@@ -106,11 +107,11 @@ function LoanChargesSection({ makerspaceId, requestId, inDisclosure = false }: {
             onDone={result => { setOpenRow(null); setNotice(result.free_reason === "waived" ? freeNotice("waived") : ""); }} />
           : <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-3 text-sm">
             <span className="text-ink">{rowTitle(row)} · <span className="text-muted">{row.no_charge_decided ? t`No charge (decided)` : t`no charge set`}</span></span>
-            <button className="desk-button" type="button" aria-label={t`Set charge for ${rowTitle(row)}`}
+            <button className="desk-button" type="button" aria-label={t`Set charge for ${ph({ rowTitle: rowTitle(row) })}`}
               onClick={() => setOpenRow(row.id)}>{t`Set charge`}</button>
           </div>}
       </li>)}</ul>
-      {notice ? <p className="text-sm text-muted" role="status">{notice}</p> : null}
+      {notice ? <LiveStatus className="text-sm text-muted">{notice}</LiveStatus> : null}
     </section> : null}
     {waivers.length ? <WaiverHistory waivers={waivers} canRevoke={data.can_waive} onRevoke={setRevoking} /> : null}
     {waiving ? <WaiveFeesDialog makerspaceId={makerspaceId} requestId={requestId} charges={data.charges} onClose={() => setWaiving(false)} /> : null}

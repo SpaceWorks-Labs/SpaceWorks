@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { ModuleCard, type CardActions } from "./ModuleCard";
 import type { AreaModel, CardModel } from "./moduleModel";
 
@@ -16,8 +16,8 @@ export function AreaSection({ area, cards, opened, onOpen, actions, names, onBul
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0 flex-1 basis-56">
         <h2 id={headingId} className="break-words text-lg font-semibold text-ink">{label}</h2>
-        <p className="break-words text-sm text-muted">{area.alwaysOn ? t`Always on. ${area.description}` : area.description}</p>
-        {switchable.length ? <p className="text-sm text-muted">{t`${on} of ${switchable.length} switched on`}</p> : null}
+        <p className="break-words text-sm text-muted">{area.alwaysOn ? t`Always on. ${ph({ description: area.description })}` : area.description}</p>
+        {switchable.length ? <p className="text-sm text-muted">{t`${on} of ${ph({ switchableCount: switchable.length })} switched on`}</p> : null}
       </div>
       {onBulk && switchable.length > 1 ? <div className="flex flex-wrap gap-2">
         <button type="button" className="desk-button" disabled={actions.busy || on === switchable.length} aria-label={t`Switch on all of ${label}`} onClick={() => onBulk(area, true)}>{t`Switch on all`}</button>

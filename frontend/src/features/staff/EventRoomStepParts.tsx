@@ -72,7 +72,8 @@ export function EventRoomBookingChoices({ spaceId, startsAt, endsAt, value, onCh
   const bookings = useQuery({ queryKey: ["booking-space", spaceId, "bookings", "event-room-step", startsAt, endsAt], retry: false,
     queryFn: () => staffRequest<Paginated<Booking>>(`/admin/spaces/${spaceId}/bookings/?${query}`) });
   const covering = (bookings.data?.results ?? []).filter(row => ["pending", "confirmed"].includes(row.status)
-    && row.starts_at <= startsAt && row.ends_at >= endsAt && !row.linked_event);
+    // P6-F2: compare instants, never ISO strings ("…:00Z" sorts after "…:00.000Z").
+    && Date.parse(row.starts_at) <= Date.parse(startsAt) && Date.parse(row.ends_at) >= Date.parse(endsAt) && !row.linked_event);
   if (bookings.isPending) return <LogoLoader label={t`Loading bookings…`} />;
   if (bookings.isError) return <p role="alert">{t`Bookings for this room are unavailable.`}</p>;
   if (!covering.length) return <p>{t`No free booking of this room covers the whole event. Choose another option.`}</p>;

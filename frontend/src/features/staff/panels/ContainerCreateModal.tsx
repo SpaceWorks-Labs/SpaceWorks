@@ -33,7 +33,7 @@ export function ContainerCreateModal({ makerspaceId, open, onClose, onCreated }:
     <button className="desk-button-primary" type="submit" form="container-create" disabled={create.isPending || !label.trim()}>{create.isPending ? <><BoxArt size={16} mono />{t`Creating…`}</> : t`Create container`}</button>
   </div>}>
     <form id="container-create" className="grid gap-4" onSubmit={event => { event.preventDefault(); if (label.trim()) create.mutate(); }}>
-      <p className="text-sm text-muted">{t`A QR label is created with it. Print it from QR labels.`}</p>
+      <p className="text-sm text-muted">{t`A QR label is created with it. Print it from the container's page, or add it to a batch in QR labels.`}</p>
       <Field label={t`Label`} error={placed.on("label")}><input className="desk-input" value={label} onChange={event => setLabel(event.target.value)} /></Field>
       <Field label={t`Location (optional)`} error={placed.on("location")}><input className="desk-input" value={location} onChange={event => setLocation(event.target.value)} /></Field>
       <Field label={t`Description (optional)`} error={placed.on("description")}><textarea className="desk-input min-h-20" value={description} onChange={event => setDescription(event.target.value)} /></Field>

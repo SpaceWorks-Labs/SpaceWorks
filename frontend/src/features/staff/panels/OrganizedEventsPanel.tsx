@@ -1,5 +1,5 @@
 import { formatLocale } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { ListLayout } from "../../../components/layouts";
 import { ListRow, StatusBadge } from "../../../components/ui";
@@ -39,7 +39,7 @@ export function OrganizedEventsPanel() {
     body={{ kind: "rows", rows: rows.map(row => <ListRow key={row.id} title={row.title} identity={{ kind: "date", date: row.starts_at }} draft={row.status === "draft"}
       onClick={() => setSelected({ id: row.id, makerspace_id: row.makerspace_id, makerspace_slug: (row as SelectedEvent).makerspace_slug })}
       meta={<><span>{new Date(row.starts_at).toLocaleString(formatLocale())} · {new Date(row.ends_at).toLocaleString(formatLocale())} · {row.location || t`Location to be confirmed`}</span><span className="block">{row.organizers.map(organizer => <span className="block" key={organizer.slug}><span>{organizer.name}</span> <span>({organizer.slug})</span></span>)}</span></>}
-      right={<div className="grid justify-items-end gap-2"><StatusBadge domain="event" status={row.status} label={opsStatusLabel(row.status)} /><RegistrationTotals event={row} />{row.capacity ? <progress className="h-1 w-28 accent-accent" value={row.registration_counts.registered + row.registration_counts.attended} max={row.capacity} aria-label={t`${row.title} places filled`} /> : null}</div>} />) }}
+      right={<div className="grid justify-items-end gap-2"><StatusBadge domain="event" status={row.status} label={opsStatusLabel(row.status)} /><RegistrationTotals event={row} />{row.capacity ? <progress className="h-1 w-28 accent-accent" value={row.registration_counts.registered + row.registration_counts.attended} max={row.capacity} aria-label={t`${ph({ title: row.title })} places filled`} /> : null}</div>} />) }}
     pagination={events.data ? { page, pageSize: PAGE_SIZE, count, onChange: setPage } : undefined} /></div>;
 }
 
@@ -49,8 +49,8 @@ function RegistrationTotals({ event }: { event: EventAdmin }) {
   const rejected = counts.rejected ?? 0;
   const total = counts.registered + counts.attended + counts.waitlisted + counts.cancelled + pending + rejected;
   return <div className="text-right text-xs tabular-nums text-muted">
-    <span className="block text-sm text-ink">{event.capacity ? t`${counts.registered + counts.attended} / ${event.capacity} going` : t`${counts.registered + counts.attended} / unlimited going`}</span>
-    <span className="block">{t`${total} total`}</span><span className="block">{t`${counts.registered} registered · ${counts.attended} attended`}</span>
-    <span className="block">{t`${counts.waitlisted} waitlisted · ${counts.cancelled} cancelled`}</span><span className="block">{t`${pending} pending · ${rejected} rejected`}</span>
+    <span className="block text-sm text-ink">{event.capacity ? t`${ph({ registered: counts.registered + counts.attended })} / ${ph({ capacity: event.capacity })} going` : t`${ph({ registered: counts.registered + counts.attended })} / unlimited going`}</span>
+    <span className="block">{t`${total} total`}</span><span className="block">{t`${ph({ registered: counts.registered })} registered · ${ph({ attended: counts.attended })} attended`}</span>
+    <span className="block">{t`${ph({ waitlisted: counts.waitlisted })} waitlisted · ${ph({ cancelled: counts.cancelled })} cancelled`}</span><span className="block">{t`${pending} pending · ${rejected} rejected`}</span>
   </div>;
 }

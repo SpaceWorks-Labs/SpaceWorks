@@ -1,9 +1,10 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { staffRequest } from "../../../lib/api";
 import { ErrorText } from "../../../components/ui/ErrorText";
 import type { HostingInvoice } from "../platformSpaces/plansApi";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 export function BillingContacts({ makerspaceId, invoice }: { makerspaceId: number; invoice: HostingInvoice }) {
   const [selected, setSelected] = useState(invoice.billing_contact_ids ?? []);
@@ -15,7 +16,7 @@ export function BillingContacts({ makerspaceId, invoice }: { makerspaceId: numbe
     onSuccess: () => client.invalidateQueries({ queryKey: ["space-hosting-invoices", makerspaceId] }),
   });
   if (!invoice.billing_contact_options) return null;
-  return <form aria-label={t`Billing contacts for ${invoice.number}`} className="grid gap-2" onSubmit={event => {
+  return <form aria-label={t`Billing contacts for ${ph({ invoiceNumber: invoice.number })}`} className="grid gap-2" onSubmit={event => {
     event.preventDefault(); save.mutate();
   }}>
     <p className="text-sm text-muted">{t`Space Managers receive hosting notices. You can also choose current finance contacts. Saving requires recent sign-in confirmation.`}</p>
@@ -24,7 +25,7 @@ export function BillingContacts({ makerspaceId, invoice }: { makerspaceId: numbe
         event.target.checked ? [...current, person.id] : current.filter(id => id !== person.id))} />{person.name}
     </label>)}
     {save.error ? <ErrorText message={save.error.message} /> : null}
-    {save.isSuccess ? <p role="status">{t`Saved.`}</p> : null}
+    {save.isSuccess ? <LiveStatus>{t`Saved.`}</LiveStatus> : null}
     <button className="desk-button w-fit" type="submit" disabled={save.isPending}>{save.isPending ? t`Saving…` : t`Save billing contacts`}</button>
   </form>;
 }

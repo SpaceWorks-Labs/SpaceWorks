@@ -39,6 +39,7 @@ describe("hackathon admission settings", () => {
     fireEvent.change(screen.getByLabelText("Days to RSVP after release"), { target: { value: "7" } });
     expect(screen.getByText("You have unsaved changes.")).toBeVisible();
     expect(save).toBeEnabled();
+    expect(save).not.toHaveAttribute("aria-disabled");
   });
   it("Save sends the loaded version and an idempotency key, never the read-only fields, then reloads admission", async () => {
     const invalidate = panel();
@@ -189,7 +190,12 @@ describe("team mapping import", () => {
   const pick = (value: File | null = file()) => fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: value ? [value] : [] } });
   it("without a file Validate is off and says to choose one", () => {
     show();
-    expect(screen.getByRole("button", { name: "Validate and preview" })).toBeDisabled();
+    // Blocked with a visible reason: focusable (aria-disabled), and a click sends nothing.
+    const validate = screen.getByRole("button", { name: "Validate and preview" });
+    expect(validate).toHaveAttribute("aria-disabled", "true");
+    expect(validate).toHaveAccessibleDescription("Select a mapping file first.");
+    fireEvent.click(validate);
+    expect(writes()).toHaveLength(0);
   });
   it("a file over 1 MB is refused in plain words and nothing is sent", async () => {
     show();

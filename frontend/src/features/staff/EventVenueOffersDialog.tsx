@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -6,6 +6,7 @@ import { Modal } from "../../components/ui";
 import { StructuredApiError, staffRequest } from "../../lib/api";
 import { formatLocale } from "../../lib/format";
 import { venueKeys, type VenueOffer } from "./eventVenueApi";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 function windowText(window: { starts_at: string; ends_at: string }) {
   const format = (value: string) => new Date(value).toLocaleString(formatLocale(), { dateStyle: "medium", timeStyle: "short" });
@@ -13,11 +14,11 @@ function windowText(window: { starts_at: string; ends_at: string }) {
 }
 
 function offerText(offer: VenueOffer) {
-  if (offer.action === "cancel_booking") return t`The room booking #${offer.booking_id ?? ""} still holds the room. Cancel it too? Its own cancellation and refund rules apply.`;
+  if (offer.action === "cancel_booking") return t`The room booking #${ph({ bookingId: offer.booking_id ?? "" })} still holds the room. Cancel it too? Its own cancellation and refund rules apply.`;
   if (offer.action === "move_booking") return offer.proposed_window
-    ? t`The room booking #${offer.booking_id ?? ""} no longer covers the event. Move it to ${windowText(offer.proposed_window)}? Normal availability, pricing and approval apply.`
-    : t`The room booking #${offer.booking_id ?? ""} no longer covers the event.`;
-  return t`A venue fee is set for this event (${offer.fee_status ?? ""}). Review it in Tickets & invites.`;
+    ? t`The room booking #${ph({ bookingId: offer.booking_id ?? "" })} no longer covers the event. Move it to ${ph({ windowText: windowText(offer.proposed_window) })}? Normal availability, pricing and approval apply.`
+    : t`The room booking #${ph({ bookingId: offer.booking_id ?? "" })} no longer covers the event.`;
+  return t`A venue fee is set for this event (${ph({ feeStatus: offer.fee_status ?? "" })}). Review it in Tickets & invites.`;
 }
 
 function failure(error: unknown) {
@@ -57,7 +58,7 @@ export function EventVenueOffersDialog({ makerspaceId, eventId, offers, onClose,
       <ul className="grid gap-3">
         {offers.map(offer => <li key={`${offer.action}:${offer.booking_id ?? ""}`} className="grid gap-2 rounded-md border border-line p-3">
           <p>{offerText(offer)}</p>
-          {done.includes(offer.action) ? <p role="status" className="text-success-ink">{offer.action === "cancel_booking" ? t`Room booking cancelled.` : t`Room booking moved.`}</p>
+          {done.includes(offer.action) ? <LiveStatus className="text-success-ink">{offer.action === "cancel_booking" ? t`Room booking cancelled.` : t`Room booking moved.`}</LiveStatus>
             : offer.action === "change_venue_fee" ? (offer.allowed && onReviewFee ? <button type="button" className="desk-button w-fit" onClick={onReviewFee}>{t`Review venue fee`}</button> : null)
             : offer.allowed && offer.booking_id && (offer.action === "cancel_booking" || offer.proposed_window)
               ? <button type="button" className={offer.action === "cancel_booking" ? "desk-button-danger w-fit" : "desk-button w-fit"} disabled={run.isPending} onClick={() => run.mutate(offer)}>

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { Card, StatusBadge } from "../../components/ui";
@@ -10,6 +10,7 @@ import {
 } from "./EventInviteLimitFields";
 import type { StaffEvent } from "./eventsApiTypes";
 import { LogoLoader } from "../../components/LogoLoader";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type HelperRole = "volunteer" | "mentor" | "judge" | "sponsor_rep";
 
@@ -86,18 +87,18 @@ export function EventHelperInvites({ eventId, held, myLimit }: { eventId: number
       <label className="flex min-h-11 items-center gap-3 text-sm text-ink"><input type="checkbox" checked={sendEmail} disabled={pending} onChange={(event) => setSendEmail(event.target.checked)} />{t`Email the invitation link`}</label>
       <div className="flex justify-end"><button className="desk-button-primary" type="submit" disabled={pending || !permissions.length}>{invite.isPending ? t`Creating invitation…` : t`Invite helper`}</button></div>
     </form></Card>}
-    {link ? <div className="grid gap-3 rounded-xl border border-accent bg-accent-soft p-4" role="status">
+    {link ? <LiveStatus as="div" className="grid gap-3 rounded-xl border border-accent bg-accent-soft p-4">
       <label className="grid gap-1 text-sm font-semibold text-ink">{t`Invitation link (shown once)`}<input className="desk-input code-text w-full min-w-0 font-normal" readOnly value={link} onFocus={(event) => event.target.select()} /></label>
       <button className="desk-button justify-self-start" type="button" onClick={() => setLink("")}>{t`Dismiss link`}</button>
-    </div> : null}
+    </LiveStatus> : null}
     {error ? <p className="text-sm text-danger" role="alert">{inviteLimitError(invite.error) ?? eventErrorText(error)}</p> : null}
     <div className="grid gap-3"><h4 className="text-sm font-semibold text-ink">{t`Helpers you invited`}</h4>
       {grants.isPending ? <LogoLoader label={t`Loading helpers…`} size={48} className="min-h-16 py-3" /> : null}
       {grants.data?.results.length === 0 ? <p className="text-sm text-muted">{t`No helpers yet.`}</p> : null}
       {grants.data?.results.map((grant) => <article key={grant.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-panel p-4">
-        <p className="min-w-0 text-sm text-ink">{t`Account #${grant.user}`}: {grant.permissions.map(permissionLabel).join(", ")}</p>
+        <p className="min-w-0 text-sm text-ink">{t`Account #${ph({ user: grant.user })}`}: {grant.permissions.map(permissionLabel).join(", ")}</p>
         {grant.revoked_at ? <StatusBadge status="revoked" label={t`Revoked`} />
-          : <button className="desk-button-danger-outline" type="button" disabled={pending} onClick={() => revoke.mutate(grant.id)}>{t`Revoke account #${grant.user}`}</button>}
+          : <button className="desk-button-danger-outline" type="button" disabled={pending} onClick={() => revoke.mutate(grant.id)}>{t`Revoke account #${ph({ user: grant.user })}`}</button>}
       </article>)}
     </div>
     <div className="grid gap-3"><h4 className="text-sm font-semibold text-ink">{t`Your invitations`}</h4>
@@ -106,9 +107,9 @@ export function EventHelperInvites({ eventId, held, myLimit }: { eventId: number
       {invites.data?.results.map((row) => {
         const open = !row.revoked_at && !row.redeemed_at && new Date(row.expires_at).getTime() > Date.now();
         return <article key={row.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-panel p-4">
-          <p className="min-w-0 text-sm text-ink">{t`Invitation #${row.id}`}: {row.permissions.map(permissionLabel).join(", ")}
+          <p className="min-w-0 text-sm text-ink">{t`Invitation #${ph({ id: row.id })}`}: {row.permissions.map(permissionLabel).join(", ")}
             {inviteLimitText(row, tracks) ? <span className="block text-muted">{inviteLimitText(row, tracks)}</span> : null}</p>
-          {open ? <button className="desk-button-danger-outline" type="button" disabled={pending} onClick={() => revokeInvite.mutate(row.id)}>{t`Revoke invitation #${row.id}`}</button>
+          {open ? <button className="desk-button-danger-outline" type="button" disabled={pending} onClick={() => revokeInvite.mutate(row.id)}>{t`Revoke invitation #${ph({ id: row.id })}`}</button>
             : row.revoked_at ? <StatusBadge status="revoked" label={t`Revoked`} />
             : row.redeemed_at ? <StatusBadge status="active" label={t`Accepted`} />
             : <StatusBadge status="expired" label={t`Expired`} />}

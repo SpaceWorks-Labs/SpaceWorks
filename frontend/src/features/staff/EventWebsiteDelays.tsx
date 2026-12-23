@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import type { EventWebsite, WebsiteDelayTarget, WebsiteTarget } from "../events/websiteTypes";
 import { useWebsiteDelay } from "./eventWebsiteApi";
@@ -18,7 +18,7 @@ function DelayControl({ target, row, revision, disabled }: {
     <p className="text-sm text-muted">{row.working_present && row.public_present ? t`Changes this session in both the saved draft and released programme.`
       : row.public_present ? t`Changes the released programme only. This session was removed from the draft; it will stay removed.`
       : t`Changes the draft only. The public programme stays unchanged.`}</p>
-    {row.working_slug && row.public_slug && row.working_slug !== row.public_slug ? <p className="text-sm text-muted">{t`Public slug: ${row.public_slug}. Draft slug: ${row.working_slug}.`}</p> : null}
+    {row.working_slug && row.public_slug && row.working_slug !== row.public_slug ? <p className="text-sm text-muted">{t`Public slug: ${ph({ publicSlug: row.public_slug })}. Draft slug: ${ph({ workingSlug: row.working_slug })}.`}</p> : null}
     <label className={websiteLabel}>{t`Delay in minutes`}<input className={websiteInput} type="number" min={0} max={1440} step={1} value={value} onChange={e => setValue(Number(e.target.value))} /></label>
     <button className="desk-button justify-self-start" type="button" disabled={!Number.isInteger(value) || value < 0 || value > 1440} onClick={() => { if (slug) delay.mutate({ slug, minutes: value, revision, session_id: row.session_id }); }}>{row.public_present ? t`Update live delay` : t`Update draft delay`}</button>
     {delay.error ? <p role="alert" className="text-sm text-danger">{eventErrorText(delay.error)}</p> : null}

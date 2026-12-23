@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { SettingsEditorActions } from "./SettingsEditorActions";
 import { SettingsRow } from "../../components/ui";
 import { useEffect, useState, type FormEvent } from "react";
@@ -65,7 +65,7 @@ export function AbandonedUploadCleanupSection({ policy, preview, pending, onChan
           {t`Use platform age`}</button>
       </form>
       <p className="mt-2 text-xs text-muted">
-        {t`Platform age ${policy.abandoned_upload_platform_default_days} days. `}
+        {t`Platform age ${ph({ abandonedUploadPlatformDefaultDays: policy.abandoned_upload_platform_default_days })} days. `}
         {policy.abandoned_upload_global_enabled
           ? t`Cleanup is enabled for this deployment.`
           : t`Cleanup is switched off for this deployment; nothing is deleted until the operator enables it.`}
@@ -73,9 +73,9 @@ export function AbandonedUploadCleanupSection({ policy, preview, pending, onChan
       {preview ? (
         <p className="mt-2 text-sm">
           <span className="font-semibold">{t`Abandoned uploads:`}</span>
-          {t` ${preview.abandoned_upload_candidates} never-used uploads are eligible.`}
+          {t` ${ph({ abandonedUploadCandidates: preview.abandoned_upload_candidates })} never-used uploads are eligible.`}
           {preview.abandoned_upload_has_more ? t` Cleanup continues in bounded batches.` : ""}
-          {t` Late-write receipts: ${preview.late_write_receipts} (${preview.late_write_receipts_due} due).`}
+          {t` Late-write receipts: ${ph({ lateWriteReceipts: preview.late_write_receipts })} (${ph({ lateWriteReceiptsDue: preview.late_write_receipts_due })} due).`}
         </p>
       ) : null}
     </div></SettingsRow>

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -7,6 +7,7 @@ import { devicesApi, type Device, type DeviceKind, type EnrollmentGrant } from "
 import { isRetryable, StructuredApiError } from "../../../lib/api/errors";
 import { deviceQueryKeys } from "../deviceQueryKeys";
 import { adapterErrorMessage } from "./machine/adapters/adapterCopy";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 export function DeviceCreateForm({ makerspaceId, onGrant, onPendingChange }: {
   makerspaceId: number; onGrant: (grant: EnrollmentGrant) => void; onPendingChange?: (pending: boolean) => void;
@@ -36,7 +37,7 @@ export function DeviceCreateForm({ makerspaceId, onGrant, onPendingChange }: {
       <option value="generic">{t`Generic`}</option><option value="printer">{t`Printer`}</option><option value="label_printer">{t`Label printer`}</option>
     </select></label>
     <button hidden disabled={create.isPending || !name.trim()}>{t`Create device`}</button>
-    {create.isPending ? <p role="status">{t`Creating device...`}</p> : null}
+    {create.isPending ? <LiveStatus>{t`Creating device...`}</LiveStatus> : null}
     <ErrorBlock error={create.error} />
   </form>;
 }
@@ -61,8 +62,8 @@ export function DeviceIdentitySection({ device, onGrant }: { device: Device; onG
   const dirty = name !== device.name || threshold !== device.offline_threshold_seconds;
   const quotaRefusal = action.variables === "enrollment" && action.error instanceof StructuredApiError
     && action.error.status === 409 && (action.error.code === "devices_quota_reached" || action.error.code === "adapter_bridges_quota_reached");
-  return <section aria-label={t`Identity for ${device.name}`}>
-    <SettingsSection title={t`Device identity`} description={t`Fingerprint: ${device.key_fingerprint ? `${device.key_fingerprint.slice(0, 12)}…` : "Not enrolled"} · Key version ${device.key_version}`}>
+  return <section aria-label={t`Identity for ${ph({ deviceName: device.name })}`}>
+    <SettingsSection title={t`Device identity`} description={t`Fingerprint: ${ph({ keyFingerprint: device.key_fingerprint ? `${device.key_fingerprint.slice(0, 12)}…` : "Not enrolled" })} · Key version ${ph({ keyVersion: device.key_version })}`}>
       <form onSubmit={e => { e.preventDefault(); action.mutate("save"); }}>
         <SettingsRow label={t`Name`} htmlFor="device-name"><input id="device-name" className="desk-input w-full" required maxLength={120} value={name} onChange={e => setName(e.target.value)} /></SettingsRow>
         <SettingsRow label={t`Offline threshold (seconds)`} htmlFor="device-threshold" helper={t`Space Works marks the device offline when a heartbeat is late by this amount.`}>

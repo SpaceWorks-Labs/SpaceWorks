@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { notificationEventLabel } from "../notifications/notificationEventLabels";
 import { formatNumber } from "../../lib/format";
 
@@ -23,7 +23,7 @@ export function MoneyNoticeTiming({ value, onChange, allowed }: { value: MoneyNo
           <input type="checkbox" checked={offsets.includes(Math.round(sign * hour * 3600))}
             disabled={offsets.length >= 4 && !offsets.includes(Math.round(sign * hour * 3600))} onChange={change => onChange({ ...value,
               [event]: { offsets: change.target.checked ? [...offsets, Math.round(sign * hour * 3600)]
-                : offsets.filter(offset => offset !== Math.round(sign * hour * 3600)) } })} />{t`${formatNumber(hour)} hours`}
+                : offsets.filter(offset => offset !== Math.round(sign * hour * 3600)) } })} />{t`${ph({ hour: formatNumber(hour) })} hours`}
         </label>)}</div>
       </fieldset>;
     })}

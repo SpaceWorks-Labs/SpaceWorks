@@ -30,8 +30,8 @@ export function EventCheckInOperator({ visible = true, makerspaceId, eventId, of
     queryClient.invalidateQueries({ queryKey: eventKeys.checkinHistory(eventId) }),
     queryClient.invalidateQueries({ queryKey: organizedEventKeys.all }),
   ]); };
-  if (!visible) return null;
-  return <section aria-labelledby="event-checkin-operator-title">
+  // P5-F1: off-tab the operator is hidden, not unmounted, so an open scanner keeps its resolved guest and mode.
+  return <section aria-labelledby="event-checkin-operator-title" hidden={!visible}>
     <h4 id="event-checkin-operator-title" className="title-section mt-3">{t`Attendance check-in`}</h4>
     {scanning ? <EventCheckInScanner makerspaceId={makerspaceId} eventId={eventId} onClose={() => setScanning(false)} /> : <button className="desk-button-primary mt-3 w-full sm:w-auto" type="button" onClick={() => setScanning(true)}>{t`Scan online`}</button>}
     {offlineEnabled ? <><OfflineCheckInOperator scope={`staff:${eventId}`} download={() => downloadStaffRoster(eventId)} fetchBadge={(registrationId) => fetchDesk(eventId, registrationId)} synchronize={(roster, operations, receipts) => syncStaffRoster(eventId, roster, operations, receipts)} onSynchronized={invalidate} />{canManageStation ? <div className="mt-3"><EventDisclosure title={t`Check-in stations`}><EventStationSettings eventId={eventId} /></EventDisclosure></div> : null}</> : null}

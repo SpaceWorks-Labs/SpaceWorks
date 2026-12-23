@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ErrorText, Field, Modal } from '../../../components/ui';
@@ -20,16 +20,16 @@ export function ReinstateDialog({ eventId, project, onClose }: {
     mutationFn: () => session.current.send<Reinstated>(`/api/v1/admin/events/${eventId}/submissions/${project!.id}/reinstate/`, 'POST',
       { expected_version: project!.version, reason: reason.trim() }, true),
     onSuccess: result => {
-      const restored = plural(result.restored_assignments, { one: '# judging assignment went back to its judge', other: '# judging assignments went back to their judges' });
-      const kept = result.skipped_assignments ? ` ${plural(result.skipped_assignments, { one: '# stayed withdrawn (finished round, pairwise or a new conflict).', other: '# stayed withdrawn (finished rounds, pairwise or new conflicts).' })}` : '';
-      toast(t`${project!.title} is reinstated. ${restored}.${kept}`);
+      const restored = plural(ph({ restoredAssignments: result.restored_assignments }), { one: '# judging assignment went back to its judge', other: '# judging assignments went back to their judges' });
+      const kept = result.skipped_assignments ? ` ${plural(ph({ skippedAssignments: result.skipped_assignments }), { one: '# stayed withdrawn (finished round, pairwise or a new conflict).', other: '# stayed withdrawn (finished rounds, pairwise or new conflicts).' })}` : '';
+      toast(t`${ph({ projectTitle: project!.title })} is reinstated. ${restored}.${kept}`);
       void client.invalidateQueries({ queryKey: ['programme-projects', eventId] });
       void client.invalidateQueries({ queryKey: ['hackathon-judging'] });
       void client.invalidateQueries({ queryKey: ['refund-cases'] });
       setReason(''); onClose();
     } });
   const close = () => { if (!reinstate.isPending) { reinstate.reset(); setReason(''); onClose(); } };
-  return <Modal open={!!project} onClose={close} title={t`Reinstate ${project?.title ?? ''}?`} footer={<div className="desk-actions flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+  return <Modal open={!!project} onClose={close} title={t`Reinstate ${ph({ projectTitle: project?.title ?? '' })}?`} footer={<div className="desk-actions flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
     <button type="button" className="desk-button w-full sm:w-auto" disabled={reinstate.isPending} onClick={close}>{t`Cancel`}</button>
     <button type="button" className="desk-button-primary w-full sm:w-auto" disabled={reinstate.isPending || !reason.trim()} onClick={() => reinstate.mutate()}>
       {reinstate.isPending ? <><BoxArt size={16} mono />{t`Reinstating…`}</> : t`Reinstate project`}</button></div>}>

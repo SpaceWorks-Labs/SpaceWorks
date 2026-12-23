@@ -4,7 +4,7 @@
  * platform lock (a floor, #111 Q9). The server re-checks every value; this keeps the controls
  * from offering a value it would refuse.
  */
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import type { SecuritySetting } from "../../../lib/api/securitySettings";
 import { parseCidr, within } from "./cidr";
 
@@ -39,11 +39,11 @@ export function describeValue(setting: SecuritySetting, value: unknown) {
 /** What a lock allows, e.g. "at most 30 days" or "After failed attempts or stricter". */
 export function describeFloor(setting: SecuritySetting, floor: unknown) {
   if (setting.kind === "bool") return describeValue(setting, floor);
-  if (setting.kind === "choice") return t`${choiceLabel(floor)} or stricter`;
-  if (setting.kind === "list") return asList(floor).length ? t`only networks within ${asList(floor).join(", ")}` : t`any network`;
+  if (setting.kind === "choice") return t`${ph({ choiceLabel: choiceLabel(floor) })} or stricter`;
+  if (setting.kind === "list") return asList(floor).length ? t`only networks within ${ph({ asList: asList(floor).join(", ") })}` : t`any network`;
   const rule = INT_RULES[setting.key];
   if (rule?.zeroOff && Number(floor) === 0) return t`any value`;
-  return t`at most ${describeValue(setting, floor)}`;
+  return t`at most ${ph({ describeValue: describeValue(setting, floor) })}`;
 }
 
 /** Null when `value` is valid and at least as strict as the lock's floor; otherwise why not. */

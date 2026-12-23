@@ -1,7 +1,8 @@
 import { isRetryable } from "../../lib/api/errors";
 import { QueryErrors } from "../../components/ui/QueryErrors";
+import { ActionControl } from "../../components/ui";
 import { formatLocale } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { invitationStateLabel } from "./lifecycleLabels";
 import {
   useCollaborationInbox,
@@ -40,7 +41,7 @@ export function CollaborationInbox({ makerspaceId }: { makerspaceId: number }) {
             <span>
               <span className="font-medium text-ink">{row.event_title}</span>
               <span className="block text-muted">
-                {t`Hosted by ${row.host_name} · ${new Date(row.starts_at).toLocaleString(formatLocale())}`}
+                {t`Hosted by ${ph({ hostName: row.host_name })} · ${ph({ startsAt: new Date(row.starts_at).toLocaleString(formatLocale()) })}`}
               </span>
             </span>
             {row.status === "invited" ? (
@@ -49,6 +50,7 @@ export function CollaborationInbox({ makerspaceId }: { makerspaceId: number }) {
                   type="button"
                   className={`desk-button-primary ${FOCUS}`}
                   disabled={respond.isPending}
+                  aria-label={t`Accept ${ph({ eventTitle: row.event_title })}`}
                   onClick={() => respond.mutate({ id: row.id, accept: true })}
                 >
                   {t`Accept`}</button>
@@ -56,9 +58,20 @@ export function CollaborationInbox({ makerspaceId }: { makerspaceId: number }) {
                   type="button"
                   className={`desk-button ${FOCUS}`}
                   disabled={respond.isPending}
+                  aria-label={t`Decline ${ph({ eventTitle: row.event_title })}`}
                   onClick={() => respond.mutate({ id: row.id, accept: false })}
                 >
                   {t`Decline`}</button>
+              </span>
+            ) : row.status === "accepted" ? (
+              // F13: a partner can leave as well as join; the host's event managers are told.
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="text-muted">{invitationStateLabel(row.status)}</span>
+                <ActionControl action={{ label: t`Stop collaborating`, tone: "danger", disabled: respond.isPending,
+                  confirm: { title: t`Stop co-hosting ${ph({ eventTitle: row.event_title })}?`,
+                    message: t`Your members can no longer register for this event through the partnership. ${ph({ hostName: row.host_name })} is told. Registrations already made stay with the host.`,
+                    confirmLabel: t`Stop collaborating` },
+                  onClick: () => respond.mutate({ id: row.id, accept: false }) }} />
               </span>
             ) : (
               <span className="text-muted">{invitationStateLabel(row.status)}</span>

@@ -100,9 +100,11 @@ function mockApi(setup: Setup) {
       const slug = types.find((type) => type.id === typeId)?.slug
         ?? params.get("machine_type")
         ?? "";
-      return requests[slug] ?? [];
+      // Both service lists are the standard page envelope (decision 2096).
+      const results = requests[slug] ?? [];
+      return { count: results.length, next: null, previous: null, results };
     }
-    if (path.includes("typed-manual-usage")) return [];
+    if (path.includes("typed-manual-usage")) return { count: 0, next: null, previous: null, results: [] };
     if (path.endsWith("machine-service/consumable-pools")) return pools;
     return [];
   });

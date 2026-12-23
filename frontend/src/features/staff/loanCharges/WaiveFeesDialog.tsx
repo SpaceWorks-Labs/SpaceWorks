@@ -1,5 +1,5 @@
-import { t } from "@lingui/core/macro";
-import { useId, useState } from "react";
+import { ph, t } from "@lingui/core/macro";
+import { useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { Modal } from "../../../components/ui";
@@ -8,6 +8,7 @@ import {
   type LoanCharge, type LoanFeeWaiverResult, type WaiverComponent,
 } from "./loanChargesApi";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 export const WAIVE_SUMMARY = "Pending charges become waived. Paid charges are not reversed: each opens a refund "
   + "case for staff approval. The refundable deposit is never waived.";
@@ -34,6 +35,10 @@ export function WaiveFeesDialog({ makerspaceId, requestId, charges, onClose }: {
   const [reason, setReason] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [result, setResult] = useState<LoanFeeWaiverResult | null>(null);
+  // Decision 2178: the form and the result share one Modal, so its always-mounted region is in place before the
+  // result text arrives (a keyed swap remounted the dialog with the message). Focus moves to Done as a fresh dialog did.
+  const done = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (result) done.current?.focus(); }, [result]);
   const mutation = useMutation({
     // Every fee chosen is sent as "all loan fees", which also covers fees raised later.
     mutationFn: () => waiveLoanFees(makerspaceId, requestId,
@@ -56,18 +61,18 @@ export function WaiveFeesDialog({ makerspaceId, requestId, charges, onClose }: {
   const error = problem ?? (mutation.error ? chargeErrorMessage(mutation.error) : null);
 
   if (result) {
-    return <Modal key="result" open onClose={onClose} title={t`Fees waived`}
-      footer={<div className="flex justify-end"><button className="desk-button-primary w-full sm:w-auto" type="button" onClick={onClose}>{t`Done`}</button></div>}>
-      <div className="grid gap-2 text-sm text-ink" role="status">
+    return <Modal open onClose={onClose} title={t`Fees waived`}
+      footer={<div className="flex justify-end"><button ref={done} className="desk-button-primary w-full sm:w-auto" type="button" onClick={onClose}>{t`Done`}</button></div>}>
+      <LiveStatus as="div" className="grid gap-2 text-sm text-ink">
         <p>{plural(result.waived_payment_ids.length, "pending charge waived", "pending charges waived")}.</p>
         <p>{plural(result.refund_case_ids.length, "refund case opened", "refund cases opened")}
           {result.refund_case_ids.length ? t` for staff approval in Refunds. No money has moved yet.` : "."}</p>
         <p className="text-muted">{t`Fees of these kinds raised later on this loan come to zero.`}</p>
-      </div>
+      </LiveStatus>
     </Modal>;
   }
 
-  return <Modal key="form" open onClose={close} title={t`Waive loan fees`}
+  return <Modal open onClose={close} title={t`Waive loan fees`}
     footer={<div className="desk-actions flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
       <button className="desk-button w-full sm:w-auto" type="button" disabled={mutation.isPending} onClick={close}>{t`Cancel`}</button>
       <button className="desk-button-primary w-full sm:w-auto" type="button" disabled={mutation.isPending} onClick={submit}>
@@ -90,7 +95,7 @@ export function WaiveFeesDialog({ makerspaceId, requestId, charges, onClose }: {
       <div className="grid gap-1 rounded-xl border border-line p-4 text-sm">
         <p className="font-semibold text-ink">{t`Before you confirm`}</p>
         <p className="text-muted">{WAIVE_SUMMARY}</p>
-        <p className="text-ink" aria-live="polite">{t`On this loan now: ${plural(preview.pending, "pending charge", "pending charges")} to waive,${" "}${plural(preview.paid, "paid charge", "paid charges")} to send to a refund case.`}</p>
+        <p className="text-ink" aria-live="polite">{t`On this loan now: ${ph({ pendingCharges: plural(preview.pending, "pending charge", "pending charges") })} to waive,${ph({ space: " " })}${ph({ paidCharges: plural(preview.paid, "paid charge", "paid charges") })} to send to a refund case.`}</p>
       </div>
       {error ? <p id={errorId} className="text-sm text-danger" role="alert">{error}</p> : null}
     </div>

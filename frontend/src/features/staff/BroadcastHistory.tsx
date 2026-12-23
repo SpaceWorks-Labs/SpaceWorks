@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { LogoLoader } from "../../components/LogoLoader";
@@ -26,7 +26,7 @@ export function BroadcastHistory({ makerspaceId }: { makerspaceId: number }) {
       <p className="whitespace-pre-wrap break-words">{row.body}</p>
       <div className="flex flex-wrap gap-3 text-sm text-muted">
         <RelativeTime date={row.created_at} exact />
-        {row.recipients !== null ? <span>{plural(row.recipients, {
+        {row.recipients !== null ? <span>{plural(ph({ recipients: row.recipients }), {
           one: "Queued for # eligible member", other: "Queued for # eligible members",
         })}</span> : null}
       </div>

@@ -1,5 +1,5 @@
 import { QueryErrors } from "../../components/ui/QueryErrors";
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useContext, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { CheckCircle2, Circle, Users } from "lucide-react";
@@ -69,7 +69,7 @@ export function SettingsHub({ makerspace, sectionIds, allowedTabs, tabHref, sect
         onChange={event => setQuery(event.target.value)} />
     </div>
     {query.trim() ? <section aria-label={t`Search results`} className="grid min-w-0 gap-1">
-      <p aria-live="polite" className="text-sm text-muted">{results.length ? plural(results.length, { one: "# matching setting", other: "# matching settings" }) : t`No settings match. Try another word.`}</p>
+      <p aria-live="polite" className="text-sm text-muted">{results.length ? plural(ph({ count: results.length }), { one: "# matching setting", other: "# matching settings" }) : t`No settings match. Try another word.`}</p>
       <ul className="grid min-w-0 gap-1">{results.map((entry: HubEntry) => <li key={entry.id}>
         <Destination target={entry.target} tabHref={tabHref} sectionHref={sectionHref}><span className="grid min-w-0 gap-0.5">
           <span className="font-semibold text-ink">{entry.title}</span><span className="text-muted">{entry.description}</span></span></Destination>
@@ -77,7 +77,7 @@ export function SettingsHub({ makerspace, sectionIds, allowedTabs, tabHref, sect
     </section> : <>
       <section aria-label={t`Setup checklist`} className="grid min-w-0 gap-2">
         <div className="flex flex-wrap items-baseline justify-between gap-2"><h3 className="title-section">{t`Setup checklist`}</h3>
-          <span className="text-sm text-muted tabular-nums">{t`${done} of ${checklist.length} done`}</span></div>
+          <span className="text-sm text-muted tabular-nums">{t`${done} of ${ph({ checklistCount: checklist.length })} done`}</span></div>
         <ProgressBar value={checklist.length ? done / checklist.length : 0} label={t`Setup progress`} />
         <ul className="grid min-w-0 gap-1 sm:grid-cols-2">{checklist.map(item => <li key={item.id}>
           <Destination target={item.target} tabHref={tabHref} sectionHref={sectionHref}>

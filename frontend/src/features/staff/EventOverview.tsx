@@ -1,7 +1,7 @@
 import { ItemEligibility } from "./eligibility/ItemEligibility";
 import { localDateIn } from "../../lib/format";
 import { formatEventDateTime } from "../events/formatEventDateTime";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { opsStatusLabel } from "./opsPresentation";
 import { audienceLabels } from "./EventAudienceOptions";
 import { Card, EmptyState, ListRow, RelativeTime, StatCard, StatusBadge } from "../../components/ui";
@@ -58,7 +58,7 @@ export function EventAtAGlance({ event, onCheckIn }: { event: StaffEvent; onChec
         <div><dt className="text-muted">{t`Where`}</dt><dd>{event.location || t`Location to be confirmed`}</dd></div>
         <div><dt className="text-muted">{t`Who can join`}</dt><dd>{audienceLabel(event)} · {event.is_public ? t`Public listing` : t`Private event`}</dd></div>
         {chargesOn ? <div><dt className="text-muted">{t`Price`}</dt><dd>{event.currency ? formatPrice(event.payment_amount, event.currency) : Number(event.payment_amount) === 0 ? t`Free` : event.payment_amount}</dd></div> : null}
-        <div><dt className="text-muted">{t`Registration`}</dt><dd>{event.registration_open ? t`Open` : t`Closed`}{event.effective_registration_cutoff_at ? t` · Closes ${formatEventDateTime(event.effective_registration_cutoff_at, timeZone)}` : ""}</dd></div>
+        <div><dt className="text-muted">{t`Registration`}</dt><dd>{event.registration_open ? t`Open` : t`Closed`}{event.effective_registration_cutoff_at ? t` · Closes ${ph({ effectiveRegistrationCutoffAt: formatEventDateTime(event.effective_registration_cutoff_at, timeZone) })}` : ""}</dd></div>
       </dl>
     </Card>
     {onCheckIn && event.status === "published" && event.offline_checkin_enabled && days >= 0 && days <= 1 ? <Card><h2 className="title-panel">{t`Get ready for the door`}</h2><p className="my-3 text-sm text-muted">{t`Download the guest list before the event so check-in works without a connection.`}</p><button className="desk-button" type="button" onClick={onCheckIn}>{t`Prepare check-in`}</button></Card> : null}

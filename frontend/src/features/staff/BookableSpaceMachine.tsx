@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 
 import { capabilityOn } from "../../lib/features";
@@ -32,6 +32,6 @@ export function BookableSpaceMachine({ makerspaceId, id, value, onChange }: {
       {rows.map(machine => <option key={machine.id} value={machine.id}>{machine.name} · {machine.machine_type.name}</option>)}
     </select>
     {query.isLoading ? <LogoLoader label={t`Loading machines…`} size={48} className="min-h-16 py-3" /> : null}
-    {query.isError ? <p className="mt-2 text-sm text-muted">{t`Machines are unavailable: ${query.error.message}`}</p> : null}
+    {query.isError ? <p className="mt-2 text-sm text-muted">{t`Machines are unavailable: ${ph({ errorMessage: query.error.message })}`}</p> : null}
   </>;
 }

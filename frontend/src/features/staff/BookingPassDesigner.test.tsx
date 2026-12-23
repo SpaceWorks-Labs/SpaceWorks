@@ -55,3 +55,35 @@ it("shows loading, failure, pending rendering and overflow states", () => {
   expect(screen.getByRole("button", { name: "Save pass layout" })).toBeDisabled();
   expect(screen.getByRole("alert")).toHaveTextContent("outside the printable area");
 });
+
+it("P4-F1: a size can be typed digit by digit, and an out-of-range or empty box blocks saving with an inline error", () => {
+  render(<BookingPassDesigner makerspaceId={3} spaceId={9} />);
+  const width = screen.getByLabelText("Card width (mm)") as HTMLInputElement;
+  fireEvent.change(width, { target: { value: "" } });
+  expect(width.value).toBe("");
+  expect(width).toHaveAttribute("aria-invalid", "true");
+  expect(screen.getByRole("button", { name: "Save pass layout" })).toBeDisabled();
+  fireEvent.change(width, { target: { value: "1" } });
+  expect(width.value).toBe("1");
+  fireEvent.change(width, { target: { value: "10" } });
+  expect(width.value).toBe("10");
+  expect(screen.getByText("Enter a number from 40 to 150.")).toBeInTheDocument();
+  fireEvent.change(width, { target: { value: "100" } });
+  expect(width.value).toBe("100");
+  expect(width).toHaveAttribute("aria-invalid", "false");
+  fireEvent.click(screen.getByRole("button", { name: "Save pass layout" }));
+  expect(save.mock.calls[0][0].card_width_mm).toBe(100);
+});
+
+it("P4-F1: a cleared custom page size is never sent as 0", () => {
+  designer.mockReturnValue({ query: { isPending: false, data: { ...structuredClone(template), paper_size: "custom", page_width_mm: 200, page_height_mm: 300 }, error: null },
+    save: { mutate: save, isPending: false, error: null }, preview: { mutate: preview, isPending: false, error: null } });
+  render(<BookingPassDesigner makerspaceId={3} spaceId={9} />);
+  fireEvent.change(screen.getByLabelText("Page width (mm)"), { target: { value: "" } });
+  expect(screen.getByRole("button", { name: "Save pass layout" })).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Page width (mm)"), { target: { value: "99999" } });
+  expect(screen.getByRole("button", { name: "Save pass layout" })).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Page width (mm)"), { target: { value: "210" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save pass layout" }));
+  expect(save.mock.calls[0][0].page_width_mm).toBe(210);
+});

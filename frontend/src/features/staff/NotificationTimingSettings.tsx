@@ -8,6 +8,7 @@ import { staffRequest } from "../../lib/api";
 import { channelLabel } from "../notifications/channelCatalog";
 import { LogoLoader } from "../../components/LogoLoader";
 import { MoneyNoticeTiming, type MoneyNoticeOptions } from "./MoneyNoticeTiming";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Policy = { available_event_options?: string[]; event_options?: MoneyNoticeOptions; quiet_start: string; quiet_end: string; digest_at: string; channels: string[]; bounce_configured: boolean; daily_digest_default: boolean };
 const channels = ["email", "telegram", "slack", "mattermost", "discord", "native_push", "webhook", "sms", "whatsapp"];
@@ -37,6 +38,6 @@ export function NotificationTimingSettings({ makerspaceId, timezone }: { makersp
     </fieldset> : <LogoLoader label={t`Loading delivery times…`} size={48} className="min-h-16 py-3" />}
     {policy.error || save.error ? <p role="alert" className="text-danger">{(save.error ?? policy.error)?.message}</p> : null}
     <SettingsEditorActions dirty={Boolean(draft || secret)} onDiscard={() => { setDraft(null); setSecret(""); }} pending={save.isPending} disabled={!values || save.isPending} />
-    {save.isSuccess ? <p role="status">{t`Delivery policy saved.`}</p> : null}
+    {save.isSuccess ? <LiveStatus>{t`Delivery policy saved.`}</LiveStatus> : null}
   </form></SettingsRow></SettingsQueryState>;
 }

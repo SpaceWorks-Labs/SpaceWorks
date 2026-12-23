@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from 'react';
 import { SegmentedControl } from '../../../components/ui';
 import type { AssignmentPage, AssignmentState } from './api';
@@ -19,7 +19,7 @@ export function JudgeListFilters({ value, counts, onChange }: { value: JudgeFilt
   }, [text, value, onChange]);
   const labels = STATE_LABELS();
   const total = Object.values(counts ?? {}).reduce((sum, count) => sum + (count ?? 0), 0);
-  const withCount = (label: string, count?: number) => counts ? t`${label} (${count ?? 0})` : label;
+  const withCount = (label: string, count?: number) => counts ? t`${label} (${ph({ count: count ?? 0 })})` : label;
   const shown = (Object.keys(labels) as AssignmentState[]).filter(key => key !== 'invalidated' || (counts?.invalidated ?? 0) > 0 || value.state === key);
   return <div className="flex flex-wrap items-end gap-3">
     <SegmentedControl label={t`Show projects`} value={value.state} onChange={state => onChange({ ...value, state: state as JudgeFilters['state'] })}

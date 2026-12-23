@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { EmptyState, ErrorBlock, ErrorText, ListRow, OverflowMenu, RelativeTime, StatusPill, PagePager } from "../../components/ui";
@@ -34,16 +34,16 @@ export function OrganizationMemberships({ organization }: { organization: Organi
         <div className="mt-3 grid gap-3">{memberships.data.results.map(member => <ListRow key={member.id}
           title={member.display_name || member.username}
           identity={{ kind: "avatar", name: member.display_name || member.username, seed: String(member.user_id) }}
-          meta={<><span className="[overflow-wrap:anywhere]">{member.email}</span> {t` · Joined `}<RelativeTime date={member.created_at} /><br />{t`Governance: ${actionList(member.governance_actions)}`}
-            <br />{t`Makerspace actions: ${actionList(member.granted_actions)}`}</>}
+          meta={<><span className="[overflow-wrap:anywhere]">{member.email}</span> {t` · Joined `}<RelativeTime date={member.created_at} /><br />{t`Governance: ${ph({ actionList: actionList(member.governance_actions) })}`}
+            <br />{t`Makerspace actions: ${ph({ actionList: actionList(member.granted_actions) })}`}</>}
           right={<div className="flex flex-wrap items-center gap-2"><StatusPill label={member.status === "active" ? t`Active` : member.status === "suspended" ? t`Suspended` : member.status} tone={member.status === "active" ? "success" : "warn"} />
-            {canGrant || member.status === "active" || member.governance_actions.length || member.granted_actions.length ? <OverflowMenu label={t`Manage ${member.display_name || member.username}`} actions={[
+            {canGrant || member.status === "active" || member.governance_actions.length || member.granted_actions.length ? <OverflowMenu label={t`Manage ${ph({ memberDisplayName: member.display_name || member.username })}`} actions={[
               ...(member.status === "active" || canGrant ? [{ label: member.status === "active" ? t`Suspend` : t`Reactivate`, tone: member.status === "active" ? "danger" as const : "default" as const, pending: update.isPending,
                 onClick: () => update.mutate({ memberId: member.id, status: member.status === "active" ? "suspended" : "active" }),
                 ...(member.status === "active" ? { confirm: { title: t`Suspend this member?`, message: t`They lose this organization's authority until reactivated.`, confirmLabel: t`Suspend` } } : {}) }] : []),
               ...(["governance_actions", "granted_actions"] as const).flatMap(field =>
                 [...new Set([...member[field], ...(canGrant ? organization[field] : [])])].map(action => ({
-                  label: member[field].includes(action) ? t`Revoke ${actionLabel(action)}` : t`Grant ${actionLabel(action)}`,
+                  label: member[field].includes(action) ? t`Revoke ${ph({ actionLabel: actionLabel(action) })}` : t`Grant ${ph({ actionLabel: actionLabel(action) })}`,
                   pending: update.isPending,
                   // Existing target actions stay revocable even when the actor
                   // lacks them; only held actions appear as possible additions.
@@ -54,7 +54,7 @@ export function OrganizationMemberships({ organization }: { organization: Organi
       ) : null}
       {memberships.data ? (
         <div className="mt-3 grid gap-2">
-          <p className="tabular-nums text-xs text-muted">{plural(memberships.data.count, { one: "# member", other: "# members" })}</p>
+          <p className="tabular-nums text-xs text-muted">{plural(ph({ count: memberships.data.count }), { one: "# member", other: "# members" })}</p>
           <PagePager page={page} setPage={setPage} next={memberships.data.next} />
         </div>
       ) : null}

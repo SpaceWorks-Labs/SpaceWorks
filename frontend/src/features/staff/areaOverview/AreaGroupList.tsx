@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { ChevronDown, ChevronRight } from "lucide-react";
 
 import { formatDate, formatLocale } from "../../../lib/format";
@@ -44,14 +44,14 @@ export function TotalsLine({ section, finance, money }: { section: AreaSection; 
 }
 
 function ItemRow({ item }: { item: AreaItem }) {
-  const detail = item.unit ? `${item.quantity} ${item.unit}` : item.quantity !== undefined ? t`Qty ${item.quantity}` : "";
+  const detail = item.unit ? `${item.quantity} ${item.unit}` : item.quantity !== undefined ? t`Qty ${ph({ quantity: item.quantity })}` : "";
   return <li className="flex flex-wrap items-baseline justify-between gap-2 border-t border-line py-2 text-sm first:border-t-0">
     <span className="min-w-0 break-words">{item.label}</span>
     <span className="flex flex-wrap gap-3 text-muted">
       <span>{statusWords(item.status)}</span>
       {detail ? <span>{detail}</span> : null}
       {item.amount ? <span className="tabular-nums">{moneyText(item.amount, item.currency ?? "")}</span> : null}
-      {item.expires_on ? <span>{t`Until ${formatDate(item.expires_on)}`}</span> : null}
+      {item.expires_on ? <span>{t`Until ${ph({ expiresOn: formatDate(item.expires_on) })}`}</span> : null}
     </span>
   </li>;
 }
@@ -72,8 +72,8 @@ export function AreaGroupList({ section, groups, open, onToggle, parent = "", de
           className="flex min-h-11 w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-control text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
           {expanded ? <ChevronDown aria-hidden="true" size={16} /> : <ChevronRight aria-hidden="true" size={16} />}
           <span className={depth ? "font-semibold" : "title-section"}>{label}</span>
-          <span className="text-sm text-muted">{section === "finance" ? plural(group.count, { one: "# entry", other: "# entries" })
-            : plural(group.count, { one: "# row", other: "# rows" })}</span>
+          <span className="text-sm text-muted">{section === "finance" ? plural(ph({ groupCount: group.count }), { one: "# entry", other: "# entries" })
+            : plural(ph({ groupCount: group.count }), { one: "# row", other: "# rows" })}</span>
           {group.attention ? <span className="rounded-full bg-surface px-2 text-xs font-semibold">{attentionWords(section, group.attention)}</span> : null}
           <span className="ml-auto text-sm tabular-nums"><TotalsLine section={section} finance={group.finance} money={group.money} /></span>
         </button>

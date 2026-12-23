@@ -113,6 +113,26 @@ describe("empty and download states", () => {
 });
 
 describe("scanning", () => {
+  // aud-a11y F7: the desk scrolls the found person into view instantly when the OS asks for reduced motion.
+  it("scrolls without animation when reduced motion is requested", async () => {
+    const matchMedia = window.matchMedia;
+    const scrollIntoView = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    window.matchMedia = vi.fn((query: string) => ({ matches: query.includes("reduce"), media: query, onchange: null,
+      addListener: vi.fn(), removeListener: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn() }));
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      seed();
+      await mount();
+      await scan("TOKEN-ONE");
+      expect(await screen.findByText("Asha Rao")).toBeInTheDocument();
+      expect(scrollIntoView.mock.calls.length).toBeGreaterThan(0);
+      expect(scrollIntoView.mock.calls.every(([options]) => options.behavior === "auto")).toBe(true);
+    } finally {
+      window.matchMedia = matchMedia;
+      Element.prototype.scrollIntoView = original;
+    }
+  });
   it("matches a code case-insensitively, shows the person with the waiver state, and cancel clears it", async () => {
     seed();
     await mount();

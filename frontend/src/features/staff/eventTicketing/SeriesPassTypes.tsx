@@ -1,10 +1,10 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { ticketPrice } from "../eventTicketingApi";
 import { formatMoney } from "../../../lib/money";
 import { useContext, useState } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { Repeat } from "lucide-react";
-import { Card } from "../../../components/ui";
+import { Callout, Card } from "../../../components/ui";
 import { ScreenHelp } from "../../help/HelpLink";
 import { capabilityOn } from "../../../lib/features";
 import { panelEmpty, panelField, panelInput, panelRow } from "../eventPanelStyles";
@@ -25,7 +25,7 @@ export function useStaffCapability(makerspaceId: number, key: string) {
 const blank: PassType = { name: "", amount: "0.00", capacity: 0, occurrence_refund_amount: "0.00", sales_end_at: null, is_active: true };
 
 /** G31: one pass for every future occurrence. The per-occurrence amount is owed (staff approve) if one is cancelled. */
-export function SeriesPassTypes({ seriesId, disabled = false }: { seriesId: number; disabled?: boolean }) {
+export function SeriesPassTypes({ seriesId, disabled = false, seriesPublic = true }: { seriesId: number; disabled?: boolean; seriesPublic?: boolean }) {
   const { rows, save } = usePassTypes(seriesId);
   const [draft, setDraft] = useState<PassType>(blank);
   const set = <K extends keyof PassType>(key: K, value: PassType[K]) => setDraft(current => ({ ...current, [key]: value }));
@@ -36,6 +36,8 @@ export function SeriesPassTypes({ seriesId, disabled = false }: { seriesId: numb
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="title-section flex items-center gap-2"><Repeat aria-hidden="true" size={18} />{t`Series passes`}</h3>
       <ScreenHelp screen="events.series-passes" className="" /></div>
+    {/* Persona F1: a pass covers public dates only, and members can only buy one for a public series. */}
+    {!seriesPublic ? <Callout size="inline" tone="warn" lead={t`Passes cover public dates only.`} body={t`This series is not public, so members cannot buy a pass. Turn on Public occurrences in Settings to sell it.`} /> : null}
     <Card><form className="grid gap-4" onSubmit={event => { event.preventDefault(); save.mutate(draft, { onSuccess: () => setDraft(blank) }); }}>
       <label className={panelField}>{t`Name`}<input className={panelInput} required maxLength={100} value={draft.name} disabled={disabled} onChange={event => set("name", event.target.value)} /></label>
       <label className={panelField}>{t`Price`}<input className={panelInput} type="number" min="0" step="any" value={draft.amount} disabled={disabled} onChange={event => set("amount", event.target.value)} /></label>
@@ -46,8 +48,8 @@ export function SeriesPassTypes({ seriesId, disabled = false }: { seriesId: numb
     </form></Card>
     {rows.data?.results.length === 0 ? <p className={panelEmpty}>{t`No passes yet.`}</p> : null}
     <ul className="grid gap-3">{rows.data?.results.map(pass => <li key={pass.id} className={panelRow}>
-      <span className="grid gap-0.5"><span className="font-semibold text-ink">{pass.is_active ? pass.name : t`${pass.name} (not on sale)`}</span>
-        <span className="text-sm text-muted">{t`${ticketPrice(pass.amount, pass.currency)} · sold ${pass.sold ?? 0} · ${pass.currency ? formatMoney(pass.occurrence_refund_amount, pass.currency) : pass.occurrence_refund_amount} back per cancelled date`}</span></span>
+      <span className="grid gap-0.5"><span className="font-semibold text-ink">{pass.is_active ? pass.name : t`${ph({ passName: pass.name })} (not on sale)`}</span>
+        <span className="text-sm text-muted">{t`${ph({ ticketPrice: ticketPrice(pass.amount, pass.currency) })} · sold ${ph({ sold: pass.sold ?? 0 })} · ${ph({ passCurrency: pass.currency ? formatMoney(pass.occurrence_refund_amount, pass.currency) : pass.occurrence_refund_amount })} back per cancelled date`}</span></span>
       <button className="desk-button" type="button" disabled={disabled} onClick={() => save.mutate({ ...pass, is_active: !pass.is_active })}>
         {pass.is_active ? t`Stop selling` : t`Sell again`}</button>
     </li>)}</ul>

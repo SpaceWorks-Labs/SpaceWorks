@@ -29,6 +29,7 @@ describe("event ScanWorkbench", () => {
     expect(screen.getByText("Payment: unpaid")).toBeVisible();
     expect(screen.getByText(/No host waiver on file/)).toBeVisible();
     expect(confirm).toBeEnabled();
+    expect(confirm).not.toHaveAttribute("aria-disabled");
     fireEvent.click(confirm);
     await waitFor(() => expect(mocks.attend).toHaveBeenCalledWith(42));
     // The reversal now sits with the attendance tools (print badge / correct attendance) under the result.
@@ -38,8 +39,14 @@ describe("event ScanWorkbench", () => {
   it("never confirms a waitlisted registration", async () => {
     mocks.resolve.mockResolvedValue({ ...guest, status: "waitlisted", confirmable: false });
     show();
-    expect(await findGuest()).toBeDisabled();
-    expect(screen.getByText(/Waitlisted registrations cannot be checked in/, { selector: "p" })).toBeVisible();
+    // Blocked with a reason: focusable (aria-disabled), and a click still checks nobody in.
+    const confirm = await findGuest();
+    expect(confirm).toHaveAttribute("aria-disabled", "true");
+    // The reason is shown once, by the blocked action, and is its description.
+    expect(screen.getAllByText(/Waitlisted registrations cannot be checked in/)).toHaveLength(1);
+    expect(screen.getByText(/Waitlisted registrations cannot be checked in/)).toBeVisible();
+    expect(confirm).toHaveAccessibleDescription("Waitlisted registrations cannot be checked in until they are promoted.");
+    fireEvent.click(confirm);
     expect(mocks.attend).not.toHaveBeenCalled();
   });
   it.each([

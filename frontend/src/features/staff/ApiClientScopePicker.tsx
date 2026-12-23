@@ -28,7 +28,7 @@ export function ApiClientScopePicker({
     onChange(options.filter((option) => next.has(option.value)).map((option) => option.value));
   };
   return (
-    <div className="@container grid gap-2" aria-label={t`API client scopes`}>
+    <div className="@container grid gap-2" role="group" aria-label={t`API client scopes`}>
       {Array.from(grouped.entries()).map(([group, groupOptions]) => (
         <section key={group} className="grid gap-3 @lg:grid-cols-2">
           <h4 className="title-section @lg:col-span-2">{group}</h4>

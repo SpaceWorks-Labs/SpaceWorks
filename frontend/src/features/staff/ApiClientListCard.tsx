@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useEffect, useMemo, useState } from "react";
 import { DetailLayout } from "../../components/layouts";
 import { QueryContent } from "../../components/layouts/LayoutFrame";
@@ -131,17 +131,17 @@ function ApiClientRow({ client, scopeOptions, scopesLoading, updatePending, upda
         <span>{t`Created `}<RelativeTime date={client.created_at} /> · {client.last_seen_at ? <>{t`Last used `}<RelativeTime date={client.last_seen_at} /></> : t`Never used`}</span></span>}
       right={<div className="flex flex-wrap items-center gap-2"><StatusPill label={client.is_active ? t`Active` : t`Inactive`} tone={client.is_active ? "success" : "neutral"} />
         {client.client_type === "peer" ? <StatusPill label={t`Another space`} /> : null}
-        <StatusPill label={plural(client.scopes.length, { one: "# scope", other: "# scopes" })} />
+        <StatusPill label={plural(ph({ scopesCount: client.scopes.length }), { one: "# scope", other: "# scopes" })} />
         {hasLegacy ? <StatusPill label={t`Legacy v1`} tone="warn" /> : null}
         <button className="desk-button" onClick={() => setEditing(true)}>{t`Edit scopes`}</button>
-        <OverflowMenu label={t`Actions for ${client.label}`} actions={[
+        <OverflowMenu label={t`Actions for ${ph({ clientLabel: client.label })}`} actions={[
           { label: t`Rotate secret`, onClick: () => setConfirm("rotate"), disabled: rotatePending, confirms: true },
           ...(onSetActive ? [client.is_active
             ? { label: t`Revoke`, onClick: () => setConfirm("revoke"), disabled: activePending, tone: "danger" as const, confirms: true }
             : { label: t`Reactivate`, onClick: () => onSetActive(client.id, true), disabled: activePending }] : []),
           { label: t`Delete`, onClick: () => setConfirm("delete"), disabled: deletePending, tone: "danger", confirms: true },
         ]} /></div>} />
-    {editing ? <DetailLayout presentation="drawer" open onClose={() => { setSelected(client.scopes); setEditing(false); }} title={t`Scopes for ${client.label}`}
+    {editing ? <DetailLayout presentation="drawer" open onClose={() => { setSelected(client.scopes); setEditing(false); }} title={t`Scopes for ${ph({ clientLabel: client.label })}`}
       state={{ status: scopesLoading ? "loading" : scopesError ? "error" : "ready", error: isRetryable(scopesError) ? t`Couldn't load API scopes. Try again.` : scopesError?.message, onRetry: onRetryScopes }}
       footer={{ secondary: [{ label: t`Discard`, onClick: () => { setSelected(client.scopes); setEditing(false); } }],
         primary: { label: t`Save scopes`, pending: updatePending, disabled: !grantable.length || !changed,

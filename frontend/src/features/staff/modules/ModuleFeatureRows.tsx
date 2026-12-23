@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import type { CardModel, FeatureModel } from "./moduleModel";
 
 function FeatureRow({ feature, disabled, onToggle }: { feature: FeatureModel; disabled: boolean; onToggle: (feature: FeatureModel, on: boolean) => void }) {
@@ -12,14 +12,14 @@ function FeatureRow({ feature, disabled, onToggle }: { feature: FeatureModel; di
     <span className="grid min-w-0 gap-0.5 text-sm">
       <span className="break-words text-ink">{feature.label}</span>
       {feature.help ? <span id={helpId} className="break-words text-muted">{feature.help}</span> : null}
-      {feature.needs ? <span id={needId} className="text-muted">{t`Needs ${feature.needs.label}. Switching this on offers to switch it on too.`}</span> : null}
+      {feature.needs ? <span id={needId} className="text-muted">{t`Needs ${ph({ needsLabel: feature.needs.label })}. Switching this on offers to switch it on too.`}</span> : null}
       {feature.lock ? <span id={lockId} className="text-muted">{t`Not installed on this server, so it cannot be switched on. Whoever runs the server can add it back.`}</span> : null}
     </span>
   </li>;
 }
 
 export function ModuleFeatureRows({ card, id, busy, onToggle }: { card: CardModel; id: string; busy: boolean; onToggle: (feature: FeatureModel, on: boolean) => void }) {
-  return <ul id={id} aria-label={t`Features of ${card.label}`} className="mt-3 grid">
+  return <ul id={id} aria-label={t`Features of ${ph({ cardLabel: card.label })}`} className="mt-3 grid">
     {card.features.map(feature => <FeatureRow key={feature.key} feature={feature} disabled={busy || card.lock === "not_shipped"} onToggle={onToggle} />)}
   </ul>;
 }

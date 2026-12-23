@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { DangerZone } from "../../components/ui";
 import { useMigrationConfirmation } from "./MigrationConfirmation";
@@ -128,7 +128,7 @@ function ImportJobCard({ job: listedJob, pairing, drivingUpload, active, phase }
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="font-semibold text-ink">{job.source_makerspace_name || t`Pending archive inspection`}</p>
-          <p className="mt-1 tabular-nums text-xs text-muted">{t`Import ${job.id}`}</p>
+          <p className="mt-1 tabular-nums text-xs text-muted">{t`Import ${ph({ jobId: job.id })}`}</p>
         </div>
         <StatusPill tone={tone}>{lifecycle}</StatusPill>
       </div>
@@ -192,7 +192,7 @@ function VerificationReportView({ report, loading, error }: { report?: Verificat
       {loading ? <LogoLoader label={t`Loading the persisted verification report…`} size={48} className="min-h-16 py-3" /> : null}
       <ErrorText error={error} />
       {report ? <>
-        <p className="mt-2 text-sm text-ink">{t`Target makerspace ${report.target_makerspace_id} · ${report.identities_linked} linked · ${report.identities_created} walk-ins · ${report.external_references_created} external references`}</p>
+        <p className="mt-2 text-sm text-ink">{t`Target makerspace ${ph({ targetMakerspaceId: report.target_makerspace_id })} · ${ph({ identitiesLinked: report.identities_linked })} linked · ${ph({ identitiesCreated: report.identities_created })} walk-ins · ${ph({ externalReferencesCreated: report.external_references_created })} external references`}</p>
         <div className="mt-2 grid gap-2 @2xl:grid-cols-3">
           {(["imported", "resolved", "dropped"] as const).map((key) => <div className="rounded border border-line bg-bg p-2" key={key}><p className="eyebrow">{{ imported: t`imported`, resolved: t`resolved`, dropped: t`dropped` }[key]}</p><pre className="mt-1 overflow-auto text-xs text-muted">{JSON.stringify(report[key], null, 2)}</pre></div>)}
         </div>

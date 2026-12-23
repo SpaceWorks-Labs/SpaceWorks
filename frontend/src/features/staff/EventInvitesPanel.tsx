@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Card, StatusPill } from "../../components/ui";
 import { useEventTicketing, type EventCode } from "./eventTicketingApi";
@@ -6,6 +6,7 @@ import { EventBulkInvites } from "./EventBulkInvites";
 import { EventPanelPager } from "./EventPanelPager";
 import { panelEmpty, panelField, panelInput, panelReveal, panelRow } from "./eventPanelStyles";
 import { LogoLoader } from "../../components/LogoLoader";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export function EventInvitesPanel({ visible = true,  eventId, disabled = false }: { visible?: boolean;  eventId: number; disabled?: boolean }) {
   const [page, setPage] = useState(1);
@@ -25,13 +26,13 @@ export function EventInvitesPanel({ visible = true,  eventId, disabled = false }
       <label className={panelField}>{t`Expires`}<input className={panelInput} type="datetime-local" value={expires} disabled={disabled} onChange={(e) => setExpires(e.target.value)} /></label>
       <button className="desk-button-primary justify-self-start" type="submit" disabled={disabled || create.isPending}>{t`Create invitation`}</button>
     </form></Card>
-    {code ? <div role="status" className={panelReveal}><p>{t`Copy this code now. It is shown once.`}</p><output className="break-all code-text">{code}</output><button className="desk-button" type="button" onClick={() => setCode("")}>{t`Hide code`}</button></div> : null}
+    {code ? <LiveStatus as="div" className={panelReveal}><p>{t`Copy this code now. It is shown once.`}</p><output className="break-all code-text">{code}</output><button className="desk-button" type="button" onClick={() => setCode("")}>{t`Hide code`}</button></LiveStatus> : null}
     {error ? <p role="alert" className="text-sm text-danger">{error.message}</p> : null}
     {rows.isLoading ? <LogoLoader label={t`Loading invitations…`} size={48} className="min-h-16 py-3" /> : null}
     {rows.data?.results.length === 0 ? <p className={panelEmpty}>{t`No invitation codes yet.`}</p> : null}
     {rows.data?.results.length ? <ul className="grid gap-3">{rows.data.results.map((row) => <li key={row.id} className={panelRow}>
-      <div className="min-w-0"><p className="title-section">{t`Invitation ${row.id}`}</p><p className="mt-1 text-sm tabular-nums text-muted">{row.uses}/{row.max_uses} uses</p></div>
-      {row.revoked_at ? <StatusPill label={t`Revoked`} /> : <button className="desk-button-danger-outline" type="button" disabled={disabled || revoke.isPending} onClick={() => revoke.mutate(row.id)}>{t`Revoke invitation ${row.id}`}</button>}
+      <div className="min-w-0"><p className="title-section">{t`Invitation ${ph({ id: row.id })}`}</p><p className="mt-1 text-sm tabular-nums text-muted">{row.uses}/{row.max_uses} uses</p></div>
+      {row.revoked_at ? <StatusPill label={t`Revoked`} /> : <button className="desk-button-danger-outline" type="button" disabled={disabled || revoke.isPending} onClick={() => revoke.mutate(row.id)}>{t`Revoke invitation ${ph({ id: row.id })}`}</button>}
     </li>)}</ul> : null}
     <EventPanelPager page={page} setPage={setPage} count={rows.data?.count} previous={rows.data?.previous} next={rows.data?.next} />
   </section>;

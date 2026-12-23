@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { sentenceCase } from "../../lib/sentenceCase";
 import { ActionControl, Card, EmptyState } from "../../components/ui";
 
@@ -30,7 +30,7 @@ export function EventCollaborators({ visible = true,
   makerspaceId: number;
   eventId: number;
 }) {
-  const collaborators = useEventCollaborators(eventId);
+  const collaborators = useEventCollaborators(eventId, visible);
   const replace = useReplaceEventCollaborators(makerspaceId, eventId);
   const remove = useRemoveEventCollaborator(makerspaceId, eventId);
   const rows = collaborators.data ?? [];
@@ -41,7 +41,8 @@ export function EventCollaborators({ visible = true,
     // one; sending only the addition would silently remove every existing partner. Declined
     // rows are included so they are NOT deleted -- the service preserves their answer, so
     // adding one partner cannot reopen somebody else's refusal.
-    replace.mutate(Array.from(new Set([...rows.map((row) => row.makerspace_slug), wanted])));
+    const current = rows.map((row) => row.makerspace_slug);
+    replace.mutate({ slugs: Array.from(new Set([...current, wanted])), expected: current });
   };
 
   if (!visible) return null;
@@ -65,7 +66,7 @@ export function EventCollaborators({ visible = true,
                 <p className="mt-1 text-sm text-muted">{statusLabel()[row.status] ?? sentenceCase(row.status)}</p>
               </div>
               <ActionControl action={{ label: t`Remove`, tone: "danger", disabled: remove.isPending,
-                confirm: { title: t`Remove ${row.makerspace_name}?`, message: t`Their members can no longer register for this event through the partnership. Invite them again to undo this.`, confirmLabel: t`Remove partner` },
+                confirm: { title: t`Remove ${ph({ makerspaceName: row.makerspace_name })}?`, message: t`Their members can no longer register for this event through the partnership. Invite them again to undo this.`, confirmLabel: t`Remove partner` },
                 onClick: () => remove.mutate(row.id) }} />
             </li>
           ))}
@@ -76,7 +77,7 @@ export function EventCollaborators({ visible = true,
 
       <Card>
         <PartnerMakerspacePicker hostId={makerspaceId} selected={[]} disabled={replace.isPending}
-          label={t`Invite a partner makerspace`} helper={t`Choosing a makerspace sends the invitation straight away.`}
+          label={t`Invite a partner makerspace`} helper={t`Choosing a makerspace invites it straight away, and its event managers get a notice to accept or decline.`}
           onChange={(next) => { const slug = next[next.length - 1]?.detail; if (slug) invite(slug); }} />
       </Card>
 

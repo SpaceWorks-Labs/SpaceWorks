@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Field } from "../../../components/ui";
 import { formatMoney } from "../paymentsApi";
 import { UNIT_WORDING, type PricingDefault } from "./pricingApi";
@@ -41,7 +41,7 @@ export function PricingRateRows({ card, lines, problems, disabled, onChange }: P
           {note ? <p className="text-xs text-muted">{note}</p> : null}
         </div>
         <div className="@container grid gap-3 sm:grid-cols-2">
-          <Field label={t`${spec.label} amount (${card.currency.toUpperCase()})`} error={problems[`${key}.amount`]}>
+          <Field label={t`${ph({ label: spec.label })} amount (${ph({ cardCurrency: card.currency.toUpperCase() })})`} error={problems[`${key}.amount`]}>
             <input className="desk-input" inputMode="decimal" value={line.amount} disabled={disabled}
               onChange={event => onChange(spec.component, { amount: event.target.value })} />
           </Field>
@@ -50,16 +50,16 @@ export function PricingRateRows({ card, lines, problems, disabled, onChange }: P
             <input className="desk-input" inputMode="decimal" value={line.cap} disabled={disabled}
               onChange={event => onChange(spec.component, { cap: event.target.value })} />
           </Field> : null}
-          {spec.has_grace ? <Field label={t`${spec.label} grace (days)`} error={problems[`${key}.grace_units`]}>
+          {spec.has_grace ? <Field label={t`${ph({ label: spec.label })} grace (days)`} error={problems[`${key}.grace_units`]}>
             <input className="desk-input" inputMode="numeric" value={line.grace_units} disabled={disabled}
               onChange={event => onChange(spec.component, { grace_units: event.target.value })} />
           </Field> : null}
-          {spec.has_increment ? <Field label={t`${spec.label} billing increment (minutes)`} hint={t`Time is rounded up to this step. 0 bills to the minute.`}
+          {spec.has_increment ? <Field label={t`${ph({ label: spec.label })} billing increment (minutes)`} hint={t`Time is rounded up to this step. 0 bills to the minute.`}
             error={problems[`${key}.billing_increment`]}>
             <input className="desk-input" inputMode="numeric" value={line.billing_increment} disabled={disabled}
               onChange={event => onChange(spec.component, { billing_increment: event.target.value })} />
           </Field> : null}
-          {spec.has_minimum ? <Field label={t`${spec.label} minimum (minutes)`} hint={t`Shorter jobs are billed as this many minutes.`}
+          {spec.has_minimum ? <Field label={t`${ph({ label: spec.label })} minimum (minutes)`} hint={t`Shorter jobs are billed as this many minutes.`}
             error={problems[`${key}.minimum`]}>
             <input className="desk-input" inputMode="numeric" value={line.minimum} disabled={disabled}
               onChange={event => onChange(spec.component, { minimum: event.target.value })} />

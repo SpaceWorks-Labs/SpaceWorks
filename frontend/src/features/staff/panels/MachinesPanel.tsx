@@ -1,5 +1,5 @@
 import { QueryErrors } from "../../../components/ui/QueryErrors";
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { consoleSessionHref } from "../../../lib/api/sessionContext";
 import { useEffect, useMemo, useState } from "react";
 import { LinkedJob } from "./machine/LinkedJob";
@@ -270,7 +270,7 @@ function MachinesWorkspace({
       poolError={poolQuery.error instanceof Error ? poolQuery.error.message : undefined} onRetryPools={isRetryable(poolQuery.error) ? () => { void poolQuery.refetch(); } : undefined}
       onWorkOrders={maintenanceEnabled ? openWorkOrders : undefined} onSessions={sessionsEnabled ? () => openSessions(shownType.id) : undefined} printerAdapter={printerAdapter}
       routedView={{ active: routedView, href: viewHref }} tabHref={tabHref} /> :
-      <ListLayout header={{ title: t`Machines`, overflow: machinePayments.actions, subtitle: t`${plural(allMachines.length, { one: "# machine", other: "# machines" })} across ${plural(reachableTypes.length, { one: "# type", other: "# types" })}`,
+      <ListLayout header={{ title: t`Machines`, overflow: machinePayments.actions, subtitle: t`${plural(ph({ allMachinesCount: allMachines.length }), { one: "# machine", other: "# machines" })} across ${plural(ph({ reachableTypesCount: reachableTypes.length }), { one: "# type", other: "# types" })}`,
         primary: canConfigureMachineTypes ? { label: t`Add machine type`, icon: "Plus", onClick: () => setWizardOpen(true) } : undefined, secondary: viewMenu.length > 1 ? { label: t`Views`, menu: viewMenu } : viewMenu[0] }} state={reachableTypes.length ? { status: "ready" } : opsQueryState(machines.isError ? machines : machineTypes, "machines")}
         callout={machineTypes.isError || machines.isError ? { size: "banner", tone: "warn", lead: [machines.error, machineTypes.error].filter(Boolean).some(isRetryable) ? t`Some machine information couldn’t be loaded.` : (machines.error ?? machineTypes.error)?.message ?? t`This content is no longer available for your access.`, action: [machines.error, machineTypes.error].filter(Boolean).some(isRetryable) ? { label: t`Retry`, onClick: () => { void machines.refetch(); void machineTypes.refetch(); } } : undefined }
           : poolQuery.isError ? { size: "banner", tone: "warn", lead: isRetryable(poolQuery.error) ? t`Couldn’t load consumable pools. Try again before starting work.` : poolQuery.error?.message ?? t`This content is no longer available for your access.`, action: isRetryable(poolQuery.error) ? { label: t`Retry`, onClick: () => { void poolQuery.refetch(); } } : undefined } : undefined}

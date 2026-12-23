@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { AccentPresetPicker, ACCENT_PRESETS, type AccentPreset } from "./eventProgramme/AccentPresetPicker";
 import { emptyVenue, orderedGroups, websiteSectionHeading, type EventWebsite, type WebsiteVenue } from "../events/websiteTypes";
 import { websiteCard, websiteCheck, websiteInput, websiteLabel, websiteLegend } from "./eventWebsiteFormStyles";
@@ -16,7 +16,7 @@ export function EventWebsiteLayout({ page, onChange, disabled }: {
     const next = [...order];
     [next[index], next[index + offset]] = [next[index + offset], next[index]];
     onChange({ ...page, section_order: next });
-    announce(t`${websiteSectionHeading(order[index])} moved to position ${index + offset + 1}.`);
+    announce(t`${ph({ websiteSectionHeading: websiteSectionHeading(order[index]) })} moved to position ${ph({ number: index + offset + 1 })}.`);
     requestAnimationFrame(() => groupRefs.current.get(order[index])?.focus());
   }
   function venueChange(values: Partial<WebsiteVenue>) {
@@ -33,8 +33,8 @@ export function EventWebsiteLayout({ page, onChange, disabled }: {
     <p role="status" aria-live="polite" className="sr-only">{announcement}</p>
     <ol className="grid gap-2" aria-label={t`Section order`}>{order.map((group, index) => <li key={group} tabIndex={-1} ref={node => { if (node) groupRefs.current.set(group, node); else groupRefs.current.delete(group); }} className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-line px-3 py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
       <label className={`${websiteCheck} mr-auto min-w-0`}><input type="checkbox" checked={page.section_enabled?.[group] !== false} onChange={(e) => onChange({ ...page, section_enabled: { ...page.section_enabled, [group]: e.target.checked } })} />{websiteSectionHeading(group)}</label>
-      <button className="desk-button" type="button" disabled={disabled || index === 0} aria-label={t`Move ${websiteSectionHeading(group)} up`} onClick={() => move(index, -1)}>{t`Up`}</button>
-      <button className="desk-button" type="button" disabled={disabled || index === order.length - 1} aria-label={t`Move ${websiteSectionHeading(group)} down`} onClick={() => move(index, 1)}>{t`Down`}</button>
+      <button className="desk-button" type="button" disabled={disabled || index === 0} aria-label={t`Move ${ph({ websiteSectionHeading: websiteSectionHeading(group) })} up`} onClick={() => move(index, -1)}>{t`Up`}</button>
+      <button className="desk-button" type="button" disabled={disabled || index === order.length - 1} aria-label={t`Move ${ph({ websiteSectionHeading: websiteSectionHeading(group) })} down`} onClick={() => move(index, 1)}>{t`Down`}</button>
     </li>)}</ol>
     <label className={websiteCheck}><input type="checkbox" checked={Boolean(venue)} onChange={(e) => onChange({ ...page, venue: e.target.checked ? emptyVenue() : null })} />{t`Add venue details`}</label>
     {venue ? <div className="grid gap-4 sm:grid-cols-2">

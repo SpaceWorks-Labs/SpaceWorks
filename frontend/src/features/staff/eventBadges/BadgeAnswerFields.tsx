@@ -2,12 +2,13 @@
 // remove. At most `max` print. Keys this event's form doesn't have (usually from an imported design) are
 // listed apart, with one action to remove them all. Adding an answer always writes its label, because the
 // server prints `printFieldLabels` (or a label made from the key), never the form's own wording.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 
 import type { BadgeField } from "./badgeApi";
 import { Section } from "./badgeControls";
 import type { BadgeSettings } from "./badgeNormalize";
 import type { Update } from "./BadgeSections";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /** The form field a stored key refers to (a bare key matches `registration:<key>`), or null when unmatched. */
 export function matchField(fields: BadgeField[], key: string) {
@@ -55,17 +56,17 @@ export function BadgeAnswerFields({ settings, fields, max, update }: { settings:
         </li>;
       })}
     </ol> : <p className="text-xs text-muted">{t`Print answers like company or role under the name.`}</p>}
-    {unmatched.length ? <div role="status" className="grid gap-2 rounded-control border border-line bg-surface p-2.5 text-sm text-ink">
-      <p>{t`${unmatched.length} chosen answers aren't on this event's sign-up form, so they print empty.`}</p>
+    {unmatched.length ? <LiveStatus as="div" className="grid gap-2 rounded-control border border-line bg-surface p-2.5 text-sm text-ink">
+      <p>{t`${ph({ unmatchedCount: unmatched.length })} chosen answers aren't on this event's sign-up form, so they print empty.`}</p>
       <button type="button" className="desk-button min-h-11 justify-self-start" onClick={() => remove(unmatched)}>
         {t`Remove the unmatched answers`}</button>
-    </div> : null}
+    </LiveStatus> : null}
     {available.length ? <div role="group" aria-label={t`Add an answer`} className="flex flex-wrap gap-1.5">
       {available.map((field) => <button key={field.key} type="button" disabled={full}
         onClick={() => update({ printFieldKeys: [...keys, field.key],
           printFieldLabels: { ...settings.printFieldLabels, [field.key]: settings.printFieldLabels[field.key] ?? field.label } })}
         className="inline-flex min-h-11 items-center rounded-full border border-dashed border-line px-3 text-sm font-semibold text-muted hover:bg-surface hover:text-ink disabled:opacity-50">
-        {t`Add ${field.label}`}</button>)}
+        {t`Add ${ph({ fieldLabel: field.label })}`}</button>)}
     </div> : fields.length ? null : <p className="text-xs text-muted">{t`This event's sign-up form has no questions to print.`}</p>}
     {full ? <p className="text-xs text-muted">{t`A badge prints at most ${max} answers.`}</p> : null}
   </Section>;

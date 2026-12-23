@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -9,6 +9,7 @@ import { unitErrorText, unitKeys, unitsApi, useMemberUnits } from "./unitsApi";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { isRetryable } from "../../../lib/api/errors";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /**
  * Which units a plan is offered in (`PUT membership-plans/<pid>/units`). Ticking a unit offers the plan
@@ -59,7 +60,7 @@ export function PlanUnitsField({ makerspaceId, planId, planName }: { makerspaceI
             disabled={Boolean(parent) || save.isPending} onChange={event => toggle(unit.id, event.target.checked)} />
           <span className="grid">
             <span className="text-ink">{unit.name} <span className="text-muted">· {unit.code}</span></span>
-            {parent ? <span className="text-xs text-muted">{t`Included through ${parent.name}`}</span> : null}
+            {parent ? <span className="text-xs text-muted">{t`Included through ${ph({ parentName: parent.name })}`}</span> : null}
           </span>
         </label>
       </li>;
@@ -68,7 +69,7 @@ export function PlanUnitsField({ makerspaceId, planId, planName }: { makerspaceI
       <button type="button" className="desk-button min-h-11" disabled={!dirty || save.isPending}
         onClick={submit}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save units`}</button>
       {chosen.size ? <button type="button" className="desk-button min-h-11" disabled={save.isPending} onClick={() => { save.reset(); setDraft([]); }}>{t`Offer in every unit`}</button> : null}
-      {save.isSuccess && !dirty ? <span role="status" className="text-sm text-muted">{t`Plan units saved.`}</span> : null}
+      {save.isSuccess && !dirty ? <LiveStatus as="span" className="text-sm text-muted">{t`Plan units saved.`}</LiveStatus> : null}
     </div>
     {save.error ? <ErrorText message={unitErrorText(save.error)} onRetry={isRetryable(save.error) ? submit : undefined} /> : null}
   </fieldset>;

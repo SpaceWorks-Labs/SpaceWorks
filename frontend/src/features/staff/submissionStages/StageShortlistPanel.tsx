@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ConfirmDialog, ErrorText, Field } from "../../../components/ui";
@@ -15,7 +15,7 @@ type RoundRow = { id: number; key: string; state: string; submission_stage_id?: 
 
 export function publishWarning(plan: { not_shortlisted: number; email_enabled: boolean } | null) {
   if (!plan || plan.email_enabled || plan.not_shortlisted === 0) return "";
-  return plural(plan.not_shortlisted, { one: "# team will NOT be told by email that it was not shortlisted.", other: "# teams will NOT be told by email that they were not shortlisted." });
+  return plural(ph({ notShortlisted: plan.not_shortlisted }), { one: "# team will NOT be told by email that it was not shortlisted.", other: "# teams will NOT be told by email that they were not shortlisted." });
 }
 
 /** #179: choose who continues after this stage (finalists engine), apply, then publish once. */
@@ -39,7 +39,7 @@ export function StageShortlistPanel({ eventId, stage }: { eventId: number; stage
       ids={data.stage_entries.filter(row => row.triage === "pending").map(row => row.submission_id)} /> : null}
     {data.current ? <div className="grid gap-2"><p className="text-sm text-ink">{data.current.selection === "promoted"
       ? t`${label} amended: a withdrawn team was replaced by the next ranked team.` : published ? `${label} published.` : t`${label} chosen, not yet published.`}</p>
-      <ul className="grid gap-1 text-sm">{data.current.entries.map(entry => <li key={entry.submission_id}>{entry.source_rank ? `#${entry.source_rank} ` : ""}{entry.title || t`Team ${entry.team_id}`}</li>)}</ul></div> : null}
+      <ul className="grid gap-1 text-sm">{data.current.entries.map(entry => <li key={entry.submission_id}>{entry.source_rank ? `#${entry.source_rank} ` : ""}{entry.title || t`Team ${ph({ teamId: entry.team_id })}`}</li>)}</ul></div> : null}
     {data.allowed_actions.includes("apply") ? <div className="grid gap-3">
       <Field label={t`How to choose`}><select className="desk-input min-h-11" value={selection} onChange={e => setSelection(e.target.value as typeof selection)}>
         <option value="manual">{t`Pick teams by hand`}</option><option value="top_n">{t`Top N from a judging round on this stage`}</option></select></Field>
@@ -52,14 +52,14 @@ export function StageShortlistPanel({ eventId, stage }: { eventId: number; stage
           {!eligible.length ? <p className="text-sm text-muted">{t`No eligible submissions for this stage yet.`}</p> : null}</fieldset>}
       <button type="button" className="desk-button min-h-11 justify-self-start" disabled={preview.isPending || (selection === "top_n" && !round)} onClick={() => preview.mutate(body)}>{t`Preview`}</button>
       {plan ? <div className="grid gap-2 rounded-2xl border border-line p-3">
-        <p className="text-sm text-ink">{t`${plan.entries.length} of ${plan.candidates} eligible teams continue.`}</p>
+        <p className="text-sm text-ink">{t`${ph({ entriesCount: plan.entries.length })} of ${ph({ candidates: plan.candidates })} eligible teams continue.`}</p>
         {plan.tied_at_cutoff ? <p className="text-sm text-warn-ink">{t`Teams tied at the cutoff are all included.`}</p> : null}
         <button type="button" className="desk-button-primary min-h-11 justify-self-start" disabled={apply.isPending || !plan.entries.length}
-          onClick={() => apply.mutate({ ...body, fingerprint: plan.fingerprint }, { onSuccess: () => preview.reset() })}>{t`Apply this ${label.toLowerCase()}`}</button></div> : null}
+          onClick={() => apply.mutate({ ...body, fingerprint: plan.fingerprint }, { onSuccess: () => preview.reset() })}>{t`Apply this ${ph({ label: label.toLowerCase() })}`}</button></div> : null}
     </div> : null}
-    {data.current && data.allowed_actions.includes("publish") ? <button type="button" className="desk-button-primary min-h-11 justify-self-start" onClick={() => setConfirm(true)}>{t`Publish the ${label.toLowerCase()}`}</button> : null}
+    {data.current && data.allowed_actions.includes("publish") ? <button type="button" className="desk-button-primary min-h-11 justify-self-start" onClick={() => setConfirm(true)}>{t`Publish the ${ph({ label: label.toLowerCase() })}`}</button> : null}
     {data.allowed_actions.includes("promote") ? <PromoteNext eventId={eventId} stageId={stage.id} shortlist={data} /> : null}
-    <ConfirmDialog open={confirm} title={t`Publish the ${label.toLowerCase()}?`} confirmLabel={t`Publish`} pending={publish.isPending}
+    <ConfirmDialog open={confirm} title={t`Publish the ${ph({ label: label.toLowerCase() })}?`} confirmLabel={t`Publish`} pending={publish.isPending}
       message={[`Only the chosen teams can submit the next stage. This happens once.`,
         publishWarning({ not_shortlisted: Math.max(0, data.candidates - (data.current?.entries.length ?? 0)), email_enabled: data.email_enabled })].filter(Boolean).join(" ")}
       onCancel={() => setConfirm(false)} onConfirm={() => data.current && publish.mutate(data.current.id, { onSuccess: () => setConfirm(false) })} />
@@ -74,7 +74,7 @@ function TriageBlocker({ eventId, stageId, count, ids }: { eventId: number; stag
   return <div className="grid gap-2 rounded-2xl border border-line bg-warn-soft p-3">
     <p className="text-sm text-warn-ink">{plural(count, { one: "# submission is waiting for triage. Triage every submission of this stage before choosing.", other: "# submissions are waiting for triage. Triage every submission of this stage before choosing." })}</p>
     <button type="button" className="desk-button min-h-11 justify-self-start" disabled={!ids.length || triage.isPending}
-      onClick={() => triage.mutate({ submission_ids: ids, triage: "eligible", reason: t`Bulk-marked eligible before the shortlist.` })}>{t`Mark ${ids.length} pending as eligible`}</button>
+      onClick={() => triage.mutate({ submission_ids: ids, triage: "eligible", reason: t`Bulk-marked eligible before the shortlist.` })}>{t`Mark ${ph({ idsCount: ids.length })} pending as eligible`}</button>
     {triage.error ? <ErrorText message={stageErrorMessage(triage.error)} /> : null}
   </div>;
 }

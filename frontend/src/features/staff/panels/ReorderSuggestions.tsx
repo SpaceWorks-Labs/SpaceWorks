@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { staffRequest } from "../../../lib/api";
@@ -8,6 +8,7 @@ import { DetailLayout } from "../../../components/layouts";
 import { inventoryQueryState } from "./inventoryPresentation";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { isRetryable } from "../../../lib/api/errors";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 type Suggestion = { id: number; name: string; available_quantity: number; reorder_point: number; reorder_quantity: number; supplier: string; sku: string };
 
@@ -22,7 +23,7 @@ export function useReorderSuggestions({ makerspaceId, canProcure }: { makerspace
     queryFn: () => staffRequest<{ count: number; results: Suggestion[] }>(`/admin/makerspace/${makerspaceId}/inventory/reorder-suggestions?page=${page}`) });
   const create = useMutation({ mutationFn: (productId: number) => staffRequest<{ id: number }>(
     `/admin/makerspace/${makerspaceId}/inventory/reorder-draft`, { method: "POST", body: JSON.stringify({ product_id: productId }) }),
-    onSuccess: (result) => { setMessage(t`Procurement draft #${result.id} is ready in To Buy.`);
+    onSuccess: (result) => { setMessage(t`Procurement draft #${ph({ id: result.id })} is ready in To Buy.`);
       client.invalidateQueries({ queryKey: ["procurement", makerspaceId] }); },
   });
   const count = suggestions.data?.count ?? 0;
@@ -35,8 +36,8 @@ export function useReorderSuggestions({ makerspaceId, canProcure }: { makerspace
       main={<div className="grid gap-3">{suggestions.data?.results.map(row => <ListRow key={row.id} title={row.name}
         meta={`${row.available_quantity} available · reorder at ${row.reorder_point}${row.supplier ? ` · ${row.supplier}` : ""}`}
         right={canProcure ? <button className="desk-button-ghost" disabled={create.isPending || row.reorder_quantity < 1} onClick={() => create.mutate(row.id)}>
-          {create.isPending ? <><BoxArt size={16} mono />{t`Drafting…`}</> : t`Draft order for ${row.reorder_quantity}`}</button> : null} />)}
-        <p role="status" className="text-sm text-muted">{message}</p><ErrorText message={create.error?.message} />
+          {create.isPending ? <><BoxArt size={16} mono />{t`Drafting…`}</> : t`Draft order for ${ph({ reorderQuantity: row.reorder_quantity })}`}</button> : null} />)}
+        <LiveStatus className="text-sm text-muted">{message}</LiveStatus><ErrorText message={create.error?.message} />
         <Pagination page={page} totalPages={Math.max(1, Math.ceil(count / 24))} count={count} pageSize={24} onChange={setPage} />
       </div>} /> : null;
   return { callout, error, panel };

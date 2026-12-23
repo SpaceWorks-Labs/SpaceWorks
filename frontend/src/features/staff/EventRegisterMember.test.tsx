@@ -23,10 +23,16 @@ function renderPanel(audience: "members" | "accounts" = "members") {
   );
 }
 
-const MEMBERS = [
+const MEMBERS = { count: 2, next: null, previous: null, results: [
   { member_id: 11, display_name: "Walk In A" },
   { member_id: 22, display_name: "Walk In B" },
-];
+] };
+
+/** The picker is a server-searched combobox now (decision 2143): open it and pick by name. */
+async function pick(name: string) {
+  fireEvent.focus(screen.getByRole("combobox", { name: "Register a member" }));
+  fireEvent.mouseDown(await screen.findByRole("option", { name }));
+}
 
 function missingEmail() {
   return new StructuredApiError(400, { email: ["This field cannot be blank."] });
@@ -63,9 +69,7 @@ describe("EventRegisterMember", () => {
     // `StructuredApiError.message` flattens values only, so it reads "This field cannot
     // be blank." with no field name. A prompt keyed on the message never appears.
     renderPanel();
-    await screen.findByRole("option", { name: "Walk In A" });
-
-    fireEvent.change(screen.getByLabelText("Register a member"), { target: { value: "11" } });
+    await pick("Walk In A");
     fireEvent.click(screen.getByRole("button", { name: "Register" }));
 
     expect(await screen.findByLabelText("Contact email")).toBeTruthy();
@@ -75,15 +79,12 @@ describe("EventRegisterMember", () => {
     // Otherwise walk-in B is registered with walk-in A's address -- and because B has no
     // account email either, the backend accepts it and B's event mail goes to A.
     renderPanel();
-    await screen.findByRole("option", { name: "Walk In A" });
-    const picker = screen.getByLabelText("Register a member");
-
-    fireEvent.change(picker, { target: { value: "11" } });
+    await pick("Walk In A");
     fireEvent.click(screen.getByRole("button", { name: "Register" }));
     const emailField = await screen.findByLabelText("Contact email");
     fireEvent.change(emailField, { target: { value: "walk-in-a@example.test" } });
 
-    fireEvent.change(picker, { target: { value: "22" } });
+    await pick("Walk In B");
 
     expect(screen.queryByLabelText("Contact email")).toBeNull();
 

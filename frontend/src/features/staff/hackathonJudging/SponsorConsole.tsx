@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { DetailLayout } from '../../../components/layouts';
@@ -38,7 +38,7 @@ function SponsorConsoleContent({ scope, sponsorId, sponsorName, renderProjectFil
         {project.links.map(link => <a key={link.url} className="inline-flex min-h-11 items-center underline" href={link.url} rel="noopener noreferrer" target="_blank">{linkKindLabel(link.kind)}<span className="sr-only"> {t` (opens in a new tab)`}</span></a>)}
         {project.resumes.map(resume => <button className="desk-button min-h-11" key={resume.asset_id} type="button" disabled={pending} onClick={async () => {
           setPending(true); setDownloadError(null); try { await downloadResume(resume.asset_id); } catch (error) { setDownloadError(error); } finally { setPending(false); }
-        }}>{t`Download consented recruiting résumé ${resume.asset_id}`}</button>)}
+        }}>{t`Download consented recruiting résumé ${ph({ assetId: resume.asset_id })}`}</button>)}
         <button className="desk-button min-h-11" type="button" disabled={!prizeId || mutate.isPending} onClick={() => {
           const prize = prizeOptions.find(p => p.id === Number(prizeId)); if (prize) mutate.mutate({ suffix: `sponsors/${sponsorId}/prizes/${prize.id}/propose/`,
             version: prize.version, fields: { snapshot_id: project.snapshot_id } });

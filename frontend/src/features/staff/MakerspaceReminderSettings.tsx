@@ -6,6 +6,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../lib/api";
 import type { Makerspace } from "./panels/shared";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Domain = "event" | "booking";
 type Props = { makerspace: Makerspace; settings?: Makerspace; loading: boolean };
@@ -58,7 +59,7 @@ function ReminderPolicy({ makerspace, settings, loading, domain }: Props & { dom
       <p id={`${domain}-reminder-help`} className="text-sm text-muted">{t`For example: 24, 2. Leave blank to disable.`}</p>
       {error || update.error ? <p role="alert" className="text-sm text-danger">{error || update.error?.message}</p> : null}
       <SettingsEditorActions dirty={dirty} onDiscard={() => { setDraft(current.join(", ")); setDirty(false); setError(""); }} pending={update.isPending} disabled={loading || update.isPending || !dirty} />
-      {update.isSuccess && !dirty ? <p role="status" className="text-sm text-muted">{t`Reminder policy saved.`}</p> : null}
+      {update.isSuccess && !dirty ? <LiveStatus className="text-sm text-muted">{t`Reminder policy saved.`}</LiveStatus> : null}
     </form></SettingsRow>
   );
 }

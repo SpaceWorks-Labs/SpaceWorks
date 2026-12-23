@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { adapterErrorMessage } from "../panels/machine/adapters/adapterCopy";
 import { isShelfOff, shelfApi, shelfKeys, type ShelfTargetType } from "./shelfApi";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /** True when a calibrated pointer covers this target. A space without the pointer (404) or a person without access (403) is just "no". */
 export function useShelfCovered(makerspaceId: number, targetType: ShelfTargetType, targetId: string | number, enabled = true) {
@@ -35,7 +36,7 @@ export function ShowOnShelf({ makerspaceId, targetType, targetId, label, covered
       {show.isPending ? <><BoxArt size={16} mono />{t`Pointing…`}</> : t`Show on shelf`}</button>
     <button type="button" className="desk-button-ghost" disabled={clear.isPending} onClick={() => clear.mutate()}>
       {clear.isPending ? <><BoxArt size={16} mono />{t`Clearing…`}</> : t`Clear`}</button>
-    {show.isSuccess ? <span role="status" className="text-xs text-muted">{t`Pointer sent.`}</span> : null}
+    {show.isSuccess ? <LiveStatus as="span" className="text-xs text-muted">{t`Pointer sent.`}</LiveStatus> : null}
     {error ? <span role="alert" className="text-xs text-danger">{adapterErrorMessage(error)}</span> : null}
   </div>;
 }

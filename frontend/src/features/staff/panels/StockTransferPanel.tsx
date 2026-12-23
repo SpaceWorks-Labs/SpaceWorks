@@ -1,5 +1,5 @@
 import { QueryErrors } from "../../../components/ui/QueryErrors";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { ListLayout, FlowLayout } from "../../../components/layouts";
 import { Callout, ErrorText, Field, OverflowMenu } from "../../../components/ui";
 import { inventoryQueryState } from "./inventoryPresentation";
@@ -81,12 +81,12 @@ export function StockTransferPanel({ makerspace, makerspaces, isSuperadmin, canE
               <div className="grid gap-2">
                 {lineRows.map((line, index) => (
                   <div key={line.key} className="grid gap-2 @xl:grid-cols-[minmax(0,1fr)_auto_auto] @xl:items-end">
-                    <Field label={t`Product for transfer line ${index + 1}`}><select className="desk-input" value={line.productId} disabled={products.isLoading} onChange={(event) => updateLine(line.key, { productId: event.target.value })}>
+                    <Field label={t`Product for transfer line ${ph({ number: index + 1 })}`}><select className="desk-input" value={line.productId} disabled={products.isLoading} onChange={(event) => updateLine(line.key, { productId: event.target.value })}>
                       <option value="">{t`Product`}</option>
                       {products.data?.results?.map((product) => <option key={product.id} value={product.id}>{product.name} ({product.available_quantity} available)</option>)}
                     </select></Field>
-                    <Field label={t`Quantity for transfer line ${index + 1}`}><QuantityStepper label="quantity" min={1} value={line.quantity} onValueChange={(value) => updateLine(line.key, { quantity: value })} /></Field>
-                    <OverflowMenu label={t`Actions for line ${index + 1}`} actions={[{ label: t`Remove line`, onClick: () => removeLine(line.key) }]} />
+                    <Field label={t`Quantity for transfer line ${ph({ number: index + 1 })}`}><QuantityStepper label="quantity" min={1} value={line.quantity} onValueChange={(value) => updateLine(line.key, { quantity: value })} /></Field>
+                    <OverflowMenu label={t`Actions for line ${ph({ number: index + 1 })}`} actions={[{ label: t`Remove line`, onClick: () => removeLine(line.key) }]} />
                   </div>
                 ))}
               </div>
@@ -95,7 +95,7 @@ export function StockTransferPanel({ makerspace, makerspaces, isSuperadmin, canE
             <Field label={t`Reason`} className="mt-4">
               <input className="desk-input w-full" value={reason} placeholder={t`Why is this stock moving?`} onChange={(event) => setReason(event.target.value)} />
             </Field>
-            {isCrossMakerspace ? <Callout size="panel" tone="warn" lead={t`This moves stock to ${makerspaceNames.get(destinationMakerspaceId) ?? t`the destination`}.`}
+            {isCrossMakerspace ? <Callout size="panel" tone="warn" lead={t`This moves stock to ${ph({ makerspaceName: makerspaceNames.get(destinationMakerspaceId) ?? t`the destination` })}.`}
               body={t`A matching product is created there if needed and stays private until they publish it.`} /> : null}
             {isCrossMakerspace ? <details><summary className="desk-button-ghost">{t`Read the details`}</summary><p className="text-sm text-muted">{t`Only available stock can move. Individual asset-tracked products are not supported. The source container is ignored for transfers between makerspaces.`}</p></details> : null}
 

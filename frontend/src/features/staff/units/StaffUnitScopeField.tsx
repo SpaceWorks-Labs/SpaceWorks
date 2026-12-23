@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -8,6 +8,7 @@ import { UnitPicker } from "./UnitPicker";
 import { unitErrorText, unitKeys, unitsApi } from "./unitsApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { isRetryable } from "../../../lib/api/errors";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /** Off switch, no `manage_member_units`, or a row outside the caller's reach: the server says 404/403. */
 const hidden = (error: unknown) => error instanceof StructuredApiError && [403, 404].includes(error.status);
@@ -42,8 +43,8 @@ export function StaffUnitScopeField({ makerspaceId, membershipId, name }: { make
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="desk-button min-h-11" disabled={save.isPending || value === current} onClick={submit}>
           {save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save unit limit`}</button>
-        {save.isSuccess ? <span role="status" className="text-sm text-muted">
-          {save.data.unit ? t`${name} now works only with ${save.data.unit.name}.` : t`${name} works with the whole space again.`}</span> : null}
+        {save.isSuccess ? <LiveStatus as="span" className="text-sm text-muted">
+          {save.data.unit ? t`${name} now works only with ${ph({ unitName: save.data.unit.name })}.` : t`${name} works with the whole space again.`}</LiveStatus> : null}
       </div>
       {save.error ? <ErrorText message={unitErrorText(save.error)} onRetry={isRetryable(save.error) ? submit : undefined} /> : null}
     </>}

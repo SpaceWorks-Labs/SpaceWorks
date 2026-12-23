@@ -7,6 +7,7 @@ import { CommandSession, readStaff } from '../../events/hackathonAdmission/trans
 import { commandErrorText } from '../../events/programmeCommandErrors'
 import type { ReviewAssignment } from './types'
 import { isRetryable } from "../../../lib/api/errors";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 // A review assignment's state in words (never the raw code).
 const reviewStateLabel = (state: string) => ({ assigned: t`To review`, in_progress: t`In progress`, submitted: t`Submitted`,
@@ -31,7 +32,7 @@ export function ReviewWorkbench({ eventId, reviewId }: { eventId: number; review
     ? { status: 'error', error: review.error.message, onRetry: isRetryable(review.error) ? () => { void review.refetch() } : undefined } : { status: 'ready' }}
     status={current ? <StatusBadge status={current.state} label={reviewStateLabel(current.state)} /> : undefined}
     main={<div className="grid gap-5">
-      {current?.state === 'recused' ? <p role="status" className="text-sm text-ink">{t`Your recusal is recorded. This application has been removed from your review.`}</p> : null}
+      {current?.state === 'recused' ? <LiveStatus className="text-sm text-ink">{t`Your recusal is recorded. This application has been removed from your review.`}</LiveStatus> : null}
       {save.error ? <ErrorText message={commandErrorText(save.error)} /> : null}
       {current?.applications.map(application => <Card key={application.id}><h2 className="title-section">{application.alias}</h2>
         {application.blind_notice ? <p className="mt-2 text-sm text-muted">{application.blind_notice}</p> : null}

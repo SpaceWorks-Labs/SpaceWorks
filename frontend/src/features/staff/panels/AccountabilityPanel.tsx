@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useId, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -100,7 +100,7 @@ export function AccountabilityPanel({ makerspace, isSuperadmin, inventoryView = 
           return <ListRow key={row.type + "-" + row.reference_id}
           title={row.label || t`(unnamed)`} identity={{ kind: "avatar", name: row.requester_username, seed: row.requester_username }}
           meta={`${row.requester_username} · ${row.type === "direct" ? t`Direct handout` : t`Request`}`}
-          right={<div className="flex flex-wrap items-center gap-3"><StatusPill label={plural(row.days_overdue, { one: "Overdue # day", other: "Overdue # days" })} tone="danger" />
+          right={<div className="flex flex-wrap items-center gap-3"><StatusPill label={plural(ph({ daysOverdue: row.days_overdue }), { one: "Overdue # day", other: "Overdue # days" })} tone="danger" />
             {loanHref ? <RouteLink className="desk-button" href={loanHref}>{t`Open loan`}</RouteLink> : null}
             {personLink(row.requester_id, row.requester_username)}</div>} />; })}
           {data?.truncated.overdue ? <p className="text-sm text-muted">{t`Showing the earliest overdue loans only.`}</p> : null}</> : null}
@@ -112,12 +112,12 @@ export function AccountabilityPanel({ makerspace, isSuperadmin, inventoryView = 
           {restoreHint}
           {anonymous && anonymous.total_issues > 0 ? <div className="rounded-xl border border-line bg-surface p-4">
             <h2 className="title-section">{t`Account-less loans`}</h2>
-            <p className="mt-2 text-sm">{plural(anonymous.total_issues, { one: "# incident", other: "# incidents" })} · {plural(anonymous.total_quantity, { one: "# item", other: "# items" })}</p>
-            <p className="mt-1 text-sm text-muted">{t`${anonymous.damaged} damaged, ${anonymous.missing} missing. These have no person to rank or restrict, so they are reported as a total.`}</p>
+            <p className="mt-2 text-sm">{plural(ph({ totalIssues: anonymous.total_issues }), { one: "# incident", other: "# incidents" })} · {plural(ph({ totalQuantity: anonymous.total_quantity }), { one: "# item", other: "# items" })}</p>
+            <p className="mt-1 text-sm text-muted">{t`${ph({ damaged: anonymous.damaged })} damaged, ${ph({ missing: anonymous.missing })} missing. These have no person to rank or restrict, so they are reported as a total.`}</p>
           </div> : null}
           {data?.repeat_offenders.map(row => <ListRow key={row.requester_id} title={row.username}
             identity={{ kind: "avatar", name: row.username, seed: String(row.requester_id) }}
-            meta={t`${row.damaged} damaged · ${row.missing} missing · ${row.total_issues} issues (${row.total_quantity} units)`}
+            meta={t`${ph({ damaged: row.damaged })} damaged · ${ph({ missing: row.missing })} missing · ${ph({ totalIssues: row.total_issues })} issues (${ph({ totalQuantity: row.total_quantity })} units)`}
             right={<div className="flex flex-wrap items-center gap-3">{status(row.access_status)}{personLink(row.requester_id, row.username)}
               {isSuperadmin ? row.access_status === "active"
                 ? <button className="desk-button" type="button" disabled={restrict.isPending} onClick={() => setRestrictionTarget({ requester_id: row.requester_id, username: row.username })}>{t`Restrict…`}</button>
@@ -127,7 +127,7 @@ export function AccountabilityPanel({ makerspace, isSuperadmin, inventoryView = 
         </> : null}
         {on("restricted") ? <>{heading(t`Restricted`)}{section === "restricted" ? restoreHint : null}{data?.restrictions.map(row => <ListRow key={row.requester_id} title={row.username}
           identity={{ kind: "avatar", name: row.username, seed: String(row.requester_id) }}
-          meta={row.restriction_reason ? t`Reason: ${row.restriction_reason}` : t`No reason recorded`} right={<div className="flex flex-wrap items-center gap-3">{status(row.access_status)}{personLink(row.requester_id, row.username)}
+          meta={row.restriction_reason ? t`Reason: ${ph({ restrictionReason: row.restriction_reason })}` : t`No reason recorded`} right={<div className="flex flex-wrap items-center gap-3">{status(row.access_status)}{personLink(row.requester_id, row.username)}
             {isSuperadmin ? <button className="desk-button" type="button" disabled={restore.isPending} onClick={() => restore.mutate(row.requester_id)}>{restore.isPending && restore.variables === row.requester_id ? t`Restoring…` : t`Restore access`}</button> : null}</div>} />)}</> : null}
       </> }} detail={<>
         {restore.error ? <ErrorBlock error={restore.error} /> : null}
@@ -142,13 +142,13 @@ export function AccountabilityPanel({ makerspace, isSuperadmin, inventoryView = 
             {/* Submit no-ops on a blank reason, so leaving it enabled renders a dead button that
                 reports nothing. Disabling states the requirement instead of failing silently. */}
             <button className="desk-button-danger" type="submit" form={restrictionFormId} disabled={!restrictionReason.trim() || restrict.isPending}>
-              {restrict.isPending ? <><BoxArt size={16} mono />{t`Restricting…`}</> : restrictionTarget ? t`Restrict ${restrictionTarget.username}` : t`Restrict requester`}
+              {restrict.isPending ? <><BoxArt size={16} mono />{t`Restricting…`}</> : restrictionTarget ? t`Restrict ${ph({ restrictionTargetUsername: restrictionTarget.username })}` : t`Restrict requester`}
             </button>
           </div>
         )}
       >
         <form id={restrictionFormId} className="grid gap-3" onSubmit={submitRestriction}>
-          <p className="text-sm text-muted">{restrictionTarget ? t`Restrict ${restrictionTarget.username} from making new requests.` : t`Restrict this requester from making new requests.`}</p>
+          <p className="text-sm text-muted">{restrictionTarget ? t`Restrict ${ph({ restrictionTargetUsername: restrictionTarget.username })} from making new requests.` : t`Restrict this requester from making new requests.`}</p>
           <p className="text-sm text-muted">{t`Add a reason to continue.`}</p>
           <label className="grid gap-2 text-sm font-semibold">
             <span>{t`Reason for restriction`}</span>

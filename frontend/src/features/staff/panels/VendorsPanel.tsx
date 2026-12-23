@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -36,11 +36,11 @@ export function VendorsPanel({ makerspaceId, onBack }: { makerspaceId: number; o
       meta={[vendor.contact_name, vendor.email, vendor.phone].filter(Boolean).join(" · ") || "No contact details"}
       right={<div className="flex flex-wrap items-center gap-2">
         {vendor.is_archived ? <StatusPill label={t`Archived`} /> : null}
-        <OverflowMenu label={t`Actions for ${vendor.name}`} actions={[
+        <OverflowMenu label={t`Actions for ${ph({ vendorName: vendor.name })}`} actions={[
           { label: t`Edit`, onClick: () => setEditing({ vendor }) },
           vendor.is_archived ? { label: t`Restore`, disabled: archive.isPending, onClick: () => archive.mutate(vendor) }
             : { label: t`Archive`, disabled: archive.isPending, onClick: () => archive.mutate(vendor),
-              confirm: { title: t`Archive ${vendor.name}?`, message: t`It leaves the vendor picker. Past purchases keep their link, and you can restore it later.`, confirmLabel: t`Archive` } },
+              confirm: { title: t`Archive ${ph({ vendorName: vendor.name })}?`, message: t`It leaves the vendor picker. Past purchases keep their link, and you can restore it later.`, confirmLabel: t`Archive` } },
         ]} />
       </div>} />)}<ErrorText message={archive.error?.message} /></> }}
     detail={editing ? <VendorDialog key={editing.vendor?.id ?? "new"} makerspaceId={makerspaceId} vendor={editing.vendor}
@@ -63,7 +63,7 @@ function VendorDialog({ makerspaceId, vendor, onClose, onSaved }: { makerspaceId
   // UX-B: a 400 sits on the field it names; anything else stays in the alert.
   const placed = placeFieldErrors(save.error, ["name", ...FIELDS.map(field => field.key), "notes"]);
   const set = (key: keyof VendorDraft) => (event: { target: { value: string } }) => setDraft({ ...draft, [key]: event.target.value });
-  return <Modal open onClose={onClose} title={vendor ? t`Edit ${vendor.name}` : t`Add vendor`}>
+  return <Modal open onClose={onClose} title={vendor ? t`Edit ${ph({ vendorName: vendor.name })}` : t`Add vendor`}>
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={event => { event.preventDefault(); if (draft.name.trim()) save.mutate(); }}>
       <Field label={t`Company name`} className="sm:col-span-2" error={placed.on("name")}><input className="desk-input" required maxLength={200} value={draft.name} onChange={set("name")} /></Field>
       {FIELDS.map(field => <Field key={field.key} label={field.label} error={placed.on(field.key)}><input className="desk-input" type={field.type ?? "text"} maxLength={field.max} value={draft[field.key]} onChange={set(field.key)} /></Field>)}

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { ticketPrice } from "../eventTicketingApi";
 import { useState } from "react";
 import { ActionControl, Card } from "../../../components/ui";
@@ -32,15 +32,15 @@ export function EventAddonsEditor({ eventId, disabled = false, currency }: { eve
     {error ? <p role="alert" className="text-sm text-danger">{error.message}</p> : null}
     {rows.data?.results.length === 0 ? <p className={panelEmpty}>{t`No add-ons yet.`}</p> : null}
     <ul className="grid gap-3">{rows.data?.results.map(addon => <li key={addon.id} className={panelRow}>
-      <span className="grid gap-0.5"><span className="font-semibold text-ink">{addon.is_active ? addon.name : t`${addon.name} (not on sale)`}</span>
-        <span className="text-sm text-muted">{addon.remaining != null ? t`${ticketPrice(addon.amount, addon.currency ?? currency)} · sold ${addon.sold} · ${addon.remaining} left`
-          : t`${ticketPrice(addon.amount, addon.currency ?? currency)} · sold ${addon.sold}`}
+      <span className="grid gap-0.5"><span className="font-semibold text-ink">{addon.is_active ? addon.name : t`${ph({ addonName: addon.name })} (not on sale)`}</span>
+        <span className="text-sm text-muted">{addon.remaining != null ? t`${ph({ ticketPrice: ticketPrice(addon.amount, addon.currency ?? currency) })} · sold ${ph({ sold: addon.sold })} · ${ph({ addonRemaining: addon.remaining })} left`
+          : t`${ph({ ticketPrice: ticketPrice(addon.amount, addon.currency ?? currency) })} · sold ${ph({ sold: addon.sold })}`}
           {addon.variants.length ? ` · ${addon.variants.map(variant => variant.label).join(", ")}` : ""}</span></span>
       <span className="flex gap-2">
         <button className="desk-button" type="button" disabled={disabled} onClick={() => update.mutate({ id: addon.id, patch: { is_active: !addon.is_active } })}>
           {addon.is_active ? t`Stop selling` : t`Sell again`}</button>
         {addon.sold === 0 ? <ActionControl action={{ label: t`Delete`, tone: "danger", disabled,
-          confirm: { title: t`Delete ${addon.name}?`, message: t`Nobody has bought it yet, so nothing else changes. This cannot be undone; add it again if you need it.`, confirmLabel: t`Delete add-on` },
+          confirm: { title: t`Delete ${ph({ addonName: addon.name })}?`, message: t`Nobody has bought it yet, so nothing else changes. This cannot be undone; add it again if you need it.`, confirmLabel: t`Delete add-on` },
           onClick: () => remove.mutate(addon.id) }} /> : null}
       </span>
     </li>)}</ul>

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { Callout, ErrorText } from "../../../components/ui";
@@ -6,6 +6,7 @@ import { isRetryable, StructuredApiError } from "../../../lib/api/errors";
 import type { AnalyticsScope } from "./analyticsApi";
 import { downloadGrafanaBundle, type GrafanaConnection, useGrafanaMutations } from "./grafanaApi";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 const message = (error: unknown) => error instanceof StructuredApiError ? error.detail ?? error.message : t`Try again.`;
 
@@ -36,10 +37,10 @@ export function GrafanaToolsCard({ scope, connection }: { scope: AnalyticsScope;
         <p className="text-sm text-muted">{t`Checks that Grafana answers and that the saved token can list dashboards.`}</p>
         {error ? <ErrorText message={message(error)} onRetry={retryable ? () => test.mutate() : undefined} /> : null}
         {result ? (
-          <div role="status" className="grid gap-1 text-sm">
+          <LiveStatus as="div" className="grid gap-1 text-sm">
             <p className="font-semibold text-ink">{result.ok ? t`Grafana is reachable.` : t`Grafana is not working yet.`}
-              {result.version ? ` ${t`Version ${result.version}.`}` : ""}
-              {result.dashboards_found !== null ? ` ${t`Dashboards found: ${result.dashboards_found}.`}` : ""}</p>
+              {result.version ? ` ${t`Version ${ph({ version: result.version })}.`}` : ""}
+              {result.dashboards_found !== null ? ` ${t`Dashboards found: ${ph({ dashboardsFound: result.dashboards_found })}.`}` : ""}</p>
             <ul className="grid gap-1">
               {result.checks.map((check) => (
                 <li key={check.name}>
@@ -48,7 +49,7 @@ export function GrafanaToolsCard({ scope, connection }: { scope: AnalyticsScope;
                 </li>
               ))}
             </ul>
-          </div>
+          </LiveStatus>
         ) : null}
       </div>
       <div className="grid gap-2">

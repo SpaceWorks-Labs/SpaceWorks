@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { formatMinorMoney } from "../../../lib/money";
 import { reimbursementStateLabel, travelCategoryLabel } from "../../events/reimbursements/labels";
 import { useState } from "react";
@@ -11,6 +11,7 @@ import { MinorAmountInput } from "../../forms/MinorAmountInput";
 import type { ClaimReviewDetail, DecisionCommand, DecisionOutcome, LineDecision } from "./types";
 import { ReasonSelect, type ReasonCode } from "./reasonCodes";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 export function decisionBody(row: ClaimReviewDetail, outcome: DecisionOutcome, lines: LineDecision[], reason: string, note: string, due: string): DecisionCommand {
   const total = lines.reduce((sum, line) => sum + line.approved_minor, 0);
@@ -49,19 +50,19 @@ export function ClaimDecision({ scope, row, correction = false, onDirtyChange }:
       } else mutation.mutate({ path: `${reimbursementAdminPath(scope)}claims/${row.id}/review/`, body: command });
     } catch (failure) { setError(failure instanceof Error ? failure.message : t`Check the decision fields.`); }
   }}><h2 className="title-section">{correction ? t`Correct unpaid decision` : t`Final finance decision`}</h2>
-    <p>{t`Accepted cap: ${formatMinorMoney(row.accepted_cap_minor, row.currency)}. Approved total: ${formatMinorMoney(total, row.currency)}. A positive approval records an amount owed.`}</p>
+    <p>{t`Accepted cap: ${ph({ acceptedCapMinor: formatMinorMoney(row.accepted_cap_minor, row.currency) })}. Approved total: ${ph({ total: formatMinorMoney(total, row.currency) })}. A positive approval records an amount owed.`}</p>
     <fieldset disabled={mutation.isPending || mutation.isSuccess} className="grid gap-4"><legend className="sr-only">{t`Finance decision`}</legend>
       <Field label={t`Outcome`}><select className="desk-input" value={outcome} onChange={event => { setOutcome(event.target.value as DecisionOutcome); setConfirmed(false); }}>
         {(["approved", "partially_approved", "rejected", ...(correction ? [] : ["returned_for_info"])]).map(value => <option key={value} value={value}>{reimbursementStateLabel(value)}</option>)}
       </select></Field>
-      {row.lines.map((line, index) => <div key={line.line_uuid} className="grid gap-3 rounded-xl border border-line p-3 md:grid-cols-2"><p className="md:col-span-2">{t`${travelCategoryLabel(line.category)} · converted ${formatMinorMoney(line.converted_minor, row.currency)}`}</p>
-        <Field label={t`Approved amount for expense ${index + 1} (${row.currency})`}><MinorAmountInput required currency={row.currency} value={lines[index].approved_minor} onChange={minor => { setLines(lines.map((item, i) => i === index ? { ...item, approved_minor: minor ?? Number.NaN } : item)); setConfirmed(false); }} /></Field>
-        <Field label={t`Reason for expense ${index + 1}`}><ReasonSelect value={lines[index].reason_code} onChange={code => { setLines(lines.map((item, i) => i === index ? { ...item, reason_code: code } : item)); setConfirmed(false); }} /></Field></div>)}
+      {row.lines.map((line, index) => <div key={line.line_uuid} className="grid gap-3 rounded-xl border border-line p-3 md:grid-cols-2"><p className="md:col-span-2">{t`${ph({ travelCategoryLabel: travelCategoryLabel(line.category) })} · converted ${ph({ convertedMinor: formatMinorMoney(line.converted_minor, row.currency) })}`}</p>
+        <Field label={t`Approved amount for expense ${ph({ number: index + 1 })} (${ph({ currency: row.currency })})`}><MinorAmountInput required currency={row.currency} value={lines[index].approved_minor} onChange={minor => { setLines(lines.map((item, i) => i === index ? { ...item, approved_minor: minor ?? Number.NaN } : item)); setConfirmed(false); }} /></Field>
+        <Field label={t`Reason for expense ${ph({ number: index + 1 })}`}><ReasonSelect value={lines[index].reason_code} onChange={code => { setLines(lines.map((item, i) => i === index ? { ...item, reason_code: code } : item)); setConfirmed(false); }} /></Field></div>)}
       {outcome === "returned_for_info" ? <Field label={t`Information due (your local time)`}><input className="desk-input" required type="datetime-local" value={due} onChange={event => { setDue(event.target.value); setConfirmed(false); }} /></Field> : null}
       <Field label={t`Decision reason`}><ReasonSelect value={reason} onChange={code => { setReason(code); setConfirmed(false); }} /></Field>
       <Field label={t`Decision note`}><textarea className="desk-input" required maxLength={5000} rows={4} value={note} onChange={event => { setNote(event.target.value); setConfirmed(false); }} /></Field>
       <label className="flex min-h-11 items-start gap-3"><input type="checkbox" required checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />{t`I reviewed the expense allocations, eligibility evidence, cap and decision.`}</label>
       <button type="submit" className="desk-button-primary" disabled={!confirmed}>{mutation.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : correction ? t`Append corrected decision` : t`Confirm finance decision`}</button></fieldset>
-    {error || mutation.error ? <p role="alert">{error || commandError(mutation.error)}</p> : mutation.isSuccess ? <p role="status">{t`Decision recorded.`}</p> : null}
+    {error || mutation.error ? <p role="alert">{error || commandError(mutation.error)}</p> : mutation.isSuccess ? <LiveStatus>{t`Decision recorded.`}</LiveStatus> : null}
   </form>;
 }

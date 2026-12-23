@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { API_URL } from "../../lib/api";
 import { ErrorText, Field, SettingsSection, StatusPill } from "../../components/ui";
@@ -8,6 +8,7 @@ import { BookingWebsiteSectionCard } from "./BookingWebsiteSectionCard";
 import type { BookableSpace } from "./bookingsApi";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export function BookingWebsiteEditor({ space }: { space: BookableSpace }) {
   const query = useBookingWebsite(space.makerspace_id, space.id);
@@ -59,15 +60,15 @@ function WebsiteForm({ space, saved, onReload }: { space: BookableSpace; saved: 
       </div>
     </div>
     {mutation.error ? <ErrorText message={mutation.error.message} /> : null}
-    {mutation.isSuccess ? <p role="status" className="text-sm text-success-ink">{t`Website updated.`}</p> : null}
-    {saved.revision !== page.revision ? <p role="status" className="text-sm text-warn-ink">{t`The website has changed. Your draft is preserved. Reload to discard it and load the latest website.`}</p> : null}
+    {mutation.isSuccess ? <LiveStatus className="text-sm text-success-ink">{t`Website updated.`}</LiveStatus> : null}
+    {saved.revision !== page.revision ? <LiveStatus className="text-sm text-warn-ink">{t`The website has changed. Your draft is preserved. Reload to discard it and load the latest website.`}</LiveStatus> : null}
     <fieldset disabled={mutation.isPending || reloading} className="grid min-w-0 gap-6">
       <legend className="sr-only">{t`Website sections`}</legend>
       <div className="grid gap-4">{page.sections.map((section, index) => <BookingWebsiteSectionCard key={index} section={section} assets={page.assets}
         spaceId={space.id} preview={preview} edit={Boolean(edit)} onChange={(values) => update(index, values)}
         onRemove={() => setPage({ ...page, sections: page.sections.filter((_, n) => n !== index) })} />)}</div>
       {edit || publish ? <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line pt-4">
-        {dirty ? <p role="status" className="mr-auto text-sm text-muted">{t`Save content before releasing or changing images.`}</p> : null}
+        {dirty ? <LiveStatus className="mr-auto text-sm text-muted">{t`Save content before releasing or changing images.`}</LiveStatus> : null}
         {edit ? <button className="desk-button" type="button" disabled={page.sections.length >= 100} onClick={() => setPage({ ...page, sections: [...page.sections, {
           kind: "rules", slug: `section-${page.sections.length + 1}`, title: t`New section`, body: "", url: "", visibility: "draft", position: page.sections.length, asset_id: null,
         }] })}>{t`Add section`}</button> : null}
@@ -86,7 +87,7 @@ function WebsiteForm({ space, saved, onReload }: { space: BookableSpace; saved: 
         </div>
         {page.assets?.length ? <ul className="divide-y divide-line">{page.assets.map((asset) => <li key={asset.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 py-3">
           <span className="min-w-0 break-words text-sm">{asset.alt_text} <span className="text-muted">({asset.size_bytes} bytes)</span></span>
-          <button className="desk-button-danger-outline" type="button" disabled={dirty} onClick={() => mutate({ remove: asset.id })}>{t`Delete ${asset.alt_text}`}</button></li>)}</ul> : null}
+          <button className="desk-button-danger-outline" type="button" disabled={dirty} onClick={() => mutate({ remove: asset.id })}>{t`Delete ${ph({ altText: asset.alt_text })}`}</button></li>)}</ul> : null}
       </SettingsSection> : null}
     </fieldset>
     {saved.public_url || (space.embed_enabled && embedUrl) ? <SettingsSection title={t`Sharing`}>

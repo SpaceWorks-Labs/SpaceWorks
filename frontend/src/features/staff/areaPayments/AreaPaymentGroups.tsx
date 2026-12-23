@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 
 import { ErrorBlock } from "../../../components/ui";
@@ -33,16 +33,16 @@ function GroupCard({ group, selected, onClick }: { group: AreaGroup; selected: b
   const body = <>
     <span className="flex items-baseline justify-between gap-2">
       <span className="font-semibold text-ink">{areaLabel(group.area)}</span>
-      <span className="tabular-nums text-sm text-muted">{t`${group.pending} to collect`}</span>
+      <span className="tabular-nums text-sm text-muted">{t`${ph({ pending: group.pending })} to collect`}</span>
     </span>
     {owed ? <span className="tabular-nums font-semibold text-ink [overflow-wrap:anywhere]">{owed}</span> : null}
     <span className="flex flex-wrap gap-x-3 text-xs text-muted">
-      <span className={group.overdue ? "font-semibold text-danger" : undefined}>{t`${group.overdue} overdue`}</span>
-      <span>{t`${group.claims} say they paid`}</span>
+      <span className={group.overdue ? "font-semibold text-danger" : undefined}>{t`${ph({ overdue: group.overdue })} overdue`}</span>
+      <span>{t`${ph({ claims: group.claims })} say they paid`}</span>
     </span>
   </>;
   const frame = `grid w-full gap-1 rounded-xl border p-3 text-left ${selected ? "border-accent bg-surface" : "border-line bg-panel"}`;
   if (!onClick) return <div className={frame}>{body}</div>;
   return <button type="button" className={`${frame} min-h-11 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus`}
-    aria-pressed={selected} aria-label={t`${areaLabel(group.area)}: ${group.pending} to collect`} onClick={onClick}>{body}</button>;
+    aria-pressed={selected} aria-label={t`${ph({ areaLabel: areaLabel(group.area) })}: ${ph({ pending: group.pending })} to collect`} onClick={onClick}>{body}</button>;
 }

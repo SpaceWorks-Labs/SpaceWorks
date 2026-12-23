@@ -1,5 +1,5 @@
 import { formatDate } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BadgePercent } from "lucide-react";
@@ -14,9 +14,9 @@ import { isRetryable } from "../../../lib/api/errors";
 const when = (iso?: string | null) => (iso ? formatDate(iso.length === 10 ? `${iso}T00:00:00` : iso) : "");
 
 function windowText(rule: PriceDiscount) {
-  if (rule.starts_at && rule.ends_at) return t` · ${when(rule.starts_at)} to ${when(rule.ends_at)}`;
-  if (rule.starts_at) return t` · from ${when(rule.starts_at)}`;
-  return rule.ends_at ? t` · until ${when(rule.ends_at)}` : "";
+  if (rule.starts_at && rule.ends_at) return t` · ${ph({ when: when(rule.starts_at) })} to ${ph({ endsAt: when(rule.ends_at) })}`;
+  if (rule.starts_at) return t` · from ${ph({ when: when(rule.starts_at) })}`;
+  return rule.ends_at ? t` · until ${ph({ when: when(rule.ends_at) })}` : "";
 }
 
 /** Member discount rules: a list with an Active / Archived switch, and the editor in place of the list. */
@@ -60,7 +60,7 @@ export function DiscountsPanel({ makerspaceId, currency, domains, membershipOn, 
             tone={archived ? "neutral" : rule.is_active ? "success" : "warn"} />
           {canEdit && !archived ? <ActionControl action={{ label: t`Archive`, tone: "danger", pending: archive.isPending
             && archive.variables?.id === rule.id, pendingLabel: t`Archiving…`, onClick: () => archive.mutate(rule),
-            confirm: { title: t`Archive ${rule.name}?`, confirmLabel: t`Archive discount`,
+            confirm: { title: t`Archive ${ph({ ruleName: rule.name })}?`, confirmLabel: t`Archive discount`,
               message: t`Archived rules stop applying to new charges. Past receipts keep naming it. This cannot be undone.` } }} /> : null}
         </div>} />)}
       {archive.error ? <p role="alert" className="text-sm text-danger">{pricingError(archive.error)}</p> : null}

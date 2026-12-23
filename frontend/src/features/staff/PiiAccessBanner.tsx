@@ -1,5 +1,5 @@
 import { formatLocale } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -39,15 +39,15 @@ export function PiiAccessBanner({ makerspaceId, compact = false }: { makerspaceI
         <Callout size="banner" tone="warn" lead={t`A platform administrator can see personal data in this space right now.`}
           body={t`Each window lasts at most 30 minutes and is recorded in your audit log.`} />
         <ul className="grid gap-2">{data.space_grants.map(grant => <li key={grant.id} className="text-sm text-ink">
-          {t`${grant.opened_by}, until ${time(grant.expires_at)}. Reason: ${grant.reason}`}</li>)}</ul>
+          {t`${ph({ openedBy: grant.opened_by })}, until ${ph({ time: time(grant.expires_at) })}. Reason: ${ph({ grantReason: grant.reason })}`}</li>)}</ul>
       </> : <p className="text-sm text-muted">{t`No platform administrator is viewing personal data here right now.`}</p>}
       {!compact && data.recent.length ? <RecentWindows grants={data.recent} /> : null}
     </div>;
   }
   if (data.active) {
     return <div className="grid gap-3" aria-live="polite">
-      <Callout size="banner" tone="warn" lead={t`Personal data is visible to you until ${time(data.active.expires_at)}.`}
-        body={t`Reason: ${data.active.reason}. This space's managers can see this in their audit log.`}
+      <Callout size="banner" tone="warn" lead={t`Personal data is visible to you until ${ph({ time: time(data.active.expires_at) })}.`}
+        body={t`Reason: ${ph({ reason: data.active.reason })}. This space's managers can see this in their audit log.`}
         action={{ label: t`Close now`, onClick: () => close.mutate(), pending: close.isPending, pendingLabel: t`Closing…` }} />
       {close.error ? <ErrorText message={close.error.message} /> : null}
     </div>;

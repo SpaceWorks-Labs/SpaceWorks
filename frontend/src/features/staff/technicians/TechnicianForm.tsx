@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -119,8 +119,8 @@ function TechnicianExtras({ technician, onArchived }: { technician: Technician; 
         onClick={() => link.mutate(technician.id, { onSuccess: setSent })}>{t`Send chat opt-in link`}</button>
       {(["telegram", "whatsapp", "sms"] as const).filter(channel => technician.consent[channel]).map(channel =>
         <button key={channel} type="button" className="desk-button-ghost" disabled={withdraw.isPending} onClick={() => { withdraw.reset(); setConfirmWithdraw(channel); }}>
-          {t`Stop ${CHANNEL_LABELS()[channel]}`}</button>)}
-      {confirmWithdraw ? <ConfirmDialog open title={t`Stop ${CHANNEL_LABELS()[confirmWithdraw]} notifications?`}
+          {t`Stop ${ph({ channelLabel: CHANNEL_LABELS()[channel] })}`}</button>)}
+      {confirmWithdraw ? <ConfirmDialog open title={t`Stop ${ph({ channelLabel: CHANNEL_LABELS()[confirmWithdraw] })} notifications?`}
         message={t`The technician will need to opt in again to receive these notifications.`}
         confirmLabel={t`Stop notifications`} pending={withdraw.isPending} error={withdraw.error}
         onCancel={() => setConfirmWithdraw(null)} onConfirm={() => withdraw.mutate(
@@ -128,7 +128,7 @@ function TechnicianExtras({ technician, onArchived }: { technician: Technician; 
         )} /> : null}
       {!technician.is_archived ? <button type="button" className="desk-button-danger" disabled={archive.isPending}
         onClick={() => setConfirmArchive(true)}>{t`Archive`}</button> : null}
-      <ConfirmDialog open={confirmArchive} tone="danger" title={t`Archive ${technician.name}?`} confirmLabel={t`Archive`} pending={archive.isPending} error={archive.error}
+      <ConfirmDialog open={confirmArchive} tone="danger" title={t`Archive ${ph({ technicianName: technician.name })}?`} confirmLabel={t`Archive`} pending={archive.isPending} error={archive.error}
         message={t`They can no longer be assigned repairs or maintenance. Their past work stays on the record.`}
         onCancel={() => setConfirmArchive(false)} onConfirm={() => archive.mutate(technician.id, { onSuccess: () => { setConfirmArchive(false); onArchived(); } })} />
     </div>

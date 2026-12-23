@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ErrorBlock, Modal } from "../../../components/ui";
@@ -6,6 +6,7 @@ import { staffRequest } from "../../../lib/api";
 import { saveStaffDownload } from "../../../lib/api/requests";
 import { formatDateTime, formatNumber } from "../../../lib/format";
 import { savePreparedReport } from "./reportExportDownload";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 type Estimate = { row_count: number; at_least: boolean; background_available: boolean };
 type Job = { id: string; status: "queued" | "ready" | "failed"; failure_code: string; expires_at: string };
@@ -61,30 +62,30 @@ export function ReportExportDialog({ selection, onClose }: { selection: ExportSe
 
   return <Modal open title={t`Export ${title}`} onClose={onClose} busy={create.isPending || download.isPending}>
     <div className="grid gap-3">
-      {estimate.isPending ? <p role="status">{t`Estimating rows…`}</p> : null}
-      {estimate.data ? <p role="status">
-        {estimate.data.at_least ? t`Estimated rows: at least ${formatNumber(estimate.data.row_count)}.`
-          : plural(estimate.data.row_count, { one: "# estimated row.", other: "# estimated rows." })}
-      </p> : null}
+      {estimate.isPending ? <LiveStatus>{t`Estimating rows…`}</LiveStatus> : null}
+      {estimate.data ? <LiveStatus>
+        {estimate.data.at_least ? t`Estimated rows: at least ${ph({ rowCount: formatNumber(estimate.data.row_count) })}.`
+          : plural(ph({ rowCount: estimate.data.row_count }), { one: "# estimated row.", other: "# estimated rows." })}
+      </LiveStatus> : null}
       <ErrorBlock error={estimate.error} onRetry={() => { void estimate.refetch(); }} />
       <ErrorBlock error={existing.error} onRetry={() => { void existing.refetch(); }} />
       <ErrorBlock error={create.error} onRetry={() => create.mutate()} />
       <ErrorBlock error={progress.error} onRetry={() => { void progress.refetch(); }} />
       <ErrorBlock error={download.error} onRetry={() => download.mutate(job?.id)} />
-      {job?.status === "queued" && !progress.error ? <p role="status">{t`Preparing your file. You can close this dialog and return to the export later.`}</p> : null}
+      {job?.status === "queued" && !progress.error ? <LiveStatus>{t`Preparing your file. You can close this dialog and return to the export later.`}</LiveStatus> : null}
       {job?.status === "failed" ? <p role="alert" className="text-danger">{failureText(job.failure_code)}</p> : null}
-      {job?.status === "ready" ? <p role="status">{t`Your file is ready. It expires at ${formatDateTime(job.expires_at)}.`}</p> : null}
+      {job?.status === "ready" ? <LiveStatus>{t`Your file is ready. It expires at ${ph({ expiresAt: formatDateTime(job.expires_at) })}.`}</LiveStatus> : null}
       {estimate.data && !loading ? <div className="flex flex-wrap gap-2">
         {background && (!job || job.status === "failed") ? <button type="button" className="desk-button-primary min-h-11"
-          disabled={create.isPending || !!existing.error} onClick={() => create.mutate()}>{t`Prepare ${format.toUpperCase()} in background`}</button> : null}
+          disabled={create.isPending || !!existing.error} onClick={() => create.mutate()}>{t`Prepare ${ph({ format: format.toUpperCase() })} in background`}</button> : null}
         {background && job?.status === "ready" ? <button type="button" className="desk-button min-h-11"
           disabled={create.isPending} onClick={() => { download.reset(); create.mutate(); }}>{t`Prepare a fresh file`}</button> : null}
         {(!background || job?.status === "ready") ? <button type="button" className="desk-button-primary min-h-11"
           disabled={download.isPending || !!progress.error}
-          onClick={() => download.mutate(job?.id)}>{t`Download ${format.toUpperCase()}`}</button> : null}
-        {download.data ? <p role="status" className="self-center text-sm text-success-ink">
+          onClick={() => download.mutate(job?.id)}>{t`Download ${ph({ format: format.toUpperCase() })}`}</button> : null}
+        {download.data ? <LiveStatus className="self-center text-sm text-success-ink">
           {download.data === "saved" ? t`File saved` : t`Download started`}
-        </p> : null}
+        </LiveStatus> : null}
       </div> : null}
     </div>
   </Modal>;

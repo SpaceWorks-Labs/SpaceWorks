@@ -1,6 +1,6 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import type { EventWebsite, WebsiteSection, WebsiteTarget } from "../events/websiteTypes";
-import { sectionKindLabel, sponsorTierLabel, sponsorTiers } from "../events/websiteTypes";
+import { firstUnusedSlug, sectionKindLabel, sponsorTierLabel, sponsorTiers, websiteAssetUrl } from "../events/websiteTypes";
 import { websiteCard, websiteInput, websiteLabel, websiteLegend } from "./eventWebsiteFormStyles";
 
 const kinds: WebsiteSection["kind"][] = ["intro", "logo", "highlight", "speaker", "track", "room", "sponsor", "faq", "resource", "prizes", "judges", "mentors", "project_gallery", "results"];
@@ -14,14 +14,14 @@ export function EventWebsiteSections({ page, target, onChange, disabled }: {
   function selectAsset(index: number, id: string) {
     const asset = page.assets?.find((row) => row.id === Number(id));
     update(index, { asset_id: asset?.id ?? null,
-      image_url: asset ? `/api/v1/admin/${target.kind}/${target.id}/website/assets/${asset.id}` : null,
+      image_url: asset ? websiteAssetUrl(target, asset.id) : null,
       image_alt_text: asset?.alt_text ?? "" });
   }
   return <section aria-label={t`Website sections`} className="grid min-w-0 gap-4">
     <div><h3 className="title-section">{t`Sections`}</h3>
       <p className="mt-1 text-sm text-muted">{t`Markdown supports paragraphs, lists, bold and HTTP links. HTML displays as text. Publish only content intended for everyone.`}</p></div>
     {page.sections.map((row, index) => <fieldset key={index} disabled={disabled} className={`${websiteCard} ${row.visibility === "draft" ? "border-dashed" : ""}`}>
-      <legend className={websiteLegend}>{t`Section ${index + 1}`}</legend>
+      <legend className={websiteLegend}>{t`Section ${ph({ number: index + 1 })}`}</legend>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className={websiteLabel}>{t`Type`}<select className={websiteInput} value={row.kind} onChange={(e) => update(index, { kind: e.target.value as WebsiteSection["kind"], options: {} })}>{kinds.map((kind) => <option key={kind} value={kind}>{sectionKindLabel(kind)}</option>)}</select></label>
         <label className={websiteLabel}>{t`Slug`}<input className={`${websiteInput} code-text`} required pattern="[a-zA-Z0-9_-]+" maxLength={80} value={row.slug} onChange={(e) => update(index, { slug: e.target.value })} /></label>
@@ -43,11 +43,11 @@ export function EventWebsiteSections({ page, target, onChange, disabled }: {
         </> : null}
         <label className={websiteLabel}>{t`Visibility`}<select className={websiteInput} value={row.visibility} onChange={(e) => update(index, { visibility: e.target.value as WebsiteSection["visibility"] })}><option value="draft">{t`Draft`}</option><option value="published">{t`Published`}</option></select></label>
       </div>
-      <button className="desk-button-danger-outline justify-self-start" type="button" onClick={() => onChange({ ...page, sections: page.sections.filter((_, n) => n !== index) })}>{t`Remove section ${index + 1}`}</button>
+      <button className="desk-button-danger-outline justify-self-start" type="button" onClick={() => onChange({ ...page, sections: page.sections.filter((_, n) => n !== index) })}>{t`Remove section ${ph({ number: index + 1 })}`}</button>
     </fieldset>)}
     {!page.sections.length ? <p className="rounded-2xl border border-dashed border-line p-6 text-center text-sm text-muted">{t`No sections yet. Add your first section.`}</p> : null}
     <button className="desk-button justify-self-start" type="button" disabled={disabled || page.sections.length >= 100} onClick={() => onChange({ ...page, sections: [...page.sections, {
-      kind: "intro", slug: `section-${page.sections.length + 1}`, title: "", body: "", url: "", asset_id: null, visibility: "draft", position: page.sections.length,
+      kind: "intro", slug: firstUnusedSlug("section", page.sections.map(section => section.slug)), title: "", body: "", url: "", asset_id: null, visibility: "draft", position: page.sections.length,
       headline: "", organization: "", website_url: "", linkedin_url: "", x_url: "", sponsor_tier: "community_partner", icon: "",
     }] })}>{t`Add section`}</button>
   </section>;

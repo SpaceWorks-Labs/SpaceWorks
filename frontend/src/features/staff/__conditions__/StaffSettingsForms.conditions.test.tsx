@@ -46,7 +46,9 @@ it("keeps the password gate closed on mismatch or field refusal and advances aft
   change("New password", "new-password-value");
   change("Confirm new password", "different");
   expect(screen.getByLabelText("Confirm new password")).toHaveAccessibleDescription("Passwords do not match.");
-  expect(button("Update password")).toBeDisabled();
+  // Blocked with its reason: focusable (aria-disabled), and a click sends no password.
+  expect(button("Update password")).toHaveAttribute("aria-disabled", "true");
+  fireEvent.click(button("Update password"));
   expect(request).not.toHaveBeenCalled();
   change("Confirm new password", "new-password-value");
   fireEvent.click(button("Update password"));

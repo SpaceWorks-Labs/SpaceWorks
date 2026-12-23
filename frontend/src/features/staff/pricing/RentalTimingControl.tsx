@@ -3,6 +3,7 @@ import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { pricingApi, pricingError, pricingKeys, type RentalTiming } from "./pricingApi";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 const options = (): [RentalTiming["rental_timing"], string, string][] => [
   ["at_checkout", t`At checkout, for the planned days`, t`The rental is charged when the loan is issued, for the days until it is due.`],
@@ -37,6 +38,6 @@ export function RentalTimingControl({ makerspaceId }: { makerspaceId: number }) 
     {locked ? <p className="text-xs text-muted">{editable ? t`The Space Manager has locked this setting; other managers cannot change it.` : t`The Space Manager has locked this setting.`}</p> : null}
     {!editable && !locked ? <p className="text-xs text-muted">{t`Only the Space Manager or the Inventory Manager can change this.`}</p> : null}
     {save.error ? <p role="alert" className="text-sm text-danger">{pricingError(save.error)}</p> : null}
-    {save.isSuccess && !save.isPending ? <p role="status" className="text-xs text-muted">{t`Rental timing saved.`}</p> : null}
+    {save.isSuccess && !save.isPending ? <LiveStatus className="text-xs text-muted">{t`Rental timing saved.`}</LiveStatus> : null}
   </fieldset>;
 }

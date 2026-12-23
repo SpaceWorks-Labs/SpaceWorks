@@ -1,7 +1,9 @@
+import { t } from "@lingui/core/macro";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { staffRequest } from "../../../lib/api";
 import type { CurrencyUsage } from "../platformSpaces/limitsApi";
 import type { HostingInvoice } from "../platformSpaces/plansApi";
+import { requireUrl, safeExternalUrl } from "../../../lib/urlSafety";
 
 export type PlanLevel = "ok" | "warning" | "limit";
 export type SpacePlanUsage = {
@@ -50,6 +52,6 @@ export function useInvoiceCheckout(makerspaceId: number) {
   return useMutation({
     mutationFn: (invoiceId: number) => staffRequest<{ url: string }>(`/admin/makerspace/${makerspaceId}/hosting-invoices/${invoiceId}/checkout`,
       { method: "POST", body: "{}" }),
-    onSuccess: ({ url }) => window.location.assign(url),
+    onSuccess: ({ url }) => window.location.assign(requireUrl(safeExternalUrl(url), t`The checkout address is invalid.`)),
   });
 }

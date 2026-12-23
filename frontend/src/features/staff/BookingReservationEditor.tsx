@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import type { BookableSpace, Booking } from "./bookingsApi";
 import { useEditBooking } from "./bookingToolsApi";
@@ -48,7 +48,7 @@ export function BookingReservationEditor({ space, booking }: { space: BookableSp
   return <div className="grid gap-3">
     <div className="flex flex-wrap gap-2"><button className="desk-button" type="button" onClick={() => changeMode("details")}>{t`Edit note and answers`}</button>
       {movable ? <button className="desk-button" type="button" onClick={() => changeMode("time")}>{t`Edit booking time`}</button> : null}</div>
-    {!movable ? <p className="text-xs text-muted">{t`The time can no longer be moved: it is within ${space.cancellation_cutoff_hours ?? 0} hours of the start, or the booking has begun.`}</p> : null}
+    {!movable ? <p className="text-xs text-muted">{t`The time can no longer be moved: it is within ${ph({ cancellationCutoffHours: space.cancellation_cutoff_hours ?? 0 })} hours of the start, or the booking has begun.`}</p> : null}
     {open ? <form noValidate={open === "details"} aria-label={open === "details" ? t`Edit reservation details` : t`Edit reservation time`} className="grid gap-4 rounded-xl border border-line bg-surface p-4" onSubmit={(event) => {
       event.preventDefault();
       if (open === "details") {
@@ -65,7 +65,7 @@ export function BookingReservationEditor({ space, booking }: { space: BookableSp
     }}>
       {open === "details" ? <><label className="grid gap-1 text-sm font-semibold text-ink">{t`Reservation note`}<textarea className="desk-input w-full min-w-0 font-normal" maxLength={5000} value={note} disabled={edit.isPending} onChange={(event) => setNote(event.target.value)} /></label>
         <CustomFormFields schema={space.custom_form} answers={answers} onChange={setAnswers} disabled={edit.isPending} errors={{ ...errors, ...customAnswerErrors(edit.error instanceof StructuredApiError ? edit.error.body.custom_answers : undefined) }} /></> : <>
-        <p className="text-xs text-muted">{t`Current rules and both cancellation cutoffs apply. Status and the flat charge stay the same.`}</p>
+        <p className="text-xs text-muted">{t({ id: "staff.bookings.moveRules", message: "Current rules and both cancellation cutoffs apply. Status stays the same. A changed price needs your confirmation; a payment already made or under way is not changed, so refund or charge the difference in Money." })}</p>
         <div className="grid gap-4 sm:grid-cols-2"><label className="grid gap-1 text-sm font-semibold text-ink">{t`New start (your local time)`}<input className="desk-input w-full min-w-0 font-normal" type="datetime-local" required disabled={edit.isPending} value={start} onChange={(event) => { setStart(event.target.value); setConfirmation(null); }} aria-invalid={placed.on("starts_at") ? true : undefined} />{placed.on("starts_at") ? <span className="text-xs font-normal text-danger">{placed.on("starts_at")}</span> : null}</label>
         <label className="grid gap-1 text-sm font-semibold text-ink">{t`New end (your local time)`}<input className="desk-input w-full min-w-0 font-normal" type="datetime-local" required min={start} disabled={edit.isPending} value={end} onChange={(event) => { setEnd(event.target.value); setConfirmation(null); }} aria-invalid={placed.on("ends_at") ? true : undefined} />{placed.on("ends_at") ? <span className="text-xs font-normal text-danger">{placed.on("ends_at")}</span> : null}</label></div>
       </>}

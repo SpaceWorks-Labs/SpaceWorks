@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { formatLocale } from "../../../lib/format";
 import { RouteLink } from "../../../components/ui/RouteLink";
 import { areaLabel, attentionHref, type AttentionRouting } from "../panels/dashboardAreas/attention";
@@ -48,10 +48,11 @@ export function CalendarGrid({ days, entries, timeZone, routing, label, month }:
         if (!day) return <td key={index} className="border border-line bg-surface" />;
         const items = entries.filter(entry => onDay(entry, day, timeZone));
         return <td key={day} className={`h-28 border border-line p-1.5 align-top ${outside ? "bg-surface" : ""}`}>
-          <span className="block text-xs tabular-nums text-muted" aria-label={dayTitle(day, "full")}>{Number(day.slice(8))}</span>
+          <span className="block text-xs tabular-nums text-muted" aria-hidden="true">{Number(day.slice(8))}</span>
+          <span className="sr-only">{dayTitle(day, "full")}</span>
           <ul className="mt-1 grid gap-1">{items.slice(0, 4).map(entry => <li key={`${entry.layer}:${entry.id}`}>
             <EntryLink entry={entry} timeZone={timeZone} routing={routing} compact /></li>)}</ul>
-          {items.length > 4 ? <span className="mt-1 block text-xs text-muted">{t`+${items.length - 4} more`}</span> : null}
+          {items.length > 4 ? <span className="mt-1 block text-xs text-muted">{t`+${ph({ itemsCount: items.length - 4 })} more`}</span> : null}
         </td>;
       })}</tr>)}</tbody>
     </table>

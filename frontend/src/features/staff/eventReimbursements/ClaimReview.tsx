@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { formatMinorMoney } from "../../../lib/money";
 import { reimbursementStateLabel, screeningRecommendationLabel, travelCategoryLabel } from "../../events/reimbursements/labels";
 import { useCallback, useEffect, useState } from "react";
@@ -13,6 +13,7 @@ import type { ClaimReviewDetail } from "./types";
 import { ReasonSelect, reasonLabel } from "./reasonCodes";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { isRetryable } from "../../../lib/api/errors";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 export function ClaimReview({ scope, claimId, onReceipt, onDirtyChange }: { scope: EventScope; claimId: number;
   onReceipt: (assetId: number) => void; onDirtyChange?: (dirty: boolean) => void }) {
@@ -27,12 +28,12 @@ export function ClaimReview({ scope, claimId, onReceipt, onDirtyChange }: { scop
   const row = query.data;
   return <DetailLayout title={t`Claim review`} state={{ status: query.isPending ? "loading" : query.error ? "error" : "ready", error: t`This claim is unavailable for your access.`, onRetry: isRetryable(query.error) ? () => void query.refetch() : undefined }}
     main={row ? <div className="grid gap-5"><section className="grid gap-3 rounded-2xl border border-line bg-panel p-5"><h2 className="title-section">{row.owner_label}</h2>
-      <p>{t`${reimbursementStateLabel(row.state)} · claimed ${formatMinorMoney(row.claimed_minor, row.currency)} · accepted cap ${formatMinorMoney(row.accepted_cap_minor, row.currency)}`}</p>
+      <p>{t`${ph({ reimbursementStateLabel: reimbursementStateLabel(row.state) })} · claimed ${ph({ claimedMinor: formatMinorMoney(row.claimed_minor, row.currency) })} · accepted cap ${ph({ acceptedCapMinor: formatMinorMoney(row.accepted_cap_minor, row.currency) })}`}</p>
       <p>{row.attendance_eligible ? t`Venue attendance evidence is on record.` : t`No venue attendance evidence is on record yet.`}</p>
-      {row.decision_reason ? <p>{t`Decision: ${row.decision_reason}`}</p> : null}{row.appeal_statement ? <p>{t`Appeal: ${row.appeal_statement}`}</p> : null}
+      {row.decision_reason ? <p>{t`Decision: ${ph({ decisionReason: row.decision_reason })}`}</p> : null}{row.appeal_statement ? <p>{t`Appeal: ${ph({ appealStatement: row.appeal_statement })}`}</p> : null}
       {row.recommendations.length ? <section aria-label={t`Previous recommendations`}><h3 className="font-semibold">{t`Previous screening`}</h3><ul className="grid gap-2">{row.recommendations.map((review, index) => <li key={index}>{screeningRecommendationLabel(review.recommendation)} · {reasonLabel(review.reason_code)}<p>{review.note}</p></li>)}</ul></section> : null}
       <ul className="grid gap-3">{row.lines.map(line => <li className="rounded-xl border border-line p-3" key={line.line_uuid}>
-        <p>{t`${travelCategoryLabel(line.category)} · ${formatMinorMoney(line.original_amount_minor, line.original_currency)} · converted ${formatMinorMoney(line.converted_minor, row.currency)}`}</p>
+        <p>{t`${ph({ travelCategoryLabel: travelCategoryLabel(line.category) })} · ${ph({ originalAmountMinor: formatMinorMoney(line.original_amount_minor, line.original_currency) })} · converted ${ph({ convertedMinor: formatMinorMoney(line.converted_minor, row.currency) })}`}</p>
         <p>{line.receipt_present ? t`Receipt present` : t`Receipt missing`}{line.duplicate_receipt ? t` · Duplicate allocation needs finance review` : ""}</p>
         {line.vendor ? <p>{line.vendor} · {line.expense_date} · {line.description}</p> : null}
         {row.allowed_actions.includes("receipt_read") && line.receipt_asset_id ? <button type="button" className="desk-button" onClick={() => onReceipt(line.receipt_asset_id!)}>{t`Open receipt in finance viewer`}</button> : null}</li>)}</ul>
@@ -62,6 +63,6 @@ function Recommendation({ scope, row, onDirtyChange }: { scope: EventScope; row:
       <Field label={t`Reason`}><ReasonSelect value={reason} onChange={setReason} /></Field>
       <Field label={t`Screening note`}><textarea className="desk-input" required rows={4} maxLength={5000} value={note} onChange={event => setNote(event.target.value)} /></Field>
       <button type="submit" className="desk-button-primary">{mutation.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Submit recommendation`}</button></fieldset>
-    {mutation.error ? <p role="alert">{commandError(mutation.error)}</p> : mutation.isSuccess ? <p role="status">{t`Recommendation saved.`}</p> : null}
+    {mutation.error ? <p role="alert">{commandError(mutation.error)}</p> : mutation.isSuccess ? <LiveStatus>{t`Recommendation saved.`}</LiveStatus> : null}
   </form>;
 }

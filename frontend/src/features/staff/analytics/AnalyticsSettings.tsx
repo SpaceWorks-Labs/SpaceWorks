@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useId, useState, type FormEvent } from "react";
 
 import { Callout } from "../../../components/ui";
@@ -76,10 +76,10 @@ export function AnalyticsSettings({ scope }: { scope: AnalyticsScope }) {
           <legend className="text-sm font-semibold text-ink">{t`Dashboards to show`}</legend>
           {dashboards.map((row, index) => (
             <div className="flex flex-wrap items-end gap-2" key={index}>
-              <label className="grid gap-1 text-sm">{t`Number`}<input className="desk-input w-28" inputMode="numeric" value={row.id} aria-label={t`Dashboard ${index + 1} number`}
+              <label className="grid gap-1 text-sm">{t`Number`}<input className="desk-input w-28" inputMode="numeric" value={row.id} aria-label={t`Dashboard ${ph({ number: index + 1 })} number`}
                   onChange={(event) => setRow(index, { id: event.target.value.replace(/\D/g, "") })} />
               </label>
-              <label className="grid min-w-48 flex-1 gap-1 text-sm">{t`Title`}<input className="desk-input" value={row.title} maxLength={120} aria-label={t`Dashboard ${index + 1} title`}
+              <label className="grid min-w-48 flex-1 gap-1 text-sm">{t`Title`}<input className="desk-input" value={row.title} maxLength={120} aria-label={t`Dashboard ${ph({ number: index + 1 })} title`}
                   onChange={(event) => setRow(index, { title: event.target.value })} />
               </label>
               <button className="desk-button" type="button" onClick={() => setDashboards((rows) => rows.filter((_, at) => at !== index))}>{t`Remove`}</button>
@@ -99,7 +99,7 @@ export function AnalyticsSettings({ scope }: { scope: AnalyticsScope }) {
       {usesGrafana(data.provider) ? <GrafanaSettings scope={scope} /> : null}
       <section className="grid gap-2" aria-label={t`Database login`}>
         <h2 className="title-section">{t`Read-only database login`}</h2>
-        <p className="text-sm text-muted">{t`Views version ${data.views_version}. Metabase and Grafana see only the curated views in schema ${data.database.schema}.`}</p>
+        <p className="text-sm text-muted">{t`Views version ${ph({ viewsVersion: data.views_version })}. Metabase and Grafana see only the curated views in schema ${ph({ schema: data.database.schema })}.`}</p>
         {data.views_failed?.length ? <div role="alert">
           <Callout size="inline" tone="warn" lead={t`Some analytics views could not be rebuilt.`} body={data.views_failed.join(", ")} />
         </div> : null}

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { StatusPill } from "../../components/ui";
@@ -19,7 +19,7 @@ import type {
 /** "Guest pass until <date>" for a guest-pass borrower, or null for a member. */
 export function guestPassLabel(member: DirectLoanMember): string | null {
   if (!member.is_guest_pass) return null;
-  return member.pass_valid_until ? t`Guest pass until ${formatDate(member.pass_valid_until)}` : t`Guest pass`;
+  return member.pass_valid_until ? t`Guest pass until ${ph({ passValidUntil: formatDate(member.pass_valid_until) })}` : t`Guest pass`;
 }
 
 /** Picker text: a guest is marked in the option itself, since an <option> cannot hold a pill. */
@@ -127,7 +127,7 @@ export function DirectLoanItemLines({
                 onChange={(product) => onPick(line.key, product)} />
               <QuantityStepper aria-label={t`Quantity`} label="quantity" min={1} value={line.quantity} disabled={selectedIndividual} onValueChange={(value) => onUpdate(line.key, { quantity: value })} />
               <button className="desk-button" type="button" onClick={() => onRemove(line.key)}>{t`Remove`}</button>
-              {selectedLineProduct ? <p className="text-xs text-muted @xl:col-span-3">{selectedLineProduct.tracking_mode}{selectedIndividual ? t` | scan unit QR` : ""}</p> : null}
+              {selectedLineProduct ? <p className="text-xs text-muted @xl:col-span-3">{selectedIndividual ? t`Individual | scan unit QR` : t`Count`}</p> : null}
             </div>
           );
         })}

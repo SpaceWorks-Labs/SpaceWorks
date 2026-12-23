@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 
 import { PositionedLayoutEditor } from "../../components/print-layout/PositionedLayoutEditor";
@@ -15,6 +15,7 @@ import { DeskBadgeSwitch } from "./eventBadges/DeskBadgeSwitch";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 function safeFilename(title: string) {
   return `${title.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-|-$/g, "") || "event"}-badges.pdf`;
@@ -71,7 +72,7 @@ export function EventBadgeActions({ event, makerspaceId, selectedIds, includeAtt
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h4 className="font-semibold text-ink">{t`Attendee badges`}</h4><p className="text-xs text-muted">{t`Print display fields only. Badges contain no contact details or check-in credentials.`}</p></div>
       {canPrint ? <div className="flex flex-wrap gap-2"><button className="desk-button" type="button" disabled={generationDisabled} onClick={() => generate.mutate(payload, { onSuccess: (blob) => setPreviewUrl(URL.createObjectURL(blob)) })}>{t`Preview`}</button>
-      <button className="desk-button-primary" type="button" disabled={generationDisabled} onClick={() => generate.mutate(payload, { onSuccess: savePdf })}>{generate.isPending ? <><BoxArt size={16} mono />{t`Generating…`}</> : t`Download PDF (${selectedIds.length})`}</button></div> : null}
+      <button className="desk-button-primary" type="button" disabled={generationDisabled} onClick={() => generate.mutate(payload, { onSuccess: savePdf })}>{generate.isPending ? <><BoxArt size={16} mono />{t`Generating…`}</> : t`Download PDF (${ph({ selectedIdsCount: selectedIds.length })})`}</button></div> : null}
     </div>
     {canPrint ? <label className="mt-3 flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={includeAttended} onChange={(e) => onIncludeAttended(e.target.checked)} />{t`Allow attended registrations`}</label> : null}
     {canEdit && templateQuery.isLoading ? <LogoLoader label={t`Loading badge template…`} size={48} className="min-h-16 py-3" /> : null}
@@ -89,7 +90,7 @@ export function EventBadgeActions({ event, makerspaceId, selectedIds, includeAtt
         elements={draft.elements} labels={Object.fromEntries(options)} disabled={save.isPending}
         onGridChange={(grid_mm) => setDraft({ ...draft, grid_mm })} onChange={(elements) => setDraft({ ...draft, elements })} />
       <button className="desk-button mt-3" type="button" disabled={save.isPending || !layoutFits(draft.elements, draft.card_width_mm, draft.card_height_mm)} onClick={() => save.mutate({ ...draft, include_qr: false })}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save template`}</button>
-      {save.isSuccess ? <p className="mt-2 text-xs text-success-ink" role="status">{t`Badge template saved.`}</p> : null}
+      {save.isSuccess ? <LiveStatus className="mt-2 text-xs text-success-ink">{t`Badge template saved.`}</LiveStatus> : null}
     </details> : null}
     {previewUrl && canPrint && eventAllowsPrinting ? <div className="mt-3"><iframe className="h-96 w-full border border-line" src={previewUrl} title={t`Attendee badge PDF preview`} /><button className="desk-button mt-2" type="button" onClick={() => setPreviewUrl(null)}>{t`Close preview`}</button></div> : null}
     {error ? <p className="mt-2 text-xs text-danger" role="alert">{eventErrorText(error)}</p> : null}

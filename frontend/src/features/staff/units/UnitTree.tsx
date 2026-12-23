@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState, type DragEvent } from "react";
 
 import { OverflowMenu, StatusPill } from "../../../components/ui";
@@ -40,7 +40,7 @@ export function UnitTree({ units, levels, editable, busy, actions }: {
   return <div className="grid gap-2">
     {editable && dragging ? <div {...target(null)} aria-hidden
       className={`rounded-xl border border-dashed p-3 text-center text-sm ${over === "top" ? "border-accent bg-surface text-ink" : "border-line text-muted"}`}>
-      {allowed(null) ? t`Drop here to make ${dragging.name} a top-level unit` : t`${dragging.name} can't move to the top level`}
+      {allowed(null) ? t`Drop here to make ${ph({ draggingName: dragging.name })} a top-level unit` : t`${ph({ draggingName: dragging.name })} can't move to the top level`}
     </div> : null}
     <ul className="grid gap-1" aria-label={t`Member units`}>
       {rows.map(unit => {
@@ -57,18 +57,18 @@ export function UnitTree({ units, levels, editable, busy, actions }: {
               <span className="font-semibold text-ink [overflow-wrap:anywhere]">{unit.name}</span>
               <code className="rounded border border-line px-1.5 text-xs tabular-nums text-muted">{unit.code}</code>
             </span>
-            <span className="text-xs text-muted">{levelName(unit.level)}{parentName(unit) ? ` · ${t`In ${parentName(unit) ?? ""}`}` : ""}{unit.has_payment_instructions ? ` · ${t`Own payment instructions`}` : ""}</span>
+            <span className="text-xs text-muted">{levelName(unit.level)}{parentName(unit) ? ` · ${t`In ${ph({ parentName: parentName(unit) ?? "" })}`}` : ""}{unit.has_payment_instructions ? ` · ${t`Own payment instructions`}` : ""}</span>
           </span>
           {unit.archived ? <StatusPill tone="neutral" label={t`Archived`} /> : null}
-          {editable ? <OverflowMenu label={t`Actions for ${unit.name}`} actions={unit.archived
+          {editable ? <OverflowMenu label={t`Actions for ${ph({ unitName: unit.name })}`} actions={unit.archived
             ? [{ label: t`Restore`, disabled: busy, disabledReason: wait, onClick: () => actions.onRestore(unit) }]
             : [
               { label: t`Edit`, onClick: () => actions.onEdit(unit) },
-              ...(deepest ? [] : [{ label: t`Add ${levelName(unit.level + 1)} here`, onClick: () => actions.onAddChild(unit) }]),
+              ...(deepest ? [] : [{ label: t`Add ${ph({ levelName: levelName(unit.level + 1) })} here`, onClick: () => actions.onAddChild(unit) }]),
               { label: t`Move…`, disabled: busy, disabledReason: wait, onClick: () => actions.onMove(unit) },
               { label: t`Archive`, tone: "danger" as const, disabled: busy || hasChildren.has(unit.id),
                 disabledReason: hasChildren.has(unit.id) ? t`Archive the units beneath it first.` : wait,
-                confirm: { title: t`Archive ${unit.name}?`, message: t`Members already in ${unit.name} keep it; nobody new can join it. You can restore it later.` },
+                confirm: { title: t`Archive ${ph({ unitName: unit.name })}?`, message: t`Members already in ${ph({ unitName: unit.name })} keep it; nobody new can join it. You can restore it later.` },
                 onClick: () => actions.onArchive(unit) },
             ]} /> : null}
         </li>;

@@ -1,5 +1,5 @@
 import { LogoLoader } from "../../../components/LogoLoader";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Field, SegmentedControl } from "../../../components/ui";
@@ -60,7 +60,7 @@ export function StaffClaimForm({ scope, onFiled }: { scope: EventScope; onFiled:
         { onSuccess: onFiled }); }}>
     <div className="grid gap-1"><h2 className="title-section">{t`File an expense claim`}</h2>
       <p className="text-sm text-muted">{t`Paid from this event's reimbursement pool, then reviewed like any other request.`}
-        {pool ? ` ${t`Available now: ${formatMinorMoney(pool.available_minor, currency)}.`}` : ""}</p></div>
+        {pool ? ` ${t`Available now: ${ph({ availableMinor: formatMinorMoney(pool.available_minor, currency) })}.`}` : ""}</p></div>
     <fieldset disabled={command.isPending} className="grid gap-4"><legend className="sr-only">{t`Claim details`}</legend>
       <SegmentedControl label={t`Claim for`} value={who} onChange={value => { setWho(value as typeof who); setBeneficiary(""); }}
         options={[{ value: "self", label: t`Myself` }, { value: "other", label: t`A speaker or volunteer` }]} />
@@ -69,12 +69,12 @@ export function StaffClaimForm({ scope, onFiled }: { scope: EventScope; onFiled:
         <Field label={t`Person`} error={registrations.isError ? t`Registrations could not be loaded for your access.` : undefined}>
           <select className="desk-input" required value={beneficiary} onChange={event => setBeneficiary(event.target.value)}>
             <option value="">{registrations.isLoading ? t`Loading…` : people.length ? t`Choose a registered person` : t`No registered person matches`}</option>
-            {people.map(row => <option key={row.id} value={row.id}>{row.name || t`Registration #${row.id}`}</option>)}
+            {people.map(row => <option key={row.id} value={row.id}>{row.name || t`Registration #${ph({ id: row.id })}`}</option>)}
           </select></Field></>}
       <Field label={t`Category`}><select className="desk-input" required value={category} onChange={event => setCategory(event.target.value)}>
         <option value="">{t`Choose a category`}</option>
         {categories.map(value => <option key={value} value={value}>{travelCategoryLabel(value)}</option>)}</select></Field>
-      <Field label={t`Amount (${currency.toUpperCase()})`}><MinorAmountInput className="desk-input" required currency={currency} value={amount} onChange={setAmount} /></Field>
+      <Field label={t`Amount (${ph({ currency: currency.toUpperCase() })})`}><MinorAmountInput className="desk-input" required currency={currency} value={amount} onChange={setAmount} /></Field>
       <Field label={t`Note for the reviewer (optional)`}><textarea className="desk-input min-h-20" maxLength={2000} value={note} onChange={event => setNote(event.target.value)} /></Field>
       <button type="submit" className="desk-button-primary justify-self-start" disabled={!ready}>{command.isPending ? <><BoxArt size={16} mono />{t`Filing…`}</> : t`File claim`}</button>
     </fieldset>

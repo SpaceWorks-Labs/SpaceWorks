@@ -12,6 +12,7 @@ import { SettingsQueryState } from "./SettingsQueryState";
 import { type Makerspace, useStaffGet } from "./StaffPanels";
 import { staffChargesOn } from "./useStaffChargesOn";
 import { TestModeBadge } from "./paymentTestMode";
+import { requireUrl, safeExternalUrl } from "../../lib/urlSafety";
 
 export function MakerspacePaymentSettings({ makerspace }: { makerspace: Makerspace }) {
   // #95: the provider and its credentials are the online rail, so without the `payments`
@@ -66,7 +67,7 @@ function PaymentSettingsEditor({ makerspace }: { makerspace: Makerspace }) {
   });
   const onboard = useMutation({
     mutationFn: () => staffRequest<{ authorize_url: string }>(`${path}/connect/onboard`, { method: "POST" }),
-    onSuccess: ({ authorize_url }) => window.location.assign(authorize_url),
+    onSuccess: ({ authorize_url }) => window.location.assign(requireUrl(safeExternalUrl(authorize_url), t`The payment provider address is invalid.`)),
   });
   const busy = settings.isLoading || save.isPending || onboard.isPending;
   const dirty = Boolean(Object.keys(draft).length

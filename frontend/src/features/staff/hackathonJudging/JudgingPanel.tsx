@@ -1,5 +1,5 @@
 import { formatLocale } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from 'react';
 import { ClipboardCheck } from 'lucide-react';
 import { ConfirmDialog, EmptyState, ErrorBlock, Field, Pagination, ProgressBar, SegmentedControl, StatusPill } from '../../../components/ui';
@@ -16,6 +16,7 @@ import type { Round, Scope } from './types';
 import { PrivateProgrammeBoundary } from '../../events/hackathonGallery/PrivateProgrammeBoundary';
 import { LogoLoader } from '../../../components/LogoLoader';
 import { isRetryable } from "../../../lib/api/errors";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /** Round lifecycle in words; the raw state stays the server's. */
 const roundStateLabel = (state: string | undefined) => state === 'open' ? t`Open for judging` : state === 'closed' ? t`Closed`
@@ -81,12 +82,12 @@ function JudgingPanelContent({ scope, timezone = 'UTC', fullManager = false, gal
     {query.data?.results.map(round => <article key={round.id} className="grid gap-4 rounded-xl border border-line bg-panel p-4">
       <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="title-section">{round.key}</h3><StatusPill label={roundStateLabel(round.state)} tone={round.state === 'open' ? 'info' : round.state === 'finalized' ? 'success' : 'neutral'} /></div>
       <p className="text-sm text-muted">{methodText(round)}</p>
-      {round.mode === 'pairwise' && !pairwiseEnabled ? <p role="status" className="text-sm text-muted">{t`Pairwise judging is switched off for this space. The round and its comparisons are kept; switch it back on to continue.`}</p> : null}
-      {round.closes_at ? <p className="text-sm">{t`Closes ${new Intl.DateTimeFormat(formatLocale(), { dateStyle: 'medium', timeStyle: 'short', timeZone: timezone }).format(new Date(round.closes_at))} (${timezone})`}</p> : null}
-      {round.mode === 'pairwise' ? <p className="text-sm">{t`${round.submitted / 2} valid comparisons · ${round.assigned} projects shown · ${round.recused} recused · ${round.skipped} skipped`}</p> : <>
-      <ProgressBar label={t`Submitted assignments for ${round.key}`} value={round.assigned ? round.submitted / round.assigned : 0} />
-      <p className="text-sm">{t`${round.submitted} of ${round.assigned} assignments submitted · ${round.recused} recused · ${round.skipped} skipped`}</p></>}
-      <p className="text-sm text-muted">{t`Estimated judges: ${round.estimated_judges} at ${round.minutes_per_view} minutes per project in a ${round.judging_minutes}-minute judging window.`}</p>
+      {round.mode === 'pairwise' && !pairwiseEnabled ? <LiveStatus className="text-sm text-muted">{t`Pairwise judging is switched off for this space. The round and its comparisons are kept; switch it back on to continue.`}</LiveStatus> : null}
+      {round.closes_at ? <p className="text-sm">{t`Closes ${ph({ closesAt: new Intl.DateTimeFormat(formatLocale(), { dateStyle: 'medium', timeStyle: 'short', timeZone: timezone }).format(new Date(round.closes_at)) })} (${timezone})`}</p> : null}
+      {round.mode === 'pairwise' ? <p className="text-sm">{t`${ph({ submitted: round.submitted / 2 })} valid comparisons · ${ph({ assigned: round.assigned })} projects shown · ${ph({ recused: round.recused })} recused · ${ph({ skipped: round.skipped })} skipped`}</p> : <>
+      <ProgressBar label={t`Submitted assignments for ${ph({ roundKey: round.key })}`} value={round.assigned ? round.submitted / round.assigned : 0} />
+      <p className="text-sm">{t`${ph({ submitted: round.submitted })} of ${ph({ assigned: round.assigned })} assignments submitted · ${ph({ recused: round.recused })} recused · ${ph({ skipped: round.skipped })} skipped`}</p></>}
+      <p className="text-sm text-muted">{t`Estimated judges: ${ph({ estimatedJudges: round.estimated_judges })} at ${ph({ minutesPerView: round.minutes_per_view })} minutes per project in a ${ph({ judgingMinutes: round.judging_minutes })}-minute judging window.`}</p>
       {round.rows.length ? <CoverageTable rows={round.rows} pairwise={round.mode === 'pairwise'} /> : null}
       <div className="flex flex-wrap gap-2">
         {round.state === 'draft' ? <button type="button" className="desk-button-primary min-h-11" disabled={mutate.isPending || (round.mode === 'pairwise' && !pairwiseEnabled)} onClick={() => setConfirm({ round, action: 'open' })}>{t`Open and freeze rubric`}</button> : null}

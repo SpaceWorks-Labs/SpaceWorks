@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { StructuredApiError } from "../../../lib/api/errors";
 import type { ContentMode, Preset, SavedStage, StageDraft, StageRules } from "./types";
 
@@ -85,12 +85,12 @@ export function stageErrorMessage(error: unknown) {
   const body = error.body;
   if (error.code === "invalid_stage") {
     const reason = REASONS()[String(body.reason)] ?? t`one of its rules is not allowed`;
-    return body.stage ? t`Stage ${String(body.stage)}: ${reason}.` : t`The stage plan was refused: ${reason}.`;
+    return body.stage ? t`Stage ${ph({ stage: String(body.stage) })}: ${reason}.` : t`The stage plan was refused: ${reason}.`;
   }
   if (error.code === "stage_in_use") return t`A stage that has submissions, a shortlist, an extension or a judging round cannot be removed. Edit it instead.`;
   if (error.code === "stale_version") return t`Someone else changed the stages. Reload to see the latest plan, then make your changes again.`;
-  if (error.code === "invalid_stage_count") return t`An event needs between 1 and ${String(body.limit ?? 50)} stages.`;
-  if (error.code === "hackathon_stages_quota_reached") return t`This space allows at most ${String(body.limit ?? "")} stages on one event. Ask the platform operator to raise it.`;
+  if (error.code === "invalid_stage_count") return t`An event needs between 1 and ${ph({ limit: String(body.limit ?? 50) })} stages.`;
+  if (error.code === "hackathon_stages_quota_reached") return t`This space allows at most ${ph({ limit: String(body.limit ?? "") })} stages on one event. Ask the platform operator to raise it.`;
   const promote: Record<string, string> = { next_stage_open: t`The next stage is already open, so the list can no longer change.`,
     not_a_withdrawn_shortlisted_team: t`That team has not withdrawn, or is not on the list.`,
     no_ranked_source: t`This list was hand-picked, so there is no ranked next team.`, no_next_team: t`There is no next ranked team left.` };

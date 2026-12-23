@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../lib/api";
@@ -29,7 +29,7 @@ export function useDuplicateEvent(makerspaceId: number, eventId: number) {
     mutationFn: (attachSeries: boolean) => staffRequest<StaffEvent>(`/admin/events/${eventId}/duplicate/`, {
       method: "POST", body: JSON.stringify({ attach_series: attachSeries }),
     }),
-    onSuccess: async (created) => { await invalidate(); toast(t`Created draft: ${created.title}`); },
+    onSuccess: async (created) => { await invalidate(); toast(t`Created draft: ${ph({ createdTitle: created.title })}`); },
   });
 }
 

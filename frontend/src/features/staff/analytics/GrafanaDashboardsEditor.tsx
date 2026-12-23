@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useId } from "react";
 
 import { ErrorText } from "../../../components/ui";
@@ -48,17 +48,17 @@ export function GrafanaDashboardsEditor({ rows, disabled, error, message, submit
         return (
           <div className="flex flex-wrap items-end gap-2" key={index}>
             <label className="grid gap-1 text-sm">{t`UID`}
-              <input className="desk-input w-40" value={row.uid} maxLength={40} aria-label={t`Grafana dashboard ${index + 1} UID`}
+              <input className="desk-input w-40" value={row.uid} maxLength={40} aria-label={t`Grafana dashboard ${ph({ number: index + 1 })} UID`}
                 {...uid.control} onChange={(event) => setRow(index, { uid: event.target.value })} />
               {uid.message}
             </label>
             <label className="grid min-w-48 flex-1 gap-1 text-sm">{t`Title`}
-              <input className="desk-input" value={row.title} maxLength={120} aria-label={t`Grafana dashboard ${index + 1} title`}
+              <input className="desk-input" value={row.title} maxLength={120} aria-label={t`Grafana dashboard ${ph({ number: index + 1 })} title`}
                 {...title.control} onChange={(event) => setRow(index, { title: event.target.value })} />
               {title.message}
             </label>
             <label className="grid gap-1 text-sm">{t`Show as`}
-              <select className="desk-input" value={row.mode} aria-label={t`Grafana dashboard ${index + 1} display`}
+              <select className="desk-input" value={row.mode} aria-label={t`Grafana dashboard ${ph({ number: index + 1 })} display`}
                 {...mode.control} onChange={(event) => setRow(index, { mode: event.target.value === "render" ? "render" : "public" })}>
                 <option value="public">{t`Public dashboard`}</option>
                 <option value="render">{t`Image`}</option>
@@ -68,7 +68,7 @@ export function GrafanaDashboardsEditor({ rows, disabled, error, message, submit
             {row.mode === "public" ? (
               <label className="grid min-w-48 flex-1 gap-1 text-sm">{t`Public access token`}
                 <input className="desk-input" value={row.public_token} maxLength={64} autoComplete="off"
-                  aria-label={t`Grafana dashboard ${index + 1} public access token`}
+                  aria-label={t`Grafana dashboard ${ph({ number: index + 1 })} public access token`}
                   {...token.control} onChange={(event) => setRow(index, { public_token: event.target.value.trim() })} />
                 {token.message}
               </label>

@@ -6,6 +6,7 @@ import { StructuredApiError } from "../../../lib/api";
 import { eventErrorText } from "../eventUi";
 import { useEmbedPolicy, useReportSwitches, useSaveEmbedPolicy, useSaveReportSwitch, type EmbedPolicy } from "./eventSurfaceApi";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 const READ_ONLY = { setting_locked: t`The Space Manager has locked this setting.`,
   setting_not_delegated: t`Ask the Space Manager to give you control of event settings.` } as Record<string, string>;
@@ -67,7 +68,7 @@ export function EventEmbedPolicyCard({ makerspaceId }: { makerspaceId: number })
         <pre className="overflow-x-auto rounded-control bg-surface p-3 text-xs"><code>{snippet}</code></pre>
         <p className="text-xs text-muted">{t`Replace EVENT-LINK-CODE with the event's link code (the part after /events/ in its address).`}</p>
         <button type="button" className="desk-button justify-self-start" onClick={() => { void Promise.resolve().then(() => navigator.clipboard.writeText(snippet)).then(() => setCopied("Snippet copied.")).catch(() => setCopied("Couldn't copy. Select the snippet to copy it.")); }}><Copy aria-hidden="true" size={20} />{t`Copy snippet`}</button>
-        <p role="status" className="text-sm text-muted">{copied}</p>
+        <LiveStatus className="text-sm text-muted">{copied}</LiveStatus>
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="desk-button-primary" disabled={!draft || save.isPending} onClick={() => draft && save.mutate(draft)}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save embeds`}</button>

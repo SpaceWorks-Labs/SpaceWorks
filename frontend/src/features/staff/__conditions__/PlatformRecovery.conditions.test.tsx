@@ -24,7 +24,10 @@ describe("recovery quarantine", () => {
     show();
     expect(screen.getByText("A restore finished with warnings.")).toBeVisible();
     expect(screen.getByText("Two uploads could not be verified.")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Lift quarantine" })).toBeDisabled();
+    // Blocked with its reason: focusable (aria-disabled), and a click lifts nothing.
+    expect(screen.getByRole("button", { name: "Lift quarantine" })).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Lift quarantine" }));
+    expect(api.staffRequest).not.toHaveBeenCalled();
   });
   it("accepting sends that exact risk text back and hands the new state to the caller", async () => {
     api.staffRequest.mockResolvedValue({ ...state, mode: "normal" });

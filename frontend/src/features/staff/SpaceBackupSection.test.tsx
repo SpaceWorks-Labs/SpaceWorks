@@ -60,7 +60,10 @@ describe("one-space backup and restore", () => {
       { method: "POST", body: JSON.stringify({ archive: "a-1" }) }));
     expect(await screen.findByText(/1 payment record\(s\)/)).toBeVisible();
     const restore = screen.getByRole("button", { name: "Restore this space" });
-    expect(restore).toBeDisabled();
+    // Blocked with a reason: focusable (aria-disabled), and a click confirms nothing.
+    expect(restore).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(restore);
+    expect(staffRequest).not.toHaveBeenCalledWith("/admin/space-restores/r-1/confirm", expect.anything());
     fireEvent.change(screen.getByLabelText(/to confirm/i), { target: { value: "lab" } });
     fireEvent.click(screen.getByRole("button", { name: "Restore this space" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/space-restores/r-1/confirm",
@@ -72,7 +75,7 @@ describe("one-space backup and restore", () => {
     await screen.findByRole("option", { name: "One space: Lab" });
     fireEvent.change(screen.getByLabelText(/scope/i), { target: { value: "7" } });
     const backUp = await screen.findByRole("button", { name: "Back up now" });
-    await waitFor(() => expect(backUp).toBeEnabled());
+    await waitFor(() => { expect(backUp).toBeEnabled(); expect(backUp).not.toHaveAttribute("aria-disabled"); });
     fireEvent.click(backUp);
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspace/7/backups", { method: "POST", body: "{}" }));
   });
@@ -86,7 +89,9 @@ describe("one-space backup and restore", () => {
     expect(await screen.findByText("Backup in progress.")).toBeVisible();
     expect(screen.getByRole("button", { name: "Back up now" })).toBeDisabled();
     complete = true;
-    expect(await screen.findByRole("button", { name: "Restore…" }, { timeout: 3500 })).toBeEnabled();
+    const ready92 = await screen.findByRole("button", { name: "Restore…" }, { timeout: 3500 });
+    expect(ready92).toBeEnabled();
+    expect(ready92).not.toHaveAttribute("aria-disabled");
   });
 
   it("refreshes space queries and the safety-backup list when restore polling completes", async () => {

@@ -1,5 +1,5 @@
 import { formatLocale } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useRef, useState, type FormEvent } from "react";
 
 import { StructuredApiError } from "../../lib/api";
@@ -12,6 +12,7 @@ import { StaffBookingReadiness } from "./BookingReadiness";
 import { StaffBookingAvailability, toLocalInput } from "./StaffBookingAvailability";
 import { PagePager } from "../../components/ui";
 import { StaffBookingEventPicker } from "../machine-event-use/StaffBookingEventPicker";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export function StaffBookingForm({ makerspaceId, space, recurringEnabled = false, onSingleCreated, initialWindow }: {
   makerspaceId: number; space: BookableSpace; recurringEnabled?: boolean;
@@ -100,7 +101,7 @@ export function StaffBookingForm({ makerspaceId, space, recurringEnabled = false
       {members.error || create.error || previewError ? <p className="text-sm text-danger" role="alert">{previewError || (create.error ?? members.error)?.message}</p> : null}
       {/* The form scrolls inside its dialog; keep the submit pinned to the dialog's bottom edge. */}
       <div className="sticky bottom-0 z-10 bg-panel py-2"><button className="desk-button-primary w-full sm:w-fit" type="submit" disabled={(!memberId && !house) || create.isPending || previewing}>{create.isPending ? t`Booking…` : previewing ? t`Checking price…` : house ? t`Create house booking` : single && !confirmation ? t`Review price` : single ? t`Confirm price and create booking` : t`Create booking`}</button></div>
-      {create.data && "occurrences" in create.data ? <ul className="grid gap-2 text-sm" aria-label={t`Recurring booking results`}>{create.data.occurrences.map((row) => <li key={row.occurrence}>{row.occurrence}: {new Date(row.starts_at).toLocaleString(formatLocale())} — {row.booking_id ? row.status : t`Conflict: ${row.detail}`}</li>)}</ul> : create.isSuccess ? <p className="text-sm text-success-ink" role="status">{t`Booking created.`}</p> : null}
+      {create.data && "occurrences" in create.data ? <ul className="grid gap-2 text-sm" aria-label={t`Recurring booking results`}>{create.data.occurrences.map((row) => <li key={row.occurrence}>{row.occurrence}: {new Date(row.starts_at).toLocaleString(formatLocale())} — {row.booking_id ? row.status : t`Conflict: ${ph({ detail: row.detail })}`}</li>)}</ul> : create.isSuccess ? <LiveStatus className="text-sm text-success-ink">{t`Booking created.`}</LiveStatus> : null}
     </form>
   );
 }

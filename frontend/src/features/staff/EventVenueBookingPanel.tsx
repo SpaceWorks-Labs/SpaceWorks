@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { RouteLink } from "../../components/ui/RouteLink";
 import { useCrossLink } from "./crossLinks/staffHref";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -20,6 +20,7 @@ import { venueWarningText, type VenueWarning } from "./eventVenueApi";
 import { StaffBookingForm } from "./StaffBookingForm";
 import { EventPanelPager } from "./EventPanelPager";
 import { LogoLoader } from "../../components/LogoLoader";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Window = { starts_at: string; ends_at: string };
 type Link = {
@@ -175,16 +176,16 @@ function VenueBooking({ makerspaceId, eventId, actorId, readOnly, active = true,
       {query.isError ? <p role="alert">{t`The venue booking is unavailable for your access.`}</p> : null}
       {link?.state === "booking_unavailable" ? <p>{t`The original linked booking is unavailable. Review venue billing with staff.`}</p> : null}
       {link?.state === "linked" && link.event_window && link.booking_window ? <div>
-        <p>{t`Booking #${link.current_booking_id ?? link.booking_id ?? ""} is linked and owns venue billing.`}</p>
+        <p>{t`Booking #${ph({ currentBookingId: link.current_booking_id ?? link.booking_id ?? "" })} is linked and owns venue billing.`}</p>
         {/* EB8: the linked booking opens in its room's agenda in Bookings. */}
         {bookingLink ? <RouteLink className="desk-button w-fit" href={bookingLink}>{t`Open the booking in Bookings`}</RouteLink> : null}
-        {link.history?.length ? <p>{t`Earlier bookings kept on record: ${link.history.map(row => `#${row.booking_id} (${row.status})`).join(", ")}`}</p> : null}
-        <p>{t`Event: ${displayWindow(link.event_window)}`}</p>
-        <p>{t`Booking: ${displayWindow(link.booking_window)}`}</p>
-        {link.reservation_state === "pending" ? <p role="status">{t`The room booking is awaiting approval.`}</p> : null}
-        {link.reservation_state === "unavailable" ? <p role="status">{t`The linked booking no longer reserves the room. Review the venue with staff.`}</p> : null}
+        {link.history?.length ? <p>{t`Earlier bookings kept on record: ${ph({ history: link.history.map(row => `#${row.booking_id} (${row.status})`).join(", ") })}`}</p> : null}
+        <p>{t`Event: ${ph({ eventWindow: displayWindow(link.event_window) })}`}</p>
+        <p>{t`Booking: ${ph({ bookingWindow: displayWindow(link.booking_window) })}`}</p>
+        {link.reservation_state === "pending" ? <LiveStatus>{t`The room booking is awaiting approval.`}</LiveStatus> : null}
+        {link.reservation_state === "unavailable" ? <LiveStatus>{t`The linked booking no longer reserves the room. Review the venue with staff.`}</LiveStatus> : null}
         {link.reservation_state === "historical" ? <p>{t`This booking is retained for history.`}</p> : null}
-        {link.sync === "different" ? <p role="status">{t`The event and booking times differ. Review both schedules.`}</p> : null}
+        {link.sync === "different" ? <LiveStatus>{t`The event and booking times differ. Review both schedules.`}</LiveStatus> : null}
         <EventVenueNotices eventStatus={link.event_status} coverage={link.coverage} reservationState={link.reservation_state}
           bookingId={link.current_booking_id} spaceId={link.current_space_id} conflicts={link.conflicts} />
       </div> : null}
@@ -197,8 +198,8 @@ function VenueBooking({ makerspaceId, eventId, actorId, readOnly, active = true,
         ? <p>{t`Existing event venue fees need review before a booking can be linked.`}</p> : null}
       {message ? <p role="alert">{message}</p> : null}
       {partial ? <button type="button" className="desk-button w-fit" disabled={pending} onClick={() => { void linkBooking(true); }}>{t`Link anyway (partial coverage)`}</button> : null}
-      {warnings.length ? <ul className="grid list-disc gap-1 pl-5 text-sm" role="status" aria-label={t`Link warnings`}>
-        {warnings.map(warning => <li key={warning.code}>{venueWarningText(warning)}</li>)}</ul> : null}
+      {warnings.length ? <LiveStatus as="ul" className="grid list-disc gap-1 pl-5 text-sm" aria-label={t`Link warnings`}>
+        {warnings.map(warning => <li key={warning.code}>{venueWarningText(warning)}</li>)}</LiveStatus> : null}
       {canLink ? <>
         {uncertain ? <div className="flex flex-wrap gap-2">
           <button type="button" className="desk-button" disabled={pending} onClick={() => { void linkBooking(); }}>{t`Retry the same link`}</button>
@@ -233,7 +234,7 @@ function VenueBooking({ makerspaceId, eventId, actorId, readOnly, active = true,
               setCandidate(id); setConfirmed(false); setBookingOpen(false);
               void client.invalidateQueries({ queryKey: [...key, "bookings", roomId] });
             }} /> : null}
-            {candidate ? <p role="status">{t`Booking #${candidate} was created. It is not linked to this event until you confirm below.`}</p> : null}
+            {candidate ? <LiveStatus>{t`Booking #${candidate} was created. It is not linked to this event until you confirm below.`}</LiveStatus> : null}
           </> : null}
           {rooms.isError || bookings.isError ? <p role="alert">{t`Booking choices are unavailable.`}</p> : null}
           {target ? <label><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />

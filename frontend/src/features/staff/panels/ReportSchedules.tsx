@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -22,6 +22,7 @@ import {
 import { reportFieldLabel } from "./reportFieldLabels";
 import { Panel } from "./shared";
 import { LogoLoader } from "../../../components/LogoLoader";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 const when = (value: string | null) => (value ? <RelativeTime date={value} /> : t`Never`);
 
@@ -92,11 +93,11 @@ export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: numbe
               <p className="font-semibold text-ink">{title(schedule.report_key)}</p>
               <p className="text-xs text-muted">
                 {[cadences().find(([value]) => value === schedule.cadence)?.[1], schedule.format.toUpperCase(), reportFieldLabel(schedule.grain)].filter(Boolean).join(" · ")}
-                {schedule.filters?.window_days ? t` · last ${schedule.filters.window_days} days` : ""}
+                {schedule.filters?.window_days ? t` · last ${ph({ windowDays: schedule.filters.window_days })} days` : ""}
                 {destinationLabel(schedule.destination) ? ` · ${destinationLabel(schedule.destination)}` : ""}
                 {schedule.recipient_emails.length ? ` · ${schedule.recipient_emails.join(", ")}` : ""}
-                {schedule.recipient_roles?.length ? t` · roles: ${schedule.recipient_roles.join(", ")}` : ""}
-                {schedule.recipient_actions?.length ? t` · actions: ${schedule.recipient_actions.join(", ")}` : ""}
+                {schedule.recipient_roles?.length ? t` · roles: ${ph({ recipientRoles: schedule.recipient_roles.join(", ") })}` : ""}
+                {schedule.recipient_actions?.length ? t` · actions: ${ph({ recipientActions: schedule.recipient_actions.join(", ") })}` : ""}
                 {schedule.condition?.non_empty ? t` · non-empty only` : ""}
                 {schedule.condition?.metric ? ` · ${reportFieldLabel(schedule.condition.metric)} ${comparisonOptions.find(([value]) => value === schedule.condition?.operator)?.[1] ?? ""} ${schedule.condition.value} ${schedule.condition.currency ?? ""}` : ""}
               </p>
@@ -109,7 +110,7 @@ export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: numbe
             <div className="flex flex-wrap items-center gap-2">
               <StatusPill tone={schedule.is_active ? "success" : "neutral"} label={schedule.is_active ? t`Active` : t`Paused`} />
               <button className="desk-button" type="button" disabled={run.isPending && run.variables === schedule.id} onClick={() => run.mutate(schedule.id)}>{run.isPending && run.variables === schedule.id ? t`Running…` : t`Run now`}</button>
-              <OverflowMenu label={t`Actions for ${title(schedule.report_key)}`} actions={[
+              <OverflowMenu label={t`Actions for ${ph({ title: title(schedule.report_key) })}`} actions={[
                 { label: t`Edit`, disabled: save.isPending, onClick: () => { save.reset(); setCreating(false); setEditing(schedule); } },
                 { label: schedule.is_active ? t`Pause` : t`Resume`, disabled: toggle.isPending && toggle.variables?.id === schedule.id,
                   disabledReason: toggle.isPending && toggle.variables?.id === schedule.id ? t`Updating this schedule.` : undefined, onClick: () => toggle.mutate(schedule) },
@@ -118,12 +119,12 @@ export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: numbe
             </div>
           </div>
           {runResult?.id === schedule.id ? (
-            <p className="mt-2 text-sm text-ink" role="status">
+            <LiveStatus className="mt-2 text-sm text-ink">
               {deliveryStatusLabel(runResult.delivery.status)}{" · "}
               {runResult.delivery.download_url ? (
                 <a className="underline" href={runResult.delivery.download_url} target="_blank" rel="noreferrer">{t`Download the file`}</a>
               ) : runResult.delivery.error || t`No file was produced.`}
-            </p>
+            </LiveStatus>
           ) : null}
           {editing?.id === schedule.id ? (
             <div className="mt-3">
@@ -162,7 +163,7 @@ export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: numbe
       <ConfirmDialog
         open={Boolean(deleting)}
         title={t`Delete schedule`}
-        message={deleting ? t`Delete the ${title(deleting.report_key)} schedule? Its stored deliveries are removed too.` : ""}
+        message={deleting ? t`Delete the ${ph({ title: title(deleting.report_key) })} schedule? Its stored deliveries are removed too.` : ""}
         confirmLabel={remove.error && isRetryable(remove.error) ? t`Retry` : t`Delete schedule`}
         tone="danger"
         pending={remove.isPending}

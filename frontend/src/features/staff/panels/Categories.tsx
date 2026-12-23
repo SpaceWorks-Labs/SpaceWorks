@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { RouteLink } from "../../../components/ui/RouteLink";
 import { useCrossLink } from "../crossLinks/staffHref";
 import { ListLayout } from "../../../components/layouts";
@@ -111,7 +111,7 @@ export function Categories({ makerspace }: { makerspace: Makerspace }) {
         editingId === category.id ? (
           <input
             className="desk-input w-full"
-            aria-label={t`Name for ${category.name}`}
+            aria-label={t`Name for ${ph({ categoryName: category.name })}`}
             value={editForm.name}
             onChange={(event) => setEditForm((current) => ({ ...current, name: event.target.value }))}
           />
@@ -128,7 +128,7 @@ export function Categories({ makerspace }: { makerspace: Makerspace }) {
         editingId === category.id ? (
           <input
             className="desk-input w-24"
-            aria-label={t`Order for ${category.name}`}
+            aria-label={t`Order for ${ph({ categoryName: category.name })}`}
             type="number"
             value={editForm.display_order}
             onChange={(event) => setEditForm((current) => ({ ...current, display_order: event.target.value }))}
@@ -144,7 +144,7 @@ export function Categories({ makerspace }: { makerspace: Makerspace }) {
         editingId === category.id ? (
           <input
             className="desk-input w-28"
-            aria-label={t`Icon for ${category.name}`}
+            aria-label={t`Icon for ${ph({ categoryName: category.name })}`}
             value={editForm.icon}
             onChange={(event) => setEditForm((current) => ({ ...current, icon: event.target.value }))}
           />
@@ -155,7 +155,7 @@ export function Categories({ makerspace }: { makerspace: Makerspace }) {
     // IN9: the count opens the stock list narrowed to this category.
     { key: "product_count", header: t`Products`, sortable: true, render: (category) => {
       const href = link("inventory", { category: category.id });
-      return href ? <RouteLink className="font-semibold underline" href={href} aria-label={t`${category.product_count} items in ${category.name}`}>{category.product_count}</RouteLink> : category.product_count;
+      return href ? <RouteLink className="font-semibold underline" href={href} aria-label={t`${ph({ productCount: category.product_count })} items in ${ph({ categoryName: category.name })}`}>{category.product_count}</RouteLink> : category.product_count;
     } },
     {
       key: "actions",
@@ -176,7 +176,7 @@ export function Categories({ makerspace }: { makerspace: Makerspace }) {
           </div>
         ) : (
           <div className="flex items-center gap-2"><button className="desk-button-ghost" onClick={() => startEdit(category)}>{t`Edit`}</button>
-          <OverflowMenu label={t`Actions for ${category.name}`} actions={[{ label: t`Delete`, confirms: true, tone: "danger", disabled: remove.isPending, onClick: () => setDeleteTarget(category) }]} /></div>
+          <OverflowMenu label={t`Actions for ${ph({ categoryName: category.name })}`} actions={[{ label: t`Delete`, confirms: true, tone: "danger", disabled: remove.isPending, onClick: () => setDeleteTarget(category) }]} /></div>
         ),
     },
   ];
@@ -201,7 +201,7 @@ export function Categories({ makerspace }: { makerspace: Makerspace }) {
         title={t`Delete category`}
         message={
           deleteTarget
-            ? t`Delete ${deleteTarget.name}? This will detach ${deleteTarget.product_count} products.`
+            ? t`Delete ${ph({ deleteTargetName: deleteTarget.name })}? This will detach ${ph({ productCount: deleteTarget.product_count })} products.`
             : ""
         }
         confirmLabel={t`Delete`}

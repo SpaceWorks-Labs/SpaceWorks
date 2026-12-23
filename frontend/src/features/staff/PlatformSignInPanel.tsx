@@ -5,6 +5,7 @@ import { AuthLayout } from "../../components/layouts";
 import { AuthShowcase } from "../auth/AuthShowcase";
 import { PasswordInput } from "../auth/PasswordInput";
 import { BoxArt } from "../../components/BoxSpinner";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /**
  * The platform superadmin's own sign-in (`?context=platform`). It is the only separate
@@ -23,7 +24,7 @@ export function PlatformSignInPanel({ error, isPending, onSubmit, initialUsernam
       if (!isPending && username.trim() && password) onSubmit({ username: username.trim(), password });
     }}>
       <p className="text-sm text-muted">{t`Sign in with the separate platform administrator account. Staff sign in with their own account from their makerspace.`}</p>
-      {notice ? <p role="status" className="text-sm text-success-ink">{notice}</p> : null}
+      {notice ? <LiveStatus className="text-sm text-success-ink">{notice}</LiveStatus> : null}
       <label className="grid gap-2 text-sm font-semibold" htmlFor="platform-username">{t`Username or email`}<input id="platform-username" className="desk-input w-full" name="username" autoComplete="username" required
           value={username} onChange={(event) => setUsername(event.target.value)} />
       </label>

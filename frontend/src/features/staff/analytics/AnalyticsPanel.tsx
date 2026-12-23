@@ -55,9 +55,9 @@ export function AnalyticsPanel({ scope }: { scope: AnalyticsScope }) {
       ) : (
         <>
           {dashboards.length > 1 ? (
-            <div className="flex flex-wrap gap-2" role="tablist" aria-label={t`Dashboards`}>
+            <div className="flex flex-wrap gap-2" role="group" aria-label={t`Dashboards`}>
               {dashboards.map((entry) => (
-                <button key={entry.id} type="button" role="tab" aria-selected={entry.id === selected}
+                <button key={entry.id} type="button" aria-pressed={entry.id === selected}
                   className={entry.id === selected ? "desk-button-primary" : "desk-button"}
                   onClick={() => setSelected(entry.id)}>{entry.title}</button>
               ))}

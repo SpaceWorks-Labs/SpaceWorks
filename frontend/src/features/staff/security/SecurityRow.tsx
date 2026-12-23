@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useId, useState } from "react";
 import { ConfirmDialog, SettingsRow, StatusPill } from "../../../components/ui";
 import type { SecuritySetting, SecuritySettings } from "../../../lib/api/securitySettings";
@@ -24,9 +24,9 @@ export function SecurityRow({ setting, data, pending, onChange, onLock, onUnlock
   return <SettingsRow label={setting.label} helper={setting.description} htmlFor={id}>
     <div className="grid gap-3">
       <SecurityValueControl key={JSON.stringify(setting.value)} setting={setting} id={id} disabled={!data.can_edit || pending} onChange={onChange} />
-      {!bool ? <p className="text-sm text-muted">{t`Now: ${describeValue(setting, setting.value)}`}</p> : null}
+      {!bool ? <p className="text-sm text-muted">{t`Now: ${ph({ describeValue: describeValue(setting, setting.value) })}`}</p> : null}
       {setting.lock ? <div><StatusPill tone="info" icon="Lock"
-        label={bool ? t`Locked by platform${lockNote}` : t`Locked by platform, allows ${describeFloor(setting, setting.lock.floor)}${lockNote}`} /></div> : null}
+        label={bool ? t`Locked by platform${lockNote}` : t`Locked by platform, allows ${ph({ describeFloor: describeFloor(setting, setting.lock.floor) })}${lockNote}`} /></div> : null}
       {data.can_lock ? (setting.lock
         ? <div><button className="desk-button min-h-11" type="button" disabled={pending} onClick={() => setConfirmUnlock(true)}>{t`Remove platform lock…`}</button></div>
         : <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); onLock(floor, note.trim()); setNote(""); }}>
@@ -38,7 +38,7 @@ export function SecurityRow({ setting, data, pending, onChange, onLock, onUnlock
             {bool ? (strict ? t`Lock on` : t`Lock off`) : t`Lock at current value`}</button>
         </form>) : null}
       {/* UX-PRO N5: the parent unlocks straight away, so the row asks first. */}
-      <ConfirmDialog open={confirmUnlock} tone="danger" title={t`Remove the platform lock on ${setting.label}?`}
+      <ConfirmDialog open={confirmUnlock} tone="danger" title={t`Remove the platform lock on ${ph({ settingLabel: setting.label })}?`}
         message={t`The space's own managers can then change this setting to any allowed value, including a less strict one.`}
         confirmLabel={t`Remove lock`} pending={pending} onCancel={() => setConfirmUnlock(false)}
         onConfirm={() => { setConfirmUnlock(false); onUnlock(); }} />

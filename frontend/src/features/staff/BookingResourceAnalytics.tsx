@@ -46,8 +46,8 @@ export function BookingResourceAnalytics({ makerspaceId, spaceId, features }: {
           <h3 className="title-section">{t`Recorded arrivals`}</h3>
           <p className="mt-1 text-sm text-muted">{t`Current, unreversed arrivals for reservations overlapping this period. These counts do not measure physical use or reservation hours.`}</p>
           <StatCards stats={[
-            ["Arrived reservations", query.data.typed_rows.reduce((total, row) => total + row.arrived_reservations, 0)],
-            ["Confirmed without recorded arrival", query.data.typed_rows.reduce((total, row) => total + row.confirmed_without_recorded_arrival, 0)],
+            [t`Arrived reservations`, query.data.typed_rows.reduce((total, row) => total + row.arrived_reservations, 0)],
+            [t`Confirmed without recorded arrival`, query.data.typed_rows.reduce((total, row) => total + row.confirmed_without_recorded_arrival, 0)],
           ]} />
         </section> : null}
       </div>

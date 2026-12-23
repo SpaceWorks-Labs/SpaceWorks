@@ -1,5 +1,6 @@
 import { formatLocale } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { prefersReducedMotion } from "../../lib/motion";
+import { ph, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { offlineAccountScope } from "../../lib/api/sessionTokens";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -62,8 +63,9 @@ export function OfflineCheckInOperator({
   const [loaded, setLoaded] = useState(false);
   const resolvedRef = useRef<HTMLDivElement>(null);
   const workbenchRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (resolved) resolvedRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }); }, [resolved]);
-  useEffect(() => { if (scanning) workbenchRef.current?.scrollIntoView?.({ block: "start", behavior: "smooth" }); }, [scanning]);
+  // aud-a11y F7: the scroll is instant for someone who asked the OS for reduced motion.
+  useEffect(() => { if (resolved) resolvedRef.current?.scrollIntoView?.({ block: "nearest", behavior: prefersReducedMotion() ? "auto" : "smooth" }); }, [resolved]);
+  useEffect(() => { if (scanning) workbenchRef.current?.scrollIntoView?.({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" }); }, [scanning]);
 
   const refresh = useCallback(async () => {
     await pruneExpiredOfflineStates();
@@ -200,11 +202,11 @@ export function OfflineCheckInOperator({
         <button type="button" className={`desk-button ${FOCUS}`} disabled={!online || busy || !(state.operations.length || state.badgeReceipts?.length)} onClick={syncNow}>{t`Synchronize`}</button>
       </div>
       <p aria-live="polite" className="sr-only">{state.operations.length} queued check-ins. {state.conflicts.length} conflicts.</p>
-      {state.conflicts.length ? <div role="alert" className="rounded-md border border-warn bg-warn-soft p-2 text-warn-ink"><strong>{t`${state.conflicts.length} synchronization conflicts`}</strong><ul className="mt-1 list-disc pl-5">{state.conflicts.map((item) => <li key={item.operation_id}>{offlineSyncOutcomeLabel(item.outcome)}</li>)}</ul></div> : null}
+      {state.conflicts.length ? <div role="alert" className="rounded-md border border-warn bg-warn-soft p-2 text-warn-ink"><strong>{t`${ph({ conflictsCount: state.conflicts.length })} synchronization conflicts`}</strong><ul className="mt-1 list-disc pl-5">{state.conflicts.map((item) => <li key={item.operation_id}>{offlineSyncOutcomeLabel(item.outcome)}</li>)}</ul></div> : null}
     </div> : <p className="mt-3 text-sm text-muted">{t`No attendee data is stored on this device.`}</p>}
     {/* The guest is standing at the door: name large, Confirm full-width on a phone, and the card
         scrolled into view because the scan happens further down the page. */}
-    {resolved ? <div ref={resolvedRef} className="mt-3 scroll-mb-[calc(var(--shell-bottom-tabs,0px)+env(safe-area-inset-bottom)+1rem)] rounded-md border border-line p-3"><p className="break-words text-lg font-semibold text-ink">{resolved.name}</p><p className="text-sm text-muted">{t`Waiver: ${waiverStateLabel(resolved.host_waiver_state)}`}</p><div className="mt-3 grid gap-2 sm:flex sm:flex-wrap"><button className={`desk-button-primary min-h-12 ${FOCUS}`} type="button" onClick={confirm}>{t`Confirm attendance`}</button><button className={`desk-button ${FOCUS}`} type="button" onClick={() => setResolved(null)}>{t`Cancel`}</button></div></div> : null}
+    {resolved ? <div ref={resolvedRef} className="mt-3 scroll-mb-[calc(var(--shell-bottom-tabs,0px)+env(safe-area-inset-bottom)+1rem)] rounded-md border border-line p-3"><p className="break-words text-lg font-semibold text-ink">{resolved.name}</p><p className="text-sm text-muted">{t`Waiver: ${ph({ waiverStateLabel: waiverStateLabel(resolved.host_waiver_state) })}`}</p><div className="mt-3 grid gap-2 sm:flex sm:flex-wrap"><button className={`desk-button-primary min-h-12 ${FOCUS}`} type="button" onClick={confirm}>{t`Confirm attendance`}</button><button className={`desk-button ${FOCUS}`} type="button" onClick={() => setResolved(null)}>{t`Cancel`}</button></div></div> : null}
     {printing ? <DeskPrintSheet badge={printing.badge} bundle={printing.bundle} onSkip={() => setPrinting(null)}
       onPrinted={(info) => receipts.record({ registration_id: printing.badge.registration_id, method: "offline", ...info })} /> : null}
     {error ? <p className="mt-3 text-sm text-danger" role="alert">{error}</p> : null}

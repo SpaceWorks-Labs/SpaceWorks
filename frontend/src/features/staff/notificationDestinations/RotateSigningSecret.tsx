@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Field } from "../../../components/ui";
@@ -27,7 +27,7 @@ export function RotateSigningSecret({ basePath, destination, makerspaceId, onClo
     onSuccess: () => { void client.invalidateQueries({ queryKey: DESTINATIONS_KEY(makerspaceId) }); },
   });
   if (rotate.data) return <SigningSecretReveal secret={rotate.data.signing_secret} previousValidUntil={rotate.data.previous_valid_until} onDone={onClose} />;
-  return <form className="grid gap-3 rounded-control border border-line bg-bg p-3" aria-label={t`Rotate signing secret for ${destination.label}`}
+  return <form className="grid gap-3 rounded-control border border-line bg-bg p-3" aria-label={t`Rotate signing secret for ${ph({ destinationLabel: destination.label })}`}
     onSubmit={event => { event.preventDefault(); if (valid) rotate.mutate(); }}>
     <p className="text-sm text-ink">{t`A new secret is made and shown once. Update your endpoint with it before the old one stops working.`}</p>
     <Field label={t`Keep the old secret working for (hours)`} hint={t`0 to 168. 0 stops the old secret now.`}

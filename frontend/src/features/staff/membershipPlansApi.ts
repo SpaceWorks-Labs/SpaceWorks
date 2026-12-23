@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { StructuredApiError, staffRequest } from "../../lib/api";
 
 // Hand-written mirrors of `apps/admin_api/serializers_membership_plans.py`. Regenerate
@@ -166,8 +166,11 @@ export function approveRenewal(termId: number) {
   return staffRequest<MembershipTerm>(`/admin/membership-terms/${termId}/approve-renewal`, { method: "POST" });
 }
 
-export function listInvitationRequests(makerspaceId: number) {
-  return staffRequest<InvitationRequest[]>(`/admin/makerspaces/${makerspaceId}/invitation-requests`);
+export type InvitationRequestPage = { count: number; pending_count: number; results: InvitationRequest[] };
+
+export function listInvitationRequests(makerspaceId: number, page = 1) {
+  return staffRequest<InvitationRequestPage>(
+    `/admin/makerspaces/${makerspaceId}/invitation-requests${page > 1 ? `?page=${page}` : ""}`);
 }
 
 export function inviteFromRequest(requestId: number, roleId: number) {
@@ -184,7 +187,7 @@ export function declineInvitationRequest(requestId: number) {
 }
 
 export function planIntervalLabel(plan: Pick<MembershipPlan, "interval" | "custom_days">) {
-  if (plan.interval === "custom_days") return t`Every ${plan.custom_days ?? "?"} days`;
+  if (plan.interval === "custom_days") return t`Every ${ph({ customDays: plan.custom_days ?? "?" })} days`;
   return planIntervals().find(([value]) => value === plan.interval)?.[1] ?? plan.interval;
 }
 

@@ -32,17 +32,24 @@ describe("space restore by stage", () => {
   it("preview ready: confirm stays off until the exact slug is typed", async () => {
     flow();
     const box = await slugBox();
-    expect(screen.getByRole("button", { name: "Restore this space" })).toBeDisabled();
+    // Blocked with its reason: focusable (aria-disabled), and a click confirms nothing.
+    const restoreButton = () => screen.getByRole("button", { name: "Restore this space" });
+    expect(restoreButton()).toHaveAttribute("aria-disabled", "true");
     fireEvent.change(box, { target: { value: "north" } });
-    expect(screen.getByRole("button", { name: "Restore this space" })).toBeDisabled();
+    expect(restoreButton()).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(restoreButton());
+    expect(api.confirm).not.toHaveBeenCalled();
     fireEvent.change(box, { target: { value: "north-lab" } });
-    expect(screen.getByRole("button", { name: "Restore this space" })).toBeEnabled();
+    expect(restoreButton()).toBeEnabled();
+    expect(restoreButton()).not.toHaveAttribute("aria-disabled");
   });
   it("a blocked restore says why and cannot be confirmed even with the slug", async () => {
     flow(restore({ blocked: true, preview: { ...restore().preview, blocking_count: 3 } }));
     fireEvent.change(await slugBox(), { target: { value: "north-lab" } });
     expect(screen.getByText("This restore is blocked.")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Restore this space" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Restore this space" })).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Restore this space" }));
+    expect(api.confirm).not.toHaveBeenCalled();
   });
   it("confirming sends the typed slug and reloads the space's restores", async () => {
     api.confirm.mockResolvedValue(restore({ stage: "applying", progress: { percent: 10, step: "safety_backup" } }));

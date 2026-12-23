@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 
 import { EmptyState, ErrorText, ListRow, RelativeTime, StatusPill } from "../../../components/ui";
@@ -13,10 +13,10 @@ export function ItemWaitlist({ makerspaceId, productId }: { makerspaceId: number
     <h3 className="title-section">{t`Waitlist`}</h3>
     {query.isLoading ? <LogoLoader size={48} className="min-h-16 py-3" /> : query.error ? <ErrorText message={t`Couldn't load the waitlist. Try again.`} />
       : !rows.length ? <EmptyState message={t`Nobody is waiting for this item.`} />
-      : rows.map(entry => <ListRow key={entry.id} title={[entry.status === "offered" ? t`Offer held` : t`Place ${entry.position ?? "-"}`, entry.member_name].filter(Boolean).join(" · ")}
+      : rows.map(entry => <ListRow key={entry.id} title={[entry.status === "offered" ? t`Offer held` : t`Place ${ph({ position: entry.position ?? "-" })}`, entry.member_name].filter(Boolean).join(" · ")}
         identity={{ kind: "icon", icon: entry.status === "offered" ? "Clock" : "Circle", tone: entry.status === "offered" ? "info" : "neutral" }}
         meta={<><span className="tabular-nums">×{entry.quantity}</span> {t` · joined `}<RelativeTime date={entry.created_at} />
-          {entry.status === "offered" && entry.offer_expires_at ? <> {t` · held until ${formatWhen(entry.offer_expires_at)}`}</> : null}</>}
+          {entry.status === "offered" && entry.offer_expires_at ? <> {t` · held until ${ph({ offerExpiresAt: formatWhen(entry.offer_expires_at) })}`}</> : null}</>}
         right={<StatusPill label={entry.status === "offered" ? t`Offered` : entry.status === "claimed" ? t`Claimed` : t`Waiting`}
           tone={entry.status === "offered" ? "info" : entry.status === "claimed" ? "success" : "neutral"} />} />)}
   </section>;

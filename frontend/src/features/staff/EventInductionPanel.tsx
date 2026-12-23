@@ -1,5 +1,5 @@
 import { LogoLoader } from "../../components/LogoLoader";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useContext, useState } from "react";
 
@@ -11,6 +11,7 @@ import { certificationKeys, getCertificationTypes } from "./certificationsApi";
 import { inductionErrorText, inductionResultText, useInduction, useInductionActions, type InductionResult } from "./eventInductionApi";
 import type { StaffEvent } from "./eventsApi";
 import { BoxArt } from "../../components/BoxSpinner";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /**
  * `canLinkEvent` is the event's own authority (`can_manage_staff`: Event Manager, organizer or
@@ -69,7 +70,7 @@ function Induction({ makerspaceId, event, active = true, canLinkEvent = false }:
     {data.links.length ? <ul className="grid gap-2" aria-label={t`Certifications this event inducts`}>
       {data.links.map(row => <li key={row.id} className="flex flex-wrap items-center justify-between gap-2">
         <span>{row.certification_type_name}</span>
-        <button type="button" className="desk-button-ghost min-h-11" disabled={unlink.isPending} onClick={() => unlink.mutate(row.id)}>{t`Remove ${row.certification_type_name}`}</button>
+        <button type="button" className="desk-button-ghost min-h-11" disabled={unlink.isPending} onClick={() => unlink.mutate(row.id)}>{t`Remove ${ph({ certificationTypeName: row.certification_type_name })}`}</button>
       </li>)}
     </ul> : <p>{t`This event is not an induction yet.`}</p>}
     {event.status !== "cancelled" && !canLinkEvent ? <p className="text-muted">{t`Linking an induction also needs access to this event.`}</p> : null}
@@ -97,15 +98,15 @@ function Induction({ makerspaceId, event, active = true, canLinkEvent = false }:
       })}
       {data.attendees.length ? <button type="button" className="desk-button-primary w-full sm:w-fit" disabled={!chosen.length || !data.can_grant || !started || grant.isPending}
         onClick={() => grant.mutate({ user_ids: chosen }, { onSuccess: response => { setResults(response.results); setChosen([]); } })}>
-        {grant.isPending ? <><BoxArt size={16} mono />{t`Granting…`}</> : t`Grant certification to ${chosen.length} selected`}</button> : null}
+        {grant.isPending ? <><BoxArt size={16} mono />{t`Granting…`}</> : t`Grant certification to ${ph({ chosenCount: chosen.length })} selected`}</button> : null}
     </fieldset> : null}
-    {results.length ? <ul className="grid gap-1" aria-label={t`Grant results`} role="status">
+    {results.length ? <LiveStatus as="ul" className="grid gap-1" aria-label={t`Grant results`}>
       {results.map(row => <li key={`${row.user_id}:${row.certification_type_id}`} className="flex flex-wrap items-center gap-2">
         <span className={row.status === "refused" ? "text-danger" : undefined}>{personName(row.user_id)} · {typeName(row.certification_type_id)}: {inductionResultText(row)}</span>
         {row.status === "granted" && row.guest && row.grant_id ? <button type="button" className="desk-button-ghost min-h-11" disabled={revoke.isPending}
           onClick={() => revoke.mutate(row.grant_id as number, { onSuccess: () => setResults(rows => rows.filter(item => item !== row)) })}>{t`Revoke`}</button> : null}
       </li>)}
-    </ul> : null}
+    </LiveStatus> : null}
     {error ? <p role="alert" className="text-danger">{errorText(error, error === link.error)}</p> : null}
   </section>;
 }

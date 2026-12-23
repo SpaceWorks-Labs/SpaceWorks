@@ -20,6 +20,7 @@ function mount(props: Partial<Parameters<typeof WarrantySection>[0]> = {}) {
 const dateInput = (label: string) => screen.getByText(label).closest("div")!.parentElement!.querySelector("input")! as HTMLInputElement;
 
 beforeEach(() => {
+  vi.stubEnv("VITE_EVENT_UPLOAD_ORIGINS", "https://files.test");
   Object.values(api).forEach((fn) => fn.mockReset());
   api.getWarranty.mockResolvedValue(warranty());
   api.saveWarranty.mockImplementation(async (_k: string, _i: number, payload: object) => ({ ...warranty(), ...payload }));

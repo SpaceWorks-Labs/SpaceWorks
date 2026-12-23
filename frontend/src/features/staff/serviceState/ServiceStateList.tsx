@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -45,7 +45,7 @@ export function ServiceStateList({ makerspaceId }: { makerspaceId: number }) {
             : <button type="button" className="desk-button min-h-11" disabled={change.isPending} onClick={() => submit(row, true)}>{t`Back in service`}</button>}
         </span>} />
       {taking && key(taking) === key(row) ? <form className="grid gap-2 rounded-control border border-line p-3" onSubmit={event => { event.preventDefault(); if (reason.trim()) submit(row, false, reason.trim()); }}>
-        <label className="grid gap-1 text-sm font-semibold">{t`Why is ${row.name} out of service?`}
+        <label className="grid gap-1 text-sm font-semibold">{t`Why is ${ph({ name: row.name })} out of service?`}
           <input className="desk-input" required value={reason} onChange={event => setReason(event.target.value)} /></label>
         <div className="flex flex-wrap gap-2">
           <button type="submit" className="desk-button-danger min-h-11" disabled={!reason.trim() || change.isPending}>{t`Take out of service`}</button>

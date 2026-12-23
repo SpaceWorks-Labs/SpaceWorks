@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { DashboardLayout } from "../../../components/layouts";
 import { EmptyState, ErrorText, Pagination } from "../../../components/ui";
@@ -56,7 +56,7 @@ export function OrganizationAnalyticsPanel({ makerspaces }: { makerspaces: Maker
           : data ? <AnalyticsData title={t`${title} · organization total`} rows={data.total.rows} spec={spec} hint={hint} /> : null },
       ...(organizationId && data ? [{ title: t`Breakdown by makerspace`, empty: { message: t`This organization doesn't own any spaces with reports yet.` },
         isEmpty: !data.breakdown.length, content: <div className="grid gap-6">{data.breakdown.map(entry => {
-          const name = makerspaces.find(space => space.id === entry.makerspace_id)?.name ?? t`Space #${entry.makerspace_id}`;
+          const name = makerspaces.find(space => space.id === entry.makerspace_id)?.name ?? t`Space #${ph({ makerspaceId: entry.makerspace_id })}`;
           return <section key={entry.makerspace_id}><h3 className="title-section mb-3">{name}</h3>
             <AnalyticsData title={`${title} · ${name}`} rows={entry.rows} spec={spec} hint={hint} />
           </section>;

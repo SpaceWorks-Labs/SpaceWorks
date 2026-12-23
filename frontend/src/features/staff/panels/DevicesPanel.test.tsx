@@ -92,7 +92,8 @@ describe("Devices identity panel", () => {
   it("shows loading, retry and empty states", async () => {
     staffRequest.mockImplementationOnce(() => Promise.reject(new Error("offline")));
     mount();
-    expect(screen.getByRole("status")).toBeInTheDocument();
+    // The loader is a named status; the layout's live region is a second, unnamed one.
+    expect(screen.getByRole("status", { name: /Loading/ })).toBeInTheDocument();
     fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
     expect(await screen.findByText("Offline")).toBeInTheDocument();
   });

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { ErrorBlock, StatusPill } from '../../../components/ui';
 import type { PrizePayableAwardRead } from '../../../generated/api';
 import { usePrizeAwardActions } from './hackmoneyApi';
@@ -20,16 +20,16 @@ export function PrizeAwardCard({ scope, award, claims, recording, currency = '',
   const open = award.status === 'owed' || award.status === 'part_paid';
   const unpaidConfirmed = award.shares.filter(share => share.state === 'confirmed' && !share.paid);
   const busy = recording || actions.split.isPending || actions.fulfil.isPending || actions.forfeit.isPending;
-  return <article className="grid gap-3 rounded-xl border border-line p-4" aria-label={t`${award.prize_name}, rank ${award.rank}`}>
+  return <article className="grid gap-3 rounded-xl border border-line p-4" aria-label={t`${ph({ prizeName: award.prize_name })}, rank ${ph({ rank: award.rank })}`}>
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <div><p className="font-semibold">{t`${award.prize_name} · rank ${award.rank}`}</p><p className="text-sm text-muted">{award.title}</p></div>
+      <div><p className="font-semibold">{t`${ph({ prizeName: award.prize_name })} · rank ${ph({ rank: award.rank })}`}</p><p className="text-sm text-muted">{award.title}</p></div>
       <div className="flex flex-wrap gap-2"><StatusPill label={label} tone={tone} />
-        {award.open_recoveries ? <StatusPill label={t`${award.open_recoveries} owed back`} tone="danger" /> : null}</div>
+        {award.open_recoveries ? <StatusPill label={t`${ph({ openRecoveries: award.open_recoveries })} owed back`} tone="danger" /> : null}</div>
     </div>
     <p className="text-sm">{prizeKindLabel(award.kind)}{award.funding === 'sponsor_direct' ? t` · paid by the sponsor` : ''}
       {award.amount_per_winner && award.kind === 'cash' ? ` · ${formatMoney(award.amount_per_winner, currency)}` : ''}{award.value_text ? ` · ${award.value_text}` : ''}</p>
     {award.shares.length ? <ul className="grid gap-1 text-sm" aria-label={t`Shares`}>{award.shares.map(share =>
-      <li key={share.id}>{t`Member #${share.member_id ?? '—'}: ${formatMoney(share.amount, currency)} · ${shareStateLabel(share.state)}`}{share.paid ? t` · paid` : ''}</li>)}</ul> : null}
+      <li key={share.id}>{t`Member #${ph({ memberId: share.member_id ?? '—' })}: ${ph({ shareAmount: formatMoney(share.amount, currency) })} · ${ph({ shareStateLabel: shareStateLabel(share.state) })}`}{share.paid ? t` · paid` : ''}</li>)}</ul> : null}
     <ErrorBlock error={actions.split.error || actions.fulfil.error || actions.forfeit.error} />
     {open && cash ? <PayoutForm award={award} recipients={unpaidConfirmed} busy={busy} currency={currency}
       onSubmit={fields => onRecord({ award_id: award.id, ...fields })} /> : null}

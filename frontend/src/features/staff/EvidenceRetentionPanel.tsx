@@ -1,5 +1,5 @@
 import { formatLocale, formatNumber } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { SettingsQueryState } from "./SettingsQueryState";
 import { SettingsEditorActions } from "./SettingsEditorActions";
 import { ConfirmDialog, SettingsRow } from "../../components/ui";
@@ -13,13 +13,15 @@ import {
   useEvidenceRetentionPreview,
   useUpdateEvidenceRetention,
 } from "./evidenceRetentionApi";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 
+// P6-F10: Intl's "megabyte" is decimal (10^6 bytes), so divide by 1,000,000, not 2^20.
 const bytes = (value: number) => new Intl.NumberFormat(formatLocale(), {
   style: "unit",
   unit: "megabyte",
   maximumFractionDigits: 1,
-}).format(value / 1_048_576);
+}).format(value / 1_000_000);
 
 const errorText = (error: unknown) =>
   error instanceof StructuredApiError
@@ -97,8 +99,8 @@ export function EvidenceRetentionPanel({ makerspaceId }: { makerspaceId: number 
       </form>
       <p className="mt-2 text-xs text-muted">
         {policy.data.override_days === null
-          ? t`Inherited platform default: ${policy.data.platform_default_days} days.`
-          : t`This space keeps photos for ${policy.data.override_days} days (the platform standard is ${policy.data.platform_default_days}).`}
+          ? t`Inherited platform default: ${ph({ platformDefaultDays: policy.data.platform_default_days })} days.`
+          : t`This space keeps photos for ${ph({ overrideDays: policy.data.override_days })} days (the platform standard is ${ph({ platformDefaultDays: policy.data.platform_default_days })}).`}
         {policy.data.object_expiry_enabled ? t` Automatic expiry is enabled.` : t` Automatic expiry is disabled.`}
       </p>
       {update.error ? <p className="mt-2 text-sm text-danger" role="alert">{errorText(update.error)}</p> : null}
@@ -107,21 +109,21 @@ export function EvidenceRetentionPanel({ makerspaceId }: { makerspaceId: number 
         {preview.error ? <span className="text-danger">{errorText(preview.error)}</span> : null}
         {matchingPreview ? (
           <p>
-            <span className="font-semibold">{t`Preview:`}</span>{t` ${formatNumber(matchingPreview.object_candidates)} photo objects (${bytes(matchingPreview.candidate_bytes)}) are eligible as of ${new Date(matchingPreview.as_of).toLocaleString(formatLocale())}.`}
+            <span className="font-semibold">{t`Preview:`}</span>{t` ${ph({ objectCandidates: formatNumber(matchingPreview.object_candidates) })} photo objects (${ph({ bytes: bytes(matchingPreview.candidate_bytes) })}) are eligible as of ${ph({ asOf: new Date(matchingPreview.as_of).toLocaleString(formatLocale()) })}.`}
             {matchingPreview.has_more ? t` The first sweep will continue in bounded batches.` : ""}
           </p>
         ) : null}
       </div></SettingsQueryState>
 
       {confirmation && (!matchingPreview || preview.isError) ? (
-        <div role="status" className="text-sm text-muted">
+        <LiveStatus as="div" className="text-sm text-muted">
           {preview.isFetching ? t`Calculating the impact of the shorter window…` : t`The impact of the shorter window could not be verified.`}
           <button type="button" className="desk-button-ghost" onClick={() => setConfirmation(null)}>{t`Cancel`}</button>
-        </div>
+        </LiveStatus>
       ) : null}
       {confirmation && matchingPreview && !preview.isError ? (
         <ConfirmDialog open tone="danger" safePrimary title={t`Shorten photo retention?`}
-          message={t`With a ${confirmation.days}-day window, ${formatNumber(matchingPreview.object_candidates)} photo objects (${bytes(matchingPreview.candidate_bytes)}) are eligible for permanent deletion when automatic expiry runs.`}
+          message={t`With a ${ph({ confirmationDays: confirmation.days })}-day window, ${ph({ objectCandidates: formatNumber(matchingPreview.object_candidates) })} photo objects (${ph({ bytes: bytes(matchingPreview.candidate_bytes) })}) are eligible for permanent deletion when automatic expiry runs.`}
           confirmLabel={t`Shorten retention`} pending={update.isPending} error={update.error}
           onCancel={() => setConfirmation(null)}
           onConfirm={() => update.mutate({ object_retention_days: confirmation.override }, {

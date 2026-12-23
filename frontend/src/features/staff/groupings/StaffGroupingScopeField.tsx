@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -7,6 +7,7 @@ import { ErrorText } from "../../../components/ui";
 import { StructuredApiError } from "../../../lib/api";
 import { isRetryable } from "../../../lib/api/errors";
 import { groupingErrorText, groupingKeys, groupingsApi, useGroupingDimensions, type GroupingDimension } from "./groupingsApi";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /** Off switch, no `manage_member_units`, or a row outside the caller reach: the server says 404/403. */
 const hidden = (error: unknown) => error instanceof StructuredApiError && [403, 404].includes(error.status);
@@ -21,7 +22,7 @@ export function scopeGroups(dimensions: GroupingDimension[], valueIds: number[])
 /** The plain-words summary shown before saving: what this person will see. */
 export function scopeSummary(groups: { dimension: string; values: string[] }[], name: string): string {
   if (!groups.length) return t`${name} sees every member of the space (as far as their role allows).`;
-  const parts = groups.map(group => t`${group.dimension} is ${group.values.join(t` or `)}`).join(t` and `);
+  const parts = groups.map(group => t`${ph({ dimension: group.dimension })} is ${ph({ values: group.values.join(t` or `) })}`).join(t` and `);
   return t`${name} sees only members whose ${parts}. A member with no value in those dimensions is hidden. A unit limit, if set, narrows this further.`;
 }
 
@@ -60,11 +61,11 @@ export function StaffGroupingScopeField({ makerspaceId, membershipId, name }: { 
             <input type="checkbox" className="h-5 w-5 accent-accent" checked={value.includes(item.id)} disabled={save.isPending}
               onChange={event => toggle(item.id, event.target.checked)} />{item.name}</label>)}
       </fieldset>) : <p className="text-sm text-muted">{t`Add grouping values first to limit staff by them.`}</p>}
-      <p role="status" className="text-sm text-ink">{scopeSummary(scopeGroups(dimensions.data?.dimensions ?? [], value), name)}</p>
+      <LiveStatus className="text-sm text-ink">{scopeSummary(scopeGroups(dimensions.data?.dimensions ?? [], value), name)}</LiveStatus>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="desk-button min-h-11" disabled={save.isPending || !dirty} onClick={() => save.mutate(value)}>
           {save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save grouping limit`}</button>
-        {save.isSuccess ? <span role="status" className="text-sm text-muted">{t`Grouping limit saved.`}</span> : null}
+        {save.isSuccess ? <LiveStatus as="span" className="text-sm text-muted">{t`Grouping limit saved.`}</LiveStatus> : null}
       </div>
       {save.error ? <ErrorText message={groupingErrorText(save.error)} /> : null}
     </>}

@@ -54,18 +54,24 @@ describe("backup and restore by role and deployment mode", () => {
   it("a superadmin on a host with no archive cannot restore and is told to create one first", async () => {
     backup("host", true);
     const restore = await screen.findByRole("button", { name: "Restore from a backup…" });
-    expect(restore).toBeDisabled();
+    // Blocked with a visible reason: focusable (aria-disabled), and a click opens no restore dialog.
+    expect(restore).toHaveAttribute("aria-disabled", "true");
     expect(await screen.findByText("Create a full deployment archive before restoring.")).toBeInTheDocument();
+    expect(restore).toHaveAccessibleDescription("Create a full deployment archive before restoring.");
+    fireEvent.click(restore);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
   it("an available archive enables Restore, which names that it replaces live data", async () => {
     backup("host", true, [archive()]);
-    await waitFor(() => expect(screen.getByRole("button", { name: "Restore from a backup…" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Restore from a backup…" })).not.toHaveAttribute("aria-disabled"));
+    expect(screen.getByRole("button", { name: "Restore from a backup…" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Restore from a backup…" })).not.toHaveAttribute("aria-disabled");
     expect(screen.getByText(/A restore replaces live deployment data/)).toBeVisible();
   });
   it("a failed archive does not count as restorable", async () => {
     backup("host", true, [archive({ status: "failed", failure_detail: "disk full" })]);
     await screen.findByText("Host backup schedule");
-    expect(screen.getByRole("button", { name: "Restore from a backup…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Restore from a backup…" })).toHaveAttribute("aria-disabled", "true");
   });
   it("creating an archive sends one POST while the first is pending, then reloads the archive list", async () => {
     let finish: (value: unknown) => void = () => undefined;
@@ -113,7 +119,7 @@ describe("data export by job state", () => {
   it("no exports yet: the empty line shows and Request export is offered", async () => {
     exportsPanel([]);
     expect(await screen.findByText(/No exports yet/)).toBeVisible();
-    await waitFor(() => expect(screen.getByRole("button", { name: "Request export" })).toBeEnabled());
+    await waitFor(() => { expect(screen.getByRole("button", { name: "Request export" })).toBeEnabled(); expect(screen.getByRole("button", { name: "Request export" })).not.toHaveAttribute("aria-disabled"); });
   });
   it("a ready export shows its row count and a Download button", async () => {
     exportsPanel([job()]);
@@ -124,13 +130,16 @@ describe("data export by job state", () => {
   it("an export being built disables Request export and says why", async () => {
     exportsPanel([job({ status: "running", manifest: {} })]);
     expect(await screen.findByText("Building snapshot")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Request export" })).toBeDisabled();
+    const request = screen.getByRole("button", { name: "Request export" });
+    expect(request).toHaveAttribute("aria-disabled", "true");
+    expect(request).toHaveAccessibleDescription(/.+/);
     expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
   });
   it("a failed export reads the plain reason in an alert and still allows a new request", async () => {
     exportsPanel([job({ status: "failed", failure_code: "deadline_exceeded" })]);
     expect(await screen.findByRole("alert")).toHaveTextContent("This export took too long. Try again at a quieter time.");
     expect(screen.getByRole("button", { name: "Request export" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Request export" })).not.toHaveAttribute("aria-disabled");
   });
   it("the member-data disclosure is open before the first request and can be hidden", async () => {
     exportsPanel([]);
@@ -143,7 +152,7 @@ describe("data export by job state", () => {
     mocks.exportRequest.mockReturnValue(new Promise(resolve => { finish = resolve; }));
     const invalidate = exportsPanel([]);
     const request = await screen.findByRole("button", { name: "Request export" });
-    await waitFor(() => expect(request).toBeEnabled());
+    await waitFor(() => { expect(request).toBeEnabled(); expect(request).not.toHaveAttribute("aria-disabled"); });
     fireEvent.click(request);
     await waitFor(() => expect(screen.getByRole("button", { name: /Requesting/ })).toBeDisabled());
     fireEvent.click(screen.getByRole("button", { name: /Requesting/ }));
@@ -155,7 +164,7 @@ describe("data export by job state", () => {
     mocks.exportRequest.mockRejectedValue(new StructuredApiError(409, { detail: "An export is already being built.", code: "export_in_progress" }));
     exportsPanel([]);
     const request = await screen.findByRole("button", { name: "Request export" });
-    await waitFor(() => expect(request).toBeEnabled());
+    await waitFor(() => { expect(request).toBeEnabled(); expect(request).not.toHaveAttribute("aria-disabled"); });
     fireEvent.click(request);
     expect(await screen.findByRole("alert")).toHaveTextContent("An export is already being built.");
   });

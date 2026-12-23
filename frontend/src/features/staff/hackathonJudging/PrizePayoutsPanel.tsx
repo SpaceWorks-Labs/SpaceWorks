@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from 'react';
 import { Banknote } from 'lucide-react';
 import { EmptyState, ErrorBlock, Field, StatusPill } from '../../../components/ui';
@@ -8,6 +8,7 @@ import { PrizeAwardCard } from './PrizeAwardCard';
 import type { PayoutRead, PrizePayableAwardRead } from '../../../generated/api';
 import type { Scope } from './types';
 import { formatMoney, paymentMethodLabel } from '../../../lib/money';
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /** Record prize payouts by hand (C-38). Each payout is a ledger expense of the GROSS prize; tax deducted
  * (#181) is recorded beside it. Mistakes are reversed, never edited. */
@@ -23,7 +24,7 @@ export function PrizePayoutsPanel({ scope, claims = false }: { scope: Scope; cla
     {awards.length ? <div className="grid gap-3">{awards.map(award =>
       <PrizeAwardCard key={award.id} scope={scope} award={award} claims={claims} recording={record.isPending} currency={currency}
         onRecord={fields => record.mutate(fields)} />)}</div>
-      : <p className="text-sm text-muted" role="status">{t`Payouts open once results are published.`}</p>}
+      : <LiveStatus className="text-sm text-muted">{t`Payouts open once results are published.`}</LiveStatus>}
     {!list.isLoading && !list.error && !list.data?.count ? <EmptyState title={t`No payouts recorded`} description={t`Recorded payouts and reversals appear here.`} /> : null}
     {list.data?.results.map(row => <PayoutRow key={row.id} row={row} busy={reverse.isPending}
       onReverse={reason => reverse.mutate({ id: row.id, reason })} />)}
@@ -36,8 +37,8 @@ function PayoutRow({ row, busy, onReverse }: { row: PayoutRead; busy: boolean; o
   return <article className="grid gap-2 rounded-xl border border-line bg-panel p-4">
     <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold">{row.prize_name}</p>
       <StatusPill label={row.kind === 'reversal' ? t`Reversal` : row.allowed_actions.includes('reverse') ? t`Paid` : t`Reversed`} /></div>
-    <p className="text-sm">{taxed ? t`Gross ${formatMoney(row.amount, row.currency)} · tax deducted ${formatMoney(row.tds_amount, row.currency)} · net ${formatMoney(row.net_amount, row.currency)}` : formatMoney(row.amount, row.currency)}
-      {` · ${paymentMethodLabel(row.method)} · ${row.paid_on}`}{row.reference ? ` · ${row.reference}` : ''}{row.recipient_id ? t` · member #${row.recipient_id}` : ''}</p>
+    <p className="text-sm">{taxed ? t`Gross ${ph({ amount: formatMoney(row.amount, row.currency) })} · tax deducted ${ph({ tdsAmount: formatMoney(row.tds_amount, row.currency) })} · net ${ph({ netAmount: formatMoney(row.net_amount, row.currency) })}` : formatMoney(row.amount, row.currency)}
+      {` · ${paymentMethodLabel(row.method)} · ${row.paid_on}`}{row.reference ? ` · ${row.reference}` : ''}{row.recipient_id ? t` · member #${ph({ recipientId: row.recipient_id })}` : ''}</p>
     {row.allowed_actions.includes('reverse') ? <div className="flex flex-wrap items-end gap-2">
       <Field label={t`Reason for reversing`}><input className="desk-input min-h-11" maxLength={300} value={reason} onChange={e => setReason(e.target.value)} /></Field>
       <button type="button" className="desk-button min-h-11" disabled={busy || !reason.trim()} onClick={() => onReverse(reason.trim())}>{t`Reverse payout`}</button></div> : null}

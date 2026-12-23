@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { toast } from "../../../components/ui/toastStore";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -31,7 +31,7 @@ export function NeedsFixShelf({ makerspace, nav = {} }: { makerspace: Makerspace
     onSuccess: (_data, variables) => {
       setScrapTarget(null);
       const { item } = variables;
-      toast(variables.action === "repair" ? (item?.name ? t`${variables.quantity} × ${item.name} back in stock.` : t`${variables.quantity} × Item back in stock.`) : t`Units scrapped.`);
+      toast(variables.action === "repair" ? (item?.name ? t`${ph({ variablesQuantity: variables.quantity })} × ${ph({ name: item.name })} back in stock.` : t`${ph({ variablesQuantity: variables.quantity })} × Item back in stock.`) : t`Units scrapped.`);
       invalidateInventoryViews(client, makerspace.id, makerspace.slug);
     },
   });
@@ -48,19 +48,19 @@ export function NeedsFixShelf({ makerspace, nav = {} }: { makerspace: Makerspace
     stats={[{ label: (shelf.data?.count ?? rows.length) > rows.length ? t`Units to fix on this page` : t`Units to fix`, value: rows.reduce((sum, item) => sum + item.needs_fix_quantity, 0) },
       { label: t`Products affected`, value: shelf.data?.count ?? rows.length }]}
     body={{ kind: "rows", rows: rows.map(item => <ListRow key={item.id} title={item.name}
-      identity={{ kind: "icon", icon: "Wrench", tone: "warn" }} meta={<>{t`${item.available_quantity} available · ${item.total_quantity} total`} {item.is_archived ? <StatusPill label={t`Archived`} /> : null}</>}
+      identity={{ kind: "icon", icon: "Wrench", tone: "warn" }} meta={<>{t`${ph({ availableQuantity: item.available_quantity })} available · ${ph({ totalQuantity: item.total_quantity })} total`} {item.is_archived ? <StatusPill label={t`Archived`} /> : null}</>}
       // UI-EDIT-A (FLOW-LEND break 2): an individually tracked item is repaired unit by unit; a count action is refused (409).
-      right={item.tracking_mode === "individual" ? <div className="flex flex-wrap items-center gap-3"><StatusPill tone="warn" label={t`${item.needs_fix_quantity} to fix`} />
+      right={item.tracking_mode === "individual" ? <div className="flex flex-wrap items-center gap-3"><StatusPill tone="warn" label={t`${ph({ needsFixQuantity: item.needs_fix_quantity })} to fix`} />
         <span className="text-sm text-muted">{t`Tracked per unit: fix each unit from the item.`}</span>
         {link("inventory", { item: item.id }) ? <RouteLink className="desk-button min-h-11" href={link("inventory", { item: item.id })!}>{t`Open units`}</RouteLink> : null}</div>
-      : <div className="flex flex-wrap items-end gap-3"><StatusPill tone="warn" label={t`${item.needs_fix_quantity} to fix`} />
+      : <div className="flex flex-wrap items-end gap-3"><StatusPill tone="warn" label={t`${ph({ needsFixQuantity: item.needs_fix_quantity })} to fix`} />
         <label className="grid gap-1 text-sm">{t`Quantity`}<QuantityStepper label="quantity" min={1} max={item.needs_fix_quantity}
           value={qty[item.id] ?? String(item.needs_fix_quantity)} onValueChange={value => setQty(current => ({ ...current, [item.id]: value }))} /></label>
         <button className="desk-button self-end" disabled={act.isPending || !valid(item)} onClick={() => run(item, "repair")}>{act.isPending && act.variables?.item.id === item.id ? t`Repairing…` : t`Repaired`}</button>
-        <OverflowMenu label={t`Actions for ${item.name}`} actions={[{ label: t`Scrap`, confirms: true, tone: "danger", onClick: () => setScrapTarget(item), disabled: act.isPending || !valid(item), disabledReason: act.isPending || !valid(item) ? t`Choose an eligible quantity.` : undefined }]} />
+        <OverflowMenu label={t`Actions for ${ph({ name: item.name })}`} actions={[{ label: t`Scrap`, confirms: true, tone: "danger", onClick: () => setScrapTarget(item), disabled: act.isPending || !valid(item), disabledReason: act.isPending || !valid(item) ? t`Choose an eligible quantity.` : undefined }]} />
       </div>} />) }}
     detail={<><ErrorText message={inventoryRefusalText(act.error)} />
-      <ConfirmDialog open={Boolean(scrapTarget)} title={scrapTarget ? t`Scrap ${quantity(scrapTarget)} × ${scrapTarget.name}?` : t`Scrap units?`}
+      <ConfirmDialog open={Boolean(scrapTarget)} title={scrapTarget ? t`Scrap ${ph({ quantity: quantity(scrapTarget) })} × ${ph({ scrapTargetName: scrapTarget.name })}?` : t`Scrap units?`}
         message={t`They're removed from inventory for good.`} confirmLabel={t`Scrap`} tone="danger" pending={act.isPending}
         onCancel={() => setScrapTarget(null)} onConfirm={() => { if (scrapTarget) run(scrapTarget, "scrap"); }} /></>} />;
 }

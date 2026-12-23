@@ -1,5 +1,5 @@
 import { formatDateTime } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { ListLayout } from "../../../components/layouts";
 import { DataTable, RelativeTime } from "../../../components/ui";
@@ -43,12 +43,12 @@ export function AuditLog({ makerspaceId, platform = false, actions }: { makerspa
   const logs = platform ? platformLogs : spaceLogs;
   const clear = () => list.update({ ...emptyAuditFilters, makerspace: makerspaceId ? String(makerspaceId) : "", platform_only: "" });
   const chips = Object.entries(filters).filter(([key, value]) => key in emptyAuditFilters && value && !(key === "makerspace" && value === String(makerspaceId)))
-    .map(([key, value]) => ({ key, label: key === "area" ? t`Area: ${auditAreaLabel(value)}` : `${key.replace(/_/g, " ")}: ${value}`, onRemove: () => list.update({ [key]: "" }) }))
+    .map(([key, value]) => ({ key, label: key === "area" ? t`Area: ${ph({ auditAreaLabel: auditAreaLabel(value) })}` : `${key.replace(/_/g, " ")}: ${value}`, onRemove: () => list.update({ [key]: "" }) }))
     .concat(platform && list.values.platform_only ? [{ key: "platform_only", label: t`Platform-level only`, onRemove: () => list.update({ platform_only: "" }) }] : []);
 
   return <ListLayout width="wide"
     header={{ title: platform ? t`Platform audit log` : t`Audit log`, subtitle: platform ? t`Every space's trail and the platform's own actions, append-only. Filter by makerspace ID, or show platform-level rows only.` : areas ? t`State changes in the areas you work in, append-only. The Space Manager sees the whole trail.` : t`Every state change in this makerspace, append-only.`, meta: canVerify ? <AuditVerificationStatus key={new URLSearchParams(verifyParams).toString()} makerspaceId={filters.makerspace} params={verifyParams} /> : undefined }}
-    state={{ status: logs.isLoading ? "loading" : logs.error ? "error" : "ready", error: isRetryable(logs.error) ? (t`Couldn't load audit entries${logs.error?.message ? ` (${logs.error.message})` : ""}. Try again.`) : (logs.error instanceof Error ? logs.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(logs.error) ? () => void logs.refetch() : undefined }}
+    state={{ status: logs.isLoading ? "loading" : logs.error ? "error" : "ready", error: isRetryable(logs.error) ? (t`Couldn't load audit entries${ph({ errorMessage: logs.error?.message ? ` (${logs.error.message})` : "" })}. Try again.`) : (logs.error instanceof Error ? logs.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(logs.error) ? () => void logs.refetch() : undefined }}
     isEmpty={Boolean(logs.data && !logs.data.results.length)} filtered={chips.length > 0}
     empty={{ message: areas ? t`No audit entries in your areas yet.` : t`No audit entries yet. Complete a workflow to start the trail.` }}
     filteredEmpty={{ message: t`No entries match these filters. Clear filters to see the trail.`, action: { label: t`Clear filters`, onClick: clear } }}

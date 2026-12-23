@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { invalidateInventoryViews } from "../queryInvalidation";
 import { useContext, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -23,6 +23,7 @@ import {
   type ConsumablePage, type ConsumableRow, type ConsumableStatus,
 } from "./consumablesApi";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 const STATUSES: { key: ConsumableStatus; label: string }[] = [
   { key: "all", label: t`All` }, { key: "low", label: t`Running low` }, { key: "ok", label: t`Stocked` },
@@ -69,7 +70,7 @@ export function ConsumablesPanel({ makerspace, canEditInventory = false }: { mak
 }
 
 function ConsumableListRow({ row, toBuyHref, onUse }: { row: ConsumableRow; toBuyHref?: string; onUse?: () => void }) {
-  const threshold = row.threshold === null ? t`No reorder level` : t`reorder at ${row.threshold}`;
+  const threshold = row.threshold === null ? t`No reorder level` : t`reorder at ${ph({ threshold: row.threshold })}`;
   return <ListRow title={row.name} identity={{ kind: "icon", icon: row.status === "low" ? "TriangleAlert" : "Circle", tone: row.status === "low" ? "emphasis" : SOURCE_TONES[row.source] }}
     meta={<><span className="tabular-nums">{row.remaining} {unitLabel(row.unit)}</span> · {threshold}{row.machine_name ? ` · ${row.machine_name}` : ""}</>}
     right={<div className="flex flex-wrap items-center gap-2">
@@ -101,7 +102,7 @@ function LogUseDialog({ row, makerspaceId, auditHref, canReviewAudit, onClose, l
       onClose();
     },
   });
-  return <Modal open onClose={onClose} title={t`Log use of ${row.name}`}>
+  return <Modal open onClose={onClose} title={t`Log use of ${ph({ name: row.name })}`}>
     <form className="grid gap-4" onSubmit={event => { event.preventDefault(); if (!valid || !linked.admitted() || linked.owner(row.id).current(linkedScope)) return; const finish = linked.beginOrdinary(row.id); if (finish) { setOrdinaryUnknown(true); use.mutate(finish); } }}>
       <p className="text-sm text-muted"><span className="tabular-nums">{row.remaining}</span> {unitLabel(row.unit)}. {t`Used stock is never lent and does not come back.`}</p>
       <Field label={t`How many were used`}><input className="desk-input" type="number" min={1} step={1} required value={quantity} onChange={event => setQuantity(event.target.value)} /></Field>
@@ -112,8 +113,8 @@ function LogUseDialog({ row, makerspaceId, auditHref, canReviewAudit, onClose, l
         <button type="submit" className="desk-button-primary" disabled={!valid || use.isPending || linkedLocked || ordinaryUnknown}>{use.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Log use`}</button>
       </div>
     </form>
-    {ordinaryUnknown && !use.isPending ? <div className="mt-4 grid gap-2 text-sm" role="status"><p className="text-ink">{t`The result may be unknown. Review the authorized audit history before recording another use.`}</p>
-      {canReviewAudit() ? <div className="flex flex-wrap items-center gap-2"><RouteLink className="desk-button" href={auditHref}>{t`Open audit log`}</RouteLink><button type="button" className="desk-button" onClick={() => { if (linked.resolveOrdinary(row.id, canReviewAudit())) setOrdinaryUnknown(false); }}>{t`I reviewed the audit log`}</button></div> : <p>{t`Ask a manager to review the audit log.`}</p>}</div> : null}
+    {ordinaryUnknown && !use.isPending ? <LiveStatus as="div" className="mt-4 grid gap-2 text-sm"><p className="text-ink">{t`The result may be unknown. Review the authorized audit history before recording another use.`}</p>
+      {canReviewAudit() ? <div className="flex flex-wrap items-center gap-2"><RouteLink className="desk-button" href={auditHref}>{t`Open audit log`}</RouteLink><button type="button" className="desk-button" onClick={() => { if (linked.resolveOrdinary(row.id, canReviewAudit())) setOrdinaryUnknown(false); }}>{t`I reviewed the audit log`}</button></div> : <p>{t`Ask a manager to review the audit log.`}</p>}</LiveStatus> : null}
     {linkedEnabled && linked.admitted() && !ordinaryUnknown ? <LinkedConsumableUse tenant={makerspaceId} product={row.id} scope={linkedScope} owner={linked.owner(row.id)} admitted={linked.admitted} acquire={() => linked.acquire(row.id)} onLockChange={setLinkedLocked} /> : null}
   </Modal>;
 }

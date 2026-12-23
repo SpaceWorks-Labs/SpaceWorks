@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import type { ReactNode } from "react";
 
 import type { LedgerRow } from "./LedgerParts";
@@ -31,7 +31,7 @@ export function LedgerGroupedRows({ rows, grouping, renderRow }: {
     <section key={group.key} className="grid min-w-0 gap-2" aria-label={group.label}>
       <h3 className="flex flex-wrap items-baseline justify-between gap-2 title-section">
         <span className="[overflow-wrap:anywhere]">{group.label}</span>
-        <span className="text-sm font-normal text-muted">{t`${group.rows.length} records · ${group.quantity} items out`}</span>
+        <span className="text-sm font-normal text-muted">{t`${ph({ rowsCount: group.rows.length })} records · ${ph({ groupQuantity: group.quantity })} items out`}</span>
       </h3>
       {group.rows.map(renderRow)}
     </section>)}

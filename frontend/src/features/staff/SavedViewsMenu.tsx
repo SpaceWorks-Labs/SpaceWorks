@@ -1,6 +1,6 @@
 import { LogoLoader } from "../../components/LogoLoader";
 import { QueryErrors } from "../../components/ui/QueryErrors";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useContext, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -77,8 +77,8 @@ export function SavedViewsMenu({ makerspaceId, entity, state, onRestore, eventId
   return <div className="flex items-center gap-2">
     {!manage ? <QueryErrors queries={[views]} /> : null}
     <OverflowMenu label={t`Views`} showLabel actions={[
-      ...presets.map(preset => ({ label: t`${preset.label} (${preset.count})`, onClick: () => onRestore(preset.filters) })),
-      ...(views.data?.results ?? []).map(view => ({ label: view.shared ? t`${view.name} (shared)` : view.name, onClick: () => onRestore(view.state) })),
+      ...presets.map(preset => ({ label: t`${ph({ presetLabel: preset.label })} (${ph({ presetCount: preset.count })})`, onClick: () => onRestore(preset.filters) })),
+      ...(views.data?.results ?? []).map(view => ({ label: view.shared ? t`${ph({ name: view.name })} (shared)` : view.name, onClick: () => onRestore(view.state) })),
       ...(views.data?.previous ? [{ label: t`Previous views`, onClick: () => setPage(p => p - 1) }] : []),
       ...(views.data?.next ? [{ label: t`More views`, onClick: () => setPage(p => p + 1) }] : []),
       { label: t`Save current view…`, onClick: () => setOpen(true) },

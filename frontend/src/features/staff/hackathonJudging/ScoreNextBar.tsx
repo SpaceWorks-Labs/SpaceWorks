@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CheckCircle2, ListChecks } from 'lucide-react';
 import { ErrorBlock } from '../../../components/ui';
@@ -52,7 +52,7 @@ export function ScoreNextBar({ scope, assignments, renderEditor, onOpen }: { sco
     </div>
     <ErrorBlock error={next.error || opened.error} onRetry={opened.error ? () => void opened.refetch() : undefined} />
     {current && opened.data ? <div className="grid gap-3 border-t border-line pt-3">
-      <h3 ref={heading} tabIndex={-1} className="title-section outline-none">{t`Now scoring: ${opened.data.title}`}</h3>
+      <h3 ref={heading} tabIndex={-1} className="title-section outline-none">{t`Now scoring: ${ph({ title: opened.data.title })}`}</h3>
       {renderEditor(opened.data, (action, fields) => { if (finishesProject(action, fields)) advance(current.roundId); })}
     </div> : current && opened.isLoading ? <LogoLoader label={t`Opening the project…`} size={48} className="min-h-16 py-3" /> : null}
   </section>;

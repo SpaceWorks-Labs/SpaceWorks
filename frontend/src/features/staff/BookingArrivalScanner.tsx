@@ -1,5 +1,5 @@
 import { formatLocale } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ScanWorkbench } from "../../components/ui";
@@ -48,13 +48,13 @@ export function BookingArrivalScanner({ makerspaceId, spaceId }: { makerspaceId:
   const reverse = useMutation({ mutationFn: () => staffRequest<BookingArrival>(path + `${result!.booking_id}/reverse/`, { method: "POST", body: "{}" }),
     onSuccess: async (value) => {
       setResult(value); forget();
-      setRecent((rows) => [{ key: `${value.booking_id}:${Date.now()}`, label: t`${value.display_name} arrival reversed`, meta: value.space_name, tone: "warn" as const }, ...rows].slice(0, 5));
+      setRecent((rows) => [{ key: `${value.booking_id}:${Date.now()}`, label: t`${ph({ displayName: value.display_name })} arrival reversed`, meta: value.space_name, tone: "warn" as const }, ...rows].slice(0, 5));
       await invalidate();
     }, onError: () => setResult(null) });
   const depart = useMutation({ mutationFn: (input: DepartureInput) => staffRequest<BookingArrival>(path + `${result!.booking_id}/depart/`, { method: "POST", body: JSON.stringify(input) }),
     onSuccess: async (value) => {
       setResult(value); forget();
-      setRecent((rows) => [{ key: `${value.booking_id}:${Date.now()}`, label: t`${value.display_name} checked out`, meta: value.space_name, tone: "success" as const }, ...rows].slice(0, 5));
+      setRecent((rows) => [{ key: `${value.booking_id}:${Date.now()}`, label: t`${ph({ displayName: value.display_name })} checked out`, meta: value.space_name, tone: "success" as const }, ...rows].slice(0, 5));
       await Promise.all([invalidate(), client.invalidateQueries({ queryKey: ["booking-issues", makerspaceId] })]);
     } });
   const busy = resolve.isPending || confirm.isPending || reverse.isPending || depart.isPending;
@@ -70,13 +70,13 @@ export function BookingArrivalScanner({ makerspaceId, spaceId }: { makerspaceId:
     <div><h2 id="booking-arrival-title" className="title-panel">{t`QR arrival`}</h2>
       <p className="mt-1 text-sm text-muted">{t`Scan or paste the private booking QR for this resource. Resolve checks details; confirm records arrival. Arrival does not complete a booking or authorize physical access.`}</p></div>
     <ScanWorkbench onFind={find} searchLabel={t`Booking QR`} helper={t`Paste the private booking QR. Check the details before confirming arrival.`}
-      cameraLabel="Hold the booking QR inside the frame" findPending={busy} recent={recent} recentTitle="Recent arrivals"
+      cameraLabel={t`Hold the booking QR inside the frame`} findPending={busy} recent={recent} recentTitle={t`Recent arrivals`}
       result={result ? { title: result.display_name, tone: result.arrived_at || result.can_arrive ? "success" : "warn",
         summary: <div className="grid gap-2">
           <p>{result.space_name}</p>
           <p>{time(result.starts_at, result.timezone)} – {time(result.ends_at, result.timezone)} ({result.timezone})</p>
           <p>{opsStatusLabel(result.status)} · {result.arrived_at ? t`Arrival recorded` : t`No active arrival`}{result.departed_at ? t` · Checked out` : ""}</p>
-          <p className="text-base">{t`Waiver: ${waiverStateLabel(result.waiver_state)} (advisory)`}</p>
+          <p className="text-base">{t`Waiver: ${ph({ waiverStateLabel: waiverStateLabel(result.waiver_state) })} (advisory)`}</p>
         </div>,
         next: canConfirm ? { label: t`Confirm arrival`, onClick: () => confirm.mutate(), disabled: busy, disabledReason: busy ? t`Wait for the current request to finish.` : undefined }
           : { label: t`Scan another`, onClick: clear },

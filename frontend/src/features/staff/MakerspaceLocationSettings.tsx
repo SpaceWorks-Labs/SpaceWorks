@@ -18,13 +18,17 @@ export function MakerspaceLocationSettings({ makerspace, settings, loading }: Pr
   const queryClient = useQueryClient();
   const currentLocation = settings?.location ?? makerspace.location ?? "";
   const currentMapUrl = settings?.map_url ?? makerspace.map_url ?? "";
+  // persona-fx-public F7: step-free access, toilets and parking, shown on the public home and event venue.
+  const currentAccess = settings?.accessibility_notes ?? makerspace.accessibility_notes ?? "";
   const [locationInput, setLocationInput] = useState(currentLocation);
   const [mapUrlInput, setMapUrlInput] = useState(currentMapUrl);
+  const [accessInput, setAccessInput] = useState(currentAccess);
 
   useEffect(() => {
     setLocationInput(currentLocation);
     setMapUrlInput(currentMapUrl);
-  }, [currentLocation, currentMapUrl, makerspace.id]);
+    setAccessInput(currentAccess);
+  }, [currentLocation, currentMapUrl, currentAccess, makerspace.id]);
 
   const updateLocation = useMutation({
     mutationFn: () =>
@@ -33,11 +37,13 @@ export function MakerspaceLocationSettings({ makerspace, settings, loading }: Pr
         body: JSON.stringify({
           location: locationInput.trim(),
           map_url: mapUrlInput.trim(),
+          accessibility_notes: accessInput.trim(),
         }),
       }),
     onSuccess: (updated) => {
       setLocationInput(updated.location ?? "");
       setMapUrlInput(updated.map_url ?? "");
+      setAccessInput(updated.accessibility_notes ?? "");
       queryClient.invalidateQueries({ queryKey: ["makerspace-settings", makerspace.id] });
       queryClient.invalidateQueries({ queryKey: ["makerspaces"] });
       queryClient.invalidateQueries({ queryKey: ["staff", "makerspaces"] });
@@ -48,12 +54,13 @@ export function MakerspaceLocationSettings({ makerspace, settings, loading }: Pr
 
   const changed =
     locationInput.trim() !== currentLocation ||
-    mapUrlInput.trim() !== currentMapUrl;
+    mapUrlInput.trim() !== currentMapUrl ||
+    accessInput.trim() !== currentAccess;
   const saveDisabled = loading || updateLocation.isPending || !changed;
   const savedMapUrl = currentMapUrl.trim();
 
   return (
-    <SettingsRow label={t`Location`} helper={t`Public location label and optional Google Maps link shown on public pages.`}><div className="@container grid min-w-0 gap-4">
+    <SettingsRow label={t`Location`} helper={t`Public location label, optional Google Maps link and accessibility notes shown on public pages.`}><div className="@container grid min-w-0 gap-4">
       <form
         className="grid min-w-0 gap-4"
         onSubmit={(event) => {
@@ -73,7 +80,7 @@ export function MakerspaceLocationSettings({ makerspace, settings, loading }: Pr
             </div>
 
           </div>
-          <SettingsEditorActions dirty={changed} onDiscard={() => { setLocationInput(currentLocation); setMapUrlInput(currentMapUrl); }} pending={updateLocation.isPending} disabled={saveDisabled} />
+          <SettingsEditorActions dirty={changed} onDiscard={() => { setLocationInput(currentLocation); setMapUrlInput(currentMapUrl); setAccessInput(currentAccess); }} pending={updateLocation.isPending} disabled={saveDisabled} />
         </div>
 
         <div className="grid min-w-0 gap-3 @xl:grid-cols-2">
@@ -97,6 +104,12 @@ export function MakerspaceLocationSettings({ makerspace, settings, loading }: Pr
             <span className="text-xs font-normal text-muted">{t`Open Google Maps → Share → Copy link → paste here`}</span>
           </label>
         </div>
+        <label className="grid min-w-0 max-w-2xl gap-2 text-sm font-semibold text-ink">
+          <span>{t`Accessibility notes (optional)`}</span>
+          <textarea className="desk-input min-h-20" maxLength={1000} value={accessInput} onChange={(event) => setAccessInput(event.target.value)}
+            placeholder={t`Step-free entrance at the side door, accessible toilet on the ground floor, two blue-badge spaces.`} />
+          <span className="text-xs font-normal text-muted">{t`Shown on your public page and on events held here.`}</span>
+        </label>
 
         {savedMapUrl ? (
           <a

@@ -10,6 +10,7 @@ import { StaffBookingAvailability } from "./StaffBookingAvailability";
 import { OrganizationHoursBankEditor } from "./OrganizationHoursBankEditor";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type OrganizationChoice = { organization_id: number; name: string; contacts: { member_id: number; name: string }[] };
 
@@ -80,7 +81,7 @@ export function StaffOrganizationBookingForm({ makerspaceId, space }: { makerspa
     {organizationId ? <OrganizationHoursBankEditor makerspaceId={makerspaceId} organizationId={organizationId} /> : null}
     <StaffBookingAvailability spaceId={space.id} start={start} end={end} />
     {create.error ? <p role="alert" className="text-sm text-danger">{create.error.message}</p> : null}
-    {create.isSuccess ? <p role="status" className="text-sm text-success-ink">{create.data.status === "pending" ? t`Booking requested; it awaits approval.` : t`Booking created.`}</p> : null}
+    {create.isSuccess ? <LiveStatus className="text-sm text-success-ink">{create.data.status === "pending" ? t`Booking requested; it awaits approval.` : t`Booking created.`}</LiveStatus> : null}
     <button type="submit" className="desk-button-primary w-full sm:w-fit" disabled={!ready || create.isPending}>{create.isPending ? <><BoxArt size={16} mono />{t`Booking…`}</> : t`Create organization booking`}</button>
   </form>;
 }

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useContext, useState } from "react";
 
@@ -11,6 +11,7 @@ import { EventRoomBookingChoices, EventRoomMemberPrice } from "./EventRoomStepPa
 import { StaffBookingAvailability } from "./StaffBookingAvailability";
 import { PagePager } from "../../components/ui";
 import { LogoLoader } from "../../components/LogoLoader";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export type RoomChoice = { mode: "none" | RoomMode; space_id: number; member_id: number; booking_id: number; price_confirmation: string; note: string };
 export const emptyRoomChoice: RoomChoice = { mode: "none", space_id: 0, member_id: 0, booking_id: 0, price_confirmation: "", note: "" };
@@ -76,19 +77,19 @@ export function EventRoomStep({ makerspaceId, start, end, capacity, value, onCha
       </label>)}
     </div>
     {value.mode !== "none" ? <>
-      {!windowReady ? <p role="status" className="text-muted">{t`Set the event's start and end first to check rooms for that time.`}</p> : null}
+      {!windowReady ? <LiveStatus className="text-muted">{t`Set the event's start and end first to check rooms for that time.`}</LiveStatus> : null}
       {listing.isPending ? <LogoLoader label={t`Loading rooms…`} size={48} className="min-h-16 py-3" /> : null}
       {listing.isError || (listing.isSuccess && !options.length) ? <p role="alert">{t`No rooms are available to you here. Ask a Booking Manager, or create the event without a room.`}</p> : null}
       {options.length ? <label className="grid gap-1">{t`Room`}
         <select className="desk-input" value={value.space_id} onChange={change => set({ space_id: Number(change.target.value), member_id: 0, booking_id: 0, price_confirmation: "" })}>
           <option value={0}>{t`Select a room`}</option>
-          {options.map(row => <option key={row.id} value={row.id}>{row.name}{row.capacity ? ` · ${t`${row.capacity} places`}` : ""}{row.needs_approval ? ` · ${t`needs approval`}` : ""}</option>)}
+          {options.map(row => <option key={row.id} value={row.id}>{row.name}{row.capacity ? ` · ${t`${ph({ capacity: row.capacity })} places`}` : ""}{row.needs_approval ? ` · ${t`needs approval`}` : ""}</option>)}
         </select></label> : null}
       {!useChoices ? <PagePager page={page} setPage={setPage} next={rooms.data?.next} /> : null}
       {option && capacity > 0 && option.capacity > 0 && capacity > option.capacity
-        ? <p role="status" className="text-warn-ink">{t`The event allows ${capacity} places but ${option.name} holds ${option.capacity}. You can still continue.`}</p> : null}
+        ? <LiveStatus className="text-warn-ink">{t`The event allows ${capacity} places but ${ph({ optionName: option.name })} holds ${ph({ optionCapacity: option.capacity })}. You can still continue.`}</LiveStatus> : null}
       {option && option.needs_approval && value.mode === "request"
-        ? <p className="text-muted">{t`${option.name} needs approval. The request waits in the Booking Manager's queue with this event's name.`}</p> : null}
+        ? <p className="text-muted">{t`${ph({ optionName: option.name })} needs approval. The request waits in the Booking Manager's queue with this event's name.`}</p> : null}
       {room && windowReady && manages(room) ? <StaffBookingAvailability spaceId={room.id} start={start} end={end} /> : null}
       {room && windowReady && value.mode === "book" ? <EventRoomMemberPrice space={room} startsAt={startsAt} endsAt={endsAt} value={value} onChange={set} /> : null}
       {room && windowReady && value.mode === "link" ? <EventRoomBookingChoices spaceId={room.id} startsAt={startsAt} endsAt={endsAt} value={value.booking_id} onChange={id => set({ booking_id: id })} /> : null}

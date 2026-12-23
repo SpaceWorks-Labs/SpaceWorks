@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { SettingsEditorActions } from "./SettingsEditorActions";
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -148,7 +148,7 @@ export function RecipientTarget({ data, index, rule, rules, update, staffOnly = 
   return (
     <div className="flex flex-wrap items-center gap-2">
       <select
-        aria-label={t`Recipient ${index + 1} type`}
+        aria-label={t`Recipient ${ph({ number: index + 1 })} type`}
         className="desk-input"
         onChange={(changed) => replace({
           kind: changed.target.value as RecipientKind,
@@ -164,7 +164,7 @@ export function RecipientTarget({ data, index, rule, rules, update, staffOnly = 
       </select>
       {rule.kind === "role" ? (
         <select
-          aria-label={t`Recipient ${index + 1} role`}
+          aria-label={t`Recipient ${ph({ number: index + 1 })} role`}
           className="desk-input"
           onChange={(changed) => replace({ role_id: Number(changed.target.value) })}
           value={rule.role_id ?? ""}
@@ -175,7 +175,7 @@ export function RecipientTarget({ data, index, rule, rules, update, staffOnly = 
       ) : null}
       {rule.kind === "user" ? (
         <select
-          aria-label={t`Recipient ${index + 1} member`}
+          aria-label={t`Recipient ${ph({ number: index + 1 })} member`}
           className="desk-input"
           onChange={(changed) => replace({ user_id: Number(changed.target.value) })}
           value={rule.user_id ?? ""}

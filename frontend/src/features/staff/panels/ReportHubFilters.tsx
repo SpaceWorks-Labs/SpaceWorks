@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import type { ReportCatalogItem } from "./operationsReportsConfig";
 import { groupChoices, hubEmptyReason } from "./reportGroups";
 import { SearchField } from "../../../components/ui/SearchField";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /** Search plus one chip per module group; the chips are how the "Reports" link inside a module area lands on its group. */
 export function ReportHubFilters({ reports, visibleCount, reportsEnabled, loading = false, query, group, onQuery, onGroup }: {
@@ -19,7 +20,7 @@ export function ReportHubFilters({ reports, visibleCount, reportsEnabled, loadin
       {choices.map(choice => <button key={choice.key} type="button" aria-pressed={group === choice.key} className="desk-button min-h-11"
         onClick={() => onGroup(group === choice.key ? "" : choice.key)}>{choice.label} ({choice.count})</button>)}
     </div> : null}
-    {reason === "module_off" ? <p role="status" className="text-sm text-muted">{t`Reports are switched off for this makerspace, so no report is listed. A space manager can turn them on under Modules.`}</p> : null}
-    {reason === "no_match" ? <p role="status" className="text-sm text-muted">{t`No report matches this search. Clear the search or choose All modules.`}</p> : null}
+    {reason === "module_off" ? <LiveStatus className="text-sm text-muted">{t`Reports are switched off for this makerspace, so no report is listed. A space manager can turn them on under Modules.`}</LiveStatus> : null}
+    {reason === "no_match" ? <LiveStatus className="text-sm text-muted">{t`No report matches this search. Clear the search or choose All modules.`}</LiveStatus> : null}
   </section>;
 }

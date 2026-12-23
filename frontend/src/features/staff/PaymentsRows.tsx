@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { RouteLink } from "../../components/ui/RouteLink";
 import { OverflowMenu, RelativeTime, StatusPill, type Action, type DataTableColumn } from "../../components/ui";
 import { PaymentDueBadge } from "./PaymentDueBadge";
@@ -22,7 +22,7 @@ export function paymentColumns({ access, pending, amendPending, run, onAmend, on
     { key: "subject_label", header: t`Subject`, render: row => <span className="font-semibold text-ink">{row.subject_label}</span> },
     { key: "member_name", header: t`Payer`, render: row => {
       if (!row.member_id) return <span className="text-muted">{t`No account`}</span>;
-      const name = row.member_name || t`Member #${row.member_id}`;
+      const name = row.member_name || t`Member #${ph({ memberId: row.member_id })}`;
       const href = payerHref?.(row.member_id);
       return href ? <RouteLink className="font-semibold underline [overflow-wrap:anywhere]" href={href}>{name}</RouteLink>
         : <span className="[overflow-wrap:anywhere]">{name}</span>;
@@ -44,13 +44,13 @@ export function paymentColumns({ access, pending, amendPending, run, onAmend, on
       if (onPayLink && row.ledger_flags?.pay_link_available && permissions.record) actions.push({ label: t`Pay link`, onClick: () => onPayLink(row) });
       if (onReminder && row.status === "pending" && permissions.record && onReminder.available(row)) actions.push({ label: t`Send reminder`, disabled: onReminder.pending, onClick: () => onReminder.send(row) });
       row.refunds?.filter(refund => refund.provider === "manual" && !refund.corrected).forEach(refund => {
-        if (permissions.refund) actions.push({ label: t`Correct refund #${refund.id}`, onClick: () => onCorrectRefund(row.id, refund) });
+        if (permissions.refund) actions.push({ label: t`Correct refund #${ph({ refundId: refund.id })}`, onClick: () => onCorrectRefund(row.id, refund) });
       });
       return <div className="flex flex-wrap items-center gap-2">
         {/* Two-person check (billing.maker_checker): a recorded payment waits for a second person. */}
         {row.status === "pending" && row.ledger_flags?.awaiting_confirmation_id ? <StatusPill tone="info" label={t`Waiting for a second person`} />
           : row.status === "pending" && permissions.record ? <button className="desk-button" type="button" disabled={pending} onClick={() => run("mark-offline", [row.id], false)}>{t`Mark paid`}</button> : null}
-        <OverflowMenu label={t`Actions for ${row.subject_label}`} actions={actions} />
+        <OverflowMenu label={t`Actions for ${ph({ subjectLabel: row.subject_label })}`} actions={actions} />
       </div>;
     } },
   ];

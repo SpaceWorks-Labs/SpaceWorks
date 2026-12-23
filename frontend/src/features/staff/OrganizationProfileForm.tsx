@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState, type FormEvent } from "react";
 import { SettingsActions, SettingsRow } from "../../components/ui";
 
@@ -44,7 +44,7 @@ export function OrganizationProfileForm({ organization }: { organization: Organi
         <SettingsRow label={t`Name`} htmlFor="organization-name">
           <input id="organization-name" className="desk-input w-full" maxLength={200} disabled={!allowed} value={values.name} onChange={(event) => setValues({ ...values, name: event.target.value })} />
         </SettingsRow>
-        <SettingsRow label={t`Public slug`} htmlFor="organization-slug" helper={t`Public page: /o/${values.slug}`}>
+        <SettingsRow label={t`Public slug`} htmlFor="organization-slug" helper={t`Public page: /o/${ph({ slug: values.slug })}`}>
           <input id="organization-slug" className="desk-input w-full" disabled={!allowed} value={values.slug} onChange={(event) => setValues({ ...values, slug: event.target.value })} />
         </SettingsRow>
         <SettingsRow label={t`Website`} htmlFor="organization-website">

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getJobSession, trackJob } from "../../components/ui/jobStore";
 
@@ -24,6 +24,7 @@ import { BackupScheduleSettings } from "./BackupScheduleSettings";
 import { BackupRestoreDialog } from "./BackupRestoreDialog";
 import { RestoreDecision } from "./RestoreDecision";
 import { BackupStatusCard } from "./panels/DashboardArchiveStatus";
+import { requireUrl, safeStorageUrl } from "../../lib/urlSafety";
 export { RestoreDecision } from "./RestoreDecision";
 
 import { getPlatformDashboard } from "./platformMonitoringApi";
@@ -55,7 +56,7 @@ export function BackupRestorePanel({ makerspaceId, isSuperadmin }: { makerspaceI
   const restoreDetail = useQuery({ queryKey: ["restore-operation", activeRestore?.id], queryFn: () => getRestore(activeRestore!.id), enabled: Boolean(activeRestore), refetchInterval: 1000 });
   const createDeployment = useMutation({ onMutate: getJobSession, mutationFn: requestDeploymentBackup, onSuccess: (job, _variables, session) => { trackJob({ key: `backup:${job.id}`, label: t`Deployment backup`, makerspaceId: 0, status: job.status, endpoint: "/admin/platform/backups", collectionId: job.id }, session); return client.invalidateQueries({ queryKey: deploymentKey }); } });
   const saveSettings = useMutation({ mutationFn: updateBackupSettings, onSuccess: (data) => { client.setQueryData(["backup-settings"], data); toast(t`Backup settings saved.`); } });
-  const download = useMutation({ mutationFn: issueBackupDownload, onSuccess: ({ url }) => window.location.assign(url) });
+  const download = useMutation({ mutationFn: issueBackupDownload, onSuccess: ({ url }) => window.location.assign(requireUrl(safeStorageUrl(url), t`The download address is invalid.`)) });
   const startRestore = useMutation({ mutationFn: ({ archive, kind }: { archive: string; kind: "rollback_in_place" | "disaster" }) => requestRestore(archive, kind), onSuccess: () => { setRestoreOpen(false); return client.invalidateQueries({ queryKey: ["restore-operations"] }); } });
   const decision = useMutation({ mutationFn: ({ id, value }: { id: string; value: "proceed" | "reset" | "abort" }) => decideRestore(id, value), onSuccess: () => client.invalidateQueries({ queryKey: ["restore-operations"] }) });
 
@@ -75,7 +76,7 @@ export function BackupRestorePanel({ makerspaceId, isSuperadmin }: { makerspaceI
         ...(!isSuperadmin && makerspaceId !== undefined ? [{ id: "self-host-move", title: t`Move to your own server`, rows: <SelfHostMoveCard makerspaceId={makerspaceId} /> }] : []),
         ...(isSuperadmin ? [{ id: "scope", title: t`What to back up or restore`, rows: <label className="grid gap-2 text-sm">{t`Scope`}<select className="desk-input max-w-full" value={String(scope)} onChange={event => setScope(event.target.value === "platform" ? "platform" : Number(event.target.value))}>
             <option value="platform">{t`Whole platform`}</option>
-            {(schedule.data?.spaces ?? []).map(space => <option key={space.makerspace_id} value={space.makerspace_id}>{t`One space: ${space.name}`}</option>)}
+            {(schedule.data?.spaces ?? []).map(space => <option key={space.makerspace_id} value={space.makerspace_id}>{t`One space: ${ph({ spaceName: space.name })}`}</option>)}
           </select></label> }] : []),
         ...(isSuperadmin && scope !== "platform" ? [{ id: "space", title: t`This space's restore points`, rows: <SpaceBackupSection key={scope} makerspaceId={scope} /> }] : []),
         ...(isSuperadmin ? [{ id: "schedule", title: t`Schedule`, rows: <BackupScheduleView onPickSpace={setScope} /> }] : []),

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useContext, useState } from "react";
 
@@ -13,6 +13,7 @@ import { StaffBookingForm } from "./StaffBookingForm";
 import { StaffListContext } from "./StaffListContext";
 import { machineAccessText } from "./eventEquipment/machineLinkErrors";
 import { LogoLoader } from "../../components/LogoLoader";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Window = { starts_at: string; ends_at: string };
 type Request = <Result>(url: string, init: RequestInit) => Promise<Result>;
@@ -75,7 +76,7 @@ function WorkshopMachines({ makerspaceId, eventId, readOnly, request, queryKey }
             eventWindow={data.event_window} request={request} queryKey={key} onReplaced={refresh} />
         </li>)}
       </ul> : <p className="text-sm text-muted">{t`No machine bookings are linked to this event.`}</p>}
-      {data.withheld ? <p className="text-sm text-muted">{t`Other linked machine bookings: ${data.withheld} (you cannot manage their machines).`}</p> : null}
+      {data.withheld ? <p className="text-sm text-muted">{t`Other linked machine bookings: ${ph({ withheld: data.withheld })} (you cannot manage their machines).`}</p> : null}
       {canLink ? <LinkMachine makerspaceId={makerspaceId} path={path} eventWindow={data.event_window} request={request}
         queryKey={key} linked={data.results.map(row => row.current_booking_id ?? 0)} onLinked={refresh} /> : null}
     </> : null}
@@ -106,7 +107,7 @@ function MachineRow({ row, readOnly, makerspaceId, eventId, eventWindow, request
   }
   const unlinkControls = readOnly ? null : <>
     <button type="button" className="desk-button-danger-outline w-fit" disabled={unlinking} onClick={() => setConfirming(true)}
-      aria-label={t`Unlink machine booking #${row.current_booking_id ?? row.booking_id ?? ""}`}>{t`Unlink`}</button>
+      aria-label={t`Unlink machine booking #${ph({ currentBookingId: row.current_booking_id ?? row.booking_id ?? "" })}`}>{t`Unlink`}</button>
     {problem ? <p className="text-sm text-danger" role="alert">{problem}</p> : null}
     <ConfirmDialog open={confirming} title={t`Unlink this machine booking?`} tone="danger" confirmLabel={t`Unlink`} pending={unlinking}
       message={t`The booking stays as it is, with its machine-time charge and receipts. It is only no longer part of this event, and you can link it again later.`}
@@ -114,9 +115,9 @@ function MachineRow({ row, readOnly, makerspaceId, eventId, eventWindow, request
   </>;
   if (row.state === "booking_unavailable") return <div className="grid gap-1 text-sm"><p>{t`The linked machine booking is unavailable.`}</p>{unlinkControls}</div>;
   return <div className="grid gap-1 text-sm">
-    <p><strong>{row.machine_name || row.space_name}</strong> · {t`Booking #${row.current_booking_id ?? ""}`} · {statusText(row.reservation_state)}</p>
+    <p><strong>{row.machine_name || row.space_name}</strong> · {t`Booking #${ph({ currentBookingId: row.current_booking_id ?? "" })}`} · {statusText(row.reservation_state)}</p>
     {row.booking_window ? <p>{span(row.booking_window)}</p> : null}
-    {row.history?.length ? <p>{t`Earlier bookings kept on record: ${row.history.map(old => `#${old.booking_id} (${old.status})`).join(", ")}`}</p> : null}
+    {row.history?.length ? <p>{t`Earlier bookings kept on record: ${ph({ history: row.history.map(old => `#${old.booking_id} (${old.status})`).join(", ") })}`}</p> : null}
     <VenueConflictList conflicts={row.conflicts} machine />
     {row.warnings?.filter(warning => !(COVERED[warning.code] ?? []).some(code => row.conflicts?.some(item => item.code === code)))
       .map(warning => <p key={warning.code} role={warning.state === "blocked" ? "alert" : "status"}>{warning.detail}</p>)}
@@ -138,6 +139,7 @@ function LinkMachine({ makerspaceId, path, eventWindow, request, queryKey, linke
   const [spacePage, setSpacePage] = useState(1);
   const [spaceId, setSpaceId] = useState(0);
   const [bookingId, setBookingId] = useState(0);
+  const [bookingPage, setBookingPage] = useState(1);
   const [candidate, setCandidate] = useState(0);
   const [creating, setCreating] = useState(false);
   const [pending, setPending] = useState(false);
@@ -147,12 +149,16 @@ function LinkMachine({ makerspaceId, path, eventWindow, request, queryKey, linke
   const machines = spaces.isError ? [] : (spaces.data?.results ?? []).filter(space => space.makerspace_id === makerspaceId &&
     space.is_active && space.machine != null && bookingAccess(space).reservations);
   const space = machines.find(row => row.id === spaceId);
-  const bookings = useQuery({ queryKey: [...queryKey, "bookings", spaceId], enabled: Boolean(space), retry: false, gcTime: 0,
-    queryFn: ({ signal }) => request<Paginated<Booking>>(`/admin/spaces/${spaceId}/bookings/?page=1&ordering=starts_at`, { signal }) });
+  // P6-F1: bookings from a week before the event onwards, paged, so the current ones are reachable
+  // however many past bookings the machine has.
+  const since = new Date(Date.parse(eventWindow.starts_at) - 7 * 86400000).toISOString();
+  const bookings = useQuery({ queryKey: [...queryKey, "bookings", spaceId, since, bookingPage], enabled: Boolean(space), retry: false, gcTime: 0,
+    queryFn: ({ signal }) => request<Paginated<Booking>>(`/admin/spaces/${spaceId}/bookings/?${new URLSearchParams({
+      page: String(bookingPage), ordering: "starts_at", starts_at: since })}`, { signal }) });
   const choices = bookings.isError ? [] : (bookings.data?.results ?? []).filter(booking => booking.space_id === spaceId &&
     ["pending", "confirmed"].includes(booking.status) && !linked.includes(booking.id));
   const target = choices.some(booking => booking.id === bookingId) ? bookingId : (candidate && space ? candidate : 0);
-  const reset = () => { setBookingId(0); setCandidate(0); setCreating(false); setMessage(""); };
+  const reset = () => { setBookingId(0); setBookingPage(1); setCandidate(0); setCreating(false); setMessage(""); };
 
   async function link() {
     if (!target || pending) return;
@@ -188,12 +194,13 @@ function LinkMachine({ makerspaceId, path, eventWindow, request, queryKey, linke
         <option value={0}>{t`Select a booking`}</option>
         {choices.map(booking => <option key={booking.id} value={booking.id}>#{booking.id} · {span(booking)} · {booking.status === "pending" ? t`Pending` : t`Confirmed`}</option>)}
       </select></label>
+      <PagePager page={bookingPage} setPage={next => { setBookingPage(next); setBookingId(0); }} next={bookings.data?.next} />
       <button type="button" className="desk-button w-fit" aria-expanded={creating} onClick={() => setCreating(value => !value)}>
         {creating ? t`Hide new booking` : t`Book this machine for a member`}</button>
       {creating ? <StaffBookingForm makerspaceId={makerspaceId} space={space} initialWindow={eventWindow} onSingleCreated={id => {
         setCandidate(id); setBookingId(0); setCreating(false);
       }} /> : null}
-      {candidate ? <p role="status">{t`Booking #${candidate} was created. It is not linked to this event until you link it below.`}</p> : null}
+      {candidate ? <LiveStatus>{t`Booking #${candidate} was created. It is not linked to this event until you link it below.`}</LiveStatus> : null}
     </> : null}
     {spaces.isError || bookings.isError ? <p role="alert">{t`Booking choices are unavailable.`}</p> : null}
     {message ? <p role="alert">{message}</p> : null}

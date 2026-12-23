@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Clock } from "lucide-react";
 
@@ -47,7 +47,7 @@ export function StaffIncludedHours({ makerspaceId, userId, className = "" }: { m
         <Clock aria-hidden="true" className="h-4 w-4 shrink-0 text-muted" />
         <span className="font-semibold">{label}</span>
         <span className="tabular-nums">{t`${left} of ${total} h left this term`}</span>
-        <span className="text-muted">{t`${pool.plan_name} · resets after ${ends}`}</span>
+        <span className="text-muted">{t`${ph({ planName: pool.plan_name })} · resets after ${ends}`}</span>
       </li>;
     })}</ul>
   </section>;

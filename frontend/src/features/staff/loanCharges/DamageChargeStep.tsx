@@ -10,6 +10,7 @@ import { AccountabilityChargeForm, rowTitle } from "./AccountabilityChargeForm";
 import { freeNotice, useLoanCharges } from "./LoanChargesPanel";
 import { undecidedRows, type LoanAccountabilityChargeResult, type LoanAccountabilityRow } from "./loanChargesApi";
 import { LogoLoader } from "../../../components/LogoLoader";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 type Resolution = { damaged: number; missing: number };
 
@@ -47,8 +48,8 @@ function StepBody({ makerspaceId, requestId, step }: {
   return <div className="grid gap-3">
     <p className="text-sm text-muted">{t`The return is recorded. Set a charge for each damaged or lost item now, or decide later from the Charges section on request #${requestId}.`}</p>
     {step.rows.map(row => step.outcomes[row.id]
-      ? <p key={row.id} className="rounded-xl border border-line p-3 text-sm text-ink" role="status">
-        {rowTitle(row)}: {step.outcomes[row.id]}</p>
+      ? <LiveStatus key={row.id} className="rounded-xl border border-line p-3 text-sm text-ink">
+        {rowTitle(row)}: {step.outcomes[row.id]}</LiveStatus>
       : <AccountabilityChargeForm key={row.id} makerspaceId={makerspaceId} requestId={requestId} currency={step.currency}
         row={row} onDone={result => step.record(row, result)} />)}
   </div>;

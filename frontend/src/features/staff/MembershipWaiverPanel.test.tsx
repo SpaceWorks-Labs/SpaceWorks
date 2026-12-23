@@ -13,7 +13,7 @@ describe("MembershipWaiverPanel", () => {
     expect(screen.getByText("Publish waiver")).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Waiver version"), { target: { value: "v2" } }); fireEvent.click(screen.getByText("Publish waiver"));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/3/waiver", { method: "PUT", body: JSON.stringify({ version: "v2", body: "Be careful" }) }));
-    await waitFor(() => expect(screen.getByText("Deactivate waiver")).toBeEnabled()); fireEvent.click(screen.getByText("Deactivate waiver"));
+    await waitFor(() => { expect(screen.getByText("Deactivate waiver")).toBeEnabled(); expect(screen.getByText("Deactivate waiver")).not.toHaveAttribute("aria-disabled"); }); fireEvent.click(screen.getByText("Deactivate waiver"));
     // Decision 1121: deactivating confirms first and says what changes.
     expect(screen.getByRole("dialog", { name: "Deactivate the waiver?" })).toHaveTextContent("New members join without accepting a waiver.");
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Deactivate waiver" }));

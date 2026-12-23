@@ -8,6 +8,7 @@ import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { useStaffGet } from "./panels/shared";
 import { SettingsEditorActions } from "./SettingsEditorActions";
 import { SettingsQueryState } from "./SettingsQueryState";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export type ReservationPolicy = { pickup_window_hours: number; reservation_max_days_ahead: number; waitlist_offer_hours: number };
 
@@ -44,6 +45,6 @@ export function LoanReservationPolicySettings({ makerspaceId }: { makerspaceId: 
       </div>
       <div><SettingsEditorActions dirty={dirty} onDiscard={() => setForm(query.data ?? null)} pending={save.isPending} disabled={save.isPending} /></div>
       {errors.general ? <ErrorText message={errors.general} onRetry={dirty && isRetryable(save.error) ? submit : undefined} /> : null}
-      {save.isSuccess && !dirty ? <p className="text-sm text-muted" role="status">{t`Pickup and waitlist timing saved.`}</p> : null}
+      {save.isSuccess && !dirty ? <LiveStatus className="text-sm text-muted">{t`Pickup and waitlist timing saved.`}</LiveStatus> : null}
     </form></SettingsRow> : null}</SettingsQueryState>;
 }

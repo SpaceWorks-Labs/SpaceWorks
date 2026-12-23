@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { uploadToStorage } from "../../lib/storageUpload";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type { PositionedElement } from "../../components/print-layout/positionedLayout";
@@ -64,7 +65,7 @@ export function useUploadCertificateArtwork(eventId: number) {
       `/admin/events/${eventId}/certificate-artwork/`, {
         method: "POST", body: JSON.stringify({ content_type: file.type, content_length: file.size }),
       });
-    const response = await fetch(upload.upload_url, { method: "PUT", headers: upload.headers, body: file });
+    const response = await uploadToStorage(upload.upload_url, { method: "PUT", headers: upload.headers, body: file });
     if (!response.ok) throw new Error(t`Artwork upload failed. Select the image to try again.`);
     return staffRequest<{ id: number }>(`/admin/events/${eventId}/certificate-artwork/${upload.id}/finalize/`, {
       method: "POST", body: JSON.stringify({}),

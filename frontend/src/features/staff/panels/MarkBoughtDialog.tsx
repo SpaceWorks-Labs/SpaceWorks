@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
@@ -18,7 +18,7 @@ export function markBoughtError(error: unknown) {
       const message = t`This purchase is already in the finance ledger with a different amount or currency.`;
       return error.detail ? `${message} ${error.detail}` : message;
     }
-    if (error.code === "receipt_invalid") return error.detail ? t`${error.detail} Choose the file again and retry.` : t`The receipt could not be used. Choose the file again and retry.`;
+    if (error.code === "receipt_invalid") return error.detail ? t`${ph({ errorDetail: error.detail })} Choose the file again and retry.` : t`The receipt could not be used. Choose the file again and retry.`;
     return error.message;
   }
   return error instanceof Error ? error.message : t`Couldn't mark it bought. Try again.`;
@@ -49,7 +49,7 @@ export function MarkBoughtDialog({ item, makerspaceId, timeZone, vendorsEnabled,
   });
   const set = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm({ ...form, [key]: event.target.value });
   const ready = /^\d+(\.\d{1,3})?$/.test(form.amount.trim()) && Number(form.amount) > 0 && (!needsRefill || Number(form.refill_amount) > 0);
-  return <Modal open onClose={onClose} title={t`Mark ${item.name} bought`}>
+  return <Modal open onClose={onClose} title={t`Mark ${ph({ name: item.name })} bought`}>
     <form className="grid gap-4" onSubmit={event => { event.preventDefault(); if (ready && !save.isPending) save.mutate(); }}>
       <p className="text-sm text-muted">{t`This records what was paid in the finance ledger and moves the item to Received. Nothing is paid out.`}</p>
       <div className="grid gap-4 sm:grid-cols-2">

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { ArrowUpRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useTransitionNavigate } from "../../lib/motion";
@@ -8,6 +8,7 @@ import { useLayoutMedia } from "../../components/layouts/useLayoutMedia";
 import { settingsGroups, type SettingsGroup } from "./settingsSections";
 import { SearchField } from "../../components/ui/SearchField";
 import { useSettingDeepLink } from "./settingsDeepLink";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Props = {
   /** Section id → title, for the sections this actor and space have. */
@@ -53,7 +54,7 @@ export function SettingsSectionNav({ titles, links = {}, active, href, canLeave,
         if (event.target.value !== active && canLeave(target(event.target.value))) navigate(target(event.target.value));
       }}>
         {groups.map(group => <optgroup key={group.key} label={group.label}>
-          {group.items.map(id => <option key={id} value={id}>{titles[id] ?? t`${links[id].title} (own page)`}</option>)}
+          {group.items.map(id => <option key={id} value={id}>{titles[id] ?? t`${ph({ linkTitle: links[id].title })} (own page)`}</option>)}
         </optgroup>)}
       </select>
     </label>
@@ -63,7 +64,7 @@ export function SettingsSectionNav({ titles, links = {}, active, href, canLeave,
     {help ? <div role="search" className="grid min-w-0 gap-1 px-1"><label className="sr-only" htmlFor="settings-nav-filter">{t`Search settings`}</label>
       <SearchField id="settings-nav-filter" className="desk-input w-full" value={query} placeholder={t`Search settings`}
         onChange={event => setQuery(event.target.value)} />
-      {words.length && !groups.length ? <p role="status" className="px-2 text-sm text-muted">{t`No settings match. Try another word.`}</p> : null}
+      {words.length && !groups.length ? <LiveStatus className="px-2 text-sm text-muted">{t`No settings match. Try another word.`}</LiveStatus> : null}
     </div> : null}
     {groups.map(group => <div key={group.key} className="grid min-w-0 gap-1">
       <p aria-hidden="true" className="px-3 text-xs font-semibold uppercase tracking-wide text-muted">{group.label}</p>

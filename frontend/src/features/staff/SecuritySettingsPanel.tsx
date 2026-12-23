@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { SettingsLayout } from "../../components/layouts";
@@ -61,7 +61,7 @@ export function SecuritySettingsPanel({ makerspace }: { makerspace: Makerspace }
   ];
   const active = sections.find(section => section.id === route.segment) ?? sections[0];
   return <SettingsLayout
-    header={{ title: t`Security`, subtitle: t`Sign-in rules for staff at ${makerspace.name}. Changes need a fresh identity check and are recorded in the audit log.` }}
+    header={{ title: t`Security`, subtitle: t`Sign-in rules for staff at ${ph({ makerspaceName: makerspace.name })}. Changes need a fresh identity check and are recorded in the audit log.` }}
     tabs={sections.map(section => ({ key: section.id, label: section.title, href: route.href(section.id) }))}
     activeTab={active.id} state={adminQueryState(query, "security settings")} sections={[active]} />;
 }

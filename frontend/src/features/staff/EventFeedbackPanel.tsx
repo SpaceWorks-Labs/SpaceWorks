@@ -2,7 +2,7 @@ import { t } from "@lingui/core/macro";
 import { opsStatusLabel } from "./opsPresentation";
 import { useEffect, useState } from "react";
 
-import { StatusBadge } from "../../components/ui";
+import { ErrorText, StatusBadge } from "../../components/ui";
 import { CustomFormBuilder } from "../forms/CustomFormBuilder";
 import type { CustomFormQuestion } from "../forms/customFormTypes";
 import {
@@ -59,7 +59,7 @@ export function EventFeedbackPanel({ visible = true, eventId, makerspaceId, canV
       {survey ? <StatusBadge status={survey.is_open ? "open" : "closed"} label={opsStatusLabel(survey.is_open ? "open" : "closed")} /> : null}
     </div>
     {surveyQuery.isLoading ? <LogoLoader size={48} className="min-h-32 py-3" /> : null}
-    {surveyQuery.error ? <p className="mt-3 text-sm text-danger">{eventErrorText(surveyQuery.error)}</p> : null}
+    {surveyQuery.error ? <div className="mt-3"><ErrorText message={eventErrorText(surveyQuery.error)} onRetry={() => void surveyQuery.refetch()} /></div> : null}
     {!surveyQuery.isLoading && !surveyQuery.error ? <div className="mt-4 grid gap-2">
       <label className="grid gap-1 text-sm">{t`Feedback template`}<select className="desk-input" value={selectedTemplate} disabled={pending || hasResponses} onChange={(e) => setSelectedTemplate(e.target.value as FeedbackTemplate)}>
         <option value="quick_pulse">{t`Quick pulse`}</option><option value="event_review">{t`Event review`}</option><option value="session_speaker">{t`Session & speaker review`}</option>
@@ -69,7 +69,8 @@ export function EventFeedbackPanel({ visible = true, eventId, makerspaceId, canV
       } })}>{template.isPending ? <><BoxArt size={16} mono />{t`Applying...`}</> : t`Apply template`}</button>
       <p className="text-xs text-muted">{hasResponses ? t`Templates cannot replace a survey once it has responses.` : t`Applying a template replaces the current survey questions.`}</p>
     </div> : null}
-    {!surveyQuery.isLoading ? <form className="mt-4 grid gap-3" onSubmit={(event) => {
+    {/* P5-F14: the form only exists once the saved survey has been read; a failed read can never lead to a save. */}
+    {surveyQuery.isSuccess ? <form className="mt-4 grid gap-3" onSubmit={(event) => {
       event.preventDefault();
       configure.mutate({ title, thank_you_text: thankYou, questions, ...(canManageCertificates ? { certificate_enabled: certificateEnabled } : {}),
         ...(survey?.anonymous_available ? { anonymous: anonymous && !certificateEnabled } : {}) });

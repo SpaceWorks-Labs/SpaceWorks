@@ -43,3 +43,10 @@ describe("Payments payer filter (DEEP-UX-3)", () => {
     await waitFor(() => expect(staffRequest.mock.calls.some(([path]) => String(path).includes("q=asha"))).toBe(true));
   });
 });
+
+describe("Payments row selection (line-web-01-r2 F5)", () => {
+  it("names each row checkbox after the charge it selects", async () => {
+    renderAt("/m/lab/admin/payments");
+    expect(await screen.findByRole("checkbox", { name: "Select Laser cutter booking, charge 41" })).toBeInTheDocument();
+  });
+});

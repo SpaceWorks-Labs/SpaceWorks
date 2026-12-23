@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { ChevronDown } from "lucide-react";
 import { StatusPill } from "../../../components/ui";
 import { workflowLabel } from "../../../lib/moduleLabels";
@@ -21,11 +21,11 @@ function notes(card: CardModel, names: (keys: string[]) => string): string[] {
   const out: string[] = [];
   const lock = lockText(card);
   if (lock) out.push(lock);
-  if (!card.on && row.pulls_in.length) out.push(t`Switching on also switches on: ${names(row.pulls_in)}.`);
-  if (card.on && row.required_by.length) out.push(t`Needed by ${names(row.required_by)}. Those switch off with it.`);
+  if (!card.on && row.pulls_in.length) out.push(t`Switching on also switches on: ${ph({ names: names(row.pulls_in) })}.`);
+  if (card.on && row.required_by.length) out.push(t`Needed by ${ph({ names: names(row.required_by) })}. Those switch off with it.`);
   if (card.on && !card.lock) {
-    const parts = [...row.workflows.map(workflowLabel), ...(card.features.length ? [t`${card.features.length} features`] : [])];
-    out.push(parts.length ? t`Switching off hides: ${parts.join(", ")}. Your data is kept.` : t`Switching off hides this area. Your data is kept.`);
+    const parts = [...row.workflows.map(workflowLabel), ...(card.features.length ? [t`${ph({ featuresCount: card.features.length })} features`] : [])];
+    out.push(parts.length ? t`Switching off hides: ${ph({ parts: parts.join(", ") })}. Your data is kept.` : t`Switching off hides this area. Your data is kept.`);
   }
   return out;
 }
@@ -51,7 +51,7 @@ export function ModuleCard({ card, open, onOpen, actions, names }: { card: CardM
     {card.features.length ? <>
       <button type="button" className="mt-3 flex min-h-11 w-full items-center justify-between gap-2 rounded-control border border-line px-3 text-left text-sm font-semibold text-ink hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         aria-expanded={open} aria-controls={`${id}-features`} onClick={() => onOpen(!open)}>
-        <span>{t`Features: ${featuresOn} of ${card.features.length} on`}</span>
+        <span>{t`Features: ${featuresOn} of ${ph({ featuresCount: card.features.length })} on`}</span>
         <ChevronDown aria-hidden="true" className={`h-4 w-4 shrink-0 ${open ? "rotate-180" : ""}`} />
       </button>
       {open ? <ModuleFeatureRows card={card} id={`${id}-features`} busy={actions.busy} onToggle={(feature, on) => actions.onFeature(card, feature, on)} /> : null}

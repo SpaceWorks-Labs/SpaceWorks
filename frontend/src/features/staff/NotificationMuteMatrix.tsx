@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { SettingsQueryState } from "./SettingsQueryState";
 import { muteStreamLabel, NotificationMuteTable } from "./NotificationMuteTable";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -147,7 +147,7 @@ function streamLabel(stream: string) {
 function audienceLabel(audience: string) {
   if (audience === "requester") return t`Requester emails`;
   if (audience === "staff") return t`Staff emails`;
-  return t`${humanize(audience)} emails`;
+  return t`${ph({ audience: humanize(audience) })} emails`;
 }
 
 function humanize(value: string) {

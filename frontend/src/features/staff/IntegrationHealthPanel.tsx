@@ -172,9 +172,9 @@ export function IntegrationHealthPanel({ makerspace, isSuperadmin = false }: { m
 
           <HealthBlock title={t`Worker`} status={data.worker.status} detail={data.worker.detail} wide>
             <div className="grid grid-cols-2 gap-2 text-sm @md:grid-cols-4">
-              <BooleanMetric label={t`Broker`} value={data.worker.broker_configured} trueLabel="Configured" falseLabel="Eager only" />
-              <BooleanMetric label={t`Eager`} value={data.worker.eager} trueLabel="On" falseLabel="Off" />
-              <BooleanMetric label={t`Stale`} value={data.worker.stale} trueLabel="Yes" falseLabel="No" danger={data.worker.stale} />
+              <BooleanMetric label={t`Broker`} value={data.worker.broker_configured} trueLabel={t`Configured`} falseLabel={t`Eager only`} />
+              <BooleanMetric label={t`Eager`} value={data.worker.eager} trueLabel={t`On`} falseLabel={t`Off`} />
+              <BooleanMetric label={t`Stale`} value={data.worker.stale} trueLabel={t`Yes`} falseLabel={t`No`} danger={data.worker.stale} />
               <div className="rounded-md border border-line bg-surface p-3">
                 <p className="text-xs font-semibold uppercase text-muted">{t`Last seen`}</p>
                 <p className="mt-1 font-semibold text-ink">{data.worker.last_seen ? relativeTime(data.worker.last_seen) : t`Never`}</p>

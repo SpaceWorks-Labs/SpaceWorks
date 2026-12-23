@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { RouteLink } from "../../../../components/ui/RouteLink";
 import { areaLabel, attentionHref, isUrgent, itemLabel, type Attention, type AttentionItem, type AttentionRouting } from "./attention";
 
@@ -24,7 +24,7 @@ export function AttentionRow({ item, area, routing }: { item: AttentionItem; are
 export function AreaErrors({ errors, onRetry }: { errors: string[]; onRetry?: () => void }) {
   if (!errors.length) return null;
   return <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-panel px-4 py-3 text-sm">
-    <span className="min-w-0 flex-1">{t`Couldn't load: ${errors.map(areaLabel).join(", ")}. These numbers are missing, not zero.`}</span>
+    <span className="min-w-0 flex-1">{t`Couldn't load: ${ph({ errors: errors.map(areaLabel).join(", ") })}. These numbers are missing, not zero.`}</span>
     {onRetry ? <button type="button" className={`desk-button min-h-11 ${FOCUS}`} onClick={onRetry}>{t`Try again`}</button> : null}
   </div>;
 }

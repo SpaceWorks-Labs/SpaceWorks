@@ -1,5 +1,5 @@
 import { formatDate as formatLibDate } from "../../../lib/format";
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useUrlListState } from "../../../lib/useUrlListState";
 
@@ -61,7 +61,7 @@ export function WarrantyPanel({
   const showView = (view: string) => setParams(current => { const next = new URLSearchParams(current); if (view) next.set("view", view); else next.delete("view"); return next; });
   // Decision 241: machines grouped by type, items by category, for each manager's own area.
   if (params.get("view") === "groups") return <AreaOverviewPage title={t`Warranties, grouped`} makerspaceId={makerspace.id} section="warranties" onBack={() => showView("")} />;
-  return <ListLayout header={{ title: t`Warranties`, subtitle: t`Coverage for equipment you can manage in ${makerspace.name}.`, meta: plural(warranties.data?.count ?? 0, { one: "# item covered", other: "# items covered" }),
+  return <ListLayout header={{ title: t`Warranties`, subtitle: t`Coverage for equipment you can manage in ${ph({ makerspaceName: makerspace.name })}.`, meta: plural(ph({ count: warranties.data?.count ?? 0 }), { one: "# item covered", other: "# items covered" }),
     overflow: [{ label: t`Group by area and machine type`, onClick: () => showView("groups") }] }}
     state={inventoryQueryState(warranties, "warranties")} isEmpty={!visibleRows.length} filtered={filtersActive}
     empty={{ message: t`No warranties recorded yet. Add one from a machine or asset.` }}
@@ -72,8 +72,8 @@ export function WarrantyPanel({
       activeCount: expiresBefore ? 1 : 0,
       chips: expiresBefore ? [{ key: "expires_before", label: t`expires before ${expiresBefore}`, onRemove: () => list.setFilter("expires_before", "") }] : [] }}
     body={{ kind: "rows", rows: visibleRows.map(row => <ListRow key={`${row.host_kind}-${row.host_id}`} title={row.host_label}
-      identity={{ kind: "icon", icon: hostKinds()[row.host_kind].icon, tone: "accent" }} meta={<>{hostKinds()[row.host_kind].label} · {row.vendor_name || t`No vendor recorded`} {t` · Purchased ${formatDate(row.purchased_on)} · `}{row.warranty_expires_on ? <>{t`Expires `}<RelativeTime date={row.warranty_expires_on} /></> : t`No expiry recorded`}{row.serial_number ? t` · Serial: ${row.serial_number}` : ""}</>}
-      right={<div className="flex flex-wrap items-center gap-3"><WarrantyStatusBadge status={row.status} /><span className="text-sm tabular-nums">{plural(row.document_count, { one: "# doc", other: "# docs" })}</span>
+      identity={{ kind: "icon", icon: hostKinds()[row.host_kind].icon, tone: "accent" }} meta={<>{hostKinds()[row.host_kind].label} · {row.vendor_name || t`No vendor recorded`} {t` · Purchased ${ph({ purchasedOn: formatDate(row.purchased_on) })} · `}{row.warranty_expires_on ? <>{t`Expires `}<RelativeTime date={row.warranty_expires_on} /></> : t`No expiry recorded`}{row.serial_number ? t` · Serial: ${ph({ serialNumber: row.serial_number })}` : ""}</>}
+      right={<div className="flex flex-wrap items-center gap-3"><WarrantyStatusBadge status={row.status} /><span className="text-sm tabular-nums">{plural(ph({ documentCount: row.document_count }), { one: "# doc", other: "# docs" })}</span>
         {canManageRow(row) ? <button className="desk-button-ghost" onClick={() => setExpanded(`${row.host_kind}-${row.host_id}`)}>{t`Manage`}</button> : null}</div>} />) }}
     pagination={{ page, pageSize: PAGE_SIZE, count: warranties.data?.count ?? 0, onChange: setPage }}
     detail={selected && canManageRow(selected) ? <DetailLayout presentation="drawer" open onClose={() => setExpanded(null)} title={selected.host_label} state={{ status: "ready" }}

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../lib/api";
@@ -122,7 +122,7 @@ export function venueWarningText(warning: VenueWarning) {
     case "venue_pending": return t`The room booking is still awaiting approval. The event can be published, but the room is not confirmed yet.`;
     case "venue_not_covered": return t`The room booking does not cover the whole event time. Move the booking or change the event time.`;
     case "event_capacity_above_room": return warning.event_capacity && warning.room_capacity
-      ? t`The event allows ${warning.event_capacity} places but the room holds ${warning.room_capacity}.`
+      ? t`The event allows ${ph({ eventCapacity: warning.event_capacity })} places but the room holds ${ph({ roomCapacity: warning.room_capacity })}.`
       : t`The event allows more places than the room holds.`;
     case "audience_falls_back_to_accounts": return t`Membership is off, so publishing opens registration to any signed-in account instead of members only.`;
     default: return t`Check the venue before publishing.`;

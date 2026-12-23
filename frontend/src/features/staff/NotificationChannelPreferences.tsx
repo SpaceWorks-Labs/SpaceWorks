@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { SettingsQueryState } from "./SettingsQueryState";
 import { DataTable } from "../../components/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -13,6 +13,7 @@ import type {
   NotificationRulesResponse,
   PreferenceChange,
 } from "./notificationRuleTypes";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type DeliverySettings = {
   slack_webhook_url_set: boolean;
@@ -93,16 +94,15 @@ export function NotificationChannelPreferences({ makerspaceId, rules }: Props) {
           render: (feature: NotificationRulesResponse["features"][number]) => {
             const checked = preferenceCell(rules.preferences, feature.key, channel.key)?.enabled ?? false;
             return <label className="inline-flex min-h-11 min-w-11 items-center justify-center">
-              <input className="h-4 w-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" aria-label={checked ? t`Disable ${channel.label} for ${feature.label}` : t`Enable ${channel.label} for ${feature.label}`}
+              <input className="h-4 w-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" aria-label={checked ? t`Disable ${ph({ channelLabel: channel.label })} for ${ph({ featureLabel: feature.label })}` : t`Enable ${ph({ channelLabel: channel.label })} for ${ph({ featureLabel: feature.label })}`}
                 type="checkbox" checked={checked} disabled={updatePreference.isPending}
                 onChange={event => updatePreference.mutate({ feature: feature.key, channel: channel.key, enabled: event.target.checked })} />
             </label>;
           } })),
       ]} caption={t`Notification channels enabled per feature. Checked means enabled.`} emptyTitle={t`No notification channels yet.`} />
       {warnings.length ? (
-        <div
+        <LiveStatus as="div"
           className="mt-3 rounded-md border border-warn bg-warn-soft p-3 text-sm text-warn-ink"
-          role="status"
           aria-live="polite"
         >
           <p className="font-semibold">{t`Delivery setup needed`}</p>
@@ -111,7 +111,7 @@ export function NotificationChannelPreferences({ makerspaceId, rules }: Props) {
               <li key={warning}>{warning}</li>
             ))}
           </ul>
-        </div>
+        </LiveStatus>
       ) : null}
 
       {updatePreference.error ? (

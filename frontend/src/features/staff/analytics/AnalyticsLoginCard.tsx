@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { Callout, ConfirmDialog } from "../../../components/ui";
@@ -44,7 +44,7 @@ export function AnalyticsLoginCard({ scope, connection }: { scope: AnalyticsScop
         <div className="rounded-md border border-line bg-warn-soft p-3">
           <Callout size="inline" tone="warn" lead={t`Copy the password now.`} body={t`It is shown once. Paste these into Metabase as a PostgreSQL database.`} />
           <p className="mt-2 break-all rounded-md border border-line bg-bg p-2 code-text text-xs text-ink">
-            {t`user ${shown.role} · password ${shown.password} · schema ${shown.schema}`}
+            {t`user ${ph({ role: shown.role })} · password ${ph({ password: shown.password })} · schema ${ph({ schema: shown.schema })}`}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button className="desk-button" type="button" onClick={() => void navigator.clipboard.writeText(shown.password)}>{t`Copy password`}</button>

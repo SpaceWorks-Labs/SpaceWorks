@@ -5,6 +5,7 @@ import { ErrorText, SettingsRow } from "../../components/ui";
 import { SettingsEditorActions } from "./SettingsEditorActions";
 import type { DomainSettingValues } from "./domainSettingsApi";
 import { wireFieldErrors } from "./fieldErrorWiring";
+import { useStaffMembershipOn } from "./EventAudienceOptions";
 
 type Field = keyof DomainSettingValues;
 type Draft = Partial<Record<Field, string | boolean>>;
@@ -95,6 +96,8 @@ export function DomainSettingsFields({ values, disabled, pending, error, errorOn
   const [draft, setDraft] = useState(initial);
   const [problem, setProblem] = useState<FieldProblem | null>(null);
   const labels = copy();
+  // Decision 2150: without the membership module "Members" is not offered (a stored value still shows, disabled).
+  const membershipOn = useStaffMembershipOn();
   const fields = Object.keys(initial).filter((key): key is Field => Object.prototype.hasOwnProperty.call(labels, key));
   const dirty = fields.some(field => initial[field] !== draft[field]);
   const wire = wireFieldErrors(field => problem?.field === field ? problem.message : errorOn?.(field), id);
@@ -130,7 +133,8 @@ export function DomainSettingsFields({ values, disabled, pending, error, errorOn
           ) : field === "event_default_registration_audience" ? (
             <select id={inputId} className="desk-input w-full min-w-0" value={String(value)} disabled={fieldDisabled}
               {...fieldError.control} onChange={(event) => set(field, event.target.value)}>
-              {audiences().map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              {audiences().filter(([key]) => key !== "members" || membershipOn || initial[field] === "members")
+                .map(([key, label]) => <option key={key} value={key} disabled={key === "members" && !membershipOn}>{label}</option>)}
             </select>
           ) : (
             <input id={inputId} className="desk-input w-full min-w-0" value={String(value ?? "")} disabled={fieldDisabled}

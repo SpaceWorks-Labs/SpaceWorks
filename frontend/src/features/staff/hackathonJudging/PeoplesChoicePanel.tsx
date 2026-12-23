@@ -1,5 +1,5 @@
 import { LogoLoader } from "../../../components/LogoLoader";
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from 'react';
 import { Heart } from 'lucide-react';
 import { ConfirmDialog, EmptyState, ErrorBlock, Field, StatusPill } from '../../../components/ui';
@@ -9,6 +9,8 @@ import { PeoplesChoicePayouts } from './PeoplesChoicePayouts';
 import { usePeoplesChoice, type PeoplesChoiceSettings } from './peoplesChoiceApi';
 import type { Scope } from './types';
 import { isRetryable } from "../../../lib/api/errors";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { ScrollRegion } from "../../../components/ui/ScrollRegion";
 
 const STATE_LABEL: Record<PeoplesChoiceSettings['state'], string> = {
   off: t`Off`, scheduled: t`Voting not open yet`, open: t`Voting open`, closed: t`Voting closed`, published: t`Published`,
@@ -34,9 +36,9 @@ export function PeoplesChoicePanel({ scope, payouts }: { scope: Scope; payouts: 
       <div className="flex flex-wrap items-center gap-2"><h3 className="title-section">{t`People’s choice`}</h3><StatusPill label={STATE_LABEL[row.state]} tone={row.state === 'open' ? 'success' : 'neutral'} /></div>
       <p className="text-sm text-muted">{t`Signed-in members vote once for their favourite public gallery project. It is an extra award beside judging, which it never changes. Nobody but staff sees a count until you publish.`}</p></div></div>
     <ErrorBlock error={save.error || (!confirm && publish.error)} />
-    {final ? <p className="text-sm text-muted" role="status">{t`Published. The settings and ballots are final.`}</p>
+    {final ? <LiveStatus className="text-sm text-muted">{t`Published. The settings and ballots are final.`}</LiveStatus>
       : <SettingsForm key={row.version} row={row} scope={scope} pending={save.isPending} onSave={fields => save.mutate({ version: row.version, fields })} />}
-    {row.enabled || final ? <p className="text-sm">{plural(row.ballots, { one: "# ballot counted.", other: "# ballots counted." })}</p> : null}
+    {row.enabled || final ? <p className="text-sm">{plural(ph({ ballots: row.ballots }), { one: "# ballot counted.", other: "# ballots counted." })}</p> : null}
     {standings.data ? <Standings data={standings.data} /> : <ErrorBlock error={standings.error} />}
     {row.allowed_actions.includes('publish') ? <div className="grid gap-2 rounded-xl border border-line p-4">
       <p className="text-sm">{t`Publishing freezes this count once, names the winners (joint on a tie) and shows the award on the gallery and the event page.`}</p>
@@ -45,7 +47,7 @@ export function PeoplesChoicePanel({ scope, payouts }: { scope: Scope; payouts: 
       : row.state === 'open' || row.state === 'scheduled' ? <p className="text-sm text-muted">{t`Close voting (set the closing time to now or earlier) to publish.`}</p> : null}
     <ConfirmDialog open={confirm && row.allowed_actions.includes("publish")} pending={publish.isPending}
       title={t`Publish People’s choice?`} confirmLabel={t`Publish award`}
-      message={plural(row.ballots, {
+      message={plural(ph({ ballots: row.ballots }), {
         one: "Publishing makes the result public on the gallery and event page, names the winners, and freezes # ballot. This cannot be undone.",
         other: "Publishing makes the result public on the gallery and event page, names the winners, and freezes # ballots. This cannot be undone.",
       })}
@@ -79,10 +81,10 @@ function SettingsForm({ row, scope, pending, onSave }: { row: PeoplesChoiceSetti
 
 function Standings({ data }: { data: NonNullable<ReturnType<typeof usePeoplesChoice>['standings']['data']> }) {
   if (!data.standings.length) return <EmptyState title={t`No votes counted yet`} description={t`Projects appear here once members vote for them.`} />;
-  return <div className="overflow-x-auto"><table className="w-full text-left text-sm">
-    <caption className="py-2 text-left font-semibold">{data.published ? t`${data.prize_name}: published standings` : t`Live count (staff only until you publish)`}</caption>
+  return <ScrollRegion label={data.published ? t`${ph({ prizeName: data.prize_name })}: published standings` : t`Live count (staff only until you publish)`}><table className="w-full text-left text-sm">
+    <caption className="py-2 text-left font-semibold">{data.published ? t`${ph({ prizeName: data.prize_name })}: published standings` : t`Live count (staff only until you publish)`}</caption>
     <thead><tr><th scope="col" className="p-2">{t`Rank`}</th><th scope="col" className="p-2">{t`Project`}</th><th scope="col" className="p-2">{t`Votes`}</th></tr></thead>
     <tbody>{data.standings.map(row => <tr key={row.snapshot_id} className="border-t border-line"><td className="p-2">{row.rank}{row.winner ? t` · Winner` : ''}</td>
       <th scope="row" className="p-2 font-medium">{row.title}</th><td className="p-2">{row.votes}</td></tr>)}</tbody>
-  </table><p className="text-sm text-muted">{t`${data.total_votes} votes in all. Votes for a project that left the gallery are not counted.`}</p></div>;
+  </table><p className="text-sm text-muted">{t`${ph({ totalVotes: data.total_votes })} votes in all. Votes for a project that left the gallery are not counted.`}</p></ScrollRegion>;
 }

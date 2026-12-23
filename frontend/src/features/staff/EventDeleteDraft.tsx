@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { ConfirmDialog } from "../../components/ui";
@@ -18,7 +18,7 @@ export function EventDeleteDraft({ event, makerspaceId, onDeleted }: { event: St
   const remove = useMutation({
     mutationFn: () => staffRequest<void>(staffPath(EVENT_DETAIL_PATH, { id: event.id }), { method: "DELETE" }),
     // A refusal (409: sign-ups, orders or charges arrived) reloads the event so the screen shows why it now stays.
-    onSuccess: async () => { setOpen(false); toast(t`Draft “${event.title}” deleted.`); await invalidate(); onDeleted(); },
+    onSuccess: async () => { setOpen(false); toast(t`Draft “${ph({ title: event.title })}” deleted.`); await invalidate(); onDeleted(); },
   });
   if (event.status !== "draft") return null;
   const refused = remove.error instanceof StructuredApiError && remove.error.status === 409;
@@ -30,7 +30,7 @@ export function EventDeleteDraft({ event, makerspaceId, onDeleted }: { event: St
       : t`Removes the draft and its cover for good. Only a draft nobody has signed up for, ordered or paid for can be deleted.`}</p>
     {remove.error ? <p role="alert" className="text-sm text-danger">{refused ? t`This draft now has sign-ups, orders or charges, so it can't be deleted. Cancel it instead.` : eventErrorText(remove.error)}</p> : null}
     <button type="button" className="desk-button-danger-outline justify-self-start" disabled={signedUp > 0 || remove.isPending} onClick={() => { remove.reset(); setOpen(true); }}>{t`Delete draft…`}</button>
-    <ConfirmDialog open={open} tone="danger" title={t`Delete “${event.title}”?`} pending={remove.isPending}
+    <ConfirmDialog open={open} tone="danger" title={t`Delete “${ph({ title: event.title })}”?`} pending={remove.isPending}
       message={t`The draft, its settings and its cover are removed. This cannot be undone.`} confirmLabel={t`Delete draft`} cancelLabel={t`Keep draft`}
       onCancel={() => setOpen(false)} onConfirm={() => remove.mutate(undefined, { onError: () => { setOpen(false); void invalidate(); } })} />
   </section>;

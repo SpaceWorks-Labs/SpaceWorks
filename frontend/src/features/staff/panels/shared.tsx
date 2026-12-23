@@ -25,6 +25,7 @@ export type Makerspace = {
   geofence_radius_m?: number;
   geofence_enabled?: boolean;
   map_url?: string;
+  accessibility_notes?: string;
   telegram_group_chat_id: string;
   frontend_domain: string | null;
   frontend_domain_status?: "pending" | "verified" | "failed";

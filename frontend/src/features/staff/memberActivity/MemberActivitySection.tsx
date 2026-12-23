@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 
 import { StatusPill } from "../../../components/ui";
 import { RouteLink } from "../../../components/ui/RouteLink";
@@ -39,7 +39,7 @@ export function MemberActivitySection({ makerspaceId, userId, showPerson = true 
     {activity.data ? <>
       {showPerson && activity.data.person ? null : <AccountFacts access={activity.data.access_status} member={activity.data.is_member} />}
       <StaffIncludedHours makerspaceId={makerspaceId} userId={userId} />
-      {failed.length ? <p role="alert" className="text-sm text-warn-ink">{t`Some areas couldn't be loaded: ${failed.map(area => AREA_LABELS[area as MemberActivityArea] ?? area).join(", ")}.`}</p> : null}
+      {failed.length ? <p role="alert" className="text-sm text-warn-ink">{t`Some areas couldn't be loaded: ${ph({ failed: failed.map(area => AREA_LABELS[area as MemberActivityArea] ?? area).join(", ") })}.`}</p> : null}
       {areas.length ? <ul className="grid min-w-0 gap-3">
         {areas.map(block => <AreaBlock key={block.area} block={block} userId={userId} />)}
       </ul> : <p className="text-sm text-muted">{t`No activity in this space yet.`}</p>}
@@ -62,25 +62,25 @@ function AreaBlock({ block, userId }: { block: MemberActivityBlock; userId: numb
   const target = areaTarget(block.area, userId);
   const href = block.count ? link(target.tab, target.query, target.subPath) : undefined;
   const facts = [
-    block.open ? t`${block.open} out now` : "",
-    block.pending ? t`${block.pending} unpaid` : "",
-    ...Object.entries(block.owed ?? {}).map(([currency, amount]) => t`${formatMoney(amount, currency)} owed`),
-    block.guest_passes ? t`${block.guest_passes} guest passes` : "",
-    block.volunteer_entries ? t`${block.volunteer_entries} volunteer entries` : "",
-    block.machine_access ? t`${block.machine_access} machine access grants` : "",
-    block.plan ? t`Plan: ${block.plan}` : "",
+    block.open ? t`${ph({ open: block.open })} out now` : "",
+    block.pending ? t`${ph({ pending: block.pending })} unpaid` : "",
+    ...Object.entries(block.owed ?? {}).map(([currency, amount]) => t`${ph({ amount: formatMoney(amount, currency) })} owed`),
+    block.guest_passes ? t`${ph({ guestPasses: block.guest_passes })} guest passes` : "",
+    block.volunteer_entries ? t`${ph({ volunteerEntries: block.volunteer_entries })} volunteer entries` : "",
+    block.machine_access ? t`${ph({ machineAccess: block.machine_access })} machine access grants` : "",
+    block.plan ? t`Plan: ${ph({ plan: block.plan })}` : "",
     block.paused ? t`Membership paused` : "",
     block.card ? t`ID card issued` : "",
-    block.groupings ? t`${block.groupings} groupings` : "",
-    block.certifications ? t`${block.certifications} certifications` : "",
-    block.quizzes_passed ? t`${block.quizzes_passed} tests passed` : "",
-    block.lost_found_claims ? t`${block.lost_found_claims} lost-and-found claims` : "",
-    block.projects ? t`${block.projects} published projects` : "",
+    block.groupings ? t`${ph({ groupings: block.groupings })} groupings` : "",
+    block.certifications ? t`${ph({ certifications: block.certifications })} certifications` : "",
+    block.quizzes_passed ? t`${ph({ quizzesPassed: block.quizzes_passed })} tests passed` : "",
+    block.lost_found_claims ? t`${ph({ lostFoundClaims: block.lost_found_claims })} lost-and-found claims` : "",
+    block.projects ? t`${ph({ projects: block.projects })} published projects` : "",
   ].filter(Boolean);
   return <li className="grid min-w-0 gap-2 rounded-control border border-line bg-panel p-3">
     <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2">
       <h3 className="title-section">{AREA_LABELS[block.area]} <span className="tabular-nums text-muted">({block.count})</span></h3>
-      {href ? <RouteLink className="text-sm font-semibold underline" href={href}>{t`Open ${AREA_LABELS[block.area]}`}</RouteLink> : null}
+      {href ? <RouteLink className="text-sm font-semibold underline" href={href}>{t`Open ${ph({ areaLabel: AREA_LABELS[block.area] })}`}</RouteLink> : null}
     </div>
     {facts.length ? <p className="text-sm text-muted">{facts.join(" · ")}</p> : null}
     {block.rows_visible && block.rows?.length ? <ul className="grid min-w-0 gap-1">{block.rows.map(row => {

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { ShieldCheck } from "lucide-react";
 import { ErrorText, ListRow, Modal, StatusPill } from "../../../../components/ui";
 import { MachineScopeChips } from "./MachineScopePicker";
@@ -25,7 +25,7 @@ export function StaffRoleRows({ rows, policy, currentUserId, pending, onEdit, on
           ? <MachineScopeChips types={row.machine_types} machines={row.machines} />
           : <span className="text-danger">{t`No machines assigned`}</span>) : null}
         <span>{row.mfa_enabled ? t`Two-step sign-in on` : t`Two-step sign-in off`}</span>
-        {row.status === "revoked" && row.revocation_reason ? <span>{t`Revoked: ${row.revocation_reason}`}</span> : null}
+        {row.status === "revoked" && row.revocation_reason ? <span>{t`Revoked: ${ph({ revocationReason: row.revocation_reason })}`}</span> : null}
         {noControlsReason(row, policy, currentUserId) ? <span className="text-muted">{noControlsReason(row, policy, currentUserId)}</span> : null}
       </span>}
       right={<div className="flex flex-wrap items-center gap-2">

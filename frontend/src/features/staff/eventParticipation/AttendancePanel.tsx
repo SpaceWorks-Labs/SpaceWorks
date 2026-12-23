@@ -1,8 +1,9 @@
 import { formatLocale } from "../../../lib/format";
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { Card, ErrorText, Metric } from "../../../components/ui";
 import { useStaffCommand, useStaffQuery, type AttendanceSummary, type Switches } from "./api";
 import { LogoLoader } from "../../../components/LogoLoader";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /**
  * "Are you still coming?" (X43). Staff send it from here; nothing sends it automatically, and
@@ -29,14 +30,14 @@ export function AttendancePanel({ eventId, canConfigure }: { eventId: number; ca
     </div> : <LogoLoader label={t`Loading replies…`} size={48} className="min-h-16 py-3" />}
     {data && (data.released || data.left_to_staff) ? <p className="text-sm text-muted">
       {data.left_to_staff
-        ? plural(data.released, { one: `# place released; ${data.left_to_staff} from group orders left for you to handle.`, other: `# places released; ${data.left_to_staff} from group orders left for you to handle.` })
-        : plural(data.released, { one: "# place released.", other: "# places released." })}</p> : null}
+        ? plural(ph({ released: data.released }), { one: `# place released; ${ph({ leftToStaff: data.left_to_staff })} from group orders left for you to handle.`, other: `# places released; ${ph({ leftToStaff: data.left_to_staff })} from group orders left for you to handle.` })
+        : plural(ph({ released: data.released }), { one: "# place released.", other: "# places released." })}</p> : null}
     <Card><div className="flex flex-wrap items-center gap-2">
       <button type="button" className="desk-button" disabled={send.isPending || waiting}
         onClick={() => send.mutate({ suffix: "/attendance-confirmation/", body: { kind: "confirmation" } })}>{t`Ask everyone not yet asked`}</button>
       <button type="button" className="desk-button" disabled={send.isPending || waiting || !data?.asked}
         onClick={() => send.mutate({ suffix: "/attendance-confirmation/", body: { kind: "reminder" } })}>{t`Remind people who have not answered`}</button>
-      {waiting ? <p className="text-sm text-muted" role="status">{t`The next email can go out after ${nextAt!.toLocaleString(formatLocale())}.`}</p> : null}
+      {waiting ? <LiveStatus className="text-sm text-muted">{t`The next email can go out after ${ph({ nextAt: nextAt!.toLocaleString(formatLocale()) })}.`}</LiveStatus> : null}
     </div></Card>
     {canConfigure && switches.data ? <label className="flex min-h-11 items-center gap-3 text-sm text-ink">
       <input type="checkbox" checked={switches.data.attendance_free_on_no} disabled={save.isPending}

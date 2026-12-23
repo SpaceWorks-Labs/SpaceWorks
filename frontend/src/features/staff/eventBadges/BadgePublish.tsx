@@ -1,6 +1,6 @@
 // Publishing a badge goes through the same design approval flow as every card design: publish, or submit
 // for approval when the event, organisation or space asks for it. Autosave only keeps a draft.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 
 import type { CardDesign } from "../../../components/card-designer/cardTypes";
@@ -39,7 +39,7 @@ export function BadgePublish({ design, canEdit, flush, isSaved, blocked }: { des
         disabled={busy || blocked} onClick={() => void run(() => submit.mutateAsync({}))}>{t`Submit for approval`}</button> : null}
       {pending && design.can_approve ? <button type="button" className="desk-button-success min-h-11" disabled={busy || blocked}
         onClick={() => void run(() => approve.mutateAsync({ note: "" }))}>{t`Approve and publish`}</button> : null}
-      <span className="text-sm text-muted">{pending ? t`Revision ${pending.revision} is waiting for approval.` : state}</span>
+      <span className="text-sm text-muted">{pending ? t`Revision ${ph({ revision: pending.revision })} is waiting for approval.` : state}</span>
     </div>
     {unsaved || blocked ? <p role="alert" className="text-sm text-danger">{t`Save your latest changes before publishing.`}</p> : null}
     {failure ? <p role="alert" className="text-sm text-danger">{failure instanceof Error ? failure.message : t`That didn't work.`}</p> : null}

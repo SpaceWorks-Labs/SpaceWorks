@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 
 import { StatusPill } from "../../components/ui";
 import { formatDateTime } from "../../lib/format";
@@ -45,7 +45,7 @@ export function VenueConflictList({ conflicts, machine = false }: { conflicts?: 
           <StatusPill tone={row.severity === "block" ? "danger" : "warn"} label={row.severity === "block" ? t`Blocked` : t`Warning`} />
           <strong>{title}</strong></span>
         {when ? <span>{when}</span> : null}
-        {row.reason ? <span>{t`Reason: ${row.reason}`}</span> : null}
+        {row.reason ? <span>{t`Reason: ${ph({ reason: row.reason })}`}</span> : null}
         {hint ? <span className="text-muted">{hint}</span> : null}
       </li>;
     })}

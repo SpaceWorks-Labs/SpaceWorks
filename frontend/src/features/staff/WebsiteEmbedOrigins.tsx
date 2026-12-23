@@ -5,6 +5,7 @@ import { staffRequest } from "../../lib/api";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export function WebsiteEmbedOrigins({ makerspaceId }: { makerspaceId: number }) {
   const key = ["website-embed-origins", makerspaceId];
@@ -27,6 +28,6 @@ export function WebsiteEmbedOrigins({ makerspaceId }: { makerspaceId: number }) 
     {query.error || save.error ? <p role="alert" className="text-sm text-danger">{(query.error || save.error)?.message}</p> : null}
     {query.error && isRetryable(query.error) ? <button className="desk-button w-fit" type="button" onClick={() => query.refetch()}>{t`Retry embed settings`}</button> : null}
     <button className="desk-button-primary w-fit" type="submit" disabled={query.isLoading || Boolean(query.error) || save.isPending}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save embed origins`}</button>
-    {save.isSuccess ? <p role="status" className="text-sm text-success-ink">{t`Embed origins saved.`}</p> : null}
+    {save.isSuccess ? <LiveStatus className="text-sm text-success-ink">{t`Embed origins saved.`}</LiveStatus> : null}
   </form>;
 }

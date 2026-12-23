@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -53,7 +53,7 @@ export function QrLabelPrinterSend({ makerspaceId, batchId, hasItems }: { makers
     <ErrorText message={send.error?.message ?? commands.error?.message} />
     {rows.length ? <ul className="mt-3 grid gap-2" aria-label={t`Label print history`}>
       {rows.map(row => <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-        <span>{t`${name(row.device_id)} · ${row.item_count_snapshot} labels · ${formatDateTime(row.created_at)}`}
+        <span>{t`${ph({ name: name(row.device_id) })} · ${ph({ itemCountSnapshot: row.item_count_snapshot })} labels · ${ph({ createdAt: formatDateTime(row.created_at) })}`}
           {row.result_message ? ` · ${row.result_message}` : ""}</span>
         <StatusPill label={labelPrintStatusLabel(row.result || row.command_status)} tone={TONE[row.result] ?? "neutral"} />
       </li>)}

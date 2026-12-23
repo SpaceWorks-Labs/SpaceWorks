@@ -180,6 +180,7 @@ export function StaffTabContent({
           canRecordPayment={has("record_payment")}
           enabledFeatures={activeMakerspace.enabled_features ?? []}
           makerspaceSlug={activeMakerspace.slug}
+          currentUserId={currentUser.id}
         />
       ) : null}
       {activeTab === "cards" && canUseMemberCards ? (

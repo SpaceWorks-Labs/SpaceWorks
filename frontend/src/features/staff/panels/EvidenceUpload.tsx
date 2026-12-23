@@ -1,9 +1,10 @@
-import { t } from "@lingui/core/macro";
-import { useId, useState } from "react";
+import { ph, t } from "@lingui/core/macro";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { CameraCapture, StatusPill } from "../../../components/ui";
 import { GALLERY_ACCEPT, imageUploadMime } from "../../../components/ui/galleryUpload";
 import { staffRequest } from "../../../lib/api";
+import { uploadToStorage } from "../../../lib/storageUpload";
 
 export type UploadResponse = {
   evidence_id: number;
@@ -28,6 +29,7 @@ export function EvidenceUpload({
   label,
   onUploaded,
   presign,
+  initialFile,
 }: {
   makerspaceId: number;
   evidenceType: "issue" | "return";
@@ -36,6 +38,8 @@ export function EvidenceUpload({
   onUploaded: (evidenceId: number | null) => void;
   /** Override step 1 (the kiosk Station presigns through its own lease-checked route). */
   presign?: (body: { evidence_type: string; content_type: string; size_bytes: number }) => Promise<UploadResponse>;
+  /** A photo already in memory (the kiosk's kept offline photo); uploaded once, through the same presign path. */
+  initialFile?: File | null;
 }) {
   const inputId = useId();
   const photoLabel = label || (evidenceType === "issue" ? t`Issue photo` : t`Return photo`);
@@ -46,6 +50,15 @@ export function EvidenceUpload({
   const [cameraSupported] = useState(
     () => typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia,
   );
+
+  const sentInitial = useRef<File | null>(null);
+  useEffect(() => {
+    if (!initialFile || sentInitial.current === initialFile) return;
+    sentInitial.current = initialFile;
+    void handleFile(initialFile);
+    // handleFile is recreated each render; the ref keeps this to one upload per handed-over file.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialFile]);
 
   async function handleFile(file: File) {
     setStatus("uploading");
@@ -61,20 +74,20 @@ export function EvidenceUpload({
           { method: "POST", body: JSON.stringify(body) },
         );
       if (presigned.method === "PUT") {
-        const upload = await fetch(presigned.upload_url, {
+        const upload = await uploadToStorage(presigned.upload_url, {
           method: "PUT",
           body: file,
           headers: presigned.headers,
         });
-        if (!upload.ok) throw new Error(t`Storage upload failed (${upload.status})`);
+        if (!upload.ok) throw new Error(t`Storage upload failed (${ph({ uploadStatus: upload.status })})`);
       } else {
         const formData = new FormData();
         Object.entries(presigned.fields).forEach(([key, value]) => formData.append(key, value));
         formData.append("file", file);
         // Direct presigned POST to object storage - no auth header, and we must NOT
         // set Content-Type so the browser adds the multipart boundary itself.
-        const upload = await fetch(presigned.upload_url, { method: "POST", body: formData });
-        if (!upload.ok) throw new Error(t`Storage upload failed (${upload.status})`);
+        const upload = await uploadToStorage(presigned.upload_url, { method: "POST", body: formData });
+        if (!upload.ok) throw new Error(t`Storage upload failed (${ph({ uploadStatus: upload.status })})`);
       }
       setStatus("done");
       onUploaded(presigned.evidence_id);

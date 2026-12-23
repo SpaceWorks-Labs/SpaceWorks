@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useRef, useState, type FormEvent } from "react";
 
 import { invitationStateLabel, organizationActionLabel } from "./lifecycleLabels";
@@ -12,6 +12,7 @@ import {
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 function toggle(values: string[], value: string) {
   return values.includes(value) ? values.filter((item) => item !== value) : [...values, value];
@@ -74,7 +75,7 @@ export function OrganizationInvitations({ organization }: { organization: Organi
         <button className="desk-button-primary w-fit" type="submit" disabled={create.isPending}>{create.isPending ? <><BoxArt size={16} mono />{t`Creating...`}</> : t`Create invitation`}</button>
         {create.error ? <p className="text-sm text-danger" role="alert">{create.error.message}</p> : null}
       </form> : <p className="mt-2 text-sm text-muted">{t`Only active, approved organizations can create invitations.`}</p>}
-      {replayed ? <p className="mt-3 text-sm text-muted" role="status">{t`This invitation was already created.`}</p> : null}
+      {replayed ? <LiveStatus className="mt-3 text-sm text-muted">{t`This invitation was already created.`}</LiveStatus> : null}
       {canInvite && redeemUrl ? <div className="mt-4 rounded-xl border border-success bg-success-soft p-4 text-success-ink">
         <p className="font-semibold">{t`Copy this link now`}</p>
         <input className="desk-input mt-2 w-full code-text" readOnly value={redeemUrl} aria-label={t`Invitation link`}
@@ -92,7 +93,7 @@ export function OrganizationInvitations({ organization }: { organization: Organi
       {revoke.error ? <ErrorText message={revoke.error.message} /> : null}
       {invitations.data && !invitations.data.results.length ? <EmptyState message={canInvite ? t`No invitations yet. Create a link to bring in your team.` : t`No invitations yet.`} /> : null}
       {invitations.data?.results.length ? <div className="mt-5 grid gap-3">{invitations.data.results.map(invitation => <ListRow key={invitation.id}
-        title={t`Invitation #${invitation.id}`} identity={{ kind: "icon", icon: "User", tone: "accent" }}
+        title={t`Invitation #${ph({ invitationId: invitation.id })}`} identity={{ kind: "icon", icon: "User", tone: "accent" }}
         meta={<>{t`Expires `}<RelativeTime date={invitation.expires_at} /></>}
         right={<div className="flex flex-wrap items-center gap-3"><StatusPill label={invitationStateLabel(invitation.state)} tone={invitation.state === "active" ? "success" : "neutral"} />
           {invitation.state === "active" ? <ActionControl action={{ label: t`Revoke`, tone: "danger", disabled: revoke.isPending, disabledReason: t`Wait for the current revoke.`,

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { EyeOff, Globe, Lock, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { signupSummary, SignupsQuestion, type SignupAnswers } from "./SignupsQuestion";
@@ -46,7 +46,7 @@ export function publishingSummary(answers: PublishingAnswers, published: boolean
     ? t`It is listed on the events page, Discover, organisation pages and search engines.`
     : t`It is hidden from every listing and from search engines; only people with the link can open it.`;
   const audience = AUDIENCES().find(row => row.value === answers.registration_audience)?.label ?? answers.registration_audience;
-  const sentence = t`Anyone with the link can open it. ${find} Who can sign up: ${audience.toLowerCase()}.`;
+  const sentence = t`Anyone with the link can open it. ${find} Who can sign up: ${ph({ audience: audience.toLowerCase() })}.`;
   return signups ? `${sentence} ${signupSummary(signups)}.` : sentence;
 }
 

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { ShieldCheck } from "lucide-react";
 
@@ -8,6 +8,7 @@ import {
 } from "./settingsAuthorityApi";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /**
  * "Who can change settings" (#101, #128 C-11): the Space Manager gives one person at a time
@@ -44,7 +45,7 @@ export function SettingsAuthorityCard({ makerspaceId }: { makerspaceId: number }
           className="flex min-h-11 min-w-0 items-center gap-2 rounded-control border border-line px-3 text-sm text-ink">
           <span className="min-w-0 [overflow-wrap:anywhere]">{row.grantee_name || t`Former account`}</span>
           <button type="button" className="desk-button-ghost" disabled={update.isPending}
-            aria-label={t`Remove ${row.grantee_name} from ${MODULE_MANAGER_LABELS[module]}`}
+            aria-label={t`Remove ${ph({ granteeName: row.grantee_name })} from ${ph({ moduleManagerLabel: MODULE_MANAGER_LABELS[module] })}`}
             onClick={() => save(module, ids.filter(id => id !== row.grantee))}>{t`Remove`}</button>
         </li>)}</ul> : <p className="text-sm text-muted">{t`Only you can change these.`}</p>}
         {options.length ? <div className="flex min-w-0 flex-wrap items-end gap-2">
@@ -61,6 +62,6 @@ export function SettingsAuthorityCard({ makerspaceId }: { makerspaceId: number }
       </li>;
     })}</ul>
     {update.error ? <p role="alert" className="text-sm text-danger">{update.error.message}</p> : null}
-    {update.isSuccess ? <p role="status" className="text-sm text-muted">{t`Settings access updated.`}</p> : null}
+    {update.isSuccess ? <LiveStatus className="text-sm text-muted">{t`Settings access updated.`}</LiveStatus> : null}
   </section>;
 }

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import type { AreaModel, CardModel, FeatureModel } from "./moduleModel";
 
 export type Step =
@@ -49,24 +49,24 @@ export function planModule(areas: AreaModel[], card: CardModel, turnOn: boolean)
   const row = card.row!;
   if (turnOn) {
     const extra = row.pulls_in;
-    return { steps: [{ kind: "module", key: card.key, action: "install" }], touched: [card.key, ...extra], summary: t`${card.label} switched on.`,
-      confirm: extra.length ? { title: t`Switch on ${card.label}?`, message: t`${card.label} needs other areas, which will be switched on with it.`,
+    return { steps: [{ kind: "module", key: card.key, action: "install" }], touched: [card.key, ...extra], summary: t`${ph({ cardLabel: card.label })} switched on.`,
+      confirm: extra.length ? { title: t`Switch on ${ph({ cardLabel: card.label })}?`, message: t`${ph({ cardLabel: card.label })} needs other areas, which will be switched on with it.`,
         lines: extra.map(key => labelOf(areas, key)), confirmLabel: t`Switch on` } : null };
   }
   const order = offOrder(areas, [card.key]);
   const dependents = order.filter(key => key !== card.key);
   const elsewhere = order.flatMap(key => { const owner = find(areas, key); return owner ? featuresNeedingModule(areas, key, owner) : []; });
   const hidden = [...onFeatures(card), ...elsewhere.map(feature => feature.key)];
-  const lines = [...dependents.map(key => t`${labelOf(areas, key)} (needs ${card.label})`),
+  const lines = [...dependents.map(key => t`${ph({ labelOf: labelOf(areas, key) })} (needs ${ph({ cardLabel: card.label })})`),
     ...card.features.filter(feature => feature.on).map(feature => feature.label), ...new Set(elsewhere.map(feature => feature.label))];
-  return { steps: order.map(key => uninstallStep(areas, key)), touched: order, summary: t`${card.label} switched off.`,
-    confirm: dependents.length || hidden.length ? { title: t`Switch off ${card.label}?`, confirmLabel: t`Switch off`,
-      message: dependents.length ? t`${card.label} is needed by other areas, which switch off with it. Their features are hidden too. Nothing is deleted.`
-        : t`These features are hidden while ${card.label} is off. Nothing is deleted.`, lines } : null };
+  return { steps: order.map(key => uninstallStep(areas, key)), touched: order, summary: t`${ph({ cardLabel: card.label })} switched off.`,
+    confirm: dependents.length || hidden.length ? { title: t`Switch off ${ph({ cardLabel: card.label })}?`, confirmLabel: t`Switch off`,
+      message: dependents.length ? t`${ph({ cardLabel: card.label })} is needed by other areas, which switch off with it. Their features are hidden too. Nothing is deleted.`
+        : t`These features are hidden while ${ph({ cardLabel: card.label })} is off. Nothing is deleted.`, lines } : null };
 }
 
 export function planFeature(areas: AreaModel[], feature: FeatureModel, turnOn: boolean): Plan {
-  const summary = turnOn ? t`${feature.label} switched on.` : t`${feature.label} switched off.`;
+  const summary = turnOn ? t`${ph({ featureLabel: feature.label })} switched on.` : t`${ph({ featureLabel: feature.label })} switched off.`;
   if (!turnOn) {
     // Dependents go first, in the same save: the server refuses a list that keeps a feature without its prerequisite.
     const dependents = dependentFeatures(areas, feature.key);
@@ -77,8 +77,8 @@ export function planFeature(areas: AreaModel[], feature: FeatureModel, turnOn: b
           message: t`Borrowing, self-checkout, the kiosk and the other Inventory features are hidden. Nothing is deleted.` } };
     }
     return { steps: [{ kind: "features", remove }], touched: remove, summary,
-      confirm: dependents.length ? { title: t`Switch off ${feature.label}?`, confirmLabel: t`Switch off`, lines: dependents.map(row => row.label),
-        message: t`These features need ${feature.label}, so they switch off with it. Nothing is deleted.` } : null };
+      confirm: dependents.length ? { title: t`Switch off ${ph({ featureLabel: feature.label })}?`, confirmLabel: t`Switch off`, lines: dependents.map(row => row.label),
+        message: t`These features need ${ph({ featureLabel: feature.label })}, so they switch off with it. Nothing is deleted.` } : null };
   }
   // Every missing prerequisite, transitively: modules install first (each pulls in its own modules), then one save adds the features.
   const on = installed(areas);
@@ -93,14 +93,14 @@ export function planFeature(areas: AreaModel[], feature: FeatureModel, turnOn: b
   if (modules.length === 1 && !features.length) {
     const label = labelOf(areas, modules[0]);
     return { steps, touched, summary, confirm: { title: t`Switch on ${label} too?`, confirmLabel: t`Switch on both`,
-      message: t`${feature.label} only works while ${label} is on. Switch both on?`, lines: pulled.map(key => labelOf(areas, key)) } };
+      message: t`${ph({ featureLabel: feature.label })} only works while ${label} is on. Switch both on?`, lines: pulled.map(key => labelOf(areas, key)) } };
   }
   // Only the Inventory master is missing: switching it on is implied (decision 254), as before.
   if (!modules.length && (!features.length || (features.length === 1 && features[0] === "loans.enabled"))) {
     return { steps, touched, summary, confirm: null };
   }
-  return { steps, touched, summary, confirm: { title: t`Switch on ${feature.label}?`, confirmLabel: t`Switch all on`,
-    message: t`${feature.label} needs these too. They switch on with it.`, lines: [...extra, ...pulled.map(key => labelOf(areas, key))] } };
+  return { steps, touched, summary, confirm: { title: t`Switch on ${ph({ featureLabel: feature.label })}?`, confirmLabel: t`Switch all on`,
+    message: t`${ph({ featureLabel: feature.label })} needs these too. They switch on with it.`, lines: [...extra, ...pulled.map(key => labelOf(areas, key))] } };
 }
 
 export function planArea(areas: AreaModel[], area: AreaModel, turnOn: boolean): Plan {

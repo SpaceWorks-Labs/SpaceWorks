@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 
 import { ListLayout } from "../../../components/layouts";
 import { DataTable, StatusBadge, type DataTableColumn } from "../../../components/ui";
@@ -40,7 +40,7 @@ export function OrganizedAttendanceTable({ tabs, activeTab }: { tabs: Tab[]; act
       { label: t`Attended`, value: formatNumber(totals.attended) },
       { label: t`Attendance rate`, value: overall === null ? "—" : attendanceRateText(Math.round(overall * 10) / 10) },
     ] : []}
-    callout={attendance.data?.truncated ? { size: "inline", tone: "warn", lead: t`Showing the latest ${rows.length} events only.`,
+    callout={attendance.data?.truncated ? { size: "inline", tone: "warn", lead: t`Showing the latest ${ph({ rowsCount: rows.length })} events only.`,
       body: t`Older events are left out of this table and its totals.` } : undefined}
     body={{ kind: "table", table: <DataTable<OrganizedAttendanceRow> caption={t`Attendance by event`} columns={columns} data={rows} getRowId={row => row.event_id} /> }} />;
 }

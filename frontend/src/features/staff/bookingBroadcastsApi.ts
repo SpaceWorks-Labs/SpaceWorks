@@ -22,7 +22,9 @@ export function useBookingBroadcasts(tenant: number, resource: number, page: num
   const refresh = () => client.invalidateQueries({ queryKey: key });
   const compose = useMutation({ mutationFn: (input: BookingCampaignInput) => staffRequest<BookingCampaign>(path,
     { method: "POST", body: JSON.stringify(input) }), onSuccess: refresh });
-  const action = useMutation({ mutationFn: ({ id, action }: { id: number; action: "queue" | "cancel" }) =>
-    staffRequest<BookingCampaign>(`${path}${id}/${action}/`, { method: "POST", body: "{}" }), onSuccess: refresh });
+  // P4-F3: the screen passes an Idempotency-Key so a retry after a lost answer is one operation (2095).
+  const action = useMutation({ mutationFn: ({ id, action, operation }: { id: number; action: "queue" | "cancel"; operation?: string }) =>
+    staffRequest<BookingCampaign>(`${path}${id}/${action}/`, operation
+      ? { method: "POST", headers: { "Idempotency-Key": operation }, body: "{}" } : { method: "POST", body: "{}" }), onSuccess: refresh });
   return { history, compose, action };
 }

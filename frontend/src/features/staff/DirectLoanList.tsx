@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useContext, useState } from "react";
 
 import { staffRequest } from "../../lib/api";
@@ -10,10 +10,13 @@ import { LoanContextPanel } from "./loanContext/LoanContextPanel";
 import { LoanRepairsPanel } from "./loanRepairs/LoanRepairsPanel";
 import { StaffListContext } from "./StaffListContext";
 import { capabilityOn } from "../../lib/features";
+import { requireUrl, safeStorageUrl } from "../../lib/urlSafety";
 
 export type DirectLoan = {
   has_kit_checklist?: boolean;
   id: number;
+  /** `admin_direct` or `public_self_checkout`: staff return both from this list (persona-fx-lending-r3 F3). */
+  source?: string;
   request_id?: number;
   public_token: string;
   status: string;
@@ -72,10 +75,18 @@ export function DirectLoanList({
   const [evidenceError, setEvidenceError] = useState<{ loanId: number; message: string } | null>(null);
   const openEvidence = async (loanId: number, evidenceId: number) => {
     setEvidenceError(null);
+    // P5-F6: the tab is opened inside the click, before any await, or phone browsers block it silently.
+    const tab = window.open("", "_blank");
+    if (!tab) {
+      setEvidenceError({ loanId, message: t`The photo could not open in a new tab. Allow pop-ups for this site and try again.` });
+      return;
+    }
+    tab.opener = null;
     try {
       const res = await staffRequest<{ url: string }>(`/admin/evidence/${evidenceId}`);
-      window.open(res.url, "_blank", "noopener");
+      tab.location.href = requireUrl(safeStorageUrl(res.url), t`The download address is invalid.`);
     } catch (error) {
+      tab.close();
       setEvidenceError({
         loanId,
         message: evidenceErrorText(error),
@@ -86,9 +97,10 @@ export function DirectLoanList({
     identity={loan.due_at ? { kind: "date", date: loan.due_at } : { kind: "avatar", name: loan.target_label, seed: String(loan.id) }}
     meta={<span className="grid gap-2">
       <span className="flex flex-wrap items-center gap-2"><StatusPill label={loan.status === "checked_out" ? t`Lent` : loan.status === "returned" ? t`Returned` : requestStatusLabel(loan.status)} tone={loan.status === "returned" ? "success" : loan.status === "checked_out" ? "accent" : "neutral"} />
+        {loan.source === "public_self_checkout" ? <StatusPill label={t({ id: "direct_loans.source_self_checkout", message: "Self-checkout" })} tone="neutral" /> : null}
         {loan.due_at && loan.status === "checked_out" ? <span>{t`Due `}<RelativeTime inline date={loan.due_at} /></span> : null}
       </span>
-      <span>{t`Handout #${loan.id} · ${itemSummary(loan)}`}{loan.container_label ? t` · In ${loan.container_label}` : ""}{loan.issued_by ? t` · by ${loan.issued_by.username}` : ""}</span>
+      <span>{t`Handout #${ph({ loanId: loan.id })} · ${ph({ itemSummary: itemSummary(loan) })}`}{loan.container_label ? t` · In ${ph({ containerLabel: loan.container_label })}` : ""}{loan.issued_by ? t` · by ${ph({ issuedByUsername: loan.issued_by.username })}` : ""}</span>
       {loan.status !== "checked_out" && loan.return_notes ? <span className="break-words">{loan.return_notes}</span> : null}
       {evidenceError?.loanId === loan.id ? <span className="text-danger" role="alert">{evidenceError.message}</span> : null}
       {makerspaceId && loan.request_id ? <LoanChargesDisclosure makerspaceId={makerspaceId} requestId={loan.request_id} /> : null}
@@ -96,7 +108,7 @@ export function DirectLoanList({
     right={<div className="flex flex-wrap items-center gap-2">
       {contextOn && makerspaceId && loan.request_id ? <button type="button" className="desk-button" aria-expanded={contextLoanId === loan.id} aria-controls={`loan-context-${loan.id}`} onClick={() => setContextLoanId(contextLoanId === loan.id ? null : loan.id)}>{t`Context`}</button> : null}
       {loan.status === "checked_out" ? <button className="desk-button" onClick={() => onReturn(loan)}>{t`Return`}</button> : null}
-      <OverflowMenu label={t`More actions for handout ${loan.id}`} actions={[
+      <OverflowMenu label={t`More actions for handout ${ph({ loanId: loan.id })}`} actions={[
         ...(loan.issue_evidence_id ? [{ label: t`View issue photo`, onClick: () => void openEvidence(loan.id, loan.issue_evidence_id as number) }] : []),
         ...(loan.status !== "checked_out" && loan.return_evidence_id ? [{ label: t`View return photo`, onClick: () => void openEvidence(loan.id, loan.return_evidence_id as number) }] : []),
         ...(repairsOn && loan.status === "returned" && loan.request_id ? [{ label: repairsLoanId === loan.id ? t`Hide repairs` : t`Repairs`, onClick: () => setRepairsLoanId(repairsLoanId === loan.id ? null : loan.id) }] : []),

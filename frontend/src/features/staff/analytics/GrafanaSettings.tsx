@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useId, useState, type FormEvent } from "react";
 
 import { Callout, ErrorText } from "../../../components/ui";
@@ -94,8 +94,8 @@ function GrafanaConnectionEditor({ scope }: { scope: AnalyticsScope }) {
       <GrafanaToolsCard scope={scope} connection={data} />
       <p className="text-sm text-muted">
         {scope.kind === "platform"
-          ? t`Grafana reads the platform views in schema ${data.database.schema} with the platform login.`
-          : t`Grafana reads only this space's views in schema ${data.database.schema}, with this space's read-only login.`}
+          ? t`Grafana reads the platform views in schema ${ph({ schema: data.database.schema })} with the platform login.`
+          : t`Grafana reads only this space's views in schema ${ph({ schema: data.database.schema })}, with this space's read-only login.`}
       </p>
     </section>
   );

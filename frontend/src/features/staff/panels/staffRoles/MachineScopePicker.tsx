@@ -1,6 +1,7 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useId, useMemo, useState } from "react";
 import { SearchField } from "../../../../components/ui/SearchField";
+import { LiveStatus } from "../../../../components/ui/LiveStatus";
 
 export type ScopeType = { id: number; name: string };
 export type ScopeMachine = { id: number; name: string; machine_type_id: number };
@@ -40,7 +41,7 @@ export function MachineScopePicker({ types, machines, value, onChange, disabled 
       <SearchField className="desk-input w-full" value={query} placeholder={t`Search machines and types`} onChange={event => setQuery(event.target.value)} />
     </label> : null}
     {!types.length ? <p className="text-sm text-muted">{t`This makerspace has no machine types yet.`}</p> : null}
-    {types.length && !groups.length ? <p role="status" className="text-sm text-muted">{t`No machines or types match.`}</p> : null}
+    {types.length && !groups.length ? <LiveStatus className="text-sm text-muted">{t`No machines or types match.`}</LiveStatus> : null}
     <div className="grid max-h-80 gap-2 overflow-y-auto overscroll-contain rounded-xl border border-line p-2">
       {groups.map(({ type, machines: rows }) => {
         const typeOn = value.machine_type_ids.includes(type.id);
@@ -71,7 +72,7 @@ export function MachineScopePicker({ types, machines, value, onChange, disabled 
 export function MachineScopeChips({ types, machines }: { types?: { id: number; name: string }[]; machines?: { id: number; name: string }[] }) {
   if (!types?.length && !machines?.length) return null;
   return <ul className="flex flex-wrap gap-1" aria-label={t`Machines they look after`}>
-    {(types ?? []).map(type => <li key={`type-${type.id}`} className="rounded-full border border-line bg-surface px-2 py-0.5 text-xs font-semibold text-ink">{t`All ${type.name}`}</li>)}
+    {(types ?? []).map(type => <li key={`type-${type.id}`} className="rounded-full border border-line bg-surface px-2 py-0.5 text-xs font-semibold text-ink">{t`All ${ph({ typeName: type.name })}`}</li>)}
     {(machines ?? []).map(machine => <li key={`machine-${machine.id}`} className="rounded-full border border-line px-2 py-0.5 text-xs text-ink">{machine.name}</li>)}
   </ul>;
 }

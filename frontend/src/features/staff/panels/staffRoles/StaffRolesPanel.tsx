@@ -18,6 +18,7 @@ import {
   spaceRolesKey, staffRoleErrorText, staffRolesKey, type StaffRoleRow,
 } from "./staffRolesApi";
 import { isRetryable } from "../../../../lib/api/errors";
+import { LiveStatus } from "../../../../components/ui/LiveStatus";
 
 /** Staff roles are rows on people's own accounts: one account per person, never a separate staff login. */
 export function StaffRolesPanel({ space, toolbar, onAuthRefresh, secondary, canManageRoles = false, currentUserId }: {
@@ -84,7 +85,7 @@ export function StaffRolesPanel({ space, toolbar, onAuthRefresh, secondary, canM
         <input type="checkbox" className="h-5 w-5 accent-accent" checked={includeRevoked} onChange={e => { setIncludeRevoked(e.target.checked); setPage(1); }} />{t`Show revoked`}</label> : null}
       {activeTab === "staff" ? <StaffRoleFilterBar policy={policy} rows={list.data?.results ?? []} value={filter} onChange={setFilter}
         partial={Boolean(list.data?.next || list.data?.previous)} /> : null}
-      {notice ? <p className="text-sm text-ink" role="status">{notice}</p> : null}
+      {notice ? <LiveStatus className="text-sm text-ink">{notice}</LiveStatus> : null}
       {actionError ? <ErrorText message={staffRoleErrorText(actionError)} /> : null}
     </div> }}
     body={{ kind: "rows", rows: activeTab === "roles" ? <RolesReference roles={roles.data ?? []} onShowHolders={slug => { setFilter({ role: slug, grouped: false }); setTab("staff"); }} />

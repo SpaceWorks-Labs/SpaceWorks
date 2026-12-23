@@ -1,10 +1,11 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { ErrorText } from "../../../components/ui";
 import { StructuredApiError } from "../../../lib/api";
 import { commandErrorText } from "../../events/programmeCommandErrors";
 import { useEventStaffGrants } from "../eventStaffGrantsApi";
 import { useStaffCommand, useStaffQuery, type Plan, type ProgressRow, type Stage } from "./api";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /**
  * One stage's reviewer panel, its seeded assignment and its progress. The preview writes
@@ -67,11 +68,11 @@ export function StagePlanner({ eventId, stage }: { eventId: number; stage: Stage
         <label className="grid gap-1 text-sm text-ink">{t`Seed (kept, so the plan can be reproduced)`}<input className="desk-input" value={seed} maxLength={64} onChange={e => setSeed(e.target.value.replace(/[^A-Za-z0-9_-]/g, ""))} /></label>
         <button type="button" className="desk-button" disabled={planner.isPending} onClick={preview}>{t`Preview`}</button>
       </div>
-      {plan ? <div className="grid gap-2" role="status">
-        <p className="text-sm text-ink">{t`${plan.pairs.length} new assignments for ${plan.applications} applications`}{plan.deficits.length ? t`; ${plan.deficits.length} still short of reviewers` : ""}.</p>
+      {plan ? <LiveStatus as="div" className="grid gap-2">
+        <p className="text-sm text-ink">{t`${ph({ pairsCount: plan.pairs.length })} new assignments for ${ph({ applications: plan.applications })} applications`}{plan.deficits.length ? t`; ${ph({ deficitsCount: plan.deficits.length })} still short of reviewers` : ""}.</p>
         <button type="button" className="desk-button justify-self-start" disabled={command.isPending || !plan.pairs.length}
           onClick={apply}>{t`Apply this plan`}</button>
-      </div> : null}
+      </LiveStatus> : null}
     </div>
     <div className="grid gap-1">
       <p className="text-sm font-semibold text-ink">{t`Progress`}</p>
@@ -81,7 +82,7 @@ export function StagePlanner({ eventId, stage }: { eventId: number; stage: Stage
           onChange={e => setAdvancing(e.target.checked ? [...advancing, row.application_id]
             : advancing.filter(id => id !== row.application_id))} />{row.alias}</label>
         <span className="text-muted">{row.reviews} of {row.needed} reviews
-          {row.average !== null ? t` · average ${row.average}` : ""}</span></li>)}</ul>
+          {row.average !== null ? t` · average ${ph({ average: row.average })}` : ""}</span></li>)}</ul>
       <button type="button" className="desk-button justify-self-start" disabled={!advancing.length || decisions.isPending}
         onClick={advance}>{t`Advance selected to the next stage`}</button>
     </div>

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState, type DragEvent } from "react";
 import { ArrowDown, ArrowUp, EyeOff, GripVertical, Pencil } from "lucide-react";
 import { ActionControl, StatusBadge, StatusPill } from "../../../components/ui";
@@ -41,9 +41,9 @@ export function CrewRowCard({ row, kinds, pending, onDecide, onRemove, onSave, r
       <div className="flex flex-wrap items-center gap-2">
         <StatusBadge status={row.state} label={row.state === "applied" ? t`Waiting for review` : t`On the crew`} />
         {reorder ? <>
-          <button type="button" className="desk-button min-h-11 min-w-11" aria-label={t`Move ${row.name} up`} disabled={pending || reorder.index === 0}
+          <button type="button" className="desk-button min-h-11 min-w-11" aria-label={t`Move ${ph({ name: row.name })} up`} disabled={pending || reorder.index === 0}
             onClick={() => reorder.move(reorder.index - 1)}><ArrowUp aria-hidden="true" className="size-4" /></button>
-          <button type="button" className="desk-button min-h-11 min-w-11" aria-label={t`Move ${row.name} down`} disabled={pending || reorder.index === reorder.count - 1}
+          <button type="button" className="desk-button min-h-11 min-w-11" aria-label={t`Move ${ph({ name: row.name })} down`} disabled={pending || reorder.index === reorder.count - 1}
             onClick={() => reorder.move(reorder.index + 1)}><ArrowDown aria-hidden="true" className="size-4" /></button></> : null}
         {!edit ? <button type="button" className="desk-button inline-flex min-h-11 items-center gap-2" disabled={pending} onClick={start}>
           <Pencil aria-hidden="true" className="size-4" />{t`Edit`}</button> : null}
@@ -56,7 +56,7 @@ export function CrewRowCard({ row, kinds, pending, onDecide, onRemove, onSave, r
       </div>
     </div>
     {edit ? <form className="mt-3 grid gap-3 border-t border-line pt-3 sm:grid-cols-2" onSubmit={event => { event.preventDefault(); save(); }}
-      aria-label={t`Edit ${row.name}`}>
+      aria-label={t`Edit ${ph({ name: row.name })}`}>
       <label className="grid gap-1 text-sm font-semibold text-ink">{t`Role`}
         <input className="desk-input min-h-11" maxLength={60} value={edit.crew_role} placeholder={t`Door, AV, mentor`}
           onChange={e => setEdit({ ...edit, crew_role: e.target.value })} /></label>

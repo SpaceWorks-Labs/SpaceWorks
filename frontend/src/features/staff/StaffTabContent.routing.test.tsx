@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import type { ComponentProps } from "react";
@@ -65,7 +65,9 @@ describe("platform pages (superadmin, no space needed)", () => {
   it("does not open platform pages for a single-tenant lock, falling to the no-space message", async () => {
     show("platform-dashboard", { activeMakerspace: undefined, singleTenantLocked: true });
     expect(await screen.findByRole("heading", { name: "No makerspace" })).toBeInTheDocument();
-    expect(screen.getByText("Assign a makerspace to this account.")).toBeInTheDocument();
+    // Shown once on the page and announced once through the layout's live region.
+    expect(screen.getByText("Assign a makerspace to this account.", { selector: "p" })).toBeVisible();
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Assign a makerspace to this account."));
     absent("PlatformProgrammeDashboard");
   });
   it("does not open platform pages for a non-superadmin", async () => {

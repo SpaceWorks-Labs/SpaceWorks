@@ -16,6 +16,7 @@ import { EventsOnlyBadge } from "./eventEquipment/EventsOnlyBadge";
 import { PagePager } from "../../components/ui";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Page = { results: { id: number; name: string; image_url?: string | null; available_quantity?: number; next_due_back_at?: string | null; event_only?: boolean }[]; next: string | null; previous: string | null };
 // Shown only when the server includes the availability owner's stored count (inventory-view staff).
@@ -98,6 +99,6 @@ function Proposal({ tenant, domain, resourceId, targetId, scope, pendingOwner, a
       <label className="grid gap-1 text-sm">{t`Purpose`}<input className="desk-input" value={purpose} disabled={pending || uncertain} onChange={event => setPurpose(event.target.value)} /></label>
       {uncertain ? <button type="button" className="desk-button" disabled={pending || !held || (!availability.events && !!held.event_registration_id) || (!availability.bookings && !!held.booking_id) || (!availability.loans && !!held.items) || (!!held.kit && (!availability.loans || !availability.consumables) && !heldKitKnown)} onClick={() => { const body = intent.current(scope); if (body) void send(body, true); }}>{t`Retry the same request`}</button> : <button type="button" className="desk-button" disabled={pending || (addContext && (!counterpartOn || !otherTarget || (domain === "booking" && !otherParticipant))) || !purpose.trim() || (!kit && (!availability.loans || !selected.length || selected.length > 20)) || !!kit && kit.lines.some(line => line.kind === "returnable" ? !availability.loans : !availability.consumables)} onClick={submit}>{pending ? <><BoxArt size={16} mono />{t`Submitting…`}</> : t`Submit for review`}</button>}
     </>}
-    {message ? <p className="text-sm" role="status">{message}</p> : null}
+    {message ? <LiveStatus className="text-sm">{message}</LiveStatus> : null}
   </section>;
 }

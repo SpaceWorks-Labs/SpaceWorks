@@ -1,5 +1,5 @@
 import { LogoLoader } from "../../../components/LogoLoader";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ErrorText, Field } from "../../../components/ui";
@@ -12,6 +12,7 @@ import { StaffRoleFields, validRoleSet, type RoleDraft } from "../panels/staffRo
 import { deliveryText, grantStaffRole, listStaffRoles, staffRoleErrorText } from "../panels/staffRoles/staffRolesApi";
 import type { Makerspace } from "../panels/shared";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /** Each step saves through the same endpoint its Settings page uses, then refreshes setup progress. */
 /** `onStatus` lets the wizard footer show a pending save and disable "Save and continue" while no form can save (UX-B). */
@@ -103,7 +104,7 @@ export function HoursStep({ makerspace, onSaved, onStatus }: StepProps) {
     if (!problem && once.start()) save.mutate();
   };
   return <form id="first-run-step" className="grid gap-3" onSubmit={event => { event.preventDefault(); submit(); }}>
-    <p className="text-sm text-muted">{t`Times use ${profile.data.timezone}. Change the timezone in Settings › Profile & location.`}</p>
+    <p className="text-sm text-muted">{t`Times use ${ph({ timezone: profile.data.timezone })}. Change the timezone in Settings › Profile & location.`}</p>
     <MakerspaceHoursEditor value={hours} onChange={value => { setHours(value); setInvalid(null); }} />
     {invalid ? <ErrorText message={invalid} /> : null}
     {save.error ? <ErrorText message={message(save.error)} onRetry={isRetryable(save.error) ? submit : undefined} /> : null}
@@ -144,7 +145,7 @@ export function StaffStep({ makerspace }: StepProps) {
     <button type="submit" className="desk-button w-fit" disabled={!ready || invite.isPending}>{invite.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send invitation`}</button>
     {errors.general ? <ErrorText message={errors.general} onRetry={ready && isRetryable(invite.error) ? submit : undefined} /> : null}
     {email.trim() && !invite.isPending ? <p className="text-sm text-warn-ink">{t`This invitation isn't sent yet. Press Send invitation before you finish, or it won't be sent.`}</p> : null}
-    {notice ? <p role="status" className="text-sm">{notice}</p> : null}
-    {sent.length ? <p className="text-sm text-muted">{t`Invited so far: ${sent.join(", ")}`}</p> : null}
+    {notice ? <LiveStatus className="text-sm">{notice}</LiveStatus> : null}
+    {sent.length ? <p className="text-sm text-muted">{t`Invited so far: ${ph({ sent: sent.join(", ") })}`}</p> : null}
   </form>;
 }

@@ -19,7 +19,8 @@ describe("ops URL tabs", () => {
     render(<MemoryRouter initialEntries={["/admin/cards?cardsTab=cards&event=9&page=3"]}><Harness /></MemoryRouter>);
     fireEvent.click(screen.getByRole("link", { name: "Issue" }));
     expect(screen.getByRole("link", { name: "Issue" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("status")).toHaveTextContent("cardsTab=issue&event=9&page=3");
+    // The layout also owns an (empty) live region, so read the harness's own <output> status.
+    expect(screen.getAllByRole("status")).toContain(screen.getByText("?cardsTab=issue&event=9&page=3", { selector: "output" }));
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.getByRole("link", { name: "Cards" })).toHaveAttribute("aria-current", "page");

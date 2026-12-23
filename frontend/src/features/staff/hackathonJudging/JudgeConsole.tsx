@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useCallback, useState, type ReactNode } from 'react';
 import { DetailLayout } from '../../../components/layouts';
 import { EmptyState, ErrorBlock, Field, Pagination, StatusPill } from '../../../components/ui';
@@ -53,13 +53,13 @@ export function JudgeAssignmentEditor({ assignment: row, onSubmit, pending, erro
   const ranks = ranked.slice(0, rankCount).map(Number);
   const rankValid = ranks.length > 0 && ranks.every(value => value > 0) && new Set(ranks).size === ranks.length;
   const rubricValid = row.configuration.criteria.every(c => Number.isInteger(scores[c.key]) && scores[c.key] >= 1 && scores[c.key] <= 5);
-  return <article className="grid gap-4 rounded-xl border border-line bg-panel p-4" aria-label={t`Judge ${row.title}`}>
+  return <article className="grid gap-4 rounded-xl border border-line bg-panel p-4" aria-label={t`Judge ${ph({ title: row.title })}`}>
     <div className="flex flex-wrap items-center gap-3"><h2 className="title-section">{row.title}</h2><StatusPill label={row.state ? STATE_LABELS()[row.state as keyof ReturnType<typeof STATE_LABELS>] ?? row.state.replace(/_/g, ' ') : t`To score`} /></div>
     <p className="whitespace-pre-wrap break-words text-sm">{row.description}</p>{renderAssets(row.asset_ids)}
     {row.mode === 'pairwise' ? <p className="text-sm text-muted">{t`You compare this project in the pairwise desk above. Declare a conflict here if you find one later.`}</p>
     : row.mode === 'weighted_1_5' ? <fieldset className="grid gap-4" disabled={pending || !row.allowed_actions.includes('score')}>
       <legend className="mb-3 font-semibold">{t`Weighted 1–5 rubric`}</legend>
-      {row.configuration.criteria.map(c => <Field key={c.key} label={t`${c.label} · weight ${c.weight}`} hint={t`Choose the description that best matches this project.`}>
+      {row.configuration.criteria.map(c => <Field key={c.key} label={t`${ph({ label: c.label })} · weight ${ph({ weight: c.weight })}`} hint={t`Choose the description that best matches this project.`}>
         <select className="desk-input min-h-11" value={scores[c.key] ?? ''} onChange={e => setScores({ ...scores, [c.key]: Number(e.target.value) })}>
           <option value="">{t`Choose a score`}</option>{[1, 2, 3, 4, 5].map(score => <option key={score} value={score}>{score} — {c.anchors[String(score)]}</option>)}</select>
       </Field>)}
@@ -69,7 +69,7 @@ export function JudgeAssignmentEditor({ assignment: row, onSubmit, pending, erro
         <button type="button" className="desk-button-primary min-h-11" disabled={!rubricValid} onClick={() => onSubmit('score', { scores, notes, team_feedback: feedback, submit: true })}>{t`Submit judgment`}</button></div>
     </fieldset> : <fieldset className="grid gap-3" disabled={pending || !row.allowed_actions.includes('rank')}>
       <legend className="mb-3 font-semibold">{t`Rank your batch`}</legend><p className="text-sm text-muted">{t`Rank ${rankCount} distinct projects. Every submitted ballot has a six-point budget; a smaller batch is normalized.`}</p>
-      {Array.from({ length: rankCount }, (_, index) => <Field key={index} label={t`Rank ${index + 1}`}><select className="desk-input min-h-11" value={ranked[index]}
+      {Array.from({ length: rankCount }, (_, index) => <Field key={index} label={t`Rank ${ph({ number: index + 1 })}`}><select className="desk-input min-h-11" value={ranked[index]}
         onChange={e => setRanked(ranked.map((value, i) => i === index ? e.target.value : value))}><option value="">{t`Choose a project`}</option>
         {row.batch_projects.map(project => <option key={project.snapshot_id} value={project.snapshot_id}>{project.title}</option>)}</select></Field>)}
       <button type="button" className="desk-button-primary min-h-11" disabled={!rankValid} onClick={() => onSubmit('rank', { ordered_top3: ranks })}>{t`Submit top-three ballot`}</button>

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Card, ErrorBlock, StatusPill } from "../../components/ui";
@@ -8,6 +8,7 @@ import { useEvent } from "./eventsApi";
 import { EventPanelPager } from "./EventPanelPager";
 import { panelEmpty, panelField, panelInput, panelReveal, panelRow } from "./eventPanelStyles";
 import { LogoLoader } from "../../components/LogoLoader";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Promo = EventPromo & { kind?: "discount" | "access" };
 
@@ -71,7 +72,7 @@ export function EventPromosPanel({ visible = true, eventId, disabled = false }: 
           <option value="">{access ? t`Choose a hidden ticket type` : t`Every ticket type`}</option>
           {ticketTypes.map(ticket => <option key={ticket.id} value={ticket.id}>{ticket.name}</option>)}
         </select></label> : null}
-        {typesOn && types.isLoading ? <p role="status" className="text-sm text-muted">{t`Loading ticket types…`}</p> : null}
+        {typesOn && types.isLoading ? <LiveStatus className="text-sm text-muted">{t`Loading ticket types…`}</LiveStatus> : null}
         {typesOn && types.error ? <ErrorBlock error={types.error} onRetry={() => { void types.refetch(); }} /> : null}
         {access && types.isSuccess && !ticketTypes.length ? <p className="text-sm text-muted">{t`Add a hidden ticket type before creating an access code.`}</p> : null}
         <label className={panelField}>{t`Code (optional)`}<input className={panelInput} minLength={8} maxLength={128} value={customCode} onChange={e => setCustomCode(e.target.value)} /></label>
@@ -80,16 +81,16 @@ export function EventPromosPanel({ visible = true, eventId, disabled = false }: 
         <button className="desk-button-primary justify-self-start" type="submit" disabled={formDisabled || (access && !selectedType)}>{t`Create promo code`}</button>
       </fieldset>
     </form></Card>
-    {code ? <div role="status" className={panelReveal}><p>{t`Copy this code now. It is shown once.`}</p><output className="code-text break-all">{code}</output><button className="desk-button" type="button" onClick={() => setCode("")}>{t`Hide code`}</button></div> : null}
+    {code ? <LiveStatus as="div" className={panelReveal}><p>{t`Copy this code now. It is shown once.`}</p><output className="code-text break-all">{code}</output><button className="desk-button" type="button" onClick={() => setCode("")}>{t`Hide code`}</button></LiveStatus> : null}
     {error ? <p role="alert" className="text-sm text-danger">{error.message}</p> : null}
     {rows.isLoading ? <LogoLoader label={t`Loading promo codes…`} size={48} className="min-h-16 py-3" /> : null}
     {rows.data?.results.length === 0 ? <p className={panelEmpty}>{t`No promo codes yet.`}</p> : null}
     {rows.data?.results.length ? <ul className="grid gap-3">{rows.data.results.map((row) => <li key={row.id} className={panelRow}>
-      <div className="min-w-0"><p className="title-section">{t`Promo ${row.id}`}</p>
-        <p className="mt-1 text-sm tabular-nums text-muted">{row.kind === "access" ? t`Access code · ${row.uses}/${row.max_uses} uses`
-          : row.percent_off ? t`${row.percent_off}% discount · ${row.uses}/${row.max_uses} uses`
-            : t`${formatMoney(row.amount_off, currency)} off · ${row.uses}/${row.max_uses} uses`}</p></div>
-      {row.revoked_at ? <StatusPill label={t`Revoked`} /> : <button className="desk-button-danger-outline" type="button" disabled={disabled || revoke.isPending} onClick={() => revoke.mutate(row.id)}>{t`Revoke promo ${row.id}`}</button>}
+      <div className="min-w-0"><p className="title-section">{t`Promo ${ph({ id: row.id })}`}</p>
+        <p className="mt-1 text-sm tabular-nums text-muted">{row.kind === "access" ? t`Access code · ${ph({ uses: row.uses })}/${ph({ maxUses: row.max_uses })} uses`
+          : row.percent_off ? t`${ph({ percentOff: row.percent_off })}% discount · ${ph({ uses: row.uses })}/${ph({ maxUses: row.max_uses })} uses`
+            : t`${ph({ amountOff: formatMoney(row.amount_off, currency) })} off · ${ph({ uses: row.uses })}/${ph({ maxUses: row.max_uses })} uses`}</p></div>
+      {row.revoked_at ? <StatusPill label={t`Revoked`} /> : <button className="desk-button-danger-outline" type="button" disabled={disabled || revoke.isPending} onClick={() => revoke.mutate(row.id)}>{t`Revoke promo ${ph({ id: row.id })}`}</button>}
     </li>)}</ul> : null}
     <EventPanelPager page={page} setPage={setPage} count={rows.data?.count} previous={rows.data?.previous} next={rows.data?.next} />
   </section>;

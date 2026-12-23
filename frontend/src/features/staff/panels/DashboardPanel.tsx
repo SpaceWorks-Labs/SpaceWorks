@@ -1,5 +1,5 @@
 import { formatDate } from "../../../lib/format";
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { NextUpEvents, type NextUpEvent } from "../eventProgramme/NextUpEvents";
 import type { ReactNode } from "react";
 import { consoleSessionHref } from "../../../lib/api/sessionContext";
@@ -11,7 +11,6 @@ import { capabilityOn } from "../../../lib/features";
 import { DashboardActivity, DashboardDueBack } from "./DashboardWidgets";
 import { DashboardQuickAdd } from "./DashboardQuickAdd";
 import { DashboardArchiveStatus } from "./DashboardArchiveStatus";
-import { LateShiftLine } from "../../../components/delight/SneakyLines";
 import { MACHINE_TILE_KEYS, TILES, type DashboardCounts } from "./DashboardStats";
 import { DashboardAnalyticsWidgets, HandoverQueueHome } from "./DashboardAnalyticsWidgets";
 import type { DashboardAnalytics } from "./analyticsApi";
@@ -95,11 +94,11 @@ export function DashboardPanel({ makerspace, canManageMakerspace, allowedTabs, a
     <DashboardQuickAdd {...routing} actions={actions} allowedTabs={allowedTabs} isSuperadmin={isSuperadmin}>
       {primary => <DashboardLayout
         header={{ title: t`Dashboard`, eyebrow: formatDate(new Date(), { weekday: "long", day: "numeric", month: "long" }),
-          subtitle: t`What's happening at ${makerspace.name}.`, primary }}
+          subtitle: t`What's happening at ${ph({ makerspaceName: makerspace.name })}.`, primary }}
         state={{ status: dashboard.isLoading ? "loading" : dashboard.error ? "error" : "ready",
           error: isRetryable(dashboard.error) ? (t`Couldn't load dashboard. Try again.`) : (dashboard.error instanceof Error ? dashboard.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(dashboard.error) ? () => { void dashboard.refetch(); } : undefined }}
         progress={<><DashboardFailedAreas areas={dashboard.data?.failed_areas} onRetry={isRetryable(dashboard.error) ? () => { void dashboard.refetch(); } : undefined} />{attention ? <WaitingOnMe attention={attention} routing={attentionRouting} onRetry={isRetryable(dashboard.error) ? () => { void dashboard.refetch(); } : undefined} /> : null}
-          <LateShiftLine />{progress}{dashboard.data?.next_up_events ? <NextUpEvents events={dashboard.data.next_up_events} /> : null}
+          {progress}{dashboard.data?.next_up_events ? <NextUpEvents events={dashboard.data.next_up_events} /> : null}
           {attention ? <AreaSections attention={attention} routing={attentionRouting} /> : null}
           <OtherSpacesWaiting spaces={otherSpaces} /></>}
         stats={attention ? [] : ranked.map(stat)}

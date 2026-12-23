@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
@@ -56,7 +56,7 @@ export function AssetEditForm({
   if (locked) {
     return (
       <p className="mt-2 text-xs text-warn-ink">
-        {t`This asset is currently ${asset.status}; finish its loan before editing its details.`}</p>
+        {t`This asset is currently ${ph({ assetStatus: asset.status })}; finish its loan before editing its details.`}</p>
     );
   }
 

@@ -107,12 +107,21 @@ describe("Stripe Connect settings by credential state", () => {
     stripePanel(stripe());
     expect(await screen.findByText("Connect credentials configured")).toBeVisible();
     expect(fieldNow("Platform secret key")).toHaveValue("");
-    for (const name of ["Clear publishable key", "Clear secret key", "Clear webhook secret"]) expect(screen.getByRole("button", { name: new RegExp("^" + name) })).toBeEnabled();
+    for (const name of ["Clear publishable key", "Clear secret key", "Clear webhook secret"]) {
+      const clear = screen.getByRole("button", { name: new RegExp("^" + name) });
+      expect(clear).toBeEnabled();
+      expect(clear).not.toHaveAttribute("aria-disabled");
+    }
   });
   it("nothing saved reads Not configured and disables every Clear with its reason", async () => {
     stripePanel(stripe({ stripe_publishable_key_set: false, stripe_secret_key_set: false, stripe_webhook_secret_set: false, stripe_connect_client_id: "" }));
     expect(await screen.findByText("Not configured")).toBeVisible();
-    expect(screen.getByRole("button", { name: /^Clear secret key/ })).toBeDisabled();
+    // Blocked with its reason: focusable (aria-disabled), described by the reason, and a click opens no confirmation.
+    const clear = screen.getByRole("button", { name: /^Clear secret key/ });
+    expect(clear).toHaveAttribute("aria-disabled", "true");
+    expect(clear).toHaveAccessibleDescription(/.+/);
+    fireEvent.click(clear);
+    expect(screen.queryByText("Connected payment services using this credential may stop working.")).not.toBeInTheDocument();
   });
   it("clearing a credential confirms first, says services may stop, then sends only that field empty", async () => {
     const invalidate = stripePanel(stripe());

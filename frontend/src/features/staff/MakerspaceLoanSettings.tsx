@@ -8,6 +8,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { staffRequest } from "../../lib/api";
 import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { useStaffGet } from "./panels/shared";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 // The six loan fields of `MakerspacePaymentSettings` (backend `models_settings.py`), exposed
 // through the same `/payment-settings` endpoint as the Stripe credentials. Money fields are
@@ -204,7 +205,7 @@ function LoanSettingsEditor({ makerspaceId }: { makerspaceId: number }) {
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <SettingsEditorActions dirty={JSON.stringify(form) !== JSON.stringify(settings.data ? toForm(settings.data) : EMPTY)} onDiscard={() => { setForm(settings.data ? toForm(settings.data) : EMPTY); setProblems({}); }} pending={save.isPending} disabled={busy} />
-        {save.isSuccess && !save.isPending ? <span className="text-xs text-muted" role="status">{t`Saved.`}</span> : null}
+        {save.isSuccess && !save.isPending ? <LiveStatus as="span" className="text-xs text-muted">{t`Saved.`}</LiveStatus> : null}
       </div>
       {errors.general ? <ErrorText message={errors.general} onRetry={isRetryable(save.error) ? submit : undefined} /> : null}
     </form></SettingsRow></SettingsQueryState>

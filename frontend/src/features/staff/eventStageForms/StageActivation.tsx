@@ -7,6 +7,7 @@ import { utcInstant } from "../../events/stagedForms/formPayload";
 import { useUnsavedChanges } from "../../events/stagedForms/UnsavedChanges";
 import { stageAdminPath, useActivationCommand, useStageDefinition } from "./api";
 import { isRetryable } from "../../../lib/api/errors";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 export function parseParticipantIds(value: string) {
   const ids = value.split(",").map(part => Number(part.trim()));
@@ -39,8 +40,8 @@ export function StageActivation({ scope, stageFormId, onDirtyChange }: { scope: 
       <Field label={t`Participant member IDs`} hint={t`Comma separated; up to 1000. Preview checks each participant's trigger eligibility.`}><textarea className="desk-input" required value={participants} onChange={event => { setParticipants(event.target.value); setConfirmed(false); }} /></Field>
       <Field label={t`Reviewed deadline (your local time)`}><input className="desk-input" required type="datetime-local" value={due} onChange={event => { setDue(event.target.value); setConfirmed(false); }} /></Field>
       <button type="button" className="desk-button" disabled={mutation.isPending || !query.data?.allowed_actions?.includes("stage_activate")} onClick={() => run(true)}>{t`Preview eligible participants`}</button>
-      {previewReady && mutation.data?.eligible_participant_ids ? <p role="status">{t`Eligible participants: `}{mutation.data.eligible_participant_ids.join(", ") || t`None`}.</p> : null}
+      {previewReady && mutation.data?.eligible_participant_ids ? <LiveStatus>{t`Eligible participants: `}{mutation.data.eligible_participant_ids.join(", ") || t`None`}.</LiveStatus> : null}
       <label className="flex min-h-11 items-start gap-3"><input type="checkbox" required checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />{t`I reviewed the participant selection and effective deadline.`}</label>
-      {error || mutation.error ? <p role="alert">{error || commandError(mutation.error)}</p> : mutation.data?.id ? <p role="status">{t`Activation queued. Open completion to check assignments as they are created.`}</p> : null}
+      {error || mutation.error ? <p role="alert">{error || commandError(mutation.error)}</p> : mutation.data?.id ? <LiveStatus>{t`Activation queued. Open completion to check assignments as they are created.`}</LiveStatus> : null}
     </div>} />;
 }

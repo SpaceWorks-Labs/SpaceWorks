@@ -1,5 +1,5 @@
 import { QueryErrors } from "../../components/ui/QueryErrors";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useContext, useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -37,6 +37,7 @@ import {
 import { isRetryable } from "../../lib/api/errors";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import { useCrossLink } from "./crossLinks/staffHref";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type PaymentAction = "mark-offline" | "waive";
 
@@ -178,7 +179,7 @@ export function PaymentsPanel({ makerspaceId, makerspaceName, actorActions = [],
   if (selected.length && selected.every(id => payments.data?.results.some(row => row.id === id && row.status === "pending" && access(row).record))) bulkActions.push({ label: t`Mark paid in person`, pending: mutation.isPending, onClick: () => run("mark-offline", selected, true) });
   if (selected.length && selected.every(id => payments.data?.results.some(row => row.id === id && row.status === "pending" && access(row).waive))) bulkActions.push({ label: t`Waive`, pending: mutation.isPending, onClick: () => run("waive", selected, true) });
   const owner = makerspaceName ?? t`your makerspace`;
-  const subtitle = area ? t`${areaLabel(area)} charges owed to ${owner}, and how they were paid.`
+  const subtitle = area ? t`${ph({ areaLabel: areaLabel(area) })} charges owed to ${owner}, and how they were paid.`
     : areaMode ? t`Charges for the areas you run, owed to ${owner}, and how they were paid.`
     : t`Money owed to ${owner}, and how it was paid.`;
   return <><QueryErrors queries={[paymentSettings]} />{<div onClickCapture={event => {
@@ -210,15 +211,15 @@ export function PaymentsPanel({ makerspaceId, makerspaceName, actorActions = [],
         self={actorId ? { id: actorId, name: ownerName } : undefined} /> }
       : showClaims ? { kind: "rows", rows: <AreaClaimsList makerspaceId={makerspaceId} area={areaFilter || undefined} /> }
       : { kind: "table", table: <DataTable listState={list} columns={columns} data={(payments.data?.results ?? []).filter(row => !linkedPayment || row.id === linkedPayment)}
-      selectedIds={selected} onSelectionChange={ids => setSelected(ids.map(Number))} emptyTitle={t`No matching payments`} /> }}
+      getRowLabel={row => t`${ph({ subjectLabel: row.subject_label })}, charge ${ph({ id: row.id })}`} selectedIds={selected} onSelectionChange={ids => setSelected(ids.map(Number))} emptyTitle={t`No matching payments`} /> }}
     detail={<>
-      {notice ? <p role="status" className="mb-3 text-sm text-ink">{notice}</p> : null}
+      {notice ? <LiveStatus className="mb-3 text-sm text-ink">{notice}</LiveStatus> : null}
       {reminder.error ? <p role="alert" className="mb-3 text-sm text-danger">{areaErrorText(reminder.error)}</p> : null}
       {amend.error && !amending ? <p role="alert" className="mb-3 text-sm text-danger">{amend.error.message}</p> : null}
       {conflict ? <div role="alert"><Callout size="inline" tone="warn" lead={t`Someone else updated this charge. Refreshed.`} body={conflict} /></div> : null}
       {mutation.error && !conflict && !settling ? <p role="alert" className="mb-3 text-sm text-danger">{areaErrorText(mutation.error)}</p> : null}
       <ConfirmDialog open={waiving !== null} tone="danger" pending={mutation.isPending}
-        title={waiving && waiving.ids.length > 1 ? t`Waive ${waiving.ids.length} charges?` : t`Waive this charge?`}
+        title={waiving && waiving.ids.length > 1 ? t`Waive ${ph({ idsCount: waiving.ids.length })} charges?` : t`Waive this charge?`}
         confirmLabel={t`Waive`} cancelLabel={t`Keep it owed`}
         message={t`The payer will no longer owe this money and it cannot be collected later. This cannot be undone.`}
         onCancel={() => setWaiving(null)}

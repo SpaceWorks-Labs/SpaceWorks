@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import type { Category } from "../../events/reimbursements/types";
 import type { ClaimQueueRow, ClaimReviewDetail, Pool, PolicySettings, ProgrammeDetail, RequestReviewRow, ReviewLine } from "./types";
 
@@ -27,7 +27,7 @@ const CLAIM_ACTIONS: Record<string, string> = { decide: "claim_decide", recommen
 
 export function toRequestRow(raw: RawRequest): RequestReviewRow {
   return { id: raw.id, version: raw.version, state: raw.state, currency: raw.currency, kind: raw.kind,
-    owner_label: raw.owner_label ?? t`Member ${raw.id}`, estimated_total_minor: raw.estimated_total_minor,
+    owner_label: raw.owner_label ?? t`Member ${ph({ rawId: raw.id })}`, estimated_total_minor: raw.estimated_total_minor,
     categories: (raw.category_estimates ?? []).map(row => row.category),
     allowed_actions: (raw.allowed_actions ?? []).map(action => action === "decide" ? "request_decide" : action),
     expected_award_version: raw.award ? raw.award.version : null,
@@ -35,7 +35,7 @@ export function toRequestRow(raw: RawRequest): RequestReviewRow {
 }
 
 export function toClaimRow(raw: RawClaim): ClaimQueueRow {
-  return { id: raw.id, version: raw.version, state: raw.display_state ?? raw.state, owner_label: raw.owner_label ?? t`Claim ${raw.id}`,
+  return { id: raw.id, version: raw.version, state: raw.display_state ?? raw.state, owner_label: raw.owner_label ?? t`Claim ${ph({ rawId: raw.id })}`,
     currency: raw.currency ?? "", claimed_minor: raw.claimed_minor ?? 0, due_at: raw.info_due_at ?? raw.effective_due_at,
     allowed_actions: raw.allowed_actions.map(action => CLAIM_ACTIONS[action] ?? action) };
 }

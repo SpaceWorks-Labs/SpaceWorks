@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useMemo, useState } from "react";
 import { SegmentedControl } from "../../../components/ui";
 import type { StaffRole } from "../panels/rolesApi";
@@ -8,6 +8,7 @@ import { areasForRole, cardState, matches, roleUsage, type AreaModel, type CardM
 import { planArea, planFeature, planModule, type Plan } from "./modulePlans";
 import { ModulesToolbar, type ViewMode } from "./ModulesToolbar";
 import type { useModuleSwitches } from "./useModuleSwitches";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 type Switches = ReturnType<typeof useModuleSwitches>;
 
@@ -51,10 +52,10 @@ export function ModulesBody({ areas, roles, switches }: { areas: AreaModel[]; ro
     <ModulesToolbar view={view} onView={setView} query={query} onQuery={setQuery} filter={filter} onFilter={setFilter} counts={counts} />
     {view === "role" && roles.length ? <div className="grid min-w-0 gap-2">
       <SegmentedControl label={t`Role`} value={role?.slug ?? ""} onChange={setRoleSlug} options={roles.map(item => ({ value: item.slug, label: item.name }))} />
-      {role && usage ? <p className="text-sm text-muted">{role.slug === "space_manager" ? t`${role.name} runs the whole space, so every area is shown.`
-        : t`${role.name} uses ${usage.used} of ${usage.total} areas, worked out from what the role is allowed to do.`}</p> : null}
+      {role && usage ? <p className="text-sm text-muted">{role.slug === "space_manager" ? t`${ph({ roleName: role.name })} runs the whole space, so every area is shown.`
+        : t`${ph({ roleName: role.name })} uses ${ph({ usageUsed: usage.used })} of ${ph({ usageTotal: usage.total })} areas, worked out from what the role is allowed to do.`}</p> : null}
     </div> : null}
-    {view === "role" && !roles.length ? <p role="status" className="text-sm text-muted">{t`Roles could not be loaded, so switches are shown by area.`}</p> : null}
+    {view === "role" && !roles.length ? <LiveStatus className="text-sm text-muted">{t`Roles could not be loaded, so switches are shown by area.`}</LiveStatus> : null}
     {switches.error ? <p role="alert" className="text-sm text-danger">{switches.error}</p> : null}
     <p role="status" aria-live="polite" className="sr-only">{t`${shownCount} areas shown`}</p>
     {visible.length === 0 ? <p className="rounded-control border border-line bg-panel p-4 text-sm text-muted">{searching ? t`Nothing matches this search and filter.` : t`Nothing here yet.`}</p> : null}

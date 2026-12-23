@@ -1,10 +1,11 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Card, ErrorText } from "../../../components/ui";
 import { useStaffCommand, useStaffQuery, type Catering, type CrewKind, type CrewRow, type Switches } from "./api";
 import { CREW_KINDS, CrewRowCard, crewKindLabel } from "./CrewRowCard";
 import { useCrewOrder } from "./useCrewOrder";
 import { LogoLoader } from "../../../components/LogoLoader";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /**
  * The event crew (#128 C-36). A crew place is free and never counts against capacity. Being on
@@ -57,7 +58,7 @@ export function CrewPanel({ eventId, signupUrl, kinds = false }: { eventId: numb
     {order.rows.length ? <div className="grid gap-2">
       <p className="text-sm text-muted">{filtered ? t`Show every kind to change the order.` : t`This order is used on the roster and the public crew section. Drag a row, or use the arrows.`}</p>
       <ul className="grid gap-2" aria-label={t`On the crew`}>{order.rows.map((row, index) => card(row, index))}</ul>
-      <p role="status" className="sr-only">{order.announcement}</p>
+      <LiveStatus className="sr-only">{order.announcement}</LiveStatus>
     </div> : null}
     <Card><form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault();
       command.mutate({ suffix: "/crew/", body: { member_id: Number(member), crew_role: role, ...(kinds && newKind ? { kind: newKind } : {}) } },
@@ -70,7 +71,7 @@ export function CrewPanel({ eventId, signupUrl, kinds = false }: { eventId: numb
     </form></Card>
     {catering.data ? <Card><div className="grid gap-1">
       <p className="font-semibold text-ink">{t`Catering`}</p>
-      <p className="text-sm text-muted">{t`${catering.data.approved} crew, ${catering.data.with_needs} with dietary needs.`}</p>
+      <p className="text-sm text-muted">{t`${ph({ approved: catering.data.approved })} crew, ${ph({ withNeeds: catering.data.with_needs })} with dietary needs.`}</p>
       <ul className="grid gap-1">{catering.data.needs.map(need => <li key={need.label} className="text-sm text-ink">{need.label}: {need.count}</li>)}</ul>
     </div></Card> : null}
   </section>;

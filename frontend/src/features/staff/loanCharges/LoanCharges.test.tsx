@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StructuredApiError } from "../../../lib/api";
+import { announcerRegion } from "../../../test/announcer";
 import { DamageChargeDialog, DamageChargeStep, needsDamageCharges } from "./DamageChargeStep";
 import { LoanChargesPanel } from "./LoanChargesPanel";
 import { WAIVE_SUMMARY, WaiveFeesDialog, waiverPreview } from "./WaiveFeesDialog";
@@ -100,9 +101,15 @@ describe("WaiveFeesDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Waive fees" }));
     expect(screen.getByRole("alert")).toHaveTextContent(/Give a reason/);
     fireEvent.change(screen.getByRole("textbox", { name: /Reason/ }), { target: { value: "Member hardship" } });
+    // Decision 2178: the dialog's region is mounted before the result and only its text changes.
+    const region = announcerRegion(screen.getByRole("dialog"));
+    expect(region).toBeEmptyDOMElement();
     fireEvent.click(screen.getByRole("button", { name: "Waive fees" }));
     expect(await screen.findByText("1 pending charge waived.")).toBeInTheDocument();
-    expect(screen.getByText(/1 refund case opened/)).toBeInTheDocument();
+    expect(screen.getByText(/1 refund case opened/, { selector: "p" })).toBeInTheDocument();
+    await waitFor(() => expect(region).toHaveTextContent(/1 pending charge waived\. 1 refund case opened/));
+    expect(region.isConnected).toBe(true);
+    expect(screen.getByRole("button", { name: "Done" })).toHaveFocus();
     expect(JSON.parse(posted("/fee-waivers")![1].body)).toEqual({ components: [], reason: "Member hardship" });
   });
 

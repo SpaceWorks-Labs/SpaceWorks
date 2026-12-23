@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -6,6 +6,7 @@ import { ActionControl, Field, StatusPill } from "../../components/ui";
 import { formatDateTime, formatNumber } from "../../lib/format";
 import { formatMoney } from "../../lib/money";
 import { planErrorText, resolveRenewalCreditReview, type RenewalCreditDecision, type RenewalCreditReview } from "./membershipPlansApi";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export function RenewalCreditReviewForm({ termId, review, onResolved }: {
   termId: number;
@@ -33,9 +34,9 @@ export function RenewalCreditReviewForm({ termId, review, onResolved }: {
       {review.candidates.length === 0 ? <p className="text-sm text-muted">{t`No candidate credits were found.`}</p> : null}
       {review.candidates.map((credit) => {
         const amount = credit.currency ? formatMoney(credit.amount, credit.currency)
-          : t`${formatNumber(Number(credit.amount), { maximumFractionDigits: 3 })} (currency unrecorded)`;
+          : t`${ph({ creditAmount: formatNumber(Number(credit.amount), { maximumFractionDigits: 3 }) })} (currency unrecorded)`;
         const appliedAt = formatDateTime(credit.applied_at, { dateStyle: "medium", timeStyle: "medium" });
-        const label = t`Credit ${formatNumber(credit.id)} · ${amount} · applied ${appliedAt}`;
+        const label = t`Credit ${ph({ creditId: formatNumber(credit.id) })} · ${amount} · applied ${appliedAt}`;
         return review.can_resolve ? <label className="flex min-h-11 items-center gap-2 text-sm" key={credit.id}>
           <input type="checkbox" checked={selected.includes(credit.id)} disabled={resolution.isPending}
             onChange={(event) => setSelected(event.target.checked ? [...selected, credit.id] : selected.filter((id) => id !== credit.id))} />
@@ -44,7 +45,7 @@ export function RenewalCreditReviewForm({ termId, review, onResolved }: {
       })}
     </fieldset>
     {review.can_resolve ? <>
-      {multipleBatches ? <p role="status" className="text-sm text-ink">{t`Select credits from one application batch.`}</p> : null}
+      {multipleBatches ? <LiveStatus className="text-sm text-ink">{t`Select credits from one application batch.`}</LiveStatus> : null}
       {needsCurrency ? <Field label={t`Verified renewal currency`}>
         <input className="desk-input" maxLength={3} value={verifiedCurrency} disabled={resolution.isPending}
           onChange={(event) => setVerifiedCurrency(event.target.value)} />

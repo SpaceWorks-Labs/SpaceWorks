@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { StatCard } from "../../../components/ui";
 import { DashboardLayout } from "../../../components/layouts";
 import { AnalyticsData } from "./AnalyticsData";
@@ -36,7 +36,7 @@ function AnalyticsWidget({ widget, reportsHref, makerspaceId, analyticsBase }: {
   const spec = widget.chart_spec ? wireChartSpec(widget.chart_spec, hint, rows) : undefined;
   return <section aria-label={widget.title} className="min-w-0 rounded-xl border border-line bg-panel p-4">
     <h3 className="title-section">{widget.title}</h3>
-    <p className="my-2 text-sm text-muted">{widget.kind === "queue" ? t`Operational queue` : widget.kind === "count" ? t`Current counts` : t`Last ${widget.default_period} calendar days`}</p>
+    <p className="my-2 text-sm text-muted">{widget.kind === "queue" ? t`Operational queue` : widget.kind === "count" ? t`Current counts` : t`Last ${ph({ defaultPeriod: widget.default_period })} calendar days`}</p>
     <DataState loading={deferred && query.isLoading} error={deferred ? query.error : undefined}
       onRetry={isRetryable(query.error) ? () => void query.refetch() : undefined} empty={false}>
       {widget.kind === "count" && spec ? <div className="grid gap-3 sm:grid-cols-2">{rows.flatMap((row, index) => spec.value_fields.map(field =>

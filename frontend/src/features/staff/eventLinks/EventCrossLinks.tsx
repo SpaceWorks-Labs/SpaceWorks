@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useContext, type ReactNode } from "react";
 
 import { ListRow, StatusPill } from "../../../components/ui";
@@ -37,15 +37,15 @@ export function EventCrossLinks({ makerspaceId, eventId }: { makerspaceId: numbe
       {loans.rows.map(row => <ListRow key={row.request_id} title={row.items.map(item => {
         const quantity = row.status === "accepted" ? item.accepted
           : ["issued", "partially_returned"].includes(row.status) ? item.outstanding : undefined;
-        return quantity === undefined ? item.product_name : t`${item.product_name} ×${quantity}`;
-      }).join(", ") || t`Loan #${row.request_id}`}
-        meta={[row.holder, row.due_at ? t`Due ${formatDate(row.due_at)}` : ""].filter(Boolean).join(" · ")}
+        return quantity === undefined ? item.product_name : t`${ph({ productName: item.product_name })} ×${quantity}`;
+      }).join(", ") || t`Loan #${ph({ requestId: row.request_id })}`}
+        meta={[row.holder, row.due_at ? t`Due ${ph({ dueAt: formatDate(row.due_at) })}` : ""].filter(Boolean).join(" · ")}
         right={<StatusPill tone={["issued", "partially_returned"].includes(row.status) ? "accent" : "neutral"} label={opsStatusLabel(row.status)} />} />)}
     </ReadOnlyList> : null}
     {showPasses ? <ReadOnlyList title={t`Guest passes for this event`} error={passes.query.error} onRetry={isRetryable(passes.query.error) ? () => { void passes.query.refetch(); } : undefined}
       empty={t`No guest passes were issued for this event.`} count={passes.count}>
       {passes.rows.map(row => <ListRow key={row.id} title={row.holder || t`Guest`}
-        meta={row.valid_until ? t`Until ${formatDate(row.valid_until)}` : undefined}
+        meta={row.valid_until ? t`Until ${ph({ validUntil: formatDate(row.valid_until) })}` : undefined}
         right={<StatusPill tone={row.status === "active" ? "success" : "neutral"} label={opsStatusLabel(row.status)} />} />)}
     </ReadOnlyList> : null}
   </div>;

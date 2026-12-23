@@ -18,6 +18,7 @@ import { StaffWorkspace } from "./StaffWorkspace";
 import { SUPERADMIN_GLOBAL_TABS, tabFromStaffPath } from "./staffTabs";
 import { useConsoleSession } from "./useConsoleSession";
 import { spaceRoleLabel } from "./spaceAuthority";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /** A whole-screen status between sign-in and the console: the shell is not up yet, so this owns the landmark. */
 function StaffLoading({ message, restoring = false }: { message: string; restoring?: boolean }) {
@@ -56,7 +57,7 @@ export function StaffApp({ guestOnly = false }: { guestOnly?: boolean }) {
   if (!user) {
     return <MemberAuthPanel eyebrow={guestOnly ? t`Front desk` : t`Staff console`} loginTitle={t`Sign in to the staff console`} makerspaceSlug={session.routeMakerspaceSlug ?? ""}
       onAuthenticated={() => { setChangedPasswordFor(""); void session.personAuthenticated(); }}
-      footer={<>{passwordChangedNotice ? <p role="status" className="text-sm text-success-ink">{passwordChangedNotice}</p> : null}
+      footer={<>{passwordChangedNotice ? <LiveStatus className="text-sm text-success-ink">{passwordChangedNotice}</LiveStatus> : null}
         <a className="text-sm font-semibold underline" href="/admin?context=platform">{t`Platform administrator? Sign in here`}</a></>} />;
   }
   if (user.must_change_password) {

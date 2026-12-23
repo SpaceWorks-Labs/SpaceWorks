@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { CoverPhotoEditor } from "./eventProgramme/CoverPhotoEditor";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -17,6 +17,7 @@ import { EventWebsiteEditorial } from "./EventWebsiteEditorial";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type EditorProps = {
   target: WebsiteTarget; canEdit: boolean; canPublish: boolean; status: string;
@@ -69,18 +70,18 @@ function WebsiteDraftEditor({ target, canEdit, canPublish, status, inheritedImag
         <p className="mt-1 text-sm text-muted">{t`Saving creates a draft. Release publishes the latest saved draft; an already released website keeps its previous snapshot until you release again.`}</p></div>
       {draft && !query.error ? <button className="desk-button" type="button" aria-pressed={preview} onClick={() => setPreview(!preview)}>{preview ? t`Hide draft preview` : t`Preview draft sections`}</button> : null}
     </div>
-    {query.isLoading ? <div role="status" className="grid gap-3"><span className="sr-only">{t`Loading website…`}</span><LogoLoader size={48} className="min-h-24 py-3" /><LogoLoader size={48} className="min-h-48 py-3" /></div> : null}
+    {query.isLoading ? <LiveStatus as="div" className="grid gap-3"><span className="sr-only">{t`Loading website…`}</span><LogoLoader size={48} className="min-h-24 py-3" /><LogoLoader size={48} className="min-h-48 py-3" /></LiveStatus> : null}
     {error ? <p role="alert" className="text-sm text-danger" data-error-code={eventErrorCode(error)}>{eventErrorText(error)}</p> : null}
     {query.error && isRetryable(query.error) ? <button className="desk-button justify-self-start" type="button" onClick={() => query.refetch()}>{t`Retry website`}</button> : null}
     {draft && !query.error ? <div className="grid min-w-0 gap-6">
       <p className="text-sm text-ink">{draft.released ? t`Website released` : t`Website unreleased`}{draft.inherited ? t` · Inherited from series; saving creates a private occurrence override.` : ""}</p>
-      {draft.released && draft.draft_revision_id !== draft.published_revision_id ? <p role="status" className="text-sm text-warn-ink">{t`Saved draft changes are waiting for release.`}</p> : null}
-      {conflict ? <div role="status" className="grid gap-3 rounded-xl border border-warn bg-warn-soft p-4 text-sm text-warn-ink">
-        <p>{t`The website changed on the server. Your unsaved draft is retained with its original revision (${draft.revision}). Reload the latest version to resolve the conflict before saving.`}</p>
+      {draft.released && draft.draft_revision_id !== draft.published_revision_id ? <LiveStatus className="text-sm text-warn-ink">{t`Saved draft changes are waiting for release.`}</LiveStatus> : null}
+      {conflict ? <LiveStatus as="div" className="grid gap-3 rounded-xl border border-warn bg-warn-soft p-4 text-sm text-warn-ink">
+        <p>{t`The website changed on the server. Your unsaved draft is retained with its original revision (${ph({ revision: draft.revision })}). Reload the latest version to resolve the conflict before saving.`}</p>
         <button className="desk-button justify-self-start" type="button" disabled={pending || !query.data} onClick={() => {
           if (query.data) setLocal({ base: query.data, draft: query.data });
         }}>{t`Discard draft and reload latest`}</button>
-      </div> : null}
+      </LiveStatus> : null}
       {preview ? <div role="region" aria-label={t`Event draft preview`} className="min-w-0 rounded-xl border border-dashed border-line bg-bg p-4">
         <p className="eyebrow mb-3">{t`Draft preview · not released`}</p>
         <PublicEventWebsite website={websiteDraftPreview(draft, target, inherited)} image={(url, description) => <PageImage url={url} alt={description} token={String(draft.revision)} privatePreview />} />
@@ -134,7 +135,7 @@ function WebsiteDraftEditor({ target, canEdit, canPublish, status, inheritedImag
           <button className="desk-button justify-self-start sm:col-span-2" type="submit" disabled={pending || dirty || replacementUnavailable || Boolean(replaceId && draft.inherited)}>{asset.isPending ? <><BoxArt size={16} mono />{t`Uploading…`}</> : t`Upload image (up to 5 MB)`}</button>
           {draft.assets?.length ? <ul className="grid gap-2 sm:col-span-2" aria-label={t`Website images`}>{draft.assets.map((image) => <li key={image.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-3">
             <span className="min-w-0 break-words text-sm text-ink">{image.alt_text}</span>
-            <ActionControl action={{ label: image.pinned ? t`Delete ${image.alt_text} (retained by a revision)` : t`Delete ${image.alt_text}`, tone: "danger",
+            <ActionControl action={{ label: image.pinned ? t`Delete ${ph({ altText: image.alt_text })} (retained by a revision)` : t`Delete ${ph({ altText: image.alt_text })}`, tone: "danger",
               disabled: pending || dirty || draft.inherited || image.pinned,
               disabledReason: image.pinned ? t`A saved revision uses this image, so it is kept.` : dirty ? t`Save or discard your changes first.` : undefined,
               confirm: { title: t`Delete this image?`, message: t`It is removed from the event website. This cannot be undone.`, confirmLabel: t`Delete image` },

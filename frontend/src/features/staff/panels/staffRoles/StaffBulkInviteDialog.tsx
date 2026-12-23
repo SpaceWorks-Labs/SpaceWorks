@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { ErrorText, Field, Modal } from "../../../../components/ui";
@@ -42,8 +42,8 @@ export function StaffBulkInviteDialog({ space, policy, onClose, onDone }: {
       }) }) }),
     onSuccess: result => {
       const failed = result.delivery.filter(status => status !== "sent").length;
-      onDone(failed ? t`${result.invited} invitations created. ${failed} emails could not be sent; resend them from Invitations.`
-        : t`${result.invited} invitations sent.`);
+      onDone(failed ? t`${ph({ invited: result.invited })} invitations created. ${failed} emails could not be sent; resend them from Invitations.`
+        : t`${ph({ invited: result.invited })} invitations sent.`);
     },
   });
   const addPasted = () => {
@@ -58,7 +58,7 @@ export function StaffBulkInviteDialog({ space, policy, onClose, onDone }: {
     if (!(error instanceof StructuredApiError) || error.status !== 409 || typeof error.body.failed_id !== "number") return error ? staffRoleErrorText(error) : "";
     const index = error.body.failed_id;
     const cause = typeof error.body.cause === "string" ? error.body.cause : staffRoleErrorText(error);
-    return t`Nobody was invited. Row ${index + 1} (${rows[index]?.email ?? "?"}) could not be invited: ${cause}`;
+    return t`Nobody was invited. Row ${ph({ number: index + 1 })} (${ph({ indexEmail: rows[index]?.email ?? "?" })}) could not be invited: ${cause}`;
   })();
   return <Modal open size="xl" title={t`Invite several staff`} onClose={() => { if (!invite.isPending) onClose(); }}>
     <form className="grid gap-4" onSubmit={event => { event.preventDefault(); if (ready && !invite.isPending) invite.mutate(); }}>
@@ -70,7 +70,7 @@ export function StaffBulkInviteDialog({ space, policy, onClose, onDone }: {
         <button type="button" className="desk-button min-h-11 w-fit" disabled={!paste.trim() || rows.length >= LIMIT} onClick={addPasted}>{t`Add to the list`}</button>
         {rows.length ? <ul className="grid gap-2" aria-label={t`People to invite`}>{rows.map((row, index) => <li key={index}
           className="grid gap-2 rounded-lg border border-line p-2 sm:grid-cols-[1fr_14rem_auto] sm:items-end">
-          <Field label={t`Email ${index + 1}`}><input className="desk-input w-full" type="email" required maxLength={254} value={row.email}
+          <Field label={t`Email ${ph({ number: index + 1 })}`}><input className="desk-input w-full" type="email" required maxLength={254} value={row.email}
             onChange={event => setRows(current => current.map((item, at) => at === index ? { ...item, email: event.target.value } : item))} /></Field>
           <Field label={t`Role`}><select className="desk-input w-full" value={row.role}
             onChange={event => setRows(current => current.map((item, at) => at === index ? { ...item, role: event.target.value } : item))}>
@@ -79,7 +79,7 @@ export function StaffBulkInviteDialog({ space, policy, onClose, onDone }: {
           </select></Field>
           <button type="button" className="desk-button min-h-11" onClick={() => setRows(current => current.filter((_, at) => at !== index))}>{t`Remove`}</button>
         </li>)}</ul> : <p className="text-sm text-muted">{t`No one on the list yet.`}</p>}
-        <p role="status" className="text-sm text-muted">{t`${rows.length} of ${LIMIT}`}</p>
+        <p role="status" className="text-sm text-muted">{t`${ph({ rowsCount: rows.length })} of ${LIMIT}`}</p>
         <fieldset className="grid gap-2 rounded-lg border border-line p-3">
           <legend className="px-1 text-sm font-semibold">{t`Default roles`}</legend>
           <StaffRoleFields policy={policy} draft={draft} onChange={setDraft} />
@@ -89,7 +89,7 @@ export function StaffBulkInviteDialog({ space, policy, onClose, onDone }: {
       <div className="flex flex-wrap justify-end gap-2">
         <button type="button" className="desk-button" disabled={invite.isPending} onClick={onClose}>{t`Cancel`}</button>
         <button className="desk-button-primary" disabled={invite.isPending || !ready}>
-          {invite.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send ${rows.length} invitations`}</button>
+          {invite.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send ${ph({ rowsCount: rows.length })} invitations`}</button>
       </div>
     </form>
   </Modal>;

@@ -98,7 +98,7 @@ const stageLabels = ["review what moves", "link the two servers", "encrypt expor
 async function goToStep(index: number) {
   for (let guard = 0; guard < 12; guard++) {
     const next = await screen.findByRole("button", { name: /^(Continue to |Review what moves again)/ });
-    await waitFor(() => expect(next).toBeEnabled());
+    await waitFor(() => { expect(next).toBeEnabled(); expect(next).not.toHaveAttribute("aria-disabled"); });
     const label = next.textContent ?? "";
     const current = label.startsWith("Review what moves again") ? 5 : stageLabels.indexOf(label.replace(/^Continue to /, "")) - 1;
     if (current === index) return;
@@ -257,9 +257,12 @@ describe("TenantMigrationPanel cutover", () => {
       fireEvent.click(await screen.findByRole("button", { name: title + "…" }));
       const dialog = screen.getByRole("dialog");
       const action = within(dialog).getByRole("button", { name: title });
-      expect(action).toBeDisabled();
+      // Blocked with a reason: focusable (aria-disabled), and a click sends nothing.
+      expect(action).toHaveAttribute("aria-disabled", "true");
+      fireEvent.click(action);
       fireEvent.change(within(dialog).getByLabelText("Type Forge to confirm"), { target: { value: "Wrong space" } });
-      expect(action).toBeDisabled();
+      expect(action).toHaveAttribute("aria-disabled", "true");
+      fireEvent.click(action);
       fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     }
     expect(staffRequest.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(0);
@@ -317,7 +320,9 @@ describe("TenantMigrationPanel resume", () => {
   it("opens at the furthest recorded stage and keeps completed stages selectable", async () => {
     installApi({ imports: [{ ...baseJob, status: "ready" }], pairings: [pairing] });
     renderPanel();
-    expect(await screen.findByRole("button", { name: "Continue to switch over" })).toBeEnabled();
+    const ready323 = await screen.findByRole("button", { name: "Continue to switch over" });
+    expect(ready323).toBeEnabled();
+    expect(ready323).not.toHaveAttribute("aria-disabled");
     expect(screen.getByText("Per-person identity decisions")).toBeVisible();
     expect(screen.getByRole("button", { name: "Run reviewed import" })).toBeDisabled();
   });

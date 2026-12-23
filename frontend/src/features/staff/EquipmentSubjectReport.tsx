@@ -7,6 +7,7 @@ import { capabilityOn } from "../../lib/features";
 import { StaffListContext } from "./StaffListContext";
 import { ReportTable, type ReportRows } from "./panels/OperationsReportsParts";
 import { useReportExportDialog } from "./panels/useReportExportDialog";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Subject = { tenant: number; kind: "event" | "booking"; id: number };
 type Report = "equipment" | "loan-timeline" | "consumables";
@@ -66,7 +67,7 @@ function EquipmentReport({ tenant, kind, id, actorId, report }: Subject & { acto
     <button className="desk-button w-fit" type="button" aria-expanded={open} aria-controls={panelId}
       onClick={() => setOpen(value => !value)}>{open ? text.hide : text.show}</button>
     <div id={panelId} className="grid min-w-0 gap-2" hidden={!open}>{open ? <>
-      {preview.isPending ? <p role="status">{text.loading}</p> : null}
+      {preview.isPending ? <LiveStatus>{text.loading}</LiveStatus> : null}
       {preview.isError ? <p role="alert">{text.unavailable}</p> : null}
       {!preview.isError && !preview.isFetching && preview.data ? <>
         <ReportTable data={preview.data} />

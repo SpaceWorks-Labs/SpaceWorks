@@ -7,6 +7,7 @@ import { LogoLoader } from "../../../components/LogoLoader";
 import { ErrorText } from "../../../components/ui";
 import { isSurfaceOff, StructuredApiError } from "../../../lib/api";
 import { groupingErrorText, groupingKeys, groupingsApi, useGroupingDimensions } from "./groupingsApi";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 const INDENT = " ";
 
@@ -53,7 +54,7 @@ export function MemberGroupingsField({ makerspaceId, membershipId }: { makerspac
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" className="desk-button min-h-11" disabled={save.isPending || !dirty} onClick={() => save.mutate()}>
         {save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save groupings`}</button>
-      {save.isSuccess ? <span role="status" className="text-sm text-muted">{t`Groupings saved.`}</span> : null}
+      {save.isSuccess ? <LiveStatus as="span" className="text-sm text-muted">{t`Groupings saved.`}</LiveStatus> : null}
     </div>
     {save.error ? <ErrorText message={groupingErrorText(save.error)} /> : null}
   </div>;

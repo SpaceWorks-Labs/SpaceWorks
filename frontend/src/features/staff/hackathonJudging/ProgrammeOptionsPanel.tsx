@@ -1,5 +1,5 @@
 import { LogoLoader } from "../../../components/LogoLoader";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from 'react';
 import { ErrorBlock, Field } from '../../../components/ui';
 import { useProgrammeOptions, type ProgrammeOptions } from './l21bApi';
@@ -62,7 +62,7 @@ function FeeEditor({ options, entryFees, paidTeams, pending, onSave }: { options
   pending: boolean; onSave: (fields: Record<string, unknown>) => void }) {
   const [entry, setEntry] = useState(options.entry_fee ?? ''); const [team, setTeam] = useState(options.team_fee ?? '');
   const value = (text: string) => (text.trim() ? text.trim() : null);
-  return <fieldset className="grid gap-3" disabled={pending}><legend className="font-semibold">{t`Fees (${options.currency.toUpperCase()})`}</legend>
+  return <fieldset className="grid gap-3" disabled={pending}><legend className="font-semibold">{t`Fees (${ph({ currency: options.currency.toUpperCase() })})`}</legend>
     {entryFees ? <Field label={t`Entry fee per project`} hint={t`The project stays a draft until this is paid or waived.`}><input className="desk-input min-h-11" inputMode="decimal" value={entry} onChange={e => setEntry(e.target.value)} /></Field> : null}
     {paidTeams ? <Field label={t`Team registration price`} hint={t`One fixed price per team, paid once by the leader after the team is confirmed.`}><input className="desk-input min-h-11" inputMode="decimal" value={team} onChange={e => setTeam(e.target.value)} /></Field> : null}
     <button type="button" className="desk-button-primary min-h-11 justify-self-start"
@@ -76,5 +76,5 @@ function EntryFeeStage({ scope, options, pending, onSave }: { scope: Scope; opti
   if (stages.length < 2) return null;
   return <Field label={t`Entry fee is due before`} hint={t`Earlier stages are free; the fee is still one fee per project.`}>
     <select className="desk-input min-h-11" disabled={pending} value={options.entry_fee_stage ?? 1} onChange={e => onSave(Number(e.target.value))}>
-      {stages.map(stage => <option key={stage.position} value={stage.position}>{t`Stage ${stage.position}: ${stage.name}`}</option>)}</select></Field>;
+      {stages.map(stage => <option key={stage.position} value={stage.position}>{t`Stage ${ph({ position: stage.position })}: ${ph({ stageName: stage.name })}`}</option>)}</select></Field>;
 }

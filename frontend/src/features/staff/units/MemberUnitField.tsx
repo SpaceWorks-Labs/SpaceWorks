@@ -1,5 +1,5 @@
 import { LogoLoader } from "../../../components/LogoLoader";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -9,6 +9,7 @@ import { UnitPicker } from "./UnitPicker";
 import { unitErrorText, unitKeys, unitsApi } from "./unitsApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { isRetryable } from "../../../lib/api/errors";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /**
  * Which unit one member belongs to (`PUT memberships/<mid>/unit`). A unit-scoped staff member is
@@ -42,8 +43,8 @@ export function MemberUnitField({ makerspaceId, membershipId }: { makerspaceId: 
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" className="desk-button min-h-11" disabled={save.isPending || (known && value === saved) || choice === undefined}
         onClick={submit}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save unit`}</button>
-      {save.isSuccess ? <span role="status" className="text-sm text-muted">
-        {save.data.unit ? t`Now in ${save.data.unit.name}.` : t`No longer in a unit.`}</span> : null}
+      {save.isSuccess ? <LiveStatus as="span" className="text-sm text-muted">
+        {save.data.unit ? t`Now in ${ph({ unitName: save.data.unit.name })}.` : t`No longer in a unit.`}</LiveStatus> : null}
     </div>
     {save.error ? <ErrorText message={unitErrorText(save.error)} onRetry={isRetryable(save.error) ? submit : undefined} /> : null}
   </div>;

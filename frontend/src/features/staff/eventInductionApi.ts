@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../lib/api";
@@ -49,7 +49,7 @@ export function inductionResultText(result: InductionResult) {
   if (result.status === "already_certified") return t`Already certified`;
   switch (result.code) {
     case "guest_pass_required": return t`Not certified: not a member and holds no active guest pass`;
-    default: return result.code ? t`Not certified (${result.code})` : t`Not certified (refused)`;
+    default: return result.code ? t`Not certified (${ph({ code: result.code })})` : t`Not certified (refused)`;
   }
 }
 

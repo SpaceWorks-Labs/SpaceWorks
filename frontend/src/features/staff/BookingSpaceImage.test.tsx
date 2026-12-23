@@ -5,6 +5,9 @@ import { bookingImageRequest, BookingSpaceImage } from "./BookingSpaceImage";
 import { uploadPublicImage } from "./ImageUploader";
 import type { BookableSpace } from "./bookingsApi";
 
+// Presigned transfers follow only this deployment's storage origins (lib/storageUpload.ts, lib/urlSafety.ts).
+beforeEach(() => { vi.stubEnv("VITE_EVENT_UPLOAD_ORIGINS", "https://storage.example"); });
+
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../lib/api", async () => ({ ...await vi.importActual("../../lib/api"), staffRequest: request,
   publicV1Request: async () => ({ public_image_max_bytes: 5 * 1024 * 1024 }) }));

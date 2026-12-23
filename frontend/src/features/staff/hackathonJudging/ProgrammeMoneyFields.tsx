@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState, type ReactNode } from 'react';
 import { Field } from '../../../components/ui';
 import type { ProgrammeOptions } from './l21bApi';
@@ -22,7 +22,7 @@ export function PrizeAndDepositFields({ options, deposits, pending, publicToggle
         onClick={() => onSave({ prize_claim_days: claimDays })}>{t`Save claim window`}</button>
     </fieldset>
     {deposits ? <fieldset className="grid gap-3" disabled={pending || settled}>
-      <legend className="font-semibold">{t`Refundable deposit (${options.currency.toUpperCase()})`}</legend>
+      <legend className="font-semibold">{t`Refundable deposit (${ph({ currency: options.currency.toUpperCase() })})`}</legend>
       <p className="text-sm text-muted">{settled
         ? t`Deposits for this event were settled, so the deposit can no longer change.`
         : t`Charged when a place is confirmed. After the event you approve one settlement: people who came get a refund case, no-shows keep the charge.`}</p>

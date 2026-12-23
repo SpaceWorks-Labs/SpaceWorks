@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useContext, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -194,7 +194,7 @@ export function MembershipPlansSection({ makerspaceId, features = [] }: { makers
       ))}
       <form
         className="mt-4 grid gap-2 border-t border-line pt-4 sm:grid-cols-3"
-        aria-label={editing ? t`Edit plan ${editing.name}` : t`New membership plan`}
+        aria-label={editing ? t`Edit plan ${ph({ editingName: editing.name })}` : t`New membership plan`}
         onSubmit={(event) => {
           event.preventDefault();
           void submit();
@@ -243,7 +243,7 @@ export function MembershipPlansSection({ makerspaceId, features = [] }: { makers
       {error ? <p className="mt-2 text-sm text-danger" role="alert">{error}</p> : null}
       {drop.dialog}
       {/* UX-PRO M3: archiving changes what people can join, so it asks first; restoring does not. */}
-      <ConfirmDialog open={archiving !== null} title={t`Archive ${archiving?.name ?? ""}?`}
+      <ConfirmDialog open={archiving !== null} title={t`Archive ${ph({ archivingName: archiving?.name ?? "" })}?`}
         message={t`New members can no longer choose this plan. Current members keep it, and you can restore it later.`}
         confirmLabel={t`Archive plan`} pending={archive.isPending} onCancel={() => setArchiving(null)}
         onConfirm={() => { if (archiving) archive.mutate(archiving, { onSettled: () => setArchiving(null) }); }} />

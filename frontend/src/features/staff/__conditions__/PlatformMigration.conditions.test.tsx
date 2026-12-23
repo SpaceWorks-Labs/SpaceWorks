@@ -51,7 +51,8 @@ const stages = ["review what moves", "link the two servers", "encrypt export", "
 async function goToStep(index: number) {
   for (let guard = 0; guard < 12; guard++) {
     const next = await screen.findByRole("button", { name: /^(Continue to |Review what moves again)/ });
-    await waitFor(() => expect(next).toBeEnabled());
+    // A blocked step is aria-disabled (still "enabled" to the DOM), so wait for the block itself to lift.
+    await waitFor(() => { expect(next).toBeEnabled(); expect(next).not.toHaveAttribute("aria-disabled"); });
     const label = next.textContent ?? "";
     const current = label.startsWith("Review what moves again") ? 5 : stages.indexOf(label.replace(/^Continue to /, "")) - 1;
     if (current === index) return;
@@ -216,7 +217,9 @@ describe("export by job state", () => {
     await confirmAction("Pause writes to Forge");
     await waitFor(() => expect(writes()).toHaveLength(1));
     expect(writes()[0][0]).toBe("/admin/makerspace/7/tenant-migration/exports/export-1/quiesce");
-    expect(await screen.findByRole("status", {}, { timeout: 3000 })).toHaveTextContent("Source writes are frozen for this switch-over.");
+    // The layout owns a second (empty) live region, so find the message itself and check it is a status.
+    const frozen = await screen.findByText("Source writes are frozen for this switch-over.", {}, { timeout: 3000 });
+    expect(frozen.closest('[role="status"]')).not.toBeNull();
   });
   it("a refused archive shows the server's sentence in an alert", async () => {
     await exportStep({ exports: [exportJob()], write: () => new StructuredApiError(409, { detail: "Pause writes before archiving the source.", code: "not_quiesced" }) });
@@ -227,7 +230,11 @@ describe("export by job state", () => {
   it("recover stays disabled until a valid signed target receipt is pasted", async () => {
     await exportStep({ exports: [exportJob()] });
     await goToStep(5);
-    expect(await screen.findByRole("button", { name: "Recover source Forge…" })).toBeDisabled();
+    // Blocked with its reason: focusable (aria-disabled), and a click opens no confirmation.
+    const recover = await screen.findByRole("button", { name: "Recover source Forge…" });
+    expect(recover).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(recover);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });
 
@@ -273,8 +280,12 @@ describe("import by job state", () => {
     api.staffRequest.mockImplementation((path: string, init?: RequestInit) => init?.method === "POST" ? new Promise(resolve => { finish = resolve; })
       : Promise.resolve(path.endsWith("/identity-decisions") ? [identity] : path.endsWith("/imports") ? [importJob({ status: "awaiting_identity" })] : path.endsWith("/disclosure-closure") ? { digest, identities: [] } : path.includes("/imports/") ? importJob({ status: "awaiting_identity" }) : []));
     await goToStep(3);
-    fireEvent.click(await screen.findByRole("button", { name: "Submit all identity decisions" }));
+    // Submit stays off until the archived identities load; click only once it can be pressed.
+    const submit = await screen.findByRole("button", { name: "Submit all identity decisions" });
+    await waitFor(() => expect(submit).toBeEnabled());
+    fireEvent.click(submit);
     await waitFor(() => expect(screen.getByRole("button", { name: /Submitting decisions/ })).toBeDisabled());
+    fireEvent.click(screen.getByRole("button", { name: /Submitting decisions/ }));
     expect(writes()).toHaveLength(1);
     finish(importJob({ status: "ready" }));
   });

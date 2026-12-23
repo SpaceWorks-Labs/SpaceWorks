@@ -54,3 +54,24 @@ it("offers complete and no-show on a confirmed booking that is over, behind a co
   expect(screen.getByRole("dialog")).toHaveTextContent("Mark Ada as a no-show?");
   expect(staffRequest).not.toHaveBeenCalledWith("/admin/bookings/51/no-show/", expect.anything());
 });
+
+it("P4-F10: while one approval is in flight no other approve button can be pressed", async () => {
+  const pending = { ...past, status: "pending", starts_at: "2030-01-01T10:00:00Z", ends_at: "2030-01-01T12:00:00Z" };
+  const rows = [{ ...pending, id: 61, name: "Ada" }, { ...pending, id: 62, name: "Bo" }];
+  let answer: (value: unknown) => void = () => undefined;
+  staffRequest.mockImplementation((path: string, init?: RequestInit) => {
+    if (init?.method === "POST") return new Promise((resolve) => { answer = resolve; });
+    if (path.includes("/bookings/")) return Promise.resolve({ count: 2, next: null, previous: null, results: rows, status_counts: counts });
+    return Promise.resolve({ count: 0, next: null, previous: null, results: [] });
+  });
+  renderPanel("pending");
+  await screen.findByText("Bo");
+  const buttons = () => screen.getAllByRole("button", { name: /^(Approve|Approving…)$/ });
+  fireEvent.click(buttons()[0]);
+  await waitFor(() => expect(buttons()[0]).toBeDisabled());
+  expect(buttons()[1]).toBeDisabled();
+  fireEvent.click(buttons()[1]);
+  expect(staffRequest.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === "POST")).toHaveLength(1);
+  answer({ ...rows[0], status: "confirmed" });
+  await waitFor(() => expect(buttons()[1]).toBeEnabled());
+});

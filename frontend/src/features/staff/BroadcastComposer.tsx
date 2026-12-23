@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { staffRequest } from "../../lib/api";
@@ -7,6 +7,7 @@ import { BoxArt } from "../../components/BoxSpinner";
 import { ConfirmDialog, ErrorBlock, ErrorText, Field } from "../../components/ui";
 import { fieldErrors, isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { formatNumber } from "../../lib/format";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 const FORM_FIELDS = ["title", "body", "plan_id", "status", "machine_type_id"];
 
@@ -52,7 +53,7 @@ export function BroadcastComposer({ makerspaceId }: { makerspaceId: number }) {
   const overLimit = preview.data !== undefined && preview.data.recipients > preview.data.limit;
   const canSend = !blocked && preview.isSuccess && !overLimit;
   const previewCopy = preview.data
-    ? plural(preview.data.recipients, {
+    ? plural(ph({ recipients: preview.data.recipients }), {
       one: "Estimated recipients: # eligible member.",
       other: "Estimated recipients: # eligible members.",
     }) : "";
@@ -86,13 +87,13 @@ export function BroadcastComposer({ makerspaceId }: { makerspaceId: number }) {
     {options.error ? <ErrorBlock error={options.error} onRetry={isRetryable(options.error) ? () => { void options.refetch(); } : undefined} /> : null}
     {preview.isLoading ? <LogoLoader label={t`Counting recipients…`} size={48} className="min-h-16 py-3" /> : null}
     {preview.error && !previewFieldError ? <ErrorBlock error={preview.error} onRetry={() => { void preview.refetch(); }} /> : null}
-    {previewCopy ? <p role="status" className="text-sm">{previewCopy}</p> : null}
-    {overLimit && preview.data ? <ErrorText message={t`Choose a segment of at most ${formatNumber(preview.data.limit)} members.`} /> : null}
+    {previewCopy ? <LiveStatus className="text-sm">{previewCopy}</LiveStatus> : null}
+    {overLimit && preview.data ? <ErrorText message={t`Choose a segment of at most ${ph({ limit: formatNumber(preview.data.limit) })} members.`} /> : null}
     {!confirm && send.error && errors.general ? <ErrorText message={errors.general} /> : null}
     <button type="submit" className="desk-button-primary w-fit" disabled={!canSend || confirm || !title.trim() || !body.trim()}>{send.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send announcement`}</button>
-    {send.data ? <p role="status" className="text-sm">{send.data.replayed
-      ? t`This announcement was already queued for ${formatNumber(send.data.recipients)} eligible members.`
-      : t`Announcement queued for ${formatNumber(send.data.recipients)} eligible members. Delivery follows their channel preferences.`}</p> : null}
+    {send.data ? <LiveStatus className="text-sm">{send.data.replayed
+      ? t`This announcement was already queued for ${ph({ recipients: formatNumber(send.data.recipients) })} eligible members.`
+      : t`Announcement queued for ${ph({ recipients: formatNumber(send.data.recipients) })} eligible members. Delivery follows their channel preferences.`}</LiveStatus> : null}
   </form>
     <ConfirmDialog open={confirm} title={t`Send this announcement?`}
       message={`${audienceCopy} ${previewCopy}`.trim()}

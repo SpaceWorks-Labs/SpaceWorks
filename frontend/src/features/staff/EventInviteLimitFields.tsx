@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 
 import { StructuredApiError, staffRequest } from "../../lib/api";
@@ -53,8 +53,8 @@ export function inviteLimitText(row: { track_ids?: number[]; valid_from?: string
     const names = row.track_ids.map((id) => tracks.find((track) => track.id === id)?.name ?? `#${id}`).join(", ");
     parts.push(t`Tracks: ${names}`);
   }
-  if (row.valid_from) parts.push(t`From ${formatDateTime(row.valid_from)}`);
-  if (row.valid_until) parts.push(t`Until ${formatDateTime(row.valid_until)}`);
+  if (row.valid_from) parts.push(t`From ${ph({ validFrom: formatDateTime(row.valid_from) })}`);
+  if (row.valid_until) parts.push(t`Until ${ph({ validUntil: formatDateTime(row.valid_until) })}`);
   return parts.join(" · ");
 }
 

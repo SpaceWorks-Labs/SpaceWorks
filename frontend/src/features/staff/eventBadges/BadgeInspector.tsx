@@ -3,12 +3,14 @@
 import { t } from "@lingui/core/macro";
 
 import type { BadgeDesigns } from "./badgeApi";
+import { rove } from "../../../components/ui/useRovingFocus";
 import { NumberSlider, SwitchLine } from "./badgeControls";
 import { elementBoxHeight, ELEMENTS, isSquare, isText, layoutForPaper, minimumElementSize, type BadgeElement } from "./badgeGeometry";
 import { elementLabels } from "./badgeLabels";
 import { layoutFlags, type BadgeSettings } from "./badgeNormalize";
 import { SAFE_MARGIN_MM } from "./BadgeCanvas";
 import type { Update } from "./BadgeSections";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 export function visibleItems(settings: BadgeSettings, branding: BadgeDesigns["branding"]): Record<BadgeElement, boolean> {
   return {
@@ -54,9 +56,10 @@ export function BadgeInspector({ settings, branding, selected, onSelect, update 
   return <div className="grid gap-5">
     <div className="grid gap-2">
       <h4 className="text-xs font-semibold uppercase tracking-wide text-muted">{t`Items`}</h4>
-      <div role="radiogroup" aria-label={t`Select an item`} className="flex flex-wrap gap-1.5">
+      <div role="radiogroup" aria-label={t`Select an item`} className="flex flex-wrap gap-1.5" onKeyDown={(event) => rove(event, '[role="radio"]', true)}>
         {ELEMENTS.filter((element) => visible[element] || element === selected).map((element) =>
-          <button key={element} type="button" role="radio" aria-checked={selected === element} onClick={() => onSelect(element)}
+          <button key={element} type="button" role="radio" aria-checked={selected === element}
+            tabIndex={selected === element ? 0 : -1} onClick={() => onSelect(element)}
             className={`min-h-11 rounded-full border px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${selected === element ? "border-outline bg-ink text-panel" : "border-line text-muted hover:bg-surface hover:text-ink"}`}>
             {labels[element]}</button>)}
       </div>
@@ -83,8 +86,8 @@ export function BadgeInspector({ settings, branding, selected, onSelect, update 
       </div>
       <button type="button" className="desk-button-ghost min-h-11 justify-self-start" onClick={resetItem}>{t`Reset this item`}</button>
     </div>
-    {selected === "qr" && size < 20 ? <p role="status" className="text-xs text-warn-ink">
-      {t`The QR always prints at least 20 mm (18 mm on ID cards) so it scans reliably.`}</p> : null}
+    {selected === "qr" && size < 20 ? <LiveStatus className="text-xs text-warn-ink">
+      {t`The QR always prints at least 20 mm (18 mm on ID cards) so it scans reliably.`}</LiveStatus> : null}
     {selected === "symbol" ? <p className="text-xs text-muted">{t`Keep a quarter of the symbol's height clear on every side.`}</p> : null}
     <button type="button" className="desk-button-ghost min-h-11 justify-self-start" onClick={() => update(fresh())}>
       {t`Reset the whole layout`}</button>

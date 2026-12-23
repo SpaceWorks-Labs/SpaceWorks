@@ -1,12 +1,14 @@
 // The badge designer's settings panels, as in SpaceWorks-Events: Style (template), Colour, Paper and Text.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
+import { rove } from "../../../components/ui/useRovingFocus";
 import { Section, CommitNumber, SwatchGroup, SwitchLine } from "./badgeControls";
 import { layoutForPaper, type BadgeTemplate, type Flags } from "./badgeGeometry";
 import { presetLabels, templateOptions, colourLabels } from "./badgeLabels";
 import { ACCENT_KEYS, BACKGROUND_KEYS, TEXT_KEYS, TEXT_LIMITS, type BadgeSettings } from "./badgeNormalize";
 import { BRAND, colourOf, resolvePalette } from "./badgePalette";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 const TEAM_TAG = "{{team}}";
 export type Update =(patch: Partial<BadgeSettings>, record?: boolean) => void;
@@ -14,10 +16,11 @@ export type Preset = { id: string; width_mm: number; height_mm: number };
 
 export function StyleSection({ settings, flags, update }: { settings: BadgeSettings; flags: Partial<Flags>; update: Update }) {
   return <Section title={t`Style`}>
-    <div role="radiogroup" aria-label={t`Badge style`} className="grid grid-cols-3 gap-2">
-      {templateOptions().map((option) => {
+    <div role="radiogroup" aria-label={t`Badge style`} className="grid grid-cols-3 gap-2" onKeyDown={(event) => rove(event, '[role="radio"]', true)}>
+      {templateOptions().map((option, index, all) => {
         const active = settings.template === option.key;
-        return <button key={option.key} type="button" role="radio" aria-checked={active} title={option.hint}
+        const stop = active || (!all.some(other => other.key === settings.template) && index === 0);
+        return <button key={option.key} type="button" role="radio" aria-checked={active} tabIndex={stop ? 0 : -1} title={option.hint}
           onClick={() => update({ template: option.key, ...layoutForPaper(option.key, settings.widthMm, settings.heightMm, flags) })}
           className={`flex min-h-11 flex-col items-center gap-1.5 rounded-control border bg-panel p-2 text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${active ? "border-outline shadow-[inset_0_0_0_1px_var(--color-outline)]" : "border-line hover:bg-surface"}`}>
           <TemplateThumb template={option.key} />
@@ -69,9 +72,9 @@ export function ColourSection({ settings, update }: { settings: BadgeSettings; u
         <SwatchGroup label={settings.template === "bold" ? t`Band and accents` : t`Frame and accents`} value={settings.accentColor}
           options={ACCENT_KEYS} colourOf={swatch} onChange={(accentColor) => update({ accentColor })} />
         <SwatchGroup label={t`Text`} value={settings.textColor} options={TEXT_KEYS} colourOf={swatch} onChange={(textColor) => update({ textColor })} />
-        {palette.textAdjusted ? <p role="status" className="rounded-control border border-line bg-surface p-2 text-xs text-warn-ink">
-          {t`That text colour doesn't have enough contrast on this card, so text prints in ${autoName}.`}</p> : null}
-        <p className="text-xs text-muted">{t`Text always keeps a 4.5:1 contrast with what it sits on. Event accent: ${BRAND.teal}.`}</p>
+        {palette.textAdjusted ? <LiveStatus className="rounded-control border border-line bg-surface p-2 text-xs text-warn-ink">
+          {t`That text colour doesn't have enough contrast on this card, so text prints in ${autoName}.`}</LiveStatus> : null}
+        <p className="text-xs text-muted">{t`Text always keeps a 4.5:1 contrast with what it sits on. Event accent: ${ph({ teal: BRAND.teal })}.`}</p>
       </>}
   </Section>;
 }
@@ -94,26 +97,26 @@ export function PaperSection({ settings, presets, onPaper, update }: { settings:
     onPaper(turned ? preset.height_mm : preset.width_mm, turned ? preset.width_mm : preset.height_mm);
   };
   return <Section title={t`Paper`}>
-    <div role="radiogroup" aria-label={t`Badge stock`} className="flex flex-wrap gap-1.5">
+    <div role="radiogroup" aria-label={t`Badge stock`} className="flex flex-wrap gap-1.5" onKeyDown={(event) => rove(event, '[role="radio"]', true)}>
       {presets.map((preset) => {
         const active = !custom && match?.id === preset.id;
-        return <button key={preset.id} type="button" role="radio" aria-checked={active} title={labels[preset.id]?.detail}
+        return <button key={preset.id} type="button" role="radio" aria-checked={active} tabIndex={active ? 0 : -1} title={labels[preset.id]?.detail}
           onClick={() => choose(preset)}
           className={`min-h-11 rounded-control border px-3 text-sm font-semibold ${active ? "border-outline bg-surface text-ink shadow-[inset_0_0_0_1px_var(--color-outline)]" : "border-line text-muted hover:text-ink"}`}>
           {labels[preset.id]?.label ?? preset.id}</button>;
       })}
-      <button type="button" role="radio" aria-checked={custom} onClick={() => setCustom(true)}
+      <button type="button" role="radio" aria-checked={custom} tabIndex={custom || !match ? 0 : -1} onClick={() => setCustom(true)}
         className={`min-h-11 rounded-control border px-3 text-sm font-semibold ${custom ? "border-outline bg-surface text-ink shadow-[inset_0_0_0_1px_var(--color-outline)]" : "border-line text-muted hover:text-ink"}`}>
         {t`Custom`}</button>
     </div>
     <p className="text-xs text-muted">{custom ? t`Enter your stock's size. Positions keep where they are.` : match ? labels[match.id]?.detail : null}
-      {" "}{t`${settings.widthMm} × ${settings.heightMm} mm, ${landscape ? t`landscape` : t`portrait`}.`}</p>
+      {" "}{t`${ph({ widthMm: settings.widthMm })} × ${ph({ heightMm: settings.heightMm })} mm, ${ph({ landscape: landscape ? t`landscape` : t`portrait` })}.`}</p>
     {custom ? <div className="grid grid-cols-2 gap-2">
       <CommitNumber label={t`Width (mm)`} min={40} max={300} step={0.1} value={settings.widthMm} onCommit={(widthMm) => update({ widthMm })} />
       <CommitNumber label={t`Height (mm)`} min={40} max={300} step={0.1} value={settings.heightMm} onCommit={(heightMm) => update({ heightMm })} />
     </div> : null}
     <button type="button" className="desk-button min-h-11 justify-self-start" onClick={() => onPaper(settings.heightMm, settings.widthMm)}>
-      {t`Turn to ${landscape ? t`portrait` : t`landscape`}`}</button>
+      {t`Turn to ${ph({ landscape: landscape ? t`portrait` : t`landscape` })}`}</button>
   </Section>;
 }
 

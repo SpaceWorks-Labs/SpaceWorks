@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { consoleSessionHref } from "../../lib/api/sessionContext";
 import { useCallback, useEffect, useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -15,6 +15,7 @@ import { reportCommands } from "./reportCommands";
 import { SearchField } from "../../components/ui/SearchField";
 import { searchHub, settingsSearchEntries, type HubEntry } from "./settingsHubCatalog";
 import type { SettingsSpace } from "./settingsCatalogAccess";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Hit = { entity: string; id: number; label: string; tab: string; query: Record<string, string> };
 type Command = { key: string; label: string; tab: string; query?: Record<string, string>; subPath?: string; hash?: string; detail?: string };
@@ -22,7 +23,7 @@ type Command = { key: string; label: string; tab: string; query?: Record<string,
 const SETTINGS_LIMIT = 8;
 /** A settings-catalog result as a palette command: a Settings section (and field), a console view, or a platform page. */
 const settingCommand = (entry: HubEntry): Command => {
-  const label = t`Settings: ${entry.title}`;
+  const label = t`Settings: ${ph({ title: entry.title })}`;
   if ("section" in entry.target) return { key: `setting-${entry.id}`, label, detail: entry.description, tab: "settings",
     subPath: entry.target.section, hash: entry.target.anchor };
   return { key: `setting-${entry.id}`, label, detail: entry.description, tab: entry.target.tab, subPath: entry.target.view, query: entry.target.query };
@@ -64,7 +65,7 @@ export function CommandPalette({ makerspaceId, makerspaceSlug, allowedTabs, gues
   // Match the old tab name and the sidebar's name ("Inbox", "Home", "Pickups") so either finds the page.
   const needle = search.toLowerCase().trim();
   const commands: Command[] = allowedTabs.filter((tab) => [TAB_LABELS[tab] ?? tab, SIDEBAR_LABELS[tab], tab === "handover" ? "handover" : undefined].some(name => name?.toLowerCase().includes(needle)))
-    .map((tab) => ({ key: `tab-${tab}`, label: t`Go to ${TAB_LABELS[tab] ?? tab}`, tab }));
+    .map((tab) => ({ key: `tab-${tab}`, label: t`Go to ${ph({ tabLabel: TAB_LABELS[tab] ?? tab })}`, tab }));
   commands.push(...quickCreateCommands(actions, allowedTabs, isSuperadmin).filter(command => command.label.toLowerCase().includes(search.toLowerCase().trim())));
   // Reports are listed only once something is typed, so the empty palette stays a short list of pages.
   if (needle) commands.push(...reportCommands(actions, allowedTabs, isSuperadmin, space).filter(command => command.label.toLowerCase().includes(needle)));
@@ -114,8 +115,8 @@ export function CommandPalette({ makerspaceId, makerspaceSlug, allowedTabs, gues
           if (event.key === "End") setActive(Math.max(0, commands.length - 1));
           if (event.key === "Enter") run(commands[current]);
         }} />
-      <div role="status" aria-live="polite" className="my-2 text-xs text-muted">{results.isFetching ? t`Searching…` : t`${commands.length} commands and results`}</div>
-      {results.error && term.length >= 2 ? <p role="alert" className="text-sm text-danger">{t`Search unavailable: ${results.error.message}`}</p> : null}
+      <LiveStatus as="div" aria-live="polite" className="my-2 text-xs text-muted">{results.isFetching ? t`Searching…` : t`${ph({ commandsCount: commands.length })} commands and results`}</LiveStatus>
+      {results.error && term.length >= 2 ? <p role="alert" className="text-sm text-danger">{t`Search unavailable: ${ph({ errorMessage: results.error.message })}`}</p> : null}
       <ul id={`${id}-list`} role="listbox" aria-label={t`Commands and results`} className="max-h-80 overflow-y-auto">
         {commands.map((command, index) => <li key={command.key} id={`${id}-option-${index}`} role="option" aria-selected={index === current}
           className={`min-w-0 cursor-pointer break-words rounded p-3 ${index === current ? "bg-surface font-semibold" : ""}`}

@@ -1,6 +1,8 @@
+import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../lib/api";
+import { requireUrl, safeStorageUrl } from "../../lib/urlSafety";
 import type { CustomFormQuestion } from "../forms/customFormTypes";
 import { eventKeys, staffPath, type Paginated } from "./eventsApiTypes";
 import { organizedEventKeys } from "./organizedEventsApi";
@@ -144,7 +146,11 @@ export async function certificateDownload(certificateId: number) {
 export function useCertificateDownload(eventId: number, makerspaceId: number) {
   const invalidate = useInvalidateFeedback(eventId, makerspaceId);
   return useMutation({
-    mutationFn: certificateDownload,
+    // line-web-02-r4 F8: only a signed file on this deployment's storage is followed; any other address is an error.
+    mutationFn: async (certificateId: number) => {
+      const result = await certificateDownload(certificateId);
+      return { ...result, url: requireUrl(safeStorageUrl(result.url), t`The download address is invalid.`) };
+    },
     onSuccess: invalidate,
   });
 }

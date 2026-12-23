@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { RestrictedMarkdown } from "../../components/RestrictedMarkdown";
 import { Field, StatusPill } from "../../components/ui";
-import { sectionKinds, type BookingWebsite } from "../bookings/bookingWebsiteTypes";
+import { bookingSectionKindLabel, sectionKinds, type BookingWebsite } from "../bookings/bookingWebsiteTypes";
 import { PrivateWebsiteImage } from "./PrivateWebsiteImage";
 
 type Section = BookingWebsite["sections"][number];
@@ -21,7 +21,7 @@ export function BookingWebsiteSectionCard({ section, assets, spaceId, preview, e
     <div className="grid gap-4 sm:grid-cols-2">
       <Field label={t`Section title`}><input className="desk-input w-full" disabled={!edit} maxLength={200} value={section.title} onChange={(e) => onChange({ title: e.target.value })} /></Field>
       <Field label={t`Section slug`}><input className="desk-input w-full" disabled={!edit} maxLength={80} value={section.slug} onChange={(e) => onChange({ slug: e.target.value })} /></Field>
-      <Field label={t`Section kind`}><select className="desk-input w-full" disabled={!edit} value={section.kind} onChange={(e) => onChange({ kind: e.target.value as Section["kind"] })}>{sectionKinds.map((kind) => <option key={kind}>{kind}</option>)}</select></Field>
+      <Field label={t`Section kind`}><select className="desk-input w-full" disabled={!edit} value={section.kind} onChange={(e) => onChange({ kind: e.target.value as Section["kind"] })}>{sectionKinds.map((kind) => <option key={kind} value={kind}>{bookingSectionKindLabel(kind)}</option>)}</select></Field>
       <Field label={t`Section visibility`}><select className="desk-input w-full" disabled={!edit} value={section.visibility} onChange={(e) => onChange({ visibility: e.target.value as Section["visibility"] })}><option value="draft">{t`Draft`}</option><option value="published">{t`Published`}</option></select></Field>
     </div>
     <Field label={t`Text (restricted Markdown)`}><textarea className="desk-input w-full" disabled={!edit} rows={4} maxLength={10000} value={section.body} onChange={(e) => onChange({ body: e.target.value })} /></Field>

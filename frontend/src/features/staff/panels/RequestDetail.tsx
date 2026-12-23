@@ -1,5 +1,5 @@
 import { formatLocale, formatNumber } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useContext, type ReactNode } from "react";
 import { DetailLayout } from "../../../components/layouts";
 import { KeyValueCard, ListRow, RelativeTime, StatusBadge, type Action } from "../../../components/ui";
@@ -39,7 +39,7 @@ export function RequestDetail({ row, canViewAudit, primary, secondary, menu, ext
     const next = new URL((anchor as HTMLAnchorElement).href).searchParams.get("requestView");
     if (next) { event.preventDefault(); event.stopPropagation(); onView(next); }
   }}><DetailLayout presentation="drawer" open onClose={onClose} drawerWidth={640}
-    title={t`Request #${row.id}`} identity={{ kind: "avatar", name: row.requester_display || row.requester_username, seed: row.requester_username }}
+    title={t`Request #${ph({ id: row.id })}`} identity={{ kind: "avatar", name: row.requester_display || row.requester_username, seed: row.requester_username }}
     status={<StatusBadge status={row.status} label={requestStatusLabel(row.status)} />} meta={[row.requester_display || row.requester_username,
       row.return_due_at ? <span>{t`Due `}<RelativeTime date={row.return_due_at} /></span> : t`No due date set`]}
     actions={{ overflow: menu }} tabs={tabs} activeTab={active} state={{ status: "ready" }}
@@ -48,13 +48,13 @@ export function RequestDetail({ row, canViewAudit, primary, secondary, menu, ext
         ? t`Expired: it was not collected before the pickup deadline, so its items went back on the shelf.` : t`Cancelled before it was handed over.`}</p> : <StatusStepper status={row.status} />}
       {next ? <p className="rounded-xl border border-line bg-surface p-4 text-sm text-ink"><span className="font-semibold">{t`Next step:`}</span> {next}</p> : null}
       <section aria-label={t`Items`}><h2 className="title-panel mb-3">{t`Items`}</h2><div className="grid gap-3">{row.items.map(item => <ListRow key={item.id} title={item.product_name} href={item.product_id ? link("inventory", { item: item.product_id }) : undefined}
-        meta={<>{item.storage_location ? t`Shelf: ${item.storage_location} · ` : ""}{item.requires_asset_qr ? t`QR-tracked` : t`Quantity-tracked`}</>}
+        meta={<>{item.storage_location ? t`Shelf: ${ph({ storageLocation: item.storage_location })} · ` : ""}{item.requires_asset_qr ? t`QR-tracked` : t`Quantity-tracked`}</>}
         right={<span className="tabular-nums">{item.issued_quantity !== item.accepted_quantity && ["issued", "partially_returned", "returned", "closed_with_issue"].includes(row.status)
-          ? t`Issued ${formatNumber(item.issued_quantity)} of ${formatNumber(item.accepted_quantity)} accepted`
+          ? t`Issued ${ph({ issuedQuantity: formatNumber(item.issued_quantity) })} of ${ph({ acceptedQuantity: formatNumber(item.accepted_quantity) })} accepted`
           : <>{row.status === "pending_approval" ? item.requested_quantity : row.status === "accepted" ? item.accepted_quantity : item.issued_quantity} / {item.requested_quantity}</>}</span>} />)}</div></section>
-      {row.status === "rejected" && row.rejection_reason ? <p className="rounded-xl border border-danger-line p-4 text-danger">{t`Rejected: ${row.rejection_reason}`}</p> : null}
+      {row.status === "rejected" && row.rejection_reason ? <p className="rounded-xl border border-danger-line p-4 text-danger">{t`Rejected: ${ph({ rejectionReason: row.rejection_reason })}`}</p> : null}
       {row.items.some(item => item.damaged_quantity || item.missing_quantity || item.needs_fix_quantity) ? <div className="rounded-xl border border-danger-line p-4 text-danger"><h2 className="title-section">{t`Items needing attention`}</h2>
-        {row.items.filter(item => item.damaged_quantity || item.missing_quantity || item.needs_fix_quantity).map(item => <p key={item.id}>{t`${item.product_name}: ${item.damaged_quantity} damaged · ${item.missing_quantity} missing · ${item.needs_fix_quantity} to-fix`}</p>)}</div> : null}
+        {row.items.filter(item => item.damaged_quantity || item.missing_quantity || item.needs_fix_quantity).map(item => <p key={item.id}>{t`${ph({ productName: item.product_name })}: ${ph({ damagedQuantity: item.damaged_quantity })} damaged · ${ph({ missingQuantity: item.missing_quantity })} missing · ${ph({ needsFixQuantity: item.needs_fix_quantity })} to-fix`}</p>)}</div> : null}
       {extra}
       <LoanChargesPanel loan={row} />
       <LoanRepairsPanel loan={row} />

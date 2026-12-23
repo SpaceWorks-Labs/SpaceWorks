@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 
 import { staffRequest } from "../../lib/api";
@@ -36,7 +36,7 @@ function span(row: { starts_at: string; ends_at: string }) {
 
 function labelText(label: Label) {
   if (label.kind === "event") {
-    return label.event_status === "cancelled" ? t`Event (cancelled): ${label.title ?? ""}` : t`Event: ${label.title ?? ""}`;
+    return label.event_status === "cancelled" ? t`Event (cancelled): ${ph({ labelTitle: label.title ?? "" })}` : t`Event: ${ph({ labelTitle: label.title ?? "" })}`;
   }
   return label.kind === "reserved" ? t`Reserved` : t`Booked`;
 }
@@ -72,7 +72,7 @@ export function StaffBookingAvailability({ spaceId, start, end }: { spaceId: num
   if (!data) return <p className="text-sm text-muted">{t`Room availability is unavailable. The booking is still checked when you submit.`}</p>;
   const message = verdict(data.requested);
   return <section className="grid gap-2 rounded-md border border-line p-2 text-sm sm:col-span-2" aria-label={t`Room availability`}>
-    <p className="text-xs text-muted">{t`Room calendar in your local time (the space uses ${data.timezone}). Confirmed bookings hold the room, and so does a pending booking that is an event's venue.`}</p>
+    <p className="text-xs text-muted">{t`Room calendar in your local time (the space uses ${ph({ timezone: data.timezone })}). Confirmed bookings hold the room, and so does a pending booking that is an event's venue.`}</p>
     {message ? <p role={data.requested.conflict ? "alert" : "status"}>{message}</p> : null}
     {!data.requested.within_rules && data.requested.rule_detail ? <p role="alert">{data.requested.rule_detail}</p> : null}
     <div><strong>{t`Open`}</strong>

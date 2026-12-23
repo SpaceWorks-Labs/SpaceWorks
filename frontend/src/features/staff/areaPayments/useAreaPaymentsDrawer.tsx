@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { lazy, Suspense, useContext, useState, type ReactNode } from "react";
 
 import { DetailLayout } from "../../../components/layouts";
@@ -22,7 +22,7 @@ export function useAreaPaymentsDrawer(makerspaceId: number, area: AreaKey): { ac
   return {
     actions: allowed ? [{ label: t`Payments`, onClick: () => setOpen(true) }] : [],
     dialog: allowed && open ? <DetailLayout presentation="drawer" open onClose={() => setOpen(false)}
-      title={t`${areaLabel(area)} payments`} state={{ status: "ready" }}
+      title={t`${ph({ areaLabel: areaLabel(area) })} payments`} state={{ status: "ready" }}
       main={<Suspense fallback={<LogoLoader size={48} className="min-h-40 py-3" />}>
         <PaymentsPanel makerspaceId={makerspaceId} actorActions={actions} isSuperadmin={isSuperadmin} area={area} embedded />
       </Suspense>} /> : null,

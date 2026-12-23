@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { staffRequest, StructuredApiError } from "../../../lib/api";
 import { apiError, isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { TELEMETRY_DOCS_URL } from "./TelemetryProviderHelp";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 type FirebasePublic = { api_key: string; auth_domain: string; project_id: string; app_id: string; messaging_sender_id: string; measurement_id: string; vapid_public_key: string };
 type State = { configured: boolean; config: FirebasePublic | null };
@@ -54,6 +55,6 @@ export function PublicFirebaseSettings() {
       message={t`Browser notifications, Firebase Analytics and Performance stop for every space on this platform until the settings are entered again.`}
       onCancel={() => { setConfirmClear(false); save.reset(); }} onConfirm={clear} />
     {!confirmClear && errors.general ? <ErrorText message={errors.general} onRetry={!incomplete && isRetryable(save.error) ? submit : undefined} /> : null}
-    {save.isSuccess ? <p role="status">{t`Firebase web settings saved.`}</p> : null}
+    {save.isSuccess ? <LiveStatus>{t`Firebase web settings saved.`}</LiveStatus> : null}
   </section>;
 }

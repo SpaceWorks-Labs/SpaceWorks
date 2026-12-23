@@ -9,6 +9,7 @@ import { layerLabel, useSchedule, type ScheduleLayer } from "./scheduleApi";
 import { daysBetween, stepAnchor, todayIn, viewWindow, type ScheduleView } from "./scheduleDates";
 import { AgendaList, CalendarGrid } from "./ScheduleViews";
 import { isRetryable } from "../../../lib/api/errors";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 type Props = { makerspace: Makerspace; allowedTabs?: readonly string[]; guestOnly: boolean; singleTenantLocked: boolean;
   /** The Space Manager's list groups by area first (decision 242(k)). */ groupByArea: boolean };
@@ -64,7 +65,7 @@ export function SchedulePanel({ makerspace, allowedTabs, guestOnly, singleTenant
       isEmpty={schedule.isSuccess && (!layers.length || !entries.length)}
       empty={{ message: !layers.length ? t`Nothing here is yours to schedule yet. Bookings, events, machine jobs, maintenance and loans due back appear once you run one of those areas.`
         : t`Nothing scheduled for ${range}. Try another range or turn more layers on.` }}>
-      {schedule.data && schedule.data.entries.length >= 500 ? <p role="status" className="mb-3 text-sm text-muted">{t`Showing the first 500 entries. Pick a shorter range to see everything.`}</p> : null}
+      {schedule.data && schedule.data.entries.length >= 500 ? <LiveStatus className="mb-3 text-sm text-muted">{t`Showing the first 500 entries. Pick a shorter range to see everything.`}</LiveStatus> : null}
       {view === "month" ? <CalendarGrid {...common} days={days} month={start.slice(0, 7)} label={t`Schedule for ${range}`} />
         : view === "week" ? <CalendarGrid {...common} days={days} label={t`Schedule for ${range}`} />
         : <AgendaList {...common} days={days} groupBy={view === "list" ? groupBy : "day"} />}

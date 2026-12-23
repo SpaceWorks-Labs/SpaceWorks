@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
 import { saveStaffDownload } from "../../../lib/api/requests";
 
@@ -24,6 +24,6 @@ export function StageAnswerFiles({ eventId, value }: { eventId: number; value: u
       });
     } catch { if (!active.signal.aborted) setError(true); }
     finally { if (!active.signal.aborted) setBusy(false); }
-  }}>{t`Download disclosed file ${index + 1}`}</button>)}
+  }}>{t`Download disclosed file ${ph({ number: index + 1 })}`}</button>)}
     {error ? <p role="alert">{t`This file could not be read. Your access or its retention period may have changed.`}</p> : null}</div>;
 }

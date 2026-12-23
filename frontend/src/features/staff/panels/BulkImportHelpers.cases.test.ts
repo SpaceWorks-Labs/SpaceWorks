@@ -16,6 +16,8 @@ describe("parseDelimited", () => {
     { name: "Drill", qty: "3" }, { name: "Saw", qty: "" }]));
   it("detects tab separation when the text contains a tab", () => expect(parseDelimited("name\tqty\nDrill, 20V\t3")).toEqual([{ name: "Drill, 20V", qty: "3" }]));
   it("honours a forced delimiter", () => expect(parseDelimited("a;b\n1;2", ";")).toEqual([{ a: "1", b: "2" }]));
+  it("reads a German Excel CSV saved with semicolons (persona-fx-lending F7)", () => expect(parseDelimited("Name;Öffentlich\nBohrer, groß;ja")).toEqual([
+    { Name: "Bohrer, groß", Öffentlich: "ja" }]));
   it("keeps delimiters and newlines inside quotes and unescapes doubled quotes", () => expect(parseDelimited('name,note\n"Drill, big","line1\nline2 ""x"""')).toEqual([
     { name: "Drill, big", note: 'line1\nline2 "x"' }]));
   it("accepts CRLF and bare CR line endings", () => {
@@ -86,5 +88,5 @@ describe("hasQrConflicts", () => {
 describe("messages and labels", () => {
   it("joins row messages as 'key: value' separated by semicolons", () => expect(messageFor({ name: "required", qr_code: "taken" })).toBe("name: required; qr_code: taken"));
   it("gives an empty string for no messages", () => expect(messageFor({})).toBe(""));
-  it("spells a field key with spaces", () => expect(labelFor("public_self_checkout_enabled")).toBe("public self checkout enabled"));
+  it("names a field in words, not its key (persona-fx-lending F12)", () => expect(labelFor("public_self_checkout_enabled")).toBe("Self-checkout"));
 });

@@ -57,5 +57,6 @@ it("lets booking managers reactivate an inactive space", () => {
   useBookableSpace.mockReturnValue(active);
   view.rerender(<MemoryRouter><BookingDrawer makerspaceId={7} spaceId={4} onClose={vi.fn()} /></MemoryRouter>);
   expect(screen.getByRole("button", { name: "New booking" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "New booking" })).not.toHaveAttribute("aria-disabled");
   expect(screen.queryByRole("button", { name: "Reactivate space" })).not.toBeInTheDocument();
 });

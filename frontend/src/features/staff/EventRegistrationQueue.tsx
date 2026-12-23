@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -75,7 +75,7 @@ export function EventRegistrationQueue({ makerspaceId, onOpenEvent }: { makerspa
         const decision: Decision = row.status === "waitlisted" ? "promote" : "approve";
         return <li key={row.id}><ListRow title={row.name || t`Unnamed registration`} identity={{ kind: "date", date: row.event.starts_at }}
           meta={<><span className="block font-medium text-ink">{row.event.title}</span>
-            <span className="block">{t`Event ${when(row.event.starts_at)} · registered ${when(row.created_at)}`}</span></>}
+            <span className="block">{t`Event ${ph({ when: when(row.event.starts_at) })} · registered ${ph({ createdAt: when(row.created_at) })}`}</span></>}
           right={<div className="flex flex-wrap items-center justify-end gap-2">
             <StatusBadge domain="event" status={row.status} label={opsStatusLabel(row.status)} />
             <button type="button" className="desk-button-brand min-h-11" disabled={busy} onClick={() => action.mutate({ row, decision })}>
@@ -87,7 +87,7 @@ export function EventRegistrationQueue({ makerspaceId, onOpenEvent }: { makerspa
       {data && data.count > 24 ? <Pagination page={page} pageSize={24} count={data.count} totalPages={Math.ceil(data.count / 24)} onChange={setPage} /> : null}
     </QueryContent>
     <ConfirmDialog open={rejecting !== null} tone="danger" title={t`Turn down registration`}
-      message={rejecting ? t`${rejectingName} will be told their registration for ${rejecting.event.title} was not approved.` : ""}
+      message={rejecting ? t`${rejectingName} will be told their registration for ${ph({ title: rejecting.event.title })} was not approved.` : ""}
       confirmLabel={t`Turn down`} pending={action.isPending} onCancel={() => setRejecting(null)}
       onConfirm={() => { if (rejecting) action.mutate({ row: rejecting, decision: "reject" }, { onSettled: () => setRejecting(null) }); }} />
   </section>;

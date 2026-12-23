@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from 'react';
 import { EmptyState, ErrorBlock, Field, Pagination, StatusPill } from '../../../components/ui';
 import { usePeoplesChoiceBallots } from './peoplesChoiceApi';
@@ -18,7 +18,7 @@ export function PeoplesChoiceBallots({ scope }: { scope: Scope }) {
       <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-medium">{row.voter_name}</p>
         <div className="flex flex-wrap gap-2">{row.attended ? <StatusPill label={t`Checked in`} tone="success" /> : null}
           {row.changed ? <StatusPill label={t`Changed their vote`} /> : null}{row.voided ? <StatusPill label={t`Voided`} tone="danger" /> : null}</div></div>
-      {row.voided && row.void_reason ? <p className="text-sm text-muted">{t`Reason: ${row.void_reason}`}</p> : null}
+      {row.voided && row.void_reason ? <p className="text-sm text-muted">{t`Reason: ${ph({ voidReason: row.void_reason })}`}</p> : null}
       {row.allowed_actions.includes('void') ? <div className="flex flex-wrap items-end gap-2">
         <Field label={t`Reason for voiding`}><input className="desk-input min-h-11" maxLength={300} value={reasons[row.handle] ?? ''}
           onChange={e => setReasons(value => ({ ...value, [row.handle]: e.target.value }))} /></Field>

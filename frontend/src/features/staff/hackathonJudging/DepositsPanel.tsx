@@ -1,6 +1,6 @@
 import { LogoLoader } from "../../../components/LogoLoader";
 import { formatDateTime } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { ConfirmDialog, ErrorBlock, StatusPill } from '../../../components/ui';
 import { useState } from 'react';
 import { paymentStatusLabel } from '../paymentsApi';
@@ -10,6 +10,7 @@ import { useProgrammeOptions } from './l21bApi';
 import type { Scope } from './types';
 import { formatMoney } from '../../../lib/money';
 import { isRetryable } from "../../../lib/api/errors";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 const OUTCOMES = (): Record<DepositRow['outcome'], [string, 'success' | 'warn' | 'neutral']> => ({
   return: [t`Refund case`, 'success'], void: [t`Not owed`, 'neutral'], keep: [t`Kept (no-show)`, 'warn'], none: [t`Already decided`, 'neutral'],
@@ -33,16 +34,16 @@ export function DepositsPanel({ scope }: { scope: Scope }) {
     <h3 className="title-section">{t`Refundable deposits`}</h3>
     <ErrorBlock error={settle.error} />
     <p className="text-sm text-muted">{data.settled_at
-      ? t`Settled on ${formatDateTime(data.settled_at)}. Returned deposits are refund cases in the refunds queue, where staff approve each one.`
+      ? t`Settled on ${ph({ settledAt: formatDateTime(data.settled_at) })}. Returned deposits are refund cases in the refunds queue, where staff approve each one.`
       : data.requires_submission ? t`People who checked in and submitted a project get a refund case; no-shows keep the charge. Approving opens the refund cases only — each refund is still approved in the refunds queue.` : t`People who checked in get a refund case; no-shows keep the charge. Approving opens the refund cases only — each refund is still approved in the refunds queue.`}</p>
-    <p className="text-sm">{t`${count('return')} to return · ${count('void')} not owed · ${count('keep')} kept · ${count('none')} already decided`}</p>
+    <p className="text-sm">{t`${ph({ count: count('return') })} to return · ${ph({ voidCount: count('void') })} not owed · ${ph({ keepCount: count('keep') })} kept · ${ph({ noneCount: count('none') })} already decided`}</p>
     {data.rows.length ? <ul className="grid gap-2" aria-label={t`Deposits to settle`}>{data.rows.map(row =>
       <li key={row.payment_id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-3 text-sm">
-        <span>{t`Member #${row.member_id ?? '—'} · ${formatMoney(row.amount, row.currency)} · ${paymentStatusLabel(row.payment_status)}`}</span>
+        <span>{t`Member #${ph({ memberId: row.member_id ?? '—' })} · ${ph({ amount: formatMoney(row.amount, row.currency) })} · ${ph({ paymentStatusLabel: paymentStatusLabel(row.payment_status) })}`}</span>
         <StatusPill label={OUTCOMES()[row.outcome][0]} tone={OUTCOMES()[row.outcome][1]} /></li>)}</ul>
       : <p className="text-sm text-muted">{t`No deposits were charged.`}</p>}
-    {!data.event_ended && !data.settled_at ? <p className="text-sm text-muted" role="status">{t`Settle deposits after the event ends.`}</p> : null}
-    {retrying ? <p className="text-sm text-danger" role="status">{t`Some deposits still need to be closed.`}</p> : null}
+    {!data.event_ended && !data.settled_at ? <LiveStatus className="text-sm text-muted">{t`Settle deposits after the event ends.`}</LiveStatus> : null}
+    {retrying ? <LiveStatus className="text-sm text-danger">{t`Some deposits still need to be closed.`}</LiveStatus> : null}
     <button type="button" className="desk-button-primary min-h-11 justify-self-start" disabled={blocked || settle.isPending}
       onClick={() => setConfirming(true)}>{settle.isPending ? t`Processing…` : confirmLabel}</button>
     <ConfirmDialog open={confirming} pending={settle.isPending}

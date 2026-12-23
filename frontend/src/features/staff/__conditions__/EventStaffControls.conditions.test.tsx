@@ -29,7 +29,7 @@ describe("certificate verification policy", () => {
     api.staffRequest.mockImplementation((_path: string, init?: RequestInit) => Promise.resolve(init?.method === "POST" ? { enabled: true, event_version: 6 } : { enabled: false, event_version: 5 }));
     show();
     const apply = screen.getByRole("button", { name: "Apply verification policy" });
-    await waitFor(() => expect(apply).toBeEnabled());
+    await waitFor(() => { expect(apply).toBeEnabled(); expect(apply).not.toHaveAttribute("aria-disabled"); });
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(apply);
     expect(await screen.findByText("Verification policy saved.")).toBeVisible();
@@ -40,7 +40,7 @@ describe("certificate verification policy", () => {
     api.staffRequest.mockResolvedValue({ enabled: false, event_version: 5 });
     show();
     const apply = await screen.findByRole("button", { name: "Apply verification policy" });
-    await waitFor(() => expect(apply).toBeEnabled());
+    await waitFor(() => { expect(apply).toBeEnabled(); expect(apply).not.toHaveAttribute("aria-disabled"); });
     fireEvent.change(screen.getByLabelText(/Optional existing certificate IDs/), { target: { value: "3, 3" } });
     expect(screen.getByText("Enter up to 200 unique numeric certificate IDs.")).toBeVisible();
     expect(apply).toBeDisabled();
@@ -50,7 +50,7 @@ describe("certificate verification policy", () => {
       ? Promise.reject(new StructuredApiError(409, { detail: "The event changed. Reload and try again.", code: "stale_version" })) : Promise.resolve({ enabled: false, event_version: 5 }));
     show();
     const apply = await screen.findByRole("button", { name: "Apply verification policy" });
-    await waitFor(() => expect(apply).toBeEnabled());
+    await waitFor(() => { expect(apply).toBeEnabled(); expect(apply).not.toHaveAttribute("aria-disabled"); });
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(apply);
     expect(await screen.findByText(/Someone changed this while you were editing, so it was not saved/)).toBeVisible();
@@ -61,7 +61,7 @@ describe("certificate verification policy", () => {
     api.staffRequest.mockImplementation((_path: string, init?: RequestInit) => init?.method === "POST" ? wait.promise : Promise.resolve({ enabled: false, event_version: 5 }));
     show();
     const apply = await screen.findByRole("button", { name: "Apply verification policy" });
-    await waitFor(() => expect(apply).toBeEnabled());
+    await waitFor(() => { expect(apply).toBeEnabled(); expect(apply).not.toHaveAttribute("aria-disabled"); });
     fireEvent.click(apply);
     await waitFor(() => expect(apply).toBeDisabled());
     expect(api.staffRequest.mock.calls.filter(call => call[1]?.method === "POST")).toHaveLength(1);
@@ -74,8 +74,15 @@ describe("lost or compromised QR", () => {
     render(<QueryClientProvider client={c}><CredentialLostCardActions eventId={4} registrationId={12} version={version} /></QueryClientProvider>); return spy; };
   it("without an event version both actions are off and say to reload first", () => {
     show(undefined);
-    expect(screen.getByRole("button", { name: "Replace QR" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Disable QR" })).toBeDisabled();
+    // Blocked with a visible reason: focusable (aria-disabled), and a click opens no confirmation.
+    for (const name of ["Replace QR", "Disable QR"]) {
+      const button = screen.getByRole("button", { name });
+      expect(button).toHaveAttribute("aria-disabled", "true");
+      expect(button).toHaveAccessibleDescription("Reload the event first.");
+      fireEvent.click(button);
+    }
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(api.staffRequest).not.toHaveBeenCalled();
   });
   it("replace confirms first, sends the version and reloads the event", async () => {
     api.staffRequest.mockResolvedValue({ id: 12, event_id: 4, version: 8, state: "applied" });
@@ -128,7 +135,7 @@ describe("guest list and scores CSV", () => {
     expect(api.staffRequestBlob).toHaveBeenCalledTimes(1);
     api.staffRequestBlob.mockReset();
     wait.finish(undefined);
-    await waitFor(() => expect(screen.getByRole("button", { name: "Download these guests (CSV)" })).toBeEnabled());
+    await waitFor(() => { expect(screen.getByRole("button", { name: "Download these guests (CSV)" })).toBeEnabled(); expect(screen.getByRole("button", { name: "Download these guests (CSV)" })).not.toHaveAttribute("aria-disabled"); });
   });
   it("the scores export offers a round choice only when there is more than one scored round, and names it in the request", async () => {
     api.staffRequestBlob.mockResolvedValue(new Blob(["x"]));
@@ -163,8 +170,11 @@ describe("team invitation", () => {
   });
   it("without a valid token nothing can be accepted", () => {
     show("");
-    fireEvent.click(screen.getByRole("checkbox"));
-    expect(screen.getByRole("button", { name: "Accept invitation" })).toBeDisabled();
+    // An incomplete link offers no agreement and no acceptance at all; it says why.
+    expect(screen.getByRole("alert")).toHaveTextContent("This invitation link is incomplete. Ask your team leader for a new link.");
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Accept invitation" })).not.toBeInTheDocument();
+    expect(api.memberRequest).not.toHaveBeenCalled();
   });
   it("a refusal shows the server's sentence and does not call back", async () => {
     api.memberRequest.mockRejectedValue(new StructuredApiError(409, { detail: "This invitation was already used.", code: "invitation_used" }));

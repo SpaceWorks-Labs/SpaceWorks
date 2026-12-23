@@ -1,6 +1,6 @@
 import { LogoLoader } from "../../../components/LogoLoader";
 import { formatLocale } from "../../../lib/format";
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { useStaffGet } from "./shared";
@@ -78,7 +78,7 @@ function AssetGroups({ groups }: { groups: AssetGroup[] }) {
     <div className="grid gap-2">
       {groups.map((group) => (
         <div key={group.asset_id ?? group.asset_tag} className="rounded-xl border border-line bg-surface p-4 text-sm">
-          <p className="flex flex-wrap items-center gap-2 font-semibold text-ink">{group.asset_tag || t`Asset #${String(group.asset_id)}`} <StatusPill label={humanize(group.status)} tone="neutral" /></p>
+          <p className="flex flex-wrap items-center gap-2 font-semibold text-ink">{group.asset_tag || t`Asset #${ph({ assetId: String(group.asset_id) })}`} <StatusPill label={humanize(group.status)} tone="neutral" /></p>
           <p className="text-muted [overflow-wrap:anywhere]">{group.events.map((event) => humanize(String(event.detail.outcome ?? event.kind))).join(" | ")}</p>
         </div>
       ))}
@@ -88,13 +88,13 @@ function AssetGroups({ groups }: { groups: AssetGroup[] }) {
 
 function QuantitySummaryView({ summary }: { summary: QuantitySummary }) {
   const parts = [
-    plural(summary.loan_count, { one: "# reviewed loan", other: "# reviewed loans" }),
-    plural(summary.direct_loan_count, { one: "# direct loan", other: "# direct loans" }),
-    t`${summary.issued_quantity} issued`,
-    t`${summary.returned_quantity} returned`,
-    t`${summary.damaged_quantity} damaged`,
-    t`${summary.missing_quantity} missing`,
-    t`${summary.active_quantity} active`,
+    plural(ph({ loanCount: summary.loan_count }), { one: "# reviewed loan", other: "# reviewed loans" }),
+    plural(ph({ directLoanCount: summary.direct_loan_count }), { one: "# direct loan", other: "# direct loans" }),
+    t`${ph({ issuedQuantity: summary.issued_quantity })} issued`,
+    t`${ph({ returnedQuantity: summary.returned_quantity })} returned`,
+    t`${ph({ damagedQuantity: summary.damaged_quantity })} damaged`,
+    t`${ph({ missingQuantity: summary.missing_quantity })} missing`,
+    t`${ph({ activeQuantity: summary.active_quantity })} active`,
   ];
   return <p className="text-xs text-muted">{parts.join(" | ")}</p>;
 }
@@ -109,8 +109,8 @@ function EventList({ events, truncated }: { events: TimelineEvent[]; truncated: 
           <span className="font-medium text-ink [overflow-wrap:anywhere]">
             {event.kind === "audit" ? String(event.detail.action_label ?? t`Audit entry`) : humanize(event.kind)}
           </span>
-          {event.evidence_id ? t` · evidence #${event.evidence_id}` : ""}
-          {event.evidence_retention ? t` (photo ${retentionLabel(event.evidence_retention)})` : ""}
+          {event.evidence_id ? t` · evidence #${ph({ evidenceId: event.evidence_id })}` : ""}
+          {event.evidence_retention ? t` (photo ${ph({ retentionLabel: retentionLabel(event.evidence_retention) })})` : ""}
           {event.kind === "audit" ? <AuditDetail detail={event.detail} /> : <DetailText detail={event.detail} />}
         </ActivityItem>
       ))}
@@ -136,7 +136,7 @@ function AuditDetail({ detail }: { detail: Record<string, unknown> }) {
 
 function retentionLabel(retention: NonNullable<TimelineEvent["evidence_retention"]>) {
   return retention.state === "expired"
-    ? t`bytes expired${retention.object_expired_at ? ` ${formatDate(retention.object_expired_at)}` : ""}`
+    ? t`bytes expired${ph({ objectExpiredAt: retention.object_expired_at ? ` ${formatDate(retention.object_expired_at)}` : "" })}`
     : t`scheduled to expire`;
 }
 

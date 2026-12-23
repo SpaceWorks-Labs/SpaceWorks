@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import type { AdmissionSettings } from "../members/membershipAdmissionApi";
 
 // `fresh` marks a purpose added in this edit: its key follows its name until saved; a
@@ -20,16 +20,16 @@ export function MembershipAdmissionExtras({ value, features, onChange }: {
         onChange={(event) => onChange({ ...value, rejoin_after_days: Number(event.target.value) })} /></label> : null}
     {on("member_numbers") ? <label className="grid gap-1 text-sm text-ink">{t`Member number pattern`}<input className="desk-input" maxLength={40} placeholder="{number:4}" value={value.member_number_pattern ?? ""}
         onChange={(event) => onChange({ ...value, member_number_pattern: event.target.value })} />
-      <span className="text-muted">{t`Use ${"{number}"} or ${"{number:4}"} once, and optionally ${"{year}"}, e.g. TNK-${"{number:4}"}. Numbers never change.`}</span>
+      <span className="text-muted">{t`Use ${ph({ numberToken: "{number}" })} or ${ph({ numberToken2: "{number:4}" })} once, and optionally ${ph({ yearToken: "{year}" })}, e.g. TNK-${ph({ numberToken2: "{number:4}" })}. Numbers never change.`}</span>
     </label> : null}
     {on("consent") ? <fieldset className="grid gap-3 rounded border border-line p-3">
       <legend className="text-sm font-semibold text-ink">{t`Consents members can give`}</legend>
       <label className="grid gap-1 text-sm text-ink">{t`Privacy notice version`}<input className="desk-input" maxLength={64} value={value.privacy_notice_version ?? ""}
           onChange={(event) => onChange({ ...value, privacy_notice_version: event.target.value })} /></label>
       {purposes.map((purpose, index) => <div key={index} className="grid gap-2 sm:grid-cols-[1fr_2fr_auto]">
-        <input className="desk-input" aria-label={t`Purpose ${index + 1} name`} maxLength={120} value={purpose.label}
+        <input className="desk-input" aria-label={t`Purpose ${ph({ number: index + 1 })} name`} maxLength={120} value={purpose.label}
           onChange={(event) => setPurposes(purposes.map((row, at) => at === index ? { ...row, label: event.target.value, key: (row as Purpose).fresh ? slugify(event.target.value) : row.key } : row))} />
-        <input className="desk-input" aria-label={t`Purpose ${index + 1} description`} maxLength={500} value={purpose.description}
+        <input className="desk-input" aria-label={t`Purpose ${ph({ number: index + 1 })} description`} maxLength={500} value={purpose.description}
           onChange={(event) => setPurposes(purposes.map((row, at) => at === index ? { ...row, description: event.target.value } : row))} />
         <button className="desk-button" type="button" onClick={() => setPurposes(purposes.filter((_, at) => at !== index))}>{t`Remove`}</button>
       </div>)}

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { ErrorBlock, PagePager } from "../../../components/ui";
@@ -16,7 +16,7 @@ function OptionsRow({ ticket, eventId, disabled }: { ticket: OrderTicket; eventI
     is_hidden: ticket.is_hidden ?? false, min_quantity: ticket.min_quantity ?? 1, per_order_limit: ticket.per_order_limit ?? 0 });
   const set = <K extends keyof OrderFields>(key: K, value: OrderFields[K]) => setValues(current => ({ ...current, [key]: value }));
   return <li className={`${panelRow} grid`}>
-    <form className="grid w-full gap-3 sm:grid-cols-2" aria-label={t`Order options for ${ticket.name}`}
+    <form className="grid w-full gap-3 sm:grid-cols-2" aria-label={t`Order options for ${ph({ ticketName: ticket.name })}`}
       onSubmit={event => {
         event.preventDefault();
         if (disabled || submitting.current) return;

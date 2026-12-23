@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Field, SettingsRow } from "../../components/ui";
@@ -6,6 +6,7 @@ import { staffRequest } from "../../lib/api";
 import type { EventMoneySettingsRead, PatchedEventMoneySettingsInput } from "../../generated/api";
 import { SettingsQueryState } from "./SettingsQueryState";
 import { SettingsEditorActions } from "./SettingsEditorActions";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Draft = { prize_tds_enabled: boolean; prize_tds_rate: string; prize_tds_threshold: string; payee_templates: string[] };
 
@@ -55,7 +56,7 @@ export function EventMoneySettings({ makerspaceId }: { makerspaceId: number }) {
           <Field label={t`Rate (%)`} hint={t`Default 30%.`}>
             <input className="desk-input min-h-11" inputMode="decimal" disabled={!draft.prize_tds_enabled} value={draft.prize_tds_rate}
               onChange={event => setDraft({ ...draft, prize_tds_rate: event.target.value })} /></Field>
-          <Field label={t`Threshold (${data.currency.toUpperCase()})`} hint={t`A payout above this amount gets a proposed deduction. Default 10,000.`}>
+          <Field label={t`Threshold (${ph({ currency: data.currency.toUpperCase() })})`} hint={t`A payout above this amount gets a proposed deduction. Default 10,000.`}>
             <input className="desk-input min-h-11" inputMode="decimal" disabled={!draft.prize_tds_enabled} value={draft.prize_tds_threshold}
               onChange={event => setDraft({ ...draft, prize_tds_threshold: event.target.value })} /></Field>
         </fieldset>
@@ -66,10 +67,10 @@ export function EventMoneySettings({ makerspaceId }: { makerspaceId: number }) {
               return <label key={id} className="flex min-h-11 items-center gap-3">
                 <input type="checkbox" checked={draft.payee_templates.includes(id)} onChange={() => togglePair(id)} />
                 {pair[0]} · {METHOD_LABELS[pair[1]] ?? pair[1]}</label>; })}
-          </div> : <p className="text-sm text-muted" role="status">{t`This deployment offers no payee options to choose from.`}</p>}
+          </div> : <LiveStatus className="text-sm text-muted">{t`This deployment offers no payee options to choose from.`}</LiveStatus>}
         </fieldset>
         <SettingsEditorActions dirty={dirty} onDiscard={() => setDraft(draftFrom(data))} pending={save.isPending} disabled={save.isPending} />
-        {save.isSuccess ? <p role="status">{t`Prize tax and payee settings saved.`}</p> : null}
+        {save.isSuccess ? <LiveStatus>{t`Prize tax and payee settings saved.`}</LiveStatus> : null}
       </form> : null}
     </></SettingsQueryState> : null}
   </div></SettingsRow>;

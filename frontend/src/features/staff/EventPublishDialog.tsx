@@ -6,6 +6,7 @@ import { StructuredApiError } from "../../lib/api";
 import { useEventVenue, venueStateText, venueWarningText, type VenuePanel } from "./eventVenueApi";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /** Server refusals the publish dialog explains in place (the generic event error copy covers the rest). */
 export function publishErrorText(error: unknown) {
@@ -53,7 +54,7 @@ export function EventPublishDialog({ open, makerspaceId, eventId, pending, error
         {panel.warnings.length ? <ul className="grid list-disc gap-1 pl-5" aria-label={t`Warnings`}>
           {panel.warnings.map(warning => <li key={warning.code}>{venueWarningText(warning)}</li>)}
         </ul> : null}
-        {panel.venue_fee?.will_charge_on_publish ? <p role="status">{t`Publishing charges the configured venue fee to its payer.`}</p> : null}
+        {panel.venue_fee?.will_charge_on_publish ? <LiveStatus>{t`Publishing charges the configured venue fee to its payer.`}</LiveStatus> : null}
         {panel.requires_override ? <label className="flex min-h-11 items-start gap-2">
           <input type="checkbox" className="mt-1 h-4 w-4" checked={withoutRoom} onChange={event => setWithoutRoom(event.target.checked)} />
           <span>{t`Publish without a room. Attendees see no confirmed venue and no venue fee is charged. This is recorded in the audit log.`}</span>

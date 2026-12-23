@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
@@ -22,7 +22,7 @@ export function UnitEditDialog({ makerspaceId, target, units, levels, onClose, o
   const detail = useQuery({ queryKey: unitKeys.detail(makerspaceId, editing?.id ?? 0), enabled: Boolean(editing),
     queryFn: () => unitsApi.detail(makerspaceId, editing!.id) });
   return editing && !detail.data
-    ? <Modal open title={t`Edit ${editing.name}`} onClose={onClose}>
+    ? <Modal open title={t`Edit ${ph({ editingName: editing.name })}`} onClose={onClose}>
       {detail.isError ? <ErrorText message={unitErrorText(detail.error)} onRetry={isRetryable(detail.error) ? () => void detail.refetch() : undefined} />
         : <LogoLoader label={t`Loading the unit…`} size={48} className="min-h-16 py-3" />}
     </Modal>
@@ -58,14 +58,14 @@ function UnitForm({ makerspaceId, target, detail, units, levels, onClose, onSave
   const placed = placeFieldErrors(save.error, ["name", "sort_order", "payment_instructions"], save.error ? unitErrorText(save.error) : "");
   const source = detail?.effective_instructions_unit_id && detail.effective_instructions_unit_id !== detail.id
     ? units.find(unit => unit.id === detail.effective_instructions_unit_id) : null;
-  const title = detail ? t`Edit ${detail.name}` : parent ? t`New ${kind} in ${parent.name}` : t`New ${kind}`;
+  const title = detail ? t`Edit ${ph({ name: detail.name })}` : parent ? t`New ${kind} in ${ph({ parentName: parent.name })}` : t`New ${kind}`;
   return <Modal open size="xl" title={title} onClose={() => { if (!save.isPending) onClose(); }}>
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={event => { event.preventDefault(); submit(); }}>
       <Field label={t`Name`} className="sm:col-span-2" error={placed.on("name")}>
         <input className="desk-input" required maxLength={120} value={name} onChange={event => setName(event.target.value)} />
       </Field>
       <Field label={t`Code`} error={codeProblem}
-        hint={detail ? t`Used in join links (?unit=${detail.code}). It can't change once members or plans use the unit.` : t`Used in join links. Leave blank to make one from the name.`}>
+        hint={detail ? t`Used in join links (?unit=${ph({ code: detail.code })}). It can't change once members or plans use the unit.` : t`Used in join links. Leave blank to make one from the name.`}>
         <input className="desk-input font-mono uppercase" maxLength={6} autoComplete="off" spellCheck={false} value={code}
           onChange={event => setCode(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} />
       </Field>
@@ -78,7 +78,7 @@ function UnitForm({ makerspaceId, target, detail, units, levels, onClose, onSave
       </Field>
       {detail && !instructions.trim() ? <div className="grid gap-1 rounded-xl border border-line bg-surface p-3 text-sm sm:col-span-2" aria-live="polite">
         {detail.effective_payment_instructions && source
-          ? <><span className="font-semibold text-ink">{t`Members here now see ${source.name}'s instructions:`}</span>
+          ? <><span className="font-semibold text-ink">{t`Members here now see ${ph({ name: source.name })}'s instructions:`}</span>
             <span className="whitespace-pre-line text-muted">{detail.effective_payment_instructions}</span></>
           : <span className="text-muted">{t`No unit above this one sets instructions, so members see the space's own.`}</span>}
       </div> : null}

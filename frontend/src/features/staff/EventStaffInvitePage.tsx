@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
@@ -9,6 +9,7 @@ import { MemberAuthPanel } from "../members/MemberAuthPanel";
 import { eventStaffGrantKeys, type EventStaffGrant } from "./eventStaffGrantsApi";
 import { eventErrorText } from "./eventUi";
 import { LogoLoader } from "../../components/LogoLoader";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 const INVITE_STORAGE_KEY = "spaceworks.eventStaffInvite";
 
@@ -77,9 +78,9 @@ export function EventStaffInvitePage() {
     content={<div className="grid gap-3 empty:hidden">
       {restoring ? <LogoLoader size={48} className="min-h-32 py-3" /> : null}
       {!token ? <p className="text-sm text-danger" role="alert">{t`The invitation link is missing its token. Open the original invitation link again.`}</p> : null}
-      {user && !redeem.isSuccess ? <p className="text-sm text-ink">{t`Signed in as ${user.username}.`}</p> : null}
+      {user && !redeem.isSuccess ? <p className="text-sm text-ink">{t`Signed in as ${ph({ userUsername: user.username })}.`}</p> : null}
       {redeem.error ? <p className="text-sm text-danger" role="alert">{eventErrorText(redeem.error)}</p> : null}
-      {redeem.isSuccess ? <div className="grid gap-3 rounded-xl border border-line bg-surface p-4 text-sm text-ink" role="status"><p>{t`Your event staff access is active. Open your helper workspace to use it.`}</p></div> : null}
+      {redeem.isSuccess ? <LiveStatus as="div" className="grid gap-3 rounded-xl border border-line bg-surface p-4 text-sm text-ink"><p>{t`Your event staff access is active. Open your helper workspace to use it.`}</p></LiveStatus> : null}
     </div>}
     primary={primary}
     escape={user && !redeem.isSuccess ? cancelAction : undefined} />;

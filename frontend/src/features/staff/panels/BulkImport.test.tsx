@@ -16,7 +16,9 @@ function setup(errors = 0) {
 beforeEach(() => { request.mockReset(); });
 it("lets a partially valid preview import, skipping the rows with errors", async () => {
  setup(1);
- expect(await screen.findByRole("button", { name: "Import 0 valid rows, skip 1" })).toBeEnabled();
+ const ready19 = await screen.findByRole("button", { name: "Import 0 valid rows, skip 1" });
+ expect(ready19).toBeEnabled();
+ expect(ready19).not.toHaveAttribute("aria-disabled");
  expect(request).not.toHaveBeenCalledWith(expect.stringContaining("/apply"), expect.anything());
 });
 it("imports exactly the reviewed JSON payload", async () => {
@@ -44,8 +46,8 @@ it("reads an .xlsx on the server and moves to column matching with its headers",
  await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/makerspace/7/inventory/import/sheet", { method: "POST", body: expect.any(FormData) }));
  const body = request.mock.calls[0][1].body as FormData;
  expect(body.get("file")).toBe(file);
- expect(await screen.findByLabelText("name")).toHaveValue("Item");
- expect(screen.getByLabelText("total quantity")).toHaveValue("Qty");
+ expect(await screen.findByLabelText("Item name")).toHaveValue("Item");
+ expect(screen.getByLabelText("Total quantity")).toHaveValue("Qty");
 });
 
 it("shows the server's reason when an .xlsx cannot be read", async () => {
@@ -74,7 +76,13 @@ it("blocks import until QR code conflicts in the file are fixed", async () => {
  fireEvent.change(screen.getByLabelText("JSON rows"), { target: { value: '[{"name":"Drill","qr_code":"A-1"},{"name":"Saw","qr_code":"A-1"}]' } });
  fireEvent.click(screen.getByRole("button", { name: "Preview JSON" }));
  expect(await screen.findByText("qr_code: Duplicate QR code in this file (also row 2).")).toBeInTheDocument();
- expect(screen.getByRole("button", { name: "Import 1 valid row, skip 1" })).toBeDisabled();
+ // Blocked with its reason: focusable (aria-disabled), described by the reason, and a click imports nothing.
+ const importRows = screen.getByRole("button", { name: "Import 1 valid row, skip 1" });
+ expect(importRows).toHaveAttribute("aria-disabled", "true");
+ expect(importRows).toHaveAccessibleDescription(/Fix the QR code problems in your file/);
+ const calls = request.mock.calls.length;
+ fireEvent.click(importRows);
+ expect(request.mock.calls).toHaveLength(calls);
  expect(screen.getAllByText(/Fix the QR code problems in your file/).length).toBeGreaterThan(0);
 });
 

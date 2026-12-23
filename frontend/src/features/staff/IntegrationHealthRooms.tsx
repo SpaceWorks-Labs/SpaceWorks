@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { StatusPill as Badge } from "../../components/ui";
 import { channelLabel } from "../notifications/channelCatalog";
 
@@ -60,7 +60,7 @@ export function IntegrationHealthRooms({
       {legacy.map(([channel, health]) => (
         <RoomRow
           key={`legacy-${channel}`}
-          title={t`${channelLabel(channel)} (space-wide)`}
+          title={t`${ph({ channelLabel: channelLabel(channel) })} (space-wide)`}
           configured={health.configured}
           inactive={false}
           health={health}
@@ -99,11 +99,11 @@ function RoomRow({
         )}
       </div>
       <p className="mt-1 text-xs text-muted">
-        {health.last_sent_at ? t`Last sent ${formatTime(health.last_sent_at)}` : t`Never sent`}
+        {health.last_sent_at ? t`Last sent ${ph({ lastSentAt: formatTime(health.last_sent_at) })}` : t`Never sent`}
       </p>
       {health.last_failure ? (
         <p className="mt-2 break-words text-danger">
-          {t`Last delivery failed ${formatTime(health.last_failure.at)}: ${health.last_failure.error || "no detail"}`}
+          {t`Last delivery failed ${ph({ lastFailureAt: formatTime(health.last_failure.at) })}: ${ph({ error: health.last_failure.error || "no detail" })}`}
         </p>
       ) : null}
     </li>

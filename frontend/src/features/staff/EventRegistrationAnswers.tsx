@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -26,7 +26,7 @@ export function EventRegistrationAnswers({ row, schema, makerspaceId, eventId }:
       setAnswers(Object.fromEntries((row.custom_answers?.answers ?? []).filter((answer) => allowedIds.has(answer.id)).map((answer) => [answer.id, answer.value])));
       setOpen(true);
     }}>{t`Edit answers`}</button>
-    {createPortal(<Modal open={open} title={t`Edit answers: ${row.name}`} onClose={() => { if (!edit.isPending) setOpen(false); }}>
+    {createPortal(<Modal open={open} title={t`Edit answers: ${ph({ name: row.name })}`} onClose={() => { if (!edit.isPending) setOpen(false); }}>
       <form className="grid gap-4" noValidate onSubmit={(e) => {
         e.preventDefault(); const nextErrors = validateCustomAnswers(schema, answers); setErrors(nextErrors);
         if (!Object.keys(nextErrors).length) edit.mutate({ registrationId: row.id, answers }, { onSuccess: () => setOpen(false) });

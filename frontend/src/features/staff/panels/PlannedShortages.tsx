@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 
 import { RouteLink } from "../../../components/ui/RouteLink";
 import { formatDateTime } from "../../../lib/format";
@@ -37,15 +37,15 @@ export function PlannedShortages({ makerspaceId, slug, enabledModules }: {
           {row.subject_kind === "event" && enabledModules.includes("events")
             ? <RouteLink className="font-semibold text-accent-ink underline" href={href(row)}>{row.subject_title}</RouteLink>
             : row.subject_kind === "booking" && enabledModules.includes("bookings")
-              ? <RouteLink className="font-semibold text-accent-ink underline" href={href(row)}>{t`Booking: ${row.subject_title}`}</RouteLink>
+              ? <RouteLink className="font-semibold text-accent-ink underline" href={href(row)}>{t`Booking: ${ph({ subjectTitle: row.subject_title })}`}</RouteLink>
               : row.subject_title}
           {" · "}{formatDateTime(row.starts_at)}
         </span>
         <span className="tabular-nums">
           {row.shortage_quantity > 0
-            ? t`Short by ${row.shortage_quantity} (needs ${row.remaining_planned}, ${row.available_quantity} in stock)`
+            ? t`Short by ${ph({ shortageQuantity: row.shortage_quantity })} (needs ${ph({ remainingPlanned: row.remaining_planned })}, ${ph({ availableQuantity: row.available_quantity })} in stock)`
             : t`Enough for this activity, but stock falls to the reorder level`}
-          {row.replenishment_quantity > 0 ? <> · {t`Suggested reorder: ${row.replenishment_quantity}`}</> : null}
+          {row.replenishment_quantity > 0 ? <> · {t`Suggested reorder: ${ph({ replenishmentQuantity: row.replenishment_quantity })}`}</> : null}
         </span>
       </li>)}
     </ul> : null}

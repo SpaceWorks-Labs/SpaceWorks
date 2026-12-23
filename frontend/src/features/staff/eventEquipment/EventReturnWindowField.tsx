@@ -5,6 +5,7 @@ import { Field } from "../../../components/ui";
 import { eventErrorText } from "../eventUi";
 import { useReturnWindow } from "./eventEquipmentApi";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 const text = (hours: number | null) => (hours ? String(hours) : "");
 
@@ -35,6 +36,6 @@ export function EventReturnWindowField({ makerspaceId, eventId, hours }: { maker
     </div>
     {!valid ? <p className="text-sm text-danger" role="alert">{t`Enter a whole number of hours from 0 to 720, or leave it blank.`}</p> : null}
     {save.error ? <p className="text-sm text-danger" role="alert">{eventErrorText(save.error)}</p> : null}
-    {save.isSuccess && !dirty ? <p className="text-sm text-muted" role="status">{t`Return window saved.`}</p> : null}
+    {save.isSuccess && !dirty ? <LiveStatus className="text-sm text-muted">{t`Return window saved.`}</LiveStatus> : null}
   </form>;
 }

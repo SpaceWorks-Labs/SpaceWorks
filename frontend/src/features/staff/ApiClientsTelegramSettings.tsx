@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ConfirmDialog, DangerZone, ErrorBlock, SettingsActions, SettingsRow, StatusPill } from "../../components/ui";
@@ -74,7 +74,7 @@ export function ApiClientsTelegramSettings({ makerspace }: { makerspace: Makersp
         method: "POST",
         body: JSON.stringify({
           makerspace_id: makerspace.id,
-          message: t`Test alert from ${makerspace.name}`,
+          message: t`Test alert from ${ph({ makerspaceName: makerspace.name })}`,
         }),
       }),
   });
@@ -120,7 +120,7 @@ export function ApiClientsTelegramSettings({ makerspace }: { makerspace: Makersp
       {clearTelegramToken.error ? <ErrorBlock className="mt-2" error={clearTelegramToken.error} /> : null}
       {testTelegram.data ? (
         <p role={testTelegram.data.delivered ? undefined : "alert"} className={`mt-2 text-sm ${testTelegram.data.delivered ? "text-muted" : "text-danger"}`}>
-          {testTelegram.data.delivered ? t`Telegram delivered: yes` : testTelegram.data.detail ? t`Telegram delivered: no - ${testTelegram.data.detail}` : t`Telegram delivered: no`}
+          {testTelegram.data.delivered ? t`Telegram delivered: yes` : testTelegram.data.detail ? t`Telegram delivered: no - ${ph({ detail: testTelegram.data.detail })}` : t`Telegram delivered: no`}
         </p>
       ) : null}
       {testTelegram.error ? <ErrorBlock className="mt-2" error={testTelegram.error} /> : null}

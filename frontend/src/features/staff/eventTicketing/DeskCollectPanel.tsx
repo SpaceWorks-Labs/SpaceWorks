@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { ScreenHelp } from "../../help/HelpLink";
 import { collectAtDesk, guestPayLink } from "./staffTicketingApi";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 const methods = () => [["cash", t`Cash`], ["upi", t`UPI`], ["bank_transfer", t`Bank transfer`], ["card_machine", t`Card machine`], ["cheque", t`Cheque`], ["other", t`Other`]] as const;
 
@@ -27,8 +28,8 @@ export function DeskCollectPanel({ registrationId, onCollected }: { registration
       <button type="button" className="desk-button" disabled={collect.isPending} onClick={() => collect.mutate(true)}>{t`Pay on phone`}</button>
       <button type="button" className="desk-button" disabled={link.isPending} onClick={() => link.mutate(true)}>{t`Email pay link`}</button>
     </div>
-    {collect.data && !collect.data.checkout_url ? <p role="status" className="text-sm text-success-ink">{t`Payment recorded.`}</p> : null}
-    {link.data?.sent ? <p role="status" className="text-sm text-muted">{t`Pay link emailed.`}</p> : null}
+    {collect.data && !collect.data.checkout_url ? <LiveStatus className="text-sm text-success-ink">{t`Payment recorded.`}</LiveStatus> : null}
+    {link.data?.sent ? <LiveStatus className="text-sm text-muted">{t`Pay link emailed.`}</LiveStatus> : null}
     {url ? <p className="break-all text-sm"><a className="underline" href={url} target="_blank" rel="noreferrer">{url}</a></p> : null}
     {error ? <p role="alert" className="text-sm text-danger">{error.message}</p> : null}
   </section>;

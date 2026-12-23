@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from 'react';
 import { Field } from '../../../components/ui';
 import type { PrizePayableAwardRead, PrizeShareRow } from '../../../generated/api';
@@ -26,10 +26,10 @@ export function PayoutForm({ award, recipients, busy, currency, onSubmit }: { aw
     {needsRecipient ? <Field label={t`Winner`} hint={recipients.length ? undefined : t`No confirmed share is waiting to be paid.`}>
       <select className="desk-input min-h-11" value={recipient} onChange={e => { setRecipient(Number(e.target.value)); setTds(null); }}>
         {recipients.map(row => <option key={row.id} value={row.member_id ?? 0}>{t`Member #`}{row.member_id} · {money(row.amount)}</option>)}</select></Field> : null}
-    <Field label={t`Gross amount paid`} hint={share ? (gross ? t`Leave empty to use the share (${money(gross)}).` : t`Leave empty to use the share.`) : (gross ? t`Leave empty to use the prize amount (${money(gross)}).` : t`Leave empty to use the prize amount.`)}>
+    <Field label={t`Gross amount paid`} hint={share ? (gross ? t`Leave empty to use the share (${ph({ gross: money(gross) })}).` : t`Leave empty to use the share.`) : (gross ? t`Leave empty to use the prize amount (${ph({ gross: money(gross) })}).` : t`Leave empty to use the prize amount.`)}>
       <input className="desk-input min-h-11" inputMode="decimal" value={amount} onChange={e => { setAmount(e.target.value); setTds(null); }} /></Field>
     <Field label={t`Tax deducted (TDS)`} hint={award.tax_proposal.enabled
-      ? t`Proposed at ${award.tax_proposal.rate}% above ${money(award.tax_proposal.threshold)}. You deduct and file it outside SpaceWorks; enter 0 for none.`
+      ? t`Proposed at ${ph({ rate: award.tax_proposal.rate })}% above ${ph({ threshold: money(award.tax_proposal.threshold) })}. You deduct and file it outside SpaceWorks; enter 0 for none.`
       : t`Leave empty unless you deducted tax.`}>
       <input className="desk-input min-h-11" inputMode="decimal" value={tax} onChange={e => setTds(e.target.value)} /></Field>
     <Field label={t`Method`}><select className="desk-input min-h-11" value={method} onChange={e => setMethod(e.target.value)}>
@@ -87,11 +87,11 @@ export function SplitEditor({ total, busy, currency, onSubmit }: { total: string
   return <details className="rounded-xl border border-line p-3"><summary className="min-h-11 cursor-pointer font-semibold">{t`Record a split the team agreed`}</summary>
     <fieldset className="mt-2 grid gap-3" disabled={busy}>
       {rows.map((row, index) => <div key={index} className="flex flex-wrap items-end gap-2">
-        <Field label={t`Member ID ${index + 1}`}><input className="desk-input min-h-11" inputMode="numeric" value={row.member} onChange={e => set(index, { member: e.target.value })} /></Field>
-        <Field label={t`Amount ${index + 1}`}><input className="desk-input min-h-11" inputMode="decimal" value={row.amount} onChange={e => set(index, { amount: e.target.value })} /></Field>
+        <Field label={t`Member ID ${ph({ number: index + 1 })}`}><input className="desk-input min-h-11" inputMode="numeric" value={row.member} onChange={e => set(index, { member: e.target.value })} /></Field>
+        <Field label={t`Amount ${ph({ number: index + 1 })}`}><input className="desk-input min-h-11" inputMode="decimal" value={row.amount} onChange={e => set(index, { amount: e.target.value })} /></Field>
         {rows.length > 1 ? <button type="button" className="desk-button min-h-11" onClick={() => setRows(value => value.filter((_, at) => at !== index))}>{t`Remove`}</button> : null}
       </div>)}
-      {over ? <p className="text-sm text-danger" role="alert">{t`The shares add up to more than the prize (${formatMoney(total ?? '0', currency)}).`}</p> : null}
+      {over ? <p className="text-sm text-danger" role="alert">{t`The shares add up to more than the prize (${ph({ total: formatMoney(total ?? '0', currency) })}).`}</p> : null}
       <div className="flex flex-wrap gap-2">
         <button type="button" className="desk-button min-h-11" onClick={() => setRows(value => [...value, { member: '', amount: '' }])}>{t`Add member`}</button>
         <button type="button" className="desk-button-primary min-h-11" disabled={!valid || over} onClick={() => onSubmit(shares)}>{t`Save split`}</button></div>

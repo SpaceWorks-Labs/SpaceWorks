@@ -1,7 +1,7 @@
 // First-aid extras (blood group, emergency contact) that consenting card holders added (Q-I5).
 // Organisers read them only while this event switched them on; every read is audited server-side,
 // so the list is fetched on an explicit click, never cached, and never pre-loaded.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ErrorBlock } from "../../../components/ui";
@@ -33,8 +33,8 @@ export function EventCardExtras({ eventId }: { eventId: number }) {
     {[toggle.error, read.error].find(Boolean) ? <ErrorBlock error={[toggle.error, read.error].find(Boolean)} /> : null}
     {on && read.data ? read.data.length ? <ul className="grid gap-2 text-sm">{read.data.map((row) => <li key={row.card_id} className="grid gap-0.5 rounded-control bg-panel p-2">
       <span className="font-semibold text-ink">{row.name}</span>
-      <span className="text-muted">{[row.blood_group && t`Blood group ${row.blood_group}`,
-        row.emergency_contact_name && t`Contact ${row.emergency_contact_name}`, row.emergency_contact_phone].filter(Boolean).join(" · ")}</span>
+      <span className="text-muted">{[row.blood_group && t`Blood group ${ph({ bloodGroup: row.blood_group })}`,
+        row.emergency_contact_name && t`Contact ${ph({ emergencyContactName: row.emergency_contact_name })}`, row.emergency_contact_phone].filter(Boolean).join(" · ")}</span>
     </li>)}</ul> : <p className="text-sm text-muted">{t`No card holder has shared emergency details.`}</p> : null}
   </section>;
 }

@@ -1,9 +1,10 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Choices, Participants } from "./Choices";
 import { deleteContext, getContext, putContext, type Context, type Domain } from "./api";
 import { LogoLoader } from "../../../components/LogoLoader";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 export function DomainPanel({ tenant, request, domain, scope }: { tenant: number; request: number; domain: Domain; scope: string }) {
   const client = useQueryClient();
@@ -70,18 +71,18 @@ export function DomainPanel({ tenant, request, domain, scope }: { tenant: number
   };
   if (denied) return <section className="grid gap-3 rounded-xl border border-line p-4" aria-label={domain === "event" ? t`Event context` : t`Booking context`}>
     <h3 className="title-section">{domain === "event" ? t`Event context` : t`Booking context`}</h3>
-    <p role="status">{t`Context is unavailable for this access.`}</p>
+    <LiveStatus>{t`Context is unavailable for this access.`}</LiveStatus>
   </section>;
   return <section className="grid gap-3 rounded-xl border border-line p-4" aria-label={domain === "event" ? t`Event context` : t`Booking context`}>
     <h3 className="title-section">{domain === "event" ? t`Event context` : t`Booking context`}</h3>
-    {query.isPending ? <LogoLoader label={t`Loading context…`} size={48} className="min-h-16 py-3" /> : query.isError ? <p role="status">{t`Context is unavailable for this access.`}</p> : current?.active ? <>
+    {query.isPending ? <LogoLoader label={t`Loading context…`} size={48} className="min-h-16 py-3" /> : query.isError ? <LiveStatus>{t`Context is unavailable for this access.`}</LiveStatus> : current?.active ? <>
       {selected !== undefined ? <p>{domain === "event" ? t`Event #${selected}` : t`Booking #${selected}`}</p> : null}
       {domain === "event" && current.may_view_participant === false ? <p>{t`Participant details are unavailable for this access.`}</p> : null}
       {domain === "event" && !current.can_write ? <p>{t`Changes require the appropriate request and event registration permissions and an editable request.`}</p> : null}
-      {domain === "event" && current.may_view_participant && current.participant_registration_id ? <p>{t`Participant #${current.participant_registration_id}`}</p> : null}
+      {domain === "event" && current.may_view_participant && current.participant_registration_id ? <p>{t`Participant #${ph({ participantRegistrationId: current.participant_registration_id })}`}</p> : null}
     </> : <p>{t`No linked context.`}</p>}
     {target && base && current ? <p>{domain === "event" ? t`Proposed event #${target}` : t`Proposed booking #${target}`}</p> : null}
-    {message ? <p role="status">{message}</p> : null}
+    {message ? <LiveStatus>{message}</LiveStatus> : null}
     {needsReview && current ? <button className="desk-button" type="button" onClick={review}>{t`Review latest state`}</button> : null}
     {!blocked && (!current?.active || editAllowed) && !pending ? <button className="desk-button w-fit" type="button" aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>{t`Choose a different resource`}</button> : null}
     {choosing && !blocked ? <Choices tenant={tenant} domain={domain} scope={scope} onSelect={choose} /> : null}

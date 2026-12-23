@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
@@ -67,10 +67,10 @@ export function verificationVerdict(run: VerificationRun): Verdict {
 
 function gaps(c: Coverage): string[] {
   const out: string[] = [];
-  if (c.unattested_count) out.push(t`${formatNumber(c.unattested_count)} unattested`);
-  if (c.mac_unavailable_count) out.push(t`${formatNumber(c.mac_unavailable_count)} MAC unavailable`);
-  if (c.unbatched_count) out.push(t`${formatNumber(c.unbatched_count)} not yet in a signed batch`);
-  if (c.batch_unavailable_count) out.push(t`${formatNumber(c.batch_unavailable_count)} batch unavailable`);
+  if (c.unattested_count) out.push(t`${ph({ unattestedCount: formatNumber(c.unattested_count) })} unattested`);
+  if (c.mac_unavailable_count) out.push(t`${ph({ macUnavailableCount: formatNumber(c.mac_unavailable_count) })} MAC unavailable`);
+  if (c.unbatched_count) out.push(t`${ph({ unbatchedCount: formatNumber(c.unbatched_count) })} not yet in a signed batch`);
+  if (c.batch_unavailable_count) out.push(t`${ph({ batchUnavailableCount: formatNumber(c.batch_unavailable_count) })} batch unavailable`);
   if (c.chain_status === "unavailable" || c.chain_status === "pending") out.push(t`scope chain unavailable`);
   if (c.anchor_status === "not_configured") out.push(t`external anchor not configured`);
   if (c.anchor_status === "unavailable") out.push(t`external anchor unavailable`);
@@ -146,11 +146,11 @@ export function AuditVerificationStatus({
         </p>
       ) : null}
       {coverageGaps.length ? (
-        <p className="mt-2 text-muted">{t`Coverage gaps: ${coverageGaps.join(", ")}.`}</p>
+        <p className="mt-2 text-muted">{t`Coverage gaps: ${ph({ coverageGaps: coverageGaps.join(", ") })}.`}</p>
       ) : null}
       {run?.terminal ? (
         <p className="mt-1 text-xs text-muted">
-          {t`${plural(run.coverage.row_count, { one: "# row", other: "# rows" })} · ${formatNumber(run.coverage.mac_valid_count)} MAC-valid · ${formatNumber(run.coverage.local_batch_verified_count)} in a verified batch · chain ${coverageStatusLabel(run.coverage.chain_status)} · anchor ${coverageStatusLabel(run.coverage.anchor_status)}`}
+          {t`${plural(ph({ rowCount: run.coverage.row_count }), { one: "# row", other: "# rows" })} · ${ph({ macValidCount: formatNumber(run.coverage.mac_valid_count) })} MAC-valid · ${ph({ localBatchVerifiedCount: formatNumber(run.coverage.local_batch_verified_count) })} in a verified batch · chain ${ph({ coverageStatusLabel: coverageStatusLabel(run.coverage.chain_status) })} · anchor ${ph({ anchorStatus: coverageStatusLabel(run.coverage.anchor_status) })}`}
         </p>
       ) : null}
     </div>

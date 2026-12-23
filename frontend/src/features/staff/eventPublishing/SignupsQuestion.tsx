@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { formatDateTime } from "../../../lib/format";
 import type { StaffEvent } from "../eventsApiTypes";
@@ -33,16 +33,16 @@ export function signupPatch(before: SignupAnswers, after: SignupAnswers) {
 }
 
 export function leadText(minutes: number) {
-  if (minutes && minutes % 1440 === 0) return plural(minutes / 1440, { one: "# day", other: "# days" });
-  if (minutes && minutes % 60 === 0) return plural(minutes / 60, { one: "# hour", other: "# hours" });
+  if (minutes && minutes % 1440 === 0) return plural(ph({ days: minutes / 1440 }), { one: "# day", other: "# days" });
+  if (minutes && minutes % 60 === 0) return plural(ph({ hours: minutes / 60 }), { one: "# hour", other: "# hours" });
   return plural(minutes, { one: "# minute", other: "# minutes" });
 }
 
 /** "40 spots · closes 2 hours before · you approve each sign-up": the sign-up half of the summary line. */
 export function signupSummary(answers: SignupAnswers) {
-  const spots = answers.capacity ? plural(answers.capacity, { one: "# spot", other: "# spots" }) : t`unlimited spots`;
-  const closing = answers.close === "before" ? (answers.lead_minutes ? t`closes ${leadText(answers.lead_minutes)} before the start` : t`closes when it starts`)
-    : answers.close === "at" && answers.closes_at ? t`closes ${formatDateTime(answers.closes_at)}` : t`no closing time`;
+  const spots = answers.capacity ? plural(ph({ capacity: answers.capacity }), { one: "# spot", other: "# spots" }) : t`unlimited spots`;
+  const closing = answers.close === "before" ? (answers.lead_minutes ? t`closes ${ph({ leadText: leadText(answers.lead_minutes) })} before the start` : t`closes when it starts`)
+    : answers.close === "at" && answers.closes_at ? t`closes ${ph({ closesAt: formatDateTime(answers.closes_at) })}` : t`no closing time`;
   const approval = answers.registration_requires_approval ? t`you approve each sign-up` : t`places are confirmed straight away`;
   return [spots, closing, approval].join(" · ");
 }

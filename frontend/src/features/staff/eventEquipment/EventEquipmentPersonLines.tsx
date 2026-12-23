@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 
 import type { PlanLine } from "./eventEquipmentApi";
 
@@ -34,7 +34,7 @@ export function PersonLinesOverride({ person, defaults, value, onChange }: {
       <ul className="grid gap-2 sm:grid-cols-2">{entries.map(([id, line]) => <li key={id}>
         <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm"><span className="[overflow-wrap:anywhere]">{line.name}</span>
           <input className="desk-input w-20" type="number" min={0} max={99} value={value[Number(id)] ?? line.quantity}
-            aria-label={t`Quantity of ${line.name} for ${person}`} onChange={(event) => {
+            aria-label={t`Quantity of ${ph({ name: line.name })} for ${person}`} onChange={(event) => {
               const quantity = Math.min(99, Math.max(0, Math.trunc(Number(event.target.value) || 0)));
               onChange({ ...value, [Number(id)]: quantity });
             }} /></label>

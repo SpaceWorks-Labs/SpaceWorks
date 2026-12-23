@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { EmptyState } from "../../../components/ui/EmptyState";
 import { InventoryDetailNavigation } from "./InventoryDetailNavigation";
 import { useState } from "react";
@@ -14,6 +14,7 @@ import { invalidateContainerViews } from "../queryInvalidation";
 import { useStaffGet } from "./shared";
 import { assetStatusLabel } from "./InventoryPanelShared";
 import { QrImage } from "./QrImage";
+import { ContainerQrLabel } from "./ContainerQrLabel";
 import { KitDefinitionEditor } from "../../inventory/KitChecklist";
 import { inventoryQueryState } from "./inventoryPresentation";
 import { inventoryRefusalText } from "./inventoryRefusals";
@@ -73,6 +74,7 @@ export function ContainerDetail({ container, makerspaceId, canEditInventory, kit
     tabs={["contents", "history", "details"].map(key => ({ key, label: ({ contents: t`Contents`, history: t`History`, details: t`Details` } as Record<string, string>)[key], href: href(key) }))} activeTab={panel}
     main={<div className="grid gap-4">
       <ShowOnShelf makerspaceId={makerspaceId} targetType="box" targetId={container.id} />
+      {container.qr_code_id ? <ContainerQrLabel qrId={container.qr_code_id} label={container.label} /> : null}
       {panel === "details" ? (
         <div className="mt-3 grid gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] md:items-end">
           <label className="eyebrow grid min-w-0 gap-1"><span>{t`Label`}</span><input className="desk-input min-w-0" value={label} onChange={(event) => setLabel(event.target.value)} /></label>
@@ -90,14 +92,14 @@ export function ContainerDetail({ container, makerspaceId, canEditInventory, kit
           <h4 className="title-section">{t`Products`}</h4>
           {contents.error instanceof Error ? <p className="text-xs text-danger">{contents.error.message}</p> : null}
           {!contents.isLoading && !contents.error && contents.data?.products.length ? contents.data.products.map((product) => (
-            <p key={product.id} className="text-xs text-muted">{t`${product.name} - ${product.available_quantity} available`}</p>
+            <p key={product.id} className="text-xs text-muted">{t`${ph({ productName: product.name })} - ${ph({ availableQuantity: product.available_quantity })} available`}</p>
           )) : !contents.isLoading && !contents.error ? <p className="text-xs text-muted">{t`This container is empty.`}</p> : null}
           <h4 className="title-section mt-1">{t`Asset units`}</h4>
           {!contents.isLoading && !contents.error && contents.data?.assets.length ? contents.data.assets.map((asset) => (
             <AssetQrRow key={asset.id} asset={asset} canEditInventory={canEditInventory} warrantyEnabled={warrantyEnabled} />
           )) : !contents.isLoading && !contents.error ? <p className="text-xs text-muted">{t`This container is empty.`}</p> : null}
           {contents.data?.children.length ? (
-            <p className="mt-1 text-xs text-muted">{t`Sub-containers: ${contents.data.children.map((child) => child.label).join(", ")}`}</p>
+            <p className="mt-1 text-xs text-muted">{t`Sub-containers: ${ph({ children: contents.data.children.map((child) => child.label).join(", ") })}`}</p>
           ) : null}
         </div>
       ) : null}
@@ -128,7 +130,7 @@ function AssetQrRow({ asset, canEditInventory, warrantyEnabled }: { asset: { id:
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
         <span className="min-w-0 [overflow-wrap:anywhere]">{asset.asset_tag}</span><StatusPill label={assetStatusLabel(asset.status)} />
         <button type="button" className="desk-button-ghost" disabled={show.isPending} onClick={() => show.mutate()}>{qrId ? t`QR shown` : t`Show QR`}</button>
-        {warrantyEnabled ? <OverflowMenu label={t`Actions for ${asset.asset_tag}`} actions={[{ label: showWarranty ? t`Hide warranty` : t`Warranty`, onClick: () => setShowWarranty(value => !value) }]} /> : null}
+        {warrantyEnabled ? <OverflowMenu label={t`Actions for ${ph({ assetTag: asset.asset_tag })}`} actions={[{ label: showWarranty ? t`Hide warranty` : t`Warranty`, onClick: () => setShowWarranty(value => !value) }]} /> : null}
         {qrId ? <div className="basis-full"><div className="w-40 max-w-full"><QrImage qrId={qrId} label={asset.asset_tag} /></div></div> : null}
         {show.error instanceof Error ? <span className="text-danger">{show.error.message}</span> : null}
       </div>

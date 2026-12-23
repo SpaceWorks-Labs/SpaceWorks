@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState, type ComponentType } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { FormPageLayout } from '../../../components/layouts'
@@ -11,6 +11,7 @@ import { useHackathonConfig } from './useAdmissionAdmin'
 import { useStagePlan } from '../submissionStages/api'
 import type { Config } from './types'
 import { isRetryable } from "../../../lib/api/errors";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 export type ProgrammeFormEditor = ComponentType<{ value: unknown; onChange: (value: unknown) => void }>
 const defaults: Partial<Config> = { enabled: false, review_mode: 'rolling', review_count: 2, rsvp_days: 4,
@@ -20,7 +21,7 @@ const defaults: Partial<Config> = { enabled: false, review_mode: 'rolling', revi
 const dateFields = ['application_opens_at', 'application_closes_at', 'team_lock_at', 'submission_opens_at', 'submission_deadline'] as const
 const dateFieldLabel = (key: string) => ({ application_opens_at: t`Applications open (UTC)`, application_closes_at: t`Applications close (UTC)`,
   team_lock_at: t`Teams lock (UTC)`, submission_opens_at: t`Submissions open (UTC)`, submission_deadline: t`Submission deadline (UTC)` } as Record<string, string>)[key]
-  ?? t`${key.replace(/_/g, ' ')} (UTC)`
+  ?? t`${ph({ key: key.replace(/_/g, ' ') })} (UTC)`
 const WINDOW_KEYS = ['submission_opens_at', 'submission_deadline', 'submission_grace_minutes', 'late_policy']
 
 export function HackathonConfigPanel({ eventId, FormEditor, mlhPresets }: { eventId: number; FormEditor: ProgrammeFormEditor; mlhPresets: readonly ProgrammeMlhPreset[] }) {
@@ -41,7 +42,7 @@ export function HackathonConfigPanel({ eventId, FormEditor, mlhPresets }: { even
     submit={{ label: t`Save admission settings`, disabled: !dirty, pending: save.isPending, onClick: () => save.mutate() }}
     form={<div className="grid gap-6">
       {save.error ? <ErrorText message={commandErrorText(save.error)} /> : null}
-      {dirty ? <p role="status" className="rounded-xl border border-line p-3 text-sm text-ink">{t`You have unsaved changes.`}</p> : null}
+      {dirty ? <LiveStatus className="rounded-xl border border-line p-3 text-sm text-ink">{t`You have unsaved changes.`}</LiveStatus> : null}
       <label className="flex min-h-11 items-center gap-3 text-sm text-ink"><input type="checkbox" checked={draft.enabled ?? false} onChange={e => set('enabled', e.target.checked)} />{t`Enable hackathon applications`}</label>
       <fieldset className="grid gap-3"><legend className="title-section mb-3">{t`Review and RSVP`}</legend>
         <label className="grid gap-1 text-sm text-ink">{t`Review mode`}<select className="desk-input" value={draft.review_mode} onChange={e => set('review_mode', e.target.value as Config['review_mode'])}>
@@ -54,7 +55,7 @@ export function HackathonConfigPanel({ eventId, FormEditor, mlhPresets }: { even
         <label className="grid gap-1 text-sm text-ink">{t`Offer ceiling (blank uses event capacity)`}<input type="number" className="desk-input" min={0} value={draft.offer_capacity ?? ''}
           onChange={e => set('offer_capacity', e.target.value === '' ? null : Number(e.target.value))} /></label>
         <p className="text-sm text-muted">{t`Overbooking changes offers only. RSVP still respects the event's hard capacity and each ticket's capacity.`}</p>
-        {query.data?.counts ? <p className="text-sm text-ink">{t`${query.data.counts.offered} offers · ${query.data.counts.confirmed} confirmed · `}{query.data.counts.hard_spots_left ?? t`Unlimited`} {t` hard places left`}</p> : null}
+        {query.data?.counts ? <p className="text-sm text-ink">{t`${ph({ offered: query.data.counts.offered })} offers · ${ph({ confirmed: query.data.counts.confirmed })} confirmed · `}{query.data.counts.hard_spots_left ?? t`Unlimited`} {t` hard places left`}</p> : null}
       </fieldset>
       <RubricEditor value={draft.review_rubric!} onChange={value => set('review_rubric', value)} />
       <fieldset className="grid gap-3"><legend className="title-section mb-3">{t`Team formation`}</legend>

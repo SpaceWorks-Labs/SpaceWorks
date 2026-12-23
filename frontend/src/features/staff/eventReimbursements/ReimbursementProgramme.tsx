@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { formatMinorMoney } from "../../../lib/money";
 import { useState } from "react";
 import { FormPageLayout } from "../../../components/layouts";
@@ -14,6 +14,7 @@ import type { ProgrammeDetail } from "./types";
 import { ReasonSelect } from "./reasonCodes";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 export function ReimbursementProgramme({ scope, onDirtyChange }: { scope: EventScope; onDirtyChange?: (dirty: boolean) => void }) {
   const query = useProgramme(scope);
   if (!query.data) return <div>{query.error ? <p role="alert">{commandError(query.error)}</p> : <LogoLoader label={t`Loading reimbursement programme…`} size={48} className="min-h-16 py-3" />}
@@ -46,16 +47,16 @@ function ProgrammeEditor({ scope, row, onDirtyChange }: { scope: EventScope; row
             initial_total_minor: initialTotal, initial_settings: { enabled: false, claim_due_at: utcInstant(due) } } }, { onSuccess: () => setDirty(false) });
         } catch { setError(t`Enter a valid claim deadline.`); }
       } }} form={<div className="grid gap-5"><p>{t`Finance sets a finite pool. Award offers reserve funds; accepted caps remain fixed. This programme records reimbursements and amounts owed.`}</p>
-      {row.pool ? <p>{t`Pool: total ${formatMinorMoney(row.pool.total_minor, row.pool.currency)}; available ${formatMinorMoney(row.pool.available_minor, row.pool.currency)}; reserved ${formatMinorMoney(row.pool.reserved_minor, row.pool.currency)}; committed ${formatMinorMoney(row.pool.committed_minor, row.pool.currency)}.`}</p> : null}
+      {row.pool ? <p>{t`Pool: total ${ph({ totalMinor: formatMinorMoney(row.pool.total_minor, row.pool.currency) })}; available ${ph({ availableMinor: formatMinorMoney(row.pool.available_minor, row.pool.currency) })}; reserved ${ph({ reservedMinor: formatMinorMoney(row.pool.reserved_minor, row.pool.currency) })}; committed ${ph({ committedMinor: formatMinorMoney(row.pool.committed_minor, row.pool.currency) })}.`}</p> : null}
       <fieldset disabled={!allowed || mutation.isPending} className="grid min-w-0 gap-4"><legend className="sr-only">{t`Programme settings`}</legend>
         {!row.initialized ? <><p>{t`The programme starts disabled. Configure and enable it after setup.`}</p>
           <Field label={t`Pool currency`}><input className="desk-input" required pattern="[A-Z]{3}" maxLength={3} value={currency} onChange={event => { setCurrency(event.target.value.toUpperCase()); setDirty(true); }} /></Field>
           <Field label={t`Initial total (${currency})`}><MinorAmountInput required currency={currency} value={initialTotal} onChange={minor => { setInitialTotal(minor ?? Number.NaN); setDirty(true); }} /></Field>
           <Field label={t`Claim deadline (your local time)`}><input className="desk-input" type="datetime-local" required value={due} onChange={event => { setDue(event.target.value); setDirty(true); }} /></Field></> : settings ? <>
           <PolicyFields currency={row.pool?.currency ?? currency} value={settings} onChange={next => { setSettings(next); setDirty(true); }} />
-          <Field label={t`Budget adjustment (${row.pool?.currency ?? currency})`} hint={t`Positive adds funds; negative (for example -25.00) removes uncommitted funds.`}><MinorAmountInput required allowNegative currency={row.pool?.currency ?? currency} value={delta} onChange={minor => { setDelta(minor ?? Number.NaN); setDirty(true); }} /></Field>
+          <Field label={t`Budget adjustment (${ph({ poolCurrency: row.pool?.currency ?? currency })})`} hint={t`Positive adds funds; negative (for example -25.00) removes uncommitted funds.`}><MinorAmountInput required allowNegative currency={row.pool?.currency ?? currency} value={delta} onChange={minor => { setDelta(minor ?? Number.NaN); setDirty(true); }} /></Field>
           <Field label={t`Reason for this change`}><ReasonSelect value={reason} onChange={code => { setReason(code); setDirty(true); }} /></Field></> : <p role="alert">{t`Policy settings are unavailable. Reload before editing.`}</p>}
-      </fieldset>{dirty ? <p role="status">{t`You have unsaved policy changes.`}</p> : null}
-      {error || mutation.error ? <p role="alert">{error || commandError(mutation.error)}</p> : mutation.isSuccess ? <p role="status">{t`Programme saved.`}</p> : null}
+      </fieldset>{dirty ? <LiveStatus>{t`You have unsaved policy changes.`}</LiveStatus> : null}
+      {error || mutation.error ? <p role="alert">{error || commandError(mutation.error)}</p> : mutation.isSuccess ? <LiveStatus>{t`Programme saved.`}</LiveStatus> : null}
     </div>} />;
 }

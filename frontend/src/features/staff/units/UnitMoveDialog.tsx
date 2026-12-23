@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { ErrorText, Modal } from "../../../components/ui";
@@ -20,9 +20,9 @@ export function UnitMoveDialog({ unit, units, levels, pending, error, onClose, o
   const topAllowed = canMoveUnder(units, levels, unit.id, null);
   const allowed = parentId === null ? topAllowed : canMoveUnder(units, levels, unit.id, parentId);
   const unchanged = parentId === unit.parent_id;
-  return <Modal open title={t`Move ${unit.name}`} onClose={() => { if (!pending) onClose(); }}>
+  return <Modal open title={t`Move ${ph({ unitName: unit.name })}`} onClose={() => { if (!pending) onClose(); }}>
     <form className="grid gap-4" onSubmit={event => { event.preventDefault(); if (allowed && !unchanged && !pending) onMove(parentId); }}>
-      <p className="text-sm text-muted">{t`Everything under ${unit.name} moves with it. Members keep their unit.`}</p>
+      <p className="text-sm text-muted">{t`Everything under ${ph({ unitName: unit.name })} moves with it. Members keep their unit.`}</p>
       <UnitPicker makerspaceId={0} units={units} value={parentId} onChange={setParentId} label={t`New parent`}
         noneLabel={topAllowed ? t`Top level (no parent)` : t`Top level is not possible here`}
         isDisabled={candidate => !canMoveUnder(units, levels, unit.id, candidate.id)}

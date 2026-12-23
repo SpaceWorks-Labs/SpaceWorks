@@ -1,5 +1,5 @@
 import { LogoLoader } from "../../../components/LogoLoader";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -41,9 +41,9 @@ export function KeyEventsHistory({ makerspaceId }: { makerspaceId: number }) {
     <ul className="grid gap-2">
       {results.map(row => <li key={row.id} className="grid gap-1 rounded-lg border border-line bg-panel p-3 sm:grid-cols-[1fr_auto] sm:items-center">
         <div className="grid gap-1">
-          <p className="font-semibold">{kindLabel(row.kind)}{row.to_version !== null ? t` · version ${row.from_version ?? "—"} → ${row.to_version}` : ""}</p>
-          <p className="text-sm text-muted">{t`Started ${when(row.started_at)} · finished ${when(row.completed_at)} · ${row.rows_done} rows done, ${row.rows_skipped} skipped`}</p>
-          {row.error_code ? <p className="text-sm text-danger">{t`Error: ${row.error_code}`}</p> : null}
+          <p className="font-semibold">{kindLabel(row.kind)}{row.to_version !== null ? t` · version ${ph({ fromVersion: row.from_version ?? "—" })} → ${ph({ toVersion: row.to_version })}` : ""}</p>
+          <p className="text-sm text-muted">{t`Started ${ph({ when: when(row.started_at) })} · finished ${ph({ completedAt: when(row.completed_at) })} · ${ph({ rowsDone: row.rows_done })} rows done, ${ph({ rowsSkipped: row.rows_skipped })} skipped`}</p>
+          {row.error_code ? <p className="text-sm text-danger">{t`Error: ${ph({ errorCode: row.error_code })}`}</p> : null}
         </div>
         <StatusPill label={statusLabel(row.status)} tone={TONE[row.status] ?? "neutral"} />
       </li>)}

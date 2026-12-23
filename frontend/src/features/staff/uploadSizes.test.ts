@@ -11,6 +11,9 @@ import { uploadMachineDocument } from "./machineDocumentsApi";
 import { uploadWarrantyDocument } from "./warrantyApi";
 import { uploadIssuePhoto } from "./repairs/repairsApi";
 
+// Presigned transfers follow only this deployment's storage origins (lib/storageUpload.ts, lib/urlSafety.ts).
+beforeEach(() => { vi.stubEnv("VITE_EVENT_UPLOAD_ORIGINS", "https://storage.test"); });
+
 vi.mock("../../lib/api", async () => ({
   ...(await vi.importActual<object>("../../lib/api")),
   memberRequest: vi.fn(), memberRequestBlob: vi.fn(), publicV1Request: vi.fn(), staffRequest: vi.fn(),
@@ -50,7 +53,7 @@ describe("presign declarations (540)", () => {
     const options = call[call.length - 1] as RequestInit;
     expect(options.method).toBe("POST");
     expect(JSON.parse(String(options.body))).toMatchObject({ size: file.size });
-    expect(fetch).toHaveBeenCalledExactlyOnceWith(upload.url, { method: "PUT", body: file, headers: upload.headers });
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(upload.url, { method: "PUT", body: file, headers: upload.headers, credentials: "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer" });
   });
 
   it.each(helpers)("$name stops after a typed quota refusal", async ({ request, run }) => {
@@ -67,6 +70,6 @@ describe("presign declarations (540)", () => {
     await expect(uploadGalleryPhoto(file, { presign, attach })).resolves.toEqual({ id: 5 });
     expect(presign).toHaveBeenCalledExactlyOnceWith({ filename: file.name, content_type: file.type, size: file.size });
     expect(attach).toHaveBeenCalledExactlyOnceWith(presigned.object_key);
-    expect(fetch).toHaveBeenCalledExactlyOnceWith(upload.url, { method: "PUT", body: file, headers: upload.headers });
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(upload.url, { method: "PUT", body: file, headers: upload.headers, credentials: "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer" });
   });
 });

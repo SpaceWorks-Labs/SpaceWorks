@@ -39,7 +39,9 @@ describe("GrafanaViewer", () => {
     expect(frame.getAttribute("src")).toBe("https://grafana.example.org/public-dashboards/abc");
     expect(frame.getAttribute("referrerpolicy")).toBe("no-referrer");
     expect(frame.getAttribute("sandbox")).toContain("allow-scripts");
-    fireEvent.click(screen.getByRole("tab", { name: "Machines" }));
+    // aud-a11y F4: dashboard choice is a pressed toggle, not a tab with no tab keys or panel.
+    expect(screen.queryAllByRole("tab")).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Machines", pressed: false }));
     const image = await screen.findByRole("img", { name: "Machines" });
     expect(image.getAttribute("src")).toBe("blob:render-1");
     expect(staffRequestBlob).toHaveBeenCalledWith("/admin/makerspaces/7/grafana/dashboards/mach/render?width=1600&height=900&theme=light");

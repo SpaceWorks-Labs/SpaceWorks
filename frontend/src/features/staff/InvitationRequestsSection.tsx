@@ -1,8 +1,8 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { ConfirmDialog, EmptyState, ListRow, RelativeTime, StatusPill } from "../../components/ui";
+import { ConfirmDialog, EmptyState, ListRow, Pagination, RelativeTime, StatusPill } from "../../components/ui";
 import {
   declineInvitationRequest,
   inviteFromRequest,
@@ -29,9 +29,10 @@ export function sortInvitationRequests(rows: InvitationRequest[]) {
 
 export function InvitationRequestsSection({ makerspaceId, roles }: { makerspaceId: number; roles: Role[] }) {
   const client = useQueryClient();
+  const [page, setPage] = useState(1);
   const requests = useQuery({
-    queryKey: membershipPlanKeys.invitationRequests(makerspaceId),
-    queryFn: () => listInvitationRequests(makerspaceId),
+    queryKey: [...membershipPlanKeys.invitationRequests(makerspaceId), page],
+    queryFn: () => listInvitationRequests(makerspaceId, page),
   });
   const roleId = roles.find(role => role.slug === "member")?.id;
   const [declining, setDeclining] = useState<InvitationRequest | null>(null);
@@ -46,8 +47,9 @@ export function InvitationRequestsSection({ makerspaceId, roles }: { makerspaceI
   });
   const decline = useMutation({ mutationFn: (id: number) => declineInvitationRequest(id), onSuccess: refresh });
   const error = invite.error;
-  const rows = sortInvitationRequests(requests.data ?? []);
-  const pendingCount = rows.filter((row) => row.status === "pending").length;
+  const rows = sortInvitationRequests(requests.data?.results ?? []);
+  const count = requests.data?.count ?? 0;
+  const pendingCount = requests.data?.pending_count ?? 0;
 
   return (
     <Panel title={t`Invitation requests`}>
@@ -57,7 +59,7 @@ export function InvitationRequestsSection({ makerspaceId, roles }: { makerspaceI
       </p>
       {requests.isLoading ? <LogoLoader label={t`Loading invitation requests…`} size={48} className="min-h-16 py-3" /> : null}
       {requests.isError ? <p className="text-sm text-danger" role="alert">{planErrorText(requests.error, t`Could not load invitation requests.`)}</p> : null}
-      {requests.data?.length === 0 ? <EmptyState message={t`No invitation requests yet. New requests appear here.`} /> : null}
+      {requests.data && count === 0 ? <EmptyState message={t`No invitation requests yet. New requests appear here.`} /> : null}
       {rows.map((row) => {
         return (
           <ListRow key={row.id} title={row.name || row.email} identity={{ kind: "avatar", name: row.name || row.email, seed: row.email }}
@@ -83,8 +85,9 @@ export function InvitationRequestsSection({ makerspaceId, roles }: { makerspaceI
             </div>} />
         );
       })}
+      <Pagination page={page} pageSize={24} count={count} totalPages={Math.ceil(count / 24)} onChange={setPage} />
       {declining ? <ConfirmDialog open tone="danger" safePrimary
-        title={t`Decline the request from ${declining.name || declining.email}?`}
+        title={t`Decline the request from ${ph({ decliningName: declining.name || declining.email })}?`}
         message={t`The invitation request will be closed permanently.`} confirmLabel={t`Decline request`}
         pending={decline.isPending} error={decline.error} onCancel={() => setDeclining(null)}
         onConfirm={() => decline.mutate(declining.id, { onSuccess: () => setDeclining(null) })} /> : null}

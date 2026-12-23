@@ -1,5 +1,5 @@
 import { formatLocale } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -98,8 +98,8 @@ export function TenantMigrationDisclosure({ makerspaceId, active = true }: { mak
                 <span className="min-w-0 text-sm text-ink">
                   <span className="block font-semibold">{identity.display_name || identity.username}</span>
                   <span className="block break-words text-muted">{identity.email || t`No email`} · {identity.phone || t`No phone`}</span>
-                  <span className="block text-xs text-muted">{t`${identity.first_name} ${identity.last_name} · @${identity.username} · user ${identity.id}`}</span>
-                  <span className="block text-xs text-muted">{t`Joined ${new Date(identity.date_joined).toLocaleString(formatLocale())}`}</span>
+                  <span className="block text-xs text-muted">{t`${ph({ firstName: identity.first_name })} ${ph({ lastName: identity.last_name })} · @${ph({ identityUsername: identity.username })} · user ${ph({ identityId: identity.id })}`}</span>
+                  <span className="block text-xs text-muted">{t`Joined ${ph({ dateJoined: new Date(identity.date_joined).toLocaleString(formatLocale()) })}`}</span>
                   <span className="mt-1 block text-xs font-semibold">{decisions[identity.id] ? t`Disclose this identity` : t`Withhold this identity`}</span>
                 </span>
               </label>
@@ -107,7 +107,7 @@ export function TenantMigrationDisclosure({ makerspaceId, active = true }: { mak
           </div>
           {activeApproval ? (
             <div className="mt-3 flex flex-wrap items-center gap-3">
-              <p className="text-sm text-success-ink">{t`${activeApproval.approved_count} of ${activeApproval.identity_count} identities approved for this digest.`}</p>
+              <p className="text-sm text-success-ink">{t`${ph({ approvedCount: activeApproval.approved_count })} of ${ph({ identityCount: activeApproval.identity_count })} identities approved for this digest.`}</p>
               <ActionControl action={{ label: t`Revoke approval`, tone: "danger", pending: revoke.isPending, pendingLabel: t`Revoking…`,
                 confirm: { title: t`Revoke approval?`, message: t`Exports can no longer be created from this closure until it is reviewed and approved again.`, confirmLabel: t`Revoke approval` },
                 onClick: () => revoke.mutate(activeApproval.id) }} />

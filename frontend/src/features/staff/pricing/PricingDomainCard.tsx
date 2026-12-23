@@ -1,5 +1,5 @@
 import { LogoLoader } from "../../../components/LogoLoader";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Receipt } from "lucide-react";
@@ -15,6 +15,7 @@ import { RentalTimingControl } from "./RentalTimingControl";
 import { REFUSALS, pricingApi, pricingError, pricingKeys, type PricingDefault, type PricingImpact } from "./pricingApi";
 import { toDraft, toWrite, validateDraft, type DraftProblems, type PricingDraft } from "./pricingDraft";
 import { workedExample } from "./pricingMath";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /** One area's rate card: free or paid, its rates, a live example, and save through the impact preview. */
 export function PricingDomainCard({ makerspaceId, domain }: { makerspaceId: number; domain: string }) {
@@ -65,9 +66,9 @@ export function PricingDomainCard({ makerspaceId, domain }: { makerspaceId: numb
       {t`You can see these prices but not change them. `}{REFUSALS[data.refusal ?? ""] ?? t`Only the Space Manager can change them.`}</p> : null}
     {data.editable && data.locked ? <p className="text-xs text-muted">{t`Locked: only the Space Manager can change these prices.`}</p> : null}
     {readOnlyArea ? <p className="text-sm text-muted">{t`Membership prices are set on each plan and the joining fee in membership settings. They are shown here for reference.`}</p> : <div className="grid gap-2">
-      <span className="text-sm font-semibold text-ink">{t`Is ${data.label.toLowerCase()} free or paid?`}</span>
+      <span className="text-sm font-semibold text-ink">{t`Is ${ph({ label: data.label.toLowerCase() })} free or paid?`}</span>
       {disabled ? <p className="text-sm text-ink">{draft.mode === "free" ? t`Free` : t`Paid`}</p>
-        : <SegmentedControl label={t`${data.label}: free or paid`} value={draft.mode}
+        : <SegmentedControl label={t`${ph({ label: data.label })}: free or paid`} value={draft.mode}
           options={[{ value: "free", label: t`Free` }, { value: "paid", label: t`Paid` }]}
           onChange={value => update({ mode: value as PricingDraft["mode"] })} />}
       {draft.mode === "free" ? <p className="text-xs text-muted">{t`Free: the rates below are kept but nothing is charged. Items with their own price still charge it.`}</p> : null}
@@ -86,7 +87,7 @@ export function PricingDomainCard({ makerspaceId, domain }: { makerspaceId: numb
     {data.editable && !readOnlyArea ? <div className="flex flex-wrap items-center gap-2">
       <SettingsEditorActions dirty={dirty} pending={preview.isPending || save.isPending} disabled={disabled}
         onSave={submit} onDiscard={() => { setDraft(toDraft(data)); setProblems({}); preview.reset(); save.reset(); }} />
-      {save.isSuccess ? <span role="status" className="text-xs text-muted">{t`Prices saved.`}</span> : null}
+      {save.isSuccess ? <LiveStatus as="span" className="text-xs text-muted">{t`Prices saved.`}</LiveStatus> : null}
     </div> : null}
     {Object.keys(problems).length ? <p role="alert" className="text-sm text-danger">
       {t`Some prices need fixing. Check the messages above, then save again.`}</p> : null}

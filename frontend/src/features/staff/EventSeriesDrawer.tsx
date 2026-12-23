@@ -1,6 +1,6 @@
 import { formatDateTime } from "../../lib/format";
 import { formatEventDateTime } from "../events/formatEventDateTime";
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { SeriesGuestList } from "./eventProgramme/SeriesGuestList";
 import { SeriesInvitesPanel } from "./eventProgramme/SeriesInvitesPanel";
 import { useEffect, useState, type FormEvent } from "react";
@@ -16,7 +16,7 @@ import { EventOrganizationAudience } from "./EventOrganizationAudience";
 import { EventStaffAccess } from "./EventStaffAccess";
 import { eventAccess } from "./eventStaffPermissions";
 import { EventCoverUploader } from "./eventProgramme/EventCoverUploader";
-import { EventSeriesFields, emptySeriesForm, seriesPayload, valuesForSeries } from "./EventSeriesForm";
+import { EventSeriesFields, SERIES_SCHEDULE_FIELDS, emptySeriesForm, seriesPayload, valuesForSeries } from "./EventSeriesForm";
 import {
   EVENT_SERIES_PAGE_SIZE,
   useEventSeries,
@@ -30,7 +30,7 @@ import {
 import { eventErrorText } from "./eventUi";
 import { pageStickyActions } from "./stickyActions";
 import { LogoLoader } from "../../components/LogoLoader";
-import { isRetryable } from "../../lib/api/errors";
+import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 
 type Action = "publish" | "cancel" | "complete" | "extend";
 const recurrenceFields = [
@@ -88,6 +88,11 @@ export function EventSeriesDrawer({ seriesId, makerspaceId, onClose, onSelectOcc
       else update.mutate(patch);
     } });
   };
+  // r2 F10: a schedule refusal sits on its own control in EventSeriesFields; the alert carries only the rest,
+  // as the create form does (EventsPanel).
+  const formError = preview.error || (!schedule ? update.error : null);
+  const alertText = formError ? placeFieldErrors(formError, SERIES_SCHEDULE_FIELDS, eventErrorText(formError)).general
+    : action.error ? eventErrorText(action.error) : "";
   // Tabs and lifecycle actions follow the series staff grant the API enforces (eventStaffPermissions).
   const showWebsite = Boolean(query.data?.website_enabled) && (access.edit || access.publish);
   const showSettings = access.edit || access.publish;
@@ -110,22 +115,22 @@ export function EventSeriesDrawer({ seriesId, makerspaceId, onClose, onSelectOcc
       actions={{ primary: !access.publish ? undefined : query.data?.status === "draft" ? { label: t`Publish series`, confirms: true, onClick: () => setConfirm("publish") } : query.data?.status === "published" ? { label: t`Extend now`, onClick: () => setConfirm("extend") } : undefined,
         overflow: query.data?.status === "published" && access.publish ? [{ label: t`Complete series`, confirms: true, onClick: () => setConfirm("complete") },
           { label: t`Cancel series`, confirms: true, tone: "danger", onClick: () => setConfirm("cancel") }] : undefined }}
-      banner={query.data?.last_generation_error_code ? { size: "banner", tone: "danger", lead: t`Automatic extension needs attention (${query.data.last_generation_error_code}).`,
+      banner={query.data?.last_generation_error_code ? { size: "banner", tone: "danger", lead: t`Automatic extension needs attention (${ph({ lastGenerationErrorCode: query.data.last_generation_error_code })}).`,
         body: t`Correct the schedule in Settings, then use Extend now.`, action: query.data.status === "published" && access.publish ? { label: t`Extend now`, onClick: () => setConfirm("extend") } : undefined } : undefined}
       danger={tabs.active === "settings" && query.data?.status === "published" && access.publish ? [{ title: t`Cancel series`, consequence: t`Future occurrences close and registrants are notified.`, action: { label: t`Cancel series`, onClick: () => setConfirm("cancel") } }] : []}
       main={query.data ? <div className="grid gap-5">
         {access.registrations && tabs.active === "guests" ? <SeriesGuestList seriesId={seriesId} /> : null}
-        {showPasses && tabs.active === "passes" ? <SeriesPassTypes seriesId={seriesId} disabled={terminal} /> : null}
+        {showPasses && tabs.active === "passes" ? <SeriesPassTypes seriesId={seriesId} disabled={terminal} seriesPublic={query.data.is_public} /> : null}
         {showInvites && tabs.active === "invites" ? <SeriesInvitesPanel seriesId={seriesId} disabled={terminal} /> : null}
         {tabs.active === "occurrences" ? <SeriesMoneyCard money={query.data.money} /> : null}
         {tabs.active === "occurrences" ? <EventOrganizationAudience event={query.data} pending={update.isPending} onReconfigure={access.edit ? () => update.mutate({ registration_audience: "participating_organizations" }) : undefined} /> : null}
         {showSettings && tabs.active === "settings" ? <div className="grid gap-5">
         {access.edit ? <EventCoverUploader endpoint={`/admin/event-series/${seriesId}/image`} currentUrl={query.data.image_url} label={t`Series photo (inherited by occurrences)`} disabled={terminal} onChanged={() => { void query.refetch(); }} /> : null}
-        <form onSubmit={submit}><h3 className="title-section mb-3">{t`Edit future occurrences`}</h3><EventSeriesFields organizationAudienceEnabled={query.data.organization_audience_enabled} values={values} setValues={setValues} disabled={terminal || saving} canEditDetails={access.edit} canEditSchedule={access.publish} canEditPrice={access.manager} />{!terminal ? <div className={pageStickyActions}><button className="desk-button" type="button" disabled={saving} onClick={() => setValues(valuesForSeries(query.data!))}>{t`Discard`}</button><button className="desk-button-primary" type="submit" disabled={saving}>{t`Save future occurrences`}</button></div> : null}</form>
+        <form onSubmit={submit}><h3 className="title-section mb-3">{t`Edit future occurrences`}</h3><EventSeriesFields organizationAudienceEnabled={query.data.organization_audience_enabled} values={values} setValues={setValues} error={preview.error || update.error} disabled={terminal || saving} canEditDetails={access.edit} canEditSchedule={access.publish} canEditPrice={access.manager} />{!terminal ? <div className={pageStickyActions}><button className="desk-button" type="button" disabled={saving} onClick={() => setValues(valuesForSeries(query.data!))}>{t`Discard`}</button><button className="desk-button-primary" type="submit" disabled={saving}>{t`Save future occurrences`}</button></div> : null}</form>
         {query.data.status === "published" && access.publish ? <button className="desk-button justify-self-start" type="button" onClick={() => setConfirm("complete")}>{t`Complete series`}</button> : null}
         </div> : null}
         {showWebsite && tabs.active === "website" ? <EventWebsiteEditor key={`series:${seriesId}`} target={{ kind: "event-series", id: seriesId, makerspaceId }} canEdit={access.edit} canPublish={access.publish} status={query.data.status} inheritedImage={{ url: query.data.image_url ?? null, alt: query.data.title }} /> : null}
-        {preview.error || (!schedule && update.error) || action.error ? <p className="text-sm text-danger" role="alert">{eventErrorText(preview.error || update.error || action.error)}</p> : null}
+        {alertText ? <p className="text-sm text-danger" role="alert">{alertText}</p> : null}
         {tabs.active === "occurrences" ? <section><h2 className="title-panel">{t`Occurrences`}</h2><p className="mt-1 text-sm text-muted">{t`Choose a date to edit or cancel only that occurrence.`}</p>
           {occurrences.isLoading ? <LogoLoader size={48} className="min-h-24 py-3" /> : null}
           {occurrences.error ? <ErrorText resource={t`occurrences`} onRetry={isRetryable(occurrences.error) ? () => { void occurrences.refetch(); } : undefined} /> : null}
@@ -145,8 +150,8 @@ export function EventSeriesDrawer({ seriesId, makerspaceId, onClose, onSelectOcc
         <button className="desk-button-danger" type="button" disabled={update.isPending}
           onClick={() => update.mutate(schedule.payload, { onSuccess: () => setSchedule(null) })}>{t`Save schedule change`}</button>
       </div>}>
-      <p>{plural(schedule.plan.cancelled_dates.length, { one: "# occurrence will be cancelled.", other: "# occurrences will be cancelled." })}
-        {" "}{plural(schedule.plan.live_registration_count, { one: "# active registration is affected.", other: "# active registrations are affected." })}</p>
+      <p>{plural(ph({ cancelledDatesCount: schedule.plan.cancelled_dates.length }), { one: "# occurrence will be cancelled.", other: "# occurrences will be cancelled." })}
+        {" "}{plural(ph({ liveRegistrationCount: schedule.plan.live_registration_count }), { one: "# active registration is affected.", other: "# active registrations are affected." })}</p>
       <ul className="mt-2 list-disc pl-5">
         {schedule.plan.cancelled_dates.map((date, index) => <li key={`${date}:${index}`}>{formatDateTime(date, {
           dateStyle: "medium", timeStyle: "short", timeZone: query.data?.recurrence_timezone,

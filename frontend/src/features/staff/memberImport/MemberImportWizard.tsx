@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -85,7 +85,7 @@ export function MemberImportWizard({ makerspaceId, open, onClose, sheetsEnabled 
     leaveGuard={step === "preview" ? t`Leave without importing? Nothing has been saved yet.` : undefined}
     error={failure ? { size: "inline", tone: "danger", lead: t`Import problem`, body: importFileError(failure) } : undefined}
     result={step === "result" && result ? { tone: "success", title: t`Import finished`,
-      summary: <>{t`Invited ${result.counts.invited ?? 0}, record only ${result.counts.record_only ?? 0}, updated ${result.counts.updated ?? 0}, skipped ${result.counts.skipped ?? 0}.`}</>,
+      summary: <>{t`Invited ${ph({ invited: result.counts.invited ?? 0 })}, record only ${ph({ recordOnly: result.counts.record_only ?? 0 })}, updated ${ph({ updated: result.counts.updated ?? 0 })}, skipped ${ph({ skipped: result.counts.skipped ?? 0 })}.`}</>,
       next: { label: t`Done`, onClick: reset }, undo: { label: t`Download result CSV`, onClick: download } } : undefined}
     footer={step === "upload" ? { next: { label: t`Preview`, pending: preview.isPending, disabled: sheet ? Boolean(sheetLinkProblem(url)) : !file,
       disabledReason: sheet ? t`Paste a Google Sheets link first.` : t`Choose a file first.`, onClick: () => preview.mutate() } }

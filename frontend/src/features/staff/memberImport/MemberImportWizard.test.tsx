@@ -43,12 +43,16 @@ describe("member import wizard (G18)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Preview" }));
     await screen.findByText(/Dry run/);
     fireEvent.change(screen.getByLabelText("Email (required)"), { target: { value: "Name" } });
-    expect(screen.getByRole("button", { name: "Import" })).toBeDisabled();
+    // Blocked with its reason: focusable (aria-disabled), and a click applies nothing.
+    expect(screen.getByRole("button", { name: "Import" })).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Import" }));
+    expect(staffRequest.mock.calls.some(([path]) => String(path).endsWith("/apply"))).toBe(false);
     expect(screen.queryByText(/Dry run/)).toBeNull();
     staffRequest.mockResolvedValueOnce({ ...preview, mapping: { ...preview.mapping, email: "Name" } });
     fireEvent.click(screen.getByRole("button", { name: "Check again with these columns" }));
     await screen.findByText(/Dry run/);
     expect(screen.getByRole("button", { name: "Import" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Import" })).not.toHaveAttribute("aria-disabled");
     const body = staffRequest.mock.calls.filter(([path]) => String(path).endsWith("/preview"))[1][1].body as FormData;
     expect(JSON.parse(String(body.get("mapping")))).toMatchObject({ email: "Name" });
   });

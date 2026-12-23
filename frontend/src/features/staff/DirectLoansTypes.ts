@@ -1,3 +1,5 @@
+import { ph, t } from "@lingui/core/macro";
+import { assetStatusLabel } from "./panels/InventoryPanelShared";
 import type { DirectLoanResolution } from "./DirectLoanReturnModal";
 import type { ClaimableMember } from "./MemberClaimCodes";
 import type { KitCount } from "../inventory/KitChecklist";
@@ -30,8 +32,9 @@ export type QrResolveResponse = {
     | { type: "box"; id: number; label: string; code: string };
 };
 
+// P5-F3: one translated message per kind, with the asset status through the shared status labels.
 export function labelForTarget(target: QrResolveResponse["target"], fallback: string) {
-  if (target.type === "product") return `Item: ${target.name || fallback}`;
-  if (target.type === "asset") return `Unit: ${target.product} | ${target.asset_tag} | ${target.status}`;
-  return `Container: ${target.label || target.code || fallback}`;
+  if (target.type === "product") return t`Item: ${ph({ name: target.name || fallback })}`;
+  if (target.type === "asset") return t`Unit: ${ph({ product: target.product })} | ${ph({ tag: target.asset_tag })} | ${ph({ status: assetStatusLabel(target.status) })}`;
+  return t`Container: ${ph({ label: target.label || target.code || fallback })}`;
 }

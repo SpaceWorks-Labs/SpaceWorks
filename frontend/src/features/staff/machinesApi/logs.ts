@@ -8,8 +8,9 @@ import type {
   MachineUsageEntry,
 } from "./types";
 
-export function getMachineUsage(machineId: number) {
-  return staffRequest<MachineCollection<MachineUsageEntry>>(`/admin/machines/${machineId}/usage`);
+/** One page (24 rows) of a machine's usage log, newest first (decision 2096). */
+export function getMachineUsage(machineId: number, page = 1) {
+  return staffRequest<MachineCollection<MachineUsageEntry>>(`/admin/machines/${machineId}/usage?page=${page}`);
 }
 
 export function addMachineUsage(machineId: number, payload: { hours: string; note: string; member?: number; started_at?: string }) {
@@ -42,8 +43,9 @@ export function deleteMachineOperator(machineId: number, userPk: number) {
   return staffRequest<void>(`/admin/machines/${machineId}/operators/${userPk}`, { method: "DELETE" });
 }
 
-export function getMachineErrorLogs(machineId: number) {
-  return staffRequest<MachineCollection<MachineErrorLog>>(`/admin/machines/${machineId}/error-logs`);
+/** One page (24 rows) of a machine's error log, newest first (decision 2096). */
+export function getMachineErrorLogs(machineId: number, page = 1) {
+  return staffRequest<MachineCollection<MachineErrorLog>>(`/admin/machines/${machineId}/error-logs?page=${page}`);
 }
 
 export function addMachineErrorLog(machineId: number, payload: { severity: string; message: string }) {

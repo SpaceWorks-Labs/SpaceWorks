@@ -21,7 +21,9 @@ it("displays the event zone and offers check-in preparation on the previous loca
   const ends = "2026-12-03T04:00:00Z";
   const cutoff = "2026-12-02T02:00:00Z";
   const zone = "America/Los_Angeles";
-  const dates = new Intl.DateTimeFormat(navigator.language, { dateStyle: "medium", timeStyle: "short", timeZone: zone });
+  // Event times read in the venue's zone and name it, so a reader elsewhere cannot mistake them for local time.
+  const dates = new Intl.DateTimeFormat(navigator.language, { year: "numeric", month: "short", day: "numeric", hour: "numeric",
+    minute: "2-digit", timeZone: zone, timeZoneName: "short" });
   try {
     wrap(<EventAtAGlance event={{ ...event, starts_at: starts, ends_at: ends, status: "published", timezone_name: zone,
       effective_registration_cutoff_at: cutoff, offline_checkin_enabled: true }} onCheckIn={vi.fn()} />);

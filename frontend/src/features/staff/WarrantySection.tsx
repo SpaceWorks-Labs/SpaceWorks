@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { ConfirmDialog, ErrorBlock, SettingsActions, SettingsRow } from "../../components/ui";
 import { useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -16,6 +16,7 @@ import {
 } from "./warrantyApi";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
+import { requireUrl, safeStorageUrl } from "../../lib/urlSafety";
 
 type WarrantySectionProps = {
   hostKind: WarrantyHostKind;
@@ -79,8 +80,8 @@ export function WarrantySection({ hostKind, hostId, disabled = false }: Warranty
           attached.push(file.name);
         } catch (error) {
           const detail = error instanceof Error ? error.message : t`Upload failed.`;
-          const completed = attached.length ? t`Already attached: ${attached.join(", ")}. Choose only the remaining files to retry.` : "";
-          throw new Error(t`Could not upload ${file.name}. ${detail}` + (completed ? ` ${completed}` : ""));
+          const completed = attached.length ? t`Already attached: ${ph({ attached: attached.join(", ") })}. Choose only the remaining files to retry.` : "";
+          throw new Error(t`Could not upload ${ph({ fileName: file.name })}. ${detail}` + (completed ? ` ${completed}` : ""));
         }
       }
     },
@@ -104,7 +105,7 @@ export function WarrantySection({ hostKind, hostId, disabled = false }: Warranty
     setDocumentError("");
     try {
       const { url } = await getWarrantyDocumentUrl(documentId);
-      window.open(url, "_blank", "noopener");
+      window.open(requireUrl(safeStorageUrl(url), t`The download address is invalid.`), "_blank", "noopener");
     } catch (err) {
       setDocumentError(err instanceof Error ? err.message : t`Could not open document.`);
     }

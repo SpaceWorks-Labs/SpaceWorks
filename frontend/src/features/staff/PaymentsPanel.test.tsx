@@ -109,7 +109,7 @@ describe("PaymentsPanel", () => {
     renderPanel();
     await waitForPayment();
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Select row 41" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Laser cutter booking, charge 41" }));
     expect(screen.getByText("1 selected")).toBeVisible();
     fireEvent.click(screen.getAllByRole("button", { name: "Waive" })[0]);
     fireEvent.click(within(await screen.findByRole("dialog", { name: /^Waive/ })).getByRole("button", { name: "Waive" }));

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { collectFromList, DeskListSwitch } from "./eventCredentials/DeskListSwitcher";
 import { QuickBadgePrint } from "./eventCredentials/QuickBadgePrint";
 import { useReducedMotion } from "../../components/delight";
@@ -105,7 +105,7 @@ export default function EventCheckInScanner({
     if (!deskList) return;
     setOverrideFor(null);
     const refused = await collectFromList(eventId, deskList, registrationId, name, override);
-    if (!refused) { setConfirmed(t`${name} collected from ${deskList.name}.`); return; }
+    if (!refused) { setConfirmed(t`${name} collected from ${ph({ deskListName: deskList.name })}.`); return; }
     if (refused.code === "waitlisted") setOverrideFor({ id: registrationId, name });
     setError(refused.reason);
   };
@@ -115,7 +115,7 @@ export default function EventCheckInScanner({
     setError(null);
     try {
       await attend.mutateAsync(resolved.registration_id);
-      setConfirmed(`${resolved.name} checked in.`);
+      setConfirmed(t`${ph({ name: resolved.name })} checked in.`);
       setAttendedId(resolved.registration_id);
       setQuickPrint({ id: resolved.registration_id, name: resolved.name });
       setResolved(null);
@@ -135,7 +135,7 @@ export default function EventCheckInScanner({
         // resolution with Confirm still enabled.
         setResolved(null);
         setError(
-          t`${resolved.name} could not be checked in -- the registration changed. Scan again to see its current state.`,
+          t`${ph({ resolvedName: resolved.name })} could not be checked in -- the registration changed. Scan again to see its current state.`,
         );
         return;
       }
@@ -150,13 +150,13 @@ export default function EventCheckInScanner({
       if (cardMatch.rows.length === 1) {
         setCardPending(true);
         const result = await scanEventCard(eventId, cardMatch.payload, true).finally(() => setCardPending(false));
-        if (result.checked_in === null) throw new Error(t`${row.name} could not be checked in. Scan the card again.`);
+        if (result.checked_in === null) throw new Error(t`${ph({ name: row.name })} could not be checked in. Scan the card again.`);
         await queryClient?.invalidateQueries({ queryKey: eventKeys.registrations(eventId) });
         await queryClient?.invalidateQueries({ queryKey: eventKeys.detail(eventId) });
       } else {
         await attend.mutateAsync(row.registration_id);
       }
-      setConfirmed(`${row.name} checked in.`);
+      setConfirmed(t`${ph({ name: row.name })} checked in.`);
       setAttendedId(row.registration_id);
       setQuickPrint({ id: row.registration_id, name: row.name });
       setCardMatch(null);
@@ -182,7 +182,7 @@ export default function EventCheckInScanner({
           ? t`This registration was cancelled, so it cannot be checked in.`
           : resolved.event_status === "cancelled"
             ? t`This event was cancelled, so attendance cannot be confirmed.`
-            : t`Attendance cannot be confirmed while this event is ${opsStatusLabel(resolved.event_status ?? "").toLowerCase()}.`;
+            : t`Attendance cannot be confirmed while this event is ${ph({ opsStatusLabel: opsStatusLabel(resolved.event_status ?? "").toLowerCase() })}.`;
 
   // Attendance tools (print the attended badge, correct a mistaken check-in) apply to the guest just
   // confirmed and to a scanned code that was already checked in. They carry the correction, so the
@@ -194,13 +194,14 @@ export default function EventCheckInScanner({
   return <section ref={sectionRef} aria-labelledby="event-checkin-title" className="grid gap-4 [&_section[aria-labelledby]]:scroll-mb-[calc(var(--shell-bottom-tabs,0px)+env(safe-area-inset-bottom)+1rem)]">
     <div className="flex flex-wrap items-center justify-between gap-3"><h3 id="event-checkin-title" className="title-panel">{t`Check in by QR`}</h3><button className={`desk-button ${FOCUS}`} type="button" onClick={onClose}>{t`Done`}</button></div>
     {queryClient ? <DeskListSwitch eventId={eventId} onActive={setDeskList} /> : null}
-    {overrideFor && deskList ? <button className="desk-button" type="button" onClick={() => void handleListCollect(overrideFor.id, overrideFor.name, true)}>{t`Let ${overrideFor.name} collect anyway`}</button> : null}
+    {overrideFor && deskList ? <button className="desk-button" type="button" onClick={() => void handleListCollect(overrideFor.id, overrideFor.name, true)}>{t`Let ${ph({ overrideForName: overrideFor.name })} collect anyway`}</button> : null}
     <ScanWorkbench onFind={handleScan} onScan={handleScan} searchLabel={t`Find a guest by check-in code`} helper={t`Scan or paste the guest’s ticket code, or scan their member or event ID card. Confirm their name before recording attendance.`}
       findPending={resolve.isPending || attend.isPending || cardPending}
-      result={resolved ? { title: resolved.name, tone: confirmable ? "success" : "warn", summary: <div className="grid gap-2"><p>{opsStatusLabel(resolved.status)}</p>{resolved.payment_status ? <p>{t`Payment: ${paymentStatusLabel(resolved.payment_status)}`}</p> : null}{resolved.host_waiver_state === "missing" ? <p>{t`No host waiver on file — take one at the desk.`}</p> : null}{blockedReason ? <p>{blockedReason}</p> : null}</div>,
+      result={resolved ? { title: resolved.name, tone: confirmable ? "success" : "warn", summary: <div className="grid gap-2"><p>{opsStatusLabel(resolved.status)}</p>{resolved.payment_status ? <p>{t`Payment: ${ph({ paymentStatusLabel: paymentStatusLabel(resolved.payment_status) })}`}</p> : null}{resolved.host_waiver_state === "missing" ? <p>{t`No host waiver on file — take one at the desk.`}</p> : null}</div>,
         next: { label: t`Confirm attendance`, onClick: handleConfirm, disabled: !confirmable || attend.isPending, disabledReason: blockedReason || (attend.isPending ? t`Attendance is being recorded.` : undefined) },
       } : cardMatch && cardSummary ? { title: cardSummary.title, tone: cardSummary.confirmable ? "success" : "warn",
-        summary: <div className="grid gap-2"><p>{cardSummary.note}</p>
+        // A single blocked match shows its note once, as the Confirm button's reason.
+        summary: <div className="grid gap-2">{cardMatch.rows.length === 1 && !cardSummary.confirmable ? null : <p>{cardSummary.note}</p>}
           <CardMatchList match={cardMatch} pending={cardPending || attend.isPending} onPick={(row) => void handleCardConfirm(row)} /></div>,
         next: cardMatch.rows.length === 1
           ? { label: t`Confirm attendance`, onClick: () => void handleCardConfirm(cardMatch.rows[0]), disabled: !cardSummary.confirmable || cardPending,
@@ -208,7 +209,7 @@ export default function EventCheckInScanner({
           : { label: t`Scan another`, onClick: () => setCardMatch(null) },
       } : error ? { title: t`Couldn’t check in`, tone: "danger", summary: error, next: { label: t`Scan another`, onClick: () => { setError(null); setResolved(null); } } } : confirmed ? { title: confirmed, tone: "success", next: { label: t`Scan another`, onClick: () => { setConfirmed(null); setAttendedId(null); } } } : undefined}
       controls={resolved || attendanceTools ? <>{resolved ? <button className="desk-button" type="button" onClick={() => setResolved(null)}>{t`Scan another`}</button> : null}{attendanceTools}</> : undefined}
-      recent={confirmed ? [{ key: "latest", label: confirmed, tone: "success" }] : []} recentTitle="Recent check-ins" />
+      recent={confirmed ? [{ key: "latest", label: confirmed, tone: "success" }] : []} recentTitle={t`Recent check-ins`} />
     {quickPrint ? <QuickBadgePrint key={quickPrint.id} eventId={eventId} registrationId={quickPrint.id} name={quickPrint.name} onClose={() => setQuickPrint(null)} /> : null}
   </section>;
 }

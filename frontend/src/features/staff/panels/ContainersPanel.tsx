@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ListLayout } from "../../../components/layouts";
@@ -11,7 +11,7 @@ import { inventoryQueryState } from "./inventoryPresentation";
 import { type Makerspace, useStaffGet } from "./shared";
 import { useContainerById } from "./SearchPickers";
 import { useDebouncedValue } from "../../../lib/useDebouncedValue";
-export type Container = { id: number; code?: string; label: string; location?: string; is_active?: boolean; kit_components?: KitComponent[]; updated_at?: string };
+export type Container = { id: number; code?: string; label: string; location?: string; is_active?: boolean; kit_components?: KitComponent[]; updated_at?: string; qr_code_id?: number | null };
 const PAGE_SIZE = 24;
 export function ContainersPanel({ makerspace, canEditInventory }: { makerspace: Makerspace; canEditInventory: boolean }) {
  const [params, setParams] = useSearchParams();
@@ -41,7 +41,7 @@ export function ContainersPanel({ makerspace, canEditInventory }: { makerspace: 
    body={{ kind: "rows", rows: rows.map(container => <ListRow key={container.id} title={container.label} identity={{ kind: "code", code: container.code || String(container.id) }}
      meta={[container.code, container.location].filter(Boolean).join(" · ")} onClick={() => openContainer(container.id)}
      right={<div className="flex items-center gap-2"><StatusPill label={container.is_active === false ? t`Inactive` : t`Active`} tone={container.is_active === false ? "neutral" : "success"} />
-       <OverflowMenu label={t`Actions for ${container.label}`} actions={[{ label: t`Edit`, onClick: () => openContainer(container.id, "details") }, { label: t`Scan history`, onClick: () => openContainer(container.id, "history") }]} /></div>} />) }}
+       <OverflowMenu label={t`Actions for ${ph({ containerLabel: container.label })}`} actions={[{ label: t`Edit`, onClick: () => openContainer(container.id, "details") }, { label: t`Scan history`, onClick: () => openContainer(container.id, "history") }]} /></div>} />) }}
    detail={<><ContainerCreateModal makerspaceId={makerspace.id} open={createOpen} onClose={() => setCreateOpen(false)} onCreated={created => { setCreateOpen(false); openContainer(created.id, "details"); }} />
      {selected ? <ContainerDetail key={selected.id} container={selected} makerspaceId={makerspace.id} canEditInventory={canEditInventory} kitEnabled={featureEnabled(makerspace.enabled_features ?? [], "loans.kit_checklist")}
        warrantyEnabled={featureEnabled(makerspace.enabled_features ?? [], "inventory.warranty")}

@@ -1,5 +1,5 @@
 import { QueryErrors } from "../../../components/ui/QueryErrors";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Callout, ProgressBar, StatusPill } from "../../../components/ui";
 import { currencyUsageAmount } from "../platformSpaces/LimitRowView";
 import { limitLabel } from "../platformSpaces/limitCopy";
@@ -15,8 +15,8 @@ function usedText(row: AllowanceRow) {
   if (row.unit === "amount" && row.amounts?.length) return row.amounts.map(
     item => `${currencyUsageAmount(item.currency, item.used)} / ${currencyUsageAmount(item.currency, String(row.limit))}`,
   ).join(" · ");
-  if (row.used === null) return row.unit === "bytes" ? t`Up to ${amount(row.limit, row.unit)} per file` : t`Limit: ${amount(row.limit, row.unit)}`;
-  return t`${amount(row.used, row.unit)} of ${amount(row.limit, row.unit)} used · ${amount(row.remaining ?? 0, row.unit)} left`;
+  if (row.used === null) return row.unit === "bytes" ? t`Up to ${ph({ amount: amount(row.limit, row.unit) })} per file` : t`Limit: ${ph({ amount: amount(row.limit, row.unit) })}`;
+  return t`${ph({ amount: amount(row.used, row.unit) })} of ${ph({ limit: amount(row.limit, row.unit) })} used · ${ph({ remaining: amount(row.remaining ?? 0, row.unit) })} left`;
 }
 
 function Meter({ row }: { row: AllowanceRow }) {
@@ -27,7 +27,7 @@ function Meter({ row }: { row: AllowanceRow }) {
       {row.level === "limit" ? <StatusPill label={t`At limit`} tone="danger" /> : row.level === "warning" ? <StatusPill label={t`Near limit`} tone="warn" /> : null}
     </div>
     <p className="text-sm text-muted">{usedText(row)}</p>
-    {row.percent !== null ? <ProgressBar value={row.percent / 100} tone={tone} label={t`${limitLabel(row.key, row.label)} used`} /> : null}
+    {row.percent !== null ? <ProgressBar value={row.percent / 100} tone={tone} label={t`${ph({ limitLabel: limitLabel(row.key, row.label) })} used`} /> : null}
   </li>;
 }
 
@@ -49,7 +49,7 @@ export function AreaAllowances({ makerspaceId, tab }: { makerspaceId: number; ta
     <h2 id={`allowances-${tab}`} className="title-panel">{area === "all" ? t`Plan & usage` : t`Limits for this area`}</h2>
     {full.map(row => <Callout key={row.key} size="inline" tone="danger" lead={limitReachedText(row)} />)}
     {near.map(row => <Callout key={row.key} size="inline" tone="warn"
-      lead={t`${limitLabel(row.key, row.label)}: ${Math.round(row.percent ?? 0)}% used.`} body={t`New ones are refused at the limit.`} />)}
+      lead={t`${ph({ limitLabel: limitLabel(row.key, row.label) })}: ${ph({ percent: Math.round(row.percent ?? 0) })}% used.`} body={t`New ones are refused at the limit.`} />)}
     <ul className="grid gap-4 sm:grid-cols-2" aria-label={t`Allowances`}>{rows.map(row => <Meter key={row.key} row={row} />)}</ul>
   </section>;
 }

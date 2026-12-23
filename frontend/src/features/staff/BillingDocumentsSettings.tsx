@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Field } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
 import { LogoLoader } from "../../components/LogoLoader";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Billing = { number_prefix: string; bill_prefix: string; payment_instructions: string; legal_name: string; address: string; tax_id: string; footer: string; account_codes: Record<string, string>; upi_vpa: string; upi_payee_name: string };
 
@@ -47,7 +48,7 @@ export function BillingDocumentsSettings({ makerspaceId }: { makerspaceId: numbe
         <Field label={t`Accounting account codes (JSON)`}><textarea className="desk-input code-text" rows={6} value={codes} onChange={(event) => setCodes(event.target.value)} /></Field>
         <p className="text-xs text-muted">{t`Defaults: income 4000, cash 1000, online 1010, loan-deposit liability 2100. Override individual payment subject types as needed.`}</p>
         <SettingsEditorActions dirty={Boolean(draft && policy.data && (JSON.stringify(draft) !== JSON.stringify(policy.data) || codes !== JSON.stringify(policy.data.account_codes, null, 2)))} onDiscard={() => { setDraft(policy.data ?? null); setCodes(JSON.stringify(policy.data?.account_codes ?? {}, null, 2)); }} pending={save.isPending} disabled={save.isPending} />
-        {save.isSuccess ? <p role="status">{t`Document settings saved.`}</p> : null}
+        {save.isSuccess ? <LiveStatus>{t`Document settings saved.`}</LiveStatus> : null}
       </form> : null}
     </></SettingsQueryState> : null}
   </div></SettingsRow>;

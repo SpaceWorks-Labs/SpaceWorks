@@ -1,6 +1,6 @@
 import { QueryErrors } from "../../components/ui/QueryErrors";
 import { SearchField } from "../../components/ui/SearchField";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -42,6 +42,7 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import { applicationStates, useMembershipApplications } from "./membershipLifecycle/membershipApplications";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type RosterMember = AdminMembership & MembershipRoles;
 type RosterResponse = Omit<MembershipListResponse, "results"> & { results: RosterMember[] };
@@ -56,7 +57,7 @@ export const membershipErrorText = (error: unknown) =>
 // Waiver management and witnessed acceptance are core liability controls. Invitation stays,
 // because a STAFF invitation keeps working with
 // the module off (`invite_membership` discriminates on the role's granted actions).
-export function MembersPanel({ makerspaceId, membershipEnabled, presenceEnabled = false, machinesEnabled = false, canManageMakerspace = true, canViewFinance = false, canRecordPayment = false, actorActions, isSuperadmin, onAuthRefresh, enabledFeatures = [], makerspaceSlug = "" }: { makerspaceId: number; membershipEnabled: boolean; presenceEnabled?: boolean; machinesEnabled?: boolean; canManageMakerspace?: boolean; canViewFinance?: boolean; canRecordPayment?: boolean; actorActions: string[]; isSuperadmin: boolean; onAuthRefresh: () => void; enabledFeatures?: string[]; makerspaceSlug?: string }) {
+export function MembersPanel({ makerspaceId, membershipEnabled, presenceEnabled = false, machinesEnabled = false, canManageMakerspace = true, canViewFinance = false, canRecordPayment = false, actorActions, isSuperadmin, onAuthRefresh, enabledFeatures = [], makerspaceSlug = "", currentUserId }: { makerspaceId: number; membershipEnabled: boolean; presenceEnabled?: boolean; machinesEnabled?: boolean; canManageMakerspace?: boolean; canViewFinance?: boolean; canRecordPayment?: boolean; actorActions: string[]; isSuperadmin: boolean; onAuthRefresh: () => void; enabledFeatures?: string[]; makerspaceSlug?: string; currentUserId?: number }) {
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();
   const requestedSection = params.get("section") ?? "members";
@@ -174,7 +175,7 @@ export function MembersPanel({ makerspaceId, membershipEnabled, presenceEnabled 
         onCapability={(next) => capabilities.mutate({ id: row.id, next })}
         onVerify={() => verify.mutate({ id: row.id, verified: !row.verified_at })}
         onWitness={() => witnessWaiver.mutate(row.id)}
-        onRevoke={() => { revoke.reset(); setDecision({ id: row.id, kind: "member", title: t`Revoke ${row.user.display_name || row.user.username}` }); }}
+        onRevoke={() => { revoke.reset(); setDecision({ id: row.id, kind: "member", title: t`Revoke ${ph({ userDisplayName: row.user.display_name || row.user.username })}` }); }}
         onTerms={() => setTermsMember(row)}
       />)}
       {roster.isSuccess && !rosterRows.length ? <EmptyState message={t`No members on this page. Invite someone or try another filter.`} /> : null}
@@ -192,10 +193,10 @@ export function MembersPanel({ makerspaceId, membershipEnabled, presenceEnabled 
               onChange={(event) => list.update({ requestQ: event.target.value, requestPage: "1", requestId: "" }, false)} /></label>
           <label className="grid gap-1 text-sm text-muted">{t`Request sort`}<select className="desk-input max-w-full" value={list.values.requestOrdering} onChange={(event) => list.update({ requestOrdering: event.target.value, requestPage: "1" }, false)}><option value="-created_at">{t`Newest`}</option><option value="created_at">{t`Oldest`}</option><option value="state">{t`State`}</option></select></label>
         </div>
-        {list.values.requestId ? <p className="flex flex-wrap items-center gap-2 text-sm text-muted" role="status">{t`Showing one application.`}
-          <button type="button" className="desk-button" onClick={() => list.update({ requestId: "" }, false)}>{t`Show the whole queue`}</button></p> : null}
+        {list.values.requestId ? <LiveStatus className="flex flex-wrap items-center gap-2 text-sm text-muted">{t`Showing one application.`}
+          <button type="button" className="desk-button" onClick={() => list.update({ requestId: "" }, false)}>{t`Show the whole queue`}</button></LiveStatus> : null}
       </div>
-      {memberRole ? <p className="text-sm text-muted">{t`Approve as ${memberRole.name}`}</p> : null}
+      {memberRole ? <p className="text-sm text-muted">{t`Approve as ${ph({ memberRoleName: memberRole.name })}`}</p> : null}
       {roles.isError ? <p role="alert" className="text-sm text-danger">{membershipErrorText(roles.error)}</p> : null}
       {membershipEnabled ? <MembershipPlanPicker makerspaceId={makerspaceId} value={planId} onChange={setPlanId} /> : null}
       {membershipEnabled && enabledFeatures.includes("membership.admission_tools") ? <BulkDecideBar makerspaceId={makerspaceId} rows={requestRows} onDone={refresh} /> : null}
@@ -217,7 +218,7 @@ export function MembersPanel({ makerspaceId, membershipEnabled, presenceEnabled 
       : presencePolicy.isError ? <p role="alert">{isRetryable(presencePolicy.error) ? t`Couldn't load check-in durations. ` : (presencePolicy.error instanceof Error ? presencePolicy.error.message : t`This content is no longer available for your access.`)}{isRetryable(presencePolicy.error) ? <button type="button" onClick={() => { void presencePolicy.refetch(); }}>{t`Try again`}</button> : null}</p>
       : <LogoLoader label={t`Loading check-in durations…`} size={48} className="min-h-16 py-3" /> : null}
     {canManageMakerspace && tab === "waivers" ? <MembershipWaiverPanel makerspaceId={makerspaceId} /> : null}
-    {communityMemberTabs(enabledFeatures, membershipEnabled).some((item) => item.key === tab) ? <CommunityMemberTab tab={tab} makerspaceId={makerspaceId} features={enabledFeatures} canManageMakerspace={canManageMakerspace} slug={makerspaceSlug} /> : null}
+    {communityMemberTabs(enabledFeatures, membershipEnabled).some((item) => item.key === tab) ? <CommunityMemberTab tab={tab} makerspaceId={makerspaceId} features={enabledFeatures} canManageMakerspace={canManageMakerspace} slug={makerspaceSlug} currentUserId={currentUserId} /> : null}
     {lifecycle.some((item) => item.key === tab) ? <MembershipLifecycleTab tab={tab} makerspaceId={makerspaceId} slug={makerspaceSlug} features={enabledFeatures} canManageMakerspace={canManageMakerspace} standing={params.get("standing") ?? ""} canManageUnits={isSuperadmin || actorActions.includes("manage_member_units")} canManageCards={isSuperadmin || actorActions.includes("manage_member_cards")} canGrantMachineAccess={machinesEnabled && (isSuperadmin || actorActions.includes("manage_machines"))} /> : null}
     {error ? <p className="text-sm text-danger" role="alert">{membershipErrorText(error)}</p> : null}
   </> }} detail={<>

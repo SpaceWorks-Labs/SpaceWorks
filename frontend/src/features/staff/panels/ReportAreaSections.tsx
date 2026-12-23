@@ -1,5 +1,5 @@
 import { LogoLoader } from "../../../components/LogoLoader";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { analyticsRows, analyticsMeta, periodParams, useAnalyticsReport, type AnalyticsPeriod } from "./analyticsApi";
 import { AnalyticsData } from "./AnalyticsData";
 import { DataState } from "./OperationsReportState";
@@ -18,7 +18,7 @@ export function ReportChartResult({ report, base, period, filters = {}, makerspa
   const enabled = report.available !== false && report.previewable !== false;
   const query = useAnalyticsReport(base, report.key, params, enabled);
   if (!enabled) return <p className="text-sm text-muted">{report.unavailable_reason || t`This report is available through exports only.`}</p>;
-  if (query.isLoading) return <LogoLoader label={t`Loading ${report.title}…`} size={48} className="min-h-16 py-3" />;
+  if (query.isLoading) return <LogoLoader label={t`Loading ${ph({ reportTitle: report.title })}…`} size={48} className="min-h-16 py-3" />;
   if (query.error instanceof StructuredApiError && query.error.status === 403) return <p role="alert" className="text-danger">{t`Access to this makerspace's analytics is blocked. Your account needs authority for this report in this space.`}</p>;
   const rows = analyticsRows(query.data).map(row => makerspaceId !== undefined ? { makerspace_id: makerspaceId, ...row } : row);
   return <DataState loading={false} error={query.error} empty={!rows.length} onRetry={isRetryable(query.error) ? () => void query.refetch() : undefined}>

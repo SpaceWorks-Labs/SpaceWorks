@@ -88,9 +88,9 @@ export function GrafanaViewer({ scope }: { scope: AnalyticsScope }) {
       ) : (
         <>
           {dashboards.length > 1 ? (
-            <div className="flex flex-wrap gap-2" role="tablist" aria-label={t`Grafana dashboards`}>
+            <div className="flex flex-wrap gap-2" role="group" aria-label={t`Grafana dashboards`}>
               {dashboards.map((entry) => (
-                <button key={entry.uid} type="button" role="tab" aria-selected={entry.uid === selected}
+                <button key={entry.uid} type="button" aria-pressed={entry.uid === selected}
                   className={entry.uid === selected ? "desk-button-primary" : "desk-button"}
                   onClick={() => setSelected(entry.uid)}>{entry.title}</button>
               ))}

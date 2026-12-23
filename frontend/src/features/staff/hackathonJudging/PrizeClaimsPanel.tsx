@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from 'react';
 import { sentenceCase } from '../../../lib/sentenceCase';
 import { ShieldCheck } from 'lucide-react';
@@ -37,10 +37,10 @@ function ClaimRow({ row, currency, busy, onVerify, onReveal }: { row: StaffClaim
   const given = row.state !== 'not_given';
   return <article className="grid gap-2 rounded-xl border border-line bg-panel p-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <p className="font-semibold">{t`Member #${row.member_id ?? '—'} · award ${row.award_id} · ${formatMoney(row.amount, currency)}`}</p>
+      <p className="font-semibold">{t`Member #${ph({ memberId: row.member_id ?? '—' })} · award ${ph({ awardId: row.award_id })} · ${ph({ amount: formatMoney(row.amount, currency) })}`}</p>
       <StatusPill label={row.verified ? t`Verified` : given ? t`Given` : t`Not given yet`} tone={row.verified ? 'success' : given ? 'warn' : 'neutral'} /></div>
-    <p className="text-sm text-muted">{t`Share ${shareStateLabel(row.share_state)}${given ? ` · ${row.country} ${methodLabel(row.method)} · ${row.masked_details}` : ''}`}
-      {row.pan_masked ? t` · PAN ${row.pan_masked}` : ''}</p>
+    <p className="text-sm text-muted">{t`Share ${ph({ shareStateLabel: shareStateLabel(row.share_state) })}${ph({ given: given ? ` · ${row.country} ${methodLabel(row.method)} · ${row.masked_details}` : '' })}`}
+      {row.pan_masked ? t` · PAN ${ph({ panMasked: row.pan_masked })}` : ''}</p>
     {given ? <div className="flex flex-wrap items-end gap-2">
       {!row.verified ? <button type="button" className="desk-button min-h-11" disabled={busy} onClick={onVerify}>{t`Mark details verified`}</button> : null}
       <Field label={t`Why reveal`}><select className="desk-input min-h-11" value={reason} onChange={e => setReason(e.target.value as RevealReason)}>
@@ -52,7 +52,7 @@ function ClaimRow({ row, currency, busy, onVerify, onReveal }: { row: StaffClaim
 
 function RevealBlock({ data, onClose }: { data: RevealRead; onClose: () => void }) {
   return <div className="grid gap-2 rounded-xl border border-accent p-4" role="region" aria-label={t`Revealed payee details`}>
-    <div className="flex items-center justify-between gap-2"><p className="font-semibold">{t`Share ${data.share_id} · ${data.country} ${methodLabel(data.method)}`}</p>
+    <div className="flex items-center justify-between gap-2"><p className="font-semibold">{t`Share ${ph({ shareId: data.share_id })} · ${ph({ country: data.country })} ${ph({ methodLabel: methodLabel(data.method) })}`}</p>
       <button type="button" className="desk-button min-h-11" onClick={onClose}>{t`Hide details`}</button></div>
     <dl className="grid gap-1 text-sm">{Object.entries(data.details).map(([key, value]) =>
       <div key={key} className="flex gap-2"><dt className="font-semibold">{detailLabel(key)}</dt><dd>{value}</dd></div>)}

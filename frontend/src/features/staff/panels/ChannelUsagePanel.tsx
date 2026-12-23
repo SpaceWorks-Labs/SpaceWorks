@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMemo } from "react";
 import { formatLocale } from "../../../lib/format";
 import { DataTable, type DataTableColumn } from "../../../components/ui";
@@ -59,7 +59,7 @@ export function ChannelUsagePanel({ rows, meta, loading = false, error, onRetry,
         {totals.length ? <ul className="grid gap-3 sm:grid-cols-3">{totals.map(item => <li key={item.channel} className="rounded-lg border border-line p-3">
           <p className="text-sm text-muted">{reportFieldLabel(item.channel)}</p>
           <p className="text-2xl font-semibold">{item.share}%</p>
-          <p className="text-xs text-muted">{t`${count(item.total)} active session-days`}</p>
+          <p className="text-xs text-muted">{t`${ph({ count: count(item.total) })} active session-days`}</p>
         </li>)}</ul> : <p className="text-sm text-muted">{t`No sessions recorded in this period.`}</p>}
       </section>
       <AccountsSection items={accounts} grain={period?.grain} />

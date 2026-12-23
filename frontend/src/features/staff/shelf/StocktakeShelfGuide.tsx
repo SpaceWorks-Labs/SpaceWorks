@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
@@ -6,6 +6,7 @@ import { BoxArt } from "../../../components/BoxSpinner";
 import { StatusPill } from "../../../components/ui";
 import { adapterErrorMessage } from "../panels/machine/adapters/adapterCopy";
 import { isShelfOff, shelfApi, shelfKeys } from "./shelfApi";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 export type GuideProduct = { id: number; name: string; storage_location?: string };
 
@@ -40,14 +41,14 @@ export function StocktakeShelfGuide({ makerspaceId, products, counted }: { maker
       <button type="button" className="desk-button" onClick={() => setOn(true)}>{t`Guide with the pointer`}</button></div>
       : step ? <>
         <div className="flex flex-wrap items-center gap-2"><strong className="text-ink">{step.location}</strong>
-          <span className="text-sm text-muted">{t`${step.rows.filter(row => !counted.has(row.id)).length} to count · ${order.length - left.length + 1} of ${order.length}`}</span>
+          <span className="text-sm text-muted">{t`${ph({ rowsCount: step.rows.filter(row => !counted.has(row.id)).length })} to count · ${ph({ orderCount: order.length - left.length + 1 })} of ${ph({ orderLength: order.length })}`}</span>
           {covered.has(step.location) ? <StatusPill tone="success" label={t`Pointer is on it`} /> : <StatusPill tone="warn" label={t`No pointer position saved - find it by eye`} />}</div>
         <p className="text-sm text-muted">{step.rows.filter(row => !counted.has(row.id)).map(row => row.name).join(", ")}</p>
         <div className="flex flex-wrap gap-2">
           {covered.has(step.location) ? <button type="button" className="desk-button" disabled={point.isPending} onClick={() => point.mutate(step.location)}>{point.isPending ? <><BoxArt size={16} mono />{t`Pointing…`}</> : t`Point again`}</button> : null}
           <button type="button" className="desk-button-ghost" onClick={() => setSkipped([...skipped, step.location])}>{t`Skip this shelf`}</button>
           <button type="button" className="desk-button-ghost" disabled={clear.isPending} onClick={stop}>{t`Stop guiding`}</button></div></>
-        : <div className="flex flex-wrap items-center justify-between gap-2"><p role="status" className="text-sm text-ink">{t`Every shelf has been counted or skipped.`}</p>
+        : <div className="flex flex-wrap items-center justify-between gap-2"><LiveStatus className="text-sm text-ink">{t`Every shelf has been counted or skipped.`}</LiveStatus>
           <button type="button" className="desk-button" onClick={stop}>{t`Finish`}</button></div>}
     {error ? <p role="alert" className="text-xs text-danger">{adapterErrorMessage(error)}</p> : null}
   </section>;

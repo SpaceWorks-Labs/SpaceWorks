@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ConfirmDialog, SettingsRow, StatusPill } from "../../components/ui";
@@ -95,7 +95,7 @@ export function PlatformStripeConnectPanel({ embedded = false }: { embedded?: bo
             onChange={(event) => setFeeBps(event.target.value)}
           />
     </div>
-    <p className="text-sm text-muted">{t`Application fee: ${settings.data?.application_fee_bps ?? 0} basis points. 100 = 1%. Saved keys are never returned.`}</p>
+    <p className="text-sm text-muted">{t`Application fee: ${ph({ applicationFeeBps: settings.data?.application_fee_bps ?? 0 })} basis points. 100 = 1%. Saved keys are never returned.`}</p>
   </PlatformConfigurationSection>
   <ConfirmDialog open={confirm !== null} title={t`Clear platform credential?`} message={t`Connected payment services using this credential may stop working.`}
     confirmLabel={t`Clear credential`} tone="danger" pending={clearCredential.isPending} onCancel={() => setConfirm(null)}

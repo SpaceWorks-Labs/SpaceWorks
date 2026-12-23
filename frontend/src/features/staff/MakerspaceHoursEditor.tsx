@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { dayLabels, weekdays, type HoursDraft, type Interval } from "./makerspaceProfileForm";
 
 function IntervalsEditor({ label, intervals, onChange }: {
@@ -12,7 +12,7 @@ function IntervalsEditor({ label, intervals, onChange }: {
         <input className="desk-input w-28" value={interval[field]} placeholder={t`HH:MM`} maxLength={5}
           onChange={event => onChange(intervals.map((row, i) => i === index ? { ...row, [field]: event.target.value } : row))} />
       </label>)}
-      <button className="desk-button self-end" type="button" aria-label={t`Remove ${label} interval ${index + 1}`}
+      <button className="desk-button self-end" type="button" aria-label={t`Remove ${label} interval ${ph({ number: index + 1 })}`}
         onClick={() => onChange(intervals.filter((_, i) => i !== index))}>{t`Remove`}</button>
     </div>)}
     <button className="desk-button w-fit" type="button" disabled={intervals.length >= 24}
@@ -36,12 +36,12 @@ export function MakerspaceHoursEditor({ value, onChange }: { value: HoursDraft; 
     {value.exceptions.map((row, index) => {
       const update = (patch: Partial<typeof row>) => onChange({ ...value, exceptions: value.exceptions.map((item, i) => i === index ? { ...item, ...patch } : item) });
       return <fieldset className="grid gap-3 rounded border border-line p-3" key={index}>
-        <legend className="px-1 font-semibold">{t`Exception ${index + 1}`}</legend>
-        <label className="grid gap-1 text-sm">{t`Exception date ${index + 1}`}
+        <legend className="px-1 font-semibold">{t`Exception ${ph({ number: index + 1 })}`}</legend>
+        <label className="grid gap-1 text-sm">{t`Exception date ${ph({ number: index + 1 })}`}
           <input className="desk-input" type="date" value={row.date} onChange={event => update({ date: event.target.value })} />
         </label>
-        <IntervalsEditor label={t`Exception ${index + 1}`} intervals={row.intervals} onChange={intervals => update({ intervals })} />
-        <button className="desk-button w-fit" type="button" onClick={() => onChange({ ...value, exceptions: value.exceptions.filter((_, i) => i !== index) })}>{t`Remove exception ${index + 1}`}</button>
+        <IntervalsEditor label={t`Exception ${ph({ number: index + 1 })}`} intervals={row.intervals} onChange={intervals => update({ intervals })} />
+        <button className="desk-button w-fit" type="button" onClick={() => onChange({ ...value, exceptions: value.exceptions.filter((_, i) => i !== index) })}>{t`Remove exception ${ph({ number: index + 1 })}`}</button>
       </fieldset>;
     })}
     <button className="desk-button w-fit" type="button" disabled={value.exceptions.length >= 366}

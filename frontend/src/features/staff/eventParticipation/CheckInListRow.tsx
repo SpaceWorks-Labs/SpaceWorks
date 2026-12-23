@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp } from "lucide-react";
@@ -7,6 +7,7 @@ import { Card, StatusBadge } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
 import { eventErrorText } from "../eventUi";
 import { adminBase, useStaffCommand, type CheckInList, type ListEligibility } from "./api";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 export const LIST_REASONS = (): Record<string, string> => ({
   not_confirmed: t`No confirmed place.`, entry_required: t`Check them in at the door first.`,
@@ -16,7 +17,7 @@ export const LIST_REASONS = (): Record<string, string> => ({
 
 /** "12 collected by 9 of 40 guests": the counts the server keeps per list (undone collections never count). */
 export function listCounts(list: CheckInList) {
-  return t`${list.collected} collected by ${list.collected_people ?? list.collected} of ${list.eligible ?? 0} guests`;
+  return t`${ph({ collected: list.collected })} collected by ${ph({ collectedPeople: list.collected_people ?? list.collected })} of ${ph({ eligible: list.eligible ?? 0 })} guests`;
 }
 
 type Props = { eventId: number; list: CheckInList; canManage: boolean; first: boolean; last: boolean; onMove: (direction: -1 | 1) => void; moving: boolean };
@@ -43,14 +44,14 @@ export function CheckInListRow({ eventId, list, canManage, first, last, onMove, 
     operation_id: crypto.randomUUID(), registration_id: Number(registration), ...(override ? { override: true } : {}) } }, { onSuccess: value => {
     setResult(value); setChecked(false);
     const left = value.undo_until ? new Date(value.undo_until).getTime() - Date.now() : 0;
-    toast(t`${value.name} collected from ${list.name}.`, left > 1000 && value.scan_id ? { undo: undo(value), undoKey: `checkin-list-scan-${value.scan_id}`, duration: Math.min(left, 60_000) } : {});
+    toast(t`${ph({ name: value.name })} collected from ${ph({ listName: list.name })}.`, left > 1000 && value.scan_id ? { undo: undo(value), undoKey: `checkin-list-scan-${value.scan_id}`, duration: Math.min(left, 60_000) } : {});
   } });
   const check = () => { scan.reset(); lookup.mutate(undefined, { onSuccess: value => { setResult(value); setChecked(true); } }); };
   return <li><Card><div className="grid gap-3">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0"><p className="font-semibold text-ink">{list.name}</p>
         <p className="text-sm tabular-nums text-muted">{listCounts(list)}{list.after_entry ? t` · after entry` : ""}
-          {list.addon_name ? t` · buyers of ${list.addon_name}` : t` · ${list.per_person} per person`}</p></div>
+          {list.addon_name ? t` · buyers of ${ph({ addonName: list.addon_name })}` : t` · ${ph({ perPerson: list.per_person })} per person`}</p></div>
       <div className="flex flex-wrap items-center gap-2">
         {list.archived ? <>
           <StatusBadge status="archived" label={t`Archived, read-only`} />
@@ -58,8 +59,8 @@ export function CheckInListRow({ eventId, list, canManage, first, last, onMove, 
             onClick={() => command.mutate({ suffix: `/checkin-lists/${list.id}/`, method: "PATCH", body: { restore: true } })}>{t`Restore`}</button> : null}
         </> : <>
           {canManage ? <>
-            <button type="button" className="desk-button min-w-11 px-2" aria-label={t`Move ${list.name} up`} disabled={first || moving} onClick={() => onMove(-1)}><ArrowUp size={18} aria-hidden="true" /></button>
-            <button type="button" className="desk-button min-w-11 px-2" aria-label={t`Move ${list.name} down`} disabled={last || moving} onClick={() => onMove(1)}><ArrowDown size={18} aria-hidden="true" /></button>
+            <button type="button" className="desk-button min-w-11 px-2" aria-label={t`Move ${ph({ listName: list.name })} up`} disabled={first || moving} onClick={() => onMove(-1)}><ArrowUp size={18} aria-hidden="true" /></button>
+            <button type="button" className="desk-button min-w-11 px-2" aria-label={t`Move ${ph({ listName: list.name })} down`} disabled={last || moving} onClick={() => onMove(1)}><ArrowDown size={18} aria-hidden="true" /></button>
           </> : null}
           <button type="button" className="desk-button" aria-expanded={open} onClick={() => { setOpen(!open); setResult(null); lookup.reset(); scan.reset(); }}>{t`Collect`}</button>
           {canManage ? <button type="button" className="desk-button" disabled={command.isPending}
@@ -74,12 +75,12 @@ export function CheckInListRow({ eventId, list, canManage, first, last, onMove, 
       <button type="button" className="desk-button" disabled={!registration || lookup.isPending} onClick={check}>{t`Check first`}</button>
       <button type="submit" className="desk-button" disabled={!registration || scan.isPending}>{t`Record collection`}</button>
       {scanCode === "waitlisted" ? <button type="button" className="desk-button-primary" disabled={scan.isPending} onClick={() => collect(true)}>{t`Let them collect anyway`}</button> : null}
-      <div role="status" aria-live="polite" className="text-sm">
-        {result ? <span className="text-ink">{t`${result.name}: ${result.used} of ${result.allowed} collected.`}
+      <LiveStatus as="div" aria-live="polite" className="text-sm">
+        {result ? <span className="text-ink">{t`${ph({ name: result.name })}: ${ph({ used: result.used })} of ${ph({ allowed: result.allowed })} collected.`}
           {checked ? result.reason ? ` ${LIST_REASONS()[result.reason] ?? result.reason}` : t` Can collect now.` : ""}</span> : null}
         {lookup.error ? <span className="text-danger">{eventErrorText(lookup.error)}</span> : null}
         {scan.error ? <span className="text-danger">{LIST_REASONS()[scanCode] ?? eventErrorText(scan.error)}</span> : null}
-      </div>
+      </LiveStatus>
     </form> : null}
   </div></Card></li>;
 }

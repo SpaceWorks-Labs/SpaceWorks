@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { Modal } from "../../../components/ui";
 import { formatMoney } from "../paymentsApi";
 import { componentLabel, type PricingImpact } from "./pricingApi";
@@ -10,13 +10,13 @@ export function PricingImpactDialog({ impact, areaLabel, pending, error, onConfi
   onConfirm: () => void; onClose: () => void;
 }) {
   const hidden = impact.changed - impact.changes.length;
-  return <Modal open onClose={onClose} title={t`Save ${areaLabel.toLowerCase()} prices?`} footer={<div className="flex flex-wrap justify-end gap-3">
+  return <Modal open onClose={onClose} title={t`Save ${ph({ areaLabel: areaLabel.toLowerCase() })} prices?`} footer={<div className="flex flex-wrap justify-end gap-3">
     <button type="button" className="desk-button" onClick={onClose} disabled={pending}>{t`Keep editing`}</button>
     <button type="button" className="desk-button-primary" onClick={onConfirm} disabled={pending}>
       {pending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save prices`}</button>
   </div>}>
     <div className="grid gap-3 text-sm">
-      <p className="text-muted">{plural(impact.items_checked, { one: "We checked # item. Items with their own price, or set to free, keep it.", other: "We checked # items. Items with their own price, or set to free, keep it." })}</p>
+      <p className="text-muted">{plural(ph({ itemsChecked: impact.items_checked }), { one: "We checked # item. Items with their own price, or set to free, keep it.", other: "We checked # items. Items with their own price, or set to free, keep it." })}</p>
       {impact.changed === 0 ? <p className="font-semibold text-ink">{t`No item changes price.`}</p> : <>
         <p className="font-semibold text-ink">{impact.changed} {impact.changed === 1 ? t`price changes` : t`prices change`}:</p>
         <ul tabIndex={0} className="grid max-h-72 gap-1 overflow-y-auto rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
@@ -28,7 +28,7 @@ export function PricingImpactDialog({ impact, areaLabel, pending, error, onConfi
             <span className="tabular-nums">{formatMoney(change.before, impact.currency)} to {formatMoney(change.after, impact.currency)}</span>
           </li>)}
         </ul>
-        {hidden > 0 || impact.truncated ? <p className="text-muted">{t`And ${Math.max(hidden, 0)} more not listed here.`}</p> : null}
+        {hidden > 0 || impact.truncated ? <p className="text-muted">{t`And ${ph({ number: Math.max(hidden, 0) })} more not listed here.`}</p> : null}
       </>}
       {error ? <p role="alert" className="text-danger">{error}</p> : null}
     </div>

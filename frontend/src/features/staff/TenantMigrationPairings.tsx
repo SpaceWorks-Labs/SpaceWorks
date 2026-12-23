@@ -1,5 +1,5 @@
 import { QueryErrors } from "../../components/ui/QueryErrors";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -60,9 +60,9 @@ export function TenantMigrationPairings({ pairings, active = true }: { pairings:
         {t`Compare fingerprints out of band before pinning. Create the same pairing on both deployments; a receipt from an identity outside this pinned pair is refused.`}</p>
       {identity.data ? (
         <div className="mt-3 rounded-md border border-line bg-accent-soft p-3 text-sm">
-          <p className="font-semibold text-accent-ink">{t`This deployment: ${identity.data.deployment_id}`}</p>
-          <p className="mt-1 break-all code-text text-xs text-muted">{t`Fingerprint: ${identity.data.fingerprint}`}</p>
-          <p className="mt-1 break-all code-text text-xs text-muted">{t`Age recipient: ${identity.data.age_recipient}`}</p>
+          <p className="font-semibold text-accent-ink">{t`This deployment: ${ph({ deploymentId: identity.data.deployment_id })}`}</p>
+          <p className="mt-1 break-all code-text text-xs text-muted">{t`Fingerprint: ${ph({ fingerprint: identity.data.fingerprint })}`}</p>
+          <p className="mt-1 break-all code-text text-xs text-muted">{t`Age recipient: ${ph({ ageRecipient: identity.data.age_recipient })}`}</p>
           <label className="mt-2 block text-sm font-semibold text-ink">
             {t`This deployment identity JSON`}<textarea className="desk-input mt-1 min-h-32 w-full code-text text-base md:text-xs" readOnly value={JSON.stringify(localPairingIdentity, null, 2)} />
           </label>
@@ -92,7 +92,7 @@ export function TenantMigrationPairings({ pairings, active = true }: { pairings:
         {pairings.map((pairing) => (
           <article className="rounded-md border border-line bg-surface p-3 text-xs" key={pairing.id}>
             <p className="font-semibold text-ink">{t`Pairing `}<span className="tabular-nums">{pairing.id}</span></p>
-            <p className="mt-1 break-all text-muted">{t`Migration ${pairing.migration_id} · archive ${pairing.archive_digest}`}</p>
+            <p className="mt-1 break-all text-muted">{t`Migration ${ph({ migrationId: pairing.migration_id })} · archive ${ph({ archiveDigest: pairing.archive_digest })}`}</p>
             <p className="mt-1 break-all code-text text-muted">{pairing.source_fingerprint} → {pairing.target_fingerprint}</p>
           </article>
         ))}

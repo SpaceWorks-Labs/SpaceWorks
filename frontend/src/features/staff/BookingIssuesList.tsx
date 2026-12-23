@@ -1,5 +1,5 @@
 import { formatLocale } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { ListRow, Pagination, SegmentedControl, StatusPill } from "../../components/ui";
@@ -52,7 +52,7 @@ function IssueRow({ issue, makerspaceId, onOpenBooking, showSpace }: {
         right={<StatusPill label={issue.resolved_at ? t`Resolved` : t`Open`} tone={issue.resolved_at ? "success" : "warn"} />} />
       <div className="grid gap-3 px-4 pb-4">
         <p className="whitespace-pre-wrap text-sm">“{issue.remark}”</p>
-        {issue.resolved_at ? <p className="text-sm text-muted">{t`Resolved ${new Date(issue.resolved_at).toLocaleString(formatLocale())}${issue.resolution_note ? ` — ${issue.resolution_note}` : ""}`}</p> : null}
+        {issue.resolved_at ? <p className="text-sm text-muted">{t`Resolved ${ph({ resolvedAt: new Date(issue.resolved_at).toLocaleString(formatLocale()) })}${ph({ resolutionNote: issue.resolution_note ? ` — ${issue.resolution_note}` : "" })}`}</p> : null}
         <div className="flex flex-wrap gap-2">
           {onOpenBooking ? <button type="button" className="desk-button-ghost min-h-11" onClick={() => onOpenBooking(issue)}>{t`Open booking`}</button> : null}
           {!issue.resolved_at && !open ? <button type="button" className="desk-button min-h-11" onClick={() => setOpen(true)}>{t`Resolve`}</button> : null}

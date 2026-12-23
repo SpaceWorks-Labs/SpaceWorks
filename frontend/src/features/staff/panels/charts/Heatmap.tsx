@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { ChartFrame, type ChartProps } from "./ChartFrame";
 import { edge, ink, panel } from "./chartStyle";
 
@@ -13,8 +13,8 @@ export function Heatmap({ title, data }: ChartProps) {
   const width = Math.max(400, 160 + columns.length * 72);
   const height = 76 + data.series.length * 48;
   return <ChartFrame title={title} data={data}>
-    <svg viewBox={`0 0 ${width} ${height}`} style={{ minWidth: width }} className="w-full" role="img" aria-label={t`${title}: rows are series, columns are ${data.xLabel}. Every cell displays its value.`}>
-      <text x="8" y="18" fill={ink} fontSize="12">{t`Series / ${data.xLabel}`}</text>
+    <svg viewBox={`0 0 ${width} ${height}`} style={{ minWidth: width }} className="w-full" role="img" aria-label={t`${title}: rows are series, columns are ${ph({ xLabel: data.xLabel })}. Every cell displays its value.`}>
+      <text x="8" y="18" fill={ink} fontSize="12">{t`Series / ${ph({ xLabel: data.xLabel })}`}</text>
       {columns.map(([key, label], index) => <text key={key} x={196 + index * 72} y="38" textAnchor="middle" fill={ink} fontSize="12">{label.length > 10 ? `${label.slice(0, 9)}…` : label}</text>)}
       {data.series.map((series, row) => <g key={series.id}>
         <text x="8" y={70 + row * 48} fill={ink} fontSize="12">{series.label.slice(0, 21)}</text>

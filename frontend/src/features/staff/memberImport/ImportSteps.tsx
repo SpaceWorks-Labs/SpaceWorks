@@ -1,7 +1,8 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Field, StatusPill } from "../../../components/ui";
 import type { ImportPreview } from "../membershipLifecycleApi";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { ScrollRegion } from "../../../components/ui/ScrollRegion";
 
 const REASONS = (): Record<string, string> => ({
   email_invalid: t`Email missing or invalid`, starts_on_invalid: t`Start date not understood`, ends_on_invalid: t`End date not understood`,
@@ -20,7 +21,7 @@ export function ImportFilePicker({ file, onFile }: { file: File | null; onFile: 
       <input className="desk-input" type="file" accept=".csv,.tsv,.xlsx,text/csv"
         onChange={(event) => onFile(event.target.files?.[0] ?? null)} />
     </Field>
-    {file ? <p className="text-sm text-ink">{t`Selected: ${file.name}`}</p> : null}
+    {file ? <p className="text-sm text-ink">{t`Selected: ${ph({ fileName: file.name })}`}</p> : null}
   </div>;
 }
 
@@ -49,20 +50,20 @@ export function ImportPreviewTable({ preview, recordOnly, skip, onRecordOnly, on
   if (!preview) return null;
   const toggle = (list: number[], row: number) => list.includes(row) ? list.filter((value) => value !== row) : [...list, row];
   return <section aria-label={t`Import preview`} className="grid gap-3">
-    <p role="status" className="text-sm text-ink">{t`Dry run: ${preview.counts.create} new, ${preview.counts.update} updated, ${preview.counts.skip} skipped (${preview.total_rows} rows`}{preview.total_rows > preview.rows.length ? t`; showing the first ${preview.rows.length}` : ""}).</p>
-    <div className="overflow-x-auto"><table className="w-full min-w-[36rem] text-left text-sm">
+    <p role="status" className="text-sm text-ink">{t`Dry run: ${ph({ create: preview.counts.create })} new, ${ph({ update: preview.counts.update })} updated, ${ph({ skip: preview.counts.skip })} skipped (${ph({ totalRows: preview.total_rows })} rows`}{preview.total_rows > preview.rows.length ? t`; showing the first ${ph({ rowsCount: preview.rows.length })}` : ""}).</p>
+    <ScrollRegion label={t`Import preview`}><table className="w-full min-w-[36rem] text-left text-sm">
       <thead><tr className="text-muted"><th scope="col" className="p-2">{t`Row`}</th><th scope="col" className="p-2">{t`Email`}</th>
         <th scope="col" className="p-2">{t`Outcome`}</th><th scope="col" className="p-2">{t`Record only`}</th><th scope="col" className="p-2">{t`Skip`}</th></tr></thead>
       <tbody>{preview.rows.map((item) => <tr key={item.row} className="border-t border-line">
         <td className="p-2">{item.row}</td><td className="p-2 [overflow-wrap:anywhere]">{String(item.data.email ?? "")}</td>
         <td className="p-2"><StatusPill tone={item.action === "skip" ? "warn" : "success"}
           label={item.action === "skip" ? REASONS()[item.reason] ?? item.reason : item.action === "create" ? t`New` : t`Update`} /></td>
-        <td className="p-2"><input className="h-4 w-4" type="checkbox" aria-label={t`Row ${item.row} record only`}
+        <td className="p-2"><input className="h-4 w-4" type="checkbox" aria-label={t`Row ${ph({ row: item.row })} record only`}
           disabled={item.action !== "create"} checked={recordOnly.includes(item.row) || Boolean(item.data.record_only)}
           onChange={() => onRecordOnly(toggle(recordOnly, item.row))} /></td>
-        <td className="p-2"><input className="h-4 w-4" type="checkbox" aria-label={t`Skip row ${item.row}`}
+        <td className="p-2"><input className="h-4 w-4" type="checkbox" aria-label={t`Skip row ${ph({ row: item.row })}`}
           disabled={item.action === "skip"} checked={skip.includes(item.row)} onChange={() => onSkip(toggle(skip, item.row))} /></td>
       </tr>)}</tbody>
-    </table></div>
+    </table></ScrollRegion>
   </section>;
 }

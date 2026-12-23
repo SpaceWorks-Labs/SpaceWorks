@@ -1,5 +1,5 @@
 import { LogoLoader } from "../../../components/LogoLoader";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -12,6 +12,7 @@ import { UnitTree } from "./UnitTree";
 import { levelLabel } from "./unitHierarchy";
 import { unitErrorText, unitKeys, unitsApi, useMemberUnits, type MemberUnit } from "./unitsApi";
 import { isRetryable } from "../../../lib/api/errors";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /**
  * Districts, chapters and branches inside one space (parity O-B1): name the levels, build the tree,
@@ -32,16 +33,16 @@ export function UnitsSettings({ makerspaceId, canManage }: { makerspaceId: numbe
     mutationFn: ({ unit, parentId }: { unit: MemberUnit; parentId: number | null }) => unitsApi.move(makerspaceId, unit.id, parentId),
     onMutate: () => setNotice(""),
     onSuccess: unit => {
-      setMoving(null); done(t`${unit.name} moved.`);
+      setMoving(null); done(t`${ph({ unitName: unit.name })} moved.`);
       // A move changes which unit (and so which staff scope) every member below it sits in.
       void client.invalidateQueries({ queryKey: ["membership-l4", makerspaceId, "register"] });
       void client.invalidateQueries({ queryKey: ["members", makerspaceId] });
     },
   });
   const archive = useMutation({ mutationFn: (unit: MemberUnit) => unitsApi.archive(makerspaceId, unit.id),
-    onMutate: () => setNotice(""), onSuccess: unit => done(t`${unit.name} archived.`) });
+    onMutate: () => setNotice(""), onSuccess: unit => done(t`${ph({ unitName: unit.name })} archived.`) });
   const restore = useMutation({ mutationFn: (unit: MemberUnit) => unitsApi.restore(makerspaceId, unit.id),
-    onMutate: () => setNotice(""), onSuccess: unit => done(t`${unit.name} restored.`) });
+    onMutate: () => setNotice(""), onSuccess: unit => done(t`${ph({ unitName: unit.name })} restored.`) });
   if (isSurfaceOff(list.error)) return null;
   if (list.isPending) return <LogoLoader label={t`Loading units…`} size={48} className="min-h-16 py-3" />;
   if (list.isError) return <ErrorText message={unitErrorText(list.error)} onRetry={isRetryable(list.error) ? () => void list.refetch() : undefined} />;
@@ -66,7 +67,7 @@ export function UnitsSettings({ makerspaceId, canManage }: { makerspaceId: numbe
       </div>
     </div>
     {editable ? <UnitLevelsEditor key={levels.join("\u0000")} makerspaceId={makerspaceId} levels={levels} templates={templates} /> : null}
-    {notice ? <p role="status" className="text-sm text-ink">{notice}</p> : null}
+    {notice ? <LiveStatus className="text-sm text-ink">{notice}</LiveStatus> : null}
     {actionError ? <ErrorText message={unitErrorText(actionError)} /> : null}
     {units.length ? <UnitTree units={units} levels={levels} editable={editable} busy={move.isPending || archive.isPending || restore.isPending}
       actions={{
@@ -74,12 +75,12 @@ export function UnitsSettings({ makerspaceId, canManage }: { makerspaceId: numbe
         onMove: unit => { move.reset(); setMoving(unit); }, onDropMove: (unit, parentId) => move.mutate({ unit, parentId }),
         onArchive: unit => archive.mutate(unit), onRestore: unit => restore.mutate(unit),
       }} />
-      : <EmptyState title={editable ? t`Add your first ${topKind.toLocaleLowerCase()}` : t`No units yet`}
+      : <EmptyState title={editable ? t`Add your first ${ph({ topKind: topKind.toLocaleLowerCase() })}` : t`No units yet`}
         description={editable ? t`Group members into areas, districts, chapters or branches. Plans, staff and payment instructions can then follow a unit.` : t`A Space Manager sets up this space's units.`}
         action={add} />}
     {editing ? <UnitEditDialog key={editing.kind === "edit" ? editing.unit.id : `new-${editing.parent?.id ?? "top"}`}
       makerspaceId={makerspaceId} target={editing} units={units} levels={levels} onClose={() => setEditing(null)}
-      onSaved={unit => { setEditing(null); done(editing.kind === "edit" ? t`${unit.name} saved.` : t`${unit.name} added with code ${unit.code}.`); }} /> : null}
+      onSaved={unit => { setEditing(null); done(editing.kind === "edit" ? t`${ph({ unitName: unit.name })} saved.` : t`${ph({ unitName: unit.name })} added with code ${ph({ unitCode: unit.code })}.`); }} /> : null}
     {moving ? <UnitMoveDialog unit={moving} units={units} levels={levels} pending={move.isPending}
       error={move.error ? unitErrorText(move.error) : undefined} onClose={() => setMoving(null)}
       onMove={parentId => move.mutate({ unit: moving, parentId })} /> : null}

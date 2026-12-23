@@ -1,6 +1,6 @@
 import { EventLinkToggle } from "../machine-event-use/EventLinkToggle";
 import { formatLocale } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { Dispatch, SetStateAction } from "react";
@@ -20,6 +20,7 @@ import { EquipmentSubjectReport } from "./EquipmentSubjectReport";
 import { RelatedFactsPanel } from "./RelatedFactsPanel";
 import { StaffEquipmentProposal } from "./StaffEquipmentProposal";
 import { useStaffIntakeOwners } from "./useStaffIntakeOwners";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Props = { makerspaceId: number; spaceId: number; space: BookableSpace;
   /** Payment reconciliation is a space-manager power; a resource grant alone does not carry it. */
@@ -27,6 +28,11 @@ type Props = { makerspaceId: number; spaceId: number; space: BookableSpace;
   list: ReturnType<typeof useUrlListState<{ page: string; status: string; starts_at: string; ends_at: string; ordering: string }>>;
   filters: BookingFilters; setFilter: <K extends keyof BookingFilters>(key: K, value: BookingFilters[K]) => void;
   page: number; setPage: Dispatch<SetStateAction<number>>; onAction: (booking: Booking, action: BookingAction) => void };
+/** P5-F3: translated names for the status filter (raw API enums are never shown). */
+function bookingStatusOption(status: string): string {
+  return ({ pending: t`Pending`, confirmed: t`Confirmed`, rejected: t`Rejected`, cancelled: t`Cancelled`, completed: t`Completed`, no_show: t`No-show` } as Record<string, string>)[status] ?? status;
+}
+
 function bookingTime(booking: Booking) {
   const format = new Intl.DateTimeFormat(formatLocale(), { dateStyle: "medium", timeStyle: "short" });
   return format.format(new Date(booking.starts_at)) + " – " + format.format(new Date(booking.ends_at));
@@ -49,7 +55,7 @@ export function BookingRequests({ makerspaceId, spaceId, space, canReconcile, bo
       <label className="grid gap-1 text-sm">{t`Status`}<select className="desk-input" value={filters.status ?? ""}
         onChange={event => setFilter("status", event.target.value as BookingFilters["status"])}>
         <option value="">{t`All statuses`}</option>{["pending", "confirmed", "rejected", "cancelled", "completed", "no_show"].map(status =>
-          <option key={status} value={status}>{status === "no_show" ? t`No-show` : status[0].toUpperCase() + status.slice(1)}</option>)}
+          <option key={status} value={status}>{bookingStatusOption(status)}</option>)}
       </select></label>
       <label className="grid gap-1 text-sm">{t`Starts after`}<input className="desk-input w-full min-w-0" type="datetime-local" value={filters.starts_at ?? ""} onChange={event => setFilter("starts_at", event.target.value)} /></label>
       <label className="grid gap-1 text-sm">{t`Ends before`}<input className="desk-input w-full min-w-0" type="datetime-local" value={filters.ends_at ?? ""} onChange={event => setFilter("ends_at", event.target.value)} /></label>
@@ -65,9 +71,9 @@ export function BookingRequests({ makerspaceId, spaceId, space, canReconcile, bo
           <BookingRowLinks booking={booking} />
           {space.kind === "machine" ? <EventLinkToggle makerspaceId={makerspaceId} kind="booking" id={booking.id} eventTitle={booking.event?.title} /> : null}
           {booking.is_house ? <p className="text-sm">{t`House booking (no member, no charge)`}</p> : null}
-          {booking.organization_name ? <p className="text-sm">{t`For organization: ${booking.organization_name}`}</p> : null}
-          {booking.linked_event?.event_status === "cancelled" && ["pending", "confirmed"].includes(booking.status) ? <p className="text-sm" role="status">
-            {t`The linked event was cancelled. This booking and its charges are kept; cancel it here if the room is no longer needed.`}</p> : null}
+          {booking.organization_name ? <p className="text-sm">{t`For organization: ${ph({ organizationName: booking.organization_name })}`}</p> : null}
+          {booking.linked_event?.event_status === "cancelled" && ["pending", "confirmed"].includes(booking.status) ? <LiveStatus className="text-sm">
+            {t`The linked event was cancelled. This booking and its charges are kept; cancel it here if the room is no longer needed.`}</LiveStatus> : null}
           <EquipmentSubjectReport tenant={makerspaceId} kind="booking" id={booking.id} />
           <RelatedFactsPanel tenant={makerspaceId} kind="booking" id={booking.id} />
           <BookingAnswers booking={booking} />
@@ -103,7 +109,7 @@ function BookingActions({ booking, onAction, undoEnabled }: { booking: Booking; 
     ] : [];
   return <div className="flex flex-wrap items-center justify-end gap-3">
     {primary ? <button className="desk-button" type="button" onClick={() => onAction(primary.action)}>{primary.label}</button> : null}
-    {overflow.length ? <OverflowMenu label={t`Actions for ${booking.name}`} actions={overflow} /> : null}
+    {overflow.length ? <OverflowMenu label={t`Actions for ${ph({ bookingName: booking.name })}`} actions={overflow} /> : null}
   </div>;
 }
 

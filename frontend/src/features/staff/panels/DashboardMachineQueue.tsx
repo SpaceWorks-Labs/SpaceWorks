@@ -29,13 +29,14 @@ export function DashboardMachineQueue({ makerspaceId, slug, single, guest, enabl
   const allJobs = Object.prototype.hasOwnProperty.call(jobStatuses, queue);
   const types = useQuery({ queryKey: machineKeys.types(makerspaceId), queryFn: () => getMachineTypes(makerspaceId), enabled: enabled && !maintenance });
   const printer = collectionResults(types.data).find(type => type.is_builtin && type.slug === "3d_printer" && type.makerspace === null);
-  const jobs = useQuery({ queryKey: ["dashboard-print-queue", makerspaceId, queue, printer?.id], queryFn: () => staffRequest<Job[]>(`/admin/makerspaces/${makerspaceId}/machine-service/requests?status=${statuses[queue]}${allJobs ? "" : `&machine_type_id=${printer!.id}`}`), enabled: enabled && !maintenance && (allJobs || !!printer) });
+  // The job list is paged like every staff list (decision 2096): `{count, next, previous, results}`, 24 a page.
+  const jobs = useQuery({ queryKey: ["dashboard-print-queue", makerspaceId, queue, printer?.id, list.page], queryFn: () => staffRequest<{ count: number; results: Job[] }>(`/admin/makerspaces/${makerspaceId}/machine-service/requests?status=${statuses[queue]}${allJobs ? "" : `&machine_type_id=${printer!.id}`}&page=${list.page}`), enabled: enabled && !maintenance && (allJobs || !!printer) });
   const schedules = useQuery({ queryKey: ["dashboard-maintenance-queue", makerspaceId, list.page], queryFn: () => staffRequest<{ count: number; results: Schedule[] }>(`/admin/makerspace/${makerspaceId}/maintenance-overdue?page=${list.page}`), enabled: enabled && maintenance });
   const baseHref = staffTabPath("machines", guest, slug, single);
   const href = consoleSessionHref(baseHref);
   const error = types.error ?? jobs.error ?? schedules.error;
   const scheduleRows = enabled && maintenance ? schedules.data?.results : undefined;
-  const jobRows = enabled && !maintenance ? jobs.data : undefined;
+  const jobRows = enabled && !maintenance ? jobs.data?.results : undefined;
   const loading = enabled && (types.isLoading || jobs.isLoading || schedules.isLoading);
   return <ListLayout header={{ title: labels()[queue], secondary: { label: t`All machines`, href } }}
     state={loading ? { status: "loading" } : error ? { status: "error", error: isRetryable(error) ? t`Couldn't load work list. Try again.` : error?.message, onRetry: [types.error, jobs.error, schedules.error].filter(Boolean).some(isRetryable) ? () => { void types.refetch(); void jobs.refetch(); void schedules.refetch(); } : undefined } : { status: "ready" }}
@@ -50,5 +51,6 @@ export function DashboardMachineQueue({ makerspaceId, slug, single, guest, enabl
       {jobRows?.map(row => <ListRow key={row.id} title={row.title} right={<StatusBadge status={row.status} label={machineStatusLabel(row.status)} />}
         href={allJobs ? consoleSessionHref(`${baseHref}?job=${row.id}`) : printer ? consoleSessionHref(`${staffTabPath("machines", guest, slug, single, `${machineTypeSegment(printer)}/queue`)}?job_status=${statuses[queue]}`) : undefined}
         meta={allJobs ? t`Open job` : t`Open printer queue`} />)}
-    </> }} pagination={enabled && maintenance ? { page: list.page, pageSize: 24, count: schedules.data?.count ?? 0, onChange: list.setPage } : undefined} />;
+    </> }} pagination={!enabled ? undefined : maintenance ? { page: list.page, pageSize: 24, count: schedules.data?.count ?? 0, onChange: list.setPage }
+      : { page: list.page, pageSize: 24, count: jobs.data?.count ?? 0, onChange: list.setPage }} />;
 }

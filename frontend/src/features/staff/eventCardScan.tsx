@@ -2,7 +2,7 @@
 // programme card's check link identifies the person; door staff then confirm, exactly like a
 // ticket. A scan never signs anyone in. One confirmable registration is checked in through
 // the card route (recorded as a card scan); several are listed for staff to pick from.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { staffRequest } from "../../lib/api";
 import { opsStatusLabel } from "./opsPresentation";
 
@@ -21,9 +21,9 @@ export function cardMatchSummary(match: CardMatch) {
   if (match.rows.length === 1) {
     const [row] = match.rows;
     return { title: row.name, confirmable: row.confirmable,
-      note: row.confirmable ? t`Found by their card.` : t`Found by their card, but this registration is ${opsStatusLabel(row.status).toLowerCase()}.` };
+      note: row.confirmable ? t`Found by their card.` : t`Found by their card, but this registration is ${ph({ opsStatusLabel: opsStatusLabel(row.status).toLowerCase() })}.` };
   }
-  return { title: t`${match.rows.length} registrations for this card`, confirmable: false,
+  return { title: t`${ph({ rowsCount: match.rows.length })} registrations for this card`, confirmable: false,
     note: confirmable.length ? t`Pick the one to check in.` : t`None of them can be checked in now.` };
 }
 
@@ -33,7 +33,7 @@ export function CardMatchList({ match, pending, onPick }: { match: CardMatch; pe
     {match.rows.map((row) => <li key={row.registration_id} className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-line p-2">
       <span className="text-sm text-ink">{row.name} <span className="text-xs text-muted">· {opsStatusLabel(row.status)}</span></span>
       <button type="button" className="desk-button min-h-11" disabled={!row.confirmable || pending} onClick={() => onPick(row)}>
-        {t`Check in ${row.name}`}</button>
+        {t`Check in ${ph({ name: row.name })}`}</button>
     </li>)}
   </ul>;
 }

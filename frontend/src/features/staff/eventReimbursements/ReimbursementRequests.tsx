@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { formatMinorMoney } from "../../../lib/money";
 import { reimbursementStateLabel, travelCategoryLabel } from "../../events/reimbursements/labels";
 import { useState } from "react";
@@ -34,8 +34,8 @@ export function ReimbursementRequests({ scope }: { scope: EventScope }) {
     isEmpty={query.data?.count === 0} empty={{ message: requestQueueEmpty(queue) }} pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: setPage }}
     body={{ kind: "rows", rows: query.data?.results.map(row => <article key={row.id} className="grid gap-3 rounded-2xl border border-line bg-panel p-5">
       <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="title-section">{row.owner_label}</h2>
-        <StatusBadge status={row.state} label={reimbursementStateLabel(row.state)} /></div><p>{t`Estimated ${formatMinorMoney(row.estimated_total_minor, row.currency)}`}</p>
-      <p>{t`Categories: ${row.categories.map(travelCategoryLabel).join(", ")}`}</p>{row.budget ? <p>{t`Available in this pool: ${formatMinorMoney(row.budget.available_minor, row.currency)}.`}</p> : null}
+        <StatusBadge status={row.state} label={reimbursementStateLabel(row.state)} /></div><p>{t`Estimated ${ph({ estimatedTotalMinor: formatMinorMoney(row.estimated_total_minor, row.currency) })}`}</p>
+      <p>{t`Categories: ${ph({ categories: row.categories.map(travelCategoryLabel).join(", ") })}`}</p>{row.budget ? <p>{t`Available in this pool: ${ph({ availableMinor: formatMinorMoney(row.budget.available_minor, row.currency) })}.`}</p> : null}
       {row.allowed_actions?.includes("request_decide") ? <button type="button" className="desk-button-primary justify-self-start" onClick={() => setSelected(row)}>{t`Review request`}</button>
         : <p className="text-sm text-muted">{t`No decision needed from you.`}</p>}
       <BookedTravelActions scope={scope} row={row as unknown as ScreeningRow} /></article>) }}
@@ -50,7 +50,7 @@ function AwardDecision({ scope, row, onClose }: { scope: EventScope; row: Reques
   const [error, setError] = useState("");
   const mutation = useAwardCommand(scope);
   const dirty = Boolean(reason || amount !== null || tier || due || outcome !== "waitlist");
-  return <Modal open title={t`Review ${row.owner_label}`} onClose={() => { if (!mutation.isPending && (!dirty || window.confirm(t`Discard unsaved award decision?`))) onClose(); }}>
+  return <Modal open title={t`Review ${ph({ ownerLabel: row.owner_label })}`} onClose={() => { if (!mutation.isPending && (!dirty || window.confirm(t`Discard unsaved award decision?`))) onClose(); }}>
     <form className="grid gap-4" onSubmit={event => { event.preventDefault();
       try {
         const body: AwardCommand = { expected_version: row.version, expected_award_version: row.expected_award_version,
@@ -58,10 +58,10 @@ function AwardDecision({ scope, row, onClose }: { scope: EventScope; row: Reques
           ...(outcome === "award" ? { amount_minor: amount ?? Number.NaN, currency: row.currency, ...(tier ? { tier } : {}), accept_by: utcInstant(due) } : {}) };
         setError(""); mutation.mutate({ path: `${reimbursementAdminPath(scope)}requests/${row.id}/decide/`, body }, { onSuccess: onClose });
       } catch { setError(t`Enter a valid award deadline.`); }
-    }}><p>{t`Available: ${formatMinorMoney(row.budget?.available_minor ?? 0, row.currency)}. An offer reserves budget; accepting it does not confirm event admission.`}</p>
+    }}><p>{t`Available: ${ph({ availableMinor: formatMinorMoney(row.budget?.available_minor ?? 0, row.currency) })}. An offer reserves budget; accepting it does not confirm event admission.`}</p>
       <fieldset disabled={mutation.isPending} className="grid gap-4"><legend className="sr-only">{t`Award decision`}</legend>
         <Field label={t`Outcome`}><select className="desk-input" value={outcome} onChange={event => setOutcome(event.target.value as AwardCommand["outcome"])}><option value="waitlist">{t`Waitlist`}</option><option value="decline">{t`Decline`}</option><option value="award">{t`Offer award`}</option></select></Field>
-        {outcome === "award" ? <><Field label={t`Award cap (${row.currency})`}><MinorAmountInput required currency={row.currency} value={amount} onChange={setAmount} /></Field>
+        {outcome === "award" ? <><Field label={t`Award cap (${ph({ currency: row.currency })})`}><MinorAmountInput required currency={row.currency} value={amount} onChange={setAmount} /></Field>
           {row.tiers.length ? <Field label={t`Policy tier`}><select className="desk-input" required value={tier} onChange={event => { setTier(event.target.value); const selected = row.tiers.find(item => item.key === event.target.value); if (selected) setAmount(selected.amount_minor); }}><option value="">{t`Choose a tier`}</option>{row.tiers.map(item => <option key={item.key} value={item.key}>{item.label} · {formatMinorMoney(item.amount_minor, row.currency)}</option>)}</select></Field> : null}
           <Field label={t`Accept by (your local time)`}><input className="desk-input" type="datetime-local" required value={due} onChange={event => setDue(event.target.value)} /></Field></> : null}
         <Field label={t`Decision reason`}><ReasonSelect value={reason} onChange={setReason} /></Field>

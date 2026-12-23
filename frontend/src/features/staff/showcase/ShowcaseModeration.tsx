@@ -36,9 +36,9 @@ export function ShowcaseModeration({ makerspaceId }: { makerspaceId: number }) {
   return <section className="desk-panel grid gap-4 p-5" aria-label={t`Skills and projects moderation`}>
     <div><h2 className="title-panel">{t`Skills and projects`}</h2>
       <p className="mt-1 text-sm text-muted">{t`Hide an abusive skill or project from this space's directory and gallery. The member's own profile is not changed, and every hide is recorded in the audit log.`}</p></div>
-    <div role="tablist" aria-label={t`Moderation lists`} className="flex gap-2">
-      <button type="button" role="tab" aria-selected={kind === "skills"} className={kind === "skills" ? "desk-button-primary" : "desk-button"} onClick={() => { setKind("skills"); setPage(1); }}>{t`Skills`}</button>
-      <button type="button" role="tab" aria-selected={kind === "projects"} className={kind === "projects" ? "desk-button-primary" : "desk-button"} onClick={() => { setKind("projects"); setPage(1); }}>{t`Projects`}</button>
+    <div role="group" aria-label={t`Moderation lists`} className="flex gap-2">
+      <button type="button" aria-pressed={kind === "skills"} className={kind === "skills" ? "desk-button-primary" : "desk-button"} onClick={() => { setKind("skills"); setPage(1); }}>{t`Skills`}</button>
+      <button type="button" aria-pressed={kind === "projects"} className={kind === "projects" ? "desk-button-primary" : "desk-button"} onClick={() => { setKind("projects"); setPage(1); }}>{t`Projects`}</button>
     </div>
     <div className="flex flex-wrap items-end gap-3">
       <form className="flex items-end gap-2" role="search" onSubmit={event => { event.preventDefault(); setQ(text.trim()); setPage(1); }}>

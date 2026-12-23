@@ -1,5 +1,5 @@
 import { formatLocale } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -103,15 +103,15 @@ export function MemberClaimCodes({ makerspaceId }: { makerspaceId: number }) {
       {issued ? (
         <div className="mt-4 grid gap-4 rounded-lg border border-line bg-surface p-4 md:grid-cols-[1fr_180px]">
           <div>
-            <p className="text-sm font-semibold text-ink">{t`Hand this to ${issued.member_display_name}`}</p>
+            <p className="text-sm font-semibold text-ink">{t`Hand this to ${ph({ memberDisplayName: issued.member_display_name })}`}</p>
             <p className="mt-2 break-all text-lg font-semibold text-ink">{issued.code}</p>
             <p className="mt-2 text-xs text-muted">
-              {t`Expires ${new Date(issued.expires_at).toLocaleString(formatLocale())}. This code will not be shown again after you leave this view.`}</p>
+              {t`Expires ${ph({ expiresAt: new Date(issued.expires_at).toLocaleString(formatLocale()) })}. This code will not be shown again after you leave this view.`}</p>
           </div>
           <img
             className="mx-auto aspect-square w-full max-w-64 rounded-md border border-line bg-panel p-2"
             src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(issued.qr_svg)}`}
-            alt={t`Claim code QR for ${issued.member_display_name}`}
+            alt={t`Claim code QR for ${ph({ memberDisplayName: issued.member_display_name })}`}
           />
         </div>
       ) : null}
@@ -128,7 +128,7 @@ export function MemberClaimCodes({ makerspaceId }: { makerspaceId: number }) {
       {active.error ? <ErrorBlock error={active.error} resource={t`claim codes`} onRetry={isRetryable(active.error) ? () => void active.refetch() : undefined} /> : null}
       {error ? <p className="mt-3 text-sm text-danger" role="alert">{error.message}</p> : null}
       <ConfirmDialog open={revokeClaim !== null} tone="danger" title={t`Revoke this claim code?`}
-        message={t`${revokeClaim?.member_display_name ?? ""} will no longer be able to use it. Issue a new code if they still need one.`}
+        message={t`${ph({ memberDisplayName: revokeClaim?.member_display_name ?? "" })} will no longer be able to use it. Issue a new code if they still need one.`}
         confirmLabel={t`Revoke`} pending={revoke.isPending} onCancel={() => setRevokeClaim(null)}
         onConfirm={() => { if (revokeClaim) revoke.mutate(revokeClaim.id, { onSettled: () => setRevokeClaim(null) }); }} />
     </Card>

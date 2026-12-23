@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -9,6 +9,7 @@ import { isRetryable } from "../../../lib/api/errors";
 
 import { SmartGroupsPanel } from "./SmartGroupsPanel";
 import { groupingErrorText, groupingKeys, groupingsApi, useGroupingDimensions, type GroupingDimension } from "./groupingsApi";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 type ArchivedRow = { id: number; name: string; kind: "dimension" | "value" | "group"; parentArchived?: boolean };
 
@@ -26,7 +27,7 @@ function ArchivedGroupings({ makerspaceId }: { makerspaceId: number }) {
     for (const value of dimension.values.filter(row => row.archived)) {
       const parentArchived = dimension.archived || dimension.values.some(parent =>
         parent.id !== value.id && parent.archived && value.path.startsWith(parent.path));
-      archived.push({ id: value.id, name: t`${dimension.name} · ${value.name}`, kind: "value", parentArchived });
+      archived.push({ id: value.id, name: t`${ph({ dimensionName: dimension.name })} · ${ph({ name: value.name })}`, kind: "value", parentArchived });
     }
   }
   for (const group of groups.data ?? []) {
@@ -45,14 +46,14 @@ function ArchivedGroupings({ makerspaceId }: { makerspaceId: number }) {
     <button type="button" className="desk-button justify-self-start" aria-expanded={open} aria-controls={panelId}
       onClick={() => setOpen(value => !value)}>{t`Archived groupings`}</button>
     {open ? <div id={panelId} className="grid gap-3">
-      {dimensions.isPending || groups.isPending ? <p role="status">{t`Loading archived groupings…`}</p> : null}
+      {dimensions.isPending || groups.isPending ? <LiveStatus>{t`Loading archived groupings…`}</LiveStatus> : null}
       {error ? <ErrorText message={groupingErrorText(error)} /> : null}
       {!archived.length && dimensions.isSuccess && groups.isSuccess ? <p>{t`No archived groupings.`}</p> : null}
       <ul className="grid gap-2">{archived.map(row => <li key={`${row.kind}:${row.id}`}
         className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line p-3">
         <span>{row.name}</span>
         {row.parentArchived ? <span className="text-sm text-muted">{t`Restore the parent first.`}</span>
-          : <button type="button" className="desk-button" aria-label={t`Restore ${row.name}`}
+          : <button type="button" className="desk-button" aria-label={t`Restore ${ph({ name: row.name })}`}
             disabled={restore.isPending} onClick={() => restore.mutate(row)}>{t`Restore`}</button>}
       </li>)}</ul>
     </div> : null}
@@ -90,7 +91,7 @@ function DimensionCard({ makerspaceId, dimension, editable }: { makerspaceId: nu
     {live.length ? <ul className="grid gap-1">{live.map(value => <li key={value.id} className="flex items-center justify-between gap-3 text-sm"
       style={{ paddingInlineStart: `${(value.path.split("/").length - 3) * 1.25}rem` }}>
       <span>{value.name}</span>
-      {editable ? <button type="button" className="desk-button" disabled={archiveValue.isPending} aria-label={t`Archive ${value.name}`}
+      {editable ? <button type="button" className="desk-button" disabled={archiveValue.isPending} aria-label={t`Archive ${ph({ name: value.name })}`}
         onClick={() => setConfirm({ kind: "value", id: value.id, name: value.name })}>{t`Archive`}</button> : null}</li>)}</ul>
       : <p className="text-sm text-muted">{t`No values yet.`}</p>}
     {editable ? <form className="flex flex-wrap items-end gap-3" onSubmit={event => { event.preventDefault(); if (name.trim()) add.mutate(); }}>
@@ -103,7 +104,7 @@ function DimensionCard({ makerspaceId, dimension, editable }: { makerspaceId: nu
     </form> : null}
     {error && !confirm ? <ErrorText message={groupingErrorText(error)} /> : null}
     <ConfirmDialog open={confirm !== null} tone="danger" confirmLabel={t`Archive`}
-      title={confirm?.kind === "value" ? t`Archive ${confirm.name}?` : t`Archive ${dimension.name}?`}
+      title={confirm?.kind === "value" ? t`Archive ${ph({ confirmName: confirm.name })}?` : t`Archive ${ph({ dimensionName: dimension.name })}?`}
       message={confirm?.kind === "value"
         ? t`Members and staff can no longer choose this value. Staff grouping limits and smart groups that use it stop matching it.`
         : t`The join form stops asking it and staff can no longer set it. Staff grouping limits and smart groups built on it stop matching.`}

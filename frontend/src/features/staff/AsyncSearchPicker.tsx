@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useId, useRef, useState } from "react";
 import { BoxSpinner } from "../../components/BoxSpinner";
 import { SearchField, searchItemStyle } from "../../components/ui/SearchField";
@@ -27,8 +27,12 @@ export function AsyncSearchPicker({ label, helper, placeholder, selected, option
     const timer = window.setTimeout(() => search.current(term.trim()), 250);
     return () => window.clearTimeout(timer);
   }, [term]);
+  // P4-F2: while a search is loading the old results are not shown, so nothing can be picked from them,
+  // and the highlight goes back to the top when a new result set arrives.
+  const optionIds = options.map((row) => row.id).join(",");
+  useEffect(() => { setActive(0); }, [optionIds]);
   const chosen = new Set(selected.map((row) => row.id));
-  const choices = options.filter((row) => !chosen.has(row.id));
+  const choices = loading ? [] : options.filter((row) => !chosen.has(row.id));
   const expanded = open && !disabled;
   const pick = (row: PickerOption) => { onChange([...selected, row]); setTerm(""); setActive(0); };
   const remove = (row: PickerOption) => onChange(selected.filter((entry) => entry.id !== row.id));
@@ -40,7 +44,7 @@ export function AsyncSearchPicker({ label, helper, placeholder, selected, option
       {selected.map((row) => <li key={row.id} className="flex min-h-9 items-center gap-1 rounded-full border border-line bg-surface py-1 pl-3 pr-1 text-sm text-ink">
         <span className="break-words">{row.label}</span>
         {!disabled ? <button type="button" className="grid size-7 place-items-center rounded-full text-muted hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
-          aria-label={t`Remove ${row.label}`} onClick={() => remove(row)}>×</button> : null}
+          aria-label={t`Remove ${ph({ label: row.label })}`} onClick={() => remove(row)}>×</button> : null}
       </li>)}
     </ul> : null}
     <div className="relative">
@@ -55,7 +59,7 @@ export function AsyncSearchPicker({ label, helper, placeholder, selected, option
           if (event.key === "ArrowDown") { event.preventDefault(); setOpen(true); setActive((value) => Math.min(value + 1, Math.max(choices.length - 1, 0))); }
           else if (event.key === "ArrowUp") { event.preventDefault(); setActive((value) => Math.max(value - 1, 0)); }
           else if (event.key === "Enter" && expanded && choices[active]) { event.preventDefault(); pick(choices[active]); }
-          else if (event.key === "Escape" && !term) setOpen(false);
+          else if (event.key === "Escape" && expanded) { event.preventDefault(); setOpen(false); }
         }} />
       {expanded ? <ul id={`${id}-list`} role="listbox" aria-label={label}
         className="sw-search-pop absolute inset-x-0 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-xl border border-line bg-panel p-1 shadow-lg">

@@ -324,7 +324,9 @@ describe("event staff invitation", () => {
     api.staffRequest.mockResolvedValue({ id: 1 });
     wrap(<EventStaffInvitePage />);
     fireEvent.click(await screen.findByRole("button", { name: "Accept staff invitation" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Your event staff access is active");
+    // The layout also owns an (empty) live region, so find the success message itself and check it is a status.
+    const done = await screen.findByText(/Your event staff access is active/);
+    expect(done.closest('[role="status"]')).not.toBeNull();
     expect(JSON.parse(writes()[0][1].body)).toEqual({ token: "helper-secret" });
     expect(window.sessionStorage.getItem("spaceworks.eventStaffInvite")).toBeNull();
     expect(screen.getByRole("button", { name: "Open helper workspace" })).toBeVisible();
@@ -335,6 +337,7 @@ describe("event staff invitation", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Accept staff invitation" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("This invitation was sent to a different email address.");
     expect(screen.getByRole("button", { name: "Accept staff invitation" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Accept staff invitation" })).not.toHaveAttribute("aria-disabled");
     expect(window.sessionStorage.getItem("spaceworks.eventStaffInvite")).toBe("helper-secret");
   });
   it("accepting is sent once while it is in flight, and Cancel is off with the reason", async () => {
@@ -343,13 +346,23 @@ describe("event staff invitation", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Accept staff invitation" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Accepting…" })).toBeDisabled());
     expect(writes()).toHaveLength(1);
-    expect(screen.getAllByRole("button", { name: "Cancel invitation" })[0]).toBeDisabled();
+    // Blocked with a visible reason: focusable (aria-disabled), and a click does not cancel.
+    const cancel = screen.getAllByRole("button", { name: "Cancel invitation" })[0];
+    expect(cancel).toHaveAttribute("aria-disabled", "true");
+    expect(cancel).toHaveAccessibleDescription("Wait for the invitation to finish.");
+    fireEvent.click(cancel);
+    expect(window.sessionStorage.getItem("spaceworks.eventStaffInvite")).toBe("helper-secret");
   });
   it("a link with no token says so and offers no acceptance", async () => {
     window.history.replaceState(null, "", "/event-staff-invite");
     wrap(<EventStaffInvitePage />);
     expect(await screen.findByText("The invitation link is missing its token. Open the original invitation link again.")).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Accept staff invitation" })?.hasAttribute("disabled") ?? true).toBe(true);
+    // A signed-in invitee sees the accept action blocked with its reason, and a click sends nothing.
+    const accept = screen.getByRole("button", { name: "Accept staff invitation" });
+    expect(accept).toHaveAttribute("aria-disabled", "true");
+    expect(accept).toHaveAccessibleDescription("The invitation link is missing its token.");
+    fireEvent.click(accept);
+    expect(writes()).toHaveLength(0);
   });
   it("signed out: only the sign-in panel shows, never the acceptance", async () => {
     api.refresh.mockResolvedValue(false);

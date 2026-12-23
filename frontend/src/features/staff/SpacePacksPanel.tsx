@@ -1,10 +1,11 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { SettingsRow } from "../../components/ui";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Field } from "../../components/ui";
 import { SpacePackProfilePicker } from "./SpacePackProfilePicker";
 import { exportSpacePack, importSpacePack, savePackProfile, type PackPreview, type SpacePack } from "./spacePacksApi";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export function SpacePacksPanel({ makerspaceId, isSuperadmin }: { makerspaceId: number; isSuperadmin: boolean }) {
   const queries = useQueryClient();
@@ -54,14 +55,14 @@ export function SpacePacksPanel({ makerspaceId, isSuperadmin }: { makerspaceId: 
       }}>{t`Download JSON`}</button>
     </div>
     {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
-    {message ? <p role="status" className="text-sm text-ink">{message}</p> : null}
+    {message ? <LiveStatus className="text-sm text-ink">{message}</LiveStatus> : null}
     {preview ? <div className="grid gap-2">
-      <p className="text-sm">{t`${preview.changes.length} changes. Entries absent from the pack are retained.`}</p>
+      <p className="text-sm">{t`${ph({ changesCount: preview.changes.length })} changes. Entries absent from the pack are retained.`}</p>
       {preview.changes.map((change) => <details key={`${change.section}/${change.key}`} className="min-w-0 text-sm">
         <summary>{change.section}: {change.key}</summary>
         <div className="grid gap-2 @md:grid-cols-2">
-          <pre className="overflow-auto whitespace-pre-wrap break-all rounded border border-line p-2">{t`Before: ${JSON.stringify(change.before, null, 2)}`}</pre>
-          <pre className="overflow-auto whitespace-pre-wrap break-all rounded border border-line p-2">{t`After: ${JSON.stringify(change.after, null, 2)}`}</pre>
+          <pre className="overflow-auto whitespace-pre-wrap break-all rounded border border-line p-2">{t`Before: ${ph({ stringify: JSON.stringify(change.before, null, 2) })}`}</pre>
+          <pre className="overflow-auto whitespace-pre-wrap break-all rounded border border-line p-2">{t`After: ${ph({ stringify: JSON.stringify(change.after, null, 2) })}`}</pre>
         </div>
       </details>)}
     </div> : null}

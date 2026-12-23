@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ErrorBlock, ErrorText, Modal } from "../../../components/ui";
 import { LogoLoader } from "../../../components/LogoLoader";
@@ -47,7 +47,7 @@ export function TrackingConversionDialog({ product, makerspaceId, slug, open, on
   const blocked = blockers.length > 0;
   const close = () => { if (!convert.isPending) { convert.reset(); onClose(); } };
   const confirmLabel = data?.target === "individual" ? t`Convert to individual units` : t`Convert to a count`;
-  return <Modal open={open} onClose={close} busy={convert.isPending} title={t`Change how ${product.name} is tracked`}
+  return <Modal open={open} onClose={close} busy={convert.isPending} title={t`Change how ${ph({ productName: product.name })} is tracked`}
     footer={<div className="desk-actions flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
       <button type="button" className="desk-button w-full sm:w-auto" disabled={convert.isPending} onClick={close}>{t`Cancel`}</button>
       {data ? <button type="button" className="desk-button-danger w-full sm:w-auto" disabled={convert.isPending || blocked}
@@ -57,10 +57,10 @@ export function TrackingConversionDialog({ product, makerspaceId, slug, open, on
     {isSurfaceOff(preview.error) || (preview.error instanceof StructuredApiError && preview.error.status === 403) ? <ErrorText message={inventoryRefusalText(preview.error)} />
       : preview.error ? <ErrorBlock error={preview.error} resource={t`the conversion check`} onRetry={() => { void preview.refetch(); }} /> : null}
     {data ? <div className="grid gap-4 text-sm">
-      <p className="text-ink">{t`From ${modeLabel(data.current)} to ${modeLabel(data.target)}.`}</p>
+      <p className="text-ink">{t`From ${ph({ modeLabel: modeLabel(data.current) })} to ${ph({ target: modeLabel(data.target) })}.`}</p>
       <ul className="grid gap-1 text-ink" aria-label={t`What will change`}>
-        {data.target === "individual" ? <li>{plural(data.units_to_create, { one: "# unit will be created, each ready for its own QR label.", other: "# units will be created, each ready for its own QR label." })}</li> : null}
-        {data.target === "quantity" ? <li>{plural(data.units_to_retire, { one: "# unit will be retired and its QR code revoked; the count becomes #.", other: "# units will be retired and their QR codes revoked; the count becomes #." })}</li> : null}
+        {data.target === "individual" ? <li>{plural(ph({ unitsToCreate: data.units_to_create }), { one: "# unit will be created, each ready for its own QR label.", other: "# units will be created, each ready for its own QR label." })}</li> : null}
+        {data.target === "quantity" ? <li>{plural(ph({ unitsToRetire: data.units_to_retire }), { one: "# unit will be retired and its QR code revoked; the count becomes #.", other: "# units will be retired and their QR codes revoked; the count becomes #." })}</li> : null}
         <li>{t`Loan history, scans and evidence stay attached to the item, and the change is recorded in the audit log.`}</li>
       </ul>
       {blocked ? <div id="conversion-blocked" role="alert" className="grid gap-2 rounded-control border border-danger-line bg-panel p-3 text-danger">

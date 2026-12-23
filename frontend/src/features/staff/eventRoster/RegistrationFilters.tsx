@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 
 import { staffRequest } from "../../../lib/api";
@@ -28,7 +28,7 @@ export function RegistrationFiltersBar({ value, onChange, tickets, counts }: {
   const active = Boolean(value.status || value.ticket_type || value.q);
   return <div className="mb-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3" role="group" aria-label={t`Filter registrations`}>
     <div className="min-w-0 sm:col-span-3"><SegmentedControl label={t`Registration status`} value={value.status ?? ""} onChange={status => onChange({ ...value, status })}
-      options={STATUS_QUEUES.map(status => { const count = queueCount(status, counts); return { value: status, label: count === undefined ? queueLabel(status) : t`${queueLabel(status)} (${count})` }; })} /></div>
+      options={STATUS_QUEUES.map(status => { const count = queueCount(status, counts); return { value: status, label: count === undefined ? queueLabel(status) : t`${ph({ queueLabel: queueLabel(status) })} (${count})` }; })} /></div>
     <label className="grid min-w-0 gap-1 text-sm font-semibold">{t`Search guests`}
       <SearchField className="desk-input" value={value.q ?? ""} onChange={event => onChange({ ...value, q: event.target.value })} /></label>
     {tickets.length ? <label className="grid min-w-0 gap-1 text-sm font-semibold">{t`Ticket`}

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
@@ -19,7 +19,7 @@ export function RefillConsumableDialog({ item, onClose, onDone }: { item: ToBuyI
     onSuccess: () => { onDone(); onClose(); },
   });
   const ready = /^\d{1,10}(\.\d{1,2})?$/.test(amount.trim()) && Number(amount) > 0;
-  return <Modal open onClose={onClose} title={t`Refill consumable from ${item.name}`}>
+  return <Modal open onClose={onClose} title={t`Refill consumable from ${ph({ name: item.name })}`}>
     <form className="grid gap-4" onSubmit={event => { event.preventDefault(); if (ready) refill.mutate(); }}>
       <p className="text-sm text-muted">{t`Adds what arrived to the machine consumable this request came from. It can only be credited once.`}</p>
       <Field label={t`Amount received (grams)`}><input className="desk-input" inputMode="decimal" required value={amount}

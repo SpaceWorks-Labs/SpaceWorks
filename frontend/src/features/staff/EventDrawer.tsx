@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { EventReadinessPanel, EventDayPanel } from "./eventProgramme";
 import { useEffect, useState } from "react";
 
@@ -42,6 +42,7 @@ import { EventAddonPanel } from "./eventProgramme/EventAddonPanel";
 import { EventParticipationSection } from "./eventParticipation/EventParticipationSection";
 import { ProgrammeSessionBoundary } from "./eventProgramme/sessionScope";
 import { ScreenHelp } from "../help/HelpLink";
+import { EventRefundsLink } from "./refunds/EventRefundsLink";
 
 type Action = "publish" | "cancel" | "complete";
 
@@ -103,8 +104,8 @@ export function EventDrawer({ eventId, makerspaceId, onClose, onOpenSeries, enab
 
   const series = event?.series_summary;
   const seriesId = series?.id;
-  const recurring = series ? onOpenSeries && seriesId ? <button type="button" className="relative rounded-full border border-info px-2 py-0.5 text-xs font-semibold text-info-ink before:absolute before:-inset-x-1 before:-inset-y-3 hover:bg-info-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" onClick={() => onOpenSeries(seriesId)}>{t`Recurring · ${series.title}`}</button>
-    : <span className="rounded-full border border-info px-2 py-0.5 text-xs font-semibold text-info-ink">{t`Recurring · ${series.title}`}</span> : null;
+  const recurring = series ? onOpenSeries && seriesId ? <button type="button" className="relative rounded-full border border-info px-2 py-0.5 text-xs font-semibold text-info-ink before:absolute before:-inset-x-1 before:-inset-y-3 hover:bg-info-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" onClick={() => onOpenSeries(seriesId)}>{t`Recurring · ${ph({ seriesTitle: series.title })}`}</button>
+    : <span className="rounded-full border border-info px-2 py-0.5 text-xs font-semibold text-info-ink">{t`Recurring · ${ph({ seriesTitle: series.title })}`}</span> : null;
   // Every tab and section is gated on the same event staff grant the API enforces (eventDrawerSurfaces).
   const surfaces = eventDrawerSurfaces(event, access, enabledFeatures, enabledModules);
   const { checkable, sections } = surfaces;
@@ -119,7 +120,7 @@ export function EventDrawer({ eventId, makerspaceId, onClose, onOpenSeries, enab
       <DetailLayout title={event?.title ?? t`Event details`} back={{ label: t`All events`, onClick: onClose }}
         identity={event ? { kind: "date", date: event.starts_at } : undefined}
         status={event ? <StatusBadge domain="event" status={event.status} label={opsStatusLabel(event.status)} /> : undefined}
-        meta={event ? [...(recurring ? [recurring] : []), event.is_public ? t`Public` : t`Private`, event.location, (event.capacity ? t`${event.registration_counts.registered + event.registration_counts.attended} / ${event.capacity} going` : t`${event.registration_counts.registered + event.registration_counts.attended} / unlimited going`)] : undefined}
+        meta={event ? [...(recurring ? [recurring] : []), event.is_public ? t`Public` : t`Private`, event.location, (event.capacity ? t`${ph({ registered: event.registration_counts.registered + event.registration_counts.attended })} / ${ph({ capacity: event.capacity })} going` : t`${ph({ registered: event.registration_counts.registered + event.registration_counts.attended })} / unlimited going`)] : undefined}
         state={opsQueryState(eventQuery, t`this event`)} tabs={tabs.tabs} activeTab={tabs.active}
         actions={{ primary: event?.status === "draft" && access.publish ? { label: t`Publish`, confirms: true, onClick: () => setConfirm("publish") }
           : event?.status === "published" && access.checkIn ? { label: t`Open check-in`, targetsTab: "checkin", onClick: () => tabs.select("checkin") }
@@ -127,13 +128,15 @@ export function EventDrawer({ eventId, makerspaceId, onClose, onOpenSeries, enab
           // Ending an event is routine on event day, so it sits one click away in the header, not only in Settings.
           overflow: event?.status === "published" && access.publish ? [{ label: t`Complete event`, confirms: true, onClick: () => setConfirm("complete") },
             { label: t`Cancel event`, confirms: true, tone: "danger", onClick: () => setConfirm("cancel") }] : undefined }}
-        banner={readOnly ? { size: "banner", tone: "warn", lead: t`This event is ${event?.status}. It can’t be edited.` } : undefined}
+        banner={readOnly ? { size: "banner", tone: "warn", lead: t`This event is ${ph({ status: event?.status })}. It can’t be edited.` } : undefined}
         danger={tabs.section === "settings" && event?.status === "published" && access.publish ? [{ title: t`Cancel event`, consequence: t`Registrants are notified and registration closes.`, action: { label: t`Cancel event`, onClick: () => setConfirm("cancel") } }] : []}
         aside={event && tabs.active === "overview" ? <EventAtAGlance event={event} onCheckIn={checkable && access.checkIn ? () => tabs.select("checkin") : undefined} /> : undefined}
         main={event ? <div className="grid gap-6">
           {tabs.section && sections[tabs.section] ? <ScreenHelp screen={`events.${tabs.section}`} /> : null}
           {/* Event home: what needs doing first, then the numbers, then the details and linked records. */}
           {tabs.active === "overview" ? <>
+            {/* F10: the cancel confirmation promises refund cases; once cancelled, link straight to them. */}
+            {event.status === "cancelled" ? <EventRefundsLink eventId={event.id} /> : null}
             <EventReadinessPanel eventId={eventId} />
             {access.checkIn ? <EventDayPanel eventId={eventId} /> : null}
             <EventOverview event={event} onRegistrations={access.registrations ? () => tabs.select("registrations") : undefined} />

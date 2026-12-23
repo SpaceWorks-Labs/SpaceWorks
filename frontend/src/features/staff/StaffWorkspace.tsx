@@ -26,6 +26,7 @@ import {
 import { isOrganizationDerived, MEMBERSHIP_ONLY_TABS, spaceRoleLabel, tabCarriesSpace, tabsForSpaceAuthority, withSpaceHint, workLandingTab } from "./spaceAuthority";
 import type { StaffAuthUser } from "../../lib/api";
 import type { Makerspace } from "./panels/shared";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export function StaffWorkspace({
   activeMakerspace,
@@ -166,11 +167,11 @@ export function StaffWorkspace({
         roleName={activeRoleName} isSuperadmin={isSuperadmin} makerspaces={makerspaces} setSelected={setSelected}
         setTab={setTab} signOut={signOut} actions={actions}>
         {notice}
-        {routeState?.otherSpace && !routeTabDenied ? <div role="status" className="mb-4"><Callout size="inline" tone="warn"
-          lead={t`You don't have access to that space; showing ${spaceName}.`} /></div> : null}
-        {unavailablePage && !routeTabDenied ? <div role="status" className="mb-4"><Callout size="inline" tone="warn"
+        {routeState?.otherSpace && !routeTabDenied ? <LiveStatus as="div" className="mb-4"><Callout size="inline" tone="warn"
+          lead={t`You don't have access to that space; showing ${spaceName}.`} /></LiveStatus> : null}
+        {unavailablePage && !routeTabDenied ? <LiveStatus as="div" className="mb-4"><Callout size="inline" tone="warn"
           lead={t`${unavailablePage} isn't open to you in ${spaceName}.`}
-          body={orgDerived && MEMBERSHIP_ONLY_TABS.includes(routeState?.unavailableTab ?? "") ? t`Your access here comes through an organization, and that page is for the space's own staff. You're on ${herePage} instead.` : t`You're on ${herePage} instead.`} /></div> : null}
+          body={orgDerived && MEMBERSHIP_ONLY_TABS.includes(routeState?.unavailableTab ?? "") ? t`Your access here comes through an organization, and that page is for the space's own staff. You're on ${herePage} instead.` : t`You're on ${herePage} instead.`} /></LiveStatus> : null}
         {/* #115: say plainly whose space this is; Lane C's PII banner is the action that opens or
             closes the window (the Users tab already renders it, so it is not shown twice there). */}
         {isSuperadmin && activeMakerspace && actions.length > 0 && !platformPage ? <div className="mb-4 grid gap-3"><Callout size="inline" tone="warn"

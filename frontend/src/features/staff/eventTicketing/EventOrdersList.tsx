@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Download, ShoppingBag } from "lucide-react";
 import { StatusPill } from "../../../components/ui";
@@ -37,13 +37,13 @@ export function EventOrdersList({ eventId, makerspaceId, exportsOn = false }: { 
         <div className="grid min-w-0 gap-1">
           <span className="font-semibold text-ink">#{order.id} · {order.buyer_name}</span>
           <span className="text-sm text-muted">{money(order.total, order.currency)} · {order.seats.length} places
-            {unclaimed.length ? t` · ${unclaimed.length} not claimed yet` : ""}</span>
-          {unclaimed.length ? <span className="text-xs text-muted">{t`Waiting: ${unclaimed.map(seat => seat.attendee_email || t`no email yet`).join(", ")}`}</span> : null}
+            {unclaimed.length ? t` · ${ph({ unclaimedCount: unclaimed.length })} not claimed yet` : ""}</span>
+          {unclaimed.length ? <span className="text-xs text-muted">{t`Waiting: ${ph({ unclaimed: unclaimed.map(seat => seat.attendee_email || t`no email yet`).join(", ") })}`}</span> : null}
         </div>
         <span className="flex flex-wrap gap-2">
           {order.payment_disputed ? <StatusPill label={t`Payment disputed`} tone="danger" /> : null}
           <StatusPill label={ORDER_STATUS[order.status].label} tone={ORDER_STATUS[order.status].tone} />
-          <button type="button" className="desk-button min-h-11" aria-label={t`View order #${order.id}`} onClick={() => setOpen(order.id)}>{t`View`}</button>
+          <button type="button" className="desk-button min-h-11" aria-label={t`View order #${ph({ orderId: order.id })}`} onClick={() => setOpen(order.id)}>{t`View`}</button>
         </span>
       </li>;
     })}</ul>

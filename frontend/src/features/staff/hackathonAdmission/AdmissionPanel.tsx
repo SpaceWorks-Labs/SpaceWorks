@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ListLayout } from '../../../components/layouts'
@@ -69,7 +69,7 @@ export function AdmissionPanel({ makerspaceId, eventId, configVersion, reviewers
             reviewer_ids: reviewerIds, subjects: Object.values(selected).map(s => s.cohort_id ? { cohort_id: s.cohort_id } : { application_id: s.application_id }) } })}>{t`Assign reviewers`}</button>
       </div></Card> : null}
       {applications.data?.results.map(application => <Card key={application.id}><div className="flex flex-wrap items-center justify-between gap-3">
-        <label className="flex min-h-11 items-center gap-3 text-sm text-ink">{canManage ? <input type="checkbox" aria-label={t`Select ${application.alias}`} checked={Boolean(selected[key(application)])}
+        <label className="flex min-h-11 items-center gap-3 text-sm text-ink">{canManage ? <input type="checkbox" aria-label={t`Select ${ph({ alias: application.alias })}`} checked={Boolean(selected[key(application)])}
           disabled={!DECIDABLE.includes(application.state)} onChange={e => choose(application, e.target.checked)} /> : null}
           <span className="font-semibold">{application.alias}</span>{application.cohort_id ? <span className="text-muted">{t`Team application`}</span> : null}</label>
         <span className="flex flex-wrap items-center gap-2">
@@ -79,7 +79,7 @@ export function AdmissionPanel({ makerspaceId, eventId, configVersion, reviewers
         <span className="flex flex-wrap gap-2">
           {application.review_id ? <button type="button" className="desk-button-primary" onClick={() => onReview(application.review_id!)}>{t`Open my review`}</button> : null}
           {onSelectApplication && application.state === 'offered' ? <button type="button" className="desk-button" onClick={() => onSelectApplication({ id: application.id, version: application.version })}>{t`RSVP tools`}</button> : null}
-          {canManage && application.draft_batch_id ? <button type="button" className="desk-button" onClick={() => setResumeBatchId(application.draft_batch_id!)}>{t`Resume private batch #${application.draft_batch_id}`}</button> : null}
+          {canManage && application.draft_batch_id ? <button type="button" className="desk-button" onClick={() => setResumeBatchId(application.draft_batch_id!)}>{t`Resume private batch #${ph({ draftBatchId: application.draft_batch_id })}`}</button> : null}
         </span>
       </div></Card>)}
       {canManage ? <DecisionBatchPanel resumeBatchId={resumeBatchId} eventId={eventId} selections={Object.values(selected)} onReleased={() => setSelected({})} /> : null}

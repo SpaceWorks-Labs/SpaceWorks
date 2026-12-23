@@ -28,6 +28,7 @@ describe("DataExportsPanel", () => {
     expect(screen.getByRole("button", { name: /Hide what's included/ })).toBeInTheDocument();
     expect(screen.getByText(/not a migration backup/i)).toBeVisible();
     expect(await screen.findByRole("button", { name: "Request export" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Request export" })).not.toHaveAttribute("aria-disabled");
   });
 
   it("labels expired jobs and offers a download only for the live job", async () => {
@@ -44,7 +45,7 @@ describe("DataExportsPanel", () => {
   it("requests only REDACTED fidelity", async () => {
     renderPanel();
     const request = await screen.findByRole("button", { name: "Request export" });
-    await waitFor(() => expect(request).toBeEnabled());
+    await waitFor(() => { expect(request).toBeEnabled(); expect(request).not.toHaveAttribute("aria-disabled"); });
     fireEvent.click(request);
 
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith(

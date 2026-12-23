@@ -7,6 +7,7 @@ import { useAssignSpeaker, useInviteSpeaker, useSpeakerCandidates } from "./even
 import { panelField, panelInput, panelReveal } from "./eventPanelStyles";
 import { eventErrorText } from "./eventUi";
 import { BoxArt } from "../../components/BoxSpinner";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export type SpeakerSection = { slug: string; title: string };
 const RELATION = () => ({ member: t`Member`, staff: t`Staff`, registrant: t`Registered for this event` }) as const;
@@ -72,7 +73,7 @@ export function InviteSpeakerForm({ eventId, sections, disabled }: { eventId: nu
     {invite.error ? <p role="alert" className="text-sm text-danger">{eventErrorText(invite.error)}</p> : null}
     <button className="desk-button-primary justify-self-start" type="submit" disabled={disabled || !name.trim() || invite.isPending}>{invite.isPending ? <><BoxArt size={16} mono />{t`Creating…`}</> : t`Create claim link`}</button>
   </form>
-    {claimUrl ? <div role="status" className={`${panelReveal} mt-4`}>
+    {claimUrl ? <LiveStatus as="div" className={`${panelReveal} mt-4`}>
       <p>{t`Copy this link now. It is shown once and works for one account.`}</p>
       <output className="break-all code-text">{claimUrl}</output>
       <div className="flex flex-wrap gap-2">
@@ -83,6 +84,6 @@ export function InviteSpeakerForm({ eventId, sections, disabled }: { eventId: nu
         <button className="desk-button" type="button" onClick={() => setClaimUrl("")}>{t`Hide link`}</button>
       </div>
       {copied ? <p className="text-sm">{copied}</p> : null}
-    </div> : null}
+    </LiveStatus> : null}
   </Card>;
 }

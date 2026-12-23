@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { DetailDrawer, ErrorBlock, ListRow, StatusPill } from "../../../components/ui";
@@ -45,9 +45,9 @@ export function ModulePurgeDrawer({ spaceId, name, labels, onClose }: {
       {plans.data?.plans.map(plan => <ListRow key={plan.key} title={label(plan.key)} meta={plan.summary}
         right={plan.installed ? <StatusPill label={t`Installed`} /> :
           <button type="button" className="desk-button" onClick={() => { purge.reset(); setSelected(plan.key); }}
-            aria-label={t`Preview purge of ${label(plan.key)}`}>{t`Preview`}</button>} />)}
+            aria-label={t`Preview purge of ${ph({ label: label(plan.key) })}`}>{t`Preview`}</button>} />)}
       {selected ? <section className="grid gap-2" aria-label={t`Purge preview`} aria-busy={previewQuery.isFetching}>
-        <h3 className="title-section">{t`Purge preview for ${label(selected)}`}</h3>
+        <h3 className="title-section">{t`Purge preview for ${ph({ label: label(selected) })}`}</h3>
         {previewQuery.isLoading ? <LogoLoader label={t`Counting rows and files`} size={48} /> : null}
         <ErrorBlock error={previewQuery.error} onRetry={() => void previewQuery.refetch()} />
         {preview && !previewQuery.error ? <>
@@ -62,7 +62,7 @@ export function ModulePurgeDrawer({ spaceId, name, labels, onClose }: {
         </> : null}
       </section> : null}
     </div>
-    {confirming && preview ? <TypedConfirmDialog title={t`Purge ${label(preview.key)} data`} expected={preview.key} what={t`module key`}
+    {confirming && preview ? <TypedConfirmDialog title={t`Purge ${ph({ label: label(preview.key) })} data`} expected={preview.key} what={t`module key`}
       message={t`This permanently deletes the data in the preview for ${name}.`} confirmLabel={t`Purge for good`}
       pending={purge.isPending} error={purge.error} onConfirm={purge.mutate} onCancel={() => setConfirming(false)} /> : null}
   </DetailDrawer>;

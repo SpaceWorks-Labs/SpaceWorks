@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useId, useRef, useState } from "react";
 
 import { ErrorBlock, ErrorText, SettingsRow } from "../../components/ui";
@@ -16,16 +16,16 @@ import {
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable, placeFieldErrors, StructuredApiError } from "../../lib/api/errors";
 import { wireFieldErrors } from "./fieldErrorWiring";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Props = { makerspaceId: number; domain: SettingsDomain };
 
 const READ_ONLY_NOTE: Record<SettingsDomain, string> = {
   shop: t`Shop Managers can change shop settings unless the Space Manager locks them.`,
-  events: "You can see these settings. The Space Manager decides who can change them.",
-  bookings: "You can see these settings. The Space Manager decides who can change them.",
-  machines: "You can see these settings. Changing them needs the Space Manager's go-ahead, and your "
-    + "machine types must cover every machine here, because they apply to all of them.",
-  inventory: "You can change loan length and renewals. The Space Manager decides who can change the rest.",
+  events: t`You can see these settings. The Space Manager decides who can change them.`,
+  bookings: t`You can see these settings. The Space Manager decides who can change them.`,
+  machines: t`You can see these settings. Changing them needs the Space Manager's go-ahead, and your machine types must cover every machine here, because they apply to all of them.`,
+  inventory: t`You can change loan length and renewals. The Space Manager decides who can change the rest.`,
 };
 
 /**
@@ -96,7 +96,7 @@ function DomainSettingsEditor({ makerspaceId, domain }: Props) {
     {features.length ? <SettingsRow label={t`Features`}
       helper={t`Optional features for this area. Each has its own switch; turning one off keeps its data.`}>
       <fieldset className="grid min-w-0 gap-2">
-        <legend className="sr-only">{DOMAIN_TITLES[domain]} features</legend>
+        <legend className="sr-only">{t`${ph({ area: DOMAIN_TITLES[domain] })} features`}</legend>
         {features.map((feature) => {
           const field = featureWire(feature.key);
           return <div key={feature.key} className="grid min-w-0 gap-1">
@@ -119,7 +119,7 @@ function DomainSettingsEditor({ makerspaceId, domain }: Props) {
         <ErrorText message={featureErrors.general}
           onRetry={!busy && failedFeatures && canRetryWrite(toggle.error) && canToggle(failedFeatures)
             ? () => writeFeatures(failedFeatures) : undefined} />
-        {toggle.isSuccess ? <p role="status" className="text-sm text-muted">{t`Features updated.`}</p> : null}
+        {toggle.isSuccess ? <LiveStatus className="text-sm text-muted">{t`Features updated.`}</LiveStatus> : null}
       </fieldset>
     </SettingsRow> : null}
     {settingNames.length ? <DomainSettingsFields key={JSON.stringify(settings)} values={settings}
@@ -131,7 +131,7 @@ function DomainSettingsEditor({ makerspaceId, domain }: Props) {
       onRetry={!busy && failedSettings && canRetryWrite(save.error) && canSave(failedSettings)
         ? () => writeSettings(failedSettings) : undefined}
       onSave={writeSettings} /> : null}
-    {save.isSuccess ? <p role="status" className="text-sm text-muted">{t`Settings saved.`}</p> : null}
+    {save.isSuccess ? <LiveStatus className="text-sm text-muted">{t`Settings saved.`}</LiveStatus> : null}
   </div>;
 }
 

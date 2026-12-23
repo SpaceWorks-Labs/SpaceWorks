@@ -5,6 +5,9 @@ import { DirectLoanReturnModal } from "./DirectLoanReturnModal";
 import type { DirectLoan } from "./DirectLoanList";
 vi.mock("./panels/EvidenceUpload", () => ({ EvidenceUpload: ({ onUploaded }: { onUploaded: (id: number) => void }) => <button onClick={() => onUploaded(9)}>Upload return photo</button> }));
 vi.mock("../inventory/KitChecklist", () => ({ useKitChecklist: () => ({ ready: true, counts: [] }), KitChecklistCapture: () => null }));
+// A blocked step with a reason stays focusable (aria-disabled) and ignores clicks (P5-F2).
+const blocked = (name: string) => expect(screen.getByRole("button", { name })).toHaveAttribute("aria-disabled", "true");
+const open = (name: string) => { const button = screen.getByRole("button", { name }); expect(button).toBeEnabled(); expect(button).not.toHaveAttribute("aria-disabled"); };
 const loan: DirectLoan = { id: 8, public_token: "loan", status: "checked_out", target_label: "Ada", due_at: null, issued_by: null, items: [{ product_name: "Drill", quantity: 2 }], return_scan_required: true,
   return_items: [{ item_id: 4, product_name: "Drill", remaining_quantity: 2, tracking_mode: "bulk", assets: [] }] };
 it("keeps photo, required QR, notes, and every item resolution mandatory across the return steps", async () => {
@@ -18,17 +21,19 @@ it("keeps photo, required QR, notes, and every item resolution mandatory across 
       onQrPayloadChange={setQr} onCancel={vi.fn()} onSubmit={submit} />;
   }
   render(<ReturnTask />);
-  await waitFor(() => expect(screen.getByRole("button", { name: "Next" })).toBeEnabled());
+  await waitFor(() => open("Next"));
   fireEvent.change(screen.getByLabelText("Returned"), { target: { value: "1" } });
-  expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+  blocked("Next");
   fireEvent.change(screen.getByLabelText("Returned"), { target: { value: "2" } });
   fireEvent.click(screen.getByRole("button", { name: "Next" }));
-  expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+  blocked("Next");
   fireEvent.click(screen.getByRole("button", { name: "Upload return photo" }));
-  expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+  blocked("Next");
   fireEvent.change(screen.getByLabelText("Return QR scan"), { target: { value: "TOOL-QR" } });
   fireEvent.click(screen.getByRole("button", { name: "Next" }));
-  expect(screen.getByRole("button", { name: "Submit return" })).toBeDisabled();
+  blocked("Submit return");
+  fireEvent.click(screen.getByRole("button", { name: "Submit return" }));
+  expect(submit).not.toHaveBeenCalled();
   fireEvent.change(screen.getByRole("textbox", { name: "Return notes" }), { target: { value: "Both drills returned in good condition." } });
   fireEvent.click(screen.getByRole("button", { name: "Submit return" }));
   expect(submit).toHaveBeenCalledWith([{ item_id: 4, returned: 2, damaged: 0, missing: 0 }], []);
@@ -42,13 +47,13 @@ it("rejects negative or fractional outcome buckets even when their sum resolves 
     onCancel={vi.fn()} onSubmit={vi.fn()} />);
   fireEvent.change(screen.getByLabelText("Returned"), { target: { value: "-1" } });
   fireEvent.change(screen.getByLabelText("Damaged"), { target: { value: "3" } });
-  expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+  blocked("Next");
   fireEvent.change(screen.getByLabelText("Returned"), { target: { value: "0.5" } });
   fireEvent.change(screen.getByLabelText("Damaged"), { target: { value: "1.5" } });
-  expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+  blocked("Next");
   fireEvent.change(screen.getByLabelText("Returned"), { target: { value: "2" } });
   fireEvent.change(screen.getByLabelText("Damaged"), { target: { value: "0" } });
-  expect(screen.getByRole("button", { name: "Next" })).toBeEnabled();
+  open("Next");
 });
 
 it("submits an explicit partial return with the selected unit and a QR", async () => {
@@ -65,7 +70,7 @@ it("submits an explicit partial return with the selected unit and a QR", async (
   fireEvent.click(screen.getByLabelText("Return only some items"));
   fireEvent.change(screen.getByLabelText("DRILL-2"), { target: { value: "pending" } });
   fireEvent.click(screen.getByRole("button", { name: "Next" }));
-  expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+  blocked("Next");
   fireEvent.change(screen.getByLabelText("Return QR scan"), { target: { value: "DRILL-1-QR" } });
   fireEvent.click(screen.getByRole("button", { name: "Next" }));
   fireEvent.click(screen.getByRole("button", { name: "Submit return" }));

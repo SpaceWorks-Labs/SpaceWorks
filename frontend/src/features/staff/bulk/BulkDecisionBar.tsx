@@ -1,9 +1,10 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useId, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { ConfirmDialog, ErrorText, Field, Modal } from "../../../components/ui";
 import { StructuredApiError, staffRequest } from "../../../lib/api";
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 export const BULK_LIMIT = 50;
 export type BulkRow = { id: number; label: string };
@@ -33,7 +34,7 @@ export function bulkErrorText(error: unknown, rows: BulkRow[]) {
     const id = error.body.failed_id;
     const row = rows.find(item => item.id === id);
     const why = causeText(error.body.cause) || t`It may have been decided already, or you can't decide it.`;
-    return t`Nothing was changed. ${row?.label ?? t`Item #${id}`} could not be decided: ${why} Untick it and try again.`;
+    return t`Nothing was changed. ${ph({ label: row?.label ?? t`Item #${id}` })} could not be decided: ${why} Untick it and try again.`;
   }
   return error instanceof Error ? error.message : t`That didn't work. Nothing was changed.`;
 }
@@ -94,14 +95,14 @@ function BulkDecisionPanel({ title, rows, decisions, path, onDone }: BarProps) {
   return <div className="mb-4 grid gap-2">
     <button type="button" className="desk-button min-h-11 w-fit" aria-expanded={open} aria-controls={`${id}-panel`}
       onClick={() => setOpen(value => !value)}>{open ? t`Close bulk decisions` : t`Decide several at once`}</button>
-    {decide.isSuccess && !open ? <p role="status" className="text-sm text-muted">{t`Done: ${decide.data.decided} decided.`}</p> : null}
+    {decide.isSuccess && !open ? <LiveStatus className="text-sm text-muted">{t`Done: ${ph({ decided: decide.data.decided })} decided.`}</LiveStatus> : null}
     {open ? <fieldset id={`${id}-panel`} className="grid gap-3 rounded-xl border border-line bg-panel p-3">
       <legend className="title-section px-1">{title}</legend>
       <p className="text-sm text-muted">{t`Pick up to ${BULK_LIMIT}. If any one can't be decided, nothing changes and we tell you which one.`}</p>
       <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
         <input type="checkbox" className="h-4 w-4" checked={allPicked}
           onChange={() => setSelected(allPicked ? [] : visible.slice(0, BULK_LIMIT).map(row => row.id))} />
-        {visible.length > BULK_LIMIT ? t`Select the first ${BULK_LIMIT}` : t`Select all ${visible.length}`}
+        {visible.length > BULK_LIMIT ? t`Select the first ${BULK_LIMIT}` : t`Select all ${ph({ visibleCount: visible.length })}`}
       </label>
       <ul className="grid gap-1 sm:grid-cols-2">{visible.map(row => <li key={row.id}><label className="flex min-h-11 items-center gap-2 text-sm">
         <input type="checkbox" className="h-4 w-4" checked={selected.includes(row.id)} onChange={() => toggle(row.id)}
@@ -118,7 +119,7 @@ function BulkDecisionPanel({ title, rows, decisions, path, onDone }: BarProps) {
           disabled={blocked} onClick={() => { if (needsConfirmation) { setKeepMembership(null); setConfirming(decision); } else submit(decision); }}>
           {`${decision.label}${needsConfirmation ? "…" : ""} (${selected.length})`}</button>;
       })}</div>
-      <p role="status" className="text-sm text-muted">{decide.isPending ? t`Deciding ${selected.length}…` : decide.isSuccess ? t`Done: ${decide.data.decided} decided.` : t`${selected.length} selected`}</p>
+      <LiveStatus className="text-sm text-muted">{decide.isPending ? t`Deciding ${ph({ count: selected.length })}…` : decide.isSuccess ? t`Done: ${ph({ decided: decide.data.decided })} decided.` : t`${ph({ count: selected.length })} selected`}</LiveStatus>
       {errors.general ? <ErrorText message={errors.general} onRetry={retry} /> : null}
     </fieldset> : null}
     <ConfirmDialog open={Boolean(confirming) && !chooseMembership} tone="danger" pending={decide.isPending}

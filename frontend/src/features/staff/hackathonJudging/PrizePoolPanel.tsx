@@ -1,5 +1,5 @@
 import { LogoLoader } from "../../../components/LogoLoader";
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { ErrorBlock, Metric } from '../../../components/ui';
 import { usePrizePool } from './hackmoneyApi';
 import type { Scope } from './types';
@@ -23,6 +23,6 @@ export function PrizePoolPanel({ scope }: { scope: Scope }) {
       <Metric label={t`Still owed`} value={money(data.owed)} danger={Number(data.owed) > 0} />
       <Metric label={t`Recovered`} value={money(data.recovered)} />
     </div>
-    {data.sponsor_direct_awards ? <p className="text-sm">{plural(data.sponsor_direct_awards, { one: "# award paid directly by sponsors.", other: "# awards paid directly by sponsors." })}</p> : null}
+    {data.sponsor_direct_awards ? <p className="text-sm">{plural(ph({ sponsorDirectAwards: data.sponsor_direct_awards }), { one: "# award paid directly by sponsors.", other: "# awards paid directly by sponsors." })}</p> : null}
   </section>;
 }

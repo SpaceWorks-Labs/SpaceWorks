@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Card, ErrorText, StatusBadge } from "../../../components/ui";
 import { StagePlanner } from "./StagePlanner";
@@ -49,7 +49,7 @@ export function ReviewStagesPanel({ eventId }: { eventId: number }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="grid gap-0.5">
           <p className="font-semibold text-ink">{stage.position}. {stage.name}</p>
-          <p className="text-sm text-muted">{plural(stage.reviews_per_application, { one: `# review each · ${stage.criteria.length} criteria`, other: `# reviews each · ${stage.criteria.length} criteria` })}{stage.blind ? t` · blind` : ""} {t` · ${stage.standing} waiting · panel of ${stage.panel.length}`}</p>
+          <p className="text-sm text-muted">{plural(ph({ reviewsPerApplication: stage.reviews_per_application }), { one: `# review each · ${ph({ criteriaCount: stage.criteria.length })} criteria`, other: `# reviews each · ${ph({ criteriaCount: stage.criteria.length })} criteria` })}{stage.blind ? t` · blind` : ""} {t` · ${ph({ standing: stage.standing })} waiting · panel of ${ph({ panelCount: stage.panel.length })}`}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {stage.frozen ? <StatusBadge status="locked" label={t`Criteria fixed`} /> : null}

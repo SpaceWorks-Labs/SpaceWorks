@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useQueries } from "@tanstack/react-query";
 import { RouteLink } from "../../../../components/ui/RouteLink";
 import { staffRequest } from "../../../../lib/api";
@@ -6,6 +6,7 @@ import { isRetryable } from "../../../../lib/api/errors";
 import { consoleSessionHref } from "../../../../lib/api/sessionContext";
 import { staffTabPath } from "../../staffTabs";
 import { isActionable, isUrgent, itemLabel, type Attention } from "./attention";
+import { LiveStatus } from "../../../../components/ui/LiveStatus";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 /** Each space is one small counts-only read; past this many the space switcher is the better tool. */
@@ -46,16 +47,16 @@ export function OtherSpacesWaiting({ spaces }: { spaces: readonly OtherSpace[] }
           {read.isSuccess ? <>{" "}<span className={`shrink-0 text-sm font-semibold tabular-nums ${total ? "rounded-full bg-emphasis px-2.5 py-0.5 text-on-emphasis" : "text-muted"}`}>
             {total}{" "}<span className="sr-only">{plural(total, { one: "item waiting", other: "items waiting" })}</span></span></> : null}
         </RouteLink>
-        {read.isLoading ? <p role="status" className="text-xs text-muted">{t`Checking what is waiting…`}</p> : null}
+        {read.isLoading ? <LiveStatus className="text-xs text-muted">{t`Checking what is waiting…`}</LiveStatus> : null}
         {read.isError ? <div role="alert" className="flex flex-wrap items-center gap-2 text-xs">
           <span className="min-w-0 flex-1">{t`Couldn't load this space. Its numbers are missing, not zero.`}</span>
           {isRetryable(read.error) ? <button type="button" className={`desk-button min-h-11 ${FOCUS}`} onClick={() => { void read.refetch(); }}>{t`Try again`}</button> : null}
         </div> : null}
         {read.isSuccess ? <p className="text-xs text-muted">{!total ? t`Nothing waiting on you.`
           : urgent ? plural(urgent, { one: `# urgent. Largest: ${largest}.`, other: `# urgent. Largest: ${largest}.` })
-          : top ? t`Largest: ${largest} (${top.count}).` : ""}</p> : null}
+          : top ? t`Largest: ${largest} (${ph({ topCount: top.count })}).` : ""}</p> : null}
       </li>;
     })}</ul>
-    {spaces.length > shown.length ? <p className="text-sm text-muted">{t`Showing ${shown.length} of ${spaces.length} spaces. Use the space switcher for the rest.`}</p> : null}
+    {spaces.length > shown.length ? <p className="text-sm text-muted">{t`Showing ${ph({ shownCount: shown.length })} of ${ph({ spacesCount: spaces.length })} spaces. Use the space switcher for the rest.`}</p> : null}
   </section>;
 }

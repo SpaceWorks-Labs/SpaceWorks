@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -10,6 +10,7 @@ import { formatMoney, invalidatePaymentViews, settlementMethodLabel } from "../p
 import { areaErrorText, areaKeys, areaPaymentsApi, type AreaClaim } from "./areaPaymentsApi";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /**
  * Decision 242(b): members' "I paid" claims on the caller's own-area charges. Confirming writes the
@@ -41,14 +42,14 @@ export function AreaClaimsList({ makerspaceId, area }: { makerspaceId: number; a
       <h3 id="area-claims-heading" className="title-section">{t`People who say they paid`}</h3>
       <p className="text-sm text-muted">{t`Check the money reached your account before confirming. Confirming records the receipt. While a claim is open, online payment is paused for that member.`}</p>
     </div>
-    {message ? <p role="status" className="text-sm text-ink">{message}</p> : null}
+    {message ? <LiveStatus className="text-sm text-ink">{message}</LiveStatus> : null}
     {decide.error && !rejecting ? <p role="alert" className="text-sm text-danger">{areaErrorText(decide.error)}</p> : null}
     {!rows.length ? <EmptyState message={t`No one is waiting. Claims show up here when a payer tells you they paid.`} /> : null}
     <ul className="grid gap-2">{rows.map(claim => <li key={claim.id} className="grid gap-2 rounded-xl border border-line bg-panel p-3">
-      <p className="font-semibold text-ink [overflow-wrap:anywhere]">{claim.subject_label || t`Charge ${claim.payment_id}`}
+      <p className="font-semibold text-ink [overflow-wrap:anywhere]">{claim.subject_label || t`Charge ${ph({ paymentId: claim.payment_id })}`}
         {" · "}<span className="tabular-nums">{formatMoney(claim.amount, claim.currency)}</span></p>
-      <p className="text-sm text-muted [overflow-wrap:anywhere]">{t`${settlementMethodLabel(claim.method)} reference`}{" "}
-        <span className="code-text">{claim.reference}</span>{t`, paid ${claim.paid_on}`}{claim.via_pay_link ? t` · through a pay link` : ""}</p>
+      <p className="text-sm text-muted [overflow-wrap:anywhere]">{t`${ph({ settlementMethodLabel: settlementMethodLabel(claim.method) })} reference`}{" "}
+        <span className="code-text">{claim.reference}</span>{t`, paid ${ph({ paidOn: claim.paid_on })}`}{claim.via_pay_link ? t` · through a pay link` : ""}</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="desk-button" disabled={decide.isPending} onClick={() => decide.mutate({ claim })}>{t`Confirm payment`}</button>
         <button type="button" className="desk-button-ghost" disabled={decide.isPending} onClick={() => setRejecting(claim)}>{t`Not received`}</button>

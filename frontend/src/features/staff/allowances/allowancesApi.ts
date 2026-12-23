@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { staffRequest } from "../../../lib/api";
 import type { CurrencyUsage } from "../platformSpaces/limitsApi";
@@ -32,7 +32,7 @@ export function amount(value: number, unit: AllowanceRow["unit"]) {
 
 /** The plain sentence a full allowance shows, also used as a blocked button's reason. */
 export function limitReachedText(row: AllowanceRow) {
-  return t`${limitLabel(row.key, row.label)}: this space has reached its limit of ${amount(row.limit, row.unit)}. Ask the platform operator to raise it.`;
+  return t`${ph({ limitLabel: limitLabel(row.key, row.label) })}: this space has reached its limit of ${ph({ amount: amount(row.limit, row.unit) })}. Ask the platform operator to raise it.`;
 }
 
 /** The reason an action is blocked by a full allowance, or null when it is not. */

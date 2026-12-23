@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { toast, invalidateToastUndo, toastSession } from "../../../components/ui/toastStore";
@@ -64,7 +64,7 @@ export function useModuleSwitches(makerspaceId: number) {
     } catch (failure) {
       // UX-B: earlier steps of a multi-step plan stay applied; say so and keep them undoable.
       if (!done.length) { setError(errorText(failure)); return false; }
-      setError(t`${errorText(failure)} Part of this change was already saved (${done.length} of ${plan.steps.length} steps); use Undo to put it back.`);
+      setError(t`${ph({ errorText: errorText(failure) })} Part of this change was already saved (${ph({ doneCount: done.length })} of ${ph({ stepsCount: plan.steps.length })} steps); use Undo to put it back.`);
       setTouched(current => new Set([...current, ...plan.touched]));
       if (session === toastSession()) toast(t`Part of the change was saved.`, { tone: "error", undoKey: `modules:${makerspaceId}`, undo: async () => { await run(inverse(done)); } });
       return false;

@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useContext, useState } from "react";
 
 import { capabilityOn } from "../../../lib/features";
@@ -86,7 +86,7 @@ function Planner({ makerspaceId, eventId, participants, canEditWindow }: Props) 
           {figure ? windowStatusPill(figure) : null}
           {figure && windowCounts(figure) ? <span className="text-sm tabular-nums text-muted">{windowCounts(figure)}</span> : null}
           {line ? <label className="flex items-center gap-1 text-sm">{t`Each`}<input className="desk-input w-20" type="number" min={1} max={99} value={line.quantity}
-            aria-label={t`Quantity of ${row.name} per person`} onChange={(event) => {
+            aria-label={t`Quantity of ${ph({ name: row.name })} per person`} onChange={(event) => {
               const quantity = Math.min(99, Math.max(1, Math.trunc(Number(event.target.value) || 1)));
               changed(); setLines((current) => ({ ...current, [row.id]: { ...line, quantity } }));
             }} /></label> : null}
@@ -122,7 +122,7 @@ function Planner({ makerspaceId, eventId, participants, canEditWindow }: Props) 
       </> : preview ? <>
         <button className="desk-button-primary" type="button" disabled={plan.isPending} onClick={() => {
           const id = operation ?? crypto.randomUUID(); setOperation(id); plan.mutate(body(false, id));
-        }}>{plan.isPending ? <><BoxArt size={16} mono />{t`Creating requests…`}</> : plural(people.length, { one: "Create # request", other: "Create # requests" })}</button>
+        }}>{plan.isPending ? <><BoxArt size={16} mono />{t`Creating requests…`}</> : plural(ph({ peopleCount: people.length }), { one: "Create # request", other: "Create # requests" })}</button>
         <button className="desk-button" type="button" disabled={plan.isPending} onClick={changed}>{t`Change plan`}</button>
       </> : <button className="desk-button" type="button" disabled={plan.isPending || !chosen || !people.length || chosen > 20 || emptyOverride}
         onClick={() => plan.mutate(body(true, crypto.randomUUID()), { onSuccess: setPreview })}>{plan.isPending ? <><BoxArt size={16} mono />{t`Checking…`}</> : t`Preview plan`}</button>}

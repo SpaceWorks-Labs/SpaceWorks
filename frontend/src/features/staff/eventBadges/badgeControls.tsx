@@ -3,6 +3,7 @@
 import { t } from "@lingui/core/macro";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
+import { rove } from "../../../components/ui/useRovingFocus";
 import { colourLabels } from "./badgeLabels";
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -47,11 +48,12 @@ export function SwatchGroup<T extends string>({ label, value, options, colourOf,
   const names = colourLabels();
   return <div className="grid gap-1.5">
     <p className="text-sm font-semibold text-ink">{label}</p>
-    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1.5">
-      {options.map((key) => {
+    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1.5" onKeyDown={(event) => rove(event, '[role="radio"]', true)}>
+      {options.map((key, index) => {
         const colour = colourOf(key);
         const active = key === value;
-        return <button key={key} type="button" role="radio" aria-checked={active} onClick={() => onChange(key)}
+        const stop = active || (!options.includes(value) && index === 0);
+        return <button key={key} type="button" role="radio" aria-checked={active} tabIndex={stop ? 0 : -1} onClick={() => onChange(key)}
           className={`inline-flex min-h-11 items-center gap-1.5 rounded-control border px-2.5 text-xs font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${active ? "border-outline bg-surface shadow-[inset_0_0_0_1px_var(--color-outline)]" : "border-line hover:bg-surface"}`}>
           {colour ? <span aria-hidden="true" className="size-4 shrink-0 rounded-full border border-line" style={{ background: colour }} /> : null}
           {names[key] ?? key}

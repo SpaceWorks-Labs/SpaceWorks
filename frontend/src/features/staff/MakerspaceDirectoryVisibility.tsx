@@ -1,9 +1,10 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { SettingsRow } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
 import type { Makerspace } from "./StaffPanels";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Props = { makerspace: Makerspace; settings?: Makerspace; loading: boolean };
 
@@ -31,10 +32,10 @@ export function MakerspaceDirectoryVisibility({ makerspace, settings, loading }:
         <span>
           <span className="font-semibold">{t`Hide this space from the platform`}</span>
           <span className="block text-muted">
-            {t`Its own address`}{makerspace.frontend_domain ? ` (${makerspace.frontend_domain})` : t` (/m/${makerspace.slug})`} {t` keeps working for members and visitors who have the link. The platform operator still sees it.`}</span>
+            {t`Its own address`}{makerspace.frontend_domain ? ` (${makerspace.frontend_domain})` : t` (/m/${ph({ makerspaceSlug: makerspace.slug })})`} {t` keeps working for members and visitors who have the link. The platform operator still sees it.`}</span>
         </span>
       </label>
-      {save.isPending ? <p role="status" className="text-sm text-muted">{t`Saving…`}</p> : null}
+      {save.isPending ? <LiveStatus className="text-sm text-muted">{t`Saving…`}</LiveStatus> : null}
       {save.error ? <p role="alert" className="text-sm text-danger">{save.error.message}</p> : null}
     </div>
   </SettingsRow>;

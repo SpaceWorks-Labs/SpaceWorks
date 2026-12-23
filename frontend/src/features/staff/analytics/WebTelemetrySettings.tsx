@@ -6,6 +6,7 @@ import type { AnalyticsScope } from "./analyticsApi";
 import { useWebTelemetry, type WebTelemetryConfig } from "./telemetryApi";
 import { TelemetryDetails } from "./TelemetryDetails";
 import { TelemetryProviderHelp } from "./TelemetryProviderHelp";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 export function WebTelemetrySettings({ scope }: { scope: AnalyticsScope }) {
   const { query, save } = useWebTelemetry(scope);
@@ -38,7 +39,7 @@ export function WebTelemetrySettings({ scope }: { scope: AnalyticsScope }) {
     <TelemetryDetails value={draft} onChange={setDraft} />
     <button type="button" disabled={save.isPending} onClick={() => save.mutate(draft)}>{t`Save web telemetry`}</button>
     {save.error ? <p role="alert">{save.error instanceof StructuredApiError ? save.error.message : t`Could not save web telemetry settings.`}</p> : null}
-    {save.isSuccess ? <p role="status">{t`Web telemetry settings saved.`}</p> : null}
+    {save.isSuccess ? <LiveStatus>{t`Web telemetry settings saved.`}</LiveStatus> : null}
   </section>;
 }
 

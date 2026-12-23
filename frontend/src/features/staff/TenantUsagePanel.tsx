@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { DashboardLayout } from "../../components/layouts";
@@ -57,7 +57,7 @@ export function TenantUsagePanel({ makerspace }: { makerspace: Makerspace }) {
               <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="title-section">{limitLabel(row.key, row.label)}</h3>
                 {over ? <StatusPill label={t`Over limit`} tone="danger" /> : fraction !== null && fraction >= 0.8 ? <StatusPill label={t`Near limit`} tone="warn" /> : null}</div>
               <p className="text-sm text-muted"><span className="font-display text-2xl text-ink">{resourceUsed(row)}</span>{" "}{t({ comment: "Between the used amount and the limit, as in \"3 GB of 10 GB\"", message: "of" })}{" "}<span>{row.limit === null ? t`Unlimited` : usageAmount(row.limit, row.unit)}</span></p>
-              {fraction !== null ? <><ProgressBar value={fraction} tone={fraction > 1 ? "danger" : fraction >= 0.8 ? "warn" : "accent"} label={t`${limitLabel(row.key, row.label)} allowance used`} /><p className="tabular-nums text-sm text-muted">{(fraction * 100).toFixed(1)}%</p></> : null}
+              {fraction !== null ? <><ProgressBar value={fraction} tone={fraction > 1 ? "danger" : fraction >= 0.8 ? "warn" : "accent"} label={t`${ph({ limitLabel: limitLabel(row.key, row.label) })} allowance used`} /><p className="tabular-nums text-sm text-muted">{(fraction * 100).toFixed(1)}%</p></> : null}
             </div></Card>;
           })}
         </div>}

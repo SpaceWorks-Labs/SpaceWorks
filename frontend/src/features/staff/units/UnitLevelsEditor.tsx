@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -44,10 +44,10 @@ export function UnitLevelsEditor({ makerspaceId, levels, templates }: { makerspa
     </div>
     <ol className="grid gap-2 sm:grid-cols-2">
       {draft.map((name, index) => <li key={index} className="flex items-end gap-2">
-        <Field label={t`Level ${index + 1}`} className="min-w-0 flex-1">
+        <Field label={t`Level ${ph({ number: index + 1 })}`} className="min-w-0 flex-1">
           <input className="desk-input" maxLength={40} value={name} onChange={event => set(index, event.target.value)} />
         </Field>
-        {index === draft.length - 1 ? <button type="button" className="desk-button min-h-11" aria-label={t`Remove level ${index + 1}`}
+        {index === draft.length - 1 ? <button type="button" className="desk-button min-h-11" aria-label={t`Remove level ${ph({ number: index + 1 })}`}
           onClick={() => { save.reset(); setDraft(draft.slice(0, -1)); }}>{t`Remove`}</button> : null}
       </li>)}
     </ol>

@@ -32,7 +32,7 @@ function routes(request: ReturnType<typeof vi.fn>, onPost: (body: Record<string,
       { id: 6, makerspace_id: 3, name: "Meeting room", kind: "meeting", machine: null, is_active: true, staff_permissions: ["manage_reservations"] },
       { id: 9, makerspace_id: 3, name: "CNC A time", kind: "machine", machine: 12, is_active: true, staff_permissions: ["manage_reservations"] },
     ]);
-    if (path === "/admin/spaces/9/bookings/?page=1&ordering=starts_at") return page([
+    if (path.startsWith("/admin/spaces/9/bookings/?page=1&ordering=starts_at")) return page([
       { id: 21, space_id: 9, status: "pending", name: "Booker", ...window },
     ]);
     throw new Error(`Unexpected route ${path}`);
@@ -87,4 +87,28 @@ it("renders nothing while the machines module is off", () => {
   const { container } = show(request, ["events", "bookings"]);
   expect(container.textContent).toBe("");
   expect(request).not.toHaveBeenCalled();
+});
+
+it("P6-F1: machine bookings are read from a week before the event, and page past the first 24", async () => {
+  const request = vi.fn();
+  const asked: string[] = [];
+  request.mockImplementation(async (path: string) => {
+    if (path === route) return listing([], 0);
+    if (path === "/admin/makerspaces/3/spaces/?page=1") return page([
+      { id: 9, makerspace_id: 3, name: "CNC A time", kind: "machine", machine: 12, is_active: true, staff_permissions: ["manage_reservations"] }]);
+    if (path.startsWith("/admin/spaces/9/bookings/")) {
+      asked.push(path);
+      const second = path.includes("page=2");
+      return { results: [{ id: second ? 31 : 21, space_id: 9, status: "confirmed", name: "Booker", ...window }], previous: null, next: second ? null : "next" };
+    }
+    throw new Error(`Unexpected route ${path}`);
+  });
+  show(request);
+  await screen.findByRole("option", { name: "CNC A time" });
+  fireEvent.change(screen.getByRole("combobox", { name: "Machine" }), { target: { value: "9" } });
+  await screen.findByRole("option", { name: /#21/ });
+  const query = new URLSearchParams(asked[0].split("?")[1]);
+  expect(query.get("starts_at")).toBe("2026-11-13T10:00:00.000Z");
+  fireEvent.click(screen.getAllByRole("button", { name: /Next/ }).at(-1)!);
+  expect(await screen.findByRole("option", { name: /#31/ })).toBeTruthy();
 });

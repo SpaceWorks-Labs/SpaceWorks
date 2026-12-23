@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { EmptyState, ErrorText, ListRow, RelativeTime, StatusPill } from "../../components/ui";
@@ -8,6 +8,7 @@ import { backupArchiveStatusLabel, spaceRestoreStageLabel } from "./backupLabels
 import type { BackupArchive } from "./backupApi";
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 const TRIGGER = (): Record<string, string> => ({ nightly: t`Nightly`, on_demand: t`Back up now`, safety: t`Before a restore`,
   extracted: t`From a whole-platform backup` });
@@ -46,7 +47,7 @@ export function SpaceBackupSection({ makerspaceId }: { makerspaceId: number }) {
     <div className="flex flex-wrap items-center gap-3">
       <button className="desk-button-primary" type="button" disabled={backupNow.isPending || inProgress || !backups.isSuccess} onClick={() => backupNow.mutate()}>
         {backupNow.isPending ? <><BoxArt size={16} mono />{t`Starting backup…`}</> : t`Back up now`}</button>
-      {inProgress ? <span role="status" className="text-sm text-muted">{t`Backup in progress.`}</span> : null}
+      {inProgress ? <LiveStatus as="span" className="text-sm text-muted">{t`Backup in progress.`}</LiveStatus> : null}
     </div>
     {backupNow.error ? <ErrorText message={backupNow.error.message} /> : null}
     {active ? <ListRow title={t`Restore in progress`} identity={{ kind: "date", date: active.created_at }}
@@ -64,7 +65,7 @@ export function SpaceBackupSection({ makerspaceId }: { makerspaceId: number }) {
         : <span className="text-sm text-muted">{t`Not restorable here`}</span>} /></li>)}</ul>
     {restore.error ? <ErrorText message={restore.error.message} /> : null}
     {restores.data?.filter(row => !ACTIVE_RESTORE_STAGES.includes(row.stage)).slice(0, 5).map(row => <ListRow key={row.id}
-      title={t`Restore ${spaceRestoreStageLabel(row.stage)}`} identity={{ kind: "date", date: row.created_at }}
+      title={t`Restore ${ph({ spaceRestoreStageLabel: spaceRestoreStageLabel(row.stage) })}`} identity={{ kind: "date", date: row.created_at }}
       meta={row.error_detail || (row.finished_at ? <RelativeTime date={row.finished_at} /> : null)}
       right={<button className="desk-button" type="button" onClick={() => setOpenRestore(row.id)}>{t`Details`}</button>} />)}
     {openRestore ? <SpaceRestoreFlow restoreId={openRestore} onClose={() => setOpenRestore(null)} /> : null}

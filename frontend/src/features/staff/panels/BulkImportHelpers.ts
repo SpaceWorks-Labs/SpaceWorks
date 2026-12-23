@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { staffRequest } from "../../../lib/api";
 import { StructuredApiError } from "../../../lib/api/errors";
+import { fieldLabel } from "./bulkImportFieldLabels";
 
 export type RawRow = Record<string, unknown>;
 export type Field =
@@ -115,8 +116,15 @@ async function readSheetOnServer(file: File, makerspaceId: number) {
   return result.rows;
 }
 
+/** The header line's most frequent of tab, `;` and `,` (German Excel saves CSV with `;`); comma on a tie or none. */
+export function sniffDelimiter(text: string) {
+  const header = text.split(/\r?\n/, 1)[0] ?? "";
+  const count = (delimiter: string) => header.split(delimiter).length - 1;
+  return ["\t", ";"].reduce((best, delimiter) => count(delimiter) > count(best) ? delimiter : best, ",");
+}
+
 export function parseDelimited(text: string, forcedDelimiter?: string) {
-  const delimiter = forcedDelimiter ?? (text.includes("\t") ? "\t" : ",");
+  const delimiter = forcedDelimiter ?? sniffDelimiter(text);
   const rows = csvRows(text, delimiter).filter((row) => row.some((cell) => cell.trim()));
   if (!rows.length) return [];
   const headers = rows[0].map((cell) => cell.trim());
@@ -166,5 +174,5 @@ export function messageFor(messages: RowMessages) {
 }
 
 export function labelFor(field: Field) {
-  return field.replace(/_/g, " ");
+  return fieldLabel(field).label;
 }

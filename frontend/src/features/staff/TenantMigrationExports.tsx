@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { DangerZone } from "../../components/ui";
 import { useMigrationConfirmation } from "./MigrationConfirmation";
@@ -22,6 +22,7 @@ import {
 import { ErrorText, openDownload, parseReceipt, ReceiptOutput, StatusPill } from "./tenantMigrationUi";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export function TenantMigrationExports({
   makerspaceId,
@@ -107,7 +108,7 @@ export function TenantMigrationExports({
         <label className="text-sm text-ink">
           {t`Approved list of what moves`}<select className="desk-input mt-1 w-full" value={selectedApproval} onChange={(event) => setApprovalId(event.target.value)}>
             {validApprovals.length === 0 ? <option value="">{t`Approve the current list first`}</option> : null}
-            {validApprovals.map((approval) => <option key={approval.id} value={approval.id}>{t`${approval.approved_count}/${approval.identity_count} disclosed · ${approval.id}`}</option>)}
+            {validApprovals.map((approval) => <option key={approval.id} value={approval.id}>{t`${ph({ approvedCount: approval.approved_count })}/${ph({ identityCount: approval.identity_count })} disclosed · ${ph({ approvalId: approval.id })}`}</option>)}
           </select>
         </label>
         <label className="text-sm text-ink">
@@ -132,7 +133,7 @@ export function TenantMigrationExports({
             <article className="rounded-md border border-line bg-surface p-3" key={job.id}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="font-semibold text-ink">{t`Export ${job.id}`}</p>
+                  <p className="font-semibold text-ink">{t`Export ${ph({ jobId: job.id })}`}</p>
                   <p className="mt-1 break-all code-text text-xs text-muted">{t`Archive digest: `}{job.archive_digest || t`Pending`}</p>
                 </div>
                 <StatusPill tone={job.status === "failed" ? "danger" : job.status === "available" ? "success" : "warn"}>{job.status ?? "pending"}</StatusPill>
@@ -140,7 +141,7 @@ export function TenantMigrationExports({
               {job.failure_detail ? <p className="mt-2 text-sm text-danger" role="alert">{job.failure_detail}</p> : null}
               <ErrorText error={exportDetails[index]?.error} />
               <p className="mt-2 text-xs text-muted">{job.source_retention_notice}</p>
-              {quiesce.isSuccess && quiesce.variables === job.id ? <p className="mt-2 text-sm font-semibold text-danger" role="status">{t`Source writes are frozen for this switch-over.`}</p> : null}
+              {quiesce.isSuccess && quiesce.variables === job.id ? <LiveStatus className="mt-2 text-sm font-semibold text-danger">{t`Source writes are frozen for this switch-over.`}</LiveStatus> : null}
               {job.status === "available" ? (
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button className="desk-button" type="button" disabled={download.isPending} onClick={() => download.mutate(job.id)}>{t`Download one-use archive`}</button>
@@ -170,7 +171,7 @@ export function TenantMigrationExports({
       </div>
       <ErrorText error={download.error ?? quiesce.error ?? archive.error ?? recover.error} field="receipt" />
       <ReceiptOutput label={t`Source switch-over receipt — transfer to target`} receipt={archive.data?.receipt} />
-      {recover.data ? <p className="mt-3 text-sm text-success-ink" role="status">{recover.data.message}</p> : null}
+      {recover.data ? <LiveStatus className="mt-3 text-sm text-success-ink">{recover.data.message}</LiveStatus> : null}
       {confirmation}
     </section>
   );

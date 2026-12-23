@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useId, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -52,9 +52,9 @@ export function AccountabilityChargeForm({ makerspaceId, requestId, currency, ro
     onSubmit={event => { event.preventDefault(); save(); }}>
     <p className="text-sm font-semibold text-ink">{rowTitle(row)}</p>
     <fieldset className="grid gap-3" disabled={mutation.isPending}>
-      <legend className="sr-only">{t`Charge for ${rowTitle(row)}`}</legend>
+      <legend className="sr-only">{t`Charge for ${ph({ rowTitle: rowTitle(row) })}`}</legend>
       <label className="grid gap-1" htmlFor={`${ids}-amount`}>
-        <span className="text-sm font-semibold text-ink">{t`Amount (${currency.toUpperCase()})`}</span>
+        <span className="text-sm font-semibold text-ink">{t`Amount (${ph({ currency: currency.toUpperCase() })})`}</span>
         <input id={`${ids}-amount`} className="desk-input" inputMode="decimal" value={noCharge ? "0.00" : amount}
           disabled={noCharge || !canCharge} aria-invalid={Boolean(problem)}
           aria-describedby={problem ? `${ids}-hint ${ids}-error` : `${ids}-hint`}

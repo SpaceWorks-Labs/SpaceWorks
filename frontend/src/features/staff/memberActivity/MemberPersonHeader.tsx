@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 
 import { StatusPill } from "../../../components/ui";
 import { RouteLink } from "../../../components/ui/RouteLink";
@@ -28,8 +28,8 @@ export function MemberPersonHeader({ person, userId, access, isMember }: {
   const facts = [
     person.display_name !== person.username ? `@${person.username}` : "",
     person.email ?? "",
-    membership?.member_number ? t`Member no. ${membership.member_number}` : "",
-    membership?.joined_at ? t`Joined ${formatDate(membership.joined_at)}` : "",
+    membership?.member_number ? t`Member no. ${ph({ memberNumber: membership.member_number })}` : "",
+    membership?.joined_at ? t`Joined ${ph({ joinedAt: formatDate(membership.joined_at) })}` : "",
     membership?.roles?.length ? membership.roles.join(" + ") : "",
   ].filter(Boolean);
   return <header className="grid min-w-0 gap-2" aria-label={t`Person`}>
@@ -42,7 +42,7 @@ export function MemberPersonHeader({ person, userId, access, isMember }: {
       {access === "suspended" ? <StatusPill tone="danger" label={t`Suspended`} /> : null}
       {isMember === false ? <span className="text-muted">{t`Account only, not a member of this space.`}</span> : null}
     </div>
-    {person.restriction_reason ? <p className="text-sm text-warn-ink">{t`Reason: ${person.restriction_reason}`}</p> : null}
+    {person.restriction_reason ? <p className="text-sm text-warn-ink">{t`Reason: ${ph({ restrictionReason: person.restriction_reason })}`}</p> : null}
     {roster || audit ? <nav aria-label={t`About this person`} className="flex flex-wrap gap-3 text-sm font-semibold">
       {roster ? <RouteLink className="underline" href={roster}>{t`Open in member roster`}</RouteLink> : null}
       {audit ? <RouteLink className="underline" href={audit}>{t`Audit trail`}</RouteLink> : null}

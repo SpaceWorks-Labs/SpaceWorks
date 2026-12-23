@@ -53,6 +53,7 @@ describe("BackupRestorePanel", () => {
     expect(screen.getByText(/accounts_user/)).toBeVisible();
     expect(screen.getByText(/security-relevant/)).toBeVisible();
     expect(screen.getByRole("button", { name: "Abort safely" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Abort safely" })).not.toHaveAttribute("aria-disabled");
   });
 
   it("persists operator retention settings", async () => {
@@ -80,14 +81,17 @@ describe("BackupRestorePanel", () => {
     });
     withQueryClient(<BackupRestorePanel makerspaceId={7} isSuperadmin />);
     const open = await screen.findByRole("button", { name: "Restore from a backup…" });
-    await waitFor(() => expect(open).toBeEnabled()); fireEvent.click(open);
+    await waitFor(() => { expect(open).toBeEnabled(); expect(open).not.toHaveAttribute("aria-disabled"); }); fireEvent.click(open);
     const dialog = screen.getByRole("dialog");
     const start = within(dialog).getByRole("button", { name: "Start restore…" });
-    expect(start).toBeDisabled();
+    // A blocked action with a reason stays focusable (aria-disabled) and ignores clicks.
+    expect(start).toHaveAttribute("aria-disabled", "true");
     fireEvent.change(within(dialog).getByLabelText("Type deployment to confirm"), { target: { value: "wrong" } });
-    expect(start).toBeDisabled();
+    expect(start).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(start);
     expect(staffRequest.mock.calls.some(([, options]) => options?.method === "POST")).toBe(false);
     fireEvent.change(within(dialog).getByLabelText("Type deployment to confirm"), { target: { value: "deployment" } });
+    expect(start).not.toHaveAttribute("aria-disabled");
     fireEvent.click(start);
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/platform/restores", { method: "POST", body: JSON.stringify({ archive: "archive-1", kind: "rollback_in_place" }) }));
   });

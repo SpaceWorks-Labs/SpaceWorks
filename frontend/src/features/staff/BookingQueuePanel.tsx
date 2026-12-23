@@ -1,6 +1,6 @@
 import { QueryErrors } from "../../components/ui/QueryErrors";
 import { formatLocale } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { ConfirmDialog, ErrorBlock, ListRow, OverflowMenu, Pagination, SearchField, SegmentedControl, StatusBadge, Tabs } from "../../components/ui";
@@ -107,24 +107,24 @@ export function BookingQueuePanel({ makerspaceId, status, onStatus, onOpenBookin
                 meta={<>{booking.space_name ?? t`Space`} · {when(booking)} · <span className="tabular-nums">#{booking.id}</span>
                   {booking.linked_event ? <span className="mt-1 block font-medium text-ink">{linkedEventText(booking.linked_event)}</span> : null}
                   {booking.is_house ? <span className="mt-1 block">{t`House booking (no member, no charge)`}</span> : null}
-                  {booking.organization_name ? <span className="mt-1 block">{t`For organization: ${booking.organization_name}`}</span> : null}
-                  {booking.decision_reason ? <span className="mt-1 block">{t`Reason: ${booking.decision_reason}`}</span> : null}
+                  {booking.organization_name ? <span className="mt-1 block">{t`For organization: ${ph({ organizationName: booking.organization_name })}`}</span> : null}
+                  {booking.decision_reason ? <span className="mt-1 block">{t`Reason: ${ph({ decisionReason: booking.decision_reason })}`}</span> : null}
                   {booking.open_issue_id ? <span className="mt-1 block font-medium text-danger">{t`Issue reported at check-out`}</span> : null}
                   <RequestedPrice booking={booking} /></>}
                 onClick={() => onOpenBooking(booking)}
                 right={<div className="flex flex-wrap items-center justify-end gap-2">
                   <StatusBadge status={booking.status} label={opsStatusLabel(booking.status)} />
                   {booking.status === "pending" ? <>
-                    <button type="button" className="desk-button-brand min-h-11" disabled={action.isPending && actingOn === booking.id}
+                    <button type="button" className="desk-button-brand min-h-11" disabled={action.isPending /* P4-F10: one approval at a time */}
                       onClick={() => approve(booking)}>{action.isPending && actingOn === booking.id ? t`Approving…` : t`Approve`}</button>
-                    <OverflowMenu label={t`More actions for ${booking.name}`} actions={[
+                    <OverflowMenu label={t`More actions for ${ph({ bookingName: booking.name })}`} actions={[
                       { label: t`Reject with reason`, tone: "danger", onClick: () => setRejecting(booking) },
                       { label: t`Open in space`, onClick: () => onOpenBooking(booking) },
                       ...(memberHref ? [{ label: t`Member activity`, href: memberHref }] : []),
                     ]} />
                   </> : <>
                     <button type="button" className="desk-button-ghost min-h-11" onClick={() => onOpenBooking(booking)}>{t`Open`}</button>
-                    {booking.status === "confirmed" && over(booking) || memberHref ? <OverflowMenu label={t`More actions for ${booking.name}`} actions={[
+                    {booking.status === "confirmed" && over(booking) || memberHref ? <OverflowMenu label={t`More actions for ${ph({ bookingName: booking.name })}`} actions={[
                       ...(booking.status === "confirmed" && over(booking) ? [
                         { label: t`Mark completed`, onClick: () => setFinishing({ booking, action: "complete" }) },
                         { label: t`Mark no-show`, tone: "danger" as const, onClick: () => setFinishing({ booking, action: "no-show" }) },
@@ -145,7 +145,7 @@ export function BookingQueuePanel({ makerspaceId, status, onStatus, onOpenBookin
         pending={action.isPending} error={action.error} onCancel={() => { setRejecting(null); action.reset(); }}
         onConfirm={reason => rejecting && action.mutate({ bookingId: rejecting.id, action: "reject", reason }, { onSuccess: () => setRejecting(null) })} />
       <ConfirmDialog open={finishing !== null} pending={action.isPending} tone={finishing?.action === "no-show" ? "danger" : undefined}
-        title={finishing?.action === "no-show" ? t`Mark ${finishing.booking.name} as a no-show?` : t`Mark this booking completed?`}
+        title={finishing?.action === "no-show" ? t`Mark ${ph({ bookingName: finishing.booking.name })} as a no-show?` : t`Mark this booking completed?`}
         message={finishing?.action === "no-show" ? t`Use this when the booker never arrived.` : t`Closes the booking as used.`}
         confirmLabel={finishing?.action === "no-show" ? t`Mark no-show` : t`Mark completed`} error={action.error} onCancel={() => { setFinishing(null); action.reset(); }}
         onConfirm={() => finishing && action.mutate({ bookingId: finishing.booking.id, action: finishing.action }, { onSuccess: () => setFinishing(null) })} />

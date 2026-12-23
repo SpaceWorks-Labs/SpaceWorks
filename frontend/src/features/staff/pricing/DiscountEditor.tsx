@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -35,7 +35,7 @@ export function DiscountEditor({ makerspaceId, rule, currency, domains, membersh
   };
   return <FormPageLayout state={{ status: "ready" }} width="narrow"
     back={{ label: t`Back to discounts`, onClick: onDone }}
-    header={{ title: rule ? t`Edit ${rule.name}` : t`New member discount`, subtitle: discountRules(), headingLevel: 2 }}
+    header={{ title: rule ? t`Edit ${ph({ ruleName: rule.name })}` : t`New member discount`, subtitle: discountRules(), headingLevel: 2 }}
     submit={{ label: rule ? t`Save discount` : t`Create discount`, pending: save.isPending, pendingLabel: t`Saving…`, onClick: submit }}
     cancel={{ label: t`Cancel`, onClick: onDone }}
     form={<div className="grid gap-4">
@@ -47,7 +47,7 @@ export function DiscountEditor({ makerspaceId, rule, currency, domains, membersh
         <span className="text-sm font-semibold text-ink">{t`Discount`}</span>
         <SegmentedControl label={t`Discount kind`} value={form.kind} onChange={value => set({ kind: value as DiscountForm["kind"], value: "" })}
           options={[{ value: "percent", label: t`Percent off` }, { value: "amount", label: t`Fixed amount off` }]} />
-        <Field label={form.kind === "percent" ? t`Percent off (%)` : currency ? t`Amount off (${currency.toUpperCase()})` : t`Amount off`} error={problems.value}
+        <Field label={form.kind === "percent" ? t`Percent off (%)` : currency ? t`Amount off (${ph({ currency: currency.toUpperCase() })})` : t`Amount off`} error={problems.value}
           hint={form.kind === "amount" ? t`Spread over the eligible prices, largest first. A price never goes below zero.` : undefined}>
           <input className="desk-input" inputMode="decimal" value={form.value} onChange={event => set({ value: event.target.value })} />
         </Field>

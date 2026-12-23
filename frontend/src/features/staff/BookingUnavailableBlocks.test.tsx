@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 const staffRequest = vi.fn();
 vi.mock("../../lib/api", () => ({ staffRequest: (...args: unknown[]) => staffRequest(...args) }));
 
-import { BookingUnavailableBlocks } from "./BookingUnavailableBlocks";
+import { StructuredApiError } from "../../lib/api/errors";
+import { BookingUnavailableBlocks, spaceWindow } from "./BookingUnavailableBlocks";
 
 function renderBlocks() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -27,10 +28,26 @@ describe("BookingUnavailableBlocks", () => {
     expect(staffRequest.mock.calls[0][0]).toMatch(/^\/admin\/spaces\/7\/bookings\/availability\/\?starts_at=/);
   });
 
-  it("renders nothing when the room is free or the read fails", async () => {
-    staffRequest.mockRejectedValue(new Error("403"));
+  it("renders nothing when the room is free or the read is refused for this access", async () => {
+    staffRequest.mockRejectedValue(new StructuredApiError(403, { detail: "403" }));
     const { container } = renderBlocks();
     await vi.waitFor(() => expect(staffRequest).toHaveBeenCalled());
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("P5-F4: a failed read (not an access refusal) says so and offers Retry, so staff never read it as no outages", async () => {
+    staffRequest.mockRejectedValue(new StructuredApiError(500, { detail: "boom" }));
+    renderBlocks();
+    expect(await screen.findByText("Unavailable times could not be loaded.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+
+  it("P5-F4: the window starts at midnight in the space's zone, whatever the device zone", async () => {
+    const now = new Date("2026-11-12T20:00:00Z"); // already 13 Nov in Kolkata
+    expect(spaceWindow("Asia/Kolkata", now)).toEqual({ starts_at: "2026-11-12T18:30:00.000Z", ends_at: "2026-11-25T18:30:00.000Z" });
+    staffRequest.mockResolvedValue({ timezone: "Asia/Kolkata", unavailable: [] });
+    renderBlocks();
+    await vi.waitFor(() => expect(staffRequest.mock.calls.some(([path]) =>
+      new URLSearchParams(String(path).split("?")[1]).get("starts_at") === spaceWindow("Asia/Kolkata").starts_at)).toBe(true));
   });
 });

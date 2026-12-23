@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { AnalyticsData } from "./panels/AnalyticsData";
 import { AnalyticsPeriodControls } from "./panels/AnalyticsPeriodControls";
@@ -14,12 +14,16 @@ import type { ChartRecord } from "./panels/charts/chartSpec";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
 
-/** Names each row's makerspace and keeps only the reported dimensions, never raw ids. */
+/**
+ * Names each row's makerspace and keeps only the reported dimensions, never raw ids. The name is the chart's series label,
+ * so it is translated at call time (line-web-02-r7 F3), with the same message as the scanner's "Makerspace #{makerspaceId}".
+ */
 export function platformChartRows(rows: ChartRecord[], spaces: AnalyticsMakerspace[] = []): ChartRecord[] {
   return rows.map(row => {
     const fields = ["period", "day", "service", "purpose", "provider_source", "status", "bucket", "count", "currency", "amount",
       "metric", "entity_kind", "entity_id", "unit", "value"];
-    return { makerspace: row.makerspace_id == null ? "Deployment" : spaces.find(space => space.id === row.makerspace_id)?.name ?? `Makerspace #${row.makerspace_id}`,
+    return { makerspace: row.makerspace_id == null ? t`Deployment`
+      : spaces.find(space => space.id === row.makerspace_id)?.name ?? t`Makerspace #${ph({ makerspaceId: String(row.makerspace_id) })}`,
       ...Object.fromEntries(fields.filter(field => field in row).map(field => [field, row[field]])) };
   });
 }
@@ -48,7 +52,7 @@ function PlatformReport({ reportKey, title, period }: {
     <p className="mb-3 text-sm text-muted">{reportKey === "platform-services"
       ? t`Platform service usage across every makerspace. Connect has no provider-attempt failure history.`
       : t`Business activity, module adoption, growth and app adoption across every makerspace. Money and consumption stay separated by currency and unit.`}</p>
-    {query.isLoading ? <LogoLoader label={t`Loading ${title.toLowerCase()}…`} size={48} className="min-h-16 py-3" /> : <DataState loading={false} error={query.error} empty={!rows.length} onRetry={isRetryable(query.error) ? () => void query.refetch() : undefined}>
+    {query.isLoading ? <LogoLoader label={reportKey === "platform-services" ? t`Loading platform services…` : t`Loading platform usage…`} size={48} className="min-h-16 py-3" /> : <DataState loading={false} error={query.error} empty={!rows.length} onRetry={isRetryable(query.error) ? () => void query.refetch() : undefined}>
       <AnalyticsData title={title} rows={rows} spec={spec}
         hint={reportKey === "platform-services" ? "stacked_bar" : "multi_line"} meta={query.data?.meta} />
     </DataState>}

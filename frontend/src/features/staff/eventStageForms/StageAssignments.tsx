@@ -1,5 +1,5 @@
 import { formatDateTime } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { ListLayout } from "../../../components/layouts";
 import type { EventScope } from "../../events/stagedForms/privateQueries";
@@ -25,7 +25,7 @@ export function StageAssignments({ scope, onResponse }: { scope: EventScope; onR
     isEmpty={query.data?.count === 0} empty={{ message: t`No assignments have been activated.` }} pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: setPage }}
     body={{ kind: "rows", rows: query.data?.results.map(row => <article key={row.id} className="grid gap-3 rounded-2xl border border-line bg-panel p-5">
       <h2 className="title-section">{row.title}</h2><p>{row.owner_label} · {dueStateLabel(stageDueState(row, now))} · {row.required ? t`Required` : t`Optional`}</p>
-      <p><time dateTime={row.due_at}>{t`Due ${formatDateTime(row.due_at)}`}</time>{" · "}{t`Pinned revision ID ${row.pinned_form_revision_id}`}</p>
+      <p><time dateTime={row.due_at}>{t`Due ${ph({ dueAt: formatDateTime(row.due_at) })}`}</time>{" · "}{t`Pinned revision ID ${ph({ pinnedFormRevisionId: row.pinned_form_revision_id })}`}</p>
       <div className="flex flex-wrap gap-3">
         {row.organizer_detail_available ? <button type="button" className="desk-button" onClick={() => onResponse(row.response_id, false)}>{t`View disclosed answers`}</button> : null}
         {row.finance_detail_available ? <button type="button" className="desk-button" onClick={() => onResponse(row.response_id, true)}>{t`View finance answers`}</button> : null}

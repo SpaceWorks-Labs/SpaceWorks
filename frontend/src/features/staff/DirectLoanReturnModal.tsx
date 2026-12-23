@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 
 import { FlowLayout } from "../../components/layouts";
@@ -10,6 +10,7 @@ import { KitChecklistCapture, useKitChecklist, type KitCount } from "../inventor
 
 type AssetOutcome = "returned" | "damaged" | "missing";
 type PendingOutcome = AssetOutcome | "pending";
+const OUTCOME_LABELS = (): Record<AssetOutcome, string> => ({ returned: t`Returned`, damaged: t`Damaged`, missing: t`Missing` });
 
 function disposition(outcome: PendingOutcome = "returned", allowPartial: boolean): PendingOutcome {
   return !allowPartial && outcome === "pending" ? "returned" : outcome;
@@ -136,8 +137,8 @@ export function DirectLoanReturnModal({
   };
 
   return <FlowLayout presentation="dialog" open={Boolean(loan)} standalone={false}
-    title={loan ? t`Return ${loan.target_label}` : t`Return direct handout`}
-    subject="Check the tools, then record the return photo and notes."
+    title={loan ? t`Return ${ph({ targetLabel: loan.target_label })}` : t`Return direct handout`}
+    subject={t`Check the tools, then record the return photo and notes.`}
     state={{ status: "ready" }}
     steps={[{ key: "items", label: t`Check items` }, { key: "evidence", label: t`Photo and QR` }, { key: "notes", label: t`Return notes` }].map((item, index) => ({ ...item, state: index < step ? "done" : index === step ? "current" : "todo" }))}
     current={["items", "evidence", "notes"][step]}
@@ -197,14 +198,14 @@ export function DirectLoanReturnModal({
               ) : (
                 <div key={item.item_id} className="rounded-md border border-line p-2">
                   <p className="text-sm font-medium text-ink">
-                    {item.product_name} <span className="text-xs text-muted">({item.remaining_quantity} out)</span>
+                    {item.product_name} <span className="text-xs text-muted">{t`(${ph({ count: item.remaining_quantity })} out)`}</span>
                   </p>
                   <div className="mt-2 grid gap-3 @xl:grid-cols-3">
                     {(["returned", "damaged", "missing"] as const).map((key) => (
                       <label key={key} className="grid min-w-0 gap-1 text-xs text-muted">
-                        <span>{key[0].toUpperCase() + key.slice(1)}</span>
+                        <span>{OUTCOME_LABELS()[key]}</span>
                         <QuantityStepper
-                          label={key}
+                          label={OUTCOME_LABELS()[key]}
                           max={item.remaining_quantity}
                           value={(qtyState[item.item_id] ?? { returned: 0, damaged: 0, missing: 0 })[key]}
                           disabled={pending}

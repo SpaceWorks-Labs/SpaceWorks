@@ -1,9 +1,9 @@
 import { LogoLoader } from "../../components/LogoLoader";
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useContext, useState, type ContextType } from "react";
 
-import { StatusPill } from "../../components/ui";
+import { ErrorText, StatusPill } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
 import { capabilityOn } from "../../lib/features";
 import { formatDateTime } from "../../lib/format";
@@ -50,8 +50,10 @@ function DeskBody({ makerspace, eventId, canScanCards, canEditWindow }: { makers
     queryFn: ({ signal }) => staffRequest<Desk>(`/admin/makerspace/${makerspace.id}/events/${eventId}/equipment-desk`, { signal }),
   });
   if (desk.isPending) return <LogoLoader label={t`Loading event equipment…`} />;
-  // A 403 or 404 means no inventory or event authority here; the desk simply is not offered.
-  if (desk.isError) return null;
+  // A 401/403/404 means no inventory or event authority here; the desk simply is not offered.
+  // P5-F13: any other failure (5xx, offline, timeout) says so and offers Retry instead of vanishing.
+  if (desk.isError) return [401, 403, 404].includes((desk.error as { status?: number }).status ?? 0) ? null
+    : <ErrorText message={t`Event equipment could not be loaded.`} onRetry={() => void desk.refetch()} />;
   const { summary, ready, out, closed } = desk.data;
   const damaged = closed.filter(row => row.items.some(item => item.damaged_quantity + item.missing_quantity > 0));
   const ended = summary.event_ends_at !== null && Date.parse(summary.event_ends_at) < Date.now();
@@ -61,10 +63,10 @@ function DeskBody({ makerspace, eventId, canScanCards, canEditWindow }: { makers
   return <section className="grid gap-3" aria-labelledby={`event-equipment-${eventId}`} data-replay-block>
     <h3 id={`event-equipment-${eventId}`} className="title-section">{t`Event equipment`}</h3>
     <div className="flex flex-wrap gap-2">
-      {summary.awaiting_review ? <StatusPill tone="info" label={t`${summary.awaiting_review} awaiting review`} /> : null}
-      <StatusPill tone="neutral" label={t`${summary.ready_to_issue} ready to issue`} />
-      <StatusPill tone={summary.out ? "warn" : "success"} label={plural(summary.outstanding_units, { one: "# unit out", other: "# units out" })} />
-      {summary.overdue ? <StatusPill tone="danger" label={t`${summary.overdue} overdue`} /> : null}
+      {summary.awaiting_review ? <StatusPill tone="info" label={t`${ph({ awaitingReview: summary.awaiting_review })} awaiting review`} /> : null}
+      <StatusPill tone="neutral" label={t`${ph({ readyToIssue: summary.ready_to_issue })} ready to issue`} />
+      <StatusPill tone={summary.out ? "warn" : "success"} label={plural(ph({ outstandingUnits: summary.outstanding_units }), { one: "# unit out", other: "# units out" })} />
+      {summary.overdue ? <StatusPill tone="danger" label={t`${ph({ overdue: summary.overdue })} overdue`} /> : null}
     </div>
     {summary.equipment_warnings?.length ? <ul className="grid gap-1 text-sm" aria-label={t`Equipment warnings`}>
       {summary.equipment_warnings.map(row => <li key={`${row.product_id}:${row.code}`} role="status" className="flex flex-wrap items-center gap-2">
@@ -75,18 +77,18 @@ function DeskBody({ makerspace, eventId, canScanCards, canEditWindow }: { makers
     {ready.length ? <div className="grid gap-2"><h4 className="font-semibold">{t`Ready to issue`}</h4><ul className="grid gap-2">
       {ready.map(row => <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-2">
         <span className="grid [overflow-wrap:anywhere]"><strong>{holder(row)}</strong><span className="text-sm">{items(row, "accepted_quantity")}</span></span>
-        <button className="desk-button" type="button" onClick={() => setGuided({ row, mode: "issue" })}>{t`Issue`}<span className="sr-only"> {t`request #${row.id}`}</span></button>
+        <button className="desk-button" type="button" onClick={() => setGuided({ row, mode: "issue" })}>{t`Issue`}<span className="sr-only"> {t`request #${ph({ id: row.id })}`}</span></button>
       </li>)}</ul></div> : null}
     {out.length ? <div className="grid gap-2"><h4 className="font-semibold">{ended ? t`Still out after the event` : t`Out with participants`}</h4><ul className="grid gap-2">
       {out.map(row => { const late = row.return_due_at !== null && Date.parse(row.return_due_at) < Date.now();
         return <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-2">
           <span className="grid [overflow-wrap:anywhere]"><strong>{holder(row)}</strong>
-            <span className="text-sm">{items(row, "issued_quantity")} · {t`${outstanding(row)} outstanding`}</span>
-            <span className="text-sm">{t`Due back ${when(row.return_due_at)}`} {late ? <StatusPill tone="danger" label={t`Overdue`} /> : null}</span></span>
-          <button className="desk-button" type="button" onClick={() => setGuided({ row, mode: "return" })}>{t`Return`}<span className="sr-only"> {t`request #${row.id}`}</span></button>
+            <span className="text-sm">{items(row, "issued_quantity")} · {t`${ph({ outstanding: outstanding(row) })} outstanding`}</span>
+            <span className="text-sm">{t`Due back ${ph({ when: when(row.return_due_at) })}`} {late ? <StatusPill tone="danger" label={t`Overdue`} /> : null}</span></span>
+          <button className="desk-button" type="button" onClick={() => setGuided({ row, mode: "return" })}>{t`Return`}<span className="sr-only"> {t`request #${ph({ id: row.id })}`}</span></button>
         </li>; })}</ul></div> : null}
     {damaged.length ? <div className="grid gap-2"><h4 className="font-semibold">{t`Returned damaged or missing`}</h4>
-      {damaged.map(row => <div key={row.id} className="grid gap-1"><span>{holder(row)} · {t`Request #${row.id}`}</span><LoanRepairsPanel loan={{ ...row, makerspace_id: row.makerspace_id ?? makerspace.id }} /></div>)}</div> : null}
+      {damaged.map(row => <div key={row.id} className="grid gap-1"><span>{holder(row)} · {t`Request #${ph({ id: row.id })}`}</span><LoanRepairsPanel loan={{ ...row, makerspace_id: row.makerspace_id ?? makerspace.id }} /></div>)}</div> : null}
     {guided ? <HandoverWizard key={`${guided.row.id}:${guided.mode}`} row={guided.row} mode={guided.mode} makerspace={makerspace as Makerspace} canScanCards={canScanCards}
       onClose={() => { setGuided(null); void desk.refetch(); }} /> : null}
   </section>;

@@ -1,7 +1,8 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { formatLocale } from "../../../lib/format";
 import { reportFieldLabel } from "./reportFieldLabels";
 import type { peakAccountCounts, appVersions, flowShares } from "./channelUsage";
+import { ScrollRegion } from "../../../components/ui/ScrollRegion";
 
 const count = (value: number) => value.toLocaleString(formatLocale());
 const Empty = ({ children }: { children: string }) => <p className="text-sm text-muted">{children}</p>;
@@ -13,7 +14,7 @@ export function AccountsSection({ items, grain }: { items: ReturnType<typeof pea
     {items.length ? <ul className="grid gap-3 sm:grid-cols-3">{items.map(item => <li key={item.channel} className="rounded-lg border border-line p-3">
       <p className="text-sm text-muted">{reportFieldLabel(item.channel)}</p>
       <p className="text-2xl font-semibold">{count(item.active)}</p>
-      <p className="text-xs text-muted">{t`Peak new accounts ${count(item.fresh)} · Peak returning accounts ${count(item.returning)}`}</p>
+      <p className="text-xs text-muted">{t`Peak new accounts ${ph({ count: count(item.fresh) })} · Peak returning accounts ${ph({ returning: count(item.returning) })}`}</p>
     </li>)}</ul> : <Empty>{t`No active accounts recorded in this period.`}</Empty>}
   </section>;
 }
@@ -21,13 +22,13 @@ export function AccountsSection({ items, grain }: { items: ReturnType<typeof pea
 export function FlowsSection({ items }: { items: ReturnType<typeof flowShares> }) {
   return <section aria-label={t`Key flows by channel`}>
     <h4 className="title-section mb-2">{t`Key flows by channel`}</h4>
-    {items.length ? <div className="overflow-x-auto"><table className="w-full text-left text-sm">
+    {items.length ? <ScrollRegion label={t`Completed flows and each channel's share`}><table className="w-full text-left text-sm">
       <caption className="sr-only">{t`Completed flows and each channel's share`}</caption>
       <thead><tr><th scope="col" className="p-2">{t`Flow`}</th><th scope="col" className="p-2">{t`Completed`}</th><th scope="col" className="p-2">{t`Share by channel`}</th></tr></thead>
       <tbody>{items.map(item => <tr key={item.flow}>
         <th scope="row" className="p-2">{reportFieldLabel(item.flow)}</th><td className="p-2 tabular-nums">{count(item.total)}</td>
         <td className="p-2">{item.channels.map(c => `${reportFieldLabel(c.channel)} ${c.share}%`).join(" · ")}</td></tr>)}</tbody>
-    </table></div> : <Empty>{t`No completed flows recorded in this period.`}</Empty>}
+    </table></ScrollRegion> : <Empty>{t`No completed flows recorded in this period.`}</Empty>}
   </section>;
 }
 

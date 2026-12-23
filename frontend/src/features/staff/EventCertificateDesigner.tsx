@@ -1,6 +1,6 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Card } from "../../components/ui";
+import { Card, ConfirmDialog } from "../../components/ui";
 import { eventErrorText } from "./eventUi";
 import { certificateArtworkByResource, useUploadCertificateArtwork } from "./eventsCertificateDesignerApi";
 import { CertificateStudio } from "./eventCredentials/CertificateStudio";
@@ -21,6 +21,7 @@ import { SIGNATURE_SAMPLES, type CertificateKind } from "./eventCredentials/desi
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export function EventCertificateDesigner({ makerspaceId, eventId }: { makerspaceId: number; eventId: number }) {
   const [kind, setKind] = useState<CertificateKind | "">("");
@@ -32,6 +33,8 @@ export function EventCertificateDesigner({ makerspaceId, eventId }: { makerspace
   const [dirty, setDirty] = useState(false);
   const [sampleName, setSampleName] = useState("Priya Raman");
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  // P5-F10: switching kind with unsaved edits asks through the app's dialog (window.confirm can be suppressed).
+  const [switchTo, setSwitchTo] = useState<CertificateKind | "" | null>(null);
   useEffect(() => { setDirty(false); setDraft(null); }, [kind]);
   useEffect(() => {
     if (query.data && !dirty) setDraft({ parameters: studioDocumentOf(query.data), artwork_id: query.data.artwork_id });
@@ -46,6 +49,9 @@ export function EventCertificateDesigner({ makerspaceId, eventId }: { makerspace
   })), [signatories.query.data]);
   const artworkId = useRef<number | null>(null);
   const knownArtwork = useRef(new Map<string, number>());
+  // P5-F10: every artwork blob URL handed to the studio is revoked when the designer goes away.
+  const artworkUrls = useRef(new Set<string>());
+  useEffect(() => { const urls = artworkUrls.current; return () => { urls.forEach((url) => URL.revokeObjectURL(url)); urls.clear(); }; }, []);
   artworkId.current = draft?.artwork_id ?? null;
   const assets = useMemo<StudioAssets>(() => ({
     upload: async (_kind, file) => {
@@ -57,8 +63,11 @@ export function EventCertificateDesigner({ makerspaceId, eventId }: { makerspace
     load: async (assetId) => {
       const id = assetId === LEGACY_ARTWORK ? artworkId.current : knownArtwork.current.get(assetId) ?? null;
       // A layer saved earlier holds only the resource UUID: resolve it on the server inside this event.
-      if (id === null) return URL.createObjectURL(await certificateArtworkByResource(eventId, assetId));
-      return URL.createObjectURL(await staffRequestBlob(`/admin/events/${eventId}/certificate-artwork/${id}/`));
+      const blob = id === null ? await certificateArtworkByResource(eventId, assetId)
+        : await staffRequestBlob(`/admin/events/${eventId}/certificate-artwork/${id}/`);
+      const url = URL.createObjectURL(blob);
+      artworkUrls.current.add(url);
+      return url;
     },
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the upload mutation object changes every render; mutateAsync is stable
   }), [eventId]);
@@ -68,16 +77,16 @@ export function EventCertificateDesigner({ makerspaceId, eventId }: { makerspace
   const studioChange = useCallback((parameters: CardDocument) => { setDirty(true); setDraft((current) => current ? { ...current, parameters } : current); }, []);
   return <section className="grid gap-4" aria-label={t`Certificate designer`}>
     <p className="text-sm text-muted">{t`Each save creates a new revision; certificates already issued keep the design they were issued with. Public verification shows only what the certificate's verification settings allow.`}</p>
-    <KindPicker value={kind} onChange={(value) => { if (!dirty || window.confirm(t`Discard unsaved changes to this design?`)) setKind(value); }}
+    <KindPicker value={kind} onChange={(value) => { if (dirty) setSwitchTo(value); else setKind(value); }}
       ownDesigns={query.data?.own_designs ?? []} usesDefault={Boolean(query.data?.uses_default)} />
-    {query.isLoading ? <div role="status"><span className="sr-only">{t`Loading the certificate design…`}</span><LogoLoader size={48} className="min-h-48 py-3" /></div> : null}
+    {query.isLoading ? <LiveStatus as="div"><span className="sr-only">{t`Loading the certificate design…`}</span><LogoLoader size={48} className="min-h-48 py-3" /></LiveStatus> : null}
     {query.isError && isRetryable(query.error) ? <button className="desk-button" type="button" onClick={() => { void query.refetch(); }}>{t`Retry loading the design`}</button> : null}
     <SeedPicker eventId={eventId} version={query.data?.event_version} kind="certificate" onInstall={(value) => {
       setDraft({ parameters: compileCertificateV2(value.document), artwork_id: null }); setDirty(false);
       void client.invalidateQueries({ queryKey: ["events", "credentials", eventId] });
     }} />
     {draft ? <Card><div className="grid gap-5">
-      <p className="text-sm text-muted">{query.data?.uses_default ? t`Starting from the default design.` : query.data?.id ? t`Saved revision ${query.data.id}.` : t`Starter layout.`} {t` The preview prints a sample recipient.`}</p>
+      <p className="text-sm text-muted">{query.data?.uses_default ? t`Starting from the default design.` : query.data?.id ? t`Saved revision ${ph({ id: query.data.id })}.` : t`Starter layout.`} {t` The preview prints a sample recipient.`}</p>
       {draft.artwork_id ? <button className="desk-button justify-self-start" type="button" onClick={() => edit({ ...draft, artwork_id: null })}>{t`Remove artwork from this design`}</button> : null}
       <SampleName value={sampleName} onChange={setSampleName} />
       <CertificateStudio document={draft.parameters} disabled={pending} onChange={studioChange} assets={assets} makerspaceId={makerspaceId}
@@ -89,13 +98,16 @@ export function EventCertificateDesigner({ makerspaceId, eventId }: { makerspace
         <button className="desk-button-primary" type="button" disabled={pending} onClick={() => save.mutate({ ...draft, parameters: asV3(draft.parameters) }, { onSuccess: () => setDirty(false) })}>
           {kind ? t`Save this kind's design` : t`Save the default design`}</button>
       </div>
-      {dirty ? <p role="status" className="text-sm text-warn-ink">{t`Unsaved changes. A failed save keeps this draft.`}</p> : null}
-      {save.isSuccess && !dirty ? <p role="status" className="text-sm text-success-ink">{t`Design saved.`}</p> : null}
+      {dirty ? <LiveStatus className="text-sm text-warn-ink">{t`Unsaved changes. A failed save keeps this draft.`}</LiveStatus> : null}
+      {save.isSuccess && !dirty ? <LiveStatus className="text-sm text-success-ink">{t`Design saved.`}</LiveStatus> : null}
       <CertificateLibrary makerspaceId={makerspaceId} eventId={eventId} document={draft.parameters} eventVersion={query.data?.event_version} eventRevisionId={query.data?.id} />
     </div></Card> : null}
     {previewUrl ? <div className="grid gap-2"><iframe className="h-[32rem] w-full rounded-control border border-line" src={previewUrl} title={t`Certificate PDF preview`} />
       <button type="button" className="desk-button justify-self-start" onClick={() => setPreviewUrl(null)}>{t`Close the preview`}</button></div> : null}
     {error ? <p role="alert" className="text-sm text-danger">{eventErrorText(error)}</p> : null}
+    <ConfirmDialog open={switchTo !== null} tone="danger" title={t`Discard unsaved changes to this design?`}
+      message={t`Your edits to this design are lost if you switch to another certificate kind now.`} confirmLabel={t`Discard and switch`}
+      cancelLabel={t`Keep editing`} onCancel={() => setSwitchTo(null)} onConfirm={() => { if (switchTo !== null) setKind(switchTo); setSwitchTo(null); }} />
     <SignatoriesPanel eventId={eventId} />
     <BulkCertificates eventId={eventId} />
   </section>;

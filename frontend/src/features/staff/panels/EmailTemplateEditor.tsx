@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ConfirmDialog, ErrorText, Field, SettingsActions, StatusPill } from "../../../components/ui";
@@ -160,7 +160,7 @@ export function EmailTemplateEditor({
   return <>
     <DetailLayout title={detail.data?.label ?? t`Email template`} back={onBack ? { label: t`All templates`, onClick: onBack } : undefined}
       status={<StatusPill label={detail.data?.is_overridden ? t`Edited` : t`Default`} tone={detail.data?.is_overridden ? "warn" : "neutral"} />}
-      meta={[t`${templateCategoryLabel(selected.stream)} · To ${templateCategoryLabel(selected.audience)}`]}
+      meta={[t`${ph({ templateCategoryLabel: templateCategoryLabel(selected.stream) })} · To ${ph({ audience: templateCategoryLabel(selected.audience) })}`]}
       state={{ status: detail.isLoading ? "loading" : detail.error ? "error" : "ready", error: isRetryable(detail.error) ? (t`Couldn't load the template. Try again.`) : (detail.error instanceof Error ? detail.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(detail.error) ? () => { void detail.refetch(); } : undefined }}
       actions={{ primary: { label: t`Save`, pending: save.isPending, onClick: submit,
         // Never save before the template has loaded: an empty draft would overwrite it.

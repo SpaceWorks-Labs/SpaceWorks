@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { EventStaffTicketPicker } from "./EventStaffTicketPicker";
 import { useState } from "react";
 
@@ -9,8 +9,9 @@ import {
   type CustomAnswers,
 } from "../forms/customFormTypes";
 import { StructuredApiError } from "../../lib/api";
-import { useEventEligibleMembers, useRegisterMemberForEvent, type StaffEvent } from "./eventsApi";
+import { useEventEligibleMembers, useRegisterMemberForEvent, type EventEligibleMember, type StaffEvent } from "./eventsApi";
 import { BoxArt } from "../../components/BoxSpinner";
+import { AsyncSearchPicker } from "./AsyncSearchPicker";
 
 /**
  * Register a member for an event from the roster — the desk counterpart to public
@@ -18,7 +19,9 @@ import { BoxArt } from "../../components/BoxSpinner";
  *
  * Only members of this makerspace appear, and only ones not already registered: a
  * picker entry whose every use returns "already registered" is an error the interface
- * should not have offered.
+ * should not have offered. The roster is searched on the server (name, e-mail or member
+ * number) and paged, so a large space never loads every member into the door's phone
+ * (decision 2143); the account-ID box stays as the fallback for a walk-in made at the desk.
  *
  * The phone and email fields appear only after the server asks for one. A registration
  * needs both a contact number and an address, and a staff-created walk-in may carry
@@ -55,7 +58,10 @@ export function EventRegisterMember({
   // public self-registration, so a form with no way to answer it is a permanent 400.
   const [answers, setAnswers] = useState<CustomAnswers>({});
   const [answerErrors, setAnswerErrors] = useState<Record<string, string>>({});
-  const members = useEventEligibleMembers(eventId, !disabled && audience === "members");
+  const [term, setTerm] = useState("");
+  const [picked, setPicked] = useState<EventEligibleMember | null>(null);
+  const members = useEventEligibleMembers(eventId, term, !disabled && audience === "members");
+  const rows = members.data?.results ?? [];
   const register = useRegisterMemberForEvent(makerspaceId, eventId);
   const selectAccount = (value: string) => {
     setMemberId(value);
@@ -89,7 +95,7 @@ export function EventRegisterMember({
       },
       {
         onSuccess: () => {
-          setMemberId(""); setTicketId(""); setInviteCode(""); setPromoCode("");
+          setMemberId(""); setPicked(null); setTicketId(""); setInviteCode(""); setPromoCode("");
           setPhone("");
           setNeedsPhone(false);
           setEmail("");
@@ -117,28 +123,32 @@ export function EventRegisterMember({
 
   return (
     <div className="mt-3 rounded-lg border border-line bg-surface p-3">
-      <label className="block text-sm font-semibold text-ink" htmlFor="event-register-member">
-        {audience === "members" ? t`Register a member` : t`Register an account`}
-      </label>
-      <div className="mt-1 flex flex-col gap-2 sm:flex-row">
-        {audience === "members" ? <select
-          id="event-register-member"
-          className="desk-input w-full"
-          value={memberId}
-          disabled={members.isLoading}
-          onChange={(event) => selectAccount(event.target.value)}
-        >
-          <option value="">
-            {members.isLoading ? <><BoxArt size={16} mono />{t`Loading members…`}</> : t`Select a member`}
-          </option>
-          {(members.data ?? []).map((row) => (
-            <option key={row.member_id} value={row.member_id}>
-              {row.display_name}
-            </option>
-          ))}
-        </select> : <input id="event-register-member" className="desk-input" aria-label={t`Account ID (including a staff-created walk-in)`} type="number" min="1" value={memberId} disabled={register.isPending} onChange={(e) => selectAccount(e.target.value)} />}
+      {audience === "members" ? null : <label className="block text-sm font-semibold text-ink" htmlFor="event-register-member">
+        {t`Register an account`}
+      </label>}
+      <div className={audience === "members" ? "grid min-w-0 gap-3" : "mt-1 flex flex-col gap-2 sm:flex-row"}>
+        {audience === "members" ? <>
+          <AsyncSearchPicker label={t`Register a member`} placeholder={t`Type a name, email or member number`}
+            helper={(members.data?.count ?? 0) > rows.length ? t`Showing the first ${ph({ rowsCount: rows.length })}. Type to narrow the list.` : undefined}
+            selected={picked ? [{ id: picked.member_id, label: picked.display_name }] : []}
+            options={rows.map((row) => ({ id: row.member_id, label: row.display_name }))}
+            loading={members.isLoading} error={members.error instanceof Error ? members.error.message : null}
+            emptyText={t`No unregistered member matches.`} disabled={register.isPending} onSearch={setTerm}
+            onChange={(next) => {
+              const id = next.length ? next[next.length - 1].id : null;
+              const row = id === null ? null : rows.find((entry) => entry.member_id === id) ?? null;
+              setPicked(row);
+              selectAccount(row ? String(row.member_id) : "");
+            }} />
+          <label className="grid gap-1 text-sm text-muted" htmlFor="event-register-member">
+            {t`Or account ID (a walk-in created at the desk)`}
+            <input id="event-register-member" className="desk-input" type="number" min="1" inputMode="numeric"
+              value={picked ? "" : memberId} disabled={register.isPending}
+              onChange={(e) => { setPicked(null); selectAccount(e.target.value); }} />
+          </label>
+        </> : <input id="event-register-member" className="desk-input" aria-label={t`Account ID (including a staff-created walk-in)`} type="number" min="1" value={memberId} disabled={register.isPending} onChange={(e) => selectAccount(e.target.value)} />}
         <button
-          className="desk-button-primary shrink-0"
+          className="desk-button-primary shrink-0 justify-self-start"
           type="button"
           disabled={!memberId || register.isPending}
           onClick={submit}
@@ -196,7 +206,7 @@ export function EventRegisterMember({
           {register.error instanceof Error ? register.error.message : t`Could not register.`}
         </p>
       ) : null}
-      {audience === "members" && members.data && !members.data.length ? (
+      {audience === "members" && members.data && !members.data.count && !term ? (
         <p className="mt-2 text-sm text-muted">{t`Every member is already registered.`}</p>
       ) : null}
     </div>

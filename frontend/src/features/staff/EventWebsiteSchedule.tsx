@@ -1,8 +1,10 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import type { EventWebsite, WebsiteSession, WebsiteTarget } from "../events/websiteTypes";
+import { firstUnusedSlug } from "../events/websiteTypes";
 import { EventWebsiteDelays } from "./EventWebsiteDelays";
 import { programmeWarnings } from "../events/websiteProgramme";
 import { websiteCard, websiteCheck, websiteInput, websiteLabel, websiteLegend } from "./eventWebsiteFormStyles";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 function localInput(value: string) {
   if (!value || Number.isNaN(Date.parse(value))) return "";
@@ -21,12 +23,12 @@ export function EventWebsiteSchedule({ page, target, onChange, disabled, saved }
   return <section aria-label={t`Programme editor`} className="grid min-w-0 gap-4">
     <div><h3 className="title-section">{t`Programme`}</h3>
       <p className="mt-1 text-sm text-muted">{t`Enter times in your browser's local timezone, inside the event window. A delay shifts this and later sessions in the same track by the largest delay so far.`}</p></div>
-    {warnings.length ? <div role="status" className="grid gap-2 rounded-xl border border-warn bg-warn-soft p-4 text-sm text-warn-ink">
+    {warnings.length ? <LiveStatus as="div" className="grid gap-2 rounded-xl border border-warn bg-warn-soft p-4 text-sm text-warn-ink">
       <h4 className="font-semibold">{t`Programme overlap warnings`}</h4>
       <ul className="list-inside list-disc">{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>
-    </div> : null}
+    </LiveStatus> : null}
     {page.sessions.map((row, index) => <fieldset disabled={disabled} key={row.session_id ?? index} className={`${websiteCard} ${row.visibility === "draft" ? "border-dashed" : ""}`}>
-      <legend className={websiteLegend}>{t`Session ${index + 1}`}</legend>
+      <legend className={websiteLegend}>{t`Session ${ph({ number: index + 1 })}`}</legend>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className={websiteLabel}>{t`Session slug`}<input className={`${websiteInput} code-text`} value={row.slug} required pattern="[a-zA-Z0-9_-]+" maxLength={80} onChange={(e) => update(index, { slug: e.target.value })} /></label>
         <label className={websiteLabel}>{t`Session title`}<input className={websiteInput} required maxLength={200} value={row.title} onChange={(e) => update(index, { title: e.target.value })} /></label>
@@ -39,10 +41,10 @@ export function EventWebsiteSchedule({ page, target, onChange, disabled, saved }
         </fieldset>
         <label className={websiteLabel}>{t`Session visibility`}<select className={websiteInput} value={row.visibility} onChange={(e) => update(index, { visibility: e.target.value as WebsiteSession["visibility"] })}><option value="draft">{t`Draft`}</option><option value="published">{t`Published`}</option></select></label>
       </div>
-      <button className="desk-button-danger-outline justify-self-start" type="button" onClick={() => onChange({ ...page, sessions: page.sessions.filter((_, n) => n !== index) })}>{t`Remove session ${index + 1}`}</button>
+      <button className="desk-button-danger-outline justify-self-start" type="button" onClick={() => onChange({ ...page, sessions: page.sessions.filter((_, n) => n !== index) })}>{t`Remove session ${ph({ number: index + 1 })}`}</button>
     </fieldset>)}
     <EventWebsiteDelays page={page} target={target} disabled={!saved || disabled} />
     {!page.sessions.length ? <p className="rounded-2xl border border-dashed border-line p-6 text-center text-sm text-muted">{t`No sessions yet. Add your first session.`}</p> : null}
-    <button className="desk-button justify-self-start" type="button" disabled={disabled || page.sessions.length >= 200} onClick={() => onChange({ ...page, sessions: [...page.sessions, { slug: `session-${page.sessions.length + 1}`, title: "", body: "", starts_at: "", ends_at: "", track: null, room: null, speakers: [], visibility: "draft" }] })}>{t`Add session`}</button>
+    <button className="desk-button justify-self-start" type="button" disabled={disabled || page.sessions.length >= 200} onClick={() => onChange({ ...page, sessions: [...page.sessions, { slug: firstUnusedSlug("session", page.sessions.map(session => session.slug)), title: "", body: "", starts_at: "", ends_at: "", track: null, room: null, speakers: [], visibility: "draft" }] })}>{t`Add session`}</button>
   </section>;
 }

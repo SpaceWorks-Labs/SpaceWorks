@@ -8,6 +8,7 @@ import { StaffUnitScopeField } from "../../units/StaffUnitScopeField";
 import { StaffGroupingScopeField } from "../../groupings/StaffGroupingScopeField";
 import { changeStaffRole, needsMachineScope, roleNames, staffRoleFormErrors, type StaffRoleRow, type StaffRolesPolicy } from "./staffRolesApi";
 import { BoxArt } from "../../../../components/BoxSpinner";
+import { LiveStatus } from "../../../../components/ui/LiveStatus";
 
 export type RoleDraft = { roles: string[]; machine_type_ids: number[]; machine_ids: number[] };
 
@@ -58,7 +59,7 @@ export function StaffRoleEditor({ space, policy, row, onClose, onSaved }: {
         <StaffRoleFields policy={policy} draft={draft} onChange={setDraft}
           errors={{ roles: placed.on("roles"), scope: placed.on("machine_type_ids") ?? placed.on("machine_ids") }} />
       </fieldset>
-      {removed ? <p className="text-sm text-warn-ink" role="status">{t`${name} loses ${removed} as soon as you save. You can grant it again later.`}</p> : null}
+      {removed ? <LiveStatus className="text-sm text-warn-ink">{t`${name} loses ${removed} as soon as you save. You can grant it again later.`}</LiveStatus> : null}
       {placed.general ? <ErrorText message={placed.general} /> : null}
       <div className="flex flex-wrap justify-end gap-2">
         <button type="button" className="desk-button" disabled={save.isPending} onClick={onClose}>{t`Cancel`}</button>

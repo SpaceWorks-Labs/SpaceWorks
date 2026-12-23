@@ -1,6 +1,8 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { staffRequest } from '../../lib/api';
 import type { MachineCollection, MachineDocument } from './machinesApi';
+import { requireUrl, safeStorageUrl } from "../../lib/urlSafety";
+import { uploadToStorage } from "../../lib/storageUpload";
 
 type MachineUpload =
   | { url: string; fields: Record<string, string>; method?: string; headers?: Record<string, string> }
@@ -23,7 +25,8 @@ export async function loadDocumentInWindow(tab: Window | null, load: () => Promi
     referrer.content = "no-referrer";
     tab.document.head.append(referrer);
     const { url } = await load();
-    if (!tab.closed) tab.location.replace(url);
+    const target = requireUrl(safeStorageUrl(url), t`The download address is invalid.`);
+    if (!tab.closed) tab.location.replace(target);
   } catch (error) {
     tab.close();
     throw error;
@@ -46,18 +49,18 @@ export async function uploadMachineDocument(machineId: number, file: File, docTy
   );
 
   if (presigned.upload.method === 'PUT') {
-    const response = await fetch(presigned.upload.url, {
+    const response = await uploadToStorage(presigned.upload.url, {
       method: 'PUT', body: file, headers: presigned.upload.headers,
     });
-    if (!response.ok) throw new Error(t`Storage upload failed (${response.status})`);
+    if (!response.ok) throw new Error(t`Storage upload failed (${ph({ status: response.status })})`);
   } else {
     const formData = new FormData();
     Object.entries(presigned.upload.fields ?? {}).forEach(([key, value]) =>
       formData.append(key, value),
     );
     formData.append('file', file);
-    const response = await fetch(presigned.upload.url, { method: 'POST', body: formData });
-    if (!response.ok) throw new Error(t`Storage upload failed (${response.status})`);
+    const response = await uploadToStorage(presigned.upload.url, { method: 'POST', body: formData });
+    if (!response.ok) throw new Error(t`Storage upload failed (${ph({ status: response.status })})`);
   }
 
   return staffRequest<MachineDocument>(`/admin/machines/${machineId}/documents`, {

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { ActionControl, EmptyState, ErrorText, Field, ListRow, Pagination, RelativeTime, StatusPill } from "../../components/ui";
@@ -15,6 +15,7 @@ import {
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 const PAGE_SIZE = 24;
 const EMPTY = { invitee_email: "", space_name: "", note: "" };
@@ -119,14 +120,14 @@ export function HostingInvitations({ scope }: { scope: HostingScope }) {
             <input className="desk-input" maxLength={200} value={form.space_name} onChange={(event) => set("space_name", event.target.value)} />
           </Field>
         </div>
-        <Field label={t`Note (optional)`} hint={t`${form.note.length}/500 · Included in the invitation.`}>
+        <Field label={t`Note (optional)`} hint={t`${ph({ noteCount: form.note.length })}/500 · Included in the invitation.`}>
           <textarea className="desk-input min-h-20" maxLength={500} value={form.note} onChange={(event) => set("note", event.target.value)} />
         </Field>
         <button className="desk-button-primary w-fit" type="submit" disabled={create.isPending}>{create.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send invitation`}</button>
         {create.error ? <p className="text-sm text-danger" role="alert">{create.error.message}</p> : null}
       </form>
       {created ? <CreatedInvitation key={created.id} invitation={created} onDone={() => setCreated(null)} /> : null}
-      {alreadyInvited ? <p className="mt-3 text-sm text-muted" role="status">{t`This invitation is already open.`}</p> : null}
+      {alreadyInvited ? <LiveStatus className="mt-3 text-sm text-muted">{t`This invitation is already open.`}</LiveStatus> : null}
 
       {invitations.isLoading ? <LogoLoader size={48} className="min-h-24 py-3" /> : null}
       {invitations.isError ? <ErrorText resource={t`hosting invitations`} onRetry={isRetryable(invitations.error) ? () => { void invitations.refetch(); } : undefined} /> : null}

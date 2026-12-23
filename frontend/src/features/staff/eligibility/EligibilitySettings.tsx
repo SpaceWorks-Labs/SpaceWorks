@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
@@ -46,7 +46,7 @@ function AreaCard({ makerspaceId, area, choices }: { makerspaceId: number; area:
     <RuleEditor rule={rule} onChange={setRule} choices={choices} builtIn={builtIn} errorOn={placed.on} />
     {area.overrides.length ? <ul className="grid gap-1 text-sm">{area.overrides.map(item => <li key={item.item_key} className="flex items-center justify-between gap-3">
       <span>{item.item_key}: {AUDIENCE_LABELS[item.rule.audience]?.() ?? item.rule.audience}</span>
-      <button type="button" className="desk-button" disabled={clearOverride.isPending} aria-label={t`Remove the override for ${item.item_key}`}
+      <button type="button" className="desk-button" disabled={clearOverride.isPending} aria-label={t`Remove the override for ${ph({ itemKey: item.item_key })}`}
         onClick={() => setRemoveTarget(item.item_key)}>{t`Remove override`}</button></li>)}</ul> : null}
     <div><button type="button" className="desk-button-primary min-h-11" disabled={!canSave}
       onClick={submit}>{rule ? t`Save` : t`Use the built-in behaviour`}</button></div>

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { FlowLayout } from "../../components/layouts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -87,14 +87,14 @@ export function PaymentRefundDialog({
 
   return (
     <FlowLayout presentation="dialog" open onCancel={() => { if (!mutation.isPending) onClose(); }} state={{ status: "ready" }}
-      title={releaseDeposit ? t`Release deposit ${formatMoney(payment.amount, payment.currency)}` : t`Refund payment ${formatMoney(payment.amount, payment.currency)}`}
+      title={releaseDeposit ? t`Release deposit ${ph({ paymentAmount: formatMoney(payment.amount, payment.currency) })}` : t`Refund payment ${ph({ paymentAmount: formatMoney(payment.amount, payment.currency) })}`}
       steps={[{ key: "receipt", label: t`Refund details`, state: "current" }]} current="receipt"
-      footer={{ next: { label: releaseDeposit ? t`Record deposit release` : t`Refund ${formatMoney(Number.isFinite(Number(amount)) ? amount || "0" : "0", payment.currency)}`,
+      footer={{ next: { label: releaseDeposit ? t`Record deposit release` : t`Refund ${ph({ finite: formatMoney(Number.isFinite(Number(amount)) ? amount || "0" : "0", payment.currency) })}`,
         pending: mutation.isPending, pendingLabel: t`Recording refund…`, disabled: remaining <= 0,
         onClick: () => document.getElementById("payment-refund-form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })) } }}
       work={<>
       <p className="text-sm text-muted">
-        {t`${payment.subject_label} · refunded so far ${formatMoney(payment.refunded_amount, payment.currency)} · remaining ${formatMoney(remaining, payment.currency)}`}
+        {t`${ph({ subjectLabel: payment.subject_label })} · refunded so far ${ph({ refundedAmount: formatMoney(payment.refunded_amount, payment.currency) })} · remaining ${ph({ remaining: formatMoney(remaining, payment.currency) })}`}
       </p>
       <form
         id="payment-refund-form"

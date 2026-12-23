@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation } from "@tanstack/react-query";
 import { staffRequest } from "../../../lib/api";
 import { invalidateToastUndo, toast, toastSession } from "../../../components/ui/toastStore";
@@ -25,7 +25,7 @@ export function useInventoryArchive(invalidate: () => void, close: () => void) {
     onSuccess: (session, product) => {
       if (session !== toastSession()) return;
       close(); invalidate();
-      toast(t`${product.name} archived.`, { undoKey: undoKey(product.id), undo: async () => {
+      toast(t`${ph({ productName: product.name })} archived.`, { undoKey: undoKey(product.id), undo: async () => {
         await change(product, false);
         invalidate();
       } });
@@ -38,7 +38,7 @@ export function useInventoryArchive(invalidate: () => void, close: () => void) {
     onSuccess: (session, product) => {
       if (session !== toastSession()) return;
       invalidate();
-      toast(t`${product.name} restored.`, { undoKey: undoKey(product.id), undo: async () => {
+      toast(t`${ph({ productName: product.name })} restored.`, { undoKey: undoKey(product.id), undo: async () => {
         await change(product, true);
         invalidate();
       } });

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Link, useLocation } from "react-router-dom";
 import { SettingsRow } from "../../components/ui";
 import { consoleSessionHref } from "../../lib/api/sessionContext";
@@ -33,7 +33,7 @@ export function MakerspaceFeatureSettings({ makerspace, settings }: Props) {
       <ul aria-label={t`Features by area`} className="grid gap-1 text-sm">
         {[...areas].filter(([, count]) => count.on > 0).map(([area, count]) => <li key={area} className="flex min-h-11 flex-wrap items-center justify-between gap-2 border-t border-line first:border-0">
           <Link className="font-semibold text-ink underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" to={link(area)}>{area === "inventory" ? t`Inventory` : area === "general" ? t`General` : moduleLabel(area)}</Link>
-          <span className="text-muted">{t`${count.on} of ${count.total} on`}</span>
+          <span className="text-muted">{t`${ph({ on: count.on })} of ${ph({ countTotal: count.total })} on`}</span>
         </li>)}
       </ul>
     </div>

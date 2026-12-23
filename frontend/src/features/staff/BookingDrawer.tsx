@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useContext, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 
@@ -161,7 +161,7 @@ export function BookingDrawer({ makerspaceId, spaceId, onClose, recurringEnabled
       <ConfirmDialog
         open={pendingAction !== null && pendingAction.action !== "reject" && pendingAction.action !== "cancel"}
         title={pendingAction ? actionLabel(pendingAction.action) : t`Update booking`}
-        message={pendingAction ? t`${actionLabel(pendingAction.action)} for ${pendingAction.booking.name}?` : ""}
+        message={pendingAction ? t`${ph({ actionLabel: actionLabel(pendingAction.action) })} for ${ph({ bookingName: pendingAction.booking.name })}?` : ""}
         confirmLabel={pendingAction ? actionLabel(pendingAction.action) : t`Confirm`}
         tone={pendingAction?.action === "approve" || pendingAction?.action === "complete" || pendingAction?.action === "restore" ? "default" : "danger"}
         pending={action.isPending} error={bookingRefusalError(action.error)}

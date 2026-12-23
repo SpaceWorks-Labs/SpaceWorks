@@ -27,8 +27,10 @@ type Props = {
 export function EventVenueReplacement({ makerspaceId, eventId, expectedBookingId, currentWindow, request, queryKey, onReplaced, workshopLinkId }: Props) {
   const machine = workshopLinkId !== undefined;
   const [roomId, setRoomId] = useState(0);
-  const rooms = useQuery({ queryKey: [...queryKey, "replacement-rooms", workshopLinkId ?? 0], retry: false, gcTime: 0,
-    queryFn: ({ signal }) => request<Paginated<BookableSpace>>(`/admin/makerspaces/${makerspaceId}/spaces/?page=1`, { signal }) });
+  // P6-F3: paged like the sibling pickers, so a space past the first 24 can still be chosen.
+  const [page, setPage] = useState(1);
+  const rooms = useQuery({ queryKey: [...queryKey, "replacement-rooms", workshopLinkId ?? 0, page], retry: false, gcTime: 0,
+    queryFn: ({ signal }) => request<Paginated<BookableSpace>>(`/admin/makerspaces/${makerspaceId}/spaces/?page=${page}`, { signal }) });
   const eligible = (rooms.data?.results ?? []).filter(room => room.makerspace_id === makerspaceId && room.is_active &&
     (machine ? room.machine != null : room.kind !== "machine" && room.machine == null) && bookingAccess(room).reservations);
   const room = eligible.find(row => row.id === roomId);
@@ -39,6 +41,7 @@ export function EventVenueReplacement({ makerspaceId, eventId, expectedBookingId
       <option value={0}>{rooms.isPending ? (machine ? t`Loading machines…` : t`Loading rooms…`) : machine ? t`Select a machine` : t`Select a room`}</option>
       {eligible.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
     </select></label>
+    <PagePager page={page} setPage={next => { setPage(next); setRoomId(0); }} next={rooms.data?.next} />
     {rooms.isError ? <p className="text-sm text-danger" role="alert">{t`Booking choices are unavailable.`}</p> : null}
     {rooms.isSuccess && !eligible.length ? <p className="text-sm text-muted">{machine ? t`No active machine here takes staff reservations.` : t`No active room here takes staff reservations.`}</p> : null}
     {room ? <ReplacementForm key={room.id} room={room} makerspaceId={makerspaceId} eventId={eventId}

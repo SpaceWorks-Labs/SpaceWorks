@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Suspense, useCallback, useState } from "react";
 import { Modal, ProgressBar, StatusPill } from "../../../components/ui";
 import type { Makerspace } from "../panels/shared";
@@ -42,12 +42,12 @@ export function FirstRunWizard({ makerspace, owner, state, onClose }: {
         : <button type="button" className="desk-button-primary" onClick={() => go(step + 1)}>{last ? t`Finish` : t`Continue`}</button>}
     </div>
   </div>;
-  return <Modal open size="xl" title={t`Set up ${makerspace.name}`} footer={footer} onClose={() => {
+  return <Modal open size="xl" title={t`Set up ${ph({ makerspaceName: makerspace.name })}`} footer={footer} onClose={() => {
     writeWizardProgress(owner, makerspace.id, { step, finished: false, started: true });
     onClose();
   }}>
     <div className="grid gap-4">
-      <ProgressBar label={t`Step ${step + 1} of ${WIZARD_STEPS.length}`} value={(step + 1) / WIZARD_STEPS.length} />
+      <ProgressBar label={t`Step ${ph({ step: step + 1 })} of ${ph({ wizardStepsCount: WIZARD_STEPS.length })}`} value={(step + 1) / WIZARD_STEPS.length} />
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-base font-semibold text-ink">{wizardStepTitle(key)}</h3>
         {done ? <StatusPill tone="success" label={t`Done`} /> : null}

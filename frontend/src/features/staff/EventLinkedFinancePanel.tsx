@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useContext, useId, useState, type ReactNode } from "react";
 
@@ -56,20 +56,20 @@ function LinkedFinance({ tenant, eventId, actorId }: { tenant: number; eventId: 
         </Card> : null}
         {s.booking_room_charge ? <Card title={t`Booking room charge`} source={s.booking_room_charge.source}
           badge={t`Booking-owned`} note={s.booking_room_charge.state === "linked"
-            ? t`Read only. Bookings ${s.booking_room_charge.booking_ids.join(", ")}; managed from the booking.`
+            ? t`Read only. Bookings ${ph({ bookingIds: s.booking_room_charge.booking_ids.join(", ") })}; managed from the booking.`
             : t`The linked booking is no longer available.`}>
           {s.booking_room_charge.currencies.map(row => <ChargeRows key={row.currency} row={row} />)}
         </Card> : null}
         {s.reimbursements ? <Card title={t`Reimbursements`} source={s.reimbursements.source}>
           {s.reimbursements.currencies.map(row => <Group key={row.currency} currency={row.currency}>
-            <Row label={t`Submitted (${row.submitted_count})`} value={formatMoney(row.submitted, row.currency)} />
-            <Row label={t`Approved (${row.approved_count})`} value={formatMoney(row.approved, row.currency)} />
+            <Row label={t`Submitted (${ph({ submittedCount: row.submitted_count })})`} value={formatMoney(row.submitted, row.currency)} />
+            <Row label={t`Approved (${ph({ approvedCount: row.approved_count })})`} value={formatMoney(row.approved, row.currency)} />
             <Row label={t`Paid`} value={formatMoney(row.paid, row.currency)} />
           </Group>)}
         </Card> : null}
         {s.payouts ? <Card title={t`Payouts`} source={s.payouts.source} note={t`Recorded offline by finance staff.`}>
           {s.payouts.currencies.map(row => <Group key={row.currency} currency={row.currency}>
-            <Row label={t`Approved (${row.obligations})`} value={formatMoney(row.approved, row.currency)} />
+            <Row label={t`Approved (${ph({ obligations: row.obligations })})`} value={formatMoney(row.approved, row.currency)} />
             <Row label={t`Paid`} value={formatMoney(row.paid, row.currency)} />
             <Row label={t`Remaining`} value={formatMoney(row.remaining, row.currency)} />
           </Group>)}

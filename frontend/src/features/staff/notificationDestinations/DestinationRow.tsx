@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { StatusPill as Badge, ListRow, OverflowMenu } from "../../../components/ui";
@@ -50,10 +50,10 @@ export function DestinationRow({
     <span>{scopeCount === 0 ? t`Everything` : plural(scopeCount, { one: "Limited to # machine, type or category", other: "Limited to # machines, types or categories" })}</span>
   </span>} right={<div className="flex flex-wrap gap-2">
     <button className="desk-button" onClick={() => setEditing(true)} type="button">{t`Edit`}</button>
-    <OverflowMenu label={t`Actions for ${destination.label}`} actions={[
+    <OverflowMenu label={t`Actions for ${ph({ destinationLabel: destination.label })}`} actions={[
       ...(rotatable ? [{ label: t`Rotate signing secret`, confirms: true, onClick: () => setRotating(true) }] : []),
       { label: t`Remove`, tone: "danger" as const, onClick: onDelete,
-        confirm: { title: t`Remove room?`, message: t`Alerts stop reaching ${destination.label}. Its saved webhook URL is discarded and can't be shown again.`, confirmLabel: t`Remove room` } }]} />
+        confirm: { title: t`Remove room?`, message: t`Alerts stop reaching ${ph({ destinationLabel: destination.label })}. Its saved webhook URL is discarded and can't be shown again.`, confirmLabel: t`Remove room` } }]} />
   </div>} />;
   return rotating ? <div className="grid gap-2">{row}
     <RotateSigningSecret basePath={basePath} destination={destination} makerspaceId={makerspaceId} onClose={() => setRotating(false)} /></div> : row;

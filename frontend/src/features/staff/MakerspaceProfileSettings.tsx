@@ -11,6 +11,7 @@ import { MakerspaceHoursEditor } from "./MakerspaceHoursEditor";
 import { hoursDraft, serializeHours, validateHours, type MakerspaceProfile } from "./makerspaceProfileForm";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 function countryLabel(code: string) {
   return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
@@ -88,7 +89,7 @@ export function MakerspaceProfileSettings({ makerspaceId }: { makerspaceId: numb
       </fieldset>
       {error ? <p role="alert" className="text-danger">{error}</p> : null}
       {mutation.error ? <p role="alert" className="text-danger">{mutation.error.message}{mutation.error instanceof StructuredApiError && mutation.error.body.fields && typeof mutation.error.body.fields === "object" ? ` ${Object.entries(mutation.error.body.fields).map(([field, messages]) => `${field}: ${messages}`).join("; ")}` : ""}</p> : null}
-      {saved ? <p role="status">{t`Saved.`}</p> : null}
+      {saved ? <LiveStatus>{t`Saved.`}</LiveStatus> : null}
       <SettingsEditorActions dirty={dirty} onDiscard={() => { setDraft(baseline); setHours(hoursDraft(baseline?.opening_hours ?? {})); setDirty(false); setError(null); setSaved(false); }} pending={mutation.isPending} disabled={!dirty || mutation.isPending} />
     </form> : null}
   </div></></SettingsQueryState>;

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { capabilityOn, featureEnabled } from "../../lib/features";
 import type { SettingsSpace } from "./settingsCatalogAccess";
 
@@ -31,5 +31,5 @@ export function reportCommands(actions: readonly string[], allowedTabs: readonly
     }
     return isSuperadmin || report.actions.some(action => actions.includes(action));
   })
-    .map(report => ({ key: `report-${report.key}`, label: t`Report: ${report.label}`, tab: "reports", query: { report: report.key } }));
+    .map(report => ({ key: `report-${report.key}`, label: t`Report: ${ph({ reportLabel: report.label })}`, tab: "reports", query: { report: report.key } }));
 }

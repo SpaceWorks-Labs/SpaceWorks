@@ -99,12 +99,17 @@ export function useCancelEventRegistration(makerspaceId: number, eventId: number
 }
 
 export type EventEligibleMember = { member_id: number; display_name: string };
+export type EventEligibleMemberPage = { count: number; next: string | null; previous: string | null; results: EventEligibleMember[] };
+/** The server refuses a shorter search (decision 2143); a shorter term reads the first page unfiltered. */
+export const ELIGIBLE_MEMBER_MIN_SEARCH = 2;
 
-export function useEventEligibleMembers(eventId: number, enabled = true) {
+export function useEventEligibleMembers(eventId: number, term = "", enabled = true) {
+  const q = term.trim().length >= ELIGIBLE_MEMBER_MIN_SEARCH ? term.trim() : "";
   return useQuery({
-    queryKey: eligibleMemberKey(eventId),
-    queryFn: () => staffRequest<EventEligibleMember[]>(
-      staffPath(ELIGIBLE_MEMBERS_PATH, { id: eventId }),
+    // Under the shared prefix, so every registration change still refreshes the picker.
+    queryKey: [...eligibleMemberKey(eventId), q],
+    queryFn: () => staffRequest<EventEligibleMemberPage>(
+      `${staffPath(ELIGIBLE_MEMBERS_PATH, { id: eventId })}${q ? `?q=${encodeURIComponent(q)}` : ""}`,
     ),
     enabled,
   });

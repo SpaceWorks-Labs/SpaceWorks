@@ -126,6 +126,7 @@ describe("Telegram settings by token state", () => {
     telegram(tg());
     expect(await screen.findByText("Token saved")).toBeVisible();
     expect(screen.getByRole("button", { name: /^Clear Telegram token/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /^Clear Telegram token/ })).not.toHaveAttribute("aria-disabled");
   });
   it("without a token the pill says so and Clear is disabled", async () => {
     telegram(tg({ telegram_bot_token_set: false }));

@@ -1,7 +1,7 @@
 // The event badge designer (a native port of SpaceWorks-Events' IdCardDesigner): settings on the left, the
 // badge drawn to scale in the middle (from the same layers the server prints), the selected item's
 // properties on the right. Saves as you go; every check-in desk prints the published design.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMemo, useState } from "react";
 
 import type { CardDesign } from "../../../components/card-designer/cardTypes";
@@ -21,6 +21,7 @@ import { ColourSection, PaperSection, StyleSection, TextSection } from "./BadgeS
 import { LogosSection, ShowSection } from "./BadgeShowSection";
 import { BadgeWatermarkSection } from "./BadgeWatermarkSection";
 import { useBadgeDesign } from "./useBadgeDesign";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 const STATUS_TONE = { saved: "text-success", pending: "text-muted", saving: "text-muted", local: "text-warn-ink", error: "text-danger" };
 
@@ -68,7 +69,7 @@ export function BadgeDesigner({ eventId, design, info, roleLabel, onConverted }:
     <header className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
       <div className="min-w-0 flex-1">
         <h3 id="badge-designer-title" className="text-lg font-semibold text-ink">{t`Badge designer`}</h3>
-        <p className="truncate text-xs text-muted">{t`${info.event_title} · ${roleLabel} badge · every check-in desk prints the published design`}</p>
+        <p className="truncate text-xs text-muted">{t`${ph({ eventTitle: info.event_title })} · ${roleLabel} badge · every check-in desk prints the published design`}</p>
       </div>
       <span aria-live="polite" className={`text-sm font-semibold ${STATUS_TONE[working.status]}`}>{statusLabels[working.status]}</span>
       {working.status === "error" && !working.conflict ? <button type="button" className="desk-button min-h-11" onClick={() => void working.retry()}>{t`Try again`}</button> : null}
@@ -76,11 +77,11 @@ export function BadgeDesigner({ eventId, design, info, roleLabel, onConverted }:
       <button type="button" className="desk-button-ghost min-h-11" disabled={!working.canRedo} onClick={working.redo}>{t`Redo`}</button>
     </header>
     <div className="grid gap-2 empty:hidden [&:not(:empty)]:px-4 [&:not(:empty)]:pt-3">
-      {working.device ? <div role="status" className="flex flex-wrap items-center gap-2 rounded-control border border-line bg-surface p-3 text-sm text-ink">
+      {working.device ? <LiveStatus as="div" className="flex flex-wrap items-center gap-2 rounded-control border border-line bg-surface p-3 text-sm text-ink">
         <span className="flex-1">{t`This device kept changes that weren't saved.`}</span>
         <button type="button" className="desk-button-primary min-h-11" onClick={working.restoreDevice}>{t`Restore them`}</button>
         <button type="button" className="desk-button-ghost min-h-11" onClick={working.discardDevice}>{t`Discard`}</button>
-      </div> : null}
+      </LiveStatus> : null}
       {working.conflict ? <div role="alert" className="flex flex-wrap items-center gap-2 rounded-control border border-line bg-surface p-3 text-sm text-ink">
         <span className="flex-1">{t`Someone else saved this badge while you were editing.`}</span>
         <button type="button" className="desk-button min-h-11" onClick={() => void working.loadTheirs()}>{t`Load their version`}</button>
@@ -92,7 +93,7 @@ export function BadgeDesigner({ eventId, design, info, roleLabel, onConverted }:
         <span className="flex-1">{notice.text}</span>
         {notice.unmatched?.length ? <button type="button" className="desk-button min-h-11"
           onClick={() => { removeKeys(notice.unmatched ?? []); setNotice(null); }}>
-          {t`Remove ${notice.unmatched.length} answers this event doesn't have`}</button> : null}
+          {t`Remove ${ph({ unmatchedCount: notice.unmatched.length })} answers this event doesn't have`}</button> : null}
         <button type="button" className="desk-button-ghost min-h-11" onClick={() => setNotice(null)}>{t`Dismiss`}</button>
       </div> : null}
     </div>

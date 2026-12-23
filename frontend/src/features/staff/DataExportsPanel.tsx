@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -55,7 +55,7 @@ export function DataExportsPanel({ makerspaceId }: { makerspaceId: number }) {
       return <ListRow key={job.id} title={t`Export`} identity={{ kind: "date", date: job.created_at }}
         meta={<><RelativeTime date={job.created_at} /> · <StatusPill label={statusLabel(job, available)}
           tone={job.status === "failed" ? "danger" : available ? "success" : "warn"} />
-          {typeof job.manifest.total_rows === "number" ? ` · ${plural(job.manifest.total_rows, { one: "# row", other: "# rows" })}` : ""}
+          {typeof job.manifest.total_rows === "number" ? ` · ${plural(ph({ totalRows: job.manifest.total_rows }), { one: "# row", other: "# rows" })}` : ""}
           {job.status === "failed" ? <span className="mt-2 block text-danger" role="alert">{job.failure_code === "deadline_exceeded" ? t`This export took too long. Try again at a quieter time.` : job.failure_detail || t`The export failed. Request a new export to try again.`}</span> : null}
         </>} right={available ? <button className="desk-button" type="button" disabled={download.isPending && download.variables === job.id} onClick={() => download.mutate(job.id)}>
           {download.isPending && download.variables === job.id ? t`Preparing link…` : t`Download`}
@@ -67,7 +67,7 @@ export function DataExportsPanel({ makerspaceId }: { makerspaceId: number }) {
           <p className="mt-2">
             {t`The readable archive includes makerspace-owned records, but omits credentials, bearer tokens, platform configuration, selected JSON configuration, audit metadata, and free-text form answers. It is not a migration backup.`}</p>
           <p className="mt-2">
-            <span className="font-semibold">{t`It does contain member contact details.`}</span>{t`${" "}Names, email addresses and phone numbers that members supplied on your records are included in readable form. “Redacted” refers to audit metadata and form answers, not to personal data — handle the file accordingly.`}</p>
+            <span className="font-semibold">{t`It does contain member contact details.`}</span>{t`${ph({ space: " " })}Names, email addresses and phone numbers that members supplied on your records are included in readable form. “Redacted” refers to audit metadata and form answers, not to personal data — handle the file accordingly.`}</p>
           <p className="mt-2">
             {t`The referenced-users file contains only id and username for people referenced by exported rows. This is a new intentional disclosure: the staff audit API exposes only a numeric actor id and the current console omits the actor. Usernames are identifying and can correlate a person across exports.`}</p>
         </div> : null}

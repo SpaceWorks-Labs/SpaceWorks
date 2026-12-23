@@ -1,5 +1,5 @@
 import { QueryErrors } from "../../../components/ui/QueryErrors";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 
 import { ErrorBlock, ListRow, PagePager } from "../../../components/ui";
@@ -108,7 +108,7 @@ export function OrganizationsPanel({ isSuperadmin = false, makerspaces = [] }: {
     danger={detail.data && canDelete ? [{ title: t`Delete organization`,
       consequence: t`Permanently removes this unlinked organization, its memberships and invitations; the audit history remains. Linked makerspaces, event references or retained artwork prevent deletion, and it requires recent identity verification.`,
       action: { label: t`Delete organization`, pending: remove.isPending, pendingLabel: t`Deleting…`,
-        confirm: { title: t`Delete ${detail.data.name}?`, message: t`This permanently removes this unlinked organization, its memberships and invitations.`, confirmLabel: t`Delete organization` },
+        confirm: { title: t`Delete ${ph({ name: detail.data.name })}?`, message: t`This permanently removes this unlinked organization, its memberships and invitations.`, confirmLabel: t`Delete organization` },
         onClick: () => remove.mutate(undefined, { onSuccess: () => { select(null); setPage(1); } }) } }] : []} />;
   return <><QueryErrors queries={[creationPolicy]} />{<DashboardLayout header={{ eyebrow: t`Space Works`, title: t`Organizations`, subtitle: t`Your teams, people and connected makerspaces.`, primary: createAction }}
     state={{ status: organizations.isLoading ? "loading" : organizations.isError ? "error" : "ready", error: isRetryable(organizations.error) ? (t`Couldn't load organizations. Try again.`) : (organizations.error instanceof Error ? organizations.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(organizations.error) ? () => { void organizations.refetch(); } : undefined }} stats={[]}

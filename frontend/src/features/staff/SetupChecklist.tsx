@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { consoleSessionHref } from "../../lib/api/sessionContext";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -44,13 +44,13 @@ export function SetupChecklist({ makerspace, owner, allowedTabs, guestOnly, sing
     <div className="flex flex-wrap items-start gap-3">
       <Icon name="TriangleAlert" />
       <div className="min-w-0 flex-1">
-        <h2 id="setup-heading" className="text-sm font-semibold">{t`Next steps for ${makerspace.name}`}{steps.length ? t` — ${done} of ${steps.length} done` : ""}</h2>
+        <h2 id="setup-heading" className="text-sm font-semibold">{t`Next steps for ${ph({ makerspaceName: makerspace.name })}`}{steps.length ? t` — ${done} of ${ph({ stepsCount: steps.length })} done` : ""}</h2>
         <p className="mt-1 text-sm">{t`Ticks appear as you set things up; this card goes away when everything is done.`}</p>
       </div>
       <button className="desk-button-ghost" type="button" aria-label={t`Hide setup checklist`} onClick={() => { writeStorage(key, "true"); setDismissed(true); }}>{t`Hide`}</button>
     </div>
     {query.isLoading ? <LogoLoader label={t`Checking setup…`} size={48} className="min-h-16 py-3" /> : null}
-    {query.error ? <p role="alert" className="mt-3 text-sm text-danger">{t`Could not check setup: ${query.error.message}`}</p> : null}
+    {query.error ? <p role="alert" className="mt-3 text-sm text-danger">{t`Could not check setup: ${ph({ errorMessage: query.error.message })}`}</p> : null}
     {steps.length ? <div className="mt-4 grid gap-3">
       <ProgressBar label={t`${nounTitle} setup`} value={done / steps.length} />
       <div className="flex flex-wrap items-center gap-3">
@@ -62,7 +62,7 @@ export function SetupChecklist({ makerspace, owner, allowedTabs, guestOnly, sing
         <button type="button" aria-expanded={expanded} aria-controls="setup-steps" onClick={() => setExpanded(value => !value)} className="min-h-11 cursor-pointer rounded-control py-2 text-sm focus-visible:outline-2 focus-visible:outline-focus">{t`All setup steps`}</button>
         {expanded ? <ul id="setup-steps" className="grid gap-2">{steps.map(step => <li key={step.key} className="flex items-center gap-3 text-sm">
           <span>{step.complete ? t`Done` : t`To do`}</span>
-          {allowedTabs.includes(step.tab) ? <Link className="rounded-control underline focus-visible:outline-2 focus-visible:outline-focus" to={href(step.tab, "section" in step ? step.section : "")}>{step.label}</Link> : <span>{t`${step.label} · ask an administrator`}</span>}
+          {allowedTabs.includes(step.tab) ? <Link className="rounded-control underline focus-visible:outline-2 focus-visible:outline-focus" to={href(step.tab, "section" in step ? step.section : "")}>{step.label}</Link> : <span>{t`${ph({ stepLabel: step.label })} · ask an administrator`}</span>}
         </li>)}</ul> : null}
       </div>
     </div> : null}

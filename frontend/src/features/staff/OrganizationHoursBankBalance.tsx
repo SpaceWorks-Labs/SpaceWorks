@@ -1,5 +1,5 @@
 import { LogoLoader } from "../../components/LogoLoader";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Clock } from "lucide-react";
 import { useState } from "react";
 
@@ -42,7 +42,7 @@ export function OrganizationHoursBankBalance({ organizationId }: { organizationI
       <p className="flex items-center gap-2"><Clock aria-hidden="true" className="h-4 w-4 shrink-0 text-muted" />
         <span><span className="font-medium">{space}</span>{" · "}
           <span className="tabular-nums">{t`${left} h left of ${pool} h`}</span>
-          {bank.period_ends_at ? <span className="text-muted">{t` · resets ${formatDate(bank.period_ends_at)}`}</span> : null}</span></p>
+          {bank.period_ends_at ? <span className="text-muted">{t` · resets ${ph({ periodEndsAt: formatDate(bank.period_ends_at) })}`}</span> : null}</span></p>
       <details className="mt-1"><summary className="cursor-pointer text-sm text-muted">{t`Hours ledger for ${space}`}</summary>
         <LedgerPeek organizationId={organizationId} makerspaceId={bank.makerspace_id} /></details>
     </li>;

@@ -58,7 +58,7 @@ describe("PaymentsPanel for an Event Manager without finance actions", () => {
     renderPanel(["manage_events"]);
     await screen.findByText("Soldering workshop");
     expect(screen.getAllByRole("button", { name: "Mark paid" }).length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole("checkbox", { name: "Select row 52" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Soldering workshop, charge 52" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Mark paid in person" })).toBeInTheDocument());
     expect(screen.getAllByRole("button", { name: "Waive" }).length).toBeGreaterThan(0);
   });

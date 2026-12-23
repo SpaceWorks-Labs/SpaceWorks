@@ -2,6 +2,9 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { memberRequest, publicV1Request, staffRequest } from "../../lib/api";
 import { ImageUploader, uploadPublicImage } from "./ImageUploader";
+
+// Presigned transfers follow only this deployment's storage origins (lib/storageUpload.ts, lib/urlSafety.ts).
+beforeEach(() => { vi.stubEnv("VITE_EVENT_UPLOAD_ORIGINS", "https://bucket.test"); });
 vi.mock("../../lib/api", () => ({ memberRequest: vi.fn(), publicV1Request: vi.fn(), staffRequest: vi.fn() }));
 describe("ImageUploader member sessions", () => {
   beforeEach(() => { vi.clearAllMocks(); });

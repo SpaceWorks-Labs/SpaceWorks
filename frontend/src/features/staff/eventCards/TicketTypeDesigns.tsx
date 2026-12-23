@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CardDesigner } from "../../../components/card-designer/CardDesigner";
@@ -35,6 +35,6 @@ export function TicketTypeDesigns({ eventId, makerspaceId, eventDesign, ticketTy
     {typeId && typed.isLoading ? <LogoLoader size={48} className="min-h-40 py-3" /> : null}
     {typeId && typed.isError ? <ErrorBlock error={typed.error} resource={t`ticket design`} /> : null}
     {design ? <CardDesigner key={design.id} designId={design.id} makerspaceId={makerspaceId} canEdit={design.can_edit}
-      title={chosen ? t`Ticket design: ${chosen.name}` : t`Ticket design`} /> : null}
+      title={chosen ? t`Ticket design: ${ph({ chosenName: chosen.name })}` : t`Ticket design`} /> : null}
   </div>;
 }

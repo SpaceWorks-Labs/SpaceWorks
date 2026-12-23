@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { Card } from "../../../components/ui";
 import { ScreenHelp } from "../../help/HelpLink";
@@ -10,6 +10,7 @@ import { eventErrorText } from "../eventUi";
 import { useEventRoomChoices } from "../eventVenueApi";
 import { useVenueFee, type VenueFeeInput } from "./staffTicketingApi";
 import { LogoLoader } from "../../../components/LogoLoader";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 const blank: VenueFeeInput = { payer_id: 0, mode: "inherit", basis: "flat", amount: null, room_id: null };
 
@@ -47,13 +48,13 @@ export function EventVenueFeeForm({ eventId, disabled = false }: { eventId: numb
     <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="title-section">{t`Venue fee for hosting`}</h3>
       <ScreenHelp screen="events.venue-fees" className="" /></div>
     {fee.isLoading ? <LogoLoader label={t`Loading the venue fee…`} size={48} className="min-h-16 py-3" /> : null}
-    {fee.data?.last_charge_error ? <p role="status" className="text-sm text-danger">{
+    {fee.data?.last_charge_error ? <LiveStatus className="text-sm text-danger">{
       fee.data.last_charge_error === "venue_room_already_booked" ? t`The venue fee could not be charged because the room is already booked. Review the room before charging again.`
         : fee.data.charge_retry_blocked ? t`The venue fee could not be charged. Review the fee before charging again.`
-        : t`The venue fee could not be charged. The system will retry.`}</p>
-    : fee.data ? <p className="text-sm text-muted">{fee.data.status === "charged" ? t`${fee.data.payer_name} pays ${fee.data.quote_total} · charged.`
-      : fee.data.status === "free" ? t`${fee.data.payer_name} pays ${fee.data.quote_total} · nothing to charge.`
-      : t`${fee.data.payer_name} pays ${fee.data.quote_total} · charged when the event is published.`}</p> : null}
+        : t`The venue fee could not be charged. The system will retry.`}</LiveStatus>
+    : fee.data ? <p className="text-sm text-muted">{fee.data.status === "charged" ? t`${ph({ payerName: fee.data.payer_name })} pays ${ph({ quoteTotal: fee.data.quote_total })} · charged.`
+      : fee.data.status === "free" ? t`${ph({ payerName: fee.data.payer_name })} pays ${ph({ quoteTotal: fee.data.quote_total })} · nothing to charge.`
+      : t`${ph({ payerName: fee.data.payer_name })} pays ${ph({ quoteTotal: fee.data.quote_total })} · charged when the event is published.`}</p> : null}
     <AsyncSearchPicker label={t`Who pays`} helper={t`Search this space's members, event staff and people registered for this event. Type at least two characters.`}
       placeholder={t`Search by name or username`} selected={payer ? [payer] : []} options={options}
       loading={term.length >= 2 && candidates.isFetching} error={candidates.error ? eventErrorText(candidates.error) : null}
@@ -62,7 +63,7 @@ export function EventVenueFeeForm({ eventId, disabled = false }: { eventId: numb
     <label className={panelField}>{t`Room (optional, its venue price applies)`}<select className={panelInput} value={values.room_id ?? ""} disabled={locked || rooms.isLoading}
         onChange={change => set("room_id", change.target.value ? Number(change.target.value) : null)}>
       <option value="">{t`No room`}</option>
-      {roomRows.map(room => <option key={room.id} value={room.id}>{room.capacity ? t`${room.name} (fits ${room.capacity})` : room.name}</option>)}
+      {roomRows.map(room => <option key={room.id} value={room.id}>{room.capacity ? t`${ph({ roomName: room.name })} (fits ${ph({ capacity: room.capacity })})` : room.name}</option>)}
       {knownRoom ? <option value={knownRoom}>{t`The room set before`}</option> : null}
     </select></label>
     {rooms.isError ? <p className="text-sm text-muted">{t`Rooms can't be listed here (Bookings may be off). The fee can still use the space price.`}</p> : null}

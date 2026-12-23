@@ -1,5 +1,5 @@
 import { formatDateTime } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { formatMinorMoney } from "../../../lib/money";
 import { reimbursementStateLabel } from "../../events/reimbursements/labels";
 import { useState } from "react";
@@ -29,7 +29,7 @@ export function ReimbursementClaims({ scope, onOpen }: { scope: EventScope; onOp
     body={{ kind: "rows", rows: query.data?.results.map(row => <article key={row.id} className="grid gap-3 rounded-2xl border border-line bg-panel p-5">
       <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="title-section">{row.owner_label}</h2>
         <StatusBadge status={row.state} label={reimbursementStateLabel(row.state)} /></div>
-      <p>{t`Claimed ${formatMinorMoney(row.claimed_minor, row.currency)}`}</p><p className="text-sm text-muted">{t`Due ${formatDateTime(row.due_at)}`}</p>
+      <p>{t`Claimed ${ph({ claimedMinor: formatMinorMoney(row.claimed_minor, row.currency) })}`}</p><p className="text-sm text-muted">{t`Due ${ph({ dueAt: formatDateTime(row.due_at) })}`}</p>
       <button type="button" className={`${REVIEWABLE.includes(row.state) ? "desk-button-primary" : "desk-button"} justify-self-start`} onClick={() => onOpen(row.id)}>
         {REVIEWABLE.includes(row.state) ? t`Review claim` : t`View claim`}</button></article>) }} />;
 }

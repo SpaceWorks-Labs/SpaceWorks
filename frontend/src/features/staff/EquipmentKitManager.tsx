@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useContext, useEffect, useState } from "react";
 import { archiveKit, createKit, createKitVersion, publishKit, staffKit, staffKits, type KitLine, type KitSummary } from "../inventory/equipmentKitsApi";
@@ -6,14 +6,22 @@ import { useIntakeScope } from "../inventory/useIntakeScope";
 import { StaffListContext } from "./StaffListContext";
 import { KitProductPicker } from "./KitProductPicker";
 import { getSessionOwner } from "../../lib/api/sessionTokens";
-import { PagePager } from "../../components/ui";
+import { ErrorText, PagePager } from "../../components/ui";
 import { LogoLoader } from "../../components/LogoLoader";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
-function kitLineLabel(line: KitLine) {
-  const id = line.product_id; const quantity = line.quantity_per_person;
-  return line.kind === "consumable" ? t`Item #${id} · ${quantity} per person · used up`
-    : t`Item #${id} · ${quantity} per person · returned`;
+function itemName(line: KitLine, names: Record<number, string>) {
+  return names[line.product_id] ?? t`Item #${ph({ productId: line.product_id })}`;
 }
+
+function kitLineLabel(line: KitLine, names: Record<number, string>) {
+  const item = itemName(line, names); const quantity = line.quantity_per_person;
+  return line.kind === "consumable" ? t`${ph({ item })} · ${quantity} per person · used up`
+    : t`${ph({ item })} · ${quantity} per person · returned`;
+}
+
+// P5-F7: only a refusal means "not for your access"; any other failed read keeps the manager and offers Retry.
+const refused = (error: unknown) => [401, 403, 404].includes((error as { status?: number } | null)?.status ?? 0);
 
 /** Inventory authority remains server-enforced on every read and mutation. */
 export function EquipmentKitManager({ tenant, canEdit }: { tenant: number; canEdit: boolean }) {
@@ -29,6 +37,7 @@ function KitManager({ scope, tenant, canEdit, actor, context }: { scope: string;
   const list = useQuery({ queryKey: ["equipment-kit-management", scope, page], queryFn: () => staffKits(tenant, page, canEdit), enabled: !denied, retry: false });
   const detail = useQuery({ queryKey: ["equipment-kit-detail", scope, selected?.id, selected?.revision, selected?.current_version], queryFn: () => staffKit(tenant, selected!.id), enabled: Boolean(selected) && !denied, retry: false });
   const [loadedId, setLoadedId] = useState<number | null>(null);
+  const [names, setNames] = useState<Record<number, string>>({});
   useEffect(() => {
     if (selected && detail.data?.id === selected.id && detail.data.revision === selected.revision && detail.data.current_version === selected.current_version && loadedId !== selected.id) {
       setLines(detail.data.lines.map(line => ({ ...line })));
@@ -43,21 +52,22 @@ function KitManager({ scope, tenant, canEdit, actor, context }: { scope: string;
     finally { setBusy(false); }
   }
   function edit(row: KitSummary) { setSelected(row); setName(row.name); setLines([]); setLoadedId(null); setReview(false); }
-  if (denied || list.isError || detail.isError) return <p role="status">{t`Kits are unavailable for your access.`}</p>;
+  if (denied || (list.isError && refused(list.error)) || (detail.isError && refused(detail.error))) return <LiveStatus>{t`Kits are unavailable for your access.`}</LiveStatus>;
   return <section className="grid gap-3"><h2 className="title-panel">{t`Equipment kits`}</h2>
     <p className="text-sm text-muted">{t`Templates suggest items; saving a kit does not reserve equipment or use stock.`}</p>
-    {message ? <p role="status">{message}</p> : null}
-    {list.isPending ? <LogoLoader label={t`Loading kits…`} size={48} className="min-h-16 py-3" /> : list.isError ? <p role="alert">{t`Kits are unavailable.`}</p> : <>
+    {message ? <LiveStatus>{message}</LiveStatus> : null}
+    {list.isPending ? <LogoLoader label={t`Loading kits…`} size={48} className="min-h-16 py-3" /> : list.isError ? <ErrorText message={t`Kits could not be loaded.`} onRetry={() => void list.refetch()} /> : <>
       {list.data.results.map(row => <div key={row.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-line p-3"><span className="min-w-0 flex-1 break-words text-sm text-ink">{row.name} · {row.published_for_contexts ? t`Published` : t`Private`}</span><button type="button" className="desk-button" onClick={() => edit(row)}>{t`View`}</button>
         {canEdit ? <><button type="button" className="desk-button" disabled={busy || review} onClick={() => void perform(() => publishKit(tenant, row.id, row.revision, !row.published_for_contexts))}>{row.published_for_contexts ? t`Unpublish` : t`Publish`}</button><button type="button" className="desk-button" disabled={busy || review} onClick={() => void perform(() => archiveKit(tenant, row.id, row.revision, !row.archived))}>{row.archived ? t`Restore` : t`Archive`}</button></> : null}</div>)}
       <PagePager page={page} setPage={setPage} next={list.data.next} />
     </>}
-    {selected && detail.data && (detail.data.revision !== selected.revision || detail.data.current_version !== selected.current_version) ? <p role="status">{t`This kit changed. Your open edits are preserved; review the latest list when ready.`} <button type="button" className="desk-button" onClick={() => { void list.refetch(); }}>{t`Refresh kit list`}</button></p> : null}
-    {selected && detail.data?.id === selected.id && detail.data.revision === selected.revision && detail.data.current_version === selected.current_version ? <div><p>{t`Current version ${detail.data.current_version}`}</p><ul>{detail.data.lines.map(line => <li key={line.product_id}>{kitLineLabel(line)}</li>)}</ul></div> : null}
+    {selected && detail.isError ? <ErrorText message={t`This kit could not be loaded.`} onRetry={() => void detail.refetch()} /> : null}
+    {selected && detail.data && (detail.data.revision !== selected.revision || detail.data.current_version !== selected.current_version) ? <LiveStatus>{t`This kit changed. Your open edits are preserved; review the latest list when ready.`} <button type="button" className="desk-button" onClick={() => { void list.refetch(); }}>{t`Refresh kit list`}</button></LiveStatus> : null}
+    {selected && detail.data?.id === selected.id && detail.data.revision === selected.revision && detail.data.current_version === selected.current_version ? <div><p>{t`Current version ${ph({ currentVersion: detail.data.current_version })}`}</p><ul>{detail.data.lines.map(line => <li key={line.product_id}>{kitLineLabel(line, names)}</li>)}</ul></div> : null}
     {canEdit ? <fieldset disabled={busy || review} className="grid min-w-0 gap-2"><legend className="text-sm font-semibold text-ink">{selected ? t`Create a new version` : t`Create a kit`}</legend>
       <label className="grid gap-1 text-sm">{t`Name`}<input className="desk-input" value={name} onChange={event => setName(event.target.value)} /></label>
-      <KitProductPicker tenant={tenant} scope={scope} lines={lines} onChange={setLines} />
-      {lines.map(line => <div key={line.product_id} className="flex flex-wrap items-end gap-2"><label className="grid gap-1 text-sm">{t`Quantity for item #${line.product_id}`}<input className="desk-input w-24" type="number" min="1" max="99" value={line.quantity_per_person} onChange={event => setLines(current => current.map(item => item.product_id === line.product_id ? { ...item, quantity_per_person: Number(event.target.value) } : item))} /></label><button type="button" className="desk-button-ghost" onClick={() => setLines(current => current.filter(item => item.product_id !== line.product_id))}>{t`Remove item #${line.product_id}`}</button></div>)}
+      <KitProductPicker tenant={tenant} scope={scope} lines={lines} onChange={setLines} onNamed={(id, productName) => setNames(current => ({ ...current, [id]: productName }))} />
+      {lines.map(line => <div key={line.product_id} className="flex flex-wrap items-end gap-2"><label className="grid gap-1 text-sm">{t`Quantity for ${ph({ item: itemName(line, names) })}`}<input className="desk-input w-24" type="number" min="1" max="99" value={line.quantity_per_person} onChange={event => setLines(current => current.map(item => item.product_id === line.product_id ? { ...item, quantity_per_person: Number(event.target.value) } : item))} /></label><button type="button" className="desk-button-ghost" onClick={() => setLines(current => current.filter(item => item.product_id !== line.product_id))}>{t`Remove ${ph({ item: itemName(line, names) })}`}</button></div>)}
       <button type="button" className="desk-button-primary w-fit" disabled={Boolean(selected && loadedId !== selected.id) || !name.trim() || !lines.length || lines.length > 50 || lines.some(line => !Number.isInteger(line.quantity_per_person) || line.quantity_per_person < 1 || line.quantity_per_person > 99)} onClick={() => void perform(() => selected ? createKitVersion(tenant, selected.id, selected.revision, name.trim(), lines) : createKit(tenant, name.trim(), lines))}>{t`Save kit`}</button>
     </fieldset> : null}
     {review ? <button type="button" className="desk-button w-fit" onClick={() => { setSelected(null); setReview(false); }}>{t`Review latest kits`}</button> : null}

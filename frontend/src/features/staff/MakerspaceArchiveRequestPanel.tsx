@@ -1,5 +1,5 @@
 import { formatLocale } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { SettingsQueryState } from "./SettingsQueryState";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -173,16 +173,16 @@ function HistoryRow({ request }: { request: MakerspaceArchiveRequest }) {
       <div className="flex flex-wrap items-center gap-2">
         <Badge label="" tone={tone}>{label}</Badge>
         <span className="text-xs text-muted">
-          {t`Requested by ${request.requested_by_username ?? t`a staff member`} on ${formatDateTime(request.requested_at)}`}
+          {t`Requested by ${ph({ requestedByUsername: request.requested_by_username ?? t`a staff member` })} on ${ph({ requestedAt: formatDateTime(request.requested_at) })}`}
         </span>
       </div>
       <p className="mt-2 whitespace-pre-wrap text-sm text-ink">{request.reason}</p>
       {request.resolution_note.trim() ? (
-        <p className="mt-2 text-sm text-muted">{t`Resolution note: ${request.resolution_note}`}</p>
+        <p className="mt-2 text-sm text-muted">{t`Resolution note: ${ph({ resolutionNote: request.resolution_note })}`}</p>
       ) : null}
       {request.resolved_at ? (
         <p className="mt-2 text-xs text-muted">
-          {t`Resolved by ${request.resolved_by_username ?? t`a superadmin`} on ${formatDateTime(request.resolved_at)}`}
+          {t`Resolved by ${ph({ resolvedByUsername: request.resolved_by_username ?? t`a superadmin` })} on ${ph({ resolvedAt: formatDateTime(request.resolved_at) })}`}
         </p>
       ) : null}
     </li>

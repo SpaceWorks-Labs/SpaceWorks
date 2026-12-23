@@ -18,19 +18,21 @@ it("recognizes only explicit work queues from URL state", () => {
 });
 it("filters print jobs by status and the global built-in type ID, excluding a tenant slug collision", async () => {
   getMachineTypes.mockResolvedValue([{ id: 99, slug: "3d_printer", is_builtin: false, makerspace: 7 }, { id: 3, slug: "3d_printer", is_builtin: true, makerspace: null, name: "3D printer" }]);
-  staffRequest.mockResolvedValue([{ id: 1, title: "Gear", status: "pending" }]);
+  staffRequest.mockResolvedValue({ count: 25, next: null, previous: "p1", results: [{ id: 1, title: "Gear", status: "pending" }] });
   mount("pending_prints");
   expect(await screen.findByText("Gear")).toBeVisible();
   expect(screen.getByText("Pending")).toBeVisible();
-  expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/7/machine-service/requests?status=pending&machine_type_id=3");
+  // The job list is the standard page envelope (decision 2096): the URL's page is requested and a pager is shown.
+  expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/7/machine-service/requests?status=pending&machine_type_id=3&page=2");
+  expect(screen.getByRole("navigation", { name: "Pagination" })).toHaveTextContent("Page 2 of 2");
 });
 it("opens the dashboard's machine-job tiles as a queue of every machine type, each job linking to its detail", async () => {
   for (const key of ["jobs_to_review", "jobs_in_progress", "jobs_awaiting_collection"]) expect(isDashboardMachineQueue(key)).toBe(true);
   getMachineTypes.mockResolvedValue([]);
-  staffRequest.mockResolvedValue([{ id: 41, title: "Laser coasters", status: "pending" }]);
+  staffRequest.mockResolvedValue({ count: 1, next: null, previous: null, results: [{ id: 41, title: "Laser coasters", status: "pending" }] });
   mount("jobs_to_review");
   expect(await screen.findByRole("link", { name: /Laser coasters/ })).toHaveAttribute("href", "/m/forge/admin/machines?job=41");
-  expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/7/machine-service/requests?status=pending");
+  expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/7/machine-service/requests?status=pending&page=2");
   expect(screen.queryByText(/No built-in printer type/)).toBeNull();
 });
 it("uses the paginated, server-scoped overdue list and links to its machine's maintenance tab", async () => {

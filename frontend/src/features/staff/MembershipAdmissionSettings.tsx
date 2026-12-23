@@ -13,6 +13,7 @@ import { MembershipAdmissionExtras } from "./MembershipAdmissionExtras";
 import { MembershipJoinOrderSettings } from "./MembershipJoinOrderSettings";
 import { useStaffChargesOn } from "./useStaffChargesOn";
 import { formatMoney } from "../../lib/money";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export const ADMISSION_RECIPES: [AdmissionRecipe, string][] = [
   ["free_open", "Free + open"], ["free_vouch", "Free + vouch"], ["paid_approval", "Paid + approval"], ["paid_invite_only", "Paid + invite-only"], ["closed", "Closed"],
@@ -90,7 +91,7 @@ export function MembershipAdmissionSettings({ makerspaceId, features = [] }: { m
       </div> : null}
     </fieldset>
     <SettingsEditorActions dirty={Boolean(draft || recipe)} onDiscard={() => { setDraft(null); setRecipe(""); save.reset(); }} pending={save.isPending} disabled={save.isPending} />
-    {save.isSuccess ? <p role="status" className="text-sm text-success-ink">{t`Admission settings saved.`}</p> : null}
+    {save.isSuccess ? <LiveStatus className="text-sm text-success-ink">{t`Admission settings saved.`}</LiveStatus> : null}
     {save.error ? <p role="alert" className="text-sm text-danger">{save.error.message}</p> : null}
   </form></SettingsRow></SettingsQueryState>;
 }

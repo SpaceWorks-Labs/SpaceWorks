@@ -40,4 +40,23 @@ describe("KioskStationSettings", () => {
     expect(screen.getByRole("dialog")).toHaveTextContent("The current PIN stops working at once.");
     expect(staffRequest).not.toHaveBeenCalledWith("/admin/kiosk-stations/9/rotate/", expect.anything());
   });
+
+  // persona-fx-lending-r3 F6 (decision 2177): both PIN changes delete the tablet's unsynced offline handovers.
+  it("warns in the rotate and disable confirmations that unsynced offline handovers are deleted", async () => {
+    vi.mocked(staffRequest).mockImplementation(async (path: string) =>
+      (path.endsWith("/kiosk-stations/") ? [{ id: 9, name: "Desk", kind: "handover", enabled: true, public_token: "t", version: 1 }] : {}) as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><KioskStationSettings makerspace={{ id: 4 } as Makerspace} /></QueryClientProvider>);
+    const warning = "Handovers saved offline on this station that have not reached the server yet are deleted from it.";
+
+    fireEvent.click(await screen.findByRole("button", { name: "Rotate PIN" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent(warning);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Actions for Desk" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Disable" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent(warning);
+    expect(screen.getByRole("dialog")).toHaveTextContent("Desk is locked out until it is re-enabled with a new PIN.");
+    expect(staffRequest).not.toHaveBeenCalledWith("/admin/kiosk-stations/9/disable/", expect.anything());
+  });
 });

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { ErrorBlock } from '../../../components/ui';
 import { useMissingTeamCharges } from './hackmoneyApi';
 import type { Scope } from './types';
@@ -15,7 +15,7 @@ export function TeamChargesPanel({ scope }: { scope: Scope }) {
     <ul className="grid gap-2">{rows.map(row => {
       const needsClosure = row.required_action === "close";
       return <li key={row.team_id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-3">
-      <span className="text-sm">{t`${row.team_name} · leader #${row.leader_id}${row.amount ? ` · ${formatMoney(row.amount, row.currency)}` : ''}`}</span>
+      <span className="text-sm">{t`${ph({ teamName: row.team_name })} · leader #${ph({ leaderId: row.leader_id })}${ph({ amount: row.amount ? ` · ${formatMoney(row.amount, row.currency)}` : '' })}`}</span>
       <button type="button" className="desk-button min-h-11" disabled={raise.isPending || close.isPending}
         onClick={() => needsClosure ? close.mutate(row.team_id) : raise.mutate(row.team_id)}>
         {needsClosure ? t`Close charge` : t`Raise charge now`}

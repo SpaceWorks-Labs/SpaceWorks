@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useDeferredValue, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -10,6 +10,7 @@ import { ShelfCheckHistory } from "./ShelfCheckHistory";
 import { ShowOnShelf } from "./ShowOnShelf";
 import { shelfApi, shelfKeys, type ShelfCheckEntry } from "./shelfApi";
 import { useOperationId } from "../eventProgramme/useOperationId";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 type Mark = { status: "ok" | "attention"; note: string };
 
@@ -40,16 +41,16 @@ export function ShelfChecksPanel({ makerspaceId }: { makerspaceId: number }) {
     <ul className="grid gap-2">{rows.map(row => { const current = marks[row.location];
       return <li key={row.location} className="grid gap-2 rounded-md border border-line p-3">
         <div className="flex flex-wrap items-center justify-between gap-2"><div className="min-w-0"><strong className="text-ink [overflow-wrap:anywhere]">{row.location}</strong>
-          <span className="ms-2 text-xs text-muted">{t`${row.item_count} items`}</span></div>
+          <span className="ms-2 text-xs text-muted">{t`${ph({ itemCount: row.item_count })} items`}</span></div>
           {current ? <StatusPill tone={current.status === "ok" ? "success" : "warn"} label={current.status === "ok" ? t`OK` : t`Needs attention`} /> : null}</div>
         <ShowOnShelf makerspaceId={makerspaceId} targetType="storage_location" targetId={row.location} covered={row.covered} />
-        <div className="flex flex-wrap gap-2" role="group" aria-label={t`Finding for ${row.location}`}>
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t`Finding for ${ph({ location: row.location })}`}>
           <button type="button" className={current?.status === "ok" ? "desk-button-primary" : "desk-button"} aria-pressed={current?.status === "ok"} onClick={() => mark(row.location, current?.status === "ok" ? null : { status: "ok", note: "" })}>{t`OK`}</button>
           <button type="button" className={current?.status === "attention" ? "desk-button-primary" : "desk-button"} aria-pressed={current?.status === "attention"} onClick={() => mark(row.location, current?.status === "attention" ? null : { status: "attention", note: current?.note ?? "" })}>{t`Needs attention`}</button></div>
-        {current?.status === "attention" ? <input className="desk-input" maxLength={200} aria-label={t`Note for ${row.location}`} placeholder={t`What needs attention?`} value={current.note} onChange={event => mark(row.location, { status: "attention", note: event.target.value })} /> : null}
+        {current?.status === "attention" ? <input className="desk-input" maxLength={200} aria-label={t`Note for ${ph({ location: row.location })}`} placeholder={t`What needs attention?`} value={current.note} onChange={event => mark(row.location, { status: "attention", note: event.target.value })} /> : null}
       </li>; })}</ul>
     {save.error ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(save.error)}</p> : null}
-    {save.isSuccess && !marked ? <p role="status" className="text-sm text-muted">{t`Shelf check saved.`}</p> : null}
+    {save.isSuccess && !marked ? <LiveStatus className="text-sm text-muted">{t`Shelf check saved.`}</LiveStatus> : null}
     <button type="button" className="desk-button-primary justify-self-start" disabled={!marked || save.isPending} onClick={() => save.mutate()}>
       {save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save shelf check (${marked} marked)`}</button>
     <ShelfCheckHistory makerspaceId={makerspaceId} />

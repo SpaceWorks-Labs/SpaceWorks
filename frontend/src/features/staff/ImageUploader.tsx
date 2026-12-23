@@ -1,9 +1,10 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { CameraCapture } from "../../components/ui";
 import { GALLERY_ACCEPT, imageUploadMime } from "../../components/ui/galleryUpload";
 import { publicV1Request, staffRequest } from "../../lib/api";
+import { uploadToStorage } from "../../lib/storageUpload";
 
 type PresignResponse = {
   object_key: string;
@@ -37,7 +38,7 @@ async function getPublicImageMaxBytes() {
 async function rejectOversizePublicImage(file: File) {
   const cap = await getPublicImageMaxBytes();
   if (file.size > cap) {
-    throw new Error(t`Image too large (max ${Math.round(cap / 1048576)} MB).`);
+    throw new Error(t`Image too large (max ${ph({ cap: Math.round(cap / 1048576) })} MB).`);
   }
 }
 
@@ -62,18 +63,18 @@ export async function uploadPublicImage(
   });
 
   if (presigned.method === "PUT") {
-    const res = await fetch(presigned.url, {
+    const res = await uploadToStorage(presigned.url, {
       method: "PUT",
       body: file,
       headers: presigned.headers,
     });
-    if (!res.ok) throw new Error(t`Storage upload failed (${res.status})`);
+    if (!res.ok) throw new Error(t`Storage upload failed (${ph({ status: res.status })})`);
   } else {
     const formData = new FormData();
     Object.entries(presigned.fields ?? {}).forEach(([k, v]) => formData.append(k, v));
     formData.append("file", file);
-    const res = await fetch(presigned.url, { method: "POST", body: formData });
-    if (!res.ok) throw new Error(t`Storage upload failed (${res.status})`);
+    const res = await uploadToStorage(presigned.url, { method: "POST", body: formData });
+    if (!res.ok) throw new Error(t`Storage upload failed (${ph({ status: res.status })})`);
   }
 
   await request(endpoint, {

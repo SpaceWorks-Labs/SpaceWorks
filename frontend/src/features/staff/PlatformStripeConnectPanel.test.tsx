@@ -55,7 +55,7 @@ describe("PlatformStripeConnectPanel", () => {
     expect(body.stripe_publishable_key).toBe("pk_live_new");
 
     const clearButton = screen.getByRole("button", { name: /clear publishable key/i });
-    await waitFor(() => expect(clearButton).not.toBeDisabled());
+    await waitFor(() => { expect(clearButton).not.toBeDisabled(); expect(clearButton).not.toHaveAttribute("aria-disabled"); });
     fireEvent.click(clearButton);
     expect(staffRequest).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Clear credential" }));
@@ -99,9 +99,10 @@ describe("PlatformStripeConnectPanel", () => {
       stripe_secret_key: "",
     });
 
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: /clear webhook secret/i })).not.toBeDisabled(),
-    );
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /clear webhook secret/i })).not.toBeDisabled();
+      expect(screen.getByRole("button", { name: /clear webhook secret/i })).not.toHaveAttribute("aria-disabled");
+    });
     fireEvent.click(screen.getByRole("button", { name: /clear webhook secret/i }));
     fireEvent.click(screen.getByRole("button", { name: "Clear credential" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledTimes(2));
@@ -138,5 +139,6 @@ describe("PlatformStripeConnectPanel", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/sessions are pending/i);
     expect(screen.getByRole("button", { name: /clear webhook secret/i })).not.toBeDisabled();
+    expect(screen.getByRole("button", { name: /clear webhook secret/i })).not.toHaveAttribute("aria-disabled");
   });
 });

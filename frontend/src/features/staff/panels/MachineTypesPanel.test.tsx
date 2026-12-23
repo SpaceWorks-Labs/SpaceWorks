@@ -100,7 +100,7 @@ describe("MachineTypesPanel capability presets", () => {
     fireEvent.change(form.getByRole("textbox", { name: "New material" }), { target: { value: "acrylic" } });
     fireEvent.click(form.getByRole("button", { name: "Add material" }));
 
-    expect(form.getByRole("alert")).toHaveTextContent("Material already exists.");
+    expect(form.getByRole("alert")).toHaveTextContent("This material already exists.");
     expect(form.getByRole("button", { name: "Remove material Acrylic" })).toBeVisible();
   });
 

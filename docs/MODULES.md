@@ -21,8 +21,9 @@ asks their normal follow-ups in order; no asks yes/no about each area. Inventory
 and Reports default to yes; the other five default to no. An existing events/bookings edition defaults to its corresponding
 area plus Membership, Online payments and Reports, preserving plans, checkout and reporting;
 Inventory and Machines are off. Areas enable every child feature supported by the selected
-modules and its feature prerequisites. Follow-up answers may turn off self-checkout, kiosk or
-certification gating. Staff MFA is not a question: since 1.0.0 it is required for every staff role
+modules and its feature prerequisites. Follow-up answers may turn off self-checkout or kiosk.
+Setup still asks about certification gating, but the answer has no effect:
+[machine access](how-to/machine-access.md) replaced it. Staff MFA is not a question: since 1.0.0 it is required for every staff role
 (platform rule; the old `security.staff_mfa_required` switch is retired).
 The per-person accounts module (self sign-up, password/Google/Apple/GitHub/phone sign-in and the member
 area) is always installed by setup; platform login-method switches and the provider selection still
@@ -160,7 +161,7 @@ line numbers are left out because they drift.
 | `stock_transfers` | Stock moves inside and between spaces. | Opt-in. | None. | Transfer tab vanishes. |
 | `qr_print_batches` | Batched QR label ZIPs. | Opt-in. | None. | QR tools tab vanishes; core QR issuance stays in scanner and items. |
 | `stocktake` | Scan-first stocktake and variance. | Opt-in. `stocktake.discipline`. | None. | Stocktake tab vanishes. |
-| `machines` | Machine registry, operators, usage, sessions, documents. | Opt-in. `machines.*` (certifications, supervised sessions, time booking, integrations). | `charges.machines` records a metered machine session when it stops (`machines/sessions_billing.py`). Online rail: `payments.machines`, which needs `machine_service` and `payments`. | Machine tab, public machines feed and sessions refuse. |
+| `machines` | Machine registry, operators, usage, sessions, documents. | Opt-in. `machines.*` (machine access, supervised sessions, time booking, integrations). | `charges.machines` records a metered machine session when it stops (`machines/sessions_billing.py`). Online rail: `payments.machines`, which needs `machine_service` and `payments`. | Machine tab, public machines feed and sessions refuse. |
 | `machine_service` | Service requests for every machine type, with a pickup queue. | Opt-in. `machines.job_requests`, `machines.job_quotes`, `machines.batch_start`, `machines.pay_before_pickup`, `machines.structured_intake`. | `charges.machines` records a priced job when it completes (`machines/job_charges.py`, `machines/service_payments.py`). | Job requests and pickups refuse; machines and sessions stay. |
 | `devices` | Printers and label printers with a signed key. | Opt-in. | None. | Device enrolment and adapters refuse. |
 | `events` | Events, tickets, registration, check-in and the programme. | Opt-in. Dozens of `events.*` switches, among them `events.deposits`, `events.venue_fees` and `events.orders`. | `charges.events` records ticket orders (`events/orders_checkout.py`), paid registrations (`events/service_payments.py`), venue fees (`events/venue_fees.py`), entry fees (`events/submissions/entry_fees.py`), paid teams (`events/hackathons/team_payments.py`), deposits (`events/judging/deposits.py`). Online rail: `payments.events`. | Event routes, public events and the machine-use picker answer 404; registrations are kept. |
@@ -300,8 +301,8 @@ start, batch start with `machines.batch_start`, finish, collect). The 3D-printer
 of the same flow. Off (`machines.job_requests`): no member submits a job; staff keep every job.
 
 **Metered machine sessions.** With `machines.sessions` on, every machine has
-a session QR (Machines › a machine › Sessions). A member who is checked in, certified for the type
-and not blocked by a booking, lockout or downtime scans it, sees the hourly rate, minimum and
+a session QR (Machines › a machine › Sessions). A member who is checked in, has machine access
+and is not blocked by a booking, lockout or downtime scans it, sees the hourly rate, minimum and
 longest session, taps Start and later Stop; staff start, stop and check sessions for members from
 Machines › Sessions, and an integrated machine's own job reports open and close one. A forgotten
 session stops itself at the type's longest session (type Settings, default 4 hours), at check-out
@@ -322,7 +323,7 @@ workflow (`printing_requests`), the printer service report, the `print` limit, p
 the public print form all moved there. A space that had printing on keeps machine service on
 (migration `makerspaces/0154_retire_printing_module`); anything that still sends or stores `printing`
 is read as `machine_service`. `/features/printing` redirects to `/features/machine-service`.
-[Upgrade details](MODULES-WORKSHOPS.md#printing-retired-in-0120).
+[Upgrade details](MODULES-WORKSHOPS.md#printing-retired-in-100).
 
 ### Maintenance (was `maintenance`)
 
@@ -761,7 +762,7 @@ permission. No bookings or staff access are copied. `bookings.staff_tools` (off 
 default) adds reservation note/answer edits, validated time moves and exact undo of
 cancellation within five minutes. Moves obey the existing and proposed cutoffs and
 current rules; undo refuses any historical charge or changed admission state. Neither
-feature grants payment, certification-override or identity-reassignment authority.
+feature grants payment, machine-access or identity-reassignment authority.
 Without these features the ordinary existing workflows continue. Cancellation
 provenance and restored lifecycle notifications remain part of booking history;
 uninstall retains them, and ordinary Bookings purge removes resource/reservation
@@ -1144,9 +1145,9 @@ its parent module is off.
 | `machines.batch_start` | `machine_service` (needs `machines.job_requests`) | | Start several queued jobs on one machine run; time and material split across them | One job per machine run |
 | `machines.pay_before_pickup` | `machine_service` (needs `machines.job_requests`) | | A finished job is handed over only once its charge is settled | Pickup never waits on payment |
 | `machines.time_booking` | `machines` (needs `bookings`) | | Book a machine's time through bookings; types that require a booking can then only be used by the booker, and nobody starts a job while someone else holds it | Nothing is enforced; machine resources are kept |
-| `machines.sessions` | `machines` | | Metered machine sessions: a checked-in, certified member scans the machine's QR, sees the rate, starts and stops; staff start, stop, correct and confirm; integrated machines report their own. Forgotten sessions stop at the type's maximum length, check-out or closing (flagged for a staff check). Bills the type's hourly rate, frozen at start, only while `charges.machines` is on. A purge deletes sessions and their corrections; charges and usage entries stay | Every session route answers 404 and no sweep runs; the manual-hours usage log is unchanged; sessions are kept |
-| `machines.induction_events` | `machines` (needs `events`) | | Mark an event as an induction for one or more machine certifications. After the event, staff who may grant that certification see who checked in and grant it to the people they pick in one action: one audited grant each, naming the event as its source, never automatic. Guest-pass holders (no membership) get a separate guest certification the guest machine mode reads through `holds_certification`. A purge deletes the induction links and guest certifications; member certifications stay | No induction marking or attendee grant route; certifications are granted one member at a time as before; links and guest certifications are kept |
-| `machines.supervised_sessions` | `machines` | | A certified instructor (a staff operator of the machine, or a member holding its certification) opens a supervised session on one machine, optionally for an event, and adds supervisees. A supervisee may use the machine only while the session is open (`may_use_supervised`), each use is recorded under the instructor, and the machine is exclusive: no member session starts while it is open, and the maintenance lockout still applies. A purge deletes supervised sessions, supervisees and uses | Every supervised-session route answers 404 and no one can use a machine under supervision; sessions already recorded are kept |
+| `machines.sessions` | `machines` | | Metered machine sessions: a checked-in member with machine access scans the machine's QR, sees the rate, starts and stops; staff start, stop, correct and confirm; integrated machines report their own. Forgotten sessions stop at the type's maximum length, check-out or closing (flagged for a staff check). Bills the type's hourly rate, frozen at start, only while `charges.machines` is on. A purge deletes sessions and their corrections; charges and usage entries stay | Every session route answers 404 and no sweep runs; the manual-hours usage log is unchanged; sessions are kept |
+| `machines.induction_events` | `machines` (needs `events`) | | **Retired in 1.0.0: always off, and hidden from settings.** [Machine access](how-to/machine-access.md) replaced it. It used to mark an event as an induction for one or more machine certifications. After the event, staff who may grant that certification see who checked in and grant it to the people they pick in one action: one audited grant each, naming the event as its source, never automatic. Guest-pass holders (no membership) get a separate guest certification the guest machine mode reads through `holds_certification`. A purge deletes the induction links and guest certifications; member certifications stay | No induction marking or attendee grant route; certifications are granted one member at a time as before; links and guest certifications are kept |
+| `machines.supervised_sessions` | `machines` | | An instructor (a staff operator of the machine, or a member with access to it) opens a supervised session on one machine, optionally for an event, and adds supervisees. A supervisee may use the machine only while the session is open (`may_use_supervised`), each use is recorded under the instructor, and the machine is exclusive: no member session starts while it is open, and the maintenance lockout still applies. A purge deletes supervised sessions, supervisees and uses | Every supervised-session route answers 404 and no one can use a machine under supervision; sessions already recorded are kept |
 | `safety.tagout` | `machines` | | Lockout/tag-out: an operator tags a machine out with a reason, members see a locked-out banner on it, and it takes no new booking, session, job or supervised session until a machine manager signs it off with a written note. The history is the machine's downtime ledger (kind `tagout`) and the audit log. A purge deletes the space's tag-out periods | Every tag-out route answers 404 and an open tag-out no longer blocks use; the rows are kept |
 | `safety.incidents` | none (served by the maintenance app) | | A space-level register of safety incidents and near misses: who, what, where (machine, room, event), severity, status and follow-up actions, with optional links to a loan, booking, event, guest pass or repair. Members report and see their own reports; staff triage. The Space Manager reads all; an area manager reads only the incidents of their own area (the audit-area rule). Other modules record into it through `record_incident` (for example a guest's incident on the sponsor's record). A purge deletes incidents and their actions | The register has no surface: reporting and triage answer 404 and `record_incident` writes nothing; incidents already recorded are kept |
 | `loans.fee_waivers` | `request_workflow` | ● | Staff waive a loan's rental, late, damage or lost fees with a recorded reason; a fee already paid opens a refund case for approval; the deposit is never waived | No waive tool; waivers already written keep their loans free |
@@ -1244,7 +1245,7 @@ its parent module is off.
 | `events.ticket_types` | `events` | | Public/member prices, sales windows and capacity per type | Flat event price applies |
 | `events.promo_codes` | `events` + `events.ticket_types` | | Limited-use, expiring percentage or fixed-amount discounts | Promo redemption is refused |
 | `events.offline_checkin` | `events` | | Expiring on-device roster plus event-scoped PIN check-in stations | Check-in needs a live connection and an authenticated staff actor |
-| `machines.certifications` | `machines` | | Members need an unexpired certification per machine type to book a linked space or request work; overrides need machine-type authority and are audited | Training is tracked out of band; nothing gates a request or booking |
+| `machines.certifications` | `machines` | | **Retired in 1.0.0: always off, and hidden from settings.** [Machine access](how-to/machine-access.md) replaced it. It used to mean: members need an unexpired certification per machine type to book a linked space or request work; overrides need machine-type authority and are audited | Training is tracked out of band; nothing gates a request or booking |
 | `notifications.delegated_recipients` | `machines` (needs `notifications`, `machines.maintenance`) | | Machine-scoped maintainers manage maintenance alert recipients for their own machines | Only makerspace-level staff manage recipients |
 | `maintenance.reminders` | `machines` (needs `notifications`, `machines.maintenance`) | | Notify scoped maintainers before and after maintenance is due | No maintenance reminders |
 | `maintenance.meters` | `machines` (needs `machines.maintenance`) | | Usage-based schedules (hours, job counts) | Calendar schedules only |
@@ -1337,7 +1338,7 @@ its parent module is off.
 | `membership.staff_cards` | `membership` |  | Every staff member gets an ID card showing their roles and machine scope, with a public check page showing name, Staff and roles only; it ends with their staff access | No staff cards are issued or shown and their check pages answer 404; cards are kept |
 | `membership.staff_cards_auto_issue` | `membership` (needs `membership.staff_cards`) |  | Issue a staff card as soon as a staff role is granted | Staff cards are issued by hand |
 | `events.series_invites` | `events` (needs `events.invites`) |  | Chosen emails may register for every occurrence of an invite-only series, including ones added later | Invites are per event; series lists are kept |
-| `events.pay_window` | `events` (needs `events.orders`) |  | A paid place that staff approve, promote from the waitlist or re-accept is held for 24 hours, then released to the next person on the waitlist | Approved paid places wait until paid or cancelled |
+| `events.pay_window` | `events` |  | A paid place that staff approve, promote from the waitlist or re-accept, or that is registered directly, is held for 24 hours, then released to the next person on the waitlist | Approved paid places wait until paid or cancelled |
 | `events.event_saved_views` | `events` (needs `events.saved_views`) |  | Save and share filters on one event's guest list, with ready-made presets that show counts | No saved views on a guest list; saved views are kept |
 | `events.scores_export` | `events` (needs `events.hackathons`) |  | Download an event's judging scores as CSV (raw and adjusted scores, per-criterion averages, judge names; no comments or emails) | No scores export |
 | `events.badge_designer` | `events` (needs `events.id_cards`) | ● | Design event badges with the structured designer: Classic, Bold or Minimal, badge stock presets, registration answers, sponsor logos and the check-in QR | Badges use the default layout; saved designs are kept |

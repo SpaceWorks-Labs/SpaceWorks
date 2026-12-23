@@ -9,32 +9,26 @@ Intel NUC) that stays on and connected to your network.
 
 ---
 
-## Step 1 — Choose the host path
+## Step 1 — Choose the computer
+
+Which computers work, and how much memory they need, is listed in
+[Quick install](hosting/quick-install.md#before-you-start). On Windows, follow the note at the top of that page first,
+then do everything below inside the Ubuntu window it describes.
 
 **Linux:** the curl installer below checks everything first, then offers to install Docker Engine,
 Docker Compose V2 and curl through apt, dnf/yum, pacman or zypper after confirmation.
 curl (or wget) and tar must already exist to read the questions. It supports x86_64 and aarch64.
 It prints the dependency plan before making changes.
 
-**Windows:** install and start [Docker Desktop](https://www.docker.com/products/docker-desktop/) with
-Linux containers, then open **Git Bash**. Native Git Bash is supported for install, normal Compose
-operation and upgrades. WSL2 is required only for restore/recovery operations described below.
-
-**macOS:** install and start Docker Desktop before running the installer.
-
-Docker Desktop installation on Windows/macOS:
+**macOS:** install and start Docker Desktop before running the installer:
 
 1. Go to **https://www.docker.com/products/docker-desktop/**.
-2. Download the version for your computer and run the installer. On Windows, keep the WSL2 engine
-   enabled even when running ordinary commands from Git Bash.
-3. Click through the installer (the defaults are fine), then **start Docker Desktop** and wait
-   until it says it's running (a whale icon appears in your taskbar/menu bar).
+2. Download the version for your Mac and run it. The defaults are fine.
+3. **Start Docker Desktop** and wait until it says it's running (a whale icon appears in your menu bar).
 
-> If Docker asks you to enable virtualization/WSL on Windows, accept — it sets it up for you.
+## Step 2 — Run the installer
 
-## Step 2 — Run the pinned installer
-
-On Linux, paste:
+Open a terminal and paste:
 
 ```bash
 curl -fsSL https://github.com/SpaceWorks-Labs/SpaceWorks/releases/latest/download/install.sh | sh
@@ -47,26 +41,44 @@ side of the pipe:
 curl -fsSL https://github.com/SpaceWorks-Labs/SpaceWorks/releases/latest/download/install.sh | SPACEWORKS_DIR="$HOME/SpaceWorks" sh
 ```
 
-Use the second form in Windows Git Bash. The installer downloads the newest **tagged GitHub release**
+The installer downloads the newest **tagged GitHub release**
 archive—never a moving branch and never a Git clone—and runs that release's `setup.sh`. It checks the
 architecture, dependencies, Docker, ports, disk space and install directory before installing a package
 or creating the install root.
 
 ## Step 3 — Answer the setup questions
 
-See [area follow-up questions](#area-follow-up-questions) for every area prompt and default.
+The installer asks everything before it installs anything. It shows one summary and continues only after
+`Proceed? [Y/n]`. It makes the other passwords and security keys for you.
 
-The installer asks every deployment question before installing anything, shows one summary, and
-continues only after `Proceed? [Y/n]`. It then hands confirmed answers to `setup.sh` privately;
-setup generates the other passwords and security keys. WSL2 bash can be used instead of Git Bash on Windows.
+**The first question is `Use quick setup? [Y/n]`. Press Enter.** Quick setup is right for almost everyone. Press
+Enter to accept any suggestion in brackets. It asks:
 
-The script will ask you a few simple questions (press Enter to accept the suggestion in brackets):
+1. **Website and app, or app only.** Press Enter for the full website.
+2. **The web address.** Type your domain, such as `tools.example.org`, and it sets up HTTPS for you. Press Enter to try
+   it on this computer only.
+3. **The name of your makerspace.**
+4. **Which areas you run**, such as Inventory, Machines or Events. You can change these later.
+5. **Your timezone.**
+6. **Your email.**
+
+Then read the summary and press Enter to start. The exact list is kept in
+[Quick install](hosting/quick-install.md#what-it-asks). Your admin username is `admin`, and a strong password is made
+for you and saved in a file (see Step 4).
+
+> **Running Events on a public domain?** Setup adds a virus scanner that needs 3 GB more memory. On a small server
+> choose the long way below and answer `none` at the file scanning question.
+
+### The long way: every question
+
+Answer **n** to quick setup to choose each option yourself. See
+[area follow-up questions](#area-follow-up-questions) for every area prompt and default.
 
 | Question | What to type |
 |---|---|
-| Hosting model | one space, several `/m/<slug>` spaces, or a subdomain platform |
+| Hosting model | one space, several `/m/<slug>` spaces, a subdomain platform, or the free profile |
 | Website here? | yes, or API only (enter your external HTTPS website origins) |
-| HTTPS | localhost-only HTTP, automatic Caddy (domain/email), or your existing HTTPS proxy |
+| HTTPS | localhost-only HTTP, automatic Caddy (domain/email), your existing HTTPS proxy, or a [Cloudflare Tunnel](hosting/cloudflare-free.md) |
 | File storage | bundled Silo, or your S3 buckets/credentials/public image URL |
 | Areas | Inventory, Machines and Reports default yes; Events, Bookings, Membership, Online payments and Chat default no. Each yes immediately asks its settings. |
 | Web address people will type | `localhost` to start (you can change it later) |
@@ -75,10 +87,9 @@ The script will ask you a few simple questions (press Enter to accept the sugges
 | Admin login username | `admin` is fine |
 | Admin email | your email |
 | Admin password | type one, or leave blank and it makes a strong one for you |
-| Who can submit borrow requests? | members, signed-in accounts (default), or anyone |
-| Sign-in choices | Two-step sign-in [Y/n]; Google, Apple, GitHub comma list [google], or `none`; provider keys are entered later in the console |
+| Sign-in choices | Let members use two-step sign-in too [Y/n]; Google, Apple, GitHub, Clerk comma list [google], or `none`; provider keys are entered later in the console |
+| File scanning | only with Events and HTTPS: `bundled` (default, 3 GB more memory), `external` or `none` |
 | Optional integrations | Stripe secret/webhook keys and currency |
-| GitHub repository | `SpaceWorks-Labs/SpaceWorks`, or your fork as `Owner/Repo` (asked before download by curl) |
 | Automatic deploys | optional GitHub Actions runner; press Enter for No. Linux with systemd only; setup prints the GitHub steps |
 
 Setup creates an organization with that name and links it as the owner of your first makerspace. If you
@@ -109,8 +120,8 @@ When the script finishes it prints two web addresses. Open them in a browser:
 
 - **Public catalog** — what your community sees (browse + request).
 - **Staff console** (`…/admin`) — the React console where Space Managers, Inventory Managers,
-  Handover staff, and the Super Admin do day-to-day work. Machine, Event and Booking Managers use
-  their assigned workflows; the seventh built-in role, Member, is for community members.
+  Handover staff, and the Super Admin do day-to-day work. The other staff roles use their own areas.
+  There are ten built-in roles in all; see [Meet the roles](guide/getting-started.md#5-meet-the-roles).
 
 The Django control plane at `/control/` is for superadmins. Website access is **off by default**;
 on supported bundled installs, setup can enable `CONTROL_PLANE_PROXY` to route it and its MFA page
@@ -121,8 +132,9 @@ through the website. `CONTROL_PLANE_ALLOW_CIDRS` can limit access to allowed pee
 change these choices later with installer option 6 or `scripts/apply-settings.sh`; see the
 [control-plane rules](INVARIANTS.md#container--deployment-invariants).
 
-**Write down the admin username and password it shows.** If you let it generate a password, that
-line is the only time it's displayed.
+**Find your admin login.** The last block on screen names your username and the private file that holds the generated
+password: `/opt/spaceworks/.spaceworks-bootstrap-credential.json`. Keep the password somewhere safe. You choose your
+own password the first time you sign in.
 
 ## Step 5 — Make it useful
 
@@ -203,8 +215,8 @@ You have two good options before giving up:
   The optional server runner deploys the exact main release after images and the GitHub release are
   published. Enable it in your repository with `SPACEWORKS_DEPLOY=true` after applying the required
   [security settings](self-hosting.md#security). Forks use their own release workflow, runner and variable.
-  See [Updating](self-hosting.md#updating). Run `bash scripts/update.sh --force` on Linux, macOS or Windows
-  Git Bash to update immediately, optionally adding `--version X.Y.Z-main.<run>.<12-hex sha>`;
+  See [Updating](self-hosting.md#updating). Run `bash scripts/update.sh --force`
+  to update immediately, optionally adding `--version X.Y.Z-main.<run>.<12-hex sha>`;
   the interactive command also opens the current area menu. The updater backs up
   PostgreSQL and verifies the new release before marking it installed. If the new application fails,
   it automatically returns to the previous retained release. Your `.env` and data are preserved. The
@@ -216,19 +228,13 @@ You have two good options before giving up:
   the release. Unticking asks for confirmation and retains all module data; install and update never run
   the separate destructive `purge_module_data` command.
 
-Pasting the curl installer again over an install with `.spaceworks-version` opens a menu for update,
-module changes, both, or cancel. A non-empty directory without that marker is refused instead of being
-treated as a safe live deployment.
+**Paste the installer command again** any time to open a menu: update, change areas, control panel access, outside
+services, or go back to the previous release. Pressing Enter changes nothing. Every choice is explained in
+[Running it again](hosting/quick-install.md#running-it-again). A folder that is not empty and is not a SpaceWorks
+install is refused.
 
-### Windows support boundary
-
-- **Tier 1—native Git Bash:** install, Compose run/stop/logs, manual update and module changes. When the
-  host has no `flock`, the updater uses its existing directory lock with owner PID and timestamp. A dead
-  owner is detected and recovered; after verifying a misleading live/corrupt owner, `--override-lock`
-  is the documented escape hatch.
-- **Tier 2—WSL2:** in-place restore, backup import and compound host recovery. Those supervisors rely on
-  Linux AF_UNIX sockets plus root-owned-file trust semantics. Run them from WSL2 with Docker Desktop's
-  WSL integration; they are deliberately not ported to native Windows.
+Older installs that already run directly on Windows can still be updated; see the
+[Windows support boundary](install-and-update.md#windows-support-boundary).
 
 ## Something went wrong?
 
@@ -251,8 +257,8 @@ sign-in and the member area. Membership adds plans, vouching, renewals and the m
 
 | Area question | Follow-ups in order (defaults) | Editable later |
 | --- | --- | --- |
-| Use Inventory? [Y/n] | Maximum active loans [0]; outstanding items [0] (zero = unlimited); loan length [7 days]; maximum renewals [1]; renewal length [7 days]; self-checkout [Y/n]; kiosk [Y/n]; deposit mode [none] (`none/fixed/per_product`); fixed amount [0.00] if fixed; late fee/day [0.00]; cap [0.00] (zero = uncapped); fee grace [0 days]; require deposit settlement before issue [y/N] if using deposits; charge currency [usd]; who can submit borrow requests [accounts] (`accounts/anyone` while Membership is off) | General / loan policy, Features, loan charges, Borrow request access, Location & hours |
-| Use Machines? [Y/n] | Enforce certification gating [Y/n] (blocks use until certified for the type); certification reminder lead [14 days]; maintenance reminder lead [7 days]. Zero disables advance notices. | Features, machine-type reminder policy |
+| Use Inventory? [Y/n] | Maximum active loans [0]; outstanding items [0] (zero = unlimited); loan length [7 days]; maximum renewals [1]; renewal length [7 days]; self-checkout [Y/n]; kiosk [Y/n]; deposit mode [none] (`none/fixed/per_product`); fixed amount [0.00] if fixed; late fee/day [0.00]; cap [0.00] (zero = uncapped); fee grace [0 days]; require deposit settlement before issue [y/N] if using deposits; charge currency [usd]; borrow requests [accounts] (with Membership off, any signed-in account may ask) | General / loan policy, Features, loan charges, Borrow request access, Location & hours |
+| Use Machines? [Y/n] | Maintenance reminder lead [7 days]; zero turns advance notices off. Setup also still asks two older certification questions. Their answers have no effect: machine use is now [given by staff](how-to/machine-access.md). | Machine-type reminder policy, Machine access |
 | Use Events? [y/N] | New event audience [accounts] (`members/accounts/invite`); ticket currency [usd], reusing the shared charge currency if already answered. Promo codes, ticket types and offline check-in enabled. | Event defaults, each event/series, Location & hours |
 | Use Bookings? [y/N] | No numeric follow-up: buffers and cancellation cutoff belong to each bookable resource; there is no space-level default. Recurring bookings enabled. | Bookable resource editor |
 | Use Membership? [y/N] | Join mode [approval] (`approval/vouch/open/invite_only/closed`); if vouching: vouches [1], voucher tenure [30 days], pending applicants/voucher [3], vouch validity [30 days], vouches replace staff approval [y/N]; application form [Y/n] (editable question: why join); create first plan [y/N] (skippable); if chosen: name [Standard], interval [monthly] (`monthly/yearly/custom_days`), custom days [30] if applicable, amount [0.00], currency [usd], auto-renew [Y/n]; if renewing: open window [7 days], grace [0 days], retries [0], reminders before [14,7,1], after [none]. If Inventory is on, confirm who can submit requests [members]. | Membership admission and form builder, membership plans, Features |
@@ -262,8 +268,8 @@ sign-in and the member area. Membership adds plans, vouching, renewals and the m
 
 Before the area questions, setup asks:
 
-- `Turn on two-step sign-in (authenticator app)? [Y/n]`
-- `Which sign-in options besides email + password? Google, Apple, GitHub — comma list, or none [google]`
+- `Let members turn on two-step sign-in too? [Y/n]` (staff always need it)
+- `Which sign-in options besides email + password? Google, Apple, GitHub, Clerk — comma list, or none [google]`
 
 Enter selects Google; `none` selects no built-in provider. OIDC remains configured separately.
 Provider keys are entered later in the platform console, never in the installer. These deployment
@@ -276,14 +282,13 @@ After the area questions:
 1. Label this as an organization instead of a makerspace? [y/N]
 2. Makerspace IANA timezone [UTC, or the host TZ value], then quiet hours start [22:00] and end [08:00], in the makerspace timezone. Equal times disable the window.
 3. Daily digests on by default? [y/N]; if yes, delivery time [08:00]. Members can override this default.
-4. Require two-step sign-in (MFA) for staff? [y/N], only when platform two-step sign-in is on. When off, this question is skipped and no staff-MFA feature is written.
+4. File scanning (`bundled/external/none`) [bundled], only with Events and HTTPS. The bundled scanner needs 3 GB more memory.
 5. Admin username [admin], email [required], password [auto-generate].
 6. Stripe secret/webhook keys [skip] only with Online payments; checkout reuses the shared currency.
-7. Repository [SpaceWorks-Labs/SpaceWorks] unless selected before download; optional Linux/systemd runner [y/N].
+7. Optional Linux/systemd runner for automatic deploys [y/N]. The repository is asked only from a source checkout; for a fork, pass `--repo Owner/Repo`.
 8. The summary lists areas, all settings and deployment actions, followed by Proceed? [Y/n].
 
-The Membership module currently enforces members-only borrow requests. Enabling it explicitly
-confirms the earlier request-access answer as members. Disable Membership to admit any signed-in
+With Membership on, only members can ask to borrow, and setup confirms that. Disable Membership to admit any signed-in
 account; personal accounts remain on in setup. A space later run without Member accounts takes
 account-less requests confirmed by an email code. Inventory off skips borrowing questions, keeps
 the six core modules and hides loans without touching loan/evidence data. Enabling self-checkout or kiosk never bypasses
@@ -296,7 +301,7 @@ question overrides the label to `organization`, without changing tenancy.
 Change areas through installer menu 2/3 or `scripts/update.sh --modules-only`. The menu shows
 on/partial/off: numbers toggle, `a` selects all and `n` selects none. It asks settings only for newly
 enabled areas, then confirms. `--all-modules` enables every area and every supported feature in it;
-existing settings and staff MFA are kept, newly enabled areas get defaults, and `--without` exclusions
+existing settings are kept, newly enabled areas get defaults, and `--without` exclusions
 still apply. Unavailable modules are reported rather than installed. Optional uninstalls
 retain all data; Inventory off disables `loans.enabled`, and Membership off keeps personal accounts.
 Automation can select an exact set using

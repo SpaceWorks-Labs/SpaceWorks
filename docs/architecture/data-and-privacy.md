@@ -36,6 +36,8 @@ Public inventory never exposes storage locations, box IDs, QR codes, scan histor
 
 Inventory import jobs retain uploaded files, parsed rows, column mappings, and detailed results for 30 days after completion or failure. A daily cleanup deletes that material and keeps the job status, timestamps, and counts.
 
+When an account is erased, the purge removes the uploaded files and parsed rows of every import job that account started at once (the stored file first, then the reference), keeping status, counts and outcome. Text about other people inside inventory rows of jobs started by someone else is removed by the 30-day cleanup above. Member imports run immediately and keep no job.
+
 ## Money records
 
 Money owed is recorded in a permanent ledger that does not depend on the online payment rail. Receipts and manual settlements are append-only, with corrections recorded as new rows. A restricted member can still see and pay their own charges.

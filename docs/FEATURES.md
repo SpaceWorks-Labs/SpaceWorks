@@ -19,8 +19,8 @@ Telegram group, QR namespace and audit scope. Queries and actions are scoped to 
   **Free / paid:** Works free. Optional rental, deposits, late, damage and lost fees use `charges.loans`. Online payments are optional.
 
 - **Machines and 3D printing.** Public print requests, machine/service queues, printers, spools,
-  filament usage, slicer estimates and optional staff-private cash charges at collection; maintenance,
-  certification and usage records.
+  filament usage, slicer estimates and optional staff-private cash charges at collection; machine
+  access given to members per machine or type; maintenance and usage records.
 
   **Free / paid:** Works free. Optional job, material and session charges use `charges.machines`. Online payments are optional.
 
@@ -70,7 +70,9 @@ Telegram group, QR namespace and audit scope. Queries and actions are scoped to 
   staff-approved refund cases (including offers when a price drops after people paid). Donations,
   recurring pledges, optional 80G receipts and sponsors with a public sponsor wall. Per-space Metabase
   analytics (off by default) give each space a read-only database login over curated views. Overdue tracking, CSV/XLSX exports and accessible charts with table fallbacks cover
-  operations. Historical metric rollups are append-only: corrections add revisions. Every module
+  operations. Historical metric rollups are append-only: corrections add revisions. Evidence rollups
+  count by the space's own calendar day; days finalised before that change keep the server's day, and
+  the switch happens at the space's next local midnight, so no activity is counted twice or lost. Every module
   has a substantive report or an explicitly gated row.
 
   **Free / paid:** Works free. Debt tracking uses `charges.enabled` plus each area switch; reports have no fee. Existing debts and receipts remain readable with charges off. Online payments are optional.

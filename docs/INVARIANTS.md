@@ -3309,7 +3309,8 @@ issued with a container code and a real presigned photo upload, and returned wit
 and remark, and the API's 400s for a missing photo, box or remark are asserted directly. The public
 catalogue spec asserts the seeded storage location, box label and box code never appear in the DOM. The
 accessibility floor is enforced, not documented: `frontend/src/test/axe.ts` in panel tests (jsdom, no
-colour contrast) and `e2e/a11y.spec.ts` in Chromium (WCAG 2.1 AA including contrast) — a violation is a
+colour contrast) and `e2e/a11y.spec.ts`, `e2e/a11y/pages.spec.ts` and `e2e/a11y/all-routes.spec.ts` in Chromium (WCAG 2.2 AA
+including contrast and target size) — a violation is a
 red build, and there is no allow-list. `text-ink/<alpha>` for body copy is therefore off-limits; use the
 `muted` token, which is tuned to clear 4.5:1 on every surface it sits on.
 
@@ -6718,8 +6719,21 @@ or confirmed rows whose old start is strictly beyond the current cutoff; the pro
 start must also be strictly beyond it, using one server-clock snapshot. Shared
 `bookings/admission.py` checks active resource/owner, optional-membership waiver,
 certification, duration, lead/horizon, opening hours and buffers. Moves check conflicts,
-retain status/identity/flat charge and increment the calendar revision. Approval
-intentionally retains its established narrower policy. Active-arrival refusal runs in this same locked movement boundary; the model save
+retain status and identity and increment the calendar revision; an owner's move also runs
+the "Who can use" eligibility check for the new time (977). A confirmed booking in an
+approval-required room stays confirmed. Approval
+intentionally retains its established narrower policy.
+
+**A move re-prices the booking under the same lock when the quote changes** (decision 2186,
+`booking_move_hours.py` / `booking_move_money.py`). Old and new windows are both quoted with today's
+rules from the same hours balance; an equal total with no extra included hours changes nothing.
+Otherwise the price confirmation digest is required (409 `price_changed` with the preview). A pending
+booking freezes its quote again (only that locked path sets `app.allow_booking_reprice`); a confirmed
+booking's unpaid charge is cancelled and replaced at the next `programme_generation`, because amount,
+tax and pricing snapshot of a charge never change. A settled or waived charge, or one with a live
+checkout, native intent, claim or second-person confirmation, is never touched: the member gets 409
+`price_changed` without a preview and is told to ask staff; staff confirm and move, and
+`booking.rescheduled` records `old_price`, `new_price` and `money` so they can refund or charge. Active-arrival refusal runs in this same locked movement boundary; the model save
 guard rotates the credential atomically with the calendar change using the captured
 server clock. Detail edits also refuse arrived and terminal reservations.
 
@@ -9955,7 +9969,7 @@ English is the only catalogue, and every screen is ready for translation. The co
   `params["organization"]` is set, `included_hours_ledger.consume/release` and `booking_move_hours.retake_hours_for_move` dispatch to it for a
   booking with a `BookingOrganizationLink`, and `booking_quote` resolves the organization from that link for saved bookings. Every writer locks the
   allowance row first (`lock_bank`). A time edit releases and re-takes; a different period, or more hours than were held, needs the same staff price
-  confirmation as a member move (409 `price_changed`). Cancel and reject release; restore consumes again as the next generation. Staff routes
+  confirmation as any other move (409 `price_changed`). Cancel and reject release; restore consumes again as the next generation. Staff routes
   (`admin-org-hours-bank`, `admin-org-hours-bank-ledger`) need `manage_bookings` or `manage_members` in the space and answer 404 across tenants or
   for an organization not linked to the space; organization admins (governance action) READ their own balance and ledger through
   `admin-organization-hours-bank` / `admin-organization-hours-ledger` and never see staff names. The rows reference the deployment-global
@@ -10307,9 +10321,13 @@ change and delete. The D09/D11 guards credit a mount only when its generated con
   `now - timedelta`) is aware instants whose day is the UTC accounting day, and a window ending mid-day counts that
   day (a reviewed behaviour change). Ten report builders and the volunteer-hours, certificate share card,
   achievements, loan throughput, device report, join funnel, card printing and filament-trend sites follow it.
-- **Evidence/reports stay on the UTC accounting day (685).** `TIME_ZONE` is UTC and both the rolled and live halves
-  of `evidence/reports.py` use that one day; space-local grouping would need an append-only rollup migration, so do
-  not "fix" it piecemeal.
+- **Evidence rollups use the space's local day from a recorded cut-over (685, superseded by 2082).** Finalised
+  revisions are never rewritten. `ReportRollupCursor.bucket_zones` records the zone of each run of buckets
+  (`operations/report_rollup_zones.py`); a cursor with none used the deployment zone. The first finalisation after
+  the change records that zone, and the space's zone starts at its first local midnight at or after the watermark;
+  a later zone change does the same, so the bucket before the cut-over is shorter than a day and there is no gap or
+  overlap. Both halves of `evidence/reports.py` read each bucket in its recorded zone. Do not bucket by the current
+  zone directly, or old buckets move to other dates.
 - **Input bounds (696, 700, 701).** Every writable serializer field has a declared bound derived from its model column
   or DB constraint, never tighter than the frontend payload or stored data needs. `apps/core/input_bounds.py`
   `MaxItemsValidator` bounds `DictField`/`ListField`/JSON bodies by item count (a string counts characters). Noteworthy
@@ -10389,7 +10407,7 @@ change and delete. The D09/D11 guards credit a mount only when its generated con
 
 - **Pause (`membership.freeze`, `membership.freeze_self_service`)** is a `MembershipFreeze` row per pause (one ACTIVE per membership, DB-enforced). While it is active and the switch is on (`membership_freeze.is_frozen`, inert with the module or switch off): `raise_renewal`, `raise_term_start` and `create_for_active_membership` raise nothing, `membership_renewals._process` skips the membership (the term neither expires nor renews), `create_term` refuses, `request_access.require_current_term` refuses borrowing whatever `lapsed_members_cannot_borrow` says, and `membership_plan_payment_mode.rail_blocked` refuses an online rail for its renewal. A new charge seam on a membership term MUST ask `is_frozen` first.
 - **Resume** (`membership_freeze_services.end_freeze`, by staff, the member, or the hourly sweep `membership_freeze_sweeps.run_freeze_resumes` piggybacking `run_membership_renewals_task`) moves the paused term's `ends_at` (and `grace_until`/`renewal_retry_at`) and every LATER active term's start and end by the span actually paused, and writes a `TermStanding.EXTENDED` history row. A pause is never deleted. Pause and resume notices on the member dashboard are derived from the member's own freeze rows (`membership_freeze.freeze_notices`), so the "member notices come only from the member's own rows" rule holds. No outbound mail is sent at pause or resume.
-- **Notice board (`notifications.notice_board`)**: `notifications.SpaceNotice` / `SpaceNoticeDismissal`. It is the SPACE speaking, served by its own member endpoint labelled `space_notice`; it is never merged into the dashboard's derived notices feed. A notice is never deleted (remove stamps `removed_at`/`removed_by`); every post, edit, remove, dismissal and announcement is audited with ids and flags only, never text. Audience `members` is read by active members only; `public` is also served by `GET /api/v1/public/<slug>/notices/` (live ones, no author or audit fields). A newly pinned, already-live notice is announced ONCE (`announced_at`) through the existing member-broadcast envelope, in its own savepoint, only while `membership.broadcasts` is on; a notification failure never undoes the post.
+- **Notice board (`notifications.notice_board`)**: `notifications.SpaceNotice` / `SpaceNoticeDismissal`. It is the SPACE speaking, served by its own member endpoint labelled `space_notice`; it is never merged into the dashboard's derived notices feed. A notice is never deleted (remove stamps `removed_at`/`removed_by`); every post, edit, remove, dismissal and announcement is audited with ids and flags only, never text. Audience `members` is read by active members only; `public` is also served by `GET /api/v1/public/<slug>/notices/` (live ones, no author or audit fields). A newly pinned, already-live notice is announced ONCE (`announced_at`) through the existing member-broadcast envelope, in its own savepoint, only while `membership.broadcasts` is on; a notification failure never undoes the post. The hourly go-live sweep (`notice_sweeps.py`) sends a scheduled one with the poster's live authority, or, when the poster is gone or no longer manages members, as the space itself (decision 2075): the `MemberBroadcast` has no creator, the envelope context carries `authority: space` and the `notice.announced` audit row has no actor. Delivery admits a creator-less broadcast ONLY with that marker and the whole-space segment, so a person's broadcast whose account was purged never becomes deliverable.
 - **Lost and found (`membership.lost_found`)**: `makerspaces.LostFoundItem`, status `found` then `claimed` (handed over) or `disposed`, forward only (also a check constraint). A member's "this is mine" is a claim request that changes no status; one open request per item. Items are never deleted.
 
 ## Tests / quizzes on the form engine (`apps/forms_quiz`, decisions 975 and 978)

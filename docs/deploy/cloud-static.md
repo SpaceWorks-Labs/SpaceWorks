@@ -43,4 +43,4 @@ the separately secret-authenticated free tick can reach backend ingress without 
 
 ## New in 1.0.0
 
-See [the 1.0.0 settings](cloud-environment.md#new-settings-in-0120) and [choose your hosting](../choose-your-hosting.md). The root `netlify.toml` (split origin) now sends the same security and cache headers as the bundled nginx and carries a commented proxy block for the backend-rendered pages (`/share/`, `/embed/`, sitemap, robots, app-association files); fill in your API origin to use it. If Turnstile or analytics are on, add their origins to your adapter's CSP: the nginx image derives them from env, static hosts cannot.
+See [the 1.0.0 settings](cloud-environment.md#new-settings-in-100) and [choose your hosting](../choose-your-hosting.md). The root `netlify.toml` (split origin) now sends the same security and cache headers as the bundled nginx and carries a commented proxy block for the backend-rendered pages (`/share/`, `/embed/`, sitemap, robots, app-association files); fill in your API origin to use it. If Turnstile or analytics are on, add their origins to your adapter's CSP: the nginx image derives them from env, static hosts cannot.

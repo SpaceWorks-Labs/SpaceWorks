@@ -96,4 +96,4 @@ Sources checked 2026-10-18: [Render free services](https://render.com/docs/free)
 
 ## New in 1.0.0
 
-See [the 1.0.0 settings](cloud-environment.md#new-settings-in-0120) and [choose your hosting](../choose-your-hosting.md). Free renders the same non-secret 1.0.0 defaults as full. The breach check and card font downloads make outbound calls that count against cold-start time; set `CARD_FONT_DOWNLOADS_ENABLED=False` to keep cards to the bundled faces. Photo clean-up is not available on free (no durable shared storage for the model); there is no live process, so the console polls.
+See [the 1.0.0 settings](cloud-environment.md#new-settings-in-100) and [choose your hosting](../choose-your-hosting.md). Free renders the same non-secret 1.0.0 defaults as full. The breach check and card font downloads make outbound calls that count against cold-start time; set `CARD_FONT_DOWNLOADS_ENABLED=False` to keep cards to the bundled faces. Photo clean-up is not available on free (no durable shared storage for the model); there is no live process, so the console polls.

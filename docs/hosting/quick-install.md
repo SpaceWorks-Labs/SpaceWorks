@@ -65,6 +65,9 @@ To read the script before running it, download it first (`curl -fsSLo install.sh
 
 - 64-bit (x86_64 or arm64) Linux with root or `sudo`, or macOS with Docker Desktop running.
 - At least 2 GB RAM (4 GB recommended) and 10 GB free disk.
+- **3 GB more RAM if you run Events on a public domain.** Setup then adds a virus scanner (ClamAV) for uploaded
+  files. Quick setup adds it without asking. On a small server, answer **n** to quick setup and choose `none` or
+  `external` at the file scanning question. See [Events operator setup](../events/operations.md).
 - `curl`, `tar`, `bash` and Python 3.10 or newer. The installer offers to install Python on Debian, Ubuntu
   and Fedora.
 - Outbound access to `github.com`, `api.github.com` and `ghcr.io`.
@@ -77,23 +80,26 @@ plan and exits without installing, writing or starting anything.
 
 **Use quick setup? [Y/n]** is the first question, and Enter accepts it. Quick setup asks only:
 
-1. Full website or API-only.
+1. Full website or API-only. API-only then asks for the server's domain and, if you have one, the website's address.
 2. The web address. A domain name turns on automatic HTTPS (your email becomes the certificate contact); Enter
    keeps plain HTTP on this computer.
 3. The makerspace name.
 4. Which areas you run (inventory, machines, events, bookings, membership, and so on).
-5. The timezone and your email.
+5. The timezone.
+6. Your email.
 
 Everything else takes the recommended answer: one makerspace, bundled storage, the organization named after
 the makerspace, the admin username `admin` with a generated password, no control-plane web access and no
-deploy runner. Online payment keys are added later in Settings.
+deploy runner. With Events and a domain it also adds the virus scanner. Online payment keys are added later in
+Settings.
 
 Answer **n** for the full questionnaire. It covers, in order: hosting model (one makerspace, several at
-`/m/<slug>`, or hosting other makerspaces), Full or API-only, HTTPS (plain HTTP, automatic Caddy, or your own
-reverse proxy), storage (bundled Silo or an outside S3 service), control-plane web access, web address,
-organization and makerspace names, MFA, sign-in providers, whether the SpaceWorks product page is shown at the
-site's front page (default yes), areas and their follow-up settings, the admin
-account, optional Stripe keys, the repository and the optional deploy runner.
+`/m/<slug>`, hosting other makerspaces, or the free profile), Full or API-only, HTTPS (plain HTTP on this computer,
+automatic Caddy, your own reverse proxy, or a Cloudflare Tunnel), storage (bundled Silo or an outside S3 service) and
+other outside services, control-plane web access, web address, organization and makerspace names, two-step sign-in for
+members, sign-in providers, whether the SpaceWorks product page is shown at the site's front page (default yes), areas
+and their follow-up settings, file scanning (only with Events and HTTPS), the admin account, optional Stripe keys and
+the optional deploy runner. The one-line installer never asks for a repository; use `--repo` for a fork.
 
 ### Control-plane web access
 
@@ -105,9 +111,9 @@ superadmin console instead. Details are in [Security hardening](security.md#cont
 
 ### Sign-in choices
 
-The questionnaire asks whether to require platform two-step sign-in (default yes) and which sign-in
-providers to offer: Google, Apple and/or GitHub, or none (default Google). Provider keys are entered later
-in the console; GitHub sign-in is for members only.
+The questionnaire asks whether members may turn on two-step sign-in too (default yes). Staff always need it, so
+that is not a question. It then asks which sign-in providers to offer: Google, Apple, GitHub and/or Clerk, or none
+(default Google). Provider keys are entered later in the console; GitHub sign-in is for members only.
 
 ## Options
 
@@ -121,6 +127,7 @@ Pass options after `sh -s --`, or use the matching environment variable.
 | `--repo owner/name` | Install and update from a fork (`SPACEWORKS_REPOSITORY`). |
 | `--non-interactive --answers-file private.json` | Unattended install from a private (mode 0600) answers file. |
 | `--resume` | Continue a verified incomplete install of the same release after a failure. |
+| `--bootstrap-python` | Let the installer add Python with `apt` or `dnf` without asking. An unattended install on a server without Python 3.10+ stops without it. |
 | `--profile free` | Prepare the opt-in free single-process profile. See [Cloud and providers](cloud.md#free-profile). |
 | `--uninstall` [`--purge`] | Remove the services and managed files; data and backups are kept. `--purge` also deletes local volumes after a confirmation phrase. |
 | `--help` | List every option and requirement. |
@@ -133,10 +140,21 @@ curl -fsSL https://github.com/SpaceWorks-Labs/SpaceWorks/releases/latest/downloa
 
 ## Running it again
 
-On an existing install the same command shows a menu instead of reinstalling: update to the latest release,
-change which areas are switched on, both, cancel, set up automatic deploys with a GitHub runner, turn web
-access to the control panel on or off, and change outside services (database, Redis, storage, email). See
-[Upgrades](upgrades.md) and [Hybrid setups](hybrid.md).
+On an existing install the same command shows a menu. It never reinstalls by itself. Enter picks **4**, which
+changes nothing.
+
+| Choice | What it does |
+| --- | --- |
+| **1** | Update to this release. Backs up the database, updates, runs migrations and restarts. Areas and data stay as they are. |
+| **2** | Change which areas are switched on. No new version. Switched-off areas keep their data. |
+| **3** | Both: update, then change areas. |
+| **4** | Cancel. Nothing changes (the default). |
+| **5** | Set up automatic deploys with a GitHub runner. |
+| **6** | Turn web access to the control panel (`/control/`) on or off. |
+| **7** | Change outside services: database, Redis, storage, email. See [Hybrid setups](hybrid.md). |
+| **8** | Roll back to the previous release and restore the database as it was before the update. See [Rolling back](../install-and-update.md#rolling-back). |
+
+More about updating is in [Upgrades](upgrades.md).
 
 ## When it finishes
 

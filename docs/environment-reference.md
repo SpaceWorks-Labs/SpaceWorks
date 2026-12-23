@@ -39,6 +39,8 @@ Read by every backend process. `ALLOWED_HOSTS`, `SECRET_KEY` and the proxy postu
 | `LOG_LEVEL` | `'INFO'` | Python log level for the backend. |
 | `PUBLIC_APP_BASE_URL` | `''` | Browser origin used in emailed links. Blank falls back to localhost, which is unclickable for real users. Personal optional mail emits RFC 8058 one-click headers only with an HTTPS origin whose `/api/v1` path reaches the backend. |
 | `SECRET_KEY` | none | Required; the backend does not start without it. Rotating it invalidates sessions and signed tokens. |
+| `SECRET_KEY_FALLBACKS` | `[]` | Comma-separated previous `SECRET_KEY` values (newest first); signed tokens and STOP-suppression lookups accept them. Empty entries are ignored; a key containing a comma or a backslash cannot be listed. **Permanent for the STOP ledger:** every `SECRET_KEY` value in use before `MESSAGING_RECIPIENT_HASH_KEY` was set, or before any later rotation, must stay in this list for as long as the suppressions exist, and must be escrowed with it. Removing one lets the numbers that opted out under it be messaged again. Backup archives (continuity schema 3) carry it, as one comma-separated string. |
+| `MESSAGING_RECIPIENT_HASH_KEY` | `''` | Never-rotated key for SMS/WhatsApp STOP-suppression hashes; falls back to `SECRET_KEY`. `check --deploy` errors (`integrations.E001`) when it is unset with `DEBUG=False`. A set value must be at least 32 ASCII characters with no backslash; `check` errors (`integrations.E002`) otherwise, with any `DEBUG`, and the installer refuses one. It is its own random value, never a copy of `SECRET_KEY`: the installer, the update backfill and the cloud wizard generate it (letters and digits / URL-safe) and never replace it. Suppressions stored under `SECRET_KEY` or a `SECRET_KEY_FALLBACKS` entry still match, so every earlier `SECRET_KEY` stays in the fallbacks for good (see `SECRET_KEY_FALLBACKS`). Backup archives (continuity schema 3) carry it; a restore of an archive whose source never set it keeps the target's own key. |
 | `SPACEWORKS_EDITION` | `'makerspace'` | What this box is for: `makerspace`, `events`, `bookings` or `organization`. An edition hides the public routes of modules it does not use; any other value refuses to start. |
 | `TOMBSTONED_APPS` | empty (read outside `settings.py`) | Comma-separated separable apps to remove from this deployment. |
 
@@ -111,6 +113,10 @@ The built-in fair-use defaults need `PLATFORM_DOMAIN_SUFFIX`; plans, limits and 
 |---|---|---|
 | `CONN_HEALTH_CHECKS` | `True` | Check a persistent connection before reuse, so a restarted Postgres does not surface as a request error. |
 | `CONN_MAX_AGE` | `60` | Persistent connection lifetime in seconds. Use direct/session transport; transaction pooling is unsupported. |
+| `DB_IDLE_TRANSACTION_TIMEOUT_MS` | profile default (`web` 30000, `maintenance` 0) | `idle_in_transaction_session_timeout`; read only when `DB_TIMEOUT_PROFILE` is not `existing`. |
+| `DB_LOCK_TIMEOUT_MS` | profile default (`web` 5000, `maintenance` 60000) | `lock_timeout`; must be positive and below the statement timeout. Read only with a profile. |
+| `DB_STATEMENT_TIMEOUT_MS` | profile default (`web` 20000, `maintenance` 3600000) | `statement_timeout`; read only with a profile. |
+| `DB_TIMEOUT_PROFILE` | `existing` | Per-process PostgreSQL timeouts: `existing` sets none, `web` or `maintenance` apply that profile's defaults. Needs a direct PostgreSQL connection. |
 | `DATABASE_URL` | read outside `settings.py` | Supplied by the atomic ops pointer under Compose; never put it in a static `.env`. |
 | `DISABLE_SERVER_SIDE_CURSORS` | `False` | Turn off server-side cursors. Keep the direct/session cursor policy; transaction pooling is unsupported. |
 | `MANAGED_POSTGRES` | `False` | True on hosts that forbid `session_replication_role` (Supabase, RDS). |
@@ -129,6 +135,10 @@ Any of the three Redis URLs may carry a password (`redis://:PASSWORD@host:6379/0
 | `CACHE_URL` | `''` | Redis URL for the cache. Blank uses `CELERY_BROKER_URL`; if that is blank too, Django's database cache (never a per-process cache, so rate limits hold across workers). |
 | `CELERY_BROKER_URL` | `''` | Redis broker for Celery. Blank makes tasks run eagerly (inline); the setting then falls back to `redis://redis:6379/0`, which is not used for dispatch. |
 | `CELERY_RESULT_BACKEND` | `''` | Celery result store; blank stores no results. |
+| `CELERY_DATA_EXPORT_GRACE_SECONDS` | `300` | Extra time after `DATA_EXPORT_DEADLINE_SECONDS` before the worker interrupts an export (soft limit; the hard limit is 60 seconds later). Redis broker only. |
+| `CELERY_REDIS_VISIBILITY_TIMEOUT_SECONDS` | `max(21600, export hard limit + 60)` | Redis broker visibility timeout; a smaller value is refused at start-up. |
+| `CELERY_WORKER_MAX_MEMORY_PER_CHILD` | `262144` | Worker child memory ceiling in KiB before it is replaced. Redis broker only. |
+| `CELERY_WORKER_MAX_TASKS_PER_CHILD` | `100` | Tasks a worker child runs before it is replaced. Redis broker only. |
 | `CELERY_TASK_ALWAYS_EAGER` | `True` when `CELERY_BROKER_URL` is blank, else `False` | Run Celery tasks inline instead of on a worker. |
 | `REMINDER_SWEEP_BATCH_SIZE` | `200` | Positive subject/claim batch per source and makerspace; shared reminders run every five minutes. Also bounds each inbox/delivery retention batch, including platform email logs (90 days read/sent/skipped, 365 failed; unread/in-flight kept). |
 | `CRON_SECRET` | `''` | Enables `POST /api/v1/internal/cron/return-reminders`; 404 while unset. |
@@ -160,7 +170,7 @@ Any of the three Redis URLs may carry a password (`redis://:PASSWORD@host:6379/0
 |---|---|---|
 | `AWS_ACCESS_KEY_ID` | `''` | Object-storage access key. Required in production; bundled Compose passes `MINIO_ROOT_USER`. |
 | `AWS_S3_ENDPOINT_URL` | `'http://localhost:9000'` | Endpoint the backend uses; Compose sets `http://minio:9000`. |
-| `AWS_S3_PUBLIC_ENDPOINT_URL` | `AWS_S3_ENDPOINT_URL` | Must be browser-reachable; on-box default only works on the server itself. |
+| `AWS_S3_PUBLIC_ENDPOINT_URL` | `AWS_S3_ENDPOINT_URL` | Must be browser-reachable; on-box default only works on the server itself. The frontend container also reads it and publishes its origin as `storageOrigins` in `config.js`: the browser uploads presigned files to, and opens signed downloads from, only that origin (plus `VITE_EVENT_UPLOAD_ORIGINS` and the site itself). |
 | `AWS_S3_REGION_NAME` | `'us-east-1'` | Storage region used for signing. |
 | `AWS_SECRET_ACCESS_KEY` | `''` | Object-storage secret key. Required in production; bundled Compose passes `MINIO_ROOT_PASSWORD`. |
 | `AWS_STORAGE_BUCKET_NAME` | `'evidence'` | Private bucket for evidence and other private files. Must differ from `PUBLIC_IMAGE_BUCKET`. |
@@ -200,6 +210,7 @@ storage endpoint and expire no later than the archive retention boundary.
 | `PRINT_UPLOAD_MAX_BYTES` | `104857600` | Largest print model upload, in bytes (100 MiB). |
 | `PROCUREMENT_RECEIPT_ALLOWED_MIME` | `['application/pdf', 'image/jpeg', 'image/png', 'image/webp']` | MIME types accepted for procurement receipts. |
 | `PROCUREMENT_RECEIPT_MAX_BYTES` | `10485760` | Largest procurement receipt upload, in bytes. |
+| `SAVED_VIEWS_PER_OWNER_LIMIT` | `200` | Saved staff-list views and saved report views one staff user may keep in one makerspace, counted together; the next create answers 400 `limit_reached`. |
 | `REPORT_DELIVERY_URL_TTL_SECONDS` | `6 * 60 * 60` | Lifetime of the signed download link in a scheduled report email (six hours). |
 | `WARRANTY_DOC_ALLOWED_MIME` | `['application/pdf', 'image/jpeg', 'image/png', 'image/webp']` | MIME types accepted for warranty documents. |
 | `WARRANTY_DOC_MAX_BYTES` | `10485760` | Largest warranty document upload, in bytes. |
@@ -555,7 +566,7 @@ deployment; a container value wins over the build value. The container also read
 | `VITE_TENANT_TOKEN` | empty | Build: makerspace public code for a pinned single-tenant build. |
 | `VITE_PUBLIC_API_KEY` | empty | Build: publishable key sent as `X-Publishable-Key` on public routes when no space key has been loaded. |
 | `VITE_PUBLIC_CLIENT_ID` | empty | Build: API client ID sent as `X-Client-Id`; when set it replaces the publishable key header. |
-| `VITE_EVENT_UPLOAD_ORIGINS` | empty | Build: comma-separated exact origins the browser may upload event files to. Empty allows same-origin uploads only; local development lists `http://localhost:9000`. |
+| `VITE_EVENT_UPLOAD_ORIGINS` | empty | Build: comma-separated exact origins the browser may upload event files to. Empty allows same-origin uploads only; local development lists `http://localhost:9000`. Prebuilt images get the storage origin at runtime from `AWS_S3_PUBLIC_ENDPOINT_URL` instead. |
 | `VITE_UI_DELIGHT_ENABLED` | on unless `false` | Build: fallback for the artwork and motion switch when the container sets none. |
 | `VITE_UI_EASTER_EGGS_ENABLED` | on unless `false` | Build: fallback for the easter-egg switch when the container sets none. |
 | `VITE_APP_VERSION` | empty | Build: version string shown by the maker-mode easter egg. No build script sets it today. |
@@ -578,6 +589,7 @@ Remove them from `.env`; leaving them has no effect.
 | `BACKUP_RECIPIENT_CHALLENGE_TTL_SECONDS` | Archive recipients and custody were removed from backups. |
 | `THROTTLE_ARCHIVE_RECIPIENT_VERIFY` | Same removal. |
 | `PRINT_URL_TTL_SECONDS` | Unused; private print files use `EVIDENCE_URL_TTL_SECONDS`. |
+| `E2E_SEED_ALLOWED` | The demo seed commands now need `DEBUG` and `SPACEWORKS_ALLOW_DEMO_SEED=true`. |
 
 Pre-release builds of 1.0.0 also briefly read `MOBILE_MIN_VERSION_IOS` and
 `MOBILE_MIN_VERSION_ANDROID` (use `MIN_NATIVE_APP_VERSION_IOS` / `_ANDROID`, or per-registration

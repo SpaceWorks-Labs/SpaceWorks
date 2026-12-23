@@ -20,7 +20,7 @@ flowchart LR
 
 ## 1. Install
 
-You need one always-on computer or server (any spare PC, mini-PC or small VPS) with Docker. On Linux the installer can offer to install Docker for you; on Windows and macOS install Docker Desktop first and, on Windows, run the installer from Git Bash.
+You need one always-on computer or server (any spare PC, mini-PC or small VPS) with Docker. On Linux the installer can install Docker for you; on a Mac, install and start Docker Desktop first. For Windows and for memory needs, see [Quick install](../hosting/quick-install.md).
 
 ```bash
 curl -fsSL https://github.com/SpaceWorks-Labs/SpaceWorks/releases/latest/download/install.sh | sh
@@ -30,18 +30,16 @@ The installer downloads the newest tagged release (never a moving branch), asks 
 
 ## 2. Answer the setup questions
 
-Setup asks, among other things:
+The first question is **Use quick setup? [Y/n]**. Press Enter. It then asks only for:
 
-| Question | Notes |
-| --- | --- |
-| Hosting model | One space, several spaces under `/m/<slug>`, or a subdomain platform. |
-| HTTPS | Local-only HTTP, automatic HTTPS through Caddy, or your own proxy. |
-| File storage | The bundled Silo object store, or your own S3-compatible bucket. |
-| Areas | Which parts of the product to install (below). |
-| Organization and makerspace name | Every makerspace is owned by an organization; setup creates both. |
-| Admin account | Username, email, and a password (generated if you leave it blank). |
-| Who can submit borrow requests | Members, any signed-in account, or anyone. |
-| Sign-in choices | Two-step sign-in and which social providers to offer. |
+1. the full website, or the API only;
+2. the web address (a domain turns on HTTPS; Enter keeps it on this computer);
+3. the makerspace name;
+4. the areas you run (below);
+5. the timezone;
+6. your email.
+
+The rest takes the recommended answer, and a password is made for you and saved in a file the installer names. Answer **n** to choose everything yourself: hosting model, HTTPS, storage, organization name, admin account and sign-in choices. Both lists are in [Quick install](../hosting/quick-install.md#what-it-asks).
 
 ### The setup areas
 
@@ -50,7 +48,7 @@ Setup groups modules into **areas**. You can change them later in the console.
 | Area | Default | What it brings |
 | --- | --- | --- |
 | Inventory | yes | Public catalogue, requests, handover, QR, evidence, returns, stocktake. |
-| Machines | yes | Machine jobs, sessions, certifications, maintenance, printing. |
+| Machines | yes | Machine jobs, sessions, machine access, maintenance, printing. |
 | Reports | yes | Built-in reports. |
 | Events | no | Event pages, registration, tickets, check-in. |
 | Bookings | no | Rooms and resources. |
@@ -84,13 +82,14 @@ Every space has ten built-in roles. Roles combine, except Space Manager and Memb
 | Handover | Issues and takes back equipment at the front desk. |
 | Technician | Works assigned repairs and maintenance. |
 | Shop Manager | Runs the shop. |
+| Fundraising | Runs donations, donation campaigns and sponsors. See the [fundraising guide](../user-guides/fundraising.md). |
 | Member | Uses community services. |
 
 Anyone with a staff role must use two-step sign-in. Details are in [tenancy and roles](../architecture/tenancy-and-roles.md).
 
 ## 6. Your first loan
 
-1. **A member signs in and requests** an item from the Inventory page. Who may submit depends on your setting: members only, any signed-in account, or anyone with an emailed confirmation code.
+1. **A member signs in and requests** an item from the Inventory page. Who may ask follows from your areas: members only when Membership is on, any signed-in account when it is off, or anyone with an emailed code when member accounts are off.
 2. **Staff review.** An Inventory Manager or Space Manager accepts the request, which reserves the stock.
 3. **Handover.** Handover staff open the request, scan the box QR, check the borrower, confirm items, take the **issue photo**, add a remark and confirm. Space Works refuses to issue without the scan and photo.
 4. **Return.** When the item comes back, staff record the return with a **return photo** and a **remark**. The request closes as returned, or as closed with an issue if something is lost or damaged.

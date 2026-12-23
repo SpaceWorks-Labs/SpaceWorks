@@ -32,17 +32,19 @@ flowchart LR
 
    **Expected:** the installer starts by checking your system and listing anything it would install (such as Docker). Nothing changes yet.
 
-2. Choose the **Hosting** shape. For one makerspace, pick the single-space option. Several spaces on one server use shared addresses like `/m/<slug>`.
+2. The first question is **Use quick setup? [Y/n]**. Press Enter to accept it.
 
-   **Expected:** the next question asks whether this server serves the website too.
+   **Expected:** the next question asks for the full website or the API only. Press Enter for the full website.
 
-3. Answer **Website** (serve it here, or API only), **HTTPS** and **Storage**. For anything other people will use, choose automatic HTTPS with your domain. Plain HTTP is only for a trial on `localhost`. Choose the bundled file storage unless you already have an S3-compatible bucket.
+   > **Note** Answer **n** only if you need several spaces on one server, your own proxy, outside storage or your own admin username. Those questions are listed in [Quick install](../hosting/quick-install.md#what-it-asks).
 
-   > **Tip** If you are only trying Space Works, accept every default and use `localhost` as the address. You can change the address later with the installer.
+3. Type your web address. For anything other people will use, type your domain: HTTPS is set up for you. For a trial on this computer, press Enter.
 
-4. Answer the remaining questions: your web address, the organization name, the name of your makerspace, the admin username, email and password, who may submit borrow requests, and two-step sign-in. Leave the password blank to have a strong one generated.
+4. Type the name of your makerspace, answer yes or no to each area, then give your timezone and your email.
 
-   **Expected:** the questions about **Areas** list Inventory, Machines and Reports as defaults. Events, Bookings, Membership, online payments and chat apps default to off. You can change all of these later in the console, so do not agonise.
+   **Expected:** Inventory, Machines and Reports suggest yes. Events, Bookings, Membership, online payments and chat apps suggest no. You can change all of these later in the console, so do not agonise.
+
+   > **Tip** With Events and a domain, setup adds a virus scanner that needs 3 GB more memory. On a small server, leave Events off for now.
 
 5. Read the summary and confirm with `Y`.
 
@@ -50,7 +52,7 @@ flowchart LR
 
 6. When the installer finishes, copy the final block: the address to open, the admin login, and the install log location.
 
-   > **Warning** If you let the installer generate the admin password, this block is the only time it is shown. Also keep a copy of the generated `.env` file somewhere safe and off the server; it holds your encryption keys. See [Back up and restore](../backup-and-restore.md).
+   > **Warning** Quick setup makes the admin password for you. It is saved in `/opt/spaceworks/.spaceworks-bootstrap-credential.json` on the server. Copy it to a safe place. Also keep a copy of the generated `.env` file somewhere safe and off the server; it holds your encryption keys. See [Back up and restore](../backup-and-restore.md).
 
 ## Part 2: Sign in and run the guided setup
 

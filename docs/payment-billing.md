@@ -106,6 +106,9 @@ money. Only a staff approval creates a `Refund`, under the Payment then case row
   payer. The approved notice goes out only once the money is on its way (an offline refund at once, an online one
   after the provider accepts it), once per refund; a provider refusal tells staff, never the payer. The staff member
   who proposed an offline settlement (`settlement_awaiting_confirmation`) is not told; the confirmers are.
+  A case opened because the event or the registration was cancelled (`event_cancelled`,
+  `registration_cancelled`) also tells the payer once (`refund_case_opened_member`): the payment will be
+  reviewed for a refund and staff will confirm the amount. It never states an amount.
 - Approving a refund on an event charge can also cancel its tickets (`cancel_tickets`, behind
   `events.refund_cancels_tickets`); the amount refunded is unchanged and the cancellation is audited.
 - The payment settings payload carries `test_mode` (derived from the public key prefix `pk_test_` or

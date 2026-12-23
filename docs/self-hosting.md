@@ -887,6 +887,7 @@ every variable the backend reads, with its default — is
 | `POSTGRES_PASSWORD` | yes | Maintenance/owner database password; never used by application processes |
 | `POSTGRES_APP_PASSWORD` | yes | Separate non-owner runtime database password used by backend/worker/beat/cron |
 | `SECRET_KEY` | yes | Django cryptographic secret |
+| `MESSAGING_RECIPIENT_HASH_KEY` | yes (production) | Never-rotated STOP-suppression hash key; its own random value, generated once by the installer (fresh install and upgrade) and never a copy of `SECRET_KEY` (suppressions stored under `SECRET_KEY`/`SECRET_KEY_FALLBACKS` still match, so every `SECRET_KEY` used before it, or before a later rotation, stays in `SECRET_KEY_FALLBACKS` permanently and is escrowed with it; removing one lets opted-out numbers be messaged) |
 | `ALLOWED_HOSTS` | yes | Comma-separated hostnames the backend will serve |
 | `DATABASE_URL` | no | Never put this in static `.env`; the atomic ops pointer is its only Compose source |
 | `CORS_ALLOWED_ORIGINS` | no | Browser origins allowed to call the API |

@@ -307,7 +307,9 @@ and Chromium with `npx playwright install --with-deps chromium` first. The scrip
 Django :8000 health endpoint and Vite :5000 for up to 60 seconds, runs `seed_e2e --overlap --write-json`
 in backend, copies the seed JSON to `frontend/e2e/.seed.json`, and passes its native host path to
 Playwright. The dev-only login throttle defaults to 200/min because the suite signs in repeatedly
-from one IP. Seeding refuses unless `DEBUG` or `E2E_SEED_ALLOWED=1`.
+from one IP. Seeding (`seed_e2e`, `seed_showcase`) refuses unless `DEBUG=True` and
+`SPACEWORKS_ALLOW_DEMO_SEED=true`; `dev.sh e2e` passes that opt-in on its one `compose exec` call only, and no
+compose file or env example sets it, so a stray seed cannot run against a real stack.
 
 Each seed run creates a fresh random `e2e-<token>` tenant with users and immutable workflow records;
 those tenants accumulate in the persistent dev database, isolated from other data. `dev.sh down -v`

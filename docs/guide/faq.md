@@ -20,6 +20,8 @@ summary: Short answers to common questions and first checks when something does 
 
 **Can I switch features off?** Yes. Modules and features are opt-in; a feature that is off disappears from the interface. See [choosing modules](../choosing-modules.md).
 
+**Which languages does it speak?** English and German (Deutsch). Pick one in the language menu, which appears in the page header and the account menu. Text that has no German yet shows in English. A Space Manager sets the default for a space under **Settings**.
+
 ## Sign-in
 
 **I forgot my password.** Use the reset page at `/reset-password`: a six-digit code is emailed, then you set a new password. Staff must still pass their second factor afterwards.
@@ -30,7 +32,9 @@ summary: Short answers to common questions and first checks when something does 
 
 ## Install and updates
 
-**The installer stops on a dependency.** It prints a dependency plan first. On Linux it can install Docker Engine and Compose V2 after confirmation. On Windows use Docker Desktop with Linux containers and run from Git Bash. See [install and update](../install-and-update.md).
+**The installer stops on a dependency.** It prints a dependency plan first. On Linux it can install Docker Engine and Compose V2 after confirmation. For Windows and Mac, see [Quick install](../hosting/quick-install.md). Messages and their fixes are in [install and update](../install-and-update.md#troubleshooting).
+
+**Can I go back after an update?** Yes, if nothing has been recorded since. Run the installer command again and choose **8**. See [rolling back](../install-and-update.md#rolling-back).
 
 **The site does not load after install.** Check that Docker is running and that all containers are healthy. The stack includes the database, Redis, object storage, the backend, workers, the scheduler and the frontend. Then read [self-hosting](../self-hosting.md).
 

@@ -26,4 +26,4 @@ Signup, provider schema/CLI validation and live acceptance remain required; this
 
 ## New in 1.0.0
 
-See [the 1.0.0 settings](cloud-environment.md#new-settings-in-0120) and [choose your hosting](../choose-your-hosting.md). The rendered service YAML now carries every non-secret 1.0.0 setting at its default; mount `TURNSTILE_SECRET_KEY` and `WEB_PUSH_VAPID_PRIVATE_KEY` from Secret Manager only when you turn those features on. Brokerless Cloud Run uses the external scheduler, which runs every beat entry from the catalogue.
+See [the 1.0.0 settings](cloud-environment.md#new-settings-in-100) and [choose your hosting](../choose-your-hosting.md). The rendered service YAML now carries every non-secret 1.0.0 setting at its default; mount `TURNSTILE_SECRET_KEY` and `WEB_PUSH_VAPID_PRIVATE_KEY` from Secret Manager only when you turn those features on. Brokerless Cloud Run uses the external scheduler, which runs every beat entry from the catalogue.

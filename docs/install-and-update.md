@@ -52,10 +52,9 @@ curl -fsSL https://github.com/SpaceWorks-Labs/SpaceWorks/releases/latest/downloa
 The older address `https://raw.githubusercontent.com/SpaceWorks-Labs/SpaceWorks/main/install.sh` still
 works: it is a small script that fetches and runs the release installer above.
 
-**Windows** is supported through WSL2 (Ubuntu) or a Linux VM: open the Ubuntu terminal and run the
-same command there. `setup.ps1` is only a developer helper; on native Windows the installer refuses a
-new install and says so. (Existing native Git Bash installs keep updating with `scripts/update.sh`; see
-the [Windows support boundary](#windows-support-boundary).)
+**Windows:** which machines the installer accepts is in [Quick install](hosting/quick-install.md). `setup.ps1` is
+only a developer helper. Older native installs can still update; see the
+[Windows support boundary](#windows-support-boundary).
 
 ### Inspect before running
 
@@ -88,7 +87,8 @@ sha256sum --check --ignore-missing SHA256SUMS      # on macOS: shasum -a 256 -c
 ### Step by step
 
 1. **Check the machine.** 64-bit (x86_64 or arm64) Linux with root or `sudo`, or macOS with Docker
-   Desktop running; at least 2 GB RAM (4 GB recommended; the installer warns); 10 GB free disk;
+   Desktop running; at least 2 GB RAM (4 GB recommended; the installer warns), and 3 GB more if you run
+   [Events on a public domain](events/operations.md), because setup then adds a virus scanner; 10 GB free disk;
    `curl`, `tar`, `bash` and Python 3.10+ (the installer offers to install Python on
    Debian/Ubuntu/Fedora); outbound access to `github.com`, `api.github.com` and `ghcr.io`. Docker and
    Docker Compose are installed for you on Linux. Ports 80 and 443 should be free (the installer warns).
@@ -118,6 +118,7 @@ inside that bundle. Images are then pulled at that exact release tag.
 | `--repo owner/name` | Installs and updates from a fork (`SPACEWORKS_REPOSITORY`). |
 | `--non-interactive --answers-file private.json` | Unattended install from a private (mode 0600) answers file. |
 | `--resume` | Continues a verified incomplete install of the same release after a failure. |
+| `--bootstrap-python` | Lets the installer add Python with `apt` or `dnf` without asking. An unattended install on a server without Python 3.10+ stops without it. |
 | `--profile free` | Opt-in free single-process profile ([cloud-free](deploy/cloud-free.md)). |
 | `--uninstall` [`--purge`] | Removes the services and managed files; data and backups are kept. `--purge` also deletes local volumes after you type a confirmation phrase. |
 | `--help` | Prints every option and the requirements. |
@@ -177,7 +178,7 @@ flowchart TD
 | Message | What to do |
 | --- | --- |
 | `No terminal is available to answer the installer questions` | Run it from an interactive SSH/terminal session, or use `--non-interactive --answers-file`. |
-| `The installer supports Linux and macOS` | You are in native Windows Git Bash: run it inside WSL2 (Ubuntu) or a Linux VM. |
+| `Windows is not supported directly` | You started a new install outside Linux. See where it can run in [Quick install](hosting/quick-install.md). |
 | `Could not download` / `Could not reach` | The server cannot reach `github.com`, or a proxy rewrites TLS. Check `curl -I https://github.com` and retry. |
 | `Checksum mismatch` | The download was corrupted or altered. Nothing was installed; retry, and report it if it repeats. |
 | `No published release ... was found` | Check `--version` and `--repo`; a fork must run its **Continuous Release** workflow once. |
@@ -235,11 +236,12 @@ generates all secrets, pulls its published images, and creates your first admin 
 **Before you start, you need:**
 
 - a 64-bit (x86_64 or arm64) Linux server (Debian/Ubuntu, Fedora/RHEL/Alma/Rocky, Arch or openSUSE)
-  or macOS; on Windows, WSL2 (Ubuntu) or a Linux VM;
+  or macOS; for Windows see [Quick install](hosting/quick-install.md);
 - on Linux, root or a user with `sudo`. The installer installs Docker, Docker Compose and tar after
   confirmation; curl, CA certificates and Python 3.10+ must exist to verify the release (Python is
   offered on Debian/Ubuntu/Fedora). On macOS, Docker Desktop installed and running;
-- internet access to `github.com` and `ghcr.io`, about 4 GiB RAM and at least 8 GiB free disk;
+- internet access to `github.com`, `api.github.com` and `ghcr.io`, about 4 GB RAM (3 GB more with the
+  Events virus scanner) and at least 10 GB free disk;
 - a terminal, or an answers file for an unattended install. Prepare the answers below; required
   ports depend on your choices.
 
@@ -248,15 +250,15 @@ Full or API-only, the web address (a domain name turns on automatic HTTPS with y
 certificate contact; Enter keeps plain HTTP on this computer), the makerspace name, the areas you run,
 the timezone and your email. Everything else takes the recommended answer: one makerspace, bundled
 storage, the organization named after the makerspace, the admin username `admin` with a generated
-password, no control-plane web access, no runner, and every area follow-up at its default. Online
+password, no control-plane web access, no runner, and every area follow-up at its default. With Events
+and a domain it also adds the virus scanner, without asking. Online
 payment keys are added later in Settings. Quick setup is interactive only; an answers file
 (`--non-interactive --answers-file`) always takes the full questionnaire below.
 
-Answer **n** for the full questionnaire, which asks these choices in order. The curl installer selects
-the **repository before downloading** that questionnaire; a source checkout asks it near the end.
+Answer **n** for the full questionnaire, which asks these choices in order.
 
-1. **Hosting:** one makerspace (default), several at `/m/<slug>`, or hosting other makerspaces, each on
-   a subdomain of your domain (platform domain required).
+1. **Hosting:** one makerspace (default), several at `/m/<slug>`, hosting other makerspaces, each on
+   a subdomain of your domain (platform domain required), or the [free profile](hosting/cloud.md#free-profile).
 2. **Frontend:** **Full** (default) runs the web app and the API; **API-only** runs only the backend, for
    mobile apps and integrations, with no website container. API-only then asks for the website's HTTPS
    origin(s) if you host it elsewhere (such as Netlify); leave it blank when there is no website, and
@@ -265,8 +267,9 @@ the **repository before downloading** that questionnaire; a source checkout asks
    front; a noninteractive answers file uses `"RUN_FRONTEND": "1"` (Full) or `"2"` (API-only). The
    choice is made once, at first install, and recorded as `SPACEWORKS_RUN_FRONTEND=yes|no`; updates and
    rollbacks keep it, and a contradicting `--frontend` on an existing install is refused.
-3. **HTTPS:** plain HTTP for LAN/trial (default), automatic Caddy (domain/certificate email), or your
-   own reverse proxy. Platforms use automatic HTTPS; API-only requires HTTPS. Own-proxy setup writes
+3. **HTTPS:** plain HTTP for a trial on this computer only (default), automatic Caddy (domain/certificate
+   email), your own reverse proxy, or a [Cloudflare Tunnel](hosting/cloudflare-free.md) with no open ports
+   (needs outside storage). Platforms use automatic HTTPS; API-only requires HTTPS. Own-proxy setup writes
    `spaceworks-proxy.nginx.conf` and prints DNS, Certbot, installation and reload steps.
 4. **Storage:** bundled Silo (default), or external S3 endpoint/region, separate private/public
    buckets, access/secret keys, public-image base URL and PUT/POST presigning.
@@ -281,8 +284,9 @@ the **repository before downloading** that questionnaire; a source checkout asks
 6. **Web address:** hostname/IP if not already supplied.
 7. **Organization name:** created as the owner of your makerspace.
 8. **Makerspace name:** then the first tenant subdomain on a platform.
-9. **MFA:** platform two-step sign-in (default yes); superadmins enroll optionally.
-10. **Sign-in providers:** Google, Apple and/or GitHub, or none (default Google). Keys come later in
+9. **Two-step sign-in for members:** let members turn it on too (default yes). Every staff role always needs
+   it, so there is no staff question; the platform superadmin may enroll.
+10. **Sign-in providers:** Google, Apple, GitHub and/or Clerk, or none (default Google). Keys come later in
     the console; GitHub is member-only. Then **Show the SpaceWorks product page at your site's front
     page? [Y/n]** (default yes, quick setup keeps yes). Answer **n** for a space that wants its own
     home at `/`: the front page then opens your space (or the `/spaces` directory when there are
@@ -290,14 +294,15 @@ the **repository before downloading** that questionnaire; a source checkout asks
 11. **Areas and follow-ups:** enable every area [y/N], or choose each in order: Inventory
     [Y/n], Machines [Y/n], Events [y/N], Bookings [y/N], Membership [y/N], Online payments [y/N],
     Reports [Y/n], Chat alerts [y/N]. Each yes asks its settings immediately: loan limits/renewals,
-    self-checkout/kiosk, charges/currency/request access, certification/reminder leads, event
+    self-checkout/kiosk, charges/currency/request access, reminder leads, event
     audience/currency, admission/vouches/application form and optional plans/renewals as applicable.
-    Then organization labels [y/N], timezone [UTC], quiet hours [22:00–08:00], daily digests [y/N]
-    and staff MFA [y/N] when platform MFA is on. The edition is derived from the selected areas.
+    Then organization labels [y/N], timezone [UTC], quiet hours [22:00–08:00] and daily digests [y/N].
+    With Events and HTTPS it asks about **file scanning**: `bundled` (default, 3 GB more RAM), `external` or
+    `none`. The edition is derived from the selected areas.
     See [all follow-up questions/defaults](setup-for-makerspaces.md#area-follow-up-questions).
 12. **Admin:** username, email and password (blank generates one).
 13. **Stripe:** optional secret/webhook key pair only with Online payments; uses the area currency.
-14. **Repository:** `SpaceWorks-Labs/SpaceWorks` or your fork, unless already selected by curl install.
+14. **Repository:** `SpaceWorks-Labs/SpaceWorks` or your fork. Asked only from a source checkout.
 15. **Runner:** automatic GitHub Actions deploys [y/N], offered on Linux with running systemd.
 
 Enter accepts each displayed default; invalid answers are asked again. One summary shows every choice,
@@ -310,9 +315,8 @@ makerspace, with no demo/example data.
 
 ### One command for everyone, forks included
 
-The installer's first question is which GitHub repository to install and update from: press Enter for
-the main project, or type your fork as `owner/name`. To skip the question (for example in a script),
-pass the fork up front:
+The one-line installer installs and updates from the main project, and does not ask. To use your fork, name it
+with `--repo`:
 
 ```bash
 curl -fsSL https://github.com/YourName/SpaceWorks/releases/latest/download/install.sh | sh -s -- --repo YourName/SpaceWorks
@@ -347,14 +351,9 @@ images by default; developers can explicitly build locally with `bash setup.sh -
 ### Running the installer again
 
 Run the same curl command later and an existing install shows a menu. It never silently reinstalls or
-reruns first-instance setup:
-
-1. **Update to the latest release** — backs up the database, moves to the newest main release, runs
-   migrations and restarts. Modules and data stay as they are.
-2. **Change modules only** — turn optional modules (events, bookings, machines, membership, payments…)
-   on or off without downloading a new version.
-3. **Update, then change modules** — option 1 followed by option 2.
-4. **Cancel** — exit without changing anything (the default).
+reruns first-instance setup. Every choice is listed in
+[Quick install, Running it again](hosting/quick-install.md#running-it-again): updating, changing areas, automatic
+deploys, control panel access, outside services and rolling back. Enter cancels.
 
 An update rerun uses the latest main archive's updater. After the database backup it installs the
 closed host runtime bundle, retaining previous files in `backups/host-config-*` and refreshing the
@@ -720,9 +719,8 @@ and on-disk format, so nothing changes in your `.env`.
 
 ## Windows support boundary
 
-New installs on Windows use **WSL2 (Ubuntu) or a Linux VM**: the one-line installer
-refuses a new native Git Bash install, and `setup.ps1` is only a developer helper. Inside WSL2 the Linux
-instructions apply unchanged.
+Where a **new** install can run is in [Quick install](hosting/quick-install.md). This section is only for older
+installs that already run natively on Windows. `setup.ps1` is only a developer helper.
 
 - **Tier 1 — native (existing installs):** run and upgrade an existing native install with Docker
   Desktop plus Git Bash (`scripts/update.sh`, or the installer's re-run menu). Because native Git Bash

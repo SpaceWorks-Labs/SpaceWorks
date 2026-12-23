@@ -13,16 +13,8 @@ A server picks it up in one of three ways.
 ## The installer menu
 
 Run the same one-line command you installed with. On an existing install it shows a menu and never silently
-reinstalls:
-
-1. **Update to the latest release.** Backs up the database, moves to the newest release, runs migrations and
-   restarts. Areas and data stay as they are.
-2. **Change which areas are switched on**, without a new version.
-3. **Both.**
-4. **Cancel** (the default).
-5. **Set up automatic deploys** (a GitHub Actions runner).
-6. **Turn web access to the control panel on or off.**
-7. **Change outside services** (database, Redis, storage, email).
+reinstalls. Choose **1** to update, or **3** to update and change areas. Enter cancels. Every choice is explained in
+[Running it again](quick-install.md#running-it-again).
 
 ## The updater
 

@@ -4785,9 +4785,6 @@ they do not prove that every admin form/API serializer maps the failure to a typ
 | `MAX_AUDIT_EXPORT_ROWS` | `10000` | fixed / see setting | `backend/apps/operations/reports_audit.py:16` |
 | `_machine_rows.rows (DecimalField)` | `max_digits=20` | field / model | `backend/apps/operations/reports_health.py:180` |
 | `_maintenance_rows.rows (DecimalField)` | `max_digits=21` | field / model | `backend/apps/operations/reports_health.py:194` |
-| `build_machine_usage.queryset (DecimalField)` | `max_digits=20` | field / model | `backend/apps/operations/reports_machine_usage.py:28` |
-| `build_maintenance_activity.qs (DecimalField)` | `max_digits=21` | field / model | `backend/apps/operations/reports_maintenance.py:57` |
-| `build_maintenance_activity.qs (DecimalField)` | `max_digits=21` | field / model | `backend/apps/operations/reports_maintenance.py:58` |
 | `build_payment_reconciliation.money (DecimalField)` | `max_digits=21` | field / model | `backend/apps/operations/reports_payments.py:67` |
 | `B2CL_LIMIT` | `Decimal('100000')` | fixed / see setting | `backend/apps/operations/reports_tax_gst.py:19` |
 | `MAX_DAYS` | `62` | fixed / see setting | `backend/apps/operations/schedule.py:19` |

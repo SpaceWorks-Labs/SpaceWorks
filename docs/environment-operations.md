@@ -66,10 +66,13 @@ Host-orchestration paths and timing knobs; see `docs/self-hosting.md` and the re
 | `BACKUP_PRODUCER_ENTRYPOINT_PATH` | `'/app/scripts/spaceworks_entrypoint.py'` |  |
 | `BACKUP_PRODUCER_MIGRATIONS_DIR` | `str(BASE_DIR / 'apps')` |  |
 | `BACKUP_PRODUCER_PRIVILEGED_SCRIPTS_DIR` | `'/run/spaceworks-privileged-scripts'` |  |
+| `DATA_EXPORT_CONCEAL_FORBIDDEN` | `False` | Data-export routes answer 404 instead of 403 to staff without the right, and list only redacted jobs to non-superadmins. |
 | `DATA_EXPORT_DEADLINE_SECONDS` | `900` |  |
 | `DATA_EXPORT_DOWNLOAD_TTL_SECONDS` | `5 * 60` |  |
 | `DATA_EXPORT_PAGE_SIZE` | `500` |  |
 | `DATA_EXPORT_RETENTION_SECONDS` | `7 * 24 * 60 * 60` |  |
+| `SELFHOST_MOVE_ARTIFACT_RETENTION_DAYS` | `7` | Days an exported or failed self-host move keeps its artifact before the sweep discards it; `0` or less keeps it. |
+| `SPACE_RESTORE_VERIFY_ROW_CONTENT` | `False` | Space restore also fingerprints the content of every live row, not only row IDs, so any change since the preview refuses the apply. Slower. |
 | `SPACEWORKS_HOST_MARKER_PATH` | `'/run/spaceworks-host/restore-marker.json'` |  |
 | `SPACEWORKS_HOST_MARKER_WRITE_PATH` | read outside `settings.py` |  |
 | `SPACEWORKS_OCI_DIGEST` | read outside `settings.py` |  |
@@ -118,7 +121,7 @@ Consumed by `setup_instance`, the image build, or the e2e seed; never needed at 
 | `BUILD_GIT_DESCRIBE` | read outside `settings.py` |  |
 | `BUILD_GIT_SHA` | read outside `settings.py` |  |
 | `E2E_PASSWORD` | read outside `settings.py` |  |
-| `E2E_SEED_ALLOWED` | read outside `settings.py` |  |
+| `SPACEWORKS_ALLOW_DEMO_SEED` | read outside `settings.py` | `true`, together with `DEBUG`, lets `seed_e2e` and `seed_showcase` run. |
 | `SETUP_MAKERSPACE_NAME` | read outside `settings.py` |  |
 | `SETUP_MAKERSPACE_SLUG` | read outside `settings.py` |  |
 | `SETUP_MODULE_PROFILE` | read outside `settings.py` |  |
@@ -144,6 +147,9 @@ so restore preflight reports differences without preventing recovery.
 | `ORGANIZATION_SELF_CREATION_MAX_PER_DAY` | `1` | Maximum organizations an account may create per day; integer from 1 to 100. |
 | `ORGANIZATION_REVIEW_REQUIRED` | `False` | Self-created organizations start pending review and stay inert (no public page, links or invitations) until a superadmin approves them. |
 | `ORGANIZATION_PUBLIC_DIRECTORY_ENABLED` | `False` | Serves the public organization directory (`/api/v1/public/organizations/`); organizations still opt in individually. |
+| `ORGANIZATION_INVITATION_ALLOW_ANY_RECIPIENT` | `False` | An organization invitation addressed to an email can be redeemed only by an account whose verified email matches it. `True` is an opt-out that lets anyone holding the link redeem an addressed invitation; unaddressed invitations are open links either way. |
+| `PLATFORM_SETTINGS_REAUTH_REQUIRED` | `True` | A superadmin must have re-entered their password or passkey within the recent window before changing the platform Stripe Connect or social sign-in settings (PATCH answers 403 `recent_reauth_required` otherwise). `False` turns the step-up off. |
+| `ADMIN_USER_ACCESS_REAUTH_REQUIRED` | `True` | The same recent-sign-in step-up before restricting a user, resetting their password or restoring their access. `False` turns it off. |
 | `WEB_ANALYTICS_SCRIPT_URL` | `''` | HTTPS Plausible manual-script URL. Supply all three backend analytics values together, or leave all empty. |
 | `WEB_ANALYTICS_COLLECT_URL` | `''` | HTTPS collection endpoint; added to backend and SPA connect-src policies. |
 | `WEB_ANALYTICS_DOMAIN` | `''` | Analytics hostname; no scheme or path. |

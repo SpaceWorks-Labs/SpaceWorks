@@ -219,14 +219,38 @@ Patch is an African painted wolf carrying a wrench: the friendly face, never the
   (heading left uses the approved `walk-left` art). Do not scale bitmaps past their size.
 - On dark surfaces use the `dark/` variants with the Warm Cream sticker border.
 - Honour reduced motion with a still frame. Patch is decorative (`aria-hidden`) beside real copy.
-- Patch appears on the 404 page (`NotFoundPatch`, light and dark walk sheets in
-  `frontend/public/brand/patch/`) and, since 1.0.0 (decision 306 addendum), as one still moment on
-  the public hub pages (`PatchMoment`): beside the native-apps copy on the landing page and beside the
-  closing call to action on `/features`. It trots on the spot once when it first scrolls into view and
-  is a still frame under reduced motion; it never sits over the tiled-symbol backgrounds, and nothing
-  orange shares its section. Kiosk surfaces never show Patch: the kiosk worker neither precaches
-  nor caches `/brand/patch/`. Empty states use the original programme illustrations in
-  `frontend/src/assets/illustrations/`.
+- Every Patch file is named once, in `frontend/src/components/delight/patchArt.ts`, and copied
+  unchanged from the kit into `frontend/public/brand/patch/`: the walk sheets (light and dark) and the
+  hero still (frame 1, idle, of the hero loop: `mascot/original/frames/patch-01-idle.png` for light,
+  because the kit has no light WebP of it yet, and `mascot/dark/compressed/frames/patch-01-idle.webp`
+  for dark). Only the current theme's file is set, so only it downloads.
+- Where Patch appears:
+  - **404 page:** the walking pet (`NotFoundPatch`).
+  - **Public pages** (`PatchMoment`, the walk sheet standing beside the copy): the native-apps band on
+    the landing page, the closing call to action on `/features`, the hero of a `/features/<module>`
+    page without screenshots, and the "Here now" empty state on a space's public page. It trots on
+    the spot **twice** when it first scrolls into view, then stands still; its sheet loads only when
+    it comes within 200 px of the viewport.
+  - **Full-page loading** (`PatchWalkLoader`): app start ("Loading site…") and lazy routes or a
+    space's page still loading ("Opening Space Works…"). The box loader shows first; after about a
+    second the walk loop replaces it, so fast loads never flash Patch. Panels and buttons keep the
+    box loader.
+  - **Error and paused pages** (`PatchHero`, 136 px, after the card's buttons, never beside the box
+    logo): the app-level "This page couldn't load" page, "This space is paused" and "Site unavailable".
+  - **Welcome after a first sign-in** (`PatchHero`, 96 px): the top of the choose-your-username dialog.
+- Patch follows the delight switches (`UI_DELIGHT_ENABLED` and the space's `ui.delight`) and never
+  appears on kiosk, display or TV, check-in, scanner, checkout, payment or staff-console routes
+  (decision 2086's shared blocklist), nor on the presence wall (`/now`, `/m/<slug>/now`) or the
+  platform console (`/superadmin`). So the staff first-run wizard, the staff "account limited" page
+  and staff panel errors show no Patch, and the kiosk worker neither precaches nor caches
+  `/brand/patch/`. The app-start loader, "Site unavailable" and the single-space paused page appear
+  before the space's settings are known, so only `UI_DELIGHT_ENABLED` governs Patch there
+  (`spaceDelight.ts`: with no known space only the deployment flags apply).
+- Not yet: the sneeze (frames 5 to 7) has no member or public success screen to play on (a loan
+  return is recorded on staff or self-checkout screens, and no screen marks an event filling up or a
+  membership starting), and the offline member page has no Patch. Patch is a still frame under
+  reduced motion, never sits over the tiled-symbol backgrounds, and nothing orange shares its section.
+  Empty states use the original programme illustrations in `frontend/src/assets/illustrations/`.
 
 ## Voice
 

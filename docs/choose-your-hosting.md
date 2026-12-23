@@ -158,6 +158,6 @@ unset behaves exactly as before. The full VPS, cloud compose files pass them thr
 free and brokerless compose files, `render.yaml` and the Fly, Railway, Koyeb, DigitalOcean and Cloud Run recipes
 rely on the backend defaults, so set a key there only when you want to change it. They are listed in
 [the environment reference](environment-reference.md) and, for the cloud recipes, in
-[the 1.0.0 settings](deploy/cloud-environment.md#new-settings-in-0120). Turnstile needs its site key on
+[the 1.0.0 settings](deploy/cloud-environment.md#new-settings-in-100). Turnstile needs its site key on
 the website too: the bundled nginx derives its CSP from `TURNSTILE_SITE_KEY`; a static host needs
 `https://challenges.cloudflare.com` added to its CSP by hand.

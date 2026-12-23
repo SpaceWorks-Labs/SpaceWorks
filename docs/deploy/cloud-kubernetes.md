@@ -26,4 +26,4 @@ Signup, provider schema/CLI validation and live acceptance remain required; this
 
 ## New in 1.0.0
 
-See [the 1.0.0 settings](cloud-environment.md#new-settings-in-0120) and [choose your hosting](../choose-your-hosting.md). Backend settings, 1.0.0 ones included, come from the `runtimeSecret` the chart mounts with `envFrom`, so add only the ones you turn on. Turnstile also needs `frontendEnv.TURNSTILE_SITE_KEY` so the bundled nginx allows the widget in its CSP. `helm lint` passes and `helm template` renders host, managed Redis and managed brokerless; the chart refuses the free profile by design (use the single-web free recipes).
+See [the 1.0.0 settings](cloud-environment.md#new-settings-in-100) and [choose your hosting](../choose-your-hosting.md). Backend settings, 1.0.0 ones included, come from the `runtimeSecret` the chart mounts with `envFrom`, so add only the ones you turn on. Turnstile also needs `frontendEnv.TURNSTILE_SITE_KEY` so the bundled nginx allows the widget in its CSP. `helm lint` passes and `helm template` renders host, managed Redis and managed brokerless; the chart refuses the free profile by design (use the single-web free recipes).

@@ -20,6 +20,7 @@ Platform SMTP, SMS, push and Stripe Connect credentials normally live encrypted 
 | `HOSTING_REQUEST_RESUBMIT_ENABLED` | `True` | Managed platforms: applicants may edit and resubmit a hosting request after the superadmin asks for changes. `False` keeps "changes requested" one-way (the applicant reads the note only). |
 | `PUBLIC_SPACE_REQUESTS_ENABLED` | `False` | Self-hosted installs: opens the public "request a makerspace or organization workspace" form and the /control/ review of those requests (managed platforms always have them). Needs platform email and `PUBLIC_APP_BASE_URL`. Off means the routes answer 404. |
 | `HOSTING_APPLICATIONS_OPEN` | `True` | Managed platforms and opened self-hosted installs: `False` closes the public "request a makerspace or organization workspace" form to NEW requests (the submit route answers 404). Applicants already in the pipeline keep their confirmation link, status and review. The superadmin console has the same switch (Platform > Hosting other makerspaces > Accept new hosting requests); the environment value wins, so with `False` the console switch is read-only. At most 3 open requests per email address are accepted either way. |
+| `WEB_PUSH_BROWSER_SUBSCRIPTION_LIMITS_ENABLED` | `True` | Caps each person at 20 active browser subscriptions per space (a 21st distinct browser gets 400; re-subscribing an existing one is allowed) and subscribing at 30 calls an hour (429). `False` removes both limits. |
 | `WEB_PUSH_VAPID_SUBJECT` | `''` | `mailto:` or `https:` contact sent to push services with each browser notification. Required with the key. |
 | `NOTIFICATION_SLACK_REDIRECT_URI` | `''` | Fixed HTTPS frontend notification-settings return, registered byte-for-byte in the provider app; blank refuses personal linking. No placeholders: the signed OAuth state carries the makerspace and challenge. |
 | `NOTIFICATION_MATTERMOST_REDIRECT_URI` | `''` | Same frontend OAuth return policy as Slack. |
@@ -124,6 +125,8 @@ Every `THROTTLE_*` value is a DRF rate string (`<n>/<second|minute|hour|day>`). 
 | `THROTTLE_LOGIN` | `'10/min'` | Password sign-ins; the django-axes lockout applies on top. |
 | `THROTTLE_BROWSER_STATE` | `'1200/hour'` | Browser cookie-presence checks per client IP. |
 | `THROTTLE_MEMBERSHIP_REQUEST` | `'10/hour'` | Membership applications. |
+| `THROTTLE_MEMBERSHIP_ADMISSION_READS` | `'120/hour'` | Reading public membership plans, the admission form and your own application-file links. |
+| `THROTTLE_MEMBERSHIP_APPLICATION_FILES` | `'60/hour'` | Accepting and removing your own membership application-form uploads. |
 | `THROTTLE_MEMBER_CLAIM_ISSUE` | `'10/hour'` | Claim codes issued by staff. |
 | `THROTTLE_MEMBER_CLAIM_REDEEM` | `'10/min'` | Claim code redemptions. |
 | `THROTTLE_MEMBER_IMAGE_PRESIGN` | `'20/hour'` | Member avatar and project-image upload slots. |
@@ -134,6 +137,8 @@ Every `THROTTLE_*` value is a DRF rate string (`<n>/<second|minute|hour|day>`). 
 | `THROTTLE_PASSWORD_RESET_EMAIL` | `'5/hour'` | Password-reset emails per address. |
 | `THROTTLE_PASSWORD_RESET_REQUEST` | `'5/min'` | Password-reset requests. |
 | `THROTTLE_PHONE_CONFIRM_NUMBER` | `'15/hour'` | Phone code checks per number. |
+| `THROTTLE_PHONE_LINK_ACCOUNT` | `'5/hour'` | Phone link codes sent per account. |
+| `THROTTLE_PHONE_LINK_ACCOUNT_DAY` | `'10/day'` | Phone link codes sent per account per day. |
 | `THROTTLE_PHONE_LOGIN_CONFIRM` | `'10/min'` | Phone sign-in code checks per IP. |
 | `THROTTLE_PHONE_OTP_NUMBER` | `'5/hour'` | SMS codes sent per number. |
 | `THROTTLE_PHONE_OTP_REQUEST` | `'5/min'` | SMS code requests per IP. |

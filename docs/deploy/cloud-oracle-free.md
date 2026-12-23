@@ -25,4 +25,4 @@ checked 2026-10-18 documents reclaim risk. [Managed recovery differences](cloud-
 
 ## New in 1.0.0
 
-See [the 1.0.0 settings](cloud-environment.md#new-settings-in-0120) and [choose your hosting](../choose-your-hosting.md). Oracle runs the host/full VPS shape, so everything in [choose your hosting](../choose-your-hosting.md) for the full VPS applies, including the photo clean-up model on the `card_models` volume and the control plane through an SSH tunnel.
+See [the 1.0.0 settings](cloud-environment.md#new-settings-in-100) and [choose your hosting](../choose-your-hosting.md). Oracle runs the host/full VPS shape, so everything in [choose your hosting](../choose-your-hosting.md) for the full VPS applies, including the photo clean-up model on the `card_models` volume and the control plane through an SSH tunnel.

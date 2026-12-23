@@ -21,7 +21,8 @@ class MaxUtf8BytesValidator(MaxLengthValidator):
     """Caps the UTF-8 encoded size, for text stored encrypted in a fixed-width column (ciphertext grows with bytes,
     not characters). Same ``max_length`` error code as a plain length bound."""
     def clean(self, value):
-        return len(value.encode("utf-8")) if isinstance(value, str) else 0
+        # "surrogatepass": a lone surrogate must reach the surrogate validator as a 400, not raise here.
+        return len(value.encode("utf-8", "surrogatepass")) if isinstance(value, str) else 0
 
 
 # The largest secret (UTF-8 bytes) whose "fernet:" + Fernet token still fits a 200-character column:

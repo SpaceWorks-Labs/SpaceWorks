@@ -106,6 +106,8 @@ def move_member(*, event_id, team_id, actor, data):
             fail("capacity_full", gettext("The team is at its maximum size."))
         invalidate_locked(ctx, source)
         invalidate_locked(ctx, target)
+        # The member's own open request or invitation to the target is answered by the move.
+        target.memberships.filter(member_id=row.member_id, state__in=("requested", "invited")).update(state="declined")
         row.team, row.joined_at = target, timezone.now()
         row.save()
         elect_leader_locked(source)

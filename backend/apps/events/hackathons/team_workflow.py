@@ -61,6 +61,8 @@ def activate_locked(ctx, team, member, application):
     row = row or HackathonTeamMember(event=ctx.event, team=team, member=member, application=application, creator=ctx.actor)
     row.state, row.joined_at = "active", timezone.now()
     row.save()
+    HackathonTeamMember.objects.filter(event=ctx.event, member=member, state__in=("requested", "invited")).exclude(
+        pk=row.pk).update(state="declined")  # one team per event: their other requests are moot
     team.version += 1
     team.save()
     record(ctx, "team_member_joined", row, team_id=team.pk, version=team.version)
@@ -122,7 +124,11 @@ def create_solo_locked(ctx, application):
     existing = HackathonTeamMember.objects.filter(event=ctx.event, member_id=application.member_id, state="active").first()
     if existing:
         return existing.team
-    name = f"Solo {application.pk}"
+    name, number = f"Solo {application.pk}", 1
+    live = HackathonTeam.objects.filter(event=ctx.event).exclude(state="disbanded")
+    while live.filter(normalized_name=name.casefold()).exists():  # someone renamed their team to it
+        number += 1
+        name = f"Solo {application.pk} ({number})"
     team = HackathonTeam.objects.create(event=ctx.event, leader_id=application.member_id, name=name, normalized_name=name.casefold())
     HackathonTeamMember.objects.create(event=ctx.event, team=team, application=application,
         member_id=application.member_id, creator=ctx.actor, state="active", joined_at=timezone.now())
@@ -130,7 +136,8 @@ def create_solo_locked(ctx, application):
     return team
 
 
-def lock_roster_locked(*, team_id, locks):
+def lock_roster_locked(*, team_id, locks, actor=None):
+    """Seal the roster. ``actor`` is the leader who locked it; the submission deadline worker has none."""
     assert_locked(locks, locks.event_id)
     team = get_object_or_404(HackathonTeam.objects.select_for_update(), pk=team_id, event_id=locks.event_id)
     from .admission_workflow import require_team_eligible
@@ -146,6 +153,6 @@ def lock_roster_locked(*, team_id, locks):
     team.seeking_members, team.version = False, team.version + 1
     team.save()
     from apps.audit.services import record as audit_record
-    audit_record(None, "event.hackathon.team_locked", makerspace=team.event.makerspace,
+    audit_record(actor, "event.hackathon.team_locked", makerspace=team.event.makerspace,
                  target=team, meta={"version": team.version, "roster_hash": digest})
     return digest

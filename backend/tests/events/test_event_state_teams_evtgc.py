@@ -65,3 +65,22 @@ def test_move_member_applies_in_every_event_state_and_refuses_the_same_team(stat
     target.refresh_from_db()
     assert target.version == 2
     assert _audit(space, actor, row, "event.hackathon.team_member_moved").count() == 1
+
+
+def test_move_member_to_the_team_they_had_asked_to_join():
+    """B02 F3: the pending request used to collide with the moved row."""
+    space, client, _foreign, rows = world(False)
+    event = rows["event"]
+    mover = make_member(space, username="b02-mover")
+    source = led_team(event, mover, "B02 source")
+    target = led_team(event, make_member(space, username="b02-target-leader"), "B02 target")
+    members = apps.get_model("events", "HackathonTeamMember").objects
+    held = members.get(team=source, member=mover)
+    asked = members.create(event=event, team=target, member=mover, application=held.application, creator=mover,
+                           state="requested")
+    moved = request(client, "team-move-member", {"pk": event.pk, "team_id": source.pk},
+                    command(member_id=mover.pk, to_team_id=target.pk))
+    assert response_pair(moved) == (200, None), moved.data
+    asked.refresh_from_db()
+    assert asked.state == "declined" and members.get(member=mover, state="active").team_id == target.pk
+

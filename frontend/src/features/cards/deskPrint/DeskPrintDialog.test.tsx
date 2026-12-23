@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DeskPrintDialog } from "./DeskPrintDialog";
 import { deskStock, stockFamilies } from "./deskStocks";
 import { useDeskPrintQueue } from "./useDeskPrintQueue";
+import { ownStatus, ownStatuses } from "../../../test/announcer";
+// Decision 2178: the always-mounted announcer region repeats status text; these queries read the screen's own node.
 
 const { staffRequest, staffRequestBlob, printNodes } = vi.hoisted(() => ({ staffRequest: vi.fn(), staffRequestBlob: vi.fn(), printNodes: vi.fn() }));
 vi.mock("../../../lib/api", async () => ({ ...(await vi.importActual<object>("../../../lib/api")), staffRequest, staffRequestBlob }));
@@ -108,11 +110,11 @@ it("reacts to offline and online events while desk print is open", () => {
     expect(print).toBeEnabled();
     online = false;
     fireEvent(window, new Event("offline"));
-    expect(screen.getByRole("status")).toHaveTextContent(/^You are offline. Cards already fetched can still be printed again below.$/);
+    expect(ownStatus()).toHaveTextContent(/^You are offline. Cards already fetched can still be printed again below.$/);
     expect(print).toBeDisabled();
     online = true;
     fireEvent(window, new Event("online"));
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(ownStatuses()).toEqual([]);
     expect(print).toBeEnabled();
   } finally {
     network.mockRestore();

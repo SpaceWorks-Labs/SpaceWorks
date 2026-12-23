@@ -6,6 +6,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { StructuredApiError } from "../../../lib/api/errors";
 import { SpacePacksPanel } from "../SpacePacksPanel";
 import { SpaceRestoreFlow } from "../SpaceRestoreFlow";
+import { IGNORE_ANNOUNCER } from "../../../test/announcer";
+// Decision 2178: the always-mounted announcer region repeats status text; these queries read the screen's own node.
 
 // UIEB-EP: the per-space restore flow (preview, typed slug, confirm, abort, progress) and space packs (export,
 // preview, apply, save profile). Mocked at the feature APIs.
@@ -58,7 +60,7 @@ describe("space restore by stage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Restore this space" }));
     await waitFor(() => expect(api.confirm).toHaveBeenCalledWith("r1", "north-lab"));
     await waitFor(() => expect(spy).toHaveBeenCalledWith({ queryKey: ["space-restores", 7] }));
-    expect(await screen.findByText(/taking a safety backup/)).toBeVisible();
+    expect(await screen.findByText(/taking a safety backup/, { ignore: IGNORE_ANNOUNCER })).toBeVisible();
   });
   it("a stage that moved on (stage_conflict) shows the sentence and reloads where the restore is now", async () => {
     api.confirm.mockRejectedValue(new StructuredApiError(409, { detail: "This restore is not waiting for confirmation.", code: "stage_conflict" }));

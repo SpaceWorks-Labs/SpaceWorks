@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiError } from "../../../lib/api/errors";
 import { CashHandoverDialog, type Holder } from "../CashHandoverDialog";
 import { PayLinkDialog } from "../PayLinkDialog";
+import { ownStatus } from "../../../test/announcer";
+// Decision 2178: the always-mounted announcer region repeats status text; these queries read the screen's own node.
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
 vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
@@ -49,7 +51,7 @@ describe("create a pay link (PayLinkDialog)", () => {
     wrap(<PayLinkDialog makerspaceId={1} paymentId={9} label="Deposit" onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Create link" }));
     expect(await screen.findByText("https://pay.example/x")).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("The link was emailed.");
+    expect(ownStatus()).toHaveTextContent("The link was emailed.");
   });
   it("a refusal shows inside the dialog and the form stays for a retry", async () => {
     staffRequest.mockRejectedValue(apiError(409, { detail: "This charge is already paid." }));

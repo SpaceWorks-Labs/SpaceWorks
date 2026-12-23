@@ -7,6 +7,8 @@ import { StructuredApiError } from "../../lib/api";
 import { MyProjects } from "./MyProjects";
 import type { ProjectNotices } from "./noticesApi";
 import type { ShowcaseProject } from "./types";
+import { ownStatus } from "../../test/announcer";
+// Decision 2178: the always-mounted announcer region repeats status text; these queries read the screen's own node.
 
 const { memberRequest } = vi.hoisted(() => ({ memberRequest: vi.fn() }));
 vi.mock("../../lib/api", async () => ({ ...(await vi.importActual<typeof import("../../lib/api")>("../../lib/api")), memberRequest }));
@@ -142,6 +144,6 @@ describe("teammate picker owner messages", () => {
     const add = await openEditor();
     failAdd(new StructuredApiError(400, {}), project()); // saved project without the new teammate
     fireEvent.click(add);
-    expect(await screen.findByRole("status")).toHaveTextContent("Invitation sent");
+    await waitFor(() => expect(ownStatus()).toHaveTextContent("Invitation sent"));
   });
 });

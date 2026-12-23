@@ -15,6 +15,8 @@ export function validResolutions(row: HardwareRequest, resolutions: Resolutions)
     return item && [value.returned, value.damaged, value.missing].every(value => Number.isInteger(value) && value >= 0) && value.returned + value.damaged + value.missing <= remaining(item);
   });
 }
+const COUNT_LABELS = (): Record<"returned" | "damaged" | "missing", string> => ({ returned: t`Returned`, damaged: t`Damaged`, missing: t`Missing` });
+
 export function HandoverItems({ row, mode, resolutions, onChange }: { row: HardwareRequest; mode: "issue" | "return"; resolutions: Resolutions; onChange: (rows: Resolutions) => void }) {
   function quantity(id: number, key: "returned" | "damaged" | "missing", value: string) {
     onChange(resolutions.map(row => row.item_id === id ? { ...row, [key]: value === "" ? NaN : Number(value) } : row));
@@ -38,7 +40,7 @@ export function HandoverItems({ row, mode, resolutions, onChange }: { row: Hardw
         <option value="returned">{t`Returned`}</option><option value="damaged">{t`Damaged`}</option><option value="missing">{t`Missing`}</option><option value="pending">{t`Not returned now`}</option>
       </select></label>) : <><p className="text-sm text-muted">{t`Remaining: ${ph({ remaining: remaining(item) })}`}</p><div className="grid gap-3 @lg:grid-cols-3">{(["returned", "damaged", "missing"] as const).map(key => {
         const current = resolutions.find(value => value.item_id === item.id)?.[key];
-        return <label key={key} className="grid min-w-0 gap-1 capitalize">{key}<QuantityStepper label={key} max={remaining(item)} value={Number.isNaN(current) ? "" : current ?? 0} onValueChange={value => quantity(item.id, key, value)} /></label>;
+        return <label key={key} className="grid min-w-0 gap-1">{COUNT_LABELS()[key]}<QuantityStepper label={COUNT_LABELS()[key]} max={remaining(item)} value={Number.isNaN(current) ? "" : current ?? 0} onValueChange={value => quantity(item.id, key, value)} /></label>;
       })}</div></>}
   </fieldset>)}</div>;
 }

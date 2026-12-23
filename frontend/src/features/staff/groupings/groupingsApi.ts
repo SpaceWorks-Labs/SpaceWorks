@@ -74,7 +74,14 @@ export const groupingsApi = {
     staffRequest<{ membership_id: number; values: Record<string, GroupingValue> }>(`${space(id)}/memberships/${membershipId}/groupings`, json("PUT", { values })),
   activity: (id: number, page: number, filters: ActivityFilters) => {
     const query = new URLSearchParams({ page: String(page) });
-    for (const [key, value] of Object.entries(filters)) if (value) query.set(key, key === "start" || key === "end" ? new Date(`${value}T00:00:00`).toISOString() : value);
+    for (const [key, value] of Object.entries(filters)) {
+      if (!value) continue;
+      if (key !== "start" && key !== "end") { query.set(key, value); continue; }
+      const day = new Date(`${value}T00:00:00`);
+      // The person picks the last day they want to see; the server's `end` is exclusive, so send the next midnight.
+      if (key === "end") day.setDate(day.getDate() + 1);
+      query.set(key, day.toISOString());
+    }
     return staffRequest<ActivityPage>(`/admin/makerspace/${id}/activity?${query}`);
   },
 };

@@ -1,44 +1,69 @@
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { LogoLoader } from "../../../components/LogoLoader";
 import { EmptyState, ErrorText } from "../../../components/ui";
 import { Pagination } from "../../../components/ui/Pagination";
 import { isRetryable } from "../../../lib/api/errors";
+import { staffRequest } from "../../../lib/api";
 import { formatDateTime } from "../../../lib/format";
+import { AsyncSearchPicker, type PickerOption } from "../AsyncSearchPicker";
 import { groupingErrorText, useActivity, type ActivityFilters } from "./groupingsApi";
 
 const PAGE_SIZE = 24;
 const NO_FILTERS: ActivityFilters = { actor: "", area: "", member: "", start: "", end: "" };
 
+type MemberRow = { id: number; user: { id: number; username: string; display_name: string } };
+
+/** Finds one person on this space's roster by name, so nobody needs to know an account or membership number. */
+function PersonFilter({ makerspaceId, label, by, value, onChange }: { makerspaceId: number; label: string; by: "account" | "membership";
+  value: PickerOption | null; onChange: (next: PickerOption | null) => void }) {
+  const [term, setTerm] = useState("");
+  const people = useQuery({ queryKey: ["activity-person-search", makerspaceId, term], enabled: term.length >= 2,
+    queryFn: () => staffRequest<{ results: MemberRow[] }>(`/admin/memberships?${new URLSearchParams({ makerspace_id: String(makerspaceId), q: term })}`) });
+  const options = (people.data?.results ?? []).map(row => ({ id: by === "account" ? row.user.id : row.id,
+    label: row.user.display_name || row.user.username, detail: `@${row.user.username}` }));
+  return <AsyncSearchPicker label={label} placeholder={t`Search by name`} selected={value ? [value] : []} options={term.length >= 2 ? options : []}
+    loading={people.isFetching} onSearch={setTerm} error={people.error?.message}
+    emptyText={term.length < 2 ? t`Type at least two letters.` : t`No one on the roster matches.`}
+    onChange={next => onChange(next.length ? next[next.length - 1] : null)} />;
+}
+
 /**
  * The space's activity feed (decision 960): who did what, newest first, 24 per page. The server limits it to
  * the viewer's audit areas and, for a unit- or grouping-scoped lead, to entries about members in their scope.
- * A row about a member links to that member's page (`?member=<account id>`).
+ * A row about a member links to that member's page (`?member=<account id>`), keeping the rest of the address so
+ * closing it comes back to this feed and its filters.
  */
 export function ActivityPage({ makerspaceId }: { makerspaceId: number }) {
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState<ActivityFilters>(NO_FILTERS);
+  const [actor, setActor] = useState<PickerOption | null>(null);
+  const [member, setMember] = useState<PickerOption | null>(null);
+  const [params] = useSearchParams();
+  const memberHref = (id: number) => { const next = new URLSearchParams(params); next.set("member", String(id)); return `?${next}`; };
   const feed = useActivity(makerspaceId, page, filters);
   const set = (key: keyof ActivityFilters, value: string) => { setPage(1); setFilters(current => ({ ...current, [key]: value })); };
-  const field = (key: keyof ActivityFilters, label: string, type: "text" | "date" | "number") =>
-    <label className="grid min-w-0 gap-1 text-sm">{label}
-      <input className="desk-input w-full min-w-0" type={type} inputMode={type === "number" ? "numeric" : undefined} value={filters[key]}
-        onChange={event => set(key, event.target.value)} /></label>;
+  const day = (key: "start" | "end", label: string) =>
+    <label className="grid min-w-0 content-start gap-1 text-sm">{label}
+      <input className="desk-input w-full min-w-0" type="date" value={filters[key]} onChange={event => set(key, event.target.value)} /></label>;
   return <section aria-label={t`Activity`} className="grid gap-4">
     <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-      <label className="grid min-w-0 gap-1 text-sm">{t`Category`}
+      <label className="grid min-w-0 content-start gap-1 text-sm">{t`Category`}
         <select className="desk-input max-w-full" value={filters.area} onChange={event => set("area", event.target.value)}>
           <option value="">{t`Any category`}</option>
           <option value="inventory">{t`Inventory`}</option><option value="events">{t`Events`}</option>
           <option value="machines">{t`Machines`}</option><option value="bookings">{t`Bookings`}</option>
           <option value="membership">{t`Membership`}</option><option value="payments">{t`Payments`}</option>
         </select></label>
-      {field("actor", t`Person (account id)`, "number")}
-      {field("member", t`Member (membership id)`, "number")}
-      {field("start", t`From`, "date")}
-      {field("end", t`Until (exclusive)`, "date")}
+      <PersonFilter makerspaceId={makerspaceId} label={t`Done by`} by="account" value={actor}
+        onChange={next => { setActor(next); set("actor", next ? String(next.id) : ""); }} />
+      <PersonFilter makerspaceId={makerspaceId} label={t`About member`} by="membership" value={member}
+        onChange={next => { setMember(next); set("member", next ? String(next.id) : ""); }} />
+      {day("start", t`From`)}
+      {day("end", t`Up to and including`)}
     </div>
     {feed.isPending ? <LogoLoader label={t`Loading activity…`} size={48} className="min-h-16 py-3" /> : null}
     {feed.isError ? <ErrorText message={groupingErrorText(feed.error)} onRetry={isRetryable(feed.error) ? () => void feed.refetch() : undefined} /> : null}
@@ -52,7 +77,7 @@ export function ActivityPage({ makerspaceId }: { makerspaceId: number }) {
         </div>
         <div className="mt-1 flex flex-wrap gap-x-4 text-muted">
           <span>{row.actor_display ?? t`The system`}</span>
-          {row.member_user_id ? <Link className="underline" to={`?member=${row.member_user_id}`}>{t`Open member`}</Link> : null}
+          {row.member_user_id ? <Link className="underline" to={memberHref(row.member_user_id)}>{t`Open member`}</Link> : null}
           {row.target_link ? <Link className="underline" to={row.target_link.path}>{row.target_link.label}</Link> : null}
         </div>
       </li>)}

@@ -1,0 +1,36 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, expect, it, vi } from "vitest";
+import { staffRequest } from "../../../lib/api";
+import { ActivityPage } from "./ActivityPage";
+
+vi.mock("../../../lib/api", async original => ({ ...(await original<object>()), staffRequest: vi.fn() }));
+const request = vi.mocked(staffRequest);
+const entry = { id: 1, action: "x", action_label: "Changed a plan", created_at: "2026-03-01T10:00:00Z", actor_display: "Asha", member_user_id: 41, member_id: 7, target_link: null };
+
+beforeEach(() => {
+  request.mockReset();
+  request.mockImplementation(async path => (String(path).startsWith("/admin/memberships")
+    ? { results: [{ id: 7, user: { id: 41, username: "ravi", display_name: "Ravi K" } }] } : { count: 1, results: [entry] }) as never);
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <MemoryRouter initialEntries={["/m/lab/admin/members?section=activity"]}><ActivityPage makerspaceId={3} /></MemoryRouter></QueryClientProvider>);
+});
+const feeds = () => request.mock.calls.map(([path]) => String(path)).filter(path => path.includes("/activity?"));
+
+it("opens a member without leaving the Activity section (screens-04 F16)", async () => {
+  expect(await screen.findByRole("link", { name: "Open member" })).toHaveAttribute("href", "/m/lab/admin/members?section=activity&member=41");
+});
+
+it("filters by a person found by name, as the one who acted or the one it is about", async () => {
+  await screen.findByText("Changed a plan");
+  for (const [label, sent] of [["Done by", "actor=41"], ["About member", "member=7"]]) {
+    fireEvent.focus(screen.getByRole("combobox", { name: label }));
+    fireEvent.change(screen.getByRole("combobox", { name: label }), { target: { value: "rav" } });
+    fireEvent.mouseDown(await screen.findByRole("option", { name: /Ravi K/ }));
+    await waitFor(() => expect(feeds().at(-1)).toContain(sent));
+    fireEvent.blur(screen.getByRole("combobox", { name: label }));
+    await waitFor(() => expect(screen.queryByRole("option", { name: /Ravi K/ })).toBeNull());
+  }
+  expect(feeds().length).toBe(3); // one per choice, none per keystroke
+});

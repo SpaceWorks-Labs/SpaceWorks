@@ -10,6 +10,10 @@ archive's own rows, not the live graph (which the real restore's preview checks)
 Checks: every archived row fits the schema (B2's ``prepared_record``), inserts, and the
 scratch tables then hold exactly the archived row counts with unique keys intact; every
 archived object's bytes match their recorded SHA-256.
+
+A drill therefore CANNOT see a restore that a database guard refuses (the triggers that
+judge a row being inserted). ``database_guards_checked`` says so in every result; the
+restore tests in ``tests/backup/test_space_restore_insert_guards.py`` cover that class.
 """
 import hashlib
 from collections import Counter
@@ -40,7 +44,7 @@ def reconstruct(archive, workdir):
         connections[alias].close()
     objects = _verify_objects(archive)
     return {"rows": counts, "row_total": sum(counts.values()), "labels": len(counts),
-            "objects_verified": objects, "database_isolated": True}
+            "objects_verified": objects, "database_isolated": True, "database_guards_checked": False}
 
 
 def _run(command):

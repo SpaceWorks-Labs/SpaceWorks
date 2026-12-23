@@ -23,7 +23,7 @@ It is always on. Nightly archives run automatically; offsite destinations are op
 
 ## Key settings
 
-- **Backup settings:** retention (nightly archives keep 7 daily and 4 weekly copies; on-demand archives keep a configured number of days).
+- **Backup settings:** retention (nightly archives keep 7 daily and 4 weekly copies; on-demand archives keep a configured number of days). The newest good backup of the platform and of each space is always kept.
 - **Offsite destinations:** any S3-compatible bucket you own (R2, B2, S3, Supabase Storage, MinIO elsewhere). Space Works uploads the encrypted archive, reads it back and checks size and checksum before it counts, and re-checks verified copies every 30 days. The newest verified copy is never pruned.
 - **Keys:** the platform key opens whole-deployment archives and must stay off the server. Keep an independent copy of your `.env` off the server too.
 
@@ -64,7 +64,7 @@ sequenceDiagram
 | An update went wrong | Roll back to the pre-update dump and deploy that release; the updater refuses a downgrade |
 | Moving one space to another server | Tenant export and import |
 
-A one-space restore rolls the space back to the archive except what is append-only: the live audit history, payments, settlements, refunds and charges recorded after the restore point, and evidence photos newer than the archive are kept and flagged. Other spaces are never changed. Anything that would be left dangling blocks the restore until resolved. Accounts are never resurrected once deleted.
+A one-space restore rolls the space back to the archive except what is append-only: the live audit history, every money record (payments, settlements, refunds, claims, disputes, ledger entries, donations, shop orders, cash sessions), and evidence photos newer than the archive are kept and flagged. A record type the archive does not contain keeps its live rows, and the preview says so. Other spaces are never changed. Anything that would be left dangling blocks the restore until resolved. Accounts are never resurrected once deleted.
 
 **Tenant migration and export.** A space can be exported on one server and imported on another as a portable archive, with a preview and checks before anything is written. Platform-level settings (request-rate overrides, the hosting switch, each space's hosting type and wallet signing credentials) never travel and are re-entered on the target. Secrets for integrations are never in an export. Members can also export their own data, and whole-account deletion is covered in [account deletion](../privacy-account-deletion.md).
 

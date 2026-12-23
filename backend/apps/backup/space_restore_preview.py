@@ -15,6 +15,7 @@ from django.utils.dateparse import parse_datetime
 
 from .space_restore_graph import inbound_edges, resolve, foreign_pks
 from .space_restore_merges import MergeFollow
+from .space_restore_money import MONEY_PARENTS, MONEY_RECORDS
 from .space_restore_plan import KEPT_LIVE, MONEY_LABELS, live_queryset, restorable_labels
 from .space_restore_users import user_fk_names
 
@@ -43,7 +44,7 @@ def live_fingerprint(makerspace):
 def compute_preview(makerspace, archive):
     snapshot_at = parse_datetime(str(archive.manifest.get("snapshot_at", "")))
     models, gone, relinked = [], {}, 0
-    for label in restorable_labels():
+    for label in archive.replaced_labels():
         live = set(live_queryset(label, makerspace.pk).values_list("pk", flat=True))
         archived = archive.pks(label)
         gone[label] = live - archived
@@ -70,6 +71,8 @@ def compute_preview(makerspace, archive):
         "memberships": {"removed": memberships.get("removed", 0), "restored": memberships.get("added", 0)},
         "accounts": _accounts(archive),
         "money_after_restore_point": rows_after_restore_point(makerspace, MONEY_LABELS, snapshot_at),
+        "money_kept": money_kept(makerspace, archive),
+        "not_in_backup": rows_not_in_backup(makerspace, archive),
         "evidence_after_restore_point": len(rows_after_restore_point(makerspace, {"evidence.EvidencePhoto"}, snapshot_at)),
         "objects": _objects(archive),
         "inbound_relinked": relinked,
@@ -113,14 +116,39 @@ def _accounts(archive):
 def rows_after_restore_point(makerspace, labels, snapshot_at):
     rows = []
     for label in sorted(labels):
-        model = apps.get_model(label)
-        if snapshot_at is None or not any(field.name == "created_at" for field in model._meta.concrete_fields):
+        made_at = MONEY_RECORDS.get(label, "created_at")
+        if snapshot_at is None or not made_at:
             continue
-        queryset = live_queryset(label, makerspace.pk).filter(created_at__gt=snapshot_at).order_by("created_at")
+        queryset = live_queryset(label, makerspace.pk).filter(**{f"{made_at}__gt": snapshot_at}).order_by(made_at)
         for row in queryset[:MONEY_LISTED]:
-            rows.append({"model": label, "pk": str(row.pk), "created_at": row.created_at.isoformat(),
-                         "amount": str(getattr(row, "amount", "") or ""),
-                         "currency": getattr(row, "currency", ""), "status": getattr(row, "status", "")})
+            rows.append({"model": label, "pk": str(row.pk), "created_at": getattr(row, made_at).isoformat(),
+                         "amount": _amount(row), "currency": getattr(row, "currency", ""),
+                         "status": getattr(row, "status", "")})
+    return rows
+
+
+def _amount(row):
+    for name in ("amount", "total", "captured_amount", "cash_amount", "due_amount"):
+        if getattr(row, name, None) is not None:
+            return str(getattr(row, name))
+    return ""
+
+
+def rows_not_in_backup(makerspace, archive):
+    """Record types this backup does not contain at all; their live rows are kept."""
+    rows = [{"label": label, "live": live_queryset(label, makerspace.pk).count()}
+            for label in restorable_labels() if not archive.carries(label)]
+    return [row for row in rows if row["live"]]
+
+
+def money_kept(makerspace, archive):
+    """Every money table the restore leaves alone, with its live rows and what the backup held."""
+    rows = []
+    for label in (*MONEY_RECORDS, *MONEY_PARENTS):
+        live = set(live_queryset(label, makerspace.pk).values_list("pk", flat=True))
+        lost = len(archive.pks(label) - live)
+        if live or lost:
+            rows.append({"label": label, "live": len(live), "returned": lost})
     return rows
 
 

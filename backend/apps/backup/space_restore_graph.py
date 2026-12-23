@@ -6,8 +6,11 @@ still points at it must be resolved, exactly as deleting it would:
 
 * a row of THIS space (or a global dependent) follows its foreign key's ``on_delete``:
   CASCADE deletes it, SET_NULL clears the reference;
-* a row of ANOTHER space is never changed (#113), an append-only record is never
-  touched, and PROTECT/RESTRICT stay protective: each of those BLOCKS the restore.
+* a row of ANOTHER space is never changed (#113) and PROTECT/RESTRICT stay protective:
+  each of those BLOCKS the restore;
+* a kept record (money, evidence) is never deleted, so a required reference into a
+  removed row BLOCKS too. An optional one is cleared, exactly as deleting that row does:
+  the ledger entry of an event made after the restore point stays, without its event.
 
 Rows that point at a row the archive brings back need nothing: identity primary keys
 re-link them. The same walk runs read-only for the preview and for real on apply.
@@ -22,7 +25,8 @@ from django.db import connection, models
 
 from . import space_restore_exact_rows as exact_rows
 from .slice_rows import SLICE_ROW_SPECS
-from .space_restore_plan import KEPT_LIVE, live_queryset, restorable_labels
+from .space_restore_money import LEAVES_WITH_PARENT
+from .space_restore_plan import KEPT_LIVE, live_queryset
 
 CHUNK = 1000
 _APPEND_ONLY_APPS = frozenset({"audit"})
@@ -55,7 +59,12 @@ def inbound_edges(target_label):
 
 
 def resolve(makerspace_id, gone, *, apply):
-    """Walk every reference into ``gone`` ({label: pks}); mutate only when ``apply``."""
+    """Walk every reference into ``gone`` ({label: pks}); mutate only when ``apply``.
+
+    ``gone`` names every type the restore replaces, also with nothing removed: rows of any
+    other type stay as they are and are resolved row by row.
+    """
+    replaced = frozenset(gone)
     outcome = GraphOutcome()
     queue = [(label, set(pks)) for label, pks in gone.items() if pks]
     seen = defaultdict(set)
@@ -70,30 +79,31 @@ def resolve(makerspace_id, gone, *, apply):
                 rows = list(model._base_manager.filter(**{f"{fk.attname}__in": chunk}).values_list("pk", flat=True))
                 if not rows:
                     continue
-                cascaded = _resolve_rows(makerspace_id, model, fk, rows, outcome, apply=apply)
+                cascaded = _resolve_rows(makerspace_id, model, fk, rows, outcome, replaced, apply=apply)
                 if cascaded:
                     queue.append((model._meta.label, set(cascaded)))
     return outcome
 
 
-def _resolve_rows(makerspace_id, model, fk, pks, outcome, *, apply):
+def _resolve_rows(makerspace_id, model, fk, pks, outcome, replaced, *, apply):
     label = model._meta.label
     foreign = foreign_pks(makerspace_id, model, pks)
-    if label in restorable_labels():
+    if label in replaced:
         # This space's own dataset rows are replaced wholesale by the archive's.
         pks = [pk for pk in pks if pk in foreign]
     on_delete = fk.remote_field.on_delete
+    cleared, leaves = on_delete is models.SET_NULL and fk.null, label in LEAVES_WITH_PARENT
     cascaded = []
     for pk in pks:
         reason = None
         if pk in foreign:
             reason = "other_space"
-        elif label in KEPT_LIVE or model._meta.app_label in _APPEND_ONLY_APPS:
+        elif model._meta.app_label in _APPEND_ONLY_APPS or (label in KEPT_LIVE and not leaves and not cleared):
             reason = "append_only"
-        elif on_delete is models.CASCADE:
+        elif on_delete is models.CASCADE or leaves:
             cascaded.append(pk)
             continue
-        elif on_delete is models.SET_NULL and fk.null:
+        elif cleared:
             outcome.nulled[f"{label}.{fk.name}"] += 1
             if apply:
                 _raw_update_null(model, fk, pk)

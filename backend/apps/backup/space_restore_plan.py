@@ -18,6 +18,7 @@ from django.apps import apps
 from .raw_projection import canonical_owner_q
 from .slice_rows import SLICE_ROW_SPECS
 from .space_restore_formats import FORMAT, READABLE_FORMATS, convert_rows  # noqa: F401 -- FORMAT re-exported
+from .space_restore_money import MONEY_PARENTS, MONEY_RECORDS
 
 # Accounts are untouched by a space restore; the live audit trail is kept and the
 # archive's audit rows are never re-imported.
@@ -25,11 +26,10 @@ SKIPPED_APPS = frozenset({"accounts", "token_blacklist", "audit"})
 # Append-only records kept exactly as they are live. An archived row is inserted only
 # when the live table has lost it. Rows recorded after the restore point are flagged.
 KEPT_LIVE = (
-    "payments.Payment", "payments.ManualSettlement", "payments.Refund",
-    "payments.RefundCase", "payments.PaymentDocument",
+    *MONEY_RECORDS, *MONEY_PARENTS,
     "evidence.EvidencePhoto", "evidence.EvidenceObjectRetentionState",
 )
-MONEY_LABELS = frozenset(KEPT_LIVE[:5])
+MONEY_LABELS = frozenset(MONEY_RECORDS)
 # Cross-space participation rows the slice carries only as references, never as rows.
 NOT_RESTORED = frozenset({"events.EventCollaborator"})
 # Live Makerspace columns a restore never rolls back: lifecycle, accounting, verified
@@ -88,6 +88,17 @@ class SpaceArchive:
             roles = self.rows("makerspaces.MakerspaceRole") if label == "makerspaces.MakerspaceMembership" else ()
             self._rows[label] = convert_rows(self.payload_format, label, rows, roles)
         return self._rows[label]
+
+    def carries(self, label):
+        """False when the backup was written before this record type was backed up at all.
+
+        The writer saves a file for every type, an empty one when the space had no rows, so
+        a missing file says nothing about the space's rows then: a restore keeps the live ones.
+        """
+        return (self.root / "tenant" / file_name(label)).exists()
+
+    def replaced_labels(self):
+        return tuple(label for label in restorable_labels() if self.carries(label))
 
     def pks(self, label):
         model = apps.get_model(label)

@@ -60,6 +60,7 @@ def test_a_drill_rebuilds_the_archive_in_an_isolated_database_and_leaves_nothing
     report = restore_drill.run_drill(archive)
     assert report.outcome == "passed", (report.error_code, report.error_detail)
     assert report.checks["row_total"] > 0 and report.checks["database_isolated"] is True
+    assert report.checks["database_guards_checked"] is False  # said plainly: a drill has no triggers
     assert seen["alias"] != "default" and seen["name"] != live_name
     assert seen["identity_during"] != restore_keys.TENANT_MIGRATION_AGE_IDENTITY_FILE
     assert all(live_identity.strip().encode() not in content for content in seen["files"].values())

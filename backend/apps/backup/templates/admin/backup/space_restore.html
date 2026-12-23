@@ -15,6 +15,14 @@
 {{ evidence_after_restore_point }} newer evidence photos kept as orphaned records.
 Accounts: {{ reattributed }} references re-attributed to the space's anonymous principal,
 {{ erased_since }} deleted accounts stay erased. {{ inbound_relinked }} rows in other spaces re-link to restored rows.{% endblocktranslate %}</p>
+{% if preview.not_in_backup %}
+<p><strong>{% translate "This backup does not contain every record type." %}</strong> {% translate "It was made before these were backed up, so they stay as they are now:" %}</p>
+<ul>{% for row in preview.not_in_backup %}<li>{{ row.label }}: {{ row.live }}</li>{% endfor %}</ul>
+{% endif %}
+{% if preview.money_kept %}
+<p>{% translate "Money records kept as they are now:" %}</p>
+<ul>{% for row in preview.money_kept %}<li>{{ row.label }}: {{ row.live }}{% if row.returned %} ({% blocktranslate trimmed with returned=row.returned %}{{ returned }} missing ones come back{% endblocktranslate %}){% endif %}</li>{% endfor %}</ul>
+{% endif %}
 {% if preview.accounts.merged_since %}
 <p>{% blocktranslate trimmed with merged_since=preview.accounts.merged_since %}{{ merged_since }} account(s) were merged into another person since the restore point; their rows follow to that person:{% endblocktranslate %}</p>
 <ul>{% for row in preview.accounts.merged_followed %}<li>{% blocktranslate trimmed with account=row.account survivor=row.survivor %}Account #{{ account }} &rarr; #{{ survivor }}{% endblocktranslate %}</li>{% endfor %}</ul>

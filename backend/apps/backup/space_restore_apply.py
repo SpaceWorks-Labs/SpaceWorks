@@ -16,13 +16,13 @@ from django.db import DatabaseError, connection
 from apps.tenant_migration.dependency_order import topologically_sort_models
 
 from .space_restore_graph import raw_delete, resolve
+from .space_restore_guards import PointerDeferral, parents_first, restoring_space
 from .space_restore_plan import (
     KEPT_LIVE,
     MAKERSPACE_KEEP_LIVE,
     SpaceRestoreError,
     live_queryset,
     prepared_record,
-    restorable_labels,
 )
 from .space_restore_skips import ArchiveSkips
 from .space_restore_users import UserRemap, rescrub_deleted_accounts
@@ -43,7 +43,8 @@ def apply_space_restore(makerspace, archive):
     if blocked:
         raise SpaceRestoreError("staff_after_restore_point",
                                 "Staff roles granted after the restore point must be revoked first.")
-    labels = restorable_labels()
+    # A type the backup does not contain keeps its live rows; the preview named each one.
+    labels = archive.replaced_labels()
     models = topologically_sort_models([apps.get_model(label) for label in (*labels, *KEPT_LIVE)])
     users = UserRemap(makerspace, archive)
     report = {"replaced": {}, "restored": {}, "kept_live": {}}
@@ -58,9 +59,11 @@ def apply_space_restore(makerspace, archive):
     for label in labels:
         raw_delete(apps.get_model(label), live[label])
         report["replaced"][label] = len(live[label])
-    skips = ArchiveSkips()
-    for model in models:
-        report["restored"][model._meta.label] = _insert(model, archive, users, skips)
+    skips, pointers = ArchiveSkips(), PointerDeferral()
+    with restoring_space(makerspace.pk):
+        for model in models:
+            report["restored"][model._meta.label] = _insert(model, archive, users, skips, pointers)
+        pointers.apply()
     report["skipped"] = skips.counts()
     _restore_makerspace_row(makerspace, archive, users)
     _relink_external(archive)
@@ -97,30 +100,32 @@ def staff_without_restored_membership(makerspace, archive):
                 .values_list("user_id", "user__username").distinct())
 
 
-def _insert(model, archive, users, skips):
+def _insert(model, archive, users, skips, pointers):
     label = model._meta.label
     rows = archive.rows(label)
     if label in KEPT_LIVE:
         live = set(model._base_manager.filter(pk__in=[row["pk"] for row in rows]).values_list("pk", flat=True))
         rows = [row for row in rows if model._meta.pk.to_python(row["pk"]) not in live]
+    # A kept table may hold a newer row under the same number or name: the live one wins.
+    on_conflict = " ON CONFLICT DO NOTHING" if label in KEPT_LIVE else ""
     quote = connection.ops.quote_name
     count = 0
     with connection.cursor() as cursor:
-        for record in rows:
+        for record in parents_first(model, rows):
             record = skips.admit(model, users.remap(model, record))
             if record is None:
                 continue
-            columns, values = prepared_record(model, record, connection)
+            columns, values = prepared_record(model, pointers.strip(model, record), connection)
             try:
                 cursor.execute(
                     f"INSERT INTO {quote(model._meta.db_table)} ({', '.join(quote(c) for c in columns)}) "
-                    f"VALUES ({', '.join(['%s'] * len(values))})",
+                    f"VALUES ({', '.join(['%s'] * len(values))})" + on_conflict,
                     values,
                 )
             except DatabaseError as exc:  # the whole transaction rolls back; name the row
                 raise SpaceRestoreError("integrity_check_failed", f"{label} row {record['pk']} cannot be restored: "
                                         f"{str(exc).splitlines()[0][:240]}") from None
-            count += 1
+            count += cursor.rowcount
     return count
 
 

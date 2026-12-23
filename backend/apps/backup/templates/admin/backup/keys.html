@@ -43,6 +43,8 @@ encrypted to the platform key alone, which never lives on the server: keep it un
 </form>
 <p>{% blocktranslate trimmed %}A drill restores a space's latest backup into a throwaway database with a throwaway key and destroys both;
 the live server is never touched.{% endblocktranslate %}</p>
+<p>{% blocktranslate trimmed %}A passed drill proves that the backup opens, its rows fit and its files are intact.
+It does not check the database's own rules about when a row may be added, or links to accounts and other spaces.{% endblocktranslate %}</p>
 <table><thead><tr><th scope="col">{% translate "Started" %}</th><th scope="col">{% translate "Space" %}</th><th scope="col">{% translate "Outcome" %}</th><th scope="col">{% translate "Rows" %}</th></tr></thead><tbody>
 {% for row in drills %}<tr><td><a href="{% url 'admin:backup_restoredrillreport_change' row.pk %}">{{ row.started_at }}</a></td>
 <td>{{ row.makerspace|default:row.makerspace_id_snapshot }}</td><td>{{ row.get_outcome_display }} {{ row.error_code }}</td><td>{{ row.checks.row_total|default:"" }}</td></tr>

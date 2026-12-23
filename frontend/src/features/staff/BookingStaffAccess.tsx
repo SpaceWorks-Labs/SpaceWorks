@@ -7,6 +7,7 @@ import { BookingPermissionFields } from "./BookingPermissionFields";
 import { useBookingStaffGrantActions, useBookingStaffGrants, useBookingStaffInvites, type BookingStaffGrant, type StaffGrantTarget } from "./bookingStaffGrantsApi";
 import { bookingPermissionLabel, type BookingPermission } from "./bookingStaffPermissions";
 import { eventErrorText } from "./eventUi";
+import { staffGrantName, staffGrantTitle } from "./staffGrantActions";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 
@@ -54,13 +55,13 @@ export function BookingStaffAccess({ target }: { target: StaffGrantTarget }) {
     <div className="py-5"><h3 className="title-section">{t`Granted staff`}</h3>
       {grants.data?.results.length === 0 ? <p className="mt-2 text-sm text-muted">{t`No staff grants yet.`}</p> : null}
       <ul className="mt-2 divide-y divide-line">{grants.data?.results.map((grant) => <li key={grant.id} className="grid gap-3 py-4">
-        <div className="flex flex-wrap items-center gap-2"><p className="text-sm font-semibold text-ink">{t`Account #${ph({ user: grant.user })}`}</p>{grant.revoked_at ? <StatusPill label={t`Revoked`} tone="neutral" /> : null}</div>
+        <div className="flex flex-wrap items-center gap-2"><p className="text-sm font-semibold text-ink">{staffGrantTitle(grant)}</p>{grant.revoked_at ? <StatusPill label={t`Revoked`} tone="neutral" /> : null}</div>
         {editing?.id === grant.id ? <form className="grid gap-3" onSubmit={(event) => {
           event.preventDefault(); update.mutate({ id: grant.id, permissions: editing.permissions }, { onSuccess: () => setEditing(null) });
-        }}><BookingPermissionFields legend={t`Permissions for account #${ph({ user: grant.user })}`} value={editing.permissions} disabled={pending} onChange={(next) => setEditing({ ...editing, permissions: next })} />
+        }}><BookingPermissionFields legend={t`Permissions for ${ph({ name: staffGrantName(grant) })}`} value={editing.permissions} disabled={pending} onChange={(next) => setEditing({ ...editing, permissions: next })} />
           <div className="flex flex-wrap gap-2"><button className="desk-button-primary" disabled={pending || !editing.permissions.length}>{t`Save permissions`}</button><button className="desk-button" type="button" onClick={() => setEditing(null)}>{t`Cancel`}</button></div>
         </form> : <p className="text-sm text-muted">{grant.permissions.map(bookingPermissionLabel).join(", ")}</p>}
-        {!grant.revoked_at ? <div className="flex flex-wrap gap-2"><button className="desk-button" type="button" disabled={pending} onClick={() => setEditing({ ...grant })}>{t`Edit account #${ph({ user: grant.user })}`}</button><button className="desk-button-danger-outline" type="button" disabled={pending} onClick={() => setRevoking({ kind: "grant", id: grant.id, name: t`account #${ph({ user: grant.user })}` })}>{t`Revoke account #${ph({ user: grant.user })}`}</button></div> : null}
+        {!grant.revoked_at ? <div className="flex flex-wrap gap-2"><button className="desk-button" type="button" disabled={pending} onClick={() => setEditing({ ...grant })}>{t`Edit ${ph({ name: staffGrantName(grant) })}`}</button><button className="desk-button-danger-outline" type="button" disabled={pending} onClick={() => setRevoking({ kind: "grant", id: grant.id, name: staffGrantName(grant) })}>{t`Revoke ${ph({ name: staffGrantName(grant) })}`}</button></div> : null}
       </li>)}</ul>
       <PageControls page={grantPage} previous={grants.data?.previous} next={grants.data?.next} onPage={setGrantPage} label={t`Staff grants`} />
     </div>

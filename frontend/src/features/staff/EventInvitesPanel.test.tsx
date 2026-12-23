@@ -25,6 +25,8 @@ describe("event invitations", () => {
     fireEvent.click(screen.getByRole("button", { name: "Hide code" }));
     expect(screen.queryByText("one-time-code")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Revoke invitation 8" }));
+    expect(staffRequest).not.toHaveBeenCalledWith("/admin/event-invites/8/revoke/", expect.anything()); // screens-01a F7: it asks first
+    fireEvent.click(screen.getByRole("button", { name: "Revoke" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/event-invites/8/revoke/", { method: "POST", body: "{}" }));
   });
   it("shows failure without revealing a code", async () => {

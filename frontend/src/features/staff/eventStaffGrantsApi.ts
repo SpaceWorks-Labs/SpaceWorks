@@ -6,7 +6,8 @@ import type { EventPermission } from "./eventStaffPermissions";
 
 export type EventStaffGrant = {
   id: number; makerspace: number; event: number | null; series: number | null;
-  user: number; permissions: EventPermission[]; role_label?: string; granted_by: number | null;
+  /** `user_name` is the person's display name, sent to people who may manage the grant (screens-01a F7). */
+  user: number; user_name?: string; permissions: EventPermission[]; role_label?: string; granted_by: number | null;
   created_at: string; revoked_at: string | null; revoked_by: number | null;
 };
 export type EventStaffInvite = {

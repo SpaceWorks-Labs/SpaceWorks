@@ -1,7 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Card, ErrorBlock, StatusPill } from "../../components/ui";
+import { ActionControl, Card, ErrorBlock, StatusPill } from "../../components/ui";
 import { formatMoney, minorToDecimal } from "../../lib/money";
 import { eventOptions, useEventTicketing, type EventPromo, type StaffTicket, type TicketOrderFields } from "./eventTicketingApi";
 import { useEvent } from "./eventsApi";
@@ -90,7 +90,8 @@ export function EventPromosPanel({ visible = true, eventId, disabled = false }: 
         <p className="mt-1 text-sm tabular-nums text-muted">{row.kind === "access" ? t`Access code · ${ph({ uses: row.uses })}/${ph({ maxUses: row.max_uses })} uses`
           : row.percent_off ? t`${ph({ percentOff: row.percent_off })}% discount · ${ph({ uses: row.uses })}/${ph({ maxUses: row.max_uses })} uses`
             : t`${ph({ amountOff: formatMoney(row.amount_off, currency) })} off · ${ph({ uses: row.uses })}/${ph({ maxUses: row.max_uses })} uses`}</p></div>
-      {row.revoked_at ? <StatusPill label={t`Revoked`} /> : <button className="desk-button-danger-outline" type="button" disabled={disabled || revoke.isPending} onClick={() => revoke.mutate(row.id)}>{t`Revoke promo ${ph({ id: row.id })}`}</button>}
+      {row.revoked_at ? <StatusPill label={t`Revoked`} /> : <ActionControl action={{ label: t`Revoke promo ${ph({ id: row.id })}`, tone: "danger", disabled: disabled || revoke.isPending, onClick: () => revoke.mutate(row.id),
+        confirm: { title: t`Revoke promo ${ph({ id: row.id })}?`, message: t`The code stops working at once and cannot be turned back on. People who already registered with it keep their place.`, confirmLabel: t`Revoke` } }} />}
     </li>)}</ul> : null}
     <EventPanelPager page={page} setPage={setPage} count={rows.data?.count} previous={rows.data?.previous} next={rows.data?.next} />
   </section>;

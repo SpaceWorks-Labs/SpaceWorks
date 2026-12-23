@@ -56,7 +56,8 @@ class BookingStaffGrantListView(RecentReauthenticationMixin, APIView):
                    tags=["Admin bookings"], description=MANAGER_CONTRACT, request=None, parameters=PAGE_PARAMETERS,
                    responses={200: BookingStaffGrantListSerializer, **ERRORS})
     def get(self, request, pk):
-        return paginated(request, self.rows(BookingSpaceStaffGrant, self.target(request, pk)), BookingStaffGrantSerializer)
+        return paginated(request, self.rows(
+            BookingSpaceStaffGrant, self.target(request, pk)).select_related("user"), BookingStaffGrantSerializer)
 
 
 class BookingStaffInviteListView(BookingStaffGrantListView):

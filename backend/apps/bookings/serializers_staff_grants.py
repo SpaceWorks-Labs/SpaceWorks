@@ -38,12 +38,17 @@ class BookingStaffGrantInviteInputSerializer(BookingStaffGrantPermissionsSeriali
 class BookingStaffGrantSerializer(serializers.ModelSerializer):
     permissions = serializers.ListField(child=serializers.ChoiceField(choices=PERMISSIONS),
                                         min_length=1, max_length=4, read_only=True)
+    # screens-01a F7: only people who may manage this row read it, and a bare id makes them revoke by guesswork.
+    user_name = serializers.SerializerMethodField(help_text="The person's display name, for the grant's managers.")
 
     class Meta:
         model = BookingSpaceStaffGrant
-        fields = ("id", "makerspace", "space", "user", "permissions",
+        fields = ("id", "makerspace", "space", "user", "user_name", "permissions",
                   "granted_by", "created_at", "revoked_at", "revoked_by")
         read_only_fields = fields
+
+    def get_user_name(self, obj) -> str:
+        return obj.user.display_name or obj.user.get_full_name() or obj.user.username
 
 
 class BookingStaffGrantInviteSerializer(serializers.ModelSerializer):

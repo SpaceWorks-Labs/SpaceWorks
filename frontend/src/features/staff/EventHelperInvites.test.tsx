@@ -60,8 +60,10 @@ describe("co-organizer helper invitations", () => {
   it("revokes the co-organizer's own helper and invitation", async () => {
     wrap(<EventHelperInvites eventId={5} held={HELD} />);
     fireEvent.click(await screen.findByRole("button", { name: "Revoke account #42" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Revoke" }));
     await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/event-staff-grants/7/revoke/", expect.objectContaining({ method: "POST" })));
     fireEvent.click(screen.getByRole("button", { name: "Revoke invitation #3" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Revoke" }));
     await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/event-staff-invites/3/revoke/", expect.objectContaining({ method: "POST" })));
   });
 

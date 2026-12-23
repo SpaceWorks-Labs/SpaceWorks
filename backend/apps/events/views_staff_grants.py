@@ -71,7 +71,7 @@ class EventStaffGrantListView(RecentReauthenticationMixin, APIView):
     @extend_schema(summary="List event staff grants", tags=["Admin events"], request=None, parameters=PAGE_PARAMETERS,
                    description=CO_ORGANIZER_NOTE, responses={200: StaffGrantListSerializer, **ERRORS})
     def get(self, request, pk):
-        rows = self.rows(EventStaffGrant, self.target(request, pk), request.user)
+        rows = self.rows(EventStaffGrant, self.target(request, pk), request.user).select_related("user")
         return paginated(request, rows, StaffGrantSerializer)
 
 

@@ -1,9 +1,9 @@
 import { t } from "@lingui/core/macro";
 import { EVENT_PERMISSIONS, type EventPermission } from "./eventStaffPermissions";
 
-export const ROLE_LABELS = [["speaker", t`Speaker`], ["volunteer", t`Volunteer`], ["check_in", t`Check-in`]] as const;
+export const ROLE_LABELS = [["speaker", () => t`Speaker`], ["volunteer", () => t`Volunteer`], ["check_in", () => t`Check-in`]] as const;
 export type RoleLabel = typeof ROLE_LABELS[number][0] | "";
-export const roleLabelText = (value?: string | null) => ROLE_LABELS.find(([key]) => key === value)?.[1] ?? null;
+export const roleLabelText = (value?: string | null) => ROLE_LABELS.find(([key]) => key === value)?.[1]() ?? null;
 
 export function EventPermissionFields({ value, onChange, disabled = false, legend = t`Permissions`, onSpeakerPreset }: {
   value: EventPermission[]; onChange: (next: EventPermission[]) => void; disabled?: boolean; legend?: string;
@@ -19,7 +19,7 @@ export function EventPermissionFields({ value, onChange, disabled = false, legen
     {EVENT_PERMISSIONS.map(([permission, label]) => <label key={permission} className="flex min-h-11 items-center gap-3 text-sm text-ink">
       <input type="checkbox" checked={value.includes(permission)} onChange={(event) => onChange(
         event.target.checked ? [...value, permission] : value.filter((entry) => entry !== permission),
-      )} />{label}
+      )} />{label()}
     </label>)}
   </fieldset>;
 }
@@ -30,7 +30,7 @@ export function RoleLabelField({ value, onChange, disabled = false, label = t`Ro
   return <label className="grid gap-1 text-sm font-semibold text-ink">{label}
     <select className="desk-input w-full min-w-0 font-normal sm:max-w-xs" value={value} disabled={disabled} onChange={(event) => onChange(event.target.value as RoleLabel)}>
       <option value="">{t`No label`}</option>
-      {ROLE_LABELS.map(([key, text]) => <option key={key} value={key}>{text}</option>)}
+      {ROLE_LABELS.map(([key, text]) => <option key={key} value={key}>{text()}</option>)}
     </select>
     <span className="text-sm font-normal text-muted">{t`Shown to your team only. Permissions alone decide what they can do.`}</span>
   </label>;

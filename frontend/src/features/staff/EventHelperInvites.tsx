@@ -1,7 +1,9 @@
 import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
-import { Card, StatusBadge } from "../../components/ui";
+import { ActionControl, Card, StatusBadge } from "../../components/ui";
+import { EventPanelPager } from "./EventPanelPager";
+import { revokeGrantAction, revokeInviteAction, staffGrantTitle } from "./staffGrantActions";
 import { useEventStaffGrantActions, useEventStaffGrants, useEventStaffInvites } from "./eventStaffGrantsApi";
 import { EVENT_PERMISSIONS, type EventPermission } from "./eventStaffPermissions";
 import { eventErrorText } from "./eventUi";
@@ -27,7 +29,7 @@ export function delegableHelperRoles(held: readonly string[]) {
     .filter((entry) => entry.permissions.length > 0);
 }
 
-const permissionLabel = (permission: string) => EVENT_PERMISSIONS.find(([key]) => key === permission)?.[1] ?? permission.replace(/_/g, " ");
+const permissionLabel = (permission: string) => EVENT_PERMISSIONS.find(([key]) => key === permission)?.[1]() ?? permission.replace(/_/g, " ");
 
 /**
  * Decision 15: a co-organizer (manage_team, not a full manager) invites helpers within its own
@@ -46,8 +48,11 @@ export function EventHelperInvites({ eventId, held, myLimit }: { eventId: number
   const [problem, setProblem] = useState("");
   // Hackathon tracks, when the event has any and this co-organizer may read them.
   const tracks = useEventTracks(eventId).data?.results ?? [];
-  const invites = useEventStaffInvites(target, 1);
-  const grants = useEventStaffGrants(target, 1);
+  // screens-01a F6: every page is reachable, so a helper past the first 24 can still be revoked.
+  const [grantPage, setGrantPage] = useState(1);
+  const [invitePage, setInvitePage] = useState(1);
+  const invites = useEventStaffInvites(target, invitePage);
+  const grants = useEventStaffGrants(target, grantPage);
   const { invite, revoke, revokeInvite } = useEventStaffGrantActions(target);
   const pending = invite.isPending || revoke.isPending || revokeInvite.isPending;
   const error = invites.error || grants.error || invite.error || revoke.error || revokeInvite.error;
@@ -96,10 +101,11 @@ export function EventHelperInvites({ eventId, held, myLimit }: { eventId: number
       {grants.isPending ? <LogoLoader label={t`Loading helpers…`} size={48} className="min-h-16 py-3" /> : null}
       {grants.data?.results.length === 0 ? <p className="text-sm text-muted">{t`No helpers yet.`}</p> : null}
       {grants.data?.results.map((grant) => <article key={grant.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-panel p-4">
-        <p className="min-w-0 text-sm text-ink">{t`Account #${ph({ user: grant.user })}`}: {grant.permissions.map(permissionLabel).join(", ")}</p>
+        <p className="min-w-0 text-sm text-ink">{staffGrantTitle(grant)}: {grant.permissions.map(permissionLabel).join(", ")}</p>
         {grant.revoked_at ? <StatusBadge status="revoked" label={t`Revoked`} />
-          : <button className="desk-button-danger-outline" type="button" disabled={pending} onClick={() => revoke.mutate(grant.id)}>{t`Revoke account #${ph({ user: grant.user })}`}</button>}
+          : <ActionControl action={revokeGrantAction(grant, pending, () => revoke.mutate(grant.id))} />}
       </article>)}
+      <EventPanelPager page={grantPage} setPage={setGrantPage} count={grants.data?.count} next={grants.data?.next} disabled={grants.isFetching} />
     </div>
     <div className="grid gap-3"><h4 className="text-sm font-semibold text-ink">{t`Your invitations`}</h4>
       {invites.isPending ? <LogoLoader label={t`Loading invitations…`} size={48} className="min-h-16 py-3" /> : null}
@@ -109,12 +115,13 @@ export function EventHelperInvites({ eventId, held, myLimit }: { eventId: number
         return <article key={row.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-panel p-4">
           <p className="min-w-0 text-sm text-ink">{t`Invitation #${ph({ id: row.id })}`}: {row.permissions.map(permissionLabel).join(", ")}
             {inviteLimitText(row, tracks) ? <span className="block text-muted">{inviteLimitText(row, tracks)}</span> : null}</p>
-          {open ? <button className="desk-button-danger-outline" type="button" disabled={pending} onClick={() => revokeInvite.mutate(row.id)}>{t`Revoke invitation #${ph({ id: row.id })}`}</button>
+          {open ? <ActionControl action={revokeInviteAction(row.id, pending, () => revokeInvite.mutate(row.id))} />
             : row.revoked_at ? <StatusBadge status="revoked" label={t`Revoked`} />
             : row.redeemed_at ? <StatusBadge status="active" label={t`Accepted`} />
             : <StatusBadge status="expired" label={t`Expired`} />}
         </article>;
       })}
+      <EventPanelPager page={invitePage} setPage={setInvitePage} count={invites.data?.count} next={invites.data?.next} disabled={invites.isFetching} />
     </div>
   </section>;
 }

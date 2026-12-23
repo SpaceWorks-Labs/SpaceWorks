@@ -55,6 +55,7 @@ describe("event staff access management", () => {
     await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/event-staff-grants/7/", expect.objectContaining({ method: "PATCH" })));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Save permissions" })).not.toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: "Revoke account #42" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Revoke" }));
     await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/event-staff-grants/7/revoke/", expect.objectContaining({ method: "POST" })));
   });
   it("shows server errors for failed access reads", async () => {

@@ -6,7 +6,7 @@ import type { BookingPermission } from "./bookingStaffPermissions";
 
 export type BookingStaffGrant = {
   id: number; makerspace: number; space: number;
-  user: number; permissions: BookingPermission[]; granted_by: number | null;
+  user: number; user_name?: string; permissions: BookingPermission[]; granted_by: number | null;
   created_at: string; revoked_at: string | null; revoked_by: number | null;
 };
 export type BookingStaffInvite = {

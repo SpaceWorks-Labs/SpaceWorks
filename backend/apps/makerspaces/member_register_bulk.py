@@ -84,7 +84,7 @@ def _do_move_unit(actor, row, options):
 
 def _do_send_reminder(actor, row, options):
     from apps.makerspaces.membership_renewal_desk import send_reminders
-    if not send_reminders(actor, row.makerspace, [row.pk])["sent"]:
+    if not send_reminders(actor, row.makerspace, [row.pk], due=options["due"])["sent"]:
         raise AdmissionError("not_due", gettext("Not due for a reminder today."))
 
 
@@ -129,6 +129,9 @@ def apply_bulk(actor, space, action, *, membership_ids=None, filter_params=None,
     check_options(action, options)
     ids = select_ids(actor, space, needed, membership_ids, filter_params)
     visible = _visible(actor, space, needed, ids)
+    if action == "send_reminder":  # read the space's terms once, not once per selected member
+        from apps.makerspaces.membership_renewal_desk import due_by_member
+        options = {**options, "due": due_by_member(space)}
     results = []
     for membership_id in ids:
         row = visible.get(membership_id)

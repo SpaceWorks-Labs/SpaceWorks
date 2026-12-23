@@ -77,11 +77,17 @@ def reminded_today(makerspace, now):
     return {parsed for value in ids if (parsed := ascii_int(value)) is not None}
 
 
-def send_reminders(actor, makerspace, membership_ids, *, now=None):
+def due_by_member(makerspace, *, now=None):
+    """`{membership_id: term}` of everyone due: one read a caller can share across many single sends."""
+    return {term.membership_id: term for term in latest_terms(makerspace, now=now)}
+
+
+def send_reminders(actor, makerspace, membership_ids, *, now=None, due=None):
     """Remind each chosen member once today. Returns {"sent": [...], "skipped": [...]}."""
     now = now or timezone.now()
     ids = list(dict.fromkeys(int(value) for value in membership_ids))[:MAX_REMINDERS]
-    due = {term.membership_id: term for term in latest_terms(makerspace, now=now)}
+    if due is None:
+        due = due_by_member(makerspace, now=now)
     day, _, _ = _day_bounds(makerspace, now)
     already = reminded_today(makerspace, now)
     sent, skipped = [], []

@@ -105,7 +105,9 @@ def _deliver(url: str, payload: bytes, extra_headers=None) -> None:
             else _post_to_target(target, payload)
         )
         if status in _REDIRECT_STATUSES:
-            if hop == _MAX_REDIRECTS or not location:
+            # A signed delivery goes only to the configured receiver: following a redirect
+            # would hand the event and a valid signature to a host the space never set up.
+            if extra_headers or hop == _MAX_REDIRECTS or not location:
                 raise WebhookDeliveryError("Webhook redirect was refused.")
             current_url = urljoin(current_url, location)
             continue

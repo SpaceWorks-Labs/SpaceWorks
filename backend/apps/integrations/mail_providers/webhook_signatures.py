@@ -7,6 +7,8 @@ import json
 import time
 from dataclasses import dataclass
 
+from django.core.cache import cache
+
 
 @dataclass(frozen=True)
 class MailEvent:
@@ -17,6 +19,18 @@ class MailEvent:
 
 def recent(stamp):
     return isinstance(stamp, str) and stamp.isascii() and stamp.isdigit() and len(stamp) <= 12 and abs(time.time() - int(stamp)) <= 300
+
+
+def _bind_token(key, token, event_id):
+    """Mailgun signs only timestamp + token, so one signature may only ever carry one event.
+
+    A provider retry repeats the event id and passes; the receipts then de-duplicate it.
+    """
+    seen = "mailgun-token:" + hashlib.sha256(f"{key}\0{token}".encode()).hexdigest()
+    bound = hashlib.sha256(str(event_id).encode()).hexdigest()
+    # Longer than both sides of the freshness window in ``recent``.
+    if not cache.add(seen, bound, timeout=900) and cache.get(seen, bound) != bound:
+        raise ValueError("Invalid webhook.")
 
 
 def verify(provider, raw, headers, credentials):
@@ -51,6 +65,7 @@ def verify(provider, raw, headers, credentials):
             raise ValueError("Invalid webhook.")
         event = body.get("event-data", {})
         event_id = event.get("id", "")
+        _bind_token(key, token, event_id)
         message_id = event.get("message", {}).get("headers", {}).get("message-id", "")
         status = {"delivered": "delivered", "complained": "complaint"}.get(event.get("event"))
         if event.get("event") == "failed" and event.get("severity") == "permanent":

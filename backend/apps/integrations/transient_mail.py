@@ -114,13 +114,16 @@ def queue_sms(*, to, body, purpose="authentication") -> bool:
     if not queue_allowed():
         return False
     sealed = seal({"to": to, "body": body, "purpose": purpose, "t": time.time()})
-    transaction.on_commit(lambda: _publish_sms(sealed), robust=True)
+    transaction.on_commit(lambda: _publish_sms(sealed, purpose), robust=True)
     return True
 
 
-def _publish_sms(sealed):
+def _publish_sms(sealed, purpose="authentication"):
+    from .models_tracking import SmsSendLog
     from .tasks_transient import deliver_transient_sms_task
     try:
         deliver_transient_sms_task.delay(sealed)
     except Exception as exc:
         logger.error("transient_sms_enqueue_failed", extra={"error_class": type(exc).__name__})
+        # The caller was already told the code is on its way; leave a failed send on record.
+        SmsSendLog.objects.create(purpose=purpose, provider_source="platform", status="failed")

@@ -1,14 +1,13 @@
 """Mattermost server registration and DNS-pinned requests, including self-host opt-in."""
 from django.utils.translation import gettext
 import socket
-from ipaddress import ip_address
 from urllib.parse import urlsplit
 
 from django.conf import settings
 from rest_framework.exceptions import ValidationError
 
 from .notification_slack_http import api
-from .webhook_validation import ResolvedAddress, ResolvedWebhookTarget
+from .webhook_validation import ResolvedAddress, ResolvedWebhookTarget, _is_forbidden_address
 
 
 def server_url(value):
@@ -35,9 +34,8 @@ def resolve_server(value, path):
         answers = socket.getaddrinfo(parts.hostname, parts.port or 443, type=socket.SOCK_STREAM)
         addresses = []
         for family, socktype, proto, _, sockaddr in answers:
-            address = ip_address(sockaddr[0])
-            address = getattr(address, "ipv4_mapped", None) or address
-            if family not in (socket.AF_INET, socket.AF_INET6) or not allow_private and not address.is_global:
+            if (family not in (socket.AF_INET, socket.AF_INET6)
+                    or not allow_private and _is_forbidden_address(sockaddr[0])):
                 raise ValueError()
             addresses.append(ResolvedAddress(family, socktype, proto, sockaddr))
         if not addresses:

@@ -42,18 +42,21 @@ def _machine_ids(pairs):
     return found
 
 
-def _owed_rows(space, view):
+def _owed_rows(space, view, actor):
     """Charges still pending now, as (domain, type, machine, event, currency, amount)."""
     from apps.events.orders_finance import subject_event_ids
     from apps.payments.finance_rows import _machine_types, _session_types
     from apps.payments.finance_scope import PAYMENT_DOMAINS
     from apps.payments.models import Payment
+    from apps.payments.unit_payer_scope import narrow_payments
 
-    pending = list(Payment.objects.filter(makerspace=space, status=Payment.Status.PENDING).values_list(
+    owed = narrow_payments(Payment.objects.filter(makerspace=space, status=Payment.Status.PENDING), actor,
+                           space.pk, "view_finance")
+    pending = list(owed.values_list(
         "subject_type", "subject_id", "currency", "amount", "event_id_snapshot"))
     pairs = [(kind, sid) for kind, sid, _currency, _amount, _snapshot in pending]
-    jobs = _machine_types([sid for kind, sid in pairs if kind == "machine_service_request"])
-    sessions = _session_types([sid for kind, sid in pairs if kind == "machine_session"])
+    jobs = _machine_types(space.pk, [sid for kind, sid in pairs if kind == "machine_service_request"])
+    sessions = _session_types(space.pk, [sid for kind, sid in pairs if kind == "machine_session"])
     event_money = subject_event_ids(
         ((kind, sid) for kind, sid, _currency, _amount, snapshot in pending if snapshot is None),
         makerspace_id=space.pk,
@@ -107,7 +110,7 @@ def finance_tree(actor, space, view, *, date_range=None, areas=None):
         if row.domain == "machines" and row.subject_id:
             machine_pairs.append((row.subject_type, row.subject_id))
     machines_of = _machine_ids(machine_pairs)
-    owed = [row for row in _owed_rows(space, view) if not areas or area_of(row[0]) in areas]
+    owed = [row for row in _owed_rows(space, view, actor) if not areas or area_of(row[0]) in areas]
     names = _names({row.machine_type_id for row in moved if row.machine_type_id} | {row[1] for row in owed if row[1]},
                    set(machines_of.values()) | {row[2] for row in owed if row[2]},
                    {row.event_id for row in moved if row.event_id} | {row[3] for row in owed if row[3]})

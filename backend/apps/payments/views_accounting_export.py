@@ -23,6 +23,7 @@ from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.payments import accounting_export as journal
 from apps.payments.l5_gates import action_space
 from apps.payments.payout_session import require_full_session
+from apps.payments.unit_payer_scope import payer_user_ids
 
 PREVIEW_LINES = 20
 ERRORS = {400: OpenApiResponse(ErrorSerializer), 401: OpenApiResponse(ErrorSerializer),
@@ -96,7 +97,8 @@ class AccountingJournalExportView(APIView):
                 "code": "journal_date_range_invalid",
             }) from exc
         currency = (data.get("currency") or "").lower()
-        lines = journal.build_journal(space, data["from"], data["to"], currency or None)
+        lines = journal.build_journal(space, data["from"], data["to"], currency or None,
+                                      payer_ids=payer_user_ids(request.user, space.pk, rbac.Action.VIEW_FINANCE))
         if data["output"] == "csv":
             from django.db import transaction
             from apps.core.lock_order import lock_makerspaces

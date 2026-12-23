@@ -16,6 +16,7 @@ from apps.accounts import rbac
 from apps.admin_api.list_options import StaffListPagination
 from apps.admin_api.permissions import IsActiveStaff
 from apps.hardware_requests.exceptions import ErrorSerializer
+from apps.makerspaces.member_unit_scope import narrow_user_queryset
 from apps.payments.capture_flags import resolve_flag
 from apps.payments.models import PaymentCaptureFlag, PaymentDispute
 from apps.payments.serializers_l5 import (
@@ -39,6 +40,7 @@ class CaptureFlagListView(APIView):
         finance_space(request, makerspace_id, rbac.Action.VIEW_FINANCE)
         rows = rbac.scope_by_action(request.user, rbac.Action.VIEW_FINANCE, PaymentCaptureFlag.objects.all()).filter(
             makerspace_id=makerspace_id).select_related("payment")
+        rows = narrow_user_queryset(rows, request.user, makerspace_id, "payment__member_id", rbac.Action.VIEW_FINANCE)
         if request.query_params.get("open", "true").lower() != "false":
             rows = rows.filter(resolution="")
         pager = StaffListPagination()
@@ -79,6 +81,7 @@ class DisputeListView(APIView):
         finance_space(request, makerspace_id, rbac.Action.VIEW_FINANCE, "billing.disputes")
         rows = rbac.scope_by_action(request.user, rbac.Action.VIEW_FINANCE, PaymentDispute.objects.all()).filter(
             makerspace_id=makerspace_id).select_related("payment")
+        rows = narrow_user_queryset(rows, request.user, makerspace_id, "payment__member_id", rbac.Action.VIEW_FINANCE)
         if request.query_params.get("status") in PaymentDispute.Status.values:
             rows = rows.filter(status=request.query_params["status"])
         if request.query_params.get("status") == PaymentDispute.Status.OPEN:
@@ -97,6 +100,8 @@ class DisputeDetailView(APIView):
     def get(self, request, makerspace_id, dispute_id):
         finance_space(request, makerspace_id, rbac.Action.VIEW_FINANCE, "billing.disputes")
         disputes = rbac.scope_by_action(request.user, rbac.Action.VIEW_FINANCE, PaymentDispute.objects.all())
+        disputes = narrow_user_queryset(disputes, request.user, makerspace_id, "payment__member_id",
+                                        rbac.Action.VIEW_FINANCE)
         dispute = get_object_or_404(disputes.select_related("payment").prefetch_related("events"),
                                     makerspace_id=makerspace_id, pk=dispute_id)
         return Response(DisputeDetailSerializer(dispute).data)

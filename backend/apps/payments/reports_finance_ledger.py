@@ -38,12 +38,22 @@ def _spaces(makerspace_id):
     return Makerspace.objects.filter(pk__in=scoped_ids(makerspace_id)).order_by("pk")
 
 
+def _payer_ids(actor, space):
+    """Decisions 2204/2228: None unless the reader is limited to a unit; then only their members' money counts."""
+    if actor is None:
+        return None
+    from apps.payments.unit_payer_scope import payer_user_ids
+
+    return payer_user_ids(actor, space.pk, "view_finance")
+
+
 def visible_rows(space, date_range, actor, areas=None):
     view = None
     if actor is not None:
         from apps.payments.finance_scope import finance_view
         view = finance_view(actor, space.pk)
-    for row in money_rows(space, date_range):
+    # Space expenses, other receipts and payouts belong to no member, so a limited reader's rows omit them.
+    for row in money_rows(space, date_range, payer_ids=_payer_ids(actor, space)):
         if areas is not None and row.domain not in areas:
             continue
         if view is not None and not view.sees(row.domain, row.machine_type_id):
@@ -114,7 +124,9 @@ def event_finance(space, date_range=None, actor=None, event_id=None):
         if row.event_id is None or (event_id is not None and row.event_id != event_id):
             continue
         groups[(row.event_id, row.currency)][row.column] += row.amount
-    budgets = effective_budgets(space.pk, None if event_id is None else [event_id])
+    # A budget covers the whole space's event, so a unit's share is never measured against it.
+    budgets = ({} if _payer_ids(actor, space) is not None
+               else effective_budgets(space.pk, None if event_id is None else [event_id]))
     for budget_event, currency in budgets:
         groups.setdefault((budget_event, currency), dict.fromkeys(COLUMNS, ZERO))
     titles = dict(Event.objects.filter(makerspace=space, pk__in={key[0] for key in groups}).values_list("pk", "title"))

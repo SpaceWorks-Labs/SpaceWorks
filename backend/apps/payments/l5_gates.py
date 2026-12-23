@@ -26,6 +26,16 @@ def action_space(request, makerspace_id, action, feature=None):
     return require_capability(space, feature) if feature else space
 
 
+def space_finance(request, makerspace_id, feature="finance.ledger"):
+    """`finance_space` for records that belong to the space and to no member (expenses, receipts, balances):
+    they cannot be narrowed to a unit, so a unit-limited reader is refused (decision 2204)."""
+    from apps.makerspaces.member_unit_scope import require_space_wide
+
+    space, view = finance_space(request, makerspace_id, feature)
+    require_space_wide(request.user, space.pk, "view_finance")
+    return space, view
+
+
 def finance_space(request, makerspace_id, feature="finance.ledger"):
     """The servable space plus the actor's finance view; no finance area is 403 with standing, else 404 (593(1))."""
     from apps.admin_api.permissions import deny_local

@@ -80,13 +80,13 @@ def date_window(space, first, last):
     return local_day_bounds(space, first)[0], local_day_bounds(space, last)[1]
 
 
-def build_journal(space, first, last, currency=None):
+def build_journal(space, first, last, currency=None, *, payer_ids=None):
     """Journal lines for `first`..`last` (inclusive local dates), oldest first."""
     codes = codes_for(space)
     window = date_window(space, first, last)
     wanted = (currency or "").lower()
     prepared = []
-    for row in money_rows(space, window):
+    for row in money_rows(space, window, payer_ids=payer_ids):
         if wanted and row.currency.lower() != wanted:
             continue
         prepared.append(row)

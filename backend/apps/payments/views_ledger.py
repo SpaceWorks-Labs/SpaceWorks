@@ -20,7 +20,7 @@ from apps.evidence.serializers import EvidenceExpiredResponseSerializer
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.local_time import local_now
 from apps.payments import ledger_api, ledger_entries
-from apps.payments.l5_gates import finance_space
+from apps.payments.l5_gates import finance_space, space_finance
 from apps.payments.models import MakerspacePaymentSettings
 from apps.payments.models_ledger_entries import LedgerEntry
 from apps.payments.serializers_ledger import (
@@ -65,7 +65,7 @@ class LedgerEntryListView(APIView):
                                "listed, marked, unless `include_void=false`.",
                    parameters=FILTERS, responses={200: LedgerEntryPage, **ERRORS})
     def get(self, request, makerspace_id):
-        _space, view = finance_space(request, makerspace_id)
+        _space, view = space_finance(request, makerspace_id)
         rows = ledger_entries.scoped_entries(request.user, makerspace_id, view).select_related("receipt")
         params = request.query_params
         if params.get("kind") in LedgerEntry.Kind.values:
@@ -89,7 +89,7 @@ class LedgerEntryListView(APIView):
                    request=LedgerEntryCreateSerializer,
                    responses={201: LedgerEntrySerializer, 409: CONFLICT, **ERRORS})
     def post(self, request, makerspace_id):
-        space, view = finance_space(request, makerspace_id)
+        space, view = space_finance(request, makerspace_id)
         payload = LedgerEntryCreateSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         data = payload.validated_data
@@ -112,7 +112,7 @@ class LedgerEntryDetailView(APIView):
 
     @extend_schema(tags=["Finance"], summary="Read one ledger entry", responses={200: LedgerEntrySerializer, **ERRORS})
     def get(self, request, makerspace_id, entry_id):
-        _space, view = finance_space(request, makerspace_id)
+        _space, view = space_finance(request, makerspace_id)
         return Response(LedgerEntrySerializer(_entry(request, makerspace_id, entry_id, view)).data)
 
 
@@ -123,7 +123,7 @@ class LedgerEntryVoidView(APIView):
                    description="Whoever may record in the entry's area. Audited `ledger.entry_voided`.",
                    request=VoidSerializer, responses={200: LedgerEntrySerializer, 409: CONFLICT, **ERRORS})
     def post(self, request, makerspace_id, entry_id):
-        _space, view = finance_space(request, makerspace_id)
+        _space, view = space_finance(request, makerspace_id)
         entry = _entry(request, makerspace_id, entry_id, view)
         if not view.may_record(entry.domain, entry.machine_type_id):
             raise PermissionDenied(gettext("You cannot void money in this area."))
@@ -146,7 +146,7 @@ class ReceiptUploadView(APIView):
         from apps.evidence.services_upload import issue_upload
         from apps.evidence.storage import StorageUnavailable
 
-        space, view = finance_space(request, makerspace_id)
+        space, view = space_finance(request, makerspace_id)
         if not (view.record_everything or view.record_domains):
             raise PermissionDenied(gettext("You cannot record money in this space."))
         payload = ReceiptUploadRequestSerializer(data=request.data)
@@ -170,7 +170,7 @@ class ReceiptUrlView(APIView):
         from apps.evidence.models import EvidenceObjectRetentionState
         from apps.evidence.storage import StorageUnavailable, presigned_get_url
 
-        _space, view = finance_space(request, makerspace_id)
+        _space, view = space_finance(request, makerspace_id)
         entry = _entry(request, makerspace_id, entry_id, view)
         if entry.receipt_id is None:
             return Response({"detail": gettext("This entry has no receipt."), "code": "receipt_missing"}, status=404)
@@ -198,7 +198,7 @@ class OpeningBalanceView(APIView):
                    parameters=[OpenApiParameter("fy", OpenApiTypes.DATE)],
                    responses={200: OpeningBalanceSerializer(many=True), **ERRORS})
     def get(self, request, makerspace_id):
-        space, view = finance_space(request, makerspace_id)
+        space, view = space_finance(request, makerspace_id)
         if not view.everything:
             raise PermissionDenied(gettext("Opening balances are for finance staff."))
         on = OpeningBalanceSerializer().fields["fy_start"].to_internal_value(request.query_params["fy"]) \
@@ -211,7 +211,7 @@ class OpeningBalanceView(APIView):
                                "the balance. Audited `ledger.opening_balance_set`.",
                    request=OpeningBalanceSerializer, responses={200: OpeningBalanceSerializer, **ERRORS})
     def put(self, request, makerspace_id):
-        space, view = finance_space(request, makerspace_id)
+        space, view = space_finance(request, makerspace_id)
         if not view.record_everything:
             raise PermissionDenied(gettext("Opening balances are set by finance staff."))
         payload = OpeningBalanceSerializer(data=request.data)

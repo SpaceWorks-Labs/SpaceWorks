@@ -20,11 +20,11 @@ EXPORT_HEADER = [
 ]
 
 
-def materialize_rows(queryset):
+def materialize_rows(queryset, *, viewer=None):
     rows = [dict(row) for row in queryset]
     if not rows:
         return []
-    holder_map = _request_holder_map(row["ledger_request_id"] for row in rows)
+    holder_map = _request_holder_map((row["ledger_request_id"] for row in rows), viewer)
     unit_map = _unit_map(rows)
     return [_public_row(row, holder_map, unit_map) for row in rows]
 
@@ -72,12 +72,12 @@ def _public_row(row, holder_map, unit_map):
     }
 
 
-def _request_holder_map(request_ids):
+def _request_holder_map(request_ids, viewer):
     unique_ids = {request_id for request_id in request_ids if request_id}
     if not unique_ids:
         return {}
     return {
-        request.id: requester_label(request, fallback="Member", allow_internal_fallback=True)
+        request.id: requester_label(request, fallback="Member", allow_internal_fallback=True, viewer=viewer)
         for request in HardwareRequest.objects.filter(pk__in=unique_ids).select_related("requester")
     }
 

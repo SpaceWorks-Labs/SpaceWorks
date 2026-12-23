@@ -27,6 +27,7 @@ from apps.operations.ledger_query_constants import (
     _CEILING,
     _FLOOR,
 )
+from apps.operations.ledger_visibility import visible_holder_q
 from apps.operations.ledger_query_filters import (
     _filter_container_rows,
     _filter_item_rows,
@@ -44,34 +45,37 @@ def normalize_sort(value):
     field = raw[1:] if raw.startswith("-") else raw
     return raw if field in SORT_FIELDS else None
 
-def ordered_queryset(makerspace_id, *, filters=None):
+def ordered_queryset(makerspace_id, *, filters=None, viewer=None):
     filters = filters or {}
-    return _ledger_queryset(makerspace_id, filters).order_by(
+    return _ledger_queryset(makerspace_id, filters, visible_holder_q(viewer)).order_by(
         *_order_by(filters.get("sort"))
     )
 
-def _ledger_queryset(makerspace_id, filters):
+def _ledger_queryset(makerspace_id, filters, visible=None):
     item_rows = _filter_item_rows(
-        _annotated_item_queryset(makerspace_id), filters, makerspace_id
+        _annotated_item_queryset(makerspace_id, visible), filters, makerspace_id, visible
     )
     container_rows = _filter_container_rows(
-        _annotated_container_queryset(makerspace_id), filters, makerspace_id
+        _annotated_container_queryset(makerspace_id, visible), filters, makerspace_id, visible
     )
     return item_rows.values(*LEDGER_COLUMNS).union(
         container_rows.values(*LEDGER_COLUMNS),
         all=True,
     )
 
-def _holder_sort_name():
-    return Lower(Coalesce(
+def _holder_sort_name(visible):
+    name = Lower(Coalesce(
         NullIf(Trim("request__requester_name"), Value("")),
         NullIf(Trim("request__requester_username"), Value("")),
         "request__requester__username",
         output_field=CharField(),
     ))
+    if visible is None:
+        return name
+    return Case(When(visible, then=name), default=Value(""), output_field=CharField())
 
 
-def _annotated_item_queryset(makerspace_id):
+def _annotated_item_queryset(makerspace_id, visible=None):
     return _request_item_queryset(makerspace_id).annotate(
         ledger_source=Case(
             When(request__public_tool_loan__isnull=True, then=Value(SOURCE_REVIEWED)),
@@ -89,7 +93,7 @@ def _annotated_item_queryset(makerspace_id):
             output_field=CharField(),
         ),
         holder_sort_id=F("request__requester_id"),
-        holder_sort_name=_holder_sort_name(),
+        holder_sort_name=_holder_sort_name(visible),
         quantity=F("outstanding"),
         ledger_target_label=F("request__public_tool_loan__target_label"),
         since=F("request__issued_at"),
@@ -131,13 +135,13 @@ def _annotated_item_queryset(makerspace_id):
         loan_id=F("request__public_tool_loan__id"),
     )
 
-def _annotated_container_queryset(makerspace_id):
+def _annotated_container_queryset(makerspace_id, visible=None):
     return _container_only_loan_queryset(makerspace_id).annotate(
         ledger_source=Value(SOURCE_DIRECT, output_field=CharField()),
         ledger_item_name=F("container__label"),
         ledger_container=Value(None, output_field=CharField()),
         holder_sort_id=F("request__requester_id"),
-        holder_sort_name=_holder_sort_name(),
+        holder_sort_name=_holder_sort_name(visible),
         quantity=Value(1, output_field=IntegerField()),
         ledger_target_label=Value(None, output_field=CharField()),
         since=Coalesce("checked_out_at", "request__issued_at", output_field=DateTimeField()),

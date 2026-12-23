@@ -172,6 +172,7 @@ def _ledger_payload(makerspace_id, request):
         page=page,
         page_size=page_size,
         filters=_ledger_filters(request),
+        viewer=request.user,
     )
     payload.update(_pagination_links(request, page, page_size, payload["count"]))
     serializer = LedgerResponseSerializer(payload)
@@ -181,7 +182,7 @@ def _ledger_payload(makerspace_id, request):
 def _ledger_export_response(makerspace_id, request, filename_base, *, timezone_name=None):
     fmt = _export_format(request)
     filters = _ledger_filters(request)
-    rows = ledger.ledger_export_rows(makerspace_id, filters=filters)
+    rows = ledger.ledger_export_rows(makerspace_id, filters=filters, viewer=request.user)
     provenance = build_provenance(
         LEDGER_REPORT_KEY, version=LEDGER_REPORT_VERSION, makerspace_id=makerspace_id,
         generated_by=actor_label(request.user), filters=export_filters(extra=filters),

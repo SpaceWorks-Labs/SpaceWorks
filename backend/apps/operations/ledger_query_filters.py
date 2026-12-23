@@ -6,19 +6,19 @@ from apps.operations.ledger_due_window import due_window
 from apps.operations.ledger_query_constants import SORT_FIELDS, SOURCE_DIRECT
 
 
-def _filter_item_rows(queryset, filters, makerspace_id=None):
+def _filter_item_rows(queryset, filters, makerspace_id=None, visible=None):
     queryset = _filter_common(queryset, filters, makerspace_id)
     search = (filters.get("search") or "").strip()
     if search:
         queryset = queryset.filter(
-            _borrower_search_q("request", search, makerspace_id)
+            _visible_borrower_q(search, makerspace_id, visible)
             | Q(product__name__icontains=search)
             | Q(request__assigned_box__label__icontains=search)
             | Q(request__public_tool_loan__container__label__icontains=search)
         )
     return queryset
 
-def _filter_container_rows(queryset, filters, makerspace_id=None):
+def _filter_container_rows(queryset, filters, makerspace_id=None, visible=None):
     source = filters.get("source")
     if source and source != SOURCE_DIRECT:
         queryset = queryset.none()
@@ -26,7 +26,7 @@ def _filter_container_rows(queryset, filters, makerspace_id=None):
     search = (filters.get("search") or "").strip()
     if search:
         queryset = queryset.filter(
-            _borrower_search_q("request", search, makerspace_id)
+            _visible_borrower_q(search, makerspace_id, visible)
             | Q(container__label__icontains=search)
         )
     return queryset
@@ -42,6 +42,10 @@ def _filter_common(queryset, filters, makerspace_id=None):
     if window:
         queryset = queryset.filter(due_sort__gte=window[0], due_sort__lt=window[1])
     return queryset
+
+def _visible_borrower_q(search, makerspace_id, visible):
+    matches = _borrower_search_q("request", search, makerspace_id)
+    return matches if visible is None else matches & visible
 
 def _borrower_search_q(prefix, search, makerspace_id=None):
     native = (

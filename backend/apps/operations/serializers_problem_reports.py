@@ -56,6 +56,7 @@ class AccountabilityReportSerializer(serializers.Serializer):
     restrictions = serializers.ListField(child=serializers.DictField())
     problem_reports = serializers.ListField(child=serializers.DictField())
     truncated = AccountabilityTruncationSerializer()
+    meta = serializers.DictField(required=False)
 
 
 class ProblemReportQueueSerializer(serializers.Serializer):

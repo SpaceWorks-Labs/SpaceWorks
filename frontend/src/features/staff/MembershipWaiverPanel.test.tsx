@@ -10,8 +10,10 @@ describe("MembershipWaiverPanel", () => {
   it("loads the current waiver, publishes a new version and deactivates it", async () => {
     vi.mocked(staffRequest).mockResolvedValue({ has_waiver: true, version: "v1", body: "Be careful" }); show();
     expect(await screen.findByLabelText("Waiver text")).toHaveValue("Be careful");
-    expect(screen.getByText("Publish waiver")).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("Waiver version"), { target: { value: "v2" } }); fireEvent.click(screen.getByText("Publish waiver"));
+    expect(screen.getByRole("button", { name: "Publish waiver" })).toHaveAttribute("aria-disabled", "true");
+    fireEvent.change(screen.getByLabelText("Waiver version"), { target: { value: "v2" } }); fireEvent.click(screen.getByRole("button", { name: "Publish waiver" }));
+    // screens-01b F14: it can make every acceptance out of date, so it asks first.
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Publish this waiver?" })).getByRole("button", { name: "Publish waiver" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/3/waiver", { method: "PUT", body: JSON.stringify({ version: "v2", body: "Be careful" }) }));
     await waitFor(() => { expect(screen.getByText("Deactivate waiver")).toBeEnabled(); expect(screen.getByText("Deactivate waiver")).not.toHaveAttribute("aria-disabled"); }); fireEvent.click(screen.getByText("Deactivate waiver"));
     // Decision 1121: deactivating confirms first and says what changes.

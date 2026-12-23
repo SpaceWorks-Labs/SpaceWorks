@@ -1,11 +1,10 @@
 import { QueryErrors } from "../../components/ui/QueryErrors";
-import { SearchField } from "../../components/ui/SearchField";
 import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { EmptyState, Field, SegmentedControl } from "../../components/ui";
+import { EmptyState, Field } from "../../components/ui";
 import { PresenceRoster } from "../presence/PresenceRoster";
 import { DEFAULT_PRESETS, presenceApi, presenceKeys } from "../presence/api";
 import type {
@@ -41,8 +40,9 @@ import type { StaffRole } from "./panels/rolesApi";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
-import { applicationStates, useMembershipApplications } from "./membershipLifecycle/membershipApplications";
-import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useMembershipApplications } from "./membershipLifecycle/membershipApplications";
+import { ApplicationFilters } from "./membershipLifecycle/ApplicationFilters";
+import { useStepBackPage } from "../../lib/useStepBackPage";
 
 type RosterMember = AdminMembership & MembershipRoles;
 type RosterResponse = Omit<MembershipListResponse, "results"> & { results: RosterMember[] };
@@ -82,12 +82,16 @@ export function MembersPanel({ makerspaceId, membershipEnabled, presenceEnabled 
   const roster = useQuery({
     queryKey: [...key, "roster", rosterPage, rosterQuery],
     queryFn: () => staffRequest<RosterResponse>(`/admin/memberships?makerspace_id=${makerspaceId}&page=${rosterPage}&${rosterQuery}`),
+    // The rows of the last search stay while the next one loads, so the search field is never replaced by a loader.
+    placeholderData: keepPreviousData,
   });
+  const leavingRosterPage = useStepBackPage(roster, rosterPage, setRosterPage);
   // DEEP-UX-3: the application queue is the shared hook (also read by the Requests hub). Not gated on the
   // module: with it off the backend still lists STAFF invitations (and only those), which staff must action.
   const requestSearch = useDebouncedValue(list.values.requestQ.trim(), 300);
   const requests = useMembershipApplications(makerspaceId, { page: requestPage, state: list.values.requestState,
     ordering: list.values.requestOrdering, q: requestSearch, id: list.values.requestId });
+  const leavingRequestPage = useStepBackPage(requests, requestPage, setRequestPage);
   // Module off: no presence tab, no request. Page 1 is shared with the roster tab's own query.
   const presence = useQuery({ queryKey: presenceKeys.roster(makerspaceId, 1), queryFn: () => presenceApi.roster(makerspaceId, 1), enabled: presenceEnabled });
   const presencePolicy = useQuery({ queryKey: ["makerspace-settings", makerspaceId],
@@ -134,29 +138,43 @@ export function MembersPanel({ makerspaceId, membershipEnabled, presenceEnabled 
   });
   const invite = useMutation({ mutationFn: () => staffRequest(`/admin/makerspace/${makerspaceId}/membership-invitations`, { method: "POST", body: JSON.stringify({ invite_email: inviteEmail, role_id: selectedRole }) }), onSuccess: () => { setInviteEmail(""); refresh(); } });
   const witnessWaiver = useMutation({ mutationFn: (id: number) => staffRequest(`/admin/memberships/${id}/waiver/witness`, { method: "POST", body: JSON.stringify({}) }), onSuccess: refresh });
-  const error = revoke.error ?? revokeRequest.error ?? approve.error ?? capabilities.error ?? verify.error ?? invite.error ?? witnessWaiver.error;
+  // The invite and reason dialogs show their own refusals; what was pressed in the list is answered above the list (F21).
+  const error = approve.error ?? capabilities.error ?? verify.error ?? witnessWaiver.error;
+  // One member's refused change belongs to that member only (F17).
+  const memberError = (id: number) => {
+    const failed = capabilities.variables?.id === id && capabilities.error || verify.variables?.id === id && verify.error;
+    return failed ? membershipErrorText(failed) : undefined;
+  };
   const rosterRows = roster.data?.results ?? [];
   const requestRows = requests.data?.results ?? [];
   const activeQuery = tab === "requests" ? requests : roster;
   // The presence tab owns its loading/error states inside PresenceRoster.
+  const leavingPage = tab === "requests" ? leavingRequestPage : leavingRosterPage;
+  // A filtered number is not the number of members or requests, so the tab and the figure go without one (F35).
+  const rosterFiltered = Boolean(rosterSearch || list.values.id || activeRosterFilters(rosterFilters));
+  const requestsFiltered = Boolean(requestSearch || list.values.requestState || list.values.requestId);
+  const memberCount = rosterFiltered ? undefined : roster.data?.count ?? 0;
+  const requestCount = requestsFiltered ? undefined : requests.data?.count ?? 0;
   const querySection = ["members", "requests"].includes(tab);
 
   const sectionTabs = [
-      { key: "members", label: t`Members`, href: "#members", count: roster.data?.count ?? 0 },
-      { key: "requests", label: membershipEnabled ? t`Requests` : t`Invitations`, href: "#requests", count: requests.data?.count ?? 0 },
+      { key: "members", label: t`Members`, href: "#members", count: memberCount },
+      { key: "requests", label: membershipEnabled ? t`Requests` : t`Invitations`, href: "#requests", count: requestCount },
       ...(presenceEnabled ? [{ key: "presence", label: t`Present now`, href: "#presence", count: presence.data?.count ?? 0 }] : []),
       ...(membershipEnabled && canManageMakerspace ? [{ key: "plans", label: t`Plans`, href: "#plans" }] : []),
       ...(canManageMakerspace ? [{ key: "waivers", label: t`Waivers`, href: "#waivers" }] : []),
       ...lifecycle,
     ];
-  return <><QueryErrors queries={[...(tab === "requests" ? [] : [requests]), presence, ...(tab === "presence" ? [] : [presencePolicy]), plans, roles]} />{<ListLayout state={{ status: querySection && activeQuery.isLoading ? "loading" : querySection && activeQuery.isError ? "error" : "ready", error: isRetryable(activeQuery.error) ? (tab === "requests" ? t`Couldn't load requests. Try again.` : t`Couldn't load members. Try again.`) : (activeQuery.error instanceof Error ? activeQuery.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(activeQuery.error) ? () => { void activeQuery.refetch(); } : undefined }}
+  return <><QueryErrors queries={[...(tab === "requests" ? [] : [requests]), presence, ...(tab === "presence" ? [] : [presencePolicy]), plans, roles]} />{<ListLayout state={{ status: querySection && (activeQuery.isLoading || leavingPage) ? "loading" : querySection && activeQuery.isError ? "error" : "ready", error: isRetryable(activeQuery.error) ? (tab === "requests" ? t`Couldn't load requests. Try again.` : t`Couldn't load members. Try again.`) : (activeQuery.error instanceof Error ? activeQuery.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(activeQuery.error) ? () => { void activeQuery.refetch(); } : undefined }}
     tabs={sectionTabs} activeTab={tab} onTabChange={setTab}
     header={{ title: t`Members`, subtitle: t`Membership, permissions and the people making things here.`, primary: { label: t`Invite member`, onClick: () => setInviteOpen(true) } }}
-    stats={[{ label: t`Members`, value: roster.data?.count ?? 0 }, { label: membershipEnabled ? t`Membership requests` : t`Invitations`, value: requests.data?.count ?? 0 }, ...(presenceEnabled ? [{ label: t`Currently present`, value: presence.data?.count ?? 0 }] : [])]}
+    stats={[...(memberCount === undefined ? [] : [{ label: t`Members`, value: memberCount }]), ...(requestCount === undefined ? [] : [{ label: membershipEnabled ? t`Membership requests` : t`Invitations`, value: requestCount }]), ...(presenceEnabled ? [{ label: t`Currently present`, value: presence.data?.count ?? 0 }] : [])]}
     empty={{ message: t`No members yet. Invite someone to your space.` }}
+    filters={tab === "members" ? { toolbar: <ListViewControls state={list} makerspaceId={makerspaceId} entity="members" sorts={[["user__username", t`Username`], ["-user__username", t`Username descending`], ["status", t`Status`], ["-created_at", t`Newest members`], ["created_at", t`Oldest members`]]} searchLabel={t`Search by name or email`} activeCount={activeRosterFilters(rosterFilters)} controls={<RosterFilters values={rosterFilters} roles={roles.data ?? []} plans={plans.data ?? []} onChange={list.setFilter} />} /> }
+      : tab === "requests" ? { toolbar: <ApplicationFilters list={list} membershipEnabled={membershipEnabled} /> } : undefined}
     body={{ kind: "rows", rows: <>
+    {error ? <p className="text-sm text-danger" role="alert">{membershipErrorText(error)}</p> : null}
     {tab === "members" ? <section aria-label={t`Member roster`} className="grid gap-3">
-      <ListViewControls state={list} makerspaceId={makerspaceId} entity="members" sorts={[["user__username", t`Username`], ["-user__username", t`Username descending`], ["status", t`Status`], ["-created_at", t`Newest members`], ["created_at", t`Oldest members`]]} searchLabel={t`Search by name or email`} activeCount={activeRosterFilters(rosterFilters)} controls={<RosterFilters values={rosterFilters} roles={roles.data ?? []} plans={plans.data ?? []} onChange={list.setFilter} />} />
       <p className="mb-4 text-sm text-muted">{t`Membership, referral and verification delegation, waiver compliance, and active presence for this makerspace.`}</p>
       {rosterRows.map((row) => <MemberRow
         key={row.id}
@@ -167,7 +185,8 @@ export function MembersPanel({ makerspaceId, membershipEnabled, presenceEnabled 
         canManageMakerspace={canManageMakerspace}
         canViewFinance={canViewFinance}
         canRecordPayment={canRecordPayment}
-        error={(() => { const failed = capabilities.error ?? verify.error; return failed ? membershipErrorText(failed) : undefined; })()}
+        error={memberError(row.id)}
+        onClosed={() => { capabilities.reset(); verify.reset(); }}
         changingCapabilities={capabilities.isPending}
         changingVerification={verify.isPending}
         changingWitness={witnessWaiver.isPending}
@@ -182,20 +201,6 @@ export function MembersPanel({ makerspaceId, membershipEnabled, presenceEnabled 
       <MembershipPagination label="members" page={rosterPage} next={roster.data?.next} previous={roster.data?.previous} fetching={roster.isFetching} onPage={setRosterPage} />
     </section> : null}
     {tab === "requests" ? <Panel title={membershipEnabled ? t`Membership requests` : t`Invitations`}>
-      {/* DEEP-UX-3: the queue reads as named stages (New, Waiting for payment, Approved...), not raw state codes. */}
-      <div className="mb-3 grid min-w-0 gap-3">
-        <SegmentedControl label={t`Request state`} value={list.values.requestState}
-          options={(membershipEnabled ? applicationStates() : applicationStates().filter(option => ["invited", "active", "revoked", "expired", "canceled", ""].includes(option.value)))}
-          onChange={(value) => list.update({ requestState: value, requestPage: "1", requestId: "" }, false)} />
-        <div className="flex min-w-0 flex-wrap items-end gap-3">
-          <label className="grid min-w-0 flex-1 basis-48 gap-1 text-sm text-muted">{t`Search applicants`}
-            <SearchField className="desk-input w-full min-w-0" value={list.values.requestQ} placeholder={t`Name or email`}
-              onChange={(event) => list.update({ requestQ: event.target.value, requestPage: "1", requestId: "" }, false)} /></label>
-          <label className="grid gap-1 text-sm text-muted">{t`Request sort`}<select className="desk-input max-w-full" value={list.values.requestOrdering} onChange={(event) => list.update({ requestOrdering: event.target.value, requestPage: "1" }, false)}><option value="-created_at">{t`Newest`}</option><option value="created_at">{t`Oldest`}</option><option value="state">{t`State`}</option></select></label>
-        </div>
-        {list.values.requestId ? <LiveStatus className="flex flex-wrap items-center gap-2 text-sm text-muted">{t`Showing one application.`}
-          <button type="button" className="desk-button" onClick={() => list.update({ requestId: "" }, false)}>{t`Show the whole queue`}</button></LiveStatus> : null}
-      </div>
       {memberRole ? <p className="text-sm text-muted">{t`Approve as ${ph({ memberRoleName: memberRole.name })}`}</p> : null}
       {roles.isError ? <p role="alert" className="text-sm text-danger">{membershipErrorText(roles.error)}</p> : null}
       {membershipEnabled ? <MembershipPlanPicker makerspaceId={makerspaceId} value={planId} onChange={setPlanId} /> : null}
@@ -220,7 +225,6 @@ export function MembersPanel({ makerspaceId, membershipEnabled, presenceEnabled 
     {canManageMakerspace && tab === "waivers" ? <MembershipWaiverPanel makerspaceId={makerspaceId} /> : null}
     {communityMemberTabs(enabledFeatures, membershipEnabled).some((item) => item.key === tab) ? <CommunityMemberTab tab={tab} makerspaceId={makerspaceId} features={enabledFeatures} canManageMakerspace={canManageMakerspace} slug={makerspaceSlug} currentUserId={currentUserId} /> : null}
     {lifecycle.some((item) => item.key === tab) ? <MembershipLifecycleTab tab={tab} makerspaceId={makerspaceId} slug={makerspaceSlug} features={enabledFeatures} canManageMakerspace={canManageMakerspace} standing={params.get("standing") ?? ""} canManageUnits={isSuperadmin || actorActions.includes("manage_member_units")} canManageCards={isSuperadmin || actorActions.includes("manage_member_cards")} canGrantMachineAccess={machinesEnabled && (isSuperadmin || actorActions.includes("manage_machines"))} /> : null}
-    {error ? <p className="text-sm text-danger" role="alert">{membershipErrorText(error)}</p> : null}
   </> }} detail={<>
     <MemberActivityDrawer makerspaceId={makerspaceId} />
     <FlowLayout presentation="dialog" open={inviteOpen} title={t`Invite member`} state={{ status: "ready" }} steps={[{ key: "invite", label: t`Invitation`, state: "current" }]} current="invite" onCancel={() => setInviteOpen(false)}

@@ -66,6 +66,7 @@ describe("MembersPanel waiver controls", () => {
     fireEvent.click(screen.getByRole("tab", { name: /^Members/ }));
 
     fireEvent.click(screen.getByText("Record witnessed acceptance"));
+    fireEvent.click(screen.getByRole("button", { name: "I saw them accept" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith(
       "/admin/memberships/7/waiver/witness",
       { method: "POST", body: JSON.stringify({}) },
@@ -196,18 +197,20 @@ describe("MembersPanel request queue", () => {
 
   it("fetches both second pages without reusing page-one rows", async () => {
     staffRequest.mockImplementation((url: string) => {
-      if (url.startsWith("/admin/memberships?")) return Promise.resolve(url.includes("page=2") ? { count: 25, next: null, previous: "previous", results: [] } : { ...roster, next: "next" });
-      if (url.startsWith("/admin/membership-requests?")) return Promise.resolve(url.includes("page=2") ? { count: 25, next: null, previous: "previous", results: [] } : { ...pendingRequests, next: "next" });
+      if (url.startsWith("/admin/memberships?")) return Promise.resolve(url.includes("page=2") ? { count: 25, next: null, previous: "previous", results: [{ ...roster.results[0], id: 70, user: { ...roster.results[0].user, id: 90, display_name: "Second Page" } }] } : { ...roster, next: "next" });
+      if (url.startsWith("/admin/membership-requests?")) return Promise.resolve(url.includes("page=2") ? { count: 25, next: null, previous: "previous", results: [{ ...pendingRequests.results[0], id: 410, user: { id: 50, username: "second-joiner" } }] } : { ...pendingRequests, next: "next" });
       if (url.endsWith("/roles")) return Promise.resolve([{ id: 1, name: "Member", slug: "member", granted_actions: [] }]);
       return Promise.resolve([]);
     });
     renderWith(false);
     await screen.findByText("Walk In");
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(await screen.findByText("No members on this page. Invite someone or try another filter.")).toBeVisible();
+    expect(await screen.findByText("Second Page")).toBeVisible();
+    expect(screen.queryByText("Walk In")).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: /^Invitations/ }));
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(await screen.findByText("No membership requests yet. New applications and invitations appear here.")).toBeVisible();
+    expect(await screen.findByText("second-joiner")).toBeVisible();
+    expect(screen.queryByText("joiner")).toBeNull();
     expect(staffRequest).toHaveBeenCalledWith(expect.stringContaining("/admin/memberships?makerspace_id=3&page=2"));
     expect(staffRequest).toHaveBeenCalledWith(expect.stringContaining("/admin/membership-requests?makerspace_id=3&page=2"));
   });

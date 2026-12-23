@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { staffRequest } from "../../../lib/api";
 import type { ReviewMembershipRequest } from "../MembershipAdmissionReview";
@@ -44,6 +44,7 @@ export function useMembershipApplications(makerspaceId: number, filters: Applica
     queryKey: applicationKeys.list(makerspaceId, filters),
     queryFn: () => staffRequest<ApplicationPage>(applicationsPath(makerspaceId, filters)),
     enabled,
+    placeholderData: keepPreviousData,
   });
 }
 

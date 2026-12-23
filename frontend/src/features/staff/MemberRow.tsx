@@ -1,7 +1,7 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { DetailLayout } from "../../components/layouts/DetailLayout";
-import { ListRow, OverflowMenu, SettingsRow, StatusPill } from "../../components/ui";
+import { ActionControl, ListRow, OverflowMenu, SettingsRow, StatusPill } from "../../components/ui";
 import type { AdminMembership, PatchedMembershipCapabilities } from "../../generated/api";
 import type { AdmissionVouch } from "../members/membershipAdmissionApi";
 import { MembershipVouchers } from "./MembershipAdmissionReview";
@@ -13,7 +13,7 @@ import { MemberActivitySection } from "./memberActivity/MemberActivitySection";
 import type { MembershipRoles } from "./panels/roleSets";
 import type { StaffRole } from "./panels/rolesApi";
 
-export function MemberRow({ makerspaceId, member, roles, onAuthRefresh, canManageMakerspace, canViewFinance, canRecordPayment, membershipEnabled, changingCapabilities, changingVerification, changingWitness, error, onCapability, onVerify, onWitness, onRevoke, onTerms }: {
+export function MemberRow({ makerspaceId, member, roles, onAuthRefresh, canManageMakerspace, canViewFinance, canRecordPayment, membershipEnabled, changingCapabilities, changingVerification, changingWitness, error, onCapability, onVerify, onWitness, onRevoke, onTerms, onClosed }: {
   makerspaceId: number;
   member: AdminMembership & MembershipRoles;
   /** Roles the actor may grant; the role set is replaced through MemberRolesControl. */
@@ -33,6 +33,8 @@ export function MemberRow({ makerspaceId, member, roles, onAuthRefresh, canManag
   onWitness: () => void;
   onRevoke: () => void;
   onTerms: () => void;
+  /** The drawer closed: a refusal shown in it is answered and must not wait for the next opening. */
+  onClosed?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const active = member.status === "active";
@@ -50,14 +52,16 @@ export function MemberRow({ makerspaceId, member, roles, onAuthRefresh, canManag
       {/* Who owes money is roster-level information: amount, Mark offline and Waive stay on the row. */}
       {canViewFinance && member.payment?.status === "pending" ? <PaymentReconcileActions makerspaceId={makerspaceId} payment={member.payment}
         canRecordPayment={canRecordPayment || canManageMakerspace} canWaive={canManageMakerspace} invalidateKeys={[["members", makerspaceId]]} /> : null}
-      {active && member.waiver_required && !member.waiver_current ? <button className="desk-button" disabled={changingWitness} onClick={onWitness}>{t`Record witnessed acceptance`}</button> : null}
+      {active && member.waiver_required && !member.waiver_current ? <ActionControl action={{ label: t`Record witnessed acceptance`, pending: changingWitness,
+        confirm: { title: t`Record that ${ph({ displayName })} accepted the waiver?`, message: t`You state that you saw ${ph({ displayName })} accept the current waiver in person. Your name and the time are kept on record, and this cannot be undone here.`, confirmLabel: t`I saw them accept` },
+        onClick: onWitness }} /> : null}
       {active ? <OverflowMenu label={t`Actions for ${displayName}`} actions={[
         { label: t`Member details`, onClick: () => setOpen(true) },
         ...(membershipEnabled ? [{ label: member.verified_at ? t`Unverify` : t`Verify`, pending: changingVerification, onClick: onVerify }, { label: t`Terms`, onClick: onTerms }] : []),
         ...(manageable ? [{ label: t`Revoke`, tone: "danger" as const, onClick: onRevoke }] : []),
       ]} /> : null}
     </div>} />
-    <DetailLayout presentation="drawer" open={open} onClose={() => setOpen(false)} title={displayName}
+    <DetailLayout presentation="drawer" open={open} onClose={() => { setOpen(false); onClosed?.(); }} title={displayName}
       identity={{ kind: "avatar", name: displayName, seed: String(member.user.id) }} status={<StatusPill label={statusLabel} tone={active ? "success" : "neutral"} />}
       state={{ status: "ready" }} main={<div className="grid gap-4">
         {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}

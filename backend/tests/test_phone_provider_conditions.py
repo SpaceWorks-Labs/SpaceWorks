@@ -44,7 +44,7 @@ def test_phone_request_throttle_returns_429(settings, monkeypatch):
 
     monkeypatch.setattr(PhoneOtpRequestThrottle, "rate", "1/min", raising=False)
     monkeypatch.setattr("apps.accounts.views_phone._phone_login_available", lambda: True)
-    monkeypatch.setattr("apps.accounts.views_phone.start_login", lambda phone: None)
+    monkeypatch.setattr("apps.accounts.views_phone.start_login", lambda phone, **kwargs: None)
     client = APIClient()
     assert client.post("/api/v1/auth/phone/login/start", {"phone": "+14155550123"}, format="json").status_code == 200
     assert client.post("/api/v1/auth/phone/login/start", {"phone": "+14155550123"}, format="json").status_code == 429

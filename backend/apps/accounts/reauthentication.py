@@ -109,6 +109,13 @@ def require_recent_reauth(request):
     return row
 
 
+def require_phone_step_up(request):
+    """A phone is a way to sign in: adding or removing one needs recent reauthentication. A walk-in record has
+    no credential to prove and never signs in by phone, so it goes on to the phone rules of its own."""
+    if not request.user.is_walk_in:
+        require_recent_reauth(request)
+
+
 def stamp(request, *, field="auth_time"):
     sid, surface = binding(request)
     values = versions(request.user)

@@ -13,7 +13,7 @@ from apps.accounts.models_mfa import MFAChallenge
 from apps.accounts.models_social import SocialIdentity
 from tests.accounts.test_member_registration_m1 import PASSWORD, authenticated
 from tests.accounts.test_social_auth import ORIGIN, configure_google, mock_claims, nonce
-from tests.return_helpers import make_user
+from tests.return_helpers import authenticated_client, make_user
 
 pytestmark = pytest.mark.django_db
 PROVIDERS = "/api/v1/auth/social/providers"
@@ -31,7 +31,7 @@ def test_linking_a_provider_is_401_anonymous_and_403_social_invalid_for_a_platfo
     assert (refused.status_code, refused.data["code"]) == (403, "social_invalid")
     member = make_user("mfa-link-member", access_status=User.AccessStatus.ACTIVE)
     mock_claims(monkeypatch, sub="mfa-link-sub", email="other@example.test")
-    member_client = authenticated(member)
+    member_client = authenticated_client(member)
     raw = nonce(member_client).data["nonce"]
     live = member_client.post(PROVIDERS, {**BODY, "nonce": raw}, format="json", HTTP_ORIGIN=ORIGIN)
     assert live.status_code == 200
@@ -40,7 +40,7 @@ def test_linking_a_provider_is_401_anonymous_and_403_social_invalid_for_a_platfo
 
 def test_linking_is_404_social_unavailable_for_a_provider_not_offered_and_401_for_a_nonce_never_issued():
     member = make_user("mfa-link-closed", access_status=User.AccessStatus.ACTIVE)
-    client = authenticated(member)
+    client = authenticated_client(member)
     off = client.post(PROVIDERS, BODY, format="json", HTTP_ORIGIN=ORIGIN)
     assert (off.status_code, off.data["code"]) == (404, "social_unavailable")
     configure_google()

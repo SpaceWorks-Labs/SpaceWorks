@@ -17,8 +17,8 @@ from apps.accounts.restricted_admission import state_may_sign_in
 from apps.accounts.constants import INVALID_VERIFICATION_CODE, VERIFICATION_CHALLENGE_MAX_ATTEMPTS
 
 
-def start_login(raw_phone, *, delivery="web", client_platform="web", challenge=None):
-    """Send a login code without revealing whether the number is known."""
+def start_login(raw_phone, *, delivery="web", client_platform="web", challenge=None, later=None):
+    """Send a login code without revealing whether the number is known (``later``: see ``_issue``)."""
     from .services_phone import ChallengeCooldown, SmsUnavailable, _issue
 
     if not sms_configured():
@@ -48,7 +48,7 @@ def start_login(raw_phone, *, delivery="web", client_platform="web", challenge=N
     try:
         challenge, sent = _issue(
             user, phone_e164, PhoneChallengePurpose.RESTORE if archived else PhoneChallengePurpose.LOGIN,
-            attestation_challenge=attestation_challenge,
+            attestation_challenge=attestation_challenge, later=later,
         )
     except ChallengeCooldown:
         return None

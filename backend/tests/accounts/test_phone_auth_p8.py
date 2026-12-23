@@ -13,6 +13,7 @@ from apps.accounts.models import User
 from apps.accounts.models_phone import PhoneChallengePurpose, PhoneVerificationChallenge
 from apps.accounts.phone_numbers import InvalidPhoneNumber, normalize_e164
 from apps.integrations.models_sms import PlatformSmsSettings
+from tests.accounts.reauth_helpers import force_recent_authenticate
 from tests.return_helpers import make_user
 
 pytestmark = pytest.mark.django_db
@@ -214,7 +215,7 @@ def test_a_code_issued_for_one_number_does_not_validate_against_another(sms_on):
 def test_a_link_code_cannot_be_redeemed_at_the_login_endpoint(sms_on):
     user = verified_member()
     client = APIClient()
-    client.force_authenticate(user=user)
+    force_recent_authenticate(client, user)
     client.post(LINK_START, {"phone": OTHER_NUMBER}, format="json")
     code = code_from(sms_on)
     anon = APIClient()
@@ -274,7 +275,7 @@ def test_attempts_are_capped_per_challenge(sms_on):
 def test_linking_verifies_the_number_and_makes_login_possible(sms_on):
     user = make_user("to-link", role=User.Role.REQUESTER)
     client = APIClient()
-    client.force_authenticate(user=user)
+    force_recent_authenticate(client, user)
     assert client.post(LINK_START, {"phone": NUMBER}, format="json").status_code == 200
     response = client.post(
         LINK_CONFIRM, {"phone": NUMBER, "code": code_from(sms_on)}, format="json"
@@ -288,7 +289,7 @@ def test_linking_verifies_the_number_and_makes_login_possible(sms_on):
 def test_linking_normalises_before_storing(sms_on):
     user = make_user("to-link-messy", role=User.Role.REQUESTER)
     client = APIClient()
-    client.force_authenticate(user=user)
+    force_recent_authenticate(client, user)
     client.post(LINK_START, {"phone": "+1 (415) 555-2671"}, format="json")
     client.post(
         LINK_CONFIRM, {"phone": "+1 415-555-2671", "code": code_from(sms_on)}, format="json"
@@ -302,7 +303,7 @@ def test_linking_does_not_overwrite_an_existing_contact_number(sms_on):
     user.phone = "extension 4021"
     user.save(update_fields=["phone"])
     client = APIClient()
-    client.force_authenticate(user=user)
+    force_recent_authenticate(client, user)
     client.post(LINK_START, {"phone": NUMBER}, format="json")
     client.post(LINK_CONFIRM, {"phone": NUMBER, "code": code_from(sms_on)}, format="json")
     user.refresh_from_db()
@@ -320,7 +321,7 @@ def test_linking_a_number_owned_by_someone_else_reveals_nothing_at_start(sms_on)
     verified_member("owner")
     other = make_user("prober", role=User.Role.REQUESTER)
     client = APIClient()
-    client.force_authenticate(user=other)
+    force_recent_authenticate(client, other)
 
     taken = client.post(LINK_START, {"phone": NUMBER}, format="json")
     free = client.post(LINK_START, {"phone": OTHER_NUMBER}, format="json")
@@ -333,7 +334,7 @@ def test_confirming_a_number_owned_by_someone_else_is_refused(sms_on):
     owner = verified_member("real-owner")
     other = make_user("prober2", role=User.Role.REQUESTER)
     client = APIClient()
-    client.force_authenticate(user=other)
+    force_recent_authenticate(client, other)
     client.post(LINK_START, {"phone": NUMBER}, format="json")
 
     response = client.post(
@@ -359,7 +360,7 @@ def test_editing_the_number_clears_its_verified_stamp():
 def test_unlinking_clears_the_identity(sms_on):
     user = verified_member()
     client = APIClient()
-    client.force_authenticate(user=user)
+    force_recent_authenticate(client, user)
     assert client.delete(UNLINK).status_code == 200
     user.refresh_from_db()
     assert user.phone_e164 == ""

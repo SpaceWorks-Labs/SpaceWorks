@@ -17,6 +17,7 @@ from tests.accounts.hosted_idp_helpers import (
     FIREBASE_ISSUER, ORIGIN, SUPABASE_ISSUER, firebase_row, firebase_token, install_jwks, nonce, supabase_row,
     supabase_token,
 )
+from tests.accounts.reauth_helpers import force_recent_authenticate
 from tests.accounts.test_reauthentication import request as session_request
 
 pytestmark = pytest.mark.django_db
@@ -98,7 +99,7 @@ def test_a_signed_in_member_links_a_hosted_identity_and_is_never_signed_in(setti
                                     access_status=User.AccessStatus.ACTIVE)
     client = APIClient(raise_request_exception=False)
     client.credentials(HTTP_ORIGIN=ORIGIN)
-    client.force_authenticate(user, token=session_request(user, sid="session:hosted-link").auth)
+    force_recent_authenticate(client, user, session_request(user, sid="session:hosted-link").auth)
     token = firebase_token(sub="fb-linked", email="other@example.test")
     response = client.post("/api/v1/auth/social/hosted/firebase/link",
                            {"token": token, "nonce": nonce(client, "oidc:firebase")}, format="json")
@@ -106,6 +107,7 @@ def test_a_signed_in_member_links_a_hosted_identity_and_is_never_signed_in(setti
     assert response.data["provider"] == "oidc:firebase" and "access" not in response.data
     assert SocialIdentity.objects.get(provider="oidc:firebase").user == user
     assert AuditLog.objects.filter(action="auth.hosted_idp_linked", actor=user).exists()
+    force_recent_authenticate(client, user, session_request(user, sid="session:hosted-replay").auth)
     replay = client.post("/api/v1/auth/social/hosted/firebase/link",
                          {"token": token, "nonce": nonce(client, "oidc:firebase")}, format="json")
     assert replay.status_code == 401

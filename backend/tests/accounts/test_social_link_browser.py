@@ -10,6 +10,7 @@ from apps.accounts.models import OidcBrowserAttempt, User
 from apps.accounts.models_social import SocialIdentity
 from apps.audit.models import AuditLog
 from tests.accounts.test_github_auth import CALLBACK, NONCE, ORIGIN, REDIRECT, configured, github  # noqa: F401
+from tests.accounts.reauth_helpers import force_recent_authenticate
 from tests.accounts.test_reauthentication import request as session_request
 
 pytestmark = pytest.mark.django_db
@@ -24,7 +25,7 @@ def person(name="link-member", **extra):
 
 def signed_in(user, *, sid=None):
     client = APIClient()
-    client.force_authenticate(user, token=session_request(user, sid=sid).auth)
+    force_recent_authenticate(client, user, session_request(user, sid=sid).auth)
     return client
 
 

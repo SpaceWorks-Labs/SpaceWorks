@@ -75,8 +75,11 @@ def _digest(code, phone_e164):
     ).hexdigest()
 
 
-def _issue(user, phone_e164, purpose, *, attestation_challenge=None):
-    """Create a challenge and attempt delivery. Returns (challenge, sent)."""
+def _issue(user, phone_e164, purpose, *, attestation_challenge=None, later=None):
+    """Create a challenge and attempt delivery. Returns (challenge, sent).
+
+    ``later`` takes the send itself, to run once the response is written; ``sent`` is then the hand-over.
+    """
     if not is_person(user):
         raise serializers.ValidationError({"detail": INVALID_VERIFICATION_CODE})
     now = timezone.now()
@@ -120,10 +123,12 @@ def _issue(user, phone_e164, purpose, *, attestation_challenge=None):
     if quota_reserved:
         # Sent outside the transaction: an HTTP round-trip must not hold a row lock,
         # and the challenge must survive a vendor failure so the generic ack is honest.
-        sent = send_sms(
-            to=phone_e164,
-            body=gettext('Your {value} {value2} code is {code}. It expires in {value3} minutes.').format(value=_platform_name(), value2='account restore' if purpose == PhoneChallengePurpose.RESTORE else 'verification', code=code, value3=int(CHALLENGE_TTL.total_seconds() // 60)),
-        )
+        body = gettext('Your {value} {value2} code is {code}. It expires in {value3} minutes.').format(value=_platform_name(), value2='account restore' if purpose == PhoneChallengePurpose.RESTORE else 'verification', code=code, value3=int(CHALLENGE_TTL.total_seconds() // 60))
+        if later is None:
+            sent = send_sms(to=phone_e164, body=body)
+        else:
+            later(lambda: send_sms(to=phone_e164, body=body))
+            sent = True
     return challenge, sent
 
 

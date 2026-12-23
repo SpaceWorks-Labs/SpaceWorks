@@ -20,8 +20,9 @@ from config.throttles import (
     DeploymentAnonRateThrottle, DeploymentDeviceRateThrottle, DeploymentUserRateThrottle,
 )
 from apps.hardware_requests.exceptions import ErrorSerializer
-from apps.accounts.auth_cookies import set_refresh_cookies
+from apps.accounts.auth_cookies import assert_sign_in_origin, set_refresh_cookies
 from apps.accounts.authentication import SpaceWorksJWTAuthentication
+from apps.accounts.reauthentication import require_phone_step_up
 from apps.accounts.serializers import user_payload
 from apps.accounts.serializers_attestation import ATTESTATION_DESCRIPTION
 from apps.accounts.serializers_device import DeviceTokenResponseSerializer
@@ -53,6 +54,7 @@ from apps.accounts.throttles import (
 
 # A view's own list replaces the deployment baselines, so the link routes name them again.
 BASELINES = [DeploymentDeviceRateThrottle, DeploymentUserRateThrottle, DeploymentAnonRateThrottle]
+STEP_UP = "recent_reauth_required: confirm your identity first."
 SMS_UNAVAILABLE = {"detail": gettext_lazy("Phone sign-in is not available on this deployment.")}
 
 
@@ -100,20 +102,20 @@ class PhoneLoginStartView(APIView):
             return Response(SMS_UNAVAILABLE, status=status.HTTP_404_NOT_FOUND)
         serializer = PhoneLoginStartSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        sends = []
         try:
             data = serializer.validated_data
-            if data["delivery"] == "device":
-                start_login(
-                    data["phone"], delivery="device",
-                    client_platform=data["client_platform"], challenge=data.get("challenge"),
-                )
-            else:
-                start_login(data["phone"])
+            native = {"delivery": "device", "client_platform": data["client_platform"],
+                      "challenge": data.get("challenge")} if data["delivery"] == "device" else {}
+            start_login(data["phone"], later=sends.append, **native)
         except SmsUnavailable:
             return Response(SMS_UNAVAILABLE, status=status.HTTP_404_NOT_FOUND)
         # Always the same body, always 200 -- whether the number is unknown, malformed,
-        # suspended, or on cooldown.
-        return Response({"detail": GENERIC_START_ACK})
+        # suspended, or on cooldown. The text goes out once the answer is written: waiting for
+        # the SMS provider here would tell a known number by its slow reply (P2-F15).
+        response = Response({"detail": GENERIC_START_ACK})
+        response._resource_closers.extend(sends)
+        return response
 
 
 class PhoneLoginConfirmView(APIView):
@@ -155,6 +157,7 @@ class PhoneLoginConfirmView(APIView):
             response = Response(complete_phone_device_login(request, data))
             response["Cache-Control"] = "no-store"
             return response
+        assert_sign_in_origin(request)
         user = confirm_login(data["phone"], data["code"])
         from apps.backup.recovery import assert_token_issuance_allowed
 
@@ -195,7 +198,6 @@ class PhoneLoginConfirmView(APIView):
 
 class PhoneLinkStartView(APIView):
     """Send a code to a number the caller wants to attach to their own account."""
-
     permission_classes = [IsAuthenticated]
     throttle_classes = [*BASELINES, PhoneLinkAccountThrottle, PhoneLinkAccountDailyThrottle,
                         PhoneOtpRequestThrottle, PhoneOtpNumberThrottle]
@@ -205,7 +207,7 @@ class PhoneLinkStartView(APIView):
         summary="Request a code to link a phone number",
         request=PhoneStartSerializer,
         responses={
-            200: PhoneStartResponseSerializer,
+            200: PhoneStartResponseSerializer, **errors(403, e403=STEP_UP),
             400: OpenApiResponse(description="Invalid or already-linked number."),
             404: OpenApiResponse(description="Phone sign-in is not configured."),
             429: OpenApiResponse(description="Request throttled."),
@@ -214,6 +216,7 @@ class PhoneLinkStartView(APIView):
     def post(self, request):
         serializer = PhoneStartSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        require_phone_step_up(request)
         try:
             start_link(request.user, serializer.validated_data["phone"])
         except SmsUnavailable:
@@ -237,7 +240,7 @@ class PhoneLinkConfirmView(APIView):
         summary="Confirm and link a phone number",
         request=PhoneConfirmSerializer,
         responses={
-            200: PhoneStatusSerializer,
+            200: PhoneStatusSerializer, **errors(403, e403=STEP_UP),
             400: OpenApiResponse(description="Invalid or expired code."),
             429: OpenApiResponse(description="Request throttled."),
         },
@@ -246,6 +249,7 @@ class PhoneLinkConfirmView(APIView):
         serializer = PhoneConfirmSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
+        require_phone_step_up(request)
         user = confirm_link(request.user, data["phone"], data["code"])
         return Response({"phone_e164": user.phone_e164, "verified": True})
 
@@ -262,7 +266,7 @@ class PhoneUnlinkView(APIView):
     @extend_schema(request=None,
         tags=["Auth"],
         summary="Unlink the phone number",
-        responses={200: PhoneStatusSerializer, **errors(401, 403, 409)},
+        responses={200: PhoneStatusSerializer, **errors(401, 403, 409, e403=STEP_UP)},
     )
     def delete(self, request):
         from django.db import transaction
@@ -270,6 +274,7 @@ class PhoneUnlinkView(APIView):
         from apps.accounts.credential_inventory import would_strand
         from apps.accounts.models import User
 
+        require_phone_step_up(request)
         with transaction.atomic():
             user = User.objects.select_for_update().get(pk=request.user.pk)
             if user.phone_e164 and not user.is_walk_in and would_strand(user, drop_phone=True):

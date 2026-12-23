@@ -18,6 +18,7 @@ from apps.accounts.login_methods import social_login_enabled
 from apps.accounts.models_oidc import redirect_provider_for_slug as provider_for_slug, slug_from_provider_key
 from apps.accounts.oidc_browser_attempts import consume_attempt, start_attempt
 from apps.accounts.oidc_browser_http import OidcProviderUnavailable, discover, exchange_code
+from apps.accounts.reauthentication import require_recent_reauth
 from apps.accounts.services_social_identity import SocialResolutionError, resolve_social_identity
 from apps.accounts.social_oidc import verify_oidc_token
 from apps.accounts.staff_identity import is_person
@@ -35,6 +36,9 @@ def link_binding(request):
     sid = token.get("sid") if token is not None and hasattr(token, "get") else None
     if not is_person(user) or getattr(request, "device_grant", None) is not None or not sid:
         raise SocialResolutionError("social_invalid", 403)
+    # A new way in is a credential change, and it outlives this session (aud-security P2-F13).
+    # Checked before any attempt, nonce or token is spent, so the browser can replay the request.
+    require_recent_reauth(request)
     return f"{user.pk}:{sid}"
 
 

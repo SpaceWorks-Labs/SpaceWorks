@@ -26,7 +26,8 @@ from apps.openapi_errors import errors
 
 START = ("Start linking a provider to the signed-in member's browser session. The returned state is "
          "bound to this session and nonce, and can only be finished by POST /auth/social/link/callback "
-         "from the same session; it never signs anyone in. Staff, platform and device sessions are refused.")
+         "from the same session; it never signs anyone in. Staff, platform and device sessions are refused. "
+         "Needs recent reauthentication (403 recent_reauth_required), here and at the callback.")
 
 
 def _started(call):

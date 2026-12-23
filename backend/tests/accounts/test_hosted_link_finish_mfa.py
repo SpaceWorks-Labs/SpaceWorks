@@ -14,6 +14,7 @@ from apps.accounts.models_social import SocialIdentity, SocialLoginNonce
 from tests.accounts.hosted_idp_helpers import (
     ORIGIN, firebase_row, firebase_token, install_jwks, nonce, supabase_row, supabase_token,
 )
+from tests.accounts.reauth_helpers import force_recent_authenticate
 from tests.accounts.test_reauthentication import request as session_request
 
 pytestmark = pytest.mark.django_db
@@ -34,7 +35,7 @@ def _member(username, **fields):
 def _signed_in(user):
     client = APIClient(raise_request_exception=False)
     client.credentials(HTTP_ORIGIN=ORIGIN)
-    client.force_authenticate(user, token=session_request(user, sid=f"session:link-{user.pk}").auth)
+    force_recent_authenticate(client, user, session_request(user, sid=f"session:link-{user.pk}").auth)
     return client
 
 
@@ -48,7 +49,8 @@ def test_a_member_links_a_hosted_identity_once_and_a_second_hosted_subject_for_t
     client = _signed_in(user)
     first = _link(client, "firebase", firebase_token(sub="fb-one", email="x@example.test"), "oidc:firebase")
     assert (first.status_code, first.data["provider"]) == (200, "oidc:firebase")
-    second = _link(client, "firebase", firebase_token(sub="fb-two", email="x@example.test"), "oidc:firebase")
+    # The new link is a credential change, so the earlier proof no longer counts.
+    second = _link(_signed_in(user), "firebase", firebase_token(sub="fb-two", email="x@example.test"), "oidc:firebase")
     assert (second.status_code, second.data["code"]) == (409, "provider_already_linked")
     assert list(SocialIdentity.objects.filter(user=user).values_list("provider_sub", flat=True)) == ["fb-one"]
 

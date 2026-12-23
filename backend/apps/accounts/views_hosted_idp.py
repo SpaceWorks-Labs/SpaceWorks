@@ -136,7 +136,8 @@ class HostedIdpLinkView(APIView):
         200: SocialIdentitySerializer, **errors(400, 401, 403, 404, 409, 429, 503)},
         description="Link a Supabase Auth or Firebase Auth identity to the signed-in member (browser sessions "
                     "only; staff, device grants and sessionless tokens get 403). Same nonce, freshness and "
-                    "single-use rules as the exchange; never signs anyone in.")
+                    "single-use rules as the exchange; never signs anyone in. Needs recent reauthentication "
+                    "(403 recent_reauth_required).")
     def post(self, request, slug):
         serializer = HostedIdpLinkSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

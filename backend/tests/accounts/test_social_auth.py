@@ -18,6 +18,7 @@ from apps.accounts.social_google import verify_google_token
 from apps.accounts.social_jwt import SocialTokenError
 from apps.accounts.services_device_tokens import issue_device_token_pair
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
+from tests.accounts.reauth_helpers import force_recent_authenticate
 from tests.device_helpers import make_native_app_registration
 from tests.return_helpers import make_member, make_space, make_user
 
@@ -226,7 +227,7 @@ def test_explicit_link_never_email_matches_and_last_credential_is_protected(monk
     configure_google()
     user = make_user("social-link-user", access_status=User.AccessStatus.ACTIVE)
     client = APIClient()
-    client.force_authenticate(user)
+    force_recent_authenticate(client, user)
     mock_claims(monkeypatch, email="someone-else@example.test")
     raw = nonce(client).data["nonce"]
 
@@ -247,6 +248,7 @@ def test_explicit_link_never_email_matches_and_last_credential_is_protected(monk
 
     user.set_unusable_password()
     user.save(update_fields=["password"])
+    force_recent_authenticate(client, user)
     blocked = client.delete("/api/v1/auth/social/providers/google")
     assert blocked.status_code == 409
     assert blocked.data["code"] == "last_credential"

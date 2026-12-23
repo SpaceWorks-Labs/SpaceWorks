@@ -30,8 +30,8 @@ from apps.accounts.staff_identity import is_person
 LINK_DESCRIPTION = (
     "Link a provider to the signed-in member. Browser sessions send client_platform web with a "
     "web nonce. Device sessions send android or ios with a nonce from POST /auth/social/nonce "
-    "(delivery device, no challenge), which binds it to the current device grant; they also need "
-    "recent reauthentication (403 recent_reauth_required) and are throttled. Staff accounts are refused."
+    "(delivery device, no challenge), which binds it to the current device grant, and are throttled. "
+    "Every session needs recent reauthentication (403 recent_reauth_required). Staff accounts are refused."
 )
 
 
@@ -56,9 +56,8 @@ class SocialProviderListLinkView(APIView):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         grant = getattr(request, "device_grant", None)
-        if grant is not None:
-            # Checked before the nonce is consumed, so a refusal does not burn it.
-            require_recent_reauth(request)
+        # Checked before the nonce is consumed, so a refusal does not burn it.
+        require_recent_reauth(request)
         try:
             _settings, audience = provider_settings(data["provider"], data["client_platform"])
             if grant is not None and data["provider"] == SocialProvider.APPLE:
@@ -105,10 +104,12 @@ class SocialProviderListLinkView(APIView):
 class SocialProviderDetailView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(summary="Unlink a sign-in provider", tags=["Social auth"], request=None, responses={204: None, **errors(401, 403, 404, 409)})
+    @extend_schema(summary="Unlink a sign-in provider", tags=["Social auth"], request=None,
+                   description="Needs recent reauthentication (403 recent_reauth_required).", responses={204: None, **errors(401, 403, 404, 409)})
     def delete(self, request, provider):
         if provider not in SocialProvider.values and not slug_from_provider_key(provider):
             return _error("identity_not_found", 404)
+        require_recent_reauth(request)
         try:
             unlink_social_identity(request.user, provider)
         except SocialResolutionError as exc:

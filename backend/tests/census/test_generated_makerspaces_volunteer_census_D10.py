@@ -207,7 +207,8 @@ def test_convert_blocks_remainder_and_void_never_reminted():
 
 @pytest.mark.parametrize("kind,gross,floor,left", [
     ("discount", "3", "0", {"amount": Decimal("2"), "days": 0, "applied": Decimal("3")}),
-    ("free_days", "30", "29", {"amount": Decimal("0"), "days": 1, "applied": Decimal("1")}),
+    # One of two free days used: the unused day stays as money (decision B06), in the space's currency.
+    ("free_days", "30", "29", {"kind": "discount", "amount": Decimal("1"), "days": 0, "applied": Decimal("1")}),
 ])
 def test_partial_application_splits_and_stamps(kind, gross, floor, left):
     w = world(kind=kind, amount=5 if kind == "discount" else 0, days=2 if kind == "free_days" else 0)
@@ -220,7 +221,8 @@ def test_partial_application_splits_and_stamps(kind, gross, floor, left):
     remainder = VolunteerCredit.objects.get(split_from=credit)
     assert VolunteerCredit.objects.filter(pk=remainder.pk).values().get() == {
         "id": remainder.pk, "makerspace_id": w.space.pk, "member_id": w.member.pk, "minutes_converted": 0,
-        "kind": kind, "amount": left["amount"], "days": left["days"], "currency": credit.currency,
+        "kind": left.get("kind", kind), "amount": left["amount"], "days": left["days"],
+        "currency": w.currency.lower() if "kind" in left else credit.currency,
         "status": "available", "applied_payment_id": None, "applied_renewal_term_id": None,
         "applied_renewal_currency": "", "applied_amount": None, "applied_at": None,
         "split_from_id": credit.pk, "void_reason": "", "created_by_id": credit.created_by_id,

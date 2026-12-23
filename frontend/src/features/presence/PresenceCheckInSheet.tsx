@@ -3,7 +3,8 @@ import { ph, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useEffect, useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Callout, Field, Modal, SegmentedControl } from "../../components/ui";
+import { Callout, ErrorText, Field, Modal, SegmentedControl } from "../../components/ui";
+import { isRetryable } from "../../lib/api/errors";
 import { presenceApi, presenceKeys, usePresenceMutations, type PresenceStartInput } from "./api";
 import { LOCATION_FAILURE_TEXT, locationPermission, readLocation, type LocationFailure } from "./location";
 import { presenceErrorText, presetLabel, staffAlternative, presenceStatusLabels } from "./presenceCopy";
@@ -42,6 +43,8 @@ export function PresenceCheckInSheet({ slug, open, onClose, presets, member, cla
     return () => { live = false; };
   }, [open, selfCheckIn]);
   const projectRows = projects.data?.results ?? [];
+  // A claim session has no saved choice to read; everyone else chooses only once theirs is on screen (decision 2207).
+  const choiceKnown = claim || preference.isSuccess;
   const hideValue = hide ?? preference.data?.hide_on_display ?? false;
   const needsProject = member && status === "working" && projectId === null;
   const close = () => { setPhase({ kind: "idle" }); start.reset(); onClose(); };
@@ -54,7 +57,8 @@ export function PresenceCheckInSheet({ slug, open, onClose, presets, member, cla
     setPhase({ kind: "idle" });
     const input: PresenceStartInput = { duration_minutes: minutes, ...outcome.reading,
       status: member ? status : "guest", ...(member && status === "working" ? { project_id: projectId } : {}),
-      ...(offerPersonalOptOut ? { hide_on_display: hideValue } : {}) };
+      // Untouched, the server keeps the saved choice; sending our guess would overwrite it (screens-09 F4).
+      ...(offerPersonalOptOut && choiceKnown && hide !== null ? { hide_on_display: hide } : {}) };
     start.mutate(input, { onSuccess: close });
   };
 
@@ -82,6 +86,9 @@ export function PresenceCheckInSheet({ slug, open, onClose, presets, member, cla
         {member && status === "working" ? <ProjectPicker loading={projects.isLoading} error={projects.isError} rows={projectRows} value={projectId} onChange={setProjectId} /> : null}
         {hiddenFromScreens ? <p className="text-sm text-muted">{t`Your check-in is hidden from public screens.`}</p>
           : optOutAllowed === false ? <p className="text-sm text-muted">{t`This space's “who's in” display shows names, and hiding yours isn't offered here.`}</p>
+          : !choiceKnown ? preference.isError ? <ErrorText message={t`Couldn't load your saved display choice. You can still check in; your saved choice stays as it is.`}
+              onRetry={isRetryable(preference.error) ? () => { void preference.refetch(); } : undefined} />
+            : <LogoLoader label={t`Loading your saved display choice…`} size={48} className="min-h-11 py-3" />
           : <label className="flex min-h-11 items-start gap-3 text-sm"><input type="checkbox" role="switch" className="mt-0.5 h-5 w-5 accent-accent" checked={hideValue} onChange={(event) => setHide(event.target.checked)} />
             <span><span className="font-semibold text-ink">{t`Hide me on the display`}</span><span className="block text-muted">{optOutAllowed ? t`You'll appear as “A member” or “A guest”.` : t`Applies if this space lets people hide their name; you'll see the outcome after checking in.`}</span></span></label>}
         {disabledReason ? <p id={reasonId} className="text-sm text-muted">{disabledReason}</p> : null}

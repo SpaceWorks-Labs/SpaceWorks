@@ -75,16 +75,20 @@ def _create(user, space, membership, duration, *, actor, status, project=None,
                 and row.created_via_claim_session_id == getattr(claim, "pk", None)
                 and (hide_on_display is None or row.hide_on_display == hide_on_display)):
             return row
+    # A visit still running keeps its hidden name when this check-in says nothing about it: a claim visitor's
+    # choice lives only on that visit, never in the saved preference (screens-09 F4).
+    still_hidden = hide_on_display is None and any(row.hide_on_display and row.expires_at > now for row in active)
     for row in active:
         reason = "expired" if row.expires_at <= now else "superseded"
         _end(row, actor, reason, min(now, row.expires_at))
     if claim:
         # Temporary authority may read the existing default, never persist consent.
         preference = PresencePreference.objects.filter(makerspace=space, account=user).first()
-        hidden = hide_on_display if hide_on_display is not None else bool(preference and preference.hide_on_display)
+        hidden = hide_on_display if hide_on_display is not None else (
+            still_hidden or bool(preference and preference.hide_on_display))
     else:
         preference, _ = PresencePreference.objects.get_or_create(makerspace=space, account=user)
-        hidden = preference.hide_on_display if hide_on_display is None else hide_on_display
+        hidden = (still_hidden or preference.hide_on_display) if hide_on_display is None else hide_on_display
     if not claim and hide_on_display is not None and preference.hide_on_display != hide_on_display:
         preference.hide_on_display = hide_on_display
         preference.save(update_fields=["hide_on_display"])

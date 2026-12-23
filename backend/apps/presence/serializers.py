@@ -24,10 +24,17 @@ class PresenceRenewSerializer(StrictSerializer):
     duration_minutes = serializers.IntegerField(min_value=15, max_value=480)
 
 
+class SaidOnlyBooleanField(serializers.BooleanField):
+    """Absent means "not said". Stock DRF reads a missing form-encoded checkbox as False, which un-hid the person."""
+
+    default_empty_html = serializers.empty
+
+
 class PresenceStartSerializer(PresenceRenewSerializer):
     status = serializers.ChoiceField(choices=["working", "visiting", "guest"], required=False)
     project_id = serializers.IntegerField(min_value=1, required=False, allow_null=True)
-    hide_on_display = serializers.BooleanField(required=False)
+    hide_on_display = SaidOnlyBooleanField(
+        required=False, help_text="Send only a choice the person made; without it the saved choice stays.")
     latitude = serializers.FloatField(required=False, min_value=-90, max_value=90)
     longitude = serializers.FloatField(required=False, min_value=-180, max_value=180)
     accuracy = serializers.FloatField(required=False, min_value=0)

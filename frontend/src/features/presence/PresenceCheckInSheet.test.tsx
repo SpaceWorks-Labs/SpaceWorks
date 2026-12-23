@@ -54,7 +54,7 @@ describe("PresenceCheckInSheet", () => {
     fireEvent.click(screen.getByRole("button", { name: "Check in" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(startCalls()[0][0]).toBe("/public/lab/presence-sessions");
-    expect(startBody()).toEqual({ duration_minutes: 180, latitude: 12.97, longitude: 77.59, accuracy: 12, status: "visiting", hide_on_display: false });
+    expect(startBody()).toEqual({ duration_minutes: 180, latitude: 12.97, longitude: 77.59, accuracy: 12, status: "visiting" });
   });
 
   it("requires one of the member's own projects for Working and marks private ones", async () => {
@@ -131,11 +131,35 @@ describe("PresenceCheckInSheet", () => {
 
   it("offers the hide toggle only when personal opt-out is allowed", async () => {
     renderSheet();
-    const toggle = screen.getByRole("switch", { name: /Hide me on the display/ });
+    const toggle = await screen.findByRole("switch", { name: /Hide me on the display/ });
     fireEvent.click(toggle);
     fireEvent.click(screen.getByRole("button", { name: "Check in" }));
     await waitFor(() => expect(startCalls()).toHaveLength(1));
     expect(startBody()).toMatchObject({ hide_on_display: true });
+  });
+
+  it("never sends a guess over the saved choice when that choice did not load (screens-09 F4)", async () => {
+    const answer = api.memberRequest.getMockImplementation()!;
+    api.memberRequest.mockImplementation(async (path: string, options?: RequestInit) => {
+      if (path.endsWith("/preferences")) throw new StructuredApiError(503, {});
+      return answer(path, options);
+    });
+    renderSheet();
+    expect(await screen.findByText(/your saved choice stays as it is/)).toBeInTheDocument();
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Check in" }));
+    await waitFor(() => expect(startCalls()).toHaveLength(1));
+    expect(startBody()).not.toHaveProperty("hide_on_display");
+  });
+
+  it("does not send a choice while the saved one is still loading", async () => {
+    const answer = api.memberRequest.getMockImplementation()!;
+    api.memberRequest.mockImplementation((path: string, options?: RequestInit) =>
+      path.endsWith("/preferences") ? new Promise(() => undefined) : answer(path, options));
+    renderSheet();
+    fireEvent.click(screen.getByRole("button", { name: "Check in" }));
+    await waitFor(() => expect(startCalls()).toHaveLength(1));
+    expect(startBody()).not.toHaveProperty("hide_on_display");
   });
 
   it("says plainly that names are shown when opt-out is not allowed, and sends no hide flag", async () => {

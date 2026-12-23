@@ -6,6 +6,7 @@ from rest_framework.views import APIView
 from .authority import authorize
 from .errors import require, PayoutError
 from .obligation_models import EventPayoutObligation
+from .unit_scope import require_owners
 from .validation import PayoutValidationError
 from apps.tenant_migration.gate_runtime import assert_write_allowed
 from django.core.exceptions import ObjectDoesNotExist
@@ -63,6 +64,8 @@ def obligation(request, obligation_id, *, makerspace_id=None, owner=False):
         rows = rows.filter(makerspace_id=makerspace_id)
     row = get_object_or_404(rows, pk=obligation_id)
     authorize(request, row.makerspace, owner=owner, owner_id=row.owner_member_id)
+    if not owner:
+        require_owners(request.user, row.makerspace_id, [row.owner_member_id])
     assert_write_allowed(row.makerspace_id)
     return row
 

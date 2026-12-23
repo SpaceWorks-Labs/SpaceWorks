@@ -3,6 +3,7 @@ from datetime import timedelta
 from django.db.models import BigIntegerField, Case, Exists, F, OuterRef, Q, Subquery, Sum, Value, When
 from django.db.models.functions import Coalesce
 from django.utils import timezone
+from . import unit_scope
 from .obligation_models import EventPayoutObligation
 from .payout_models import EventPayoutEntry
 from .eligibility_models import PayoutHold
@@ -17,7 +18,7 @@ def install(pool_reader):
     _pool_reader = pool_reader
 
 
-def project(space):
+def project(space, actor=None):
     now = timezone.now()
     tips = EventPayoutEntry.objects.filter(obligation_id=OuterRef("pk"), amended_by__isnull=True,
         is_void=False).order_by().values("obligation_id").annotate(total=Sum("amount_minor")).values("total")
@@ -28,6 +29,9 @@ def project(space):
         row_hold=Exists(PayoutHold.objects.filter(obligation_id=OuterRef("pk"), action="hold", released_by_entry__isnull=True)),
         row_paid=Coalesce(Subquery(tips), Value(0), output_field=BigIntegerField()),
         row_remaining=F("approved_minor") - F("row_paid"))
+    limited = actor is not None and unit_scope.is_limited(actor, space.pk)
+    if limited:
+        rows = unit_scope.narrow(rows, actor, space.pk)
 
     def total(expression="row_remaining", condition=None):
         if condition is not None:
@@ -47,5 +51,6 @@ def project(space):
     currencies = [{"currency": row["currency"], **{key: row[f"sum_{key}"] for key in sums}} for row in grouped]
     # Missing/tombstoned domain data is explicitly unavailable, never guessed zero
     # or reconstructed from core debt. The domain owns all pool arithmetic.
-    pools = _pool_reader(makerspace_id=space.pk) if _pool_reader else None
+    # The pool budget is the whole space's money, so a unit-limited reader gets none of it.
+    pools = _pool_reader(makerspace_id=space.pk) if _pool_reader and not limited else None
     return {"currencies": currencies, "budget_snapshot": pools}

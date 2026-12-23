@@ -96,8 +96,11 @@ SETTLEMENT = Source(
 def _payouts(actor, space, now):
     from apps.payments.models import EventPayoutObligation
 
-    return rbac.scope_by_action(actor, A.VIEW_FINANCE, EventPayoutObligation.objects.filter(
-        makerspace=space, state="open")).select_related("owner_member")
+    from apps.payments.event_payouts import unit_scope
+
+    rows = rbac.scope_by_action(actor, A.VIEW_FINANCE, EventPayoutObligation.objects.filter(
+        makerspace=space, state="open"))
+    return unit_scope.narrow(rows, actor, space.pk).select_related("owner_member")
 
 
 EVENT_PAYOUT = Source(

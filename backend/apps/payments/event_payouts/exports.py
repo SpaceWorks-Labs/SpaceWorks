@@ -12,6 +12,7 @@ from .authority import authorize
 from .errors import require
 from .export_models import PayoutExportBatch, PayoutExportBatchItem
 from .obligation_models import EventPayoutObligation
+from .unit_scope import require_owners
 from .payee_workflow import current, projection
 from .queries import paid
 from .transactions import fingerprint, lock_finance_authority, prepared_scope
@@ -48,6 +49,7 @@ def create(*, request, makerspace_id, data):
     require(len(ids) == len(set(ids)) and 0 < len(ids) <= 500, "invalid_export_selection", status=400)
     seed = list(EventPayoutObligation.objects.filter(pk__in=ids, makerspace=space).order_by("pk"))
     require(len(seed) == len(ids), "not_found", status=404)
+    require_owners(request.user, space.pk, [row.owner_member_id for row in seed])
     accounts = tuple(sorted({request.user.pk, *(row.owner_member_id for row in seed if row.owner_member_id)}))
     digest = fingerprint({"action": "export.create", "makerspace_id": space.pk, "data": data})
     with prepared_scope(space.pk), transaction.atomic(), account_fences(accounts, (space.pk,)):
@@ -86,6 +88,7 @@ def download(*, request, makerspace_id, batch_id):
     assert_write_allowed(space.pk)
     batch = PayoutExportBatch.objects.get(pk=batch_id, makerspace=space)
     seed = list(EventPayoutObligation.objects.filter(export_items__batch=batch).order_by("pk"))
+    require_owners(request.user, space.pk, [row.owner_member_id for row in seed])
     accounts = tuple(sorted({request.user.pk, *(row.owner_member_id for row in seed if row.owner_member_id)}))
     with prepared_scope(space.pk, create=False), transaction.atomic(), account_fences(accounts, (space.pk,)):
         space = lock_makerspace(space.pk, role="write")

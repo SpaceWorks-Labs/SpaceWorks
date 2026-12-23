@@ -15,6 +15,7 @@ from .attachment_policy import EXTENSION_MIMES, MIME_EXTENSIONS, PURPOSES
 from .attachment_storage import FinanceStorage, asset_bucket
 from .authority import authorize
 from .errors import require
+from .unit_scope import require_owners
 from apps.constants import PRIVATE_NO_STORE
 
 
@@ -25,6 +26,8 @@ def authorized(request, *, makerspace_id, asset_id):
     authorize(request, space)
     assert_write_allowed(space.pk)
     row = get_object_or_404(FinanceAttachment, pk=asset_id, makerspace=space)
+    require_owners(request.user, space.pk,
+                   [row.obligation.owner_member_id if row.obligation_id else row.owner_member_id])
     held = held_for(row)
     refused = refusal(row, held=held, now=timezone.now())
     if refused:

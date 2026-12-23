@@ -12,7 +12,7 @@ from .authority import authorize
 from . import serializers as s, serializers_finance as f
 from . import serializers_responses as r
 from . import payout_workflow, payee_workflow, obligation_workflow, eligibility_workflow, exports
-from . import coordination, downloads
+from . import coordination, downloads, unit_scope
 from .obligation_models import EventPayoutObligation
 from .queries import summary
 from .reason_codes import reason_codes
@@ -25,6 +25,7 @@ class FinancePayoutListView(PrivateView):
         authorize(request, space)
         rows = rbac.scope_by_action(request.user, rbac.Action.VIEW_FINANCE,
             EventPayoutObligation.objects.filter(servable_q("makerspace"), makerspace=space)).order_by("-created_at", "pk")
+        rows = unit_scope.narrow(rows, request.user, space.pk)
         return paginate(request, rows, lambda row: summary(obligation(request, row.pk, makerspace_id=makerspace_id), request=request))
 
 
@@ -156,4 +157,4 @@ class PayoutDashboardView(PrivateView):
         from .dashboard import project
         space = get_object_or_404(Makerspace, pk=makerspace_id)
         authorize(request, space)
-        return Response(project(space))
+        return Response(project(space, request.user))

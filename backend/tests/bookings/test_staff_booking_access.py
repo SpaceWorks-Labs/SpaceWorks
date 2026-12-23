@@ -146,6 +146,21 @@ def test_staff_member_picker_is_scoped_paginated_and_excludes_inactive_accounts(
     assert client.get(url).status_code == 404  # #183B: typed 404 when the module is off
 
 
+def test_staff_member_picker_searches_by_name_and_member_number():
+    """screens-01b F9: the front desk finds one person in a large space without paging."""
+    makerspace, _, member, membership, space, client = setup_booking()
+    member.display_name = 'Zelda Quill'
+    member.save(update_fields=['display_name'])
+    membership.refresh_from_db()
+    url = reverse('admin-space-booking-eligible-members', kwargs={'pk': space.pk})
+    found = [row['member_id'] for row in client.get(url, {'q': 'quill'}).data['results']]
+    assert found == [member.pk]
+    assert client.get(url, {'q': 'nobody by this name'}).data['results'] == []
+    assert client.get(url, {'q': 'z'}).status_code == 400
+    if membership.member_number:
+        assert member.pk in [row['member_id'] for row in client.get(url, {'q': f'M-{membership.member_number}'}).data['results']]
+
+
 def test_staff_booking_input_cannot_invent_status_or_override_flags():
     _, _, member, _, space, client = setup_booking()
     assert create(client, space, payload(member, status='confirmed')).status_code == 400

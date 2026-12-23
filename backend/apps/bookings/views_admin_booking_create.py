@@ -23,6 +23,7 @@ from apps.bookings.views_admin_spaces import manageable_space
 from apps.hardware_requests.view_helpers import ERROR_401, ERROR_403, ERROR_404
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER, SubmissionKey
+from apps.makerspaces.member_search import person_search_q, search_term
 from apps.makerspaces.member_unit_scope import narrow_memberships
 from apps.makerspaces.models import MakerspaceMembership
 from apps.payments.models import Payment
@@ -102,12 +103,19 @@ class BookingEligibleMembersView(APIView):
 
     @extend_schema(
         tags=['Admin bookings'], summary='List active members for staff booking', request=None,
-        parameters=[OpenApiParameter('page', int)],
+        parameters=[
+            OpenApiParameter('q', str, description='Name, e-mail or member number; at least 2 characters.'),
+            OpenApiParameter('page', int),
+        ],
         responses={200: BookingEligibleMemberListSerializer, **ERRORS},
     )
     def get(self, request, pk):
         space = manageable_space(request.user, pk, "manage_reservations")
-        rows = _members(request.user, space).order_by('user__display_name', 'user__username', 'pk')
+        rows = _members(request.user, space)
+        term = search_term(request.query_params)
+        if term:
+            rows = rows.filter(person_search_q(term, 'user__', space.makerspace_id))
+        rows = rows.order_by('user__display_name', 'user__username', 'pk')
         paginator = _MemberPagination()
         page = paginator.paginate_queryset(rows, request, view=self)
         return paginator.get_paginated_response(BookingEligibleMemberSerializer(page, many=True).data)

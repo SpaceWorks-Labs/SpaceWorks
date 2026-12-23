@@ -1,10 +1,5 @@
-import re
-
-from django.db.models import Exists, OuterRef, Q
-from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
-from rest_framework.exceptions import ValidationError
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.views import APIView
 
@@ -15,15 +10,13 @@ from apps.events.event_permissions import MANAGE_REGISTRATIONS
 from apps.events.models import EventRegistration
 from apps.events.serializers_admin import EventEligibleMemberSerializer
 from apps.events.views_admin_event_detail import _manageable_event
+from apps.makerspaces.member_search import MIN_SEARCH_LENGTH, person_search_q, search_term  # noqa: F401 (re-export)
 from apps.makerspaces.member_unit_scope import narrow_memberships, narrow_user_queryset
 from apps.makerspaces.models import MakerspaceMembership
 from .registration_view_errors import REGISTRATION_ACTION_ERRORS
 
 
 _SCOPE_ACTION = 'manage_events'
-# Decision 2143: the door searches instead of scrolling one unbounded list.
-MIN_SEARCH_LENGTH = 2
-_NUMBER = re.compile(r"(\d{1,9})\s*$")
 
 
 class _EligibleMemberPagination(PageNumberPagination):
@@ -35,29 +28,6 @@ class EventEligibleMemberPageSerializer(serializers.Serializer):
     next = serializers.CharField(allow_null=True)
     previous = serializers.CharField(allow_null=True)
     results = EventEligibleMemberSerializer(many=True)
-
-
-def search_term(params):
-    """The trimmed `q`, or '' when absent. A one-letter term is refused rather than run."""
-    term = (params.get('q') or '').strip()
-    if term and len(term) < MIN_SEARCH_LENGTH:
-        raise ValidationError({'q': [gettext('Type at least %(count)d characters to search.')
-                                     % {'count': MIN_SEARCH_LENGTH}]})
-    return term
-
-
-def person_search_q(term, prefix, makerspace_id):
-    """Name, e-mail or this space's member number. Matching never adds a field to the row."""
-    query = Q()
-    for field in ('display_name', 'first_name', 'last_name', 'username', 'email'):
-        query |= Q(**{f'{prefix}{field}__icontains': term})
-    number = _NUMBER.search(term)
-    if number:
-        numbered = MakerspaceMembership.objects.filter(
-            user_id=OuterRef(f'{prefix}pk'), makerspace_id=makerspace_id, member_number=int(number.group(1)),
-        )
-        query |= Q(Exists(numbered))
-    return query
 
 
 class EventEligibleMemberListView(APIView):

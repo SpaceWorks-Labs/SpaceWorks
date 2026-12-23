@@ -3,6 +3,7 @@ import { useRef, useState, type FormEvent } from "react";
 
 import { invitationStateLabel, organizationActionLabel } from "./lifecycleLabels";
 import { ActionControl, EmptyState, ErrorText, ListRow, RelativeTime, StatusPill, PagePager } from "../../components/ui";
+import { NumberInput } from "../../components/ui/NumberInput";
 import type { OrganizationDetail } from "./organizationsApi";
 import {
   useCreateOrganizationInvitation,
@@ -11,6 +12,7 @@ import {
 } from "./organizationsApi";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
+import { useCopyText } from "../../lib/useCopyText";
 import { isRetryable } from "../../lib/api/errors";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
@@ -26,7 +28,7 @@ export function OrganizationInvitations({ organization }: { organization: Organi
   const [inviteeEmail, setInviteeEmail] = useState("");
   const [rawToken, setRawToken] = useState<string | null>(null);
   const [replayed, setReplayed] = useState(false);
-  const [failedCopy, setFailedCopy] = useState<string | null>(null);
+  const copy = useCopyText(t`Couldn't copy the link. Select it and copy it manually.`);
   const submitting = useRef(false);
   const operation = useRef<{ signature: string; key: string } | null>(null);
   const allowed = organization.governance_actions.includes("manage_organization_members");
@@ -71,7 +73,7 @@ export function OrganizationInvitations({ organization }: { organization: Organi
           {organization.granted_actions.map((action) => <label className="flex min-h-11 items-center gap-3 rounded-xl border border-line p-4 text-sm has-checked:border-accent has-checked:bg-accent-soft" key={action}><input type="checkbox" checked={grantedActions.includes(action)} onChange={() => setGrantedActions(toggle(grantedActions, action))} />{organizationActionLabel(action)}</label>)}
         </div></fieldset>
         <label className="grid max-w-md gap-1 text-sm font-semibold">{t`Invitee email (optional)`}<input className="desk-input font-normal" type="email" maxLength={254} value={inviteeEmail} onChange={(event) => setInviteeEmail(event.target.value)} /><span className="text-xs font-normal text-muted">{t`We email the link there, and to their own chat channels if they already have a verified account. Only a fingerprint of the address is kept.`}</span></label>
-        <label className="grid max-w-48 gap-1 text-sm font-semibold">{t`Expires in days`}<input className="desk-input" type="number" min="1" max="30" value={expiresInDays} onChange={(event) => setExpiresInDays(Number(event.target.value))} /></label>
+        <label className="grid max-w-48 gap-1 text-sm font-semibold">{t`Expires in days`}<NumberInput min={1} max={30} value={expiresInDays} onChange={setExpiresInDays} /></label>
         <button className="desk-button-primary w-fit" type="submit" disabled={create.isPending}>{create.isPending ? <><BoxArt size={16} mono />{t`Creating...`}</> : t`Create invitation`}</button>
         {create.error ? <p className="text-sm text-danger" role="alert">{create.error.message}</p> : null}
       </form> : <p className="mt-2 text-sm text-muted">{t`Only active, approved organizations can create invitations.`}</p>}
@@ -80,12 +82,8 @@ export function OrganizationInvitations({ organization }: { organization: Organi
         <p className="font-semibold">{t`Copy this link now`}</p>
         <input className="desk-input mt-2 w-full code-text" readOnly value={redeemUrl} aria-label={t`Invitation link`}
           onFocus={(event) => event.currentTarget.select()} />
-        <button className="desk-button mt-3" type="button" onClick={async () => {
-          setFailedCopy(null);
-          try { await navigator.clipboard.writeText(redeemUrl); }
-          catch { setFailedCopy(redeemUrl); }
-        }}>{t`Copy link`}</button>
-        {failedCopy === redeemUrl ? <p role="alert" className="mt-2 text-danger">{t`Couldn't copy the link. Select it and copy it manually.`}</p> : null}
+        <button className="desk-button mt-3" type="button" onClick={() => { void copy.copy(redeemUrl); }}>{copy.status === "copied" ? t`Copied` : t`Copy link`}</button>
+        {copy.message ? <p role={copy.role} className="mt-2 text-sm">{copy.message}</p> : null}
       </div> : null}
 
       {invitations.isLoading ? <LogoLoader size={48} className="min-h-24 py-3" /> : null}

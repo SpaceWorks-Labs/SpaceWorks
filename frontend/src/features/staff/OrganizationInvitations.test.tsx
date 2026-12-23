@@ -29,7 +29,7 @@ it("keeps authority removals available during suspension and hides grants and re
   fireEvent.click(await screen.findByRole("button", { name: "Manage Sam" }));
   const actions = within(screen.getByRole("menu")).getAllByRole("menuitem");
   expect(actions).toHaveLength(1);
-  expect(actions[0]).toHaveAccessibleName("Revoke Manage organization profile");
+  expect(actions[0]).toHaveAccessibleName("Revoke: Edit the organization profile");
 });
 
 describe("OrganizationInvitations action labels (OR-5)", () => {
@@ -62,11 +62,25 @@ describe("OrganizationInvitations action labels (OR-5)", () => {
       expect(vi.mocked(staffRequest).mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(1);
       fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
 
-      expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't copy the link.");
+      expect(await screen.findByText(/^Couldn't copy the link\./)).toBeVisible();
       expect(link).toHaveValue(`${window.location.origin}/organization-invitations/redeem/raw-invitation-once`);
     } finally {
       if (original) Object.defineProperty(navigator, "clipboard", original);
       else Reflect.deleteProperty(navigator, "clipboard");
     }
   });
+});
+
+it("asks before handing out organization authority, naming the person (screens-01b F14)", async () => {
+  vi.mocked(staffRequest).mockClear();
+  vi.mocked(staffRequest).mockResolvedValueOnce({ count: 1, next: null, results: [{
+    id: 2, user_id: 12, display_name: "Sam", username: "sam", email: "sam@example.test", status: "active",
+    governance_actions: [], granted_actions: ["manage_events"], created_at: "2026-11-01T00:00:00Z",
+  }] });
+  render(<QueryClientProvider client={new QueryClient()}><OrganizationMemberships organization={organization} /></QueryClientProvider>);
+  expect(await screen.findByText(/Makerspace actions: Manage events/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Manage Sam" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Grant: Manage organization members" }));
+  expect(screen.getByRole("dialog", { name: "Give this to Sam?" })).toBeVisible();
+  expect(vi.mocked(staffRequest).mock.calls.some(([, init]) => init?.method)).toBe(false);
 });

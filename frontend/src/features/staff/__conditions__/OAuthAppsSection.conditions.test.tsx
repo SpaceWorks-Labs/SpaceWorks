@@ -33,11 +33,11 @@ describe("OAuth apps by state", () => {
     show([]);
     await screen.findByText(/No apps registered/);
     const button = screen.getByRole("button", { name: "Register app" });
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-disabled", "true");
     fireEvent.change(screen.getByLabelText("App name"), { target: { value: "New app" } });
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-disabled", "true");
     fireEvent.change(screen.getByLabelText("Redirect URIs (https, one per line)"), { target: { value: "https://a.example/cb" } });
-    expect(button).toBeEnabled();
+    expect(button).not.toHaveAttribute("aria-disabled");
   });
   it("registering shows the client ID and the secret once, then reloads the list", async () => {
     const invalidate = show([]);
@@ -58,6 +58,8 @@ describe("OAuth apps by state", () => {
   it("switching an app off sends the new state and reloads the list", async () => {
     const invalidate = show([app()]);
     fireEvent.click(await screen.findByRole("button", { name: "Switch off" }));
+    // screens-01b F34: everyone who connected it loses it, so it asks first.
+    fireEvent.click(within(screen.getByRole("dialog", { name: /^Switch off/ })).getByRole("button", { name: "Switch off" }));
     await waitFor(() => expect(api.staffRequest).toHaveBeenCalledWith("/admin/oauth-apps/3", expect.objectContaining({ method: "PATCH", body: JSON.stringify({ is_active: false }) })));
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["oauth-apps", 5] }));
   });
@@ -75,6 +77,7 @@ describe("OAuth apps by state", () => {
     const button = await screen.findByRole("button", { name: "Switch off" });
     api.staffRequest.mockRejectedValue(new StructuredApiError(403, { detail: "Only a Space Manager can change apps.", code: "forbidden" }));
     fireEvent.click(button);
+    fireEvent.click(within(screen.getByRole("dialog", { name: /^Switch off/ })).getByRole("button", { name: "Switch off" }));
     expect(await screen.findByText("Only a Space Manager can change apps.")).toBeVisible();
   });
   it("a refused delete shows the server's sentence instead of failing silently", async () => {

@@ -1,17 +1,16 @@
 import { ph, plural, t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 
 import { EmptyState, ErrorBlock, ErrorText, ListRow, OverflowMenu, RelativeTime, StatusPill, PagePager } from "../../components/ui";
+import { organizationActionLabel } from "./lifecycleLabels";
 import type { OrganizationDetail } from "./organizationsApi";
 import { useUpdateOrganizationMember } from "../organizations/organizationSelfServiceApi";
 import { useOrganizationMemberships } from "./organizationsApi";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
 
-/** Governance actions get plain names; makerspace action codes stay readable as a fallback. */
-const actionLabel = (action: string) => ({ manage_organization_profile: t`Manage organization profile`,
-  manage_organization_members: t`Manage organization members` } as Record<string, string>)[action] ?? action.replace(/_/g, " ");
-const actionList = (actions: string[]) => actions.map(actionLabel).join(", ") || t`none`;
+const actionList = (actions: string[]) => actions.map(organizationActionLabel).join(", ") || t`none`;
 
 export function OrganizationMemberships({ organization }: { organization: OrganizationDetail }) {
   const update = useUpdateOrganizationMember(organization.id);
@@ -34,7 +33,7 @@ export function OrganizationMemberships({ organization }: { organization: Organi
         <div className="mt-3 grid gap-3">{memberships.data.results.map(member => <ListRow key={member.id}
           title={member.display_name || member.username}
           identity={{ kind: "avatar", name: member.display_name || member.username, seed: String(member.user_id) }}
-          meta={<><span className="[overflow-wrap:anywhere]">{member.email}</span> {t` · Joined `}<RelativeTime date={member.created_at} /><br />{t`Governance: ${ph({ actionList: actionList(member.governance_actions) })}`}
+          meta={<><span className="[overflow-wrap:anywhere]">{member.email}</span>{" · "}<Trans>Joined <RelativeTime date={member.created_at} /></Trans><br />{t`Governance: ${ph({ actionList: actionList(member.governance_actions) })}`}
             <br />{t`Makerspace actions: ${ph({ actionList: actionList(member.granted_actions) })}`}</>}
           right={<div className="flex flex-wrap items-center gap-2"><StatusPill label={member.status === "active" ? t`Active` : member.status === "suspended" ? t`Suspended` : member.status} tone={member.status === "active" ? "success" : "warn"} />
             {canGrant || member.status === "active" || member.governance_actions.length || member.granted_actions.length ? <OverflowMenu label={t`Manage ${ph({ memberDisplayName: member.display_name || member.username })}`} actions={[
@@ -43,8 +42,11 @@ export function OrganizationMemberships({ organization }: { organization: Organi
                 ...(member.status === "active" ? { confirm: { title: t`Suspend this member?`, message: t`They lose this organization's authority until reactivated.`, confirmLabel: t`Suspend` } } : {}) }] : []),
               ...(["governance_actions", "granted_actions"] as const).flatMap(field =>
                 [...new Set([...member[field], ...(canGrant ? organization[field] : [])])].map(action => ({
-                  label: member[field].includes(action) ? t`Revoke ${ph({ actionLabel: actionLabel(action) })}` : t`Grant ${ph({ actionLabel: actionLabel(action) })}`,
+                  label: member[field].includes(action) ? t`Revoke: ${ph({ actionLabel: organizationActionLabel(action) })}` : t`Grant: ${ph({ actionLabel: organizationActionLabel(action) })}`,
                   pending: update.isPending,
+                  confirm: member[field].includes(action)
+                    ? { title: t`Take this away from ${ph({ memberDisplayName: member.display_name || member.username })}?`, message: t`They can no longer do this for ${ph({ organizationName: organization.name })}: ${ph({ actionLabel: organizationActionLabel(action) })}.`, confirmLabel: t`Take away` }
+                    : { title: t`Give this to ${ph({ memberDisplayName: member.display_name || member.username })}?`, message: t`They will be able to do this for ${ph({ organizationName: organization.name })}: ${ph({ actionLabel: organizationActionLabel(action) })}.`, confirmLabel: t`Give` },
                   // Existing target actions stay revocable even when the actor
                   // lacks them; only held actions appear as possible additions.
                   onClick: () => update.mutate({ memberId: member.id, [field]: member[field].includes(action)

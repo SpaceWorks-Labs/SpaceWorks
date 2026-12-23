@@ -39,6 +39,8 @@ def deliver_transient_email_task(self, log_id, sealed):
         try:
             raise self.retry(countdown=_retry_countdown(self.request.retries))
         except self.MaxRetriesExceededError:
+            # The one to page on: nothing will send this message now.
+            logger.error("transient_email_gave_up", extra={"email_log_id": log_id, "attempts": self.request.retries + 1})
             return
 
 
@@ -57,7 +59,9 @@ def deliver_transient_sms_task(self, sealed):
         return
     outcome = send_sms_now(to=payload["to"], body=payload["body"])
     if outcome == "failed":
+        logger.warning("transient_sms_failed", extra={"attempt": self.request.retries})
         try:
             raise self.retry(countdown=_retry_countdown(self.request.retries))
         except self.MaxRetriesExceededError:
+            logger.error("transient_sms_gave_up", extra={"attempts": self.request.retries + 1})
             return

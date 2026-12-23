@@ -74,6 +74,36 @@ Email, SMS, push, chat and webhook notifications are sent by the Celery worker. 
 
 - **Worker health.** The Platform dashboard shows the last worker heartbeat (each mail task records one). A stale heartbeat with a growing backlog means the worker is down: `docker compose ps worker` and `docker compose logs worker`.
 - **Backlog.** In `/control/`, open Email logs (status `pending`/`failed`) and Notification envelopes (`processed at` empty). Redis queue depth: `docker compose exec redis redis-cli llen celery`.
-- **Stuck jobs.** Fan-out jobs that failed six times are marked dead and log `fanout_job_dead`; one-time-code mail logs `transient_email_failed` and `transient_payload_expired`. Alert on those log lines.
+- **Stuck jobs.** Fan-out jobs that failed six times are marked dead and log `fanout_job_dead`; one-time-code mail logs `transient_email_failed` for each failed attempt, `transient_email_gave_up` when no attempt is left and `transient_email_payload_expired` when the code expired first. See [Alerts and what to do](#alerts-and-what-to-do).
 - **Brokerless and free installs** have no separate worker; messages are sent inline by the web container and the scheduler tick drains retries.
 
+## Alerts and what to do
+
+The Platform dashboard runs the problem checks named in the last column. With Prometheus, alert on these metrics:
+
+| Metric and condition | What it means | What to do | Check |
+| --- | --- | --- | --- |
+| `spaceworks_celery_broker_up` is 0 | Redis does not answer. Nothing is queued or delivered. | `docker compose ps redis`, then the Redis logs. | none |
+| `spaceworks_worker_up` is 0 for 5 minutes | No worker heartbeat. Messages wait in the queue. | `docker compose ps worker` and `docker compose logs worker`; restart it. | `email` |
+| `spaceworks_worker_heartbeat_age_seconds` keeps rising | The same, with how long it has been. | As above. | `email` |
+| `spaceworks_celery_queue_length` keeps growing for 10 minutes | The worker is down or slower than the work arriving. | Check the worker, then the outbound providers. | `email` |
+| `spaceworks_scheduled_task_failing` is 1 | The latest run of that task failed. | Search the logs for `scheduled_task_failed` or the task name. | `scheduler` |
+| `spaceworks_scheduled_task_last_run_timestamp_seconds` older than three times the task's cadence | Beat or the cron entry stopped. | Check the beat container or the host's scheduler. | `scheduler` |
+| `spaceworks_backup_failed` is 1 | The latest deployment backup failed. | Read the error on the Platform dashboard, then [verify a backup](backups.md#verify-a-backup). | `backup` |
+| `spaceworks_backup_last_success_timestamp_seconds` older than 36 hours on a daily schedule | The backup is overdue. | Check the scheduler and storage, then run a backup. | `backup` |
+| Readiness answers 503 | The database, migrations, restore marker or encryption keys are not usable. | Sign in as staff and read the `detail` field, then the backend logs. | none |
+
+Alert on these log events:
+
+| Log event | What it means | What to do |
+| --- | --- | --- |
+| `scheduled_task_failed` | A task under `run_scheduled_tasks` raised. `error_type` and `trace` say where. | Fix the cause; the next pass runs it again. |
+| `transient_email_gave_up` | A one-time message by email will not be sent. | Check the mail settings; the person has to ask for a new code. |
+| `transient_sms_gave_up` | A one-time message by text will not be sent. | Check the SMS provider settings. |
+| `transient_email_payload_expired` | The worker reached the message after its code expired. | Check the worker and the queue length. |
+| `fanout_job_dead` | A notification job failed six times and stopped. | Use `fn` and `error_class` to find the cause. |
+| `metrics_broker_unreachable` | The metrics scrape could not reach Redis. | As for `spaceworks_celery_broker_up`. |
+| `worker_heartbeat_write_failed` | The worker could not record its heartbeat in the cache. | Check Redis. |
+| `payment_checkout_creation_failed` | A payment page could not be opened. | Check the payment provider settings for the space. |
+| `payment_bill_recovery_failed` | A charge could not be recorded again by the sweeper. | Search the logs around it; the sweeper retries. |
+| `evidence_storage_unavailable` | Photo storage did not answer. | Check the object storage service and its credentials. |

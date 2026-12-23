@@ -18,3 +18,8 @@ def test_an_empty_search_lists_every_team_of_the_event(params):
 def test_name_and_state_narrow_the_event_list():
     sql = where({"q": " Robo ", "state": "forming"})
     assert '"event_id" = 4' in sql and "%Robo%" in sql.replace("%%", "%") and '"state" = forming' in sql
+
+
+def test_a_registration_row_carries_the_member_so_forms_can_pick_a_person():
+    from apps.events.serializers_registration_admin import EventRegistrationAdminSerializer
+    assert "member_id" in EventRegistrationAdminSerializer().fields

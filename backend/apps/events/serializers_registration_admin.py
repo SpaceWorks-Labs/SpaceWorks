@@ -19,6 +19,7 @@ class EventRegistrationAdminSerializer(PaymentSummaryMixin, serializers.ModelSer
     event_id = serializers.IntegerField(read_only=True)
     ticket_type_id = serializers.IntegerField(read_only=True, allow_null=True)
     ticket_type_name = serializers.SerializerMethodField(help_text="Decision 248: the ticket's name, so the list shows it without a second call.")
+    member_id = serializers.IntegerField(read_only=True, allow_null=True, help_text="The account behind this place, so staff forms can pick a person by name.")
     no_longer_eligible = serializers.BooleanField(read_only=True, default=False)
     payment = serializers.SerializerMethodField()
     restore_until = serializers.SerializerMethodField()
@@ -30,7 +31,7 @@ class EventRegistrationAdminSerializer(PaymentSummaryMixin, serializers.ModelSer
     class Meta:
         model = EventRegistration
         fields = (
-            'no_longer_eligible', 'id', 'event_id', 'name', 'email', 'phone', 'custom_answers',
+            'no_longer_eligible', 'id', 'event_id', 'member_id', 'name', 'email', 'phone', 'custom_answers',
             'status', 'created_at', 'payment', 'ticket_type_id', 'ticket_type_name', 'quoted_amount', 'discount_amount',
             'cancelled_at', 'status_before_cancel', 'restore_until', 'is_crew', 'attendance_reply',
             'came_via',

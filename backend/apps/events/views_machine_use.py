@@ -60,7 +60,7 @@ class MemberMachineUseEventsView(APIView):
             raise NotFound()
         require_member_account(user)
         space = get_object_or_404(servable_queryset(Makerspace.objects.all()), pk=makerspace_id)
-        if not MakerspaceMembership.objects.filter(user=user, makerspace=space).exists():
+        if not MakerspaceMembership.objects.filter(user=user, makerspace=space, status="active").exists():
             raise NotFound()
         response = Response(_options(eligible_events(user, space)))
         response["Cache-Control"] = "no-store"

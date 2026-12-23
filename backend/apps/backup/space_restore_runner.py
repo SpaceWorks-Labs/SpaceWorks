@@ -8,7 +8,6 @@ then restores object bytes, audits and notifies (Q15). The deployment must be NO
 """
 
 import logging
-import uuid
 
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -109,7 +108,7 @@ def _apply_and_restore_objects(op):
     from .space_restore_staging import opened_space_archive
 
     space = op.makerspace
-    owner_id = uuid.uuid4()
+    owner_id = op.pk  # so the resume sweep can tell this restore's gate if the worker dies
     with opened_space_archive(op.archive, space) as archive:
         try:
             with quiesced_snapshot(space, op.confirmed_by, owner_id=owner_id):

@@ -3,7 +3,8 @@
 Requests dispatch the preview and apply steps straight away. The sweep picks up any
 step whose dispatch was lost (and runs them brokerless on the free profile), one
 operation per tick, and fails a step that was interrupted mid-way so the operator sees
-it instead of a restore that never moves.
+it instead of a restore that never moves. It also reopens a space whose restore worker was
+killed while the space was closed to writes.
 """
 
 import logging
@@ -39,6 +40,7 @@ def resume_space_restores_task(self):
     from .space_restore_services import fail
 
     now = timezone.now()
+    _reopen_abandoned_spaces(now)
     for op in Op.objects.filter(stage=Op.Stage.STAGING, updated_at__lt=now - STALE_PREVIEW)[:10]:
         fail(op.pk, (Op.Stage.STAGING,), SpaceRestoreError("preview_interrupted", "The preview was interrupted."))
     for op in Op.objects.filter(stage=Op.Stage.APPLYING, applied_at__lt=now - STALE_APPLY)[:10]:
@@ -53,6 +55,30 @@ def resume_space_restores_task(self):
     if waiting is not None:
         return bool(run_apply(waiting.pk))
     return False
+
+
+def _reopen_abandoned_spaces(now):
+    """Reopen source gates a killed restore left closed; a restore owns its gate by its own id.
+
+    ``recover_expired`` proves the lease ran out and nobody holds the space's exclusive lock,
+    so a restore that is still running, or another migration's gate, is never touched.
+    """
+    from apps.tenant_migration.gate_errors import SourceMigrationRecoveryError
+    from apps.tenant_migration.models import SourceMigrationGate
+    from apps.tenant_migration.source_gate import recover_expired
+
+    from .models import MakerspaceRestoreOperation as Op
+
+    closed = SourceMigrationGate.objects.filter(
+        state__in=(SourceMigrationGate.State.DRAINING, SourceMigrationGate.State.QUIESCED),
+        lease_expires_at__lt=now,
+    ).select_related("makerspace")
+    for op in Op.objects.filter(pk__in=closed.values("owner_id")).select_related("makerspace", "confirmed_by")[:10]:
+        try:
+            recover_expired(op.makerspace, op.confirmed_by, now=now)
+        except SourceMigrationRecoveryError as exc:
+            logger.warning("space_restore_gate_not_reopened",
+                           extra={"restore_id": str(op.pk), "error_code": exc.code})
 
 
 def _dispatch(task, op):

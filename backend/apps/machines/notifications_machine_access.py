@@ -20,6 +20,7 @@ from apps.makerspaces.local_time import to_local
 KIND = "machines.access_grant"
 WORDS = {"granted": gettext_noop("granted"), "revoked": gettext_noop("revoked")}
 EXPIRY_WARNING_DAYS = 7
+BATCH = 200
 
 
 def version(grant):
@@ -82,21 +83,30 @@ def notify_expiring(now=None):
         makerspace_id__in=live_space_ids("machines"))
     due = rows.select_related("makerspace", "machine", "machine_type", "member").filter(
         revoked_at__isnull=True, expiry_notice_sent_at__isnull=True, expires_at__gt=moment,
-        expires_at__lte=moment + timedelta(days=EXPIRY_WARNING_DAYS)).order_by("makerspace_id", "pk")[:200]
-    counts, sent = {"skipped": 0}, 0
-    for grant in due:
-        with fanout_tenant_write(grant.makerspace_id, operation="machine_access_expiry", counts=counts) as go:
-            if not go:
+        expires_at__lte=moment + timedelta(days=EXPIRY_WARNING_DAYS)).order_by("makerspace_id", "pk")
+    counts, sent, blocked = {"skipped": 0}, 0, set()
+    while True:
+        # A skipped space's grants stay unmarked; leave it out so they cannot fill every batch.
+        batch = list(due.exclude(makerspace_id__in=blocked)[:BATCH])
+        newly_blocked = False
+        for grant in batch:
+            if grant.makerspace_id in blocked:
                 continue
-            # Claim this expiry so a concurrent renewal retains its own reminder.
-            if not MachineAccessGrant.objects.filter(
-                pk=grant.pk, expires_at=grant.expires_at, revoked_at__isnull=True,
-                expiry_notice_sent_at__isnull=True,
-            ).update(expiry_notice_sent_at=moment):
-                continue
-            notify_access(grant, "expiring")
-            sent += 1
-    return sent
+            with fanout_tenant_write(grant.makerspace_id, operation="machine_access_expiry", counts=counts) as go:
+                if not go:
+                    blocked.add(grant.makerspace_id)
+                    newly_blocked = True
+                    continue
+                # Claim this expiry so a concurrent renewal retains its own reminder.
+                if not MachineAccessGrant.objects.filter(
+                    pk=grant.pk, expires_at=grant.expires_at, revoked_at__isnull=True,
+                    expiry_notice_sent_at__isnull=True,
+                ).update(expiry_notice_sent_at=moment):
+                    continue
+                notify_access(grant, "expiring")
+                sent += 1
+        if not newly_blocked:
+            return sent
 
 
 def register():

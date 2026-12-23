@@ -81,7 +81,7 @@ export function EventCertificateDesigner({ makerspaceId, eventId }: { makerspace
       ownDesigns={query.data?.own_designs ?? []} usesDefault={Boolean(query.data?.uses_default)} />
     {query.isLoading ? <LiveStatus as="div"><span className="sr-only">{t`Loading the certificate design…`}</span><LogoLoader size={48} className="min-h-48 py-3" /></LiveStatus> : null}
     {query.isError && isRetryable(query.error) ? <button className="desk-button" type="button" onClick={() => { void query.refetch(); }}>{t`Retry loading the design`}</button> : null}
-    <SeedPicker eventId={eventId} version={query.data?.event_version} kind="certificate" onInstall={(value) => {
+    <SeedPicker eventId={eventId} version={query.data?.event_version} kind="certificate" unsaved={dirty} onInstall={(value) => {
       setDraft({ parameters: compileCertificateV2(value.document), artwork_id: null }); setDirty(false);
       void client.invalidateQueries({ queryKey: ["events", "credentials", eventId] });
     }} />

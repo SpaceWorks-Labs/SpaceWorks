@@ -64,9 +64,9 @@ About five minutes from a fresh server to a working staff console.
    curl -fsSL https://github.com/SpaceWorks-Labs/SpaceWorks/releases/latest/download/install.sh | sh
    ```
 
-   Quick setup asks only for the web address, your makerspace's name, the areas you run and your
-   email. Each question has a suggested answer you accept with Enter, and nothing changes until you
-   confirm the summary.
+   Quick setup asks only for the full website or API only, the web address, your makerspace's name, the
+   areas you run, your timezone and your email. Each question has a suggested answer you accept with
+   Enter, and nothing changes until you confirm the summary.
 2. **Open the address it prints**: your domain, or `http://localhost/admin` for a trial on this computer.
 3. **Sign in with your admin account.** The installer creates it and saves a generated password in
    `/opt/spaceworks/.spaceworks-bootstrap-credential.json`. At first sign-in you choose your own
@@ -76,11 +76,11 @@ About five minutes from a fresh server to a working staff console.
    staff invitations. Every step can be skipped and resumed later, and a "Next steps" card tracks
    what is left.
 
-The install log is `/opt/spaceworks/install.log`. Run the same command again to update. For your own domain with HTTPS, an API-only server, external storage or a cloud provider, see [Install options](#install-options) and [Choose your hosting](docs/choose-your-hosting.md).
+The install log is `/opt/spaceworks/install.log`. Run the same command again to update or go back to the previous release; every choice is in [Quick install](docs/hosting/quick-install.md#running-it-again). For your own domain with HTTPS, an API-only server, external storage or a cloud provider, see [Install options](#install-options) and [Choose your hosting](docs/choose-your-hosting.md).
 
 ### What you need to run it
 
-- A **64-bit Linux server or Mac with Docker**; the Linux installer can install Docker, while a Mac needs Docker Desktop running. See [installation](docs/install-and-update.md#install-in-one-line).
+- A **64-bit Linux server or Mac with Docker**; the Linux installer can install Docker, while a Mac needs Docker Desktop running. It needs at least 2 GB of RAM (4 GB recommended), and 3 GB more if you run [Events on a public domain](docs/events/operations.md), because setup then adds a virus scanner. See [Quick install](docs/hosting/quick-install.md#before-you-start).
 - A **domain for HTTPS** on a public site; a local trial can use localhost. See [hosting](docs/choose-your-hosting.md).
 - An **email provider** for sign-in codes, invitations and mail, configured through SMTP or a supported provider. See [email setup](docs/install-and-update.md#hybrid-setup-outside-database-redis-storage-and-email).
 - **Optional external object storage**: use your S3-compatible provider, or keep the bundled Silo storage for uploads and evidence. See [storage choices](docs/self-hosting.md#api-only-and-external-storage).
@@ -113,6 +113,7 @@ Start with the areas you run; the linked guides cover setup and daily work.
 - [Public pages](frontend/src/help-content/en/space-manager/public-site-and-branding.md) and the [TV display](docs/how-to/display-screens.md): share your space, opening hours and privacy-controlled live information.
 - [Connected devices](frontend/src/help-content/en/machine-manager/devices-and-integrations.md) and [kiosks](frontend/src/help-content/en/handover/kiosk-stations.md): connect supported printers and label devices, and run a shared handover desk.
 - [Reports](frontend/src/help-content/en/space-manager/insights-and-audit.md): review activity, export records and follow the audit trail.
+- **Languages**: the app speaks English and German. Each person picks their language, a space sets its default, and text that has no German yet shows in English. See [Languages and translations](docs/i18n.md).
 - [Backups and moving between hosts](frontend/src/help-content/en/space-manager/backups-and-exports.md): keep restore points, export records and request a move to your own server.
 
 ## Integrations
@@ -122,10 +123,10 @@ makerspace; leave one out and nothing else changes.
 
 | Area | Works with |
 | --- | --- |
-| **Phone apps** | The API and registrations for your own branded Android and iOS apps, for members and staff, with push notifications and staff access as a verified step-up ([mobile integration](docs/mobile-integration.md)). Download the apps from GitHub Releases: [Android](https://github.com/SpaceWorks-Labs/SpaceWorks-Android/releases/latest), [iOS](https://github.com/SpaceWorks-Labs/SpaceWorks-iOS/releases/latest) |
+| **Phone apps** | The API and registrations for your own branded Android and iOS apps, for members and staff, with push notifications and staff access as a verified step-up ([mobile integration](docs/mobile-integration.md)). The official [Android](https://github.com/SpaceWorks-Labs/SpaceWorks-Android) and [iOS](https://github.com/SpaceWorks-Labs/SpaceWorks-iOS) apps are in development and have no release to download yet |
 | **Connected machines** | Printers and label printers on your own network, enrolled with a signed device identity; jobs report back through the normal workflow ([device protocol](docs/device-protocol.md)) |
 | **Messages** | Email, in-app inbox, Telegram, Slack, Mattermost, Discord, SMS and WhatsApp (Twilio or Meta), routed to the [rooms and people](docs/notification-routing.md) you choose |
-| **Sign-in** | Password, Google, Apple, GitHub, your own OIDC provider and phone codes ([sign-in methods](docs/sign-in-and-borrowing.md)) |
+| **Sign-in** | Password, passkeys, Google, Apple, GitHub, Clerk, Supabase, Firebase, your own OIDC provider and phone codes ([sign-in methods](docs/sign-in-and-borrowing.md)) |
 | **Payments** | Stripe and Razorpay checkout, UPI QR codes, offline receipts, and India GST invoices ([payments and billing](docs/payment-billing.md)) |
 | **Calendars** | One-click "Add to Google Calendar", `.ics` downloads on event and booking confirmations, and subscribable iCal feeds for events, bookings and maintenance that any calendar app can read |
 | **Your own systems** | The [API guide](docs/api-guide.md): Swagger and ReDoc on every deployment, signed [webhooks](docs/webhooks-v2.md), scoped and signed [API clients](docs/api-client-protocol.md) (also space to space), personal access tokens, OAuth app connections, and CSV/XLSX import and export |
@@ -181,7 +182,7 @@ online card checkout on top. Paths are under `backend/apps/`.
 | [`stock_transfers`](docs/MODULES.md#stock_transfers) | Stock moves inside and between spaces. | Opt-in. | None. | Transfer tab vanishes. |
 | [`qr_print_batches`](docs/MODULES.md#qr_print_batches) | Batched QR label ZIPs. | Opt-in. | None. | QR tools tab vanishes; core QR issuance stays in scanner and items. |
 | [`stocktake`](docs/MODULES.md#stocktake) | Scan-first stocktake and variance. | Opt-in. `stocktake.discipline`. | None. | Stocktake tab vanishes. |
-| [`machines`](docs/MODULES.md#machines) | Machine registry, operators, usage, sessions, documents. | Opt-in. `machines.*` (certifications, supervised sessions, time booking, integrations). | `charges.machines` records a metered machine session when it stops (`machines/sessions_billing.py`). Online rail: `payments.machines`, which needs `machine_service` and `payments`. | Machine tab, public machines feed and sessions refuse. |
+| [`machines`](docs/MODULES.md#machines) | Machine registry, operators, usage, sessions, documents. | Opt-in. `machines.*` (machine access, supervised sessions, time booking, integrations). | `charges.machines` records a metered machine session when it stops (`machines/sessions_billing.py`). Online rail: `payments.machines`, which needs `machine_service` and `payments`. | Machine tab, public machines feed and sessions refuse. |
 | [`machine_service`](docs/MODULES.md#machine_service) | Service requests for every machine type, with a pickup queue. | Opt-in. `machines.job_requests`, `machines.job_quotes`, `machines.batch_start`, `machines.pay_before_pickup`, `machines.structured_intake`. | `charges.machines` records a priced job when it completes (`machines/job_charges.py`, `machines/service_payments.py`). | Job requests and pickups refuse; machines and sessions stay. |
 | [`devices`](docs/MODULES.md#devices) | Printers and label printers with a signed key. | Opt-in. | None. | Device enrolment and adapters refuse. |
 | [`events`](docs/MODULES.md#events) | Events, tickets, registration, check-in and the programme. | Opt-in. Dozens of `events.*` switches, among them `events.deposits`, `events.venue_fees` and `events.orders`. | `charges.events` records ticket orders (`events/orders_checkout.py`), paid registrations (`events/service_payments.py`), venue fees (`events/venue_fees.py`), entry fees (`events/submissions/entry_fees.py`), paid teams (`events/hackathons/team_payments.py`), deposits (`events/judging/deposits.py`). Online rail: `payments.events`. | Event routes, public events and the machine-use picker answer 404; registrations are kept. |
@@ -332,12 +333,12 @@ It installs the **latest published release**: it downloads the release bundle, v
 release's `SHA256SUMS` (and the cosign signature when `cosign` is installed) and only then runs it.
 To read the script first, download it, inspect it and run it (see
 [Inspect before running](docs/install-and-update.md#inspect-before-running)). It then offers
-**quick setup** (the recommended answers, about a dozen questions) or the full questionnaire. Answer
+**quick setup** (about six questions, plus one for each area) or the full questionnaire. Answer
 **n** to quick setup to choose each option yourself, each with a default you accept with Enter:
 
-- hosting (one makerspace, several, or hosting other makerspaces) and **Full or API-only**;
+- hosting (one makerspace, several, hosting other makerspaces, or the free profile) and **Full or API-only**;
 - HTTPS (plain HTTP on this computer for a trial, automatic HTTPS with your domain and a certificate
-  email, or your own reverse proxy) and file storage (bundled, or your S3 buckets);
+  email, your own reverse proxy, or a Cloudflare Tunnel) and file storage (bundled, or your S3 buckets);
 - your organization, makerspace, sign-in options and which areas to turn on (inventory, machines,
   events, bookings, membership...), then the admin username, email and password.
 
@@ -346,16 +347,17 @@ It shows one summary and **changes nothing until you confirm**; then it installs
 - **API-only** runs just the backend, for the mobile apps and integrations, with no website
   container: answer **2** at the frontend question or add `--frontend api-only`
   (`curl ... | sh -s -- --frontend api-only`). It needs HTTPS.
-- **Windows:** run the command inside WSL2 (Ubuntu) or a Linux VM. `setup.ps1` is only a developer
-  helper, not an installer.
+- **Windows:** see where the installer runs in [Quick install](docs/hosting/quick-install.md). `setup.ps1` is
+  only a developer helper, not an installer.
 - `sh -s -- --dry-run` checks the host and shows the plan without installing anything;
   `--version X.Y.Z` (or `SPACEWORKS_VERSION=X.Y.Z`) installs a specific release; `--uninstall` removes
   the services and keeps your data; `--help` lists every option.
 
-You need a 64-bit (x86_64 or arm64) machine with at least 2 GB of RAM (4 GB recommended) and 10 GB of free disk, and internet access to `github.com` and `ghcr.io`. Run the same command again later to **update** (it backs up the database first), **change modules**, or both; updates only move forward. A GitHub Actions runner on your server can deploy each new release automatically.
+You need a 64-bit (x86_64 or arm64) machine with at least 2 GB of RAM (4 GB recommended, and 3 GB more for the Events virus scanner) and 10 GB of free disk, and internet access to `github.com`, `api.github.com` and `ghcr.io`. Run the same command again later to open the menu: **update** (it backs up the database first), **change areas**, **roll back** and more. An older version is never installed over a newer one. A GitHub Actions runner on your server can deploy each new release automatically.
 
 | Read this | When you want to |
 | --- | --- |
+| [Quick install](docs/hosting/quick-install.md) | What the installer needs, asks and accepts, and the menu when you run it again |
 | [Setting up Space Works](docs/setup-for-makerspaces.md) | A plain-language walkthrough, no technical background needed |
 | [Install and update](docs/install-and-update.md) | Every installer question, forks, manual setup, automatic deploys, Windows |
 | [Self-hosting guide](docs/self-hosting.md) | The production reference: HTTPS, the control plane, backups, environment |

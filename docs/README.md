@@ -1,7 +1,23 @@
 # Space Works documentation
 
-Every guide in this repository, grouped by what you are trying to do. New here? Start with the
-five-minute quickstart below; everything after it is reference material for when you need it.
+Every guide in this repository, grouped by what you are trying to do. New here? Pick your row in
+[Find your path](#find-your-path), or start with the five-minute quickstart below it.
+
+## Find your path
+
+| You are | Start here | Then |
+| --- | --- | --- |
+| **New to Space Works** | [What Space Works is](guide/overview.md) | [Getting started](guide/getting-started.md), [Glossary](guide/glossary.md), [FAQ and troubleshooting](guide/faq.md) |
+| **Installing it** | [Choose a hosting method](hosting/index.md) | [Quick install](hosting/quick-install.md), then [Set up your first makerspace](tutorials/first-makerspace.md) |
+| **Running the server** | [Upgrade safely](how-to/upgrade-safely.md) | [Backups](hosting/backups.md), [Security hardening](hosting/security.md), [Reference](reference/index.md), [Capacity](systems-capacity.md) |
+| **Running a space** | [Space Manager guide](user-guides/space-manager.md) | [Tutorials](tutorials/overview.md), [How-to guides](how-to/index.md), [In-app settings map](reference/configuration.md) |
+| **Staff with a role** | [User guides, one per role](user-guides/overview.md) | [Roles and permissions](reference/permissions.md) |
+| **A member or visitor** | [Member guide](user-guides/member.md) | The **Help** link in the app, in English and German |
+| **Hosting several spaces** | [Own and hosted spaces](hosting/managed-spaces.md) | [Superadmin guide](user-guides/superadmin.md), [Organization admin guide](user-guides/organization-admin.md) |
+| **Building on the API** | [API overview](api/overview.md) | [API guide](api-guide.md), [Integrations](architecture/integrations.md) |
+| **Reading or changing the code** | [Architecture overview](architecture/overview.md) | [Contributing](project/contributing.md), [Modules](architecture/modules.md), [Background jobs](architecture/background-jobs.md) |
+| **Translating** | [Languages and translations](i18n.md) | [Contributing](project/contributing.md) |
+| **Checking licence, security or plans** | [About the project](project/index.md) | [Data and privacy](architecture/data-and-privacy.md), [Changelog](changelog/index.md) |
 
 ## Quickstart (about five minutes)
 
@@ -11,8 +27,9 @@ five-minute quickstart below; everything after it is reference material for when
    curl -fsSL https://github.com/SpaceWorks-Labs/SpaceWorks/releases/latest/download/install.sh | sh
    ```
 
-   Quick setup asks for the web address, your makerspace's name, the areas you run and your email.
-   Press Enter to accept each suggested answer; nothing changes until you confirm the summary.
+   Quick setup asks for the full website or API only, the web address, your makerspace's name, the areas
+   you run, your timezone and your email. Press Enter to accept each suggested answer; nothing changes
+   until you confirm the summary.
 2. Open the address the installer prints (for a local trial, `http://localhost/admin`).
 3. Sign in with the admin account the installer created. Its generated password is saved in
    `/opt/spaceworks/.spaceworks-bootstrap-credential.json`; you choose your own password and set up
@@ -20,10 +37,12 @@ five-minute quickstart below; everything after it is reference material for when
 4. Follow the guided setup on the dashboard: name, logo, opening hours, the areas you run and staff
    invitations. Every step can be skipped and resumed, and the "Next steps" card shows what is left.
 
-The install log is `/opt/spaceworks/install.log`. To update, run the same command again.
+The install log is `/opt/spaceworks/install.log`. To update, run the same command again and choose **1**.
+
+The app speaks English and German. Text that has no German yet shows in English.
 
 **Going further:** your own domain and HTTPS, an API-only server, external storage, cloud providers
-and hosting other makerspaces are covered in [Install and update](install-and-update.md),
+and hosting other makerspaces are covered in [Quick install](hosting/quick-install.md), [Install and update](install-and-update.md),
 [Choose your hosting](choose-your-hosting.md) and the [Self-hosting guide](self-hosting.md).
 
 ## Getting started
@@ -43,12 +62,13 @@ and hosting other makerspaces are covered in [Install and update](install-and-up
 
 - [Task manuals](USER-MANUALS.md) — normal workflows grouped by role and screen.
 - [Module and feature switch-off reference](MODULES-OFF.md) — navigation, new actions, retained history and existing obligations when an area is disabled.
-- [Logging and audit](logging-and-audit.md) — correlation, safe metadata and the [audit action reference](audit-action-reference.md).
+- [Logging and audit](logging-and-audit.md) — correlation, safe metadata and the [audit action reference](audit-action-reference.md), with a short [guide to audit actions](reference/audit-actions.md).
 
 - [Sign-in, identity and borrowing](sign-in-and-borrowing.md) — sign-in methods, running without member accounts, who may borrow, login-method switches.
 - [Notification channels, rooms and recipients](notification-routing.md) — chat rooms, who hears about what, and editing message wording.
 - [Loan policy, renewal and reminders](loan-policy.md) — loan limits, renewals and reminder settings.
-- [Machine training and maintenance reminders](machine-training-maintenance.md) — training types, certifications and maintenance schedules.
+- [Machine training and maintenance reminders](machine-training-maintenance.md) — maintenance schedules and reminders, and the record of the retired certifications.
+- [Give members machine access](how-to/machine-access.md) — who may use each machine, with an optional end date.
 - [Membership admission](membership-admission.md) — join requests, vouching and application forms.
 - [Member accounts and renewal automation](member-account-renewals.md) — membership plans and automatic renewals.
 - [Member and finance delegation](RBAC-MEMBERS-FINANCE.md) — which actions cover members and money.
@@ -94,7 +114,7 @@ and hosting other makerspaces are covered in [Install and update](install-and-up
 - [Self-hosting guide](self-hosting.md) — production Compose, HTTPS, the control plane, environment, storage and backups.
 - [Advanced configuration](../.github/ADVANCED.md) — Telegram, chat rooms, HMAC clients, hardening, managed Postgres and scheduled reminders.
 - [Production deployment](deploy-production.md) — choosing a hosting contract and deploying it.
-- [Hosting other makerspaces](self-hosting.md#plans-and-hosting-other-makerspaces-optional) — the optional plans and hosting section (deploy-saas.md is a pointer).
+- [Hosting other makerspaces](self-hosting.md#plans-and-hosting-other-makerspaces-optional) — the optional plans and hosting section ([deploy-saas.md](deploy-saas.md) is a pointer).
 - [Hosting overview](deploy/cloud-overview.md) — operational contracts to choose before a cloud provider.
 - [Cloud contracts](deploy/cloud-contracts.md), [managed environment](deploy/cloud-environment.md) and [managed recovery](deploy/cloud-recovery.md) — the shared rules every cloud recipe follows.
 - Cloud recipes: [Cloud Run](deploy/cloud-cloud-run.md), [DigitalOcean](deploy/cloud-digitalocean.md), [Docker](deploy/cloud-docker.md), [Fly.io](deploy/cloud-fly.md), [Koyeb](deploy/cloud-koyeb.md), [Kubernetes](deploy/cloud-kubernetes.md), [Railway](deploy/cloud-railway.md), [Render](deploy/cloud-render.md), [free managed stack](deploy/cloud-free.md), [Oracle Always Free](deploy/cloud-oracle-free.md) and [static frontends](deploy/cloud-static.md).

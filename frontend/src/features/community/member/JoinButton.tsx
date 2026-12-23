@@ -7,6 +7,7 @@ import { isRetryable } from "../../../lib/api/errors";
 import { guestErrorText } from "../../guestPasses/api";
 import { prefersReducedMotion } from "../../../lib/motion";
 import { communityMemberApi } from "../api";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /** Where the member area's own membership request form sits (MemberArea overview). */
 export const JOIN_ANCHOR = "join-membership";
@@ -32,12 +33,12 @@ export function JoinButton({ makerspaceId, source, memberHref }: {
   const onPage = typeof document !== "undefined" && Boolean(document.getElementById(JOIN_ANCHOR));
   return <div className="grid gap-2">
     {!prefill.data ? <div><button type="button" className="desk-button-brand min-h-11" disabled={prefill.isPending} onClick={() => prefill.mutate()}>
-      {prefill.isPending ? t`Checking…` : t`Join as a member`}</button></div> : <div role="status" className="grid gap-2 text-sm">
+      {prefill.isPending ? t`Checking…` : t`Join as a member`}</button></div> : <LiveStatus as="div" className="grid gap-2 text-sm">
       <p className="text-ink">{email ? t`You'll apply as ${name} (${email}). Your application uses these details from ${sourceLabel}.`
         : t`You'll apply as ${name}. Your application uses these details from ${sourceLabel}.`}</p>
       {onPage ? <p className="text-muted">{t`Fill in the membership request on this page to finish.`}</p>
         : <div><RouteLink className="desk-button-brand inline-flex min-h-11 items-center" href={`${memberHref}#${JOIN_ANCHOR}`}>{t`Continue to the membership request`}</RouteLink></div>}
-    </div>}
+    </LiveStatus>}
     {prefill.error ? <ErrorText message={guestErrorText(prefill.error)}
       onRetry={isRetryable(prefill.error) ? () => prefill.mutate() : undefined} /> : null}
   </div>;

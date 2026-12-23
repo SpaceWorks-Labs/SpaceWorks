@@ -1,7 +1,7 @@
 // Role cards (parity C6): every title with its own card design, whether that design is a draft, live or has
 // unpublished changes, its number pattern and how many live cards use it. A title with no design of its own
 // inherits the plan or space card; "Add design" gives it one.
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 
 import { Badge, ErrorBlock } from "../../../../components/ui";
@@ -33,7 +33,7 @@ export function TitleCards({ makerspaceId, canEdit, onOpen, onAdd, adding }: {
       <span className="flex flex-wrap items-center gap-2"><span className="font-medium text-ink">{row.title}</span>
         <Badge tone={statuses[row.status].tone}>{statuses[row.status].label}</Badge>
         {row.number_pattern ? <span className="font-mono text-xs text-muted">{row.number_pattern}</span> : null}
-        <span className="text-xs text-muted">{plural(row.live_cards, { one: "# live card", other: "# live cards" })}</span></span>
+        <span className="text-xs text-muted">{plural(ph({ liveCards: row.live_cards }), { one: "# live card", other: "# live cards" })}</span></span>
       {row.design_id !== null ? <button type="button" className="desk-button-ghost min-h-11" onClick={() => onOpen(row.design_id!)}>{canEdit ? t`Edit design` : t`View design`}</button>
         : canEdit ? <button type="button" className="desk-button-ghost min-h-11" disabled={adding} onClick={() => onAdd(row.title_id)}>{t`Add design`}</button> : null}
     </li>)}</ul>

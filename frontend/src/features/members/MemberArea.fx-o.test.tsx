@@ -37,5 +37,6 @@ it.each(["overview", "payments"])("treats prospect-only payment and messaging re
   await waitFor(() => expect(memberRequest).toHaveBeenCalledWith(expect.stringMatching(/\/personal\/preferences$/)));
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.queryByText("Channels editor")).toBeNull();
-  if (tab === "payments") expect(await screen.findByText("Nothing to pay. You are all settled.")).toBeVisible();
+  // The page's always-mounted announcer repeats the empty message (decision 2178); the visible copy is the <p>.
+  if (tab === "payments") expect(await screen.findByText("Nothing to pay. You are all settled.", { selector: "p" })).toBeVisible();
 });

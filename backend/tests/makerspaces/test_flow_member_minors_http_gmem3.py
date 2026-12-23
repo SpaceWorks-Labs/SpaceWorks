@@ -137,18 +137,21 @@ def test_revoking_a_consent_is_200_once_then_idempotent_and_a_foreign_consent_is
 
 
 def test_publishing_guardian_terms_is_201_supersedes_the_old_text_and_refuses_a_repeated_version():
+    from tests.accounts.reauth_helpers import force_recent_authenticate
     space, staff, _child = _setup("gmem3-min-terms", terms=False)
     url = _url("admin-guardian-terms", space)
-    first = _staff(staff).post(url, {"body": "First text.", "version": "v1"}, format="json")
+    client = APIClient()
+    force_recent_authenticate(client, staff)  # line-web-02-r2 F5: publishing needs a recent re-authentication
+    first = client.post(url, {"body": "First text.", "version": "v1"}, format="json")
     assert first.status_code == 201
-    second = _staff(staff).post(url, {"body": "Second text.", "version": "v2"}, format="json")
+    second = client.post(url, {"body": "Second text.", "version": "v2"}, format="json")
     assert second.status_code == 201
     assert list(GuardianConsentTerms.objects.filter(makerspace=space, is_active=True).values_list("version", flat=True)) == ["v2"]
-    repeat = _staff(staff).post(url, {"body": "Again.", "version": "v2"}, format="json")
+    repeat = client.post(url, {"body": "Again.", "version": "v2"}, format="json")
     assert repeat.status_code == 400 and "version" in repeat.data
     assert GuardianConsentTerms.objects.filter(makerspace=space).count() == 2
     features_off(space, "minors")
-    off = _staff(staff).post(url, {"body": "Third.", "version": "v3"}, format="json")
+    off = client.post(url, {"body": "Third.", "version": "v3"}, format="json")
     assert off.status_code == 404
     assert GuardianConsentTerms.objects.filter(makerspace=space).count() == 2
 

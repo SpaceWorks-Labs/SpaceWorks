@@ -43,13 +43,14 @@ for (const [title, allow] of [["allows once and returns to the app", true], ["de
     expect(request.mock.calls.filter(([, init]) => init?.method === "POST")).toEqual([
       [path, { method: "POST", body: JSON.stringify({ allow }) }],
     ]);
-    const hash = window.location.hash;
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
     try {
-      resolve({ redirect_to: "#consent-complete" });
-      await waitFor(() => expect(window.location.hash).toBe("#consent-complete"));
+      resolve({ redirect_to: "https://app.example.test/callback?code=1" });
+      await waitFor(() => expect(assign).toHaveBeenCalledWith("https://app.example.test/callback?code=1"));
       expect(client.getQueryData(["oauth-consent", query])).toEqual(preview);
     } finally {
-      window.history.replaceState(null, "", window.location.pathname + window.location.search + hash);
+      vi.unstubAllGlobals();
     }
   });
 }

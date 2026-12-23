@@ -108,8 +108,8 @@ class QuizAttemptsView(APIView):
         paginator = PageNumberPagination()
         paginator.page_size = LIST_CAP
         page = paginator.paginate_queryset(rows, request, view=self)
+        # Decision 2094: the standard envelope only; `next` says whether more follow.
         response = paginator.get_paginated_response(QuizAttemptStaffSerializer(page, many=True).data)
-        response.data["truncated"] = response.data["next"] is not None
         for name, value in PRIVATE_NO_STORE_HEADERS.items():
             response[name] = value
         return response

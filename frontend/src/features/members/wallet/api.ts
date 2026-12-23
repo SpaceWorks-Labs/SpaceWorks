@@ -1,11 +1,14 @@
 // "My cards": every live card of this account across spaces, programmes and events.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getAccessToken, memberRequest, memberRequestBlob, refreshAccessToken } from "../../../lib/api";
 import { apiError } from "../../../lib/api/errors";
 import { uploadCardPhoto as uploadMemberPhoto } from "../memberCard/api";
+import { photoConsentRecord } from "../memberCard/photoConsentVersion";
+import { requireUrl, safeDownloadOrExternalUrl } from "../../../lib/urlSafety";
+import { uploadToStorage } from "../../../lib/storageUpload";
 
 // A staff card has no photo, e-mail or extras (those routes answer 404), so the page hides those actions.
 export type CardKind = "member_card" | "programme_card" | "event_card" | "staff_card";
@@ -94,24 +97,25 @@ export function useRotateCheckLink(card: MyCard) {
 
 type Presign = { object_key?: string; url: string; fields?: Record<string, string>; method?: string; headers?: Record<string, string> };
 
-/** Presign -> upload the photo to private storage -> attach it with the holder's consent. */
+/** Presign -> upload the photo to private storage -> attach it with the holder's consent, recording the versioned
+ *  `wallet` consent text `CardPhotoSection` shows and its language (decision 2099). */
 export async function uploadCardPhoto(card: MyCard, file: Blob) {
   if (card.kind === "member_card") {
-    return uploadMemberPhoto(card.makerspace_id, new File([file], "card-photo.jpg", { type: file.type || "image/jpeg" }));
+    return uploadMemberPhoto(card.makerspace_id, new File([file], "card-photo.jpg", { type: file.type || "image/jpeg" }), photoConsentRecord());
   }
   const type = file.type || "image/jpeg";
   const presign = await memberRequest<Presign>(`${cardPath(card)}/photo`, { method: "POST", body: JSON.stringify({ content_type: type, size: file.size }) });
   const upload = presign.method === "PUT"
-    ? await fetch(presign.url, { method: "PUT", body: file, headers: presign.headers })
-    : await fetch(presign.url, { method: "POST", body: (() => {
+    ? await uploadToStorage(presign.url, { method: "PUT", body: file, headers: presign.headers })
+    : await uploadToStorage(presign.url, { method: "POST", body: (() => {
       const form = new FormData();
       Object.entries(presign.fields ?? {}).forEach(([key, value]) => form.append(key, value));
       form.append("file", file);
       return form;
     })() });
-  if (!upload.ok) throw apiError(upload.status, { detail: t`Upload failed (${upload.status})` });
+  if (!upload.ok) throw apiError(upload.status, { detail: t`Upload failed (${ph({ uploadStatus: upload.status })})` });
   return memberRequest(`${cardPath(card)}/photo`, { method: "PUT",
-    body: JSON.stringify({ object_key: presign.object_key, consent: true }) });
+    body: JSON.stringify({ object_key: presign.object_key, consent: true, ...photoConsentRecord() }) });
 }
 
 type PassJob = { id: number; state: string; save_url: string; download_ready: boolean };
@@ -126,7 +130,7 @@ export function useWalletPass(card: MyCard) {
     }
     if (job.state !== "succeeded") throw new Error(t`The wallet pass isn't ready. Try again in a minute.`);
     const target = job.save_url || (await memberRequest<{ url: string }>(`/member/card-jobs/${job.id}/result`)).url;
-    window.location.assign(target);
+    window.location.assign(requireUrl(safeDownloadOrExternalUrl(target), t`The download address is invalid.`));
   } });
 }
 

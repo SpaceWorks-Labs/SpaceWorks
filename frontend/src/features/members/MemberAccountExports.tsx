@@ -1,6 +1,6 @@
 import { formatDateTime, formatTime } from "../../lib/format";
 import { ErrorBlock, Pagination, StatusPill } from "../../components/ui";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { accountKey, exportDownload, ownExports, requestExport } from "./memberAccountApi";
@@ -43,11 +43,11 @@ export function MemberAccountExports({ makerspaceId }: { makerspaceId: number })
     <ErrorBlock error={rows.error} onRetry={() => void rows.refetch()} />
     <ErrorBlock error={create.error} onRetry={dailyLimit ? undefined : () => { if (!create.isPending) create.mutate(); }} />
     <ErrorBlock error={download.error} onRetry={() => { if (!download.isPending && download.variables) download.mutate(download.variables); }} />
-    {rows.data?.results.map((job) => <div key={job.id} className="border-t border-line pt-3"><p className="flex flex-wrap items-center gap-2 break-words text-sm text-ink">{t`Requested ${formatDateTime(job.created_at)}`}<StatusPill tone={exportStatusTone(job.status)} label={exportStatusLabel(job.status)} /></p>
+    {rows.data?.results.map((job) => <div key={job.id} className="border-t border-line pt-3"><p className="flex flex-wrap items-center gap-2 break-words text-sm text-ink">{t`Requested ${ph({ createdAt: formatDateTime(job.created_at) })}`}<StatusPill tone={exportStatusTone(job.status)} label={exportStatusLabel(job.status)} /></p>
       {job.status === "failed" ? <p role="alert" className="text-sm text-danger">{exportFailureLabel(job.failure_code)}</p> : null}
       {job.status === "available" && new Date(job.expires_at).getTime() > Date.now() ? <button type="button" className="desk-button mt-2" disabled={download.isPending} onClick={() => download.mutate(job.id)}>{t`Prepare download link`}</button> : null}
     </div>)}
-    {download.data ? <p className="flex flex-wrap items-center gap-3 text-sm text-muted"><a className="desk-button-primary w-full sm:w-auto" href={download.data.url} rel="noreferrer">{t`Download ZIP`}</a><span>{t`This link expires at ${formatTime(download.data.expires_at)}.`}</span></p> : null}
+    {download.data ? <p className="flex flex-wrap items-center gap-3 text-sm text-muted"><a className="desk-button-primary w-full sm:w-auto" href={download.data.url} rel="noreferrer">{t`Download ZIP`}</a><span>{t`This link expires at ${ph({ expiresAt: formatTime(download.data.expires_at) })}.`}</span></p> : null}
     <Pagination page={page} totalPages={rows.data?.next ? page + 1 : page} onChange={setPage} />
   </div>;
 }

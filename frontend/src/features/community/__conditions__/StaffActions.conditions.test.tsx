@@ -56,9 +56,9 @@ const writes = () => vi.mocked(staffRequest).mock.calls.filter(([, options]) => 
 it.each([
   ["Dispose of Blue hoodie", "Dispose", "/dispose", JSON.stringify({ note: "" }),
     "This closes the found item as disposed of. You cannot undo this here."],
-  ["Decline the claim for Blue hoodie", "Decline claim", "/claim/decline", undefined,
+  ["Decline claim: Blue hoodie", "Decline claim", "/claim/decline", undefined,
     "This clears the request and lets someone else claim the item."],
-  ["Hand Blue hoodie to Alex", "Hand over", "/claim", "{}",
+  ["Hand over to Alex: Blue hoodie", "Hand over", "/claim", "{}",
     "This records who collected the item and closes it in lost and found."],
 ] as const)("confirms %s, cancels without a write and refreshes the desk after success", async (label, confirm, suffix, body, consequence) => {
   const path = lost + "/1" + suffix;
@@ -152,7 +152,7 @@ it("retries a roster resume without replaying another membership and refreshes t
     throw new Error("Unexpected request: " + path);
   });
   const invalidate = mount(<PauseDesk makerspaceId={3} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Resume Sam Young" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Resume now: Sam Young" }));
   expect(await screen.findByText("Service unavailable.")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
   expect(await screen.findByText("Resumed")).toBeVisible();
@@ -216,9 +216,10 @@ it("validates a staff volunteer entry at the field and keeps the member number a
   fireEvent.change(day, { target: { value: "2099-12-03" } });
   fireEvent.click(screen.getByRole("button", { name: "Log hours" }));
   await waitFor(() => expect(day).toHaveAccessibleDescription("Hours cannot be logged for a future day."));
+  // One write, carrying an idempotency key so a retried click cannot log the hours twice.
   expect(writes()).toEqual([[hours, { method: "POST", body: JSON.stringify({
     member_id: 9, minutes: 30, worked_on: "2099-12-03", description: "",
-  }) }]]);
+  }), headers: { "Idempotency-Key": expect.stringMatching(/\S/) } }]]);
   expect(screen.getByLabelText("Member's account number")).toHaveValue("9");
   expect(screen.getByLabelText("Minutes")).toHaveValue(30);
   expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
@@ -243,9 +244,10 @@ it("edits a notice once while pending and refreshes the staff pages", async () =
   fireEvent.click(within(form).getByRole("button", { name: "Save changes" }));
   expect(await within(form).findByRole("button", { name: "Saving…" })).toBeDisabled();
   fireEvent.submit(form);
-  expect(writes()).toEqual([[notices + "/5", { method: "PATCH", body: JSON.stringify({
-    title: "Laser ready", body: "", link_url: "", link_label: "", pinned: false, audience: "members", ends_at: null,
-  }) }]]);
+  expect(writes()).toEqual([[notices + "/5", { method: "PATCH", body: expect.any(String) }]]);
+  // "Shows from" was left blank, which means now on an edit too, so the start is sent rather than left as it was.
+  expect(JSON.parse(String(writes()[0][1]?.body))).toEqual({ title: "Laser ready", body: "", link_url: "", link_label: "", pinned: false,
+    audience: "members", starts_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/), ends_at: null });
   resolve();
   expect(await screen.findByText("Laser ready")).toBeVisible();
   expect(invalidate.mock.calls).toEqual([
@@ -287,7 +289,7 @@ it("imports verified shifts exactly once and invalidates the staff community que
   });
   const invalidate = mount(<VolunteerQueue makerspaceId={3} />);
   const importShifts = screen.getByRole("button", { name: "Offer verified event shifts" });
-  await waitFor(() => expect(importShifts).toBeEnabled());
+  await waitFor(() => { expect(importShifts).toBeEnabled(); expect(importShifts).not.toHaveAttribute("aria-disabled"); });
   fireEvent.click(importShifts);
   expect(await screen.findByText("3 shift entries added for approval.")).toBeVisible();
   expect(writes()).toEqual([[hours + "/import-event-shifts", { method: "POST", body: "{}" }]]);

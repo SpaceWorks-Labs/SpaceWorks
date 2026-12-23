@@ -6,6 +6,7 @@ import { ConfirmDialog, ErrorBlock } from "../../../components/ui";
 import { isRetryable } from "../../../lib/api/errors";
 import type { FeedEndpoint } from "./calendarFeedsApi";
 import { OwnerScoped, type FeedScope } from "./ownerScope";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 type Props = { title: string; description: string; endpoint: FeedEndpoint };
 
@@ -73,7 +74,7 @@ function FeedLinkCard({ title, description, endpoint, scope }: Props & { scope: 
         // Insecure contexts have no clipboard; that is a failure to report, not a crash.
         Promise.resolve().then(() => navigator.clipboard.writeText(issuedUrl)).then(() => setCopied(true), () => setCopied(false));
       }}>{t`Copy link`}</button>
-      <p className="mt-1 text-xs text-muted" role="status">{copied === true ? t`Link copied.` : copied === false ? t`Copy failed. Select the link and copy it manually.` : ""}</p>
+      <LiveStatus className="mt-1 text-xs text-muted">{copied === true ? t`Link copied.` : copied === false ? t`Copy failed. Select the link and copy it manually.` : ""}</LiveStatus>
       <p className="mt-2 text-xs text-danger">{t`Treat this URL like a password. Rotate it if it is shared by mistake.`}</p>
     </div> : null}
     <ConfirmDialog open={asking === "issue"} title={enabled ? t`Replace private link?` : t`Create private link?`} message={question}

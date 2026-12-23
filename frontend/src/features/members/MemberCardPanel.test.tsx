@@ -6,6 +6,10 @@ import { StructuredApiError } from "../../lib/api";
 import { expectNoA11yViolations } from "../../test/axe";
 import { MemberCardPanel } from "./MemberCardPanel";
 import { readOfflineCard, saveOfflineCard } from "./memberCard/offlineCard";
+import { i18n } from "@lingui/core";
+
+// Presigned transfers follow only this deployment's storage origins (lib/storageUpload.ts, lib/urlSafety.ts).
+beforeEach(() => { vi.stubEnv("VITE_EVENT_UPLOAD_ORIGINS", "https://storage.example"); });
 
 const { memberRequest, memberRequestBlob } = vi.hoisted(() => ({
   memberRequest: vi.fn(),
@@ -123,6 +127,9 @@ describe("MemberCardPanel", () => {
             object_key: "staging/cards/3.png",
             content_type: "image/png",
             consent: true,
+            // line-web-03-r2 F3: the consent text version and the language it was read in.
+            consent_version: "2026-12",
+            consent_locale: i18n.locale,
           }),
         }),
       ),

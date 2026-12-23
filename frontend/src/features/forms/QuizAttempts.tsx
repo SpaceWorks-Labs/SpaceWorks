@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -38,7 +38,7 @@ function AttemptReview({ makerspaceId, attemptId, onDone }: { makerspaceId: numb
     <QueryErrors queries={[detail]} />
     {detail.isLoading ? <LogoLoader label={t`Loading attempt…`} size={48} className="min-h-16 py-3" /> : null}
     {data ? <>
-      <p className="title-section">{data.member_name} · {t`Attempt ${data.number}`} · {data.result.points ?? 0}/{data.result.max_points ?? 0}</p>
+      <p className="title-section">{data.member_name} · {t`Attempt ${ph({ number: data.number })}`} · {data.result.points ?? 0}/{data.result.max_points ?? 0}</p>
       <ul className="grid gap-2">{data.schema.questions.filter(q => q.quiz?.points).map(q => {
         const verdict = data.result.questions?.find(row => row.id === q.id);
         const open = pending.includes(q.id);
@@ -100,9 +100,9 @@ export function QuizAttempts({ makerspaceId, quizId }: { makerspaceId: number; q
     {list.isSuccess && !rows.length ? <EmptyState message={t`No matching attempts.`} /> : null}
     <ul className="grid gap-2">{rows.map(row => <li key={row.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-panel p-3">
       <div className="min-w-0 flex-1 basis-56"><p className="title-section break-words">{row.member_name}</p>
-        <p className="text-sm text-muted">{t`Attempt ${row.number}`} · {t`Revision ${row.quiz_revision}`} · {formatDateTime(row.submitted_at)}</p></div>
+        <p className="text-sm text-muted">{t`Attempt ${ph({ number: row.number })}`} · {t`Revision ${ph({ quizRevision: row.quiz_revision })}`} · {formatDateTime(row.submitted_at)}</p></div>
       <StatusPill tone={tone(row.status)} label={statusText(row.status)} />
-      <button type="button" className="desk-button min-h-11" aria-label={t`Review attempt ${row.number} by ${row.member_name}`} onClick={() => setOpen(row.id)}>
+      <button type="button" className="desk-button min-h-11" aria-label={t`Review attempt ${ph({ number: row.number })} by ${ph({ memberName: row.member_name })}`} onClick={() => setOpen(row.id)}>
         {row.status === "pending_review" ? t`Grade` : t`Review`}</button>
     </li>)}</ul>
     {list.data ? <PagePager page={page} setPage={setPage} count={list.data.count} next={list.data.next} disabled={list.isFetching} /> : null}

@@ -26,6 +26,7 @@ import { LanguageSwitcher } from "../../components/shell/LanguageSwitcher";
 import { ThemeChoice } from "../../components/ThemeChoice";
 import { memberRequest } from "../../lib/api/requests";
 import { isRetryable } from "../../lib/api/errors";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export function MemberAccountPage() {
   const { slug = "" } = useParams();
@@ -77,7 +78,7 @@ export function MemberAccountPage() {
     <MemberSectionNavigation>{!restoring && !hasClaimSession() && data ? <MemberHistoryLinks slug={slug} modules={data.modules} features={data.features} /> : null}<nav aria-label={t`Personal account tools`} className="mb-5 flex flex-wrap gap-3"><Link className="desk-button" to={`${home}/account/saved-details`}>{t`Saved details`}</Link><Link className="desk-button" to={`${home}/account/security-activity`}>{t`Security activity`}</Link><Link className="desk-button" to="/account/api-access">{t`API access & connected apps`}</Link><Link className="desk-button" to={`${home}/event-payouts`}>{t`Event reimbursements`}</Link>{data?.features?.includes("events.prize_claims") ? <Link className="desk-button" to={`${home}/prizes`}>{t`My prizes`}</Link> : null}</nav><SettingsLayout header={{ title: t`Account`, subtitle: t`Your personal profile and sign-in security.`, secondary: { label: t`Profile & card →`, href: `${home}/account-portal` } }}
       state={restoring || (bootstrap.isLoading && !["security", "deletion"].includes(section)) ? { status: "loading" } : bootstrap.error && !["security", "deletion"].includes(section) ? { status: "error", error: isRetryable(bootstrap.error) ? (t`Couldn't load your account. Try again.`) : (bootstrap.error instanceof Error ? bootstrap.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(bootstrap.error) ? () => void bootstrap.refetch() : undefined } : { status: "ready" }}
       tabs={tabs} activeTab={section} sections={[{ id: section, title: tabs.find(tab => tab.key === section)?.label || t`Account access`, rows: <>
-        {left ? <p role="status">{t`You have left this makerspace. Your account remains available.`}</p> : null}
+        {left ? <LiveStatus>{t`You have left this makerspace. Your account remains available.`}</LiveStatus> : null}
         {mergeSuggested && section === defaultSection ? <AccountLinkCard suggested /> : null}
         {!restoring && hasClaimSession() ? <p>{t`Sign in with a full account to manage profile, sessions or exports.`}</p> : null}
         {!restoring && !hasClaimSession() && section === "deletion" ? <MemberAccountDeletion slug={slug} onDeleted={setDeleted} /> : null}

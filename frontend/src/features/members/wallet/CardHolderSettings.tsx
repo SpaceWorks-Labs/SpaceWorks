@@ -11,6 +11,7 @@ import { useCardSettings, useRotateCheckLink, useSaveCardSettings, type CardSett
 import { CardPhotoSection } from "./CardPhotoSection";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 const BLOOD_GROUPS = ["", "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
@@ -73,7 +74,7 @@ export function CardHolderSettings({ card }: { card: MyCard }) {
         <option value="pdf">{t`PDF (prints at the right size)`}</option><option value="png">{t`PNG images (front and back)`}</option></select></label> : null}
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" className="desk-button-primary min-h-11" disabled={save.isPending} onClick={saveSettings}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save`}</button>
-      {save.isSuccess ? <span role="status" className="text-sm text-success-ink">{t`Saved.`}</span> : null}
+      {save.isSuccess ? <LiveStatus as="span" className="text-sm text-success-ink">{t`Saved.`}</LiveStatus> : null}
     </div>
     <ErrorBlock error={save.error} onRetry={saveSettings} />
     <CardPhotoSection card={card} />

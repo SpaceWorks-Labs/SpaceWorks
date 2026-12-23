@@ -2,6 +2,8 @@
 from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
 
+from .models_staff_cards import STAFF_REVOKE_REASONS
+
 
 @extend_schema_serializer(component_name="StaffCardRole")
 class StaffRoleSerializer(serializers.Serializer):
@@ -50,7 +52,8 @@ class StaffCardBulkResultSerializer(serializers.Serializer):
 
 
 class StaffCardReasonSerializer(serializers.Serializer):
-    reason = serializers.CharField(required=False, allow_blank=True, max_length=32, default="revoked")
+    # Closed codes only (decision 2059); the label is the client's. Old free-text rows still read back as stored.
+    reason = serializers.ChoiceField(choices=STAFF_REVOKE_REASONS, required=False, default="revoked")
 
 
 class StaffCardNumberingSerializer(serializers.Serializer):

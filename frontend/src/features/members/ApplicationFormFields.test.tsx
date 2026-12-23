@@ -23,8 +23,9 @@ function Harness({ makerspaceId = 7, mode, onAnswers }: { makerspaceId?: number 
     onChange={(next) => { setAnswers(next); onAnswers(next); }} />;
 }
 
-beforeEach(() => { vi.mocked(memberRequest).mockReset(); vi.mocked(staffRequest).mockReset(); });
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+// Presigned writes go only to the deployment's allowlisted storage origins (uploadPolicy.uploadToPresigned).
+beforeEach(() => { vi.mocked(memberRequest).mockReset(); vi.mocked(staffRequest).mockReset(); vi.stubEnv("VITE_EVENT_UPLOAD_ORIGINS", "https://storage.test"); });
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
 describe("application form file questions (decision 989)", () => {
   it("presigns, puts the bytes to storage, completes, and answers with the reference only", async () => {

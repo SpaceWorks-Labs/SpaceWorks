@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState, type FormEvent } from "react";
 import { Field, StatusPill } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
@@ -34,7 +34,7 @@ function Resubmit({ id }: { id: number }) {
   };
   const error = actionErrorText(resubmit.error);
   return <form className="grid gap-3" onSubmit={submit} noValidate>
-    <Field label={t`Note for the reviewer (optional)`} hint={t`${note.trim().length}/2000 characters`}>
+    <Field label={t`Note for the reviewer (optional)`} hint={t`${ph({ noteCount: note.trim().length })}/2000 characters`}>
       <textarea className="desk-input min-h-24" value={note} maxLength={2000} onChange={event => setNote(event.target.value)} />
     </Field>
     {error ? <p role="alert" className="rounded-control border border-danger-line bg-panel px-3 py-2 text-sm text-danger">{error}</p> : null}

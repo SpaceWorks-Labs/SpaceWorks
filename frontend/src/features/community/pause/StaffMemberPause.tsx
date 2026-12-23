@@ -7,8 +7,16 @@ import { useOptionalTenant } from "../../../lib/tenant";
 import { isRetryable } from "../../../lib/api/errors";
 import { formatDate } from "../../../lib/format";
 import { guestErrorText } from "../../guestPasses/api";
-import { pauseKeys, pauseStaffApi, type PauseInput } from "./api";
+import { pauseKeys, pauseStaffApi, type MembershipPause, type PauseInput } from "./api";
 import { PauseForm } from "./PauseForm";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
+
+/** The reason sits inside the sentence, never glued on after it (line-web-02-r2 F7, P1-F12). */
+function pausedText({ resume_at, reason }: MembershipPause) {
+  const until = formatDate(resume_at);
+  return reason ? t`Paused until ${until}: ${reason}. No charges are raised and borrowing is suspended.`
+    : t`Paused until ${until}. No charges are raised and borrowing is suspended.`;
+}
 
 /**
  * Pause or resume one member from their terms dialog (decision 980). Shown only while `membership.freeze` is on; the
@@ -34,7 +42,7 @@ export function StaffMemberPause({ makerspaceId, membershipId, features }: { mak
   return <section aria-label={t`Membership pause`} className="mt-4 grid gap-3 rounded-2xl border border-line bg-panel p-4">
     <h3 className="title-section">{t`Membership pause`}</h3>
     {active ? <>
-      <p className="text-sm text-ink" role="status">{t`Paused until ${formatDate(active.resume_at)}${active.reason ? `: ${active.reason}` : ""}. No charges are raised and borrowing is suspended.`}</p>
+      <LiveStatus className="text-sm text-ink">{pausedText(active)}</LiveStatus>
       <div><button type="button" className="desk-button min-h-11" disabled={resume.isPending} onClick={() => resume.mutate()}>{resume.isPending ? t`Resuming…` : t`Resume now`}</button></div>
       {resume.error ? <ErrorText message={guestErrorText(resume.error)}
         onRetry={isRetryable(resume.error) ? () => resume.mutate() : undefined} /> : null}

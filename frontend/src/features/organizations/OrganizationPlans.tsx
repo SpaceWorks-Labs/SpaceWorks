@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type * as Api from "../../generated/api";
 import { RouteLink } from "../../components/ui/RouteLink";
@@ -23,9 +23,9 @@ export function OrganizationPlans({ organization, workspace = false }: { organiz
     <div className="grid gap-1">
       <h2 id="organization-plans-title" className="title-panel">{t`Membership`}</h2>
       {/* Decision 295: a workspace's /m/ page redirects here, so it is not linked as "elsewhere". */}
-      {workspace ? <p className="max-w-[65ch] text-sm text-muted">{t`Choose a plan to join ${organization.name}.`}</p> : <p className="max-w-[65ch] text-sm text-muted">
-        <Trans>Members join through <RouteLink className="font-semibold text-brand-ink underline underline-offset-2" href={canonicalHref(home, `/m/${encodeURIComponent(home.slug)}`)}>{home.name}</RouteLink>.</Trans>{" "}
-        {t`Member cards are issued by ${home.name}; one card covers the space and ${organization.name}.`}
+      {workspace ? <p className="max-w-[65ch] text-sm text-muted">{t`Choose a plan to join ${ph({ organizationName: organization.name })}.`}</p> : <p className="max-w-[65ch] text-sm text-muted">
+        <Trans>Members join through <RouteLink className="font-semibold text-brand-ink underline underline-offset-2" href={canonicalHref(home, `/m/${encodeURIComponent(home.slug)}`)}>{ph({ homeName: home.name })}</RouteLink>.</Trans>{" "}
+        {t`Member cards are issued by ${ph({ homeName: home.name })}; one card covers the space and ${ph({ organizationName: organization.name })}.`}
       </p>}
     </div>
     <PublicPlanCards rows={plans.results} slug={home.slug} />

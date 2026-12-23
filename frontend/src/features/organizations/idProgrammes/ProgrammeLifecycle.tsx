@@ -1,7 +1,7 @@
 // Removing a programme (decision 219(h)): one that never approved a card is deleted; one that
 // did is archived -- closed, out of the active list, every card and its history kept -- and can
 // be restored. The server decides; the counts only choose which button to offer first.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { ConfirmDialog, ErrorBlock, StatusPill } from "../../../components/ui";
@@ -33,7 +33,7 @@ export function RemoveProgramme({ programme, onDeleted }: { programme: Programme
       {used ? t`Archive programme` : t`Delete programme`}</button></div>
     {lifecycle.error ? <ErrorBlock error={lifecycle.error} /> : null}
     <ConfirmDialog open={confirming} tone="danger" pending={lifecycle.isPending}
-      title={used ? t`Archive ${programme.name}?` : t`Delete ${programme.name}?`}
+      title={used ? t`Archive ${ph({ programmeName: programme.name })}?` : t`Delete ${ph({ programmeName: programme.name })}?`}
       message={used ? t`You can restore it from the archived list later.` : t`This cannot be undone.`}
       confirmLabel={used ? t`Archive` : t`Delete`} onCancel={() => setConfirming(false)}
       onConfirm={() => lifecycle.mutate(used ? "archive" : "delete", {

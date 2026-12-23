@@ -1,10 +1,11 @@
 import { LogoLoader } from "../../components/LogoLoader";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ErrorBlock, ErrorText, SettingsRow } from "../../components/ui";
 import { useTenant } from "../../lib/tenant";
 import { useCreateOwnOrganization, useOrganizationCreationPolicy } from "./organizationSelfServiceApi";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /**
  * Whether the self-creation section has anything to show: the central origin and a policy that is on.
@@ -34,7 +35,7 @@ function EligibleOrganizationSelfCreation({ onCreated }: { onCreated?: (id: numb
   if (policy.error) return <div className="py-5"><ErrorBlock error={policy.error} onRetry={() => { void policy.refetch(); }} /></div>;
   if (!policy.data?.enabled) return null;
   return <div className="grid divide-y divide-line">
-    <p className="pb-5 text-sm text-muted">{t`Create a private organization profile and invite other governors. Makerspace links require platform approval. Creation is limited to ${policy.data.max_per_day} per day and ${policy.data.max_owned} owned organizations.`}</p>
+    <p className="pb-5 text-sm text-muted">{t`Create a private organization profile and invite other governors. Makerspace links require platform approval. Creation is limited to ${ph({ maxPerDay: policy.data.max_per_day })} per day and ${ph({ maxOwned: policy.data.max_owned })} owned organizations.`}</p>
     {!policy.data.eligible ? <p className="py-5 text-sm text-ink">{policy.data.reason}</p> : <form className="grid divide-y divide-line" onSubmit={event => {
       event.preventDefault();
       create.mutate({ name: name.trim(), slug: slug.trim() }, { onSuccess: row => {
@@ -50,6 +51,6 @@ function EligibleOrganizationSelfCreation({ onCreated }: { onCreated?: (id: numb
       <div className="flex justify-end py-5"><button className="desk-button-primary w-full sm:w-auto" disabled={create.isPending || !name.trim() || !slug.trim()}>{create.isPending ? t`Creating…` : t`Create private organization`}</button></div>
     </form>}
     {create.error ? <div className="py-5"><ErrorText message={create.error.message} /></div> : null}
-    {create.isSuccess ? <p role="status" className="py-5 text-sm text-ink">{t`Organization created. `}<Link className="font-semibold text-brand-ink underline-offset-4 hover:underline" to="/admin/organizations">{t`Manage your organization`}</Link></p> : null}
+    {create.isSuccess ? <LiveStatus className="py-5 text-sm text-ink">{t`Organization created. `}<Link className="font-semibold text-brand-ink underline-offset-4 hover:underline" to="/admin/organizations">{t`Manage your organization`}</Link></LiveStatus> : null}
   </div>;
 }

@@ -23,7 +23,7 @@ from . import services_attempts as attempts
 from .models import Quiz, QuizAttempt
 from .serializers import (MemberQuizAttemptListSerializer, MemberQuizListSerializer, QuizAttemptMemberSerializer,
                           QuizAttemptSubmitSerializer, QuizMemberListItemSerializer, QuizMemberSerializer)
-from .views_staff import LIST_CAP, TAG
+from .views_staff import LIST_CAP, PAGE, TAG, paged
 from apps.constants import PRIVATE_NO_STORE_HEADERS
 
 
@@ -55,7 +55,7 @@ class MemberQuizListView(APIView):
 
     @extend_schema(tags=[TAG], summary="Available tests and archived tests I attempted", responses={
         200: MemberQuizListSerializer, **errors(400, 401, 404)},
-        parameters=[OpenApiParameter("search", str, description="Filter by test title.")])
+        parameters=[OpenApiParameter("search", str, description="Filter by test title."), PAGE])
     def get(self, request, makerspace_id):
         membership = _membership(request, makerspace_id)
         rows = _accessible_quizzes(membership, history=True)
@@ -64,11 +64,10 @@ class MemberQuizListView(APIView):
             raise ValidationError({"search": gettext("Enter at most 200 characters.")})
         if search:
             rows = rows.filter(title__icontains=search)
-        count = rows.count()
         rows = rows.annotate(member_attempt_count=Count("attempts", filter=Q(attempts__membership=membership,
-            attempts__makerspace_id=membership.makerspace_id)))
-        data = QuizMemberListItemSerializer(rows[:LIST_CAP], many=True, context={"membership": membership}).data
-        return Response({"count": count, "truncated": count > len(data), "results": data}, headers=PRIVATE_NO_STORE_HEADERS)
+            attempts__makerspace_id=membership.makerspace_id))).order_by("title", "pk")
+        return paged(request, self, rows, LIST_CAP, lambda page: QuizMemberListItemSerializer(
+            page, many=True, context={"membership": membership}).data)
 
 
 class MemberQuizView(APIView):

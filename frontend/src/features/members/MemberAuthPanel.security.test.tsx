@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render as renderView, screen, waitFor } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiError } from "../../lib/api/errors";
@@ -9,6 +10,10 @@ import { MemberAuthPanel } from "./MemberAuthPanel";
 const { publicV1Request, staffRequest } = vi.hoisted(() => ({ publicV1Request: vi.fn(), staffRequest: vi.fn() }));
 vi.mock("../../lib/api", () => ({ publicV1Request, staffRequest, setAccessToken: vi.fn(), API_V1_URL: "/api/v1" }));
 vi.mock("../auth/SocialSignInButtons", () => ({ SocialSignInButtons: () => null }));
+
+// The sign-in switches come from a shared TanStack query, so the panel always renders under a client.
+const render = (ui: ReactElement) => renderView(ui, { wrapper: ({ children }) =>
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider> });
 const support = vi.hoisted(() => ({ passkeys: true }));
 vi.mock("../auth/passkeys/webauthn", async original => ({
   ...await original<typeof import("../auth/passkeys/webauthn")>(),
@@ -79,7 +84,7 @@ describe("MemberAuthPanel login security", () => {
 
   it("links a breached password back to the password field", async () => {
     config({});
-    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemberAuthPanel onAuthenticated={vi.fn()} /></QueryClientProvider>);
+    render(<MemberAuthPanel onAuthenticated={vi.fn()} />);
     await waitFor(() => expect(publicV1Request).toHaveBeenCalledWith("/config"));
     publicV1Request.mockImplementation((path: string) => path === "/auth/member-sign-up"
       ? Promise.reject(apiError(400, { code: "password_breached", detail: "raw" }))
@@ -88,7 +93,7 @@ describe("MemberAuthPanel login security", () => {
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Ada" } });
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ada@example.test" } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "password1" } });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Create account" })).toBeEnabled());
+    await waitFor(() => { expect(screen.getByRole("button", { name: "Create account" })).toBeEnabled(); expect(screen.getByRole("button", { name: "Create account" })).not.toHaveAttribute("aria-disabled"); });
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(/known data breach/);

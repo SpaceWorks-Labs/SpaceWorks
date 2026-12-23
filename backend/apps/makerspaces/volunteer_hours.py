@@ -26,6 +26,13 @@ def _require_member(makerspace, member):
         raise CommunityError("membership_required", gettext("Volunteer hours belong to an active member of this space."))
 
 
+def _refuse_self_approval(actor, member_id):
+    # Decision 2187: approved hours can mint a credit, so nobody (superadmins included) approves their own.
+    if actor.pk == member_id:
+        raise CommunityError("self_verification_forbidden",
+                             gettext("Someone else must approve your volunteer hours."))
+
+
 def _check(minutes, worked_on, makerspace=None):
     if not isinstance(minutes, int) or not 0 < minutes <= 1440:
         raise ValidationError({"minutes": gettext("Give between 1 and 1440 minutes.")})
@@ -58,6 +65,8 @@ def log_hours(actor, makerspace, member, *, minutes, worked_on, description="", 
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     _check(minutes, worked_on, makerspace)
     _require_member(makerspace, member)
+    if by_staff:
+        _refuse_self_approval(actor, member.pk)
     assert_write_allowed(makerspace.pk)
     now = timezone.now()
     with transaction.atomic():
@@ -84,6 +93,8 @@ def review_entry(actor, entry, *, approve, note=""):
             VolunteerHourEntry.objects.select_related('makerspace')
             .filter(pk=entry.pk), role="write",
         ).select_for_update(of=('self',)).get()
+        if approve:
+            _refuse_self_approval(actor, row.member_id)
         if row.status != VolunteerHourEntry.Status.PENDING:
             raise CommunityError("entry_not_pending", gettext("This entry has already been decided."), 409)
         row.status = VolunteerHourEntry.Status.APPROVED if approve else VolunteerHourEntry.Status.REJECTED

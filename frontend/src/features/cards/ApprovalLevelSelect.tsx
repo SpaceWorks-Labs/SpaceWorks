@@ -16,7 +16,7 @@ export function ApprovalLevelSelect({ label, value, inherited, inheritLabel, onC
     <span>{label}</span>
     <select className="desk-input min-h-11" value={toRaw(value)} disabled={disabled}
       onChange={(event) => onChange(toValue(event.target.value))}>
-      {allowInherit ? <option value="inherit">{t`${inheritLabel} (now: ${approvalWord(inherited)})`}</option> : null}
+      {allowInherit ? <option value="inherit">{inherited ? t`${inheritLabel} (now: needs approval)` : t`${inheritLabel} (now: no approval)`}</option> : null}
       <option value="on">{t`Edits need a Space Manager's approval`}</option>
       <option value="off">{t`Edits publish straight away`}</option>
     </select>

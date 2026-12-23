@@ -32,4 +32,4 @@ def public_project(row):
 
 def public_event(event):
     return {"title": event.title, "starts_at": event.starts_at, "ends_at": event.ends_at,
-            "badge": "ATTENDED", "host": event.makerspace.name}
+            "badge": "ATTENDED", "host": event.makerspace.name, "timezone_name": event.timezone_name}

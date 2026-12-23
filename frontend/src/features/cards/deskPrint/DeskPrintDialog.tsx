@@ -1,7 +1,7 @@
 // Desk instant print for one card (parity C19): pick the stock and orientation, fetch the faces once, and
 // print them at true size through the shared print shell. Printed cards stay in an in-memory queue, so
 // "Print again" works with the network down. Nothing is stored on the device.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useRef, useState, useSyncExternalStore } from "react";
 
 import { ErrorBlock, Field, Modal, SegmentedControl } from "../../../components/ui";
@@ -9,6 +9,7 @@ import { deskStock, stockFamilies, type Orientation, type StockFamily } from "./
 import { fetchFaces, printFaces, recordDeskPrint } from "./printFaces";
 import type { QueuedPrint, useDeskPrintQueue } from "./useDeskPrintQueue";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 function subscribeToNetwork(onChange: () => void) {
   window.addEventListener("online", onChange);
@@ -35,8 +36,8 @@ export function DeskPrintDialog(props: PrintDialogProps) {
 
 function stockLabel(key: string) {
   for (const family of stockFamilies()) {
-    if (deskStock(family.value, "portrait").key === key) return t`${family.label}, portrait`;
-    if (deskStock(family.value, "landscape").key === key) return t`${family.label}, landscape`;
+    if (deskStock(family.value, "portrait").key === key) return t`${ph({ label: family.label })}, portrait`;
+    if (deskStock(family.value, "landscape").key === key) return t`${ph({ label: family.label })}, landscape`;
   }
   return t`Card stock`;
 }
@@ -122,7 +123,7 @@ function DeskPrintBody({ target, queue, onClose, onPrinted }: PrintDialogProps) 
       <label className="flex min-h-11 items-center gap-2 text-sm text-ink">
         <input type="checkbox" className="h-5 w-5" checked={withBack} onChange={(event) => setWithBack(event.target.checked)} />
         {t`Print the back as a second page`}</label>
-      {offline ? <p role="status" className="text-sm text-warn-ink">{t`You are offline. Cards already fetched can still be printed again below.`}</p> : null}
+      {offline ? <LiveStatus className="text-sm text-warn-ink">{t`You are offline. Cards already fetched can still be printed again below.`}</LiveStatus> : null}
       {blocked ? <p role="alert" className="text-sm text-danger">{t`The browser blocked the print window. Allow pop-ups for this site and print again.`}</p> : null}
       {error ? <ErrorBlock error={error} /> : null}
       {queue.queue.length ? <section aria-label={t`Print again`} className="grid gap-2 border-t border-line pt-3">

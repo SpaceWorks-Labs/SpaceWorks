@@ -8,6 +8,9 @@ from apps.accounts import rbac
 from apps.data_export.space_pack_configuration import (
     HOURS_FIELDS, SECTIONS, SETTINGS_FIELDS, assert_pack_classification,
 )
+from .capability_validation import feature_required_modules, required_feature_closure
+from .module_aliases import canonical_module_keys
+from .module_registry import MODULE_KEYS, module_available
 from .space_pack_format import PackError, canonical, seal
 
 
@@ -28,11 +31,28 @@ def project_row(row, fields):
     return json.loads(json.dumps(values, cls=DjangoJSONEncoder))
 
 
+def split_unshipped(makerspace):
+    """`(modules, hidden_modules, hidden_features)`: what a pack can carry, and the stored keys it cannot.
+
+    A space may keep keys for a module this deployment does not ship (tombstoned, retired, unknown). A pack
+    leaves them out, together with the features that need them, and applying one keeps them on the target.
+    """
+    stored = canonical_module_keys(makerspace.enabled_modules or [])
+    modules = [key for key in stored if key in MODULE_KEYS and module_available(key)]
+    hidden = set(stored) - set(modules)
+    features = [
+        key for key in makerspace.enabled_features or []
+        if any(hidden & set(feature_required_modules(name)) for name in required_feature_closure({key}))
+    ]
+    return modules, [key for key in stored if key in hidden], features
+
+
 def configuration_for(actor, makerspace):
     assert_pack_classification()
+    modules, _, hidden_features = split_unshipped(makerspace)
     config = {
-        "modules": sorted(makerspace.enabled_modules or []),
-        "features": sorted(makerspace.enabled_features or []),
+        "modules": sorted(modules),
+        "features": sorted(set(makerspace.enabled_features or []) - set(hidden_features)),
         "settings": project_row(makerspace, SETTINGS_FIELDS),
         "opening_hours": project_row(makerspace, HOURS_FIELDS),
     }

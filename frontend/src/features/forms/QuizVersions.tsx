@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -33,7 +33,7 @@ function fieldLabel(field: string) {
 
 function DiffView({ diff }: { diff: SchemaDiff }) {
   const none = !diff.added.length && !diff.removed.length && !diff.moved.length && !diff.changed.length && !diff.sections.length && !diff.settings.length;
-  return <div className="grid gap-2 text-sm" aria-label={t`Changes from revision ${diff.from_revision} to ${diff.to_revision}`} role="group">
+  return <div className="grid gap-2 text-sm" aria-label={t`Changes from revision ${ph({ fromRevision: diff.from_revision })} to ${ph({ toRevision: diff.to_revision })}`} role="group">
     {none ? <p className="text-muted">{t`No differences.`}</p> : null}
     {diff.added.length ? <p>{t`Added`}: {diff.added.map(q => q.label).join(", ")}</p> : null}
     {diff.removed.length ? <p>{t`Removed`}: {diff.removed.map(q => q.label).join(", ")}</p> : null}
@@ -58,9 +58,9 @@ export function QuizVersions({ makerspaceId, quizId }: { makerspaceId: number; q
     {list.isLoading ? <LogoLoader label={t`Loading version history…`} size={48} className="min-h-16 py-3" /> : null}
     {list.isSuccess && !rows.length ? <EmptyState message={t`No saved versions yet.`} /> : null}
     <ul className="grid gap-1 text-sm">{rows.map(row => <li key={row.revision} className="flex flex-wrap items-center gap-3">
-      <span className="font-semibold">{t`Revision ${row.revision}`}{row.revision === current ? ` · ${t`current`}` : ""}</span>
+      <span className="font-semibold">{t`Revision ${ph({ revision: row.revision })}`}{row.revision === current ? ` · ${t`current`}` : ""}</span>
       <span className="text-muted">{formatDateTime(row.created_at)}</span>
-      {row.revision < current ? <button type="button" className="desk-button min-h-11" aria-label={t`Compare with current: revision ${row.revision}`} aria-pressed={older === row.revision} onClick={() => setPicked(row.revision)}>{t`Compare with current`}</button> : null}
+      {row.revision < current ? <button type="button" className="desk-button min-h-11" aria-label={t`Compare with current: revision ${ph({ revision: row.revision })}`} aria-pressed={older === row.revision} onClick={() => setPicked(row.revision)}>{t`Compare with current`}</button> : null}
     </li>)}</ul>
     {diff.isLoading ? <LogoLoader label={t`Loading version comparison…`} size={48} className="min-h-16 py-3" /> : null}
     {diff.data ? <DiffView diff={diff.data} /> : null}

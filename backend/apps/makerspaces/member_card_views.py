@@ -101,7 +101,7 @@ class MemberCardPhotoView(OwnMemberCardMixin):
         try:
             card = member_card_storage.finalize_photo(
                 request.user, card, object_key=data["object_key"],
-                content_type=data["content_type"], consent=data["consent"],
+                content_type=data["content_type"], consent=data["consent"], **serializer.consent_record(),
             )
         except StorageUnavailable:
             return storage_unavailable_response()
@@ -117,10 +117,10 @@ class MemberCardPhotoView(OwnMemberCardMixin):
             from apps.makerspaces.member_card_photo_review import reset_for_removal
 
             member_card_storage.delete_photo(card)
-            card.photo_object_key = card.photo_content_type = card.photo_consent_version = ""
+            card.photo_object_key = card.photo_content_type = card.photo_consent_version = card.photo_consent_locale = ""
             card.photo_size_bytes = card.photo_consent_at = None
             card.save(update_fields=["photo_object_key", "photo_content_type", "photo_size_bytes", "photo_consent_at",
-                                     "photo_consent_version", "updated_at", *reset_for_removal(card)])
+                                     "photo_consent_version", "photo_consent_locale", "updated_at", *reset_for_removal(card)])
             audit.record(request.user, "member_card.photo_removed", makerspace=card.makerspace, target=card, meta={"card_id": card.pk})
         return Response(MemberCardSerializer(card).data)
 

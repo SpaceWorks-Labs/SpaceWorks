@@ -1,6 +1,6 @@
 import { formatDate, formatDateTime } from "../../lib/format";
 import { formatMoney, paymentStatusLabel } from "../staff/paymentsApi";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ConfirmDialog, ErrorBlock } from "../../components/ui";
@@ -13,6 +13,7 @@ import { ApplicationChanges } from "./ApplicationChanges";
 import { AdmissionFormStep } from "./AdmissionFormStep";
 import { ApplicationFileLinks } from "./ApplicationFileLinks";
 import { openFileLink, ownApplicationFileLink } from "./applicationFiles";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export function MemberAdmission({ makerspaceId, request }: { makerspaceId: number; request: AdmissionRequest }) {
   const client = useQueryClient();
@@ -33,11 +34,11 @@ export function MemberAdmission({ makerspaceId, request }: { makerspaceId: numbe
   return <section className="desk-panel p-5">
     <h2 className="title-panel">{title}</h2>
     {formDue ? <AdmissionFormStep makerspaceId={makerspaceId} /> : null}
-    {held ? <p className="mt-2 text-sm text-muted">{request.hold_note ? t`The team put your application on hold. Their note: “${request.hold_note}”` : t`The team put your application on hold.`}{request.hold_until ? ` ${t`It resumes ${formatDateTime(request.hold_until)}.`}` : ""}</p> : null}
-    {changes ? <ApplicationChanges key={`${request.id}:${request.edit_schema !== undefined}`} makerspaceId={makerspaceId} request={request} /> : formDue || held ? null : <p className="mt-2 text-sm text-muted">{request.state === "awaiting_payment" ? t`Your membership activates when the admission charge is settled. Use the Payments tab, or pay at the space.` : request.state === "awaiting_vouches" ? t`Share application number ${request.id} with an eligible member, who can vouch from their member area.` : request.state === "requested" ? t`Staff will review your request.` : t`This is the latest recorded state of your application.`}</p>}
-    {request.admission_payment ? <p className="mt-2 text-sm text-ink">{t`Admission charge: ${formatMoney(request.admission_payment.amount, request.admission_payment.currency)} · ${paymentStatusLabel(request.admission_payment.status)}`}</p> : null}
-    {pending && !held && request.expires_at ? <p className="mt-2 text-sm text-muted">{t`Application expires ${formatDateTime(request.expires_at)}.`}</p> : null}
-    {request.vouches?.length ? <ul className="mt-3 break-words text-sm text-muted">{request.vouches.map((vouch) => <li key={vouch.voucher_id}>{t`Vouched by ${vouch.voucher_name} · expires ${formatDate(vouch.expires_at)}`}</li>)}</ul> : null}
+    {held ? <p className="mt-2 text-sm text-muted">{request.hold_note ? t`The team put your application on hold. Their note: “${ph({ holdNote: request.hold_note })}”` : t`The team put your application on hold.`}{request.hold_until ? ` ${t`It resumes ${ph({ holdUntil: formatDateTime(request.hold_until) })}.`}` : ""}</p> : null}
+    {changes ? <ApplicationChanges key={`${request.id}:${request.edit_schema !== undefined}`} makerspaceId={makerspaceId} request={request} /> : formDue || held ? null : <p className="mt-2 text-sm text-muted">{request.state === "awaiting_payment" ? t`Your membership activates when the admission charge is settled. Use the Payments tab, or pay at the space.` : request.state === "awaiting_vouches" ? t`Share application number ${ph({ requestId: request.id })} with an eligible member, who can vouch from their member area.` : request.state === "requested" ? t`Staff will review your request.` : t`This is the latest recorded state of your application.`}</p>}
+    {request.admission_payment ? <p className="mt-2 text-sm text-ink">{t`Admission charge: ${ph({ admissionPaymentAmount: formatMoney(request.admission_payment.amount, request.admission_payment.currency) })} · ${ph({ paymentStatusLabel: paymentStatusLabel(request.admission_payment.status) })}`}</p> : null}
+    {pending && !held && request.expires_at ? <p className="mt-2 text-sm text-muted">{t`Application expires ${ph({ expiresAt: formatDateTime(request.expires_at) })}.`}</p> : null}
+    {request.vouches?.length ? <ul className="mt-3 break-words text-sm text-muted">{request.vouches.map((vouch) => <li key={vouch.voucher_id}>{t`Vouched by ${ph({ voucherName: vouch.voucher_name })} · expires ${ph({ expiresAt: formatDate(vouch.expires_at) })}`}</li>)}</ul> : null}
     {request.application_answers?.answers.length ? <details className="mt-3"><summary className="cursor-pointer text-sm font-semibold text-ink">{t`Your application answers`}</summary><div className="mt-3"><CustomAnswersView snapshot={request.application_answers} viewer="owner" renderFiles={(answer) => <ApplicationFileLinks value={answer.value} open={async (file) => openFileLink(await ownApplicationFileLink(makerspaceId, file.asset_id))} />} /></div></details> : null}
     <div className="mt-4 flex flex-wrap gap-3 [&>button]:flex-1 sm:[&>button]:flex-none">
       {pending ? <button type="button" className="desk-button-danger" disabled={cancel.isPending || cancel.isSuccess} onClick={() => setConfirming(true)}>{t`Cancel application`}</button> : null}
@@ -63,7 +64,7 @@ export function MemberVouch({ makerspaceId }: { makerspaceId: number }) {
       <label className="grid min-w-0 flex-1 basis-48 gap-1 text-sm text-ink sm:max-w-xs">{t`Application number`}<input className="desk-input w-full" type="number" inputMode="numeric" required min="1" step="1" disabled={vouch.isPending} value={requestId} onChange={(event) => { setRequestId(event.target.value); vouch.reset(); }} /></label>
       <button className="desk-button-brand w-full sm:w-auto" type="submit" disabled={vouch.isPending || !requestId}>{t`Record my vouch`}</button>
     </form>
-    {vouch.isSuccess ? <p className="mt-3 text-sm text-success-ink" role="status">{t`Your vouch is recorded.`}</p> : null}
+    {vouch.isSuccess ? <LiveStatus className="mt-3 text-sm text-success-ink">{t`Your vouch is recorded.`}</LiveStatus> : null}
     <ErrorBlock className="mt-3" error={vouch.error}
       onRetry={vouch.error instanceof StructuredApiError && vouch.error.status === 429 ? undefined : () => vouch.mutate()} />
   </section>;

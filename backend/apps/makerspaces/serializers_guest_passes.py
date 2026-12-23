@@ -11,6 +11,7 @@ from apps.core.input_bounds import MaxItemsValidator
 
 from apps.makerspaces.guest_pass_policy import POLICY_FIELDS
 from apps.makerspaces.models import DayPassProduct, GuestPass, GuestPassPolicy
+from apps.makerspaces.serializers_memberships import MemberWaiverResponseSerializer
 from apps.makerspaces.serializers_community import user_name
 from django.utils.translation import gettext
 from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
@@ -77,6 +78,11 @@ class HolderPassSerializer(_PassBase):
 
 
 class HolderPassListSerializer(serializers.Serializer):
+    # The standard page (line-web-02-r3 F9); `passes` repeats `results` for clients that predate it.
+    count = serializers.IntegerField()
+    next = serializers.URLField(allow_null=True)
+    previous = serializers.URLField(allow_null=True)
+    results = HolderPassSerializer(many=True)
     passes = HolderPassSerializer(many=True)
     visits_30d = serializers.IntegerField()
     join_threshold = serializers.IntegerField()
@@ -103,6 +109,13 @@ class SponsorGuestSerializer(serializers.Serializer):
             status__in=list(ACTIVE_LOAN_STATUSES)).exists()
 
 
+class SponsorGuestPageSerializer(serializers.Serializer):
+    count = serializers.IntegerField()
+    next = serializers.URLField(allow_null=True)
+    previous = serializers.URLField(allow_null=True)
+    results = SponsorGuestSerializer(many=True)
+
+
 class SponsorInputSerializer(serializers.Serializer):
     email = serializers.EmailField(max_length=254)
     operation_id = serializers.CharField(max_length=64, required=False, allow_blank=False)
@@ -114,11 +127,19 @@ class SponsorResultSerializer(serializers.Serializer):
 
 class WaiverAcceptSerializer(serializers.Serializer):
     accepted = serializers.BooleanField()
+    # The version on screen (P7-F11). Omitted keeps today's behaviour: the active waiver is stamped.
+    version = serializers.CharField(required=False, allow_blank=True, max_length=64)
 
     def validate_accepted(self, value):
         if value is not True:
             raise serializers.ValidationError(gettext("The waiver must be explicitly accepted."))
         return value
+
+
+class WaiverChangedSerializer(serializers.Serializer):
+    code = serializers.CharField()
+    detail = serializers.CharField()
+    waiver = MemberWaiverResponseSerializer()
 
 
 class RevokeInputSerializer(serializers.Serializer):
@@ -209,6 +230,13 @@ class PublicDayPassSerializer(serializers.ModelSerializer):
     class Meta:
         model = DayPassProduct
         fields = ["id", "name", "amount", "currency"]
+
+
+class MemberDayPassSerializer(PublicDayPassSerializer):
+    """persona-fx-public F9: a signed-in buyer also sees what the pass allows; the public list still does not."""
+
+    class Meta(PublicDayPassSerializer.Meta):
+        fields = [*PublicDayPassSerializer.Meta.fields, "entitlements"]
 
 
 class GuestPassPolicySerializer(serializers.ModelSerializer):

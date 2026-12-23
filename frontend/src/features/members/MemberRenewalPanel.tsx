@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -9,6 +9,7 @@ import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { CustomFormFields } from "../forms/CustomFormFields";
 import { customAnswerErrors, validateCustomAnswers, type CustomAnswers } from "../forms/customFormTypes";
 import { confirmRenewal, ownRenewal, renewalKey, uploadRenewalPhoto } from "./memberRenewalApi";
+import { photoConsentText } from "./memberCard/photoConsentVersion";
 
 /**
  * What the member's renewal still needs: waiting for staff, re-confirm details or a photo, the plan they renew
@@ -51,9 +52,9 @@ export function MemberRenewalPanel({ makerspaceId }: { makerspaceId: number }) {
     ...(data.asks_photo ? ["photo", "content_type", "size"] : []), ...(Object.keys(answerErrors).length ? ["answers"] : []),
   ]);
   return <section className="grid gap-3" aria-label={t`Your renewal`}>
-    {data.waiting_for === "staff_approval" ? <Callout size="panel" tone="warn" lead={t`Your renewal is waiting for the team.`} body={t`They approve each renewal of ${data.plan_name}. You will be told when it opens.`} /> : null}
+    {data.waiting_for === "staff_approval" ? <Callout size="panel" tone="warn" lead={t`Your renewal is waiting for the team.`} body={t`They approve each renewal of ${ph({ planName: data.plan_name })}. You will be told when it opens.`} /> : null}
     {data.details_incomplete ? <Callout size="panel" tone="warn" lead={t`Complete your details to renew.`} body={t`Your renewal opens once the details your makerspace asks for are on file.`} /> : null}
-    {into ? <p className="text-sm text-muted">{t`When you renew, you move from ${data.plan_name} to ${data.target_plan_name}.`}</p> : null}
+    {into ? <p className="text-sm text-muted">{t`When you renew, you move from ${ph({ planName: data.plan_name })} to ${ph({ targetPlanName: data.target_plan_name })}.`}</p> : null}
     {hand ? <div className="rounded-md border border-line p-3"><h3 className="font-semibold">{t`How to pay`}</h3>
       <p className="mt-1 whitespace-pre-line text-sm">{data.payment_instructions}</p>
       <p className="mt-2 text-sm text-muted">{t`After you have paid, say so on your payments page and the team will confirm it.`}</p></div> : null}
@@ -68,7 +69,7 @@ export function MemberRenewalPanel({ makerspaceId }: { makerspaceId: number }) {
           setPhoto(invalid ? null : file ?? null); setPhotoError(invalid ? t`Choose a JPEG, PNG or WebP photo.` : "");
           if (invalid) event.target.value = "";
         }} /></Field>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />{t`I agree to this photo being stored for my membership.`}</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />{photoConsentText("renewal")}</label>
       </div> : null}
       {problem ? <p role="alert" className="text-sm text-danger">{problem}</p> : null}
       <div><button className="desk-button-brand" type="submit" disabled={send.isPending}>{send.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Confirm my details`}</button></div>

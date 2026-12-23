@@ -11,6 +11,7 @@ import { customAnswerErrors, validateCustomAnswers, type CustomAnswers } from ".
 import type { Answers, FieldErrors } from "../forms/types";
 import { detailsKey, saveDetails, type MemberDetailsStatus } from "./memberDetailsApi";
 import { renewalKey } from "./memberRenewalApi";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /**
  * The "complete your details" task: the space's CURRENT join form, pre-filled with what is already on file. The
@@ -41,7 +42,7 @@ export function MemberDetailsTask({ makerspaceId, status, onDone }: { makerspace
     if (!Object.keys(found).length) send.mutate();
   };
   return <form className="grid gap-3" aria-label={t`Complete your details`} onSubmit={(event) => { event.preventDefault(); submit(); }}>
-    {status.blocking ? <p role="status" className="text-sm font-semibold text-ink">{t`This makerspace needs these details before you carry on.`}</p> : null}
+    {status.blocking ? <LiveStatus className="text-sm font-semibold text-ink">{t`This makerspace needs these details before you carry on.`}</LiveStatus> : null}
     <p className="text-sm text-muted">{t`Check your answers and fill in anything new. You can change them later.`}</p>
     {schema && !Array.isArray(schema) ? <CustomFormFields schema={schema} answers={answers as Answers} onChange={(next) => setAnswers(next as CustomAnswers)}
       disabled={send.isPending} errors={fieldErrors as FieldErrors} /> : null}

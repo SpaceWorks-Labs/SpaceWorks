@@ -57,8 +57,13 @@ describe("QuizVersions", () => {
     expect(within(latest).getByText("Changed: Safe handling (Conditions, Grading rules, Other setting)")).toBeInTheDocument();
     expect(within(latest).queryByText(/show_if|unfamiliar_key/)).toBeNull();
     const first = screen.getByText("Revision 1").closest("li")!;
-    fireEvent.click(within(first).getByRole("button", { name: "Compare with current" }));
+    // Each row's button names its revision, so a screen reader can tell the buttons apart.
+    const pick = within(first).getByRole("button", { name: "Compare with current: revision 1" });
+    expect(pick).toHaveTextContent("Compare with current");
+    expect(pick).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(pick);
     expect(await screen.findByRole("group", { name: "Changes from revision 1 to 3" })).toBeInTheDocument();
+    expect(pick).toHaveAttribute("aria-pressed", "true");
     expect(compare).toHaveBeenLastCalledWith(3, 7, 1, 3);
   });
 });

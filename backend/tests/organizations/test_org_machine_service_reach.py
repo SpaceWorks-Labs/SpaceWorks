@@ -121,7 +121,7 @@ def test_org_direct_collection_is_completed_only_and_cannot_mutate_lifecycle():
 
     listed = client.get(_list_url(makerspace))
     assert listed.status_code == 200
-    assert {row["id"] for row in listed.data} == {completed.id}
+    assert {row["id"] for row in listed.data["results"]} == {completed.id}
     assert client.get(_detail_url(completed)).status_code == 200
     for hidden in (pending, in_progress, foreign):
         assert client.get(_detail_url(hidden)).status_code == 404

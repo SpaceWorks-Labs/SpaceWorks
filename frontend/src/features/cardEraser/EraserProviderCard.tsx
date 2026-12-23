@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -9,6 +9,7 @@ import { guestErrorText } from "../guestPasses/api";
 import { eraserErrorText, providerApi, providerKeys, type ProviderInput, type ProviderScope } from "./api";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 const sourceNote = (effective: "space" | "platform" | null | undefined) => effective === "space" ? t`Using this space's own service.`
   : effective === "platform" ? t`Using the platform's service.` : t`Background removal stays hidden until a service is set here or by the platform.`;
@@ -57,10 +58,10 @@ export function EraserProviderCard({ scope, embedded = false }: { scope: Provide
         <h3 className="title-section">{t`Eraser service`}</h3>
         <StatusPill tone={data.configured ? "success" : "neutral"} label={data.configured ? t`Set up` : t`Not set up`} />
       </div>
-      {data.configured ? <p className="text-sm text-muted [overflow-wrap:anywhere]">{data.provider_url} · {t`Fingerprint ${data.fingerprint}`}</p> : null}
+      {data.configured ? <p className="text-sm text-muted [overflow-wrap:anywhere]">{data.provider_url} · {t`Fingerprint ${ph({ fingerprint: data.fingerprint })}`}</p> : null}
       {space ? <p className="text-sm text-muted">{sourceNote(data.effective)}</p> : null}
-      {data.last_test_at ? <p role="status" className={data.last_test_ok ? "text-sm text-success-ink" : "text-sm text-danger"}>
-        {data.last_test_ok ? t`Last test passed on ${formatDate(data.last_test_at)}.` : t`Last test failed on ${formatDate(data.last_test_at)}: ${eraserErrorText(data.last_test_error)}`}</p> : null}
+      {data.last_test_at ? <LiveStatus className={data.last_test_ok ? "text-sm text-success-ink" : "text-sm text-danger"}>
+        {data.last_test_ok ? t`Last test passed on ${ph({ date: formatDate(data.last_test_at) })}.` : t`Last test failed on ${ph({ date: formatDate(data.last_test_at) })}: ${ph({ error: eraserErrorText(data.last_test_error) })}`}</LiveStatus> : null}
       <div className="flex flex-wrap gap-2">
         <button type="button" className="desk-button min-h-11" aria-expanded={editing} disabled={save.isPending || test.isPending} onClick={() => { save.reset(); test.reset(); setEditing(!editing); }}>
           {data.configured ? t`Replace service` : t`Add service`}</button>
@@ -72,7 +73,7 @@ export function EraserProviderCard({ scope, embedded = false }: { scope: Provide
       {test.error ? <ErrorText message={guestErrorText(test.error)}
         onRetry={isRetryable(test.error) ? () => test.mutate() : undefined} /> : null}
       {test.data && !test.data.ok ? <p role="alert" className="text-sm text-danger">{eraserErrorText(test.data.error)}</p> : null}
-      {test.data?.ok ? <p role="status" className="text-sm text-success-ink">{t`The service answered correctly.`}</p> : null}
+      {test.data?.ok ? <LiveStatus className="text-sm text-success-ink">{t`The service answered correctly.`}</LiveStatus> : null}
       {editing ? <form className="grid gap-3" aria-label={t`Eraser service`} onSubmit={(event) => {
         event.preventDefault();
         if (ready) save.mutate({ provider_url: form.url.trim(), ...(form.secret ? { secret: form.secret } : {}) });

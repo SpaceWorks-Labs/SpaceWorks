@@ -1,6 +1,6 @@
 // Card design: the space default plus per-plan and per-title overrides (a title beats a plan,
 // a plan beats the default). Each opens in the free designer.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -29,8 +29,8 @@ export function DesignTab({ makerspaceId, numberingOn = false }: { makerspaceId:
   const current = rows.find((row) => row.id === chosen) ?? rows.find((row) => !row.plan_id && !row.title_id) ?? rows[0];
   const taken = new Set(rows.map((row) => (row.plan_id ? `plan:${row.plan_id}` : row.title_id ? `title:${row.title_id}` : "")));
   const options = [
-    ...(titles.data ?? []).filter((title) => !title.archived_at).map((title) => ({ value: `title:${title.id}`, label: t`Title: ${title.name}` })),
-    ...(plans.data ?? []).map((plan) => ({ value: `plan:${plan.id}`, label: t`Plan: ${plan.name}` })),
+    ...(titles.data ?? []).filter((title) => !title.archived_at).map((title) => ({ value: `title:${title.id}`, label: t`Title: ${ph({ titleName: title.name })}` })),
+    ...(plans.data ?? []).map((plan) => ({ value: `plan:${plan.id}`, label: t`Plan: ${ph({ name: plan.name })}` })),
   ].filter((option) => !taken.has(option.value));
   const canEdit = Boolean(current?.can_edit);
 
@@ -66,6 +66,6 @@ export function DesignTab({ makerspaceId, numberingOn = false }: { makerspaceId:
       onAdd={(titleId) => create.mutate({ title_id: titleId }, { onSuccess: (row) => setChosen(row.id) })} />
     {/* Numbering belongs to the space default or one title; a plan override uses the space's scheme. */}
     {numberingOn && current && !current.plan_id ? <NumberingPanel key={current.id} makerspaceId={makerspaceId} titleId={current.title_id} canEdit={canEdit} /> : null}
-    {current ? <CardDesigner key={current.id} designId={current.id} makerspaceId={makerspaceId} canEdit={canEdit} title={t`${current.target_label} card design`} /> : null}
+    {current ? <CardDesigner key={current.id} designId={current.id} makerspaceId={makerspaceId} canEdit={canEdit} title={t`${ph({ targetLabel: current.target_label })} card design`} /> : null}
   </div>;
 }

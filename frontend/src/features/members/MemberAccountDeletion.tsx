@@ -1,5 +1,5 @@
 import { formatDate } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Field } from "../../components/ui/Field";
 import { ErrorBlock } from "../../components/ui";
@@ -9,11 +9,12 @@ import { AccountDeletionBlockers } from "./AccountDeletionBlockers";
 import { useDeleteAccount, useDeletionPreview, type DeletionBlocker, type DeletionResult } from "./accountDeletionApi";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export function AccountDeletionReceipt({ result }: { result: DeletionResult }) {
   return <section aria-labelledby="deletion-result-heading" className="grid gap-3">
     <h2 id="deletion-result-heading" className="title-panel">{t`Account deletion requested`}</h2>
-    <p role="status">{t`Your account is inactive and you have been signed out on all devices. Your account will be permanently removed on ${formatDate(result.purge_after)}.`}</p>
+    <p role="status">{t`Your account is inactive and you have been signed out on all devices. Your account will be permanently removed on ${ph({ purgeAfter: formatDate(result.purge_after) })}.`}</p>
     <p>{t`Accountability and financial records remain as described in the deletion notice. A makerspace migration or storage outage can delay identity removal.`}</p>
   </section>;
 }
@@ -38,10 +39,10 @@ export function MemberAccountDeletion({ slug, onDeleted }: { slug: string; onDel
     <a className="text-brand-ink underline" href="https://account.apple.com/account/manage">{t`Manage Sign in with Apple`}</a>
     {preview.isLoading ? <LogoLoader label={t`Checking account obligations…`} size={48} className="min-h-16 py-3" /> : null}
     {preview.error ? <div><p role="alert" className="text-danger">{preview.error.message}</p>{isRetryable(preview.error) ? <button type="button" className="desk-button" onClick={() => void preview.refetch()}>{t`Retry deletion check`}</button> : null}</div> : null}
-    {blockers.length ? <><p role="status">{t`Resolve these items before deleting your account.`}</p><AccountDeletionBlockers blockers={blockers} slug={slug} /></> : null}
+    {blockers.length ? <><LiveStatus>{t`Resolve these items before deleting your account.`}</LiveStatus><AccountDeletionBlockers blockers={blockers} slug={slug} /></> : null}
     {ready && preview.data ? <>
-      <p role="status" className="text-sm text-muted">{preview.data.restorable ? t`Recovery during the archive window: ${preview.data.restore_reason}` : t`This account cannot be restored: ${preview.data.restore_reason}`}</p>
-      {needsReauth ? <AccountDeletionReauthentication methods={preview.data.reauth.methods} onVerified={() => { void preview.refetch(); }} /> : <p role="status">{t`Your recent sign-in is confirmed.`}</p>}
+      <LiveStatus className="text-sm text-muted">{preview.data.restorable ? t`Recovery during the archive window: ${ph({ restoreReason: preview.data.restore_reason })}` : t`This account cannot be restored: ${ph({ restoreReason: preview.data.restore_reason })}`}</LiveStatus>
+      {needsReauth ? <AccountDeletionReauthentication methods={preview.data.reauth.methods} onVerified={() => { void preview.refetch(); }} /> : <LiveStatus>{t`Your recent sign-in is confirmed.`}</LiveStatus>}
       <form className="grid gap-3" onSubmit={event => { event.preventDefault(); submit(); }}>
         <Field label={t`Type DELETE to confirm`} hint={t`This affects your whole account and all makerspace memberships.`}><input className="desk-input" value={confirmation} autoComplete="off" spellCheck={false} onChange={event => setConfirmation(event.target.value)} /></Field>
         <button className="desk-button-danger" disabled={!canDelete}>{deletion.isPending ? <><BoxArt size={16} mono />{t`Deleting account…`}</> : t`Delete account permanently`}</button>

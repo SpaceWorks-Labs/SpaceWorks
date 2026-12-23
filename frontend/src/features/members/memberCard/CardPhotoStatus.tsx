@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 
 import { Callout } from "../../../components/ui";
 import type { MemberCard } from "./api";
@@ -11,7 +11,7 @@ export function CardPhotoStatus({ card }: { card: Pick<MemberCard, "photo_review
   }
   if (card.photo_review_state === "rejected") {
     return <div className="mt-4"><Callout size="panel" tone="danger" lead={t`Your photo was not accepted.`}
-      body={card.photo_review_note ? t`Staff said: ${card.photo_review_note}` : t`Upload a new photo.`} /></div>;
+      body={card.photo_review_note ? t`Staff said: ${ph({ photoReviewNote: card.photo_review_note })}` : t`Upload a new photo.`} /></div>;
   }
   if (card.photo_reprint_needed) {
     return <div className="mt-4"><Callout size="panel" tone="warn" lead={t`Your photo changed after your card was printed.`}

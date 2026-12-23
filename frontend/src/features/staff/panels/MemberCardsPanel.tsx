@@ -1,5 +1,5 @@
 import { QueryErrors } from "../../../components/ui/QueryErrors";
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -32,7 +32,8 @@ import { StaffCardsTab } from "./staffCards/StaffCardsTab";
 export function MemberCardsPanel({ makerspaceId, enabledFeatures = [] }: { makerspaceId: number; enabledFeatures?: string[] }) {
   const [status, setStatus] = useState<CardStatus>("active");
   const [selected, setSelected] = useState<number[]>([]);
-  const memberships = useCardMemberships(makerspaceId);
+  const [memberPage, setMemberPage] = useState(1);
+  const memberships = useCardMemberships(makerspaceId, memberPage, true);
   const [issueNames, setIssueNames] = useState<Record<number, string>>({});
   const [previewing, setPreviewing] = useState(false);
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
@@ -54,7 +55,8 @@ export function MemberCardsPanel({ makerspaceId, enabledFeatures = [] }: { maker
     .map((card) => card.membership_id)
     .filter((id): id is number => id !== null);
   const printError = printCard.error ?? printSheet.error ?? startJob.error;
-  const withoutCard = memberships.data && activeCards.data ? memberships.data.filter(item => !cardedMembershipIds.includes(item.id)).length : "—";
+  // The server lists only members without a live card (paged-lists-r1 F2), so its count is the total.
+  const withoutCard = memberships.data?.count ?? "—";
   const tabs = useOpsTabs("cardsTab", [
     { key: "cards", label: t`Cards`, count: cards.data?.count },
     { key: "issue", label: t`Issue` }, { key: "scan", label: t`Scan` }, { key: "bulk", label: t`Bulk` }, { key: "design", label: t`Card design` },
@@ -79,14 +81,14 @@ export function MemberCardsPanel({ makerspaceId, enabledFeatures = [] }: { maker
   }
   return <><QueryErrors queries={[memberships, settings]} />{<div onClickCapture={tabs.onClickCapture}>
     <ListLayout header={{ title: t`Member cards`, subtitle: t`Cards that open the member area at the desk and prove membership.`,
-      primary: { label: selected.length ? plural(selected.length, { one: "Print sheet (# selected)", other: "Print sheet (# selected)" }) : t`Print all active`,
+      primary: { label: selected.length ? plural(ph({ count: selected.length }), { one: "Print sheet (# selected)", other: "Print sheet (# selected)" }) : t`Print all active`,
         onClick: () => printSheet.mutate(selected), pending: printSheet.isPending, pendingLabel: t`Preparing…` },
       secondary: { label: t`All cards`, menu: [bulk("bulk_sheet"), bulk("zip"),
         { label: t`Upload many photos…`, onClick: () => setUploadingPhotos(true) },
         ...(deskPrintOn && selected.length ? [{ label: t`Print selected at desk`,
           onClick: () => row.printSelected(rows.filter((card) => selected.includes(card.id))) }] : []),
         ...(settings.data?.email_available ? [bulk("email")] : [])] } }}
-      tabs={tabs.tabs} activeTab={tabs.active} stats={[{ label: t`Active cards on this page`, value: activeCards.data?.results.length ?? 0 },
+      tabs={tabs.tabs} activeTab={tabs.active} stats={[{ label: t`Active cards`, value: activeCards.data?.count ?? "—" },
         { label: t`Members without a card`, value: withoutCard, href: tabs.href("issue") }]}
       state={tabs.active === "cards" ? opsQueryState(cards, "member cards") : { status: "ready" }}
       isEmpty={tabs.active === "cards" && rows.length === 0}
@@ -102,11 +104,11 @@ export function MemberCardsPanel({ makerspaceId, enabledFeatures = [] }: { maker
           onPrint={(card) => printCard.mutate(card)} onReissue={row.onReissue} onRevoke={row.onRevoke} rowActions={row.rowActions} />
         </> } : { kind: "rows", rows: tabs.active === "scan" ? <ScanCardBox makerspaceId={makerspaceId} />
           : tabs.active === "bulk" ? <div className="grid gap-3"><BulkFromFilter makerspaceId={makerspaceId} /><CardJobList listPath={jobsPath} /></div>
-          : <IssueRoster makerspaceId={makerspaceId} cardedMembershipIds={cardedMembershipIds} memberships={memberships} names={issueNames} setNames={setIssueNames} /> }}
+          : <IssueRoster makerspaceId={makerspaceId} cardedMembershipIds={cardedMembershipIds} memberships={memberships} page={memberPage} setPage={setMemberPage} names={issueNames} setNames={setIssueNames} /> }}
       detail={<>{printError ? <ErrorBlock error={printError} /> : null}{row.dialogs}
         <PhotoBatchDialog open={uploadingPhotos} makerspaceId={makerspaceId} kind="member_card" onClose={() => setUploadingPhotos(false)}
           onDone={() => void queryClient.invalidateQueries({ queryKey: ["member-cards", makerspaceId] })} />
         <SheetPreviewDialog open={previewing} onClose={() => setPreviewing(false)} filter={scope} jobsPath={jobsPath}
-          previewPath={`${jobsPath}/preview`} title={selected.length ? t`Print sheet: ${selected.length} selected cards` : t`Print sheet: all active cards`} /></>} />
+          previewPath={`${jobsPath}/preview`} title={selected.length ? t`Print sheet: ${ph({ count: selected.length })} selected cards` : t`Print sheet: all active cards`} /></>} />
   </div>}</>;
 }

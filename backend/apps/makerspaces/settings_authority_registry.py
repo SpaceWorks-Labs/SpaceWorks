@@ -35,7 +35,7 @@ RENTAL_TIMING_KEYS = frozenset({
 # The lending policy fields `loan_policy_settings.update_loan_policy` writes.
 LOAN_POLICY_KEYS = (
     "default_loan_days", "loan_renewal_mode", "loan_max_renewals", "loan_renewal_days",
-    "loan_max_active", "loan_max_items", "loan_reminder_offsets_hours", "loan_escalate_overdue_days", "account_self_renewal",
+    "loan_max_active", "loan_max_items", "loan_reminder_offsets_hours", "loan_escalate_overdue_days", "block_new_loans_after_overdue_days", "account_self_renewal",
 )
 
 

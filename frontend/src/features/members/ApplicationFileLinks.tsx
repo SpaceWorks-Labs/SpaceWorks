@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Paperclip } from "lucide-react";
 
@@ -23,7 +23,7 @@ export function ApplicationFileLinks({ value, open }: { value: unknown; open: (r
       <button type="button" className="desk-button" disabled={busy !== null} onClick={() => {
         setBusy(file.asset_id); setFailed(false);
         open(file).catch(() => setFailed(true)).finally(() => setBusy(null));
-      }}>{busy === file.asset_id ? t`Opening…` : t`Open file ${index + 1}`}</button>
+      }}>{busy === file.asset_id ? t`Opening…` : t`Open file ${ph({ number: index + 1 })}`}</button>
     </span>)}
     {failed ? <span role="alert" className="text-sm text-danger">{t`Couldn’t open the file. Try again.`}</span> : null}
   </span>;

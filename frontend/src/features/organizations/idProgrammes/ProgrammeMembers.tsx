@@ -1,7 +1,7 @@
 // Programme members: status chips with counts, search (ID number or exact email), the table,
 // a bulk bar (approve, reject, revoke, renew, email, download) and "Add a person".
 import { formatLocale } from "../../../lib/format";
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -15,6 +15,8 @@ import { downloadProgrammeCard, programmeJobsPath, useAddProgrammeCard, useDecid
 import { LogoLoader } from "../../../components/LogoLoader";
 import { SearchField } from "../../../components/ui/SearchField";
 import { isRetryable } from "../../../lib/api/errors";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { ScrollRegion } from "../../../components/ui/ScrollRegion";
 
 const STATUS: Record<ProgrammeCardStatus, { label: string; tone: "warn" | "success" | "danger" | "neutral" }> = {
   pending: { label: t`Waiting for approval`, tone: "warn" }, approved: { label: t`Approved`, tone: "success" },
@@ -71,7 +73,7 @@ export function ProgrammeMembers({ programme }: { programme: Programme }) {
       <button type="button" className="desk-button min-h-11" onClick={() => setSheetFor([])}>{t`Print sheet of all approved cards…`}</button>
     </div> : null}
     {manage && selected.length ? <div className="flex flex-wrap items-center gap-2 rounded-control border border-line bg-surface p-2 text-sm" role="region" aria-label={t`Selected cards`}>
-      <span className="font-semibold text-ink">{plural(selected.length, { one: "# selected on this page", other: "# selected on this page" })}</span>
+      <span className="font-semibold text-ink">{plural(ph({ count: selected.length }), { one: "# selected on this page", other: "# selected on this page" })}</span>
       {["approve", "reject", "revoke", "renew"].map((action) => <button key={action} type="button" className="desk-button min-h-11"
         disabled={decide.isPending} onClick={() => (NEEDS_REASON.has(action) ? setPendingAction(action) : run(action, selected))}>
         {action === "approve" ? t`Approve` : action === "reject" ? t`Reject…` : action === "revoke" ? t`Revoke…` : t`Renew`}</button>)}
@@ -87,10 +89,10 @@ export function ProgrammeMembers({ programme }: { programme: Programme }) {
         {pendingAction === "reject" ? t`Reject` : t`Revoke`} {selected.length}</button>
       <button type="button" className="desk-button min-h-11" onClick={() => setPendingAction(null)}>{t`Cancel`}</button>
     </form> : null}
-    {startJob.isSuccess ? <p role="status" className="text-sm text-success-ink">{t`Card job queued.`}</p> : null}
+    {startJob.isSuccess ? <LiveStatus className="text-sm text-success-ink">{t`Card job queued.`}</LiveStatus> : null}
     {decide.error || startJob.error || remove.error ? <ErrorBlock error={decide.error ?? startJob.error ?? remove.error} /> : null}
     {cards.isError ? <ErrorBlock error={cards.error} resource={t`programme cards`} onRetry={isRetryable(cards.error) ? () => void cards.refetch() : undefined} /> : null}
-    <div className="overflow-x-auto rounded-card border border-line">
+    <ScrollRegion label={t`Programme cards`} className="rounded-card border border-line">
       <table className="w-full text-left text-sm">
         <thead className="bg-surface text-xs text-muted"><tr>
           {manage ? <th className="p-2"><span className="sr-only">{t`Select`}</span></th> : null}
@@ -106,11 +108,11 @@ export function ProgrammeMembers({ programme }: { programme: Programme }) {
               ? (setSelected([card.id]), setPendingAction(action)) : run(action, [card.id]))} />)}
         </tbody>
       </table>
-    </div>
+    </ScrollRegion>
     <SheetPreviewDialog open={sheetFor !== null} onClose={() => setSheetFor(null)} jobsPath={programmeJobsPath(programme.id)}
       previewPath={`${programmeJobsPath(programme.id)}/preview`} filter={sheetFor?.length ? { card_ids: sheetFor } : {}}
-      title={sheetFor?.length ? t`Print sheet: ${sheetFor.length} selected cards` : t`Print sheet: all approved cards`} />
-    <ConfirmDialog open={deleting !== null} tone="danger" pending={remove.isPending} title={t`Delete ${deleting?.name ?? ""}'s request?`}
+      title={sheetFor?.length ? t`Print sheet: ${ph({ sheetForCount: sheetFor.length })} selected cards` : t`Print sheet: all approved cards`} />
+    <ConfirmDialog open={deleting !== null} tone="danger" pending={remove.isPending} title={t`Delete ${ph({ deletingName: deleting?.name ?? "" })}'s request?`}
       message={t`This card was never issued, so the request and its photo are deleted for good. Issued cards are revoked instead.`}
       confirmLabel={t`Delete`} onCancel={() => setDeleting(null)}
       onConfirm={() => { if (deleting) remove.mutate(deleting.id, { onSettled: () => setDeleting(null) }); }} />
@@ -143,7 +145,7 @@ function MemberRow({ card, manage, selected, onToggle, onAction, onPhoto }: { ca
       ? [{ label: t`Delete request`, confirms: true, tone: "danger" as const, onClick: () => onAction("delete") }] : []),
   ];
   return <tr className="border-t border-line">
-    {manage ? <td className="p-2"><input type="checkbox" className="h-5 w-5" aria-label={t`Select ${card.name}`} checked={selected}
+    {manage ? <td className="p-2"><input type="checkbox" className="h-5 w-5" aria-label={t`Select ${ph({ cardName: card.name })}`} checked={selected}
       onChange={(event) => onToggle(event.target.checked)} /></td> : null}
     <td className="p-2"><span className="text-ink">{card.name}</span>{!card.linked ? <span className="block text-xs text-muted">{t`Invite not accepted yet`}</span> : null}</td>
     <td className="p-2 tabular-nums">{card.id_number || "—"}</td>
@@ -151,7 +153,7 @@ function MemberRow({ card, manage, selected, onToggle, onAction, onPhoto }: { ca
       {card.status_reason && (card.status === "rejected" || card.status === "revoked")
         ? <span className="block text-xs text-muted">{card.status_reason}</span> : null}</td>
     <td className="p-2 text-xs text-muted">{card.expires_at ? new Date(card.expires_at).toLocaleDateString(formatLocale()) : card.status === "approved" ? t`No end date` : "—"}</td>
-    <td className="p-2">{actions.length ? <OverflowMenu label={t`Actions for ${card.name}`} actions={actions} /> : null}{downloadError ? <ErrorText message={t`Could not download this card.`} /> : null}</td>
+    <td className="p-2">{actions.length ? <OverflowMenu label={t`Actions for ${ph({ cardName: card.name })}`} actions={actions} /> : null}{downloadError ? <ErrorText message={t`Could not download this card.`} /> : null}</td>
   </tr>;
 }
 

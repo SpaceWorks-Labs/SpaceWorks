@@ -102,7 +102,7 @@ describe("StaffMemberPause and PauseDesk", () => {
     wrap(<PauseDesk makerspaceId={3} />);
     expect(await screen.findByText("Pat Lee")).toBeVisible();
     expect(screen.getAllByRole("button", { name: /^Resume/ })).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: "Resume Sam Young" }));
+    fireEvent.click(screen.getByRole("button", { name: "Resume now: Sam Young" }));
     await waitFor(() => expect(vi.mocked(staffRequest)).toHaveBeenCalledWith("/admin/makerspaces/3/memberships/12/pause", expect.objectContaining({ method: "DELETE" })));
   });
 });

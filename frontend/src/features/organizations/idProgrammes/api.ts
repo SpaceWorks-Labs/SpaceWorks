@@ -17,6 +17,8 @@ export type Programme = {
   /** Set once archived (decision 219(h)): closed, out of the active list, every card kept. */
   archived_at?: string | null;
   created_at: string; updated_at: string;
+  /** P7-F9: the settings version this copy was read at. Sent back on PATCH; a stale one is 409 `stale_version`. */
+  version?: string;
 };
 
 export type ProgrammeCardStatus = "pending" | "approved" | "rejected" | "revoked";

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Copy, QrCode } from "lucide-react";
@@ -10,6 +10,7 @@ import { localDateIn } from "../../lib/format";
 import { useOptionalTenant } from "../../lib/tenant";
 import { memberRequest } from "../../lib/api";
 import { memberPaymentErrorText } from "./memberPaymentErrors";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export type OfflineCollection = {
   upi: { vpa: string; payee_name: string; amount: string; currency: string; reference: string; uri: string } | null;
@@ -65,7 +66,7 @@ export function OfflinePayment({ offline, onClaim, pending, error, timeZone }: {
   return <div className="mt-3 grid gap-3 rounded-lg border border-line p-3 text-ink">
     {offline.upi ? <div className="grid gap-2 sm:grid-cols-[10rem_1fr] sm:items-center">
       {qr ? <img src={qr} className="aspect-square w-40 rounded-md border border-line bg-white p-1"
-        alt={t`UPI QR code to pay ${offline.upi.payee_name} ${offline.upi.amount} rupees`} /> : <QrCode aria-hidden="true" size={40} />}
+        alt={t`UPI QR code to pay ${ph({ payeeName: offline.upi.payee_name })} ${ph({ upiAmount: offline.upi.amount })} rupees`} /> : <QrCode aria-hidden="true" size={40} />}
       <div className="grid gap-1 text-sm">
         <p>{t`Pay `}<strong>₹{offline.upi.amount}</strong> to <strong>{offline.upi.payee_name}</strong></p>
         <p className="flex flex-wrap items-center gap-2">{t`UPI ID `}<span className="code-text">{offline.upi.vpa}</span>
@@ -76,10 +77,10 @@ export function OfflinePayment({ offline, onClaim, pending, error, timeZone }: {
         <a className="desk-button justify-self-start sm:hidden" href={offline.upi.uri}>{t`Open UPI app`}</a>
       </div>
     </div> : null}
-    {offline.instructions_unit && offline.instructions ? <p className="text-sm font-semibold">{t`Payment instructions from ${offline.instructions_unit.name}`}</p> : null}
+    {offline.instructions_unit && offline.instructions ? <p className="text-sm font-semibold">{t`Payment instructions from ${ph({ instructionsUnitName: offline.instructions_unit.name })}`}</p> : null}
     {offline.instructions ? <p className="whitespace-pre-line text-sm text-muted">{offline.instructions}</p> : null}
-    {offline.claim ? <p role="status" className="text-sm">{claimText(offline.claim.status) ?? offline.claim.status}
-      {offline.claim.decision_note ? ` ${offline.claim.decision_note}` : ""}</p> : null}
+    {offline.claim ? <LiveStatus className="text-sm">{claimText(offline.claim.status) ?? offline.claim.status}
+      {offline.claim.decision_note ? ` ${offline.claim.decision_note}` : ""}</LiveStatus> : null}
     {offline.claimable ? <form className="grid gap-2 sm:grid-cols-[1fr_auto_auto] sm:items-end"
       onSubmit={event => { event.preventDefault(); submit(); }}>
       <Field label={t`Transaction reference (UTR)`} error={referenceError ? message : fields.on("reference")}><input className="desk-input code-text" required minLength={6} maxLength={35}

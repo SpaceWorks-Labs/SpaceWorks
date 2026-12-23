@@ -16,6 +16,37 @@ def usage_snapshot(makerspace):
     notifications = dict(DailyNotificationCounter.objects.filter(
         makerspace=makerspace, day=to_local(makerspace, timezone.now()).date(),
     ).values_list("channel", "count"))
+    return _snapshot(makerspace, lambda key: _COUNTERS[key](makerspace), notifications)
+
+
+def usage_snapshots(spaces):
+    """``{makerspace_id: usage_snapshot(space)}`` with one aggregate query per counter (decision 2080).
+
+    The hosting switch is read once for the whole build, and the stored hosting types and plan
+    assignments of all the spaces are read once each (line-operations-01-r3 F1), so the limits cost
+    no per-space query; only the NEW-family usage of a space that limits such a key is read per space.
+    """
+    from apps.managed_hosting.availability import hosting_enabled_snapshot, hosting_rows_snapshot
+    from apps.makerspaces.usage_snapshot_grouped import GROUPED_COUNTERS, notification_counts
+
+    spaces = list(spaces)
+    grouped = {}
+
+    def count(space):
+        def used(key):
+            if key not in GROUPED_COUNTERS:
+                return _COUNTERS[key](space)
+            if key not in grouped:
+                grouped[key] = GROUPED_COUNTERS[key](spaces)
+            return grouped[key].get(space.pk, 0)
+        return used
+
+    with hosting_enabled_snapshot(), hosting_rows_snapshot(space.pk for space in spaces):
+        notifications = notification_counts(spaces) if spaces else {}
+        return {space.pk: _snapshot(space, count(space), notifications.get(space.pk, {})) for space in spaces}
+
+
+def _snapshot(makerspace, count, notifications):
     from apps.makerspaces.limit_registry import area_of
     from apps.managed_hosting.limit_catalogue import AMOUNT_KEYS, amount_usage, NEW_KEYS, effective_limit, label_of, registry_keys, unit_of, used_of
 
@@ -27,11 +58,10 @@ def usage_snapshot(makerspace):
             # The new keys are counted only while limited: a snapshot runs per space on dashboards.
             used = used_of(makerspace, key) if limit is not None else None
         else:
-            counter = _COUNTERS.get(key)
             if COUNTER_APPS.get(key) in settings.TOMBSTONED_APPS or key in limits.CAP_LIMIT_KEYS:
                 used = None  # a per-file cap has nothing to count
             else:
-                used = counter(makerspace) if counter else notifications.get(key, 0)
+                used = count(key) if key in _COUNTERS else notifications.get(key, 0)
             limit = limits.resource_limit(makerspace, key)
         resources.append({
             "key": key, "label": label_of(key), "area": area_of(key),

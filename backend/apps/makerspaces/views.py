@@ -31,6 +31,8 @@ TenantBootstrapSerializer = inline_serializer(
                 "timezone": serializers.CharField(),
                 "opening_hours": OpeningHoursField(),
                 "map_url": serializers.URLField(allow_blank=True),
+                # persona-fx-public F7: present only when the space wrote accessibility notes.
+                "accessibility_notes": serializers.CharField(required=False),
                 "geofence_enabled": serializers.BooleanField(required=False),
                 # Decision 242(m): present (true) only for a non-profit taking gifts.
                 "donate_enabled": serializers.BooleanField(required=False),

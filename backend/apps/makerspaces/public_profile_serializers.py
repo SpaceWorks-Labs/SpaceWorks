@@ -78,6 +78,8 @@ class PublicEventSerializer(serializers.Serializer):
     ends_at = serializers.DateTimeField()
     badge = serializers.ChoiceField(choices=["ATTENDED", "HOSTED", "SPOKE"])
     host = serializers.CharField()
+    # The event's own zone, so the profile shows the event's calendar day, not the viewer's (line-web-04a).
+    timezone_name = serializers.CharField(required=False)
 
 
 class DailyBucketSerializer(serializers.Serializer):

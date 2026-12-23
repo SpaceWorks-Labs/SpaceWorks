@@ -4,6 +4,7 @@ import { Field } from "../../../components/ui";
 import type { MergeMethod } from "./accountLinkApi";
 import { Fingerprint } from "lucide-react";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 const METHODS: { value: MergeMethod; label: string; hint: string }[] = [
   { value: "credentials", label: t`Its password and authenticator`, hint: t`Sign in to the other account here, once.` },
@@ -72,7 +73,7 @@ export function ProveStep({ method, identifier, fields, onChange, onResend, rese
     <div className="flex flex-wrap items-center gap-3">
       <button type="button" className="desk-button min-h-11" disabled={resending} aria-busy={resending || undefined} onClick={onResend}>
         {resending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send new codes`}</button>
-      {resent ? <p role="status" className="text-sm text-muted">{t`New codes sent. Earlier codes no longer work.`}</p> : null}
+      {resent ? <LiveStatus className="text-sm text-muted">{t`New codes sent. Earlier codes no longer work.`}</LiveStatus> : null}
     </div>
   </div>;
 }

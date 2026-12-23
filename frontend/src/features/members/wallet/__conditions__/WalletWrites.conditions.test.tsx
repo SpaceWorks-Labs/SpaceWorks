@@ -93,7 +93,7 @@ it.each([
   });
   const client = mount(ui);
   const submit = await screen.findByRole("button", { name: button });
-  await waitFor(() => expect(submit).toBeEnabled());
+  await waitFor(() => { expect(submit).toBeEnabled(); expect(submit).not.toHaveAttribute("aria-disabled"); });
   fireEvent.click(submit);
   expect(await screen.findByText("We couldn't reach the server. Check your connection, then try again.")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));

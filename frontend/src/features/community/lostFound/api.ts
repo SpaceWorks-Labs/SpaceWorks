@@ -1,5 +1,6 @@
 // Decision 980 (COMP-4): lost and found. Hand-typed like the neighbouring community api module.
 import { memberRequest, staffRequest } from "../../../lib/api";
+import type { Paginated } from "../../../lib/usePaginatedQuery";
 
 export type LostFoundStatus = "found" | "claimed" | "disposed";
 export type StaffItem = {
@@ -13,7 +14,7 @@ export type MemberItem = {
   my_claim_pending: boolean;
 };
 /** A DRF page: 24 rows, the true `count`, and the next/previous links. */
-export type Page<T> = { count: number; next?: string | null; previous?: string | null; results: T[] };
+export type Page<T> = Paginated<T>;
 export type ItemInput = { description: string; details?: string; found_on?: string; found_location?: string };
 
 const json = (method: string, body?: unknown): RequestInit => ({ method, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -27,7 +28,7 @@ export const lostFoundKeys = {
 };
 
 export const lostFoundStaffApi = {
-  list: (id: number, status: string, page = 1) => staffRequest<{ count: number; next?: string | null; previous?: string | null; results: StaffItem[] }>(`${admin(id)}?status=${status || "all"}&page=${page}`),
+  list: (id: number, status: string, page = 1) => staffRequest<Page<StaffItem>>(`${admin(id)}?status=${status || "all"}&page=${page}`),
   log: (id: number, input: ItemInput) => staffRequest<StaffItem>(admin(id), json("POST", input)),
   handOver: (id: number, itemId: number, input: { claimed_by?: number; claimed_by_name?: string }) =>
     staffRequest<StaffItem>(`${admin(id)}/${itemId}/claim`, json("POST", input)),

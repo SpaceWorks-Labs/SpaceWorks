@@ -52,6 +52,12 @@ describe("staff ID card register", () => {
     expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/4/staff-cards/bulk-issue",
       { method: "POST", body: JSON.stringify({ membership_ids: [1, 2] }) });
   });
+
+  it("names each row checkbox after the staff member (line-web-01-r2 F5)", async () => {
+    staffRequest.mockResolvedValue(page([holder(1, "Asha Menon")]));
+    mount();
+    expect(await screen.findByRole("checkbox", { name: "Select Asha Menon" })).toBeInTheDocument();
+  });
 });
 
 describe("desk print for selected staff cards", () => {

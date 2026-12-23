@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { readStorage } from "../../../lib/safeStorage";
 import { forgetOfflineLoans, OFFLINE_OWNER_KEY, readOfflineLoans, saveOfflineLoans, type OfflineLoan } from "./offlineLoans";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 export function OfflineLoansControl({ space, loans }: { space: string; loans: OfflineLoan[] }) {
   const owner = readStorage(OFFLINE_OWNER_KEY);
@@ -19,7 +20,7 @@ export function OfflineLoansControl({ space, loans }: { space: string; loans: Of
         if (!saved) setError(t`This browser could not save offline loans.`);
       } else { forgetOfflineLoans(); setChoice({ owner, enabled: false }); }
     }} />{t`Keep my loans on this device for offline reading`}</label>
-    {enabled ? <p role="status" className="text-muted">{t`Offline loans show the last saved details. Connect to check current returns and due dates.`}</p> : null}
+    {enabled ? <LiveStatus className="text-muted">{t`Offline loans show the last saved details. Connect to check current returns and due dates.`}</LiveStatus> : null}
     {error ? <p role="alert" className="text-danger">{error}</p> : null}
   </div>;
 }

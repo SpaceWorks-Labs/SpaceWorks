@@ -18,6 +18,7 @@ import { RouteLink } from "../../components/ui/RouteLink";
 import { accountStatusRefusal, isRetryable } from "../../lib/api/errors";
 import { getSessionOwner } from "../../lib/api/sessionTokens";
 import { eligibilityMessage } from "../../lib/eligibilityCopy";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /** Account-only owner history, independent of the optional membership dashboard and payment rail. */
 export function MemberBorrowingHistoryPage() {
@@ -57,7 +58,7 @@ export function MemberBorrowingHistoryPage() {
     title={currentOnly && !unavailable ? t`Your current loans` : t`Your borrowing history`} body={unavailable ? t`Borrowing history is unavailable for this space.` : t`Your requests, handovers and returns in this space.`}
     state={busy && !error && !accessError ? { status: "loading" } : { status: "ready" }}
     content={<div className="grid min-w-0 gap-5">
-      {accessError ? <p role="status" className="text-sm text-ink">{eligibilityMessage(accessError)}</p> : null}
+      {accessError ? <LiveStatus className="text-sm text-ink">{eligibilityMessage(accessError)}</LiveStatus> : null}
       {error ? <ErrorBlock error={error} onRetry={[bootstrapQuery.error, identity.error, history.error].filter(Boolean).some(isRetryable) ? () => {
         if (bootstrapQuery.error) void bootstrapQuery.refetch();
         if (identity.error) void identity.refetch();

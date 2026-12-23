@@ -29,6 +29,7 @@ import { UsernameField, usernameUsable } from "../profile/username/UsernameField
 import type { UsernameStatus } from "../profile/username/usernameApi";
 import { BoxArt } from "../../components/BoxSpinner";
 import { Smartphone } from "lucide-react";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export function MemberAuthPanel({
   onAuthenticated,
@@ -40,6 +41,7 @@ export function MemberAuthPanel({
   verifyExistingEmail = false,
   context,
   footer,
+  initialMode = "login",
 }: {
   /** Runs once the tokens are stored (the host loads who just signed in); the panel waits for it instead of flashing the form again. */
   onAuthenticated: () => void | Promise<void>;
@@ -56,9 +58,11 @@ export function MemberAuthPanel({
   context?: ReactNode;
   /** Shown after the form, e.g. a way to back out of the host flow. */
   footer?: ReactNode;
+  /** persona-fx-public F12: "Join" links open Create account (`?mode=signup`); spaces without self sign-up still get sign-in. */
+  initialMode?: "login" | "signup";
 }) {
   const [mfaChallenge, setMfaChallenge] = useState<MfaChallenge>();
-  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [mode, setMode] = useState<"login" | "signup">(initialMode);
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -106,7 +110,7 @@ export function MemberAuthPanel({
       intent.current += 1;
       request.current = null;
       setPending(false); setFinishing(false); setPassword(""); setError(""); setErrorCode(undefined); setNotice("");
-      setMode("login"); setPhoneStep(false); setMfaChallenge(undefined);
+      setMode(initialMode); setPhoneStep(false); setMfaChallenge(undefined);
       setEmail(""); setDisplayName(""); setPhone(""); setUsername("");
       setVerificationOnly(false); setVerificationCode("");
     };
@@ -117,7 +121,7 @@ export function MemberAuthPanel({
     }
     const unsubscribe = onSessionCleared(context => { if (context === "person" && !installing.current) { reset(); setProviderVersion(version => version + 1); } });
     return () => { mounted.current = false; intent.current += 1; request.current = null; unsubscribe(); };
-  }, [makerspaceSlug, verifyExistingEmail]);
+  }, [makerspaceSlug, verifyExistingEmail, initialMode]);
   const finish = async () => {
     const owns = captureIntent();
     setFinishing(true);
@@ -169,7 +173,7 @@ export function MemberAuthPanel({
         captcha.reset();
         setPassword("");
         setMode("login");
-        setNotice(t`Check your email to verify the new account, then sign in.`);
+        setNotice(t`We sent a 6-digit code to your email. Sign in, then type the code.`);
       } else {
         const passwordRequest = { username: email, password } satisfies PasswordLoginRequest;
         const result = await publicV1Request<PasswordLoginResponse | MfaChallenge>("/auth/login", {
@@ -231,7 +235,7 @@ export function MemberAuthPanel({
       <label className="grid gap-2 text-sm font-semibold" htmlFor="member-verification-code">{t`Verification code`}<input id="member-verification-code" className="desk-input w-full" inputMode="numeric" autoComplete="one-time-code"
           value={verificationCode} onChange={(event) => setVerificationCode(event.target.value)} disabled={pending} required />
       </label>
-      {notice ? <p role="status" className="text-sm text-success-ink">{notice}</p> : null}
+      {notice ? <LiveStatus className="text-sm text-success-ink">{notice}</LiveStatus> : null}
       {captcha.slot}
       {error ? <p className="text-sm text-danger" role="alert">{error}</p> : null}
     <button type="submit" disabled={pending} hidden aria-hidden="true" tabIndex={-1} />
@@ -266,7 +270,7 @@ export function MemberAuthPanel({
       {mode === "signup" ? <UsernameField id="member-username" value={username} onChange={setUsername} onStatus={onUsernameStatus} seed={{ displayName, email }} /> : null}
       {mode === "signup" ? <label className="grid gap-2 text-sm font-semibold" htmlFor="member-phone">{t`Phone (optional)`}<input id="member-phone" className="desk-input w-full" type="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
       </label> : null}
-      {notice ? <p role="status" className="text-sm text-success-ink">{notice}</p> : null}
+      {notice ? <LiveStatus className="text-sm text-success-ink">{notice}</LiveStatus> : null}
       {captcha.slot}
       {error ? <p className="text-sm text-danger" role="alert">{error}{errorCode === "password_breached" ? <> <a className="font-semibold underline" href="#member-password"
         onClick={(event) => { event.preventDefault(); document.getElementById("member-password")?.focus(); }}>{t`Choose another password`}</a></> : null}</p> : null}

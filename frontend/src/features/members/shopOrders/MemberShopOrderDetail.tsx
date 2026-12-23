@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { DetailLayout } from "../../../components/layouts";
@@ -27,7 +27,7 @@ export function MemberShopOrderDetail({ orderId, backHref }: { orderId: number; 
     && (cancel.error.code === "not_found" || !cancel.error.code);
   const error = missing ? cancel.error : query.error;
   const order = error ? undefined : query.data;
-  return <DetailLayout back={{ label: t`My shop orders`, href: backHref }} title={order ? t`Order #${order.id}` : t`Order`}
+  return <DetailLayout back={{ label: t`My shop orders`, href: backHref }} title={order ? t`Order #${ph({ orderId: order.id })}` : t`Order`}
     meta={order ? [order.space_name] : undefined}
     state={query.isPending ? { status: "loading" } : error ? { status: "error", error: shopErrorMessage(error),
       onRetry: isRetryable(error) ? () => { void query.refetch(); } : undefined } : { status: "ready" }}

@@ -57,7 +57,10 @@ it.each([
   if (screenName === "wallet") {
     expect(await screen.findByText("No cards yet. A card appears here once a space, programme or event issues one to you.")).toBeVisible();
   } else {
-    await waitFor(() => expect(screen.getByRole("button", { name: "Accept the invite" })).toBeEnabled());
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Accept the invite" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Accept the invite" })).not.toHaveAttribute("aria-disabled");
+    });
   }
 });
 

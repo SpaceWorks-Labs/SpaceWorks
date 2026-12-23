@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
 
 import { uploadToPresigned } from "../events/programme/uploadPolicy";
@@ -37,7 +37,7 @@ async function putToStorage(presigned: Presigned, file: File, signal: AbortSigna
       form.append("file", file);
       return form;
     })() });
-  if (!response.ok) throw new Error(t`The file did not upload (storage answered ${response.status}). Try again.`);
+  if (!response.ok) throw new Error(t`The file did not upload (storage answered ${ph({ status: response.status })}). Try again.`);
 }
 
 export async function uploadApplicationFile(makerspaceId: number, question: Pick<Question, "id">, file: File, scope: ApplicationFileScope, signal: AbortSignal, mode: ApplicationFileMode = "applicant"): Promise<FileReference> {

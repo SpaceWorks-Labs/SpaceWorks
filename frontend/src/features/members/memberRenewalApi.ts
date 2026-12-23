@@ -1,8 +1,10 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 
 import { memberRequest } from "../../lib/api";
 import type { CustomFormSchema } from "../forms/customFormTypes";
 import type { PhotoPresign } from "./membershipAdmissionApi";
+import { uploadToStorage } from "../../lib/storageUpload";
+import { photoConsentRecord } from "./memberCard/photoConsentVersion";
 
 // Mirrors `apps/makerspaces/views_renewal_self_service.py`.
 export type PaymentMode = "free" | "online_or_hand" | "hand_only";
@@ -21,7 +23,7 @@ export type RenewalStatus = {
   payment_instructions: string;
   renewal_payment_id: number | null;
 };
-export type RenewalPhoto = { object_key: string; content_type: string; consent: true };
+export type RenewalPhoto = { object_key: string; content_type: string; consent: true; consent_version?: string; consent_locale?: string };
 export type RenewalConfirm = { answers?: unknown; photo?: RenewalPhoto };
 
 // The space id is part of every key so one makerspace's renewal never serves another's.
@@ -38,13 +40,14 @@ export async function uploadRenewalPhoto(id: number, file: File): Promise<Renewa
     method: "POST", body: JSON.stringify({ content_type: file.type, size: file.size }),
   });
   const response = presigned.method === "PUT"
-    ? await fetch(presigned.url, { method: "PUT", body: file, headers: presigned.headers })
-    : await fetch(presigned.url, { method: "POST", body: (() => {
+    ? await uploadToStorage(presigned.url, { method: "PUT", body: file, headers: presigned.headers })
+    : await uploadToStorage(presigned.url, { method: "POST", body: (() => {
       const form = new FormData();
       Object.entries(presigned.fields ?? {}).forEach(([key, value]) => form.append(key, value));
       form.append("file", file);
       return form;
     })() });
-  if (!response.ok) throw new Error(t`The photo did not upload (storage answered ${response.status}). Try again.`);
-  return { object_key: presigned.object_key, content_type: presigned.content_type, consent: true };
+  if (!response.ok) throw new Error(t`The photo did not upload (storage answered ${ph({ status: response.status })}). Try again.`);
+  // Decision 2099: the panel shows the versioned `renewal` consent text; the record says which, and in what language.
+  return { object_key: presigned.object_key, content_type: presigned.content_type, consent: true, ...photoConsentRecord() };
 }

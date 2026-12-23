@@ -49,7 +49,7 @@ it("asks before stopping a queued card job and Cancel leaves it queued", async (
   expect(request).toHaveBeenCalledExactlyOnceWith(path);
   fireEvent.click(stop);
   fireEvent.click(within(screen.getByRole("dialog", { name: "Cancel this card job?" })).getByRole("button", { name: "Cancel job" }));
-  expect(await screen.findByText("Cancelled · 0 of 10")).toBeVisible();
+  expect(await screen.findByText("Cancelled · 0 of 10 cards made")).toBeVisible();
   expect(request).toHaveBeenCalledWith("/admin/card-jobs/7/cancel", { method: "POST" });
   expect(invalidate).toHaveBeenCalledWith({ queryKey: key });
 });
@@ -59,7 +59,7 @@ it.each([
 ] as const)("offers no cancel on a %s job", async (state, label) => {
   request.mockResolvedValue([{ ...queued, state, download_ready: state === "succeeded" }]);
   mount(<CardJobList listPath={path} />);
-  expect(await screen.findByText(`${label} · 0 of 10`)).toBeVisible();
+  expect(await screen.findByText(`${label} · 0 of 10 cards made`)).toBeVisible();
   expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
   expect(screen.queryAllByRole("button", { name: "Download" })).toHaveLength(state === "succeeded" ? 1 : 0);
   expect(request).toHaveBeenCalledExactlyOnceWith(path);

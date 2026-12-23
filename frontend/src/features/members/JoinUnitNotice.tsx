@@ -1,7 +1,8 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useId } from "react";
 
 import { publicUnitRows, type PublicUnits } from "./joinUnitsApi";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 const INDENT = "\u2003";
 
@@ -22,8 +23,8 @@ export function JoinUnitNotice({ data, code, linkCode, settling = false, onChang
   const top = data.levels[0]?.trim();
   const label = top ? t`Your ${top}` : t`Your unit`;
   return <div className="mt-3 grid gap-2">
-    {selected && code === linkCode ? <p role="status" className="text-sm text-ink">
-      {selected.level_name ? t`You are joining ${selected.name} (${selected.level_name}).` : t`You are joining ${selected.name}.`}</p> : null}
+    {selected && code === linkCode ? <LiveStatus className="text-sm text-ink">
+      {selected.level_name ? t`You are joining ${ph({ name: selected.name })} (${ph({ levelName: selected.level_name })}).` : t`You are joining ${ph({ name: selected.name })}.`}</LiveStatus> : null}
     {linkCode && code === linkCode && !selected && !settling ? <p role="alert" className="text-sm text-danger">{t`That unit link is no longer valid. Choose your unit below.`}</p> : null}
     <label htmlFor={id} className="text-sm font-semibold text-ink">{label}</label>
     <select id={id} className="desk-input max-w-full" value={rows.some(row => row.code === code) ? code : ""} onChange={event => onChange(event.target.value)}>
@@ -31,6 +32,6 @@ export function JoinUnitNotice({ data, code, linkCode, settling = false, onChang
       {rows.map(unit => <option key={unit.code} value={unit.code}>
         {`${INDENT.repeat(unit.depth)}${unit.name}${unit.level_name ? ` · ${unit.level_name}` : ""}`}</option>)}
     </select>
-    {selected && data.plan_ids !== null ? <p className="text-sm text-muted">{t`Showing the plans offered in ${selected.name}.`}</p> : null}
+    {selected && data.plan_ids !== null ? <p className="text-sm text-muted">{t`Showing the plans offered in ${ph({ name: selected.name })}.`}</p> : null}
   </div>;
 }

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 
 import { LogoLoader } from "../../components/LogoLoader";
@@ -35,7 +35,7 @@ export function QuizResultsView({ makerspaceId, quizId }: { makerspaceId: number
         <p className="text-sm text-muted">{t`Answered`}: {formatNumber(q.answered)} · {t`Right`}: {formatNumber(q.correct)} · {t`Wrong`}: {formatNumber(q.incorrect)} · {t`Awaiting grading`}: {formatNumber(q.pending)}</p>
         {Object.keys(q.choices).length ? <p className="text-sm">{Object.entries(q.choices).map(([id, count]) => {
           const label = optionLabel(q, id);
-          return t`${label}: ${formatNumber(count)}`;
+          return t`${label}: ${ph({ count: formatNumber(count) })}`;
         }).join(" · ")}</p> : null}
       </li>)}</ul>
     </> : null}

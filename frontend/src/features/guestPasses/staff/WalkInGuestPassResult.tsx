@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { ErrorText } from "../../../components/ui";
@@ -25,7 +25,7 @@ export function WalkInGuestPassResult({ makerspaceId, result }: { makerspaceId: 
   // The desk stamp needs manage_members; a handover desk without it is told who can.
   const forbidden = stamp.error instanceof StructuredApiError && stamp.error.status === 403;
   return <div className="mt-3 grid gap-2 rounded border border-line bg-surface p-3" role="status">
-    <p className="text-sm font-semibold text-ink">{t`${result.display_name || result.username} has a guest pass until ${formatDateTime(result.guest_pass_valid_until)}.`}</p>
+    <p className="text-sm font-semibold text-ink">{t`${ph({ displayName: result.display_name || result.username })} has a guest pass until ${ph({ guestPassValidUntil: formatDateTime(result.guest_pass_valid_until) })}.`}</p>
     <p className="text-sm text-muted">{t`This space registers walk-ins as guests, not members. The pass decides what they may borrow or use today.`}</p>
     {accepted ? <p className="text-sm text-success-ink">{t`Waiver accepted.`}</p> : <div className="flex flex-wrap items-center gap-3">
       <button type="button" className="desk-button min-h-11" disabled={stamp.isPending} onClick={() => stamp.mutate()}>

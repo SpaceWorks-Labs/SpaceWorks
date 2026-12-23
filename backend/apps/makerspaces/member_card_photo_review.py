@@ -112,12 +112,12 @@ def decide(actor, card, decision, note=""):
             raise ValidationError({"note": gettext("Say why the photo was not accepted.")})
         delete_photo(card)
         card.photo_object_key, card.photo_content_type, card.photo_size_bytes = "", "", None
-        card.photo_consent_at, card.photo_consent_version = None, ""
+        card.photo_consent_at, card.photo_consent_version, card.photo_consent_locale = None, "", ""
         card.photo_review_state, card.photo_review_note, card.photo_reviewed_at = "rejected", note[:300], now
         card.photo_reprint_needed = bool(card.print_count)
         card.photo_reprint_marked_at = now if card.photo_reprint_needed else None
         card.save(update_fields=["photo_object_key", "photo_content_type", "photo_size_bytes", "photo_consent_at",
-                                 "photo_consent_version", *REVIEW_FIELDS, "updated_at"])
+                                 "photo_consent_version", "photo_consent_locale", *REVIEW_FIELDS, "updated_at"])
         audit.record(actor, "member_card.photo_removed", makerspace=card.makerspace, target=card,
                      meta={"card_id": card.pk})
     audit.record(actor, "member_card.photo_reviewed", makerspace=card.makerspace, target=card,

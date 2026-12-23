@@ -1,7 +1,7 @@
 // The staff ID card register: every active staff member with their card state. Search, a card filter,
 // issue one or many (with a summary of anyone skipped), the "roles changed" badge with one-click reissue,
 // and the per-card actions. A bulk print sheet of the ticked live cards queues a server job.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { Badge, DataTable, ErrorBlock, FilterBar, OverflowMenu, SegmentedControl, type DataTableColumn } from "../../../../components/ui";
@@ -39,9 +39,9 @@ export function StaffCardsList({ makerspaceId, deskPrint }: { makerspaceId: numb
     { key: "actions", header: t`Actions`, render: (holder) => <div className="desk-actions flex flex-wrap items-center gap-2">
       {holder.card?.status !== "valid" ? <button type="button" className="desk-button min-h-11" disabled={!holder.eligible || issue.isPending}
         title={holder.eligible ? undefined : t`This account is disabled or restricted.`}
-        onClick={() => issue.mutate(holder.membership_id, { onSuccess: () => toast(t`Card issued to ${holder.name}.`, { tone: "success" }) })}>
+        onClick={() => issue.mutate(holder.membership_id, { onSuccess: () => toast(t`Card issued to ${ph({ holderName: holder.name })}.`, { tone: "success" }) })}>
         {holder.card ? t`Issue a new card` : t`Issue card`}</button> : null}
-      {holder.card?.status === "valid" ? <OverflowMenu label={t`Actions for ${holder.name}`} actions={row.actions(holder)} /> : null}
+      {holder.card?.status === "valid" ? <OverflowMenu label={t`Actions for ${ph({ holderName: holder.name })}`} actions={row.actions(holder)} /> : null}
     </div> },
   ];
 
@@ -50,13 +50,13 @@ export function StaffCardsList({ makerspaceId, deskPrint }: { makerspaceId: numb
       actions={<>
         <button type="button" className="desk-button min-h-11" disabled={!issuable.length || bulk.isPending}
           onClick={() => bulk.mutate(issuable, { onSuccess: (result) => { setSummary(result); setSelected([]); } })}>
-          {bulk.isPending ? <><BoxArt size={16} mono />{t`Issuing…`}</> : t`Issue to ${issuable.length} selected`}</button>
+          {bulk.isPending ? <><BoxArt size={16} mono />{t`Issuing…`}</> : t`Issue to ${ph({ issuableCount: issuable.length })} selected`}</button>
         <button type="button" className="desk-button-ghost min-h-11" disabled={!liveIds.length || job.isPending}
           onClick={() => job.mutate({ kind: "bulk_sheet", card_ids: liveIds }, { onSuccess: () => toast(t`Print sheet queued. Find it under Print jobs.`, { tone: "success" }) })}>
-          {t`Print sheet of ${liveIds.length} selected`}</button>
+          {t`Print sheet of ${ph({ liveIdsCount: liveIds.length })} selected`}</button>
         {deskPrint ? <button type="button" className="desk-button-ghost min-h-11" disabled={!liveIds.length}
           onClick={() => row.printSelected(chosen.filter((holder) => holder.card?.status === "valid"))}>
-          {t`Print ${liveIds.length} selected at desk`}</button> : null}
+          {t`Print ${ph({ liveIdsCount: liveIds.length })} selected at desk`}</button> : null}
       </>}>
       <SegmentedControl label={t`Card state`} value={filter} onChange={(value) => { setFilter(value as StaffCardFilter); setPage(1); setSelected([]); }}
         options={[{ value: "all", label: t`All staff` }, { value: "none", label: t`No card` }, { value: "live", label: t`Has a card` }]} />
@@ -64,7 +64,7 @@ export function StaffCardsList({ makerspaceId, deskPrint }: { makerspaceId: numb
     {summary ? <BulkIssueSummary result={summary} names={rows} onDismiss={() => setSummary(null)} /> : null}
     {list.isError ? <ErrorBlock error={list.error} resource={t`staff cards`} onRetry={isRetryable(list.error) ? () => void list.refetch() : undefined} /> : null}
     {issue.error || bulk.error || job.error ? <ErrorBlock error={issue.error ?? bulk.error ?? job.error} /> : null}
-    <DataTable columns={columns} data={rows} loading={list.isLoading} getRowId={(holder) => holder.membership_id}
+    <DataTable columns={columns} data={rows} loading={list.isLoading} getRowId={(holder) => holder.membership_id} getRowLabel={(holder) => holder.name}
       selectedIds={selected} onSelectionChange={(ids) => setSelected(ids.map(Number))} caption={t`Staff and their ID cards`}
       emptyTitle={t`No staff found`} emptyDescription={t`Staff appear here once they hold a role in this space.`} />
     {list.data && (list.data.next || list.data.previous) ? <div className="flex items-center justify-between gap-2">

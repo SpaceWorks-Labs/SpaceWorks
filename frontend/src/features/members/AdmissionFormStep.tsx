@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -47,7 +47,7 @@ export function AdmissionFormStep({ makerspaceId }: { makerspaceId: number }) {
   const due = form.data.form_due_at;
   return <div className="mt-3 grid gap-4">
     <Callout size="panel" tone="success" lead={t`Your request was accepted.`}
-      body={due ? t`Please complete your membership form by ${formatDateTime(due)}.` : t`Please complete your membership form.`} />
+      body={due ? t`Please complete your membership form by ${ph({ due: formatDateTime(due) })}.` : t`Please complete your membership form.`} />
     {form.data.editable ? <form className="grid gap-4" aria-label={t`Complete your membership form`} onSubmit={(event) => { event.preventDefault(); submit(); }}>
       <ApplicationFormFields makerspaceId={makerspaceId} scope={{ requestId: form.data.request_id }} schema={form.data.schema} answers={current} onChange={setAnswers} disabled={send.isPending}
         errors={{ ...errors, ...customAnswerErrors(body?.application_answers) }} />

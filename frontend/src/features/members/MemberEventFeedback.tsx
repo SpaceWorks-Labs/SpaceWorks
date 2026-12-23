@@ -9,6 +9,7 @@ import { EventFeedbackFields } from "../events/programme/EventFeedbackFields";
 import { customAnswerErrors, validateCustomAnswers, type CustomAnswers, type CustomFormQuestion } from "../forms/customFormTypes";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
+import { requireUrl, safeStorageUrl } from "../../lib/urlSafety";
 
 type Form = {
   survey: { title: string; questions: CustomFormQuestion[] };
@@ -49,7 +50,7 @@ export function MemberEventFeedback({ makerspaceId, makerspaceSlug, registration
     mutationFn: (certificateId: number) => memberRequest<{ url: string }>(`/member/makerspaces/${makerspaceId}/event-certificates/${certificateId}/download/`),
     onSuccess: async (result) => {
       await client.invalidateQueries({ queryKey: ["member", makerspaceSlug, "activity"] });
-      window.location.assign(result.url);
+      window.location.assign(requireUrl(safeStorageUrl(result.url), t`The download address is invalid.`));
     },
   });
 

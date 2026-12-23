@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
@@ -56,7 +56,7 @@ export function DeskConsentDialog({ makerspaceId, minor, onClose, onSaved }: {
   const [key] = useState(operationId);
   const save = useMutation({ mutationFn: () => communityStaffApi.recordConsent(makerspaceId, minor.id, { signed_name: name.trim(), accepted, operation_id: key }), onSuccess: onSaved });
   const errors = placeFieldErrors(save.error, ["signed_name"], save.error ? guestErrorText(save.error) : "");
-  return <Modal open title={t`Desk signature for ${minor.user_name}`} busy={save.isPending} onClose={onClose} footer={<div className="flex flex-wrap justify-end gap-2">
+  return <Modal open title={t`Desk signature for ${ph({ userName: minor.user_name })}`} busy={save.isPending} onClose={onClose} footer={<div className="flex flex-wrap justify-end gap-2">
     <button type="button" className="desk-button" disabled={save.isPending} onClick={onClose}>{t`Cancel`}</button>
     <button type="button" className="desk-button-primary" disabled={!name.trim() || !accepted || save.isPending} onClick={() => save.mutate()}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Record signature`}</button>
   </div>}>

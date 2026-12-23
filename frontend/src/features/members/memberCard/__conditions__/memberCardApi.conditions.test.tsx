@@ -42,7 +42,9 @@ it("opens the authenticated watermarked preview once", async () => {
   vi.mocked(memberRequestBlob).mockImplementation(() => new Promise(resolve => { finish = resolve; }));
   const createObjectURL = vi.fn(() => "blob:preview");
   vi.stubGlobal("URL", class extends URL { static createObjectURL = createObjectURL; });
-  const open = vi.spyOn(window, "open").mockReturnValue(null);
+  // The tab opens blank inside the click (so a pop-up blocker allows it), loses its opener, then loads the PDF.
+  const tab = { opener: window as Window | null, closed: false, location: { replace: vi.fn() }, close: vi.fn() };
+  const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
   show(<MemberCardPanel makerspaceId={7} features={[]} />);
   fireEvent.click(await screen.findByRole("button", { name: "Preview card (PDF)" }));
   const pending = await screen.findByRole("button", { name: "Preparing…" });
@@ -50,7 +52,10 @@ it("opens the authenticated watermarked preview once", async () => {
   fireEvent.click(pending);
   expect(vi.mocked(memberRequestBlob).mock.calls).toEqual([[path + "/preview.pdf"]]);
   finish(blob);
-  await waitFor(() => expect(open).toHaveBeenCalledExactlyOnceWith("blob:preview", "_blank", "noopener"));
+  await waitFor(() => expect(tab.location.replace).toHaveBeenCalledExactlyOnceWith("blob:preview"));
+  expect(open).toHaveBeenCalledExactlyOnceWith("about:blank", "_blank");
+  expect(tab.opener).toBeNull();
+  expect(tab.close).not.toHaveBeenCalled();
   expect(createObjectURL).toHaveBeenCalledExactlyOnceWith(blob);
 });
 

@@ -22,7 +22,10 @@ from .images import MAX_UPLOAD_BYTES, normalise
 from .models import CardPhotoRequest
 from .storage import delete_quietly, discard_staging_on_commit, presign_staging, put_bytes, take_staging
 
-CARD_PHOTO_CONSENT_VERSION = "2026-11"
+# Decision 2099: the consent text version the web's wallet shows (`photoConsentVersion.ts`); an unknown version is
+# refused, an absent one records this one. The earlier label `2026-11` names the same wording.
+CARD_PHOTO_CONSENT_VERSION = "2026-12"
+CARD_PHOTO_CONSENT_VERSIONS = frozenset({CARD_PHOTO_CONSENT_VERSION})
 REMINDER_AFTER = timedelta(days=7)
 
 
@@ -53,13 +56,21 @@ def presign(card, content_type, size=None, *, actor=None):
     return {"object_key": key, "content_type": content_type, **presign_staging(key, content_type, MAX_UPLOAD_BYTES, **({"exact_bytes": size} if size is not None else {}))}
 
 
-def attach_bytes(actor, kind, card, data, *, consent, is_upload=True, upload_key=None, object_key=None):
-    """Store already-validated bytes as the card's photo; frees the old object."""
+def _check_consent_version(version):
+    if version not in CARD_PHOTO_CONSENT_VERSIONS:
+        raise ValidationError({"consent_version": gettext("This consent text is out of date. Reload and agree again.")})
+
+
+def attach_bytes(actor, kind, card, data, *, consent, is_upload=True, upload_key=None, object_key=None,
+                 consent_version=CARD_PHOTO_CONSENT_VERSION, consent_locale=""):
+    """Store already-validated bytes as the card's photo; frees the old object. These cards keep no locale column:
+    the append-only audit row is the record of the language the consent text was shown in (decision 2099)."""
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     assert_write_allowed(card.makerspace_id)
     from apps.makerspaces.limits_usage import add_storage, free_storage
     if not consent:
         raise ValidationError({"consent": gettext("A photo needs the holder's consent to be stored.")})
+    _check_consent_version(consent_version)
     if is_upload:
         check_upload_size(card.makerspace, len(data))
     png, _w, _h, _mean = normalise(data, max_edge=1200, keep_alpha=False)
@@ -82,16 +93,16 @@ def attach_bytes(actor, kind, card, data, *, consent, is_upload=True, upload_key
         put_bytes(key, png, "image/png")
         transaction.on_commit(lambda: _purge_stale_cutout(kind, row))
         row.photo_object_key, row.photo_content_type, row.photo_size_bytes = key, "image/png", len(png)
-        row.photo_consent_at, row.photo_consent_version = timezone.now(), CARD_PHOTO_CONSENT_VERSION
+        row.photo_consent_at, row.photo_consent_version = timezone.now(), consent_version
         row.save(update_fields=["photo_object_key", "photo_content_type", "photo_size_bytes", "photo_consent_at",
                                 "photo_consent_version", "updated_at"])
         resolve_requests(kind, row)
         if kind == "programme_card":
             audit.record(actor, "id_programme.card_photo_updated", makerspace=row.makerspace, target=row,
-                         meta={"card_id": row.pk})
+                         meta={"card_id": row.pk, "consent_version": consent_version, "consent_locale": consent_locale})
         else:
             audit.record(actor, "event_card.photo_updated", makerspace=row.makerspace, target=row,
-                         meta={"card_id": row.pk})
+                         meta={"card_id": row.pk, "consent_version": consent_version, "consent_locale": consent_locale})
         if old_key:
             transaction.on_commit(lambda: (delete_quietly(old_key), free_storage(row.makerspace, old_size)))
     return row
@@ -104,7 +115,8 @@ def _purge_stale_cutout(kind, card):
 
 
 @transaction.atomic
-def finalize(actor, kind, card, *, object_key, consent, staff_card_for=None):
+def finalize(actor, kind, card, *, object_key, consent, staff_card_for=None,
+             consent_version=CARD_PHOTO_CONSENT_VERSION, consent_locale=""):
     from apps.makerspaces.models_storage_reservations import StorageQuotaReservation
     from .holder_access import own_card
 
@@ -118,6 +130,7 @@ def finalize(actor, kind, card, *, object_key, consent, staff_card_for=None):
         card = staff_card_for(actor, card.pk)
     if not consent:
         raise ValidationError({"consent": gettext("A photo needs the holder's consent to be stored.")})
+    _check_consent_version(consent_version)
     if card.photo_object_key:
         if card.photo_object_key == object_key or StorageQuotaReservation.objects.filter(
                 makerspace_id=card.makerspace_id, object_key=object_key,
@@ -126,7 +139,8 @@ def finalize(actor, kind, card, *, object_key, consent, staff_card_for=None):
     data = take_staging(object_key, MAX_UPLOAD_BYTES)
     if data is None:
         raise ValidationError({"object_key": gettext("Upload not found; upload the photo first.")})
-    row = attach_bytes(actor, kind, card, data, consent=consent, upload_key=object_key, object_key=object_key)
+    row = attach_bytes(actor, kind, card, data, consent=consent, upload_key=object_key, object_key=object_key,
+                       consent_version=consent_version, consent_locale=consent_locale)
     discard_staging_on_commit(object_key)
     if staff_card_for is not None:
         record_staff_photo(actor, kind, row)

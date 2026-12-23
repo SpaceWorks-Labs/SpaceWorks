@@ -193,8 +193,10 @@ def redeem_invitation(token, *, actor):
     from apps.accounts.native_session import is_native_session
     if is_native_session(actor):
         raise PermissionDenied(gettext("Use a member browser session for organization authority."))
-    if (getattr(settings, "ORGANIZATION_INVITATION_REQUIRE_VERIFIED_EMAIL", False)
-            and invitation.invitee_email_digest):
+    # An addressed invitation belongs to its verified recipient (same rule as resource grants);
+    # an unaddressed link stays open. The setting is an explicit deployment opt-out.
+    if (invitation.invitee_email_digest
+            and not getattr(settings, "ORGANIZATION_INVITATION_ALLOW_ANY_RECIPIENT", False)):
         if locked_actor.email_verified_at is None or not hmac.compare_digest(
             invitation.invitee_email_digest, _delivery.email_digest(locked_actor.email),
         ):

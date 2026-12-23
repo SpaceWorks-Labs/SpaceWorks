@@ -7,7 +7,8 @@ from django.db import models
 
 
 def default_reminder_offsets():
-    return [0]
+    # Decision 2131: a day before, at the due moment, and three days late. Existing rows keep their stored list.
+    return [-24, 0, 72]
 
 
 def validate_reminder_offsets(value):
@@ -39,6 +40,8 @@ class MakerspaceLoanPolicy(models.Model):
     loan_max_items = models.PositiveIntegerField(default=0)
     loan_reminder_offsets_hours = models.JSONField(default=default_reminder_offsets, validators=[validate_reminder_offsets])
     loan_escalate_overdue_days = models.PositiveIntegerField(default=0, validators=[MaxValueValidator(365)])
+    # Decision 2130: refuse new loans to a borrower holding a loan here overdue by at least N days; 0 = off.
+    block_new_loans_after_overdue_days = models.PositiveIntegerField(default=0, validators=[MaxValueValidator(365)])
     # Decision 221(a): account-only borrowers (member accounts on, membership off) may self-renew.
     account_self_renewal = models.BooleanField(default=False)
     updated_at = models.DateTimeField(auto_now=True)

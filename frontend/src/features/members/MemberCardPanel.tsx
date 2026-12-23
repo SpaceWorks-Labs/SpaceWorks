@@ -1,6 +1,6 @@
 import { formatDate } from "../../lib/format";
 import { RouteLink } from "../../components/ui/RouteLink";
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 
 import { ErrorBlock, Callout, EmptyState, StatusPill, TicketCard, Icon } from "../../components/ui";
@@ -66,7 +66,7 @@ export function MemberCardPanel({ makerspaceId, spaceName: givenSpaceName, compa
       <div className="max-w-md"><TicketCard organisation={spaceName} title={row.printed_name} fields={[
         { label: t`Card number`, value: <span className="tabular-nums">{row.card_number}</span> },
         { label: t`Status`, value: <StatusPill label={row.is_active ? t`Active` : t`Revoked`} tone={row.is_active ? "success" : "danger"} /> },
-        { label: t`Printed`, value: plural(row.print_count, { one: "# time", other: "# times" }) },
+        { label: t`Printed`, value: plural(ph({ printCount: row.print_count }), { one: "# time", other: "# times" }) },
         { label: t`Issued`, value: formatDate(row.issued_at) },
       ]} qr={scannable ? <img src={scannable} alt={t`Your member card QR code`} /> : <div className="flex h-full items-center justify-center rounded-xl bg-surface"><Icon name="User" className="h-16 w-16 text-muted" /></div>}
         caption={row.is_active ? t`Your member card · ask the front desk to scan your printed card.` : t`This card is no longer valid.`} /></div>

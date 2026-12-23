@@ -1,9 +1,11 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { apiError } from "../../../lib/api/errors";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { memberRequest, memberRequestBlob } from "../../../lib/api";
 import type { MemberCard as StaffCard } from "../../staff/panels/memberCards/types";
+import { uploadToStorage } from "../../../lib/storageUpload";
+import type { PhotoConsentRecord } from "./photoConsentVersion";
 
 export type MemberCard = StaffCard & { qr_image?: string | null };
 
@@ -52,7 +54,9 @@ export function useRenameCard(makerspaceId: number) {
 /** Decision 345: the server's card-photo ceiling (it re-encodes up to 8 MB), checked here so the member hears it first. */
 export const MEMBER_PHOTO_MAX_BYTES = 8 * 1024 * 1024;
 
-export async function uploadCardPhoto(makerspaceId: number, file: File) {
+/** `consentRecord`: the consent text version and locale the member was shown (decision 2099). Only a screen that shows
+ *  the versioned `PhotoConsent` text passes it; the server records the current version when it is absent. */
+export async function uploadCardPhoto(makerspaceId: number, file: File, consentRecord?: PhotoConsentRecord) {
   if (file.size > MEMBER_PHOTO_MAX_BYTES) throw new Error(t`This photo is larger than 8 MB. Choose a smaller one or crop it first.`);
   const presigned = await memberRequest<PhotoPresign>(`${cardPath(makerspaceId)}/photo`, {
     method: "POST",
@@ -60,18 +64,18 @@ export async function uploadCardPhoto(makerspaceId: number, file: File) {
   });
 
   if (presigned.method === "PUT") {
-    const upload = await fetch(presigned.url, {
+    const upload = await uploadToStorage(presigned.url, {
       method: "PUT",
       body: file,
       headers: presigned.headers,
     });
-    if (!upload.ok) throw apiError(upload.status, { detail: t`Storage upload failed (${upload.status})` });
+    if (!upload.ok) throw apiError(upload.status, { detail: t`Storage upload failed (${ph({ uploadStatus: upload.status })})` });
   } else {
     const formData = new FormData();
     Object.entries(presigned.fields ?? {}).forEach(([key, value]) => formData.append(key, value));
     formData.append("file", file);
-    const upload = await fetch(presigned.url, { method: "POST", body: formData });
-    if (!upload.ok) throw apiError(upload.status, { detail: t`Storage upload failed (${upload.status})` });
+    const upload = await uploadToStorage(presigned.url, { method: "POST", body: formData });
+    if (!upload.ok) throw apiError(upload.status, { detail: t`Storage upload failed (${ph({ uploadStatus: upload.status })})` });
   }
 
   await memberRequest(`${cardPath(makerspaceId)}/photo`, {
@@ -80,6 +84,7 @@ export async function uploadCardPhoto(makerspaceId: number, file: File) {
       object_key: presigned.object_key,
       content_type: presigned.content_type,
       consent: true,
+      ...consentRecord,
     }),
   });
 }

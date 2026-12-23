@@ -1,4 +1,5 @@
-import { t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -15,6 +16,12 @@ import { NoticeImageControls } from "./NoticeImageControls";
 
 const statusLabel = (status: NoticeStatus) => ({ live: t`Live`, scheduled: t`Scheduled`, ended: t`Ended`, removed: t`Removed` })[status];
 const tone = (status: NoticeStatus) => (status === "live" ? "success" : status === "scheduled" ? "warn" : "neutral") as "success" | "warn" | "neutral";
+
+/** One message per line, with the author named and the dismissal count pluralised (line-web-02-r2 F7, P1-F12). */
+function postedText({ created_by_name, dismissed_count: dismissed }: StaffNotice) {
+  const author = created_by_name || t`a former staff member`;
+  return plural(dismissed, { one: `Posted by ${author} · dismissed by # person`, other: `Posted by ${author} · dismissed by # people` });
+}
 
 /** Members › Notice board (decision 980): post, edit and remove notices, and read the full history. */
 export function NoticeDesk({ makerspaceId, publicHref }: { makerspaceId: number; /** The space's public page, where "Everyone" notices appear (omitted: no link). */ publicHref?: string }) {
@@ -44,7 +51,7 @@ export function NoticeDesk({ makerspaceId, publicHref }: { makerspaceId: number;
       onRetry={() => save.mutate(save.variables!)} /> : null}
     <section aria-label={t`Notice history`} className="grid gap-3">
       <h2 className="title-panel">{t`Notice history`}</h2>
-      {publicHref ? <p className="text-sm text-muted">{t`Notices for everyone also show on `}<RouteLink href={publicHref} className="font-semibold text-accent-ink underline-offset-2 hover:underline">{t`your public page`}</RouteLink>.</p> : null}
+      {publicHref ? <p className="text-sm text-muted"><Trans>Notices for everyone also show on <RouteLink href={publicHref} className="font-semibold text-accent-ink underline-offset-2 hover:underline">your public page</RouteLink>.</Trans></p> : null}
       {list.isLoading ? <LogoLoader label={t`Loading notices…`} size={48} className="min-h-16 py-3" /> : null}
       <QueryErrors queries={[list]} />
       {list.isSuccess && !rows.length ? <EmptyState message={t`No notices yet.`} /> : null}
@@ -56,14 +63,14 @@ export function NoticeDesk({ makerspaceId, publicHref }: { makerspaceId: number;
               {notice.audience === "public" ? t`Everyone` : t`Members`}
               {notice.pinned ? ` · ${t`Pinned`}` : ""} · {formatDateTime(notice.starts_at)}{notice.ends_at ? ` – ${formatDateTime(notice.ends_at)}` : ""}
             </p>
-            <p className="text-xs text-muted">{t`Posted by ${notice.created_by_name || t`a former staff member`} · dismissed by ${notice.dismissed_count}`}</p>
+            <p className="text-xs text-muted">{postedText(notice)}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <StatusPill tone={tone(notice.status)} label={statusLabel(notice.status)} />
             {notice.status !== "removed" ? <>
               <button type="button" className="desk-button min-h-11" disabled={save.isPending} onClick={() => { save.reset(); setEditing(notice); }}>{t`Edit`}</button>
               <button type="button" className="desk-button-ghost min-h-11" disabled={remove.isPending || save.isPending}
-                aria-label={t`Remove notice: ${notice.title}`} onClick={() => { remove.reset(); setRemoving(notice); }}>{t`Remove`}</button>
+                aria-label={t`Remove notice: ${ph({ title: notice.title })}`} onClick={() => { remove.reset(); setRemoving(notice); }}>{t`Remove`}</button>
             </> : null}
           </div>
           {notice.status !== "removed" ? <NoticeImageControls makerspaceId={makerspaceId} notice={notice} onChanged={() => { void refresh(); }} /> : null}

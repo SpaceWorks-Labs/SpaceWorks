@@ -4,8 +4,16 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { ErrorText, Field } from "../../../components/ui";
-import { placeFieldErrors } from "../../../lib/api/errors";
+import { placeFieldErrors, StructuredApiError } from "../../../lib/api/errors";
 import { useUpdateProgramme, type Programme, type Question } from "./api";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
+
+/** The programme as it is now, from a 409 `stale_version` (someone saved first), else null. */
+function staleCurrent(error: unknown): Programme | null {
+  if (!(error instanceof StructuredApiError) || error.status !== 409 || error.code !== "stale_version") return null;
+  const current = error.body.current;
+  return current && typeof current === "object" && "form_schema" in current ? current as Programme : null;
+}
 
 // Saved details that may fill a join answer (backend id_programmes/prefill.py PREFILL_KEYS):
 // never date of birth, emergency contact, dietary or access needs, the resume or skills.
@@ -22,7 +30,8 @@ function ProgrammeSettingsForm({ programme }: { programme: Programme }) {
   const [baseline, setBaseline] = useState(programme);
   const [draft, setDraft] = useState<Programme>(programme);
   const [optionDrafts, setOptionDrafts] = useState<Record<string, string>>({});
-  const set = <K extends keyof Programme>(key: K, value: Programme[K]) => setDraft((current) => ({ ...current, [key]: value }));
+  const [conflict, setConflict] = useState(false);
+  const set =<K extends keyof Programme>(key: K, value: Programme[K]) => setDraft((current) => ({ ...current, [key]: value }));
   const setQuestion = (index: number, patch: Partial<Question>) =>
     set("form_schema", draft.form_schema.map((question, i) => (i === index ? { ...question, ...patch } : question)));
   const input = "desk-input min-h-11";
@@ -36,14 +45,23 @@ function ProgrammeSettingsForm({ programme }: { programme: Programme }) {
     event.preventDefault();
     if (!validDays || update.isPending) return;
     const { counts: _c, can_manage: _m, id: _i, organization: _o, organization_slug: _s, makerspace: _k, slug: _g,
-      next_sequence: _n, created_at: _a, updated_at: _u, ...patch } = draft;
+      next_sequence: _n, created_at: _a, updated_at: _u, version: _v, ...patch } = draft;
     const candidate = { ...patch, ...(usesDays ? { validity_days: days } : {}), form_schema: patch.form_schema.map(question => question.type === "choice"
       && optionDrafts[question.key] !== undefined ? { ...question,
         options: optionDrafts[question.key].split("\n").map(item => item.trim()).filter(Boolean) } : question) };
     const changes = Object.fromEntries(Object.entries(candidate).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(baseline[key as keyof Programme])));
-    if (Object.keys(changes).length) update.mutate(changes, { onSuccess: saved => {
-      setBaseline(saved); setDraft(saved); setOptionDrafts({});
-    } });
+    if (!Object.keys(changes).length) return;
+    setConflict(false);
+    update.mutate({ ...changes, ...(baseline.version ? { version: baseline.version } : {}) }, {
+      onSuccess: saved => { setBaseline(saved); setDraft(saved); setOptionDrafts({}); },
+      onError: error => {
+        const current = staleCurrent(error);
+        if (!current) return;
+        // Rebase: the latest record with only this person's changes on top, so nothing they typed is lost and
+        // the next save carries the fresh version.
+        setBaseline(current); setDraft({ ...current, ...changes } as Programme); setConflict(true);
+      },
+    });
   }}>
     <label className={label}><span>{t`Name`}</span><input className={input} value={draft.name} maxLength={80} onChange={(e) => set("name", e.target.value)} /></label>
     <label className={label}><span>{t`Description (shown on the join page)`}</span>
@@ -90,8 +108,9 @@ function ProgrammeSettingsForm({ programme }: { programme: Programme }) {
       {draft.form_schema.length < 12 ? <div><button type="button" className="desk-button min-h-11" onClick={() => set("form_schema", [...draft.form_schema,
         { key: `q${Date.now().toString(36)}`, label: "", type: "text", required: false, placement: "hidden" }])}>{t`Add a question`}</button></div> : null}
     </fieldset>
-    {errors.general ? <ErrorText message={errors.general} /> : null}
-    {update.isSuccess ? <p role="status" className="text-sm text-success-ink">{t`Saved.`}</p> : null}
+    {conflict ? <p role="alert" className="text-sm text-danger">{t`Someone else saved these settings while you were editing. Your changes are kept on top of theirs: check them and save again.`}</p>
+      : errors.general ? <ErrorText message={errors.general} /> : null}
+    {update.isSuccess ? <LiveStatus className="text-sm text-success-ink">{t`Saved.`}</LiveStatus> : null}
     <div><button type="submit" className="desk-button-primary min-h-11" disabled={!validDays || update.isPending}>{update.isPending ? t`Saving…` : t`Save settings`}</button></div>
   </form>;
 }

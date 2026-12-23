@@ -1,7 +1,7 @@
 import { formatCalendarDate } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState, type Key } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 
 import { DataTable, StatusPill, type DataTableColumn } from "../../../components/ui";
 import { ListFilters } from "../../../components/layouts/ListFilters";
@@ -35,9 +35,13 @@ export function MemberRegisterList({ makerspaceId, initialStanding = "", feature
   const values = list.values as RegisterFilterValues & Record<string, string>;
   const query = registerQuery(values);
   const register = useQuery({ queryKey: lifecycleKeys.registerFiltered(makerspaceId, query),
-    queryFn: () => lifecycleApi.registerFiltered(makerspaceId, query), placeholderData: keepPreviousData });
+    queryFn: () => lifecycleApi.registerFiltered(makerspaceId, query),
+    // Keep the old rows while a filter changes, never across a space switch (line-web-01-r2 F9).
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] === makerspaceId ? previous : undefined) });
   const [selected, setSelected] = useState<Key[]>([]);
   const [results, setResults] = useState<RowResult[] | null>(null);
+  const [space, setSpace] = useState(makerspaceId);
+  if (space !== makerspaceId) { setSpace(makerspaceId); setSelected([]); setResults(null); }
   const reportExport = useReportExportDialog(makerspaceId);
   const can: BulkAbilities = { titles: on("titles"), units: on("units"), reminders: on("renewal_desk"), cards: canManageCards };
   const bulkOn = on("register_bulk") && (Object.values(can).some(Boolean) || canGrantMachineAccess);
@@ -76,7 +80,7 @@ export function MemberRegisterList({ makerspaceId, initialStanding = "", feature
     </div>
     <div className="flex flex-wrap items-center justify-between gap-3">
       <p className="text-sm text-muted" role="status">{register.isSuccess
-        ? rows.length >= ROW_CAP ? t`Showing the first ${ROW_CAP} members. Narrow the filters, or export the full register.` : t`${rows.length} members`
+        ? rows.length >= ROW_CAP ? t`Showing the first ${ROW_CAP} members. Narrow the filters, or export the full register.` : t`${ph({ rowsCount: rows.length })} members`
         : ""}</p>
       <button className="desk-button" type="button" onClick={() => reportExport.open("member-register", "csv", t`Member register`)}>
         {t`Export CSV`}</button>
@@ -91,7 +95,7 @@ export function MemberRegisterList({ makerspaceId, initialStanding = "", feature
     {results ? <RegisterBulkResults results={results} rows={rows} onDismiss={() => setResults(null)} /> : null}
     {register.isError ? null : <DataTable caption={t`Members`} columns={columns} data={rows} loading={register.isLoading} skeletonCols={6}
       getRowId={(row) => row.membership_id}
-      getRowLabel={row => (!row.pii_masked && (row.name || row.email)) || (row.member_number ? t`member ${row.member_number}` : "")}
+      getRowLabel={row => (!row.pii_masked && (row.name || row.email)) || (row.member_number ? t`member ${ph({ memberNumber: row.member_number })}` : "")}
       {...(bulkOn ? { selectedIds: selected, onSelectionChange: setSelected } : {})}
       emptyTitle={values.chip || query ? t`Nobody matches these filters.` : t`No members yet.`}
       emptyDescription={values.chip || query ? t`Try another standing, or clear a filter.` : undefined} />}

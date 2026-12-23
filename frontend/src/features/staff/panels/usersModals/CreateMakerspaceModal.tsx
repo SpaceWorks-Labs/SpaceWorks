@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState, type ReactNode } from "react";
 import { FlowLayout } from "../../../../components/layouts/FlowLayout";
 import { hoursDraft, validateHours } from "../../makerspaceProfileForm";
@@ -54,7 +54,7 @@ export function CreateMakerspaceModal({ open, form, pending, error, onChange, on
     footer={{ back: step > 0 ? { label: t`Back`, disabled: pending, disabledReason: t`Wait while your space is created.`, onClick: () => { setStep(step - 1); setInvalid(null); } } : undefined,
       next: { label: step === 4 ? title : t`Next`, pending, disabled: !organizationChosen, disabledReason: t`Choose an organization or enter a new organization name.`, pendingLabel: t`Creating…`, onClick: () => (document.getElementById("makerspace-creation-wizard") as HTMLFormElement)?.requestSubmit() } }}
     work={<>
-    <p role="status" className="mb-3 text-sm">{t`Step ${step + 1} of ${steps.length}: ${steps[step]}`}</p>
+    <p role="status" className="mb-3 text-sm">{t`Step ${ph({ stepNumber: step + 1 })} of ${ph({ stepsCount: steps.length })}: ${ph({ stepName: steps[step] })}`}</p>
     <form id="makerspace-creation-wizard" className="grid gap-3" onSubmit={event => {
       event.preventDefault(); if (pending) return;
       const message = validate(); setInvalid(message); if (message) return;

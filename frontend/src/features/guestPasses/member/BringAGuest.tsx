@@ -1,28 +1,34 @@
 import { QueryErrors } from "../../../components/ui/QueryErrors";
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { ConfirmDialog, ErrorText, Field, StatusPill } from "../../../components/ui";
+import { ConfirmDialog, ErrorText, Field, PagePager, StatusPill } from "../../../components/ui";
 import { formatDate } from "../../../lib/format";
-import { guestErrorText, guestKeys, guestMemberApi, operationId } from "../api";
+import { guestErrorText, guestKeys, guestMemberApi, operationId, type Paged, type SponsoredGuest } from "../api";
 import { passStatusLabel, passStatusTone } from "../labels";
 import { memberAllowancesKey, useMemberAllowances } from "../../members/MemberAllowances";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /**
  * "Bring a guest" for an active member (decision 223 b). The answer is always the same sentence
  * whether or not the e-mail has an account, so nobody can probe who uses the space; only the
  * member's own limits (tenure, check-in, guest count) are refused by name.
  */
-export function BringAGuest({ makerspaceId }: { makerspaceId: number }) {
+export function BringAGuest({ makerspaceId, signUpHref = "" }: { makerspaceId: number; signUpHref?: string }) {
   const client = useQueryClient();
+  // Decision 2152 (persona-fx-public F6): the answer stays the same 202 for every address, so when no new pass
+  // shows up the sponsor gets neutral next steps that never name a reason.
+  const [unlisted, setUnlisted] = useState(false);
   const [withdrawing, setWithdrawing] = useState<number | null>(null);
   const [email, setEmail] = useState("");
   const keys = useRef(new Map<string, string>());
-  const guests = useQuery({ queryKey: guestKeys.sponsored(makerspaceId), queryFn: () => guestMemberApi.sponsored(makerspaceId), retry: false });
+  const [page, setPage] = useState(1);
+  const guests = useQuery({ queryKey: [...guestKeys.sponsored(makerspaceId), page], queryFn: () => guestMemberApi.sponsored(makerspaceId, page),
+    retry: false, placeholderData: keepPreviousData });
   // #234 addendum 3(a): how many more guests this member may bring right now (the per-sponsor limit).
   const allowanceQuery = useMemberAllowances(makerspaceId);
   const allowance = allowanceQuery.data?.guest_passes ?? null;
@@ -38,7 +44,13 @@ export function BringAGuest({ makerspaceId }: { makerspaceId: number }) {
       keys.current.set(scopedAddress, key);
       return guestMemberApi.sponsor(makerspaceId, address, key);
     },
-    onSuccess: (_result, address) => { keys.current.delete(`${makerspaceId}:${address.toLowerCase()}`); setEmail(""); void refresh(); },
+    onMutate: () => { setUnlisted(false); return { before: guests.data?.count ?? 0 }; },
+    onSuccess: async (_result, address, context) => {
+      keys.current.delete(`${makerspaceId}:${address.toLowerCase()}`); setEmail("");
+      await refresh();
+      const after = client.getQueryData<Paged<SponsoredGuest>>([...guestKeys.sponsored(makerspaceId), page])?.count ?? 0;
+      setUnlisted(after <= (context?.before ?? 0));
+    },
   });
   const withdraw = useMutation({ mutationFn: (passId: number) => guestMemberApi.revokeSponsored(makerspaceId, passId, ""),
     onSuccess: () => { setWithdrawing(null); return refresh(); } });
@@ -46,11 +58,11 @@ export function BringAGuest({ makerspaceId }: { makerspaceId: number }) {
   const mayInvite = Boolean(email.trim() && !invite.isPending && !noneLeft);
   if (guests.error && isRetryable(guests.error)) return <QueryErrors queries={[guests, allowanceQuery]} />;
   if (guests.isError) return null; // Guest passes off here, or no longer a member.
-  const rows = guests.data ?? [];
+  const rows = guests.data?.results ?? [];
   return <><QueryErrors queries={[allowanceQuery]} />{<section aria-labelledby="bring-guest-title" className="desk-panel grid gap-4 p-5">
     <div><h2 id="bring-guest-title" className="title-panel">{t`Bring a guest`}</h2>
       <p className="mt-1 text-sm text-muted">{t`Your guest needs an account here. They get a pass for today and see what it allows on their phone.`}</p>
-      {allowance?.limit != null ? <p className="mt-1 text-sm text-ink">{t`You can bring ${allowance.remaining ?? 0} more of ${allowance.limit} guests right now.`}</p> : null}</div>
+      {allowance?.limit != null ? <p className="mt-1 text-sm text-ink">{t`You can bring ${ph({ allowanceRemaining: allowance.remaining ?? 0 })} more of ${ph({ allowanceLimit: allowance.limit })} guests right now.`}</p> : null}</div>
     <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); if (mayInvite) invite.mutate(email.trim()); }}>
       <Field label={t`Guest's e-mail`} error={errors.on("email")} className="min-w-0 flex-1 basis-56">
         <input className="desk-input" type="email" autoComplete="off" value={email} disabled={invite.isPending} onChange={(event) => { setEmail(event.target.value); invite.reset(); }} />
@@ -58,8 +70,10 @@ export function BringAGuest({ makerspaceId }: { makerspaceId: number }) {
       <button type="submit" className="desk-button-brand min-h-11" disabled={!mayInvite}
         title={noneLeft ? t`You already have the most guests allowed at once. Withdraw a pass or wait until one ends.` : undefined}>{invite.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Bring guest`}</button>
     </form>
-    {noneLeft ? <p role="status" className="text-sm text-muted">{t`You already have the most guests allowed at once. Withdraw a pass or wait until one ends.`}</p> : null}
-    {invite.data ? <p role="status" className="text-sm text-success-ink">{invite.data.detail}</p> : null}
+    {noneLeft ? <LiveStatus className="text-sm text-muted">{t`You already have the most guests allowed at once. Withdraw a pass or wait until one ends.`}</LiveStatus> : null}
+    {invite.data ? <LiveStatus className="text-sm text-success-ink">{invite.data.detail}</LiveStatus> : null}
+    {invite.data && unlisted ? <LiveStatus className="text-sm text-muted">{t`Not listed below? They may need to create an account first, or they can come to the desk.`}
+      {signUpHref ? <>{" "}{t`Share the sign-up page:`}{" "}<a className="break-all font-semibold text-brand-ink underline" href={signUpHref}>{new URL(signUpHref, window.location.origin).href}</a></> : null}</LiveStatus> : null}
     {errors.general ? <ErrorText message={errors.general}
       onRetry={invite.error && isRetryable(invite.error) && mayInvite ? () => invite.mutate(email.trim()) : undefined} /> : null}
     {guests.isLoading ? <LogoLoader label={t`Loading your guests…`} size={48} className="min-h-16 py-3" /> : null}
@@ -72,6 +86,7 @@ export function BringAGuest({ makerspaceId }: { makerspaceId: number }) {
           ? <button type="button" className="desk-button-ghost min-h-11" disabled={withdraw.isPending} onClick={() => { withdraw.reset(); setWithdrawing(row.id); }}>{t`Withdraw pass`}</button> : null}
       </li>)}
     </ul> : null}
+    <PagePager page={page} setPage={setPage} count={guests.data?.count} next={guests.data?.next} disabled={guests.isFetching} />
     {withdrawing !== null ? <ConfirmDialog open tone="danger" title={t`Withdraw pass`} confirmLabel={withdraw.error && isRetryable(withdraw.error) ? t`Retry` : t`Withdraw pass`}
       message={t`The guest can no longer use this pass. Any items they borrowed must still be returned.`}
       pending={withdraw.isPending} error={withdraw.error} onCancel={() => setWithdrawing(null)} onConfirm={() => withdraw.mutate(withdrawing)} /> : null}

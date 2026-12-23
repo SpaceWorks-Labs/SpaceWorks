@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Copy, Heading, Image as ImageIcon, Plus, Text, Trash2 } from "lucide-react";
 import { Card } from "../../components/ui";
@@ -39,7 +39,7 @@ export function FormBuilderV2({ value, onChange, errors = {}, context, currency,
   };
   const duplicate = (index: number) => {
     const source = value.questions[index];
-    const copy: Question = { ...structuredClone(source), id: `q-${crypto.randomUUID()}`, label: t`${source.label} (copy)`.slice(0, 200), show_if: undefined, profile_field_key: undefined, printable: undefined };
+    const copy: Question = { ...structuredClone(source), id: `q-${crypto.randomUUID()}`, label: t`${ph({ label: source.label })} (copy)`.slice(0, 200), show_if: undefined, profile_field_key: undefined, printable: undefined };
     const questions = [...value.questions]; questions.splice(index + 1, 0, copy);
     onChange({ ...value, questions }); setAnnouncement(t`Question duplicated.`);
   };
@@ -54,11 +54,11 @@ export function FormBuilderV2({ value, onChange, errors = {}, context, currency,
         onChange={next => setSections(sections.map(item => item.id === next.id ? next : item))}
         onRemove={() => { setSections(sections.filter(item => item.id !== section.id)); setAnnouncement(t`Heading removed.`); }} />)}
       <Card>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="title-section">{t`Question ${index + 1} · ${questionTypeLabel(question.type)}`}</h3><div className="flex gap-2">
-        <button className="desk-button" type="button" aria-label={t`Move ${question.label} up`} disabled={index === 0} onClick={() => move(index, -1)}><ArrowUp size={20} aria-hidden="true" /></button>
-        <button className="desk-button" type="button" aria-label={t`Move ${question.label} down`} disabled={index === value.questions.length - 1} onClick={() => move(index, 1)}><ArrowDown size={20} aria-hidden="true" /></button>
-        <button className="desk-button" type="button" aria-label={t`Duplicate ${question.label}`} disabled={value.questions.length >= 50} onClick={() => duplicate(index)}><Copy size={20} aria-hidden="true" /></button>
-        <button className="desk-button-danger-outline" type="button" aria-label={t`Delete ${question.label}`} onClick={event => {
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="title-section">{t`Question ${ph({ number: index + 1 })} · ${ph({ questionTypeLabel: questionTypeLabel(question.type) })}`}</h3><div className="flex gap-2">
+        <button className="desk-button" type="button" aria-label={t`Move ${ph({ questionLabel: question.label })} up`} disabled={index === 0} onClick={() => move(index, -1)}><ArrowUp size={20} aria-hidden="true" /></button>
+        <button className="desk-button" type="button" aria-label={t`Move ${ph({ questionLabel: question.label })} down`} disabled={index === value.questions.length - 1} onClick={() => move(index, 1)}><ArrowDown size={20} aria-hidden="true" /></button>
+        <button className="desk-button" type="button" aria-label={t`Duplicate ${ph({ questionLabel: question.label })}`} disabled={value.questions.length >= 50} onClick={() => duplicate(index)}><Copy size={20} aria-hidden="true" /></button>
+        <button className="desk-button-danger-outline" type="button" aria-label={t`Delete ${ph({ questionLabel: question.label })}`} onClick={event => {
           event.currentTarget.closest("section")?.querySelector<HTMLSelectElement>("[data-new-question-type]")?.focus();
           onChange(withoutQuestion(value, question.id));
           setAnnouncement(t`Question removed.`);

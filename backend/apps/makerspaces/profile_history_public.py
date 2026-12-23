@@ -68,4 +68,4 @@ def event_history(account):
         When(pk__in=[pk for pk, badge in badges.items() if badge == "SPOKE"], then=Value("SPOKE")),
         When(pk__in=[pk for pk, badge in badges.items() if badge == "HOSTED"], then=Value("HOSTED")),
         default=Value("ATTENDED"), output_field=CharField(),
-    )).values("title", "starts_at", "ends_at", "badge", host=F("makerspace__name"))
+    )).values("title", "starts_at", "ends_at", "badge", "timezone_name", host=F("makerspace__name"))

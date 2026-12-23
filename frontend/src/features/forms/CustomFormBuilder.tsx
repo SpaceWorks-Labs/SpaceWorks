@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState, type ChangeEvent } from "react";
 
 import { ConfirmDialog } from "../../components/ui";
@@ -115,6 +115,9 @@ function QuestionEditor({ question, index, count, allowedTypes, locked, onChange
 }) {
   const choice = CHOICE_QUESTION_TYPES.has(question.type);
   const [pendingType, setPendingType] = useState<CustomQuestionType | null>(null);
+  // Line-web-02-r2 F13 (P6-F14): removing a question that has text or choices asks first; an untouched one just goes.
+  const [removing, setRemoving] = useState(false);
+  const hasContent = Boolean(question.label.trim() || question.options.some((option) => option.trim()));
   const applyType = (type: CustomQuestionType) => onChange({
     ...question,
     type,
@@ -136,9 +139,9 @@ function QuestionEditor({ question, index, count, allowedTypes, locked, onChange
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <span className="eyebrow">{t`Question `}<span className="tabular-nums">{index + 1}</span></span>
         <div className="ml-auto flex gap-2">
-          <button className="desk-button-ghost" type="button" disabled={index === 0} onClick={() => onMove(-1)} aria-label={t`Move question ${index + 1} up`}>{t`Up`}</button>
-          <button className="desk-button-ghost" type="button" disabled={index === count - 1} onClick={() => onMove(1)} aria-label={t`Move question ${index + 1} down`}>{t`Down`}</button>
-          <button className="desk-button-danger" type="button" disabled={locked} onClick={onRemove}>{t`Remove`}</button>
+          <button className="desk-button-ghost" type="button" disabled={index === 0} onClick={() => onMove(-1)} aria-label={t`Move question ${ph({ number: index + 1 })} up`}>{t`Up`}</button>
+          <button className="desk-button-ghost" type="button" disabled={index === count - 1} onClick={() => onMove(1)} aria-label={t`Move question ${ph({ number: index + 1 })} down`}>{t`Down`}</button>
+          <button className="desk-button-danger" type="button" disabled={locked} onClick={() => hasContent ? setRemoving(true) : onRemove()}>{t`Remove`}</button>
         </div>
       </div>
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px]">
@@ -167,6 +170,15 @@ function QuestionEditor({ question, index, count, allowedTypes, locked, onChange
         }}
         onCancel={() => setPendingType(null)}
       />
+      <ConfirmDialog
+        open={removing}
+        title={t`Remove question?`}
+        message={t`This removes question ${ph({ number: index + 1 })} and its choices from the form.`}
+        confirmLabel={t`Remove question`}
+        tone="danger"
+        onConfirm={() => { setRemoving(false); onRemove(); }}
+        onCancel={() => setRemoving(false)}
+      />
     </div>
   );
 }
@@ -181,7 +193,7 @@ function OptionsEditor({ question, disabled, onChange }: {
       <h3 className="title-section">{t`Choices`}</h3>
       {question.options.map((option, index) => (
         <div className="flex gap-2" key={question.id + "-option-" + index}>
-          <input className="desk-input min-w-0 flex-1" aria-label={t`Choice ${index + 1}`} required disabled={disabled} maxLength={200} value={option} onChange={(event) => onChange({ ...question, options: question.options.map((item, itemIndex) => itemIndex === index ? event.target.value : item) })} />
+          <input className="desk-input min-w-0 flex-1" aria-label={t`Choice ${ph({ number: index + 1 })}`} required disabled={disabled} maxLength={200} value={option} onChange={(event) => onChange({ ...question, options: question.options.map((item, itemIndex) => itemIndex === index ? event.target.value : item) })} />
           <button className="desk-button-danger" type="button" disabled={disabled || question.options.length === 1} onClick={() => onChange({ ...question, options: question.options.filter((_, itemIndex) => itemIndex !== index) })}>{t`Remove`}</button>
         </div>
       ))}

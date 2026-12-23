@@ -77,7 +77,7 @@ describe("LostFoundDesk", () => {
       : { count: 2, results: [staffItem({ claim_requested_by: 7, claim_requested_by_name: "Sam Young", claim_note: "Has my name" }), staffItem({ id: 2, description: "Odd glove" })] });
     wrap(<LostFoundDesk makerspaceId={3} />);
     expect(await screen.findByText(/Sam Young asked for this: Has my name/)).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Hand Blue hoodie to Sam Young" }));
+    fireEvent.click(screen.getByRole("button", { name: "Hand over to Sam Young: Blue hoodie" }));
     const handover = await screen.findByRole("dialog", { name: "Blue hoodie" });
     fireEvent.click(within(handover).getByRole("button", { name: "Hand over" }));
     await waitFor(() => expect(vi.mocked(staffRequest)).toHaveBeenCalledWith("/admin/makerspaces/3/lost-found/1/claim", expect.objectContaining({ method: "POST", body: "{}" })));
@@ -88,7 +88,7 @@ describe("LostFoundDesk", () => {
     await waitFor(() => expect(vi.mocked(staffRequest)).toHaveBeenCalledWith("/admin/makerspaces/3/lost-found/2/claim", expect.objectContaining({ body: JSON.stringify({ claimed_by_name: "A visitor" }) })));
     fireEvent.click(await waitFor(() => {
       const dispose = screen.getByRole("button", { name: "Dispose of Odd glove" });
-      expect(dispose).toBeEnabled();
+      expect(dispose).toBeEnabled(); expect(dispose).not.toHaveAttribute("aria-disabled");
       return dispose;
     }));
     fireEvent.click(within(await screen.findByRole("dialog", { name: "Odd glove" })).getByRole("button", { name: "Dispose" }));

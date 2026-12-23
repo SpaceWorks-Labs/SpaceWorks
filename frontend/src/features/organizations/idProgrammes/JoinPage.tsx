@@ -1,7 +1,7 @@
 // /o/:organizationSlug/ids/:programmeSlug — ask to join an ID programme. Needs a signed-in
 // account (the email comes from it); photo upload with consent when the programme asks for one,
 // cropped to the card's photo frame first; answers can be filled from Saved details on request.
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
@@ -13,6 +13,8 @@ import { getAccessToken, memberRequest, publicV1Request, refreshAccessToken, Str
 import { isRetryable } from "../../../lib/api/errors";
 import { MemberAuthPanel } from "../../members/MemberAuthPanel";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { uploadToStorage } from "../../../lib/storageUpload";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 type JoinQuestion = { key: string; label: string; type: "text" | "choice" | "email" | "phone"; required: boolean; options?: string[];
   prefill?: boolean };
@@ -71,9 +73,9 @@ export function JoinPage() {
       const form = new FormData();
       Object.entries(presign.fields ?? {}).forEach(([key, value]) => form.append(key, value));
       form.append("file", photo);
-      const upload = presign.method === "PUT" ? await fetch(presign.url, { method: "PUT", body: photo, headers: presign.headers })
-        : await fetch(presign.url, { method: "POST", body: form });
-      if (!upload.ok) throw new Error(t`Upload failed (${upload.status})`);
+      const upload = presign.method === "PUT" ? await uploadToStorage(presign.url, { method: "PUT", body: photo, headers: presign.headers })
+        : await uploadToStorage(presign.url, { method: "POST", body: form });
+      if (!upload.ok) throw new Error(t`Upload failed (${ph({ uploadStatus: upload.status })})`);
       photoKey = presign.object_key;
     }
     return memberRequest<{ state: string }>(`${base}/join`, { method: "POST",
@@ -109,11 +111,11 @@ export function JoinPage() {
       {data.questions.some((question) => question.prefill) ? <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="desk-button-ghost min-h-11" disabled={prefill.isPending} onClick={() => prefill.mutate()}>
           {prefill.isPending ? <><BoxArt size={16} mono />{t`Filling…`}</> : t`Fill from my Saved details`}</button>
-        <span role="status" aria-live="polite" className="text-xs text-muted">{filled === null ? t`Only fills empty answers; check them before sending.`
-          : filled ? plural(filled, { one: "Filled # answer. Check it before sending.", other: "Filled # answers. Check them before sending." }) : t`Nothing in your Saved details matches these questions.`}</span>
+        <LiveStatus as="span" aria-live="polite" className="text-xs text-muted">{filled === null ? t`Only fills empty answers; check them before sending.`
+          : filled ? plural(filled, { one: "Filled # answer. Check it before sending.", other: "Filled # answers. Check them before sending." }) : t`Nothing in your Saved details matches these questions.`}</LiveStatus>
       </div> : null}
       {data.questions.map((question) => <label key={question.key} className="grid gap-1 text-sm font-semibold text-ink">
-        <span>{question.required ? question.label : t`${question.label} (optional)`}</span>
+        <span>{question.required ? question.label : t`${ph({ questionLabel: question.label })} (optional)`}</span>
         {question.type === "choice" ? <select className="desk-input min-h-11" value={answers[question.key] ?? ""} required={question.required}
           onChange={(event) => setAnswers({ ...answers, [question.key]: event.target.value })}>
           <option value="">{t`Choose…`}</option>{(question.options ?? []).map((option) => <option key={option}>{option}</option>)}</select>

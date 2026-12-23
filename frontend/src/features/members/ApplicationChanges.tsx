@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -12,6 +12,7 @@ import { joinFieldsInput } from "./joinFields/uploadJoinPhoto";
 import { resubmitAdmission, type AdmissionRequest } from "./membershipAdmissionApi";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 // A resubmission may leave a field blank to keep what was sent the first time; the server decides.
 const MAYBE_ON_FILE = { phone: true, state: true, photo: true };
@@ -52,7 +53,7 @@ export function ApplicationChanges({ makerspaceId, request }: { makerspaceId: nu
   const body = send.error instanceof StructuredApiError ? send.error.body : null;
   return <div className="mt-3 grid gap-4">
     <Callout size="panel" tone="warn" lead={t`The team asked for changes.`}
-      body={request.changes_note ? t`“${request.changes_note}”` : t`Review your answers and send them back.`}
+      body={request.changes_note ? t`“${ph({ changesNote: request.changes_note })}”` : t`Review your answers and send them back.`}
       action={!editing && loaded ? { label: t`Edit my application`, onClick: () => setEditing(true) } : undefined} />
     <p className="text-sm text-muted">{t`You can edit and send your application back, before it expires.`}</p>
     {!loaded ? <LogoLoader label={t`Loading your application…`} size={48} className="min-h-16 py-3" /> : null}
@@ -68,6 +69,6 @@ export function ApplicationChanges({ makerspaceId, request }: { makerspaceId: nu
       </div>
       <ErrorBlock error={send.error} onRetry={submit} />
     </form> : null}
-    {send.isSuccess ? <p role="status" className="text-sm text-success-ink">{t`Sent. The team will review your application again.`}</p> : null}
+    {send.isSuccess ? <LiveStatus className="text-sm text-success-ink">{t`Sent. The team will review your application again.`}</LiveStatus> : null}
   </div>;
 }

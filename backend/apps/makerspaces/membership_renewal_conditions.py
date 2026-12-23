@@ -258,13 +258,16 @@ def apply_renewal_photo(membership_id, user):
             photo = join_fields.stored(row).get("photo") if row is not None else None
             if not photo or photo.get("applied"):
                 return False
-            member_card_storage.finalize_photo(user, card, object_key=photo["object_key"],
-                                               content_type=photo["content_type"], consent=True)
+            member_card_storage.finalize_photo(
+                user, card, object_key=photo["object_key"], content_type=photo["content_type"], consent=True,
+                consent_version=photo.get("consent_version", member_card_storage.PHOTO_CONSENT_VERSION),
+                consent_locale=photo.get("consent_locale", ""))
             values = join_fields.stored(row)
             values["photo"] = {**photo, "applied": True}
             join_fields._save(row, values, actor=user)
     except Exception:  # noqa: BLE001 -- a card photo must never undo a renewal
-        logging.getLogger(__name__).warning("membership_renewal_photo_failed", extra={"membership_id": membership_id})
+        logging.getLogger(__name__).warning("membership_renewal_photo_failed", extra={"membership_id": membership_id},
+                                            exc_info=True)
         return False
     return True
 

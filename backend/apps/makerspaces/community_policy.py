@@ -20,6 +20,8 @@ MINOR_FIELDS = ("minors_admitted", "minors_minimum_age", "adult_age", "guardian_
 VOLUNTEER_FIELDS = ("volunteer_minutes_per_credit", "volunteer_credit_kind", "volunteer_credit_amount",
                     "volunteer_credit_days")
 FUNNEL_FIELDS = ("join_followup_enabled", "join_followup_delay_hours")
+# Owner decision O3 (line-spaces-03-r2): 0 turns conversion off; any other block is at least 15 minutes.
+MIN_VOLUNTEER_MINUTES_PER_CREDIT = 15
 POLICY_FIELDS = MINOR_FIELDS + VOLUNTEER_FIELDS + FUNNEL_FIELDS
 _GATES = {"minors": MINOR_FIELDS, "volunteer_credit": VOLUNTEER_FIELDS, "join_funnel": FUNNEL_FIELDS}
 
@@ -62,6 +64,11 @@ def update_policy(actor, makerspace, data):
     unknown = set(data) - set(POLICY_FIELDS)
     if unknown:
         raise ValidationError({name: "Unknown setting." for name in sorted(unknown)})
+    block = data.get("volunteer_minutes_per_credit")
+    if isinstance(block, int) and 0 < block < MIN_VOLUNTEER_MINUTES_PER_CREDIT:
+        raise ValidationError({"volunteer_minutes_per_credit": [gettext(
+            "Use 0 to turn conversion off, or at least %(minimum)s minutes per credit."
+        ) % {"minimum": MIN_VOLUNTEER_MINUTES_PER_CREDIT}]})
     with transaction.atomic():
         makerspace = lock_makerspace(makerspace.pk, role="write", no_key=True)
         policy = CommunityPolicy.objects.select_for_update().filter(makerspace=makerspace).first()

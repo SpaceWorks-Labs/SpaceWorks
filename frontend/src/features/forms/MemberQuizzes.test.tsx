@@ -24,7 +24,7 @@ it.each([true, false])("blocks submission when a pending review is %s in the ini
       throw new StructuredApiError(409, { code: "awaiting_review", detail: "Your last attempt is waiting for staff to grade it." });
     }
     if (path.endsWith("/attempts")) return { attempts_left: null, results: pending ? [review] : [] };
-    if (path.endsWith("/quizzes")) return { count: 1, results: [quiz], truncated: false };
+    if (path.endsWith("/quizzes")) return { count: 1, next: null, previous: null, results: [quiz] };
     return { ...quiz, schema: newQuizSchema() };
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -53,7 +53,7 @@ it("retries an unchanged answer set with the same idempotency key", async () => 
       return { id: 1, number: 1, status: "failed", submitted_at: "2026-11-03T16:00:00Z", result: { status: "failed" } };
     }
     if (path.endsWith("/attempts")) return { attempts_left: null, results: [] };
-    if (path.endsWith("/quizzes")) return { count: 1, results: [quiz], truncated: false };
+    if (path.endsWith("/quizzes")) return { count: 1, next: null, previous: null, results: [quiz] };
     return { ...quiz, schema: newQuizSchema() };
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -73,7 +73,7 @@ it("opens an archived test's graded attempts without requesting its questions", 
   const request = vi.mocked(memberRequest);
   request.mockReset();
   request.mockImplementation(async (path) => {
-    if (path.endsWith("/quizzes")) return { count: 1, results: [quiz], truncated: false };
+    if (path.endsWith("/quizzes")) return { count: 1, next: null, previous: null, results: [quiz] };
     if (path.endsWith("/attempts")) return { attempts_left: 0, archived: true, results: [{
       id: 1, number: 1, status: "passed", submitted_at: "2026-11-03T16:00:00Z", result: { status: "passed" },
     }] };

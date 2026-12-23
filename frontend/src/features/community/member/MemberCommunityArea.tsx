@@ -30,7 +30,7 @@ export function MemberCommunityArea({ makerspaceId, memberBase, features, active
     {on("membership.guest_passes") ? <MyGuestPasses makerspaceId={makerspaceId} paymentsHref={paymentsHref}
       joinSlot={join ? (passId) => <JoinButton makerspaceId={makerspaceId} source={{ guest_pass_id: passId }} memberHref={memberBase} /> : undefined} /> : null}
     {on("membership.guest_passes") && on("membership.day_passes") && !activeMember ? <DayPassShop makerspaceId={makerspaceId} paymentsHref={paymentsHref} /> : null}
-    {on("membership.guest_passes") && activeMember ? <BringAGuest makerspaceId={makerspaceId} /> : null}
+    {on("membership.guest_passes") && activeMember ? <BringAGuest makerspaceId={makerspaceId} signUpHref={`${memberBase}?mode=signup`} /> : null}
     {on("membership.minors") ? <OwnConsentStatusCard makerspaceId={makerspaceId} /> : null}
     {on("membership.minors") ? <GuardianConsentPanel makerspaceId={makerspaceId} /> : null}
     {on("membership.volunteer_credit") && activeMember ? <VolunteerLog makerspaceId={makerspaceId} /> : null}

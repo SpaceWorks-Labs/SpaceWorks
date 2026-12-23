@@ -30,7 +30,9 @@ describe("JoinPhotoField: use my profile photo", () => {
     expect(chosen).toBeInstanceOf(File);
     expect(chosen.name).toBe("profile-photo.png");
     expect(memberRequestBlob).toHaveBeenCalledWith("/member/profile-photo/content");
-    expect(onConsent).not.toHaveBeenCalled(); // the join asks for this space's own consent below the photo
+    // A new photo clears any earlier consent; it is never ticked for them. The join asks for this space's own consent below the photo.
+    expect(onConsent).not.toHaveBeenCalledWith(true);
+    expect(onConsent).toHaveBeenLastCalledWith(false);
   });
 
   it("tells a person with no profile photo so (404) and uploads nothing", async () => {

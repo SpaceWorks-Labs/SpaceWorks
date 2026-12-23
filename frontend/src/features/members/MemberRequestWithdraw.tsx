@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ConfirmDialog, ErrorBlock } from "../../components/ui";
 import { invalidateInventoryViews } from "../staff/queryInvalidation";
 import { memberRequest } from "../../lib/api";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export const WITHDRAWABLE = ["pending_approval", "accepted"];
 
@@ -20,7 +21,7 @@ export function MemberRequestWithdraw({ makerspaceId, makerspaceSlug, requestId 
       void invalidateInventoryViews(client, makerspaceId, makerspaceSlug);
     },
   });
-  if (withdraw.isSuccess) return <p role="status" className="text-sm text-muted">{t`Request withdrawn.`}</p>;
+  if (withdraw.isSuccess) return <LiveStatus className="text-sm text-muted">{t`Request withdrawn.`}</LiveStatus>;
   return <div className="grid gap-1">
     <button type="button" className="desk-button-ghost" disabled={withdraw.isPending} onClick={() => setConfirming(true)}>{t`Withdraw`}</button>
     <ConfirmDialog open={confirming} title={t`Withdraw this request?`} message={t`Staff stop preparing it and any items held for you go back on the shelf.`}

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Pin } from "lucide-react";
 
 import { formatDate } from "../../../lib/format";
@@ -28,7 +28,7 @@ export function SpaceNoticeList({ notices, onDismiss, dismissing = false, label,
         {notice.link_url ? <a className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-ink underline" href={notice.link_url}
           target="_blank" rel="noopener noreferrer">{notice.link_label || notice.link_url}</a> : null}
         {onDismiss ? <button type="button" className="desk-button-ghost min-h-11" disabled={dismissing}
-          aria-label={t`Dismiss notice: ${notice.title}`} onClick={() => onDismiss(notice)}>{t`Dismiss`}</button> : null}
+          aria-label={t`Dismiss notice: ${ph({ title: notice.title })}`} onClick={() => onDismiss(notice)}>{t`Dismiss`}</button> : null}
       </div>
     </li>)}
   </ul>;

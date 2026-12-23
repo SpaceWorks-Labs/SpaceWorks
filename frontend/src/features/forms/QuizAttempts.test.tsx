@@ -17,7 +17,7 @@ it("pages through attempts and exports every match for the current filters", asy
   vi.mocked(staffRequest).mockImplementation(async path => {
     const member = path.includes("search=") ? "Ada" : path.includes("page=2") ? "Member from page two" : "First member";
     return {
-      count: path.includes("search=") ? 1 : 205, next: "/next", previous: null, truncated: true,
+      count: path.includes("search=") ? 1 : 205, next: "/next", previous: null,
       results: [{ id: 1, number: 1, quiz_revision: 1, status: "failed", submitted_at: "2026-01-01T00:00:00Z", member_name: member }],
     };
   });

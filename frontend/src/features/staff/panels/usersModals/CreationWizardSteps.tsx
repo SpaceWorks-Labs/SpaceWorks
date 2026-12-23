@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Field } from "../../../../components/ui";
 import { MakerspaceHoursEditor } from "../../MakerspaceHoursEditor";
 import { hoursDraft, serializeHours } from "../../makerspaceProfileForm";
@@ -40,5 +40,5 @@ export function CreationWizardSteps({ step, form, onChange, pending, errorOn = (
   if (step === 3) return <>
     <p className="text-sm text-muted">{t`After creating the ${noun}, create its first Space Manager account. They can set their password by email invitation, or you can issue a one-time password.`}</p>
   </>;
-  return <dl className="grid gap-2 text-sm"><dt>{t`Kind`}</dt><dd>{spaceNounTitle(kind)}</dd><dt>{t`Name`}</dt><dd>{form.name}</dd><dt>{t`Organization`}</dt><dd>{form.organization === "new" ? t`${form.organization_name ?? form.name} (new)` : form.organization?.name}</dd><dt>{t`Public address`}</dt><dd>/m/{form.slug}</dd><dt>{t`Profile overrides`}</dt><dd>{form.profile ? Object.entries(form.profile).map(([key, value]) => key === "opening_hours" ? t`Opening hours` : `${PROFILE_LABELS()[key] ?? key}: ${value}`).join(", ") : t`Deployment or saved pack defaults`}</dd><dt>{t`Modules`}</dt><dd>{moduleList(form.modules ?? []) || (form.modules ? t`Core only` : kind === "organization" ? t`Events, Memberships and Bookings` : t`Deployment or saved pack defaults`)}</dd><dt>{t`Saved pack`}</dt><dd>{form.install_profile_id || t`None`}</dd><dt>{t`First staff`}</dt><dd>{t`Create a Space Manager account next`}</dd></dl>;
+  return <dl className="grid gap-2 text-sm"><dt>{t`Kind`}</dt><dd>{spaceNounTitle(kind)}</dd><dt>{t`Name`}</dt><dd>{form.name}</dd><dt>{t`Organization`}</dt><dd>{form.organization === "new" ? t`${ph({ organizationName: form.organization_name ?? form.name })} (new)` : form.organization?.name}</dd><dt>{t`Public address`}</dt><dd>/m/{form.slug}</dd><dt>{t`Profile overrides`}</dt><dd>{form.profile ? Object.entries(form.profile).map(([key, value]) => key === "opening_hours" ? t`Opening hours` : `${PROFILE_LABELS()[key] ?? key}: ${value}`).join(", ") : t`Deployment or saved pack defaults`}</dd><dt>{t`Modules`}</dt><dd>{moduleList(form.modules ?? []) || (form.modules ? t`Core only` : kind === "organization" ? t`Events, Memberships and Bookings` : t`Deployment or saved pack defaults`)}</dd><dt>{t`Saved pack`}</dt><dd>{form.install_profile_id || t`None`}</dd><dt>{t`First staff`}</dt><dd>{t`Create a Space Manager account next`}</dd></dl>;
 }

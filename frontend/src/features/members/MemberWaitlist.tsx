@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -7,6 +7,7 @@ import { submitPublicRequest } from "../inventory/api";
 import { isRetryable, placeFieldErrors, StructuredApiError } from "../../lib/api/errors";
 import { formatWhen, waitlistApi, waitlistKeys, type WaitlistEntry } from "../inventory/waitlistApi";
 import { BoxArt } from "../../components/BoxSpinner";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /** My waitlist places: position while waiting, the hold deadline once offered, and Leave. */
 export function MemberWaitlist({ makerspaceId, makerspaceSlug }: { makerspaceId: number; makerspaceSlug: string }) {
@@ -28,8 +29,8 @@ export function MemberWaitlist({ makerspaceId, makerspaceSlug }: { makerspaceId:
       onRetry={isRetryable(query.error) ? () => { void query.refetch(); } : undefined} /> : rows.map(entry => <ListRow key={entry.id}
       title={`${entry.product_name} ×${entry.quantity}`}
       identity={{ kind: "icon", icon: entry.status === "offered" ? "CheckCircle" : "Clock", tone: entry.status === "offered" ? "success" : "info" }}
-      meta={entry.status === "offered" && entry.offer_expires_at ? t`Held for you until ${formatWhen(entry.offer_expires_at)}`
-        : entry.position ? t`Number ${entry.position} in line` : t`Waiting`}
+      meta={entry.status === "offered" && entry.offer_expires_at ? t`Held for you until ${ph({ offerExpiresAt: formatWhen(entry.offer_expires_at) })}`
+        : entry.position ? t`Number ${ph({ position: entry.position })} in line` : t`Waiting`}
       right={<div className="grid justify-items-start gap-2">
         <StatusPill label={entry.status === "offered" ? t`Ready for you` : t`Waiting`} tone={entry.status === "offered" ? "success" : "info"} />
         {entry.status === "offered" ? <ClaimOffer entry={entry} makerspaceSlug={makerspaceSlug} onDone={refresh} /> : null}
@@ -38,7 +39,7 @@ export function MemberWaitlist({ makerspaceId, makerspaceSlug }: { makerspaceId:
       </div>} />)}
     {leave.error ? <ErrorText message={leave.error.message} onRetry={isRetryable(leave.error) && leave.variables
       ? () => setLeaving(leave.variables ?? null) : undefined} /> : null}
-    <ConfirmDialog open={Boolean(leaving)} title={leaving?.product_name ? t`Leave the waitlist for ${leaving.product_name}?` : t`Leave the waitlist for this item?`}
+    <ConfirmDialog open={Boolean(leaving)} title={leaving?.product_name ? t`Leave the waitlist for ${ph({ productName: leaving.product_name })}?` : t`Leave the waitlist for this item?`}
       message={leaving?.status === "offered" ? t`The items held for you go to the next person in line.` : t`You lose your place in line.`}
       confirmLabel={t`Leave waitlist`} cancelLabel={t`Stay in line`} tone="danger" pending={leave.isPending}
       onConfirm={() => { if (leaving) { setLeaving(null); leave.mutate(leaving); } }} onCancel={() => setLeaving(null)} />
@@ -55,7 +56,7 @@ function ClaimOffer({ entry, makerspaceSlug, onDone }: { entry: WaitlistEntry; m
     onSuccess: () => { void onDone(); },
   });
   const fields = placeFieldErrors(claim.error, ["requested_for"]);
-  if (claim.isSuccess) return <p role="status" className="text-sm text-muted">{t`Request sent. Staff will review it.`}</p>;
+  if (claim.isSuccess) return <LiveStatus className="text-sm text-muted">{t`Request sent. Staff will review it.`}</LiveStatus>;
   if (!open) return <button type="button" className="desk-button-brand" onClick={() => setOpen(true)}>{t`Request it`}</button>;
   return <form className="grid gap-2" onSubmit={event => { event.preventDefault(); if (!claim.isPending && purpose.trim()) claim.mutate(); }}>
     <Field label={t`What do you need it for?`} error={fields.on("requested_for")}><textarea className="desk-input min-h-20 w-full" required disabled={claim.isPending} value={purpose} onChange={event => setPurpose(event.target.value)} /></Field>

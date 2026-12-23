@@ -1,18 +1,19 @@
-import { plural, t } from "@lingui/core/macro";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useId, useRef, useState } from "react";
+import { ph, plural, t } from "@lingui/core/macro";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { LogoLoader } from "../../components/LogoLoader";
-import { ConfirmDialog, ErrorText, SearchField, StatusPill } from "../../components/ui";
+import { ConfirmDialog, ErrorText, PagePager, SearchField, StatusPill } from "../../components/ui";
 import { QueryErrors } from "../../components/ui/QueryErrors";
 import { isRetryable, StructuredApiError } from "../../lib/api/errors";
 import { isSurfaceOff } from "../../lib/api";
-import { formatDateTime, formatNumber } from "../../lib/format";
+import { formatDateTime } from "../../lib/format";
 import { guestErrorText } from "../guestPasses/api";
 import { memberFormInput } from "./conditions";
 import { FormV2Fields } from "./FormV2Fields";
 import { quizKeys, quizMemberApi, type MemberAttempt, type MemberQuiz, type QuizStatus } from "./quizApi";
 import type { FormState } from "./types";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 const EMPTY: FormState = { answers: {}, derivations: {}, save_choices: {}, saved_detail_versions: {} };
 const tone = (status: QuizStatus) => status === "passed" ? "success" : status === "failed" ? "danger" : "warn";
@@ -22,7 +23,7 @@ const statusText = (status: QuizStatus) => status === "passed" ? t`Passed` : sta
 export function AttemptSummary({ attempt }: { attempt: MemberAttempt }) {
   const { result } = attempt;
   return <li className="grid gap-1 rounded-xl border border-line p-3 text-sm">
-    <div className="flex flex-wrap items-center gap-2"><span className="font-semibold">{t`Attempt ${attempt.number}`}</span>
+    <div className="flex flex-wrap items-center gap-2"><span className="font-semibold">{t`Attempt ${ph({ attemptNumber: attempt.number })}`}</span>
       <StatusPill tone={tone(attempt.status)} label={statusText(attempt.status)} /><span className="text-muted">{formatDateTime(attempt.submitted_at)}</span></div>
     {result.points !== undefined ? <p>{t`Score`}: {result.points}/{result.max_points}{result.percent != null ? ` (${result.percent}%)` : ""}</p> : null}
     {result.questions?.map(row => <p key={row.id} className="text-muted">{row.label || t`Question`}: {row.points}/{row.max_points}{row.feedback ? ` · ${row.feedback}` : ""}</p>)}
@@ -74,10 +75,10 @@ function TestTaker({ makerspaceId, summary, onDone }: { makerspaceId: number; su
     {(!archived && quiz.isLoading) || history.isLoading ? <LogoLoader label={t`Loading test…`} size={48} className="min-h-16 py-3" /> : null}
     <QueryErrors queries={archived ? [history] : [quiz, history]} />
     {display ? <><h3 className="title-section">{display.title}</h3>{display.description ? <p className="text-sm text-muted">{display.description}</p> : null}</> : null}
-    {archived ? <p className="text-sm text-muted" role="status">{t`This test is archived. You can still view your attempts.`}</p>
-      : left != null ? <p className="text-sm text-muted" role="status">{t`Attempts left`}: {left}</p> : null}
-    {awaitingReview ? <p className="text-sm" role="status">{t`Your last attempt is waiting for staff to grade it.`}</p> : null}
-    {archived ? null : locked ? <p className="text-sm" role="status">{passed ? t`You have passed this test.` : t`You have used every attempt.`}</p>
+    {archived ? <LiveStatus className="text-sm text-muted">{t`This test is archived. You can still view your attempts.`}</LiveStatus>
+      : left != null ? <LiveStatus className="text-sm text-muted">{t`Attempts left`}: {left}</LiveStatus> : null}
+    {awaitingReview ? <LiveStatus className="text-sm">{t`Your last attempt is waiting for staff to grade it.`}</LiveStatus> : null}
+    {archived ? null : locked ? <LiveStatus className="text-sm">{passed ? t`You have passed this test.` : t`You have used every attempt.`}</LiveStatus>
       : quiz.data?.schema ? <form className="grid gap-4" onSubmit={e => {
         e.preventDefault();
         if (submitDisabled) return;
@@ -107,26 +108,38 @@ export function MemberQuizzes({ makerspaceId }: { makerspaceId: number }) {
   const searchId = useId();
   const [search, setSearch] = useState("");
   const [searched, setSearched] = useState(false);
+  const [page, setPage] = useState(1);
   const query = search.trim();
-  const list = useQuery({ queryKey: quizKeys.member(makerspaceId, query), queryFn: () => quizMemberApi.list(makerspaceId, query), retry: false });
+  const list = useQuery({ queryKey: quizKeys.member(makerspaceId, query, page), queryFn: () => quizMemberApi.list(makerspaceId, query, page),
+    retry: false, placeholderData: keepPreviousData });
+  // P7-F7: "Back to tests" puts focus back on the row's own Open button instead of <body>.
+  const listRef = useRef<HTMLElement>(null);
+  const origin = useRef<number | null>(null);
+  useEffect(() => {
+    if (open !== null || origin.current === null) return;
+    listRef.current?.querySelector<HTMLElement>(`[data-focus-key="open-${origin.current}"]`)?.focus();
+    origin.current = null;
+  }, [open]);
   if (list.error && isSurfaceOff(list.error)) return null;
   const rows = list.data?.results ?? [];
+  const paged = page > 1 || Boolean(list.data?.next);
   if (list.isSuccess && !rows.length && !open && !searched) return null;
   if (!list.data && !list.error && !searched) return null;
-  return <section aria-label={t`Tests`} className="grid gap-3 rounded-2xl border border-line bg-panel p-4">
+  return <section ref={listRef} aria-label={t`Tests`} className="grid gap-3 rounded-2xl border border-line bg-panel p-4">
     <h2 className="title-section">{t`Tests`}</h2>
     {list.error ? <ErrorText message={guestErrorText(list.error)} onRetry={isRetryable(list.error) ? () => { void list.refetch(); } : undefined} /> : null}
-    {!open && (searched || list.data?.truncated) ? <div className="grid max-w-xs gap-1 text-sm">
+    {!open && (searched || paged) ? <div className="grid max-w-xs gap-1 text-sm">
       <label htmlFor={searchId}>{t`Find a test by title`}</label>
-      <SearchField id={searchId} maxLength={200} value={search} onChange={event => { setSearched(true); setSearch(event.target.value); }} />
+      <SearchField id={searchId} maxLength={200} value={search} onChange={event => { setSearched(true); setSearch(event.target.value); setPage(1); }} />
     </div> : null}
-    {query && list.isSuccess && !rows.length ? <p role="status">{t`No matching tests.`}</p> : null}
-    {open === null && list.data?.truncated ? <p className="text-sm text-muted">{t`Showing ${formatNumber(rows.length)} of ${formatNumber(list.data.count)} tests.`}</p> : null}
+    {query && list.isSuccess && !rows.length ? <LiveStatus>{t`No matching tests.`}</LiveStatus> : null}
     {open !== null ? <TestTaker makerspaceId={makerspaceId} summary={rows.find(row => row.id === open.id) ?? open} onDone={() => setOpen(null)} />
       : <ul className="grid gap-2">{rows.map(row => <li key={row.id} className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1 basis-48"><p className="font-semibold break-words">{row.title}</p>{row.description ? <p className="text-sm text-muted">{row.description}</p> : null}</div>
-        <button type="button" className="desk-button min-h-11" aria-label={row.archived ? t`View attempts for ${row.title}` : t`Open ${row.title}`} onClick={() => setOpen(row)}>
+        <button type="button" className="desk-button min-h-11" aria-label={row.archived ? t`View attempts for ${ph({ title: row.title })}` : t`Open ${ph({ title: row.title })}`} data-focus-key={`open-${row.id}`}
+          onClick={() => { origin.current = row.id; setOpen(row); }}>
           {row.archived ? t`View attempts` : t`Open`}</button>
       </li>)}</ul>}
+    {open === null && list.data ? <PagePager page={page} setPage={setPage} count={list.data.count} next={list.data.next} disabled={list.isFetching} /> : null}
   </section>;
 }

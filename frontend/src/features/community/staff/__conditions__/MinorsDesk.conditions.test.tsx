@@ -34,6 +34,10 @@ const signed = { id: 27, terms_version: "v1", method: "staff_recorded", signed_a
 
 beforeEach(() => { vi.mocked(staffRequest).mockReset(); });
 
+/** The guardian-terms dry run (decision 2093) posts `dry_run: true` and writes nothing. */
+const dryRun = (options?: RequestInit) => options?.method === "POST" && JSON.parse(String(options.body)).dry_run === true;
+const writes = () => vi.mocked(staffRequest).mock.calls.filter(([, options]) => options?.method && !dryRun(options));
+
 function mount(node: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const invalidate = vi.spyOn(client, "invalidateQueries");
@@ -161,6 +165,7 @@ it("publishes exactly one new terms version while pending and refreshes after su
   vi.mocked(staffRequest).mockImplementation(async (path, options) => {
     if (path !== terms) throw new Error("Unexpected request: " + path);
     if (!options) return published ? [{ id: 1, version: "v2", body: "I agree.", is_active: true, created_at: "2026-12-03" }] : [];
+    if (dryRun(options)) return { consents_lapsing: 0, guardians_emailed: 2 };
     return new Promise((done) => { resolve = () => { published = true; done({}); }; });
   });
   const { invalidate } = mount(<GuardianTermsPanel makerspaceId={3} canPublish />);
@@ -168,15 +173,40 @@ it("publishes exactly one new terms version while pending and refreshes after su
   fireEvent.change(version, { target: { value: " v2 " } });
   fireEvent.change(screen.getByLabelText("Consent text"), { target: { value: " I agree. " } });
   fireEvent.click(screen.getByRole("button", { name: "Publish consent text" }));
+  // Publishing asks guardians to sign again, so it is confirmed first and nothing is written before that
+  // (the server's dry run only counts who is affected).
+  expect(await screen.findByRole("dialog", { name: "Publish guardian consent text?" })).toBeVisible();
+  expect(screen.getByText("This publishes the consent text for guardians to sign. 2 guardians will be emailed and asked to sign the new text.")).toBeVisible();
+  expect(writes()).toEqual([]);
+  fireEvent.click(screen.getByRole("button", { name: "Publish new version" }));
   const pending = await screen.findByRole("button", { name: "Publishing…" });
   expect(pending).toBeDisabled();
   fireEvent.submit(pending.closest("form")!);
-  expect(vi.mocked(staffRequest).mock.calls.filter(([, options]) => options?.method)).toEqual([[terms, {
+  expect(writes()).toEqual([[terms, {
     method: "POST", body: JSON.stringify({ version: "v2", body: "I agree." }),
   }]]);
   resolve();
   expect(await screen.findByText("I agree.")).toBeVisible();
   expect(invalidate).toHaveBeenCalledWith({ queryKey: communityKeys.all(3) });
+});
+
+it("states the server's count of lapsing consents and e-mailed guardians before publishing over active text", async () => {
+  vi.mocked(staffRequest).mockImplementation(async (path, options) => {
+    if (path === terms && !options) return [{ id: 1, version: "v1", body: "I consent.", is_active: true, created_at: "2026-10-01T00:00:00Z", superseded_at: null }];
+    if (path === terms && dryRun(options)) return { consents_lapsing: 5, guardians_emailed: 1 };
+    throw new Error("Unexpected request: " + path);
+  });
+  mount(<GuardianTermsPanel makerspaceId={3} canPublish />);
+  fireEvent.change(await screen.findByLabelText("New version name"), { target: { value: "v2" } });
+  fireEvent.change(screen.getByLabelText("Consent text"), { target: { value: "I agree." } });
+  fireEvent.click(screen.getByRole("button", { name: "Publish consent text" }));
+  const dialog = await screen.findByRole("dialog", { name: "Publish guardian consent text?" });
+  expect(within(dialog).getByText("5 minors' current consents will expire. 1 guardian will be emailed and asked to sign the new text.")).toBeVisible();
+  expect(staffRequest).toHaveBeenCalledWith(terms, { method: "POST", body: JSON.stringify({ version: "v2", body: "I agree.", dry_run: true }) });
+  expect(writes()).toEqual([]);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(writes()).toEqual([]);
 });
 
 it("puts a duplicate guardian terms version on the version field and preserves the draft", async () => {
@@ -190,7 +220,9 @@ it("puts a duplicate guardian terms version on the version field and preserves t
   fireEvent.change(version, { target: { value: "v2" } });
   fireEvent.change(screen.getByLabelText("Consent text"), { target: { value: "I agree." } });
   fireEvent.click(screen.getByRole("button", { name: "Publish consent text" }));
+  // The dry run already refuses a taken version, so the confirmation never opens.
   expect(await screen.findByText("This version already exists.")).toBeVisible();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(version).toHaveAttribute("aria-invalid", "true");
   expect(version).toHaveValue("v2");
   expect(screen.getByLabelText("Consent text")).toHaveValue("I agree.");
@@ -274,6 +306,7 @@ it("keeps both guardian terms fields after a concurrent publish refusal", async 
   const error = new StructuredApiError(409, { code: "guardian_terms_conflict", detail: "Another publish of the guardian terms just completed. Reload and try again." });
   vi.mocked(staffRequest).mockImplementation(async (path, options) => {
     if (path === terms && !options) return [];
+    if (path === terms && dryRun(options)) return { consents_lapsing: 0, guardians_emailed: 0 };
     if (path === terms && options?.method === "POST") throw error;
     throw new Error("Unexpected request: " + path);
   });
@@ -283,6 +316,7 @@ it("keeps both guardian terms fields after a concurrent publish refusal", async 
   fireEvent.change(version, { target: { value: "v2" } });
   fireEvent.change(body, { target: { value: "I agree." } });
   fireEvent.click(screen.getByRole("button", { name: "Publish consent text" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Publish new version" }));
   expect(await screen.findByText("Another publish of the guardian terms just completed. Reload and try again.")).toBeVisible();
   expect(error).toMatchObject({ status: 409, code: "guardian_terms_conflict" });
   expect(version).toHaveValue("v2");

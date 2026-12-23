@@ -38,13 +38,15 @@ def assert_governor_remains(organization, *, replaced_id, status=None, actions=N
         raise OrganizationConflict(gettext("Invite another governor before removing the last governor."))
 
 
-def assert_deletable(organization):
+def assert_deletable(organization, *, also_disposable=frozenset()):
     # Enumerate concrete reverse FKs instead of importing separable domains. This
     # protects future references as well as tenant links and event organizers.
+    # `also_disposable` lets one caller treat more of the organization's own history as
+    # cascading (the declined-slug release passes its review rows); the default is unchanged.
     disposable = {"organizations.OrganizationMembership", "organizations.OrganizationInvitation",
                   "organizations.OrganizationPublicPage", "organizations.OrganizationPublicPageStorage",
                   "makerspaces.PublicHandle", "makerspaces.PublicHandleRedirect",
-                  "organizations.OrganizationLeaveReceipt"}
+                  "organizations.OrganizationLeaveReceipt", *also_disposable}
     for relation in organization._meta.related_objects:
         if relation.related_model._meta.label in disposable:
             continue

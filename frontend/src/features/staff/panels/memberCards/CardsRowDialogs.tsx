@@ -1,6 +1,6 @@
 // The per-card dialogs of the Cards tab (reissue, revoke with a required note, photo
 // request) and the row-menu actions that need no dialog (downloads, email).
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -41,7 +41,7 @@ export function useCardRowActions(makerspaceId: number, emailAvailable: boolean,
     { label: t`Download PDF`, onClick: () => download.mutate({ card, format: "pdf" }) },
     { label: t`Download PNG`, onClick: () => download.mutate({ card, format: "png" }) },
     ...(emailAvailable ? [{ label: t`Email card`, onClick: () => email.mutate(card, {
-      onSuccess: () => toast(t`Card emailed to ${card.printed_name}.`, { tone: "success" }),
+      onSuccess: () => toast(t`Card emailed to ${ph({ printedName: card.printed_name })}.`, { tone: "success" }),
       onError: (error) => toast(message(error) ?? t`The card couldn't be emailed.`, { tone: "error" }),
     }) }] : []),
     ...(card.photo_review_state === "pending" ? [{ label: t`Review photo`, onClick: () => setReviewTarget(card) }] : []),
@@ -72,7 +72,7 @@ export function useCardRowActions(makerspaceId: number, emailAvailable: boolean,
       }} />
     <StaffPhotoDialog holderName={uploadTarget?.printed_name ?? null} photoPath={`/admin/member-cards/${uploadTarget?.id}/photo`}
       onClose={() => setUploadTarget(null)} onSaved={() => {
-        toast(t`Photo saved for ${String(uploadTarget?.printed_name)}.`, { tone: "success" });
+        toast(t`Photo saved for ${ph({ printedName: String(uploadTarget?.printed_name) })}.`, { tone: "success" });
         setUploadTarget(null);
         void client.invalidateQueries({ queryKey: ["member-cards", makerspaceId] });
       }} />
@@ -82,7 +82,7 @@ export function useCardRowActions(makerspaceId: number, emailAvailable: boolean,
     rowActions, dialogs,
     /** "Print selected at desk": one card per page for the ticked cards, through the same face fetch (so prints are counted). */
     printSelected: (cards: MemberCard[]) => setPrinting({ id: `member-batch:${cards.map((card) => card.id).join(",")}`,
-      label: plural(cards.length, { one: "# member card", other: "# member cards" }),
+      label: plural(ph({ cardsCount: cards.length }), { one: "# member card", other: "# member cards" }),
       facePaths: cards.map((card) => `/admin/member-cards/${card.id}/print-face`) }),
     onReissue: (card: MemberCard) => { setReissueReason("lost"); setReissueTarget(card); },
     onRevoke: (card: MemberCard) => { setRevokeNote(""); setRevokeTarget(card); },

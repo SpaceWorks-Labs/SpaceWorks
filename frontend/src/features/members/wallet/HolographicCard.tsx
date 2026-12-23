@@ -1,13 +1,14 @@
 // The printed card with tilt, sheen and flip: the design drawn in the browser from its document
 // (CardFaces); the server PNG is the fallback when that cannot load. Tilt and sheen run only
 // with interface effects on and motion allowed; otherwise flip is an instant swap.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
 
 import { useDelight, useReducedMotion } from "../../../components/delight/DelightProvider";
 import { ErrorBlock } from "../../../components/ui";
 import { useCardImage, type MyCard } from "./api";
 import { CardFaceSvg, describeFace, faceAspect, useCardFace, useCardFaceFonts } from "./CardFaces";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 type OrientationRequest = { requestPermission?: () => Promise<"granted" | "denied"> };
 
@@ -26,7 +27,7 @@ export function HolographicCard({ card }: { card: MyCard }) {
   const fallback = drawn.isError;
   const front = useCardImage(card, "front", fallback);
   const back = useCardImage(card, "back", fallback && card.has_back);
-  const name = flipped ? t`${card.title} for ${card.name}, back` : t`${card.title} for ${card.name}, front`;
+  const name = flipped ? t`${ph({ cardTitle: card.title })} for ${ph({ cardName: card.name })}, back` : t`${ph({ cardTitle: card.title })} for ${ph({ cardName: card.name })}, front`;
   const Wrapper = card.has_back ? "button" : "div";
   const descriptionId = useId();
   const description = drawn.data ? describeFace(drawn.data, flipped && card.has_back ? "back" : "front") : "";
@@ -94,7 +95,7 @@ export function HolographicCard({ card }: { card: MyCard }) {
           const result = await orientation?.requestPermission?.().catch(() => "denied" as const);
           setPermission(result ?? "denied");
         }}>{t`Tilt with your phone`}</button> : null}
-      {needsPermission && permission === "denied" ? <p role="status" className="text-sm text-muted">{t`Motion access was not granted.`}</p> : null}
+      {needsPermission && permission === "denied" ? <LiveStatus className="text-sm text-muted">{t`Motion access was not granted.`}</LiveStatus> : null}
     </div>
   </div>;
 }

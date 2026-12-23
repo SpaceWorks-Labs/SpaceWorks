@@ -1,5 +1,6 @@
 // Decision 980 (COMP-4): the space notice board. Hand-typed like the neighbouring community api module.
 import { memberRequest, memberRequestBlob, staffRequest, staffRequestBlob, tenantPublicRequest, tenantPublicRequestBlob } from "../../../lib/api";
+import type { Paginated } from "../../../lib/usePaginatedQuery";
 
 export type NoticeAudience = "members" | "public";
 /** What a member or visitor reads: always a "space notice", never a fact about their own records. */
@@ -31,7 +32,7 @@ export const noticeKeys = {
 };
 
 export const noticeStaffApi = {
-  list: (id: number, page = 1) => staffRequest<{ count: number; next?: string | null; previous?: string | null; results: StaffNotice[] }>(`${admin(id)}?page=${page}`),
+  list: (id: number, page = 1) => staffRequest<Paginated<StaffNotice>>(`${admin(id)}?page=${page}`),
   post: (id: number, input: NoticeInput) => staffRequest<StaffNotice>(admin(id), json("POST", input)),
   edit: (id: number, noticeId: number, input: Partial<NoticeInput>) => staffRequest<StaffNotice>(`${admin(id)}/${noticeId}`, json("PATCH", input)),
   remove: (id: number, noticeId: number) => staffRequest<StaffNotice>(`${admin(id)}/${noticeId}`, json("DELETE")),

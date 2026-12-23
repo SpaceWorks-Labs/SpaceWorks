@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -42,7 +42,7 @@ export function DayPassProductsSettings({ makerspaceId }: { makerspaceId: number
       {rows.map((row) => <li key={row.id} className="flex flex-wrap items-start gap-3 rounded-2xl border border-line p-4">
         <div className="min-w-0 flex-1 basis-56">
           <p className="title-section break-words">{row.name}</p>
-          <p className="text-sm text-muted">{formatPrice(row.amount, row.currency)}{row.daily_cap ? ` · ${t`${row.daily_cap} per day`}` : ""} · {entitlementSummary(row.entitlements)}</p>
+          <p className="text-sm text-muted">{formatPrice(row.amount, row.currency)}{row.daily_cap ? ` · ${t`${ph({ dailyCap: row.daily_cap })} per day`}` : ""} · {entitlementSummary(row.entitlements)}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {row.archived_at ? <StatusPill label={t`Archived`} /> : <>

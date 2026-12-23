@@ -50,7 +50,7 @@ export type PublicAdmission = Pick<AdmissionSettings, "join_mode" | "vouches_req
 export type JoinFieldMode = "hidden" | "optional" | "required";
 export type JoinFieldModes = { photo: "off" | "optional" | "required"; phone: JoinFieldMode; state: JoinFieldMode };
 /** Sent as `join_fields` on a join request or a resubmission; a photo is uploaded first (see `joinPhotoPresign`). */
-export type JoinFieldsInput = { phone?: string; state_code?: string; photo?: { object_key: string; content_type: string; consent: true } };
+export type JoinFieldsInput = { phone?: string; state_code?: string; photo?: { object_key: string; content_type: string; consent: true; consent_version?: string; consent_locale?: string } };
 export type AdmissionPayment = { id: number; status: string; amount: string; currency: string };
 export type AdmissionVouch = { voucher_id: number; voucher_name: string; created_at: string; expires_at: string };
 export type AdmissionRequest = {

@@ -16,9 +16,9 @@ def definitions(feature):
                 "Allow chosen emails to register for every occurrence of an invite-only series, including ones "
                 "added later.", requires_features=("events.invites",)),
         feature("events.pay_window", "events", "24-hour payment window",
-                "A paid place that staff approve, promote from the waitlist or re-accept is held for 24 hours. "
-                "If it is not paid in time the place is released and the next person on the waitlist is offered it.",
-                requires_features=("events.orders",)),
+                "A paid place that staff approve, promote from the waitlist or re-accept, or that is registered "
+                "directly, is held for 24 hours. "
+                "If it is not paid in time the place is released and the next person on the waitlist is offered it."),
         feature("events.event_saved_views", "events", "Saved views for one event's guests",
                 "Save and share filters on a single event's guest list, with ready-made presets that show counts.",
                 requires_features=("events.saved_views",)),

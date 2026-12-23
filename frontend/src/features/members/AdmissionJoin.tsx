@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState, type ReactNode } from "react";
 import { ApplicationFormFields } from "./ApplicationFormFields";
 import { customAnswerErrors, validateCustomAnswers, type CustomAnswers } from "../forms/customFormTypes";
@@ -10,6 +10,7 @@ import { JoinFormExtras } from "./joinFields/JoinFormExtras";
 import { EMPTY_EXTRAS, NO_EXTRAS, serverExtrasErrors, validateExtras, type JoinExtrasErrors } from "./joinFields/joinFieldsModel";
 import { joinFieldsInput } from "./joinFields/uploadJoinPhoto";
 import { BoxArt } from "../../components/BoxSpinner";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export function AdmissionJoin({ settings, signedIn, pending, error, onJoin, onSignIn, plans = [], invite = null, inviteCode = "", showPrice = true, unitSlot = null, makerspaceId }: {
   settings: PublicAdmission;
@@ -75,8 +76,8 @@ export function AdmissionJoin({ settings, signedIn, pending, error, onJoin, onSi
   };
   return <section className="desk-panel p-5">
     <h2 className="title-panel">{mode === "closed" ? t`Membership applications are closed` : blocked ? t`Invite-only makerspace` : t`Join this makerspace`}</h2>
-    <p className="mt-1 text-sm text-muted">{mode === "closed" ? t`This makerspace is not accepting new members.` : blocked ? t`Ask a space manager for an invitation.` : mode === "vouch" ? t`You need ${settings.vouches_required} member vouch(es) before your application can proceed.` : requestFirst ? t`Send a short request first. If it is accepted, you will be asked to complete your membership form.` : direct ? (payFirst || paid ? t`Complete the form and pay; you become a member as soon as the payment is received.` : t`Complete the form and you become a member straight away.`) : mode === "approval" ? t`Staff will review your application.` : payFirst ? t`Your membership activates after the admission charge is settled.` : t`You will become a member immediately.`}</p>
-    {invited ? <p className="mt-2 text-sm text-ink" role="status">{t`You are joining with an invite link`}{invite?.plan_name ? t` for the ${invite.plan_name} plan` : ""}.</p> : null}
+    <p className="mt-1 text-sm text-muted">{mode === "closed" ? t`This makerspace is not accepting new members.` : blocked ? t`Ask a space manager for an invitation.` : mode === "vouch" ? t`You need ${ph({ vouchesRequired: settings.vouches_required })} member vouch(es) before your application can proceed.` : requestFirst ? t`Send a short request first. If it is accepted, you will be asked to complete your membership form.` : direct ? (payFirst || paid ? t`Complete the form and pay; you become a member as soon as the payment is received.` : t`Complete the form and you become a member straight away.`) : mode === "approval" ? t`Staff will review your application.` : payFirst ? t`Your membership activates after the admission charge is settled.` : t`You will become a member immediately.`}</p>
+    {invited ? <LiveStatus className="mt-2 text-sm text-ink">{t`You are joining with an invite link`}{invite?.plan_name ? t` for the ${ph({ planName: invite.plan_name })} plan` : ""}.</LiveStatus> : null}
     {!blocked ? unitSlot : null}
     {!invited && plans.length ? <fieldset className="mt-3 grid gap-2">
       <legend className="text-sm font-semibold text-ink">{t`Choose a plan`}</legend>
@@ -86,8 +87,8 @@ export function AdmissionJoin({ settings, signedIn, pending, error, onJoin, onSi
           {option.description ? <span className="block text-muted">{option.description}</span> : null}</span>
       </label>)}
     </fieldset> : null}
-    {!blocked && plan ? <p className="mt-2 text-sm text-ink">{t`Plan: ${plan.name}${showPrice ? ` · ${formatPrice(plan.amount, plan.currency)}` : ""}`}</p> : null}
-    {!blocked && showPrice && Number(settings.joining_fee) > 0 ? <p className="mt-2 text-sm text-ink">{t`Joining fee: ${formatMoney(settings.joining_fee, settings.joining_fee_currency ?? settings.default_plan?.currency ?? "")}`}</p> : null}
+    {!blocked && plan ? <p className="mt-2 text-sm text-ink">{t`Plan: ${ph({ name: plan.name })}${ph({ price: showPrice ? ` · ${formatPrice(plan.amount, plan.currency)}` : "" })}`}</p> : null}
+    {!blocked && showPrice && Number(settings.joining_fee) > 0 ? <p className="mt-2 text-sm text-ink">{t`Joining fee: ${ph({ joiningFee: formatMoney(settings.joining_fee, settings.joining_fee_currency ?? settings.default_plan?.currency ?? "") })}`}</p> : null}
     {!blocked && paid ? <p className="mt-2 text-sm text-muted">{payFirst ? t`Payment is required before activation. You can pay online when available, or at the space.` : t`Charges are recorded when your membership activates. Pay online from Payments in your member area when it is offered, or at the space.`}</p> : null}
     {!blocked && signedIn ? <form className="mt-4 grid gap-4" onSubmit={(event) => {
       event.preventDefault();

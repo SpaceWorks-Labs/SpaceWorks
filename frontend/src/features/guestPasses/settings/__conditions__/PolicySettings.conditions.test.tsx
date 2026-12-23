@@ -166,7 +166,7 @@ it("patches the selected day-pass product and refreshes guest-pass queries", asy
 });
 
 it("puts a refused daily cap on the day-pass product field", async () => {
-  const detail = "Ensure this value is greater than or equal to 1.";
+  const detail = "Ensure this value is less than or equal to 1000.";
   vi.mocked(staffRequest).mockImplementation(async (path, options) => {
     if (path === productsPath && !options) return [product];
     if (path === productsPath + "/4" && options?.method === "PATCH") throw new StructuredApiError(400, { daily_cap: [detail] });
@@ -176,11 +176,18 @@ it("puts a refused daily cap on the day-pass product field", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
   const dialog = within(screen.getByRole("dialog", { name: "Edit day pass" }));
   const cap = dialog.getByLabelText("Passes per day");
+  // The editor is a real form now: a cap below its minimum is stopped in the browser and nothing is sent.
   fireEvent.change(cap, { target: { value: "0" } });
+  fireEvent.click(dialog.getByRole("button", { name: "Save day pass" }));
+  expect(cap).toBeInvalid();
+  expect(writes()).toEqual([]);
+  // A cap the browser accepts but the server refuses lands on the same field.
+  fireEvent.change(cap, { target: { value: "5000" } });
   fireEvent.click(dialog.getByRole("button", { name: "Save day pass" }));
   expect(await dialog.findByText(detail)).toBeVisible();
   expect(cap).toHaveAttribute("aria-invalid", "true");
-  expect(cap).toHaveValue(0);
+  expect(cap).toHaveValue(5000);
+  expect(writes()).toHaveLength(1);
   expect(dialog.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   expect(invalidate).not.toHaveBeenCalled();
 });

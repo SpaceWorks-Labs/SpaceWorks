@@ -10,6 +10,7 @@ from django.http import Http404
 from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.exceptions import ValidationError
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from apps.admin_api.permissions import IsActiveStaff
@@ -26,7 +27,20 @@ from .serializers import (QuizInputSerializer, QuizListItemSerializer, QuizListS
 from apps.constants import PRIVATE_NO_STORE_HEADERS
 
 TAG = "Membership tests"
-LIST_CAP = 200
+#: Page size of the quiz lists: the standing `{count, next, previous, results}` envelope (decision 2094).
+LIST_CAP = 24
+PAGE = OpenApiParameter("page", int, required=False)
+
+
+def paged(request, view, rows, page_size, serialize):
+    """One DRF page of `rows`; `serialize(page)` renders it. Private: every quiz list is per-actor."""
+    pager = PageNumberPagination()
+    pager.page_size = page_size
+    page = pager.paginate_queryset(rows, request, view=view)
+    response = pager.get_paginated_response(serialize(page))
+    for name, value in PRIVATE_NO_STORE_HEADERS.items():
+        response[name] = value
+    return response
 
 
 def quiz_space(request, makerspace_id):
@@ -45,21 +59,18 @@ class QuizListView(APIView):
 
     @extend_schema(tags=[TAG], summary="Tests of the space",
                    description="Attempt totals include only members the staff actor may manage.",
-                   parameters=[OpenApiParameter("archived", bool, required=False)],
+                   parameters=[OpenApiParameter("archived", bool, required=False), PAGE],
                    responses={200: QuizListSerializer, **errors(401, 403, 404)})
     def get(self, request, makerspace_id):
         space = quiz_space(request, makerspace_id)
         rows = Quiz.objects.filter(makerspace=space, archived_at__isnull=request.query_params.get("archived") != "1")
-        count = rows.count()
         allowed = allowed_member_ids(request.user, space.pk, services.MANAGE)
         attempt_scope = Q(attempts__makerspace=space)
         if allowed is not None:
             attempt_scope &= Q(attempts__membership_id__in=allowed)
-        page = list(rows.annotate(attempt_count=Count("attempts", filter=attempt_scope))
-                    .order_by("title", "pk")[:LIST_CAP])
-        counts = {row.pk: row.attempt_count for row in page}
-        data = QuizListItemSerializer(page, many=True, context={"attempt_counts": counts}).data
-        return Response({"count": count, "truncated": count > len(data), "results": data}, headers=PRIVATE_NO_STORE_HEADERS)
+        rows = rows.annotate(attempt_count=Count("attempts", filter=attempt_scope)).order_by("title", "pk")
+        return paged(request, self, rows, LIST_CAP, lambda page: QuizListItemSerializer(
+            page, many=True, context={"attempt_counts": {row.pk: row.attempt_count for row in page}}).data)
 
     @extend_schema(tags=[TAG], summary="Create a test", request=QuizInputSerializer,
                    description="Validates the schema with the test rules (answer key, points, pass mark). "

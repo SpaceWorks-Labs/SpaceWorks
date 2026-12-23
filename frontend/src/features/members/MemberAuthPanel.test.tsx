@@ -83,7 +83,7 @@ it.each(["login", "signup"])("P4-11 freezes fields and deduplicates repeated %s 
   typeCredentials();
   if (mode === "signup") {
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Member" } });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Create account" })).toBeEnabled());
+    await waitFor(() => { expect(screen.getByRole("button", { name: "Create account" })).toBeEnabled(); expect(screen.getByRole("button", { name: "Create account" })).not.toHaveAttribute("aria-disabled"); });
   }
   const form = view.container.querySelector("form")!;
   act(() => {
@@ -141,16 +141,18 @@ it("P4-18 invalidates a pending sign-up when the server disables member accounts
   fireEvent.click(screen.getByRole("radio", { name: "Create account" }));
   typeCredentials();
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Member" } });
-  await waitFor(() => expect(screen.getByRole("button", { name: "Create account" })).toBeEnabled());
+  await waitFor(() => { expect(screen.getByRole("button", { name: "Create account" })).toBeEnabled(); expect(screen.getByRole("button", { name: "Create account" })).not.toHaveAttribute("aria-disabled"); });
   fireEvent.submit(view.container.querySelector("form")!);
   expect(publicV1Request.mock.calls.filter(([path]) => path === "/auth/member-sign-up")).toHaveLength(1);
 
   await act(async () => config.resolve({ member_accounts: { enabled: false } }));
+  // The config is shared server state; its observers are notified on the query client's next tick.
+  await waitFor(() => expect(screen.queryByRole("radio", { name: "Create account" })).not.toBeInTheDocument());
   await act(async () => signup.resolve({}));
 
   expect(screen.getByLabelText("Password")).toHaveValue("");
   expect(screen.queryByRole("radio", { name: "Create account" })).not.toBeInTheDocument();
-  expect(screen.queryByText(/Check your email to verify the new account/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/We sent a 6-digit code to your email/)).not.toBeInTheDocument();
 });
 
 it("ignores repeated Enter submissions while email verification is pending", async () => {
@@ -167,4 +169,16 @@ it("ignores repeated Enter submissions while email verification is pending", asy
   fireEvent.submit(view.container.querySelector("form")!);
   expect(staffRequest).toHaveBeenCalledTimes(1);
   expect(staffRequest).toHaveBeenCalledWith("/auth/email-verification/confirm", { method: "POST", body: JSON.stringify({ code: "123456" }) });
+});
+
+it("persona-fx-public F12: opens on Create account when asked, and after sign-up says to type the 6-digit code with the email kept", async () => {
+  publicV1Request.mockImplementation((path: string) => Promise.resolve(path.startsWith("/handles/check?") ? { available: true, suggestion: "member" } : {}));
+  const view = render(<MemberAuthPanel onAuthenticated={vi.fn()} initialMode="signup" />);
+  expect(screen.getByRole("radio", { name: "Create account" })).toBeChecked();
+  typeCredentials();
+  fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Member" } });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Create account" })).not.toHaveAttribute("aria-disabled"));
+  fireEvent.submit(view.container.querySelector("form")!);
+  expect(await screen.findByText("We sent a 6-digit code to your email. Sign in, then type the code.")).toBeInTheDocument();
+  expect(screen.getByLabelText("Email")).toHaveValue("member@example.test");
 });

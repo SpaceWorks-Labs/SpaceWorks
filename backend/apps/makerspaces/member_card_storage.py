@@ -20,7 +20,16 @@ from apps.makerspaces.limits_usage import add_storage, free_storage
 from apps.makerspaces import member_card_photo_review as photo_review
 from apps.makerspaces.limits import charge_upload, check_upload_headroom, check_upload_size
 
-PHOTO_CONSENT_VERSION = "2026-09"
+# Decision 2099: the consent text version the web shows (`photoConsentVersion.ts`); an unknown version is refused,
+# an absent one (mobile, older clients) records this one. The earlier label `2026-09` names the same wording.
+PHOTO_CONSENT_VERSION = "2026-12"
+PHOTO_CONSENT_VERSIONS = frozenset({PHOTO_CONSENT_VERSION})
+
+
+def check_consent_version(version):
+    # A non-string (a list, an object) is refused like an unknown label, never hashed (line-web-03-r4 F2).
+    if not isinstance(version, str) or version not in PHOTO_CONSENT_VERSIONS:
+        raise ValidationError({"consent_version": gettext("This consent text is out of date. Reload and agree again.")})
 
 
 def _final_key(makerspace_id):
@@ -46,10 +55,12 @@ def _validate_key(card, object_key):
 
 
 @transaction.atomic
-def finalize_photo(actor, card, *, object_key, content_type, consent, source="upload"):
+def finalize_photo(actor, card, *, object_key, content_type, consent, source="upload",
+                   consent_version=PHOTO_CONSENT_VERSION, consent_locale=""):
     _validate_key(card, object_key)
     if not consent:
         raise ValidationError({"consent": gettext("A photo needs the member's consent to be stored.")})
+    check_consent_version(consent_version)
     staging = storage.staging_key(object_key)
     size = storage.object_size(staging)
     if not size:
@@ -82,20 +93,22 @@ def finalize_photo(actor, card, *, object_key, content_type, consent, source="up
     card.photo_content_type = "image/png"
     card.photo_size_bytes = len(png)
     card.photo_consent_at = timezone.now()
-    card.photo_consent_version = PHOTO_CONSENT_VERSION
+    card.photo_consent_version = consent_version
+    card.photo_consent_locale = consent_locale
     # JOIN-D: a holder-supplied photo may wait for staff approval; any change after a print flags a reprint.
     review_fields = photo_review.apply_change(card, actor, had_photo=bool(old_key), source=source)
     card.save(
         update_fields=[
             "photo_object_key", "photo_content_type", "photo_size_bytes",
-            "photo_consent_at", "photo_consent_version", *review_fields, "updated_at",
+            "photo_consent_at", "photo_consent_version", "photo_consent_locale", *review_fields, "updated_at",
         ]
     )
     if old_key:
         transaction.on_commit(lambda: _release(card.makerspace, old_key, old_size))
     from apps.card_designs.photos import resolve_requests
     resolve_requests("member_card", card)
-    audit.record(actor, "member_card.photo_updated", makerspace=card.makerspace, target=card, meta={"card_id": card.pk})
+    audit.record(actor, "member_card.photo_updated", makerspace=card.makerspace, target=card, meta={
+        "card_id": card.pk, "consent_version": consent_version, "consent_locale": consent_locale})
     return card
 
 

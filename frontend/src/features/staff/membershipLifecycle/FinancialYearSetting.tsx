@@ -1,5 +1,5 @@
 import { formatCalendarDate, formatLocale } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { StructuredApiError } from "../../../lib/api";
@@ -25,7 +25,7 @@ export function FinancialYearSetting({ makerspaceId, canEdit }: { makerspaceId: 
           {monthNames().map((month, index) => <option key={index} value={index + 1}>{month}</option>)}
         </select>
       </label>
-      <p className="text-sm text-ink">{t`This year: FY ${data.current_label} (${formatCalendarDate(data.current_start)} – ${formatCalendarDate(data.current_end)})`}</p>
+      <p className="text-sm text-ink">{t`This year: FY ${ph({ currentLabel: data.current_label })} (${ph({ currentStart: formatCalendarDate(data.current_start) })} – ${ph({ currentEnd: formatCalendarDate(data.current_end) })})`}</p>
     </div> : null}
     {year.error ?? save.error ? <p role="alert" className="mt-2 text-sm text-danger">{errorText(year.error ?? save.error)}</p> : null}
   </Panel>;

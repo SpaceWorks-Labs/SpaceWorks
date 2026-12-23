@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import type { ReactNode } from "react";
 import { visibleQuestions } from "./conditions";
 import { QuestionInput } from "./QuestionInput";
@@ -46,11 +46,11 @@ export function FormV2Fields({ schema, value, onChange, errors = {}, renderAsset
     };
     const descriptionId = `question-${q.id}-description`;
     return <fieldset key={q.id} className="grid min-w-0 gap-2 rounded-2xl border border-line bg-panel p-4">
-      <legend className="px-1 text-sm font-semibold text-ink">{q.label}{q.required ? " (required)" : ""}{q.quiz?.points ? ` · ${t`Points: ${q.quiz.points}`}` : ""}</legend>
+      <legend className="px-1 text-sm font-semibold text-ink">{q.label}{q.required ? " (required)" : ""}{q.quiz?.points ? ` · ${t`Points: ${ph({ points: q.quiz.points })}`}` : ""}</legend>
       <div id={descriptionId} className="grid gap-1 text-sm text-muted">{q.help ? <p>{q.help}</p> : null}
         {!showDisclosure ? null : q.sensitive && context === "application" && q.type === "file" ? <p>{t`Only you and the team that reviews your application can open this file.`}</p> : q.sensitive ? <p>{t`Only you and finance can see this answer.`}</p> : <p>{sharedWithText(q.disclosure)}</p>}</div>
       {q.type === "age_at_event" ? <div className="grid gap-2">
-        <p className="text-sm text-muted">{t`Age is calculated at the event start${schema.event_context ? ` (${schema.event_context.as_of_date})` : ""}. Your birth date is private unless this form separately asks for it.`}</p>
+        <p className="text-sm text-muted">{t`Age is calculated at the event start${ph({ eventContext: schema.event_context ? ` (${schema.event_context.as_of_date})` : "" })}. Your birth date is private unless this form separately asks for it.`}</p>
         {source?.kind === "saved_detail" ? <p className="text-sm">{t`Using your saved birth date.`}</p> : <label className="grid gap-1 text-sm">{t`Date of birth`}<input className="desk-input" type="date" required={q.required} value={source?.kind === "inline_dob" ? source.date_of_birth : ""} onChange={e => {
           if (!schema.event_context) return;
           onChange({ ...value, derivations: { ...value.derivations, [q.id]: { source: { kind: "inline_dob", date_of_birth: e.target.value }, reviewed_event_date_revision: -1, reviewed_as_of_date: "" } }, save_choices: { ...value.save_choices, date_of_birth: value.save_choices.date_of_birth ?? false }, saved_detail_versions: { ...value.saved_detail_versions, date_of_birth: value.saved_detail_versions.date_of_birth ?? 0 } });

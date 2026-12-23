@@ -1,5 +1,6 @@
 // Decision 980 (COMP-4): membership pause (freeze). Hand-typed like the neighbouring community api module.
 import { memberRequest, staffRequest } from "../../../lib/api";
+import type { Paginated } from "../../../lib/usePaginatedQuery";
 
 import { localDateIn } from "../../../lib/format";
 
@@ -19,7 +20,7 @@ export const pauseKeys = {
 };
 
 export const pauseStaffApi = {
-  list: (id: number, page = 1) => staffRequest<{ count: number; next?: string | null; previous?: string | null; results: MembershipPause[] }>(`/admin/makerspaces/${id}/membership-pauses?page=${page}`),
+  list: (id: number, page = 1) => staffRequest<Paginated<MembershipPause>>(`/admin/makerspaces/${id}/membership-pauses?page=${page}`),
   activeFor: (id: number, membership: number) => staffRequest<{ results: MembershipPause[] }>(`/admin/makerspaces/${id}/membership-pauses?status=active&membership=${membership}`),
   start: (id: number, membershipId: number, input: PauseInput) =>
     staffRequest<MembershipPause>(`/admin/makerspaces/${id}/memberships/${membershipId}/pause`, json("POST", input)),

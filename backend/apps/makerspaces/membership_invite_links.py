@@ -77,7 +77,9 @@ def _require_preset_scope(actor, makerspace, plan_id, unit_id, grouping_values):
         unit = MemberUnit.objects.filter(makerspace=makerspace, pk=unit_id).first()
         if unit is not None and not scope.unit_in_scope(actor, makerspace.pk, unit, action):
             raise Http404()
-    if plan_id is not None or grouping_values:
+    # A link with no unit admits people anywhere in the space; a grouping-limited actor cannot preset values.
+    from apps.groupings.scope import rules_for
+    if unit_id is None or plan_id is not None or grouping_values or rules_for(actor, makerspace.pk, action):
         scope.require_space_wide(actor, makerspace.pk, action)
 
 

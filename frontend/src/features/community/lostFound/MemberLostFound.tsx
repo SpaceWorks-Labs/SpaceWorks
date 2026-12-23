@@ -1,12 +1,12 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ErrorText, Field, PagePager, StatusPill } from "../../../components/ui";
 import { QueryErrors } from "../../../components/ui/QueryErrors";
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
-import { formatDate } from "../../../lib/format";
 import { guestErrorText } from "../../guestPasses/api";
+import { foundText } from "./foundText";
 import { lostFoundKeys, lostFoundMemberApi, type MemberItem } from "./api";
 
 /**
@@ -34,14 +34,14 @@ export function MemberLostFound({ makerspaceId }: { makerspaceId: number }) {
         <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1 basis-56">
             <p className="title-section break-words">{item.description}</p>
-            <p className="text-sm text-muted">{t`Found ${formatDate(item.found_on)}`}{item.found_location ? ` · ${item.found_location}` : ""}</p>
+            <p className="text-sm text-muted">{foundText(item)}</p>
             {item.details ? <p className="text-sm text-ink">{item.details}</p> : null}
           </div>
           {item.my_claim_pending ? <StatusPill tone="success" label={t`You asked for this`} />
             : item.claim_pending ? <StatusPill tone="neutral" label={t`Someone has asked for this`} />
-            : <button type="button" className="desk-button min-h-11" aria-label={t`This is mine: ${item.description}`} disabled={claim.isPending} onClick={() => { claim.reset(); setAsking(item.id); setNote(""); }}>{t`This is mine`}</button>}
+            : <button type="button" className="desk-button min-h-11" aria-label={t`This is mine: ${ph({ description: item.description })}`} disabled={claim.isPending} onClick={() => { claim.reset(); setAsking(item.id); setNote(""); }}>{t`This is mine`}</button>}
         </div>
-        {asking === item.id ? <form className="grid gap-2" aria-label={t`Claim ${item.description}`}
+        {asking === item.id ? <form className="grid gap-2" aria-label={t`Claim ${ph({ description: item.description })}`}
           onSubmit={(event) => { event.preventDefault(); if (!claim.isPending) claim.mutate(item); }}>
           <Field label={t`How can staff tell it is yours?`} error={errors.on("note")} optional><input className="desk-input" maxLength={200} value={note} onChange={(event) => setNote(event.target.value)} /></Field>
           <div className="flex flex-wrap gap-2">

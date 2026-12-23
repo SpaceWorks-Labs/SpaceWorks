@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { currencyExponent, decimalToMinor, minorToDecimal } from "../../lib/money";
 import type { CompoundInputProps } from "./types";
@@ -27,10 +27,10 @@ export function MoneyInput({ question: q, value, onChange, invalid, describedBy 
   const exponent = currencyExponent(currency);
   const props = { className: "desk-input", "aria-invalid": invalid || undefined, "aria-describedby": describedBy };
   return <div className="grid gap-3 sm:grid-cols-2">
-    <label className="grid gap-1 text-sm">{t`${q.label} amount`}<input {...props} type="text" inputMode="decimal" required={q.required}
+    <label className="grid gap-1 text-sm">{t`${ph({ label: q.label })} amount`}<input {...props} type="text" inputMode="decimal" required={q.required}
         pattern={exponent ? `[0-9]+(\\.[0-9]{0,${exponent}})?` : "[0-9]+"} value={text} onChange={e => emit(e.target.value, currency)} />
     </label>
-    <label className="grid gap-1 text-sm">{t`${q.label} currency`}
+    <label className="grid gap-1 text-sm">{t`${ph({ label: q.label })} currency`}
       <select {...props} required={q.required} value={currency} onChange={e => text ? emit(text, e.target.value) : onChange({ ...object, currency: e.target.value })}>
         {currencies.map(code => <option key={code} value={code}>{code}</option>)}
       </select>

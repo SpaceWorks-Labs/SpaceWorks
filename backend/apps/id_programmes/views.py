@@ -17,6 +17,7 @@ from apps.card_designs.serializers_openapi import ApprovalLevelRequestSerializer
 from . import services
 from .access import MANAGE, VIEW, programme_for, programmes_for
 from .serializers import CARD_STATUSES, IdProgrammeCreateSerializer, IdProgrammeSerializer
+from .serializers_openapi import ProgrammePatchRequestSerializer, ProgrammeStaleVersionSerializer
 
 TAGS = ["ID programmes"]
 
@@ -77,13 +78,26 @@ class ProgrammeDetailView(APIView):
     def get(self, request, pk):
         return Response(IdProgrammeSerializer(programme_for(request.user, pk), context={"request": request}).data)
 
-    @extend_schema(tags=TAGS, summary="Change a programme's settings or questions", request=IdProgrammeSerializer,
-                   responses={200: IdProgrammeSerializer, **errors(400, 401, 403, 404)})
+    @extend_schema(tags=TAGS, summary="Change a programme's settings or questions", request=ProgrammePatchRequestSerializer,
+                   description="Send the `version` you read: a stale one answers 409 `stale_version` with `current`, "
+                               "and nothing is written. Without `version` the change is applied as before.",
+                   responses={200: IdProgrammeSerializer, 409: ProgrammeStaleVersionSerializer,
+                              **errors(400, 401, 403, 404)})
     def patch(self, request, pk):
+        from rest_framework.exceptions import ValidationError
         programme = programme_for(request.user, pk, MANAGE)
+        expected = request.data.get("version") if isinstance(request.data, dict) else None
+        if expected is not None and (not isinstance(expected, str) or len(expected) > 64):
+            raise ValidationError({"version": gettext("Send back the version you read.")})
         data = IdProgrammeSerializer(programme, data=request.data, partial=True, context={"request": request})
         data.is_valid(raise_exception=True)
-        programme = services.update(request.user, programme, data.validated_data)
+        try:
+            programme = services.update(request.user, programme, data.validated_data, expected_version=expected)
+        except services.StaleProgrammeVersion as stale:
+            return Response({"code": "stale_version",
+                             "detail": gettext("Someone else changed this programme. Review the latest settings."),
+                             "current": IdProgrammeSerializer(stale.programme, context={"request": request}).data},
+                            status=status.HTTP_409_CONFLICT)
         return Response(IdProgrammeSerializer(programme, context={"request": request}).data)
 
     @extend_schema(tags=TAGS, summary="Delete a programme that never approved a card (else archive it)", request=None,

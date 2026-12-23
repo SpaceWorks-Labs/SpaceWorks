@@ -48,7 +48,7 @@ describe("MemberAccountMembership states", () => {
     show();
     expect(await screen.findByText(/Renewal cancellation is pending/)).toHaveAttribute("role", "status");
     expect(screen.queryByText(/Renewal is cancelled\./)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Cancel renewal/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Cancel renewal/ })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("cancel renewal needs a reason before it can be confirmed, then posts it once", async () => {
@@ -59,7 +59,7 @@ describe("MemberAccountMembership states", () => {
     const confirm = screen.getByRole("button", { name: "Confirm cancellation" });
     expect(confirm).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "Moving away" } });
-    expect(confirm).toBeEnabled();
+    expect(confirm).toBeEnabled(); expect(confirm).not.toHaveAttribute("aria-disabled");
     fireEvent.click(confirm);
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(posts()[0][0]).toMatch(/\/cancel$/);

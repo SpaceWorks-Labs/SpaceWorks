@@ -36,12 +36,17 @@ def _documents_mentioning(space, asset_id):
     return places
 
 
-def list_assets(space, kind=None):
-    """Ready assets of the space, newest first (at most LIST_LIMIT)."""
+def assets(space, kind=None):
+    """Ready assets of the space, newest first, as a queryset: the `?page=` view pages it (line-web-01-r2 F1)."""
     rows = CardDesignAsset.objects.filter(makerspace=space, ready=True)
     if kind:
         rows = rows.filter(kind=kind)
-    return list(rows.order_by("-created_at", "-pk")[:LIST_LIMIT])
+    return rows.order_by("-created_at", "-pk")
+
+
+def list_assets(space, kind=None):
+    """Ready assets of the space, newest first (at most LIST_LIMIT): the legacy bare list for clients that send no page."""
+    return list(assets(space, kind)[:LIST_LIMIT])
 
 
 @transaction.atomic

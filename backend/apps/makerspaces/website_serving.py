@@ -30,6 +30,10 @@ class PublicCard:
     registration_count: int | None = None
     makerspace_name: str = ""
     image_alt: str = ""
+    # line-web-02-r3 F10: the start instant and the zone to show it in, so a client can render the
+    # event's local time instead of re-parsing `date`. Empty for kinds without a start.
+    starts_at: str | None = None
+    timezone_name: str = ""
 
 
 def private_image_response(key):

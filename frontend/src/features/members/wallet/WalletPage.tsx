@@ -12,6 +12,7 @@ import { MemberAuthPanel } from "../MemberAuthPanel";
 import { CardHolderSettings } from "./CardHolderSettings";
 import { HolographicCard } from "./HolographicCard";
 import { downloadMyCard, useEmailMyCard, useMemberIdentity, useMyCards, useWalletPass, type MyCard } from "./api";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 
 const statusLabels = () => ({ valid: { label: t`Valid`, tone: "success" }, expired: { label: t`Expired`, tone: "warn" },
@@ -57,11 +58,11 @@ function CardEntry({ card }: { card: MyCard }) {
         <h2 className="text-lg font-semibold text-ink">{card.title}</h2></div>
       <Badge tone={status.tone}>{status.label}</Badge>
     </div>
-    {card.status === "revoked" ? <p role="status" className="rounded-control border border-danger-line p-3 text-sm text-danger">
-      {t`This card was revoked. Ask staff for a new one.`}</p> : null}
-    {card.status === "expired" ? <p role="status" className="rounded-control border border-warn p-3 text-sm text-warn-ink">
-      {t`This card has expired. Renew your membership or ask the organiser.`}</p> : null}
-    {card.photo_request_open ? <p role="status" className="text-sm text-warn-ink">{t`Staff asked for a new photo. Your card stays valid meanwhile.`}</p> : null}
+    {card.status === "revoked" ? <LiveStatus className="rounded-control border border-danger-line p-3 text-sm text-danger">
+      {t`This card was revoked. Ask staff for a new one.`}</LiveStatus> : null}
+    {card.status === "expired" ? <LiveStatus className="rounded-control border border-warn p-3 text-sm text-warn-ink">
+      {t`This card has expired. Renew your membership or ask the organiser.`}</LiveStatus> : null}
+    {card.photo_request_open ? <LiveStatus className="text-sm text-warn-ink">{t`Staff asked for a new photo. Your card stays valid meanwhile.`}</LiveStatus> : null}
     {live ? <SegmentedControl label={t`Card view`} value={view} onChange={(value) => setView(value as "ticket" | "printed")}
       options={[{ value: "ticket", label: t`Ticket` }, { value: "printed", label: t`Printed card` }]} /> : null}
     {live && view === "ticket" ? <TicketView card={card} /> : null}

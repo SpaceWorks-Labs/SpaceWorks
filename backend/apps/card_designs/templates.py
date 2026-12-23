@@ -77,13 +77,18 @@ def builtin_document(key, theme):
     return {**_builtin_row(key, label, theme, document), "document": document}
 
 
-def space_rows(space, kind=None, stock=None):
+def space_templates(space, kind=None, stock=None):
+    """The space's saved templates as an ordered queryset (the `?page=` gallery pages it, line-web-01-r2 F3)."""
     rows = CardTemplate.objects.filter(makerspace=space)
     if kind:
         rows = rows.filter(kind=kind)
     if stock:
         rows = rows.filter(stock=stock)
-    return [row_dict(row) for row in rows]
+    return rows.order_by("name", "pk")
+
+
+def space_rows(space, kind=None, stock=None):
+    return [row_dict(row) for row in space_templates(space, kind, stock)]
 
 
 def get_row(space, pk):

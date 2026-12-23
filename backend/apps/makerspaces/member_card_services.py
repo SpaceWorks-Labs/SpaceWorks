@@ -192,17 +192,16 @@ def redact(card):
         member_card_storage.delete_photo(card)
     card.printed_name = ""
     card.photo_object_key = ""
-    card.photo_content_type = ""
-    card.photo_size_bytes = None
-    card.photo_consent_at = None
-    card.photo_consent_version = ""
+    card.photo_content_type = card.photo_consent_version = card.photo_consent_locale = ""
+    card.photo_size_bytes = card.photo_consent_at = None
     # A revoked card is never reprinted: clear the review/reprint columns outright (no flag, no stale note).
     card.photo_review_state, card.photo_review_note, card.photo_reviewed_at = "none", "", None
     card.photo_reprint_needed, card.photo_reprint_marked_at = False, None
     card.save(
         update_fields=[
             "printed_name", "photo_object_key", "photo_content_type", "photo_size_bytes",
-            "photo_consent_at", "photo_consent_version", *member_card_storage.photo_review.REVIEW_FIELDS, "updated_at",
+            "photo_consent_at", "photo_consent_version", "photo_consent_locale",
+            *member_card_storage.photo_review.REVIEW_FIELDS, "updated_at",
         ]
     )
 

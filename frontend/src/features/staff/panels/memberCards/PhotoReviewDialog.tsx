@@ -10,6 +10,7 @@ import { isRetryable, placeFieldErrors } from "../../../../lib/api/errors";
 import { staffRequest } from "../../../../lib/api";
 import { requestsHubKeys } from "../../../requestsHub/requestsHubApi";
 import type { MemberCard } from "./types";
+import { LiveStatus } from "../../../../components/ui/LiveStatus";
 
 type PhotoToReview = { photo_review_state: string; photo_url: string | null };
 
@@ -66,7 +67,7 @@ export function PhotoReviewDialog({ makerspaceId, card, onClose, onDecided }: {
     {photo.isError ? <ErrorText message={photo.error.message}
       onRetry={isRetryable(photo.error) ? () => { void photo.refetch(); } : undefined} /> : photo.data?.photo_url
       ? <img src={photo.data.photo_url} alt={t`Photo for ${name}`} className="mt-3 max-h-80 rounded-lg border border-line object-contain" />
-      : <p className="mt-3 text-sm text-muted" role="status">{photo.isLoading ? t`Loading the photo…` : t`The photo could not be shown.`}</p>}
+      : <LiveStatus className="mt-3 text-sm text-muted">{photo.isLoading ? t`Loading the photo…` : t`The photo could not be shown.`}</LiveStatus>}
     {rejecting ? <Field label={t`Why is it not accepted? The member sees this.`} className="mt-3" error={errors.on("note")}>
       <textarea className="desk-input" rows={3} maxLength={300} value={note} onChange={(event) => setNote(event.target.value)} />
     </Field> : null}

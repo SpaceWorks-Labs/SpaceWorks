@@ -1,5 +1,5 @@
 // One programme: Members · Import · Card design · Settings, with the join link up top.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useStatusAnnouncement } from "../../../components/ui/EmptyState";
 import { useState } from "react";
 
@@ -39,7 +39,7 @@ export function ProgrammePage({ programmeId, onBack, sheetImport = false }: {
       <div className="grid gap-1">
         <button type="button" className="w-fit text-sm text-muted underline" onClick={onBack}>{t`All programmes`}</button>
         <h2 className="text-xl font-semibold text-ink">{row.name}</h2>
-        <p className="text-sm text-muted">{t`Numbers look like ${row.id_prefix}-${new Date().getFullYear()}-0001.`}</p>
+        <p className="text-sm text-muted">{t`Numbers look like ${ph({ idPrefix: row.id_prefix })}-${ph({ fullYear: new Date().getFullYear() })}-0001.`}</p>
       </div>
       {row.status === "active" && row.registration_open ? <div className="grid gap-1 rounded-control border border-line bg-panel p-3 text-sm">
         <span className="font-semibold text-ink">{t`Join link`}</span>

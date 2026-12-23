@@ -1,7 +1,7 @@
 import { QueryErrors } from "../../../components/ui/QueryErrors";
 // /account/api-access (#196): my personal access tokens and the apps I connected.
 // Creating a token asks for a fresh sign-in check (the API client prompts for it).
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -120,7 +120,7 @@ export function PersonalApiAccessPage() {
         { id: "tokens", title: t`My tokens`, rows: <div className="grid gap-2">
           {tokens.error ? <ErrorBlock error={tokens.error} onRetry={isRetryable(tokens.error) ? () => { void tokens.refetch(); } : undefined} /> : null}
           {liveTokens.map((token) => <ListRow key={token.id} title={token.name}
-            meta={<>{t`${describeScopes(token.scopes)} · expires `}<RelativeTime inline date={token.expires_at} /> · {token.last_used_at
+            meta={<>{t`${ph({ describeScopes: describeScopes(token.scopes) })} · expires `}<RelativeTime inline date={token.expires_at} /> · {token.last_used_at
               ? <>{t`last used `}<RelativeTime date={token.last_used_at} /></> : t`never used`}</>}
             right={<button className="desk-button" disabled={revoke.isPending} onClick={() => setConfirm({ kind: "token", id: token.id })}>{t`Revoke`}</button>} />)}
           {tokens.isSuccess && !liveTokens.length ? <EmptyState message={t`No tokens. A token is shown once, right after you create it.`} /> : null}
@@ -129,7 +129,7 @@ export function PersonalApiAccessPage() {
           {apps.isLoading ? <LogoLoader label={t`Loading connected apps…`} size={48} className="min-h-16 py-3" /> : null}
           {apps.error ? <ErrorBlock error={apps.error} onRetry={isRetryable(apps.error) ? () => { void apps.refetch(); } : undefined} /> : null}
           {(apps.data ?? []).map((app) => <ListRow key={app.application_id} title={app.app_name}
-            meta={<>{t`${app.space_name} · ${describeScopes(app.scopes)} · connected `}<RelativeTime date={app.granted_at} /></>}
+            meta={<>{t`${ph({ spaceName: app.space_name })} · ${ph({ describeScopes: describeScopes(app.scopes) })} · connected `}<RelativeTime date={app.granted_at} /></>}
             right={<><StatusPill label={t`Connected`} tone="success" />
               <button className="desk-button" disabled={revoke.isPending} onClick={() => setConfirm({ kind: "app", id: app.application_id })}>{t`Disconnect`}</button></>} />)}
           {apps.isSuccess && !apps.data.length ? <EmptyState message={t`No apps are connected to your account.`} /> : null}

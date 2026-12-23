@@ -24,7 +24,8 @@ def definitions(feature):
     return (
         feature("events.orders", "events", "Ticket orders",
                 "Buy several tickets in one order, with tiers, pay-what-you-want, group tickets, hidden "
-                "tickets, order limits and a booking fee. Every seat becomes its attendee's own registration.",
+                "tickets, order limits and a booking fee. Every seat becomes its attendee's own registration. "
+                "Sold-out order events show Sold out; waitlists work only in plain registration mode.",
                 requires_features=("events.ticket_types",)),
         feature("events.seat_holds", "events", "Checkout seat holds",
                 "Seats are held while a buyer pays and released when the checkout expires or fails.",

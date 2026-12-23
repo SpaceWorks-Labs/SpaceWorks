@@ -25,7 +25,7 @@ export function useSpaceSwitches(slug: string) {
 export function MemberCalendarLinks({ makerspaceId, makerspaceSlug }: { makerspaceId: number; makerspaceSlug: string }) {
   const on = useSpaceSwitches(makerspaceSlug);
   const publicFeed = on("events.public_feed", "events");
-  return <div className="mt-3 grid gap-3" aria-label={t`Calendar links`}>
+  return <section className="mt-3 grid gap-3" aria-label={t`Calendar links`}>
     <PageHelp article="member/calendar-links" topic="calendar links" slug={makerspaceSlug} />
     {/* Before the switches are known, keep today's event calendar (the server still answers 404 when off). */}
     {!on.known || on("events.calendar_feed", "events") ? <MemberCalendarActions makerspaceId={makerspaceId} makerspaceSlug={makerspaceSlug} /> : null}
@@ -41,5 +41,5 @@ export function MemberCalendarLinks({ makerspaceId, makerspaceSlug }: { makerspa
       <input className="desk-input code-text mt-2 w-full" readOnly value={publicEventsFeedUrl(makerspaceSlug)}
         aria-label={t`Public events calendar link`} onFocus={event => event.currentTarget.select()} />
     </div> : null}
-  </div>;
+  </section>;
 }

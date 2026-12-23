@@ -10,7 +10,7 @@ from apps.accounts import rbac
 from apps.admin_api.serializers_makerspaces import MakerspaceSerializer
 from apps.data_export.space_pack_configuration import SECTIONS, SETTINGS_FIELDS
 from .role_authority import _superadmin
-from .space_pack_export import configuration_for, project_row, scoped_rows
+from .space_pack_export import configuration_for, project_row, scoped_rows, split_unshipped
 from .space_pack_format import PackError, seal
 from .space_pack_validation import (
     clean_row, identity_for, require_canonical_values, validate_configuration,
@@ -48,14 +48,20 @@ def keep_target_security(makerspace, config):
     return {**config, "features": sorted(set(features))}
 
 
+def stored_capabilities(makerspace, config):
+    """The pack's capabilities as the target would store them: its unshipped keys are kept."""
+    _, hidden_modules, hidden_features = split_unshipped(makerspace)
+    return (sorted(set(config["modules"]) | set(hidden_modules)),
+            sorted(set(config["features"]) | set(hidden_features)))
+
+
 def prepare(actor, makerspace, config):
     config = keep_target_security(makerspace, validate_configuration(config))
-    if set(makerspace.enabled_modules or []) != set(config["modules"]) and not _superadmin(actor):
+    if set(split_unshipped(makerspace)[0]) != set(config["modules"]) and not _superadmin(actor):
         raise PermissionDenied(gettext("Only a superadmin may change modules through a pack."))
     current = configuration_for(actor, makerspace)
     candidate = copy(makerspace)
-    candidate.enabled_modules = config["modules"]
-    candidate.enabled_features = config["features"]
+    candidate.enabled_modules, candidate.enabled_features = stored_capabilities(makerspace, config)
     checked = settings_serializer(actor, candidate, config["settings"])
     for key, value in checked.validated_data.items():
         setattr(candidate, key, value)

@@ -138,8 +138,10 @@ class QuizAttemptDetailSerializer(QuizAttemptStaffSerializer):
 
 
 class CountedQuizListSerializer(serializers.Serializer):
-    count = serializers.IntegerField(help_text="Total matching records before the list cap.")
-    truncated = serializers.BooleanField(help_text="True when more matching records exist than were returned.")
+    """The standard page envelope (decision 2094): `next` is null on the last page."""
+    count = serializers.IntegerField(help_text="Total matching records across every page.")
+    next = serializers.CharField(allow_null=True)
+    previous = serializers.CharField(allow_null=True)
 
 
 class QuizListSerializer(CountedQuizListSerializer):
@@ -155,7 +157,6 @@ class QuizAttemptListSerializer(serializers.Serializer):
     count = serializers.IntegerField()
     next = serializers.CharField(allow_null=True)
     previous = serializers.CharField(allow_null=True)
-    truncated = serializers.BooleanField(help_text="True when more results follow this page.")
     results = QuizAttemptStaffSerializer(many=True)
 
 

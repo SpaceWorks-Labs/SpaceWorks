@@ -2,7 +2,7 @@
 // expired or revoked in a status band; the issuer and what the card is for; the holder's name
 // and photo only when they opted in. Never indexed, never sends a referrer.
 import { formatLocale } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BadgeCheck, CalendarX, SearchX, ShieldOff, type LucideIcon } from "lucide-react";
@@ -116,7 +116,7 @@ export function CardVerifyPage() {
           <dd className="break-words font-medium tabular-nums">{value}</dd></div>)}
       </dl> : null}
       <p className="border-t border-line pt-4 text-xs text-muted">
-        {t`Space Works checks this card against ${data.issuer.name}'s records and shows only what is needed to confirm it.`}{" "}
+        {t`Space Works checks this card against ${ph({ name: data.issuer.name })}'s records and shows only what is needed to confirm it.`}{" "}
         <span>{checkedLine(data)}</span>
       </p>
     </div>

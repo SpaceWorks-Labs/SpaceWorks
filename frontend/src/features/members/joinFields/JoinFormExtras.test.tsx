@@ -15,7 +15,7 @@ const settings: PublicAdmission = {
 };
 
 beforeEach(() => { vi.mocked(memberRequest).mockReset(); });
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe("join form extras (parity O-B2)", () => {
   it("builds the full number from the country code and refuses a malformed one", () => {
@@ -49,6 +49,7 @@ describe("join form extras (parity O-B2)", () => {
     vi.mocked(memberRequest).mockResolvedValue({ object_key: "member-cards/7/abc.jpg", content_type: "image/jpeg", url: "https://storage.test/put", method: "PUT", headers: {} });
     const upload = vi.fn().mockResolvedValue({ ok: true, status: 200 });
     vi.stubGlobal("fetch", upload);
+    vi.stubEnv("VITE_EVENT_UPLOAD_ORIGINS", "https://storage.test");  // uploads go only to this deployment's storage
     const join = vi.fn();
     render(<AdmissionJoin settings={settings} makerspaceId={7} signedIn pending={false} onJoin={join} onSignIn={vi.fn()} />);
     fireEvent.change(screen.getByLabelText(/Phone number/), { target: { value: "98765 43210" } });
@@ -61,7 +62,8 @@ describe("join form extras (parity O-B2)", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: /I agree to my photo being stored privately/ }));
     fireEvent.submit(screen.getByRole("button", { name: "Request to join" }).closest("form")!);
     await waitFor(() => expect(join).toHaveBeenCalledWith({}, { join_fields: {
-      phone: "+919876543210", state_code: "32", photo: { object_key: "member-cards/7/abc.jpg", content_type: "image/jpeg", consent: true } } }));
+      phone: "+919876543210", state_code: "32", photo: { object_key: "member-cards/7/abc.jpg", content_type: "image/jpeg", consent: true,
+        consent_version: "2026-12", consent_locale: "en" } } }));
     expect(memberRequest).toHaveBeenCalledWith("/member/makerspaces/7/admission/photo", { method: "POST", body: JSON.stringify({ content_type: "image/jpeg", size: photo.size, plan_id: 3 }) });
     expect(upload).toHaveBeenCalledWith("https://storage.test/put", expect.objectContaining({ method: "PUT", body: photo }));
   });

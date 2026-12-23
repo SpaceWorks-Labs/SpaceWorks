@@ -1,6 +1,6 @@
 // The per-card actions of the staff list: download, reissue, revoke (with a reason) and desk print.
 // Revoke asks for a reason from a short list (the server keeps it with the card, up to 32 characters).
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -29,7 +29,7 @@ function RevokeDialog({ holder, pending, error, onClose, onSubmit }: {
       <button type="button" className="desk-button-danger" disabled={pending} onClick={() => onSubmit(reason)}>
         {pending ? <><BoxArt size={16} mono />{t`Revoking…`}</> : t`Revoke card`}</button>
     </div>}>
-    <p className="text-sm text-muted">{t`${holder?.card?.number ?? ""} for ${holder?.name ?? ""} stops working at once and its check page shows it as revoked.`}</p>
+    <p className="text-sm text-muted">{t`${ph({ cardNumber: holder?.card?.number ?? "" })} for ${ph({ holderName: holder?.name ?? "" })} stops working at once and its check page shows it as revoked.`}</p>
     <Field label={t`Why is it revoked?`} className="mt-3">
       <select className="desk-input min-h-11" value={reason} onChange={(event) => setReason(event.target.value)}>
         {REASONS().map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
@@ -54,7 +54,7 @@ export function useStaffCardActions(makerspaceId: number, deskPrint: boolean) {
   });
 
   const doReissue = (holder: StaffCardHolder) => holder.card && reissue.mutate(holder.card.id, {
-    onSuccess: () => toast(t`New card made for ${holder.name}. Reprint it; the old one no longer works.`, { tone: "success" }),
+    onSuccess: () => toast(t`New card made for ${ph({ holderName: holder.name })}. Reprint it; the old one no longer works.`, { tone: "success" }),
   });
   const actions = (holder: StaffCardHolder) => {
     const card = holder.card;
@@ -64,7 +64,7 @@ export function useStaffCardActions(makerspaceId: number, deskPrint: boolean) {
         facePath: `/admin/staff-cards/${card.id}/print-face` }) }] : []),
       { label: t`Download PDF`, onClick: () => download.mutate({ holder, format: "pdf" }) },
       { label: t`Download PNG`, onClick: () => download.mutate({ holder, format: "png" }) },
-      { label: t`Reissue`, confirm: { title: t`Reissue this card?`, message: t`${holder.name} gets a new QR on the same number. The old card stops working.`, confirmLabel: t`Reissue` },
+      { label: t`Reissue`, confirm: { title: t`Reissue this card?`, message: t`${ph({ holderName: holder.name })} gets a new QR on the same number. The old card stops working.`, confirmLabel: t`Reissue` },
         onClick: () => doReissue(holder) },
       { label: t`Revoke`, tone: "danger" as const, onClick: () => { revoke.reset(); setRevoking(holder); } },
     ];
@@ -79,7 +79,7 @@ export function useStaffCardActions(makerspaceId: number, deskPrint: boolean) {
   </>;
   const printSelected = (holders: StaffCardHolder[]) => setPrinting({
     id: `staff-batch:${holders.map((holder) => holder.card?.id).join(",")}`,
-    label: plural(holders.length, { one: "# staff card", other: "# staff cards" }),
+    label: plural(ph({ holdersCount: holders.length }), { one: "# staff card", other: "# staff cards" }),
     facePaths: holders.map((holder) => `/admin/staff-cards/${holder.card?.id}/print-face`) });
   return { actions, dialogs, printSelected, reissue: doReissue, reissuing: reissue.isPending };
 }

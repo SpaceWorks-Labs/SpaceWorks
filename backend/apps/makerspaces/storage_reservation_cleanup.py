@@ -15,6 +15,10 @@ from .models import Makerspace
 from .models_storage_reservations import StorageQuotaReservation as Reservation
 
 logger = logging.getLogger(__name__)
+# Owner decision O2 (line-spaces-03-r2): receipts re-check every 360 minutes; a failed or
+# skipped re-delete backs off for 720 minutes in `next_attempt_at`.
+RECHECK_MINUTES = 360
+FAILURE_BACKOFF_MINUTES = 720
 
 
 def cleanup(reservation_id, *, now=None, cancel=False):
@@ -79,8 +83,8 @@ def _cleanup_upload(reservation_id, *, now=None, cancel=False):
     first = not row.released
     row.released, row.cleaning = True, False
     # Keep reconciling: a request accepted just before expiry can finish late.
-    row.expires_at = now + timedelta(hours=6)
-    row.save(update_fields=["released", "cleaning", "expires_at"])
+    row.expires_at, row.next_attempt_at = now + timedelta(minutes=RECHECK_MINUTES), None
+    row.save(update_fields=["released", "cleaning", "expires_at", "next_attempt_at"])
     if photo is not None and not row.converted:
         EvidenceObjectRetentionState.objects.get_or_create(evidence=photo, defaults={
             "status": "expired", "object_expired_at": now, "expired_size_bytes": 0,
@@ -97,7 +101,9 @@ def sweep(limit=100):
     from apps.devices.models import AdapterArtifact
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
-    due = Reservation.objects.filter(expires_at__lte=timezone.now())
+    now = timezone.now()
+    due = Reservation.objects.filter(expires_at__lte=now).filter(
+        Q(next_attempt_at__isnull=True) | Q(next_attempt_at__lte=now))
     # Receipts on another endpoint keep custody and become eligible when that endpoint is restored.
     endpoint = settings.AWS_S3_ENDPOINT_URL or ""
     if due.exclude(storage_endpoint=endpoint).exists():
@@ -120,15 +126,31 @@ def sweep(limit=100):
                 # still owns exact-key deletion, retaining its original RLS id.
                 from apps.tenant_rls.context import tenant_context
                 with tenant_context(space_id, label="storage_upload_reservation_cleanup"):
-                    released += int(cleanup(row_id))
+                    released += _attempt(row_id, now)
                 continue
             with fanout_tenant_write(space_id, operation="public_page_asset_cleanup", counts=counts) as admitted:
                 if not admitted:
                     continue
-                released += int(cleanup(row_id))
+                released += _attempt(row_id, now)
         except Exception:
             logger.exception("storage_upload_reservation_cleanup_failed", extra={"reservation_id": row_id})
     return released
+
+
+def _attempt(row_id, now):
+    """One cleanup inside the caller's tenant context; a failed or skipped re-delete backs off."""
+    try:
+        done = cleanup(row_id)
+    except Exception:
+        _back_off(row_id, now)
+        raise
+    if not done:
+        _back_off(row_id, now)
+    return int(done)
+
+
+def _back_off(row_id, now):
+    Reservation.objects.filter(pk=row_id).update(next_attempt_at=now + timedelta(minutes=FAILURE_BACKOFF_MINUTES))
 
 
 def release_artifact_claim(artifact, receipt, version):
@@ -183,8 +205,8 @@ def cleanup_artifact(found, *, now=None):
             if first and claimed.converted and space is not None:
                 limits.free_storage(space, claimed.size_bytes)
             claimed.released, claimed.cleaning = True, False
-            claimed.expires_at = now + timedelta(hours=6)
-            claimed.save(update_fields=["released", "cleaning", "expires_at"])
+            claimed.expires_at, claimed.next_attempt_at = now + timedelta(minutes=RECHECK_MINUTES), None
+            claimed.save(update_fields=["released", "cleaning", "expires_at", "next_attempt_at"])
             if first:
                 record(None, "storage.upload_reservation_released", makerspace=space, target=space,
                        meta={"reserved_bytes": claimed.size_bytes, "converted": claimed.converted})

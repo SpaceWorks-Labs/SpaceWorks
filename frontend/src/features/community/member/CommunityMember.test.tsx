@@ -69,7 +69,7 @@ describe("JoinButton", () => {
     vi.mocked(memberRequest).mockResolvedValue({ name: "Grace", email: "grace@example.org", phone: "", source: "guest_pass", source_ref: 21, source_label: "Day pass" });
     wrap(<JoinButton makerspaceId={3} source={{ guest_pass_id: 21 }} memberHref="/m/x/member" />);
     fireEvent.click(screen.getByRole("button", { name: "Join as a member" }));
-    expect(await screen.findByText(/apply as Grace \(grace@example.org\), after your day pass/)).toBeVisible();
+    expect(await screen.findByText("You'll apply as Grace (grace@example.org). Your application uses these details from Day pass.")).toBeVisible();
     expect(memberRequest).toHaveBeenCalledWith("/member/makerspaces/3/join-prefill?guest_pass_id=21");
     expect(screen.getByRole("link", { name: "Continue to the membership request" })).toHaveAttribute("href", "/m/x/member#join-membership");
   });

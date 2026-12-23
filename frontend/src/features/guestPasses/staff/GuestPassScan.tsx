@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
@@ -20,7 +20,7 @@ export function GuestPassScanResult({ result }: { result: ScanResult }) {
       {result.holder_name || t`Unknown guest`}{result.kind ? <span className="font-normal text-muted"> · {passKindLabel(result.kind)}</span> : null}
     </p>
     {result.valid
-      ? <p className="text-muted">{result.valid_until ? t`Valid until ${formatDateTime(result.valid_until)}.` : null} {entitlementSummary(result.entitlements)}</p>
+      ? <p className="text-muted">{result.valid_until ? t`Valid until ${ph({ validUntil: formatDateTime(result.valid_until) })}.` : null} {entitlementSummary(result.entitlements)}</p>
       : <p className="text-danger">{scanReasonLabel(result.reason)}</p>}
   </div>;
 }

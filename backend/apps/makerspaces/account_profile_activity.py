@@ -54,4 +54,4 @@ def attended_events(user, only_space_id=None):
     recent = rows.select_related("event__makerspace").order_by("-event__starts_at", "-id")[:RECENT_LIMIT]
     return {"count": count, "recent": [
         {"id": row.event_id, "title": row.event.title, "starts_at": row.event.starts_at,
-         "space_name": row.event.makerspace.name} for row in recent]}
+         "space_name": row.event.makerspace.name, "timezone_name": row.event.timezone_name} for row in recent]}

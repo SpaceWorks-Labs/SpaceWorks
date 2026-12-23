@@ -30,7 +30,7 @@ from apps.makerspaces import member_card_storage
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.limits import check_upload_headroom
 from apps.makerspaces.member_card_admin_views import _card_for
-from apps.makerspaces.member_card_serializers import MemberCardSerializer
+from apps.makerspaces.member_card_serializers import MemberCardSerializer, PhotoConsentRecordSerializer
 from apps.makerspaces.member_card_views import OwnMemberCardMixin
 from apps.makerspaces.throttles import MemberImagePresignThrottle
 from apps.openapi_errors import errors
@@ -42,7 +42,7 @@ class PhotoReviewSerializer(serializers.Serializer):
     note = serializers.CharField(max_length=300, required=False, allow_blank=True)
 
 
-class FromProfileSerializer(serializers.Serializer):
+class FromProfileSerializer(PhotoConsentRecordSerializer):
     consent = serializers.BooleanField()
 
 
@@ -112,7 +112,8 @@ class MemberCardPhotoFromProfileView(OwnMemberCardMixin):
             member_card_storage._write_photo(storage.staging_key(key), raw)
             try:
                 card = member_card_storage.finalize_photo(
-                    request.user, card, object_key=key, content_type="image/png", consent=True, source="profile")
+                    request.user, card, object_key=key, content_type="image/png", consent=True, source="profile",
+                    **data.consent_record())
             except Exception:
                 storage.delete_object(storage.staging_key(key))  # a refused copy leaves nothing staged behind
                 raise

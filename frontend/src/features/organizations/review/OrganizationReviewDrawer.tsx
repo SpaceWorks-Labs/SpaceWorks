@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { DetailDrawer, KeyValueCard, RelativeTime, StatusPill } from "../../../components/ui";
 import { safePublicLink } from "../../publicPages/PublicCollectionCards";
@@ -19,7 +19,7 @@ export function OrganizationReviewDrawer({ row, onClose }: { row: ReviewQueueRow
       <div className="flex flex-wrap items-center gap-2">
         <StatusPill label={reviewStatusLabels()[row.review_status] ?? row.review_status} tone={reviewStatusTone(row.review_status)} />
         {decisions.map(item => <button key={item} type="button" className={buttonClass(item)} onClick={() => setDecision(item)}>
-          {t`${decisionLabels()[item]}…`}</button>)}
+          {t`${ph({ decisionLabel: decisionLabels()[item] })}…`}</button>)}
       </div>
       <KeyValueCard title={t`Application`} items={[
         { label: t`Web address`, value: `/o/${row.slug}` },

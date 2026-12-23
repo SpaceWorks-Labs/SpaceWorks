@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
@@ -28,7 +28,7 @@ export function NoticeImageControls({ makerspaceId, notice, onChanged }: { maker
   return <div className="grid gap-2 basis-full">
     {notice.has_image ? <NoticeImage queryKey={["notice-image", "staff", makerspaceId, notice.id, notice.updated_at]} alt={notice.image_alt}
       load={() => noticeStaffApi.image(makerspaceId, notice.id)} /> : null}
-    <form className="flex flex-wrap items-end gap-2" aria-label={t`Picture for ${notice.title}`}
+    <form className="flex flex-wrap items-end gap-2" aria-label={t`Picture for ${ph({ title: notice.title })}`}
       onSubmit={(event) => { event.preventDefault(); if (ready) { if (notice.has_image) { upload.reset(); setConfirming("replace"); } else send(); } }}>
       <Field label={notice.has_image ? t`Replace picture` : t`Add a picture`} error={errors.on("file")} optional className="min-w-48 flex-1">
         <input className="desk-input" type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />

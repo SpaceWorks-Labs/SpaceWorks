@@ -8,6 +8,7 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { MemberRenewalPanel } from "./MemberRenewalPanel";
 import { membershipStatusLabel } from "./membershipLabels";
 import { MyGroupings } from "./MyGroupings";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export function MemberAccountMembership({ makerspaceId, onLeft }: { makerspaceId: number; onLeft: () => void }) {
   const [action, setAction] = useState<"cancel" | "leave" | null>(null);
@@ -37,8 +38,8 @@ export function MemberAccountMembership({ makerspaceId, onLeft }: { makerspaceId
     {membership.isLoading ? <LogoLoader label={t`Loading membership…`} size={48} className="min-h-16 py-3" /> : null}
     {membership.data && !creditReview ? <MemberRenewalPanel makerspaceId={makerspaceId} /> : null}
     {membership.data ? <MyGroupings makerspaceId={makerspaceId} /> : null}
-    {creditReview ? <p role="status" className="text-sm text-ink">{t`Renewal cancellation is pending while staff check which credits were used. You do not need to take any action.`}</p>
-      : cancelled ? <p role="status" className="text-sm text-ink">{t`Renewal is cancelled. Your current term remains available until it ends.`}</p> : null}
+    {creditReview ? <LiveStatus className="text-sm text-ink">{t`Renewal cancellation is pending while staff check which credits were used. You do not need to take any action.`}</LiveStatus>
+      : cancelled ? <LiveStatus className="text-sm text-ink">{t`Renewal is cancelled. Your current term remains available until it ends.`}</LiveStatus> : null}
     <p className="text-sm text-muted">{t`Cancel renewal to keep your current term. Leaving ends your membership immediately. Existing loans and payment records remain on file.`}</p>
     {membership.data ? <><div><StatusPill label={membership.data.status ? membershipStatusLabel(membership.data.status) : t`Membership`} /></div><DangerZone title={t`Cancel renewal`} consequence={t`Your current term stays available until it ends.`} action={{ label: t`Cancel renewal`, disabled: Boolean(cancelDisabledReason), disabledReason: cancelDisabledReason, onClick: () => { change.reset(); setAction("cancel"); } }} /><DangerZone title={t`Leave makerspace`} consequence={t`Membership ends immediately. Existing loans and payment records remain on file.`} action={{ label: t`Leave makerspace`, disabled: change.isPending, disabledReason: change.isPending ? t`Updating membership` : undefined, onClick: () => { change.reset(); setAction("leave"); } }} /></> : null}
     {action ? <form className="grid gap-3" onSubmit={(event) => { event.preventDefault(); submit(); }}>

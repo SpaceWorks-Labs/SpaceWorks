@@ -10,6 +10,8 @@ import { normalizeDecimalAmount } from "../../../lib/decimalAmount";
 import { LogoLoader } from "../../../components/LogoLoader";
 
 type Flags = { minors: boolean; volunteer: boolean; joinFunnel: boolean };
+/** Mirrors backend `community_policy.MIN_VOLUNTEER_MINUTES_PER_CREDIT`. */
+const MIN_VOLUNTEER_MINUTES = 15;
 
 /**
  * Settings › Community (decision 223 k): minors, volunteer credit and the join follow-up. Each
@@ -32,13 +34,17 @@ export function CommunityPolicySettings({ makerspaceId, flags }: { makerspaceId:
   const amountChanged = changed.includes("volunteer_credit_amount");
   const normalizedAmount = normalizeDecimalAmount(draft?.volunteer_credit_amount ?? "", 3);
   const amountError = amountChanged && normalizedAmount === null ? t`Enter a valid amount with up to three decimal places.` : undefined;
+  // The server takes 0 (conversion off) or at least MIN_VOLUNTEER_MINUTES (line-spaces-03-r2 O3); say so here.
+  const minutes = Number(draft?.volunteer_minutes_per_credit ?? 0);
+  const minutesError = changed.includes("volunteer_minutes_per_credit") && minutes > 0 && minutes < MIN_VOLUNTEER_MINUTES
+    ? t({ id: "community.policy.volunteerMinutesMinimum", message: `Use 0 to turn conversion off, or at least ${MIN_VOLUNTEER_MINUTES} minutes per credit.` }) : undefined;
   const submit = () => {
-    if (!draft || !changed.length || save.isPending || amountError) return;
+    if (!draft || !changed.length || save.isPending || amountError || minutesError) return;
     save.mutate(Object.fromEntries(changed.map(field => [field, field === "volunteer_credit_amount" ? normalizedAmount : draft[field]])));
   };
   const check = (field: keyof CommunityPolicy, label: string) => <Field label={label} error={errors.on(field)}>
     <input type="checkbox" role="switch" className="h-5 w-5 accent-accent" checked={Boolean(draft?.[field])} onChange={(event) => set(field, event.target.checked as never)} /></Field>;
-  const num = (field: keyof CommunityPolicy, label: string, suffix: string, max?: number) => <Field label={label} hint={suffix} error={errors.on(field)}>
+  const num = (field: keyof CommunityPolicy, label: string, suffix: string, max?: number, error?: string) => <Field label={label} hint={suffix} error={error ?? errors.on(field)}>
     <input className="desk-input w-28" type="number" min={0} max={max} value={String(draft?.[field] ?? "")}
       onChange={(event) => set(field, Math.max(0, Math.floor(Number(event.target.value) || 0)) as never)} /></Field>;
   return <>
@@ -65,7 +71,7 @@ export function CommunityPolicySettings({ makerspaceId, flags }: { makerspaceId:
       </> : null}
       {flags.volunteer ? <SettingsRow label={t`Volunteer credit`} helper={t`Approved volunteer minutes turn into a credit on the member's next membership charge. 0 minutes turns conversion off.`}>
         <div className="grid gap-3">
-          {num("volunteer_minutes_per_credit", t`Minutes per credit`, t`volunteer minutes earn one credit`)}
+          {num("volunteer_minutes_per_credit", t`Minutes per credit`, t({ id: "community.policy.volunteerMinutesHint", message: `volunteer minutes earn one credit (0, or ${MIN_VOLUNTEER_MINUTES} or more)` }), undefined, minutesError)}
           <Field label={t`Each credit is`} error={errors.on("volunteer_credit_kind")}>
             <select className="desk-input w-full" value={draft.volunteer_credit_kind} onChange={(event) => set("volunteer_credit_kind", event.target.value as CommunityPolicy["volunteer_credit_kind"])}>
               <option value="discount">{t`A discount amount`}</option><option value="free_days">{t`Free days on the next term`}</option></select></Field>

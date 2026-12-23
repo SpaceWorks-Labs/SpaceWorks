@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { CheckCircle2, Eye, PenLine } from "lucide-react";
 import { ErrorText } from "../../../components/ui";
@@ -25,16 +25,16 @@ export function CertificateApprovals({ makerspaceId }: { makerspaceId: number })
   }
   return <section className="grid gap-3 rounded-control border border-line p-4" aria-labelledby="certificate-approvals">
     <h3 id="certificate-approvals" className="title-section inline-flex items-center gap-2"><PenLine size={18} aria-hidden="true" />{t`Certificate designs to approve`}</h3>
-    <p className="text-sm text-muted">{t`These certificate designs print your signature as ${query.data[0].name}. Certificates are issued only after you approve.`}</p>
+    <p className="text-sm text-muted">{t`These certificate designs print your signature as ${ph({ numberName: query.data[0].name })}. Certificates are issued only after you approve.`}</p>
     <ul className="grid gap-2">{query.data.map((row) => <li key={`${row.signatory_id}-${row.template_revision_id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-line p-3">
       <div className="min-w-0"><p className="font-semibold text-ink">{row.event_title}</p>
-        <p className="text-sm text-muted">{t`${kindLabel(row.certificate_kind)} design · signing as ${row.name}${row.title ? `, ${row.title}` : ""}`}</p></div>
+        <p className="text-sm text-muted">{t`${ph({ kindLabel: kindLabel(row.certificate_kind) })} design · signing as ${ph({ name: row.name })}${ph({ title: row.title ? `, ${row.title}` : "" })}`}</p></div>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="desk-button" disabled={loading} onClick={() => { void open(row); }}><Eye size={16} aria-hidden="true" />{t`Review design`}</button>
         {row.approved ? <span className="inline-flex min-h-11 items-center gap-1 text-sm text-success-ink"><CheckCircle2 size={16} aria-hidden="true" />{t`Approved`}</span>
           : <button type="button" className="desk-button-primary" disabled={approve.isPending} onClick={() => approve.mutate(row)}>{t`Approve`}</button>}
       </div></li>)}</ul>
-    {preview ? <div className="grid gap-2"><iframe className="h-[28rem] w-full rounded-control border border-line" src={preview.url} title={t`Certificate design for ${preview.row.event_title}`} />
+    {preview ? <div className="grid gap-2"><iframe className="h-[28rem] w-full rounded-control border border-line" src={preview.url} title={t`Certificate design for ${ph({ eventTitle: preview.row.event_title })}`} />
       <button type="button" className="desk-button justify-self-start" onClick={() => setPreview(null)}>{t`Close the design`}</button></div> : null}
     {failure ? <ErrorText message={t`Could not load the certificate design.`}
       onRetry={isRetryable(failure.error) ? () => { void open(failure.row); } : undefined} /> : null}

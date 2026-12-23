@@ -12,6 +12,7 @@ import { eligibilityMessage } from "../../lib/eligibilityCopy";
 import { MemberCheckoutReturn } from "./MemberCheckoutReturn";
 import { memberPaymentErrorText } from "./memberPaymentErrors";
 import { accountStatusRefusal, isRetryable, isSurfaceOff } from "../../lib/api/errors";
+import { requireUrl, safeExternalUrl } from "../../lib/urlSafety";
 
 export function isRestrictedAccount(error: unknown) {
   return error instanceof StructuredApiError && error.status === 401
@@ -31,7 +32,7 @@ export function RestrictedPayments({ makerspaceId, name, slug, accessError }: {
   const payments = usePaymentHistory(makerspaceId, key, makerspaceId >= 0);
   const checkout = useMutation({
     mutationFn: (id: number) => memberRequest<{ checkout_url: string }>(`${base}/${id}/checkout`, { method: "POST" }),
-    onSuccess: data => { window.location.assign(data.checkout_url); },
+    onSuccess: data => { window.location.assign(requireUrl(safeExternalUrl(data.checkout_url), t`The checkout address is invalid.`)); },
     onSettled: () => { void client.invalidateQueries({ queryKey: key }); },
   });
   const signOut = async () => {

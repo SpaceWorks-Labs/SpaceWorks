@@ -43,6 +43,7 @@ def update_loan_policy(actor, makerspace, values):
                          "loan_max_items": before["loan_max_items"],
                          "loan_reminder_offsets_hours": before["loan_reminder_offsets_hours"],
                          "loan_escalate_overdue_days": before["loan_escalate_overdue_days"],
+                         "block_new_loans_after_overdue_days": before["block_new_loans_after_overdue_days"],
                          "account_self_renewal": before["account_self_renewal"],
                      },
                      "after": {
@@ -54,6 +55,7 @@ def update_loan_policy(actor, makerspace, values):
                          "loan_max_items": serializer.data["loan_max_items"],
                          "loan_reminder_offsets_hours": serializer.data["loan_reminder_offsets_hours"],
                          "loan_escalate_overdue_days": serializer.data["loan_escalate_overdue_days"],
+                         "block_new_loans_after_overdue_days": serializer.data["block_new_loans_after_overdue_days"],
                          "account_self_renewal": serializer.data["account_self_renewal"],
                      },
                  })

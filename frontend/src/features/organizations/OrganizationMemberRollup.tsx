@@ -1,10 +1,11 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { ErrorText } from "../../components/ui";
 import { formatLocale } from "../../lib/format";
 import { staffRequest } from "../../lib/api";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
+import { ScrollRegion } from "../../components/ui/ScrollRegion";
 
 // O-B5 `member-rollup`; typed locally until the staging step regenerates `generated/api.ts`.
 export type MemberRollup = {
@@ -33,7 +34,7 @@ export function OrganizationMemberRollup({ organizationId }: { organizationId: n
   const figures = [
     { label: t`People in total`, value: people.total, help: t`Each person counted once.` },
     { label: t`Invited members`, value: people.explicit, help: t`Joined the organization directly.` },
-    { label: t`Through owned spaces`, value: people.derived_only, help: plural(people.owned_spaces, {
+    { label: t`Through owned spaces`, value: people.derived_only, help: plural(ph({ ownedSpaces: people.owned_spaces }), {
       one: "Active community members of the # space it owns.", other: "Active community members of the # spaces it owns." }) },
   ];
   return <div className="grid gap-5">
@@ -42,7 +43,7 @@ export function OrganizationMemberRollup({ organizationId }: { organizationId: n
       <dd className="order-first text-3xl font-semibold tabular-nums text-ink">{count(figure.value)}</dd>
       <dd className="text-sm text-muted">{figure.help}</dd>
     </div>)}</dl>
-    {spaces.length ? <div className="overflow-x-auto rounded-xl border border-line bg-panel">
+    {spaces.length ? <ScrollRegion label={t`Community members in each space the organization owns`} className="rounded-xl border border-line bg-panel">
       <table className="w-full min-w-[20rem] text-sm">
         <caption className="sr-only">{t`Community members in each space the organization owns`}</caption>
         <thead><tr className="border-b border-line text-left text-muted">
@@ -56,7 +57,7 @@ export function OrganizationMemberRollup({ organizationId }: { organizationId: n
           <td className="px-4 py-3 text-right tabular-nums text-muted">{count(space.revoked)}</td>
         </tr>)}</tbody>
       </table>
-    </div> : <p className="text-sm text-muted">{t`This organization owns no spaces yet, so only invited members are counted.`}</p>}
+    </ScrollRegion> : <p className="text-sm text-muted">{t`This organization owns no spaces yet, so only invited members are counted.`}</p>}
     <p className="max-w-[65ch] text-sm text-muted">{t`Counts only: names stay with each space. Member cards are issued by the home space; there is no separate organization card.`}</p>
   </div>;
 }

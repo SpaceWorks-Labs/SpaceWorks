@@ -89,7 +89,8 @@ export const lifecycleApi = {
   bulkDecide: (id: number, requestIds: number[], decision: "approve" | "reject", reason = "") =>
     staffRequest<{ id: number; ok: boolean; code: string }[]>(`${space(id)}/join-requests/bulk-decide`,
       json("POST", { request_ids: requestIds, decision, reason })),
-  erasure: (id: number) => staffRequest<ErasureRow[]>(`${space(id)}/erasure-requests`),
+  erasure: (id: number, page = 1) => staffRequest<{ count: number; results: ErasureRow[] }>(
+    `${space(id)}/erasure-requests${page > 1 ? `?page=${page}` : ""}`),
   decideErasure: (requestId: number, decision: "approve" | "reject", note: string) =>
     staffRequest<ErasureRow>(`/admin/erasure-requests/${requestId}/${decision}`, json("POST", { note })),
   importStep: (id: number, step: "preview" | "apply", body: FormData) =>

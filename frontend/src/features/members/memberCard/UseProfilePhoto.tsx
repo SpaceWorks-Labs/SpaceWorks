@@ -5,6 +5,7 @@ import { PhotoConsent } from "./PhotoConsent";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { isSurfaceOff, StructuredApiError } from "../../../lib/api/errors";
 import { useCopyProfilePhotoToCard, useProfilePhoto } from "../../profile/accountPhoto/profilePhotoApi";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 
 /**
@@ -23,7 +24,7 @@ export function UseProfilePhoto({ makerspaceId }: { makerspaceId: number }) {
   // The copy endpoint uses the same generic 404 for a disabled copy and a missing own card.
   const genericNotFound = copy.error instanceof StructuredApiError && copy.error.status === 404
     && (copy.error.code === "not_found" || copy.error.code === undefined);
-  if (genericNotFound || isSurfaceOff(copy.error)) return <p className="mt-3 text-sm text-muted" role="status">{t`This makerspace does not copy profile photos onto cards.`}</p>;
+  if (genericNotFound || isSurfaceOff(copy.error)) return <LiveStatus className="mt-3 text-sm text-muted">{t`This makerspace does not copy profile photos onto cards.`}</LiveStatus>;
   return <div className="mt-3 grid gap-2 rounded-lg border border-line p-3">
     <h4 className="text-sm font-semibold text-ink">{t`Use my profile photo`}</h4>
     <PhotoConsent context="profile" checked={consent} onChange={setConsent} />

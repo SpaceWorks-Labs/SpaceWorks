@@ -6,14 +6,17 @@ event. A ticket design (EVENT-DESIGNS) is previewed with the event's confirmed r
 not a card, so those rows are registrations of the design's event (and ticket type when the design is a type's own).
 The preview never shows the opt-in sensitive extras, and a superadmin needs an open PII window (it shows a person's data).
 """
+import re
+from functools import reduce
 from itertools import batched
+from operator import or_
 
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework.exceptions import NotFound
 
-from apps.accounts.pii_presentation import require_pii_access
+from apps.accounts.pii_presentation import pii_visible, require_pii_access
 
 from . import batch_cards
 from .holders import spec_for
@@ -21,7 +24,12 @@ from .holders import spec_for
 DOMAIN_KIND = {"member_cards": "member_card", "id_programme": "programme_card", "event_card": "event_card",
                "staff_cards": "staff_card"}
 LIMIT = 30
+PAGE_SCAN = 240  # member cards in the paged picker: matches collected per request (ten pages); search to go further
 TICKET_KIND = "event_ticket"
+_NUMBER = re.compile(r"(\d{1,9})\s*$")
+# The holder's ACCOUNT (plaintext names) per kind; printed names are encrypted, so SQL search goes through the account.
+_PERSON = {"member_card": "membership__user__", "staff_card": "membership__user__", "programme_card": "user__",
+           "event_card": "person__", TICKET_KIND: "member__"}
 
 
 def _ticket_rows(design):
@@ -69,20 +77,65 @@ def _queryset(design, actor):
     return kind, rows.select_related(*batch_cards.RELATIONS[kind])
 
 
-def holders(design, actor=None):
+def _search(kind, rows, term, *, names):
+    """Narrow the already-scoped rows in SQL (line-web-01-r2 F2): the printed number always, the holder's account name only
+    when the viewer may read names, so a masked superadmin cannot probe who holds a card. Printed names are encrypted at
+    rest and cannot be matched in SQL; a holder whose card name differs from their account is found by number."""
+    term = term.strip()
+    if not term:
+        return rows
+    digits = _NUMBER.search(term)
+    number = int(digits.group(1)) if digits else None
+    clauses = []
+    if kind in ("member_card", "staff_card"):
+        clauses.append(Q(number_text__icontains=term))
+        if number is not None:
+            clauses += [Q(card_number=number)] + ([Q(membership__member_number=number)] if kind == "member_card" else [])
+    elif kind == "programme_card":
+        clauses.append(Q(id_number__icontains=term))
+    elif number is not None:  # event cards and tickets print EV-<event>-<registration>
+        clauses.append(Q(registration_id=number) if kind == "event_card" else Q(pk=number))
+    person = _PERSON.get(kind)
+    if names and person:
+        clauses += [Q(**{f"{person}{field}__icontains": term}) for field in ("display_name", "first_name", "last_name", "username")]
+    return rows.filter(reduce(or_, clauses)) if clauses else rows.none()
+
+
+def _searched(design, actor, term):
     kind, rows = _queryset(design, actor)
     if rows is None:
-        return kind, []
-    rows = rows.order_by("-pk")
-    if kind != "member_card":
-        return kind, list(rows[:LIMIT])
+        return kind, None
+    return kind, _search(kind, rows, term, names=pii_visible(actor, design.makerspace_id)).order_by("-pk")
+
+
+def _member_scan(design, rows, limit):
     matches = []
     for chunk in batched(rows.iterator(chunk_size=LIMIT), LIMIT):
-        batch_cards.prepare(kind, chunk, for_list=True)
+        batch_cards.prepare("member_card", chunk, for_list=True)
         matches.extend(card for card in chunk if _member_matches(design, card))
-        if len(matches) >= LIMIT:
+        if len(matches) >= limit:
             break
-    return kind, matches[:LIMIT]
+    return matches[:limit]
+
+
+def holders(design, actor=None, *, term=""):
+    """The newest LIMIT live holders the design prints, narrowed by `term` (name or number): the legacy bare list."""
+    kind, rows = _searched(design, actor, term)
+    if rows is None:
+        return kind, []
+    return kind, list(rows[:LIMIT]) if kind != "member_card" else _member_scan(design, rows, LIMIT)
+
+
+def holder_rows(design, actor, term=""):
+    """The rows the paged picker walks: (kind, rows, truncated). Other kinds page in SQL with an exact count; a member card's
+    live term is checked in Python, so at most PAGE_SCAN matches are collected and `truncated` asks for a narrower search."""
+    kind, rows = _searched(design, actor, term)
+    if rows is None:
+        return kind, [], False
+    if kind != "member_card":
+        return kind, rows, False
+    matches = _member_scan(design, rows, PAGE_SCAN + 1)
+    return kind, matches[:PAGE_SCAN], len(matches) > PAGE_SCAN
 
 
 def _member_matches(design, card):

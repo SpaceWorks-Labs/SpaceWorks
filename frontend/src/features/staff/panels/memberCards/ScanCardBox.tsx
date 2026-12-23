@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 import { ScanWorkbench } from "../../../../components/ui";
 import { opsStatusLabel } from "../../opsPresentation";
@@ -24,7 +24,7 @@ export function ScanCardBox({ makerspaceId }: { makerspaceId: number }) {
       { key: String(++sequence.current), label: OUTCOME_TEXT[row.outcome], tone: row.outcome === "ok" ? "success" as const : "danger" as const }, ...current,
     ].slice(0, 5)) });
   };
-  return <div aria-label={t`Scan card`}>
+  return <div role="group" aria-label={t`Scan card`}>
     <ScanWorkbench onFind={lookup} onScan={lookup} searchLabel={t`Card payload`}
       helper={t`Scan or paste a card payload to check whether it is still valid.`} findPending={resolve.isPending}
       state={resolve.error ? { status: "error", error: resolve.error instanceof Error ? resolve.error.message : t`Couldn't check that card. Try again.`,
@@ -37,9 +37,9 @@ export function ScanCardBox({ makerspaceId }: { makerspaceId: number }) {
             <dt>{t`Name`}</dt><dd>{result.printed_name}</dd>
             <dt>{t`Membership`}</dt><dd>{opsStatusLabel(result.membership_status ?? "")}</dd>
           </dl>{result.photo_url ? <img className="h-24 w-24 rounded-lg border border-line object-cover" src={result.photo_url}
-            alt={"Photo on file for " + (result.printed_name ?? "this card")} /> : null}
+            alt={result.printed_name ? t`Photo on file for ${ph({ printedName: result.printed_name })}` : t`Photo on file for this card`} /> : null}
           <PresenceCheckIn makerspaceId={makerspaceId} payload={lastPayload.current} />
         </div> : undefined } : undefined}
-      recent={recent} recentTitle="Recent card checks" />
+      recent={recent} recentTitle={t`Recent card checks`} />
   </div>;
 }

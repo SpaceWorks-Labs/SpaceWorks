@@ -1,12 +1,16 @@
 """Version history and restore, the "Preview as" holder picker, and the calibration sheet."""
 from django.http import HttpResponse
+from django.utils.translation import gettext
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
+from rest_framework import serializers
+from rest_framework.exceptions import ValidationError
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.admin_api.list_options import PAGE_PARAMETER, page_schema, paginated_response
 from apps.openapi_errors import errors
 
 from . import calibration, designs, history, holder_samples
@@ -72,16 +76,33 @@ class CardDesignRestoreView(APIView):
 class CardDesignHolderListView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=TAGS, summary="People with a live card this design prints (for \"Preview as\")",
-                   description="The 30 newest live cards the design applies to. Names are masked for a "
-                               "superadmin without a PII window. A ticket design lists the event's confirmed registrations.", request=None,
-                   responses={200: CardHolderSampleSerializer(many=True), **errors(401, 403, 404)})
+    @extend_schema(tags=TAGS, operation_id="api_v1_admin_card_designs_holders_list",  # keeps the published name (2157)
+                   summary="People with a live card this design prints (for \"Preview as\")",
+                   description="Live cards the design applies to, newest first. `q` narrows by card number or account name "
+                               "(names only when the viewer may read them). With `page`: the standard page (24 a page); "
+                               "`truncated` means more member cards match than the picker walks, so search to narrow. "
+                               "Without `page` the legacy bare array of the 30 newest is returned, for older clients. Names "
+                               "are masked for a superadmin without a PII window. A ticket design lists the event's "
+                               "confirmed registrations.", request=None,
+                   parameters=[OpenApiParameter("q", str, required=False, description="Card number or name."), PAGE_PARAMETER],
+                   responses={200: page_schema("CardHolderSamplePage", CardHolderSampleSerializer,
+                                               truncated=serializers.BooleanField()), **errors(400, 401, 403, 404)})
     def get(self, request, pk):
         design = require_edit(request.user, design_for(request.user, pk))
-        kind, cards = holder_samples.holders(design, request.user)
+        term = request.query_params.get("q", "")
+        if len(term) > 100:
+            raise ValidationError({"q": gettext("Search with 100 characters or fewer.")})
+        context = {"request": request, "makerspace_id": design.makerspace_id}
+        if "page" in request.query_params:  # line-web-01-r2 F2: every holder is reachable by search and paging
+            kind, rows, truncated = holder_samples.holder_rows(design, request.user, term)
+            response = paginated_response(request, self, rows, lambda page: CardHolderSampleSerializer(
+                [holder_samples.row(kind, card) for card in page], many=True, context=context).data)
+            response.data["truncated"] = truncated
+            response["Cache-Control"] = PRIVATE_NO_STORE
+            return response
+        kind, cards = holder_samples.holders(design, request.user, term=term)
         rows = [holder_samples.row(kind, card) for card in cards]
-        serializer = CardHolderSampleSerializer(rows, many=True, context={"request": request,
-                                                                          "makerspace_id": design.makerspace_id})
+        serializer = CardHolderSampleSerializer(rows, many=True, context=context)
         return Response(serializer.data, headers={"Cache-Control": PRIVATE_NO_STORE})
 
 

@@ -1,5 +1,5 @@
 import { formatLocale } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useId, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -7,6 +7,7 @@ import { PhotoCropDialog } from "../../../components/photo-crop/PhotoCropDialog"
 import { MEMBER_PHOTO_MAX_BYTES, memberCardKey, uploadCardPhoto, useDeleteCardPhoto } from "./api";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { PhotoConsent } from "./PhotoConsent";
+import { photoConsentRecord } from "./photoConsentVersion";
 import { ConfirmDialog } from "../../../components/ui";
 
 // The Classic member card's photo frame (18 x 22 mm); My cards uses the live design's frame.
@@ -52,7 +53,7 @@ export function CardPhotoUpload({
     setStatus("uploading");
     setError("");
     try {
-      await uploadCardPhoto(makerspaceId, file);
+      await uploadCardPhoto(makerspaceId, file, photoConsentRecord());
       setStatus("done");
       setFile(null);
       setConsent(false);
@@ -69,7 +70,7 @@ export function CardPhotoUpload({
       <p className="mt-1 text-sm text-muted">
         {photoSet
           ? consentAt
-            ? t`Photo on file since ${new Date(consentAt).toLocaleDateString(formatLocale())}.`
+            ? t`Photo on file since ${ph({ consentAt: new Date(consentAt).toLocaleDateString(formatLocale()) })}.`
             : t`Photo on file.`
           : t`No photo on file yet.`}
       </p>

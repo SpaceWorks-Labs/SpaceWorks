@@ -51,8 +51,11 @@ it.each(screens)("$label checkout sends one pending write, refreshes the payer c
   await waitFor(() => expect(action).toBeDisabled());
   fireEvent.click(action);
   expect(surface.request.mock.calls.filter(([path]) => path === checkout)).toEqual([[checkout, post]]);
-  finish({ checkout_url: "#checkout-approved" });
-  await waitFor(() => expect(window.location.hash).toBe("#checkout-approved"));
+  const assign = vi.fn();
+  vi.stubGlobal("location", { ...window.location, assign });
+  finish({ checkout_url: "https://checkout.example.test/approved" });
+  await waitFor(() => expect(assign).toHaveBeenCalledWith("https://checkout.example.test/approved"));
+  vi.unstubAllGlobals();
   expect(invalidate).toHaveBeenCalledWith({ queryKey: surface.cache });
 });
 
@@ -80,14 +83,17 @@ it.each(screens.flatMap(surface => refusals.map(([status, code, detail, copy]) =
 it.each(screens)("$label checkout offers Retry for a payment provider outage", async surface => {
   const submit = vi.fn().mockRejectedValueOnce(new StructuredApiError(503, {
     code: "payments_unavailable", detail: "Payments are temporarily unavailable.",
-  })).mockResolvedValueOnce({ checkout_url: "#checkout-retried" });
+  })).mockResolvedValueOnce({ checkout_url: "https://checkout.example.test/retried" });
   const client = show(surface, submit);
   fireEvent.click(await screen.findByRole("button", { name: "Generate payment link" }));
   const retry = await screen.findByRole("button", { name: "Retry" });
   expect(screen.getByText("Online payment isn't available for this charge right now. Pay at the space, or try again later.")).toBeVisible();
   expect(client.getMutationCache().getAll()[0]?.state.error).toMatchObject({ status: 503, code: "payments_unavailable" });
+  const assign = vi.fn();
+  vi.stubGlobal("location", { ...window.location, assign });
   fireEvent.click(retry);
-  await waitFor(() => expect(window.location.hash).toBe("#checkout-retried"));
+  await waitFor(() => expect(assign).toHaveBeenCalledWith("https://checkout.example.test/retried"));
+  vi.unstubAllGlobals();
   expect(surface.request.mock.calls.filter(([path]) => path === checkout)).toEqual([[checkout, post], [checkout, post]]);
 });
 

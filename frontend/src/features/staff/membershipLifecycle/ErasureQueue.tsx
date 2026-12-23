@@ -3,7 +3,7 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { EmptyState, ErrorBlock, Field, ListRow, Modal, StatusPill } from "../../../components/ui";
+import { EmptyState, ErrorBlock, Field, ListRow, Modal, Pagination, StatusPill } from "../../../components/ui";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { StructuredApiError } from "../../../lib/api";
 import { lifecycleApi, lifecycleKeys, type ErasureRow } from "../membershipLifecycleApi";
@@ -18,7 +18,9 @@ const errorText = (error: unknown) => (error instanceof StructuredApiError ? err
 /** X29: members asking this space to erase their membership data. Money and the audit log stay. */
 export function ErasureQueue({ makerspaceId }: { makerspaceId: number }) {
   const client = useQueryClient();
-  const rows = useQuery({ queryKey: lifecycleKeys.erasure(makerspaceId), queryFn: () => lifecycleApi.erasure(makerspaceId) });
+  const [page, setPage] = useState(1);
+  const rows = useQuery({ queryKey: [...lifecycleKeys.erasure(makerspaceId), page], queryFn: () => lifecycleApi.erasure(makerspaceId, page) });
+  const count = rows.data?.count ?? 0;
   const [deciding, setDeciding] = useState<{ row: ErasureRow; decision: "approve" | "reject" } | null>(null);
   const [note, setNote] = useState("");
   const decide = useMutation({
@@ -34,13 +36,14 @@ export function ErasureQueue({ makerspaceId }: { makerspaceId: number }) {
     <p className="mb-3 text-sm text-muted">{t`Approving anonymises what this space holds about the membership and ends it. Payment records and the audit log are kept; the account is never deleted.`}</p>
     {rows.isPending ? <LogoLoader label={t`Loading erasure requests…`} size={48} className="min-h-16 py-3" /> : null}
     {rows.isError ? <ErrorBlock error={rows.error} resource={t`erasure requests`} onRetry={() => { void rows.refetch(); }} /> : null}
-    {rows.isSuccess && !rows.data.length ? <EmptyState message={t`No erasure requests.`} /> : null}
-    {rows.data?.map((row) => <ListRow key={row.id} title={row.member_name || row.member_email} identity={{ kind: "icon", icon: "ShieldAlert", tone: "warn" }}
+    {rows.isSuccess && !count ? <EmptyState message={t`No erasure requests.`} /> : null}
+    {rows.data?.results?.map((row) => <ListRow key={row.id} title={row.member_name || row.member_email} identity={{ kind: "icon", icon: "ShieldAlert", tone: "warn" }}
       meta={<>{formatDate(row.created_at)}{row.member_note ? ` · “${row.member_note}”` : ""}</>}
       right={row.status === "requested" ? <div className="flex flex-wrap gap-2">
         <button className="desk-button" type="button" onClick={() => setDeciding({ row, decision: "reject" })}>{t`Reject`}</button>
         <button className="desk-button-primary" type="button" onClick={() => setDeciding({ row, decision: "approve" })}>{t`Approve`}</button>
       </div> : <StatusPill tone={row.status === "approved" ? "success" : "neutral"} label={erasureStatusLabel(row.status)} />} />)}
+    <Pagination page={page} pageSize={24} count={count} totalPages={Math.ceil(count / 24)} onChange={setPage} />
     <Modal open={Boolean(deciding)} onClose={() => { if (!decide.isPending) setDeciding(null); }}
       title={rejecting ? t`Reject erasure request` : t`Approve erasure request`}
       footer={<div className="flex flex-wrap justify-end gap-2">

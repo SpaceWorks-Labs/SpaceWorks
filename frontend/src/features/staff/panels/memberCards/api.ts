@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest, staffRequestBlob } from "../../../../lib/api";
+import type { Paginated } from "../../../../lib/usePaginatedQuery";
 import type {
   CardMembershipRow,
   CardResolveResult,
@@ -34,11 +35,15 @@ export function useMemberCards(makerspaceId: number, status: CardStatus) {
   });
 }
 
-export function useCardMemberships(makerspaceId: number) {
+/** One page (24 members, by username) of the space's member list (decision 2096). `withoutCard` asks the
+ *  server for members holding no live card, so the issue roster and its count cover every page
+ *  (paged-lists-r1 F2) instead of being matched against one page of cards. */
+export function useCardMemberships(makerspaceId: number, page = 1, withoutCard = false) {
   return useQuery({
-    queryKey: ["staff", "memberships", makerspaceId],
+    queryKey: ["staff", "memberships", makerspaceId, ...(withoutCard ? ["without_card"] : []), page],
     queryFn: () =>
-      staffRequest<CardMembershipRow[]>(`/admin/makerspaces/${makerspaceId}/memberships`),
+      staffRequest<Paginated<CardMembershipRow>>(
+        `/admin/makerspaces/${makerspaceId}/memberships?${withoutCard ? "has_active_card=false&" : ""}page=${page}`),
   });
 }
 
@@ -56,6 +61,8 @@ function useCardMutation<TVars>(
       Promise.all([
         client.invalidateQueries({ queryKey: memberCardKeys.list(makerspaceId, "active") }),
         client.invalidateQueries({ queryKey: memberCardKeys.list(makerspaceId, "revoked") }),
+        // An issued or revoked card moves the member into or out of the "without a card" roster.
+        client.invalidateQueries({ queryKey: ["staff", "memberships", makerspaceId] }),
       ]),
   });
 }

@@ -1,6 +1,6 @@
 // Member-card settings: issuing, email, the public check page, and the design approval levels.
 // Each switch saves on its own; the server checks the settings authority per key.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { ErrorBlock } from "../../../../components/ui";
 import { useMemberCardSettings, useSaveMemberCardSettings } from "./apiCards";
 import { ApprovalLevels } from "./ApprovalLevels";
@@ -45,6 +45,6 @@ export function SettingsTab({ makerspaceId }: { makerspaceId: number }) {
     </ul>
     <ApprovalLevels makerspaceId={makerspaceId} />
     <p className="text-xs text-muted">{t`The member number and its pattern are set under Membership settings.`}{values.photo_cleanup_available ? t` Members can tidy their photo's background on the server.` : ""}
-      {values.wallet_platforms.length ? t` Wallet passes: ${values.wallet_platforms.join(", ")}.` : ""}</p>
+      {values.wallet_platforms.length ? t` Wallet passes: ${ph({ walletPlatforms: values.wallet_platforms.join(", ") })}.` : ""}</p>
   </div>;
 }

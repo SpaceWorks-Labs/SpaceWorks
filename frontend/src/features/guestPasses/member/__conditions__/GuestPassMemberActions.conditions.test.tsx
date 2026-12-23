@@ -41,7 +41,7 @@ it("requires confirmation before withdrawing a guest pass and refreshes the spon
   let resolve: () => void = () => { throw new Error("Withdrawal has not started"); };
   vi.mocked(memberRequest).mockImplementation(async (path, options) => {
     if (path === allowance && !options) return { guest_passes: null };
-    if (path === sponsored && !options) return [withdrawn ? { ...guest, status: "revoked" } : guest];
+    if (path === `${sponsored}?page=1` && !options) return [withdrawn ? { ...guest, status: "revoked" } : guest];
     if (path === revoke && options?.method === "POST") return new Promise((done) => {
       resolve = () => { withdrawn = true; done({}); };
     });
@@ -70,7 +70,7 @@ it("requires confirmation before withdrawing a guest pass and refreshes the spon
 it("blocks invitation submission when no sponsorship allowance remains", async () => {
   vi.mocked(memberRequest).mockImplementation(async (path, options) => {
     if (path === allowance && !options) return { guest_passes: { limit: 2, remaining: 0 } };
-    if (path === sponsored && !options) return [];
+    if (path === `${sponsored}?page=1` && !options) return [];
     throw new Error("Unexpected request: " + path);
   });
   mount(<BringAGuest makerspaceId={3} />);
@@ -91,7 +91,7 @@ it.each([
   const error = new StructuredApiError(status, { code, detail: "Backend refusal." });
   vi.mocked(memberRequest).mockImplementation(async (path, options) => {
     if (path === allowance && !options) return { guest_passes: null };
-    if (path === sponsored && !options) return [];
+    if (path === `${sponsored}?page=1` && !options) return [];
     if (path === sponsored && options?.method === "POST") throw error;
     throw new Error("Unexpected request: " + path);
   });
@@ -178,7 +178,7 @@ it.each([
   fireEvent.click(screen.getByRole("button", { name: "Accept waiver" }));
   expect(await screen.findByText(copy)).toBeVisible();
   expect(error).toMatchObject({ status, code });
-  expect(writes()).toEqual([[stamp, { method: "POST", body: JSON.stringify({ accepted: true }) }]]);
+  expect(writes()).toEqual([[stamp, { method: "POST", body: JSON.stringify({ accepted: true, version: "v2" }) }]]);
   expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   expect(invalidate).not.toHaveBeenCalled();
 });
@@ -220,7 +220,7 @@ it("accepts one owned pass waiver while saving and refreshes both passes and pre
   const pending = await screen.findByRole("button", { name: "Saving…" });
   expect(pending).toBeDisabled();
   fireEvent.click(pending);
-  expect(writes()).toEqual([[stamp, { method: "POST", body: JSON.stringify({ accepted: true }) }]]);
+  expect(writes()).toEqual([[stamp, { method: "POST", body: JSON.stringify({ accepted: true, version: "v2" }) }]]);
   resolve();
   expect(await screen.findByText("Waiver accepted.")).toBeVisible();
   expect(invalidate).toHaveBeenCalledWith({ queryKey: guestKeys.mine(3) });

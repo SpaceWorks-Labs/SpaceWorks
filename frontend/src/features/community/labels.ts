@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
 import { formatMoney } from "../../lib/money";
 import type { VolunteerCredit } from "./api";
 
@@ -17,5 +17,8 @@ export function hoursLabel(minutes: number): string {
 }
 
 /** What one credit is worth: an amount off, or free days on the next term. */
-export const creditLabel = (credit: Pick<VolunteerCredit, "kind" | "amount" | "days" | "currency">) =>
-  credit.kind === "free_days" ? t`${credit.days} free days` : t`${formatMoney(credit.amount, credit.currency)} off`;
+export const creditLabel = ({ kind, amount, days, currency }: Pick<VolunteerCredit, "kind" | "amount" | "days" | "currency">) => {
+  if (kind === "free_days") return plural(days, { one: "# free day", other: "# free days" });
+  const value = formatMoney(amount, currency);
+  return t`${value} off`;
+};

@@ -1,7 +1,7 @@
 """Typed shapes for ID-programme routes that answer plain dicts (#193 OpenAPI contract)."""
 from rest_framework import serializers
 
-from .serializers import PublicProgrammeSerializer
+from .serializers import IdProgrammeSerializer, PublicProgrammeSerializer
 
 STATES = ("signed_out", "open", "closed", "waiting", "approved", "not_approved", "revoked")
 
@@ -62,3 +62,15 @@ class JoinPhotoRequestSerializer(serializers.Serializer):
 class InviteAcceptResultSerializer(serializers.Serializer):
     card_id = serializers.IntegerField()
     status = serializers.CharField()
+
+
+class ProgrammePatchRequestSerializer(IdProgrammeSerializer):
+    """PATCH body (P7-F9): any editable setting, plus the `version` you read. Leaving `version` out keeps
+    last-write-wins for older clients."""
+    version = serializers.CharField(required=False, max_length=64)
+
+
+class ProgrammeStaleVersionSerializer(serializers.Serializer):
+    code = serializers.ChoiceField(choices=("stale_version",))
+    detail = serializers.CharField()
+    current = IdProgrammeSerializer(help_text="The programme as it is now; rebase the draft onto it.")

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -8,6 +8,7 @@ import { formatMoney, formatPrice } from "../../../lib/money";
 import { guestErrorText, guestKeys, guestStaffApi, operationId, personRef, type PersonRef, type PurchaseResult } from "../api";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 type Mode = "issue" | "sell";
 type PassInput = PersonRef & { day?: string; operation_id: string };
@@ -59,12 +60,12 @@ export function GuestPassIssueDialog({ makerspaceId, mode, onClose }: { makerspa
   const title = mode === "sell" ? t`Sell a day pass` : t`Issue a guest pass`;
   if (sold) {
     return <Modal open title={title} onClose={onClose} footer={<button type="button" className="desk-button-primary" onClick={onClose}>{t`Done`}</button>}>
-      <div role="status" className="grid gap-2 text-sm">
+      <LiveStatus as="div" className="grid gap-2 text-sm">
         <p className="font-semibold text-ink">{t`Day pass recorded.`}</p>
         {sold.payment_id && Number(sold.amount) > 0
-          ? <p className="text-muted">{t`${formatMoney(sold.amount, sold.currency)} is owed. Take payment and record it with a receipt under Payments; the pass goes live once it is paid or waived.`}</p>
+          ? <p className="text-muted">{t`${ph({ soldAmount: formatMoney(sold.amount, sold.currency) })} is owed. Take payment and record it with a receipt under Payments; the pass goes live once it is paid or waived.`}</p>
           : <p className="text-muted">{t`This pass is free and live for the day.`}</p>}
-      </div>
+      </LiveStatus>
     </Modal>;
   }
   return <Modal open title={title} busy={save.isPending} onClose={onClose} footer={<div className="flex flex-wrap justify-end gap-2">

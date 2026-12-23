@@ -90,6 +90,8 @@ class AttendedEventSerializer(serializers.Serializer):
     title = serializers.CharField()
     starts_at = serializers.DateTimeField()
     space_name = serializers.CharField()
+    # The event's own zone, so the profile shows the event's calendar day, not the viewer's (line-web-04a).
+    timezone_name = serializers.CharField(required=False)
 
 
 class EventsAttendedSerializer(serializers.Serializer):

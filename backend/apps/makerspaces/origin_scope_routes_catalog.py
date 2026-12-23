@@ -126,6 +126,7 @@ REQUEST_ACTIONS = {
     'request-issue',
     'request-return-due',
     'request-return',
+    'request-declare-lost',
     'guest-admin-request-return',
     'request-timeline',
 }
@@ -140,6 +141,7 @@ MACHINE_SERVICE_ACTIONS = {
     'admin-machine-service-file-presign',
     'admin-machine-service-file-finalize',
     'admin-machine-service-request-cancel',
+    'admin-machine-service-request-close-failed',  # persona-fx-machines r2 F2
     'member-machine-service-cancel',
 }
 from .origin_scope_routes_w7_events import EVENT_MODEL_LOOKUPS

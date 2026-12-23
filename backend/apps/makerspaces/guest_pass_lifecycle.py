@@ -22,8 +22,19 @@ from apps.makerspaces.models import GuestPass, MakerspaceWaiver
 from apps.payments.constants import PAID_PAYMENT_STATUSES
 
 
-def stamp_waiver(actor, guest_pass, *, at_desk=False, now=None):
-    """Record acceptance of the active waiver on the pass. `at_desk` means staff witnessed it (audited)."""
+class WaiverChanged(GuestPassError):
+    """409: the waiver the person read is not the one now active (line-web-02-r3 F8, P7-F11). The body carries
+    the current waiver in the `/member/makerspaces/<id>/waiver` shape so the screen can show it in place."""
+
+    def __init__(self, waiver):
+        super().__init__("waiver_changed", gettext("The waiver changed since you read it. Read the new text and accept again."),
+                         status_code=409)
+        self.detail["waiver"] = {"has_waiver": True, "body": waiver.body, "version": waiver.version}
+
+
+def stamp_waiver(actor, guest_pass, *, at_desk=False, now=None, read_version=None):
+    """Record acceptance of the active waiver on the pass. `at_desk` means staff witnessed it (audited).
+    `read_version` is the version the person read; when it is not the active one nothing is stamped (409)."""
     now = now or timezone.now()
     with transaction.atomic():
         lock_makerspaces((guest_pass.makerspace_id,), role="write")
@@ -33,6 +44,8 @@ def stamp_waiver(actor, guest_pass, *, at_desk=False, now=None):
         waiver = MakerspaceWaiver.objects.filter(makerspace_id=row.makerspace_id, is_active=True).first()
         if waiver is None:
             raise GuestPassError("no_waiver_published", gettext("This space has no waiver to accept."))
+        if read_version and read_version != waiver.version:
+            raise WaiverChanged(waiver)
         row.accepted_waiver, row.waiver_version, row.waiver_accepted_at = waiver, waiver.version, now
         row.save(update_fields=["accepted_waiver", "waiver_version", "waiver_accepted_at"])
         # Ids and the version only: the waiver body never enters the audit log.

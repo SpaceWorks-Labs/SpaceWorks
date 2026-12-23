@@ -40,7 +40,7 @@ describe("QuizResultsView", () => {
       questions: [
         { ...scored, id: "q1", label: "Choose a tool", type: "single_choice",
           choices: { "option-17": 1, "removed-42": 1 }, option_labels: { "option-17": "Laser cutter" } },
-        { ...scored, id: "q2", label: "Is it safe?", type: "yes_no", choices: { yes: 1, no: 1 } },
+        { ...scored, id: "q2", label: "Is it safe?", type: "yes_no", choices: { yes: 1, no: 1 }, option_labels: {} },
       ],
     });
     mount();

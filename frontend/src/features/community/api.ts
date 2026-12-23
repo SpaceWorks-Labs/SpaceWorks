@@ -1,6 +1,7 @@
 // Decision 223 (k), lane L3b: minors and guardian consent, volunteer credit, the join funnel.
 // Hand-typed, like the neighbouring feature api modules.
 import { memberRequest, staffRequest } from "../../lib/api";
+import type { Paginated } from "../../lib/usePaginatedQuery";
 
 export type CommunityPolicy = {
   minors_admitted: boolean; minors_minimum_age: number; adult_age: number; guardian_must_be_present: boolean;
@@ -21,6 +22,8 @@ export type MinorInput = {
   guardian_name?: string; guardian_email?: string; guardian_phone?: string;
 };
 export type GuardianTerms = { id: number; version: string; body: string; is_active: boolean; created_at: string; superseded_at: string | null };
+/** The dry run of a publish (decision 2093): live consents that lapse, guardian accounts e-mailed. */
+export type GuardianTermsPublishPreview = { consents_lapsing: number; guardians_emailed: number };
 export type Consent = { id: number; terms_version: string; method: string; signed_at: string; valid_until: string; revoked_at: string | null };
 /** One row of a minor's consent history (staff view, 1.0.0): live, expired or revoked. */
 export type ConsentHistoryRow = Consent & { signer: string; recorded_by_name: string; revoked_by_name: string; is_live: boolean };
@@ -35,7 +38,7 @@ export type VolunteerCredit = {
   minutes_converted: number; applied_payment: number | null; applied_amount: string | null; applied_at: string | null; created_at: string;
 };
 export type JoinPrefill = { name: string; email: string; phone: string; source: "event" | "guest_pass"; source_ref: number; source_label: string };
-type Paged<T> = { count: number; next: string | null; previous: string | null; results: T[] };
+type Paged<T> = Paginated<T>;
 
 const json = (method: string, body?: unknown): RequestInit => ({ method, body: JSON.stringify(body ?? {}) });
 const admin = (id: number) => `/admin/makerspaces/${id}`;
@@ -67,6 +70,9 @@ export const communityStaffApi = {
   revokeConsent: (id: number, consentId: number) => staffRequest<Consent>(`${admin(id)}/guardian-consents/${consentId}/revoke`, json("POST")),
   terms: (id: number) => staffRequest<GuardianTerms[]>(`${admin(id)}/guardian-terms`),
   publishTerms: (id: number, input: { version: string; body: string }) => staffRequest<GuardianTerms>(`${admin(id)}/guardian-terms`, json("POST", input)),
+  /** Same route with `dry_run`: writes nothing; like the publish it needs a recent re-authentication. */
+  previewPublishTerms: (id: number, input: { version: string; body: string }) =>
+    staffRequest<GuardianTermsPublishPreview>(`${admin(id)}/guardian-terms`, json("POST", { ...input, dry_run: true })),
   hours: (id: number, status: string, page: number) =>
     staffRequest<Paged<VolunteerEntry>>(`${admin(id)}/volunteer-hours?${new URLSearchParams({ status, page: String(page) })}`),
   logHours: (id: number, input: { member_id: number; minutes: number; worked_on: string; description: string }, operationId?: string) =>

@@ -1,6 +1,6 @@
 import { formatDate } from "../../lib/format";
 import { decimalToMinor, formatMinorMoney, minorToDecimal } from "../../lib/money";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { EmptyState, ListRow, SegmentedControl, StatusPill } from "../../components/ui";
 import type { MemberPayment as GeneratedMemberPayment } from "../../generated/api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -11,6 +11,8 @@ import { formatMoney, paymentStatusLabel, settlementMethodLabel } from "../staff
 import { PaymentDocuments } from "../payments/PaymentDocuments";
 import { MemberRefundControl } from "./MemberRefundRequest";
 import { MemberPaymentOffline, type OfflineCollection } from "./MemberPaymentOffline";
+import { requireUrl, safeExternalUrl } from "../../lib/urlSafety";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 // Additive API field until the coordinator regenerates the OpenAPI client.
 export type MemberPayment = Omit<GeneratedMemberPayment, "refunded_amount" | "refunds" | "subject_type" | "refund_case" | "refund_requestable" | "continue_in_app"> & {
@@ -34,7 +36,7 @@ export function useMemberCheckout(makerspaceId: number, slug: string) {
     ),
     onSuccess: ({ checkout_url }) => {
       void client.invalidateQueries({ queryKey: ["member"] });
-      window.location.assign(checkout_url);
+      window.location.assign(requireUrl(safeExternalUrl(checkout_url), t`The checkout address is invalid.`));
     },
     onError: (error, id) => {
       if (error instanceof StructuredApiError && error.status === 409 && error.code === "payment_rail_conflict") {
@@ -105,11 +107,11 @@ export function MemberPaymentRows({
   const shown = payments.filter(STATUS_VIEWS[view] ?? STATUS_VIEWS[""]).filter((payment) => !dueFilter || payment.due_state === dueFilter);
   return (
     <>
-    {owed ? <p className="mb-3 text-sm font-semibold text-ink" role="status">{t`You owe ${owed}.`}</p> : null}
+    {owed ? <LiveStatus className="mb-3 text-sm font-semibold text-ink">{t`You owe ${owed}.`}</LiveStatus> : null}
     <div className="mb-3">
       <SegmentedControl label={t`Show payments`} value={view} onChange={setView} options={[
-        { value: "", label: t`All (${count("")})` }, { value: "to_pay", label: t`To pay (${count("to_pay")})` },
-        { value: "paid", label: t`Paid (${count("paid")})` }, { value: "refunds", label: t`Refunds (${count("refunds")})` }]} />
+        { value: "", label: t`All (${ph({ count: count("") })})` }, { value: "to_pay", label: t`To pay (${ph({ count: count("to_pay") })})` },
+        { value: "paid", label: t`Paid (${ph({ count: count("paid") })})` }, { value: "refunds", label: t`Refunds (${ph({ count: count("refunds") })})` }]} />
     </div>
     <label className="grid gap-1 text-xs text-muted sm:max-w-xs"><span>{t`Payment due dates`}</span>
       <select className="desk-input" value={dueFilter} onChange={(event) => setDueFilter(event.target.value)}>
@@ -129,10 +131,10 @@ export function MemberPaymentRows({
               : !payment.checkout_url && payment.status === "pending" && !payment.online_payment_available ? <span>{t`Pay at the space`}</span> : null}
             {payment.settlement ? (
               <span>
-                {t`Received ${formatDate(payment.settlement.received_at)} by ${settlementMethodLabel(payment.settlement.method)}`}
+                {t`Received ${ph({ receivedAt: formatDate(payment.settlement.received_at) })} by ${ph({ settlementMethodLabel: settlementMethodLabel(payment.settlement.method) })}`}
               </span>
             ) : null}
-            {payment.method_label ? <span>{t`Paid with ${payment.method_label}`}</span> : null}
+            {payment.method_label ? <span>{t`Paid with ${ph({ methodLabel: payment.method_label })}`}</span> : null}
             {/* Money sent back on this charge. Pending refunds are shown too, so a payer
                 who was told a refund is on its way can see it is recorded. */}
             {(payment.refunds ?? []).filter((refund) => refund.status !== "failed").map((refund, index) => (
@@ -142,7 +144,7 @@ export function MemberPaymentRows({
                   {money(refund.amount, refund.currency)}
                 </span>
                 {refund.reason ? ` (${refund.reason})` : null}
-                {refund.method ? <> {t`by ${settlementMethodLabel(refund.method)}`}</> : ""}
+                {refund.method ? <> {t`by ${ph({ settlementMethodLabel: settlementMethodLabel(refund.method) })}`}</> : ""}
                 {refund.reference ? ` · ${refund.reference}` : ""}
               </span>
             ))}

@@ -121,6 +121,8 @@ def assert_slug_available(slug, *, actor):
         raise OrganizationConflict(gettext("This slug is held for a recently declined organization."))
     from apps.organizations.services_governance import assert_deletable
 
-    assert_deletable(held)
+    # A real decline writes a review row; that row is the held organization's own history
+    # (it cascades with it), not a retained reference, so it must not block the release.
+    assert_deletable(held, also_disposable={"organizations.OrganizationReview"})
     audit.record(actor, "organization.deleted", target=held, meta={"reason": "slug_hold_expired"})
     held.delete()

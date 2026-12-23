@@ -1,5 +1,5 @@
 import { formatDate } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -49,7 +49,7 @@ function Consents({ makerspaceId }: { makerspaceId: number }) {
   if (!data?.purposes.length) return <p className="text-sm text-muted">{t`This space asks for no optional consents.`}</p>;
   const standing = (purpose: string) => data.consents.find((row) => row.purpose === purpose && !row.withdrawn_at);
   return <div className="grid gap-3">
-    {data.notice_version ? <p className="text-sm text-muted">{t`Privacy notice version ${data.notice_version}`}</p> : null}
+    {data.notice_version ? <p className="text-sm text-muted">{t`Privacy notice version ${ph({ noticeVersion: data.notice_version })}`}</p> : null}
     {data.purposes.map((purpose) => <label key={purpose.key} className="flex min-h-11 items-start gap-3 text-sm">
       <input className="mt-1 h-4 w-4" type="checkbox" checked={Boolean(standing(purpose.key))} disabled={change.isPending}
         onChange={(event) => change.mutate({ purpose: purpose.key, give: event.target.checked })} />

@@ -32,6 +32,8 @@ class PublicSiteSettings(models.Model):
     # "Closed for now" banner on the public page (#77). Text only; no lifecycle state.
     public_closed_notice = models.CharField(max_length=280, blank=True, default="")
     public_reopens_on = models.DateField(null=True, blank=True)
+    # persona-fx-public F7: step-free access, toilets, parking -- public text on the home and event venue.
+    accessibility_notes = models.TextField(max_length=1000, blank=True, default="")
 
     class Meta:
         abstract = True

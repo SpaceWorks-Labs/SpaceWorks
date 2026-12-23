@@ -5,11 +5,17 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ErrorText, Field, StatusPill } from "../../../components/ui";
-import { formatDate } from "../../../lib/format";
+import { formatDate, formatList } from "../../../lib/format";
 import { guestErrorText } from "../../guestPasses/api";
 import { communityKeys, communityMemberApi } from "../api";
 import { creditLabel, creditStatusLabel, entryStatusLabel, hoursLabel } from "../labels";
 import { LogoLoader } from "../../../components/LogoLoader";
+
+/** The credits as a locale list ("2 free days and $5.00 off"), named in one message (line-web-02-r2 F7, P1-F12). */
+function creditsWaitingText(labels: string[]) {
+  const credits = formatList(labels);
+  return t`Credits waiting for your next charge: ${credits}`;
+}
 
 /** A member's volunteer hours and the credits they earned (decision 223 k). Hidden when the feature is off. */
 export function VolunteerLog({ makerspaceId }: { makerspaceId: number }) {
@@ -31,7 +37,7 @@ export function VolunteerLog({ makerspaceId }: { makerspaceId: number }) {
     <div><h2 id="volunteer-log-title" className="title-panel">{t`Volunteering`}</h2>
       <p className="mt-1 text-sm text-muted">{t`Log the time you gave. Once staff approve it, hours can earn a credit on your next membership charge.`}</p></div>
     {credits.error && isRetryable(credits.error) ? <QueryErrors queries={[credits]} /> : null}
-    {available.length ? <p className="text-sm text-success-ink">{t`Credits waiting for your next charge: ${available.map(creditLabel).join(", ")}`}</p> : null}
+    {available.length ? <p className="text-sm text-success-ink">{creditsWaitingText(available.map(creditLabel))}</p> : null}
     <form className="grid gap-3" aria-label={t`Log volunteer hours`} onSubmit={(event) => { event.preventDefault(); if (ready && !log.isPending) log.mutate(); }}>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={t`Minutes`} error={errors.on("minutes")}><input className="desk-input" type="number" min={1} max={1440} value={form.minutes} onChange={(event) => setForm({ ...form, minutes: event.target.value })} /></Field>

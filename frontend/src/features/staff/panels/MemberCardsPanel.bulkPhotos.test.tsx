@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest'
 
 const idle = { data: undefined, isLoading: false, error: null, isPending: false, mutate: vi.fn(), variables: undefined }
 const page = { data: { results: [], count: 0 }, isLoading: false, error: null }
-vi.mock('./memberCards/api', () => ({ useMemberCards: () => page, useCardMemberships: () => ({ data: [] }),
+vi.mock('./memberCards/api', () => ({ useMemberCards: () => page, useCardMemberships: () => ({ data: { results: [], count: 0, next: null, previous: null } }),
   usePrintCard: () => idle, usePrintSheet: () => idle }))
 vi.mock('./memberCards/apiCards', () => ({ memberCardJobsPath: () => '/jobs', useMemberCardSettings: () => ({ data: { email_available: false } }) }))
 vi.mock('./memberCards/CardsRowDialogs', () => ({ useCardRowActions: () => ({ rowActions: () => [], dialogs: null, printSelected: vi.fn(), onReissue: vi.fn(), onRevoke: vi.fn() }) }))

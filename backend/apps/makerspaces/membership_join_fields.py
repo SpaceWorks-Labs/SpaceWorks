@@ -47,8 +47,8 @@ def modes(space, plan):
 
 def _photo(space, raw):
     from apps.evidence import storage
-    from apps.makerspaces.member_card_storage import photo_max_bytes
-    if not isinstance(raw, dict) or set(raw) - {"object_key", "content_type", "consent"}:
+    from apps.makerspaces.member_card_storage import PHOTO_CONSENT_VERSION, check_consent_version, photo_max_bytes
+    if not isinstance(raw, dict) or set(raw) - {"object_key", "content_type", "consent", "consent_version", "consent_locale"}:
         raise ValidationError(gettext("Upload the photo first, then send its key and consent."))
     from apps.maker_formats import normalise_declared_mime
     key, kind = str(raw.get("object_key") or ""), normalise_declared_mime(raw.get("content_type"))
@@ -57,12 +57,22 @@ def _photo(space, raw):
         raise ValidationError(gettext("Unknown upload."))
     if raw.get("consent") is not True:
         raise ValidationError(gettext("A photo needs your consent to be stored."))
+    # Decision 2099: the consent text version and language shown; absent = the current version and "".
+    version = raw.get("consent_version", PHOTO_CONSENT_VERSION)
+    check_consent_version(version)
+    # A null or non-string locale is refused here: stored, it would fail the NOT NULL card column at
+    # activation and the consented photo would never reach the card (line-web-03-r4 F2).
+    locale = raw.get("consent_locale", "")
+    from config.locale_registry import canonicalize
+    if not isinstance(locale, str) or (locale and canonicalize(locale) != locale):
+        raise ValidationError({"consent_locale": gettext("Choose a supported language.")})
     size = storage.object_size(storage.staging_key(key))
     if not size:
         raise ValidationError(gettext("Upload not found; upload the photo first."))
     if size > photo_max_bytes():
         raise ValidationError(gettext("Photo exceeds the size limit."))
-    return {"object_key": key, "content_type": kind, "consent_at": timezone.now().isoformat()}
+    return {"object_key": key, "content_type": kind, "consent_at": timezone.now().isoformat(),
+            "consent_version": version, "consent_locale": locale}
 
 
 def _one(space, key, value):
@@ -215,12 +225,15 @@ def apply_join_photo(card):
                 if not storage.delete_object(storage.staging_key(photo["object_key"])):
                     return False
             else:
-                member_card_storage.finalize_photo(None, card, object_key=photo["object_key"],
-                                                   content_type=photo["content_type"], consent=True)
+                member_card_storage.finalize_photo(
+                    None, card, object_key=photo["object_key"], content_type=photo["content_type"], consent=True,
+                    consent_version=photo.get("consent_version", member_card_storage.PHOTO_CONSENT_VERSION),
+                    consent_locale=photo.get("consent_locale", ""))
             values["photo"] = {**photo, "applied": True}
             _save(row, values)
     except Exception:  # noqa: BLE001 -- a card photo must never undo an activation or a card issue
-        logger.warning("membership_join_photo_failed", extra={"card_id": card_id})
+        # Logged with its cause, never swallowed: the staged photo stays for an operator retry (line-web-03-r4 F2).
+        logger.warning("membership_join_photo_failed", extra={"card_id": card_id}, exc_info=True)
         return False
     return True
 

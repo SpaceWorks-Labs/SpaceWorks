@@ -2,7 +2,7 @@
 // only when someone is signed in, and any refusal (not signed in, no scan right, member outside the staff
 // member's scope) renders nothing, so the public page never hints that a member exists. A scan identifies;
 // it never signs anyone in. Renewing and recording a payment open the member in the console; revoking asks for a note.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
@@ -60,7 +60,7 @@ export function VerifyStaffPanel({ token, onChanged }: { token: string; onChange
         <button type="button" className="desk-button-danger" disabled={revoke.isPending || note.trim().length < 3}
           onClick={() => revokeAction && revoke.mutate(revokeAction.path)}>{revoke.isPending ? <><BoxArt size={16} mono />{t`Revoking…`}</> : t`Revoke card`}</button>
       </div>}>
-      <p className="text-sm text-muted">{t`${data.member.name}'s card stops working at the door and on this page.`}</p>
+      <p className="text-sm text-muted">{t`${ph({ name: data.member.name })}'s card stops working at the door and on this page.`}</p>
       <Field label={t`Why is it revoked?`} hint={t`Seen by staff only.`} className="mt-3">
         <input className="desk-input min-h-11" value={note} maxLength={500} onChange={(event) => setNote(event.target.value)} />
       </Field>

@@ -2,7 +2,7 @@
 // the server in chunks. The page polls the job, shows progress, offers cancel, and fetches a
 // short-lived private link once the file is ready (kept 7 days).
 import { formatLocale } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { LogoLoader } from "../../components/LogoLoader";
@@ -10,6 +10,7 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { staffRequest } from "../../lib/api";
 import { isRetryable } from "../../lib/api/errors";
 import { ConfirmDialog, ErrorBlock } from "../../components/ui";
+import { requireUrl, safeStorageUrl } from "../../lib/urlSafety";
 
 export type CardJobKind = "bulk_sheet" | "bulk_per_person" | "zip" | "email" | "programme_invites";
 
@@ -56,12 +57,17 @@ export function useCancelCardJob(listPath: string) {
 
 export async function openJobResult(id: number) {
   const link = await staffRequest<{ url: string }>(`/admin/card-jobs/${id}/result`);
-  window.location.assign(link.url);
+  window.location.assign(requireUrl(safeStorageUrl(link.url), t`The download address is invalid.`));
 }
 
 const STATE_LABELS: Record<CardJob["state"], string> = {
   queued: t`Waiting to start`, running: t`Working`, succeeded: t`Ready`, failed: t`Failed`, cancelled: t`Cancelled`,
 };
+
+/** "3 of 10 cards made": one message with named counts (line-web-02-r2 F7). */
+function jobProgressText({ done, total }: CardJob) {
+  return plural(total, { one: `${done} of # card made`, other: `${done} of # cards made` });
+}
 
 /** The latest few jobs with their progress; the newest unfinished one first. */
 export function CardJobList({ listPath }: { listPath: string }) {
@@ -86,8 +92,8 @@ export function CardJobList({ listPath }: { listPath: string }) {
     {rows.map((job) => <li key={job.id} className="grid gap-1 rounded-control border border-line bg-panel p-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold text-ink">{JOB_LABELS[job.kind as CardJobKind] ?? t`Card job`}</span>
-        <span className="text-muted">{STATE_LABELS[job.state]}{job.total ? t` · ${job.done} of ${job.total}` : ""}
-          {job.failed ? t` · ${job.failed} could not be made` : ""}</span>
+        <span className="text-muted">{STATE_LABELS[job.state]}{job.total ? <>{" · "}{jobProgressText(job)}</> : null}
+          {job.failed ? <>{" · "}{plural(ph({ failed: job.failed }), { one: "# card could not be made", other: "# cards could not be made" })}</> : null}</span>
       </div>
       {!isTerminal(job) ? <div className="h-2 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuemin={0}
         aria-valuemax={100} aria-valuenow={job.progress} aria-label={t`Progress`}>
@@ -99,7 +105,7 @@ export function CardJobList({ listPath }: { listPath: string }) {
         {job.download_ready ? <button type="button" className="desk-button min-h-11" disabled={download.isPending}
           onClick={() => requestDownload(job.id)}>{t`Download`}</button> : null}
         {job.download_ready && job.result_expires_at ? <span className="self-center text-xs text-muted">
-          {t`Kept until ${new Date(job.result_expires_at).toLocaleDateString(formatLocale())}`}</span> : null}
+          {t`Kept until ${ph({ date: new Date(job.result_expires_at).toLocaleDateString(formatLocale()) })}`}</span> : null}
         {job.state === "failed" ? <span className="self-center text-xs text-danger">{t`The job stopped. Try again.`}</span> : null}
       </div>
       {download.error && download.variables === job.id ? <ErrorBlock error={download.error}

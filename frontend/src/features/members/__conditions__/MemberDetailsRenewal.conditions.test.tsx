@@ -9,6 +9,9 @@ import { MemberRenewalPanel } from "../MemberRenewalPanel";
 import { detailsKey } from "../memberDetailsApi";
 import { renewalKey, type RenewalStatus } from "../memberRenewalApi";
 
+// Presigned transfers follow only this deployment's storage origins (lib/storageUpload.ts, lib/urlSafety.ts).
+beforeEach(() => { vi.stubEnv("VITE_EVENT_UPLOAD_ORIGINS", "https://example.test"); });
+
 vi.mock("../../../lib/api", async (original) => ({
   ...await original<typeof import("../../../lib/api")>(), memberRequest: vi.fn(),
 }));
@@ -121,9 +124,10 @@ it("sends consent and the staged photo key only after the renewal photo uploads"
     await waitFor(() => expect(client.getQueryData(renewalKey(7))).toEqual(next));
     expect(request.mock.calls).toEqual([
       [renewalPath], [renewalPath + "/photo", { method: "POST", body: JSON.stringify({ content_type: file.type, size: file.size }) }],
-      [renewalPath, { method: "POST", body: JSON.stringify({ photo: { object_key: "renewal/staged", content_type: file.type, consent: true } }) }],
+      [renewalPath, { method: "POST", body: JSON.stringify({ photo: { object_key: "renewal/staged", content_type: file.type, consent: true,
+        consent_version: "2026-12", consent_locale: "en" } }) }],
     ]);
-    expect(upload).toHaveBeenCalledExactlyOnceWith("https://example.test/photo", { method: "PUT", body: file, headers: {} });
+    expect(upload).toHaveBeenCalledExactlyOnceWith("https://example.test/photo", { method: "PUT", body: file, headers: {}, credentials: "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer" });
   } finally {
     vi.unstubAllGlobals();
   }

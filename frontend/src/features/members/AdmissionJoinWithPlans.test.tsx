@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { StructuredApiError } from "../../lib/api/errors";
 import { AdmissionJoinWithPlans } from "./AdmissionJoinWithPlans";
 import type { PublicAdmission } from "./membershipAdmissionApi";
 import type { PublicUnits } from "./joinUnitsApi";
@@ -28,7 +29,8 @@ beforeEach(() => {
   tenantPublicRequest.mockImplementation((_slug: string, path: string) => {
     if (path.endsWith("/membership-plans")) return Promise.resolve([plan(1, "Everywhere"), plan(2, "Kochi only")]);
     if (path.includes("/member-units")) {
-      if (unitsOff) return Promise.reject(new Error("Not found"));
+      // A space without units answers a typed 404; any other failure is an outage, not "no units".
+      if (unitsOff) return Promise.reject(new StructuredApiError(404, { code: "not_found", detail: "Not found." }));
       const code = new URLSearchParams(path.split("?")[1] ?? "").get("code") ?? "";
       const selected = units.find(unit => unit.code === code) ?? null;
       const body: PublicUnits = { levels: ["District", "Chapter"], units, selected,

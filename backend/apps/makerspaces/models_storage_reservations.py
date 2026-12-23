@@ -3,6 +3,16 @@ from django.db import models
 
 
 class StorageQuotaReservation(models.Model):
+    """Byte debt for one staged upload, kept as a permanent custody receipt.
+
+    A receipt is never deleted, released or not (owner decision O1, line-spaces-03-r2):
+    a request accepted just before expiry can still write its object late, so the
+    sweep re-deletes the receipt's keys every 360 minutes (`expires_at` is pushed
+    6 hours ahead after each confirmed deletion). When a re-delete fails or is
+    skipped, `next_attempt_at` backs the row off for 720 minutes so it cannot hold
+    the head of the queue (O2); a successful pass clears it.
+    """
+
     # No User FK: this is object-storage coordination, never identity or authority.
     # The presign/attachment's existing audit record attributes the human action.
     # Preserve the source tenant id and exact-key debt after tenant purge. There
@@ -22,4 +32,5 @@ class StorageQuotaReservation(models.Model):
     cleaning = models.BooleanField(default=False)
     released = models.BooleanField(default=False)
     expires_at = models.DateTimeField(db_index=True)
+    next_attempt_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ErrorText } from "../../../components/ui";
@@ -9,6 +9,7 @@ import { formatDate } from "../../../lib/format";
 import { guestErrorText } from "../../guestPasses/api";
 import { pauseKeys, pauseMemberApi, type PauseInput } from "./api";
 import { PauseForm } from "./PauseForm";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /**
  * The member's own pause (decision 980): while paused, when it ends and a way to resume early; otherwise a form when the
@@ -29,7 +30,7 @@ export function MemberPausePanel({ makerspaceId }: { makerspaceId: number }) {
   return <section aria-labelledby="my-pause-title" className="desk-panel grid gap-3 p-5">
     <h2 id="my-pause-title" className="title-panel">{t`Membership pause`}</h2>
     {pause ? <>
-      <p className="text-sm text-ink" role="status">{t`Your membership is paused until ${formatDate(pause.resume_at)}. Nothing is charged and borrowing is suspended; your term moves later by the time you were away.`}</p>
+      <LiveStatus className="text-sm text-ink">{t`Your membership is paused until ${ph({ date: formatDate(pause.resume_at) })}. Nothing is charged and borrowing is suspended; your term moves later by the time you were away.`}</LiveStatus>
       <div><button type="button" className="desk-button-brand min-h-11" disabled={resume.isPending} onClick={() => resume.mutate()}>{resume.isPending ? t`Resuming…` : t`Resume now`}</button></div>
       {resume.error ? <ErrorText message={guestErrorText(resume.error)}
         onRetry={isRetryable(resume.error) ? () => resume.mutate() : undefined} /> : null}

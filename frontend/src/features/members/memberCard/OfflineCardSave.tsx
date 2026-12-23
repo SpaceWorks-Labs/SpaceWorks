@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useCallback, useEffect, useState } from "react";
 import type { MemberCard } from "./api";
 import { forgetOfflineCard, readOfflineCard, saveOfflineCard } from "./offlineCard";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 export function OfflineCardSave({ card, space, checkedAt }: { card: MemberCard; space: string; checkedAt: number }) {
   const [saved, setSaved] = useState(() => readOfflineCard()?.id === card.id);
@@ -27,6 +28,6 @@ export function OfflineCardSave({ card, space, checkedAt }: { card: MemberCard; 
       if (saved) { forgetOfflineCard(); setSaved(false); }
       else { saveOfflineCard(projection()); setSaved(Boolean(readOfflineCard())); }
     }}>{saved ? t`Forget offline card` : t`Save card for offline use`}</button>
-    {saved ? <p role="status" className="mt-2 text-sm text-muted">{t`Last-known card saved on this device.`}</p> : null}
+    {saved ? <LiveStatus className="mt-2 text-sm text-muted">{t`Last-known card saved on this device.`}</LiveStatus> : null}
   </div>;
 }

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -72,7 +72,7 @@ export function RegisterBulkBar({ makerspaceId, selected, can, onClear, onResult
       </> : null}
       {action === "move_unit" ? <UnitPicker makerspaceId={makerspaceId} label={t`Move to`} noneLabel={t`No unit (take them out)`} value={unitId} onChange={setUnitId} /> : null}
       <button className="desk-button-primary" type="button" disabled={!ready || apply.isPending} onClick={() => apply.mutate(false)}>
-        {apply.isPending ? <><BoxArt size={16} mono />{t`Applying…`}</> : t`Apply to ${Math.min(selected.length, MAX_BULK)}`}</button>
+        {apply.isPending ? <><BoxArt size={16} mono />{t`Applying…`}</> : t`Apply to ${ph({ maxBulk: Math.min(selected.length, MAX_BULK) })}`}</button>
       {canApplyAll ? <button className="desk-button" type="button" disabled={apply.isPending} onClick={() => setConfirmAll(true)}>
         {t`Apply to all ${matchCount} matching`}</button> : null}
     </>} />
@@ -94,14 +94,14 @@ export function RegisterBulkResults({ results, rows, onDismiss }: { results: Row
   return <section aria-label={t`Bulk action results`} className="grid gap-2 rounded-xl border border-line bg-panel p-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <p role="status" className="text-sm font-semibold text-ink">
-        {failed.length ? t`Done for ${results.length - failed.length} of ${results.length}. ${failed.length} not changed.` : t`Done for all ${results.length}.`}</p>
+        {failed.length ? t`Done for ${ph({ count: results.length - failed.length })} of ${ph({ resultsLength: results.length })}. ${ph({ failedCount: failed.length })} not changed.` : t`Done for all ${ph({ count: results.length })}.`}</p>
       <button className="desk-button" type="button" onClick={onDismiss}>{t`Dismiss`}</button>
     </div>
     <div className="max-h-64 overflow-y-auto">
       <table className="w-full text-left text-sm"><caption className="sr-only">{t`Result for each member`}</caption>
         <thead className="text-xs text-muted"><tr><th scope="col" className="py-1 pr-3 font-semibold">{t`Member`}</th><th scope="col" className="py-1 font-semibold">{t`Result`}</th></tr></thead>
         <tbody>{ordered.map((item) => <tr key={item.id} className="border-t border-line">
-          <td className="py-1.5 pr-3 text-ink">{names.get(item.id) ?? t`Member #${item.id}`}</td>
+          <td className="py-1.5 pr-3 text-ink">{names.get(item.id) ?? t`Member #${ph({ id: item.id })}`}</td>
           <td className="py-1.5"><StatusPill tone={item.ok ? "success" : "warn"} label={rowResultLabel(item.ok ? "" : item.code)} /></td>
         </tr>)}</tbody>
       </table>

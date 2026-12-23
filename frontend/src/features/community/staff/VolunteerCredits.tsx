@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -28,8 +28,8 @@ export function VolunteerCredits({ makerspaceId }: { makerspaceId: number }) {
     {credits.isSuccess && !rows.length ? <EmptyState message={t`No credits earned yet.`} /> : null}
     <ul className="grid gap-2">
       {rows.map((row) => <li key={row.id} className="flex flex-wrap items-center gap-3 rounded-control border border-line p-3 text-sm">
-        <span className="min-w-0 flex-1 basis-48 text-ink">{row.member_name || t`Member #${row.member}`} · {creditLabel(row)}
-          <span className="text-muted"> · {t`from ${hoursLabel(row.minutes_converted)}`} · {formatDate(row.created_at)}</span></span>
+        <span className="min-w-0 flex-1 basis-48 text-ink">{row.member_name || t`Member #${ph({ member: row.member })}`} · {creditLabel(row)}
+          <span className="text-muted"> · {t`from ${ph({ hoursLabel: hoursLabel(row.minutes_converted) })}`} · {formatDate(row.created_at)}</span></span>
         <StatusPill tone={row.status === "available" ? "success" : "neutral"} label={creditStatusLabel(row.status)} />
         {row.status === "available" ? <button type="button" className="desk-button-ghost min-h-11" disabled={voidCredit.isPending} onClick={() => { voidCredit.reset(); setConfirming(row.id); }}>{t`Void`}</button> : null}
       </li>)}

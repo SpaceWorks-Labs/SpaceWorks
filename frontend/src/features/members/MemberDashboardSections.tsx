@@ -1,6 +1,6 @@
 import { formatDate } from "../../lib/format";
 import { formatMoney } from "../../lib/money";
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { EmptyState, ListRow, ProgressBar, StatusPill, StatCard, statusToneMap } from "../../components/ui";
 import { hoursText } from "../payments/IncludedHoursLine";
 import { requestStatusLabel } from "../../components/ui/StatusStepper";
@@ -59,7 +59,7 @@ export function MemberIncludedHours({ rows }: { rows: MemberActivity["included_h
             <span className="tabular-nums text-ink">{t`${left} of ${total} h left`}</span></p>
           <ProgressBar value={row.remaining_minutes / row.allowance_minutes} label={t`${label}: ${left} of ${total} hours left`}
             tone={row.remaining_minutes === 0 ? "danger" : row.remaining_minutes * 5 <= row.allowance_minutes ? "warn" : "accent"} />
-          <p className="text-xs text-muted">{t`${row.plan_name} · resets after ${ends}`}</p>
+          <p className="text-xs text-muted">{t`${ph({ planName: row.plan_name })} · resets after ${ends}`}</p>
         </li>;
       })}</ul>
     </section>
@@ -79,7 +79,7 @@ export function MemberDues({ dues, currency }: { dues: MemberActivity["membershi
   return (
     <section className="desk-panel p-5">
       <h2 className="title-panel">{t`Membership fee`}</h2>
-<div className="mt-3 grid gap-3 sm:grid-cols-2"><StatCard label={t`Membership fee`} value={feeCurrency ? formatMoney(dues.dues_amount, feeCurrency) : dues.dues_amount} />{outstanding.map(([currency, amount]) => <StatCard key={currency} label={outstanding.length > 1 ? t`Outstanding (all charges, ${currency.toUpperCase()})` : t`Outstanding (all charges)`} value={formatMoney(amount, currency)} />)}</div>
+<div className="mt-3 grid gap-3 sm:grid-cols-2"><StatCard label={t`Membership fee`} value={feeCurrency ? formatMoney(dues.dues_amount, feeCurrency) : dues.dues_amount} />{outstanding.map(([currency, amount]) => <StatCard key={currency} label={outstanding.length > 1 ? t`Outstanding (all charges, ${ph({ currency: currency.toUpperCase() })})` : t`Outstanding (all charges)`} value={formatMoney(amount, currency)} />)}</div>
       {unavailable ? (
         <p className="mt-1 text-sm text-muted">
           {t`Outstanding balance is unavailable right now.`}</p>
@@ -102,11 +102,11 @@ export function MemberHistory({
 }) {
   if (!loans?.length && !requests?.length) return <EmptyState message={t`No returned items yet. Your borrowing history will appear here.`} />;
   return <section className="grid gap-4"><h2 className="title-panel">{t`Your history`}</h2>
-    {requests?.length ? <><h3 className="title-section">{t`Requests`}</h3>{requests.map((row, index) => <ListRow key={`${row.created_at}-${index}`} title={plural(row.item_count, { one: "# item requested", other: "# items requested" })} identity={{ kind: "date", date: row.created_at }}
-      meta={<>{t`${row.returned_quantity} returned`}{row.damaged_quantity || row.missing_quantity ? <span className="block text-danger">{t`${row.damaged_quantity} damaged, ${row.missing_quantity} missing`}</span> : null}</>}
+    {requests?.length ? <><h3 className="title-section">{t`Requests`}</h3>{requests.map((row, index) => <ListRow key={`${row.created_at}-${index}`} title={plural(ph({ itemCount: row.item_count }), { one: "# item requested", other: "# items requested" })} identity={{ kind: "date", date: row.created_at }}
+      meta={<>{t`${ph({ returnedQuantity: row.returned_quantity })} returned`}{row.damaged_quantity || row.missing_quantity ? <span className="block text-danger">{t`${ph({ damagedQuantity: row.damaged_quantity })} damaged, ${ph({ missingQuantity: row.missing_quantity })} missing`}</span> : null}</>}
       right={<div className="grid justify-items-start gap-2"><StatusPill label={requestStatusLabel(row.status)} tone={statusToneMap[row.status]} />
         {withdraw && row.id && WITHDRAWABLE.includes(row.status) ? <MemberRequestWithdraw {...withdraw} requestId={row.id} /> : null}</div>} />)}</> : null}
     {loans?.length ? <><h3 className="title-section">{t`Returned items`}</h3>{loans.map((row, index) => <ListRow key={`${row.label}-${index}`} title={row.label} identity={row.returned_at ? { kind: "date", date: row.returned_at } : undefined}
-      meta={row.returned_at ? t`Returned ${formatDate(row.returned_at)}` : undefined} right={row.returned_late ? <StatusPill label={t`Returned late`} tone="warn" /> : <StatusPill label={t`Returned`} tone="success" />} />)}</> : null}
+      meta={row.returned_at ? t`Returned ${ph({ returnedAt: formatDate(row.returned_at) })}` : undefined} right={row.returned_late ? <StatusPill label={t`Returned late`} tone="warn" /> : <StatusPill label={t`Returned`} tone="success" />} />)}</> : null}
   </section>;
 }

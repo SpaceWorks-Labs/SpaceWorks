@@ -5,6 +5,8 @@ Deleting is allowed only while no card was ever approved; otherwise archive it (
 219(h)): it is closed and hidden from active lists, and its cards keep verifying until
 revoked or expired (Q10).
 """
+import hashlib
+import json
 from datetime import date
 
 from django.shortcuts import get_object_or_404
@@ -93,10 +95,29 @@ def create(actor, organization, makerspace, values):
     return programme
 
 
+def settings_version(programme):
+    """P7-F9: a token for the editable settings, read with the programme and sent back on PATCH. It changes when a
+    setting or the archive state does, never when approving a card bumps `next_sequence` (unlike `updated_at`)."""
+    values = {key: getattr(programme, key) for key in (*EDITABLE, "archived_at")}
+    raw = json.dumps(values, sort_keys=True, default=str, separators=(",", ":"))
+    return hashlib.sha256(raw.encode()).hexdigest()[:16]
+
+
+class StaleProgrammeVersion(Exception):
+    """The PATCH carried a version that no longer matches: the view answers 409 `stale_version` with `programme`."""
+
+    def __init__(self, programme):
+        super().__init__("stale_version")
+        self.programme = programme
+
+
 @transaction.atomic
-def update(actor, programme, values):
+def update(actor, programme, values, *, expected_version=None):
     lock_makerspaces((programme.makerspace_id,), role="write")
     programme = IdProgramme.objects.select_for_update().get(pk=programme.pk)
+    # Absent = today's last-write-wins for older clients; present and stale = refuse, nothing written.
+    if expected_version is not None and expected_version != settings_version(programme):
+        raise StaleProgrammeVersion(programme)
     if programme.archived_at is not None and values.get("status") == IdProgramme.Status.ACTIVE:
         raise ValidationError({"status": gettext("Restore this programme from the archive before reopening it.")})
     data = _clean(values, programme)

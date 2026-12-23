@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -63,16 +63,16 @@ export function MembershipInsights({ makerspaceId }: { makerspaceId: number }) {
     ]}
     main={[
       { title: t`Membership bridge`, empty: { message: t`No membership activity in this year.` }, isEmpty: !bridgeRows.length,
-        content: <p className="text-sm text-ink">{t`Start ${num(bridgeRows[0]?.start)} + joined ${sum(bridgeRows, "joined")} + came back ${sum(bridgeRows, "came_back")}− lapsed ${sum(bridgeRows, "lapsed")} − revoked ${sum(bridgeRows, "revoked")} = end ${num(bridgeRows.at(-1)?.end)}`}</p> },
+        content: <p className="text-sm text-ink">{t`Start ${ph({ num: num(bridgeRows[0]?.start) })} + joined ${ph({ sum: sum(bridgeRows, "joined") })} + came back ${ph({ cameBackSum: sum(bridgeRows, "came_back") })}− lapsed ${ph({ lapsedSum: sum(bridgeRows, "lapsed") })} − revoked ${ph({ revokedSum: sum(bridgeRows, "revoked") })} = end ${ph({ bridgeRowEnd: num(bridgeRows.at(-1)?.end) })}`}</p> },
       { title: t`Renewals: forecast and actual`, empty: { message: t`No terms ended in this year.` }, isEmpty: !renewalRows.length,
         content: <ul className="grid gap-1 text-sm">{renewalRows.map((row) => <li key={`${row.period}-${row.currency}`}>
-          {t`${String(row.period)}: forecast ${formatMoney(String(row.forecast_amount ?? 0), String(row.currency ?? ""))} · collected ${formatMoney(String(row.actual_amount ?? 0), String(row.currency ?? ""))}`}</li>)}</ul> },
+          {t`${ph({ period: String(row.period) })}: forecast ${ph({ forecastAmount: formatMoney(String(row.forecast_amount ?? 0), String(row.currency ?? "")) })} · collected ${ph({ actualAmount: formatMoney(String(row.actual_amount ?? 0), String(row.currency ?? "")) })}`}</li>)}</ul> },
       { title: t`Applications`, empty: { message: t`No join requests in this year.` }, isEmpty: !funnelRows.length,
-        content: <p className="text-sm text-ink">{t`Submitted ${sum(funnelRows, "submitted")}, approved ${sum(funnelRows, "approved")}, rejected ${sum(funnelRows, "rejected")}.`}{waits.length ? t` Median wait about ${Math.round(waits.reduce((a, b) => a + b, 0) / waits.length)} hours.` : ""}</p> },
+        content: <p className="text-sm text-ink">{t`Submitted ${ph({ sum: sum(funnelRows, "submitted") })}, approved ${ph({ approvedSum: sum(funnelRows, "approved") })}, rejected ${ph({ rejectedSum: sum(funnelRows, "rejected") })}.`}{waits.length ? t` Median wait about ${ph({ waitTotal: Math.round(waits.reduce((a, b) => a + b, 0) / waits.length) })} hours.` : ""}</p> },
       { title: t`Expiring in the next 13 weeks`, empty: { message: t`No terms end in the next 13 weeks.` },
         isEmpty: !calendarRows.some((row) => num(row.terms_ending)),
         content: <ul className="grid gap-1 text-sm">{calendarRows.filter((row) => num(row.terms_ending)).map((row) =>
-          <li key={`${row.week_start}-${row.currency}`}>{t`Week of ${formatCalendarDate(String(row.week_start))}: ${num(row.terms_ending)} ending`}</li>)}</ul> },
+          <li key={`${row.week_start}-${row.currency}`}>{t`Week of ${ph({ weekStart: formatCalendarDate(String(row.week_start)) })}: ${ph({ num: num(row.terms_ending) })} ending`}</li>)}</ul> },
       { title: t`Breakdowns`, empty: { message: t`No active members yet.` }, isEmpty: !breakdownRows.length,
         content: <ul className="grid gap-1 text-sm">{breakdownRows.map((row) =>
           <li key={`${row.dimension}-${row.value}`}>{String(row.dimension).replace("_", " ")}: {String(row.value)} — {num(row.members)}</li>)}</ul> },

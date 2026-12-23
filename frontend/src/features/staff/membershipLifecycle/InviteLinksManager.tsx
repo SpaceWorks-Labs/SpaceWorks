@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -11,6 +11,7 @@ import { Panel } from "../panels/shared";
 import { UnitPicker } from "../units/UnitPicker";
 import { InviteGroupingPresets } from "./InviteGroupingPresets";
 import { useMemberUnits } from "../units/unitsApi";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 const errorText = (error: unknown) => (error instanceof StructuredApiError ? error.message : t`That did not work.`);
 
@@ -43,14 +44,14 @@ export function InviteLinksManager({ makerspaceId, slug, unitsOn = false, groupi
   const failure = placed.general || (revoke.error ? errorText(revoke.error) : "");
   return <Panel title={t`Invite links`}>
     <p className="mb-3 text-sm text-muted">{t`A link lets people join even when the space or plan is invite-only. Each use is counted; revoke a link at any time.`}</p>
-    {created?.code ? <div role="status" className="mb-3 grid gap-1 rounded-xl border border-line p-3 text-sm">
+    {created?.code ? <LiveStatus as="div" className="mb-3 grid gap-1 rounded-xl border border-line p-3 text-sm">
       <span>{t`Copy this link now; it is not shown again.`}</span>
       <input className="desk-input" readOnly value={shareUrl} aria-label={t`New invite link`} onFocus={(event) => event.target.select()} />
-    </div> : null}
+    </LiveStatus> : null}
     {links.isError ? <ErrorBlock error={links.error} resource={t`invite links`} onRetry={() => { void links.refetch(); }} /> : null}
     {links.isSuccess && !links.data.length ? <EmptyState message={t`No invite links yet.`} /> : null}
-    {links.data?.map((link) => <ListRow key={link.id} title={link.label || t`Link #${link.id}`} identity={{ kind: "icon", icon: "Mail", tone: "accent" }}
-      meta={<>{link.plan_name || t`Default plan`}{groupingsOn && link.grouping_values && Object.keys(link.grouping_values).length ? ` · ${t`${Object.keys(link.grouping_values).length} preset groupings`}` : ""}{unitsOn && link.unit ? ` · ${unitName(link.unit) ?? t`Unit #${link.unit}`}` : ""} · {t`${link.uses}/${link.max_uses} used`}</>}
+    {links.data?.map((link) => <ListRow key={link.id} title={link.label || t`Link #${ph({ linkId: link.id })}`} identity={{ kind: "icon", icon: "Mail", tone: "accent" }}
+      meta={<>{link.plan_name || t`Default plan`}{groupingsOn && link.grouping_values && Object.keys(link.grouping_values).length ? ` · ${t`${ph({ objectCount: Object.keys(link.grouping_values).length })} preset groupings`}` : ""}{unitsOn && link.unit ? ` · ${unitName(link.unit) ?? t`Unit #${ph({ unit: link.unit })}`}` : ""} · {t`${ph({ uses: link.uses })}/${ph({ maxUses: link.max_uses })} used`}</>}
       right={<div className="flex flex-wrap items-center gap-2">
         <StatusPill tone={link.live ? "success" : "neutral"} label={link.live ? t`Live` : link.revoked_at ? t`Revoked` : t`Used up or expired`} />
         {link.live ? <button className="desk-button" type="button" disabled={revoke.isPending} onClick={() => setRevoking(link)}>{t`Revoke…`}</button> : null}
@@ -68,7 +69,7 @@ export function InviteLinksManager({ makerspaceId, slug, unitsOn = false, groupi
     </form>
     {failure ? <p role="alert" className="mt-2 text-sm text-danger">{failure}</p> : null}
     {/* UX-PRO M3: revoking stops a link other people may already hold, so it asks first. */}
-    <ConfirmDialog open={revoking !== null} tone="danger" title={revoking?.label ? t`Revoke ${revoking.label}?` : t`Revoke this link?`}
+    <ConfirmDialog open={revoking !== null} tone="danger" title={revoking?.label ? t`Revoke ${ph({ revokingLabel: revoking.label })}?` : t`Revoke this link?`}
       message={t`Anyone holding the link can no longer join with it. People who already joined are not affected.`}
       confirmLabel={t`Revoke link`} pending={revoke.isPending} onCancel={() => setRevoking(null)}
       onConfirm={() => { if (revoking) revoke.mutate(revoking.id, { onSettled: () => setRevoking(null) }); }} />

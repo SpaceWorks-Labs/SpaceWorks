@@ -1,10 +1,16 @@
-import { render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render as renderView, screen } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { MemberAuthPanel } from "./MemberAuthPanel";
 
 vi.mock("../../lib/api", async () => ({ ...await vi.importActual<typeof import("../../lib/api")>("../../lib/api"),
   publicV1Request: vi.fn().mockResolvedValue({}) }));
 vi.mock("../auth/SocialSignInButtons", () => ({ SocialSignInButtons: () => null }));
+
+// The sign-in switches come from a shared TanStack query, so the panel always renders under a client.
+const render = (ui: ReactElement) => renderView(ui, { wrapper: ({ children }) =>
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider> });
 
 describe("member sign-in", () => {
   it("is a whole page on its own", async () => {

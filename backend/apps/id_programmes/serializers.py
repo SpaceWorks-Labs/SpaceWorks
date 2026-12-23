@@ -18,6 +18,8 @@ class IdProgrammeSerializer(serializers.ModelSerializer):
     counts = serializers.SerializerMethodField()
     can_manage = serializers.SerializerMethodField()
     organization_slug = serializers.CharField(source="organization.slug", read_only=True)
+    version = serializers.SerializerMethodField(
+        help_text="Send back on PATCH; a stale one answers 409 `stale_version` with the current programme.")
 
     class Meta:
         model = IdProgramme
@@ -25,9 +27,9 @@ class IdProgrammeSerializer(serializers.ModelSerializer):
                   "registration_open",
                   "requires_approval", "id_prefix", "next_sequence", "validity_mode", "valid_until", "validity_days",
                   "photo_mode", "form_schema", "public_verify", "email_daily_cap", "counts", "can_manage",
-                  "archived_at", "created_at", "updated_at")
+                  "archived_at", "created_at", "updated_at", "version")
         read_only_fields = ("id", "organization", "organization_slug", "makerspace", "slug", "next_sequence", "counts",
-                            "can_manage", "archived_at",
+                            "can_manage", "archived_at", "version",
                             "created_at", "updated_at")
         extra_kwargs = {"description": {"max_length": 10000}, "form_schema": {"validators": [MaxItemsValidator(200)]}}
 
@@ -38,6 +40,10 @@ class IdProgrammeSerializer(serializers.ModelSerializer):
             from django.db.models import Count
             rows = dict(obj.cards.values_list("status").annotate(total=Count("id")))
         return {"all": sum(rows.values()), **{status: rows.get(status, 0) for status in CARD_STATUSES}}
+
+    def get_version(self, obj) -> str:
+        from .services import settings_version
+        return settings_version(obj)
 
     def get_can_manage(self, obj) -> bool:
         request = self.context.get("request")

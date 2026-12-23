@@ -30,12 +30,12 @@ export function communityMemberTabs(features: string[], membershipEnabled: boole
   return tabs.filter(([, , key]) => featureEnabled(features, key)).map(([key, label]) => ({ key, label, href: `#${key}` }));
 }
 
-export function CommunityMemberTab({ tab, makerspaceId, features, canManageMakerspace, slug }: {
-  tab: string; makerspaceId: number; features: string[]; canManageMakerspace: boolean; slug?: string;
+export function CommunityMemberTab({ tab, makerspaceId, features, canManageMakerspace, slug, currentUserId }: {
+  tab: string; makerspaceId: number; features: string[]; canManageMakerspace: boolean; slug?: string; currentUserId?: number;
 }) {
   if (tab === "guests") return <GuestPassDesk makerspaceId={makerspaceId} dayPassesOn={featureEnabled(features, "membership.day_passes")} />;
   if (tab === "minors") return <MinorsDesk makerspaceId={makerspaceId} canManageMakerspace={canManageMakerspace} />;
-  if (tab === "volunteering") return <VolunteerQueue makerspaceId={makerspaceId} />;
+  if (tab === "volunteering") return <VolunteerQueue makerspaceId={makerspaceId} currentUserId={currentUserId} />;
   if (tab === "notices") return <NoticeDesk makerspaceId={makerspaceId} publicHref={slug ? `/m/${slug}` : undefined} />;
   if (tab === "pauses") return <PauseDesk makerspaceId={makerspaceId} />;
   if (tab === "lostfound") return <LostFoundDesk makerspaceId={makerspaceId} />;

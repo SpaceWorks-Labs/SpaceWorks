@@ -32,7 +32,7 @@ describe("UseProfilePhoto", () => {
     fireEvent.click(screen.getByLabelText(/stored privately on my member card/));
     expect(button).toBeEnabled();
     fireEvent.click(button);
-    await waitFor(() => expect(memberRequest).toHaveBeenCalledWith(COPY, { method: "POST", body: JSON.stringify({ consent: true }) }));
+    await waitFor(() => expect(memberRequest).toHaveBeenCalledWith(COPY, { method: "POST", body: JSON.stringify({ consent: true, consent_version: "2026-12", consent_locale: "en" }) }));
     expect(await screen.findByText("Your card now has a copy of your profile photo.")).toBeVisible();
   });
 
@@ -53,7 +53,7 @@ describe("UseProfilePhoto", () => {
     const client = mount();
     fireEvent.click(await screen.findByLabelText(/stored privately on my member card/));
     fireEvent.click(screen.getByRole("button", { name: "Use my profile photo for my card" }));
-    await waitFor(() => expect(memberRequest).toHaveBeenCalledWith(COPY, { method: "POST", body: JSON.stringify({ consent: true }) }));
+    await waitFor(() => expect(memberRequest).toHaveBeenCalledWith(COPY, { method: "POST", body: JSON.stringify({ consent: true, consent_version: "2026-12", consent_locale: "en" }) }));
     expect(await screen.findByText("This makerspace does not copy profile photos onto cards.")).toBeVisible();
     expect(client.getMutationCache().getAll()[0]?.state.error).toMatchObject({ status: 404, code: "not_found" });
     expect(screen.queryByRole("button", { name: /Use my profile photo for my card|Retry/ })).toBeNull();

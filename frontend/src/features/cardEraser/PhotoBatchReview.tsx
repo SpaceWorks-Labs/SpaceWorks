@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 
 import { StatusPill } from "../../components/ui";
 import { eraserErrorText, type Batch, type BatchItem } from "./api";
@@ -36,12 +36,12 @@ function Row({ item, holders, disabled, onChoose }: { item: BatchItem; holders: 
   const choices = item.status === "ambiguous" ? item.candidates : holders;
   const label = (person: Batch["holders"][number]) => person.number ? `${person.name} (${person.number})` : person.name;
   const select = (item.status === "ambiguous" || item.status === "unmatched") && item.error_code !== "unreadable_image"
-    ? <select className="desk-input min-h-11 w-full min-w-0" aria-label={t`Choose the person for ${item.filename}`} disabled={disabled}
+    ? <select className="desk-input min-h-11 w-full min-w-0" aria-label={t`Choose the person for ${ph({ filename: item.filename })}`} disabled={disabled}
       value={item.holder_id ?? ""} onChange={(event) => onChoose(item, { holder_id: event.target.value ? Number(event.target.value) : null })}>
       <option value="">{t`Skip this photo`}</option>
       {choices.map((person) => <option key={person.id} value={person.id}>{label(person)}</option>)}</select> : null;
   const decide = item.holder_id && item.error_code !== "duplicate_file"
-    ? <select className="desk-input min-h-11 w-full min-w-0" aria-label={t`What to do with ${item.filename}`} disabled={disabled}
+    ? <select className="desk-input min-h-11 w-full min-w-0" aria-label={t`What to do with ${ph({ filename: item.filename })}`} disabled={disabled}
       value={item.decision === "apply" ? (item.status === "has_photo" ? "replace" : "apply") : item.decision}
       onChange={(event) => onChoose(item, { decision: event.target.value as BatchItem["decision"] })}>
       {item.status === "has_photo" ? <><option value="keep">{t`Keep their current photo`}</option><option value="replace">{t`Replace it`}</option></>

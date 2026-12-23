@@ -91,7 +91,7 @@ it.each([
   ["waiver", { accepted: true }, "Accept waiver"],
   ["referral", { state: "invited" }, "Sending…"],
   ["claim", { id: 19, outcome: "pending_approval" }, "Claiming…"],
-  ["checkout", { checkout_url: "#member-checkout" }, "Generate payment link"],
+  ["checkout", { checkout_url: "https://checkout.example.test/member" }, "Generate payment link"],
 ] as const)("%s sends one pending write and refreshes member data", async (action, response, pending) => {
   let finish: (value: unknown) => void = () => undefined;
   const client = show(action, () => new Promise(resolve => { finish = resolve; }));
@@ -102,12 +102,15 @@ it.each([
   fireEvent.click(busy);
   const { path, options } = actions[action];
   expect(request.mock.calls.filter(([, init]) => init?.method === "POST")).toEqual([[path, options]]);
+  const assign = vi.fn();
+  if (action === "checkout") vi.stubGlobal("location", { ...window.location, assign });
   try {
     finish(response);
     await waitFor(() => expect(client.getMutationCache().getAll()[0]?.state.status).toBe("success"));
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["member"] });
-    if (action === "checkout") expect(window.location.hash).toBe("#member-checkout");
+    if (action === "checkout") expect(assign).toHaveBeenCalledWith("https://checkout.example.test/member");
   } finally {
+    vi.unstubAllGlobals();
     window.history.replaceState(null, "", window.location.pathname + window.location.search);
   }
 });
@@ -146,12 +149,13 @@ it.each([
   ["join", "Retry"], ["waiver", "Retry"], ["referral", "Retry"], ["claim", "Retry"], ["checkout", "Retry"],
 ] as const)("%s keeps Retry for a service outage and resends the same request", async (action, retryLabel) => {
   const submit = vi.fn().mockRejectedValueOnce(new StructuredApiError(503, { code: "tenant_migration_gate_unavailable", detail: "Service unavailable." }))
-    .mockResolvedValueOnce(action === "checkout" ? { checkout_url: "#member-checkout" } : { state: "requested", outcome: "pending_approval" });
+    .mockResolvedValueOnce(action === "checkout" ? { checkout_url: "https://checkout.example.test/member" } : { state: "requested", outcome: "pending_approval" });
   const client = show(action, submit);
   await trigger(action);
   await waitFor(() => expect(screen.getAllByText("Service unavailable.").some(node => node.closest('[role="alert"]'))).toBe(true));
   const retry = screen.getByRole("button", { name: retryLabel });
   expect(client.getMutationCache().getAll()[0]?.state.error).toMatchObject({ status: 503, code: "tenant_migration_gate_unavailable" });
+  if (action === "checkout") vi.stubGlobal("location", { ...window.location, assign: vi.fn() });
   try {
     fireEvent.click(retry);
     await waitFor(() => expect(submit).toHaveBeenCalledTimes(2));
@@ -159,6 +163,7 @@ it.each([
     expect(request.mock.calls.filter(([, init]) => init?.method === "POST")).toEqual([[path, options], [path, options]]);
     await waitFor(() => expect(client.getMutationCache().getAll()[1]?.state.status).toBe("success"));
   } finally {
+    vi.unstubAllGlobals();
     window.history.replaceState(null, "", window.location.pathname + window.location.search);
   }
 });

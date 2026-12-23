@@ -1,6 +1,6 @@
 // ID programmes this space hosts for an organisation it belongs to: pick the organisation,
 // see its programmes with their counts, start a new one from a preset, open one.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 
 import { Badge, EmptyState, ErrorBlock } from "../../../components/ui";
@@ -57,7 +57,7 @@ function ProgrammeCardRow({ programme, onOpen }: { programme: Programme; onOpen:
       <Badge tone={programme.archived_at ? "neutral" : STATUS_TONE[programme.status]}>
         {programme.archived_at ? t`Archived` : STATUS_LABEL[programme.status]}</Badge>
     </div>
-    <p className="text-sm text-muted">{t`${programme.counts.approved} approved · ${programme.counts.pending} waiting · ${programme.counts.all} in all`}{programme.registration_open ? t` · joining open` : ""}</p>
+    <p className="text-sm text-muted">{t`${ph({ approved: programme.counts.approved })} approved · ${ph({ pending: programme.counts.pending })} waiting · ${ph({ all: programme.counts.all })} in all`}{programme.registration_open ? t` · joining open` : ""}</p>
     <div><button type="button" className="desk-button min-h-11" onClick={onOpen}>{t`Open`}</button></div>
   </li>;
 }

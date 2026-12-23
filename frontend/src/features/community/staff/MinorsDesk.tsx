@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -12,6 +12,14 @@ import { DeskConsentDialog, RecordMinorDialog } from "./MinorDialogs";
 import { GuardianTermsPanel } from "./GuardianTermsPanel";
 import { MinorConsentHistory } from "./MinorConsentHistory";
 import { LogoLoader } from "../../../components/LogoLoader";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
+
+/** Age and guardian as one message with named parts, never a `t` glued into a template (line-web-02-r2 F7, P2-F21). */
+function minorSummaryText({ age, guardian_name, guardian_email }: MinorProfile) {
+  const guardian = guardian_name || guardian_email;
+  if (age !== null) return guardian ? t`Age ${age} · Guardian: ${guardian}` : t`Age ${age} · No guardian recorded`;
+  return guardian ? t`Declared under age · Guardian: ${guardian}` : t`Declared under age · No guardian recorded`;
+}
 
 /**
  * Members › Minors (decision 223 k): who is recorded as under age, their guardian, and whether a
@@ -49,15 +57,14 @@ export function MinorsDesk({ makerspaceId, canManageMakerspace }: { makerspaceId
         {rows.map((row) => <li key={row.id} className="flex flex-wrap items-start gap-3 rounded-2xl border border-line bg-panel p-4">
           <div className="min-w-0 flex-1 basis-56">
             <p className="title-section break-words">{row.user_name}</p>
-            <p className="text-sm text-muted">{row.age !== null ? t`Age ${row.age}` : t`Declared under age`}
-              {row.guardian_name || row.guardian_email ? ` · ${t`Guardian: ${row.guardian_name || row.guardian_email}`}` : ` · ${t`No guardian recorded`}`}</p>
+            <p className="text-sm text-muted">{minorSummaryText(row)}</p>
             {row.guardian_email || row.guardian_phone ? <p className="text-sm text-muted [overflow-wrap:anywhere]">{[row.guardian_email, row.guardian_phone].filter(Boolean).join(" · ")}</p> : null}
             {row.current_consent_id !== null && !row.cleared_at ? <p className="text-sm text-muted">
-              {row.current_consent_signed_at ? t`Current consent: version ${row.current_consent_version ?? ""}, signed ${formatDate(row.current_consent_signed_at)}` : t`Current consent: version ${row.current_consent_version ?? ""}`}</p> : null}
+              {row.current_consent_signed_at ? t`Current consent: version ${ph({ currentConsentVersion: row.current_consent_version ?? "" })}, signed ${ph({ date: formatDate(row.current_consent_signed_at) })}` : t`Current consent: version ${ph({ currentConsentVersion: row.current_consent_version ?? "" })}`}</p> : null}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {row.cleared_at ? <StatusPill label={t`No longer a minor`} />
-              : row.consent_state === "valid" ? <StatusPill tone="success" label={row.consent_valid_until ? t`Consent until ${formatDate(row.consent_valid_until)}` : t`Consent on file`} />
+              : row.consent_state === "valid" ? <StatusPill tone="success" label={row.consent_valid_until ? t`Consent until ${ph({ date: formatDate(row.consent_valid_until) })}` : t`Consent on file`} />
               : <StatusPill tone="warn" label={t`Consent needed`} />}
             {!row.cleared_at ? <>
               <button type="button" className="desk-button min-h-11" onClick={() => setConsentFor(row)}>{t`Record desk signature`}</button>
@@ -68,10 +75,10 @@ export function MinorsDesk({ makerspaceId, canManageMakerspace }: { makerspaceId
             <button type="button" className="desk-button-ghost min-h-11" aria-expanded={historyFor === row.id}
               onClick={() => setHistoryFor(historyFor === row.id ? null : row.id)}>{historyFor === row.id ? t`Hide consent history` : t`Consent history`}</button>
           </div>
-          {lastConsent?.profile === row.id ? <div role="status" className="flex w-full flex-wrap items-center gap-3 text-sm text-success-ink">
-            {t`Consent recorded on version ${lastConsent.consent.terms_version}.`}
+          {lastConsent?.profile === row.id ? <LiveStatus as="div" className="flex w-full flex-wrap items-center gap-3 text-sm text-success-ink">
+            {t`Consent recorded on version ${ph({ termsVersion: lastConsent.consent.terms_version })}.`}
             <button type="button" className="desk-button-ghost min-h-11" disabled={revoke.isPending} onClick={() => confirmRevoke(row, lastConsent.consent.id)}>{t`Undo: revoke this consent`}</button>
-          </div> : null}
+          </LiveStatus> : null}
           {historyFor === row.id ? <MinorConsentHistory makerspaceId={makerspaceId} profileId={row.id} /> : null}
         </li>)}
       </ul>
@@ -82,7 +89,7 @@ export function MinorsDesk({ makerspaceId, canManageMakerspace }: { makerspaceId
       confirmLabel={clear.error && isRetryable(clear.error) ? t`Retry` : t`No longer a minor`} pending={clear.isPending} error={clear.error}
       message={t`This person will no longer be subject to the minor rules. Their consent history will stay on record.`}
       onCancel={() => setClearing(null)} onConfirm={() => { if (clearing) clear.mutate(clearing.id); }} />
-    <ConfirmDialog open={minors.isSuccess && Boolean(revoking)} tone="danger" title={revoking ? t`Revoke ${revoking.minor.user_name}'s consent?` : t`Revoke this consent?`}
+    <ConfirmDialog open={minors.isSuccess && Boolean(revoking)} tone="danger" title={revoking ? t`Revoke ${ph({ userName: revoking.minor.user_name })}'s consent?` : t`Revoke this consent?`}
       confirmLabel={revoke.error && isRetryable(revoke.error) ? t`Retry` : t`Revoke consent`} pending={revoke.isPending} error={revoke.error}
       message={t`The minor is refused again until a guardian signs a new consent. The revoked consent stays in the history.`}
       onCancel={() => { revoke.reset(); setRevoking(null); }} onConfirm={() => { if (revoking) revoke.mutate(revoking.consentId); }} />

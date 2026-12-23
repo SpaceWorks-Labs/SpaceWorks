@@ -13,11 +13,29 @@ const methodLabel = (method: string) => ({
   guardian_account: t`Signed in the guardian's account`, staff_recorded: t`Recorded at the desk`,
 } as Record<string, string>)[method] ?? method;
 
-function rowState(row: ConsentHistoryRow) {
-  if (row.revoked_at) return <StatusPill tone="danger" label={t`Revoked ${formatDate(row.revoked_at)}`} />;
-  if (row.is_live) return <StatusPill tone="success" label={t`Live until ${formatDate(row.valid_until)}`} />;
-  return <StatusPill label={t`Expired ${formatDate(row.valid_until)}`} />;
+// Every message below names its placeholders, so the catalogue carries `{until}`, never `{0}` (line-web-02-r2 F7, P2-F21).
+function rowState({ revoked_at, is_live, valid_until }: ConsentHistoryRow) {
+  if (revoked_at) {
+    const revoked = formatDate(revoked_at);
+    return <StatusPill tone="danger" label={t`Revoked ${revoked}`} />;
+  }
+  const until = formatDate(valid_until);
+  if (is_live) return <StatusPill tone="success" label={t`Live until ${until}`} />;
+  return <StatusPill label={t`Expired ${until}`} />;
 }
+
+function versionText({ terms_version: version, method: code }: ConsentHistoryRow) {
+  const method = methodLabel(code);
+  return t`Version ${version} · ${method}`;
+}
+
+function signedText({ signer, signed_at, recorded_by_name: recorder }: ConsentHistoryRow) {
+  const signed = formatDateTime(signed_at);
+  if (signer) return recorder ? t`Signed by ${signer}, ${signed} · recorded by ${recorder}` : t`Signed by ${signer}, ${signed}`;
+  return recorder ? t`Signed ${signed} · recorded by ${recorder}` : t`Signed ${signed}`;
+}
+
+const revokedByText = (name: string) => t`Revoked by ${name}`;
 
 /**
  * Every guardian consent of one minor, newest first (decision 223 k, 1.0.0). Any consent that is
@@ -40,10 +58,9 @@ export function MinorConsentHistory({ makerspaceId, profileId }: { makerspaceId:
     <ul className="grid gap-2">
       {rows.map((row) => <li key={row.id} className="flex flex-wrap items-start gap-3 rounded-xl border border-line p-3">
         <div className="min-w-0 flex-1 basis-56 text-sm">
-          <p className="font-semibold text-ink">{t`Version ${row.terms_version}`} · {methodLabel(row.method)}</p>
-          <p className="text-muted [overflow-wrap:anywhere]">{row.signer ? t`Signed by ${row.signer}, ${formatDateTime(row.signed_at)}` : t`Signed ${formatDateTime(row.signed_at)}`}
-            {row.recorded_by_name ? ` · ${t`recorded by ${row.recorded_by_name}`}` : ""}</p>
-          {row.revoked_at && row.revoked_by_name ? <p className="text-muted">{t`Revoked by ${row.revoked_by_name}`}</p> : null}
+          <p className="font-semibold text-ink">{versionText(row)}</p>
+          <p className="text-muted [overflow-wrap:anywhere]">{signedText(row)}</p>
+          {row.revoked_at && row.revoked_by_name ? <p className="text-muted">{revokedByText(row.revoked_by_name)}</p> : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {rowState(row)}

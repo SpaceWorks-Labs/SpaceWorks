@@ -1,8 +1,8 @@
-import { t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { ConfirmDialog, EmptyState, ErrorText, Field, StatusPill } from "../../../components/ui";
+import { ActionControl, ConfirmDialog, EmptyState, ErrorText, Field, StatusPill } from "../../../components/ui";
 import { StructuredApiError, isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { formatDate } from "../../../lib/format";
 import { useOperationId } from "../../staff/eventProgramme/useOperationId";
@@ -15,7 +15,7 @@ import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
 
 /** Members › Volunteering (decision 223 k): approve logged hours, import verified event shifts, credits. */
-export function VolunteerQueue({ makerspaceId }: { makerspaceId: number }) {
+export function VolunteerQueue({ makerspaceId, currentUserId }: { makerspaceId: number; currentUserId?: number }) {
   const client = useQueryClient();
   const [status, setStatus] = useState("pending");
   const [rejecting, setRejecting] = useState<number | null>(null);
@@ -38,7 +38,10 @@ export function VolunteerQueue({ makerspaceId }: { makerspaceId: number }) {
   });
   const rows = hours.isError ? [] : hours.data?.results ?? [];
   const errors = placeFieldErrors(add.error, ["member_id", "minutes", "worked_on", "description"], add.error ? guestErrorText(add.error) : "");
-  const ready = Boolean(log.member && Number(log.minutes) && log.day && !add.isPending);
+  // Decision 2187: nobody approves their own hours; the server answers 403, this says so up front.
+  const ownLog = currentUserId !== undefined && Number(log.member) === currentUserId;
+  const ownReason = t({ id: "community.volunteer.ownHours", message: "Someone else must approve your volunteer hours." });
+  const ready = Boolean(log.member && Number(log.minutes) && log.day && !add.isPending && !ownLog);
   const invalidPage = page > 1 && ((hours.isSuccess && !rows.length) ||
     (hours.error instanceof StructuredApiError && hours.error.status === 404 && hours.error.code === "not_found"));
   useEffect(() => { if (invalidPage) setPage(current => Math.max(1, current - 1)); }, [invalidPage, page]);
@@ -56,7 +59,9 @@ export function VolunteerQueue({ makerspaceId }: { makerspaceId: number }) {
             <option value="rejected">{entryStatusLabel("rejected")}</option><option value="">{t`All`}</option></select></label>
         <button type="button" className="desk-button min-h-11" disabled={!hours.isSuccess || importShifts.isPending} onClick={() => importShifts.mutate()}>{importShifts.isPending ? <><BoxArt size={16} mono />{t`Importing…`}</> : t`Offer verified event shifts`}</button>
       </div>
-      {importShifts.data ? <p role="status" className="text-sm text-muted">{t`${importShifts.data.created} shift entries added for approval.`}</p> : null}
+      {/* line-web-02-r4 F9: a real plural, in a status node that exists before its message so it is announced. */}
+      <p role="status" className={importShifts.data ? "text-sm text-muted" : "sr-only"}>{importShifts.data
+        ? plural(ph({ created: importShifts.data.created }), { one: "# shift entry added for approval.", other: "# shift entries added for approval." }) : ""}</p>
       {hours.isLoading ? <LogoLoader label={t`Loading volunteer hours…`} size={48} className="min-h-16 py-3" /> : null}
       {hours.isError && !invalidPage ? <ErrorText message={guestErrorText(hours.error)}
         onRetry={isRetryable(hours.error) ? () => void hours.refetch() : undefined} /> : null}
@@ -71,7 +76,8 @@ export function VolunteerQueue({ makerspaceId }: { makerspaceId: number }) {
           <div className="flex flex-wrap items-center gap-2">
             <StatusPill tone={row.status === "approved" ? "success" : row.status === "rejected" ? "danger" : "warn"} label={entryStatusLabel(row.status)} />
             {row.status === "pending" ? <>
-              <button type="button" className="desk-button-primary min-h-11" disabled={decide.isPending} onClick={() => decide.mutate({ id: row.id, approve: true })}>{t`Approve`}</button>
+              <ActionControl primary className="min-h-11" action={{ label: t`Approve`, disabled: decide.isPending || row.member === currentUserId,
+                disabledReason: row.member === currentUserId ? ownReason : undefined, onClick: () => decide.mutate({ id: row.id, approve: true }) }} />
               <button type="button" className="desk-button-ghost min-h-11" disabled={decide.isPending} onClick={() => { decide.reset(); setRejecting(row.id); }}>{t`Reject`}</button>
             </> : null}
           </div>
@@ -88,7 +94,8 @@ export function VolunteerQueue({ makerspaceId }: { makerspaceId: number }) {
         <Field label={t`Day`} error={errors.on("worked_on")}><input className="desk-input" type="date" value={log.day} onChange={(event) => setLog({ ...log, day: event.target.value })} /></Field>
       </div>
       <Field label={t`What they did (optional)`} error={errors.on("description")}><input className="desk-input" maxLength={200} value={log.description} onChange={(event) => setLog({ ...log, description: event.target.value })} /></Field>
-      <div><button type="submit" className="desk-button min-h-11" disabled={!ready}>{add.isPending ? t`Saving…` : t`Log hours`}</button></div>
+      <div className="flex flex-wrap items-center gap-2"><ActionControl submit className="min-h-11" action={{ label: t`Log hours`, disabled: !ready,
+        disabledReason: ownLog ? ownReason : undefined, pending: add.isPending, pendingLabel: t`Saving…` }} /></div>
       {errors.general ? <ErrorText message={errors.general}
         onRetry={add.error && isRetryable(add.error) && ready ? submit : undefined} /> : null}
     </form> : null}

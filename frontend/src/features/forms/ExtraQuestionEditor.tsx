@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Plus, Trash2 } from "lucide-react";
 import { PATTERN_TYPES, type GridAxis, type Question } from "./types";
 
@@ -7,9 +7,9 @@ const newAxis = (label: string): GridAxis => ({ id: `g-${crypto.randomUUID().sli
 function AxisEditor({ title, items, onChange }: { title: string; items: GridAxis[]; onChange: (items: GridAxis[]) => void }) {
   return <fieldset className="grid gap-2"><legend className="text-sm font-semibold">{title}</legend>
     {items.map((item, index) => <div key={item.id} className="flex items-end gap-2">
-      <label className="grid flex-1 gap-1 text-sm">{t`${title} ${index + 1}`}<input className="desk-input" required maxLength={200} value={item.label}
+      <label className="grid flex-1 gap-1 text-sm">{t`${title} ${ph({ number: index + 1 })}`}<input className="desk-input" required maxLength={200} value={item.label}
         onChange={e => onChange(items.map((row, i) => i === index ? { ...row, label: e.target.value } : row))} /></label>
-      <button type="button" className="desk-button-danger-outline" disabled={items.length <= 1} aria-label={t`Remove ${title} ${index + 1}`}
+      <button type="button" className="desk-button-danger-outline" disabled={items.length <= 1} aria-label={t`Remove ${title} ${ph({ number: index + 1 })}`}
         onClick={() => onChange(items.filter((_, i) => i !== index))}><Trash2 size={20} aria-hidden="true" /></button></div>)}
     <button type="button" className="desk-button justify-self-start" disabled={items.length >= 20} onClick={() => onChange([...items, newAxis(t`New`)])}>
       <Plus size={20} aria-hidden="true" />{t`Add to ${title}`}</button>

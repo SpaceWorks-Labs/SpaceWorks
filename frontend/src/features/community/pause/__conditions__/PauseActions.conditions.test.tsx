@@ -87,7 +87,7 @@ it.each(panels)("conceals an ended pause on $name without offering Retry", async
     throw new Error("Unexpected request: " + path);
   });
   const invalidate = mount(node());
-  fireEvent.click(await screen.findByRole("button", { name: name === "the pause desk" ? "Resume Sam Young" : "Resume now" }));
+  fireEvent.click(await screen.findByRole("button", { name: name === "the pause desk" ? "Resume now: Sam Young" : "Resume now" }));
   expect(await screen.findByText(canonical)).toBeVisible();
   expect(error).toMatchObject({ status: 404, code: "not_found" });
   expect(vi.mocked(staffRequest).mock.calls.filter(([, options]) => options?.method)).toEqual([[staff, { method: "DELETE", body: undefined }]]);

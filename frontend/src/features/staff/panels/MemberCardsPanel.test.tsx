@@ -69,7 +69,11 @@ function route(path: string) {
   if (path.includes("member-cards?status=revoked")) {
     return Promise.resolve({ count: 0, next: null, previous: null, results: [] });
   }
-  if (path.endsWith("/memberships")) return Promise.resolve(memberships);
+  // The member list is the standard page envelope (decision 2096); the issue roster asks the server for members
+  // without a live card (paged-lists-r1 F2): grace here, and 25 more on later pages.
+  if (path.endsWith("/memberships?has_active_card=false&page=1")) {
+    return Promise.resolve({ count: 26, next: "p2", previous: null, results: memberships.filter(row => row.id !== 11) });
+  }
   if (path.endsWith("/member-card-template")) return Promise.resolve(template);
   if (path.endsWith("/member-card-settings")) return Promise.resolve({ auto_issue: true, email_on_issue: false, public_verify: true,
     verify_show_plan: true, design_approval_required: true, email_available: true, photo_cleanup_available: false, wallet_platforms: [] });
@@ -107,6 +111,8 @@ describe("MemberCardsPanel", () => {
     // grace holds no card; ada already does, so only grace is offered an issue button.
     expect(await screen.findByText("grace")).toBeVisible();
     expect(screen.getAllByRole("button", { name: "Issue card" })).toHaveLength(1);
+    // The stat is the server's count over every page, not this page's rows.
+    expect(screen.getByText("Members without a card", { selector: "dt, span, p, div" }).parentElement).toHaveTextContent("26");
 
     await expectNoA11yViolations(container);
   });
@@ -132,6 +138,9 @@ describe("MemberCardsPanel", () => {
         expect.objectContaining({ method: "POST" }),
       ),
     );
+    // The issued member leaves the server-filtered roster: the member list is fetched again.
+    await waitFor(() => expect(staffRequest.mock.calls.filter(([path]) => String(path).includes("has_active_card=false")).length)
+      .toBeGreaterThan(1));
   });
 
   it("asks for confirmation before revoking a card", async () => {
@@ -208,4 +217,14 @@ it("hides ID programmes with membership.id_programmes off", async () => {
   off.unmount();
   renderPanel(["membership.id_programmes"]);
   expect(await screen.findByRole("link", { name: "ID programmes" })).toBeVisible();
+});
+
+it("shows the server's total of active cards, not the 24 on this page (paged-lists-r2 F4)", async () => {
+  const page = Array.from({ length: 24 }, (_, n) => ({ ...card, id: 100 + n, card_number: 200 + n,
+    number_display: `TNK-2026-${200 + n}`, membership_id: 300 + n }));
+  staffRequest.mockImplementation((path: string) => path.includes("member-cards?status=active")
+    ? Promise.resolve({ count: 30, next: "p2", previous: null, results: page }) : route(path));
+  renderPanel();
+  expect(await screen.findByText("TNK-2026-200")).toBeVisible();
+  expect(screen.getByText("Active cards", { selector: "dt, span, p, div" }).parentElement).toHaveTextContent("30");
 });

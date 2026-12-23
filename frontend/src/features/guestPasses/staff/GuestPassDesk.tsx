@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -16,6 +16,7 @@ import { BoxArt } from "../../../components/BoxSpinner";
 import { SearchField } from "../../../components/ui/SearchField";
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { useQueueParams } from "../../staff/useQueueParams";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 const STATUSES = ["", "issued", "active", "expired", "revoked", "converted"];
 const KINDS = ["", "event", "sponsored", "day"];
@@ -71,8 +72,8 @@ export function GuestPassDesk({ makerspaceId, dayPassesOn }: { makerspaceId: num
         <select className="desk-input min-h-11" value={kind} onChange={(event) => pick("pass_kind")(event.target.value)}>
           {KINDS.map((value) => <option key={value} value={value}>{value ? passKindLabel(value) : t`All`}</option>)}</select></label>
     </div>
-    {queue.pass_id ? <p role="status" className="flex flex-wrap items-center gap-2 text-sm text-muted">{t`Showing one pass.`}
-      <button type="button" className="desk-button" onClick={() => setQueue({ pass_id: "" })}>{t`Show every pass`}</button></p> : null}
+    {queue.pass_id ? <LiveStatus className="flex flex-wrap items-center gap-2 text-sm text-muted">{t`Showing one pass.`}
+      <button type="button" className="desk-button" onClick={() => setQueue({ pass_id: "" })}>{t`Show every pass`}</button></LiveStatus> : null}
     {roster.isLoading ? <LogoLoader label={t`Loading guest passes…`} size={48} className="min-h-16 py-3" /> : null}
     {roster.isError ? <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-danger"><p>{guestErrorText(roster.error)}</p>
       {isRetryable(roster.error) ? <button type="button" className="desk-button" onClick={() => void roster.refetch()}>{t`Try again`}</button> : null}</div> : null}
@@ -85,7 +86,7 @@ export function GuestPassDesk({ makerspaceId, dayPassesOn }: { makerspaceId: num
       onRetry={isRetryable(stamp.error) && stamp.variables !== undefined ? () => stamp.mutate(stamp.variables!) : undefined} /> : null}
     <MembershipPagination label={t`guest passes`} page={page} next={roster.data?.next} previous={roster.data?.previous} fetching={roster.isFetching} onPage={setPage} />
     {dialog && roster.isSuccess ? <GuestPassIssueDialog makerspaceId={makerspaceId} mode={dialog} onClose={() => setDialog(null)} /> : null}
-    {revoking && roster.isSuccess ? <Modal open title={t`Withdraw ${revoking.pass.holder_name || revoking.pass.holder_email}'s pass`}
+    {revoking && roster.isSuccess ? <Modal open title={t`Withdraw ${ph({ holderName: revoking.pass.holder_name || revoking.pass.holder_email })}'s pass`}
       busy={revoke.isPending} onClose={() => setRevoking(null)}>
       <form className="grid gap-3" onSubmit={(event) => {
         event.preventDefault();
@@ -115,9 +116,9 @@ function GuestPassRow({ row, stamping, onStamp, onRevoke }: { row: StaffPass; st
   return <li className="flex min-w-0 flex-wrap items-start gap-3 rounded-2xl border border-line bg-panel p-4">
     <div className="min-w-0 flex-1 basis-56">
       <p className="title-section break-words">{row.holder_name || row.holder_email}</p>
-      <p className="text-sm text-muted [overflow-wrap:anywhere]">{row.holder_email}{row.sponsor_name ? ` · ${t`Guest of ${row.sponsor_name}`}` : ""}</p>
+      <p className="text-sm text-muted [overflow-wrap:anywhere]">{row.holder_email}{row.sponsor_name ? ` · ${t`Guest of ${ph({ sponsorName: row.sponsor_name })}`}` : ""}</p>
       <p className="mt-1 text-sm text-muted">{passWindow(row.valid_from, row.valid_until)} · {entitlementSummary(row.entitlements)}</p>
-      {row.revoked_reason ? <p className="mt-1 text-sm text-muted">{t`Reason: ${row.revoked_reason}`}</p> : null}
+      {row.revoked_reason ? <p className="mt-1 text-sm text-muted">{t`Reason: ${ph({ revokedReason: row.revoked_reason })}`}</p> : null}
     </div>
     <div className="flex flex-wrap items-center gap-2">
       <StatusPill label={passKindLabel(row.kind)} />

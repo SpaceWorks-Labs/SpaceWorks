@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from apps.admin_api.list_options import PAGE_PARAMETER, page_schema, paginated_response
 from apps.openapi_errors import errors
 
 from . import asset_library, brand_kit, csv_merge
@@ -25,14 +26,22 @@ KINDS = ("background", "watermark", "image")
 class CardAssetLibraryView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=TAGS, summary="The space's uploaded artwork, newest first (reuse in any design)",
-                   parameters=[OpenApiParameter("kind", str, enum=list(KINDS), required=False)], request=None,
-                   responses={200: CardLibraryAssetSerializer(many=True), **errors(400, 401, 403, 404)})
+    @extend_schema(tags=TAGS, operation_id="api_v1_admin_card_designs_asset_library_list",  # keeps the published name (2157)
+                   summary="The space's uploaded artwork, newest first (reuse in any design)",
+                   description="With `page`: the standard page of every ready asset (24 a page). Without `page` the "
+                               "legacy bare array of the newest 200 is returned, for older clients.",
+                   parameters=[OpenApiParameter("kind", str, enum=list(KINDS), required=False), PAGE_PARAMETER],
+                   request=None,
+                   responses={200: page_schema("CardLibraryAssetPage", CardLibraryAssetSerializer),
+                              **errors(400, 401, 403, 404)})
     def get(self, request, pk):
         design = require_edit(request.user, design_for(request.user, pk))
         kind = request.query_params.get("kind") or None
         if kind and kind not in KINDS:
             raise ValidationError({"kind": gettext("Use background, watermark or image.")})
+        if "page" in request.query_params:  # line-web-01-r2 F1: the whole library, a page at a time
+            return paginated_response(request, self, asset_library.assets(design.makerspace, kind),
+                                      lambda page: CardLibraryAssetSerializer(page, many=True).data)
         rows = asset_library.list_assets(design.makerspace, kind)
         return Response(CardLibraryAssetSerializer(rows, many=True).data)
 

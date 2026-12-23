@@ -4,6 +4,7 @@ from functools import reduce
 from operator import or_
 
 from django.db import migrations, models
+from django.db.migrations.exceptions import IrreversibleError
 from django.db.models import Q
 
 PREFIX = "fernet:"
@@ -25,11 +26,17 @@ def backfill(apps, schema_editor):
             spaces.filter(pk=space.pk).update(**changed)
 
 
+def refuse_reverse(apps, schema_editor):
+    # Irreversible on purpose (line-operations-03-r2, R2-1): the encrypted values are not decrypted back, and
+    # shrinking the two columns to 200 characters would fail (or need truncation) once a ciphertext is longer.
+    raise IrreversibleError("makerspaces 0170 cannot be reversed: integration secrets stay encrypted in 1200-character columns.")
+
+
 class Migration(migrations.Migration):
     dependencies = [("makerspaces", "0169_backfill_renewal_credit")]
     operations = [
         # Legacy plaintext could fill either 200-character column with Unicode.
         migrations.AlterField("makerspace", "telegram_bot_token", models.CharField(max_length=1200, blank=True)),
         migrations.AlterField("makerspace", "smtp_password", models.CharField(max_length=1200, blank=True)),
-        migrations.RunPython(backfill, migrations.RunPython.noop),
+        migrations.RunPython(backfill, refuse_reverse),  # runs first on reverse, so the AlterFields never shrink
     ]

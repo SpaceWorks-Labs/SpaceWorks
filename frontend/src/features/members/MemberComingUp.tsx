@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useSearchParams } from "react-router-dom";
 import { EmptyState, ListRow, SegmentedControl, StatusPill } from "../../components/ui";
 import { formatLocale } from "../../lib/format";
@@ -45,7 +45,7 @@ export function MemberComingUp({ activity, modules, features = [], memberBase, n
         meta={`${labels[entry.kind]} · ${new Date(entry.at).toLocaleString(formatLocale(), { dateStyle: "medium", timeStyle: "short" })}`}
         right={<StatusPill label={entry.status.label} tone={entry.status.tone} />} />
     </li>)}</ul> : <EmptyState message={t`Nothing coming up. Loans you borrow, rooms you book and events you register for will show here by date.`} />}
-    {shown.length > SHOWN ? <p className="text-sm text-muted">{plural(shown.length - SHOWN, {
+    {shown.length > SHOWN ? <p className="text-sm text-muted">{plural(ph({ shownCount: shown.length - SHOWN }), {
       one: "# more is on its own tab.", other: "# more are on their own tabs." })}</p> : null}
   </section>;
 }
@@ -56,7 +56,7 @@ export function comingUp(activity: MemberActivity, modules: string[], features: 
   const lending = modules.includes("request_workflow") && (!features.length || features.includes("loans.enabled"));
   if (lending) for (const loan of activity.active_hardware_loans) {
     if (!loan.due_at) continue;
-    out.push({ kind: "loans", key: `loan:${loan.request_id ?? loan.label}:${loan.checked_out_at}`, title: t`Return ${loan.label}`, at: loan.due_at,
+    out.push({ kind: "loans", key: `loan:${loan.request_id ?? loan.label}:${loan.checked_out_at}`, title: t`Return ${ph({ loanLabel: loan.label })}`, at: loan.due_at,
       status: loan.overdue ? { label: t`Overdue`, tone: "danger" } : { label: t`Due back`, tone: "info" } });
   }
   if (modules.includes("bookings")) for (const [index, booking] of (activity.bookings?.upcoming ?? []).entries()) {

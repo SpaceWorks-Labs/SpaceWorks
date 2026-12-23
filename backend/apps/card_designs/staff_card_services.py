@@ -19,7 +19,7 @@ from apps.makerspaces.models import MakerspaceMembership
 
 from . import staff_card_numbering
 from .lifecycle import on_issue, on_reissue, on_revoke
-from .models_staff_cards import StaffCard
+from .models_staff_cards import STAFF_REVOKE_REASONS, StaffCard
 from .staff_card_roles import role_slugs
 from .switches import staff_cards_on
 
@@ -136,7 +136,8 @@ def revoke_locked(actor, card, *, reason):
     card = StaffCard.objects.select_for_update().get(pk=card.pk)
     if card.revoked_at is not None:
         return card
-    card.revoked_at, card.revoked_reason = timezone.now(), reason[:32]
+    reason = reason if reason in STAFF_REVOKE_REASONS else "other"  # closed vocabulary (decision 2059)
+    card.revoked_at, card.revoked_reason = timezone.now(), reason
     card.save(update_fields=["revoked_at", "revoked_reason", "updated_at"])
     on_revoke("staff_card", card)
     audit.record(actor, "staff_card.revoked", makerspace=card.makerspace, target=card,

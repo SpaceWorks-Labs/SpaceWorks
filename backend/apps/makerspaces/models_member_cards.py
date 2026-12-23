@@ -46,6 +46,8 @@ class MemberCard(ScopedPiiModelMixin, models.Model):
     photo_size_bytes = models.PositiveBigIntegerField(null=True, blank=True)
     photo_consent_at = models.DateTimeField(null=True, blank=True)
     photo_consent_version = models.CharField(max_length=32, blank=True, default="")
+    # Decision 2099: the language the consent text was shown in (a locale_registry code; "" = not sent).
+    photo_consent_locale = models.CharField(max_length=16, blank=True, default="", db_default="")
     # JOIN-D (decisions 12-13). With the space switch `cards.photo_approval` on, a photo the holder (or the join
     # form) supplied waits as `pending`: it is never printed until staff approve it. `rejected` removes the bytes
     # and keeps the staff note for the holder. `none` = nothing to review (no photo, or staff supplied it).

@@ -72,4 +72,18 @@ describe("CommunityPolicySettings", () => {
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/3/community-policy",
       { method: "PATCH", body: JSON.stringify({ minors_admitted: true, join_followup_delay_hours: 48 }) }));
   });
+
+  it("states the 0-or-at-least-15 rule for volunteer minutes and sends nothing below it (paged-lists-r1 F4)", async () => {
+    render(<QueryClientProvider client={new QueryClient()}><CommunityPolicySettings makerspaceId={3} flags={{ minors: false, volunteer: true, joinFunnel: false }} /></QueryClientProvider>);
+    const minutes = await screen.findByLabelText("Minutes per credit");
+    fireEvent.change(minutes, { target: { value: "10" } });
+    expect(screen.getByText("Use 0 to turn conversion off, or at least 15 minutes per credit.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(staffRequest).not.toHaveBeenCalledWith("/admin/makerspaces/3/community-policy", expect.objectContaining({ method: "PATCH" }));
+    fireEvent.change(minutes, { target: { value: "15" } });
+    expect(screen.queryByText("Use 0 to turn conversion off, or at least 15 minutes per credit.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/3/community-policy",
+      { method: "PATCH", body: JSON.stringify({ volunteer_minutes_per_credit: 15 }) }));
+  });
 });

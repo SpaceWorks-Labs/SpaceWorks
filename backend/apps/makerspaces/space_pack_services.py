@@ -13,10 +13,10 @@ from .guards import require_feature
 from .models import SpacePackProfile
 from .role_authority import _superadmin
 from .servability import servable_queryset
-from .space_pack_export import scoped_rows
+from .space_pack_export import scoped_rows, split_unshipped
 from .space_pack_format import PackConflict, PackError, open_pack
 from .space_pack_mutations import write_section
-from .space_pack_prepare import keep_target_security, prepare, settings_serializer
+from .space_pack_prepare import keep_target_security, prepare, settings_serializer, stored_capabilities
 from .space_pack_validation import validate_configuration, validate_profile_references
 
 
@@ -64,10 +64,11 @@ def _apply_pack_locked(actor, makerspace, pack, *, base_checksum, creating):
     if not creating and preview["base_checksum"] != base_checksum:
         raise PackConflict("stale_pack_preview", gettext("Configuration changed. Preview the pack again."))
     # The capability service owns module dependency validation.
-    if set(makerspace.enabled_modules or []) != set(config["modules"]):
+    modules, features = stored_capabilities(makerspace, config)
+    if set(split_unshipped(makerspace)[0]) != set(config["modules"]):
         from .module_install import ModuleInstallError, replace_modules
         try:
-            replace_modules(makerspace, config["modules"], actor)
+            replace_modules(makerspace, modules, actor, keep_stored=True)
         except ModuleInstallError as exc:
             raise PackError("invalid_pack_modules", str(exc)) from exc
     settings = dict(config["settings"])
@@ -81,7 +82,7 @@ def _apply_pack_locked(actor, makerspace, pack, *, base_checksum, creating):
         settings = {key: value for key, value in settings.items()
                     if getattr(makerspace, key) != value}
     serializer = settings_serializer(actor, makerspace, {
-        **settings, "enabled_features": config["features"],
+        **settings, "enabled_features": features,
     })
     features_before = list(makerspace.enabled_features or [])
     makerspace = serializer.save()
@@ -115,9 +116,9 @@ def _apply_pack_locked(actor, makerspace, pack, *, base_checksum, creating):
     # also carries the operator's later kill-switch choices, so restore those
     # explicit choices after the domain writer has synchronized its aliases.
     makerspace.refresh_from_db()
-    if set(makerspace.enabled_features) != set(config["features"]):
+    if set(makerspace.enabled_features) != set(features):
         synced = list(makerspace.enabled_features or [])
-        restored = settings_serializer(actor, makerspace, {"enabled_features": config["features"]}).save()
+        restored = settings_serializer(actor, makerspace, {"enabled_features": features}).save()
         record_features_changed(actor, restored, synced, restored.enabled_features, via="space_pack")
     audit.record(actor, "makerspace.space_pack_applied", makerspace=makerspace,
                  target=makerspace, meta={"checksum": pack["checksum"],

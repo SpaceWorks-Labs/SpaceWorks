@@ -1,6 +1,6 @@
 // Staff-card numbering: its own prefix and pattern (apps/card_designs/staff_card_numbering.py), separate from
 // member cards. Applies at once to the next card issued. An empty pattern restores STF-0001.
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 
 import { NumberPatternFields } from "../../../../components/card-designer/NumberPatternFields";
@@ -26,7 +26,7 @@ export function StaffNumbering({ makerspaceId }: { makerspaceId: number }) {
     <section className="grid gap-3 rounded-card border border-line bg-panel p-4" aria-label={t`Staff card numbering`}>
       <h3 className="text-sm font-semibold text-ink">{t`Staff card numbers`}</h3>
       <NumberPatternFields prefix={draft.prefix} pattern={draft.pattern} tokens={STAFF_TOKENS} onChange={setDraft} />
-      <p className="text-xs text-muted">{t`Now issuing: ${saved.preview.join(", ")}. Cards already issued keep their number.`}</p>
+      <p className="text-xs text-muted">{t`Now issuing: ${ph({ preview: saved.preview.join(", ") })}. Cards already issued keep their number.`}</p>
       {save.error ? <ErrorBlock error={save.error} /> : null}
       <button type="button" className="desk-button-primary min-h-11 w-fit" disabled={!changed || invalid || save.isPending}
         onClick={() => save.mutate(draft)}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save numbering`}</button>

@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
@@ -6,6 +6,7 @@ import { ConfirmDialog, Field } from "../../../components/ui";
 import { rowResultLabel } from "./registerModel";
 import { StructuredApiError } from "../../../lib/api";
 import { lifecycleApi } from "../membershipLifecycleApi";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 type Row = { id: number; kind: string; state: string; invite_email?: string; user: { display_name?: string; username?: string } | null };
 const errorText = (error: unknown) => (error instanceof StructuredApiError ? error.message : t`That did not work.`);
@@ -28,23 +29,23 @@ export function BulkDecideBar({ makerspaceId, rows, onDone }: { makerspaceId: nu
     <legend className="title-section px-1">{t`Decide several requests`}</legend>
     <div className="flex flex-wrap gap-3">{open.map((row) => <label key={row.id} className="flex min-h-11 items-center gap-2 text-sm">
       <input className="h-4 w-4" type="checkbox" checked={selected.includes(row.id)} onChange={() => toggle(row.id)} />
-      {row.user?.display_name || row.user?.username || row.invite_email || t`Request #${row.id}`}
+      {row.user?.display_name || row.user?.username || row.invite_email || t`Request #${ph({ id: row.id })}`}
     </label>)}</div>
     <Field label={t`Reason for rejections (shown to the applicant)`}>
       <input className="desk-input" maxLength={1000} value={reason} onChange={(event) => setReason(event.target.value)} />
     </Field>
     <div className="flex flex-wrap gap-2">
       <button className="desk-button-primary" type="button" disabled={!selected.length || decide.isPending} onClick={() => decide.mutate("approve")}>
-        {t`Approve ${selected.length || ""}`}</button>
+        {t`Approve ${ph({ count: selected.length || "" })}`}</button>
       <button className="desk-button" type="button" disabled={!selected.length || decide.isPending} onClick={() => setConfirmReject(true)}>
-        {t`Reject ${selected.length || ""}`}</button>
+        {t`Reject ${ph({ count: selected.length || "" })}`}</button>
     </div>
-    {decide.data ? <p role="status" className="text-sm text-muted">
-      {t`Done: ${decide.data.length - refused.length}. `}{refused.length ? t`Not changed: ${refused.length} (${[...new Set(refused.map((item) => rowResultLabel(item.code)))].join("; ")}).` : ""}</p> : null}
+    {decide.data ? <LiveStatus className="text-sm text-muted">
+      {t`Done: ${ph({ changedCount: decide.data.length - refused.length })}. `}{refused.length ? t`Not changed: ${ph({ refusedCount: refused.length })} (${ph({ reasons: [...new Set(refused.map((item) => rowResultLabel(item.code)))].join("; ") })}).` : ""}</LiveStatus> : null}
     {decide.error && !confirmReject ? <p role="alert" className="text-sm text-danger">{errorText(decide.error)}</p> : null}
     <ConfirmDialog open={confirmReject} tone="danger" confirmLabel={t`Reject`} pending={decide.isPending} error={decide.error}
-      title={plural(selected.length, { one: "Reject # join request?", other: "Reject # join requests?" })}
-      message={reason.trim() ? t`Each applicant is told their request was rejected, with this reason: "${reason.trim()}".` : t`Each applicant is told their request was rejected. No reason is given; add one above if they should know why.`}
+      title={plural(ph({ count: selected.length }), { one: "Reject # join request?", other: "Reject # join requests?" })}
+      message={reason.trim() ? t`Each applicant is told their request was rejected, with this reason: "${ph({ reason: reason.trim() })}".` : t`Each applicant is told their request was rejected. No reason is given; add one above if they should know why.`}
       onCancel={() => { setConfirmReject(false); decide.reset(); }} onConfirm={() => decide.mutate("reject")} />
   </fieldset>;
 }

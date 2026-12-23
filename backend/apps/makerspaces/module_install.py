@@ -35,13 +35,18 @@ class ModuleInstallError(Exception):
     """A module install/uninstall the caller asked for cannot be performed."""
 
 
-def replace_modules(makerspace, modules, actor=None):
-    """Apply an explicitly reviewed complete set through the same uninstall guards."""
+def replace_modules(makerspace, modules, actor=None, *, keep_stored=False):
+    """Apply an explicitly reviewed complete set through the same uninstall guards.
+
+    `keep_stored` (space packs) lets a key the space already stores stay even when this deployment does not
+    ship it; none can be added.
+    """
     modules = canonical_module_keys(modules)
-    if set(modules) - BY_KEY.keys() or any(not module_available(key) for key in modules):
-        raise ModuleInstallError(gettext("Unknown or unavailable module."))
     with transaction.atomic():
         locked = lock_makerspace(makerspace.pk, role="write", no_key=True)
+        added = set(modules) - set(canonical_module_keys(locked.enabled_modules) if keep_stored else ())
+        if any(key not in BY_KEY or not module_available(key) for key in added):
+            raise ModuleInstallError(gettext("Unknown or unavailable module."))
         _apply(locked, set(modules), actor)
     makerspace.refresh_from_db()
 

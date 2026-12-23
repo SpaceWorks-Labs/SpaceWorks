@@ -6,6 +6,7 @@ from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.admin_api.list_options import PAGE_PARAMETER, page_schema, paginated_response
 from apps.constants import PRIVATE_NO_STORE
 from apps.openapi_errors import errors
 from apps.tenant_migration.gate_runtime import assert_write_allowed
@@ -21,18 +22,41 @@ from .template_access import design_in_space, row_for, space_for
 TAGS = ["Card templates"]
 
 
+class _GalleryRows:
+    """Built-in rows, then the space's saved templates, sliced lazily: a page reads only its own template rows."""
+
+    def __init__(self, builtins, saved):
+        self.builtins, self.saved = builtins, saved
+
+    def __len__(self):
+        return len(self.builtins) + (self.saved.count() if self.saved is not None else 0)
+
+    def __getitem__(self, window):
+        head = self.builtins[window]
+        if self.saved is None:
+            return head
+        start, stop = max(window.start - len(self.builtins), 0), max(window.stop - len(self.builtins), 0)
+        return head + [templates.row_dict(row) for row in self.saved[start:stop]]
+
+
 class CardTemplateCollectionView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=TAGS, summary="List built-in and saved templates (no documents)",
+    @extend_schema(tags=TAGS, operation_id="api_v1_admin_makerspaces_card_templates_list",  # keeps the published name (2157)
+                   summary="List built-in and saved templates (no documents)",
+                   description="With `page`: the standard page of template summaries (24 a page; built-ins first). Without "
+                               "`page` the legacy bare array of every row is returned, for older clients.",
                    parameters=[OpenApiParameter("kind", str, required=False, enum=["card", "certificate"]),
                                OpenApiParameter("stock", str, required=False),
-                               OpenApiParameter("source", str, required=False, enum=["builtin", "space"])],
-                   request=None, responses={200: TemplateRowSerializer(many=True), **errors(401, 403, 404)})
+                               OpenApiParameter("source", str, required=False, enum=["builtin", "space"]), PAGE_PARAMETER],
+                   request=None, responses={200: page_schema("TemplateRowPage", TemplateRowSerializer), **errors(401, 403, 404)})
     def get(self, request, makerspace_id):
         space = space_for(request.user, makerspace_id)
         kind, stock, source = (request.query_params.get(key) or None for key in ("kind", "stock", "source"))
         rows = [] if source == "space" else [row for row in templates.builtin_rows(kind) if not stock or row["stock"] == stock]
+        if "page" in request.query_params:  # line-web-01-r2 F3: the standard envelope of summaries
+            saved = None if source == "builtin" else templates.space_templates(space, kind, stock)
+            return paginated_response(request, self, _GalleryRows(rows, saved), list)
         if source != "builtin":
             rows += templates.space_rows(space, kind, stock)
         return Response(rows)

@@ -74,7 +74,7 @@ describe("member register (parity O-B2)", () => {
     await screen.findByText("Asha Rao");
     fireEvent.click(screen.getByRole("button", { name: "Lapsed" }));
     await screen.findByText("Asha Rao");
-    fireEvent.click(screen.getByRole("checkbox", { name: "Select row 1" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Asha Rao" }));
     fireEvent.change(screen.getByLabelText("Bulk action"), { target: { value: "send_reminder" } });
     fireEvent.click(screen.getByRole("button", { name: "Apply to all 2 matching" }));
     expect(screen.getByRole("alertdialog")).toHaveTextContent("all 2 members matching");
@@ -89,5 +89,25 @@ describe("member register (parity O-B2)", () => {
     show({ features: ["membership.renewal_desk"] });
     await screen.findByText("Asha Rao");
     expect(screen.queryByRole("checkbox", { name: "Select all rows" })).toBeNull();
+  });
+
+  it("drops the previous space's rows and selection while the new space loads (line-web-01-r2 F9)", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const features = ["membership.register_bulk", "membership.renewal_desk"];
+    const view = (id: number) => <QueryClientProvider client={client}><MemoryRouter>
+      <MemberRegisterList makerspaceId={id} features={features} />
+    </MemoryRouter></QueryClientProvider>;
+    const { rerender } = render(view(9));
+    await screen.findByText("Asha Rao");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Asha Rao" }));
+    expect(screen.getByRole("button", { name: "Apply to 1" })).toBeInTheDocument();
+    vi.mocked(staffRequest).mockImplementation(((path: string, init?: RequestInit) =>
+      path.includes("/makerspaces/10/member-register") ? new Promise(() => {}) : answer(path, init)) as typeof staffRequest);
+    rerender(view(10));
+    await waitFor(() => expect(registerCalls()).toContain("/admin/makerspaces/10/member-register"));
+    expect(screen.queryByText("Asha Rao")).toBeNull();
+    expect(screen.queryByText("Bilal Khan")).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "Select Asha Rao" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Apply to \d+$/ })).toBeNull();
   });
 });

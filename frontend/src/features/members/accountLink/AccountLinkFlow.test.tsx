@@ -65,7 +65,8 @@ describe("Link your staff account", () => {
     expect(memberRequest).toHaveBeenCalledWith(`${base}/i-1/preview`);
     fireEvent.click(screen.getByRole("button", { name: "Continue to confirm" }));
     const link = await screen.findByRole("button", { name: "Link accounts" });
-    expect(link).toBeDisabled();
+    expect(link).toHaveAttribute("aria-disabled", "true");
+    expect(link).toHaveAccessibleDescription("Tick the box to confirm you understand.");
     fireEvent.click(screen.getByRole("checkbox", { name: /stops signing in and this can't be undone/ }));
     fireEvent.click(screen.getByRole("button", { name: "Link accounts" }));
     await waitFor(() => expect(memberRequest).toHaveBeenCalledWith(...post("/i-1/confirm", { preview_sha256: "abc123" })));

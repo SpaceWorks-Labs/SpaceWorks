@@ -1,6 +1,6 @@
 // Bulk card-photo upload, matched to holders by file name (decision 314 c addendum). Photos or a zip go up in
 // small requests, the review list shows who each file matched, and nothing is attached until staff apply.
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -10,9 +10,27 @@ import { batchApi, UPLOAD_CHUNK, UPLOAD_CHUNK_BYTES, type Batch, type BatchItem,
 import { PhotoBatchReview } from "./PhotoBatchReview";
 import { BoxArt } from "../../components/BoxSpinner";
 import { LogoLoader } from "../../components/LogoLoader";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 const POLL_MS = 1500;
 type Props = { open: boolean; makerspaceId: number; kind: BatchKind; eventId?: number | null; onClose: () => void; onDone?: (applied: number) => void };
+
+/** Whole sentences with named counts and a CLDR plural for the photo noun (line-web-02-r2 F7, P1-F12). */
+function applyingText({ applied_count, skipped_count, failed_count, file_count: total }: Batch) {
+  const done = applied_count + skipped_count + failed_count;
+  return t`Applying… ${done} of ${total} done.`;
+}
+
+function uploadedText({ done, total }: { done: number; total: number }) {
+  return t`Uploaded ${done} of ${total}…`;
+}
+
+function doneText({ applied_count: attached, skipped_count: skipped, failed_count: failed }: Batch) {
+  return plural(attached, {
+    one: `Done: # photo attached, ${skipped} skipped, ${failed} failed.`,
+    other: `Done: # photos attached, ${skipped} skipped, ${failed} failed.`,
+  });
+}
 
 export function PhotoBatchDialog({ open, makerspaceId, kind, eventId = null, onClose, onDone }: Props) {
   const client = useQueryClient();
@@ -105,13 +123,13 @@ export function PhotoBatchDialog({ open, makerspaceId, kind, eventId = null, onC
           {upload.isPending ? <><BoxArt size={16} mono />{t`Uploading…`}</> : t`Choose photos or a zip`}</button></div>
         <p className="text-xs text-muted">{t`Up to 500 photos, 8 MB each. A zip may not contain another zip.`}</p>
       </> : null}
-      {progress ? <p role="status" aria-live="polite" className="text-sm text-muted">{t`Uploaded ${progress.done} of ${progress.total}…`}</p> : null}
+      {progress ? <LiveStatus aria-live="polite" className="text-sm text-muted">{uploadedText(progress)}</LiveStatus> : null}
       {batch.isLoading && !upload.isPending ? <LogoLoader size={48} className="min-h-16 py-3" /> : null}
       {batch.isError ? <ErrorBlock error={batch.error} onRetry={() => void batch.refetch()} /> : null}
       {data && !upload.isPending ? <>
-        <p role="status" aria-live="polite" className="text-sm text-ink">{applying ? t`Applying… ${data.applied_count + data.skipped_count + data.failed_count} of ${data.file_count} done.`
-          : finished ? t`Done: ${data.applied_count} photos attached, ${data.skipped_count} skipped, ${data.failed_count} failed.`
-          : plural(data.file_count, { one: "# photo uploaded.", other: "# photos uploaded." })}</p>
+        <LiveStatus aria-live="polite" className="text-sm text-ink">{applying ? applyingText(data)
+          : finished ? doneText(data)
+          : plural(ph({ fileCount: data.file_count }), { one: "# photo uploaded.", other: "# photos uploaded." })}</LiveStatus>
         {data.state === "draft" && !upload.error ? <p className="text-sm text-muted">{t`Check the matches, then apply.`}</p> : null}
         {data.state === "draft" && data.eraser_available ? <label className="flex min-h-11 items-center gap-2 text-sm text-ink">
           <input type="checkbox" className="h-5 w-5" checked={erase} onChange={(event) => setErase(event.target.checked)} />

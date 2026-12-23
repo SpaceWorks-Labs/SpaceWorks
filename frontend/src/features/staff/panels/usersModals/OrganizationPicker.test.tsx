@@ -59,12 +59,17 @@ describe("CreateMakerspaceModal ownership", () => {
   it.each(["existing", "new"])("requires a choice and submits the %s owner", choice => {
     const submit = vi.fn();
     render(<Wizard onSubmit={submit} />);
-    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+    // Blocked with its reason: focusable (aria-disabled), and a click does not advance.
+    expect(screen.getByRole("button", { name: "Next" })).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByRole("radio", { name: "New organization" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: choice === "new" ? "New organization" : /Existing Network/ }));
     expect(screen.getByRole("button", { name: "Next" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Next" })).not.toHaveAttribute("aria-disabled");
     for (let step = 0; step < 4; step++) fireEvent.click(screen.getByRole("button", { name: "Next" }));
     const create = screen.getByRole("button", { name: "Create makerspace" });
     expect(create).toBeEnabled();
+    expect(create).not.toHaveAttribute("aria-disabled");
     fireEvent.click(create);
     expect(submit).toHaveBeenCalledOnce();
     const payload = submit.mock.calls[0][0];
@@ -78,6 +83,8 @@ describe("CreateMakerspaceModal ownership", () => {
     render(<Wizard onSubmit={vi.fn()} />);
     fireEvent.click(screen.getByRole("radio", { name: "New organization" }));
     fireEvent.change(screen.getByRole("textbox", { name: "New organization name" }), { target: { value: "   " } });
-    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Next" })).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByRole("textbox", { name: "New organization name" })).toBeInTheDocument();
   });
 });

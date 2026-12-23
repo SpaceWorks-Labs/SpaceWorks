@@ -1,6 +1,6 @@
 import { isRetryable } from "../../lib/api/errors";
 import { QueryErrors } from "../../components/ui/QueryErrors";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Callout, ProgressBar, StatusPill } from "../../components/ui";
 import { memberRequest } from "../../lib/api";
@@ -48,11 +48,11 @@ export function MemberAllowances({ makerspaceId }: { makerspaceId: number }) {
   const loans = data.borrowing?.active_loans, items = data.borrowing?.items_out, guests = data.guest_passes;
   const meters = [
     loans?.limit != null ? <Meter key="loans" label={t`Loans at once`} meter={loans}
-      left={t`${loans.remaining ?? 0} of ${loans.limit} left`} /> : null,
+      left={t`${ph({ loansRemaining: loans.remaining ?? 0 })} of ${ph({ loansLimit: loans.limit })} left`} /> : null,
     items?.limit != null ? <Meter key="items" label={t`Items out at once`} meter={items}
-      left={t`${items.remaining ?? 0} of ${items.limit} left`} /> : null,
+      left={t`${ph({ itemsRemaining: items.remaining ?? 0 })} of ${ph({ itemsLimit: items.limit })} left`} /> : null,
     guests?.limit != null ? <Meter key="guests" label={t`Guests you can bring now`} meter={guests}
-      left={t`${guests.remaining ?? 0} of ${guests.limit} left`} /> : null,
+      left={t`${ph({ guestsRemaining: guests.remaining ?? 0 })} of ${ph({ guestsLimit: guests.limit })} left`} /> : null,
   ].filter(Boolean);
   const passes = data.day_passes ?? [];
   if (!meters.length && !passes.length) return null;
@@ -66,7 +66,7 @@ export function MemberAllowances({ makerspaceId }: { makerspaceId: number }) {
     {passes.length ? <div className="grid gap-2">
       <h3 className="text-sm font-semibold text-ink">{t`Day passes today`}</h3>
       <ul className="flex flex-wrap gap-2">{passes.map(pass => <li key={pass.product_id}>
-        <StatusPill label={pass.available_today ? t`${pass.name}: available` : t`${pass.name}: sold out`} tone={pass.available_today ? "success" : "neutral"} />
+        <StatusPill label={pass.available_today ? t`${ph({ passName: pass.name })}: available` : t`${ph({ passName: pass.name })}: sold out`} tone={pass.available_today ? "success" : "neutral"} />
       </li>)}</ul>
     </div> : null}
   </section>;

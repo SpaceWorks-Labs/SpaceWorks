@@ -193,8 +193,12 @@ def test_event_default_changes_only_new_events_and_is_validated(monkeypatch, tar
     assert second.registration_audience == "invite"
     first.refresh_from_db()
     assert first.registration_audience == "accounts"
-    explicit = create_event(**{**params, "makerspace": space}, registration_audience="members")
-    assert explicit.registration_audience == "members"
+    # Decision 2150: the events area installs no membership module, so a members-only audience is refused.
+    from rest_framework.exceptions import ValidationError
+    with pytest.raises(ValidationError):
+        create_event(**{**params, "makerspace": space}, registration_audience="members")
+    explicit = create_event(**{**params, "makerspace": space}, registration_audience="accounts")
+    assert explicit.registration_audience == "accounts"
     with pytest.raises(CommandError):
         apply(monkeypatch, target, {"areas": ["events"], "settings": {"space": {"event_default_registration_audience": "everyone"}}})
 

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { useState } from "react";
 import { CustomFormFields } from "../forms/CustomFormFields";
@@ -6,6 +6,7 @@ import { validateCustomAnswers, type CustomAnswers, type CustomFormSchema } from
 import type { JoinMode } from "./membershipAdmissionApi";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 
 export type ClaimableInvitation = {
@@ -69,7 +70,7 @@ export function MemberReferrals({
           {isReferring ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send referral`}
         </button>
       </form>
-      {referralSuccess ? <p className="mt-3 text-sm text-success-ink" role="status">{referralSuccess}</p> : null}
+      {referralSuccess ? <LiveStatus className="mt-3 text-sm text-success-ink">{referralSuccess}</LiveStatus> : null}
       {referralError ? <p className="mt-3 text-sm text-danger" role="alert">{referralError.message}</p> : null}
     </section> : null}
 
@@ -82,7 +83,7 @@ export function MemberReferrals({
       {emailVerified !== false && invitations.length ? <ul className="mt-3 space-y-3">
         {invitations.map((invitation) => <InvitationApplication key={invitation.id} invitation={invitation} schema={invitation.is_staff ? null : applicationSchema ?? null} admissionMode={admissionMode} pending={claimingId === invitation.id} fromOverview={fromOverview} onClaim={onClaim} />)}
       </ul> : null}
-      {claimSuccess ? <p className="mt-3 text-sm text-success-ink" role="status">{claimSuccess}</p> : null}
+      {claimSuccess ? <LiveStatus className="mt-3 text-sm text-success-ink">{claimSuccess}</LiveStatus> : null}
       {claimError ? <p className="mt-3 text-sm text-danger" role="alert">{claimError.message}</p> : null}
     </section>
   </div>;
@@ -96,7 +97,7 @@ function InvitationApplication({ invitation, schema, admissionMode, pending, onC
   const [errors, setErrors] = useState<Record<string, string>>({});
   return <li className="rounded border border-line p-3">
     <p className="break-words text-sm font-medium text-ink">{invitation.makerspace.name}</p>
-    <p className="mt-1 text-sm text-muted">{invitation.inviter ? t`Invited by ${invitation.inviter}` : t`You have been invited.`}{invitation.is_staff ? t` Claiming sends this to a manager for approval.` : admissionMode ? t` Admission conditions apply when you claim.` : invitation.auto_activates ? t` Claiming activates your membership.` : t` Claiming sends this to a manager for approval.`}</p>
+    <p className="mt-1 text-sm text-muted">{invitation.inviter ? t`Invited by ${ph({ inviter: invitation.inviter })}` : t`You have been invited.`}{invitation.is_staff ? t` Claiming sends this to a manager for approval.` : admissionMode ? t` Admission conditions apply when you claim.` : invitation.auto_activates ? t` Claiming activates your membership.` : t` Claiming sends this to a manager for approval.`}</p>
     {admissionMode === "closed" ? <p className="mt-3 text-sm text-muted">{t`Membership applications are closed.`}</p> : <form className="mt-3 grid gap-3" onSubmit={(event) => {
       event.preventDefault();
       const next = validateCustomAnswers(schema, answers);

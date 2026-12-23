@@ -1,5 +1,5 @@
 import { formatDate } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
@@ -54,7 +54,7 @@ function ShopOrders({ space }: { space: ReturnType<typeof useMemberSpace> }) {
       const items = order.lines.reduce((sum, line) => sum + line.quantity, 0);
       return <RouteLink key={order.id} href={tenantPath(`member/shop-orders/${order.id}`)}
         className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line p-4 hover:border-ink focus-visible:outline-2 focus-visible:outline-focus">
-        <span className="grid gap-0.5"><span className="font-semibold text-ink">{t`Order #${order.id}`}</span>
+        <span className="grid gap-0.5"><span className="font-semibold text-ink">{t`Order #${ph({ orderId: order.id })}`}</span>
           <span className="text-sm text-muted">{items === 1 ? t`1 item` : t`${items} items`} · {shopMoney(order.amount_due, order.currency)} · {formatDate(order.created_at)}</span></span>
         <StatusPill label={status.label} tone={status.tone} />
       </RouteLink>;

@@ -1,5 +1,5 @@
 import { formatLocale } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { StructuredApiError } from "../../../lib/api";
@@ -25,7 +25,7 @@ export function MonthlySummaryToggle({ makerspaceId, canManageMakerspace }: { ma
       {data.enabled ? <label className="flex min-h-11 items-center gap-2 text-sm">
         <input className="h-4 w-4" type="checkbox" checked={!data.opted_out} disabled={save.isPending}
           onChange={(event) => save.mutate({ opted_out: !event.target.checked })} />{t`Send it to me`}</label> : null}
-      {data.next_run_at && data.enabled ? <p className="text-sm text-muted">{t`Next: ${new Date(data.next_run_at).toLocaleDateString(formatLocale())}`}</p> : null}
+      {data.next_run_at && data.enabled ? <p className="text-sm text-muted">{t`Next: ${ph({ nextRunAt: new Date(data.next_run_at).toLocaleDateString(formatLocale()) })}`}</p> : null}
     </div> : null}
     {failure ? <p role="alert" className="mt-2 text-sm text-danger">{errorText(failure)}</p> : null}
   </Panel>;

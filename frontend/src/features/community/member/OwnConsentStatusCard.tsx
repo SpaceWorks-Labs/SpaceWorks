@@ -1,7 +1,7 @@
 import { isRetryable } from "../../../lib/api/errors";
 import { QueryErrors } from "../../../components/ui/QueryErrors";
 import { LogoLoader } from "../../../components/LogoLoader";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 
 import { StatusPill } from "../../../components/ui";
@@ -42,7 +42,7 @@ export function OwnConsentStatusCard({ makerspaceId }: { makerspaceId: number })
       <StatusPill label={shown.label} tone={shown.tone} />
     </div>
     <p className="text-sm text-muted">{shown.help}</p>
-    {data.state === "current" && data.valid_until ? <p className="text-sm">{t`Valid until ${formatDate(data.valid_until)}`}</p> : null}
+    {data.state === "current" && data.valid_until ? <p className="text-sm">{t`Valid until ${ph({ date: formatDate(data.valid_until) })}`}</p> : null}
     {data.state !== "current" && !data.guardian_named ? <p className="text-sm text-muted">{t`No guardian is on record yet. Ask staff to add your parent or guardian.`}</p> : null}
     {rules.length ? <ul className="grid gap-1 text-sm text-muted">{rules.map(rule => <li key={rule}>{rule}</li>)}</ul> : null}
   </section>;

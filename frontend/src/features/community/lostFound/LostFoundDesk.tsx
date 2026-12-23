@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -6,9 +6,14 @@ import { LogoLoader } from "../../../components/LogoLoader";
 import { ConfirmDialog, EmptyState, ErrorText, Field, PagePager, StatusPill } from "../../../components/ui";
 import { QueryErrors } from "../../../components/ui/QueryErrors";
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
-import { formatDate } from "../../../lib/format";
 import { guestErrorText } from "../../guestPasses/api";
+import { foundText } from "./foundText";
 import { lostFoundKeys, lostFoundStaffApi, type LostFoundStatus, type StaffItem } from "./api";
+
+/** Who asked, with their note inside the same message (line-web-02-r2 F7, P1-F12). */
+function claimText({ claim_requested_by_name: name, claim_note: note }: StaffItem) {
+  return note ? t`${name} asked for this: ${note}` : t`${name} asked for this`;
+}
 
 type Resolution = { action: "handOver" | "decline" | "dispose"; item: StaffItem };
 
@@ -71,22 +76,22 @@ export function LostFoundDesk({ makerspaceId }: { makerspaceId: number }) {
           <div className="flex flex-wrap items-start gap-3">
             <div className="min-w-0 flex-1 basis-56">
               <p className="title-section break-words">{item.description}</p>
-              <p className="text-sm text-muted">{t`Found ${formatDate(item.found_on)}`}{item.found_location ? ` · ${item.found_location}` : ""}</p>
-              {item.claim_requested_by_name ? <p className="text-sm text-ink">{t`${item.claim_requested_by_name} asked for this`}{item.claim_note ? `: ${item.claim_note}` : ""}</p> : null}
-              {item.status === "claimed" ? <p className="text-sm text-muted">{t`Handed to ${item.claimed_by_label}`}</p> : null}
+              <p className="text-sm text-muted">{foundText(item)}</p>
+              {item.claim_requested_by_name ? <p className="text-sm text-ink">{claimText(item)}</p> : null}
+              {item.status === "claimed" ? <p className="text-sm text-muted">{t`Handed to ${ph({ claimedByLabel: item.claimed_by_label })}`}</p> : null}
               {item.status === "disposed" && item.disposal_note ? <p className="text-sm text-muted">{item.disposal_note}</p> : null}
             </div>
             <StatusPill tone={item.status === "found" ? "warn" : "neutral"} label={statusLabel(item.status)} />
           </div>
           {item.status === "found" ? <div className="flex flex-wrap items-center gap-2">
             {item.claim_requested_by ? <button type="button" className="desk-button-primary min-h-11" disabled={resolve.isPending || handOver.isPending}
-              aria-label={t`Hand over to ${item.claim_requested_by_name}: ${item.description}`} onClick={() => begin({ action: "handOver", item })}>{t`Hand over to ${item.claim_requested_by_name}`}</button> : null}
+              aria-label={t`Hand over to ${ph({ claimRequestedByName: item.claim_requested_by_name })}: ${ph({ description: item.description })}`} onClick={() => begin({ action: "handOver", item })}>{t`Hand over to ${ph({ claimRequestedByName: item.claim_requested_by_name })}`}</button> : null}
             {item.claim_requested_by ? <button type="button" className="desk-button min-h-11" disabled={resolve.isPending || handOver.isPending}
-              aria-label={t`Decline claim: ${item.description}`} onClick={() => begin({ action: "decline", item })}>{t`Decline claim`}</button> : null}
-            <button type="button" className="desk-button min-h-11" aria-label={t`Hand over to someone else: ${item.description}`}
+              aria-label={t`Decline claim: ${ph({ description: item.description })}`} onClick={() => begin({ action: "decline", item })}>{t`Decline claim`}</button> : null}
+            <button type="button" className="desk-button min-h-11" aria-label={t`Hand over to someone else: ${ph({ description: item.description })}`}
               disabled={resolve.isPending || handOver.isPending} onClick={() => { handOver.reset(); setVisitor({ id: item.id, name: "" }); }}>{t`Hand over to someone else`}</button>
             <button type="button" className="desk-button-ghost min-h-11" disabled={resolve.isPending || handOver.isPending}
-              aria-label={t`Dispose of ${item.description}`} onClick={() => begin({ action: "dispose", item })}>{t`Dispose`}</button>
+              aria-label={t`Dispose of ${ph({ description: item.description })}`} onClick={() => begin({ action: "dispose", item })}>{t`Dispose`}</button>
           </div> : null}
           {visitor?.id === item.id && item.status === "found" ? <form className="flex flex-wrap items-end gap-2" aria-label={t`Collected by`}
             onSubmit={(event) => { event.preventDefault(); if (visitor.name.trim() && !handOver.isPending && !resolve.isPending) handOver.mutate({ item, name: visitor.name.trim() }); }}>

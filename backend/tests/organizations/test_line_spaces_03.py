@@ -38,9 +38,11 @@ def test_admin_form_rejects_organization_grants_that_rbac_would_drop():
     assert not OrganizationMembership.objects.filter(organization=organization).exists()
 
 
-@pytest.mark.parametrize("bind_email", [False, True])
-def test_addressed_invitation_can_require_its_verified_recipient(settings, bind_email):
-    settings.ORGANIZATION_INVITATION_REQUIRE_VERIFIED_EMAIL = bind_email
+@pytest.mark.parametrize("allow_any_recipient", [True, False])
+def test_addressed_invitation_can_require_its_verified_recipient(settings, allow_any_recipient):
+    # line-spaces-03-r2 R2-F1: binding is the default; the setting is an explicit opt-out.
+    settings.ORGANIZATION_INVITATION_ALLOW_ANY_RECIPIENT = allow_any_recipient
+    bind_email = not allow_any_recipient
     org, actor = setup_manager()
     recipient = account("addressed-recipient")
     stranger = account("forwarded-recipient")

@@ -66,7 +66,7 @@ it("uploads a multipart file, applies once while pending and updates the batch c
     [`${path}/5/apply`, { method: "POST", body: "{}" }],
   ]);
   finish(completed);
-  expect(await screen.findByText("Done: 1 photos attached, 0 skipped, 0 failed.")).toBeVisible();
+  expect(await screen.findByText("Done: 1 photo attached, 0 skipped, 0 failed.")).toBeVisible();
   expect(client.getQueryData(key)).toEqual(completed);
   await waitFor(() => expect(done).toHaveBeenCalledExactlyOnceWith(1));
 });

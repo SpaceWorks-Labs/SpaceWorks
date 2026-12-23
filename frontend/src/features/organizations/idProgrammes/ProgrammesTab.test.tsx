@@ -148,7 +148,9 @@ describe("opening a programme", () => {
   }
   it("shows the join link when active and open, the generated number format, and the tab set for a manager", async () => {
     await open();
-    expect(screen.getByText(`${window.location.origin}/o/guild/ids/student-id`)).toBeInTheDocument();
+    // The join link is a read-only, selectable field so it can be copied by hand when the clipboard is refused.
+    expect(screen.getByRole("textbox", { name: "Join link" })).toHaveValue(`${window.location.origin}/o/guild/ids/student-id`);
+    expect(screen.getByRole("textbox", { name: "Join link" })).toHaveAttribute("readonly");
     expect(screen.getByText(new RegExp(`Numbers look like STU-${new Date().getFullYear()}-0001\\.`))).toBeInTheDocument();
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Members 5", "Import", "Card design", "Settings"]);
     expect(screen.getByText("members of Student ID")).toBeInTheDocument();

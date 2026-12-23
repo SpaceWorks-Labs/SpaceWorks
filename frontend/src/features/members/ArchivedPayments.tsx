@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PublicLayout, CenteredCardLayout } from "../../components/layouts";
 import { EmptyState, ErrorBlock, ErrorText, PagePager, StatusPill } from "../../components/ui";
@@ -12,6 +12,7 @@ import { MemberCheckoutReturn } from "./MemberCheckoutReturn";
 import { memberPaymentErrorText } from "./memberPaymentErrors";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable, isSurfaceOff } from "../../lib/api/errors";
+import { requireUrl, safeExternalUrl } from "../../lib/urlSafety";
 
 const MAKERSPACE_TONES = ["border-accent", "border-brand", "border-success", "border-warn"] as const;
 
@@ -31,7 +32,7 @@ function ArchivedMakerspacePayments({ summary }: { summary: ArchivedPaymentSumma
       void queryClient.invalidateQueries({
         queryKey: ["member", "archived-payments", summary.makerspace.id, "payments"],
       });
-      window.location.assign(checkout_url);
+      window.location.assign(requireUrl(safeExternalUrl(checkout_url), t`The checkout address is invalid.`));
     },
     // A refusal (rail switched off) re-reads the list so the stale "Generate payment link" goes away.
     onError: () => {
@@ -49,7 +50,7 @@ function ArchivedMakerspacePayments({ summary }: { summary: ArchivedPaymentSumma
           <p className="mt-1 text-sm text-muted">
             {t`This makerspace is closed. Outstanding charges can still be settled and receipts remain readable here.`}</p>
         </div>
-        <StatusPill label={t`${summary.pending_count} pending / ${summary.total_count} total`} tone={summary.pending_count ? "warn" : "neutral"} />
+        <StatusPill label={t`${ph({ pendingCount: summary.pending_count })} pending / ${ph({ totalCount: summary.total_count })} total`} tone={summary.pending_count ? "warn" : "neutral"} />
       </div>
       {payments.isLoading ? (
         <LogoLoader label={t`Loading payment history…`} size={48} className="min-h-16 py-3" />

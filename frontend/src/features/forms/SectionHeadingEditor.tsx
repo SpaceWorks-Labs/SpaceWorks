@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Heading, Image as ImageIcon, Text, Trash2 } from "lucide-react";
 
 import type { FormSection, Question } from "./types";
@@ -29,7 +29,7 @@ export function SectionHeadingEditor({ section, questions, onChange, onRemove }:
       </label>
       <label className="grid gap-1 text-sm">{t`Shown above`}
         <select className="desk-input max-w-full" value={section.before} onChange={event => update({ before: event.target.value })}>
-          {questions.map((question, index) => <option key={question.id} value={question.id}>{t`Question ${index + 1}: ${question.label}`}</option>)}
+          {questions.map((question, index) => <option key={question.id} value={question.id}>{t`Question ${ph({ number: index + 1 })}: ${ph({ questionLabel: question.label })}`}</option>)}
         </select>
       </label>
     </div>

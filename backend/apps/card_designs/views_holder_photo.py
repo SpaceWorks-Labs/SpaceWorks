@@ -4,7 +4,7 @@ Member-card photos keep `member/makerspaces/<id>/member-card/photo`; the clean-u
 wallet routes serve all three kinds.
 """
 from django.conf import settings
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 from django.db import transaction
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers, status
@@ -19,6 +19,7 @@ from apps.evidence.responses import storage_unavailable_response
 from apps.evidence.storage import StorageUnavailable
 from apps.openapi_errors import errors
 from apps.hardware_requests.exceptions import ErrorSerializer
+from config.locale_registry import django_languages
 
 from .serializers_openapi import PhotoDecisionResultSerializer, PhotoSetSerializer, PhotoUploadSerializer
 
@@ -45,6 +46,11 @@ class PhotoPresignSerializer(serializers.Serializer):
 class PhotoFinalizeSerializer(serializers.Serializer):
     object_key = serializers.CharField(max_length=300)
     consent = serializers.BooleanField()
+    # Decision 2099: the consent text version and the language it was shown in; absent = current version and "".
+    consent_version = serializers.ChoiceField(
+        choices=sorted(photos.CARD_PHOTO_CONSENT_VERSIONS), required=False,
+        error_messages={"invalid_choice": gettext_lazy("This consent text is out of date. Reload and agree again.")})
+    consent_locale = serializers.ChoiceField(choices=django_languages(), required=False)
 
 
 class JobRefSerializer(serializers.Serializer):
@@ -92,7 +98,9 @@ class MyCardPhotoView(APIView):
         data.is_valid(raise_exception=True)
         try:
             photos.finalize(request.user, kind, card, object_key=data.validated_data["object_key"],
-                            consent=data.validated_data["consent"])
+                            consent=data.validated_data["consent"],
+                            consent_version=data.validated_data.get("consent_version", photos.CARD_PHOTO_CONSENT_VERSION),
+                            consent_locale=data.validated_data.get("consent_locale", ""))
         except StorageUnavailable:
             return storage_unavailable_response()
         return Response({"photo_set": True})

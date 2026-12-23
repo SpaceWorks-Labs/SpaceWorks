@@ -15,7 +15,6 @@ charge is split: the used part is stamped, the remainder stays available.
 Free days are applied as a prorated reduction (`days / term length` of the term price), the cleanest way to
 express "free days" without moving a term's dates (auto decision).
 """
-import math
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import transaction
@@ -29,6 +28,10 @@ from apps.hardware_requests.workflow_errors import InvalidTransition
 from apps.makerspaces.community_policy import policy_for, volunteer_on
 from apps.makerspaces.models import VolunteerCredit, VolunteerHourEntry
 from apps.payments.money import quantize_money
+
+
+# Owner decision O3: one call mints at most this many credit rows; the rest wait for the next conversion.
+MAX_CREDITS_PER_CALL = 100
 
 
 def _consumed_minutes(makerspace, member):
@@ -58,7 +61,7 @@ def convert_available_minutes(actor, makerspace, member, currency=""):
             makerspace=makerspace, member=member, status=VolunteerHourEntry.Status.APPROVED,
         ).aggregate(total=Sum("minutes"))["total"] or 0
         blocks = (approved - _consumed_minutes(makerspace, member)) // block
-        for _ in range(max(0, blocks)):
+        for _ in range(max(0, min(blocks, MAX_CREDITS_PER_CALL))):
             credit = VolunteerCredit.objects.create(
                 makerspace=makerspace, member=member, minutes_converted=block, kind=policy.volunteer_credit_kind,
                 amount=policy.volunteer_credit_amount if policy.volunteer_credit_kind == "discount" else 0,
@@ -100,18 +103,22 @@ def reduce_charge(makerspace, member, gross, currency, *, term_days, floor=Decim
         if take <= 0:
             continue
         if take < worth:
-            _split(credit, worth - take, daily)
+            _split(credit, worth - take, currency)
         used.append((credit.pk, take))
         remaining -= take
     return quantize_money(remaining, currency), used
 
 
-def _split(credit, left_value, daily):
-    """Leave the unused part of a credit available as a new row; the original is stamped when applied."""
-    days = 0 if credit.kind == "discount" else min(credit.days, math.ceil(left_value / daily)) if daily else 0
+def _split(credit, left_value, currency):
+    """Leave the unused part of a credit available as a new row; the original is stamped when applied.
+
+    Free days left over are carried as their money value in the charge's currency: turning them back into whole
+    days had to round, which either gave value away or took it from the member.
+    """
     VolunteerCredit.objects.create(
-        makerspace=credit.makerspace, member=credit.member, minutes_converted=0, kind=credit.kind,
-        amount=left_value if credit.kind == "discount" else 0, days=days, currency=credit.currency,
+        makerspace=credit.makerspace, member=credit.member, minutes_converted=0, kind="discount",
+        amount=left_value, days=0,
+        currency=credit.currency if credit.kind == "discount" else (currency or "").lower(),
         split_from=credit, created_by=credit.created_by)
 
 

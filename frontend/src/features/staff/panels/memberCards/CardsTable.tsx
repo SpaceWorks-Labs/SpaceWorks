@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import type { Key } from "react";
 
 import { Badge, DataTable, OverflowMenu, RelativeTime, type DataTableColumn } from "../../../../components/ui";
@@ -62,7 +62,7 @@ export function CardsTable({
       sortable: true,
       render: (card) => (
         <span className="text-xs text-muted">
-          <span className="tabular-nums text-ink">{card.print_count}</span> {t` · last${" "}`}
+          <span className="tabular-nums text-ink">{card.print_count}</span> {t` · last${ph({ space: " " })}`}
           {card.last_printed_at ? <RelativeTime date={card.last_printed_at} /> : "never"}
         </span>
       ),
@@ -93,7 +93,7 @@ export function CardsTable({
           </button>
           {card.is_active ? (
             <>
-              <OverflowMenu label={"Actions for " + card.printed_name} actions={[
+              <OverflowMenu label={t`Actions for ${ph({ printedName: card.printed_name })}`} actions={[
                 ...(rowActions ? rowActions(card) : []),
                 { label: t`Reissue`, confirms: true, onClick: () => onReissue(card) },
                 { label: t`Revoke`, confirms: true, tone: "danger", onClick: () => onRevoke(card) },

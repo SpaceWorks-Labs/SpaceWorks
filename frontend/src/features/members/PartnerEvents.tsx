@@ -2,7 +2,7 @@ import { QueryErrors } from "../../components/ui/QueryErrors";
 import { isRetryable, placeFieldErrors, StructuredApiError } from "../../lib/api/errors";
 import { eligibilityMessage } from "../../lib/eligibilityCopy";
 import { formatLocale } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { ErrorText, Field, ListRow, Modal, StatusBadge } from "../../components/ui";
 import { useEffect, useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,6 +17,7 @@ import { CustomFormFields } from "../forms/CustomFormFields";
 import type { CustomAnswers, CustomFormSchema } from "../forms/customFormTypes";
 import { staffRequest } from "../../lib/api";
 import { registrationStatusLabel } from "./registrationLabels";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 const EVENT_TONES = ["border-accent", "border-brand", "border-success", "border-warn"] as const;
 type CollaborativeEventWithPolicy = CollaborativeEvent & {
@@ -197,9 +198,9 @@ export function PartnerEvents({
           );
           return (
             <li key={event.id} className={`border-l-2 ${EVENT_TONES[event.id % EVENT_TONES.length]} py-2 pl-3`}>
-              <ListRow title={event.title} identity={{ kind: "date", date: event.starts_at }} meta={t`Hosted by ${event.host_name}`}
+              <ListRow title={event.title} identity={{ kind: "date", date: event.starts_at }} meta={t`Hosted by ${ph({ hostName: event.host_name })}`}
                 right={registrationStatus ? <StatusBadge status={registrationStatus} label={registrationStatusLabel(registrationStatus)} /> : open ? undefined : registrationButton} />
-              {open ? <Modal open title={t`Register for ${event.title}`} onClose={() => { setOpenId(null); setAcceptedWaiver(null); }} footer={registrationButton}>
+              {open ? <Modal open title={t`Register for ${ph({ title: event.title })}`} onClose={() => { setOpenId(null); setAcceptedWaiver(null); }} footer={registrationButton}>
               <EventPrice amount={event.payment_amount ?? "0"} currency={event.currency ?? ""} tickets={tickets} ticketRequired={event.ticket_selection_required} />
               {open ? <div className="mt-3 grid gap-2">
                 {needsPhone ? <Field label={t`Contact phone`} hint={t`The event needs a contact number because your account has none.`} error={registrationFields.on("phone")}>
@@ -219,13 +220,13 @@ export function PartnerEvents({
                   <input className="desk-input" autoCapitalize="characters" spellCheck={false} value={promoCode} onChange={e => setPromoCode(e.target.value)} />
                 </Field> : null}
               </div> : null}
-              {!event.registration_open && event.effective_registration_cutoff_at ? <p className="mt-2 text-xs text-muted">{t`Closed at ${new Date(event.effective_registration_cutoff_at).toLocaleString(formatLocale())}`}</p> : null}
+              {!event.registration_open && event.effective_registration_cutoff_at ? <p className="mt-2 text-xs text-muted">{t`Closed at ${ph({ effectiveRegistrationCutoffAt: new Date(event.effective_registration_cutoff_at).toLocaleString(formatLocale()) })}`}</p> : null}
               {/* Unmounted when closed rather than hidden, so keyboard users cannot tab
                   into fields for an event they are not registering for. */}
               {open && waiver ? (
                 <div className="mt-3">
                   <h4 className="title-section">
-                    {t`${event.host_name}'s waiver (version ${waiver.version})`}</h4>
+                    {t`${ph({ hostName: event.host_name })}'s waiver (version ${ph({ waiverVersion: waiver.version })})`}</h4>
                   <div className="mt-1 max-h-40 overflow-y-auto whitespace-pre-wrap rounded-md border border-line bg-bg p-2 text-sm text-muted">
                     {waiver.body}
                   </div>
@@ -240,7 +241,7 @@ export function PartnerEvents({
                           : null,
                       )}
                     />
-                    {t`I accept ${event.host_name}'s waiver`}</label>
+                    {t`I accept ${ph({ hostName: event.host_name })}'s waiver`}</label>
                 </div>
               ) : null}
               {schema ? (
@@ -253,7 +254,7 @@ export function PartnerEvents({
                 && register.variables?.eventId === event.id ? () => { if (register.variables) register.mutate(register.variables); } : undefined} />
               </Modal> : <EventPrice amount={event.payment_amount ?? "0"} currency={event.currency ?? ""} tickets={tickets} ticketRequired={event.ticket_selection_required} />}
               {/* Consent repair belongs to an existing registration, so it stays outside the register sheet. */}
-              {repairedConsent.includes(consentKey) ? <p role="status" className="mt-2 text-sm text-success-ink">{t`Your registration consent has been updated.`}</p> :
+              {repairedConsent.includes(consentKey) ? <LiveStatus className="mt-2 text-sm text-success-ink">{t`Your registration consent has been updated.`}</LiveStatus> :
                 event.consent_repair_required && event.host_waiver ? <div className="mt-3"><EventConsentRepairForm
                   key={consentKey} makerspaceSlug={event.host_slug} publicToken=""
                   waiver={event.host_waiver} partner={{ makerspaceId, eventId: event.id, slug }}

@@ -10,9 +10,10 @@ account, so it cannot be used to discover who has one; the outcome shows in "my 
 """
 from django.utils.translation import gettext_lazy
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, PolymorphicProxySerializer, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -28,15 +29,21 @@ from apps.makerspaces.guest_pass_queries import visit_summary
 from apps.makerspaces.membership_features import require_membership_feature
 from apps.makerspaces.models import DayPassProduct, GuestPass
 from apps.makerspaces.serializers_guest_passes import (
-    HolderPassListSerializer, HolderPassSerializer, PublicDayPassSerializer, PurchaseResultSerializer,
-    PurchaseSerializer, RevokeInputSerializer, SponsorGuestSerializer, SponsorInputSerializer,
-    SponsorResultSerializer, WaiverAcceptSerializer,
+    HolderPassListSerializer, HolderPassSerializer, MemberDayPassSerializer, PublicDayPassSerializer, PurchaseResultSerializer,
+    PurchaseSerializer, RevokeInputSerializer, SponsorGuestPageSerializer, SponsorGuestSerializer,
+    SponsorInputSerializer, SponsorResultSerializer, WaiverAcceptSerializer, WaiverChangedSerializer,
 )
 from apps.makerspaces.servability import servable_queryset
 from apps.payments.money import minor_unit_exponent
 
 MEMBER_TAG, PUBLIC_TAG = "Member guest passes", "Public guest passes"
 _GENERIC = gettext_lazy("If that e-mail belongs to an account, the guest has been given a pass for today.")
+_PAGE = OpenApiParameter("page", int, OpenApiParameter.QUERY, description="Page number (24 rows a page).")
+
+
+class _MemberListPagination(PageNumberPagination):
+    """The standard `{count, next, previous, results}` page, 24 rows (decision 2094, line-web-02-r3 F9)."""
+    page_size = 24
 
 
 def _space(user, makerspace_id, feature="guest_passes"):
@@ -58,28 +65,45 @@ class MyGuestPassesView(APIView):
     @extend_schema(tags=[MEMBER_TAG], summary="Your guest passes at this space",
                    description="Your own passes (never anyone else's), what each allows, whether the waiver "
                                "is still to accept, and the 30-day visit count behind the join prompt. "
-                               "Needs membership.guest_passes.",
-                   responses={200: HolderPassListSerializer, **ERRORS})
+                               "Newest first, 24 a page: `{count, next, previous, results}`; `passes` repeats "
+                               "`results` for older clients. Needs membership.guest_passes.",
+                   parameters=[_PAGE], responses={200: HolderPassListSerializer, **ERRORS})
     def get(self, request, makerspace_id):
         space = _space(request.user, makerspace_id)
         rows = GuestPass.objects.filter(makerspace=space, holder=request.user).select_related(
-            "makerspace", "product", "sponsor")[:50]
+            "makerspace", "product", "sponsor").order_by("-valid_from", "-pk")
+        paginator = _MemberListPagination()
+        page = list(paginator.paginate_queryset(rows, request, view=self))
         summary = visit_summary(request.user, space)
-        return Response(HolderPassListSerializer({"passes": list(rows), **{
-            key: summary[key] for key in ("visits_30d", "join_threshold", "should_prompt_join")}}).data)
+        return Response(HolderPassListSerializer({
+            "count": paginator.page.paginator.count, "next": paginator.get_next_link(),
+            "previous": paginator.get_previous_link(), "results": page, "passes": page,
+            **{key: summary[key] for key in ("visits_30d", "join_threshold", "should_prompt_join")}}).data)
 
 
 class MyGuestPassWaiverView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(tags=[MEMBER_TAG], summary="Accept the current waiver on your pass",
-                   description="Records acceptance of the active waiver. Needs `accepted: true`. Audited.",
-                   request=WaiverAcceptSerializer, responses={200: HolderPassSerializer, **ERRORS})
+                   description="Records acceptance of the active waiver. Needs `accepted: true`. Audited. "
+                               "`version` is the waiver the person read: when a newer one is active, nothing is "
+                               "stamped and 409 `waiver_changed` returns the current waiver.",
+                   request=WaiverAcceptSerializer, responses={200: HolderPassSerializer, **ERRORS,
+                       409: OpenApiResponse(response=WaiverChangedSerializer,
+                           description="waiver_changed: the waiver changed since it was read; `waiver` is the new one.")})
     def post(self, request, makerspace_id, pass_id):
         space = _space(request.user, makerspace_id)
-        WaiverAcceptSerializer(data=request.data).is_valid(raise_exception=True)
-        row = guest_pass_lifecycle.stamp_waiver(request.user, _own_pass(request.user, space, pass_id))
+        data = WaiverAcceptSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        row = guest_pass_lifecycle.stamp_waiver(request.user, _own_pass(request.user, space, pass_id),
+                                                read_version=data.validated_data.get("version") or None)
         return Response(HolderPassSerializer(row).data)
+
+
+# line-web-02-r4 F4: both shapes the route answers, so a client generated from the schema types the default call.
+SPONSOR_GUESTS_RESPONSE = PolymorphicProxySerializer(
+    component_name="SponsorGuestsResponse", serializers=[SponsorGuestSerializer(many=True), SponsorGuestPageSerializer],
+    resource_type_field_name=None, many=False)  # many=False lets spectacular keep the list member
 
 
 class SponsoredGuestsView(APIView):
@@ -89,12 +113,20 @@ class SponsoredGuestsView(APIView):
 
     @extend_schema(tags=[MEMBER_TAG], summary="Guests you brought",
                    description="Name, date, status and whether items are outstanding. Nothing else about "
-                               "the guest. Needs membership.guest_passes.",
-                   responses={200: SponsorGuestSerializer(many=True), **ERRORS})
+                               "the guest. With `?page` the standard `{count, next, previous, results}` page "
+                               "(24 a page, the `SponsorGuestPage` member of the `oneOf`); without it the newest "
+                               "100 as a bare list (the array member), as before. "
+                               "Needs membership.guest_passes.",
+                   operation_id="api_v1_member_makerspaces_guest_passes_sponsored_list",  # published name (2157)
+                   parameters=[_PAGE], responses={200: SPONSOR_GUESTS_RESPONSE, **ERRORS})
     def get(self, request, makerspace_id):
         space = _space(request.user, makerspace_id)
-        return Response(SponsorGuestSerializer(
-            guest_pass_issue.sponsor_guests(request.user, space)[:100], many=True).data)
+        rows = guest_pass_issue.sponsor_guests(request.user, space).order_by("-valid_from", "-pk")
+        if "page" not in request.query_params:
+            return Response(SponsorGuestSerializer(rows[:100], many=True).data)
+        paginator = _MemberListPagination()
+        page = paginator.paginate_queryset(rows, request, view=self)
+        return paginator.get_paginated_response(SponsorGuestSerializer(page, many=True).data)
 
     @extend_schema(tags=[MEMBER_TAG], summary="Bring a guest",
                    description="You must be an active member of the required tenure, checked in on site when "
@@ -145,10 +177,10 @@ class MemberDayPassListView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(tags=[MEMBER_TAG], summary="Day passes you can buy here",
-                   responses={200: PublicDayPassSerializer(many=True), **ERRORS})
+                   responses={200: MemberDayPassSerializer(many=True), **ERRORS})
     def get(self, request, makerspace_id):
         space = _space(request.user, makerspace_id, "day_passes")
-        return Response(PublicDayPassSerializer(guest_pass_day.public_products(space), many=True).data)
+        return Response(MemberDayPassSerializer(guest_pass_day.public_products(space), many=True).data)
 
 
 class DayPassPurchaseView(APIView):

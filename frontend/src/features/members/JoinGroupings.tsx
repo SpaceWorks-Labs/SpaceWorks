@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useId } from "react";
 
 import type { JoinGrouping } from "./joinPlansApi";
@@ -32,7 +32,7 @@ export function JoinGroupings({ dimensions, value, onChange }: {
       const id = `${prefix}-${dimension.id}`;
       return <div key={dimension.id} className="grid gap-2">
         <label htmlFor={id} className="text-sm font-semibold text-ink">
-          {dimension.required ? t`${dimension.name} (required)` : dimension.name}</label>
+          {dimension.required ? t`${ph({ dimensionName: dimension.name })} (required)` : dimension.name}</label>
         <select id={id} className="desk-input max-w-full" required={dimension.required} value={value[String(dimension.id)] ?? ""}
           onChange={event => {
             const next = { ...value };

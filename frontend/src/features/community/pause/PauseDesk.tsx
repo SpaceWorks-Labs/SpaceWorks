@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -39,7 +39,7 @@ export function PauseDesk({ makerspaceId }: { makerspaceId: number }) {
         <div className="flex flex-wrap items-center gap-2">
           <StatusPill tone={row.status === "active" ? "warn" : "neutral"} label={row.status === "active" ? t`Paused` : t`Resumed`} />
           {row.status === "active" ? <button type="button" className="desk-button min-h-11" disabled={resume.isPending}
-            aria-label={t`Resume now: ${row.member_name}`} onClick={() => resume.mutate(row)}>{t`Resume now`}</button> : null}
+            aria-label={t`Resume now: ${ph({ memberName: row.member_name })}`} onClick={() => resume.mutate(row)}>{t`Resume now`}</button> : null}
         </div>
       </li>)}
     </ul>

@@ -2,6 +2,7 @@
 // neighbouring feature api modules, so a regenerated client cannot shift these shapes under us.
 import { t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
+import type { MemberWaiverResponse } from "../../generated/api";
 import { memberRequest, staffRequest, StructuredApiError, tenantPublicRequest } from "../../lib/api";
 import { eligibilityMessage } from "../../lib/eligibilityCopy";
 
@@ -24,9 +25,12 @@ export type HolderPass = {
   sponsor_name: string; waiver_accepted: boolean; waiver_required: boolean; payment_status: string | null;
   wallet_platforms?: string[];
 };
-export type HolderPasses = { passes: HolderPass[]; visits_30d: number; join_threshold: number; should_prompt_join: boolean };
+/** The standard page of the holder's passes, newest first (line-web-02-r3 F9); `passes` repeats `results` for older clients. */
+export type HolderPasses = Paged<HolderPass> & { passes: HolderPass[]; visits_30d: number; join_threshold: number; should_prompt_join: boolean };
 export type SponsoredGuest = { id: number; guest_name: string; pass_date: string; status: PassStatus; items_outstanding: boolean };
 export type DayPassOffer = { id: number; name: string; amount: string; currency: string };
+/** persona-fx-public F9: the signed-in list also says what the pass allows (the public list never does). */
+export type MemberDayPassOffer = DayPassOffer & { entitlements?: Entitlements };
 export type DayPassProduct = DayPassOffer & {
   entitlements: Entitlements; daily_cap: number | null; is_public: boolean; is_active: boolean; archived_at: string | null;
 };
@@ -56,7 +60,11 @@ export const guestKeys = {
   sponsored: (id: number) => ["member", "guest-passes", id, "sponsored"] as const,
   offers: (id: number) => ["member", "guest-passes", id, "day-passes"] as const,
   publicOffers: (slug: string) => ["public", slug, "day-passes"] as const,
+  waiver: (id: number) => ["member", "guest-waiver", id] as const,
 };
+
+/** The space's current waiver as `/member/makerspaces/<id>/waiver` and a 409 `waiver_changed` both carry it. */
+export type MemberWaiver = MemberWaiverResponse;
 
 /**
  * DEEP-UX-3: the staff pass roster as a reusable hook (the Requests hub and the Members > Guests desk).
@@ -95,17 +103,22 @@ export const guestStaffApi = {
 };
 
 export const guestMemberApi = {
-  mine: (id: number) => memberRequest<HolderPasses>(`${member(id)}/guest-passes`),
-  acceptWaiver: (id: number, passId: number) =>
-    memberRequest<HolderPass>(`${member(id)}/guest-passes/${passId}/accept-waiver`, json("POST", { accepted: true })),
+  mine: (id: number, page = 1) => memberRequest<HolderPasses>(`${member(id)}/guest-passes${page > 1 ? `?page=${page}` : ""}`),
+  /** `version` is the waiver the person read (P7-F11): a newer one answers 409 `waiver_changed` with its text. */
+  acceptWaiver: (id: number, passId: number, version?: string) =>
+    memberRequest<HolderPass>(`${member(id)}/guest-passes/${passId}/accept-waiver`, json("POST", { accepted: true, ...(version ? { version } : {}) })),
   wallet: (id: number, passId: number, platform: string) =>
     memberRequest<{ platform: string; url: string; expires_in: number | null }>(`${member(id)}/guest-passes/${passId}/wallet/${platform}`, json("POST")),
-  sponsored: (id: number) => memberRequest<SponsoredGuest[]>(`${member(id)}/guest-passes/sponsored`),
+  /** With `?page` the server answers the standard page (without it, the legacy bare list of the newest 100). */
+  sponsored: async (id: number, page = 1): Promise<Paged<SponsoredGuest>> => {
+    const body = await memberRequest<Paged<SponsoredGuest> | SponsoredGuest[]>(`${member(id)}/guest-passes/sponsored?page=${page}`);
+    return Array.isArray(body) ? { count: body.length, next: null, previous: null, results: body } : body;
+  },
   sponsor: (id: number, email: string, operationId: string) =>
     memberRequest<{ detail: string }>(`${member(id)}/guest-passes/sponsored`, json("POST", { email, operation_id: operationId })),
   revokeSponsored: (id: number, passId: number, reason: string) =>
     memberRequest<SponsoredGuest>(`${member(id)}/guest-passes/sponsored/${passId}/revoke`, json("POST", { reason })),
-  offers: (id: number) => memberRequest<DayPassOffer[]>(`${member(id)}/day-passes`),
+  offers: (id: number) => memberRequest<MemberDayPassOffer[]>(`${member(id)}/day-passes`),
   purchase: (id: number, productId: number, input: { day?: string; operation_id: string }) =>
     memberRequest<PurchaseResult>(`${member(id)}/day-passes/${productId}/purchase`, json("POST", input)),
 };

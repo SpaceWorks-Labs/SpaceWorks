@@ -42,7 +42,7 @@ describe("MyGuestPasses", () => {
     expect(screen.getByRole("region", { name: "Waiver, version v2" })).toBeVisible();
     expect(screen.queryByText(/Ask staff at the desk/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Accept waiver" }));
-    await waitFor(() => expect(memberRequest).toHaveBeenCalledWith("/member/makerspaces/3/guest-passes/21/accept-waiver", { method: "POST", body: JSON.stringify({ accepted: true }) }));
+    await waitFor(() => expect(memberRequest).toHaveBeenCalledWith("/member/makerspaces/3/guest-passes/21/accept-waiver", { method: "POST", body: JSON.stringify({ accepted: true, version: "v2" }) }));
     fireEvent.click(screen.getByRole("button", { name: "Add to Apple Wallet" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith("https://example.org/p.pkpass"));
   });

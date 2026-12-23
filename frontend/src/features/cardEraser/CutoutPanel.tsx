@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -6,6 +6,7 @@ import { ConfirmDialog, ErrorBlock, ErrorText } from "../../components/ui";
 import { isRetryable, StructuredApiError } from "../../lib/api/errors";
 import { cutoutApi, cutoutKeys, eraserErrorText, type Cutout, type CutoutTarget } from "./api";
 import { BoxArt } from "../../components/BoxSpinner";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 const POLL_MS = 2000;
 const working = (state?: Cutout["state"]) => state === "queued" || state === "running";
@@ -63,9 +64,9 @@ export function CutoutPanel({ target, photoSet = true, onChanged }: { target: Cu
     {member && data.state !== "done" ? <label className="flex min-h-11 items-start gap-2 text-sm text-ink">
       <input type="checkbox" className="mt-0.5 h-5 w-5" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
       <span>{t`I agree my photo is sent to the eraser service this space has set up.`}</span></label> : null}
-    <p role="status" aria-live="polite" className="text-sm text-muted">
-      {working(data.state) ? t`Removing the background…` : data.state === "failed" ? t`It didn't work: ${eraserErrorText(data.error_code)}`
-        : data.state === "stale" ? t`The photo changed since. Run it again.` : ""}</p>
+    <LiveStatus aria-live="polite" className="text-sm text-muted">
+      {working(data.state) ? t`Removing the background…` : data.state === "failed" ? t`It didn't work: ${ph({ error: eraserErrorText(data.error_code) })}`
+        : data.state === "stale" ? t`The photo changed since. Run it again.` : ""}</LiveStatus>
     {data.state === "done" && data.image_url ? <div className="grid gap-2">
       <img src={data.image_url} alt={t`The photo with the background removed`} className="h-40 w-auto max-w-full rounded-control border border-line bg-[repeating-conic-gradient(rgb(var(--color-line))_0_25%,rgb(var(--color-panel))_0_50%)] bg-[length:16px_16px] object-contain" />
       <p className="text-sm text-ink">{data.use === "cutout" ? t`The card uses the cut-out.` : t`The card uses the original photo.`}</p>

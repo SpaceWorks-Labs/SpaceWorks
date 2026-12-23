@@ -52,6 +52,10 @@ class DiscoveryCardSerializer(serializers.Serializer):
     revision = serializers.CharField()
     registration_count = serializers.IntegerField(allow_null=True)
     makerspace_name = serializers.CharField()
+    # line-web-02-r3 F10 (additive): `date` stays for older clients.
+    starts_at = serializers.DateTimeField(allow_null=True, help_text="The start instant; null when the kind has none.")
+    timezone_name = serializers.CharField(
+        allow_blank=True, help_text="IANA zone to show `starts_at` in: the event's, else its makerspace's.")
 
 
 class DiscoverySerializer(serializers.Serializer):

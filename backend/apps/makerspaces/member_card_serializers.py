@@ -1,6 +1,9 @@
+from django.utils.translation import gettext_lazy
 from rest_framework import serializers
 
 from apps.accounts.pii_presentation import mask_data, pii_visible
+from apps.makerspaces.member_card_storage import PHOTO_CONSENT_VERSION, PHOTO_CONSENT_VERSIONS
+from config.locale_registry import django_languages
 from apps.makerspaces.member_card_services import REISSUE_REASONS
 from apps.makerspaces.models import MemberCard
 
@@ -83,7 +86,21 @@ class MemberCardPhotoPresignSerializer(serializers.Serializer):
     content_type = serializers.CharField(max_length=64)
 
 
-class MemberCardPhotoFinalizeSerializer(serializers.Serializer):
+class PhotoConsentRecordSerializer(serializers.Serializer):
+    """Decision 2099: the consent text version and the language it was shown in. Both optional: an absent version
+    (mobile, older clients) records the current one, an absent locale records ""."""
+    consent_version = serializers.ChoiceField(
+        choices=sorted(PHOTO_CONSENT_VERSIONS), required=False,
+        error_messages={"invalid_choice": gettext_lazy("This consent text is out of date. Reload and agree again.")})
+    consent_locale = serializers.ChoiceField(choices=django_languages(), required=False)
+
+    def consent_record(self):
+        data = self.validated_data
+        return {"consent_version": data.get("consent_version", PHOTO_CONSENT_VERSION),
+                "consent_locale": data.get("consent_locale", "")}
+
+
+class MemberCardPhotoFinalizeSerializer(PhotoConsentRecordSerializer):
     object_key = serializers.CharField(max_length=300)
     content_type = serializers.CharField(max_length=64)
     consent = serializers.BooleanField()

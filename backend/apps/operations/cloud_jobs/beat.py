@@ -40,9 +40,9 @@ class DatabaseScheduler(Scheduler):
         scheduler_heartbeat("beat")
         now = timezone.now()
         retries = {state.key: state for state in CloudTaskState.objects.filter(status="failed", next_due_at__lte=now)}
+        dispatch_error = None  # the first failure; later tasks still get this tick
         for task in periodic_catalog():
             self._leader.check()
-            dispatch_error = None
             with transaction.atomic():
                 row, _ = PeriodicTaskRun.objects.select_for_update().get_or_create(
                     name=task.key, defaults={"last_run_at": now})
@@ -58,12 +58,12 @@ class DatabaseScheduler(Scheduler):
                 except Exception as exc:
                     row.last_error = "DispatchFailure"
                     row.save(update_fields=["last_error"])
-                    dispatch_error = exc
+                    dispatch_error = dispatch_error or exc
                 else:
                     row.last_run_at, row.last_error = now, ""
                     row.save(update_fields=["last_run_at", "last_error"])
-            if dispatch_error is not None:
-                raise dispatch_error
+        if dispatch_error is not None:
+            raise dispatch_error
         return self.max_interval
 
     def sync(self):

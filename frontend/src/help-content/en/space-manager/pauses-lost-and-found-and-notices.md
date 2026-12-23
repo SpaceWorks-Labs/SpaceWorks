@@ -19,7 +19,8 @@ Three small desks under **Members**. Each exists only while its switch is on und
 
 ## Lost and found
 
-1. Choose **Log a found item** and describe it.
+1. Choose **Log a found item** and describe it in general words. Every member reads the description.
+   Put what only the owner could know under **Identifying details**. Only staff see those.
 2. When a member asks for it, the row says who. Choose **Hand over to** that person, or **Decline claim**.
 3. **Dispose** records items nobody collected.
 

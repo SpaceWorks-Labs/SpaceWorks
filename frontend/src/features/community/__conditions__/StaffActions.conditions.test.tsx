@@ -55,7 +55,7 @@ const writes = () => vi.mocked(staffRequest).mock.calls.filter(([, options]) => 
 
 it.each([
   ["Dispose of Blue hoodie", "Dispose", "/dispose", JSON.stringify({ note: "" }),
-    "This closes the found item as disposed of. You cannot undo this here."],
+    "Alex has asked for this item and is still waiting for an answer. Disposing of it closes it for good. You cannot undo this here."],
   ["Decline claim: Blue hoodie", "Decline claim", "/claim/decline", undefined,
     "This clears the request and lets someone else claim the item."],
   ["Hand over to Alex: Blue hoodie", "Hand over", "/claim", "{}",

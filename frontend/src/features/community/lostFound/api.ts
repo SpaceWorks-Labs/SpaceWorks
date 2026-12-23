@@ -6,11 +6,13 @@ export type LostFoundStatus = "found" | "claimed" | "disposed";
 export type StaffItem = {
   id: number; description: string; details: string; found_on: string; found_location: string; status: LostFoundStatus;
   claim_requested_by: number | null; claim_requested_by_name: string; claim_requested_at: string | null; claim_note: string;
+  /** Somebody asked for it, even when the claimant is outside this staff member's unit and stays unnamed. */
+  claim_pending?: boolean;
   claimed_by: number | null; claimed_by_label: string; claimed_at: string | null; disposed_at: string | null;
   disposal_note: string; created_at: string;
 };
 export type MemberItem = {
-  id: number; description: string; details: string; found_on: string; found_location: string; claim_pending: boolean;
+  id: number; description: string; found_on: string; found_location: string; claim_pending: boolean;
   my_claim_pending: boolean;
 };
 /** A DRF page: 24 rows, the true `count`, and the next/previous links. */

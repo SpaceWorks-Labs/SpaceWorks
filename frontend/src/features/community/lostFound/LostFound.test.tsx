@@ -16,7 +16,7 @@ const wrap = (node: ReactNode) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return { ...render(<QueryClientProvider client={client}>{node}</QueryClientProvider>), client };
 };
-const memberItem = (over: Partial<MemberItem> = {}): MemberItem => ({ id: 1, description: "Blue hoodie", details: "Size L", found_on: "2026-11-18",
+const memberItem = (over: Partial<MemberItem> = {}): MemberItem => ({ id: 1, description: "Blue hoodie", found_on: "2026-11-18",
   found_location: "Workshop bench", claim_pending: false, my_claim_pending: false, ...over });
 const staffItem = (over: Partial<StaffItem> = {}): StaffItem => ({ id: 1, description: "Blue hoodie", details: "", found_on: "2026-11-18",
   found_location: "Workshop bench", status: "found", claim_requested_by: null, claim_requested_by_name: "", claim_requested_at: null, claim_note: "",
@@ -93,6 +93,28 @@ describe("LostFoundDesk", () => {
     }));
     fireEvent.click(within(await screen.findByRole("dialog", { name: "Odd glove" })).getByRole("button", { name: "Dispose" }));
     await waitFor(() => expect(vi.mocked(staffRequest)).toHaveBeenCalledWith("/admin/makerspaces/3/lost-found/2/dispose", expect.objectContaining({ method: "POST" })));
+  });
+
+  // screens-07 F8: every member saw the details that the claim form asks an owner to prove.
+  it("tells staff which text members see, and shows them the identifying details", async () => {
+    vi.mocked(staffRequest).mockResolvedValue({ count: 1, results: [staffItem({ description: "Phone", details: "Cracked corner" })] });
+    wrap(<LostFoundDesk makerspaceId={3} />);
+    expect(await screen.findByText("Only staff see this: Cracked corner")).toBeVisible();
+    expect(screen.getByLabelText("What was found")).toHaveAccessibleDescription(/^Members see this\./);
+    expect(screen.getByLabelText("Identifying details (optional)")).toHaveAccessibleDescription(/^Only staff see this\./);
+  });
+
+  it("names the waiting claimant before disposing, and records what happened to the item", async () => {
+    vi.mocked(staffRequest).mockImplementation(async (_path: string, init?: RequestInit) => init?.method === "POST" ? staffItem({ status: "disposed" })
+      : { count: 1, results: [staffItem({ claim_requested_by: 7, claim_requested_by_name: "Sam Young", claim_pending: true })] });
+    wrap(<LostFoundDesk makerspaceId={3} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Dispose of Blue hoodie" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Blue hoodie" }));
+    expect(dialog.getByText(/^Sam Young has asked for this item/)).toBeVisible();
+    fireEvent.change(dialog.getByLabelText("What happened to it (optional)"), { target: { value: "Given to charity" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Dispose" }));
+    await waitFor(() => expect(vi.mocked(staffRequest)).toHaveBeenCalledWith("/admin/makerspaces/3/lost-found/1/dispose",
+      { method: "POST", body: JSON.stringify({ note: "Given to charity" }) }));
   });
 
   it("offers no actions on a finished item and shows the server refusal", async () => {

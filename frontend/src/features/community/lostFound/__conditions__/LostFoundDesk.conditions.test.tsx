@@ -58,7 +58,7 @@ it("logs a found item with trimmed details and refreshes the staff history", asy
   const invalidate = mount();
   fireEvent.change(await screen.findByLabelText("What was found"), { target: { value: " Red scarf " } });
   fireEvent.change(screen.getByLabelText("Where (optional)"), { target: { value: " Front bench " } });
-  fireEvent.change(screen.getByLabelText("Details (optional)"), { target: { value: " Wool " } });
+  fireEvent.change(screen.getByLabelText("Identifying details (optional)"), { target: { value: " Wool " } });
   fireEvent.click(screen.getByRole("button", { name: "Log item" }));
   expect(await screen.findByText("Red scarf")).toBeVisible();
   expect(writes()).toEqual([[base, { method: "POST", body: JSON.stringify({

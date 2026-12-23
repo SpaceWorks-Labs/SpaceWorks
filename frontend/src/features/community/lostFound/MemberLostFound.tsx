@@ -35,7 +35,6 @@ export function MemberLostFound({ makerspaceId }: { makerspaceId: number }) {
           <div className="min-w-0 flex-1 basis-56">
             <p className="title-section break-words">{item.description}</p>
             <p className="text-sm text-muted">{foundText(item)}</p>
-            {item.details ? <p className="text-sm text-ink">{item.details}</p> : null}
           </div>
           {item.my_claim_pending ? <StatusPill tone="success" label={t`You asked for this`} />
             : item.claim_pending ? <StatusPill tone="neutral" label={t`Someone has asked for this`} />
@@ -43,7 +42,7 @@ export function MemberLostFound({ makerspaceId }: { makerspaceId: number }) {
         </div>
         {asking === item.id ? <form className="grid gap-2" aria-label={t`Claim ${ph({ description: item.description })}`}
           onSubmit={(event) => { event.preventDefault(); if (!claim.isPending) claim.mutate(item); }}>
-          <Field label={t`How can staff tell it is yours?`} error={errors.on("note")} optional><input className="desk-input" maxLength={200} value={note} onChange={(event) => setNote(event.target.value)} /></Field>
+          <Field label={t`How can staff tell it is yours?`} error={errors.on("note")} optional hint={t`Name something not in the description, such as a mark or what is inside.`}><input className="desk-input" maxLength={200} value={note} onChange={(event) => setNote(event.target.value)} /></Field>
           <div className="flex flex-wrap gap-2">
             <button type="submit" className="desk-button-primary min-h-11" disabled={claim.isPending}>{claim.isPending ? t`Sending…` : t`Send request`}</button>
             <button type="button" className="desk-button-ghost min-h-11" disabled={claim.isPending} onClick={() => { claim.reset(); setAsking(null); }}>{t`Cancel`}</button>

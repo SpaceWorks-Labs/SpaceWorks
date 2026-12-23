@@ -19,7 +19,8 @@ Drei kleine Bereiche unter **Mitglieder**. Jeder ist nur da, solange sein Schalt
 
 ## Fundsachen
 
-1. Wähle **Einen Fundgegenstand erfassen** und beschreibe ihn.
+1. Wähle **Einen Fundgegenstand erfassen** und beschreibe ihn allgemein. Alle Mitglieder lesen die Beschreibung.
+   Was nur der Besitzer wissen kann, gehört in die Erkennungsmerkmale. Die sieht nur das Team.
 2. Fragt ein Mitglied danach, nennt die Zeile, wer. Wähle **Übergeben an** diese Person oder **Übernahme ablehnen**.
 3. **Ausmustern** hält Gegenstände fest, die niemand abgeholt hat.
 

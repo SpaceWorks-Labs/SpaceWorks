@@ -6,6 +6,7 @@ import { LogoLoader } from "../../../components/LogoLoader";
 import { ConfirmDialog, EmptyState, ErrorText, Field, PagePager, StatusPill } from "../../../components/ui";
 import { QueryErrors } from "../../../components/ui/QueryErrors";
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 import { guestErrorText } from "../../guestPasses/api";
 import { foundText } from "./foundText";
 import { lostFoundKeys, lostFoundStaffApi, type LostFoundStatus, type StaffItem } from "./api";
@@ -13,6 +14,13 @@ import { lostFoundKeys, lostFoundStaffApi, type LostFoundStatus, type StaffItem 
 /** Who asked, with their note inside the same message (line-web-02-r2 F7, P1-F12). */
 function claimText({ claim_requested_by_name: name, claim_note: note }: StaffItem) {
   return note ? t`${name} asked for this: ${note}` : t`${name} asked for this`;
+}
+
+/** Disposing cannot be undone, so a waiting claim is named first (screens-07 F8). */
+function disposeText({ claim_requested_by_name: name, claim_pending }: StaffItem) {
+  if (name) return t`${name} has asked for this item and is still waiting for an answer. Disposing of it closes it for good. You cannot undo this here.`;
+  return claim_pending ? t`Someone has asked for this item and is still waiting for an answer. Disposing of it closes it for good. You cannot undo this here.`
+    : t`This closes the found item as disposed of. You cannot undo this here.`;
 }
 
 type Resolution = { action: "handOver" | "decline" | "dispose"; item: StaffItem };
@@ -26,8 +34,10 @@ export function LostFoundDesk({ makerspaceId }: { makerspaceId: number }) {
   const [page, setPage] = useState(1);
   const [form, setForm] = useState({ description: "", found_location: "", details: "" });
   const [confirming, setConfirming] = useState<Resolution | null>(null);
+  const [disposalNote, setDisposalNote] = useState("");
   const [visitor, setVisitor] = useState<{ id: number; name: string } | null>(null);
   const list = useQuery({ queryKey: lostFoundKeys.staff(makerspaceId, status, page), queryFn: () => lostFoundStaffApi.list(makerspaceId, status, page) });
+  const leaving = useStepBackPage(list, page, setPage);
   const refresh = () => client.invalidateQueries({ queryKey: lostFoundKeys.all(makerspaceId) });
   const log = useMutation({
     mutationFn: () => lostFoundStaffApi.log(makerspaceId, { description: form.description.trim(), found_location: form.found_location.trim(), details: form.details.trim() }),
@@ -40,13 +50,13 @@ export function LostFoundDesk({ makerspaceId }: { makerspaceId: number }) {
   });
   const resolve = useMutation({
     mutationFn: ({ action, item }: Resolution) => {
-      if (action === "dispose") return lostFoundStaffApi.dispose(makerspaceId, item.id, "");
+      if (action === "dispose") return lostFoundStaffApi.dispose(makerspaceId, item.id, disposalNote.trim());
       if (action === "decline") return lostFoundStaffApi.declineClaim(makerspaceId, item.id);
       return lostFoundStaffApi.handOver(makerspaceId, item.id, {});
     },
     onSuccess: () => { setConfirming(null); return refresh(); },
   });
-  const begin = (resolution: Resolution) => { resolve.reset(); setConfirming(resolution); };
+  const begin = (resolution: Resolution) => { resolve.reset(); setDisposalNote(""); setConfirming(resolution); };
   const rows = list.isError ? [] : list.data?.results ?? [];
   const logErrors = placeFieldErrors(log.error, ["description", "found_location", "details"], log.error ? guestErrorText(log.error) : "");
   const handoverErrors = placeFieldErrors(handOver.error, ["claimed_by_name"], handOver.error ? guestErrorText(handOver.error) : "");
@@ -54,10 +64,10 @@ export function LostFoundDesk({ makerspaceId }: { makerspaceId: number }) {
   return <div className="grid gap-5">
     {list.isSuccess ? <form className="grid gap-3 rounded-2xl border border-line bg-panel p-4" aria-label={t`Log a found item`}
       onSubmit={(event) => { event.preventDefault(); if (form.description.trim() && !log.isPending) log.mutate(); }}>
-      <Field label={t`What was found`} error={logErrors.on("description")}><input className="desk-input" maxLength={160} required value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></Field>
+      <Field label={t`What was found`} error={logErrors.on("description")} hint={t`Members see this. Keep it general, such as "Phone" or "Blue jacket".`}><input className="desk-input" maxLength={160} required value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></Field>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={t`Where`} error={logErrors.on("found_location")} optional><input className="desk-input" maxLength={120} value={form.found_location} onChange={(event) => setForm({ ...form, found_location: event.target.value })} /></Field>
-        <Field label={t`Details`} error={logErrors.on("details")} optional><input className="desk-input" maxLength={500} value={form.details} onChange={(event) => setForm({ ...form, details: event.target.value })} /></Field>
+        <Field label={t`Where`} error={logErrors.on("found_location")} optional hint={t`Members see this.`}><input className="desk-input" maxLength={120} value={form.found_location} onChange={(event) => setForm({ ...form, found_location: event.target.value })} /></Field>
+        <Field label={t`Identifying details`} error={logErrors.on("details")} optional hint={t`Only staff see this. Write what the owner should be able to tell you.`}><input className="desk-input" maxLength={500} value={form.details} onChange={(event) => setForm({ ...form, details: event.target.value })} /></Field>
       </div>
       <div><button type="submit" className="desk-button-primary min-h-11" disabled={log.isPending || !form.description.trim()}>{log.isPending ? t`Saving…` : t`Log item`}</button></div>
       {logErrors.general ? <ErrorText message={logErrors.general}
@@ -69,7 +79,7 @@ export function LostFoundDesk({ makerspaceId }: { makerspaceId: number }) {
           <option value="found">{statusLabel("found")}</option><option value="claimed">{statusLabel("claimed")}</option>
           <option value="disposed">{statusLabel("disposed")}</option><option value="">{t`All`}</option></select></label>
       {list.isLoading ? <LogoLoader label={t`Loading items…`} size={48} className="min-h-16 py-3" /> : null}
-      <QueryErrors queries={[list]} />
+      {leaving ? null : <QueryErrors queries={[list]} />}
       {list.isSuccess && !rows.length ? <EmptyState message={t`Nothing here.`} /> : null}
       <ul className="grid gap-3">
         {rows.map((item) => <li key={item.id} className="grid gap-3 rounded-2xl border border-line bg-panel p-4">
@@ -77,6 +87,7 @@ export function LostFoundDesk({ makerspaceId }: { makerspaceId: number }) {
             <div className="min-w-0 flex-1 basis-56">
               <p className="title-section break-words">{item.description}</p>
               <p className="text-sm text-muted">{foundText(item)}</p>
+              {item.details ? <p className="text-sm text-ink [overflow-wrap:anywhere]">{t`Only staff see this: ${ph({ details: item.details })}`}</p> : null}
               {item.claim_requested_by_name ? <p className="text-sm text-ink">{claimText(item)}</p> : null}
               {item.status === "claimed" ? <p className="text-sm text-muted">{t`Handed to ${ph({ claimedByLabel: item.claimed_by_label })}`}</p> : null}
               {item.status === "disposed" && item.disposal_note ? <p className="text-sm text-muted">{item.disposal_note}</p> : null}
@@ -108,10 +119,13 @@ export function LostFoundDesk({ makerspaceId }: { makerspaceId: number }) {
       {confirming && list.isSuccess ? <ConfirmDialog open tone="danger"
         title={confirming.item.description} confirmLabel={resolve.error && isRetryable(resolve.error) ? t`Retry` : resolutionLabel[confirming.action]}
         message={confirming.action === "decline" ? t`This clears the request and lets someone else claim the item.`
-          : confirming.action === "dispose" ? t`This closes the found item as disposed of. You cannot undo this here.`
+          : confirming.action === "dispose" ? disposeText(confirming.item)
           : t`This records who collected the item and closes it in lost and found.`}
         pending={resolve.isPending} error={resolve.error}
-        onCancel={() => setConfirming(null)} onConfirm={() => resolve.mutate(confirming)} /> : null}
+        onCancel={() => setConfirming(null)} onConfirm={() => resolve.mutate(confirming)}>
+        {confirming.action === "dispose" ? <Field className="mt-4" label={t`What happened to it`} optional hint={t`Kept in the history, for example "Given to charity".`}><input className="desk-input" maxLength={200} value={disposalNote}
+          onChange={(event) => setDisposalNote(event.target.value)} /></Field> : null}
+      </ConfirmDialog> : null}
     </section>
   </div>;
 }

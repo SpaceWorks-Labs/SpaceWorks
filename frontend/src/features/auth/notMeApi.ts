@@ -1,5 +1,5 @@
 import { freezeBeforeAuthMutation } from "../../lib/api/authFreeze";
-import type { NotMeResult } from "../../generated/api";
+import type { NotMeResult as GeneratedResult } from "../../generated/api";
 import { API_V1_URL } from "../../lib/api";
 import { apiError } from "../../lib/api/errors";
 
@@ -7,7 +7,9 @@ import { apiError } from "../../lib/api/errors";
  * `POST auth/security-alerts/not-me` (S-B). Token-only: no cookie and no bearer travel, and a
  * refusal is `security_alert_used` (400). `mfa_reset` names who may reset two-step sign-in.
  */
-export type { NotMeResult };
+export type NotMeResult = GeneratedResult & {
+  removed?: { phone: boolean; providers: string[]; authenticator: boolean; passkeys: number; recovery_codes: boolean };
+};
 
 export async function reportNotMe(token: string): Promise<NotMeResult> {
   await freezeBeforeAuthMutation("/auth/security-alerts/not-me", "POST");

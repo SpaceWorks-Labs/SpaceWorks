@@ -1,6 +1,6 @@
 {% load i18n %}{% autoescape off %}{% blocktranslate trimmed with display_name=user.display_name|default:user.username %}Hello {{ display_name }},{% endblocktranslate %}
 
-{% translate "The two-step sign-in of your Space Works account just changed: an authenticator, a passkey or the recovery codes were added, removed or reset." %}
+{% translate "How you sign in to your Space Works account just changed: a phone number or sign-in provider was linked, or an authenticator, a passkey or the recovery codes were added, removed or reset." %}
 
 {% blocktranslate trimmed with sent_at=alert.sent_at|date:'j M Y, H:i e' %}When: {{ sent_at }}{% endblocktranslate %}
 

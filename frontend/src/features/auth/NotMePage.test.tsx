@@ -43,7 +43,7 @@ describe("NotMePage", () => {
     expect(window.location.pathname).toBe("/security/not-me");
     expect(document.head.querySelector('meta[name="referrer"]')).toHaveAttribute("content", "no-referrer");
     expect(screen.getByRole("heading", { level: 1, name: "Didn't do this?" })).toBeVisible();
-    expect(screen.getByText("Your passkeys and authenticator app stay as they are.")).toBeInTheDocument();
+    expect(screen.getByText("Older passkeys and authenticator apps stay as they are.")).toBeInTheDocument();
     await new Promise(resolve => setTimeout(resolve, 20));
     expect(fetchMock).not.toHaveBeenCalled();
     await expectNoA11yViolations(container);
@@ -61,6 +61,17 @@ describe("NotMePage", () => {
     expect(JSON.parse(init.body)).toEqual({ token: "signed.alert.token" });
     expect(screen.getByText(/We emailed you a code to choose a new password/)).toBeInTheDocument();
     expect(screen.getByText(/ask the platform administrator or the Space Manager of Fab Lab/)).toBeInTheDocument();
+  });
+
+  it("says which sign-in methods were removed", async () => {
+    fetchMock.mockReturnValue(json(200, { ...RESULT,
+      removed: { phone: true, providers: ["google"], authenticator: false, passkeys: 2, recovery_codes: false } }));
+    render(<NotMePage />);
+    fireEvent.click(screen.getByRole("button", { name: "Secure my account" }));
+    expect(await screen.findByText("We unlinked your phone number.")).toBeInTheDocument();
+    expect(screen.getByText("We unlinked these sign-in providers: google.")).toBeInTheDocument();
+    expect(screen.getByText("We removed newly added passkeys: 2.")).toBeInTheDocument();
+    expect(screen.queryByText("We removed your recovery codes.")).not.toBeInTheDocument();
   });
 
   it("shows plain copy for a used link and lets the person try again", async () => {

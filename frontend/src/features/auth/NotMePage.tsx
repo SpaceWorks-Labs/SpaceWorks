@@ -31,8 +31,21 @@ function useNoReferrer() {
 /** Who the MFA-reset rule lets reset two-step sign-in for this person, from the server's answer. */
 function resetRule(result: NotMeResult) {
   const spaces = result.mfa_reset.space_managers_of.map(space => space.name);
-  if (spaces.length) return t`Your passkeys and authenticator app were not changed. If you can't use them, ask the platform administrator or the Space Manager of ${ph({ spaces: spaces.join(", ") })} to reset two-step sign-in.`;
-  return t`Your passkeys and authenticator app were not changed. If you can't use them, ask the platform administrator to reset two-step sign-in.`;
+  if (spaces.length) return t({ id: "auth.notMe.olderFactorsSpaces", message: `Older passkeys and authenticator apps were not changed. If you can't use them, ask the platform administrator or the Space Manager of ${ph({ spaces: spaces.join(", ") })} to reset two-step sign-in.` });
+  return t({ id: "auth.notMe.olderFactors", message: "Older passkeys and authenticator apps were not changed. If you can't use them, ask the platform administrator to reset two-step sign-in." });
+}
+
+/** What the server says it removed, one plain line each. */
+function removedLines(removed: NotMeResult["removed"]) {
+  if (!removed) return [];
+  const providers = removed.providers.join(", ");
+  return [
+    removed.phone && t({ id: "auth.notMe.removedPhone", message: "We unlinked your phone number." }),
+    providers && t({ id: "auth.notMe.removedProviders", message: `We unlinked these sign-in providers: ${ph({ providers })}.` }),
+    removed.authenticator && t({ id: "auth.notMe.removedAuthenticator", message: "We removed a newly added authenticator app." }),
+    removed.passkeys > 0 && t({ id: "auth.notMe.removedPasskeys", message: `We removed newly added passkeys: ${ph({ count: removed.passkeys })}.` }),
+    removed.recovery_codes && t({ id: "auth.notMe.removedRecoveryCodes", message: "We removed your recovery codes." }),
+  ].filter((line): line is string => Boolean(line));
 }
 
 /**
@@ -55,7 +68,8 @@ export function NotMePage() {
     return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "ShieldCheck", tone: "success" }} title={t`Your account is secured`}
       body={<LiveStatus as="div" className="grid gap-3"><p>{t`We signed you out on every device, forgot your remembered devices and turned off your old password.`}</p>
         <p>{result.password_reset_requested ? t`We emailed you a code to choose a new password. Use it to sign in again.`
-          : t`Choose a new password from the reset page to sign in again.`}</p><p>{resetRule(result)}</p></LiveStatus>}
+          : t`Choose a new password from the reset page to sign in again.`}</p>
+        {removedLines(result.removed).map(line => <p key={line}>{line}</p>)}<p>{resetRule(result)}</p></LiveStatus>}
       primary={{ label: t`Choose a new password`, href: "/reset-password" }} footer={help} />;
   }
   if (!token) {
@@ -67,8 +81,10 @@ export function NotMePage() {
     title={t`Didn't do this?`}
     body={<div className="grid gap-3"><p>{t`If you don't recognise the activity in the email, secure your account now. This will:`}</p>
       <ul className="grid list-disc gap-1 pl-5"><li>{t`sign you out on every device and app;`}</li><li>{t`forget the devices we remembered for you;`}</li>
-        <li>{t`turn off your current password and email you a code to choose a new one.`}</li></ul>
-      <p>{t`Your passkeys and authenticator app stay as they are.`}</p></div>}
+        <li>{t`turn off your current password and email you a code to choose a new one.`}</li>
+        <li>{t({ id: "auth.notMe.willUnlink", message: "unlink your phone number and sign-in providers (you can link them again);" })}</li>
+        <li>{t({ id: "auth.notMe.willRemoveNew", message: "remove passkeys, authenticator apps and recovery codes added since this activity." })}</li></ul>
+      <p>{t({ id: "auth.notMe.olderStay", message: "Older passkeys and authenticator apps stay as they are." })}</p></div>}
     content={error ? <p role="alert" className="text-sm text-danger">{error}</p> : undefined}
     primary={{ label: t`Secure my account`, pending: state === "sending", pendingLabel: t`Securing your account…`, onClick: () => void send() }}
     escape={{ label: t`It was me`, href: "/" }} footer={help} />;

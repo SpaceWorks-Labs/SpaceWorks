@@ -112,6 +112,35 @@ Host-orchestration paths and timing knobs; see `docs/self-hosting.md` and the re
 | `KIOSK_REPLAY_RETENTION_SECONDS` | `7 * 24 * 60 * 60` | Retention of completed replay commands, unless a review still references them. |
 | `KIOSK_STATION_SESSION_TTL_SECONDS` | `12 * 60 * 60` | Lifetime of a kiosk Station session. |
 
+## Memory limits for containers
+
+Each value is the most memory one container may use. Docker stops and restarts a container that goes over it. Set them
+in `.env`, then run `bash scripts/apply-settings.sh`. Raise a limit when a container keeps restarting; lower it only
+on a small server. How to divide memory between them is in [Capacity and runtime limits](systems-capacity.md).
+
+| Variable | Default | What it limits |
+|---|---|---|
+| `SPACEWORKS_WEB_MEM_LIMIT` | `768m` | The API. |
+| `SPACEWORKS_LIVE_MEM_LIMIT` | `512m` | Live updates (open connections from browsers). |
+| `SPACEWORKS_WORKER_MEM_LIMIT` | `1536m` | Background jobs. Without Redis, the scheduler that also runs the jobs. |
+| `SPACEWORKS_SCHEDULER_MEM_LIMIT` | `512m` | The scheduler that starts timed jobs. |
+| `SPACEWORKS_MIGRATION_MEM_LIMIT` | `768m` | The run-once database setup and migration jobs. |
+| `SPACEWORKS_DB_MEM_LIMIT` | `768m` | The bundled PostgreSQL. |
+| `SPACEWORKS_STORAGE_MEM_LIMIT` | `768m` | The bundled Silo file storage. |
+| `SPACEWORKS_REDIS_MEM_LIMIT` | `1536m` | The bundled Redis. Keep it well above `REDIS_MAXMEMORY`. |
+| `SPACEWORKS_EDGE_MEM_LIMIT` | `256m` | The entrance: the website container, and Caddy when it handles HTTPS. Each gets this much. |
+| `SPACEWORKS_TUNNEL_MEM_LIMIT` | `256m` | The Cloudflare Tunnel, when used. |
+| `SPACEWORKS_SCANNER_MEM_LIMIT` | `4g` | The ClamAV virus scanner, when used. It needs at least 3 GB. |
+
+## Cloudflare Tunnel
+
+Setup writes these when you choose the tunnel. See [Free hosting behind Cloudflare](hosting/cloudflare-free.md).
+
+| Variable | Default | Notes |
+|---|---|---|
+| `SPACEWORKS_TUNNEL` | `''` | `cloudflare` starts the tunnel container, so no port is open to the internet. |
+| `CLOUDFLARE_TUNNEL_TOKEN` | `''` | Secret. The tunnel's token from Cloudflare. Keep it only in the private `.env`. |
+
 ## Install, build and test-only
 
 Consumed by `setup_instance`, the image build, or the e2e seed; never needed at runtime.

@@ -108,6 +108,8 @@ import /etc/caddy/control-tunnel-{$CONTROL_PLANE_TUNNEL:off}.caddy
         # Backend responses own their referrer policy (embeds and credentials use no-referrer).
         header_down Referrer-Policy strict-origin
         header_down X-Frame-Options "DENY"
+        header_down Permissions-Policy "camera=(self), microphone=(), geolocation=(self)"
+        header_down Strict-Transport-Security "max-age=31536000"
         # Add framing protection without replacing the SPA's analytics policy.
         header_down +Content-Security-Policy "frame-ancestors 'none'"
     }

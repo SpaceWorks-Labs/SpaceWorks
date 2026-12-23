@@ -72,7 +72,7 @@
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin"
     X-Frame-Options = "DENY"
-    Content-Security-Policy = "frame-ancestors 'none'"
+    Content-Security-Policy = "script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com https://appleid.cdn-apple.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
 
 # Every 0.12 website route (/unsubscribe/<token>, /member/*, /m/<slug>/member/*, supervised
 # sessions at /member/supervised-sessions, guest-pass and join pages) is a React route and is

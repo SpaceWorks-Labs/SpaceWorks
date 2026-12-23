@@ -82,8 +82,16 @@ for extra in ${WEB_ANALYTICS_EXTRA_CONNECT_ORIGINS:-}; do
   [ "$validated" = "$extra" ] || fail
   extra_origins="$extra_origins $validated"
 done
-# Opt-in deployments declare external API/object-storage origins here explicitly.
-printf '%s\n' "add_header Content-Security-Policy \"script-src $script_sources $script_origin$telemetry_origins$turnstile_origin${mixpanel_sdk_origin:+ $mixpanel_sdk_origin}; connect-src 'self' https://accounts.google.com https://oauth2.googleapis.com https://appleid.apple.com$firebase_connect $collect_origin$extra_origins$telemetry_origins$turnstile_origin${mixpanel_origin:+ $mixpanel_origin}; $baseline\" always;" >> "$headers"
+# Uploads PUT straight to object storage and the API may live elsewhere, so both origins are always admitted here.
+# They were already checked by 30-write-config.sh; a value that is not a plain http(s) origin is refused again.
+deployment_origins=''
+for address in "${AWS_S3_PUBLIC_ENDPOINT_URL:-}" "${TENANT_API_URL:-}"; do
+  case "$address" in ''|/*) continue ;; esac
+  matches "$address" '^https?://[A-Za-z0-9.-]+(:[0-9]+)?(/[^[:space:]";]*)?$' || fail
+  deployment_origins="$deployment_origins $(printf '%s' "$address" | sed -E 's#^(https?://[^/]+).*#\1#')"
+done
+# Opt-in deployments declare any further external origin here explicitly.
+printf '%s\n' "add_header Content-Security-Policy \"script-src $script_sources $script_origin$telemetry_origins$turnstile_origin${mixpanel_sdk_origin:+ $mixpanel_sdk_origin}; connect-src 'self' https://accounts.google.com https://oauth2.googleapis.com https://appleid.apple.com$firebase_connect $collect_origin$deployment_origins$extra_origins$telemetry_origins$turnstile_origin${mixpanel_origin:+ $mixpanel_origin}; $baseline\" always;" >> "$headers"
 if [ -n "$script" ]; then
 cat >> "${TENANT_CONFIG_PATH:-/usr/share/nginx/html/config.js}" <<EOF
 window.__WEB_ANALYTICS__ = {scriptUrl: "$script", collectUrl: "$collect", domain: "$domain"};

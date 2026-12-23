@@ -85,6 +85,8 @@ for (const [name, config] of [["self-host", caddy], ["SaaS", saas], ["installer"
     const frontend = block(config, "reverse_proxy {$SPACEWORKS_WEB_UPSTREAM:frontend:80}");
     assert.ok(frontend.includes('header_down X-Frame-Options "DENY"'));
     assert.ok(frontend.includes("header_down Referrer-Policy strict-origin"));
+    assert.ok(frontend.includes('header_down Permissions-Policy "camera=(self), microphone=(), geolocation=(self)"'));
+    assert.ok(frontend.includes('header_down Strict-Transport-Security "max-age=31536000"'));
     assert.doesNotMatch(config, /(?:^|\n)\s*header Referrer-Policy/);
     assert.ok(frontend.includes("header_down +Content-Security-Policy \"frame-ancestors 'none'\""));
     assert.doesNotMatch(frontend, /header_down Content-Security-Policy/);
@@ -168,4 +170,23 @@ it("composes analytics restrictions with framing and explicit API/storage origin
   assert.ok(headers.includes("frame-ancestors 'none'"));
   assert.match(headers, /script-src [^;]+https:\/\/stats\.example\.org;/);
   assert.match(headers, /connect-src [^;]+https:\/\/stats\.example\.org https:\/\/api\.example\.org https:\/\/files\.example\.org/);
+});
+
+// aud-security P2-F11: telemetry alone must not cut the browser off from evidence uploads.
+it("always admits object storage and an external API once connect-src is emitted", { skip: !existsSync(shell) }, () => {
+  const headers = generatedHeaders({
+    WEB_TELEMETRY_MIXPANEL_TOKEN: "abc", AWS_S3_PUBLIC_ENDPOINT_URL: "https://storage.example.org/bucket",
+    TENANT_API_URL: "https://api.example.org/api",
+  });
+  const connect = headers.match(/connect-src ([^;]+);/)[1].split(/\s+/);
+  assert.ok(connect.includes("https://storage.example.org"));
+  assert.ok(connect.includes("https://api.example.org"));
+  assert.doesNotMatch(generatedHeaders({ AWS_S3_PUBLIC_ENDPOINT_URL: "https://storage.example.org", TENANT_API_URL: "/api" }), /connect-src/);
+});
+
+// aud-security P2-F28: Netlify cannot run the entrypoint, so its static policy repeats the same baseline.
+it("gives Netlify the same script baseline as the nginx image", { skip: !existsSync(shell) }, () => {
+  const netlify = read("../../netlify.toml").match(/Content-Security-Policy = "([^"]+)"/)[1];
+  const baseline = generatedHeaders({}).match(/"(script-src [^"]+)"/)[1];
+  assert.equal(netlify, `${baseline}; frame-ancestors 'none'`);
 });

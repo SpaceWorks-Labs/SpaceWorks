@@ -165,10 +165,11 @@ resets, invites, station/kiosk, embeds and re-auth callbacks are excluded.
 
 The frontend nginx startup script validates configuration and writes runtime `config.js` plus CSP
 headers; Django extends script-src/connect-src only for configured origins. Caddy preserves those
-upstream policies and sets strict-origin referrer policy. HTML has a matching meta policy for static/dev
-serving. When analytics is enabled, frontend CSP restricts script/connect origins; declare additional
-external API and browser-facing object-storage HTTPS origins in
-`WEB_ANALYTICS_EXTRA_CONNECT_ORIGINS` (space-separated origins). Same-origin deployments need none.
+upstream policies and sets strict-origin referrer policy. `index.html` carries no policy of its own: a static
+host sends the headers from `netlify.toml` or `deploy/static/shared/security.mjs`. When analytics is enabled,
+frontend CSP restricts script/connect origins. The object-storage origin (`AWS_S3_PUBLIC_ENDPOINT_URL`) and an
+absolute `TENANT_API_URL` are admitted automatically; declare any other external HTTPS origin in
+`WEB_ANALYTICS_EXTRA_CONNECT_ORIGINS` (space-separated origins).
 Do not put paths or credentials there. Rebuild the frontend image to include the startup script.
 
 Frontend tests cover route-template projection and script/queue removal; the Playwright secrecy test

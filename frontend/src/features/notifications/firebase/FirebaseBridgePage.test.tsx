@@ -35,3 +35,37 @@ it("renders the standalone setup actions with the design-system controls", async
   expect(screen.getByRole("button", { name: "Disable notifications for this space" })).toHaveClass("desk-button", "min-h-11");
   expect(screen.getByRole("main")).toContainElement(screen.getByRole("link", { name: "Return to your account" }));
 });
+
+it.each(["/firebase-alerts/setup", "/firebase-alerts/setup?space=7"])("names the page and offers the way back when it cannot work: %s (screens-08 F25)", async (url) => {
+  history.replaceState(null, "", url);
+  mocks.config.mockRejectedValue(Object.assign(new Error("Not found."), { status: 404 }));
+  mount();
+  expect(await screen.findByRole("heading", { name: "Browser notifications" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Back to your account" })).toHaveAttribute("href", "/member");
+});
+
+it("tells a blocked permission from an unsupported browser (screens-08 F25)", async () => {
+  vi.stubGlobal("Notification", { requestPermission: async () => "denied" });
+  vi.stubGlobal("navigator", { serviceWorker: { controller: null } });
+  try {
+    mount();
+    fireEvent.click(await screen.findByText("Enable notifications"));
+    expect(await screen.findByText(/Notifications are blocked for this site/)).toBeVisible();
+    vi.stubGlobal("Notification", undefined);
+    fireEvent.click(screen.getByText("Enable notifications"));
+    expect(await screen.findByText(/This browser can't show notifications/)).toBeVisible();
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it("carries on enabling once after the reload it asked for (screens-08 F25)", async () => {
+  sessionStorage.setItem("spaceworks.firebase.resume", "7");
+  mocks.begin.mockReset().mockResolvedValue({ dispose: vi.fn() });
+  vi.stubGlobal("Notification", { requestPermission: async () => "granted" });
+  vi.stubGlobal("navigator", { serviceWorker: { controller: { scriptURL: "same" } } });
+  try {
+    mount();
+    expect(await screen.findByText(/Browser notifications are ready/)).toBeVisible();
+    expect(mocks.begin).toHaveBeenCalledOnce();
+    expect(sessionStorage.getItem("spaceworks.firebase.resume")).toBeNull();
+  } finally { vi.unstubAllGlobals(); }
+});

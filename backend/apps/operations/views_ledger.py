@@ -10,6 +10,7 @@ from apps.admin_api.permissions import IsActiveStaff, IsActiveSuperAdmin, gate_l
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.models import Makerspace
 from apps.openapi_errors import errors
+from apps.operations.ledger_audit import record_ledger_download
 from apps.operations import ledger
 from apps.operations.report_exports import _csv_response, _xlsx_response
 from apps.operations.report_exports_provenance import (
@@ -188,6 +189,10 @@ def _ledger_export_response(makerspace_id, request, filename_base, *, timezone_n
         generated_by=actor_label(request.user), filters=export_filters(extra=filters),
         timezone_name=timezone_name,
     )
+    # Like every report download (decision 2219). The all-spaces file is recorded in each space it holds.
+    space_column = rows[0].index("makerspace_id")
+    record_ledger_download(request.user, [makerspace_id] if makerspace_id is not None
+                           else sorted({row[space_column] for row in rows[1:]}), fmt, provenance)
     if fmt == "xlsx":
         return _xlsx_response(rows, f"{filename_base}.xlsx", provenance=provenance)
     return _csv_response(rows, f"{filename_base}.csv", provenance=provenance)

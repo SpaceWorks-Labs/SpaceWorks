@@ -5,10 +5,11 @@ import pytest
 from django.contrib.auth import get_user_model
 
 from apps.audit.models import AuditLog
+from apps.member_answers import store
 from apps.member_answers.models import MemberAnswer
 from tests.accounts.account_factories import make_staff
 from tests.member_answers.helpers import (
-    CRAFT, WHY, add_member, details_url, drop_feature, make_world, set_form,
+    CRAFT, WHY, add_member, admit_with_snapshot, details_url, drop_feature, make_world, set_form,
 )
 from tests.modules.switch_matrix_helpers import MODULE_KEYS, live_space
 from tests.return_helpers import authenticated_client
@@ -102,3 +103,26 @@ def test_a_suspended_member_cannot_use_it():
     get_user_model().objects.filter(pk=user.pk).update(access_status="suspended")
     reloaded = get_user_model().objects.get(pk=user.pk)
     assert authenticated_client(reloaded).get(details_url(space)).status_code in (401, 403, 404)
+
+
+OPTIONAL_NOTE = {"id": "note", "label": "Dietary note", "type": "short_text", "required": False, "options": []}
+
+
+@pytest.mark.parametrize("from_application", [False, True])
+def test_blanking_an_optional_answer_withdraws_it(from_application):
+    """backend-B25 F4: a null is stored, so the admitting application's older value does not come back."""
+    space, _, user, membership = make_world(f"mad-clear-{int(from_application)}", [WHY, OPTIONAL_NOTE])
+    client = authenticated_client(user)
+    if from_application:
+        admit_with_snapshot(space, user, {"note": ("short_text", "peanuts")})
+    else:
+        assert client.put(details_url(space), {"answers": {"why": "x", "note": "peanuts"}}, format="json").status_code == 200
+    assert client.get(details_url(space)).data["answers"]["note"] == "peanuts"
+
+    response = client.put(details_url(space), {"answers": {"why": "x"}}, format="json")
+
+    assert response.status_code == 200, response.content
+    assert "note" not in response.data["answers"] and "note" not in client.get(details_url(space)).data["answers"]
+    assert "note" not in store.stored_answers(membership)
+    assert store.batch_stored_answers(space, {membership: {"note"}})[membership.pk] == {}
+    assert "note" in AuditLog.objects.filter(action="membership.answers_changed").latest("pk").meta["changed_keys"]

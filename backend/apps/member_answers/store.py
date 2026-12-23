@@ -2,7 +2,7 @@
 
 `stored_answers` is what the space knows about the member: the durable rows, with the answers of the application
 that admitted them filling in any question that has no durable row yet (so members who joined before this feature
-are not asked again for what they already said). `record_answers` is the ONE write path; every write is audited
+are not asked again for what they already said). A stored null is an answer the member withdrew. `record_answers` is the ONE write path; every write is audited
 with the changed question keys only (`membership_answer_audit.record_keys`), and a write that changes nothing writes
 nothing. Answers are never deleted by a form change.
 """
@@ -57,7 +57,12 @@ def durable_keys(membership):
 def stored_answers(membership, *, request=None):
     values = snapshot_answers(request if request is not None else admission_request(membership))
     values.update(durable_answers(membership))
-    return values
+    return _answered(values)
+
+
+def _answered(values):
+    """Without the withdrawn (null) answers, which also hide the application's older value."""
+    return {key: value for key, value in values.items() if value is not None}
 
 
 def batch_stored_answers(space, question_keys):
@@ -84,7 +89,7 @@ def batch_stored_answers(space, question_keys):
         for key in wanted[pk] - values[pk].keys():
             if key in snapshot:
                 values[pk][key] = snapshot[key]
-    return values
+    return {pk: _answered(answers) for pk, answers in values.items()}
 
 
 @transaction.atomic

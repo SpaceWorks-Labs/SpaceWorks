@@ -9,10 +9,26 @@ from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
+from apps.forms_schema.conditions import visible
 from apps.forms_schema.validation import validate_answers
 from apps.makerspaces.membership_features import require_membership_feature_locked
 from apps.makerspaces.models import MakerspaceMembership
-from apps.member_answers import completeness, store
+from apps.member_answers import completeness, requirements, store
+
+
+def _cleared(schema, submitted, stored):
+    """Questions the member was shown and left blank although an answer is on file (optional ones: the validator
+    has already refused a blank required one). A question hidden by its condition was not shown, so it is kept."""
+    seen, cleared = {}, []
+    for question in requirements.questions_of(schema):
+        key = question["id"]
+        if question.get("type") in requirements.NOT_MEMBER_TYPED or not visible(question.get("show_if"), seen):
+            continue
+        if key in submitted:
+            seen[key] = submitted[key]
+        elif key in stored:
+            cleared.append(question)
+    return cleared
 
 
 def save_details(user, membership, raw_answers):
@@ -32,6 +48,11 @@ def save_details(user, membership, raw_answers):
         rows = [r for r in snapshot.get("answers", ()) if isinstance(r, dict) and r.get("id") is not None
                 and "value" in r and r.get("type") not in store.NOT_STORED_TYPES]
         labels = {str(r["id"]): (str(r.get("label") or ""), str(r.get("type") or "")) for r in rows}
-        store.record_answers(user, locked, {str(r["id"]): r["value"] for r in rows}, source="member",
-                             via="member_details", labels=labels)
+        answers = {str(r["id"]): r["value"] for r in rows}
+        # A blanked optional answer is stored as an explicit null, never deleted: a deleted row would bring
+        # back the value of the application that admitted the member.
+        for question in _cleared(schema, answers, store.stored_answers(locked)):
+            answers[question["id"]] = None
+            labels[question["id"]] = (str(question.get("label") or ""), str(question.get("type") or ""))
+        store.record_answers(user, locked, answers, source="member", via="member_details", labels=labels)
     return completeness.member_status(locked)

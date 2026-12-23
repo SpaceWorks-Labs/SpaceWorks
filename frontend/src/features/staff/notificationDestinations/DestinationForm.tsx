@@ -185,7 +185,7 @@ export function DestinationForm({
 
       {placed.general ? <p role="alert" className="text-sm text-danger">{placed.general}</p> : null}
       <div className="flex flex-wrap gap-2">
-        <button className="desk-button-primary" disabled={save.isPending} type="submit">
+        <button className="desk-button-primary" disabled={save.isPending || options.loading || Boolean(options.error)} type="submit">
           {save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save room`}
         </button>
         <button className="desk-button-ghost" onClick={onDone} type="button">

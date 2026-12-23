@@ -44,7 +44,16 @@ def _claim(job_id):
         job.lease_until = now + LEASE
         if job.state == CardJob.State.QUEUED:
             job.state, job.started_at = CardJob.State.RUNNING, now
-        job.save(update_fields=["lease_until", "state", "started_at"])
+        # The attempt is counted when it starts: a worker that is killed never reaches an `except`.
+        exhausted = job.attempts >= MAX_ATTEMPTS
+        if not exhausted:
+            job.attempts += 1
+        job.save(update_fields=["lease_until", "state", "started_at", "attempts"])
+        if exhausted:
+            if _finish(job, CardJob.State.FAILED, error="worker_lost"):
+                from .job_outputs import discard_parts
+                transaction.on_commit(lambda: discard_parts(job.pk), robust=True)
+            return None
         return job
 
 
@@ -163,7 +172,7 @@ def run_chunk(job_id):
         return _complete_or_release(job, claimed_lease)
     except Exception:
         logger.warning("card_job_chunk_failed", extra={"job_id": job.pk, "kind": job.kind})
-        job.attempts += 1
+        job.attempts = max(job.attempts, 1)  # a finished chunk reset the count; this failure still counts
         if job.attempts >= MAX_ATTEMPTS:
             if _finish(job, CardJob.State.FAILED, error="chunk_failed"):
                 from .job_outputs import discard_parts

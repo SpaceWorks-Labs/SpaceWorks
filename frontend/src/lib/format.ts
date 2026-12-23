@@ -59,6 +59,18 @@ export function localDateIn(timeZone?: string, now: Date = new Date()): string {
   }
 }
 
+/** The reverse of `wallTimeToIso`: an instant as a `datetime-local` value on the clock of `timeZone`. */
+export function isoToWallTime(iso: string | null | undefined, timeZone?: string): string {
+  const at = iso ? new Date(iso) : null;
+  if (!at || Number.isNaN(at.getTime())) return "";
+  const parts = (zone?: string) => new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "2-digit",
+    day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(at);
+  let found: Intl.DateTimeFormatPart[];
+  try { found = parts(timeZone); } catch { found = parts(); }
+  const get = (type: string) => found.find((part) => part.type === type)?.value ?? "";
+  return `${get("year").padStart(4, "0")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
+}
+
 /**
  * A `datetime-local` value ("2026-12-01T09:30") read as wall-clock time in `timeZone` (the space's
  * zone), as a UTC ISO string. Without a zone, or with an unknown one, the browser's zone is used.

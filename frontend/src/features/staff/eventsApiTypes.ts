@@ -83,6 +83,8 @@ export type EventRegistration = {
   no_longer_eligible?: boolean;
   id: number;
   event_id: number;
+  /** The account behind this place; null for a place without one. */
+  member_id?: number | null;
   name: string;
   email: string;
   phone: string;

@@ -428,7 +428,8 @@ and **no** challenge (the nonce binds to this grant), sign in with the native pr
 apple_name?}`. 403 `recent_reauth_required` means reauthenticate and retry (the nonce is not spent);
 401 `social_invalid` means get a new nonce; 409 means the identity belongs to another account; 429
 after 10 attempts an hour. One reauth allows one link. GitHub linking stays browser-only. Staff
-accounts cannot link providers. Unlinking is `DELETE /auth/social/providers/{provider}`.
+accounts cannot link providers. Unlinking is `DELETE /auth/social/providers/{provider}` and needs recent
+reauthentication too (403 `recent_reauth_required`).
 
 **Sign out everywhere — available**
 `POST /auth/logout-all` takes no body and returns 200 `{web_sessions:number,devices:number}`.
@@ -517,7 +518,8 @@ preference grants staff authority. Native
 for account-only personal APIs if refused. Request a backend update for that app flow.
 
 - Phone verification: `POST /auth/phone/link/start` with `{phone}`, then
-  `POST /auth/phone/link/confirm` with `{phone,code}` -> `{phone_e164,verified}`. This is not consent.
+  `POST /auth/phone/link/confirm` with `{phone,code}` -> `{phone_e164,verified}`. Both, and `DELETE /auth/phone`, need
+  recent reauthentication (403 `recent_reauth_required`). This is not consent.
 - SMS: `GET /me/messaging?makerspace={id}` returns `{sms,whatsapp}`; each contains
   `{available,consented,phone_verified,phone_masked,suppressed}`. The member-only consent write is
   `POST /me/messaging/consent` with `{makerspace:id,channel:"sms",action:"opted_in"|"opted_out"}`

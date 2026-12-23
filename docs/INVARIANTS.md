@@ -24,6 +24,58 @@ sending remains paused until durable ingress, conversion, replay, verification a
 checkpoints in [the rollout guide](notification-reconciliation-rollout.md) pass.
 Documentation is not rollout sign-off.
 
+## Contents
+
+- [Release 2 owner decisions on record](#release-2-owner-decisions-on-record)
+- [One account per person (release 2, lane U-A1; #63, #65, #66)](#one-account-per-person-release-2-lane-u-a1-63-65-66)
+- [Cross-cutting invariants (from shipped batches)](#cross-cutting-invariants-from-shipped-batches)
+- [Per-space security settings, platform locks and superadmin PII access](#per-space-security-settings-platform-locks-and-superadmin-pii-access)
+- [Login security (release 2; lane S0 froze the contract, S-A/S-B/S-C build on it)](#login-security-release-2-lane-s0-froze-the-contract-s-as-bs-c-build-on-it)
+- [Row-level security backstop (release 2, lane L8; #75d, #120, #128 C-25, #163B)](#row-level-security-backstop-release-2-lane-l8-75d-120-128-c-25-163b)
+- [Per-space key rotation (release 2, lane L8; #120, #128 C-26, #77)](#per-space-key-rotation-release-2-lane-l8-120-128-c-26-77)
+- [Per-space analytics (release 2, lane L25; #163B)](#per-space-analytics-release-2-lane-l25-163b)
+- [Settings authority (release 2, lane L17; #101, #128 C-11)](#settings-authority-release-2-lane-l17-101-128-c-11)
+- [Public stats page (release 2, lane L26; #170)](#public-stats-page-release-2-lane-l26-170)
+- [Pricing: paid and free everywhere (release 2, lane L15; #84, #85)](#pricing-paid-and-free-everywhere-release-2-lane-l15-84-85)
+- [Price-drop refunds and prepaid-job difference cases (release 2, lane L24; #163A, #171)](#price-drop-refunds-and-prepaid-job-difference-cases-release-2-lane-l24-163a-171)
+- [Folded modules: maintenance, To-Buy, warranty and repairs per parent (#97, #128 C-9/C-8/C-10)](#folded-modules-maintenance-to-buy-warranty-and-repairs-per-parent-97-128-c-9c-8c-10)
+- [Repairs and technicians](#repairs-and-technicians)
+- [Machines and loans depth (release 2, lane L12; #76, #77, #94, #140–#142)](#machines-and-loans-depth-release-2-lane-l12-76-77-94-140142)
+- [Machine sessions (release 2, lane L23; #158)](#machine-sessions-release-2-lane-l23-158)
+- [Account deletion](#account-deletion)
+- [Handover roles and the retired Guest Admin](#handover-roles-and-the-retired-guest-admin)
+- [Guest passes (decision 223, release 1.0.0)](#guest-passes-decision-223-release-100)
+- [Guest-pass integration (decision 223)](#guest-pass-integration-decision-223)
+- [Separability and tombstoning](#separability-and-tombstoning)
+- [Machine access (decision 319) -- the Space Manager grants machine use; certifications gate nothing](#machine-access-decision-319----the-space-manager-grants-machine-use-certifications-gate-nothing)
+- [Machine scoping — `MANAGE_MACHINES` is per person by type, and fails CLOSED](#machine-scoping--manage_machines-is-per-person-by-type-and-fails-closed)
+- [Account-owned activity history (owner #209, 2026-11-07)](#account-owned-activity-history-owner-209-2026-11-07)
+- [Community workflow additions (2026-10-17)](#community-workflow-additions-2026-10-17)
+- [Events program invariants (four phases, `f16896f`..`dab0354`)](#events-program-invariants-four-phases-f16896fdab0354)
+- [Backup, restore and tenant migration (Phase 5A/5B and Lane D D1-D4/D6 built)](#backup-restore-and-tenant-migration-phase-5a5b-and-lane-d-d1-d4d6-built)
+- [Organization accounts and organization-derived authority](#organization-accounts-and-organization-derived-authority)
+- [API client scopes and the protected-route registry](#api-client-scopes-and-the-protected-route-registry)
+- [Container / deployment invariants](#container--deployment-invariants)
+- [Addressed messaging channels](#addressed-messaging-channels)
+- [Public pages, shared handles and owner builders](#public-pages-shared-handles-and-owner-builders)
+- [Explicit managed and free deployment boundaries (cloud integration)](#explicit-managed-and-free-deployment-boundaries-cloud-integration)
+- [Member cards, ID programmes and event cards (release 2 L3)](#member-cards-id-programmes-and-event-cards-release-2-l3)
+- [Shop (release 2 L22; #128 C-7, #129, #135-#137)](#shop-release-2-l22-128-c-7-129-135-137)
+- [Internationalisation (release 2, lane L9; phase 8, #75g, #76)](#internationalisation-release-2-lane-l9-phase-8-75g-76)
+- [Minors, volunteer credit, the join funnel and organization bookings (decision 223 (k), lane L3b)](#minors-volunteer-credit-the-join-funnel-and-organization-bookings-decision-223-k-lane-l3b)
+- [Open-items batch 1 (release 1.0.0, decisions 261 and 264)](#open-items-batch-1-release-100-decisions-261-and-264)
+- [Quotas never block settling or recording money](#quotas-never-block-settling-or-recording-money)
+- [Unit scope reaches money and reports (parity O-B3 over O-B1)](#unit-scope-reaches-money-and-reports-parity-o-b3-over-o-b1)
+- [Card engine: one document, one renderer, certificates included (decisions 314, 315, 317)](#card-engine-one-document-one-renderer-certificates-included-decisions-314-315-317)
+- [Refusals, admission fences, notifications and control-plane coverage (1.0.0 census/defect wave, decisions 571-623)](#refusals-admission-fences-notifications-and-control-plane-coverage-100-censusdefect-wave-decisions-571-623)
+- [Member groupings and grouping-scoped staff (decision 960)](#member-groupings-and-grouping-scoped-staff-decision-960)
+- [Who can use (eligibility policy, decision 977)](#who-can-use-eligibility-policy-decision-977)
+- [Account profile photo and member card photo review (JOIN-D, decisions 11-13)](#account-profile-photo-and-member-card-photo-review-join-d-decisions-11-13)
+- [Durable member answers and "complete your details" (join package, decisions 7 and 10)](#durable-member-answers-and-complete-your-details-join-package-decisions-7-and-10)
+- [Membership pause, space notice board and lost and found (COMP-4, decisions 976-980)](#membership-pause-space-notice-board-and-lost-and-found-comp-4-decisions-976-980)
+- [Tests / quizzes on the form engine (`apps/forms_quiz`, decisions 975 and 978)](#tests--quizzes-on-the-form-engine-appsforms_quiz-decisions-975-and-978)
+- [Member skills and projects (decisions 978-982)](#member-skills-and-projects-decisions-978-982)
+
 ## Release 2 owner decisions on record
 
 Where each release-2 owner answer is written down. This list only routes: the rule itself lives in the
@@ -80,7 +132,8 @@ rules and are not recorded here.
 **#161-#176, rules that reach the product.**
 
 - #162(1): with member password sign-in off, people who hold a staff role still sign in with their
-  password; staff are never locked out. #162(2): native member grants and claim sessions see no staff
+  password; staff are never locked out. Every failed password then gets the same 403, so the answer never
+  tells who is staff (`login_context.closed_refusal`). #162(2): native member grants and claim sessions see no staff
   authority (**One account per person** › RBAC, session authority).
 - #163A price-drop refunds and #171 prepaid-job cases: **Price-drop refunds**. #163B per-space Metabase:
   **Per-space analytics**.
@@ -286,9 +339,16 @@ separate codes even when both go to one mailbox (Q16). Codes are stored only as
 total, its codes work once and a resend replaces both (at most three). `start` answers identically for
 an identifier that names no eligible account (the intent then has no source and the survivor's own code
 is still sent), throttled per person (`account_merge_start`/`account_merge_prove`) and behind the login
-IP guard flag. Audits: `account.merge_started`, `account.merge_proof_failed`, `account.merge_cancelled`,
-`account.merged`; never a code, an identifier or an address. Abandoned intents are deleted by the
+IP guard flag. Audits: `account.merge_started`, `account.merge_proved`, `account.merge_proof_failed`,
+`account.merge_cancelled`, `account.merged`, and `membership.account_merged` in every space whose rows moved; never a code, an identifier or an address. Abandoned intents are deleted by the
 challenge purge task after 30 days.
+
+**Emailed codes never move staff authority past a second factor (aud-security P2-F2,
+`account_merge_authority`).** When the source has an authenticator or a passkey and the proof was `email_codes`,
+member data still merges, but its staff rows, resource and event grants, governing organization rows and API
+clients or requests stay on the shell, revoked where the row can say so. The preview says so
+(`privilege_diff.authority_withheld`, `roles_withheld`); proving that factor with `credentials` moves them. A new
+table that grants authority to a person belongs in `account_merge_authority.AUTHORITY`.
 
 **Preview and confirm.** The preview lists the staff roles gained per makerspace, the duplicate staff
 rows (both are staff there: the survivor's roles win, the source's row stays on the shell, revoked),
@@ -300,7 +360,7 @@ with no factor and has never had a grace, the merge completes and opens their on
 `StaffMfaGrace` (`source=merge`, #128 C-1); a grace the source held moves instead (one per person, ever).
 
 **Engine (`account_merge.py`, one atomic transaction per pair).** Lock order: Makerspaces ascending
-(tenant gates held) -> survivor -> source -> reset envelopes; every source credential is revoked first.
+(tenant gates held) -> the source's staff invitations -> both accounts by ascending id (`credential_locks.lock_credentials`) -> reset envelopes; every source credential is revoked first.
 It walks `merge_registry` through each model's base manager (both tracks): REPOINT rows move,
 KEEP_ON_SHELL rows stay (`actor_ids_for` reads them as the person's), UNIQUE_RESOLVE rows move unless
 the survivor already holds the unique slot (a unique field set containing the user column, with its
@@ -910,6 +970,9 @@ any query.
 - **Trials and non-payment reuse #185's read-only mode** with `source=trial_expired` /
   `payment_overdue`; an automatic lift undoes only its own source, never a manual read-only.
   Non-payment enforcement runs only while the superadmin's `auto_enforce_enabled` is on (default off).
+- **A space read-only for non-payment can always pay (decision 2212).** `write_policy.HOSTING_PAYMENT` opens only
+  the routes in `PAYMENT_ROUTES` (the hosting checkout), and only when the read-only source is `payment_overdue`.
+  Suspended, manual and trial read-only spaces gain nothing, and every other write stays refused.
 - **Money never moves without the payer acting.** No stored card, no automatic charge: the Space Manager
   opens a checkout; the provider's signed callback settles the invoice once (unique online receipt).
   Provider keys are Fernet ciphertext, write-only in the API. Receipts are append-only; invoices outlive
@@ -1118,6 +1181,10 @@ return early), so a test asserting `storage_bytes_used` must force managed mode 
   scheduler lock-boundary test records `transaction.get_connection().in_atomic_block` while the task
   runs. When a test exists to prevent a specific regression, reintroduce that regression and verify
   the test fails before trusting it.
+- **Every browser-writable URL passes one admission.** `storage_capabilities/presigning.presign_upload` signs
+  the common case; a writer that signs its own policy or parts wraps the signing in
+  `storage_capabilities/direct_uploads.direct_upload` (r2.dev and capability refusals, the managed lease, the
+  free-profile byte reservation). `tests/test_direct_upload_admission_aud_security.py` finds a new one that does not.
 - **A presigned upload is a hole in all three row-walking mechanisms, and it is a PLATFORM property,
   not a bug in any one endpoint.** `presigned_upload` hands out write access to a key before any row
   claims it. Public-image POST and PUT now both target **staging**; promotion validates a bounded
@@ -2356,8 +2423,10 @@ holds (member-only, platform-scoped, behind the `social` master switch, `social_
 Google/Apple to the global `User`; it never grants a role. Provider JWTs are server-verified against bounded,
 cached static JWKS endpoints and one-time origin/device-bound nonces. Auto-linking is allowed only when both
 provider and local email are verified. All social/OIDC sign-in and linking is member-only;
-native linking uses a nonce bound to the current device grant plus recent reauthentication
-(checked before the nonce burns) and the `social_link` throttle; browser linking keeps the origin nonce;
+native linking uses a nonce bound to the current device grant and the `social_link` throttle; browser linking
+keeps the origin nonce. **Adding or removing any way in (provider, hosted IdP, phone) needs recent
+reauthentication on every session**, checked before a nonce, attempt or code is spent (`require_recent_reauth`,
+`require_phone_step_up`; 403 `recent_reauth_required`; a walk-in record has nothing to prove and is exempt);
 staff/platform accounts use password plus local MFA. Social
 tokens carry `surface=member|staff`: member tokens are rejected by staff APIs, while staff tokens require
 the exact trusted staff origin and matching tenant scope on access and refresh. Provider secrets remain
@@ -2385,7 +2454,8 @@ starts empty everywhere, so its constraint always applies cleanly.
   destructive powers, so staff must use their tenant password door plus local MFA where required.
 - **The login start endpoint is a uniform 200 in every case** — unknown, malformed, suspended, or on
   cooldown. `ChallengeCooldown` is swallowed there on purpose: a 429 only for real numbers leaks
-  exactly what the generic ack protects. `LINK` and `LOGIN` challenges are discriminated by
+  exactly what the generic ack protects. The text itself is sent after the response is written
+  (`_issue(later=...)`), so a known number does not answer slower. `LINK` and `LOGIN` challenges are discriminated by
   `purpose`, so an abandoned link code cannot sign anyone in, and the code digest is
   **domain-separated by number** because a login challenge is resolved by number, not by user.
 - **Requesting a code and guessing a code have SEPARATE per-number budgets**
@@ -2727,8 +2797,13 @@ that flag means "listed in the public catalogue", and a staffer at the door is n
 without it a members-only event could not be registered for by anyone. Published, not-ended, capacity,
 waitlisting, duplicates, the custom form, the write fence and the charge are all unchanged, because the
 state machine has one home. The endpoint takes a `member_id` (an account ID): members-only events require a host membership;
-account/invite audiences also admit an existing account without one. A person with no account is given a
-walk-in record first, so there is one identity path instead of the events surface minting
+account/invite audiences also admit an account without one, but only a person this event can already see
+(`events/person_admission.py`, aud-security P2-F1): current members and staff of the host space, and people who
+joined the event themselves. An organization audience also admits its eligible accounts, whose own email and phone
+are never copied for staff (`account_contact=False`: staff type the contact that person gave). The same helper
+decides who may be crew-added (`crew_account`) or proposed for a contributor role (`proposable_account`, which adds
+accepted co-hosts, since that person must accept). Every other account id answers the same 404 as a missing one. A
+person with no account is given a walk-in record first, so there is one identity path instead of the events surface minting
 half-identified attendees. `phone` is a **fallback used only when the account has none** (`member.phone
 or phone`) — `EventRegistration.phone` is non-blank, so an account without a number was previously a
 dead end; the public path passes none and is unchanged. The picker hangs off the EVENT
@@ -3094,6 +3169,8 @@ bypass. Coordinates are validated and discarded, never stored in sessions, audit
   responses expose display policy. Current-session returns top-level `personal_opt_out_allowed`
   and `names_displayed`, even without a session, respecting the person's hidden preference. Paginated
   staff rosters expose the tenant policy on empty/populated results; end responses retain policy too.
+- **The TV names everyone checked in, minors included, by design** (owner decision 2028): `tv_payload` and
+  `/m/<slug>/now` follow only the space's `show_names` setting and the personal opt-out above. Not a finding.
 - **TV is an allow-list projection.** Anonymous `GET /api/v1/public/makerspaces/<slug>/presence/now/`
   and `/m/<slug>/now` expose display_name/status/since and optional public project/event titles,
   no IDs, contacts, coordinates or history. Servability/module/origin checks precede the shared
@@ -3182,7 +3259,9 @@ resend cooldown, 5-attempt cap, platform OTP quota and verification mail); a cha
 space's inert `Makerspace.anonymous_requester` principal and its `email` column holds a per-makerspace
 fingerprint, never the address. A wrong code burns an attempt in its own committed transaction and is
 audited (`request.contact_code_failed`); sends are audited (`request.contact_code_sent`) and throttled per
-IP and per address fingerprint. The request is recorded against the principal with
+IP and per address fingerprint: one address gets at most `CONTACT_CODES_PER_ADDRESS_PER_HOUR` codes an hour
+across every space and code route, and these visitor codes never use the last
+`ACCOUNT_CODE_MAIL_SHARE_PERCENT` of the platform's daily code mail, which stays free for account mail. The request is recorded against the principal with
 `requester_contact_verified=True` and a non-empty `anonymous_idempotency_key_fingerprint` marker (one per
 consumed code), which every owner/contact-mail path already keys on. Phone and email exist only in the
 scoped-PII encrypted contact snapshot and are staff-only; the typed name is the borrower's public name
@@ -3449,7 +3528,7 @@ tenant-migration uniqueness policy moved from `field:membership` to that constra
   `platform` (fail closed), and `tests/test_audit_area_scope.py` refuses any catalogued action or dynamic
   prefix without an explicit entry. The superadmin and a holder of `manage_makerspace` read the whole
   space; any other audit reader reads, per space, only the areas their effective actions open
-  (`AREA_ACTIONS`, twin `frontend/.../panels/auditAreas.ts`). A bare `view_audit` grant opens no area.
+  (`AREA_ACTIONS`, twin `frontend/src/features/staff/panels/auditAreas.ts`). A bare `view_audit` grant opens no area.
   **An audit reader does not need `view_audit` (219(e-1), owner-delegated 2026-11-09).** A holder of
   any `areas.READER_ACTIONS` action (every area action except the handover desk's, plus the
   Technician's) is a reader too (`area_scope.audit_reader_spaces` / `can_read_audit`, twin
@@ -3761,6 +3840,16 @@ Owner decisions #62, #66, #74, #110c, #111 Q9-Q11, #128 C-1/C-2 and #135 Q-A1-Q-
   `security.proxy_count_exceeds_hops` once per process. System check `accounts.W002` warns when
   `BEHIND_TRUSTED_PROXY` is on with `TRUSTED_PROXY_COUNT=0`. The client is resolved exactly as DRF
   throttles and axes resolve it (`config/client_ip.get_throttle_client_ip`).
+- **Every per-IP limit counts an IPv6 client by its /64 (aud-security P2-F7).** `client_ip.install_network_idents`
+  sets it once on DRF's `BaseThrottle.get_ident`, and axes keys on `get_axes_client_ip`. IP rules and a space's
+  staff network keep matching the exact address (`get_throttle_client_ip`).
+- **One wrong-guess budget (`accounts/secret_guess.py`, aud-security P2-F3 to P2-F5).** Every route that checks a
+  password, or steps up with a code, carries `SecretGuessThrottle`: 20 wrong guesses an hour per signed-in account
+  across all step-ups, 100 per account at the password doors from any network (the account's own remembered device
+  still signs in), 5 per target account while linking accounts (then an ordinary `proof_failed`), and 300 per
+  client network. Failures arrive by `user_login_failed` and `login_refused`, so the IP guard and the unusual
+  sign-in check see step-up and linking guesses too. `test_secret_guess_aud_security.py` lists the routes and
+  refuses a new password comparison that is not on its list.
 - **Privacy.** Counters, audit metadata and `IPAutoBlock.ip_key` are keyed HMACs; the raw network lives only
   on the block row (for the superadmin's list) and is deleted 7 days after the block ends with the row
   (`tasks_login_security`, daily; django-axes rows after 30 days). Auto-blocks never email anyone (Q14).
@@ -3777,8 +3866,9 @@ Owner decisions #62, #66, #74, #110c, #111 Q9-Q11, #128 C-1/C-2 and #135 Q-A1-Q-
   `GUARDED_ROUTES` (the passkey sign-in routes and `admin:login`), never OPTIONS. Deny or auto-block →
   429 `ip_blocked` with `Retry-After` when the block ends; a new sign-in view must carry the flag.
 - **Remembered devices (Q12).** A valid signed `sw_device` cookie matching a live, unrevoked `KnownDevice`
-  bypasses AUTOMATIC blocks only; its own failures count per device and 10 in the window suspend the
-  bypass. The reader in `ip_guard.known_device_hmac` is local until S-B swaps it for `device_memory.lookup`.
+  bypasses AUTOMATIC blocks only, and only at the sign-in of the account it belongs to (`sign_in_target`
+  reads the username, email, phone or challenge the request carries; a request that names no account is refused,
+  aud-security P2-F6). Its own failures count per device and 10 in the window suspend the bypass.
 - **Turnstile (`accounts/turnstile.py`; off until both keys).** Active for a request only when its `Origin`
   is one the deployment verifiably serves (`passkeys.rp_id.is_trusted_origin`) and that host is in
   `TURNSTILE_HOSTNAMES` (empty: the origin's own host). On the CAPTCHA routes (password sign-in, sign-up,
@@ -3946,6 +4036,10 @@ makerspace's rows. Code lives in `apps/tenant_rls/`.
 - **From `/control/` only** (Makerspace > Keys): superadmin, recent re-auth, audited in the space so its managers
   see it; `GET admin/makerspaces/<id>/security/key-events` (MANAGE_MAKERSPACE, read-only) lists the jobs. There
   is no Space-Manager key API and no sovereign broker: the platform key always works.
+- **Master key rotation (decision 2212):** `rewrap_pii_keys` re-wraps every space's DEKs, disabled ones included,
+  and says when `PII_MASTER_KEY_PREVIOUS` can go; until then `LocalMasterKeyBroker.unwrap_dek` reads with either key.
+  A DEK version is disabled only when `key_references.reference_to` finds no stored value or history that needs it;
+  a new place that embeds envelopes outside a mapped column belongs in its `HISTORY_FIELDS`.
 - **Rotation and emergency re-key** (`encryption/rotation.py`): `rotate_dek` makes a NEW DEK version the write key
   at once (every process reads the ACTIVE row before encrypting), then a `KeyRotationJob` re-encrypts the space's
   envelopes to it in the background and disables each old version once nothing references it
@@ -4927,8 +5021,7 @@ The fixed catalogue's stored grants are unchanged by #217 and pinned, with their
 
 Enforced at the API, not only in the console: a list, detail, report, search or feed narrows to the
 actor's AREA through `rbac`, never to the makerspace alone. The console hides what the server
-refuses (`staffAccess.ts`), but the server is the authority. Sources:
-`handover/reports/API-ROLE-SCOPING-AUDIT-0.12.0.md` and `handover/reports/ROLE-SCREEN-AUDIT-0.12.0.md`.
+refuses (`staffAccess.ts`), but the server is the authority.
 
 - **Reports are keyed to their own area (224a; supersedes 219(e-1)'s "unchanged" clause for
   reports).** Each `ReportDefinition` names its area action (`operations/report_types.py`
@@ -7715,6 +7808,12 @@ returns HTTP 409 `sponsor_in_use`. Deactivate the sponsor to preserve those refe
   ..., `events.application_stage_advanced`); data is the event, application, registration and stage
   IDs. Answers, scores, notes and reviewer identities never ride it. `applications:read` returns
   counts per event, by status and stage, never applicants.
+- **Reimbursements follow the unit rule and nobody decides their own (decisions 2196, 2212).** Every staff read and
+  command goes through `event_reimbursements/person_scope.narrow` (out-of-unit answers like missing), and awards,
+  claim decisions, attestations, receipt overrides, booked travel and payout entries call
+  `payments/event_payouts/authority.refuse_own` (403 `self_decision`, superadmins included).
+- **A pause gives its time back** to started claims, open offers (`accept_by`, never past the event) and accepted
+  awards without a claim (`GrantAward.claim_due_at`; the accepted snapshot is never rewritten).
 - **Stage-aware reimbursement.** `ReimbursementProgramme.min_application_stage`: a request is allowed
   once the application stands (submitted, offered, waitlisted or confirmed) in that stage or later.
   Crew requests (`GrantRequest.kind="crew"`, from a crew place) need `events.crew_claims` and skip the
@@ -7985,8 +8084,12 @@ returns HTTP 409 `sponsor_in_use`. Deactivate the sponsor to preserve those refe
 - **Pushed:** every deployment archive and every run-produced tenant archive. **Not pushed:** ad hoc
   makerspace archives. Destinations are platform-held only (a tenant cannot register its own).
 - **Verified copies are re-read every 30 days** (`offsite_reverify`). A digest mismatch returns the
-  row to `pending` for a fresh upload and is audited `backup.offsite_copy_corrupted`; a transport
-  failure only records its code. This is byte integrity, not a restore drill.
+  row to `pending` for a fresh upload and is audited `backup.offsite_copy_corrupted`. A transport or
+  access failure (`s3_403`, `s3_AccessDenied`, cold storage) says nothing about the bytes: it records its
+  code and is retried after 6 h, never abandoned. A corrupt copy whose primary archive is gone becomes
+  `suspect`: it is read again every 6 h, returns to `bytes_verified` if its bytes are intact, never counts
+  as the newest verified copy, and is pruned only when a newer verified one exists. This is byte
+  integrity, not a restore drill.
 - **Retention never removes the newest verified copy** per destination (and per tenant), whatever its
   age. Retiring a destination wipes its credentials and keeps the journal.
 - **Primary archive retention is 7 daily + 4 weekly for nightly runs** (BK-09, `backup/retention.py`).
@@ -7994,6 +8097,13 @@ returns HTTP 409 `sponsor_in_use`. Deactivate the sponsor to preserve those refe
   ISO week is the weekly copy and expires after 4 weeks. On-demand archives keep the flat
   `PlatformBackupSettings.retention_days`. Expiry is stamped once at completion (both completion paths),
   so `purge_expired_archives` stays the only thing that deletes archive bytes.
+- **The newest good archive of the platform and of each space is never purged, whatever its expiry**
+  (decision 2202, `retention.superseded_archives`). It stays downloadable, restorable and rehydratable:
+  every such check goes through `retention.is_usable`, never through `expires_at` alone. A restore point
+  extracted from a whole-platform backup never replaces a real backup. A deleted space keeps none.
+- **A failed or unstarted nightly backup alerts the operator** through the platform incident mail
+  (`operation_failure_hooks`). One-space backups are their own incident (`space_backups`), closed only when
+  no servable space's last backup is a failure, so one good space backup cannot silence the platform's alert.
 - **Credentials** are Fernet under `API_CLIENT_ENC_KEY` via `makerspaces.secrets`, write-only in API and
   `/control/`, never in audit meta or logs. `fetch_offsite_archive` reads them from a mode-0600 file,
   never argv/env, and its output still goes through `import-backup.sh`'s signature preflight.
@@ -8030,7 +8140,8 @@ PORTABLE/Lane D path.
 - **Schedule (Q4).** `scheduled_space_backups_task` (beat 01:00-07:50 every 10 minutes) builds at most
   `SPACES_PER_TICK` = 2 archives per tick for servable spaces with no live nightly archive in the last 20 h,
   oldest-covered first, off the same `automatic_backups_enabled` switch as the whole-platform nightly. A
-  failed nightly is due again next tick. Nightly per-space archives (`trigger="nightly"`) rotate 7 daily +
+  failed nightly waits out the same 20 h; one that never started (`pending`: another backup held the lock) is
+  picked up again by the next tick. Nightly per-space archives (`trigger="nightly"`) rotate 7 daily +
   4 weekly like the nightly run; "Back up now" keeps `retention_days`; a restore's safety backup is
   `trigger="safety"`.
 - **What a restore replaces.** Every `restorable_labels()` row of the space (dataset labels minus the
@@ -8040,10 +8151,22 @@ PORTABLE/Lane D path.
   role). The Makerspace row is UPDATEd from the archive except `MAKERSPACE_KEEP_LIVE` (lifecycle,
   storage accounting, verified routing, the anonymous principal). A column added after the archive takes
   its declared default; one without a default refuses (`schema_incompatible`).
+- **Insert guards that judge the current state honour the restore, and only the restore (decision 2202).**
+  A guard such as "the rubric is frozen" would refuse the archived rows of any closed round, so no restore of
+  that space could ever complete. `space_restore_guards.restoring_space` sets the transaction-local
+  `app.space_restore_makerspace_id`; a guard skips its state check only for a row of exactly that space and
+  keeps every scope and tenancy check. Nothing else may set it. Pointers a guard requires to be NULL at insert
+  (`DEFERRED_POINTERS`) are inserted empty and set afterwards. A new `BEFORE INSERT` guard on a restorable table
+  must be decided in `tests/backup/restore_insert_guards.py`, or the walk test fails.
+- **A record type missing from an archive is not an empty one.** `SpaceArchive.replaced_labels()` leaves out every
+  dataset whose file the archive does not carry: its live rows stay (references into removed rows still follow
+  `on_delete`) and the preview lists it under `not_in_backup`.
 - **What a restore keeps (Q5).** Accounts are never touched. The live audit history stays and archive
-  audit rows are never re-imported. Payments, settlements, refunds, refund cases and payment documents are
-  kept exactly as live (an archived money row is inserted only if the live table lost it); those created
-  after the restore point are listed in the preview and the report as "after the restore point".
+  audit rows are never re-imported. Every money record (`space_restore_money.MONEY_RECORDS`: payments,
+  settlements, refunds, claims, disputes, ledger entries, donations, sponsorships, shop orders, cash sessions
+  and the rest) and the rows it needs (`MONEY_PARENTS`) are kept exactly as live (an archived money row is
+  inserted only if the live table lost it); a new `payments` or `shop` model must be classified there or a
+  test fails. Those created after the restore point are listed in the preview and the report as "after the restore point".
   Evidence photos and their retention state are kept; newer ones become orphaned records when the rows
   that pointed at them roll back. A referenced account row that no longer exists is re-attributed to the
   space's anonymous principal; an account erased since the restore point is scrubbed again in this space
@@ -8077,6 +8200,8 @@ PORTABLE/Lane D path.
   (`backup.space_restore_*`), and completion or failure writes a console notice plus an email to the
   space's managers (Q15). Decrypted material lives in a per-step temporary directory and is deleted when
   the step ends (#50b). `resume_space_restores_task` picks up a lost dispatch and fails an interrupted step.
+  A restore owns its source gate by its own operation id, so the same sweep also reopens a space whose restore
+  worker was killed, once `recover_expired` proves the lease ran out and nobody holds the exclusive lock.
 - **One flow, two places (Q1, SEAMLESS).** The React Backup & Restore panel and `/control/` share the same
   services: choose a scope (whole platform | one space), one timeline of restore points, "Back up now",
   preview, confirm with re-authentication, live progress, and one schedule view
@@ -8130,7 +8255,9 @@ PORTABLE/Lane D path.
   archived row is rebuilt in an isolated scratch database (schema-only copy, never live rows) and every
   object's bytes are verified locally; nothing is uploaded. The scratch database and the temporary
   directory are destroyed either way; a `RestoreDrillReport` keeps counts and a typed outcome, and a
-  failure notifies the superadmins.
+  failure notifies the superadmins. The scratch copy has no triggers or foreign keys, so a drill does NOT
+  prove the insert guards accept the rows: its checks say `database_guards_checked: false` and so do both
+  consoles.
 - **Station credentials (#77 C#6).** Entering deployment quarantine revokes EVERY `StationCredential`,
   and a per-space restore revokes that space's inside its apply transaction: disabled, a fresh public
   token (the old station URL stops resolving) and operator leases revoked, audited
@@ -8520,7 +8647,7 @@ kept on the target: no recipient rows, reservations or custody states are create
 - **Do not reuse Phase 7's `PendingImportedMembership` / `ImportedUserReconciliation` for migration.**
   Both are makerspace-FK'd (so cannot hold a pre-tenant decision), the former rejects an empty email
   at the database level, and its adoption path discovers rows by `email__iexact` **on every social
-  login**. The anonymous OIDC walk-in transition has the same shape. **Phase 7 built safe mechanisms
+  login**. The OIDC walk-in transition had the same shape until it was bound to a claim-code session. **Phase 7 built safe mechanisms
   whose safety depends on a target-authorized person having authored the input** — a foreign archive
   is not that person.
 - **A Space Manager must never obtain a PORTABLE archive**, and authorizing the export *request* does
@@ -8731,6 +8858,37 @@ change with chunked upload. It accommodates an 8 MiB chunk, not the legacy whole
 
 ### Self-locking HTTP routes (decision 1178)
 
+- **A source retires only under the exact freeze its archive was made in (decision 2195).** Inside its locks,
+  `cutover.retire_source` requires the gate to be QUIESCED for MIGRATION and its `owner_id` + `fencing_token` to
+  equal a record for `pairing.archive_digest` (`cutover_authority.require_archive_authority`): the export job's
+  `manifest.source.gate`, or `SourceMigrationGate.archive_records` for `export_tenant_migration_archive`. Every
+  claim and reopen changes the token, so a stale archive is refused with "export again and pair again". Never
+  compare the gate with itself, and never accept a digest without a record. The replay of a finished cutover
+  returns its stored receipt before this check. A hand-carried self-host archive has no pairing and so no such
+  proof; the docs say that later changes are not in it.
+- **Renewing a freeze never closes a gate.** `claim_completed_export` only heartbeats the recorded lease; it must
+  not call `claim`, which would freeze a reopened space for an out-of-date archive. The move screen renews while
+  open and shows `source_freeze` (`held | expired | stale | migrated_out`).
+- **A failed run ends its own freeze in the transaction that records the failure (decision 2214).** The console
+  export, self-host move and dump capture close the gate under their own run id and keep the lease from `on_claim`;
+  `source_gate_release.release_failed_run` reopens only that exact owner and fencing token (an expired lease still
+  counts), inside the caller's transaction and exclusive lock. A finished export keeps its freeze for cutover, and a
+  resumed command-line freeze belongs to the earlier run. A killed worker is found by
+  `source_gate_sweep.release_interrupted_freezes`: a held advisory lock means it is alive, an owner that is no
+  known run is left for `recover_source_migration_gate`. A new kind of export must do the same.
+- **A payment whose subject was purged always travels (decision 2214).** It keeps its receipts, refunds and documents;
+  its subject becomes an id reserved from that model's sequence, so no live or future row can match it, and an
+  `ExternalTenantReference` (`payments.Payment`, `subject_id`, state `purged`) marks it
+  (`purged_payment_subjects.py`). Never drop or refuse a payment for a missing subject.
+- **Audit ids are declared before a release.** `manage.py check --deploy --tag tenant_export` compares every
+  `audit.record` call with the reference registry; CI runs it, and start-up runs the cheap registry half.
+- **After the tenant rows commit, a transient error keeps the import FINALIZING.** `finalization_retry.is_transient`
+  is a whitelist (timeouts, connection loss, throttling, 5xx, database away) and at most
+  `MAX_FINALIZATION_ATTEMPTS` are spent; the failed copy keeps its promotion claim, whose 15-minute expiry spaces
+  the attempts. Checksum, missing-object, permission and quota errors fail at once. A requester who lost authority
+  fails the job (`forbidden`) instead of looping. `import_portable_tenant_dump --retry` (`import_retry.py`) is the
+  way out of FAILED: same archive digest, journal rows re-staged, ordinary finalization, source never touched;
+  only an import marked `run_request.offline` with no pairing activates itself.
 - **A cutover route that takes its own exclusive source-gate lock must be listed in `gate_policy_http.SELF_LOCKING_HTTP_ROUTES`.**
   `tenant-migration-source-quiesce`, `-archive` and `-recover` are `HTTP_EXEMPTIONS`, so the middleware used to hold
   `shared_boundary(makerspace_id)` for the whole request while the view's own exclusive `source_gate.claim` /
@@ -9856,8 +10014,8 @@ reconciliation may release it. Full never consults free accounting caps or free 
 
 ## Internationalisation (release 2, lane L9; phase 8, #75g, #76)
 
-English is the only catalogue, and every screen is ready for translation. The contributor how-to is
-`docs/i18n.md`.
+English is the source language and German (`de`) ships beside it: server and web catalogues, and help
+articles. A text with no German translation shows in English. The contributor how-to is `docs/i18n.md`.
 
 - **One locale registry.** `backend/config/supported_locales.json` is the only authored list. It
   feeds `LANGUAGES`, the field validator and the committed `frontend/src/generated/locales.ts`
@@ -9921,9 +10079,9 @@ English is the only catalogue, and every screen is ready for translation. The co
   catalogues. `frontend/scripts/check-i18n-literals.mjs` covers JSX text, display attributes and
   properties, copy maps, toasts, errors and label functions, and it renders each generator to a
   temp file and scans the output. Both must report 0. A technical exception carries
-  `i18n-ignore: <reason>`. The catalogues are `backend/locale/en/LC_MESSAGES/django.po`
+  `i18n-ignore: <reason>`. The source catalogues are `backend/locale/en/LC_MESSAGES/django.po`
   (`makemessages ... --no-location`) and `frontend/src/locales/en/messages.po` (`lingui extract`,
-  no origins); both change only when wording does.
+  no origins); both change only when wording does. Each has a German twin under `de`.
 - **Frontend runtime.** `src/lib/i18n.ts` activates Lingui when `main.tsx` first imports it, before
   anything renders. English ships no catalogue: the macros keep each message beside its id
   (`descriptorFields: "message"`), compiled once per message. A change of effective locale
@@ -9947,6 +10105,9 @@ English is the only catalogue, and every screen is ready for translation. The co
   Birth date, guardian contact and the typed signature are scoped PII (`encryption/registry_l3b.py`); audit meta carries ids, versions and
   field names only. Consent text is versioned like `MakerspaceWaiver` and a consent counts only for the CURRENT version. A guardian consent
   row is never deleted by a request path; only a purge removes it.
+- **An edit never drops the guardian** (decision 2206). A blank or unsent guardian field keeps the stored guardian and the live consent;
+  removing one takes the explicit `remove_guardian` (audited as `membership.minor_guardian_removed`), and naming a different guardian
+  revokes the consents the previous one signed.
 - **Self check-in.** When `guardian_must_be_present` is set a minor never checks themselves in: the staff desk check-in is the attestation.
 - **Volunteer credit is a recorded reduction.** `volunteer_credit.reduce_charge` runs inside the two
   membership charge seams (`membership_term_charges`, `membership_renewal_charges`) before the debt is
@@ -10066,7 +10227,7 @@ A staff member narrowed by `StaffUnitScope` (`makerspaces/member_unit_scope.py`)
 
 ## Card engine: one document, one renderer, certificates included (decisions 314, 315, 317)
 
-Spec: `handover/reports/CARD-STUDIO-SPEC-0.12.0.md` (kept current; section 12 is the certificate part). Read this section
+Read this section
 before touching `apps/card_designs/` layout, rendering, templates or fonts, or `apps/events/certificates/` rendering.
 
 - **One engine.** Member cards, staff cards, event badges, tickets and event certificates are the same version 3 document
@@ -10291,8 +10452,8 @@ change and delete. The D09/D11 guards credit a mount only when its generated con
   stream scope, event permission) are where the mismatch hid. Home-control tests plus a stubbed twin live in `tests/oracle_body/`.
 - **Sweep discovery mode must never run under `FLOW_GUARD_RELEASE` (1235).** `.sweep_discover` and
   `.sweep_sub_discover` flag files make the events sweeps record-only; both sweeps raise at collection when one is
-  on under `FLOW_GUARD_RELEASE=1`. `testlock.sh` removes any slot flag file the worktree does not have, because its
-  `.py` prune never sees dotfiles and a stale flag once turned every later sweep run into one that asserted nothing.
+  on under `FLOW_GUARD_RELEASE=1`. Remove both flag files after a discovery run: a stale flag once turned every later
+  sweep run into one that asserted nothing.
 - **The citation-relevance gate and its ratchet (1217).** `tests/flows/test_citation_relevance.py` statically checks
   that each test cited for an edit-flow cell references the route (URL name, path, view, called service, command or
   admin action, or a pins file) and its verb; the allowlist stays empty. `citation_ratchet.json` holds per-module

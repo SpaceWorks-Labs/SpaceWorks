@@ -27,7 +27,7 @@ Platform SMTP, SMS, push and Stripe Connect credentials normally live encrypted 
 | `NOTIFICATION_DISCORD_REDIRECT_URI` | `''` | Same frontend OAuth return policy as Slack. |
 | `NOTIFICATION_MATTERMOST_ALLOW_PRIVATE_HOSTS` | `False` | Only boolean true allows private self-hosted Mattermost addresses. |
 | `OTP_SMS_DAILY_CAP` | `200` | Platform-wide daily cap on SMS sign-in codes. |
-| `MANAGED_OTP_EMAIL_DAILY_LIMIT` | `200` | Managed mode: platform-wide daily cap on email sign-in codes. |
+| `MANAGED_OTP_EMAIL_DAILY_LIMIT` | `200` | Managed mode: platform-wide daily cap on emailed codes. Half is kept for account mail; codes for visitors without an account stop at the other half. |
 | `MANAGED_OTP_SMS_DAILY_LIMIT` | `100` | Managed mode: platform-wide daily cap on SMS sign-in codes, tightening `OTP_SMS_DAILY_CAP`. |
 | `PUSH_TOKEN_HMAC_KEY` | `''` | Keys the device-token digest; push registration answers 503 while unset. |
 | `STRIPE_CONNECT_REDIRECT_URI` | `''` | Return URL registered with Stripe for Connect onboarding. Blank refuses onboarding even when platform Connect credentials are set. |
@@ -87,7 +87,7 @@ Every `THROTTLE_*` value is a DRF rate string (`<n>/<second|minute|hour|day>`). 
 | `THROTTLE_BOOKING_SUBMIT` | `'10/hour'` | Member booking submissions. |
 | `THROTTLE_PAYMENT_CLAIMS` | `'5/hour'` | Member "I've paid" offline claims per account. |
 | `THROTTLE_PAY_LINKS` | `'30/min'` | Public pay-link reads, claims and checkouts per IP. |
-| `THROTTLE_PRICING_QUOTE` | `'60/min'` | Price previews (`POST /api/v1/pricing/quote`) per account, or per IP when signed out. |
+| `THROTTLE_PRICING_QUOTE` | `'60/min'` | Price previews (`POST /api/v1/public/<slug>/pricing/quote`) per account, or per IP when signed out. |
 | `THROTTLE_DATA_EXPORT_CREATE` | `'3/hour'` | New tenant or personal data-export jobs. |
 | `THROTTLE_DEPLOYMENT_ANON` | `'600/min'` | Deployment-wide ceiling for signed-out requests to any route without its own rate limit, per verified API client or else per client IP. Signature-verified provider webhooks are exempt. |
 | `THROTTLE_DEPLOYMENT_DEVICE` | `'600/min'` | Deployment-wide ceiling for signed device and adapter requests to routes without their own rate limit, per device (never per IP, so machines behind one address do not share it). |
@@ -106,6 +106,8 @@ Every `THROTTLE_*` value is a DRF rate string (`<n>/<second|minute|hour|day>`). 
 | `THROTTLE_EVENT_REGISTER` | `'10/hour'` | Event registrations. |
 | `THROTTLE_EVENT_REGISTRATION_RETRY` | `'30/hour'` | Retries of a registration that can still be repaired. |
 | `THROTTLE_EVENT_SHORT_LINK` | `'30/min'` | Event short-link (`/e/<code>`) lookups. |
+| `THROTTLE_SITEMAP` | `'10/min'` | `/sitemap.xml` reads per IP. |
+| `THROTTLE_EVENT_ACCESS_CODE` | `'20/hour'` | Ticket access codes tried on a public ticket shop, per IP or account. |
 | `THROTTLE_EVENT_STATION_PIN_IP` | `'30/hour'` | Event check-in station PIN attempts per IP. |
 | `THROTTLE_EVENT_STATION_PIN_TOKEN` | `'10/hour'` | Event check-in station PIN attempts per station. |
 | `THROTTLE_EVENT_STATION_REVEAL` | `'5/hour'` | Event check-in station PIN reveals. |

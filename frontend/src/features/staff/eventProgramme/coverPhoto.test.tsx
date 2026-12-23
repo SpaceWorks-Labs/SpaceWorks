@@ -56,3 +56,20 @@ it("clears cover bytes, preview URLs and alt text on denied save", async () => {
   expect(screen.queryByLabelText("Image description")).not.toBeInTheDocument();
   await waitFor(() => expect(revoke).toHaveBeenCalledWith("blob:private-cover"));
 });
+
+it("a plain wheel scrolls the page, Ctrl and the wheel zoom, and one gesture is one undo (screens-03 F36)", async () => {
+  stubImage();
+  render(<CoverPhotoEditor onSave={vi.fn()} />);
+  pick(); const frame = await screen.findByRole("group", { name: /Cover crop/ });
+  const undo = screen.getByRole("button", { name: "Undo" });
+  expect(fireEvent.wheel(frame, { deltaY: -100 })).toBe(true);
+  expect(undo).toBeDisabled();
+  for (let turn = 0; turn < 4; turn += 1) expect(fireEvent.wheel(frame, { deltaY: -100, ctrlKey: true })).toBe(false);
+  expect(screen.queryByRole("group", { name: /Zoom 100 percent/ })).toBeNull();
+  fireEvent.click(undo);
+  expect(screen.getByRole("group", { name: /Zoom 100 percent/ })).toBeInTheDocument();
+  expect(undo).toBeDisabled();
+  for (const value of ["5", "10", "15"]) fireEvent.change(screen.getByRole("slider", { name: /Brightness/ }), { target: { value } });
+  fireEvent.click(undo);
+  expect(undo).toBeDisabled();
+});

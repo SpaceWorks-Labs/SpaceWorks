@@ -57,7 +57,13 @@ export function CoverPhotoEditor({ onSave, onPendingChange, title = t`Give the e
 
   const remember = useCallback(() => setHistory(rows => [...rows.slice(-29), current.current]), []);
   const live = useCallback((patch: Partial<CoverEdits>) => { setSaved(false); setEdits(value => ({ ...value, ...patch })); }, []);
-  const update = (patch: Partial<CoverEdits>) => { remember(); live(patch); };
+  // A slider reports every step of a drag: changes of the same setting that follow closely are one undo step.
+  const lastChange = useRef({ setting: "", at: 0 });
+  const update = (patch: Partial<CoverEdits>) => {
+    const setting = Object.keys(patch).join(), at = Date.now(), sliding = ["zoom", "straighten", "brightness", "contrast", "saturation"].includes(setting);
+    if (!sliding || lastChange.current.setting !== setting || at - lastChange.current.at > 800) remember();
+    lastChange.current = { setting, at }; live(patch);
+  };
   const forget = () => { setSource(null); setNatural(null); setAlt(""); setHistory([]); setEdits(DEFAULT_COVER_EDITS); };
   const save = async () => {
     if (!source) return;
@@ -90,7 +96,7 @@ export function CoverPhotoEditor({ onSave, onPendingChange, title = t`Give the e
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
-        <button className="desk-button" type="button" disabled={!history.length} onClick={() => { setEdits(history[history.length - 1]); setHistory(history.slice(0, -1)); setSaved(false); }}><Undo2 size={18} aria-hidden="true" />{t`Undo`}</button>
+        <button className="desk-button" type="button" disabled={!history.length} onClick={() => { setEdits(history[history.length - 1]); setHistory(history.slice(0, -1)); setSaved(false); lastChange.current = { setting: "", at: 0 }; }}><Undo2 size={18} aria-hidden="true" />{t`Undo`}</button>
         <button className="desk-button" type="button" onClick={() => update(DEFAULT_COVER_EDITS)}><RotateCcw size={18} aria-hidden="true" />{t`Reset all`}</button>
       </div>
       {describe ? <label className="grid gap-1 text-sm">{t`Image description`}<input className="desk-input" maxLength={300} value={alt} onChange={event => setAlt(event.target.value)}

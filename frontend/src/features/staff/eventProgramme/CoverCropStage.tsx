@@ -1,5 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { clamp, cssFilter, dragPan, filterOps, guidesFor, MAX_ZOOM, placement, SHAPES, type CoverEdits, type CropGuideId } from "./coverMath";
 
 const GUIDE_LABEL = (id: CropGuideId) => ({ page: t`Event page`, cards: t`Cards`, social: t`Social share` })[id];
@@ -13,7 +13,7 @@ type Props = {
 };
 
 /**
- * The crop frame (B4): drag or arrow keys move the picture, the wheel, pinch or +/- zoom it. The picture is
+ * The crop frame (B4): drag or arrow keys move the picture, Ctrl and the wheel, pinch or +/- zoom it. The picture is
  * drawn with a CSS transform built from the same model the canvas renderer uses, so what staff see is what saves.
  */
 export function CoverCropStage({ src, natural, edits, guides, onBegin, onLive }: Props) {
@@ -24,6 +24,9 @@ export function CoverCropStage({ src, natural, edits, guides, onBegin, onLive }:
   const pinch = useRef<{ distance: number; zoom: number } | null>(null);
   const latest = useRef(edits); latest.current = edits;
   const [dragging, setDragging] = useState(false);
+  // Wheel and key steps that follow each other closely are one gesture, so Undo takes them back together.
+  const lastStep = useRef(-Infinity);
+  const step = useCallback(() => { const now = Date.now(); if (now - lastStep.current > 600) onBegin(); lastStep.current = now; }, [onBegin]);
   const { width: W, height: H } = SHAPES[edits.shape];
   const k = displayWidth ? displayWidth / W : 0;
 
@@ -36,18 +39,20 @@ export function CoverCropStage({ src, natural, edits, guides, onBegin, onLive }:
     const observer = new ResizeObserver(measure); observer.observe(node);
     return () => observer.disconnect();
   }, []);
-  // A wheel listener must be non-passive to keep the page from scrolling while zooming.
+  // A wheel listener must be non-passive to keep the browser from zooming the page instead.
   useEffect(() => {
     const node = frame.current;
     if (!node) return;
     const wheel = (event: WheelEvent) => {
+      // A plain wheel scrolls the page; Ctrl (also what a trackpad pinch sends) or Command zooms the picture.
+      if (!event.ctrlKey && !event.metaKey) return;
       event.preventDefault();
-      onBegin();
+      step();
       onLive({ zoom: clamp(latest.current.zoom * Math.exp(-event.deltaY * 0.0015), 1, MAX_ZOOM) });
     };
     node.addEventListener("wheel", wheel, { passive: false });
     return () => node.removeEventListener("wheel", wheel);
-  }, [onBegin, onLive]);
+  }, [step, onLive]);
 
   const toFrame = (pixels: number) => (k ? pixels / k : 0);
   const down = (event: PointerEvent<HTMLDivElement>) => {
@@ -78,13 +83,13 @@ export function CoverCropStage({ src, natural, edits, guides, onBegin, onLive }:
     if (!pointers.current.size) setDragging(false);
   };
   const key = (event: KeyboardEvent<HTMLDivElement>) => {
-    const step = (event.shiftKey ? 0.05 : 0.01) * W;
-    const moves: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+    const nudge = (event.shiftKey ? 0.05 : 0.01) * W;
+    const moves: Record<string, [number, number]> = { ArrowLeft: [-nudge, 0], ArrowRight: [nudge, 0], ArrowUp: [0, -nudge], ArrowDown: [0, nudge] };
     if (moves[event.key]) {
-      event.preventDefault(); onBegin();
+      event.preventDefault(); step();
       onLive(dragPan(edits, natural.width, natural.height, ...moves[event.key]));
     } else if (["+", "=", "-", "_"].includes(event.key)) {
-      event.preventDefault(); onBegin();
+      event.preventDefault(); step();
       onLive({ zoom: clamp(edits.zoom + (["+", "="].includes(event.key) ? 0.1 : -0.1), 1, MAX_ZOOM) });
     }
   };
@@ -106,6 +111,6 @@ export function CoverCropStage({ src, natural, edits, guides, onBegin, onLive }:
         <span className="absolute left-1 top-1 rounded bg-black/70 px-1.5 py-0.5 text-xs font-semibold text-white">{GUIDE_LABEL(guide.id)}</span>
       </div>) : null}
     </div>
-    <p id={helpId} className="text-xs text-muted">{t`Drag to move the picture. Scroll, pinch or press + and − to zoom. Arrow keys nudge; hold Shift for bigger steps.`}</p>
+    <p id={helpId} className="text-xs text-muted">{t`Drag to move the picture. Hold Ctrl and scroll, pinch, or press + and − to zoom. Arrow keys nudge; hold Shift for bigger steps.`}</p>
   </div>;
 }

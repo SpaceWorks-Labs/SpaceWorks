@@ -133,6 +133,21 @@ def buyer_notice(order, event, marker=None):
                                      feature="payments", persist_body=False, address_owner=False)
 
 
+def email_receipt_to(order, address, marker):
+    """One receipt mail to an address typed for this send. Not deferred: the address goes on no envelope."""
+    from apps.makerspaces.website_directory import public_url
+
+    space = order.makerspace
+    with override_for(makerspace=space):
+        subject, text = (str(part) for part in _copy(order, "shop_order_receipt"))
+    if not order.buyer_id:  # the signed status link is for a buyer without an account
+        text = f"{text}\n\n{public_url(space, 'shop/order', status_token(order))}"
+    return direct_mail_unless_routed(space=space, source_kind=SOURCE, row=order, revision=marker,
+                                     event="shop_order_receipt", owner=None, to_email=address, subject=subject,
+                                     text=text, stream="payments", audience="requester", feature="payments",
+                                     persist_body=False, address_owner=False)
+
+
 def shop_staff(space):
     from apps.accounts import rbac
     from apps.accounts.models import User
@@ -140,13 +155,14 @@ def shop_staff(space):
 
     ids = MakerspaceMembership.staff_tracks.filter(
         makerspace=space, status="active", receives_notifications=True, user__is_active=True,
-        user__access_status=User.AccessStatus.ACTIVE).values_list("user_id", flat=True)[:200]
-    people = User.objects.filter(pk__in=list(ids)).exclude(is_superuser=True).order_by("pk")
+        user__access_status=User.AccessStatus.ACTIVE).values_list("user_id", flat=True)
+    people = User.objects.filter(pk__in=ids).exclude(is_superuser=True).order_by("pk")
     return [person for person in people if rbac.can(person, rbac.Action.MANAGE_SHOP, space.pk)]
 
 
 @safe_notification
-def staff_notice(space, row, event, *, text=""):
+def staff_notice(space, row, event, *, crossing=None):
+    """``crossing`` names one fall to the reorder point, so each new fall is told once more."""
     from apps.integrations.notification_links import local_link
 
     from apps.makerspaces.platform import module_enabled
@@ -159,16 +175,19 @@ def staff_notice(space, row, event, *, text=""):
     subjects = {"shop_order_new": gettext_noop("New shop order"),
                 "shop_order_unfulfilled": gettext_noop("A paid shop order could not be filled"),
                 "shop_low_stock": gettext_noop("Shop stock is low")}
-    given = text
-    key = revision(type(row).__name__, row.pk, event, getattr(row, "status", ""))
+    key = revision(type(row).__name__, row.pk, event, getattr(row, "status", "") if crossing is None else crossing)
+
+    def text():  # called inside `rendered`, so it is in the recipient's language
+        if source == STOCK_SOURCE:
+            return gettext("%(product)s is down to %(count)s in the shop.") % {
+                "product": row.product.name, "count": row.on_hand}
+        return gettext("Order #%(id)s needs attention in the shop.") % {"id": row.pk}
+
     for person in shop_staff(space):
         emit(makerspace=space, recipient=person, feature="payments", stream="payments", event=event, audience="staff",
              dedup_key=f"shop:{key}:{person.pk}", source_kind=source, source_id=str(row.pk), revision=key[:64],
              subject=row, context={"row_id": row.pk, "notice": event},
-             rendered=lambda: body(
-                 gettext(subjects[event]),
-                 given or (gettext("Order #%(id)s needs attention in the shop.") % {"id": row.pk} if source == SOURCE else ""),
-                 local_link(space, "admin", "shop")))
+             rendered=lambda: body(gettext(subjects[event]), text(), local_link(space, "admin", "shop")))
     return True
 
 

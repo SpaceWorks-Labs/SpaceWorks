@@ -98,3 +98,17 @@ def test_marking_the_draft_bought_restocks_the_variant_once_and_records_the_expe
     assert variant.on_hand == 6 and item.moved_to_inventory_at is not None
     assert LedgerEntry.objects.filter(makerspace=space, source_id=str(item.pk)).exists() or \
         LedgerEntry.objects.filter(makerspace=space).exists()
+
+
+def test_low_stock_is_told_again_after_restock_and_a_second_fall():
+    space = shop_space("low-again", "shop.reorder")
+    switch(space, "inventory.tobuy", on=False)
+    seller = shop_manager(space)
+    _row, variant = product(space, seller, stock=5)
+    variant.reorder_point = 2
+    variant.save(update_fields=["reorder_point"])
+    for quantity, kind in ((-3, "count"), (3, "restock"), (-4, "count")):
+        with TestCase.captureOnCommitCallbacks(execute=True):
+            move_stock(variant, actor=seller, kind=kind, quantity=quantity, reason="counted")
+    envelopes = NotificationEnvelope.objects.filter(event="shop_low_stock", recipient=seller)
+    assert envelopes.count() == 2

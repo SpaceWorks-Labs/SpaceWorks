@@ -117,11 +117,20 @@ def pos_sale(space, *, actor, lines, member=None, method="cash", reference="", r
             _settle(payment, actor, _receipt(method, reference, received_at))
         if session is not None:
             ShopOrder.objects.filter(pk=order.pk).update(cash_session=session)
+        if receipt_email and feature_enabled(space, "shop.receipts"):
+            # After commit, so a mail problem never undoes a sale; a member's address is used once, not stored.
+            transaction.on_commit(lambda: _send_receipt(order, receipt_email, actor), robust=True)
         audit.record(actor, "shop.pos_sale", makerspace=space, target=order, meta={
             "order_id": order.pk, "total": str(order.amount_due), "currency": order.currency, "method": method if payment else "free",
             "member": basket.member is not None, "cash_session_id": getattr(session, "pk", None)})
     order.refresh_from_db()
     return order
+
+
+def _send_receipt(order, address, actor):
+    from .receipts import email_receipt
+
+    email_receipt(order, address, actor=actor)
 
 
 def collect_payment(order, *, actor, method="cash", reference="", received_at=None, hand_over=True):

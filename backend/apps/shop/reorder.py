@@ -60,8 +60,9 @@ def stock_fell(variant_id):
                 return None
             made = _draft(space, variant)
             if made is None:
-                staff_notice(space, variant, "shop_low_stock",
-                             text=f"{variant.product.name} is down to {variant.on_hand} in the shop.")
+                # The movement that took the count down names this crossing.
+                crossing = variant.movements.filter(quantity__lt=0).order_by("-pk").values_list("pk", flat=True).first()
+                staff_notice(space, variant, "shop_low_stock", crossing=crossing)
             return made
     except Exception as exc:  # noqa: BLE001 - never fails the stock change
         variant = ShopVariant.objects.select_related("makerspace").filter(pk=variant_id).first()

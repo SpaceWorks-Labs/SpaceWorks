@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -168,6 +168,7 @@ describe("notification recipients by rule state and role", () => {
   it("a refused save is an alert with the server's sentence and keeps the edited rules", async () => {
     recipients(rules({ rules: [rule()] }), () => new StructuredApiError(403, { detail: "You can only choose recipients inside your machines.", code: "forbidden" }));
     fireEvent.change(screen.getByLabelText("Recipient 1 type"), { target: { value: "user" } });
+    fireEvent.change(screen.getByLabelText("Recipient 1 member"), { target: { value: "4" } });
     fireEvent.click(screen.getByRole("button", { name: /Save/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent("You can only choose recipients inside your machines.");
     expect(screen.getByLabelText("Recipient 1 type")).toHaveValue("user");
@@ -176,6 +177,7 @@ describe("notification recipients by rule state and role", () => {
     let finish: (value: unknown) => void = () => undefined;
     recipients(rules({ rules: [rule()] }), () => new Promise(resolve => { finish = resolve; }));
     fireEvent.change(screen.getByLabelText("Recipient 1 type"), { target: { value: "user" } });
+    fireEvent.change(screen.getByLabelText("Recipient 1 member"), { target: { value: "4" } });
     fireEvent.click(screen.getByRole("button", { name: /Save/ }));
     await waitFor(() => expect(screen.getByRole("button", { name: /Saving/ })).toBeDisabled());
     expect(writes()).toHaveLength(1);
@@ -188,10 +190,7 @@ const holder = (card: object | null, over: object = {}): StaffCardHolder => ({ m
   ...over });
 function Harness({ target, deskPrint = false }: { target: StaffCardHolder; deskPrint?: boolean }) {
   const { actions, dialogs } = useStaffCardActions(7, deskPrint);
-  const [asking, setAsking] = useState<{ message: string; label: string; run: () => void } | null>(null);
-  return <div>{actions(target).map(action => <button key={action.label}
-    onClick={() => action.confirm ? setAsking({ message: action.confirm.message, label: action.confirm.confirmLabel ?? "OK", run: action.onClick }) : action.onClick()}>{action.label}</button>)}
-    {asking ? <div role="alertdialog"><p>{asking.message}</p><button onClick={() => { asking.run(); setAsking(null); }}>{"Confirm " + asking.label}</button></div> : null}{dialogs}</div>;
+  return <div>{actions(target).map(action => <button key={action.label} onClick={action.onClick}>{action.label}</button>)}{dialogs}</div>;
 }
 function cardActions(target: StaffCardHolder, deskPrint = false) {
   const { invalidate, Wrapper } = wrap();
@@ -253,7 +252,7 @@ describe("staff card actions by card state", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reissue" }));
     expect(screen.getByText("Ada gets a new QR on the same number. The old card stops working.")).toBeVisible();
     expect(writes()).toHaveLength(0);
-    fireEvent.click(screen.getByRole("button", { name: "Confirm Reissue" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Reissue" }));
     await waitFor(() => expect(writes()).toHaveLength(1));
     expect(writes()[0][0]).toBe("/admin/staff-cards/8/reissue");
   });

@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { SettingsQueryState } from "./SettingsQueryState";
-import { SettingsRow } from "../../components/ui";
+import { ConfirmDialog, SettingsRow } from "../../components/ui";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -43,8 +43,12 @@ export function NotificationRecipientPicker({
     queryFn: () => staffRequest<RecipientRulesResponse>(path),
   });
   const [selected, setSelected] = useState<{ feature: string; event: string } | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [asked, setAsked] = useState<{ feature: string; event: string } | null>(null);
+  // Recipients belong to one event (screens-01b F4): moving on with a draft asks first, then starts clean.
+  const choose = (next: { feature: string; event: string }) => { if (dirty) setAsked(next); else setSelected(next); };
   const broadOptions = useScopeOptions(makerspaceId, !delegated);
-  const options = delegated && data.data
+  const options: typeof broadOptions = delegated && data.data
     ? {
         machineTypes: data.data.scope_options?.machine_types ?? [],
         machines: data.data.scope_options?.machines ?? [],
@@ -84,7 +88,7 @@ export function NotificationRecipientPicker({
                 onChange={(changed) => {
                   const feature = changed.target.value;
                   const first = features.find((item) => item.key === feature)?.events[0] ?? "";
-                  setSelected({ feature, event: first });
+                  choose({ feature, event: first });
                 }}
                 value={current.feature}
               >
@@ -100,7 +104,7 @@ export function NotificationRecipientPicker({
               <select
                 className="desk-input"
                 onChange={(changed) =>
-                  setSelected({ feature: current.feature, event: changed.target.value })
+                  choose({ feature: current.feature, event: changed.target.value })
                 }
                 value={current.event}
               >
@@ -113,6 +117,8 @@ export function NotificationRecipientPicker({
 
           {data.data ? (
             <EventRecipients
+              key={`${current.feature}:${current.event}`}
+              onDirtyChange={setDirty}
               data={data.data}
               delegated={delegated}
               event={current.event}
@@ -124,6 +130,9 @@ export function NotificationRecipientPicker({
           ) : null}
         </>
       ) : null}
+      <ConfirmDialog open={asked !== null} tone="danger" title={t`Leave without saving?`}
+        message={t`The recipients you changed for this event are not saved. They will be lost.`} confirmLabel={t`Discard changes`} cancelLabel={t`Keep editing`}
+        onCancel={() => setAsked(null)} onConfirm={() => { setSelected(asked); setAsked(null); }} />
     </div></SettingsRow></SettingsQueryState></section>
   );
 }

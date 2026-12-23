@@ -1,6 +1,6 @@
 import { ph, t } from "@lingui/core/macro";
 import { SettingsEditorActions } from "./SettingsEditorActions";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../lib/api";
@@ -28,6 +28,7 @@ export function EventRecipients({
   makerspaceId,
   options,
   path,
+  onDirtyChange,
 }: {
   data: RecipientRulesResponse;
   delegated: boolean;
@@ -36,6 +37,8 @@ export function EventRecipients({
   makerspaceId: number;
   options: ReturnType<typeof useScopeOptions>;
   path: string;
+  /** Tells the picker about an unsaved draft, so it can ask before showing another event. */
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const queryClient = useQueryClient();
   const saved = useMemo(
@@ -44,10 +47,14 @@ export function EventRecipients({
   );
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
   const [error, setError] = useState("");
+  const dirty = drafts !== null;
+  useEffect(() => { onDirtyChange?.(dirty); return () => onDirtyChange?.(false); }, [dirty, onDirtyChange]);
   const rules = drafts ?? saved.map(toDraft);
   const marker = data.managed_policy_markers.find(
     (item) => item.feature === feature && item.event === event,
   );
+  // F13: a role or member still to be chosen is missing, never id 0.
+  const incomplete = rules.some((rule) => (rule.kind === "role" && !rule.role_id) || (rule.kind === "user" && !rule.user_id));
   const hasUnscopedRule = delegated && rules.some((rule) => scopeCount(rule.scope) === 0);
 
   const save = useMutation({
@@ -115,6 +122,7 @@ export function EventRecipients({
         <p role="alert" className="text-sm text-danger">
           {t`Each delegated rule needs at least one machine or machine type.`}</p>
       ) : null}
+      {dirty && incomplete ? <p className="text-sm text-muted">{t`Choose a role or a member for every recipient to save.`}</p> : null}
       <div className="flex flex-wrap gap-2">
         <button
           className="desk-button"
@@ -125,7 +133,7 @@ export function EventRecipients({
           type="button"
         >
           {t`Add recipient`}</button>
-        <SettingsEditorActions dirty={drafts !== null} onDiscard={() => { setDrafts(null); setError(""); }} pending={save.isPending} disabled={save.isPending || drafts === null || hasUnscopedRule} onSave={() => save.mutate(rules)} />
+        <SettingsEditorActions dirty={drafts !== null} onDiscard={() => { setDrafts(null); setError(""); }} pending={save.isPending} disabled={save.isPending || drafts === null || incomplete || hasUnscopedRule || options.loading || Boolean(options.error)} onSave={() => save.mutate(rules)} />
 
       </div>
     </div>
@@ -166,7 +174,7 @@ export function RecipientTarget({ data, index, rule, rules, update, staffOnly = 
         <select
           aria-label={t`Recipient ${ph({ number: index + 1 })} role`}
           className="desk-input"
-          onChange={(changed) => replace({ role_id: Number(changed.target.value) })}
+          onChange={(changed) => replace({ role_id: Number(changed.target.value) || null })}
           value={rule.role_id ?? ""}
         >
           <option value="">{t`Choose a role…`}</option>
@@ -177,7 +185,7 @@ export function RecipientTarget({ data, index, rule, rules, update, staffOnly = 
         <select
           aria-label={t`Recipient ${ph({ number: index + 1 })} member`}
           className="desk-input"
-          onChange={(changed) => replace({ user_id: Number(changed.target.value) })}
+          onChange={(changed) => replace({ user_id: Number(changed.target.value) || null })}
           value={rule.user_id ?? ""}
         >
           <option value="">{t`Choose a member…`}</option>

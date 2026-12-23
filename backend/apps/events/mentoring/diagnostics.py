@@ -29,7 +29,7 @@ def project(*, event, mentor_id=None):
     if mentor_id:
         checks, leases = checks.filter(mentor_id=mentor_id), leases.filter(mentor_id=mentor_id)
     total = len(ports().teams.ids(event_id=event.pk, practice_run_id=None))
-    per_round = [{"round_id": row.pk, "completed": checks.filter(round=row).count(),
+    per_round = [{"round_id": row.pk, "label": row.label, "completed": checks.filter(round=row).count(),
         "remaining": max(0, total - checks.filter(round=row).count()) if mentor_id is None else None}
         for row in rounds]
     attention = []

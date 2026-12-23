@@ -125,6 +125,9 @@ class AssignmentMappingSerializer(AggregateSerializer):
     active_from = serializers.DateTimeField()
     ended_at = serializers.DateTimeField(allow_null=True)
     run_id = serializers.UUIDField()
+    team_name = serializers.CharField(required=False, allow_blank=True, help_text="Staff list only.")
+    mentor_name = serializers.CharField(required=False, allow_blank=True,
+        help_text="Staff list only; empty when the viewer may not see this person.")
 
 
 class RoundWriteSerializer(CommandSerializer):

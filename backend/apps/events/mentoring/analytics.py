@@ -10,6 +10,7 @@ from apps.events import event_authority
 from apps.events.contributions.errors import ProgrammeError
 from .models_queue import EventHelpAction, EventHelpRequest
 from .models_rounds import MentorRound, MentorRoundCheckin, MentorRoundLock
+from .names import with_names
 
 
 def distribution(values):
@@ -69,6 +70,8 @@ def summary(*, actor, event, own_mentor_id=None):
     diagnostics = project(event=event, mentor_id=own_mentor_id)
     if preference and preference.muted_until and preference.muted_until > timezone.now():
         diagnostics["nudges"] = []
+    for key in ("attention", "nudges", "generosity"):
+        with_names(diagnostics[key], actor=actor, event=event)
     completed_visit = checks.filter(round_id=OuterRef("round_id"), team_id=OuterRef("team_id"))
     return {**diagnostics, "attention_preference": {
         "version": preference.version if preference else 0, "muted_until": preference.muted_until if preference else None},

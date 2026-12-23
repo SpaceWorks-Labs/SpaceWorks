@@ -8,6 +8,7 @@ from apps.events.programme.commands import preview_command
 from apps.makerspaces.guards import require_feature
 from . import analytics, assignment_workflow, import_workflow, round_workflow, round_management, projections
 from .models_queue import MentorTeamAssignment
+from .names import with_names
 from .models_rounds import MentorRound
 from .serializers import (AssignmentInputSerializer, AssignmentPreviewSerializer, AssignmentRunSerializer, AssignmentMappingSerializer, RoundSerializer,
     RoundWriteSerializer, LeaseSerializer, ClaimInputSerializer, LeaseInputSerializer, RoundSubmitSerializer)
@@ -21,8 +22,10 @@ class AssignmentsView(AdminView):
 
     @extend_schema(summary="List mentor assignments", responses={200: page_schema("MentorTeamAssignmentPage", AssignmentMappingSerializer), **ERRORS})
     def get(self, request, pk):
-        self.event(request, pk)
-        return paginated(request, MentorTeamAssignment.objects.filter(event_id=pk).order_by("pk"), assignment_workflow.mapping_projection)
+        event = self.event(request, pk)
+        response = paginated(request, MentorTeamAssignment.objects.filter(event_id=pk).order_by("pk"), assignment_workflow.mapping_projection)
+        with_names(response.data["results"], actor=request.user, event=event)
+        return response
 
     @extend_schema(summary="Propose mentor assignments", request=AssignmentInputSerializer, responses={201: AssignmentRunSerializer, **ERRORS})
     def post(self, request, pk):

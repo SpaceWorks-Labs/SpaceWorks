@@ -11,24 +11,28 @@ class DistributionSerializer(serializers.Serializer):
 
 class RoundProgressSerializer(serializers.Serializer):
     round_id = serializers.IntegerField()
+    label = serializers.CharField()
     completed = serializers.IntegerField()
     remaining = serializers.IntegerField(allow_null=True)
 
 
 class AttentionSerializer(serializers.Serializer):
     team_id = serializers.IntegerField()
+    team_name = serializers.CharField(allow_blank=True)
     reason = serializers.ChoiceField(choices=["away_twice"])
     count = serializers.IntegerField()
 
 
 class NudgeSerializer(serializers.Serializer):
     mentor_assignment_id = serializers.IntegerField()
+    mentor_name = serializers.CharField(allow_blank=True)
     reason = serializers.ChoiceField(choices=["quiet", "long_visit", "check_in_due"])
     minutes = serializers.IntegerField()
 
 
 class GenerositySerializer(serializers.Serializer):
     mentor_assignment_id = serializers.IntegerField()
+    mentor_name = serializers.CharField(allow_blank=True)
     n = serializers.IntegerField()
     mean = serializers.FloatField(allow_null=True)
     z_score = serializers.FloatField(allow_null=True)

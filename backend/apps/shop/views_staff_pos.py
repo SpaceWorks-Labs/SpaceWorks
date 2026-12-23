@@ -7,6 +7,7 @@ the usual presign -> attach flow (`MANAGE_SHOP`).
 
 from django.utils.translation import gettext
 from django.db.models import Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework.response import Response
@@ -142,7 +143,11 @@ class ShopCashSessionCloseView(APIView):
         from .services_cash import close_cash
         body = ShopCashCloseSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        return Response(ShopCashSessionSerializer(close_cash(_session(request, pk), actor=request.user,
+        session = _session(request, pk)
+        # Q-S10(c): a seller's drawer is their own, as in the list; a shop manager takes over a shift.
+        if session.opened_by_id != request.user.pk and not rbac.can(request.user, MANAGE, session.makerspace_id):
+            raise Http404
+        return Response(ShopCashSessionSerializer(close_cash(session, actor=request.user,
                                                          **body.validated_data)).data)
 
 

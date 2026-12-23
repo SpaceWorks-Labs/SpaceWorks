@@ -4,8 +4,11 @@ from decimal import Decimal
 
 import pytest
 
+from apps.makerspaces.models import MakerspaceRole
 from apps.payments.models import ManualSettlement, PaymentDocument
 from apps.shop.models import ShopCashSession, ShopOrder
+
+from tests.accounts.account_factories import make_staff
 
 from .helpers import client, line, manager, member, payment_for, product, shop_manager, shop_space, switch
 
@@ -136,3 +139,18 @@ def test_collect_by_pickup_code_and_mark_ready():
     done = client(seller).post(f"/api/v1/admin/shop/orders/{order_id}/collect/", {"pickup_code": order.pickup_code},
                                format="json")
     assert done.status_code == 200 and done.json()["status"] == "collected"
+
+
+def _cashier(space, name):
+    return make_staff(space, username=f"{space.slug}-{name}", role_slug="cashier")
+
+
+def test_another_seller_cannot_close_a_drawer_but_a_manager_can():
+    space = shop_space("pos-drawer-owner", "shop.cash_up")
+    MakerspaceRole.objects.create(makerspace=space, name="Cashier", slug="cashier", granted_actions=["sell_shop", "view_shop"])
+    opener, other = (_cashier(space, name) for name in ("one", "two"))
+    session = client(opener).post(f"/api/v1/admin/makerspaces/{space.pk}/shop/cash-sessions/",
+                                  {"opening_float": "0"}, format="json").json()
+    url = f"/api/v1/admin/shop/cash-sessions/{session['id']}/close/"
+    assert client(other).post(url, {"counted_cash": "0"}, format="json").status_code == 404
+    assert client(shop_manager(space)).post(url, {"counted_cash": "0"}, format="json").status_code == 200

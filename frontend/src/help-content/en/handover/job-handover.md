@@ -8,7 +8,7 @@ actions: collect_service_request, manage_machines
 ---
 ## Hand over a job
 
-1. Open **Job handover** (the page is **Ready to collect**).
+1. Open **Pickups** (the page is **Ready to collect**).
 2. Check **Waiting** and **Unpaid** at the top, and search by name.
 3. Check the payment pill on the job: **Paid**, **Unpaid** or **Waived**.
 4. Press **Hand over job** and type or scan the person's **Pickup code**. Leave it blank if you know them and are handing it over in person.

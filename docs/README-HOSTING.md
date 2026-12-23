@@ -35,7 +35,7 @@ selects today's available types, so newly created types need explicit assignment
 exempt and covers future types too. Existing direct type authority and per-machine operator grants
 are unchanged.
 
-Handover alone uses the narrow Requests, Direct handout and Job handover console and cannot
+Handover alone uses the narrow Requests, Direct handout and Pickups console and cannot
 accept/reject requests, edit inventory or manage QR. Combining it with other built-ins adds their
 actions. Guest Admin and Print Manager remain retired. `transfer_stock` and `manage_staff` remain
 superadmin-only, outside the role catalogue. Upgrade from editable/custom roles requires an offline,

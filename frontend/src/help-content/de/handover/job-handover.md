@@ -8,7 +8,7 @@ actions: collect_service_request, manage_machines
 ---
 ## Einen Auftrag übergeben
 
-1. Öffne **Auftragsübergabe** (die Seite heißt **Bereit zur Abholung**).
+1. Öffne **Abholungen** (die Seite heißt **Bereit zur Abholung**).
 2. Prüfe oben **Wartet** und **Unbezahlt** und suche nach dem Namen.
 3. Prüfe die Zahlungsmarke am Auftrag: **Bezahlt**, **Unbezahlt** oder **Erlassen**.
 4. Drücke **Auftrag übergeben** und tippe oder scanne den **Abholcode** der Person. Lass das Feld leer, wenn du die Person kennst und den Auftrag persönlich übergibst.

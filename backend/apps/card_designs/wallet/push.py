@@ -17,7 +17,7 @@ from apps.audit import services as audit
 from apps.core.lock_order import lock_makerspaces
 
 from ..models import WalletDeviceRegistration, WalletPass
-from .content import content_digest
+from .content import content_digest, holder_departed
 
 logger = logging.getLogger(__name__)
 MAX_PUSH_ATTEMPTS = 5
@@ -54,6 +54,10 @@ def deliver(row, content, generation):
     """Push once -> True when nothing is left waiting."""
     result, sent = None, False
     try:
+        # The state as of this send, not as of when the content was built.
+        row.voided_at = WalletPass.objects.values_list("voided_at", flat=True).get(pk=row.pk)
+        if holder_departed(row.holder_kind, getattr(row, row.holder_kind)):
+            content = {**content, "name": ""}
         if row.platform == "apple":
             from .apple_push import PushResult, notify
             answer = notify(row)

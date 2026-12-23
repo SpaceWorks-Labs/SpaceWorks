@@ -86,8 +86,8 @@ def _finish(job, state, *, error="", result=None):
 
 
 def _switched_on(job, kind):
-    from .switches import scope_enabled
-    return kind in registered() and scope_enabled(job)
+    from .switches import ends_a_wallet_pass, scope_enabled
+    return kind in registered() and (scope_enabled(job) or ends_a_wallet_pass(job, kind))
 
 
 def _cards(job, kind, ids, *, count_skips=False):

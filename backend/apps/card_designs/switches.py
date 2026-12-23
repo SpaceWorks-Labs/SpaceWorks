@@ -77,6 +77,13 @@ def scope_enabled(job):
             "event": lambda: event_cards_on(space), "staff_cards": lambda: staff_cards_on(space)}[job.scope]()
 
 
+def ends_a_wallet_pass(job, kind):
+    """A queued update that carries a void runs even with the card kind switched off."""
+    from .models import WalletPass
+    return job.kind == "wallet_update" and WalletPass.objects.filter(
+        voided_at__isnull=False, **{f"{kind}_id__in": job.targets}).exists()
+
+
 def wallet_on(kind, makerspace):
     from .wallet.credentials import configured_platforms
     return bool(configured_platforms(makerspace)) and feature_enabled(makerspace, WALLET[kind])

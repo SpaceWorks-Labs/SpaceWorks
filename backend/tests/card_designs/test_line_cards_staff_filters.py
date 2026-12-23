@@ -29,3 +29,18 @@ def test_staff_bulk_and_preview_preserve_an_explicit_empty_selection():
     preview = send(world.sm, "admin-staff-card-job-preview", {"makerspace_id": world.space.pk}, {"card_ids": []})
     assert preview.status_code == 200
     assert preview.json()["total"] == 0
+
+
+@pytest.mark.django_db
+def test_a_superadmin_without_a_pii_window_sees_no_staff_names_and_cannot_search_them():
+    """aud-security F7."""
+    from apps.accounts.pii_presentation import MASK
+    from tests.return_helpers import make_user
+    world = build("staff-card-masked")
+    root = make_user("staff-card-root", role="superadmin", access_status="active", is_staff=True, is_superuser=True)
+    kwargs = {"makerspace_id": world.space.pk}
+    rows = send(root, "admin-staff-cards", kwargs, {}, method="get").json()["results"]
+    assert rows and {row["name"] for row in rows} == {MASK}
+    name = send(world.sm, "admin-staff-cards", kwargs, {}, method="get").json()["results"][0]["name"]
+    assert name != MASK
+    assert send(root, "admin-staff-cards", kwargs, {"q": name}, method="get").json()["count"] == 0

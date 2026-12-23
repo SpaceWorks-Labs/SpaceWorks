@@ -11,6 +11,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.pii_presentation import mask_data, pii_visible
 from apps.makerspaces.models import MakerspaceMembership
 from apps.openapi_errors import errors
 
@@ -43,9 +44,12 @@ class StaffCardListView(APIView):
             "user", "assigned_role").prefetch_related(
             "additional_roles__role",
             Prefetch("staff_cards", queryset=StaffCard.objects.order_by("-issued_at", "-pk"), to_attr="_cards"))
+        names_visible = pii_visible(request.user, space.pk)
         query = (request.query_params.get("q") or "").strip()
         if query:
-            rows = rows.filter(Q(user__display_name__icontains=query) | Q(user__username__icontains=query))
+            # A masked viewer may not probe names by searching either (same rule as `holder_samples._search`).
+            rows = rows.filter(Q(user__display_name__icontains=query) | Q(user__username__icontains=query)) \
+                if names_visible else rows.none()
         state = request.query_params.get("card")
         if state in ("live", "none"):
             live_cards = StaffCard.objects.filter(
@@ -60,7 +64,10 @@ class StaffCardListView(APIView):
         for membership in page:
             cards = membership._cards
             card = next((c for c in cards if c.is_active), cards[0] if cards else None)
-            data.append(holder_row(membership, card))
+            row = holder_row(membership, card)
+            if not names_visible:  # a superadmin without an open PII window for this space (#114, aud-security F7)
+                mask_data(row, ("name",))
+            data.append(row)
         return paginator.get_paginated_response(data)
 
     @extend_schema(tags=TAGS, summary="Issue a staff card to one staff member",

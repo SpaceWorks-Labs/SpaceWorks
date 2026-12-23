@@ -60,6 +60,8 @@ def admit_walk_in(actor, makerspace, user, raw_answers=None):
     audit.record(actor, "membership.requested", makerspace=makerspace, target=row)
     from apps.makerspaces.membership_notifications import notify_membership_request_pending
     notify_membership_request_pending(row)
+    from apps.makerspaces.membership_plan_policy import plan_policy
+    policy = plan_policy(makerspace, row.selected_plan, policy)  # the plan's joining rule decides
     if vouching_on(makerspace, policy):
         transition(actor, row, "awaiting_vouches")
     elif policy.join_mode == "open":

@@ -18,13 +18,14 @@ def load(envelope):
 
 def eligible(envelope):
     from .membership_admission_settings import settings_for, vouching_on
+    from .membership_plan_policy import plan_policy
     from .membership_vouching import valid_vouches
     row = load(envelope)
     if row is None or envelope.event != "vouched" or row.expires_at <= timezone.now():
         return False
     if envelope.audience != "staff" and row.request.user_id != envelope.recipient_id:
         return False
-    policy = settings_for(row.makerspace)
+    policy = plan_policy(row.makerspace, row.request.selected_plan, settings_for(row.makerspace))
     return bool(vouching_on(row.makerspace, policy)
         and row.request.state in {"requested", "awaiting_vouches", "awaiting_payment", "active"}
         and valid_vouches(row.request, policy).filter(pk=row.pk).exists()

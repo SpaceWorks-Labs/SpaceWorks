@@ -94,3 +94,15 @@ describe("plan edit dry run", () => {
     expect(lowersPlan({ ...plan, allowed_modules: ["events"] }, body({ members: 100 }, ["events", "shop"]))).toBe(false);
   });
 });
+
+it("keeps the exact bytes of a limit nobody edited, and puts the keyboard in the form (screens-04 F30)", async () => {
+  staffRequest.mockReset(); staffRequest.mockResolvedValue({ ...plan, over_limit: [] });
+  const exact = { ...plan, limits: { members: 100, storage: 1_600_001 } } as HostingPlan;
+  render(<QueryClientProvider client={new QueryClient()}><PlanForm plan={exact} onDone={vi.fn()} /></QueryClientProvider>);
+  expect(screen.getByLabelText("Name")).toHaveFocus();
+  expect(screen.getByLabelText(/Storage \(MB\)/)).toHaveValue(1.526);
+  fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Basic plus" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save plan" }));
+  await waitFor(() => expect(staffRequest).toHaveBeenCalled());
+  expect(JSON.parse(String(staffRequest.mock.calls[0][1].body)).limits.storage).toBe(1_600_001);
+});

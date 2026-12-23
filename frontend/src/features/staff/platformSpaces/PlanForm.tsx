@@ -1,5 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Field } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
 import { actionFieldErrors } from "./ActionDialog";
@@ -16,10 +16,12 @@ const PLAN_FIELDS = ["name", "key", "price_minor", "currency", "billing_period",
 type Draft = { key: string; name: string; description: string; is_active: boolean; trial_days: string; price: string; currency: string;
   billing_period: PlanBody["billing_period"]; modules: string[]; limits: Record<LimitKey, string> };
 
+const limitText = (key: LimitKey, value: number) => String(BYTE_LIMIT_KEYS.has(key) ? Number((value / MIB).toFixed(3)) : value);
+
 function draftOf(plan?: HostingPlan): Draft {
   const limits = Object.fromEntries(LIMIT_KEYS.map(key => {
     const value = plan?.limits[key];
-    return [key, value === null || value === undefined ? "" : String(BYTE_LIMIT_KEYS.has(key) ? Math.round(value / MIB) : value)];
+    return [key, value === null || value === undefined ? "" : limitText(key, value)];
   })) as Record<LimitKey, string>;
   return { key: plan?.key ?? "", name: plan?.name ?? "", description: plan?.description ?? "", is_active: plan?.is_active ?? true,
     trial_days: String(plan?.trial_days ?? 0), price: plan ? minorToDecimal(plan.price_minor, plan.currency) : "0", currency: plan?.currency ?? "USD",
@@ -35,6 +37,9 @@ export function PlanForm({ plan, onDone }: { plan?: HostingPlan; onDone: () => v
   const dry = useDryRunPlan(plan?.id ?? 0);
   const [preview, setPreview] = useState<{ body: PlanBody; spaces: OverLimitSpace[]; total?: number } | null>(null);
   const [draft, setDraft] = useState(() => draftOf(plan));
+  // The form takes the place of the plan list, so the keyboard would otherwise be left on a button that is gone.
+  const first = useRef<HTMLInputElement>(null);
+  useEffect(() => { first.current?.focus(); }, []);
   const [over, setOver] = useState<{ spaces: OverLimitSpace[]; total?: number } | null>(null);
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft(current => ({ ...current, [key]: value }));
   const badLimit = LIMIT_KEYS.some(key => draft.limits[key].trim() !== "" && !(Number(draft.limits[key]) >= 0));
@@ -45,6 +50,9 @@ export function PlanForm({ plan, onDone }: { plan?: HostingPlan; onDone: () => v
     if (!valid || save.isPending || dry.isPending) return;
     const limits = Object.fromEntries(LIMIT_KEYS.map(key => {
       const text = draft.limits[key].trim();
+      const saved = plan?.limits[key];
+      // A limit nobody edited keeps its exact stored bytes; the box shows it rounded.
+      if (saved !== null && saved !== undefined && text === limitText(key, saved)) return [key, saved];
       return [key, text === "" ? null : BYTE_LIMIT_KEYS.has(key) ? Math.round(Number(text) * MIB) : Math.round(Number(text))];
     }));
     const body: PlanBody = { key: draft.key, name: draft.name.trim(), description: draft.description.trim(), is_active: draft.is_active,
@@ -68,7 +76,7 @@ export function PlanForm({ plan, onDone }: { plan?: HostingPlan; onDone: () => v
   if (over) return <OverLimitSummary spaces={over.spaces} total={over.total} onDone={onDone} />;
   return <form className="grid gap-4" aria-label={plan ? t`Edit ${ph({ name: plan.name })}` : t`New plan`} onSubmit={submit} noValidate>
     <div className="grid gap-4 sm:grid-cols-2">
-      <Field label={t`Name`} error={errors.on("name")}><input className="desk-input" value={draft.name} onChange={event => set("name", event.target.value)} /></Field>
+      <Field label={t`Name`} error={errors.on("name")}><input ref={first} className="desk-input" value={draft.name} onChange={event => set("name", event.target.value)} /></Field>
       <Field label={t`Short name`} error={errors.on("key")} hint={t`Used in links and exports: lowercase letters, numbers and hyphens, for example community-basic.`}><input className="desk-input" value={draft.key} autoCapitalize="none" onChange={event => set("key", event.target.value)} /></Field>
       <Field label={t`Price`} error={errors.on("price_minor")} hint={t`What a space on this plan pays per billing period. 0 for free.`}><input className="desk-input" type="number" min={0} step="any" value={draft.price} onChange={event => set("price", event.target.value)} /></Field>
       <Field label={t`Currency`} error={errors.on("currency")} hint={t`Three letters, for example USD or EUR.`}><input className="desk-input" maxLength={3} value={draft.currency} onChange={event => set("currency", event.target.value)} /></Field>
@@ -83,7 +91,7 @@ export function PlanForm({ plan, onDone }: { plan?: HostingPlan; onDone: () => v
     <fieldset className="grid gap-3 sm:grid-cols-3">
       <legend className="mb-1 text-sm font-semibold text-ink">{t`Limits — leave a box empty for no limit`}</legend>
       {LIMIT_KEYS.map(key => <Field key={key} label={key === "storage" ? t`Storage (MB)` : key === "upload_bytes" ? t`Largest file (MB)` : limitLabels()[key]} hint={limitHint(key)}>
-        <input className="desk-input" type="number" min={0} inputMode="numeric" placeholder={t`Unlimited`} value={draft.limits[key]}
+        <input className="desk-input" type="number" min={0} step={BYTE_LIMIT_KEYS.has(key) ? "any" : 1} inputMode={BYTE_LIMIT_KEYS.has(key) ? "decimal" : "numeric"} placeholder={t`Unlimited`} value={draft.limits[key]}
           onChange={event => set("limits", { ...draft.limits, [key]: event.target.value })} />
       </Field>)}
     </fieldset>

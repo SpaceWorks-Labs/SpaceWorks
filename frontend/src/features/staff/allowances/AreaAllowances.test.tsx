@@ -49,6 +49,17 @@ describe("remaining allowance per role (#234 addendum 3a)", () => {
     expect(screen.getAllByText("2 of 10 used · 8 left")).toHaveLength(2);
   });
 
+  it("a failed request shows an error only where allowances belong (screens-04 F30)", async () => {
+    staffRequest.mockRejectedValue(new Error("Server error."));
+    const other = mount(<AreaAllowances makerspaceId={7} tab="settings" />);
+    await vi.waitFor(() => expect(staffRequest).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(other.container).toBeEmptyDOMElement();
+    other.unmount();
+    mount(<AreaAllowances makerspaceId={7} tab="inventory" />);
+    expect(await screen.findByRole("alert")).toBeVisible();
+  });
+
   it("renders nothing when nothing is limited", async () => {
     staffRequest.mockResolvedValue({ makerspace_id: 7, areas: ["inventory"], rows: [] });
     const { container } = mount(<AreaAllowances makerspaceId={7} tab="inventory" />);

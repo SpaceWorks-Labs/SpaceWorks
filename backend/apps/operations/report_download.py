@@ -1,4 +1,5 @@
 """Report registry download dispatch, shared by tenant and aggregate views."""
+from django.utils import translation
 from django.utils.translation import gettext
 from contextlib import nullcontext
 
@@ -11,6 +12,17 @@ from .report_exports_provenance import actor_label, build_provenance, export_fil
 from .views_report_helpers import _date_range, _makerspace_for_report_view
 from .report_definitions_machines import MACHINE_REPORT_KEYS
 from apps.constants import PRIVATE_NO_STORE
+
+
+def _in_language(rows, code):
+    """Rows streamed after the view returns keep the reader's language, one row at a time."""
+    iterator = iter(rows)
+    while True:
+        with translation.override(code):
+            row = next(iterator, None)
+        if row is None:
+            return
+        yield row
 
 
 def _export_response(request, definition, makerspace_id, *, platform_context=None):
@@ -39,7 +51,11 @@ def _export_response(request, definition, makerspace_id, *, platform_context=Non
         actor=request.user,
         report_filters=report_filters, grain=grain,
         platform_context=platform_context,
+        # The whole audit trail, row by row like the background job: the listed cap would cut it silently.
+        stream=definition.key == "audit-trail",
     )
+    if definition.key == "audit-trail":
+        rows = _in_language(rows, translation.get_language())
     provenance = build_provenance(
         definition.key, version=definition.version, makerspace_id=makerspace_id,
         generated_by=actor_label(request.user),

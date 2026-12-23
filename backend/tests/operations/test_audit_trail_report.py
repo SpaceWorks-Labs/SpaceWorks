@@ -147,3 +147,14 @@ def test_schedules_refuse_create_and_a_stale_row_is_skipped():
     xlsx_only_bad = ReportSchedule(makerspace=space, report_key="most-lent", format="pdf",
                                    cadence="daily", created_by=manager)
     assert _skip_reason(xlsx_only_bad, REPORT_REGISTRY["most-lent"]) == "format_not_allowed"
+
+
+def test_download_holds_every_row_past_the_cap(monkeypatch):
+    """backend-B09 F4: the direct download must not stop silently at the listed cap."""
+    monkeypatch.setattr(reports_audit, "MAX_AUDIT_EXPORT_ROWS", 2)
+    space = make_space("atr-cap")
+    manager = member_with(space, "atr-cap-sm", MakerspaceMembership.Role.SPACE_MANAGER)
+    for _ in range(3):
+        audit.record(manager, "audit.page", makerspace=space, target=space)
+    body = _body(_export(client_for(manager), space, action="audit.page"))
+    assert body.count(",audit.page,") == 3

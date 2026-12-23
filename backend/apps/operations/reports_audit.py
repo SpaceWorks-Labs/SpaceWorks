@@ -8,6 +8,8 @@ cannot flatten audit rows without their tenant.
 
 import json
 
+from django.utils import timezone
+
 from apps.audit.area_scope import scope_audit_rows
 from apps.audit.models import AuditLog
 from apps.audit.presentation import project
@@ -41,6 +43,8 @@ def build_audit_trail(
             rows = rows.filter(**{lookup: value})
     rows = rows.order_by("-created_at", "-pk")
     if stream:
+        # Read after the download is audited: stop at now, so the file never lists its own download.
+        rows = rows.filter(created_at__lte=timezone.now())
         if limit is not None:
             rows = rows[:limit]
         return ReportResult(FIELDS, _audit_records(rows.iterator(chunk_size=1000)))

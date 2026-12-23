@@ -213,7 +213,13 @@ def listing(event_id, *, actor):
     rows = HackathonPrizePayout.objects.filter(event=event).select_related(
         "award", "peoples_choice_standing__result").order_by("-pk")
     recorder = may_record(actor, event.makerspace_id)
-    return [projection(row, recorder=recorder) for row in rows], payable_awards(event)
+    from .people_names import with_people
+    payouts = with_people([projection(row, recorder=recorder) for row in rows], actor=actor, event=event,
+                          fields={"recipient_id": "recipient_name"})
+    awards = payable_awards(event)
+    with_people([share for award in awards for share in (*award["shares"], *award["members"])], actor=actor, event=event,
+                fields={"member_id": "member_name"})
+    return payouts, awards
 
 
 def payable_awards(event):
@@ -225,12 +231,13 @@ def payable_awards(event):
     from .prize_lineage import standing_payouts
     from .provider_values import snapshot_is_eligible
     return [{"id": award.pk, "prize_name": award.prize_name, "rank": award.rank,
-             "title": runtime().snapshot(award.submission_snapshot_id).title,
+             "title": project.title, "members": [{"member_id": pk} for pk in project.member_ids],
              "amount_per_winner": award.prize.amount_per_winner, "paid": standing_payouts(award).exists(),
              **award_extras(award)}
             for award in EventAward.objects.select_related("prize").filter(
                 result_id=state.current_announcement.result_id).order_by("prize_id", "rank")
-            if snapshot_is_eligible(event.pk, award.submission_snapshot_id)]
+            if snapshot_is_eligible(event.pk, award.submission_snapshot_id)
+            for project in (runtime().snapshot(award.submission_snapshot_id),)]
 
 
 def projection(row, *, recorder=True):

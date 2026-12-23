@@ -150,6 +150,7 @@ def test_staff_see_and_raise_a_missing_team_charge(world):
     type(team).objects.filter(pk=team.pk).update(state="locked")  # no signal ran: the charge "failed"
     rows = team_charges.missing(world.event.pk, actor=world.manager)
     assert [row["team_id"] for row in rows] == [team.pk] and rows[0]["amount"] == Decimal("1500.00")
+    assert rows[0]["leader_name"] == (team.leader.display_name or team.leader.username)
     raised = team_charges.raise_now(world.event.pk, team.pk, actor=world.manager, data=command(0))
     payment = find_charge(world.event, "team_registration", team.pk)
     assert raised["payment_id"] == payment.pk and payment.member_id == team.leader_id and payment.status == "pending"

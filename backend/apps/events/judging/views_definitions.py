@@ -13,10 +13,11 @@ from .api_common import PrivateView, admin_event, paginated, schema
 from .ports import runtime
 from .definitions_workflow import save_definition
 from .models_definitions import HackathonPrize, HackathonTrack, JudgingRound
+from .people_names import judge_choices
 from .projections import progress
 from .round_workflow import assign, transition
 from .serializers import AssignInput, CommandInput, FinalizeRoundInput, PrizeInput, ResultEnvelope, RoundInput, TrackInput
-from .serializers_read import AssignmentPlanRead, PrizeRead, RoundRead, TrackRead
+from .serializers_read import AssignmentPlanRead, JudgeChoice, JudgingRoundPage, PrizeRead, RoundRead, TrackRead
 
 
 class DefinitionList(PrivateView):
@@ -29,7 +30,8 @@ class DefinitionList(PrivateView):
         event = admin_event(request, pk)
         rows = self.model.objects.filter(event=event).order_by("pk")
         if self.model is JudgingRound:
-            return paginated(request, [progress(row, actor=request.user) for row in rows], RoundRead)
+            return paginated(request, [progress(row, actor=request.user) for row in rows], RoundRead,
+                             judges=JudgeChoice(judge_choices(event, actor=request.user), many=True).data)
         return paginated(request, rows, self.output)
 
     def post(self, request, pk):
@@ -101,7 +103,8 @@ class PrizeDetail(DefinitionDetail):
     kind, model, output, id_kwarg = "prizes", HackathonPrize, PrizeRead, "prize_id"
 
 
-@extend_schema_view(get=schema(summary="List judging rounds", response=RoundRead(many=True), page=True),
+@extend_schema_view(get=schema(summary="List judging rounds", response=JudgingRoundPage, page=True,
+                               description="The rounds, and every judge of the event by name for the assignment plan."),
                     post=schema(summary="Create a judging round", request=RoundInput, response=ResultEnvelope, status=201))
 class RoundList(DefinitionList):
     kind, model, output = "judging-rounds", JudgingRound, RoundRead

@@ -50,7 +50,8 @@ class PrizeOutcomes(PrivateView):
     @schema(summary="List prize outcomes", response=OutcomeRead(many=True), page=True,
             description="Fulfilments, sponsor payments, forfeits and recoveries (record_payment or the Event Manager).")
     def get(self, request, pk):
-        return paginated(request, prize_outcomes.listing(finance_event(request.user, pk)), OutcomeRead)
+        return paginated(request, prize_outcomes.listing(
+            finance_event(request.user, pk), actor=request.user), OutcomeRead)
 
 
 class PrizeRecoveryResolve(PrivateView):
@@ -72,7 +73,7 @@ class PrizeClaims(PrivateView):
         event = finance_event(request.user, pk)
         admit_finance_read(event, request.user, lambda fresh: finance_event(request.user, fresh.pk))
         with read_key(event.makerspace_id):
-            return paginated(request, prize_reads.staff_claims(event), StaffClaimRow)
+            return paginated(request, prize_reads.staff_claims(event, actor=request.user), StaffClaimRow)
 
 
 class PrizeClaimVerify(PrivateView):

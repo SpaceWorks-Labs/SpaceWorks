@@ -26,7 +26,8 @@ def missing(event_id, *, actor):
              "currency": money, "required_action": "raise"} for team in missing_charges(event)]
     rows.extend({"team_id": team.pk, "team_name": team.name, "leader_id": team.leader_id, "amount": payment.amount,
                  "currency": payment.currency, "required_action": "close"} for team, payment in charges_to_close(event))
-    return rows
+    from .people_names import with_people
+    return with_people(rows, actor=actor, event=event, fields={"leader_id": "leader_name"})
 
 
 def projection(team_id, payment):

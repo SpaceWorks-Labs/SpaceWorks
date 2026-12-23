@@ -132,7 +132,8 @@ def summary(event, *, actor):
     from .options import option
     require_settler(actor, event)
     settled_at = option(event, "deposits_settled_at")
-    rows = plan(event)
+    from .people_names import with_people
+    rows = with_people(plan(event), actor=actor, event=event, fields={"member_id": "member_name"})
     return {"event_id": event.pk, "amount": option(event, "deposit_amount"),
             "requires_submission": bool(option(event, "deposit_requires_submission")),
             "settled_at": settled_at, "event_ended": event.ends_at <= timezone.now(),

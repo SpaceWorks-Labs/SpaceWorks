@@ -7,11 +7,15 @@ from .serializers import ClosedSerializer, CommandInput
 
 from apps.payments.money import MONEY  # noqa: E402
 
+NAME = {"required": False, "allow_blank": True,
+        "help_text": "On staff lists only; empty when the viewer may not be shown this person."}
+
 
 class MissingTeamChargeRead(ClosedSerializer):
     team_id = serializers.IntegerField()
     team_name = serializers.CharField()
     leader_id = serializers.IntegerField()
+    leader_name = serializers.CharField(**NAME)
     amount = MoneyField(**MONEY, allow_null=True)
     currency = serializers.CharField()
     required_action = serializers.ChoiceField(choices=("raise", "close"))
@@ -25,6 +29,7 @@ class DepositRow(ClosedSerializer):
     payment_id = serializers.IntegerField()
     registration_id = serializers.IntegerField()
     member_id = serializers.IntegerField(allow_null=True)
+    member_name = serializers.CharField(**NAME)
     amount = MoneyField(**MONEY)
     currency = serializers.CharField()
     payment_status = serializers.CharField()

@@ -9,6 +9,7 @@ from apps.payments.money_fields import MoneyField
 from apps.payments.event_payouts.serializers_responses import PayeeTemplate
 
 from .serializers import ClosedSerializer, CommandInput
+from .serializers_money import NAME
 
 from apps.payments.money import MONEY  # noqa: E402
 from apps.core.input_bounds import MaxItemsValidator
@@ -114,6 +115,8 @@ class OutcomeRead(ClosedSerializer):
     share_id = serializers.IntegerField(allow_null=True)
     payout_id = serializers.IntegerField(allow_null=True)
     resolves_id = serializers.IntegerField(allow_null=True)
+    prize_name = serializers.CharField(required=False, help_text="On the staff list only.")
+    member_name = serializers.CharField(**NAME)
     kind = serializers.CharField()
     method = serializers.CharField(allow_blank=True)
     reference = serializers.CharField(allow_blank=True)
@@ -128,7 +131,9 @@ class OutcomeRead(ClosedSerializer):
 
 class StaffClaimRow(ClaimRead):
     award_id = serializers.IntegerField()
+    prize_name = serializers.CharField()
     member_id = serializers.IntegerField(allow_null=True)
+    member_name = serializers.CharField(**NAME)
     amount = MoneyField(**MONEY)
     share_state = serializers.CharField()
 

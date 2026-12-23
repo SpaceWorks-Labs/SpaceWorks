@@ -7,6 +7,7 @@ from rest_framework import serializers
 from apps.payments.money_fields import MoneyField
 
 from .serializers import ClosedSerializer, CommandInput, IdList, ResultEnvelope
+from .serializers_money import NAME
 
 
 class FinalistSelection(ClosedSerializer):
@@ -137,6 +138,7 @@ class PayoutRead(ClosedSerializer):
     prize_id = serializers.IntegerField()
     prize_name = serializers.CharField()
     recipient_id = serializers.IntegerField(allow_null=True)
+    recipient_name = serializers.CharField(**NAME)
     kind = serializers.CharField()
     reverses_id = serializers.IntegerField(allow_null=True)
     amount = MoneyField(max_digits=13, decimal_places=3, help_text="Gross: the ledger expense.")
@@ -160,9 +162,15 @@ class PrizeTaxProposal(ClosedSerializer):
 class PrizeShareRow(ClosedSerializer):
     id = serializers.IntegerField()
     member_id = serializers.IntegerField(allow_null=True)
+    member_name = serializers.CharField(**NAME)
     amount = MoneyField(max_digits=13, decimal_places=3)
     state = serializers.CharField()
     paid = serializers.BooleanField()
+
+
+class PrizeTeamMember(ClosedSerializer):
+    member_id = serializers.IntegerField()
+    member_name = serializers.CharField(**NAME)
 
 
 class PrizePayableAwardRead(ClosedSerializer):
@@ -178,6 +186,7 @@ class PrizePayableAwardRead(ClosedSerializer):
     status = serializers.ChoiceField(choices=("owed", "paid", "part_paid", "fulfilled", "sponsor_paid", "forfeited"))
     open_recoveries = serializers.IntegerField()
     tax_proposal = PrizeTaxProposal()
+    members = PrizeTeamMember(many=True, required=False, help_text="The winning team, for splitting the prize.")
     shares = PrizeShareRow(many=True)
 
 

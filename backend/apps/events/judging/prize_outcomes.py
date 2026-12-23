@@ -220,5 +220,12 @@ def projection(row):
             "allowed_actions": ["resolve"] if row.kind == "recovery_opened" and not resolved else []}
 
 
-def listing(event):
-    return [projection(row) for row in HackathonPrizeOutcome.objects.filter(event=event).order_by("-pk")]
+def listing(event, *, actor):
+    """Each outcome with the prize it is about and whose share or payout it was."""
+    from .people_names import with_people
+    rows = HackathonPrizeOutcome.objects.filter(event=event).select_related(
+        "award", "share", "payout__peoples_choice_standing__result").order_by("-pk")
+    people = [{**projection(row), "prize_name": _prize_name(row),
+               "member_id": row.share.member_id if row.share_id else row.payout.recipient_id if row.payout_id else None}
+              for row in rows]
+    return with_people(people, actor=actor, event=event, fields={"member_id": "member_name"})

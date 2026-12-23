@@ -117,16 +117,19 @@ def _payout(payout):
             "paid_on": payout.paid_on.isoformat()}
 
 
-def staff_claims(event):
+def staff_claims(event, *, actor):
+    from .people_names import with_people
     from .prize_claims import claim_projection
-    rows = []
-    for share in HackathonPrizeShare.objects.filter(event=event).order_by("award_id", "pk"):
-        claim = HackathonPrizeClaim.objects.filter(share=share).first()
+    rows, claims = [], {}
+    for claim in HackathonPrizeClaim.objects.filter(share__event=event).order_by("pk"):
+        claims.setdefault(claim.share_id, claim)
+    for share in HackathonPrizeShare.objects.filter(event=event).select_related("award").order_by("award_id", "pk"):
+        claim = claims.get(share.pk)
         value = claim_projection(claim) if claim else {"share_id": share.pk, "version": 0, "state": "not_given",
             "country": "", "method": "", "masked_details": "", "pan_masked": "", "verified": False}
         rows.append({**value, "share_id": share.pk, "award_id": share.award_id, "member_id": share.member_id,
-                     "amount": share.amount, "share_state": share.state})
-    return rows
+                     "amount": share.amount, "share_state": share.state, "prize_name": share.award.prize_name})
+    return with_people(rows, actor=actor, event=event, fields={"member_id": "member_name"})
 
 
 def public_prizes(event):
@@ -150,10 +153,11 @@ def prize_pool(event):
     cash = HackathonPrize.objects.filter(event=event, kind="cash", funding="space", amount_per_winner__isnull=False)
     announced = sum((row.amount_per_winner * row.award_count for row in cash), ZERO)
     earmarked = SponsorshipCharge.objects.filter(makerspace=event.makerspace, event=event, earmark="prize_pool")
-    funded = Payment.objects.filter(makerspace=event.makerspace, subject_type="sponsorship",
-                                    subject_id__in=earmarked.values("pk"),
-                                    currency=money,
-                                    status__in=PAID_PAYMENT_STATUSES).aggregate(total=Sum("amount"))["total"]
+    from apps.payments.refund_policy import succeeded_total
+    paid = Payment.objects.filter(makerspace=event.makerspace, subject_type="sponsorship",
+                                  subject_id__in=earmarked.values("pk"), currency=money,
+                                  status__in=PAID_PAYMENT_STATUSES)
+    funded = sum((max(row.amount - succeeded_total(row), ZERO) for row in paid), ZERO)  # refunds go back
     standing = HackathonPrizePayout.objects.filter(event=event, currency=money, kind="payout", reversal__isnull=True)
     totals = standing.aggregate(gross=Sum("amount"), tds=Sum("tds_amount"))
     owed = ZERO
@@ -165,7 +169,7 @@ def prize_pool(event):
     owed += peoples_choice_owed(event)  # #181: a People's choice cash prize is owed like a judged one.
     recovered = HackathonPrizeOutcome.objects.filter(event=event, currency=money, kind="recovery_repaid").aggregate(
         total=Sum("amount"))["total"]
-    return {"currency": money, "announced_total": announced, "sponsor_funded": funded or ZERO,
+    return {"currency": money, "announced_total": announced, "sponsor_funded": funded,
             "paid_gross": totals["gross"] or ZERO, "tds_recorded": totals["tds"] or ZERO, "owed": owed,
             "recovered": recovered or ZERO,
             "sponsor_direct_awards": current_awards(event).filter(prize__funding="sponsor_direct").count()}

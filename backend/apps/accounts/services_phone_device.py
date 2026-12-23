@@ -2,6 +2,7 @@
 
 import logging
 
+from django.utils.translation import gettext
 from rest_framework.exceptions import APIException, AuthenticationFailed
 
 from apps.accounts import audit_events
@@ -33,8 +34,8 @@ class PhoneDeviceError(APIException):
         super().__init__({
             "code": code,
             "detail": (
-                "Device attestation is unavailable. Restart with a new code and challenge."
-                if unavailable else "Restart phone sign-in with a new code and attestation challenge."
+                gettext("Device attestation is unavailable. Restart with a new code and challenge.")
+                if unavailable else gettext("Restart phone sign-in with a new code and attestation challenge.")
             ),
         }, code=code)
 

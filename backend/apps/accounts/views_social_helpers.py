@@ -1,5 +1,6 @@
 """Social provider verification and typed error responses shared by both surfaces."""
 
+from django.utils.translation import gettext
 from rest_framework.response import Response
 from apps.accounts import audit_events
 from apps.accounts.services_social_login import social_audit_meta
@@ -10,17 +11,17 @@ from apps.accounts.models_social import SocialProvider
 
 def _error(code, status_code):
     messages = {
-        "social_unavailable": "Social sign-in is unavailable.",
-        "social_invalid": "Social sign-in could not be verified.",
-        "account_link_required": "Sign in with an existing credential to link this account.",
-        "staff_access_required": "An existing staff account is required.",
-        "identity_conflict": "That provider identity is linked to another account.",
-        "provider_already_linked": "A different identity from that provider is already linked.",
-        "last_credential": "Add another sign-in method before removing this one.",
-        "identity_not_found": "That provider is not linked.",
-        "access_denied": "Account access is restricted.",
-        "registration_disabled": "Account registration is not available.",
-        "social_device_restart_required": "Restart device sign-in with a fresh nonce and attestation challenge.",
+        "social_unavailable": gettext("Social sign-in is unavailable."),
+        "social_invalid": gettext("Social sign-in could not be verified."),
+        "account_link_required": gettext("Sign in with an existing credential to link this account."),
+        "staff_access_required": gettext("An existing staff account is required."),
+        "identity_conflict": gettext("That provider identity is linked to another account."),
+        "provider_already_linked": gettext("A different identity from that provider is already linked."),
+        "last_credential": gettext("Add another sign-in method before removing this one."),
+        "identity_not_found": gettext("That provider is not linked."),
+        "access_denied": gettext("Account access is restricted."),
+        "registration_disabled": gettext("Account registration is not available."),
+        "social_device_restart_required": gettext("Restart device sign-in with a fresh nonce and attestation challenge."),
     }
     return Response({"detail": messages.get(code, messages["social_invalid"]), "code": code}, status=status_code)
 

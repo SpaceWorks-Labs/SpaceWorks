@@ -1,6 +1,7 @@
 import logging
 
 from django.conf import settings
+from django.utils.translation import gettext
 
 logger = logging.getLogger(__name__)
 from apps.openapi_errors import errors
@@ -44,13 +45,13 @@ from apps.hardware_requests.exceptions import ErrorSerializer
 
 def _error(code, status_code):
     messages = {
-        "social_unavailable": "Social sign-in is unavailable.",
-        "social_invalid": "Social sign-in could not be verified.",
-        "identity_conflict": "That identity belongs to another account.",
-        "provider_already_linked": "A different identity from that provider is already linked.",
-        "account_link_required": "This provider does not allow automatic account linking.",
-        "registration_disabled": "Account registration is not available.",
-        "staff_access_required": "Staff access is required.",
+        "social_unavailable": gettext("Social sign-in is unavailable."),
+        "social_invalid": gettext("Social sign-in could not be verified."),
+        "identity_conflict": gettext("That identity belongs to another account."),
+        "provider_already_linked": gettext("A different identity from that provider is already linked."),
+        "account_link_required": gettext("This provider does not allow automatic account linking."),
+        "registration_disabled": gettext("Account registration is not available."),
+        "staff_access_required": gettext("Staff access is required."),
     }
     return Response(
         {"detail": messages.get(code, messages["social_invalid"]), "code": code},

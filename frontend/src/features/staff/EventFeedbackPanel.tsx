@@ -1,8 +1,8 @@
 import { t } from "@lingui/core/macro";
 import { opsStatusLabel } from "./opsPresentation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { ErrorText, StatusBadge } from "../../components/ui";
+import { ActionControl, ErrorText, StatusBadge } from "../../components/ui";
 import { CustomFormBuilder } from "../forms/CustomFormBuilder";
 import type { CustomFormQuestion } from "../forms/customFormTypes";
 import {
@@ -36,8 +36,19 @@ export function EventFeedbackPanel({ visible = true, eventId, makerspaceId, canV
   const template = useApplyFeedbackTemplate(eventId, makerspaceId);
   const [selectedTemplate, setSelectedTemplate] = useState<FeedbackTemplate>("quick_pulse");
 
+  // screens-01a F14: opening attendee responses with unsaved edits would open the old questions and drop the edits.
+  const snapshot = (value: { title: string; thank_you_text: string; questions: CustomFormQuestion[]; certificate_enabled: boolean; anonymous?: boolean }) =>
+    JSON.stringify([value.title, value.thank_you_text, value.questions, value.certificate_enabled, Boolean(value.anonymous)]);
+  const current = snapshot({ title, thank_you_text: thankYou, questions, certificate_enabled: certificateEnabled, anonymous });
+  const [baseline, setBaseline] = useState(current);
+  const seeded = useRef<number | null>(null);
+  const dirty = current !== baseline;
+
   useEffect(() => {
     if (!survey) return;
+    if (seeded.current === survey.id && dirty) return;
+    seeded.current = survey.id;
+    setBaseline(snapshot(survey));
     setTitle(survey.title);
     setThankYou(survey.thank_you_text);
     setQuestions(survey.questions);
@@ -66,6 +77,7 @@ export function EventFeedbackPanel({ visible = true, eventId, makerspaceId, canV
       </select></label>
       <button className="desk-button w-fit" type="button" disabled={pending || hasResponses} onClick={() => template.mutate(selectedTemplate, { onSuccess: (next) => {
         setTitle(next.title); setThankYou(next.thank_you_text); setQuestions(next.questions); setCertificateEnabled(next.certificate_enabled);
+        setAnonymous(Boolean(next.anonymous)); setBaseline(snapshot(next));
       } })}>{template.isPending ? <><BoxArt size={16} mono />{t`Applying...`}</> : t`Apply template`}</button>
       <p className="text-xs text-muted">{hasResponses ? t`Templates cannot replace a survey once it has responses.` : t`Applying a template replaces the current survey questions.`}</p>
     </div> : null}
@@ -73,7 +85,7 @@ export function EventFeedbackPanel({ visible = true, eventId, makerspaceId, canV
     {surveyQuery.isSuccess ? <form className="mt-4 grid gap-3" onSubmit={(event) => {
       event.preventDefault();
       configure.mutate({ title, thank_you_text: thankYou, questions, ...(canManageCertificates ? { certificate_enabled: certificateEnabled } : {}),
-        ...(survey?.anonymous_available ? { anonymous: anonymous && !certificateEnabled } : {}) });
+        ...(survey?.anonymous_available ? { anonymous: anonymous && !certificateEnabled } : {}) }, { onSuccess: () => setBaseline(current) });
     }}>
       <label className="grid gap-1"><span className="eyebrow">{t`Survey title`}</span><input className="desk-input" required maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
       <label className="grid gap-1"><span className="eyebrow">{t`Thank-you message`}</span><textarea className="desk-input min-h-20" maxLength={2000} value={thankYou} onChange={(event) => setThankYou(event.target.value)} /></label>
@@ -82,7 +94,8 @@ export function EventFeedbackPanel({ visible = true, eventId, makerspaceId, canV
       <CustomFormBuilder value={questions} onChange={(value) => setQuestions(value ?? [])} allowedTypes={FEEDBACK_TYPES} lockedQuestionIds={survey?.answered_question_ids} legend={t`Feedback questions`} emptyMessage={t`Add at least one question before opening the survey.`} />
       <div className="flex flex-wrap gap-2">
         <button className="desk-button-primary" type="submit" disabled={pending}>{t`Save survey`}</button>
-        {survey && !survey.is_open ? <button className="desk-button-success" type="button" disabled={pending} onClick={() => open.mutate()}>{t`Open responses`}</button> : null}
+        {survey && !survey.is_open ? <ActionControl action={{ label: t`Open responses`, disabled: pending || dirty,
+          disabledReason: dirty && !pending ? t`Save the survey first.` : undefined, onClick: () => open.mutate() }} /> : null}
         {survey?.is_open ? <button className="desk-button-danger" type="button" disabled={pending} onClick={() => close.mutate()}>{t`Close responses`}</button> : null}
       </div>
     </form> : null}

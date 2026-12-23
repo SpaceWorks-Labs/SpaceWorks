@@ -23,7 +23,7 @@ from apps.accounts import rbac
 from apps.accounts.models import User
 from apps.admin_api.permissions import active_user
 from apps.makerspaces.models import Makerspace
-from apps.operations import live
+from apps.operations import live, live_slots
 from apps.operations.live_scope import SCOPE_REFRESH_SECONDS, redactor_for
 
 logger = logging.getLogger(__name__)
@@ -142,6 +142,9 @@ class LiveStreamView(APIView):
         if client is None:
             return _unavailable("Live updates are not available on this deployment.")
         channels = subscribed_channels(request.user)
+        release = live_slots.acquire(request.user.pk)
+        if release is None:
+            return _unavailable("Too many live update streams are open.")
         pubsub = None
         try:
             pubsub = client.pubsub()
@@ -152,6 +155,7 @@ class LiveStreamView(APIView):
                     pubsub.close()
                 except Exception:
                     logger.warning("live_stream_close_failed")
+            release()
             logger.warning("live_subscribe_failed", extra={"user_id": request.user.pk})
             return _unavailable("Live updates are temporarily unavailable.")
         deadline = time.monotonic() + getattr(settings, "LIVE_MAX_STREAM_SECONDS", MAX_STREAM_SECONDS)
@@ -163,7 +167,7 @@ class LiveStreamView(APIView):
             return True, redactor_for(user)
 
         response = StreamingHttpResponse(
-            _event_stream(pubsub, deadline, redactor_for(request.user), refresh=refresh),
+            live_slots.Held(_event_stream(pubsub, deadline, redactor_for(request.user), refresh=refresh), release),
             content_type="text/event-stream",
         )
         response["Cache-Control"] = "no-cache"

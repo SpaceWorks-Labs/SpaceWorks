@@ -21,15 +21,18 @@ const base: MemberJob = { id: 1, public_token: "t", makerspace_id: 1, queue_id: 
 
 describe("MyMachineJobsPage", () => {
   it("lists the member's jobs, the ones waiting on them first, each linking to its page", async () => {
-    api.fetchMyJobs.mockResolvedValue([base, { ...base, id: 2, title: "Sign", label: "quote_sent", status: "quoted", machine_type_name: "Laser cutter" },
-      { ...base, id: 3, title: "Bracket", label: "in_queue", status: "accepted", position: 2 }]);
+    api.fetchMyJobs.mockResolvedValue({ count: 101, next: "page=2", previous: null, results: [base,
+      { ...base, id: 2, title: "Sign", label: "quote_sent", status: "quoted", machine_type_name: "Laser cutter" },
+      { ...base, id: 3, title: "Bracket", label: "in_queue", status: "accepted", position: 2 }] });
     const { container } = render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><MyMachineJobsPage /></MemoryRouter></QueryClientProvider>);
     const links = await screen.findAllByRole("link", { name: /Sign|Bracket|Old print/ });
     expect(links[0]).toHaveAttribute("href", "/m/lab/member/machine-jobs/2");
     expect(screen.getByText("Laser cutter · Quote waiting for your answer")).toBeInTheDocument();
     expect(screen.getByText("3D printer · #2 in queue")).toBeInTheDocument();
     expect(within(container).getAllByText("Collected").length).toBeGreaterThan(0);
-    expect(api.fetchMyJobs).toHaveBeenCalledWith(1);
+    expect(api.fetchMyJobs).toHaveBeenCalledWith(1, 1);
+    // 101 jobs: the list is paged, not cut off at 100.
+    expect(screen.getByRole("navigation", { name: /pagination/i })).toBeInTheDocument();
     await expectNoA11yViolations(container);
   });
 });

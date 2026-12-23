@@ -23,7 +23,7 @@ export async function stageJobFile(slug: string, queueId: number, file: File, ki
   const staged = await tenantPublicRequest<StagedFile>(slug, `${space(slug)}/uploads`, { method: "POST",
     body: JSON.stringify({ queue_id: queueId, filename: file.name, size: file.size, content_type: file.type || "application/octet-stream", kind }) });
   if (staged.max_bytes && file.size > staged.max_bytes) {
-    throw new Error(t`${ph({ fileName: file.name })} is larger than the ${ph({ maxBytes: Math.floor(staged.max_bytes / 1_048_576) })} MB this machine accepts.`);
+    throw new Error(t`${ph({ fileName: file.name })} is larger than the ${ph({ maxMegabytes: Math.floor(staged.max_bytes / 1_048_576) })} MB this machine accepts.`);
   }
   await uploadToStorage({ ...staged.upload, fields: staged.upload.fields ?? {} }, file);
   return staged.file_id;
@@ -34,8 +34,10 @@ export function submitJob(slug: string, body: JobSubmitBody, idempotencyKey: str
     { method: "POST", body: JSON.stringify(body), headers: { "Idempotency-Key": idempotencyKey } });
 }
 
-export function fetchMyJobs(makerspaceId?: number) {
-  return memberRequest<MemberJob[]>(`/member/machine-jobs${makerspaceId != null ? `?makerspace=${makerspaceId}` : ""}`);
+export const MY_JOBS_PAGE_SIZE = 24;
+export function fetchMyJobs(makerspaceId: number | undefined, page: number) {
+  return memberRequest<{ count: number; next: string | null; previous: string | null; results: MemberJob[] }>(
+    `/member/machine-jobs?page=${page}${makerspaceId != null ? `&makerspace=${makerspaceId}` : ""}`);
 }
 
 export function fetchMyJob(id: number) {

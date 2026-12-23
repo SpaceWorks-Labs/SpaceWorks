@@ -21,6 +21,7 @@ from apps.payments.serializers_mobile import MobilePaymentIntentResponseSerializ
 from apps.payments.checkout_coordination import PlatformRailLimitReached
 from apps.payments.services import PaymentRailConflict, PaymentSettlementPending
 from apps.payments.services_mobile import create_mobile_intent
+from apps.payments_rail.failure_log import log_provider_failure
 from apps.tenant_migration.gate_errors import SourceMigrationGateError
 
 logger = logging.getLogger(__name__)
@@ -101,9 +102,8 @@ class MemberMobilePaymentIntentView(APIView):
                 },
                 status=status.HTTP_409_CONFLICT,
             )
-        except (stripe_client.PaymentsUnavailable, ProviderPaymentsUnavailable):
-            logger.warning("native_payment_intent_failed", extra={
-                "payment_id": payment.pk, "error_code": "payments_unavailable"})
+        except (stripe_client.PaymentsUnavailable, ProviderPaymentsUnavailable) as exc:
+            log_provider_failure(logger, "native_payment_intent_failed", exc, payment_id=payment.pk)
             return Response(
                 {
                     'detail': gettext('Payments are temporarily unavailable.'),
@@ -111,9 +111,8 @@ class MemberMobilePaymentIntentView(APIView):
                 },
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
-        except Exception:
-            logger.warning("native_payment_intent_failed", extra={
-                "payment_id": payment.pk, "error_code": "payments_unavailable"})
+        except Exception as exc:
+            log_provider_failure(logger, "native_payment_intent_failed", exc, payment_id=payment.pk)
             # Provider/network failures must not escape into an owning workflow
             # or reveal Stripe diagnostics to the native client.
             return Response(

@@ -6,6 +6,8 @@ always be able to see what they owe and what they have paid -- while creating a 
 checkout is only meaningful on a deployment that ships the rail at all.
 """
 
+import logging
+
 from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
@@ -27,7 +29,10 @@ from apps.payments.models import Payment
 from apps.payments.serializers import CheckoutUrlSerializer
 from apps.payments.checkout_coordination import PlatformRailLimitReached
 from apps.payments.services import PaymentRailConflict, PaymentSettlementPending, create_checkout_url
+from apps.payments_rail.failure_log import log_provider_failure
 from apps.tenant_migration.gate_errors import SourceMigrationGateError
+
+logger = logging.getLogger(__name__)
 
 
 def _settlement_pending():
@@ -108,7 +113,8 @@ class MemberPaymentCheckoutView(APIView):
                 },
                 status=status.HTTP_409_CONFLICT,
             )
-        except Exception:
+        except Exception as exc:
+            log_provider_failure(logger, "payment_checkout_failed", exc, payment_id=payment.pk)
             return Response({"detail": gettext("Payments are temporarily unavailable."), "code": "payments_unavailable"}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         if not checkout_url:
             raise NotFound()

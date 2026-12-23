@@ -4,6 +4,8 @@ The checkout is the charge's ordinary hosted page; the return URL is the public 
 completion page, because an account-less payer has no member area to come back to.
 """
 
+import logging
+
 from django.utils.translation import gettext, gettext_lazy
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
@@ -22,7 +24,9 @@ from apps.payments.checkout_coordination import PlatformRailLimitReached
 from apps.payments.services import PaymentRailConflict, PaymentSettlementPending, create_checkout_url
 from apps.payments.throttles_l5 import PayLinkThrottle
 from apps.payments.views_pay_links import live_link
+from apps.payments_rail.failure_log import log_provider_failure
 
+logger = logging.getLogger(__name__)
 UNAVAILABLE = {"detail": gettext_lazy("Online payment is not available for this charge."), "code": "payments_unavailable"}
 SETTLEMENT_PENDING = {"detail": gettext_lazy("Your offline payment of this charge is waiting for staff to confirm it."),
                       "code": "payment_settlement_pending"}
@@ -64,7 +68,8 @@ class PublicPayLinkCheckoutView(APIView):
         except PaymentRailConflict:
             return Response({"detail": gettext("The charge already uses a different online rail."),
                              "code": "payment_rail_conflict"}, status=status.HTTP_409_CONFLICT)
-        except Exception:  # noqa: BLE001 - provider failures answer a typed 503
+        except Exception as exc:  # noqa: BLE001 - provider failures answer a typed 503
+            log_provider_failure(logger, "pay_link_checkout_failed", exc, payment_id=payment.pk)
             return Response(UNAVAILABLE, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         if not checkout_url:
             return Response(UNAVAILABLE, status=status.HTTP_503_SERVICE_UNAVAILABLE)

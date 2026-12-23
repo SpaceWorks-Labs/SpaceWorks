@@ -18,6 +18,7 @@ from apps.accounts import rbac
 from apps.admin_api.permissions import active_user
 from apps.audit import services as audit
 from apps.makerspaces.domain_verification import hosts_other_spaces
+from apps.payments_rail.failure_log import log_provider_failure
 from apps.payments_rail.views_connect_support import _PostExchangeRejected, _lock_callback_authority, _redirect
 from apps.makerspaces.servability import is_servable
 from apps.payments.connect import (
@@ -195,7 +196,8 @@ class StripeConnectCallbackView(APIView):
                     previous=previous_mapping,
                 )
             return _redirect()
-        except Exception:
+        except Exception as exc:
+            log_provider_failure(logger, "stripe_connect_callback_failed", exc, makerspace_id=makerspace.pk)
             if account_id and not mapping_persisted and revoke_new_grant:
                 try:
                     deauthorize_account(account_id)

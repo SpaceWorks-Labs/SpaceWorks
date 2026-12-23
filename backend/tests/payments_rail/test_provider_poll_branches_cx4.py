@@ -3,6 +3,8 @@ from types import SimpleNamespace as NS
 from unittest.mock import Mock
 
 import pytest
+from stripe import ListObject, PaymentIntent, Refund
+from stripe.checkout import Session
 
 from apps.payments.models import Payment
 from apps.payments_rail import provider_poll as poll
@@ -12,6 +14,15 @@ def payment(**overrides):
     return NS(**{"pk": 9, "Provider": Payment.Provider, "provider": "stripe", "stripe_checkout_session_id": "",
                  "stripe_payment_intent_id": "", "external_order_id": "", "external_payment_id": "pay_9",
                  **overrides})
+
+
+def sdk(model, **values):
+    """A real SDK object: it has no dict methods, unlike the plain dicts these tests once used."""
+    return model.construct_from(values, "sk_test_unused")
+
+
+def listing(*rows, has_more=False):
+    return sdk(ListObject, object="list", data=[{"object": "refund", **row} for row in rows], has_more=has_more)
 
 
 @pytest.fixture
@@ -26,9 +37,9 @@ def stripe(monkeypatch):
 @pytest.mark.parametrize("paid", [False, True])
 def test_hosted_checkout_keeps_processing_intent_and_routes_connect_to_its_account(stripe, connect, paid):
     source = NS(provider="connect" if connect else "raw", connected_account_id="acct_9")
-    stripe.v1.checkout.sessions.retrieve.return_value = {
-        "payment_status": "paid" if paid else "unpaid", "payment_intent": "pi_9", "amount_total": 1250,
-        "currency": "kwd"}
+    stripe.v1.checkout.sessions.retrieve.return_value = sdk(
+        Session, payment_status="paid" if paid else "unpaid", payment_intent="pi_9", amount_total=1250,
+        currency="kwd")
     result = poll.poll_checkout(payment(stripe_checkout_session_id="cs_9"), source)
     assert result == (poll.PolledCapture(True, "pi_9", 1250, "kwd") if paid else poll.PolledCapture(False, "pi_9"))
     stripe.v1.checkout.sessions.retrieve.assert_called_once_with("cs_9", **(
@@ -37,13 +48,14 @@ def test_hosted_checkout_keeps_processing_intent_and_routes_connect_to_its_accou
 
 
 def test_an_expanded_processing_intent_is_not_mistaken_for_a_capture_id(stripe):
-    stripe.v1.checkout.sessions.retrieve.return_value = NS(payment_status="unpaid", payment_intent={"id": "pi_9"})
+    stripe.v1.checkout.sessions.retrieve.return_value = sdk(
+        Session, payment_status="unpaid", payment_intent={"object": "payment_intent", "id": "pi_9"})
     assert poll.poll_checkout(payment(stripe_checkout_session_id="cs_9"), NS(provider="raw")) == poll.PolledCapture(False)
 
 
 @pytest.mark.parametrize("status,expected", [("processing", False), ("succeeded", True)])
 def test_native_intent_capture_uses_received_amount_and_currency(monkeypatch, status, expected):
-    retrieve = Mock(return_value={"status": status, "amount_received": 1234, "currency": "usd"})
+    retrieve = Mock(return_value=sdk(PaymentIntent, status=status, amount_received=1234, currency="usd"))
     monkeypatch.setattr("apps.payments.stripe_client.retrieve_payment_intent", retrieve)
     source = NS(provider="raw")
     assert poll.poll_checkout(payment(stripe_payment_intent_id="pi_native"), source) == (
@@ -85,9 +97,9 @@ def test_empty_razorpay_results_are_unpaid(razorpay, body):
 @pytest.mark.parametrize("status,expected", [("succeeded", "succeeded"), ("failed", "failed"),
                                              ("canceled", "failed"), ("requires_action", "pending")])
 def test_stripe_refund_lookup_matches_our_metadata_and_the_refund_id(stripe, status, expected):
-    stripe.v1.refunds.list.return_value = {"data": [
+    stripe.v1.refunds.list.return_value = listing(
         {"id": "re_foreign", "metadata": {"refund_id": "8"}, "status": "succeeded"},
-        {"id": "re_9", "metadata": {"refund_id": 9}, "status": status}]}
+        {"id": "re_9", "metadata": {"refund_id": "9"}, "status": status})
     refund = NS(pk=9, payment=payment(stripe_payment_intent_id="pi_9"), provider="stripe")
     source = NS(provider="connect", connected_account_id="acct_9")
     assert poll.find_refund(refund, source) == ("re_9", expected)
@@ -106,10 +118,9 @@ def test_razorpay_refund_lookup_matches_only_our_notes(razorpay, status, expecte
 
 
 def test_stripe_refund_lookup_holds_a_matching_refund_with_no_provider_id(stripe):
-    stripe.v1.refunds.list.return_value = {"data": [
+    stripe.v1.refunds.list.return_value = listing(
         {"metadata": {"refund_id": "9"}, "status": "succeeded"},
-        {"id": "re_9", "metadata": {"refund_id": "9"}, "status": "succeeded"},
-    ], "has_more": False}
+        {"id": "re_9", "metadata": {"refund_id": "9"}, "status": "succeeded"})
     row = NS(pk=9, payment=payment(stripe_payment_intent_id="pi_9"), provider="stripe")
     source = NS(provider="raw")
     assert poll.find_refund(row, source) is None
@@ -133,7 +144,16 @@ def test_provider_failure_returns_unknown_without_making_a_money_decision(stripe
     ("stripe", "canceled", "failed"), ("stripe", "succeeded", "succeeded"), ("stripe", "unknown", "pending"),
     ("razorpay", "processed", "succeeded"), ("razorpay", "failed", "failed"), ("razorpay", "unknown", "pending")])
 def test_refund_poll_never_treats_an_unknown_status_as_money_returned(stripe, razorpay, provider, status, expected):
-    stripe.v1.refunds.retrieve.return_value = {"status": status}
+    stripe.v1.refunds.retrieve.return_value = sdk(Refund, status=status)
     razorpay.return_value = {"status": status}
     refund = NS(pk=9, provider=provider, external_refund_id="rf_9")
     assert poll.poll_refund(refund, NS(provider="raw")) == expected
+
+
+def test_a_complete_stripe_lookup_passes_over_refunds_that_are_not_ours(stripe):
+    """Dispatch recovery resends only after a complete, readable listing shows ours is absent."""
+    stripe.v1.refunds.list.return_value = listing(
+        {"id": "re_dashboard", "metadata": {}, "status": "succeeded"},
+        {"id": "re_other", "metadata": {"refund_id": "8"}, "status": "succeeded"})
+    row = NS(pk=9, payment=payment(stripe_payment_intent_id="pi_9"), provider="stripe")
+    assert poll.find_refund(row, NS(provider="raw"), require_complete=True) is None

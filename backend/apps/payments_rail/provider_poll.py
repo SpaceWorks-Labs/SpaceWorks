@@ -9,7 +9,9 @@ import logging
 from dataclasses import dataclass
 
 from apps.payments.method_labels import razorpay_label, stripe_label
+from apps.payments.provider_values import provider_value as _get
 from apps.payments.refund_policy import provider_capture_for_refund
+from apps.payments_rail.failure_log import log_provider_failure
 
 logger = logging.getLogger(__name__)
 REFUND_PAGE_SIZE = 100
@@ -23,10 +25,6 @@ class PolledCapture:
     currency: str = ""
     method_label: str = ""
     closed: bool = False
-
-
-def _get(value, key):
-    return value.get(key) if isinstance(value, dict) else getattr(value, key, None)
 
 
 def _status(value, key, allowed):
@@ -59,8 +57,8 @@ def poll_checkout(payment, source):
         if payment.provider == payment.Provider.RAZORPAY:
             return _razorpay_checkout(payment, source)
         return _stripe_checkout(payment, source)
-    except Exception:  # noqa: BLE001 - provider I/O is best effort by contract
-        logger.info("gateway_poll_checkout_failed", extra={"payment_id": payment.pk})
+    except Exception as exc:  # noqa: BLE001 - provider I/O is best effort by contract
+        log_provider_failure(logger, "gateway_poll_checkout_failed", exc, payment_id=payment.pk)
         return None
 
 
@@ -134,10 +132,10 @@ def find_refund(refund, source, require_complete=False):
         if refund.provider == "razorpay":
             return _find_razorpay_refund(source, capture_id, wanted)
         return _find_stripe_refund(source, capture_id, wanted, require_complete)
-    except Exception:  # noqa: BLE001 - provider I/O is best effort by contract
+    except Exception as exc:  # noqa: BLE001 - provider I/O is best effort by contract
         if require_complete:
             raise
-        logger.info("gateway_poll_refund_lookup_failed", extra={"refund_id": refund.pk})
+        log_provider_failure(logger, "gateway_poll_refund_lookup_failed", exc, refund_id=refund.pk)
         return None
 
 
@@ -188,11 +186,11 @@ def _find_stripe_refund(source, capture_id, wanted, require_complete):
         found = None
         for row in rows:
             metadata, refund_id = _get(row, "metadata"), _get(row, "id")
-            if not callable(getattr(metadata, "get", None)):
+            if metadata is None:
                 if require_complete:
                     raise ValueError("Invalid provider refund metadata")
                 continue
-            if str(metadata.get("refund_id", "")) == wanted:
+            if str(_get(metadata, "refund_id", "")) == wanted:
                 if not isinstance(refund_id, str) or not refund_id.strip():
                     raise ValueError("Invalid provider refund")
                 found = refund_id, _refund_status(row)
@@ -219,6 +217,6 @@ def poll_refund(refund, source):
         row = stripe_client.build_client(source).v1.refunds.retrieve(
             refund.external_refund_id, **({"options": options} if options else {}))
         return _refund_status(row)
-    except Exception:  # noqa: BLE001 - provider I/O is best effort by contract
-        logger.info("gateway_poll_refund_failed", extra={"refund_id": refund.pk})
+    except Exception as exc:  # noqa: BLE001 - provider I/O is best effort by contract
+        log_provider_failure(logger, "gateway_poll_refund_failed", exc, refund_id=refund.pk)
         return None

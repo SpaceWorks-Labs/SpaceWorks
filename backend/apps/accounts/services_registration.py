@@ -7,6 +7,7 @@ import secrets
 import uuid
 
 from django.conf import settings
+from django.contrib.auth.hashers import make_password
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
@@ -200,6 +201,9 @@ def register_member(display_name, email, phone, password, handle=""):
     handle = normalize_handle(handle) if handle else ""
     created = False
     now = timezone.now()
+    # Hashed for every address, known or not: only the new-account path paying for the hash would tell a caller,
+    # by its response time, which addresses are registered (aud-security F10).
+    password_hash = make_password(password)
     from apps.accounts.authority_notice_signals import lock_access_user
 
     with transaction.atomic():
@@ -226,7 +230,7 @@ def register_member(display_name, email, phone, password, handle=""):
                         is_active=True,
                         self_registered_at=now,
                     )
-                    user.set_password(password)
+                    user.password = password_hash
                     user.save()
                     created = True
                     # Decision 308 asks for the username at sign-up; SECURITY-REVIEW M14 moves the CLAIM

@@ -7,6 +7,7 @@ import { EmptyState, ErrorText, PagePager, StatusPill } from "../../../component
 import { QueryErrors } from "../../../components/ui/QueryErrors";
 import { isRetryable } from "../../../lib/api/errors";
 import { formatDate } from "../../../lib/format";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 import { guestErrorText } from "../../guestPasses/api";
 import { pauseKeys, pauseStaffApi, type MembershipPause } from "./api";
 
@@ -15,6 +16,7 @@ export function PauseDesk({ makerspaceId }: { makerspaceId: number }) {
   const client = useQueryClient();
   const [page, setPage] = useState(1);
   const list = useQuery({ queryKey: pauseKeys.staff(makerspaceId, page), queryFn: () => pauseStaffApi.list(makerspaceId, page) });
+  const leaving = useStepBackPage(list, page, setPage);
   const resume = useMutation({
     mutationFn: (row: MembershipPause) => pauseStaffApi.resume(makerspaceId, row.membership),
     onSuccess: () => Promise.all([
@@ -26,7 +28,7 @@ export function PauseDesk({ makerspaceId }: { makerspaceId: number }) {
   return <section aria-label={t`Membership pauses`} className="grid gap-3">
     <p className="text-sm text-muted">{t`To pause a member, open their terms from the member list.`}</p>
     {list.isLoading ? <LogoLoader label={t`Loading pauses…`} size={48} className="min-h-16 py-3" /> : null}
-    <QueryErrors queries={[list]} />
+    {leaving ? null : <QueryErrors queries={[list]} />}
     {list.isSuccess && !rows.length ? <EmptyState message={t`No pauses yet.`} /> : null}
     <ul className="grid gap-3">
       {rows.map((row) => <li key={row.id} className="flex flex-wrap items-start gap-3 rounded-2xl border border-line bg-panel p-4">

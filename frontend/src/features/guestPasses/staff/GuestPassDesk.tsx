@@ -5,6 +5,7 @@ import { useMutation, useMutationState, useQuery, useQueryClient } from "@tansta
 import { EmptyState, ErrorText, Field, Modal, StatusPill } from "../../../components/ui";
 import { MembershipPagination } from "../../staff/MembershipPagination";
 import { useDebouncedValue } from "../../../lib/useDebouncedValue";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 import { guestErrorText, guestKeys, guestStaffApi, type StaffPass } from "../api";
 import {
   entitlementSummary, passKindLabel, passStatusLabel, passStatusTone, passWindow, paymentStatusLabel,
@@ -41,6 +42,7 @@ export function GuestPassDesk({ makerspaceId, dayPassesOn }: { makerspaceId: num
   const q = useDebouncedValue(search.trim());
   const filters = { status, kind, ...(q ? { q } : {}), ...(queue.pass_id ? { id: queue.pass_id } : {}), page: String(page) };
   const roster = useQuery({ queryKey: guestKeys.roster(makerspaceId, filters), queryFn: () => guestStaffApi.roster(makerspaceId, filters) });
+  const leaving = useStepBackPage(roster, page, setPage);
   const refresh = () => client.invalidateQueries({ queryKey: guestKeys.all(makerspaceId) });
   const stampKey = [...guestKeys.all(makerspaceId), "stamp-waiver"];
   const stamping = useMutationState({ filters: { mutationKey: stampKey, status: "pending", exact: true }, select: mutation => mutation.state.variables });
@@ -75,7 +77,7 @@ export function GuestPassDesk({ makerspaceId, dayPassesOn }: { makerspaceId: num
     {queue.pass_id ? <LiveStatus className="flex flex-wrap items-center gap-2 text-sm text-muted">{t`Showing one pass.`}
       <button type="button" className="desk-button" onClick={() => setQueue({ pass_id: "" })}>{t`Show every pass`}</button></LiveStatus> : null}
     {roster.isLoading ? <LogoLoader label={t`Loading guest passes…`} size={48} className="min-h-16 py-3" /> : null}
-    {roster.isError ? <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-danger"><p>{guestErrorText(roster.error)}</p>
+    {roster.isError && !leaving ? <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-danger"><p>{guestErrorText(roster.error)}</p>
       {isRetryable(roster.error) ? <button type="button" className="desk-button" onClick={() => void roster.refetch()}>{t`Try again`}</button> : null}</div> : null}
     {roster.isSuccess && !rows.length ? <EmptyState message={status || kind || q ? t`No passes match these filters.` : t`No guest passes yet. Issue one, or let members bring guests.`} /> : null}
     <ul className="grid gap-3">

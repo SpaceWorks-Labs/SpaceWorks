@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ConfirmDialog, EmptyState, ErrorText, StatusPill } from "../../../components/ui";
 import { isRetryable } from "../../../lib/api/errors";
 import { formatDate } from "../../../lib/format";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 import { guestErrorText } from "../../guestPasses/api";
 import { MembershipPagination } from "../../staff/MembershipPagination";
 import { communityKeys, communityStaffApi } from "../api";
@@ -17,13 +18,14 @@ export function VolunteerCredits({ makerspaceId }: { makerspaceId: number }) {
   const [confirming, setConfirming] = useState<number | null>(null);
   const [page, setPage] = useState(1);
   const credits = useQuery({ queryKey: communityKeys.credits(makerspaceId, page), queryFn: () => communityStaffApi.credits(makerspaceId, page) });
+  const leaving = useStepBackPage(credits, page, setPage);
   const voidCredit = useMutation({ mutationFn: (id: number) => communityStaffApi.voidCredit(makerspaceId, id),
     onSuccess: () => { setConfirming(null); return client.invalidateQueries({ queryKey: communityKeys.all(makerspaceId) }); } });
   const rows = credits.isError ? [] : credits.data?.results ?? [];
   return <section aria-labelledby="volunteer-credits-title" className="grid gap-3">
     <h3 id="volunteer-credits-title" className="title-section">{t`Volunteer credits`}</h3>
     {credits.isLoading ? <LogoLoader label={t`Loading credits…`} size={48} className="min-h-16 py-3" /> : null}
-    {credits.isError ? <ErrorText message={guestErrorText(credits.error)}
+    {credits.isError && !leaving ? <ErrorText message={guestErrorText(credits.error)}
       onRetry={isRetryable(credits.error) ? () => void credits.refetch() : undefined} /> : null}
     {credits.isSuccess && !rows.length ? <EmptyState message={t`No credits earned yet.`} /> : null}
     <ul className="grid gap-2">

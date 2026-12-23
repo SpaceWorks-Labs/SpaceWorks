@@ -126,6 +126,10 @@ export function DirectLoanReturnModal({
     kits.ready &&
     !pending;
 
+  // screens-01a F22: a blocked button says what is missing.
+  const blocked = pending ? undefined : !canResolve ? t`Account for every item first.` : !kits.ready ? t`Finish the kit checklist first.`
+    : step === 0 ? undefined : evidenceId === null ? t`Add the return photo first.` : scanRequired && !qrPayload.trim() ? t`Scan the tool's QR code first.`
+    : step === 2 && !notes.trim() ? t`Write the return notes first.` : undefined;
   const updateQty = (itemId: number, key: "returned" | "damaged" | "missing", value: string) => {
     setQtyState((current) => ({
       ...current,
@@ -144,8 +148,8 @@ export function DirectLoanReturnModal({
     current={["items", "evidence", "notes"][step]}
     onCancel={() => { if (!pending) onCancel(); }}
     footer={{ back: step > 0 ? { label: t`Back`, disabled: pending, onClick: () => setStep(step - 1) } : undefined,
-      next: step < 2 ? { label: t`Next`, disabled: pending || (step === 0 ? !canResolve || !kits.ready : evidenceId === null || (scanRequired && !qrPayload.trim())), onClick: () => setStep(step + 1) }
-        : { label: t`Submit return`, disabled: !canSubmit, pending, pendingLabel: t`Returning…`, onClick: () => { if (canSubmit) { if (allowPartial) onSubmit(submitted, kits.counts, true); else onSubmit(submitted, kits.counts); } } } }}
+      next: step < 2 ? { label: t`Next`, disabled: pending || (step === 0 ? !canResolve || !kits.ready : evidenceId === null || (scanRequired && !qrPayload.trim())), disabledReason: blocked, onClick: () => setStep(step + 1) }
+        : { label: t`Submit return`, disabled: !canSubmit, disabledReason: blocked, pending, pendingLabel: t`Returning…`, onClick: () => { if (canSubmit) { if (allowPartial) onSubmit(submitted, kits.counts, true); else onSubmit(submitted, kits.counts); } } } }}
     error={error ? { size: "inline", tone: "danger", lead: error } : undefined}
     work={<div className="@container grid gap-4">
       <div hidden={step !== 1}>
@@ -253,6 +257,7 @@ export function DirectLoanReturnModal({
       </div>
         {showScanner ? (
           <QrScanner
+            feedback={null}
             onScan={(payload) => {
               onQrPayloadChange(payload.trim(), "camera");
               setShowScanner(false);

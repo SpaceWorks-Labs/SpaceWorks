@@ -24,14 +24,19 @@ it("keeps photo, required QR, notes, and every item resolution mandatory across 
   await waitFor(() => open("Next"));
   fireEvent.change(screen.getByLabelText("Returned"), { target: { value: "1" } });
   blocked("Next");
+  const reason = (text: string) => expect(screen.getByRole("button", { name: /^(Next|Submit return)$/ })).toHaveAccessibleDescription(text); // screens-01a F22
+  reason("Account for every item first.");
   fireEvent.change(screen.getByLabelText("Returned"), { target: { value: "2" } });
   fireEvent.click(screen.getByRole("button", { name: "Next" }));
   blocked("Next");
+  reason("Add the return photo first.");
   fireEvent.click(screen.getByRole("button", { name: "Upload return photo" }));
   blocked("Next");
+  reason("Scan the tool's QR code first.");
   fireEvent.change(screen.getByLabelText("Return QR scan"), { target: { value: "TOOL-QR" } });
   fireEvent.click(screen.getByRole("button", { name: "Next" }));
   blocked("Submit return");
+  reason("Write the return notes first.");
   fireEvent.click(screen.getByRole("button", { name: "Submit return" }));
   expect(submit).not.toHaveBeenCalled();
   fireEvent.change(screen.getByRole("textbox", { name: "Return notes" }), { target: { value: "Both drills returned in good condition." } });

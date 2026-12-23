@@ -15,10 +15,11 @@ export function useBroadcastCreate(tenant: number, event: number) {
   const client = useQueryClient();
   return useMutation({ mutationFn: ({ operation_id, draft }: { operation_id: string; draft: BroadcastDraft }) => staffRequest<BroadcastCampaign>(`/admin/events/${event}/broadcasts/`, { method: "POST", headers: { "Idempotency-Key": operation_id }, body: JSON.stringify(draft) }), onSuccess: () => client.invalidateQueries({ queryKey: communicationKeys.campaigns(tenant, event) }), onError: error => { if (isProtectedDenial(error)) void client.invalidateQueries({ queryKey: communicationKeys.campaigns(tenant, event) }); } });
 }
-export function useBroadcastCommand<T>(tenant: number, event: number, campaign: number, action: "preview" | "test" | "schedule" | "send" | "cancel") {
+export function useBroadcastCommand<T>(tenant: number, event: number, campaign: number, action: "preview" | "test" | "schedule" | "send" | "cancel", done?: () => void) {
   const client = useQueryClient();
   return useMutation({ mutationFn: (body: Record<string, unknown> & { operation_id?: string }) => staffRequest<T>(`/admin/events/${event}/broadcasts/${campaign}/${action}/`, { method: "POST", ...(body.operation_id ? { headers: { "Idempotency-Key": body.operation_id } } : {}), body: JSON.stringify(body) }),
-    onSuccess: () => client.invalidateQueries({ queryKey: communicationKeys.campaigns(tenant, event) }), onError: error => { if (isProtectedDenial(error)) void client.invalidateQueries({ queryKey: communicationKeys.campaigns(tenant, event) }); } });
+    // `done` runs before the refetch, whose new version remounts the caller.
+    onSuccess: () => { done?.(); return client.invalidateQueries({ queryKey: communicationKeys.campaigns(tenant, event) }); }, onError: error => { if (isProtectedDenial(error)) void client.invalidateQueries({ queryKey: communicationKeys.campaigns(tenant, event) }); } });
 }
 export function useBroadcastTemplates(tenant: number, event: number) {
   return useQuery({ queryKey: ["broadcast-templates", tenant, event], queryFn: () => staffRequest<BroadcastTemplate[]>(`/admin/events/${event}/broadcast-templates/`), staleTime: Infinity, retry: false });

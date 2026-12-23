@@ -54,10 +54,12 @@ it("counts the five-second hold down and undoes on click", () => {
   vi.useFakeTimers();
   const undo = vi.fn();
   render(<BroadcastUndoBar until={new Date(Date.now() + 5000).toISOString()} busy={false} onUndo={undo} />);
-  expect(screen.getByText("5")).toBeInTheDocument();
+  expect(screen.getByText("Sending in 5 seconds…")).toBeInTheDocument();
+  // The countdown itself is not announced each second (screens-03 F30).
+  expect(screen.getByRole("status")).not.toHaveTextContent(/5/);
   const tick = (ms: number) => { for (let elapsed = 0; elapsed < ms; elapsed += 250) act(() => { vi.advanceTimersByTime(250); }); };
   tick(2100);
-  expect(screen.getByText("3")).toBeInTheDocument();
+  expect(screen.getByText("Sending in 3 seconds…")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: /Undo send/ }));
   expect(undo).toHaveBeenCalled();
   tick(4000);

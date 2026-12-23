@@ -1,5 +1,7 @@
 import { LogoLoader } from "../../../components/LogoLoader";
 import { ph, t } from "@lingui/core/macro";
+import { ErrorBlock } from "../../../components/ui";
+import { StructuredApiError } from "../../../lib/api/errors";
 import { registrationStatusLabel } from "../../members/registrationLabels";
 import { LayoutTemplate } from "lucide-react";
 import type { UseQueryResult } from "@tanstack/react-query";
@@ -16,7 +18,9 @@ export function audienceText(template: Pick<BroadcastTemplate, "statuses" | "att
 export function BroadcastTemplateGallery({ templates, onPick }: { templates: UseQueryResult<BroadcastTemplate[]>; onPick: (template: BroadcastTemplate) => void }) {
   // 404 while events.broadcast_templates is off: the gallery is simply not offered.
   if (templates.isLoading) return <LogoLoader label={t`Loading starter templates…`} />;
-  if (templates.error || !templates.data?.length) return null;
+  if (templates.error && !(templates.error instanceof StructuredApiError && templates.error.status === 404))
+    return <ErrorBlock error={templates.error} onRetry={() => void templates.refetch()} />;
+  if (!templates.data?.length) return null;
   return <section aria-labelledby="broadcast-templates-title" className="grid gap-3">
     <div className="flex items-center gap-2"><LayoutTemplate aria-hidden="true" className="size-5 text-accent-ink" /><h4 id="broadcast-templates-title" className="font-accent text-lg text-ink">{t`Start from a template`}</h4></div>
     <p className="text-sm text-muted">{t`Each starter fills in the subject, message, audience and design. You still preview and confirm before anyone receives it.`}</p>

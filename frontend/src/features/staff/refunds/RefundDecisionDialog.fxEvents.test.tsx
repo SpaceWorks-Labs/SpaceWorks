@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../lib/api", async (original) => ({ ...await original<object>(), staffRequest: vi.fn() }));
 
 import { PolicySnapshotLine, policySentence } from "./RefundCaseRow";
 import { RefundDecisionDialog } from "./RefundDecisionDialog";
+import { staffRequest } from "../../../lib/api";
 import type { RefundCase } from "./refundsApi";
 
 const orderCase: RefundCase = {
@@ -56,24 +57,34 @@ describe("F12: the policy band of a share-based (ticket order) case", () => {
 
   it("falls back to the last share's facts when the snapshot has no top-level rule", () => {
     // The order share keeps no percentage, so the band is named without a number (never "undefined%").
-    expect(policySentence(shares)).toBe("Cancelled 1 day before the start: the policy refunds part of the amount, minus a 2.00 cancellation fee.");
+    expect(policySentence(shares)).toBe("Cancelled 1 day before the start. The policy refunds part of the amount. A cancellation fee of 2.00 is taken off.");
     render(<PolicySnapshotLine snapshot={shares} />);
     expect(screen.getByText(/Cancelled 1 day before the start/)).toBeVisible();
   });
 
   it("keeps the percentage when a share carries one", () => {
     expect(policySentence({ shares: [{ rule: "policy", band: "partial", partial_percent: 50, minutes_before_start: 120 }] }))
-      .toBe("Cancelled 2 hours before the start: the policy refunds 50%.");
+      .toBe("Cancelled 2 hours before the start. The policy refunds 50% of the amount.");
   });
 
   it("r2 F8: the decision dialog for a ticket share names the percentage the share now records", () => {
     const withPercent = { shares: [{ ...shares.shares[1], partial_percent: 40 }] };
     mount({ ...orderCase, policy_snapshot: withPercent }, false);
-    expect(screen.getByText("Cancelled 1 day before the start: the policy refunds 40%, minus a 2.00 cancellation fee."))
+    expect(screen.getByText("Cancelled 1 day before the start. The policy refunds 40% of the amount. A cancellation fee of 2.00 is taken off."))
       .toBeVisible();
   });
 
   it("keeps a top-level rule first", () => {
     expect(policySentence({ rule: "event_cancelled_full", shares: shares.shares })).toMatch(/full amount is owed/);
   });
+});
+
+it("sends a decimal comma as the dot decimal the server takes (screens-01b F33)", async () => {
+  vi.mocked(staffRequest).mockResolvedValue({} as never);
+  mount(orderCase, false);
+  fireEvent.change(screen.getByLabelText("Amount to refund"), { target: { value: "12,50" } });
+  fireEvent.click(screen.getByRole("button", { name: /^Refund \$12\.50/ }));
+  await waitFor(() => expect(staffRequest).toHaveBeenCalled());
+  const body = vi.mocked(staffRequest).mock.calls.map(([, init]) => init?.body).find(Boolean);
+  expect(JSON.parse(String(body)).amount).toBe("12.50");
 });

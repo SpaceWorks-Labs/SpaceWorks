@@ -5,7 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { FlowLayout } from "../../../components/layouts";
 import { Field, KeyValueCard } from "../../../components/ui";
 import { formatMoney } from "../paymentsApi";
-import { validateRefundAmount } from "../PaymentRefundDialog";
+import { refundAmount, validateRefundAmount } from "../PaymentRefundDialog";
 import { RefundReceiptFields, useRefundReceipt } from "../RefundReceiptFields";
 import {
   EVENT_TICKET_SUBJECTS, REASON_LABELS, approveRefundCase, caseErrorMessage, declineRefundCase, invalidateRefundViews, refundCaseCurrency, type RefundCase,
@@ -37,6 +37,7 @@ export function RefundDecisionDialog({ makerspaceId, refundCase, onClose, cancel
   const membership = refundCase.area === "membership" && refundCase.reason_code !== "price_drop";
   const receipt = useRefundReceipt();
   const [problem, setProblem] = useState<string | null>(null);
+  const [dateError, setDateError] = useState<string | null>(null);
   const currency = refundCaseCurrency(refundCase);
   const money = (value: string) => formatMoney(value, currency);
   const paid = formatMoney(refundCase.payment.amount, refundCase.payment.currency);
@@ -44,7 +45,7 @@ export function RefundDecisionDialog({ makerspaceId, refundCase, onClose, cancel
     mutationFn: () => mode === "decline"
       ? declineRefundCase(makerspaceId, refundCase.id, note.trim())
       : approveRefundCase(makerspaceId, refundCase.id, {
-        amount: amount.trim(), note: note.trim(), ...(offline ? { receipt: receipt.receipt() } : {}),
+        amount: refundAmount(amount, currency) ?? amount.trim(), note: note.trim(), ...(offline ? { receipt: receipt.receipt() } : {}),
         ...(membership ? { keep_membership: keepMembership } : {}),
         ...(ticketCharge && cancelTickets ? { cancel_tickets: true } : {}),
       }),
@@ -55,11 +56,13 @@ export function RefundDecisionDialog({ makerspaceId, refundCase, onClose, cancel
     if (!mode) return;
     const found = mode === "decline"
       ? (note.trim() ? null : t`Tell the member why. They will see this note.`)
-      : validateRefundAmount(amount, balance, currency) ?? (offline ? receipt.dateProblem() : null);
+      : validateRefundAmount(amount, balance, currency);
+    const dateFound = mode === "approve" && offline ? receipt.dateProblem() : null;
     setProblem(found);
-    if (!found) mutation.mutate();
+    setDateError(dateFound);
+    if (!found && !dateFound) mutation.mutate();
   };
-  const total = money(amount || "0");
+  const total = money(refundAmount(amount, currency) ?? "0");
   const label = !mode ? t`Save decision` : mode === "decline" ? t`Decline refund`
     : offline ? t`Record ${total} returned` : t`Refund ${total}`;
   const error = problem ?? (mutation.error ? caseErrorMessage(mutation.error) : null);
@@ -111,7 +114,7 @@ export function RefundDecisionDialog({ makerspaceId, refundCase, onClose, cancel
         </p> : null}
         {offline ? <>
           <p className="text-sm text-muted">{t`This charge was paid in person, so the money goes back the same way. Record how it was returned; the receipt is permanent.`}</p>
-          <RefundReceiptFields state={receipt} onEdit={() => setProblem(null)} />
+          <RefundReceiptFields state={receipt} dateError={dateError ?? undefined} onEdit={() => { setProblem(null); setDateError(null); }} />
         </> : <p className="text-sm text-muted">{t`The refund goes back through the provider that took the payment.`}</p>}
       </> : null}
       <Field label={mode === "decline" ? t`Note to the member` : t`Note to the member (optional)`}>

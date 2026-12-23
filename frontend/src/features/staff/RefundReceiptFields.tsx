@@ -23,7 +23,7 @@ export function useRefundReceipt() {
   const dateProblem = () => {
     const date = new Date(refundedAt).getTime();
     return !Number.isFinite(date) || date > Date.now() + 5 * 60_000
-      ? "Enter the date and time the money was returned, without a future date." : null;
+      ? t`Enter the date and time the money was returned, without a future date.` : null;
   };
   return { method, setMethod, reference, setReference, refundedAt, setRefundedAt, receipt, dateProblem };
 }
@@ -31,7 +31,7 @@ export function useRefundReceipt() {
 export type RefundReceiptState = ReturnType<typeof useRefundReceipt>;
 
 /** Shared by the ledger's offline refund and a refund-case approval on a cash charge. */
-export function RefundReceiptFields({ state, onEdit }: { state: RefundReceiptState; onEdit?: () => void }) {
+export function RefundReceiptFields({ state, onEdit, dateError }: { state: RefundReceiptState; onEdit?: () => void; dateError?: string }) {
   return <>
     <Field label={t`Refund method`}>
       <select className="desk-input" value={state.method} onChange={(event) => state.setMethod(event.target.value)}>
@@ -42,7 +42,7 @@ export function RefundReceiptFields({ state, onEdit }: { state: RefundReceiptSta
       <input className="desk-input" maxLength={64} value={state.reference}
         onChange={(event) => state.setReference(event.target.value)} />
     </Field>
-    <Field label={t`Returned at`}>
+    <Field label={t`Returned at`} error={dateError}>
       <input className="desk-input" type="datetime-local" required value={state.refundedAt}
         onChange={(event) => { state.setRefundedAt(event.target.value); onEdit?.(); }} />
     </Field>

@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { FlowLayout } from "../../components/layouts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -16,18 +17,20 @@ import {
 } from "./paymentsApi";
 import { RefundReceiptFields, useRefundReceipt } from "./RefundReceiptFields";
 import { currencyExponent, paymentMethodLabel } from "../../lib/money";
+import { normalizeDecimalAmount } from "../../lib/decimalAmount";
 import { StructuredApiError } from "../../lib/api/errors";
 import { useOperationId } from "./eventProgramme/useOperationId";
+
+/** The typed amount as the dot decimal the server takes; a decimal comma is fine (screens-01b F33). */
+export const refundAmount = (raw: string, currency?: string) => normalizeDecimalAmount(raw, currency ? currencyExponent(currency) : 3);
 
 // Client-side mirror of `PaymentRefundRequestSerializer` (positive, at most the currency's decimals) plus the
 // balance rule the service enforces under the row lock. The server is still the authority:
 // two staff refunding at once both pass here and one of them gets `refund_exceeds_balance`.
 export function validateRefundAmount(raw: string, remaining: number, currency?: string): string | null {
-  const trimmed = raw.trim();
-  const exponent = currency ? currencyExponent(currency) : 3;
-  const fraction = exponent ? `(?:\\.\\d{1,${exponent}})?` : "";
-  if (!new RegExp(`^\\d+${fraction}$`).test(trimmed)) return t`Enter an amount with no more decimals than the currency has.`;
-  const amount = Number(trimmed);
+  const typed = refundAmount(raw, currency);
+  if (typed === null) return t`Enter an amount with no more decimals than the currency has.`;
+  const amount = Number(typed);
   if (amount <= 0) return t`Refund amount must be greater than zero.`;
   if (amount > remaining) return t`Refund amount cannot exceed the remaining balance.`;
   return null;
@@ -54,6 +57,7 @@ export function PaymentRefundDialog({
   const offlineOperationId = useOperationId();
   const receiptState = useRefundReceipt();
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [dateError, setDateError] = useState<string | null>(null);
   const mutation = useMutation({
     mutationFn: ({ body, key }: { body: { amount: string; reason: string; receipt?: RefundReceipt }; key: string }) =>
       body.receipt ? recordOfflineRefund(makerspaceId, payment.id, { ...body, receipt: body.receipt }, releaseDeposit, key)
@@ -66,10 +70,12 @@ export function PaymentRefundDialog({
   });
   const submit = () => {
     if (mutation.isPending) return;
-    const problem = validateRefundAmount(amount, remaining, payment.currency) ?? (offline ? receiptState.dateProblem() : null);
+    const problem = validateRefundAmount(amount, remaining, payment.currency);
+    const dateProblem = offline ? receiptState.dateProblem() : null;
     setValidationError(problem);
-    if (problem) return;
-    const body = { amount: amount.trim(), reason: reason.trim() };
+    setDateError(dateProblem);
+    if (problem || dateProblem) return;
+    const body = { amount: refundAmount(amount, payment.currency) ?? amount.trim(), reason: reason.trim() };
     if (offline) {
       const payload = { ...body, receipt: receiptState.receipt() };
       const key = offlineOperationId([makerspaceId, payment.id, releaseDeposit, payload]);
@@ -89,7 +95,7 @@ export function PaymentRefundDialog({
     <FlowLayout presentation="dialog" open onCancel={() => { if (!mutation.isPending) onClose(); }} state={{ status: "ready" }}
       title={releaseDeposit ? t`Release deposit ${ph({ paymentAmount: formatMoney(payment.amount, payment.currency) })}` : t`Refund payment ${ph({ paymentAmount: formatMoney(payment.amount, payment.currency) })}`}
       steps={[{ key: "receipt", label: t`Refund details`, state: "current" }]} current="receipt"
-      footer={{ next: { label: releaseDeposit ? t`Record deposit release` : t`Refund ${ph({ finite: formatMoney(Number.isFinite(Number(amount)) ? amount || "0" : "0", payment.currency) })}`,
+      footer={{ next: { label: releaseDeposit ? t`Record deposit release` : t`Refund ${ph({ refundAmount: formatMoney(refundAmount(amount, payment.currency) ?? "0", payment.currency) })}`,
         pending: mutation.isPending, pendingLabel: t`Recording refund…`, disabled: remaining <= 0,
         onClick: () => document.getElementById("payment-refund-form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })) } }}
       work={<>
@@ -106,8 +112,8 @@ export function PaymentRefundDialog({
       >
         {offline ? (
           <>
-            <p className="text-sm text-muted">{releaseDeposit ? t`After closing the loan, record the deposit money handed back to the borrower.` : t`Record money already returned.`} {t` This creates a permanent receipt.`}</p>
-            <RefundReceiptFields state={receiptState} onEdit={() => setValidationError(null)} />
+            <p className="text-sm text-muted">{releaseDeposit ? t`After closing the loan, record the deposit money handed back to the borrower. This creates a permanent receipt.` : t`Record money already returned. This creates a permanent receipt.`}</p>
+            <RefundReceiptFields state={receiptState} dateError={dateError ?? undefined} onEdit={() => setDateError(null)} />
           </>
         ) : null}
         <Field label={t`Refund amount`} error={validationError ?? undefined}>
@@ -152,7 +158,7 @@ function RefundList({ refunds }: { refunds: PaymentRow["refunds"] }) {
         {refund.reason ? ` · ${refund.reason}` : ""}
         {refund.method ? ` · ${paymentMethodLabel(refund.method)}` : ""}
         {refund.reference ? ` · ${refund.reference}` : ""}
-        {refund.refunded_at ? <span> {t` · Returned `}<RelativeTime date={refund.refunded_at} /></span> : null}
+        {refund.refunded_at ? <>{" · "}<Trans>Returned <RelativeTime date={refund.refunded_at} /></Trans></> : null}
       </>}
       right={<StatusPill label={statusLabels[refund.status]}
         tone={refund.status === "succeeded" ? "success" : refund.status === "failed" ? "danger" : "warn"} />} />)}

@@ -153,3 +153,15 @@ describe("PaymentRefundDialog", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   });
 });
+
+it("takes a decimal comma, and puts a date problem on the date (screens-01b F21 F33)", async () => {
+  expect(validateRefundAmount("12,50", 70, "eur")).toBeNull();
+  renderDialog({ ...payment, status: "paid_offline" });
+  const amount = screen.getByLabelText(/Refund amount/);
+  const date = document.querySelector('input[type="datetime-local"]') as HTMLInputElement;
+  fireEvent.change(date, { target: { value: "" } });
+  fireEvent.submit(document.getElementById("payment-refund-form")!);
+  await waitFor(() => expect(date).toHaveAccessibleDescription(/.+/));
+  expect(amount).not.toHaveAttribute("aria-invalid", "true");
+  expect(staffRequest).not.toHaveBeenCalled();
+});

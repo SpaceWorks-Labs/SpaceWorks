@@ -82,7 +82,8 @@ def test_person_with_both_tracks_gets_one_merged_entry(space):
     assert entry["can_refer"] is True and "view_inventory" in entry["actions"]
 
 
-def test_platform_account_only_from_platform_origin_and_by_username():
+def test_platform_account_only_from_platform_origin_and_by_username(settings):
+    settings.CORS_ALLOWED_ORIGINS = [PLATFORM_ORIGIN, OTHER_ORIGIN]  # both are our pages; one is the staff origin
     root = User.objects.create_superuser("platform-root", email="root@platform.test", password=PASSWORD)
     assert root.account_kind == "platform"
     _client, foreign = login("platform-root", origin=OTHER_ORIGIN)

@@ -1,5 +1,6 @@
 from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema
+from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -7,8 +8,9 @@ from rest_framework.views import APIView
 
 from apps.accounts import device_memory, mfa_challenges, mfa_policy
 from apps.accounts.attestation import AttestationUnavailable
-from apps.accounts.auth_cookies import set_refresh_cookies
+from apps.accounts.auth_cookies import assert_sign_in_origin, set_refresh_cookies
 from apps.accounts.mfa_sessions import context
+from apps.accounts.secret_guess import SecretGuessThrottle, step_up_failed
 from apps.accounts.serializers_mfa import (
     MFAChallengeSerializer, MFAChallengeResponseSerializer, MFACompletedSerializer,
     MFAEnrollmentSerializer, MFAPasswordSerializer, MFARecoverySerializer,
@@ -25,9 +27,18 @@ def _validated(cls, request):
     return serializer.validated_data
 
 
+def _change(request, **options):
+    password = _validated(MFAPasswordSerializer, request)["password"]
+    try:
+        return change(request.user, password, **options)
+    except AuthenticationFailed:
+        step_up_failed(request, request.user)
+        raise
+
+
 class MFAStatusView(APIView):
     permission_classes = [IsAuthenticated]
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [ScopedRateThrottle, SecretGuessThrottle]
     throttle_scope = "mfa_manage"
 
     @extend_schema(summary="Get my two-step sign-in settings", tags=["MFA"], responses={200: MFAStatusSerializer, **errors(401, 403, 429)})
@@ -40,7 +51,7 @@ class MFAStatusView(APIView):
     @extend_schema(summary="Start authenticator setup", tags=["MFA"], request=MFAEnrollmentStartSerializer,
                    responses={200: MFAChallengeResponseSerializer, **errors(400, 401, 403, 429, 503)})
     def post(self, request):
-        from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
+        from rest_framework.exceptions import PermissionDenied
         mfa_policy.assert_available(request.user)
         grant = getattr(request, "device_grant", None)
         if grant is not None and grant.authority in ("staff", "event"):
@@ -56,6 +67,7 @@ class MFAStatusView(APIView):
             from apps.accounts.reauthentication import require_enrollment_proof
             require_enrollment_proof(request)
         elif not request.user.check_password(data["password"]):
+            step_up_failed(request, request.user)
             raise AuthenticationFailed(gettext("Password verification failed."))
         token = request.auth
         # A device enrollment re-issues tokens on this grant, never a new one.
@@ -99,6 +111,7 @@ class MFAVerifyView(MFAEnrollmentView):
         raw = result.pop("refresh") if "device_grant" not in result else None
         response = Response(result)
         if raw:
+            assert_sign_in_origin(request)
             set_refresh_cookies(response, raw, request)
             device_memory.attach(response, request)  # S-B: the remembered-device cookie
         response["Cache-Control"] = "no-store"
@@ -115,7 +128,7 @@ class MFARecoveryView(MFAStatusView):
     @extend_schema(summary="Replace my recovery codes", tags=["MFA"], request=MFAPasswordSerializer,
                    responses={200: MFARecoverySerializer, **errors(400, 401, 403, 429, 503)})
     def post(self, request):
-        codes = change(request.user, _validated(MFAPasswordSerializer, request)["password"])
+        codes = _change(request)
         response = Response({"recovery_codes": codes})
         response["Cache-Control"] = "no-store"
         return response
@@ -127,6 +140,6 @@ class MFADisableView(MFAStatusView):
     @extend_schema(summary="Remove my authenticator", tags=["MFA"], request=MFAPasswordSerializer,
                    responses={200: MFAStatusSerializer, **errors(400, 401, 403, 429, 503)})
     def post(self, request):
-        change(request.user, _validated(MFAPasswordSerializer, request)["password"], disable=True)
+        _change(request, disable=True)
         return Response({"available": mfa_policy.available(request.user), "enabled": False,
                          "required": mfa_policy.required(request.user)})

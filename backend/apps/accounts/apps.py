@@ -37,6 +37,11 @@ class AccountsConfig(AppConfig):
         # Failed sign-ins feed the automatic IP block; rule edits drop the rule cache (S-C).
         from apps.accounts.ip_guard_signals import connect_signals as connect_ip_guard_signals
         connect_ip_guard_signals()
+        # One hourly budget of wrong passwords and codes per account and network (aud-security P2-F3 to P2-F7).
+        from apps.accounts.secret_guess import connect_signals as connect_secret_guess_signals
+        connect_secret_guess_signals()
+        from config.client_ip import install_network_idents
+        install_network_idents()
         # S-B: unusual-login failure counts and the security alerts (mfa_changed, lockout).
         from apps.accounts.login_risk_signals import connect_signals as connect_login_risk_signals
         connect_login_risk_signals()

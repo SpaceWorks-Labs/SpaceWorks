@@ -6,7 +6,7 @@ never on OPTIONS. Order of decisions for one request:
 
 1. an ALLOW rule covering the client: no IP refusal at all;
 2. a DENY rule: 429 ``ip_blocked`` (``Retry-After`` when the rule expires);
-3. an automatic block, unless a remembered device bypasses it: on a CAPTCHA route where
+3. an automatic block, unless the named account's own remembered device bypasses it: on a CAPTCHA route where
    Turnstile is active, a valid token lets it through (``captcha_required`` /
    ``captcha_failed`` otherwise); elsewhere 429 ``ip_blocked`` with ``Retry-After``;
 4. Turnstile's own rule on CAPTCHA routes (after failures, or a space's ``always``).
@@ -15,7 +15,6 @@ It sits before ``AxesMiddleware`` so a refused request never reaches a credentia
 """
 
 from django.utils.translation import gettext
-import json
 import logging
 
 from django.conf import settings
@@ -23,7 +22,7 @@ from django.core.cache import cache
 from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
 
-from apps.accounts import ip_guard, ip_rules, turnstile
+from apps.accounts import ip_guard, ip_rules, sign_in_target, turnstile
 from apps.accounts.login_security_contract import CAPTCHA_FAILED, CAPTCHA_REQUIRED, IP_ALLOW, IP_BLOCKED, IP_DENY
 
 logger = logging.getLogger(__name__)
@@ -34,8 +33,6 @@ GUARDED_ROUTES = frozenset({
     "auth-mfa-passkey-options",
 })
 _UNSAFE = frozenset({"POST", "PUT", "PATCH", "DELETE"})
-_BODY_LIMIT = 16 * 1024
-_IDENTIFIER_FIELDS = ("username", "email", "identifier", "phone")
 
 
 def guarded(view_func, route):
@@ -45,18 +42,8 @@ def guarded(view_func, route):
 
 
 def _identifier(request):
-    """The account a CAPTCHA-route body names (for the per-account failure count)."""
-    if request.content_type != "application/json":
-        return request.POST.get("username", "") if request.method == "POST" else ""
-    try:
-        if int(request.META.get("CONTENT_LENGTH") or 0) > _BODY_LIMIT:
-            return ""
-        payload = json.loads(request.body or b"{}")
-    except (ValueError, TypeError, RecursionError):
-        return ""
-    if not isinstance(payload, dict):
-        return ""
-    return next((str(payload[name]) for name in _IDENTIFIER_FIELDS if isinstance(payload.get(name), str)), "")
+    """The account a CAPTCHA-route body names, as typed."""
+    return sign_in_target.identifier_in(sign_in_target.body(request))
 
 
 def _blocked(route, retry_after):
@@ -105,7 +92,7 @@ def _captcha_needed(request, source, host):
     mode = turnstile.space_mode(host)
     if mode == "always":
         return True
-    return ip_guard.failures(source, _identifier(request)) >= settings.TURNSTILE_AFTER_FAILURES
+    return ip_guard.failures(source, sign_in_target.counted_name(sign_in_target.body(request), request)) >= settings.TURNSTILE_AFTER_FAILURES
 
 
 class LoginIPGuardMiddleware:

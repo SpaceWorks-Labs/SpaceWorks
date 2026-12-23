@@ -26,6 +26,7 @@ from apps.accounts.password_breach import error_body
 from apps.accounts.principal_guards import is_anonymous_requester
 from apps.accounts.password_reset_crypto import normalize_email
 from apps.accounts.password_reset_context import recovery_origin
+from apps.accounts.secret_guess import SecretGuessThrottle, step_up_failed
 from apps.accounts.staff_identity import is_person, person_q
 from apps.accounts.serializers_password_reset import (
     ChangePasswordResponseSerializer,
@@ -55,6 +56,7 @@ from apps.accounts.throttles import (
     PasswordResetConfirmEmailThrottle,
     PasswordResetEmailThrottle,
 )
+from apps.accounts.views_reauthentication import ReauthenticationThrottle
 from apps.audit import services as audit
 from apps.integrations.email import email_enabled
 from apps.accounts.constants import INVALID_VERIFICATION_CODE
@@ -88,6 +90,7 @@ RECOVERY_UNAVAILABLE = {
 
 class ChangePasswordView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ReauthenticationThrottle, SecretGuessThrottle]
 
     @extend_schema(
         tags=["Auth"],
@@ -97,6 +100,7 @@ class ChangePasswordView(APIView):
             200: ChangePasswordResponseSerializer,
             400: OpenApiResponse(description="Password validation failed."),
             401: OpenApiResponse(description="Authentication credentials were not provided."),
+            429: OpenApiResponse(description="Request throttled."),
         },
     )
     def post(self, request, *args, **kwargs):
@@ -111,6 +115,7 @@ class ChangePasswordView(APIView):
             or is_anonymous_requester(user)
             or not user.check_password(current_password)
         ):
+            step_up_failed(request, user)
             raise serializers.ValidationError(
                 {"current_password": gettext("Current password is incorrect.")}
             )

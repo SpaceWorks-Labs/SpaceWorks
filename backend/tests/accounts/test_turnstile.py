@@ -99,7 +99,8 @@ def test_cloudflare_outage_follows_the_fail_mode(settings, verdicts, status):
 def test_inactive_without_keys_outside_the_hostname_list_or_without_a_trusted_origin(settings, verdicts):
     fail_three()
     assert login(origin=None).status_code == 401
-    assert login(origin="https://unknown.example").status_code == 401
+    # Another site's page is refused as such (aud-security P2-F19), still without a CAPTCHA.
+    assert login(origin="https://unknown.example").status_code == 403
     settings.TURNSTILE_HOSTNAMES = ["app.example"]
     assert login().status_code == 401
     settings.TURNSTILE_HOSTNAMES = ["localhost"]
@@ -130,7 +131,7 @@ def test_a_space_set_to_always_asks_on_its_verified_domain_only(settings, verdic
     assert first.json()["code"] == "captcha_required"
     assert login(origin=ORIGIN).status_code == 401  # the platform origin keeps the platform rule
     Makerspace.objects.filter(pk=space.pk).update(frontend_domain_status=Makerspace.DomainStatus.PENDING)
-    assert login(origin="https://always.example").status_code == 401
+    assert login(origin="https://always.example").status_code == 403  # not our page any more: no CAPTCHA, no sign-in
 
 
 def test_sign_up_reset_and_code_routes_use_their_own_actions(verdicts):

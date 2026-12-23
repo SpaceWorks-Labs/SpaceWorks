@@ -66,5 +66,7 @@ def confirm(request, *, token, code):
             intent.save(update_fields=["consumed_at"])
             stamp(request)
     if failed:
+        from apps.accounts.secret_guess import step_up_failed
+        step_up_failed(request, request.user)
         raise AuthenticationFailed(gettext("Invalid or expired verification code."))
     return {"verified": True, "expires_in": 600}

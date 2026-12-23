@@ -16,6 +16,7 @@ from apps.accounts.serializers_reauthentication import (
     ReauthenticationFactorSerializer, ReauthenticationPhoneStartedSerializer,
     ReauthenticationSocialFactorSerializer,
 )
+from apps.accounts.secret_guess import SecretGuessThrottle
 from apps.openapi_errors import errors
 from apps.accounts.staff_identity import is_person
 from apps.constants import PRIVATE_NO_STORE
@@ -51,7 +52,7 @@ def response(data):
 
 class ReauthenticationView(APIView):
     permission_classes = [IsAuthenticated]
-    throttle_classes = [ReauthenticationThrottle]
+    throttle_classes = [ReauthenticationThrottle, SecretGuessThrottle]
 
     @extend_schema(summary="Get my reauthentication status", tags=["Reauthentication"], responses={200: ReauthenticationStatusSerializer, **ERRORS})
     def get(self, request):

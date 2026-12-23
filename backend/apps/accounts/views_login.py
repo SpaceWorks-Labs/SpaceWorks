@@ -11,6 +11,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 
 from apps.accounts import audit_events, device_memory
 from apps.accounts.auth_cookies import (
+    assert_sign_in_origin,
     clear_refresh_cookies,
     set_refresh_cookies,
 )
@@ -19,6 +20,7 @@ from apps.accounts.schemas_auth import (
     LoginRequestSerializer,
     LoginResponseSerializer,
 )
+from apps.accounts.secret_guess import SecretGuessThrottle
 from apps.accounts.serializers import LoginSerializer
 from apps.accounts.serializers_mfa import MFAChallengeResponseSerializer
 from apps.openapi import LOGIN_EXAMPLE
@@ -27,7 +29,7 @@ from apps.openapi import LOGIN_EXAMPLE
 class LoginView(TokenObtainPairView):
     permission_classes = [AllowAny]
     login_ip_guard = True  # S-C: platform IP rules, automatic blocks, Turnstile
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [ScopedRateThrottle, SecretGuessThrottle]
     throttle_scope = "login"
     serializer_class = LoginSerializer
     # SimpleJWT's token view disables authentication entirely. Keep anonymous login,
@@ -50,6 +52,7 @@ class LoginView(TokenObtainPairView):
         examples=[LOGIN_EXAMPLE],
     )
     def post(self, request, *args, **kwargs):
+        assert_sign_in_origin(request)
         username = request.data.get("username", "") if isinstance(request.data, Mapping) else ""
         serializer = self.get_serializer(data=request.data)
         try:

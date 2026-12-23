@@ -195,16 +195,24 @@ def failures(source, identifier=""):
 # --- Remembered-device bypass (Q12) ------------------------------------------------------
 # S-B's ``device_memory.lookup`` reads the signed ``sw_device`` cookie (or a native app's
 # ``X-Device-Trust``) and names a live ``KnownDevice`` inside the platform window.
-def known_device_hmac(request):
-    """The HMAC of a valid remembered-device cookie that matches a live KnownDevice."""
+def known_device_hmac(request, user=None):
+    """The HMAC of a valid remembered-device cookie that matches a live KnownDevice (of ``user`` when given)."""
     from apps.accounts.device_memory import lookup
 
-    row = lookup(request)
+    row = lookup(request, user)
     return row.device_hmac if row is not None else ""
 
 
-def device_bypasses_auto_block(request):
-    """A remembered device skips AUTOMATIC blocks (never deny rules) until it has failed
-    ``DEVICE_FAILURE_LIMIT`` times inside the window itself."""
-    device = known_device_hmac(request)
+def remembered_for(request, user):
+    """This browser or app already completed a sign-in to ``user`` and has not failed too often since."""
+    device = known_device_hmac(request, user) if user is not None else ""
     return bool(device) and _read(f"sec:devf:{device}") < DEVICE_FAILURE_LIMIT
+
+
+def device_bypasses_auto_block(request):
+    """A remembered device skips AUTOMATIC blocks (never deny rules) only at the sign-in of the account it
+    belongs to, until it has failed ``DEVICE_FAILURE_LIMIT`` times inside the window itself. Someone else's
+    device, or a request that names no account, is refused like any other (aud-security P2-F6)."""
+    from apps.accounts import sign_in_target
+
+    return remembered_for(request, sign_in_target.account_for(sign_in_target.body(request), request))

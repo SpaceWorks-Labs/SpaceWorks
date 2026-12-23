@@ -7,6 +7,7 @@ from rest_framework.views import APIView
 
 from apps.accounts import account_deletion
 from apps.accounts.auth_cookies import clear_refresh_cookies
+from apps.accounts.secret_guess import SecretGuessThrottle
 from apps.accounts.serializers_account_deletion import (
     AccountDeletionPreviewSerializer, AccountDeletionRequestSerializer,
     AccountDeletionResultSerializer, AccountDeletionRefusedSerializer,
@@ -25,7 +26,7 @@ def _response(data, *, status=200):
 
 class AccountDeletionView(APIView):
     permission_classes = [IsAuthenticated]
-    throttle_classes = [ReauthenticationThrottle]
+    throttle_classes = [ReauthenticationThrottle, SecretGuessThrottle]
 
     @extend_schema(summary="Preview account deletion", tags=["Accounts"], responses={200: AccountDeletionPreviewSerializer,
                                                **errors(401, 403, 429, 503)},

@@ -202,3 +202,15 @@ def test_a_cache_outage_fails_open_but_deny_rules_still_load(monkeypatch):
     assert fail("nobody").status_code == 429
     assert fail("nobody", address="198.51.100.20").status_code == 401  # counting failed open
     assert not IPAutoBlock.objects.exists()
+
+
+def test_another_accounts_remembered_device_does_not_lift_the_block():
+    """aud-security P2-F6: an attacker's own signed-in device is no pass for guessing someone else's password."""
+    attacker = User.objects.create_user(username="member-attacker", password="Device password 91!")
+    User.objects.create_user(username="member-victim", password="Device password 91!")
+    cookie = _remembered_device(attacker)
+    _blocked()
+    client = APIClient()
+    client.cookies["sw_device"] = cookie
+    refused = fail("member-victim", client=client)
+    assert refused.status_code == 429 and refused.json()["code"] == "ip_blocked"

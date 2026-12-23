@@ -129,5 +129,7 @@ def confirm_factor(request, *, token, code):
             stamp(request, field="social_verified_at")
             stamp(request)
     if failed:
+        from apps.accounts.secret_guess import step_up_failed
+        step_up_failed(request, request.user)
         raise AuthenticationFailed(gettext("Invalid or expired verification code."))
     return {"verified": True, "mfa_required": False, "expires_in": int(WINDOW.total_seconds())}

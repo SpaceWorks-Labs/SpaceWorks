@@ -55,7 +55,7 @@ def test_production_settings_refuse_an_unset_proxy_count():
 def test_debug_default_uses_remote_addr(settings):
     assert api_settings.NUM_PROXIES == 0
     assert settings.AXES_IPWARE_PROXY_COUNT == 0
-    assert settings.AXES_CLIENT_IP_CALLABLE == "config.client_ip.get_throttle_client_ip"
+    assert settings.AXES_CLIENT_IP_CALLABLE == "config.client_ip.get_axes_client_ip"
     assert _ident(
         HTTP_X_FORWARDED_FOR="1.2.3.4",
         REMOTE_ADDR="10.0.0.9",

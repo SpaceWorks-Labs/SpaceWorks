@@ -16,6 +16,7 @@ from apps.accounts.attestation import (
     consume_attestation_challenge, create_challenge, verify_attestation,
 )
 from apps.accounts.models_devices import DeviceGrant
+from apps.accounts.secret_guess import SecretGuessThrottle
 from apps.accounts.serializers_attestation import ATTESTATION_DESCRIPTION
 from apps.accounts.serializers_device import (
     DeviceChallengeResponseSerializer, DeviceGrantPageSerializer, DeviceGrantSerializer,
@@ -102,7 +103,7 @@ def _consume_challenge(data):
 class DeviceLoginView(APIView):
     permission_classes = [AllowAny]
     login_ip_guard = True  # S-C: platform IP rules, automatic blocks, Turnstile
-    throttle_classes = [DeviceLoginThrottle, DeviceLoginUserThrottle]
+    throttle_classes = [DeviceLoginThrottle, DeviceLoginUserThrottle, SecretGuessThrottle]
 
     @extend_schema(summary="Sign in on a device with a password", tags=["Device auth"], auth=[], request=DeviceLoginSerializer,
         description="Attested password sign-in for a person (one account per person; there is no account context). authority=member (default) issues a member grant. authority=staff with a makerspace slug is a step-up fixed to that makerspace: the person must hold a staff role there and always passes the authenticator (or enrols), and the grant is attested. A platform account is refused with device_superadmin_not_supported (403). An app older than MIN_NATIVE_APP_VERSION_* is refused with 426 native_app_update_required. " + ATTESTATION_DESCRIPTION,

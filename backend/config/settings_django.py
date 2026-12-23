@@ -280,6 +280,6 @@ AXES_ENABLED = env.bool("AXES_ENABLED", default=True)
 # topology tied to DRF's and use the shared resolver below so the two protections
 # cannot interpret an X-Forwarded-For chain differently.
 AXES_IPWARE_PROXY_COUNT = TRUSTED_PROXY_COUNT
-AXES_CLIENT_IP_CALLABLE = "config.client_ip.get_throttle_client_ip"
+AXES_CLIENT_IP_CALLABLE = "config.client_ip.get_axes_client_ip"
 # Only the platform superadmin's own username from an ALLOW-listed address is exempt (S-C).
 AXES_WHITELIST_CALLABLE = "apps.accounts.ip_rules.axes_whitelisted"

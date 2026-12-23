@@ -106,8 +106,11 @@ def waive(payment, actor):
 
 @transaction.atomic
 def cancel_pending(*, makerspace, subject_type, subject_id, actor, pending_only=False, payment_id=None,
-                   may_cancel=None, require_checkout_closed=False):
-    """Cancel a pending charge. Strict callers can retry if the rail cannot confirm closure."""
+                   may_cancel=None, require_checkout_closed=False, rail=None):
+    """Cancel a pending charge. Strict callers can retry if the rail cannot confirm closure.
+
+    With `rail` (a `ClosedRail`), the provider was already called outside the caller's locks; a charge
+    whose rail changed since is left alone and `None` is returned."""
     lock_makerspaces((makerspace.pk,), role="write")
     charges = Payment.objects.select_for_update().filter(
         makerspace=makerspace, subject_type=subject_type, subject_id=subject_id,
@@ -126,8 +129,15 @@ def cancel_pending(*, makerspace, subject_type, subject_id, actor, pending_only=
         if payment is not None and payment.status == Payment.Status.CANCELED:
             _restore_membership_credit(payment, actor)
         return payment
-    closed = (_expire_checkout_best_effort(payment, require_remote_close=True)
-              if require_checkout_closed else _expire_checkout_best_effort(payment))
+    if rail is not None:
+        if not rail.covers(payment):
+            return None
+        payment.stripe_checkout_session_expired_at = rail.expired_at or payment.stripe_checkout_session_expired_at
+        closed = rail.closed
+    elif require_checkout_closed:
+        closed = _expire_checkout_best_effort(payment, require_remote_close=True)
+    else:
+        closed = _expire_checkout_best_effort(payment)
     if require_checkout_closed and closed is not True:
         return None
     if closed is False and subject_type in (Payment.SubjectType.EVENT_REGISTRATION, Payment.SubjectType.BOOKING):
@@ -232,12 +242,23 @@ def reconcile_payments(
     return [by_id[payment_id] for payment_id in requested_ids]
 
 
+def _close_rail_after_commit(payment_id):
+    payment = Payment.objects.get(pk=payment_id)
+    expired_at = payment.stripe_checkout_session_expired_at
+    _expire_checkout_best_effort(payment)
+    if payment.stripe_checkout_session_expired_at != expired_at:
+        Payment.objects.filter(pk=payment_id).update(
+            stripe_checkout_session_expired_at=payment.stripe_checkout_session_expired_at)
+
+
 def apply_reconciliation(payment, actor, target_status, settlement=None, *, recorded_by=None):
     """Flip one LOCKED pending charge, writing its receipt in the same transaction."""
     action = PAYMENT_PAID_OFFLINE_ACTION if target_status == Payment.Status.PAID_OFFLINE else PAYMENT_WAIVED_ACTION
-    _expire_checkout_best_effort(payment)
+    # Provider I/O never runs under the space lock (decision 2198): the page is closed after commit.
+    # The ledger is already right if that fails; money taken on the open page is refunded as paid twice.
+    transaction.on_commit(lambda payment_id=payment.pk: _close_rail_after_commit(payment_id))
     payment.status = target_status
-    payment.save(update_fields=["status", "stripe_checkout_session_expired_at", "updated_at"])
+    payment.save(update_fields=["status", "updated_at"])
     meta = None
     receipt = None
     if settlement and target_status == Payment.Status.PAID_OFFLINE:

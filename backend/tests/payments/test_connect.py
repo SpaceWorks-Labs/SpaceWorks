@@ -572,7 +572,7 @@ def test_raw_payment_fails_closed_after_provider_switch_to_connect(
 
 
 def test_connect_payment_keeps_snapshot_after_provider_switch_to_raw(
-    settings, monkeypatch
+    settings, monkeypatch, django_capture_on_commit_callbacks
 ):
     settings.PLATFORM_DOMAIN_SUFFIX = ".managed.test"
     settings.PUBLIC_APP_BASE_URL = "https://app.managed.test"
@@ -655,12 +655,13 @@ def test_connect_payment_keeps_snapshot_after_provider_switch_to_raw(
     assert expiry_sources == []
     manager = make_member("connect-snapshot-provider-switch-manager", makerspace)
     client.force_authenticate(manager)
-    reconciled = client.post(
-        offline_url,
-        payload,
-        format="json",
-        HTTP_HOST="localhost",
-    )
+    with django_capture_on_commit_callbacks(execute=True):
+        reconciled = client.post(
+            offline_url,
+            payload,
+            format="json",
+            HTTP_HOST="localhost",
+        )
 
     assert reconciled.status_code == 200
     assert reconciled.data["status"] == Payment.Status.PAID_OFFLINE

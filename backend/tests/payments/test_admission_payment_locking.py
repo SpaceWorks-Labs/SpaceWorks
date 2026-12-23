@@ -39,7 +39,7 @@ def test_offline_settlement_serializes_on_its_makerspace_only(monkeypatch):
         payment_locked.set()
         assert release_payment.wait(10)
 
-    monkeypatch.setattr(reconciliation, "_expire_checkout_best_effort", pause_after_payment_lock)
+    monkeypatch.setattr(reconciliation, "resume_admission_after_settlement", pause_after_payment_lock)
     # This test exercises transaction lock ownership; domain activation has its own
     # integration tests and must not acquire a second lock after this worker commits.
     monkeypatch.setattr(

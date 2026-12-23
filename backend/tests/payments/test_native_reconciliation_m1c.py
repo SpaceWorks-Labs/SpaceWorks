@@ -15,7 +15,8 @@ pytestmark = pytest.mark.django_db
 
 @pytest.mark.parametrize("target_status", [Payment.Status.WAIVED, Payment.Status.PAID_OFFLINE])
 @pytest.mark.parametrize("native", [True, False])
-def test_reconciliation_persists_closure_without_canceling_native_orders(monkeypatch, target_status, native):
+def test_reconciliation_persists_closure_without_canceling_native_orders(
+        monkeypatch, target_status, native, django_capture_on_commit_callbacks):
     space, member, payment = _razorpay_debt("m1c-reconcile", claimed=True)
     staff = make_member("m1c-reconcile-staff", space)
     payment.online_rail = (
@@ -42,11 +43,12 @@ def test_reconciliation_persists_closure_without_canceling_native_orders(monkeyp
     assert not ManualSettlement.objects.filter(payment=payment).exists()
     assert calls == []
 
-    reconcile_payments(
-        actor=staff, makerspace_id=space.pk, payment_ids=[payment.pk],
-        target_status=target_status,
-        settlement=settlement_details() if target_status == Payment.Status.PAID_OFFLINE else None,
-    )
+    with django_capture_on_commit_callbacks(execute=True):
+        reconcile_payments(
+            actor=staff, makerspace_id=space.pk, payment_ids=[payment.pk],
+            target_status=target_status,
+            settlement=settlement_details() if target_status == Payment.Status.PAID_OFFLINE else None,
+        )
 
     payment.refresh_from_db()
     assert payment.status == target_status

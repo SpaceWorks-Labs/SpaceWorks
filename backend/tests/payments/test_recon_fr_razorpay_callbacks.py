@@ -32,7 +32,8 @@ def post_capture(client, space, body, event_id, signature):
 
 @pytest.mark.parametrize("terminal", ["waived", "paid_offline"])
 @pytest.mark.parametrize("stripe_configured", [False, True])
-def test_late_native_capture_after_switch_settles_or_flags_excess_once(client, terminal, stripe_configured):
+def test_late_native_capture_after_switch_settles_or_flags_excess_once(
+        client, terminal, stripe_configured, django_capture_on_commit_callbacks):
     space, staff, payment = pending_charge("fr-late-capture", provider="razorpay",
         online_rail="native_payment_intent", external_order_id="order_late")
     merchant = configure_razorpay(space)
@@ -40,8 +41,9 @@ def test_late_native_capture_after_switch_settles_or_flags_excess_once(client, t
         merchant.set_stripe_secret_key("sk_retained")
         merchant.set_stripe_webhook_secret("whsec_retained")
         merchant.save()
-    reconcile_payments(actor=staff, makerspace_id=space.pk, payment_ids=[payment.pk],
-        target_status=terminal, settlement=settlement_details() if terminal == "paid_offline" else None)
+    with django_capture_on_commit_callbacks(execute=True):
+        reconcile_payments(actor=staff, makerspace_id=space.pk, payment_ids=[payment.pk],
+            target_status=terminal, settlement=settlement_details() if terminal == "paid_offline" else None)
     payment.refresh_from_db()
     assert payment.stripe_checkout_session_expired_at is not None
     update_payment_settings(merchant, {"provider": "stripe"})

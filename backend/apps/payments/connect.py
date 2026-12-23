@@ -16,6 +16,7 @@ from apps.payments.models import (
     PlatformStripeConnectSettings,
     StripeConnectOAuthState,
 )
+from apps.payments.provider_values import provider_value as _value
 from apps.payments.stripe_client import PaymentsUnavailable
 
 
@@ -77,12 +78,12 @@ def create_onboarding(makerspace, actor):
 
 
 def _platform_client():
-    from apps.payments.stripe_client import _stripe_module
+    from apps.payments.stripe_client import new_client
 
     platform = PlatformStripeConnectSettings.load()
     if not platform.is_configured:
         raise PaymentsUnavailable("Stripe Connect is not configured.")
-    return _stripe_module().StripeClient(api_key=platform.get_stripe_secret_key())
+    return new_client(platform.get_stripe_secret_key())
 
 
 def exchange_oauth_code(code):
@@ -231,7 +232,3 @@ def refresh_connected_account(merchant):
     if not merchant.connect_account_id:
         raise PaymentsUnavailable("Stripe Connect account is unavailable.")
     return update_account_status(merchant, fetch_account(merchant.connect_account_id))
-
-
-def _value(value, key):
-    return value.get(key) if isinstance(value, dict) else getattr(value, key, None)

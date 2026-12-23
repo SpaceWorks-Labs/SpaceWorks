@@ -32,7 +32,7 @@ def native_payment(name):
     ],
 )
 def test_reconciliation_cancels_a_live_native_payment_intent(
-    monkeypatch, action, expected_status
+    monkeypatch, action, expected_status, django_capture_on_commit_callbacks
 ):
     space, manager, row = native_payment(f"native-cancel-{action}")
     canceled = []
@@ -47,9 +47,10 @@ def test_reconciliation_cancels_a_live_native_payment_intent(
 
     # Waiving takes no receipt (no money moved); marking offline requires one.
     body = settlement_payload() if action == "mark-offline" else {}
-    response = authenticated_client(manager).post(
-        action_url(space, row, action), body, format="json"
-    )
+    with django_capture_on_commit_callbacks(execute=True):
+        response = authenticated_client(manager).post(
+            action_url(space, row, action), body, format="json"
+        )
 
     assert response.status_code == 200
     row.refresh_from_db()
@@ -58,14 +59,16 @@ def test_reconciliation_cancels_a_live_native_payment_intent(
     assert canceled[0][1] == row.stripe_payment_intent_id
 
 
-def test_native_intent_cancellation_failure_does_not_block_reconciliation(monkeypatch):
+def test_native_intent_cancellation_failure_does_not_block_reconciliation(
+        monkeypatch, django_capture_on_commit_callbacks):
     space, manager, row = native_payment("native-cancel-failure")
     monkeypatch.setattr(
         "apps.payments.reconciliation_rail.stripe_client.cancel_payment_intent",
         lambda *_args: (_ for _ in ()).throw(RuntimeError("Stripe down")),
     )
 
-    response = authenticated_client(manager).post(action_url(space, row, "waive"))
+    with django_capture_on_commit_callbacks(execute=True):
+        response = authenticated_client(manager).post(action_url(space, row, "waive"))
 
     assert response.status_code == 200
     row.refresh_from_db()

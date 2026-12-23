@@ -1,4 +1,3 @@
-import { QueryErrors } from "../../components/ui/QueryErrors";
 import { ph, plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
@@ -20,7 +19,7 @@ const spaceStateStatLabel = (state: string) => ({ active: t`Active spaces`, impo
   scheduled: t`Spaces scheduled to change` } as Record<string, string>)[state]
   ?? t`Spaces: ${ph({ state: sentenceCase(state).toLowerCase() })}`;
 const offsiteStateLabel = (state: string) => ({ never: t`Never copied`, pending: t`Waiting to upload`, uploading: t`Uploading`,
-  bytes_verified: t`Copy verified`, abandoned: t`Abandoned`, deleted: t`Removed by retention` } as Record<string, string>)[state]
+  bytes_verified: t`Copy verified`, suspect: t`Failed its last check`, abandoned: t`Abandoned`, deleted: t`Removed by retention` } as Record<string, string>)[state]
   ?? sentenceCase(state);
 const sentenceCase = (state: string) => { const text = state.replace(/_/g, " "); return text.charAt(0).toUpperCase() + text.slice(1); };
 const backupStatusLabel = (status: string) => ({ never: t`Never run`, pending: t`Waiting to start`, running: t`Running`, promoting: t`Finishing`,
@@ -41,11 +40,11 @@ export function PlatformDashboardPanel() {
   const attention = problems.data?.results.find(problem => problem.status === "error");
   const refresh = () => { void dashboard.refetch(); void problems.refetch(); };
   // Problems has its own query: a failed dashboard must not hide the checks that explain it.
-  const state = dashboard.isLoading && problems.isLoading ? adminQueryState(dashboard, "platform dashboard") : { status: "ready" as const };
+  const state = dashboard.isLoading && problems.isLoading ? adminQueryState(dashboard, t`the platform dashboard`) : { status: "ready" as const };
   const callout: CalloutProps | undefined = dashboard.isError
     ? { size: "banner", tone: "danger", lead: isRetryable(dashboard.error) ? t`Couldn't load the platform dashboard.` : dashboard.error.message, body: dashboard.error.message, action: isRetryable(dashboard.error) ? { label: t`Retry`, onClick: () => { void dashboard.refetch(); } } : undefined }
     : attention ? { size: "banner", tone: "danger", lead: attention.message, body: t`Review this check before your next deployment change.`, action: { label: t`Open in control panel`, href: problemHref(attention) } } : undefined;
-  return <><QueryErrors queries={[dashboard]} />{<DashboardLayout header={{ title: t`Platform overview`, eyebrow: t`Space Works`,
+  return <>{<DashboardLayout header={{ title: t`Platform overview`, eyebrow: t`Space Works`,
     subtitle: t`Usage totals cover every live makerspace.`,
     meta: data ? <Trans>Checked <RelativeTime date={data.checked_at} /></Trans> : undefined,
     secondary: { label: t`Run checks now`, onClick: refresh, disabled: dashboard.isFetching || problems.isFetching, disabledReason: t`Checks are running.` } }}

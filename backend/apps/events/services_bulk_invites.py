@@ -1,7 +1,6 @@
 """Email-bound invitations disclose no admission credential to the mail outbox."""
 
 from django.utils.translation import gettext
-from django.conf import settings
 from django.db import transaction
 from django.db.models import F, Q
 from django.utils import timezone
@@ -14,6 +13,7 @@ from apps.integrations.dispatch_outbox import dispatch_email
 from apps.integrations.delivery_sources import DeliverySource, register
 from apps.integrations.delivery_content import render
 from apps.makerspaces.guards import require_module
+from apps.makerspaces.website_directory import public_url
 from . import event_authority
 from .event_permissions import MANAGE_INVITATIONS
 from .invites import create_invite, code_digest
@@ -84,7 +84,8 @@ def prepare_invitation(log):
     if not _email_navigation_available(event):
         return False
     render(log, subject=gettext("You're invited: {title}").format(title=event.title),
-           text_body=(gettext("You're invited to {title}. Sign in and verify your email to register.\n{value}/m/{slug}/events/{public_token}").format(title=event.title, value=settings.PUBLIC_APP_BASE_URL.rstrip('/'), slug=event.makerspace.slug, public_token=event.public_token)))
+           text_body=(gettext("You're invited to {title}. Sign in and verify your email to register.\n{url}").format(
+               title=event.title, url=public_url(event.makerspace, "events", event.public_token))))
     return True
 
 

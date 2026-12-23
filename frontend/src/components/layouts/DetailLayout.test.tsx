@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { expectNoA11yViolations } from "../../test/axe";
+import { DetailLayout } from "./DetailLayout";
 import { LayoutGalleryExample } from "./LayoutGalleryExamples";
 
 describe("DetailLayout", () => {
@@ -44,4 +45,33 @@ it("composes the drawer primitive and closes by keyboard", async () => {
   fireEvent.keyDown(document, { key: "Escape" });
   expect(close).toHaveBeenCalledOnce();
   await expectNoA11yViolations(container);
+});
+
+describe("leaveGuard (screens-02a F9)", () => {
+  const drawer = (onClose: () => void, leaveGuard?: string) => <DetailLayout presentation="drawer" open onClose={onClose} title="Drill" state={{ status: "ready" }} main={<p>Fields</p>} leaveGuard={leaveGuard} />;
+  it("asks before a drawer with unsaved changes closes, and keeps it open on Keep editing", () => {
+    const close = vi.fn();
+    render(drawer(close, "Your unsaved changes will be lost."));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.getByText("Your unsaved changes will be lost.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect(close).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Leave" }));
+    expect(close).toHaveBeenCalledOnce();
+  });
+  it("closes at once when nothing is unsaved", () => {
+    const close = vi.fn();
+    render(drawer(close));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(close).toHaveBeenCalledOnce();
+  });
+  it("asks before Back on a page", () => {
+    const back = vi.fn();
+    render(<DetailLayout title="Email" state={{ status: "ready" }} main={<p>Body</p>} back={{ label: "All emails", onClick: back }} leaveGuard="Unsaved." />);
+    fireEvent.click(screen.getByRole("button", { name: /All emails/ }));
+    expect(back).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Leave" }));
+    expect(back).toHaveBeenCalledOnce();
+  });
 });

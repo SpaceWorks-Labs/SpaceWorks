@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
-import type { ReactNode } from "react";
-import { ActionControl, Callout, DangerZone, DetailDrawer, PageHeader, Tabs } from "../ui";
+import { useState, type ReactNode } from "react";
+import { ActionControl, Callout, ConfirmDialog, DangerZone, DetailDrawer, PageHeader, Tabs } from "../ui";
 import type { Action, CalloutProps, DangerZoneProps, Identity, SecondaryAction, Tab } from "../ui";
 import { LayoutFrame, QueryContent } from "./LayoutFrame";
 import type { LayoutProps } from "./types";
@@ -23,11 +23,16 @@ export type DetailLayoutProps = LayoutProps & Presentation & {
   asideSide?: "start" | "end";
   footer?: { primary?: Action; secondary?: Action[] };
   danger?: DangerZoneProps[];
+  /** While set, closing the drawer or pressing Back asks first, with this text. */
+  leaveGuard?: string;
 };
 
 export function DetailLayout(props: DetailLayoutProps) {
   const { presentation = "page", back, identity, title, status, meta, actions, banner, tabs, activeTab, onTabChange,
-    main, aside, asideSide = "end", footer, danger = [], standalone, width, state, isEmpty, empty } = props;
+    main, aside, asideSide = "end", footer, danger = [], leaveGuard, standalone, width, state, isEmpty, empty } = props;
+  const [leaving, setLeaving] = useState<{ go: () => void } | null>(null);
+  const guarded = (go: () => void) => () => { if (leaveGuard) setLeaving({ go }); else go(); };
+  const guardedBack = back?.onClick ? { ...back, onClick: guarded(back.onClick) } : back;
   const primary = actions?.primary?.targetsTab && actions.primary.targetsTab === activeTab ? undefined : actions?.primary;
   const panel = <>
     <QueryContent state={state} isEmpty={isEmpty} empty={empty}>
@@ -45,12 +50,14 @@ export function DetailLayout(props: DetailLayoutProps) {
     </QueryContent>
   </>;
   const content = <LayoutFrame standalone={presentation === "page" && standalone} width={width} className={presentation === "drawer" ? "sw-overlay-content" : ""}>
-    <PageHeader headingLevel={presentation === "drawer" ? 2 : 1} title={title} identity={identity} status={status} back={presentation === "page" ? back : undefined}
+    <PageHeader headingLevel={presentation === "drawer" ? 2 : 1} title={title} identity={identity} status={status} back={presentation === "page" ? guardedBack : undefined}
       meta={meta?.map((part, index) => <span key={index}>{index ? <span aria-hidden="true"> · </span> : null}{part}</span>)}
       primary={primary} secondary={actions?.secondary} overflow={actions?.overflow} />
     {tabs?.length ? <Tabs tabs={tabs} activeKey={activeTab ?? tabs[0].key} onChange={onTabChange}>{panel}</Tabs> : panel}
   </LayoutFrame>;
-  return props.presentation === "drawer" ? <div className={`sw-detail-drawer sw-detail-drawer-${props.drawerWidth ?? 640}`}>
-    <DetailDrawer open={props.open} title={title} onClose={props.onClose}>{content}</DetailDrawer>
-  </div> : content;
+  const question = <ConfirmDialog open={Boolean(leaving)} title={t`Leave without saving?`} message={leaveGuard ?? ""}
+    confirmLabel={t`Leave`} cancelLabel={t`Keep editing`} onCancel={() => setLeaving(null)} onConfirm={() => { const go = leaving?.go; setLeaving(null); go?.(); }} />;
+  return <>{props.presentation === "drawer" ? <div className={`sw-detail-drawer sw-detail-drawer-${props.drawerWidth ?? 640}`}>
+    <DetailDrawer open={props.open} title={title} onClose={guarded(props.onClose)}>{content}</DetailDrawer>
+  </div> : content}{question}</>;
 }

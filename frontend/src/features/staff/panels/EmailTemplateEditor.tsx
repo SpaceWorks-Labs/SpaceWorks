@@ -1,7 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ConfirmDialog, ErrorText, Field, SettingsActions, StatusPill } from "../../../components/ui";
+import { Callout, ConfirmDialog, ErrorText, Field, SettingsActions, StatusPill } from "../../../components/ui";
 import { DetailLayout } from "../../../components/layouts";
 import { useSearchParams } from "react-router-dom";
 import { DefaultReference, MergeFields, PreviewPane, TemplateHeader, templateCategoryLabel } from "./EmailTemplateEditorParts";
@@ -17,6 +17,8 @@ export type TemplateSummary = {
   is_overridden: boolean;
   can_edit_space_default: boolean;
   overridable_types: MachineTypeOption[];
+  /** Why sending skips the stored text and uses the built-in one; empty when it is used. */
+  problem?: string;
 };
 export type SelectedTemplate = Pick<TemplateSummary, "stream" | "audience" | "key"> & {
   machineType: MachineTypeOption | null;
@@ -55,6 +57,7 @@ export function EmailTemplateEditor({
   const [search, setSearch] = useSearchParams();
   const tab = search.get("template_view") ?? "edit";
   const setTab = (value: string) => { const next = new URLSearchParams(search); next.set("template_view", value); setSearch(next); };
+  const [switchTo, setSwitchTo] = useState<{ type: MachineTypeOption | null } | null>(null);
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
   const [lastFocused, setLastFocused] = useState<FocusedField>("text_body");
   const subjectRef = useRef<HTMLInputElement>(null);
@@ -151,6 +154,7 @@ export function EmailTemplateEditor({
   const dirty = Boolean(detail.data && JSON.stringify(draft) !== JSON.stringify(detailToDraft(detail.data)));
   const submit = () => { if (detail.data && !save.isPending && !reset.isPending) save.mutate(); };
   const errors = placeFieldErrors(save.error, ["subject", "text_body", "html_body"]);
+  const problem = detail.data?.is_active ? detail.data.problem : "";
   const edit = <div className="grid gap-4">
     {detail.data ? <TemplateHeader detail={detail.data} active={draft.is_active} typeOverride={Boolean(selected.machineType)} onActive={is_active => setDraft({ ...draft, is_active })} /> : null}
     <Field label={t`Subject`} error={errors.on("subject")}><input ref={subjectRef} className="desk-input" value={draft.subject} onFocus={() => setLastFocused("subject")} onChange={event => setDraft({ ...draft, subject: event.target.value })} /></Field>
@@ -158,8 +162,8 @@ export function EmailTemplateEditor({
     <Field label={t`HTML body`} error={errors.on("html_body")}><textarea ref={htmlRef} className="desk-input min-h-56 text-base md:text-sm" value={draft.html_body} onFocus={() => setLastFocused("html_body")} onChange={event => setDraft({ ...draft, html_body: event.target.value })} /></Field>
   </div>;
   return <>
-    <DetailLayout title={detail.data?.label ?? t`Email template`} back={onBack ? { label: t`All templates`, onClick: onBack } : undefined}
-      status={<StatusPill label={detail.data?.is_overridden ? t`Edited` : t`Default`} tone={detail.data?.is_overridden ? "warn" : "neutral"} />}
+    <DetailLayout title={detail.data?.label ?? t`Email template`} leaveGuard={dirty ? t`Your unsaved changes will be lost.` : undefined} back={onBack ? { label: t`All templates`, onClick: onBack } : undefined}
+      status={<StatusPill label={problem ? t`Built-in text is sent` : detail.data?.is_overridden ? t`Edited` : t`Default`} tone={problem || detail.data?.is_overridden ? "warn" : "neutral"} />}
       meta={[t`${ph({ templateCategoryLabel: templateCategoryLabel(selected.stream) })} · To ${ph({ audience: templateCategoryLabel(selected.audience) })}`]}
       state={{ status: detail.isLoading ? "loading" : detail.error ? "error" : "ready", error: isRetryable(detail.error) ? (t`Couldn't load the template. Try again.`) : (detail.error instanceof Error ? detail.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(detail.error) ? () => { void detail.refetch(); } : undefined }}
       actions={{ primary: { label: t`Save`, pending: save.isPending, onClick: submit,
@@ -171,11 +175,14 @@ export function EmailTemplateEditor({
         const next = new URLSearchParams(search); next.set("template_view", value); return { key: value, label, href: `?${next}` };
       })} activeTab={tab}
       main={<div className="grid gap-6">
-        <EmailTemplateTypeSelector canEditSpaceDefault={selected.canEditSpaceDefault} types={selected.overridableTypes} selectedTypeId={selected.machineType?.id ?? null} onSelect={onSelectMachineType} />
+        <EmailTemplateTypeSelector canEditSpaceDefault={selected.canEditSpaceDefault} types={selected.overridableTypes} selectedTypeId={selected.machineType?.id ?? null} onSelect={type => { if (dirty) setSwitchTo({ type }); else onSelectMachineType(type); }} />
+        {problem ? <Callout size="inline" tone="warn" lead={t`This template cannot be used, so the built-in text is sent instead.`} body={t`${ph({ problem })} Edit the message to fix it.`} /> : null}
         {tab === "edit" ? edit : tab === "preview" ? <PreviewPane preview={preview.data} loading={preview.isFetching} error={preview.error} onRetry={isRetryable(preview.error) ? () => { void preview.refetch(); } : undefined} /> : detail.data ? <DefaultReference detail={detail.data} typeOverride={Boolean(selected.machineType)} /> : null}
         {errors.general ? <ErrorText message={errors.general} onRetry={isRetryable(save.error) ? submit : undefined} /> : null}
         {dirty && detail.data ? <><p className="text-sm text-muted">{t`Unsaved changes`}</p><SettingsActions pending={save.isPending} onSave={submit} onDiscard={() => { if (detail.data) setDraft(detailToDraft(detail.data)); }} /></> : null}
       </div>} aside={detail.data && tab === "edit" ? <MergeFields detail={detail.data} onInsert={insertField} /> : undefined} />
+    <ConfirmDialog open={Boolean(switchTo)} title={t`Leave without saving?`} message={t`Your unsaved changes will be lost.`} confirmLabel={t`Leave`} cancelLabel={t`Keep editing`}
+      onCancel={() => setSwitchTo(null)} onConfirm={() => { const next = switchTo; setSwitchTo(null); if (next) onSelectMachineType(next.type); }} />
     <ConfirmDialog open={resetDialogOpen} title={t`Reset email template?`} message={selected.machineType ? t`Reset this override to the space default?` : t`Reset this email template to the built-in default?`}
       confirmLabel={reset.error && isRetryable(reset.error) ? t`Retry` : t`Reset template`} tone="danger" pending={reset.isPending} error={reset.error}
       onConfirm={() => { if (!reset.isPending && !save.isPending) reset.mutate(); }} onCancel={() => setResetDialogOpen(false)} />

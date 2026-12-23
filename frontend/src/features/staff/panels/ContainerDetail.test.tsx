@@ -60,11 +60,17 @@ describe("contents tab", () => {
     expect(request).not.toHaveBeenCalledWith("/admin/containers/5/history");
     expect(screen.getByRole("link", { name: "History" })).toHaveAttribute("href", expect.stringContaining("containerTab=history"));
   });
-  it("shows the empty message twice (no products, no assets) and no sub-container line", async () => {
+  it("says once that an empty container is empty, with no sub-container line", async () => {
     contentsResult = async () => ({ products: [], assets: [], children: [] });
     mount();
-    await waitFor(() => expect(screen.getAllByText("This container is empty.")).toHaveLength(2));
+    expect(await screen.findByText("This container is empty.")).toBeVisible();
     expect(screen.queryByText(/Sub-containers/)).toBeNull();
+  });
+  it.each([["products", "No products here."], ["assets", "No single units here."]])("does not call a container empty when only its %s are missing (screens-02a F15)", async (missing, text) => {
+    contentsResult = async () => ({ ...contents, children: [], [missing]: [] });
+    mount();
+    expect(await screen.findByText(text)).toBeVisible();
+    expect(screen.queryByText("This container is empty.")).toBeNull();
   });
   it("shows a load error with retry, and does not claim the container is empty", async () => {
     contentsResult = async () => { throw new Error("Contents down"); };

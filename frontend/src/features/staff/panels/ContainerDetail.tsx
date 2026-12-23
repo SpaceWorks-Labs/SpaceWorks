@@ -51,6 +51,7 @@ export function ContainerDetail({ container, makerspaceId, canEditInventory, kit
   };
 
   const contents = useStaffGet<Contents>(["container-contents", container.id], `/admin/containers/${container.id}/contents`, panel === "contents");
+  const empty = Boolean(contents.data) && !contents.data!.products.length && !contents.data!.assets.length && !contents.data!.children.length;
   const history = useStaffGet<History>(["container-history", container.id], `/admin/containers/${container.id}/history`, panel === "history");
 
   const save = useMutation({
@@ -68,7 +69,7 @@ export function ContainerDetail({ container, makerspaceId, canEditInventory, kit
   });
   const href = (key: string) => { const next = new URLSearchParams(params); next.set("containerTab", key); return `?${next}`; };
   const query = panel === "contents" ? contents : panel === "history" ? history : null;
-  return <InventoryDetailNavigation><DetailLayout presentation="drawer" open onClose={onClose} title={container.label} identity={{ kind: "code", code: container.code || String(container.id) }} meta={[container.code ?? "", container.location ?? ""]}
+  return <InventoryDetailNavigation><DetailLayout leaveGuard={Object.keys(changes).length ? t`Your unsaved changes will be lost.` : undefined} presentation="drawer" open onClose={onClose} title={container.label} identity={{ kind: "code", code: container.code || String(container.id) }} meta={[container.code ?? "", container.location ?? ""]}
     status={<StatusPill label={container.is_active === false ? t`Inactive` : t`Active`} tone={container.is_active === false ? "neutral" : "success"} />}
     state={query ? inventoryQueryState(query, panel === "history" ? "scan history" : "container contents") : { status: "ready" }}
     tabs={["contents", "history", "details"].map(key => ({ key, label: ({ contents: t`Contents`, history: t`History`, details: t`Details` } as Record<string, string>)[key], href: href(key) }))} activeTab={panel}
@@ -89,15 +90,16 @@ export function ContainerDetail({ container, makerspaceId, canEditInventory, kit
       {panel === "contents" ? (
         <div className="mt-3 grid gap-2 rounded-md border border-line bg-bg p-2">
           {contents.isLoading ? <LogoLoader label={t`Loading…`} size={48} className="min-h-16 py-3" /> : null}
-          <h4 className="title-section">{t`Products`}</h4>
           {contents.error instanceof Error ? <p className="text-xs text-danger">{contents.error.message}</p> : null}
-          {!contents.isLoading && !contents.error && contents.data?.products.length ? contents.data.products.map((product) => (
+          {empty ? <p className="text-xs text-muted">{t`This container is empty.`}</p> : null}
+          {contents.data && !empty ? <><h4 className="title-section">{t`Products`}</h4>
+          {contents.data.products.length ? contents.data.products.map((product) => (
             <p key={product.id} className="text-xs text-muted">{t`${ph({ productName: product.name })} - ${ph({ availableQuantity: product.available_quantity })} available`}</p>
-          )) : !contents.isLoading && !contents.error ? <p className="text-xs text-muted">{t`This container is empty.`}</p> : null}
+          )) : <p className="text-xs text-muted">{t`No products here.`}</p>}
           <h4 className="title-section mt-1">{t`Asset units`}</h4>
-          {!contents.isLoading && !contents.error && contents.data?.assets.length ? contents.data.assets.map((asset) => (
+          {contents.data.assets.length ? contents.data.assets.map((asset) => (
             <AssetQrRow key={asset.id} asset={asset} canEditInventory={canEditInventory} warrantyEnabled={warrantyEnabled} />
-          )) : !contents.isLoading && !contents.error ? <p className="text-xs text-muted">{t`This container is empty.`}</p> : null}
+          )) : <p className="text-xs text-muted">{t`No single units here.`}</p>}</> : null}
           {contents.data?.children.length ? (
             <p className="mt-1 text-xs text-muted">{t`Sub-containers: ${ph({ children: contents.data.children.map((child) => child.label).join(", ") })}`}</p>
           ) : null}

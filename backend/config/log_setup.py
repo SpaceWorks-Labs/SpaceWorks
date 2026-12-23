@@ -125,5 +125,9 @@ def build_logging(level: str, *, json_output: bool) -> dict:
             "django.security": {"level": "WARNING", "propagate": True},
             "celery": {"level": level, "propagate": True},
             "apps": {"level": level, "propagate": True},
+            # The HTTP client logs every full request URL at INFO, and some URLs carry a secret
+            # (Apple and mobile push tokens). Failures are logged by the callers.
+            "httpx": {"level": "WARNING", "propagate": True},
+            "httpcore": {"level": "WARNING", "propagate": True},
         },
     }

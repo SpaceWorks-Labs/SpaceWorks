@@ -105,7 +105,11 @@ def event_cancelled(event, *, actor):
             order.status, order.closed_at = EventOrder.Status.CANCELLED, timezone.now()
             order.save(update_fields=["status", "closed_at"])
             release_hold(getattr(order, "hold", None), "cancelled")
-            cancel_pending(makerspace=order.makerspace, subject_type="event_order", subject_id=order.pk, actor=actor)
+            payment = cancel_pending(makerspace=order.makerspace, subject_type="event_order",
+                                     subject_id=order.pk, actor=actor)
+            if payment is not None and payment.status in PAID_PAYMENT_STATUSES:  # paid, never seated
+                open_order_due(order, amount=refundable_balance(payment), kind=EventOrderDue.Kind.EVENT_CANCELLED,
+                               actor=actor, reason_code="event_cancelled")
             release_order_uses(order, actor)
             record(actor, "event.order_cancelled", makerspace=order.makerspace, target=order,
                    meta={"order_id": order.pk, "reason": "event_cancelled"})
@@ -151,6 +155,6 @@ def after_event_charges(event, actor, *, registration_ids=None):
         try:
             run(event, actor=actor)
         except Exception:
-            logger.error("event_order_refund_hook_failed", extra={"event_id": event.pk})
+            logger.exception("event_order_refund_hook_failed", extra={"event_id": event.pk})
 
     transaction.on_commit(safely)

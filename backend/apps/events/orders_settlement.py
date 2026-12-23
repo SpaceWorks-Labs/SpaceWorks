@@ -110,6 +110,8 @@ def settle_locked(order, *, actor):
         return order
     hold, live = _hold_live(order)
     release_hold(hold, EventCheckoutHold.Reason.PAID)
+    if order.event_id and order.event.status == "cancelled":  # B02-F2: no seat to give, so the money is owed back
+        return unfulfilled(order, payment, actor=actor)
     if order.kind == EventOrder.Kind.TYPE_CHANGE:
         from .orders_type_change import settle_type_change
         return settle_type_change(order, actor=actor)

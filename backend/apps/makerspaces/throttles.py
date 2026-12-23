@@ -1,5 +1,6 @@
 from rest_framework.throttling import SimpleRateThrottle
 
+from apps.makerspaces.constants import SPONSOR_GUEST_INVITES_PER_HOUR
 from config.throttles import FixedWindowRateThrottle
 
 
@@ -74,6 +75,29 @@ class ProfileLookupDailyThrottle(ProfileLookupThrottle):
     scope = "profile_lookup_daily"
 
 
+class ProfileSectionThrottle(ProfileLookupThrottle):
+    """A profile page's sections (activity, events, projects, GitHub): the card's limits, counted per section,
+    so opening one page costs one lookup of each and no section is a faster way to walk every profile."""
+
+    def get_cache_key(self, request, view):
+        key = super().get_cache_key(request, view)
+        return key and f"{key}:{type(view).__name__}"
+
+
+class ProfileSectionDailyThrottle(ProfileSectionThrottle):
+    scope = "profile_lookup_daily"
+
+
+class SponsorGuestInviteThrottle(_AccountKeyed):
+    """Every address a member tries as a guest counts, whether or not it has an account."""
+
+    scope = "sponsor_guest_invite"
+    rate = f"{SPONSOR_GUEST_INVITES_PER_HOUR}/hour"
+
+    def get_cache_key(self, request, view):
+        return super().get_cache_key(request, view) if request.method == "POST" else None
+
+
 class HandleCheckThrottle(_AccountKeyed):
     """Username availability checks (M15): per account when signed in, otherwise per IP."""
 
@@ -86,4 +110,5 @@ class HandleCheckDailyThrottle(HandleCheckThrottle):
 
 
 PROFILE_LOOKUP_THROTTLES = (ProfileLookupThrottle, ProfileLookupDailyThrottle)
+PROFILE_SECTION_THROTTLES = (ProfileSectionThrottle, ProfileSectionDailyThrottle)
 HANDLE_CHECK_THROTTLES = (HandleCheckThrottle, HandleCheckDailyThrottle)

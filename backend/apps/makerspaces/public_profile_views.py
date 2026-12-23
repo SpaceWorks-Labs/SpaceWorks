@@ -19,7 +19,7 @@ from .public_profile_serializers import (
     PublicProjectSerializer, PublicProjectPageSerializer, PublicEventPageSerializer,
 )
 
-from .throttles import PROFILE_LOOKUP_THROTTLES
+from .throttles import PROFILE_LOOKUP_THROTTLES, PROFILE_SECTION_THROTTLES
 
 
 class OptionalCardAuthentication(SpaceWorksJWTAuthentication):
@@ -85,6 +85,7 @@ class PublicProfileView(PublicProfileBase):
 
 class PublicProfileActivityView(PublicProfileBase):
     authentication_classes = [SpaceWorksJWTAuthentication]
+    throttle_classes = [ClientTierRateThrottle, *PROFILE_SECTION_THROTTLES]
 
     @extend_schema(tags=["Public profiles"], parameters=[
         OpenApiParameter("from", str, description="First local date (inclusive)."),
@@ -101,6 +102,7 @@ class PublicProfileActivityView(PublicProfileBase):
 
 class PublicProfileEventsView(PublicProfileBase):
     authentication_classes = [SpaceWorksJWTAuthentication]
+    throttle_classes = [ClientTierRateThrottle, *PROFILE_SECTION_THROTTLES]
 
     @extend_schema(tags=["Public profiles"], parameters=[OpenApiParameter("page", int)],
                    responses={200: PublicEventPageSerializer, **REDIRECT, **ERRORS})
@@ -119,6 +121,7 @@ class PublicProfileEventsView(PublicProfileBase):
 
 class PublicProfileProjectsView(PublicProfileBase):
     authentication_classes = [SpaceWorksJWTAuthentication]
+    throttle_classes = [ClientTierRateThrottle, *PROFILE_SECTION_THROTTLES]
 
     @extend_schema(tags=["Public profiles"], parameters=[OpenApiParameter("page", int)],
                    responses={200: PublicProjectPageSerializer, **REDIRECT, **ERRORS})

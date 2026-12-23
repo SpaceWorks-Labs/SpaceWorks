@@ -19,7 +19,8 @@ from .runtime import assert_capability, capabilities_and_state
 @contextmanager
 def direct_upload(signing_client, *, backend_client, bucket, key, max_bytes, ttl, method="post"):
     """Admit one browser-writable URL; sign it inside the block so a failed signer keeps no reservation."""
-    host = urlsplit(getattr(getattr(signing_client, "meta", None), "endpoint_url", "") or "").hostname or ""
+    endpoint = str(getattr(getattr(signing_client, "meta", None), "endpoint_url", "") or "")
+    host = urlsplit(endpoint).hostname or ""
     if host == "r2.dev" or host.endswith(".r2.dev"):
         raise CapabilityError("storage_presign_requires_api_endpoint")
     free = getattr(settings, "SPACEWORKS_DEPLOYMENT_PROFILE", "full") == "free"

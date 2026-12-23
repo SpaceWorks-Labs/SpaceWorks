@@ -4,6 +4,7 @@ import { DetailLayout } from "../../../components/layouts";
 import { StructuredApiError } from "../../../lib/api";
 import { isRetryable } from "../../../lib/api/errors";
 import { useMemberPayout } from "./api";
+import { CommandResultProvider } from "./CommandResult";
 import { money, scopeIdentity } from "./format";
 import { PayeeCollection } from "./PayeeCollection";
 import { PayeeFilesSection } from "./PayeeFiles";
@@ -21,7 +22,7 @@ export function MemberPayoutDetail({ actorId, id, backHref }: { actorId: number;
     state={{ status: query.isPending ? "loading" : query.error ? "error" : "ready", error: query.error instanceof StructuredApiError && query.error.status === 404
       ? t`We couldn't find this reimbursement in your account.` : isRetryable(query.error) ? t`Your reimbursement could not be loaded.` : query.error?.message,
       onRetry: query.error && isRetryable(query.error) ? () => { void query.refetch(); } : undefined }}
-    main={row ? <div className="grid gap-6"><div key={`${scopeIdentity(actorId)}:${id}:${row.version}`} className="grid gap-6">
+    main={row ? <div className="grid gap-6"><CommandResultProvider key={`${scopeIdentity(actorId)}:${id}`}><div key={`${scopeIdentity(actorId)}:${id}:${row.version}`} className="grid gap-6">
       <p>{t`${ph({ approved: money(row.approved_minor, row.currency) })} approved · ${ph({ paid: money(row.effective_paid_minor, row.currency) })} recorded paid · ${ph({ remaining: money(row.remaining_minor, row.currency) })} remaining`}</p>
       <p>{t`Eligibility: ${ph({ eligibility: payoutEligibilityLabel(row.eligibility_status) })}`}</p>
       {payee ? <p>{payee.masked_details} · {payee.verified ? t`Routing verified` : t`Routing awaiting review`}</p> : null}
@@ -30,7 +31,7 @@ export function MemberPayoutDetail({ actorId, id, backHref }: { actorId: number;
       <PayeeReveal actorId={actorId} obligationId={id} version={row.version} allowed={permits(row, "payee_reveal")}
         reasonCodes={row.reason_codes?.reveal_payee} />
       <PayoutHistory entries={row.entries} />
-    </div>
+    </div></CommandResultProvider>
       {/* Outside the version-keyed block: each file command bumps the obligation version, and the
           files uploaded in this window must survive that refetch. Keyed by the owner and payee revision. */}
       <PayeeFilesSection key={`${scopeIdentity(actorId)}:${id}`} actorId={actorId} payout={row} />

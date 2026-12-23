@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { memberRequest, staffRequest } from "../../../lib/api";
 import type { CommandResult, FinanceDashboardData, FinanceScope, Page, PayeeContext, Payout, PayoutDetail } from "./types";
 import type { CommandData, PayoutCommand } from "./commands";
+import { useCommandResult } from "./CommandResult";
 
 export const payoutKey = (scope: FinanceScope) => ["event-payouts", window.location.host, scope.actorId, scope.makerspaceId] as const;
 export const payoutPath = (scope: FinanceScope) => `/admin/makerspaces/${scope.makerspaceId}/event-payouts`;
@@ -35,14 +36,16 @@ export function commandPath(scope: FinanceScope, id: string, action: PayoutComma
   return action.startsWith("entries/") ? `${payoutPath(scope)}/${action}/`
     : `${payoutPath(scope)}/${encodeURIComponent(id)}/${action}/`;
 }
-export function usePayoutCommand<Action extends PayoutCommand>(scope: FinanceScope, id: string, action: Action) {
+/** `saved` is reported once the new version has loaded, because that reload remounts the form that sent it. */
+export function usePayoutCommand<Action extends PayoutCommand>(scope: FinanceScope, id: string, action: Action, saved?: string) {
+  const report = useCommandResult();
   const client = useQueryClient();
   const identity = useCommandIdentity();
-  return useMutation({ ...privateQuery, mutationFn: async (data: CommandData<Action>) => {
+  return useMutation({ ...privateQuery, onMutate: () => { report(); }, mutationFn: async (data: CommandData<Action>) => {
     const operation = identity.forPayload({ scope, id, action, data });
     return staffRequest<CommandResult>(commandPath(scope, id, action), { method: "POST", cache: "no-store",
       headers: { "Idempotency-Key": operation }, body: JSON.stringify({ ...data, operation_id: operation }) });
-  }, onSuccess: async () => { identity.clear(); await client.invalidateQueries({ queryKey: payoutKey(scope) }); } });
+  }, onSuccess: async () => { identity.clear(); await client.invalidateQueries({ queryKey: payoutKey(scope) }); report(saved); } });
 }
 export function useMemberPayoutHistory(actorId: number, page: number) {
   return useQuery({ ...privateQuery, queryKey: [...memberPayoutKey(actorId), "list", page],

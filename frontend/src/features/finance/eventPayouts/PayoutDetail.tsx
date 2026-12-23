@@ -3,6 +3,7 @@ import { payoutStateLabel } from "./labels";
 import { useState } from "react";
 import { DetailLayout } from "../../../components/layouts";
 import { usePayout } from "./api";
+import { CommandResultProvider } from "./CommandResult";
 import { PayeeReveal } from "./PayeeReveal";
 import { PayeeReview } from "./PayeeReview";
 import { PayoutRecording } from "./PayoutRecording";
@@ -21,8 +22,8 @@ export function PayoutDetail({ scope, id, poolVersion }: { scope: FinanceScope; 
   const row = query.data;
   return <DetailLayout title={row?.event_title ?? t`Payout obligation`} state={{ status: query.isPending ? "loading" : query.error ? "error" : "ready",
     error: isRetryable(query.error) ? (t`This obligation could not be loaded.`) : (query.error instanceof Error ? query.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(query.error) ? () => { void query.refetch(); } : undefined }}
-    status={row ? payoutStateLabel(row.state) : undefined} main={row ? <DetailContent key={`${scopeIdentity(scope.actorId, scope.makerspaceId)}:${id}:${row.version}:${row.allowed_actions?.join()}`}
-      scope={scope} row={row} poolVersion={row.expected_pool_version ?? poolVersion} /> : null} />;
+    status={row ? payoutStateLabel(row.state) : undefined} main={row ? <CommandResultProvider key={`${scopeIdentity(scope.actorId, scope.makerspaceId)}:${id}`}><DetailContent key={`${scopeIdentity(scope.actorId, scope.makerspaceId)}:${id}:${row.version}:${row.allowed_actions?.join()}`}
+      scope={scope} row={row} poolVersion={row.expected_pool_version ?? poolVersion} /></CommandResultProvider> : null} />;
 }
 function DetailContent({ scope, row, poolVersion }: { scope: FinanceScope; row: Detail; poolVersion?: number }) {
   const [correction, setCorrection] = useState<PayoutEntry | undefined>();

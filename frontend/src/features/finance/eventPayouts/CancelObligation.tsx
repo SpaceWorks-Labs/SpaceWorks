@@ -7,7 +7,6 @@ import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
 import { money, reasonIsValid } from "./format";
 import { StructuredApiError } from "../../../lib/api/errors";
 import { ReasonCodeField } from "./ReasonCodeField";
-import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 export function CancelObligation({ scope, payout, poolVersion }: {
   scope: FinanceScope; payout: Payout & Pick<PayoutDetail, "reason_codes">; poolVersion?: number;
@@ -16,8 +15,8 @@ export function CancelObligation({ scope, payout, poolVersion }: {
   const [note, setNote] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [review, setReview] = useState(false);
-  const mutation = usePayoutCommand(scope, payout.id, "cancel");
   const closeRemainder = payout.effective_paid_minor > 0 && permits(payout, "close_remainder");
+  const mutation = usePayoutCommand(scope, payout.id, "cancel", closeRemainder ? t`The unpaid remainder was closed.` : t`The unpaid obligation was cancelled.`);
   const canCancel = permits(payout, "cancel_unpaid");
   const eligible = payout.state === "open" && payout.remaining_minor > 0 &&
     (payout.effective_paid_minor === 0 ? canCancel : closeRemainder) && payout.current_revision_sequence !== null &&
@@ -50,6 +49,5 @@ export function CancelObligation({ scope, payout, poolVersion }: {
       : t`Cancellation requires an unpaid open obligation and its current budget version when attached.`}</p> : null}
     {mutation.error ? <p role="alert">{mutation.error instanceof StructuredApiError && mutation.error.detail ? mutation.error.detail
       : t`Cancellation failed. Reload current versions and confirm your recent finance authentication.`}</p> : null}
-    {mutation.isSuccess ? <LiveStatus>{closeRemainder ? t`The unpaid remainder was closed.` : t`The unpaid obligation was cancelled.`}</LiveStatus> : null}
   </section>;
 }

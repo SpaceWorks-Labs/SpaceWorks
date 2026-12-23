@@ -8,7 +8,6 @@ import { EvidenceDetails } from "./DecisionHistory";
 import type { FinanceScope, Hold, PayoutDetail } from "./types";
 import { ReasonCodeField } from "./ReasonCodeField";
 import { formatDateTime } from "../../../lib/format";
-import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 // Named placeholders, and the review time formatted rather than shown as ISO text (line-web-02-r2 F7, P6-F10).
 function holdText({ kind, reason_code, hold_until }: Hold) {
@@ -39,7 +38,7 @@ function HoldForm({ scope, payout, hold }: { scope: FinanceScope; payout: Payout
   const [until, setUntil] = useState("");
   const [evidence, setEvidence] = useState("");
   const [confirmed, setConfirmed] = useState(false);
-  const mutation = usePayoutCommand(scope, payout.id, hold ? "release-hold" : "hold");
+  const mutation = usePayoutCommand(scope, payout.id, hold ? "release-hold" : "hold", t`The hold change was recorded.`);
   const references = evidence.trim() ? evidence.split(",").map(value => Number(value.trim())) : [];
   const valid = reasonIsValid(reason) && confirmed && references.length <= 100
     && references.every(id => Number.isSafeInteger(id) && id > 0) && (!until || Boolean(utcInstant(until)));
@@ -64,14 +63,13 @@ function HoldForm({ scope, payout, hold }: { scope: FinanceScope; payout: Payout
     <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />{hold ? t`I confirm this finance release.` : t`I confirm this finance hold.`}</label>
     <button className="desk-button min-h-11" disabled={!valid || mutation.isPending} type="submit">{hold ? t`Release hold` : t`Place hold`}</button>
     {mutation.error ? <p role="alert">{t`The hold change failed. Reload current eligibility and confirm recent authentication.`}</p> : null}
-    {mutation.isSuccess ? <LiveStatus>{t`The hold change was recorded.`}</LiveStatus> : null}
   </form>;
 }
 
 function Acknowledgement({ scope, payout }: { scope: FinanceScope; payout: PayoutDetail }) {
   const [reason, setReason] = useState("");
   const [confirmed, setConfirmed] = useState(false);
-  const mutation = usePayoutCommand(scope, payout.id, "acknowledge-eligibility");
+  const mutation = usePayoutCommand(scope, payout.id, "acknowledge-eligibility", t`Acknowledgement recorded.`);
   if (!permits(payout, "acknowledge_eligibility")) return null;
   return <form className="grid gap-3 rounded-2xl border border-line p-4" aria-label={t`Acknowledge eligibility correction`}
     onSubmit={event => { event.preventDefault(); if (!payout.eligibility_evidence || !confirmed || !reasonIsValid(reason) || mutation.isPending) return;
@@ -82,7 +80,6 @@ function Acknowledgement({ scope, payout }: { scope: FinanceScope; payout: Payou
     <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />{t`I reviewed the corrected evidence.`}</label>
     <button className="desk-button min-h-11" type="submit" disabled={!payout.eligibility_evidence || !confirmed || !reasonIsValid(reason) || mutation.isPending}>{t`Acknowledge eligibility`}</button>
     {mutation.error ? <p role="alert">{t`Acknowledgement failed. Reload the latest evidence revision.`}</p> : null}
-    {mutation.isSuccess ? <LiveStatus>{t`Acknowledgement recorded.`}</LiveStatus> : null}
   </form>;
 }
 

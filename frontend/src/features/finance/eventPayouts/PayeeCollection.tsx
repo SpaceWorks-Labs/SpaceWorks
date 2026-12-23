@@ -4,6 +4,7 @@ import { paymentMethodLabel } from "../../../lib/money";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { memberRequest } from "../../../lib/api";
+import { useCommandResult } from "./CommandResult";
 import { memberPayoutKey, memberPayoutPath, useCommandIdentity, usePayeeContext } from "./api";
 import { scopeIdentity } from "./format";
 import { reasonCodeText } from "./labels";
@@ -27,6 +28,9 @@ export function PayeeCollection({ actorId, payout }: { actorId: number; payout: 
 function CollectionForm({ actorId, payout, context }: { actorId: number; payout: PayoutDetail; context: PayeeContext }) {
   const client = useQueryClient();
   const identity = useCommandIdentity();
+  const report = useCommandResult();
+  // Reported above this form, which remounts with the new version (screens-09 F7).
+  const recorded = () => report(t`Routing change recorded. The updated view shows only masked values.`);
   const request = usePrivateRequest<CommandResult>(`${scopeIdentity(actorId)}:${payout.id}:${payout.version}`);
   const [selection, setSelection] = useState("");
   const [details, setDetails] = useState<Record<string, string>>({});
@@ -53,7 +57,7 @@ function CollectionForm({ actorId, payout, context }: { actorId: number; payout:
   const valid = editable && chosen && consent && fields.every(field => details[field]?.trim());
   const save = async () => {
     if (!valid || !chosen || submitLock.current) return;
-    submitLock.current = true;
+    submitLock.current = true; report();
     try {
       const payload = { expected_version: payout.version, expected_payee_version: payee?.version ?? null,
         country: chosen[0], method: chosen[1], template_key: chosen[2], template_version: chosen[3],
@@ -70,6 +74,7 @@ function CollectionForm({ actorId, payout, context }: { actorId: number; payout:
         if (!signal.aborted) {
           setDetails({}); setConsent(false); identity.clear();
           await client.invalidateQueries({ queryKey: memberPayoutKey(actorId) });
+          recorded();
         }
         return result;
       });
@@ -99,13 +104,14 @@ function CollectionForm({ actorId, payout, context }: { actorId: number; payout:
       <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={deleteConfirmed} onChange={event => setDeleteConfirmed(event.target.checked)} />{t`Delete routing details when the retention policy permits.`}</label>
       <button type="button" className="desk-button-danger-outline min-h-11" disabled={!deleteConfirmed || request.pending} onClick={() => {
         const data = { expected_version: payout.version }; const operation = identity.forPayload({ action: "delete", id: payout.id, data });
+        report();
         void request.run(async signal => {
           const result = await memberRequest<CommandResult>(`${memberPayoutPath(payout.id)}/payee/`, { method: "DELETE", cache: "no-store", signal,
             headers: { "Idempotency-Key": operation }, body: JSON.stringify({ ...data, operation_id: operation }) });
-          if (!signal.aborted) await client.invalidateQueries({ queryKey: memberPayoutKey(actorId) }); return result;
+          if (!signal.aborted) { await client.invalidateQueries({ queryKey: memberPayoutKey(actorId) }); recorded(); }
+          return result;
         });
       }}>{t`Delete retained routing details`}</button></> : null}
     {request.failed ? <p role="alert">{t`Routing was not changed. Check the template, reload current versions and try again. Unpaid obligations and active retention holds prevent deletion.`}</p> : null}
-    {request.data ? <LiveStatus>{t`Routing change recorded. The updated view shows only masked values.`}</LiveStatus> : null}
   </section>;
 }

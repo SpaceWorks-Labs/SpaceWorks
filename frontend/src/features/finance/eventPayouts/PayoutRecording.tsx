@@ -7,7 +7,6 @@ import { amendable, collectedPayee, permits } from "./types";
 import type { FinanceScope, PayoutDetail, PayoutEntry } from "./types";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { ReasonCodeField } from "./ReasonCodeField";
-import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 export function PayoutRecording({ scope, payout, amends }: { scope: FinanceScope; payout: PayoutDetail; amends?: PayoutEntry }) {
   const payee = collectedPayee(payout.payee);
@@ -19,7 +18,7 @@ export function PayoutRecording({ scope, payout, amends }: { scope: FinanceScope
   const [reason, setReason] = useState("");
   const [isVoid, setIsVoid] = useState(amends?.is_void ?? false);
   const [confirmed, setConfirmed] = useState(false);
-  const mutation = usePayoutCommand(scope, payout.id, amends ? `entries/${encodeURIComponent(amends.id)}/amend` : "record");
+  const mutation = usePayoutCommand(scope, payout.id, amends ? `entries/${encodeURIComponent(amends.id)}/amend` : "record", t`The payout history was saved.`);
   const minor = decimalToMinor(amount, payout.currency) ?? Number.NaN;
   // A metadata-only correction preserves server timestamp precision, including microseconds.
   const instant = amends && !paidAtEdited ? amends.paid_at : utcInstant(paidAt);
@@ -57,6 +56,5 @@ export function PayoutRecording({ scope, payout, amends }: { scope: FinanceScope
     {!versionKnown ? <p className="text-sm text-warn-ink">{t`The payee's current version is unknown. Reload this obligation before recording.`}</p> : null}
     <button className="desk-button min-h-11" type="submit" disabled={!valid || mutation.isPending}>{mutation.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : amends ? t`Append correction` : t`Record completed payout`}</button>
     {mutation.error ? <p role="alert">{t`This record was not saved. Reload current versions and confirm your recent finance authentication.`}</p> : null}
-    {mutation.isSuccess ? <LiveStatus>{t`The payout history was saved.`}</LiveStatus> : null}
   </form>;
 }

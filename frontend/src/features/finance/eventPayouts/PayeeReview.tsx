@@ -5,14 +5,13 @@ import { reasonIsValid } from "./format";
 import { collectedPayee, permits } from "./types";
 import type { FinanceScope, PayoutDetail } from "./types";
 import { ReasonCodeField } from "./ReasonCodeField";
-import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 export function PayeeReview({ scope, payout }: { scope: FinanceScope; payout: PayoutDetail }) {
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
   const [inspected, setInspected] = useState(false);
-  const verify = usePayoutCommand(scope, payout.id, "payee/verify");
-  const correction = usePayoutCommand(scope, payout.id, "payee/request-correction");
+  const verify = usePayoutCommand(scope, payout.id, "payee/verify", t`Payee review recorded.`);
+  const correction = usePayoutCommand(scope, payout.id, "payee/request-correction", t`Payee review recorded.`);
   const payee = collectedPayee(payout.payee);
   if (!payee || (!permits(payout, "payee_verify") && !permits(payout, "payee_request_correction"))) return null;
   const payload = { expected_version: payout.version, payee_revision_id: payee.id, expected_payee_version: payee.version };
@@ -31,6 +30,5 @@ export function PayeeReview({ scope, payout }: { scope: FinanceScope; payout: Pa
     {permits(payout, "payee_request_correction") ? <button type="button" className="desk-button min-h-11" disabled={pending || !reasonIsValid(reason) || !note.trim()}
       onClick={() => correction.mutate({ ...payload, reason_code: reason, note })}>{t`Request owner correction`}</button> : null}
     {verify.error || correction.error ? <p role="alert">{t`Payee review failed. Reload the current revision and confirm recent authentication.`}</p> : null}
-    {verify.isSuccess || correction.isSuccess ? <LiveStatus>{t`Payee review recorded.`}</LiveStatus> : null}
   </section>;
 }

@@ -51,8 +51,8 @@ registry (no installation used it). A single-box install must move to standard c
   default, per-space override, a warning at 80% and refusal of new items only at 100%.
 - **Look and feel** — one box-opening loading animation, page and side bar motion that respects reduced motion, and one
   solid black dark theme.
-- **Front page changes** — the "Find a space near you" section is removed (the Spaces link and `/spaces` stay); native
-  Android and iOS apps are shown as released and download from GitHub Releases only; each module has a `/features/<module>` page.
+- **Front page changes** — the "Find a space near you" section is removed (the Spaces link and `/spaces` stay); the
+  native Android and iOS apps are in development, with no release to download yet; each module has a `/features/<module>` page.
 - **Security review fixes** — every finding of the independent reviews fixed: profile and directory privacy, minors,
   pinned outbound transport, display secrets out of logs, adapter recording deletion, staging-key presigns, per-space
   machine access grants, PIN budgets, `card_qr` needs the member PIN, append-only adapter logs (`devices.0013`),
@@ -67,7 +67,7 @@ registry (no installation used it). A single-box install must move to standard c
 - **Input limits on forms and the API** — every writable field now has a size limit taken from its database column or the data it stores (JSON values 50,000 characters, member-import fields 100,000, descriptions 20,000, maintenance summaries 10,000, asset QR payloads 2,000, re-authentication passwords 4,096). Over-long input is refused with a normal `400` that names the field.
 - **Fixes** — a quarantined backup can be acknowledged again (the acknowledgement text was longer than its field), printer binding detail pages no longer fail with a server error, imported volunteer shift entries keep their description, and three race conditions (staff card print counts, trial reminders, browser alerts) are closed.
 - **Sign-in and install** — optional superadmin two-step sign-in, install-time two-step and provider choices (`set_login_methods`), member sign-in with GitHub, installer option 6 for control-plane web access with rollback, and area-based setup questions.
-- **Help centre** — 136 in-app articles, including refusal and Retry rules, charge tracking, notification timing, travel support and installer choices.
+- **Help centre** — 160 in-app articles, in English and German, including refusal and Retry rules, charge tracking, notification timing, travel support and installer choices.
 - **Redis** — Redis stays the default (bundled or external; "no Redis" cron mode remains an opt-in). The bundled image is pinned (`REDIS_IMAGE_TAG`), has
   append-only persistence on a new `redis_data` volume (empty after upgrade) and a memory cap; the API survives a Redis
   outage and single-use security checks fail closed. See [Redis](docs/architecture/redis.md).

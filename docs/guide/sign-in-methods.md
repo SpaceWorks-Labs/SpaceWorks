@@ -152,7 +152,7 @@ only ever gives a member session.
 
 ## Mobile apps
 
-The official Android and iOS apps sign in with a password, a phone code, Google, Apple or your own
+The official Android and iOS apps are in development and have no release yet. They are built to sign in with a password, a phone code, Google, Apple or your own
 identity server, and each sign-in is tied to that installed app. GitHub and passkeys are website-only for
 now. Staff in the app take an extra step (a second factor) before they can act for a space.
 

@@ -177,6 +177,23 @@ def test_list_and_export_filter_by_status():
     body = exported.content.decode()
     assert "Requested item" in body
     assert "Received item" not in body
+
+
+def test_export_follows_the_search_shown_on_screen():
+    """screens-02a F13: the file holds the rows the searched list shows."""
+    space = make_space("proc-export-search")
+    admin = make_space_manager("proc-export-search-mgr", space)
+    for name in ("Solder wire", "Drill bit"):
+        ToBuyItem.objects.create(makerspace=space, kind=ToBuyItem.Kind.HARDWARE, name=name)
+
+    response = authenticated_client(admin).get(f"{export_url(space)}?q=solder")
+
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert "Solder wire" in body
+    assert "Drill bit" not in body
+
+
 def test_export_csv_scoped_to_viewable_kinds():
     space = make_space("proc-csv")
     manager = make_print_manager("proc-csv-mgr", space)

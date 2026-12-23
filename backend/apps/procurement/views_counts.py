@@ -21,10 +21,12 @@ from apps.admin_api.permissions import IsActiveStaff
 from apps.procurement import access
 from apps.procurement.models import ToBuyItem
 from apps.procurement.views_common import PROCUREMENT_ERROR_RESPONSES, SEARCH_PARAM, apply_search_filter, require_tobuy
+from apps.procurement.views_items_export import ToBuyExportView
 from apps.procurement.views_items import ToBuyListCreateView, _procurement_scope, _scoped_items, _scoped_makerspace
 
-# The list already applies `q` (through `apply_status_filter`); this adds the parameter to its OpenAPI entry.
+# The list and its export already apply `q` (through `apply_status_filter`); this adds the parameter to their OpenAPI entries.
 extend_schema_view(get=extend_schema(parameters=[SEARCH_PARAM]))(ToBuyListCreateView)
+extend_schema_view(get=extend_schema(parameters=[SEARCH_PARAM]))(ToBuyExportView)
 
 COUNTS_RESPONSE = inline_serializer("ToBuyCounts", fields={
     "total": serializers.IntegerField(),

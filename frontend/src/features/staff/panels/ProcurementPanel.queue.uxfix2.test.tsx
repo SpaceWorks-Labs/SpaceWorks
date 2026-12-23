@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { ProcurementPanel } from "./ProcurementPanel";
+import { downloadStaffFile } from "../../../lib/api";
 import type { Makerspace } from "./shared";
 import { StructuredApiError } from "../../../lib/api/errors";
 
@@ -83,4 +84,14 @@ it("rejects oversized quantities and retries a valid add with the original key",
   expect(first).toMatch(/^[0-9a-f-]{36}$/);
   expect(second).toBe(first);
   expect(JSON.parse(String(create.mock.calls[0][1].body))).toMatchObject({ name: "New solder", quantity: 2 });
+});
+
+it("exports the searched list, not the whole stage (screens-02a F13)", async () => {
+  render(<MemoryRouter initialEntries={["/admin/to-buy?q=drill"]}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ProcurementPanel makerspace={space} /></QueryClientProvider></MemoryRouter>);
+  fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Export CSV" }));
+  await waitFor(() => expect(downloadStaffFile).toHaveBeenCalled());
+  const url = new URL(String(vi.mocked(downloadStaffFile).mock.calls[0][0]), "http://x");
+  expect(url.searchParams.get("q")).toBe("drill");
+  expect(url.searchParams.get("status")).toBe("requested");
 });

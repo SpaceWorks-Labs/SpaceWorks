@@ -162,6 +162,7 @@ export function ProcurementPanel({
     mutationFn: (format: "csv" | "xlsx") => {
       const params = new URLSearchParams({ format });
       if (statusFilter !== "all") params.set("status", statusFilter);
+      if (term) params.set("q", term);
       return downloadStaffFile(`${base}/export?${params.toString()}`, `to-buy-${makerspace.slug}.${format}`);
     },
   });
@@ -182,7 +183,7 @@ export function ProcurementPanel({
     overflow: [{ label: t`Group by area and machine`, onClick: () => showView("groups") }, { label: t`Export CSV`, pending: exportToBuy.isPending, onClick: () => exportToBuy.mutate("csv") }, { label: t`Export Excel`, pending: exportToBuy.isPending, onClick: () => exportToBuy.mutate("xlsx") }] }}
     callout={rows.some(item => item.status === "received" && !item.moved_to_inventory_at) ? { size: "banner", tone: "warn", lead: t`Received items aren't in inventory yet.`, body: t`Move a purchase onto the shelves when it's ready.`, action: { label: t`Move them`, onClick: () => setMoveTarget(rows.find(item => item.status === "received" && !item.moved_to_inventory_at)!) } } : undefined}
     state={inventoryQueryState(items, "the list")} isEmpty={!rows.length} filtered={statusFilter !== "all" || Boolean(term)}
-    filters={{ search: { label: t`Search items or vendors`, value: search, onChange: value => setParams(current => { const next = new URLSearchParams(current); if (value) next.set("q", value); else next.delete("q"); return next; }) } }}
+    filters={{ search: { label: t`Search items or vendors`, value: search, onChange: value => setParams(current => { const next = new URLSearchParams(current); if (value) next.set("q", value); else next.delete("q"); return next; }, { replace: true }) } }}
     empty={{ message: t`Nothing on the list yet. Add the first thing your space needs.`, action: add }}
     filteredEmpty={term ? { message: t`Nothing matches “${term}” in this stage.`, action: { label: t`Clear search`, onClick: () => setParams(current => { const next = new URLSearchParams(current); next.delete("q"); return next; }) } }
       : { message: t`Nothing in this stage yet. Add an item or view all stages.`, action: { label: t`View all`, href: tabHref("all") } }}

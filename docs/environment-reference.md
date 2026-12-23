@@ -3,9 +3,8 @@
 Every environment variable the backend reads, grouped by area. The complete list spans
 this page, [delivery, sign-in and rate limits](environment-reference-delivery.md),
 and [operations](environment-operations.md). Compose-only host settings and the frontend's
-build and container settings are at the end of this page. The local drift test
-`backend/tests/test_environment_reference_drift.py` (test suites are kept out of the
-repository) fails when a name in `apps/backup/settings_policy.ENV_SURFACE` (itself pinned
+build and container settings are at the end of this page. The drift test
+`backend/tests/test_environment_reference_drift.py` fails when a name in `apps/backup/settings_policy.ENV_SURFACE` (itself pinned
 to what the code reads) is missing here. The env examples (`.env.example`, `.env.production.example`, `backend/.env.example`)
 deliberately carry only what a deployment must decide; everything else has a default that
 is correct off-box, shown below. Installer/Compose-only rows are classified separately
@@ -178,6 +177,7 @@ Any of the three Redis URLs may carry a password (`redis://:PASSWORD@host:6379/0
 | `PUBLIC_IMAGE_BUCKET` | `'public-images'` | Anonymous-read bucket for public item photos and space logos and covers. |
 | `PUBLIC_IMAGE_MAX_BYTES` | `10485760` | Largest public image upload, in bytes. |
 | `PUBLIC_IMAGE_URL_TTL_SECONDS` | `300` | Lifetime of a presigned public-image upload URL. |
+| `PUBLIC_INVENTORY_SORT_VISIBLE_ONLY` | `False` | `True` ranks a public item whose exact count is hidden as zero when the catalogue is sorted by most used or popular, so the order gives nothing away. |
 | `STORAGE_PRESIGN_METHOD` | `'post'` | `post` (MinIO) or `put` (R2, Supabase Storage). |
 
 ## Upload limits and evidence retention

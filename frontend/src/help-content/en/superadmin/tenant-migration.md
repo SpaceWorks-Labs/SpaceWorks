@@ -17,6 +17,8 @@ Open **Move a space** on both servers and work through the steps in order:
 
 ![Screenshot: the Move a space steps](screenshot:sa-tenant-migration)
 
+Keep the page open on the source until the switch-over is done. It keeps the pause on changes alive, and tells you if the pause ran out or the space was reopened. Then export again and pair again: an older archive can no longer switch over.
+
 It's one-way. The source space is archived, not deleted, and only one server is writable at a time. Staff sign-ins travel with the space.
 
 ## A space moving to its own server
@@ -27,6 +29,8 @@ A Space Manager asks from **Backup & restore**, **Move to your own server**.
 2. Open it, paste the new server's public key and press **Run export**.
 3. Download the encrypted archive and give it, with its checksum, to the new server's operator.
 4. Delete the file from this server, and archive the space once the move is confirmed.
+
+If the import stops on the new server, its operator runs the same command again with `--retry` and the import number. That never changes the old server. If the space was reopened after the export, make a new export first.
 
 Every step needs you to confirm your identity again. The space is read-only while the export runs.
 

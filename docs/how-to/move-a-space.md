@@ -49,6 +49,21 @@ scripts/spaceworks-compose.sh bundled run --rm -v "$PWD/move.tar.age:/move.tar.a
 5. **Check.** Open the space and confirm members, loans and evidence. Re-issue kiosk station URLs and PINs.
 6. **Retire the source** space only once the move is confirmed.
 
+### If the import stops
+
+The command prints an import number first. If storage or the database does not answer for a while, the import
+stays open and this server's scheduler retries it for about five hours. To finish it yourself, or after it was
+marked failed, wait 15 minutes and run the same command again with `--retry`:
+
+```bash
+python manage.py import_portable_tenant_dump --archive /move.tar.age --sha256 <digest> \
+  --actor-id <superadmin id> --retry <import number>
+```
+
+It checks that the archive is the same one, puts its files back, verifies them and activates the space. The
+people and records that were already imported are kept, and the source server is never contacted or changed. If
+the import stopped before it created the space, the command says so: run it again without `--retry`.
+
 ## What travels and what does not
 
 - Every person is created. Staff keep their roles; staff and members keep their password, authenticator and recovery codes. Passkeys only travel when the destination answers on the same domain.
@@ -56,11 +71,15 @@ scripts/spaceworks-compose.sh bundled run --rm -v "$PWD/move.tar.age:/move.tar.a
 - If an email already exists on the destination, the import refuses. Pass a `--decisions` file that links that person instead.
 - Wallet signing credentials, platform request-rate overrides, the hosting switch and each space's hosting type are platform-level and are re-entered on the target.
 
-> **Warning** A frozen space cannot be changed. If a move is interrupted and its gate expires or is orphaned, a superadmin can reopen the source with `python manage.py recover_source_migration_gate --makerspace <slug> --actor <username>`.
+> **Warning** A frozen space cannot be changed. If a move is interrupted and its gate expires or is orphaned, a superadmin can reopen the source with `python manage.py recover_source_migration_gate --makerspace <slug> --actor <username>`. From then on people can change the space again, so every archive made before is out of date. Export again; do not import the earlier file.
 
 ## Between hosted servers
 
 Superadmins can also run and track moves from **Platform > Data & recovery** (the tenant migration pages) and import a space archive under **Import a space**.
+
+Keep the move page open on the source until the switch-over is done: it renews the pause on changes, which otherwise ends after two hours. If the pause ran out or the space was reopened, the page says so and the source refuses to retire: export again and pair again. An archive made with the `export_tenant_migration_archive` command works the same way; one made before this check existed must be exported again.
+
+A file handed over by hand (the self-host move above) has no such check, because the two servers never talk. Retire the source only when nobody changed it after the export.
 
 ## See also
 

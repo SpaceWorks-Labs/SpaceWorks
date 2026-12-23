@@ -55,7 +55,9 @@ the lifecycle/object-mutation half in `source_gate_object_guards.py`);
   closure approval); the self-host move (release 2 L11): `models_selfhost_move.py`, `selfhost_move.py`
   (request, decide, export), `selfhost_move_import.py` + `management/commands/import_portable_tenant_dump.py`
   (target import), `views_selfhost_move.py` (Space Manager request + status), `admin_selfhost_move.py`,
-  `selfhost_move_notifications.py`; `materialization.py` (+ `materialization_rows.py`) + `raw_repository.py` + `row_planning.py`
+  `selfhost_move_notifications.py`; `cutover_authority.py` (the freeze an archive was made under, checked by
+  `cutover.retire_source`); `finalization_retry.py` (transient errors keep a committed import resumable) and
+  `import_retry.py` (`--retry`: finish a stopped import from the same archive); `materialization.py` (+ `materialization_rows.py`) + `raw_repository.py` + `row_planning.py`
   (+ `row_values.py`, `row_references.py`)/`row_dispositions.py` (one-shot insertion); `services_import_job.py` re-exports `services_import_run.py`
   (requester checks and attempt-fenced execution) with `import_run_lock.py` holding the dedicated
   advisory-lock connection; `target_projection.py` (barrel over `target_projection_{types,fields,rows,references}.py`)

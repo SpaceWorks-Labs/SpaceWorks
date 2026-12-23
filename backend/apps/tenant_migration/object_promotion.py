@@ -14,6 +14,7 @@ from apps.core.lock_order import lock_makerspace
 from apps.makerspaces import limits
 
 from . import object_storage
+from .finalization_retry import is_transient
 from .insertion_errors import (
     ImportPromotionClaimLost,
     ImportPromotionInProgress,
@@ -70,7 +71,11 @@ def promote_import_objects(job):
             # Ownership has moved. Even inspecting and conditionally cleaning the
             # target object here would race the replacement worker's promotion.
             raise
-        except Exception:
+        except Exception as error:
+            if is_transient(error):
+                # The claim stays: its expiry spaces the next attempt out, and a rollback still
+                # deletes the target of a copy that finished after we stopped listening.
+                raise
             _clean_failed_promotion(
                 row.pk, job.target_makerspace, claimed_at=claimed_at
             )

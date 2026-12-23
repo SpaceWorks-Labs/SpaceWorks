@@ -144,8 +144,8 @@ def resume_expired_finalizing_import_jobs(
     )
     jobs = list(
         TenantImportJob.objects.filter(
+            # A job whose requester was deleted is included: the run refuses and fails it.
             status=TenantImportJob.Status.FINALIZING,
-            actor_id__isnull=False,
         )
         .annotate(has_live_claim=Exists(live_claims))
         .filter(has_live_claim=False)

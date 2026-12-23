@@ -21,6 +21,7 @@ from pathlib import Path
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
@@ -49,7 +50,17 @@ def default_decisions(job):
              "membership_disposition": Disposition.IMPORT_MEMBERSHIP} for row in users]
 
 
-def import_selfhost_move(actor, archive, sha256, *, slug=None, decisions=None, activate=True):
+def unfinished(job):
+    """The error for a run that stopped, naming the next step for its state."""
+    reason = job.failure_detail or gettext("The import has not finished.")
+    if job.target_makerspace_id is None and job.status == TenantImportJob.Status.FAILED:
+        return SelfHostImportError(job.failure_code or "import_failed", reason)
+    return SelfHostImportError(job.failure_code or "import_unfinished", "%s %s" % (reason, gettext(
+        "Wait 15 minutes, then run this command again with the same archive and --retry %(job)s. "
+        "The source space is not affected.") % {"job": job.pk}))
+
+
+def import_selfhost_move(actor, archive, sha256, *, slug=None, decisions=None, activate=True, announce=None):
     from .services_import_job import _require_superadmin, claim_import_job, run_import_job, submit_identity_decisions
     from .services_import_staging import accept_import_upload, stage_import_job
     from .target_creation import validate_target_identity
@@ -69,16 +80,24 @@ def import_selfhost_move(actor, archive, sha256, *, slug=None, decisions=None, a
     except BaseException:
         copy.unlink(missing_ok=True)
         raise
+    if announce is not None:
+        announce(job.pk)
     job = stage_import_job(job.pk, actor_id=actor.pk)
     if job.status == TenantImportJob.Status.FAILED:
         raise SelfHostImportError(job.failure_code or "invalid_archive", job.failure_detail or "Staging failed.")
     if job.status == TenantImportJob.Status.AWAITING_IDENTITY:
         decisions = decisions or default_decisions(job)
         job = submit_identity_decisions(actor=actor, job=job, decisions=decisions)
-    job = claim_import_job(actor=actor, job=job, target_identity=target_identity)
-    job = run_import_job(job.pk, actor_id=actor.pk, target_identity=target_identity)
+    job = claim_import_job(actor=actor, job=job, target_identity=target_identity, offline=True)
+    try:
+        job = run_import_job(job.pk, actor_id=actor.pk, target_identity=target_identity)
+    except Exception as exc:
+        job.refresh_from_db()
+        if job.target_makerspace_id is None:
+            raise
+        raise unfinished(job) from exc
     if job.status != TenantImportJob.Status.COMPLETED:
-        raise SelfHostImportError(job.failure_code or "import_failed", job.failure_detail or "The import failed.")
+        raise unfinished(job)
     if activate:
         _activate(job)
     job.refresh_from_db()

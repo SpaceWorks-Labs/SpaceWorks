@@ -13,6 +13,7 @@ from django.utils import timezone
 from apps.accounts.models import User
 from apps.audit import services as audit
 
+from .finalization_retry import ImportFinalizationDeferred, resumable_finalization
 from .import_run_lock import import_run_lock
 from .insertion_errors import (
     ImportCompletionAuditError,
@@ -42,8 +43,13 @@ def run_import_job(job_id, *, actor_id, target_identity=None):
     if job.status == TenantImportJob.Status.COMPLETED:
         return job
     if job.status == TenantImportJob.Status.FINALIZING:
-        actor = User.objects.get(pk=actor_id)
-        _require_superadmin(actor)
+        actor = User.objects.filter(pk=actor_id).first()
+        try:
+            _require_superadmin(actor)
+        except ValidationError:
+            # Raising here would repeat on every sweep for ever. A failed job can be finished by a
+            # current superadmin (import_portable_tenant_dump --retry).
+            return _refuse_requester(job.pk, actor)
         return _execute(job, actor=actor)
     if job.status != TenantImportJob.Status.MATERIALIZING:
         raise ValidationError({"detail": gettext("The import has not been claimed for execution.")})
@@ -83,11 +89,15 @@ def _claim_attempt(job_id, lock):
 
 
 @transaction.atomic
-def _refuse_requester(job_id, actor, attempt):
-    updated = TenantImportJob.objects.filter(
-        pk=job_id, status=TenantImportJob.Status.MATERIALIZING,
-        target_makerspace__isnull=True, run_attempt=attempt,
-    ).update(
+def _refuse_requester(job_id, actor, attempt=None):
+    """Fail a run nobody may continue; without an attempt, one that is already finalizing."""
+    running = TenantImportJob.objects.filter(pk=job_id, status=TenantImportJob.Status.FINALIZING)
+    if attempt is not None:
+        running = TenantImportJob.objects.filter(
+            pk=job_id, status=TenantImportJob.Status.MATERIALIZING,
+            target_makerspace__isnull=True, run_attempt=attempt,
+        )
+    updated = running.update(
         status=TenantImportJob.Status.FAILED, failure_code="forbidden",
         failure_detail="Superadmin access is required.",
         terminal_at=timezone.now(), updated_at=timezone.now(),
@@ -118,9 +128,13 @@ def _execute(job, *, actor, target_identity=None, attempt=None, lock=None):
             except MaterializationAlreadyCommitted:
                 pass
         job.refresh_from_db()
-        return finalize_import_job(job, actor=actor)
-    except (MaterializationSuperseded, ImportPromotionClaimLost, ImportPromotionInProgress):
-        # The replacement's status and objects are authoritative.
+        with resumable_finalization(job.pk):
+            return finalize_import_job(job, actor=actor)
+    except (
+        ImportFinalizationDeferred, MaterializationSuperseded,
+        ImportPromotionClaimLost, ImportPromotionInProgress,
+    ):
+        # The stored status and objects are authoritative; a deferred job waits for the sweep.
         return TenantImportJob.objects.get(pk=job.pk)
     except ImportCompletionAuditError:
         # Preserve FINALIZING so the scheduled sweep can retry atomic completion.

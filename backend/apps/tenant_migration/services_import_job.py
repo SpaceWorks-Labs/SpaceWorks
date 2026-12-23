@@ -79,7 +79,7 @@ def submit_identity_decisions(*, actor, job, decisions):
 
 
 @transaction.atomic
-def claim_import_job(*, actor, job, target_identity=None):
+def claim_import_job(*, actor, job, target_identity=None, offline=False):
     """Move a ready import to its single runnable state under a row lock."""
     _require_superadmin(actor)
     locked = TenantImportJob.objects.select_for_update().get(pk=job.pk)
@@ -89,6 +89,9 @@ def claim_import_job(*, actor, job, target_identity=None):
         raise ImportStateError("The import is not ready to run.")
     locked.status = TenantImportJob.Status.MATERIALIZING
     locked.run_request = {"actor_id": actor.pk, "target_identity": target_identity or {}}
+    if offline:
+        # A file handed over by hand has no pairing receipt; only such an import activates itself.
+        locked.run_request["offline"] = True
     extend_import_retention(locked)
     locked.save(update_fields=("status", "run_request", "expires_at", "updated_at"))
     audit.record(

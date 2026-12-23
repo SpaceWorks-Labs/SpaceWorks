@@ -47,7 +47,8 @@ describe("one member's record and titles (MemberLifecycleDetails)", () => {
     // Only the record read is masked; title reads stay lists (a record object there crashed TitleChips, decision 1253).
     request.mockImplementation(async (path: string) => String(path).endsWith("/record") ? { ...record, pii_masked: true } : []);
     show();
-    await waitFor(() => expect(screen.getByRole("button", { name: "Save record" })).toBeDisabled());
+    expect(await screen.findByText(/hidden from your role/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Save record" })).toBeNull();
   });
   it("a title can be added from the free ones and removed; an assigned title is not offered again", async () => {
     serve();
@@ -143,15 +144,19 @@ describe("member titles (TitlesManager)", () => {
   it("archiving a title in flight is sent once", async () => {
     serve(() => never());
     wrap(<TitlesManager makerspaceId={9} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Archive" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Archive" })).toBeDisabled());
-    expect(writes("DELETE")).toHaveLength(1);
+    // screens-04 F23: archiving asks first, like every other archive on this page.
+    fireEvent.click(await screen.findByRole("button", { name: "Archive Treasurer" }));
+    const dialog = await screen.findByRole("dialog", { name: "Archive Treasurer?" });
+    expect(writes("DELETE")).toHaveLength(0);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Archive title" }));
+    await waitFor(() => expect(writes("DELETE")).toHaveLength(1));
+    expect(screen.getByRole("button", { name: "Archive Treasurer", hidden: true })).toBeDisabled();
   });
 });
 
 describe("erasure requests (ErasureQueue)", () => {
   const row = { id: 2, status: "requested", member_name: "Asha Rao", member_email: "a@example.org", member_note: "Please erase", created_at: "2026-11-01T10:00:00Z" };
-  const serve = (post?: () => unknown) => request.mockImplementation(async (_path: string, init?: RequestInit) => init?.method ? (post ? post() : row) : [row]);
+  const serve = (post?: () => unknown) => request.mockImplementation(async (_path: string, init?: RequestInit) => init?.method ? (post ? post() : row) : { count: 1, results: [row] });
   it("approving says it cannot be undone and sends once; Cancel sends nothing", async () => {
     serve();
     wrap(<ErasureQueue makerspaceId={9} />);

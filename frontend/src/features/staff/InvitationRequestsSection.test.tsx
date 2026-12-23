@@ -40,7 +40,7 @@ function renderSection() {
 beforeEach(() => {
   staffRequest.mockReset();
   staffRequest.mockImplementation(async (_path: string, options?: RequestInit) =>
-    options?.method === "POST" ? { ...rows[1], status: "invited" } : rows);
+    options?.method === "POST" ? { ...rows[1], status: "invited" } : { count: rows.length, pending_count: 2, results: rows });
 });
 
 describe("InvitationRequestsSection", () => {
@@ -55,8 +55,8 @@ describe("InvitationRequestsSection", () => {
     expect(screen.getByText("I run the local robotics club.")).toBeVisible();
     expect(screen.getByText(/2 pending/)).toBeVisible();
     // Grace is already invited: no Invite/Decline for her, so two of each remain.
-    expect(screen.getAllByRole("button", { name: "Invite" })).toHaveLength(2);
-    expect(screen.getAllByRole("button", { name: "Decline" })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: /^Invite / })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: /^Decline / })).toHaveLength(2);
 
     await expectNoA11yViolations(container);
   });
@@ -75,13 +75,22 @@ describe("InvitationRequestsSection", () => {
     } finally { i18n.activate(previous); }
   });
 
+  it("pages the queue: the 25th request is reachable and the pending count is the whole queue", async () => {
+    staffRequest.mockImplementation(async (path: string) => ({ count: 25, pending_count: 25,
+      results: path.endsWith("?page=2") ? [{ ...rows[1], id: 25, name: "Last One" }] : [rows[1]] }));
+    renderSection();
+    expect(await screen.findByText(/25 pending requests\./)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Last One")).toBeVisible();
+  });
+
   it("invites only as Member and confirms a decline before posting", async () => {
     const { invalidate } = renderSection();
     await screen.findByText("Ada Lovelace");
 
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     expect(screen.queryByRole("option", { name: "Inventory Manager" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getAllByRole("button", { name: "Invite" })[1]);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Invite / })[1]);
 
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith(
       "/admin/invitation-requests/2/invite",
@@ -90,7 +99,7 @@ describe("InvitationRequestsSection", () => {
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["invitation-requests", 7] }));
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["members", 7] });
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Decline" })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Decline / })[0]);
     const dialog = await screen.findByRole("dialog", { name: /decline the request/i });
     expect(staffRequest.mock.calls.filter(([path]) => path.endsWith("/decline"))).toHaveLength(0);
     fireEvent.click(within(dialog).getByRole("button", { name: "Decline request" }));

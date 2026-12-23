@@ -18,7 +18,7 @@ beforeEach(() => { staffRequest.mockReset(); });
 describe("erasure queue", () => {
   it("shows a failed load as an error with Retry, not as 'No erasure requests'", async () => {
     let fail = true;
-    staffRequest.mockImplementation(async () => { if (fail) throw new Error("Network down"); return []; });
+    staffRequest.mockImplementation(async () => { if (fail) throw new Error("Network down"); return { count: 0, results: [] }; });
     wrap(<ErasureQueue makerspaceId={7} />);
     expect(await screen.findByText("Couldn't load erasure requests. Try again.")).toBeInTheDocument();
     expect(screen.queryByText("No erasure requests.")).toBeNull();
@@ -27,7 +27,7 @@ describe("erasure queue", () => {
     expect(await screen.findByText("No erasure requests.")).toBeInTheDocument();
   });
   it("labels the status in words and refreshes register and roster after approval", async () => {
-    staffRequest.mockImplementation(async (_path: string, init?: RequestInit) => init?.method === "POST" ? { ...erasure, status: "approved" } : [erasure, { ...erasure, id: 4, status: "rejected" }]);
+    staffRequest.mockImplementation(async (_path: string, init?: RequestInit) => init?.method === "POST" ? { ...erasure, status: "approved" } : { count: 2, results: [erasure, { ...erasure, id: 4, status: "rejected" }] });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const spy = vi.spyOn(client, "invalidateQueries");
     wrap(<ErasureQueue makerspaceId={7} />, client);
@@ -38,6 +38,16 @@ describe("erasure queue", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Approve and erase" }));
     await waitFor(() => expect(spy.mock.calls.map(([filters]) => JSON.stringify(filters?.queryKey))).toEqual(expect.arrayContaining([
       JSON.stringify(["membership-l4", 7, "register"]), JSON.stringify(["members", 7])])));
+  });
+});
+
+describe("erasure queue pages", () => {
+  it("reaches the request after the 24th", async () => {
+    staffRequest.mockImplementation(async (path: string) => ({ count: 25,
+      results: [path.endsWith("?page=2") ? { ...erasure, id: 99, member_name: "Last One" } : erasure] }));
+    wrap(<ErasureQueue makerspaceId={7} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Last One")).toBeInTheDocument();
   });
 });
 

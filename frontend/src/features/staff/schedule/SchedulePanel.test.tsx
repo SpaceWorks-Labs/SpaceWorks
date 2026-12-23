@@ -46,6 +46,17 @@ describe("schedule dates", () => {
 });
 
 describe("decision 242(k): staff Schedule", () => {
+  it("opens the day view from a day with more entries than fit (screens-04 F30)", async () => {
+    const many = Array.from({ length: 6 }, (_, index) => ({ ...entries[0], id: index + 1, title: `Booking ${index + 1}` }));
+    staffRequest.mockResolvedValue({ from: today, to: today, layers: ["bookings"], entries: many, groups: [] });
+    mount();
+    expect(await screen.findByText("Booking 1")).toBeVisible();
+    expect(screen.queryByText("Booking 6")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^\+2 more on / }));
+    expect(await screen.findByText("Booking 6")).toBeVisible();
+    expect(screen.getByRole("radio", { name: "Day" })).toBeChecked();
+  });
+
   it("loads the week, links each entry to its record and toggles layers on the client", async () => {
     staffRequest.mockResolvedValue({ from: today, to: today, layers: ["bookings", "events"], entries, groups: [] });
     mount();

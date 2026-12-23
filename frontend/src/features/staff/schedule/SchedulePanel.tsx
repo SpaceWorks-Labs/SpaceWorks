@@ -42,6 +42,7 @@ export function SchedulePanel({ makerspace, allowedTabs, guestOnly, singleTenant
     { value: "day", label: t`Day` }, { value: "list", label: t`List` }];
   const range = rangeLabel(view, start, end);
   const common = { entries, timeZone, routing };
+  const openDay = (day: string) => { setAnchor(day); setView("day"); };
   return <div className="min-w-0">
     <PageHeader title={t`Schedule`} subtitle={t`What's booked, running and due across the areas you look after.`} meta={`${range} · ${timeZone}`} />
     <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -66,8 +67,8 @@ export function SchedulePanel({ makerspace, allowedTabs, guestOnly, singleTenant
       empty={{ message: !layers.length ? t`Nothing here is yours to schedule yet. Bookings, events, machine jobs, maintenance and loans due back appear once you run one of those areas.`
         : t`Nothing scheduled for ${range}. Try another range or turn more layers on.` }}>
       {schedule.data && schedule.data.entries.length >= 500 ? <LiveStatus className="mb-3 text-sm text-muted">{t`Showing the first 500 entries. Pick a shorter range to see everything.`}</LiveStatus> : null}
-      {view === "month" ? <CalendarGrid {...common} days={days} month={start.slice(0, 7)} label={t`Schedule for ${range}`} />
-        : view === "week" ? <CalendarGrid {...common} days={days} label={t`Schedule for ${range}`} />
+      {view === "month" ? <CalendarGrid {...common} days={days} onOpenDay={openDay} month={start.slice(0, 7)} label={t`Schedule for ${range}`} />
+        : view === "week" ? <CalendarGrid {...common} days={days} onOpenDay={openDay} label={t`Schedule for ${range}`} />
         : <AgendaList {...common} days={days} groupBy={view === "list" ? groupBy : "day"} />}
     </QueryContent>
   </div>;

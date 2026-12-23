@@ -33,7 +33,7 @@ export function EntryLink({ entry, timeZone, routing, compact = false }: { entry
 }
 
 /** Month and week share one semantic table: rows of seven days, each cell listing that day's entries. */
-export function CalendarGrid({ days, entries, timeZone, routing, label, month }: Common & { days: string[]; label: string; month?: string }) {
+export function CalendarGrid({ days, entries, timeZone, routing, label, month, onOpenDay }: Common & { days: string[]; label: string; month?: string; onOpenDay?: (day: string) => void }) {
   const first = weekStart(days[0]);
   const cells = daysBetween(first, days[days.length - 1]);
   while (cells.length % 7) cells.push("");
@@ -52,7 +52,9 @@ export function CalendarGrid({ days, entries, timeZone, routing, label, month }:
           <span className="sr-only">{dayTitle(day, "full")}</span>
           <ul className="mt-1 grid gap-1">{items.slice(0, 4).map(entry => <li key={`${entry.layer}:${entry.id}`}>
             <EntryLink entry={entry} timeZone={timeZone} routing={routing} compact /></li>)}</ul>
-          {items.length > 4 ? <span className="mt-1 block text-xs text-muted">{t`+${ph({ itemsCount: items.length - 4 })} more`}</span> : null}
+          {items.length > 4 ? onOpenDay ? <button type="button" className={`mt-1 min-h-6 text-xs text-accent underline ${FOCUS}`} onClick={() => onOpenDay(day)}
+            aria-label={t`+${ph({ itemsCount: items.length - 4 })} more on ${ph({ day: dayTitle(day, "full") })}`}>{t`+${ph({ itemsCount: items.length - 4 })} more`}</button>
+            : <span className="mt-1 block text-xs text-muted">{t`+${ph({ itemsCount: items.length - 4 })} more`}</span> : null}
         </td>;
       })}</tr>)}</tbody>
     </table>

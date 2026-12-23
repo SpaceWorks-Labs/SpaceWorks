@@ -203,7 +203,8 @@ def test_code_is_single_use_and_expiry_refusal_persists_consumption_and_audit():
     assert refusal.meta["outcome"] == "expired"
 
 
-def test_failed_attempts_commit_and_cap_the_challenge():
+def test_failed_attempts_commit_and_cap_the_challenge(monkeypatch):
+    monkeypatch.setattr("apps.accounts.services_claim.MAX_FAILED_ATTEMPTS", 5)
     makerspace, _, _, membership, client = claim_setup("attempts")
     created = issue(client, makerspace, membership)
     prefix = created.data["code"].rsplit("-", 1)[0]

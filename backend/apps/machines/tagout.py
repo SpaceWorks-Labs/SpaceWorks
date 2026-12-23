@@ -115,6 +115,8 @@ def tag_out(machine, actor, reason):
     # Unsafe means unsafe now: live sessions stop here, flagged so staff confirm the charge.
     from .out_of_service import stop_open_sessions
     stop_open_sessions(machine, actor, cause="machine_tagged_out")
+    from .supervised_close import close_for_outage
+    close_for_outage(machine, actor=actor, cause="machine_tagged_out")
     _notify(machine, "tagged_out", row)
     return row
 

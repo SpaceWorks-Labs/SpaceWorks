@@ -74,6 +74,16 @@ def settle(session, *, now):
     return close_if_instructor_lost(session) is not None
 
 
+@transaction.atomic
+def close_for_outage(machine, *, actor, cause):
+    """An unsafe machine ends its supervised session and every running use at once."""
+    for row in SupervisedSession.objects.filter(
+            makerspace_id=machine.makerspace_id, machine_id=machine.pk, closed_at__isnull=True).order_by("pk"):
+        session = supervised._locked(row)
+        if session.closed_at is None:
+            _close(session, timezone.now(), actor=actor, cause=cause)
+
+
 def open_rows(limit):
     from apps.accounts import rbac
     from apps.makerspaces.scheduled_scope import live_space_ids

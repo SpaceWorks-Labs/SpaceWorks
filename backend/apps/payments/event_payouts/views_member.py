@@ -2,6 +2,8 @@
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.response import Response
 from apps.accounts.account_kind_guards import require_member_account
+from apps.makerspaces.models import MakerspaceMembership
+from apps.makerspaces.origin_scope import origin_scoped_makerspace_id
 from apps.makerspaces.servability import servable_q
 from .authority import require_payout_session
 from .http import PrivateView, obligation, body, paginate
@@ -19,8 +21,16 @@ class MemberPayoutListView(PrivateView):
     def get(self, request):
         actor = require_payout_session(request)
         require_member_account(actor)
-        rows = EventPayoutObligation.objects.filter(servable_q("makerspace"), owner_member=actor).order_by("-created_at", "pk")
-        return paginate(request, rows, lambda row: summary(obligation(request, row.pk, owner=True), request=request, owner=True))
+        # The list is narrowed to the rows the detail view would authorize, never checked row by
+        # row: one space the member is restricted in must not hide what every other space owes.
+        restricted = MakerspaceMembership.objects.filter(user=actor).exclude(status="active")
+        rows = (EventPayoutObligation.objects.filter(servable_q("makerspace"), owner_member=actor)
+                .exclude(makerspace_id__in=restricted.values("makerspace_id"))
+                .select_related("makerspace", "current_revision").order_by("-created_at", "pk"))
+        origin_id = origin_scoped_makerspace_id(request)
+        if origin_id is not None:
+            rows = rows.filter(makerspace_id=origin_id)
+        return paginate(request, rows, lambda row: summary(row, request=request, owner=True))
 
 
 class MemberPayoutDetailView(PrivateView):

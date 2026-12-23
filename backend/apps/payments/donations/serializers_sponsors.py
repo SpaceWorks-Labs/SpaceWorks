@@ -1,5 +1,6 @@
 """Staff shapes for sponsors, tiers, perks, sponsorship charges and event links."""
 
+from django.db import IntegrityError, transaction
 from django.utils.translation import gettext
 from rest_framework import serializers
 from apps.payments.money_fields import MoneyField
@@ -15,6 +16,24 @@ class TierSerializer(serializers.ModelSerializer):
         model = SponsorTier
         fields = ("id", "name", "rank", "amount", "currency", "description", "created_at")
         read_only_fields = ("id", "currency", "created_at")
+
+    # The space is not a serializer field, so DRF builds no validator for the per-space name:
+    # the constraint itself decides (which also settles a race), answered as a 400 on `name`.
+    def create(self, validated_data):
+        return self._unique_name(super().create, validated_data)
+
+    def update(self, instance, validated_data):
+        return self._unique_name(super().update, instance, validated_data)
+
+    def _unique_name(self, write, *args):
+        try:
+            with transaction.atomic():
+                return write(*args)
+        except IntegrityError as exc:
+            if "sponsor_tier_name_unique" not in str(exc):
+                raise
+            raise serializers.ValidationError(
+                {"name": gettext("There is already a sponsor tier with this name.")}) from exc
 
 
 class _SpaceScopedRelations:

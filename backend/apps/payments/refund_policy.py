@@ -94,6 +94,12 @@ def refund_principal(payment, capture=None):
            for flag in payment.capture_flags.all()):
         # A cancelled charge promoted by a late capture has no regular collection.
         return ZERO
+    # The provider captured another amount: what is held is what can go back (B14-F9). An
+    # acknowledged difference was put right outside the ledger, so the charge stands again.
+    for flag in payment.capture_flags.all():
+        if (flag.kind == flag.Kind.MISMATCH and flag.captured_amount is not None
+                and flag.resolution != flag.Resolution.ACKNOWLEDGED):
+            return flag.captured_amount
     return payment.amount
 
 
@@ -156,7 +162,10 @@ def assess(payment, *, reason_code, cancelled_at=None):
     """Return `(due, snapshot)` for a cancellation of `payment`'s subject."""
     cancelled_at = cancelled_at or timezone.now()
     balance = refundable_balance(payment)
-    refunded = payment.amount - balance
+    # Money given back out of the charge itself: an over-capture's excess is not part of it,
+    # and an under-capture's shortfall was never refunded.
+    charged = min(refund_principal(payment) or payment.amount, payment.amount)
+    refunded = max(charged - balance, ZERO)
     snapshot = {"assessed_at": cancelled_at.isoformat(), "currency": payment.currency,
                 "paid": str(payment.amount), "already_refunded": str(refunded), "balance": str(balance)}
     if balance <= 0:

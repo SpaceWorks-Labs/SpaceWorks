@@ -12,6 +12,7 @@ from .gates import SPONSORS, DonationRefused, require_fundraising_locked
 
 from apps.core.lock_order import lock_related_makerspaces
 from apps.audit import services as audit
+from apps.payments.money import quantize_money
 
 from .models import Sponsor, SponsorEventLink, SponsorPerk, SponsorshipCharge, SponsorTier
 
@@ -151,8 +152,12 @@ def raise_charge(sponsor, *, actor, amount, description="", event_id=None, earma
         event = Event.objects.filter(pk=event_id, makerspace_id=space.pk).first()
         if event is None:
             raise DonationRefused(gettext("That event is not in this space."), "event_invalid", "event_id")
+    currency = space_currency(space)
+    if amount != quantize_money(amount, currency):  # the same rule as a gift: owed and shown must agree
+        raise DonationRefused(gettext("Enter an amount that can be paid exactly in this currency."),
+                              "amount_invalid", "amount")
     charge = SponsorshipCharge.objects.create(makerspace=space, sponsor=sponsor, amount=amount,
-                                              currency=space_currency(space), description=description[:200],
+                                              currency=currency, description=description[:200],
                                               event=event, earmark=earmark, created_by=actor)
     payment = create_payment(makerspace=space, subject_type=Payment.SubjectType.SPONSORSHIP, subject_id=charge.pk,
                              member=None, amount=amount, currency=charge.currency, created_by=actor,

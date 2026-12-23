@@ -7,6 +7,7 @@ import { StructuredApiError, staffRequest } from "../../lib/api";
 import { formatLocale } from "../../lib/format";
 import { venueKeys, type VenueOffer } from "./eventVenueApi";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { EVENT_CANCELLED_REASON } from "../bookings/bookingReasons";
 
 function windowText(window: { starts_at: string; ends_at: string }) {
   const format = (value: string) => new Date(value).toLocaleString(formatLocale(), { dateStyle: "medium", timeStyle: "short" });
@@ -18,7 +19,8 @@ function offerText(offer: VenueOffer) {
   if (offer.action === "move_booking") return offer.proposed_window
     ? t`The room booking #${ph({ bookingId: offer.booking_id ?? "" })} no longer covers the event. Move it to ${ph({ windowText: windowText(offer.proposed_window) })}? Normal availability, pricing and approval apply.`
     : t`The room booking #${ph({ bookingId: offer.booking_id ?? "" })} no longer covers the event.`;
-  return t`A venue fee is set for this event (${ph({ feeStatus: offer.fee_status ?? "" })}). Review it in Tickets & invites.`;
+  if (offer.fee_status === "charged") return t`The venue fee for this event has been charged. Review it in Tickets & invites.`;
+  return t`A venue fee is set for this event. Review it in Tickets & invites.`;
 }
 
 function failure(error: unknown) {
@@ -38,7 +40,7 @@ export function EventVenueOffersDialog({ makerspaceId, eventId, offers, onClose,
   const [done, setDone] = useState<string[]>([]);
   const run = useMutation({
     mutationFn: (offer: VenueOffer) => offer.action === "cancel_booking"
-      ? staffRequest(`/admin/bookings/${offer.booking_id}/cancel/`, { method: "POST", body: JSON.stringify({ reason: t`The event was cancelled.` }) })
+      ? staffRequest(`/admin/bookings/${offer.booking_id}/cancel/`, { method: "POST", body: JSON.stringify({ reason: EVENT_CANCELLED_REASON }) })
       : staffRequest(`/admin/bookings/${offer.booking_id}/time/`, { method: "POST", body: JSON.stringify(offer.proposed_window) }),
     onSuccess: async (_result, offer) => {
       setDone(rows => [...rows, offer.action]);

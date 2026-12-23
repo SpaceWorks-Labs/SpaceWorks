@@ -6,6 +6,8 @@ import { useState } from "react";
 import { ConfirmDialog, ErrorBlock, ListRow, OverflowMenu, Pagination, SearchField, SegmentedControl, StatusBadge, Tabs } from "../../components/ui";
 import { QueryContent } from "../../components/layouts/LayoutFrame";
 import { opsQueryState, opsStatusLabel } from "./opsPresentation";
+import type { PickerOption } from "./AsyncSearchPicker";
+import { BookableSpacePicker } from "./BookableSpacePicker";
 import { BookingDecisionDialog } from "./BookingDecisionDialog";
 import { useBookingQueue, type QueuePage, type QueueStatus, type QueueWindow } from "./bookingQueueApi";
 import { useBookableSpaces, useBookingAction, type Booking, type BookingAction } from "./bookingsApi";
@@ -16,6 +18,7 @@ import { useCrossLink } from "./crossLinks/staffHref";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import { useQueryClient } from "@tanstack/react-query";
 import { bookingRefusalError } from "../bookings/bookingRefusals";
+import { bookingReasonText } from "../bookings/bookingReasons";
 
 const statusOptions = (): { value: QueueStatus; label: string }[] => [
   { value: "pending", label: t`Awaiting review` }, { value: "confirmed", label: t`Confirmed` },
@@ -51,7 +54,8 @@ export function BookingQueuePanel({ makerspaceId, status, onStatus, onOpenBookin
   onOpenBooking: (booking: Booking) => void;
 }) {
   const [page, setPage] = useState(1);
-  const [space, setSpace] = useState(0);
+  const [spaceChoice, setSpaceChoice] = useState<PickerOption | null>(null);
+  const space = spaceChoice?.id ?? 0;
   const [search, setSearch] = useState("");
   // Until someone picks a window, confirmed bookings open on what is still to come.
   const [chosenWindow, setChosenWindow] = useState<QueueWindow | null>(null);
@@ -59,7 +63,6 @@ export function BookingQueuePanel({ makerspaceId, status, onStatus, onOpenBookin
   const q = useDebouncedValue(search.trim(), 300);
   const queue = useBookingQueue(makerspaceId, { status, page, space: space || undefined, window: timeWindow, q });
   const spaces = useBookableSpaces(makerspaceId);
-  const rooms = (spaces.data?.results ?? []).filter(room => room.is_active);
   const action = useBookingAction(makerspaceId);
   const link = useCrossLink();
   const [rejecting, setRejecting] = useState<Booking | null>(null);
@@ -83,12 +86,10 @@ export function BookingQueuePanel({ makerspaceId, status, onStatus, onOpenBookin
         <SegmentedControl label={t`When`} value={timeWindow} options={windowOptions()} onChange={value => { setChosenWindow(value as QueueWindow); setPage(1); }} />
         <label className="grid min-w-0 flex-1 gap-1 text-sm sm:max-w-xs">{t`Booking number or member`}
           <SearchField className="desk-input w-full min-w-0" value={search} maxLength={80} onChange={event => { setSearch(event.target.value); setPage(1); }} /></label>
-        {rooms.length > 1 ? <label className="grid min-w-0 gap-1 text-sm sm:max-w-xs">{t`Space`}
-          <select className="desk-input max-w-full" value={space} onChange={event => { setSpace(Number(event.target.value)); setPage(1); }}>
-            <option value={0}>{t`All your spaces`}</option>
-            {rooms.map(room => <option key={room.id} value={room.id}>{room.name}</option>)}
-          </select></label> : null}
-        {narrowed ? <button type="button" className="desk-button-ghost min-h-11" onClick={() => { setSearch(""); setSpace(0); setChosenWindow(null); setPage(1); }}>{t`Clear filters`}</button> : null}
+        {spaceChoice || (spaces.data?.count ?? 0) > 1 ? <div className="min-w-0 flex-1 text-sm sm:max-w-xs">
+          <BookableSpacePicker makerspaceId={makerspaceId} label={t`Space`} placeholder={t`All your spaces`}
+            value={spaceChoice} onChange={next => { setSpaceChoice(next); setPage(1); }} /></div> : null}
+        {narrowed ? <button type="button" className="desk-button-ghost min-h-11" onClick={() => { setSearch(""); setSpaceChoice(null); setChosenWindow(null); setPage(1); }}>{t`Clear filters`}</button> : null}
       </div>
       {action.error && !rejecting && !finishing ? <ErrorBlock error={bookingRefusalError(action.error) ?? action.error} /> : null}
       {/* Decision 242 / U5: approve or reject this page's waiting requests together (all or nothing). */}
@@ -108,7 +109,7 @@ export function BookingQueuePanel({ makerspaceId, status, onStatus, onOpenBookin
                   {booking.linked_event ? <span className="mt-1 block font-medium text-ink">{linkedEventText(booking.linked_event)}</span> : null}
                   {booking.is_house ? <span className="mt-1 block">{t`House booking (no member, no charge)`}</span> : null}
                   {booking.organization_name ? <span className="mt-1 block">{t`For organization: ${ph({ organizationName: booking.organization_name })}`}</span> : null}
-                  {booking.decision_reason ? <span className="mt-1 block">{t`Reason: ${ph({ decisionReason: booking.decision_reason })}`}</span> : null}
+                  {booking.decision_reason ? <span className="mt-1 block">{t`Reason: ${ph({ decisionReason: bookingReasonText(booking.decision_reason) })}`}</span> : null}
                   {booking.open_issue_id ? <span className="mt-1 block font-medium text-danger">{t`Issue reported at check-out`}</span> : null}
                   <RequestedPrice booking={booking} /></>}
                 onClick={() => onOpenBooking(booking)}

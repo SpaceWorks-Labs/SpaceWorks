@@ -6,6 +6,7 @@ import { DepartureForm, DepartureSummary } from "../bookings/DepartureForm";
 import { useRecordDeparture } from "./bookingQueueApi";
 import type { Booking } from "./bookingsApi";
 import { bookingRefusalText } from "../bookings/bookingRefusals";
+import { bookingReasonText } from "../bookings/bookingReasons";
 
 const CHECKOUT_OPENS_MS = 30 * 60 * 1000;
 
@@ -19,7 +20,7 @@ export function BookingCheckout({ makerspaceId, spaceId, booking }: { makerspace
   if (!booking.decision_reason && !departures.length && !canRecord) return null;
   return (
     <div className="grid gap-2 rounded-lg border border-line p-3">
-      {booking.decision_reason ? <p className="text-sm"><span className="font-semibold">{t`Reason given to the requester:`}</span> {booking.decision_reason}</p> : null}
+      {booking.decision_reason ? <p className="text-sm"><span className="font-semibold">{t`Reason given to the requester:`}</span> {bookingReasonText(booking.decision_reason)}</p> : null}
       {departures.map(departure => <DepartureSummary key={departure.recorded_at} departure={departure} />)}
       {booking.open_issue_id ? <StatusPill label={t`Issue open`} tone="warn" /> : null}
       {canRecord && !open ? <button type="button" className="desk-button w-fit min-h-11" onClick={() => setOpen(true)}>{t`Record check-out`}</button> : null}

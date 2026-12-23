@@ -50,3 +50,20 @@ it("shows co-organizers a read-only venue with no booking controls", async () =>
   expect(screen.getByText(/Ask a Booking Manager to replace the room booking/)).toBeInTheDocument();
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
 });
+
+it("P6-F12: cancelling the room sends one fixed reason whatever the staff locale, and screens translate it", async () => {
+  const { i18n } = await import("@lingui/core");
+  const { generateMessageId } = await import("@lingui/message-utils/generateMessageId");
+  const { bookingReasonText } = await import("../bookings/bookingReasons");
+  const locale = i18n.locale;
+  i18n.loadAndActivate({ locale: "fr", messages: { [generateMessageId("The event was cancelled.")]: "L'événement a été annulé." } });
+  try {
+    mock.request.mockResolvedValue({});
+    const offers: VenueOffer[] = [{ action: "cancel_booking", booking_id: 8, route: "admin-booking-cancel", allowed: true }];
+    wrap(<EventVenueOffersDialog makerspaceId={3} eventId={4} offers={offers} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel the room booking" }));
+    await waitFor(() => expect(mock.request).toHaveBeenCalledWith("/admin/bookings/8/cancel/", { method: "POST", body: JSON.stringify({ reason: "The event was cancelled." }) }));
+    expect(bookingReasonText("The event was cancelled.")).toBe("L'événement a été annulé.");
+    expect(bookingReasonText("Closed for repairs")).toBe("Closed for repairs");
+  } finally { i18n.activate(locale); }
+});

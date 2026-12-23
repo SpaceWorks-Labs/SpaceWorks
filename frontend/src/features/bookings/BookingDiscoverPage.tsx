@@ -10,15 +10,20 @@ import { LICENSE_URL } from "../inventory/PublicPageChrome";
 import { LogoLoader } from "../../components/LogoLoader";
 import { SearchField } from "../../components/ui/SearchField";
 import { isRetryable } from "../../lib/api/errors";
+import { useUrlListState } from "../../lib/useUrlListState";
 
 type Results = Paginated<{ title: string; description: string; url: string; location: string; makerspace_name: string }>;
 const field = "grid min-w-0 flex-1 basis-40 gap-1 text-sm font-semibold sm:flex-none";
 
 /** The deployment's resource directory: the sibling of Discover events, on the same public layout. */
 export function BookingDiscoverPage() {
-  const [draft, setDraft] = useState({ q: "", kind: "", location: "" });
-  const [filters, setFilters] = useState(draft);
-  const [page, setPage] = useState(1);
+  // screens-07 F18: the search lives in the address, so Back restores it and the link can be shared.
+  const { values, page, setPage, update } = useUrlListState({ q: "", kind: "", location: "", page: "1" });
+  const filters = { q: values.q, kind: values.kind, location: values.location };
+  const [draft, setDraft] = useState(filters);
+  const address = JSON.stringify(filters);
+  const [shown, setShown] = useState(address);
+  if (shown !== address) { setShown(address); setDraft(filters); } // Back or Forward changed the search
   const query = useQuery({ queryKey: ["booking-discover", filters, page], staleTime: 0,
     queryFn: () => publicV1Request<Results>(`/discover/bookings/?${new URLSearchParams(Object.fromEntries(Object.entries({ ...filters, page: String(page) }).filter(([, value]) => value)))}`),
   });
@@ -30,7 +35,7 @@ export function BookingDiscoverPage() {
     state={{ status: "ready" }}
     footer={{ credit: t`Powered by Space Works`, links: [{ label: t`About`, href: "/about" }, { label: t`License`, href: LICENSE_URL, external: true }, { label: t`Staff sign-in`, href: "/admin" }] }}>
     <div className="grid gap-5">
-      <form aria-label={t`Find resources`} className="desk-panel flex flex-wrap items-end gap-3 p-4" onSubmit={(e) => { e.preventDefault(); setFilters(draft); setPage(1); }}>
+      <form aria-label={t`Find resources`} className="desk-panel flex flex-wrap items-end gap-3 p-4" onSubmit={(e) => { e.preventDefault(); update(draft); }}>
         <label className={`${field} basis-full sm:basis-64 sm:flex-1`}>{t`Search resources`}<SearchField className="desk-input w-full" maxLength={200} value={draft.q} onChange={(e) => setDraft({ ...draft, q: e.target.value })} /></label>
         <label className={field}>{t`Kind`}<select className="desk-input w-full" value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value })}><option value="">{t`All resources`}</option><option value="dev_room">{t`Development room`}</option><option value="meeting">{t`Meeting room`}</option><option value="bench">{t`Bench`}</option><option value="other">{t`Other`}</option><option value="machine">{t`Machine time`}</option></select></label>
         <label className={field}>{t`Location`}<input className="desk-input w-full" maxLength={255} value={draft.location} onChange={(e) => setDraft({ ...draft, location: e.target.value })} /></label>

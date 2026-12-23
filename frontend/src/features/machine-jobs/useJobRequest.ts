@@ -53,10 +53,11 @@ export function useJobRequest(slug: string, features: string[], search: URLSearc
       if (!allowed()) throw new Error(t`Online machine requests aren't available here. Ask space staff for help.`);
       if (!type) throw new Error(t`Choose a machine type first.`);
       const all: JobFile[] = [...models.map(file => ({ file, kind: "model" as const })), ...screenshots.map(file => ({ file, kind: "screenshot" as const }))];
-      const pending = all.filter(item => !staged.current.has(fileKey(item.file)));
-      const ids = await uploadJobFiles(slug, type.queue_id, pending, setProgress, allowed);
-      pending.forEach((item, index) => staged.current.set(fileKey(item.file), ids[index]));
-      const fileIds = all.map(item => staged.current.get(fileKey(item.file))!);
+      // This type's own map: a file still uploading when the member picks another type must not count for that one.
+      const done = staged.current;
+      const pending = all.filter(item => !done.has(fileKey(item.file)));
+      await uploadJobFiles(slug, type.queue_id, pending, setProgress, allowed, (file, id) => { done.set(fileKey(file), id); });
+      const fileIds = all.map(item => done.get(fileKey(item.file))!);
       if (!allowed()) throw new Error(t`Online machine requests aren't available here. Ask space staff for help.`);
       const body = submitBody(type, draft, fileIds, intake.data, active.current.printingAvailable ? pools.data : undefined);
       return submitJob(slug, body, submission.keyFor(slug, body));
@@ -74,7 +75,7 @@ export function useJobRequest(slug: string, features: string[], search: URLSearc
 
   function chooseType(next: number) {
     if (next === queueId) return;
-    staged.current.clear();
+    staged.current = new Map();
     setFileErrors({});
     setDraft(current => ({ ...current, intake: {}, consumables: {}, material: "", color: "", poolId: "" }));
     setQueueId(next);

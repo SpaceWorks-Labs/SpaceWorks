@@ -205,4 +205,24 @@ describe("JobRequestPage", () => {
     show();
     expect(await screen.findByText("Lab isn't taking job requests right now.")).toBeInTheDocument();
   });
+
+  it("does not send an accepted file again after another one failed (screens-09 F13)", async () => {
+    api.stageJobFile.mockImplementation(async (_slug: string, _queue: number, file: File) => {
+      if (file.name === "bad.stl" && api.stageJobFile.mock.calls.filter(([, , sent]) => sent.name === "bad.stl").length === 1) throw new Error("Connection lost");
+      return file.name === "good.stl" ? 91 : 92;
+    });
+    show();
+    fireEvent.change(await screen.findByLabelText("Design files"), { target: { files: [new File(["solid"], "good.stl"), new File(["solid"], "bad.stl")] } });
+    fireEvent.click(screen.getByRole("button", { name: "Next: details" }));
+    fireEvent.change(await screen.findByLabelText("Title"), { target: { value: "Bracket" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next: confirm" }));
+    for (const box of await screen.findAllByRole("checkbox")) fireEvent.click(box);
+    fireEvent.click(screen.getByRole("button", { name: "Send request" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Next: details" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Next: confirm" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Send request" }));
+    expect(await screen.findByText("Job page")).toBeInTheDocument();
+    expect(api.stageJobFile.mock.calls.map(([, , file]) => file.name).sort()).toEqual(["bad.stl", "bad.stl", "good.stl"]);
+    expect(api.submitJob.mock.calls[0][1]).toMatchObject({ file_ids: [91, 92] });
+  });
 });

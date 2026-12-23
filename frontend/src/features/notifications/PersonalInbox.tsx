@@ -6,6 +6,7 @@ import { ListLayout } from "../../components/layouts";
 import { ErrorBlock, ListRow, RelativeTime, StatusPill, type Action, type IconName } from "../../components/ui";
 import { RouteLink } from "../../components/ui/RouteLink";
 import { memberRequest, staffRequest } from "../../lib/api";
+import { blockingError, refreshFailedCallout } from "../../components/layouts/refreshFailure";
 import { opsQueryState, useOpsTabs } from "../staff/opsPresentation";
 import { inboxUnreadKey, personalRecipientKey } from "./personalQueryKeys";
 import { useOptionalTenant } from "../../lib/tenant";
@@ -86,14 +87,16 @@ export function PersonalInbox({ makerspaceId, makerspaceSlug, member = false, an
   const writesPending = read.isPending || readAll.isPending;
   const markRead = (id: number) => { if (!writesPending) read.mutate(id); };
   const unreadCount = count.data?.count ?? 0;
-  const state = opsQueryState({ isLoading: rows.isLoading || count.isLoading || present.isLoading, error: rows.error ?? count.error ?? present.error,
+  // Only the list itself decides the page: a failed unread count or family list never hides rows that loaded.
+  const state = opsQueryState({ isLoading: rows.isLoading, error: blockingError(rows),
     refetch: () => Promise.all([rows, count, present].filter(query => query.error).map(query => query.refetch())) }, "notifications");
   let previousGroup = "";
   return <section aria-label={t`Personal notifications`} onClickCapture={tabs.onClickCapture}>
     <ListLayout header={{ title: member ? t`Your inbox` : t`Notifications`, subtitle: t`Activity from your Space Works community.`,
-      meta: <span aria-live="polite">{plural(unreadCount, { one: "(# unread)", other: "(# unread)" })}</span>,
+      meta: count.data === undefined ? undefined : <span aria-live="polite">{plural(unreadCount, { one: "(# unread)", other: "(# unread)" })}</span>,
       primary: { label: feature ? t`Mark ${ph({ familyLabel: familyLabel(feature, families) })} read` : t`Mark all read`, onClick: () => readAll.mutate(feature), pending: readAll.isPending, pendingLabel: t`Marking read…`,
-        disabled: !unreadCount || writesPending, disabledReason: !unreadCount ? t`You're all caught up.` : undefined }, secondary: announcement, overflow }}
+        disabled: !unreadCount || writesPending, disabledReason: count.data && !unreadCount ? t`You're all caught up.` : undefined }, secondary: announcement, overflow }}
+      callout={refreshFailedCallout(rows)}
       tabs={tabs.tabs.map(tab => tab.key === "unread" ? { ...tab, count: unreadCount } : tab)} activeTab={tabs.active}
       filters={{ controls: familyKeys.length > 1 || feature ? <div role="group" aria-label={t`Family`} className="flex flex-wrap gap-2">
         {["", ...familyKeys].map(key => <button key={key || "all"} type="button" aria-pressed={feature === key}

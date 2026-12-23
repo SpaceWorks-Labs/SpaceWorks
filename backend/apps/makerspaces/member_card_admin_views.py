@@ -17,6 +17,7 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.accounts.pii_presentation import require_pii_access
+from apps.admin_api.list_options import page_schema
 from apps.audit import services as audit
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces import member_card_services, member_card_templates
@@ -81,9 +82,10 @@ class _Pagination(PageNumberPagination):
 class MemberCardListView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=[TAG], summary="List member cards", request=None,
+    @extend_schema(operation_id="api_v1_admin_makerspaces_member_cards_list",
+                   tags=[TAG], summary="List member cards", request=None,
                    parameters=[OpenApiParameter("status", str, OpenApiParameter.QUERY, description="active | revoked")],
-                   responses={200: MemberCardSerializer(many=True), **ERRORS})
+                   responses={200: page_schema("MemberCardPage", MemberCardSerializer), **ERRORS})
     def get(self, request, makerspace_id):
         makerspace = _makerspace_for(request.user, rbac.Action.SCAN_MEMBER_CARDS, makerspace_id)
         queryset = MemberCard.objects.filter(makerspace=makerspace).select_related("membership__user")

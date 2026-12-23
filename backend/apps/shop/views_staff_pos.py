@@ -14,6 +14,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.admin_api.list_options import page_schema
 from apps.admin_api.permissions import IsActiveStaff
 
 from .gates import MANAGE, SELL, object_space, require_feature, staff_space
@@ -108,8 +109,9 @@ class ShopMemberLookupView(APIView):
 class ShopCashSessionListView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=TAGS, summary="List cash drawer sessions", parameters=PAGE,
-                   responses={200: ShopCashSessionSerializer(many=True), **ERRORS})
+    @extend_schema(operation_id="api_v1_admin_makerspaces_shop_cash_sessions_list",
+                   tags=TAGS, summary="List cash drawer sessions", parameters=PAGE,
+                   responses={200: page_schema("ShopCashSessionPage", ShopCashSessionSerializer), **ERRORS})
     def get(self, request, makerspace_id):
         space = require_feature(staff_space(request.user, makerspace_id, SELL), "shop.cash_up")
         rows = ShopCashSession.objects.filter(makerspace=space)

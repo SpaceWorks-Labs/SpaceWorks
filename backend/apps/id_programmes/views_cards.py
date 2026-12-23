@@ -17,6 +17,7 @@ from rest_framework.views import APIView
 from apps.admin_api.import_sources import SHEET_ERRORS, source_of
 from apps.accounts import rbac
 from apps.accounts.pii_presentation import pii_visible, require_pii_access
+from apps.admin_api.list_options import page_schema
 from apps.admin_api.request_parsing import require_object
 from apps.openapi_errors import errors
 from apps.card_designs.serializers import CardJobCreateSerializer, CardJobSerializer
@@ -40,9 +41,10 @@ class _Page(PageNumberPagination):
 class ProgrammeCardListView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=TAGS, summary="Programme cards (status chip and search)", request=None,
+    @extend_schema(operation_id="api_v1_admin_id_programmes_cards_list",
+                   tags=TAGS, summary="Programme cards (status chip and search)", request=None,
                    parameters=[OpenApiParameter("status", str), OpenApiParameter("search", str)],
-                   responses={200: IdProgrammeCardSerializer(many=True), **errors(401, 403, 404)})
+                   responses={200: page_schema("IdProgrammeCardPage", IdProgrammeCardSerializer), **errors(401, 403, 404)})
     def get(self, request, pk):
         programme = programme_for(request.user, pk)
         rows = programme.cards.all()

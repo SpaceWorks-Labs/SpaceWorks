@@ -12,6 +12,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.admin_api.list_options import page_schema
 from apps.apiclients.throttling import ClientTierRateThrottle
 
 from .gates import public_space, require_selling
@@ -40,8 +41,9 @@ class PublicShopView(_Public):
 
 
 class PublicProductListView(_Public):
-    @extend_schema(tags=TAGS, summary="Browse products in the shop", auth=[], parameters=PAGE,
-                   responses={200: ShopPublicProductSerializer(many=True), **ERRORS})
+    @extend_schema(operation_id="api_v1_public_m_shop_products_list",
+                   tags=TAGS, summary="Browse products in the shop", auth=[], parameters=PAGE,
+                   responses={200: page_schema("ShopPublicProductPage", ShopPublicProductSerializer), **ERRORS})
     def get(self, request, makerspace_slug):
         from .public import product_payload, public_products
         space = public_space(makerspace_slug)

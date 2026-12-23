@@ -12,6 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.pii_presentation import mask_data, pii_visible
+from apps.admin_api.list_options import page_schema
 from apps.makerspaces.models import MakerspaceMembership
 from apps.openapi_errors import errors
 
@@ -34,10 +35,11 @@ class StaffCardPagination(PageNumberPagination):
 class StaffCardListView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=TAGS, summary="Active staff with their staff-card state (paginated)",
+    @extend_schema(operation_id="api_v1_admin_makerspaces_staff_cards_list",
+                   tags=TAGS, summary="Active staff with their staff-card state (paginated)",
                    description="One row per active staff membership of the space; `card` is the live card or the "
                                "latest revoked one. Query `q` filters by name; `card=none|live` by card state.",
-                   request=None, responses={200: StaffCardHolderSerializer(many=True), **errors(401, 404)})
+                   request=None, responses={200: page_schema("StaffCardHolderPage", StaffCardHolderSerializer), **errors(401, 404)})
     def get(self, request, makerspace_id):
         space = space_for(request.user, makerspace_id)
         rows = MakerspaceMembership.staff_tracks.filter(makerspace=space, status="active").select_related(

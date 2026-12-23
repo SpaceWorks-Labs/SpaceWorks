@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 from apps.hardware_requests.exceptions import ErrorSerializer
 
 from apps.accounts import rbac
+from apps.admin_api.list_options import page_schema
 from apps.admin_api.permissions import IsActiveStaff
 from apps.evidence.responses import storage_unavailable_response
 from apps.evidence.storage import StorageUnavailable
@@ -51,8 +52,9 @@ class IssuePhotoUploadView(APIView):
 class MyRepairJobsView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=TAGS, summary="My jobs: open repairs assigned to me (24 per page)",
-                   responses={200: IssueReportListSerializer(many=True), **ERRORS})
+    @extend_schema(operation_id="api_v1_admin_makerspaces_my_jobs_list",
+                   tags=TAGS, summary="My jobs: open repairs assigned to me (24 per page)",
+                   responses={200: page_schema("MyRepairJobPage", IssueReportListSerializer), **ERRORS})
     def get(self, request, makerspace_id):
         space = space_for(request.user, makerspace_id)
         require_issues(space)

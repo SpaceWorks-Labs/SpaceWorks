@@ -20,7 +20,7 @@ from rest_framework.views import APIView
 
 from apps.core.ascii_int import ascii_int
 from apps.accounts import rbac
-from apps.admin_api.list_options import StaffListPagination
+from apps.admin_api.list_options import StaffListPagination, page_schema
 from apps.admin_api.permissions import IsActiveStaff
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.machines import access, event_use, sessions_service as service
@@ -144,8 +144,9 @@ def _filter(rows, params, space):
 class MachineSessionListView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=TAGS, summary="Machine sessions in this space (live, to review, closed)", parameters=FILTERS,
-                   responses={200: StaffSessionSerializer(many=True), **ERRORS})
+    @extend_schema(operation_id="api_v1_admin_makerspaces_machine_sessions_list",
+                   tags=TAGS, summary="Machine sessions in this space (live, to review, closed)", parameters=FILTERS,
+                   responses={200: page_schema("StaffMachineSessionPage", StaffSessionSerializer), **ERRORS})
     def get(self, request, makerspace_id):
         space = _space(request.user, makerspace_id)
         rows = _filter(_scoped(request.user, space), request.query_params, space).order_by("-started_at", "-pk")

@@ -12,6 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.admin_api.list_options import page_schema
 from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.inventory import availability
@@ -79,10 +80,10 @@ def _space(actor, makerspace_id):
 class ConsumableListView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(
+    @extend_schema(operation_id="api_v1_admin_makerspace_consumables_list",
         tags=["Admin inventory"], summary="List consumables across items, machines and pools",
         parameters=[OpenApiParameter("status", str, enum=["low", "ok"], required=False)],
-        responses={200: ConsumableRowSerializer(many=True), **ERRORS},
+        responses={200: page_schema("ConsumableRowPage", ConsumableRowSerializer), **ERRORS},
     )
     def get(self, request, makerspace_id):
         space = _space(request.user, makerspace_id)

@@ -12,6 +12,7 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.admin_api.list_options import page_schema
 from apps.admin_api.permissions import IsActiveStaff
 from apps.core.ascii_int import ascii_int
 
@@ -51,14 +52,15 @@ def _write_data(validated):
 class ShopProductListView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=TAGS, summary="List the shop catalogue",
+    @extend_schema(operation_id="api_v1_admin_makerspaces_shop_products_list",
+                   tags=TAGS, summary="List the shop catalogue",
                    parameters=[*PAGE, OpenApiParameter("archived", bool, OpenApiParameter.QUERY),
                                # Decision 242 (SH2): category, name search.
                                OpenApiParameter("category", str, OpenApiParameter.QUERY),
                                OpenApiParameter("q", str, OpenApiParameter.QUERY),
                                # Decision 248: only products with an own-stock variant at or below its reorder point.
                                OpenApiParameter("low_stock", bool, OpenApiParameter.QUERY)],
-                   responses={200: ShopProductSerializer(many=True), **ERRORS})
+                   responses={200: page_schema("ShopProductPage", ShopProductSerializer), **ERRORS})
     def get(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, VIEW)
         rows = ShopProduct.objects.filter(makerspace=space).prefetch_related("variants", "components")
@@ -146,9 +148,10 @@ class ShopVariantStockView(APIView):
 class ShopMovementListView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=TAGS, summary="List shop stock movements",
+    @extend_schema(operation_id="api_v1_admin_makerspaces_shop_movements_list",
+                   tags=TAGS, summary="List shop stock movements",
                    parameters=[*PAGE, OpenApiParameter("variant_id", int, OpenApiParameter.QUERY)],
-                   responses={200: ShopMovementSerializer(many=True), **ERRORS})
+                   responses={200: page_schema("ShopMovementPage", ShopMovementSerializer), **ERRORS})
     def get(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, VIEW)
         rows = ShopStockMovement.objects.filter(makerspace=space).select_related("actor")

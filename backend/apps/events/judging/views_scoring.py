@@ -6,8 +6,11 @@ from django.utils.translation import gettext
 from collections import Counter
 
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
+from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
+
+from apps.admin_api.list_options import page_schema
 
 from .api_common import ERRORS, PAGE, PrivateView, admin_event, paginated, schema
 from .boundary import envelope
@@ -56,7 +59,9 @@ LIST_PARAMS = [*PAGE, OpenApiParameter("state", str, OpenApiParameter.QUERY, enu
 
 
 class AssignmentList(PrivateView):
-    @extend_schema(summary="List my judging assignments", tags=["Event programme judging"], parameters=LIST_PARAMS, responses={200: AssignmentRead(many=True), **ERRORS},
+    @extend_schema(operation_id="api_v1_admin_events_judge_assignments_list",
+                   summary="List my judging assignments", tags=["Event programme judging"], parameters=LIST_PARAMS, responses={200: page_schema(
+        "JudgeAssignmentPage", AssignmentRead, state_counts=serializers.DictField(child=serializers.IntegerField())), **ERRORS},
                    description="The judge's own assignments, 24 per page. `state` and `q` filter the list; "
                                "`state_counts` counts the `q` matches per state so every tab shows its number.")
     def get(self, request, pk):

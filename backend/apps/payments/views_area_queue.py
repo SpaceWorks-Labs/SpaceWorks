@@ -14,7 +14,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.list_options import StaffListPagination
+from apps.admin_api.list_options import StaffListPagination, page_schema
 from apps.admin_api.permissions import IsActiveStaff, deny_local
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.servability import servable_queryset
@@ -70,7 +70,7 @@ QUEUE_ORDERINGS = {"due_at": None, "created_at": "created_at", "-created_at": "-
 class AreaQueueListView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(
+    @extend_schema(operation_id="api_v1_admin_makerspace_payments_area_queue_list",
         tags=["Payments"], summary="My own-area charges (pending and owed queue)",
         description=("Every charge the caller owns by subject authority (decision 242): job charges, sessions, loans, "
                      "all event charge types, bookings, shop. Finance staff see every domain; donations never reach an "
@@ -85,7 +85,7 @@ class AreaQueueListView(APIView):
             OpenApiParameter("due_state", OpenApiTypes.STR, enum=["overdue", "due_today", "upcoming"]),
             *PERSON_FILTER_PARAMETERS,
         ],
-        responses={200: AreaQueueRowSerializer(many=True), **ERRORS},
+        responses={200: page_schema("AreaQueueRowPage", AreaQueueRowSerializer), **ERRORS},
     )
     def get(self, request, makerspace_id):
         from apps.payments.due_dates import filter_due, order_by_due

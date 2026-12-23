@@ -2,12 +2,13 @@ import { spawnSync } from "node:child_process";
 import { createHmac, randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
 
-import { expect, type APIRequestContext, type BrowserContext, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
+import { watchConsoleMail } from "../consoleMail";
 import { API_URL, SEED } from "../helpers";
-import { BASE_URL, StaffApi, escapeRegExp, type Account } from "../r2";
+import { BASE_URL, StaffApi, escapeRegExp, memberApi, memberArea, staffConsole, unique, type Account } from "../r2";
 import { hasPlatformCredentials, platformCredentials } from "../ui-overlap/seedResources";
-import { space } from "./support-a";
+import { PHONE, THROWAWAY_PASSWORD, evidence, findRequest, newMember, newPerson, newStaff, platformApi, space, type Container, type Person } from "./support-a";
 
 // Shared plumbing for journeys J19 to J35. General set-up helpers (people, stock, audit rows, switches off for a
 // moment) are imported from support-a.ts by the specs; this file holds only what the later journeys add.
@@ -246,3 +247,118 @@ export const memberChargeRow = (page: Page, label: string) =>
   page.getByRole("main").getByRole("listitem").filter({ hasText: new RegExp(escapeRegExp(label)) });
 
 export { space };
+
+// ---------------------------------------------------------------------------------------------
+// People and mail.
+
+/** A fresh member whose email address is confirmed, as most mail (and several member rules) ask for. */
+export async function verifiedMember(request: APIRequestContext, staff: StaffApi, label: string): Promise<Person & { api: StaffApi }> {
+  const person = await newMember(staff, label);
+  const api = await memberApi(request, person.account);
+  const mail = watchConsoleMail(person.account.email, "Verify your email");
+  await api.post("/auth/email-verification/resend", {});
+  await api.post("/auth/email-verification/confirm", { code: await mail.code() });
+  return { ...person, api };
+}
+
+/** The messages with this subject the stack printed for an address since `since`; needs the console mail backend. */
+export function mailTexts(email: string, subject: string, since: Date): string[] {
+  const containers = [BACKEND_CONTAINER, process.env.E2E_WORKER_CONTAINER ?? "spaceworks-worker"];
+  const lines = containers.flatMap((container) => {
+    const run = spawnSync("docker", ["logs", "--since", since.toISOString(), container], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    expect(run.status, `reading the log of ${container}`).toBe(0);
+    return `${run.stdout}\n${run.stderr}`.replace(/\r\n/g, "\n").split(/^-{79}\s*$/m);
+  });
+  return lines.filter((message) => message.match(/^To:\s*(.+)$/m)?.[1].trim().toLowerCase() === email.toLowerCase()
+    && message.match(/^Subject:\s*(.+)$/m)?.[1].trim() === subject);
+}
+
+/** The six digits a mail names inside a sentence ("Your code is 123456."). */
+export async function codeIn(email: string, subject: string, since: Date): Promise<string> {
+  let code = "";
+  await expect.poll(() => { code = mailTexts(email, subject, since).at(-1)?.match(/ is (\d{6})\./)?.[1] ?? ""; return code; },
+    { message: `the code of "${subject}" for ${email}`, timeout: 30_000 }).not.toBe("");
+  return code;
+}
+
+export const mailCount = (email: string, subject: string, since: Date) => mailTexts(email, subject, since).length;
+
+/** An event has to be over before feedback opens: waits for that moment itself, not for a guessed number of seconds. */
+export async function waitUntilOver(endsAt: string) {
+  await expect.poll(() => Date.now() > Date.parse(endsAt) + 1_000, { message: "the event is over", timeout: 180_000, intervals: [1_000] }).toBe(true);
+}
+
+/** Signs a member in on a page of their own. */
+export async function memberPage(browser: Browser, person: Person, path: string, viewport = PHONE): Promise<Page> {
+  const page = await newPerson(browser, viewport);
+  await memberArea(page, path, person.account);
+  return page;
+}
+
+/** Opens a record's "More actions" menu and picks one entry. A menu entry that asks first ends in "…". */
+export async function moreAction(page: Page, name: string) {
+  await page.getByRole("main").getByRole("button", { name: "More actions", exact: true }).first().click();
+  await page.getByRole("menuitem", { name: new RegExp(`^${escapeRegExp(name)}…?$`) }).click();
+}
+
+/** Opens one section of a record page; its tab may carry a count ("Guests 4") and is a link or a tab. */
+export async function openSection(page: Page, name: string) {
+  const title = new RegExp(`^${escapeRegExp(name)}( \\d+)?$`);
+  await page.getByRole("main").getByRole("tab", { name: title }).or(page.getByRole("main").getByRole("link", { name: title })).first().click();
+}
+
+/** A fresh account with a confirmed email address that belongs to no space yet. */
+export async function newVisitorAccount(request: APIRequestContext, label: string): Promise<{ account: Account; api: StaffApi; name: string }> {
+  const username = unique(label).toLowerCase().replace(/[^a-z0-9]/g, "");
+  const account = { username, email: `${username}@e2e.local`, password: THROWAWAY_PASSWORD };
+  const name = `${label} Journey`;
+  const mail = watchConsoleMail(account.email, "Verify your email");
+  const made = await request.post(`${API_URL}/api/v1/auth/member-sign-up`, { data: { display_name: name, email: account.email, password: account.password, handle: username } });
+  expect(made.ok(), `sign-up answered ${made.status()} ${await made.text()}`).toBe(true);
+  const api = await memberApi(request, account);
+  await api.post("/auth/email-verification/confirm", { code: await mail.code() });
+  return { account, api, name };
+}
+
+/** The code inside a guest pass. Only a wallet pass shows it to its holder today, so it is read from the running local backend. */
+export function guestPassCode(passId: number): string {
+  requireLocalStack();
+  const run = spawnSync("docker", ["exec", BACKEND_CONTAINER, "python", "manage.py", "shell", "-c",
+    `from apps.makerspaces.models import GuestPass; from apps.card_designs.wallet.guest import token_for; print("E2E-PASS=" + token_for(GuestPass.objects.get(pk=${Number(passId)})))`],
+  { encoding: "utf8" });
+  const code = run.stdout?.match(/E2E-PASS=(\S+)/)?.[1] ?? "";
+  expect(code, `the code of guest pass ${passId}: ${run.stderr}`).toMatch(/^gp1\./);
+  return code;
+}
+
+/** Opens one member of the roster in the staff console and picks an entry of the row's menu. */
+export async function rosterAction(page: Page, person: Person, action: string) {
+  await staffConsole(page, `members?q=${encodeURIComponent(person.account.username)}`);
+  await page.getByRole("button", { name: /^Actions for / }).first().click();
+  await page.getByRole("menuitem", { name: new RegExp(`^${escapeRegExp(action)}…?$`) }).click();
+}
+
+/** Brings a whole loan back in good order through the real return endpoint: box, photo and remark included. */
+export async function bringBack(staff: StaffApi, requestedFor: string, box: Container) {
+  const row = await findRequest(staff, "active-loans", requestedFor);
+  expect(row, `"${requestedFor}" is out on loan`).toBeTruthy();
+  await staff.post(`/admin/requests/${row!.id}/return`, {
+    evidence_id: await evidence(staff, "return"), box_code: box.code, remark: "Back in good order.",
+    resolutions: row!.items.map((item) => ({ item_id: item.id, returned: item.issued_quantity, damaged: 0, missing: 0 })),
+  });
+}
+
+export type OwnSpace = { api: StaffApi; slug: string; name: string; manager: Person };
+
+/** A makerspace of this run's own with its own Space Manager, for steps that must not touch the shared seeded space. */
+export async function ownSpace(request: APIRequestContext, label: string): Promise<OwnSpace> {
+  requireLocalStack();
+  const platform = await platformApi(request);
+  const name = unique(label);
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 45);
+  const made = await platform.post<{ id: number; slug: string }>("/admin/makerspaces", { name, slug, organization_name: name });
+  const api = new StaffApi(request, platform.token, made.id);
+  await api.installModules("membership");
+  const manager = await newStaff(request, api, "Manager", "space_manager");
+  return { api, slug: made.slug, name, manager };
+}

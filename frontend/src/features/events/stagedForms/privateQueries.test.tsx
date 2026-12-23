@@ -45,6 +45,7 @@ describe("private event transport", () => {
     const error = new StructuredApiError(400, { detail: "Secret account value", code: "invalid_fields" });
     expect(commandError(error)).not.toContain("Secret");
     expect(commandError(new StructuredApiError(409, { code: "stage_incomplete" }))).toMatch(/complete the required stage/i);
+    expect(commandError(new StructuredApiError(403, { code: "self_decision" }))).toMatch(/someone else must decide/i);
   });
   it("immediately clears observed data after a denied mutation", async () => {
     const { client, wrapper } = setup();

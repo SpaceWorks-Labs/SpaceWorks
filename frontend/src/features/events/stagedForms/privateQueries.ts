@@ -42,6 +42,7 @@ export function usePrivateCommand<T extends CommonCommand, R = CommandReply>(pre
 export function commandError(error: unknown) {
   if (error instanceof StructuredApiError) {
     if (error.code?.includes("reauth")) return t`Verify your session again, then retry this action.`;
+    if (error.code === "self_decision") return t`Someone else must decide or pay your own reimbursement.`;
     if ([401, 403, 404].includes(error.status)) return t`This content is no longer available for your access.`;
     if (error.code === "stage_incomplete") return t`Complete the required stage forms before continuing.`;
     if (error.code === "stage_age_question_unsupported") return t`Stage forms cannot ask for date of birth or age.`;

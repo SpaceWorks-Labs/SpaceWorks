@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -92,7 +92,7 @@ export function PersonalInbox({ makerspaceId, makerspaceSlug, member = false, an
   return <section aria-label={t`Personal notifications`} onClickCapture={tabs.onClickCapture}>
     <ListLayout header={{ title: member ? t`Your inbox` : t`Notifications`, subtitle: t`Activity from your Space Works community.`,
       meta: <span aria-live="polite">{plural(unreadCount, { one: "(# unread)", other: "(# unread)" })}</span>,
-      primary: { label: feature ? t`Mark ${familyLabel(feature, families)} read` : t`Mark all read`, onClick: () => readAll.mutate(feature), pending: readAll.isPending, pendingLabel: t`Marking read…`,
+      primary: { label: feature ? t`Mark ${ph({ familyLabel: familyLabel(feature, families) })} read` : t`Mark all read`, onClick: () => readAll.mutate(feature), pending: readAll.isPending, pendingLabel: t`Marking read…`,
         disabled: !unreadCount || writesPending, disabledReason: !unreadCount ? t`You're all caught up.` : undefined }, secondary: announcement, overflow }}
       tabs={tabs.tabs.map(tab => tab.key === "unread" ? { ...tab, count: unreadCount } : tab)} activeTab={tabs.active}
       filters={{ controls: familyKeys.length > 1 || feature ? <div role="group" aria-label={t`Family`} className="flex flex-wrap gap-2">
@@ -100,7 +100,8 @@ export function PersonalInbox({ makerspaceId, makerspaceSlug, member = false, an
           className={`min-h-11 rounded-full border px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${feature === key ? "border-outline bg-panel text-ink" : "border-line text-muted hover:text-ink"}`}
           onClick={() => { setFeature(key); setPage({ page: 1, tab: tabs.active }); }}>{key ? familyLabel(key, families) : t`All families`}</button>)}
       </div> : undefined }} state={state} isEmpty={rows.data?.results.length === 0}
-      empty={{ message: unread ? t`You're all caught up.` : t`No notifications yet. Activity from your space shows up here.` }}
+      // "You're all caught up." is the blocked Mark-read action's visible reason; the empty list does not repeat it.
+      empty={{ message: unread ? t`No unread notifications.` : t`No notifications yet. Activity from your space shows up here.` }}
       filtered={Boolean(feature)} filteredEmpty={{ message: t`No notifications in this family. Try another family.`, action: { label: t`Clear filters`, onClick: () => setFeature("") } }}
       body={{ kind: "rows", rows: rows.data?.results.map(row => {
         const link = inboxRoute(row.link, tenant?.mode ?? "central", linkSlug);

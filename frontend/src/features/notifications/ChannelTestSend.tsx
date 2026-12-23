@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -8,6 +8,7 @@ import { DESTINATIONS_KEY } from "../staff/notificationDestinations/channels";
 import type { NotificationDestination } from "../staff/notificationDestinationTypes";
 import { useEndpoints, useTestChannel, type Channel } from "./channelsApi";
 import { BoxArt } from "../../components/BoxSpinner";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /**
  * Send a test through the saved settings: to one of this space's rooms, or to the Space
@@ -21,7 +22,7 @@ export function ChannelTestSend({ makerspaceId, channel }: { makerspaceId: numbe
   const options = [
     ...(channel.channel === "sms" && channel.personal_enabled ? [{ value: "sms:self", label: t`My verified phone (requires SMS consent)` }] : []),
     ...(channel.room_enabled ? (rooms.data ?? []).filter(room => room.channel === channel.channel && room.is_active)
-      .map(room => ({ value: `room:${room.id}`, label: t`Room: ${room.label}` })) : []),
+      .map(room => ({ value: `room:${room.id}`, label: t`Room: ${ph({ roomLabel: room.label })}` })) : []),
     ...(channel.personal_enabled ? (endpoints.data?.results ?? []).filter(row => row.channel === channel.channel
       && row.effective_valid && !row.revoked_at && row.integration_generation === channel.generation)
       .map(row => ({ value: `endpoint:${row.id}`, label: t`My connected account` })) : []),
@@ -37,8 +38,8 @@ export function ChannelTestSend({ makerspaceId, channel }: { makerspaceId: numbe
     <div><button type="button" className="desk-button" disabled={test.isPending}
       onClick={() => test.mutate({ channel: channel.channel, ...(kind === "sms" ? {} : kind === "room" ? { room_id: Number(id) } : { endpoint_id: Number(id) }) })}>
       {test.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send test`}</button></div>
-    {test.data ? <p role="status" className={`text-sm ${test.data.accepted ? "text-muted" : "text-danger"}`}>
-      {test.data.accepted ? t`Test accepted by the provider.` : test.data.sanitized_error ? t`Test failed: ${test.data.sanitized_error}.` : t`The provider did not accept the test.`}</p> : null}
+    {test.data ? <LiveStatus className={`text-sm ${test.data.accepted ? "text-muted" : "text-danger"}`}>
+      {test.data.accepted ? t`Test accepted by the provider.` : test.data.sanitized_error ? t`Test failed: ${ph({ sanitizedError: test.data.sanitized_error })}.` : t`The provider did not accept the test.`}</LiveStatus> : null}
     {test.error ? <p role="alert" className="text-sm text-danger">{test.error.message}</p> : null}
   </div>;
 }

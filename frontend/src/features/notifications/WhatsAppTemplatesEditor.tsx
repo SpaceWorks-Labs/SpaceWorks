@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { StatusPill } from "../../components/ui";
 import type { WhatsAppTemplate } from "./channelsApi";
 
@@ -26,7 +26,7 @@ export function WhatsAppTemplatesEditor({ templates, disabled, onChange }: {
     <p className="text-sm text-muted">{t`Bind each notification event to a template your provider approved. Variables are filled in order.`}</p>
     <p className="text-sm text-muted">{t`For Twilio and Meta, connecting uses notification_opt_in (member, en) with the code variable. Test sends use notification_test (member, en) with no variables.`}</p>
     {templates.length ? null : <p className="text-sm text-muted">{t`No templates yet.`}</p>}
-    {templates.map((row, index) => <div key={index} role="group" aria-label={t`Template ${index + 1}`}
+    {templates.map((row, index) => <div key={index} role="group" aria-label={t`Template ${ph({ number: index + 1 })}`}
       className="grid min-w-0 gap-2 rounded-md border border-line p-3 sm:grid-cols-2">
       <label className="grid gap-1 text-sm">{t`Event`}<input className="desk-input" value={row.event} maxLength={64} disabled={disabled}
         placeholder="request_accepted" onChange={event => update(index, { event: event.target.value })} /></label>

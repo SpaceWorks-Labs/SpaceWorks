@@ -6,6 +6,7 @@ class IntegrationsConfig(AppConfig):
     name = "apps.integrations"
 
     def ready(self):
+        from .messaging import checks  # noqa: F401  (registers the hash-key system checks)
         from .governance_notice_delivery import register as register_governance
         register_governance()
         from .operation_failure_notifications import register as register_attention

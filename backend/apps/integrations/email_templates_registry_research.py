@@ -13,6 +13,8 @@ FAMILY_EVENTS = {
                  "payment_received", "refund_issued", "payment_failed",
                  "refund_due_opened", "refund_request_received", "refund_request_approved",
                  "refund_request_declined", "refund_approval_failed",
+                 # persona-fx-events F9: the payer hears a cancellation opened a refund case.
+                 "refund_case_opened_member",
                  # Lane L5: offline claims, maker-checker, capture flags, disputes.
                  "paid_claim_received", "paid_claim_confirmed", "paid_claim_rejected",
                  "settlement_awaiting_confirmation", "capture_flagged", "dispute_opened", "manual_reminder"),
@@ -61,6 +63,13 @@ REQUESTER_TEXT = {
                       "{{ event_label }}. Expiry: {{ subject.expires_at }}."),
 }
 
+# Events whose payer notice has its own wording. F9: no amount, staff have not decided one yet.
+REQUESTER_EVENT_TEXT = {
+    ("payments", "refund_case_opened_member"): gettext_noop(
+        "Your payment for {{ subject.name }} will be reviewed for a refund; staff will confirm the amount. "
+        "Review your payment history at {{ makerspace.name }}."),
+}
+
 
 def build_entries():
     entries = {}
@@ -83,7 +92,11 @@ def build_entries():
                 if stream == "payments" and audience == "requester":
                     names += ["subject.amount", "subject.currency", "subject.due_date"]
                     sample["subject"] = bag(id=12, status="pending", amount="25.00", currency="USD", due_date="2026-11-10")
-                text = STAFF_TEXT[stream] if audience == "staff" else REQUESTER_TEXT[stream]
+                    if (stream, event) in REQUESTER_EVENT_TEXT:
+                        names = ["subject.id", "subject.status", "subject.name"]
+                        sample["subject"] = bag(id=12, status="open", name="Laser induction")
+                text = (STAFF_TEXT[stream] if audience == "staff"
+                        else REQUESTER_EVENT_TEXT.get((stream, event), REQUESTER_TEXT[stream]))
                 entries[(stream, audience, event)] = EmailTemplateRegistryEntry(
                     label=event.replace("_", " ").capitalize(),
                     description=f"{audience.capitalize()} notice for {stream}: {event}.",

@@ -72,6 +72,6 @@ it("retries with the displayed generation and sends the default test only to one
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/integrations/makerspace/7/delivery-test", {
       method: "POST", body: "{}",
     }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Test email #43: pending");
+    expect(await screen.findByText(/^Test email #43: Queued/)).toHaveAttribute("role", "status");
   } finally { cleanup(); }
 });

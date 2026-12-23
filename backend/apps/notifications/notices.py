@@ -161,19 +161,23 @@ def dismiss(user, space, notice_id):
     return row
 
 
-def _announce_if_due(actor, space, notice, now):
+def _announce_if_due(actor, space, notice, now, *, system=False):
     """Tell active members about a freshly pinned, already-live notice, once.
 
     Best effort in its own savepoint: a notification problem never undoes the post. It rides the existing member
     broadcast envelope, so it respects the `membership.broadcasts` switch, each member's channel preferences and
     quiet hours; with that switch off the notice still shows on the board and nothing is sent.
+    `system=True` is the go-live sweep's fallback (decision 2075): the space itself announces to all its members,
+    with no person as sender or audit actor, when the poster is gone or no longer manages members.
     """
     if (not notice.pinned or notice.announced_at is not None or notice.starts_at > now
             or notice.removed_at is not None or (notice.ends_at is not None and notice.ends_at <= now)):
         return
     if not (module_enabled(space, "membership") and feature_enabled(space, "membership.broadcasts")):
         return
-    if actor is None or not rbac.can(actor, rbac.Action.MANAGE_MEMBERS, space.pk):
+    if system:
+        actor = None
+    elif actor is None or not rbac.can(actor, rbac.Action.MANAGE_MEMBERS, space.pk):
         return
     try:
         with transaction.atomic():
@@ -186,7 +190,10 @@ def _announce_if_due(actor, space, notice, now):
                 body=notice.body or gettext("A new notice was pinned on the space board."))
             recipient_count = 0
             for user_id in ids.iterator(chunk_size=500):
-                notify_broadcast(broadcast, user_id=user_id, segment={})
+                if system:
+                    notify_broadcast(broadcast, user_id=user_id, segment={}, space_authority=True)
+                else:
+                    notify_broadcast(broadcast, user_id=user_id, segment={})
                 recipient_count += 1
             notice.announced_at = now
             notice.save(update_fields=["announced_at"])

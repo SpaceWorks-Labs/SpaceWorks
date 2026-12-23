@@ -1,7 +1,8 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Field } from "../../components/ui";
 import type { CallbackURLs } from "./channelsApi";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 const callbackLabels = (): Record<keyof CallbackURLs, string> => ({
   inbound_url: t`Inbound callback URL`, status_url: t`Status callback URL`,
@@ -28,9 +29,9 @@ export function ChannelCallbackURLs({ urls }: { urls?: CallbackURLs }) {
         hint={key === "status_url_template" ? t`The sender replaces {delivery_id} for each message automatically.` : undefined}>
         <input className="desk-input min-w-0" readOnly value={urls[key]} />
       </Field>
-        <button type="button" className="desk-button" aria-label={t`Copy ${labels[key]}`}
+        <button type="button" className="desk-button" aria-label={t`Copy ${ph({ label: labels[key] })}`}
           onClick={() => { void copy(labels[key], urls[key]!); }}>{t`Copy`}</button>
     </div> : null)}
-    {message ? <p role="status" className="text-sm text-muted">{message}</p> : null}
+    {message ? <LiveStatus className="text-sm text-muted">{message}</LiveStatus> : null}
   </fieldset>;
 }

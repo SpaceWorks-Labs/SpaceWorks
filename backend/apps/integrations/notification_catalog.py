@@ -87,7 +87,7 @@ FEATURE_EVENTS = {
                  "refund_due_opened", "refund_request_received", "refund_request_approved",
                  "refund_request_declined", "refund_approval_failed", "paid_claim_received", "paid_claim_confirmed",
                  "paid_claim_rejected", "settlement_awaiting_confirmation", "capture_flagged",
-                 "dispute_opened", "manual_reminder"),
+                 "dispute_opened", "manual_reminder", "refund_case_opened_member"),
     F.STOCK: ("low_stock", "procurement_received", "scheduled", "completed", "to_buy_created"),
     F.CERTIFICATIONS: ("granted", "revoked", "expiring", "expired"),
 }
@@ -162,6 +162,9 @@ for _family in (F.HARDWARE_REQUESTS, F.BOOKINGS, F.MAINTENANCE):
 FEATURE_EVENTS[F.EVENTS] += ("linked_booking_changed",)
 # Interconnection 18: link changes, for signed webhook destinations only (ids, no names).
 FEATURE_EVENTS[F.EVENTS] += ("event_booking_linked", "event_loan_linked", "event_loan_unlinked")
+# persona-fx-events F13: co-hosting invite, answer, removal and leave tell the other space's event managers.
+FEATURE_EVENTS[F.EVENTS] += ("collaboration_invited", "collaboration_accepted", "collaboration_declined",
+                             "collaboration_removed", "collaboration_left")
 FEATURE_EVENTS[F.BOOKINGS] += ("booking_loan_linked", "booking_loan_unlinked")
 # Notifications audit 0.12.0: an organization's hours bank is running low or empty (booking staff).
 FEATURE_EVENTS[F.BOOKINGS] += ("hours_bank_low",)

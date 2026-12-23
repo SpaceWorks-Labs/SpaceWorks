@@ -1,6 +1,9 @@
-"""Deployment-keyed recipient hashes and the common suppression lookup."""
-from os import environ
+"""Deployment-keyed recipient hashes and the common suppression lookup.
 
+New hashes use ``MESSAGING_RECIPIENT_HASH_KEY`` (else ``SECRET_KEY``). A suppression is
+also found when it was stored under ``SECRET_KEY`` or any ``SECRET_KEY_FALLBACKS`` entry,
+so rotating Django's key never lets an opted-out number be messaged again.
+"""
 from django.conf import settings
 from django.db.models import Q
 from django.utils.crypto import salted_hmac
@@ -9,14 +12,35 @@ from apps.integrations.models import MessagingRecipientAlias, MessagingSuppressi
 from .locks import advisory_lock
 
 
+class RecipientHash(str):
+    """The pinned-key hash; ``previous`` holds the same identity under every older key."""
+
+    previous = ()
+
+
+def _keys():
+    pinned = getattr(settings, "MESSAGING_RECIPIENT_HASH_KEY", "") or settings.SECRET_KEY
+    keys = [pinned, settings.SECRET_KEY, *getattr(settings, "SECRET_KEY_FALLBACKS", [])]
+    return list(dict.fromkeys(key for key in keys if key))
+
+
+def _digest(kind, value, key):
+    return salted_hmac("spaceworks.messaging.suppression.v1", f"{kind}:{value}", secret=key,
+                       algorithm="sha256").hexdigest()
+
+
 def recipient_hash(kind, value):
     if kind not in {"phone", "alias"}:
         raise ValueError("Recipient hashes use provider identities only.")
-    # Existing hashes used SECRET_KEY. Pin that value in this separate deployment
-    # secret before rotating Django's key, and keep the hash key for the life of the ledger.
-    key = environ.get("MESSAGING_RECIPIENT_HASH_KEY") or settings.SECRET_KEY
-    return salted_hmac("spaceworks.messaging.suppression.v1", f"{kind}:{value}", secret=key,
-                       algorithm="sha256").hexdigest()
+    pinned, *older = _keys()
+    digest = RecipientHash(_digest(kind, value, pinned))
+    digest.previous = tuple(_digest(kind, value, key) for key in older)
+    return digest
+
+
+def lookup_hashes(digest):
+    """Every hash one recipient may have been stored under, the current one first."""
+    return [str(digest), *getattr(digest, "previous", ())]
 
 
 def lock_suppression_key(channel, sender_key, phone_hash):
@@ -24,11 +48,12 @@ def lock_suppression_key(channel, sender_key, phone_hash):
 
 
 def suppression_rows(channel, sender_key, phone_hash):
+    hashes = lookup_hashes(phone_hash)
     aliases = MessagingRecipientAlias.objects.filter(
-        channel=channel, sender_key=sender_key, phone_hash=phone_hash,
+        channel=channel, sender_key=sender_key, phone_hash__in=hashes,
     ).values("alias_hash")
     return MessagingSuppression.objects.filter(channel=channel, sender_key=sender_key,
-        lifted_at__isnull=True).filter(Q(recipient_hash=phone_hash) | Q(recipient_hash__in=aliases))
+        lifted_at__isnull=True).filter(Q(recipient_hash__in=hashes) | Q(recipient_hash__in=aliases))
 
 
 def suppressed(channel, sender_key, phone_hash):

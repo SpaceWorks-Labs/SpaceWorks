@@ -5,6 +5,7 @@ import { ErrorBlock, StatusPill } from "../../components/ui";
 import { MemberPhoneVerification } from "../members/MemberPhoneVerification";
 import { useSaveSmsConsent, useSmsConsent } from "./smsConsentApi";
 import { isRetryable } from "../../lib/api/errors";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export function SmsConsent({ makerspaceId, member = true }: { makerspaceId: number; member?: boolean }) {
   const settings = useSmsConsent(makerspaceId, true, member);
@@ -33,6 +34,6 @@ export function SmsConsent({ makerspaceId, member = true }: { makerspaceId: numb
         onChange={event => save.mutate(event.target.checked)} />{t`Allow SMS notifications`}</label>
     <ErrorBlock error={save.error} onRetry={attempted !== undefined && !save.isPending && (!attempted || canOptIn)
       ? () => save.mutate(attempted) : undefined} />
-    {save.isSuccess ? <p role="status">{t`SMS consent saved.`}</p> : null}
+    {save.isSuccess ? <LiveStatus>{t`SMS consent saved.`}</LiveStatus> : null}
   </section>;
 }

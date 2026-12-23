@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { ErrorBlock } from "../../components/ui";
@@ -41,13 +41,15 @@ function WordingEditor({ makerspaceId, kind, placeholders, onSave, saving }: {
       <textarea id={`${id}-short`} className="desk-input" rows={2} maxLength={480} value={draft.short_text}
         placeholder={kind.defaults.short_text} onChange={event => set({ short_text: event.target.value })} /></label>
     <p className="text-sm text-muted" aria-live="polite">
-      {t`${length} characters, ${count.segments} SMS segment(s), ${count.encoding === "gsm7" ? "GSM-7" : "Unicode"} encoding`}</p>
-    <p className="text-sm text-muted">{t`Placeholders: ${placeholders.map(name => `{${name}}`).join(" ")}`}</p>
+      {t`${length} characters, ${ph({ segments: count.segments })} SMS segment(s), ${ph({ encoding: count.encoding === "gsm7" ? "GSM-7" : "Unicode" })} encoding`}</p>
+    <p className="text-sm text-muted">{t`Placeholders: ${ph({ placeholders: placeholders.map(name => `{${name}}`).join(" ") })}`}</p>
     {problem ? <p role="alert" className="text-sm text-danger">{problem}</p> : null}
-    {preview ? <div className="grid gap-1 rounded-md bg-panel p-2 text-sm" aria-label={t`Preview`}>
+    {preview ? <div role="group" className="grid gap-1 rounded-md bg-panel p-2 text-sm" aria-label={t`Preview`}>
       <p><strong>{preview.subject}</strong></p><p className="whitespace-pre-wrap">{preview.body}</p>
       <p className="whitespace-pre-wrap">{preview.short_text}</p>
-      <p className="text-muted">{t`${preview.sms.segments} SMS segment(s)`}{preview.sms.truncated ? ` ${t`(shortened when sent)`}` : ""}</p></div> : null}
+      <p className="text-muted">{preview.sms.truncated
+        ? t`${ph({ segments: preview.sms.segments })} SMS segment(s) (shortened when sent)`
+        : t`${ph({ segments: preview.sms.segments })} SMS segment(s)`}</p></div> : null}
     <div className="flex flex-wrap gap-2">
       <button type="button" className="desk-button" onClick={() => { void refresh(); }}>{t`Preview`}</button>
       <button type="button" className="desk-button" disabled={saving}
@@ -94,8 +96,8 @@ export function ReminderMessagingPanel({ makerspaceId }: { makerspaceId: number 
       <legend className="px-1 text-sm font-semibold text-ink">{t`Fallback order`}</legend>
       <ol className="grid gap-1">{current.map((channel, index) => <li key={channel} className="flex items-center gap-2 text-sm">
         <span className="w-28">{name(channel)}</span>
-        <button type="button" className="desk-button" disabled={index === 0} aria-label={t`Move ${name(channel)} up`} onClick={() => move(index, -1)}>↑</button>
-        <button type="button" className="desk-button" disabled={index === current.length - 1} aria-label={t`Move ${name(channel)} down`} onClick={() => move(index, 1)}>↓</button>
+        <button type="button" className="desk-button" disabled={index === 0} aria-label={t`Move ${ph({ name: name(channel) })} up`} onClick={() => move(index, -1)}>↑</button>
+        <button type="button" className="desk-button" disabled={index === current.length - 1} aria-label={t`Move ${ph({ name: name(channel) })} down`} onClick={() => move(index, 1)}>↓</button>
       </li>)}</ol>
       <p className="text-sm text-muted">{t`Email is always tried last.`}</p>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={data.routing.grace_ending_enabled}

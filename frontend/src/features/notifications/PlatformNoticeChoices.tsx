@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { type EventChoice, useSavePlatformPreferences } from "./channelsApi";
 import { notificationEventLabel } from "./notificationEventLabels";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export function PlatformNoticeChoices({ makerspaceId, events, member }: {
   makerspaceId: number; events: EventChoice[]; member: boolean;
@@ -23,7 +24,7 @@ export function PlatformNoticeChoices({ makerspaceId, events, member }: {
         {event.reason ? <span className="block text-muted">{event.reason}</span> : null}</span>
     </label>)}
     {save.error ? <p role="alert">{save.error.message}</p> : null}
-    {save.isSuccess && !dirty ? <p role="status">{t`Saved.`}</p> : null}
+    {save.isSuccess && !dirty ? <LiveStatus>{t`Saved.`}</LiveStatus> : null}
     <button type="submit" className="desk-button w-fit" disabled={!dirty || save.isPending}>{t`Save account notice choices`}</button>
   </form>;
 }

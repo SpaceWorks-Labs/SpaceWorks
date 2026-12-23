@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 KIND = "members.profile_open"
 EVENT = "profile_opened"
 BATCH = 200
+MAX_PAGES = 5  # per-sweep ceiling: at most MAX_PAGES * BATCH pending rows are attempted per run
 
 
 def _version(profile):
@@ -65,18 +66,25 @@ def send_open_notices():
     for user in User.objects.filter(account_kind="member", is_active=True, account_profile__isnull=True,
                                     merged_into__isnull=True, retired_at__isnull=True)[:BATCH]:
         account_profile_for(user)
-    counts, sent = {"skipped": 0}, 0
+    counts, sent, last_pk = {"skipped": 0}, 0, 0
     pending = AccountProfile.objects.filter(open_notice_pending=True, is_visible=True).select_related("user")
-    for profile in pending.order_by("pk")[:BATCH]:
-        space = home_space(profile.user)
-        if space is None:
-            continue
-        with fanout_tenant_write(space.pk, operation="profile_open_notice", counts=counts) as go:
-            if not go:
+    # Rows that cannot progress (no home space, a failing adapter) stay pending, so walk past them in
+    # pk-ordered pages instead of re-reading the same first BATCH rows every run.
+    for _ in range(MAX_PAGES):
+        page = list(pending.filter(pk__gt=last_pk).order_by("pk")[:BATCH])
+        for profile in page:
+            space = home_space(profile.user)
+            if space is None:
                 continue
-            if notify_opened(profile, space) is None:
-                logger.warning("profile_open_notice_retry", extra={"profile_id": profile.pk, "makerspace_id": space.pk})
-                continue
-            AccountProfile.objects.filter(pk=profile.pk).update(open_notice_pending=False)
-            sent += 1
+            with fanout_tenant_write(space.pk, operation="profile_open_notice", counts=counts) as go:
+                if not go:
+                    continue
+                if notify_opened(profile, space) is None:
+                    logger.warning("profile_open_notice_retry", extra={"profile_id": profile.pk, "makerspace_id": space.pk})
+                    continue
+                AccountProfile.objects.filter(pk=profile.pk).update(open_notice_pending=False)
+                sent += 1
+        if len(page) < BATCH:
+            break
+        last_pk = page[-1].pk
     return sent

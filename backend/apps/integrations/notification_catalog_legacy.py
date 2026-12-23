@@ -66,6 +66,8 @@ ROWS = (
     *group("events", "events.application_stage", "application_stage_advanced", ("member",)),
     *group("events", "events.attendance", "attendance_confirmation attendance_reminder", ("member",)),
     *group("events", "events.attendance_reply", "attendance_replied", ("staff",)),
+    *group("events", "events.collaboration", "collaboration_invited collaboration_accepted collaboration_declined "
+           "collaboration_removed collaboration_left", ("staff",)),
     *group("events", "events.crew", "crew_invited crew_decided", ("member",)),
     *group("events", "events.linked_booking_change", "linked_booking_changed", ("staff",), rooms=True),
     *group("events", "webhook", "event_booking_linked event_loan_linked event_loan_unlinked", ("integration",), media=WEBHOOK, transport="webhook"),
@@ -122,7 +124,7 @@ ROWS = (
     *group("members", "members.profile_open", "profile_opened", ("member",), media=("in_app", "native_push")),
     *group("payments", "payments.ledger", "charge_raised payment_due_soon payment_due_today payment_overdue payment_received refund_issued payment_failed manual_reminder"),
     *group("payments", "payments.document", "document_issued", ("requester",)),
-    *group("payments", "payments.refund_case", "refund_due_opened refund_request_received refund_request_approved refund_request_declined refund_approval_failed"),
+    *group("payments", "payments.refund_case", "refund_due_opened refund_request_received refund_request_approved refund_request_declined refund_approval_failed refund_case_opened_member"),
     *group("payments", "payments.l5", "paid_claim_received paid_claim_confirmed paid_claim_rejected settlement_awaiting_confirmation capture_flagged dispute_opened"),
     *group("payments", "payments.donations", "donation_received pledge_due", ("requester",)),
     *group("payments", "payments.donations", "perk_due", ("staff",), rooms=True),

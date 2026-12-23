@@ -54,7 +54,8 @@ it("opens a routed target dialog, submits the selected active destination and ke
     method: "POST", body: JSON.stringify({ destination_id: 5 }),
   }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  expect(await screen.findByRole("status")).toHaveTextContent("Test email #17: Queued");
+  // The layout keeps its own polite live region too, so find the result by its words and check its role.
+  expect(await screen.findByText(/^Test email #17: Queued/)).toHaveAttribute("role", "status");
   expect(screen.getByRole("link", { name: "View in log" })).toHaveAttribute("href", "?delivery_view=deliveries");
 });
 it("retains immediate default tests for existing non-router embedders", async () => {
@@ -62,7 +63,7 @@ it("retains immediate default tests for existing non-router embedders", async ()
   fireEvent.click(screen.getByRole("button", { name: "Send test" }));
   await waitFor(() => expect(request).toHaveBeenCalledWith("/integrations/makerspace/7/delivery-test", { method: "POST", body: "{}" }));
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(await screen.findByRole("status")).toHaveTextContent("Test email #17: pending");
+  expect(await screen.findByText(/^Test email #17: Queued/)).toHaveAttribute("role", "status");
 });
 it("counts only visible page failures and humanizes rows, status chips and family labels", async () => {
   const fallback = request.getMockImplementation()!;

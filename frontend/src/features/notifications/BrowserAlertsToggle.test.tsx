@@ -51,3 +51,35 @@ it("revokes only the current space's subscription", async () => {
     expect(unsubscribe).not.toHaveBeenCalled();
   } finally { vi.unstubAllGlobals(); staffRequest.mockReset(); }
 });
+
+// line-web-03-r2 F4: the browser's own push subscription is released only when the server reports that no
+// space uses its endpoint any more; `true` or an absent field (today's server) keeps it.
+it.each([
+  [false, true],
+  [true, false],
+  [undefined, false],
+])("on DELETE endpoint_in_use=%s calls PushSubscription.unsubscribe: %s", async (inUse, expected) => {
+  vi.stubGlobal("PushManager", function PushManager() {});
+  vi.stubGlobal("Notification", function Notification() {});
+  const unsubscribe = vi.fn(async () => true);
+  const existing = { endpoint: "https://push.example.test/browser", unsubscribe };
+  const registration = { pushManager: { getSubscription: vi.fn(async () => existing) } };
+  Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: {
+    getRegistration: vi.fn(async () => registration), register: vi.fn(async () => registration),
+  } });
+  staffRequest.mockImplementation(async (path: string, init?: { method?: string }) => {
+    if (path.endsWith("/key")) return { configured: true, public_key: "BPublic" };
+    if (init?.method === "DELETE") return inUse === undefined ? { subscribed_browsers: 0 } : { subscribed_browsers: 0, endpoint_in_use: inUse };
+    return { subscribed_browsers: 1 };
+  });
+  try {
+    render(<BrowserAlertsToggle makerspaceId={4} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Turn off" }));
+    expect(await screen.findByText("Browser notifications are off for this space.")).toBeVisible();
+    expect(staffRequest).toHaveBeenCalledWith("/notifications/browser-alerts/4", {
+      method: "DELETE", body: JSON.stringify({ endpoint: existing.endpoint }),
+    });
+    if (expected) expect(unsubscribe).toHaveBeenCalledTimes(1);
+    else expect(unsubscribe).not.toHaveBeenCalled();
+  } finally { vi.unstubAllGlobals(); staffRequest.mockReset(); }
+});

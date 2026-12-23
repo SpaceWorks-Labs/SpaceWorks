@@ -29,6 +29,22 @@ describe("member inbox", () => {
     } finally { rendered.unmount(); client.clear(); memberRequest.mockReset(); }
   });
 
+  it("says the member is caught up once, as the blocked Mark all read reason", async () => {
+    memberRequest.mockImplementation(async (path: string) => path.endsWith("/unread-count") ? { count: 0 }
+      : path.endsWith("/families") ? { families: [] } : { count: 0, next: null, previous: null, results: [] });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const rendered = render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/?inbox=unread"]}><PersonalInbox makerspaceId={7} member /></MemoryRouter></QueryClientProvider>);
+    try {
+      expect(await screen.findByText("No unread notifications.")).toBeVisible();
+      const mark = screen.getByRole("button", { name: "Mark all read" });
+      expect(mark).toHaveAttribute("aria-disabled", "true");
+      expect(mark).toHaveAccessibleDescription("You're all caught up.");
+      expect(screen.getAllByText("You're all caught up.")).toHaveLength(1);
+      fireEvent.click(mark);
+      expect(memberRequest.mock.calls.filter(([, options]) => options?.method === "POST")).toEqual([]);
+    } finally { rendered.unmount(); client.clear(); memberRequest.mockReset(); }
+  });
+
   it("marks only the selected family and refreshes the global unread count", async () => {
     let unread = 2;
     const locale = i18n.locale;

@@ -1,5 +1,5 @@
 import { formatDateTime } from "../../lib/format";
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { ErrorBlock, Pagination, StatusPill, type Tone } from "../../components/ui";
@@ -36,8 +36,8 @@ export function ChannelDeliveryLog({ makerspaceId, member = false, title = t`Del
         <span className="min-w-0 flex-1 break-words text-muted">{categoryLabel(row.feature)} · {notificationEventLabel(row.event)}</span>
         <time className="text-muted tabular-nums" dateTime={row.created_at}>{formatDateTime(row.created_at)}</time>
         {row.attempt_count > 1 || row.last_error ? <span className="w-full text-xs text-muted">
-          {plural(row.attempt_count, { one: "# attempt", other: "# attempts" })}{row.last_error ? ` · ${row.last_error}` : ""}
-          {row.next_attempt_at ? t` · next try ${formatDateTime(row.next_attempt_at)}` : ""}</span> : null}
+          {plural(ph({ attemptCount: row.attempt_count }), { one: "# attempt", other: "# attempts" })}{row.last_error ? ` · ${row.last_error}` : ""}
+          {row.next_attempt_at ? t` · next try ${ph({ nextAttemptAt: formatDateTime(row.next_attempt_at) })}` : ""}</span> : null}
       </li>)}
     </ul> : null}
     {!deliveries.error && deliveries.data ? <Pagination page={page} pageSize={24} count={deliveries.data.count}

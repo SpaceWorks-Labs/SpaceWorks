@@ -5,7 +5,9 @@ opened it after 30 minutes, it is escalated ONCE: each recipient's browser notif
 is sent again (when they opted in), and the space's general chat rooms (rooms with no
 machine/category scope) get a short re-ping that names only the feature and event --
 no requester, no message text. Only events that wait on a staff decision escalate.
-The durable claim precedes provider calls so a process exit cannot cause a second room post.
+The durable claim precedes provider calls so a process exit cannot cause a second room post:
+the re-ping is deliberately at-most-once, and a crash between claim and send loses that one
+re-ping rather than risking a duplicate post (line-messages-02 L2).
 """
 
 from config.locale_resolution import override_for
@@ -94,11 +96,16 @@ def escalate(space, group):
     with transaction.atomic():
         lock_makerspaces((space.pk,), role="write")
         NotificationEscalation.objects.filter(pk=row.pk).update(rooms_posted=posted)
-        meta = {"feature": group["feature"], "event": group["event"], "rooms": posted,
-                "attempted": attempted, "failed": attempted - posted, "failure_codes": failures}
-        if aborted is not None:
-            meta["aborted"] = type(aborted).__name__
-        record(None, "notification.escalated", makerspace=space, target=row, meta=meta)
+        # Literal meta at each call, so the audit catalogue can show feature, event and rooms (line-platform-01-r2).
+        if aborted is None:
+            record(None, "notification.escalated", makerspace=space, target=row, meta={
+                "feature": group["feature"], "event": group["event"], "rooms": posted,
+                "attempted": attempted, "failed": attempted - posted, "failure_codes": failures})
+        else:
+            record(None, "notification.escalated", makerspace=space, target=row, meta={
+                "feature": group["feature"], "event": group["event"], "rooms": posted,
+                "attempted": attempted, "failed": attempted - posted, "failure_codes": failures,
+                "aborted": type(aborted).__name__})
     if aborted is not None:
         raise aborted
     for pk in NotificationInboxRow.objects.filter(makerspace=space, event_key=group["event_key"]).values_list(

@@ -39,13 +39,13 @@ it("snoozes for a day, archives, and restores using only the row action and refr
   expect(Date.parse(timestamp)).toBeGreaterThanOrEqual(before + 86_400_000);
   expect(Date.parse(timestamp)).toBeLessThanOrEqual(Date.now() + 86_400_000);
   const archive = screen.getByRole("button", { name: "Archive" });
-  await waitFor(() => expect(archive).toBeEnabled());
+  await waitFor(() => { expect(archive).toBeEnabled(); expect(archive).not.toHaveAttribute("aria-disabled"); });
   fireEvent.click(archive);
   await waitFor(() => expect(changed).toHaveBeenCalledTimes(2));
   view.rerender(<QueryClientProvider client={view.client}><InboxRowActions path={path} id={2} member archived onChanged={changed} /></QueryClientProvider>);
   expect(screen.queryByRole("button", { name: "Archive" })).not.toBeInTheDocument();
   const restore = screen.getByRole("button", { name: "Restore" });
-  await waitFor(() => expect(restore).toBeEnabled());
+  await waitFor(() => { expect(restore).toBeEnabled(); expect(restore).not.toHaveAttribute("aria-disabled"); });
   fireEvent.click(restore);
   await waitFor(() => expect(changed).toHaveBeenCalledTimes(3));
   expect(posted(memberRequest)).toEqual([
@@ -83,7 +83,7 @@ it("marks all read once and invalidates the staff inbox and unread badge", async
   });
   const { invalidate } = mount(<MemoryRouter><PersonalInbox makerspaceId={7} /></MemoryRouter>);
   const mark = await screen.findByRole("button", { name: "Mark all read" });
-  await waitFor(() => expect(mark).toBeEnabled());
+  await waitFor(() => { expect(mark).toBeEnabled(); expect(mark).not.toHaveAttribute("aria-disabled"); });
   fireEvent.click(mark);
   await waitFor(() => expect(mark).toBeDisabled());
   fireEvent.click(mark);
@@ -152,7 +152,10 @@ it("uses canonical copy and offers no Retry on a concealed unsubscribe link", as
   publicV1Request.mockRejectedValue(apiError(404, { code: "not_found", detail: "Not found." }));
   const { client } = unsubscribe();
   fireEvent.click(screen.getByRole("button", { name: "Unsubscribe" }));
-  expect(await screen.findByText("This item doesn't exist or you can't access it.")).toBeVisible();
+  // A concealed link reads like any dead link: the page never echoes the server's words or hints the token exists.
+  expect(await screen.findByRole("heading", { name: "This link didn't work" })).toBeVisible();
+  expect(screen.getByText("The link may have expired or this space no longer offers email choices. You can change email settings from your account instead.")).toBeVisible();
+  expect(screen.queryByText("Not found.")).not.toBeInTheDocument();
   expect(client.getMutationCache().getAll()[0]?.state.error).toMatchObject({ status: 404, code: "not_found" });
   expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   expect(publicV1Request).toHaveBeenCalledExactlyOnceWith("/notifications/unsubscribe/abc%3Adef", {

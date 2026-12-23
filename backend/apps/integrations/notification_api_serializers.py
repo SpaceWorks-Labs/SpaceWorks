@@ -101,6 +101,10 @@ class ChannelPatchSerializer(StrictSerializer):
     credentials = serializers.DictField(child=serializers.CharField(max_length=8000), required=False, write_only=True, validators=[MaxItemsValidator(50)])
     quotas = QuotaSerializer(required=False)
     templates = TemplateSerializer(many=True, required=False, max_length=100)  # validate_templates refuses more than 100
+    install = serializers.BooleanField(required=False, write_only=True, help_text=(
+        "Mattermost and Discord only, sent with `credentials`: the provider verifies the bot first, then settings, "
+        "credentials and the installation identity are saved in one transaction with one audit entry. A refused "
+        "installation answers 400 `provider_error` and saves nothing. Omitted: no provider check (unchanged)."))
 
     def validate_credentials(self, value):
         if len(value) > 20 or any(len(key) > 64 for key in value):

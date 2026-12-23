@@ -71,14 +71,15 @@ def test_stop_annotation_visits_only_owners_of_the_matching_sender(monkeypatch):
 
 @pytest.mark.django_db
 def test_stop_survives_django_secret_rotation_when_legacy_key_is_pinned(monkeypatch, settings):
-    monkeypatch.delenv("MESSAGING_RECIPIENT_HASH_KEY", raising=False)
+    settings.MESSAGING_RECIPIENT_HASH_KEY = ""  # read from settings since line-messages-01-r2
+    settings.SECRET_KEY_FALLBACKS = []
     settings.SECRET_KEY = "old-django-key"
     phone = "+14155550121"
     event = SimpleNamespace(channel="sms", sender_key="original-sender",
                             payload={"stop": True, "phone_hash": recipient_hash("phone", phone)})
     process_stop(event)
 
-    monkeypatch.setenv("MESSAGING_RECIPIENT_HASH_KEY", settings.SECRET_KEY)
+    settings.MESSAGING_RECIPIENT_HASH_KEY = settings.SECRET_KEY
     settings.SECRET_KEY = "replacement-django-key"
     assert suppressed("sms", "original-sender", recipient_hash("phone", phone))
 
@@ -197,6 +198,8 @@ def test_reviewed_messaging_operations_have_titles_and_legacy_write_has_no_succe
     for module in ("notification_contract_urls", "notification_slack_urls", "notification_discord_urls",
                    "notification_mattermost_urls"):
         patterns.append(path("api/v1/integrations/", include(f"apps.integrations.{module}")))
+    # line-messages-01-r2 R2-F4: the Twilio/WhatsApp webhooks are reviewed too.
+    patterns.append(path("api/v1/integrations/messaging/", include("apps.integrations.messaging.urls_webhooks")))
     urlconf = ModuleType("line_messages_schema")
     urlconf.urlpatterns = patterns
     with override_settings(ROOT_URLCONF=urlconf):
@@ -204,12 +207,13 @@ def test_reviewed_messaging_operations_have_titles_and_legacy_write_has_no_succe
 
     reviewed = []
     for route, methods in paths.items():
-        if "/reminder-messaging" in route:
-            continue
         for operation in methods.values():
             reviewed.append(operation)
             assert operation.get("summary"), operation["operationId"]
-    assert len(reviewed) == 31
+    assert len(reviewed) >= 42  # 31 reviewed in round 1, 3 reminder-messaging, 8 messaging webhooks
+    assert any("/reminder-messaging" in route for route in paths)
+    assert any("/messaging/twilio/" in route for route in paths)
+    assert any("/messaging/whatsapp/" in route for route in paths)
 
     post = paths["/api/v1/admin/makerspace/{makerspace_id}/whatsapp-templates"]["post"]
     assert {"410", "503"} <= set(post["responses"])

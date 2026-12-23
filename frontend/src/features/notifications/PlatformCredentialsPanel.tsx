@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
@@ -18,8 +18,8 @@ const USAGE_KEY: Record<PlatformSwitch, string> = { email: "platform_email_month
 /** Platform use this month in words: "12 of 500" or "12 · no limit". */
 function usageText(row?: UsageRow) {
   if (!row || row.used === null) return null;
-  return row.limit === null ? t`Platform use this month: ${limitAmount(row, row.used)} · no limit`
-    : t`Platform use this month: ${limitAmount(row, row.used)} of ${limitAmount(row, row.limit)}`;
+  return row.limit === null ? t`Platform use this month: ${ph({ limitAmount: limitAmount(row, row.used) })} · no limit`
+    : t`Platform use this month: ${ph({ limitAmount: limitAmount(row, row.used) })} of ${ph({ row: limitAmount(row, row.limit) })}`;
 }
 
 /**

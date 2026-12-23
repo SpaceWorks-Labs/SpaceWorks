@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useId } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { memberRequest } from "../../lib/api";
@@ -42,10 +42,10 @@ export function PreferenceCentre({ makerspaceId, digests = false }: { makerspace
         label/control row inside a half-width card squeezed both to a sliver on tablets. */}
     <div className="mt-3 grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">{preferences.data?.cells.map((cell) => <fieldset key={`${cell.feature}:${cell.channel}`}
       className="min-w-0 rounded-md border border-line p-3 text-sm">
-      <legend className="title-section float-left mb-1 w-full break-words"><span id={cell.channel === "email" ? `${digestId}-${cell.feature}-family` : undefined}>{familyLabel(cell.feature)}</span>{` · ${channelLabel(cell.channel)}`}</legend><label className="flex min-h-11 items-center gap-3"><input className="h-5 w-5 shrink-0" type="checkbox" aria-label={t`${familyLabel(cell.feature)} messages by ${channelLabel(cell.channel)}`} checked={cell.enabled} disabled={save.isPending || (!cell.available && !cell.enabled)}
+      <legend className="title-section float-left mb-1 w-full break-words"><span id={cell.channel === "email" ? `${digestId}-${cell.feature}-family` : undefined}>{familyLabel(cell.feature)}</span>{` · ${channelLabel(cell.channel)}`}</legend><label className="flex min-h-11 items-center gap-3"><input className="h-5 w-5 shrink-0" type="checkbox" aria-label={t`${ph({ familyLabel: familyLabel(cell.feature) })} messages by ${ph({ channelLabel: channelLabel(cell.channel) })}`} checked={cell.enabled} disabled={save.isPending || (!cell.available && !cell.enabled)}
         onChange={() => save.mutate(cell)} />
       <span>{t`Send me these messages`}{!cell.available ? <span className="block text-xs text-muted">{t`Disabled by makerspace`}</span> : null}
-        {cell.mandatory_events.length ? <span className="block text-xs text-muted">{t`Safety emails stay enabled: ${cell.mandatory_events.map(notificationEventLabel).join(", ")}`}</span> : null}
+        {cell.mandatory_events.length ? <span className="block text-xs text-muted">{t`Safety emails stay enabled: ${ph({ mandatoryEvents: cell.mandatory_events.map(notificationEventLabel).join(", ") })}`}</span> : null}
       </span></label>
       {digests && cell.channel === "email" ? <label className="flex min-h-11 items-center gap-3 text-sm"><input className="h-5 w-5 shrink-0" type="checkbox" aria-labelledby={`${digestId}-${cell.feature}-family ${digestId}-${cell.feature}-label`} checked={cell.daily_digest ?? false} disabled={save.isPending || !cell.enabled || !cell.available} onChange={() => save.mutate({ ...cell, changeDigest: true })} /> <span id={`${digestId}-${cell.feature}-label`}>{t` Daily digest for optional emails`}</span></label> : null}
     </fieldset>)}</div>

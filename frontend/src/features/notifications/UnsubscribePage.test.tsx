@@ -24,7 +24,9 @@ it("changes nothing on open and sends the one-click body only on confirmation", 
   expect(await screen.findByRole("heading", { name: "You're unsubscribed" })).toBeInTheDocument();
   expect(request).toHaveBeenCalledWith("/notifications/unsubscribe/abc%3Adef",
     { method: "POST", body: JSON.stringify({ "List-Unsubscribe": "One-Click" }) });
-  expect(screen.getByText("Optional emails for this family are disabled. Safety emails remain enabled.")).toBeInTheDocument();
+  // The confirmation is the page's own translated copy, not the server's English sentence.
+  expect(screen.getByText("Optional emails of this kind are off. Safety and account emails still arrive.")).toBeInTheDocument();
+  expect(screen.queryByText("Optional emails for this family are disabled. Safety emails remain enabled.")).not.toBeInTheDocument();
 });
 
 it("explains an expired or invalid link", async () => {

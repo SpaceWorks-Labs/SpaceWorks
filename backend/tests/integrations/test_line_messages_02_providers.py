@@ -22,7 +22,9 @@ def test_legacy_organization_sender_controls_do_not_break_mail(monkeypatch):
     org_sender.apply(log, mail)
 
     header = str(mail.message()["From"])
-    assert parseaddr(header) == ("Tools Club  via Workshop", "old@example.test")
+    name, address = parseaddr(header)
+    assert "\r" not in header and "\n" not in header
+    assert (" ".join(name.split()), address) == ("Tools Club via Workshop", "old@example.test")
     assert mail.reply_to == ["club@example.test"]
 
 

@@ -7,6 +7,7 @@ import { BoxArt } from "../../components/BoxSpinner";
 import { notificationEventLabel } from "./notificationEventLabels";
 import { PersonalQuietHours } from "./PersonalQuietHours";
 import { EventSupport } from "./EventSupport";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /**
  * Per category, which channels this person receives on (several may be chosen) and whether
@@ -74,7 +75,7 @@ export function ChannelPreferences({ makerspaceId, preferences, connected, membe
       </fieldset>;
     })}
     {save.error ? <p role="alert" className="text-sm text-danger">{save.error.message}</p> : null}
-    {save.isSuccess && !dirty ? <p role="status" className="text-sm text-muted">{t`Saved.`}</p> : null}
+    {save.isSuccess && !dirty ? <LiveStatus className="text-sm text-muted">{t`Saved.`}</LiveStatus> : null}
     <div className="flex flex-wrap gap-2">
       <button className="desk-button" type="submit" disabled={!dirty || save.isPending}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save choices`}</button>
       {dirty ? <button className="desk-button" type="button" onClick={() => setDraft(preferences)}>{t`Discard`}</button> : null}

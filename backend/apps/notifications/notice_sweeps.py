@@ -4,6 +4,11 @@
 announced when it went live. This sweep, riding the hourly membership sweep, finds live, pinned, never-announced notices
 and announces each exactly once: `announced_at` is stamped by the announcement itself and the row is locked while it
 is sent, so a repeat sweep, a concurrent edit or a post-time announcement cannot send it twice.
+The poster's live authority sends it. When the poster is gone (no creator) or no longer manages members, the space
+itself announces it to all its members (decision 2075, line-messages-02-r3): no person is the sender, and the
+`notice.announced` audit row has no actor. The module and `membership.broadcasts` switches, the row lock and the
+once-only `announced_at` stamp apply either way. `counts["skipped"]` stays in the result for its callers; nothing
+is skipped for want of a sender any more.
 """
 import logging
 
@@ -13,6 +18,11 @@ from django.utils import timezone
 from apps.core.lock_order import enter_pii_fence, lock_makerspace
 
 logger = logging.getLogger(__name__)
+
+
+def _may_announce(actor, space):
+    from apps.accounts import rbac
+    return actor is not None and actor.is_active and rbac.can(actor, rbac.Action.MANAGE_MEMBERS, space.pk)
 
 
 def run_notice_announcements(*, now=None):
@@ -42,11 +52,12 @@ def run_notice_announcements(*, now=None):
                             break
                         notice = SpaceNotice.objects.select_for_update().get(pk=notice_id, makerspace=live_space)
                         actor = notice.updated_by or notice.created_by
+                        announced = False
                         if notice.announced_at is None:
-                            notices._announce_if_due(actor, live_space, notice, now)
+                            as_space = not _may_announce(actor, live_space)
+                            notices._announce_if_due(None if as_space else actor, live_space, notice, now,
+                                                     system=as_space)
                             announced = notice.announced_at is not None
-                        else:
-                            announced = False
                     counts["announced"] += int(announced)
                 except Exception:
                     counts["failed"] += 1

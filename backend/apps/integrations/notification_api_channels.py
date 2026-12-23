@@ -35,6 +35,13 @@ class ChannelListView(APIView):
 class ChannelSettingsView(APIView):
     permission_classes = [IsAuthenticated]
 
+    def get_throttles(self):
+        throttles = super().get_throttles()
+        if self.request.method == "PATCH" and isinstance(self.request.data, dict) and self.request.data.get("install"):
+            from .notification_slack_views import ChatUserThrottle
+            throttles.append(ChatUserThrottle())  # the provider round trip, limited as the installation route is
+        return throttles
+
     @extend_schema(tags=["Notification contract"], summary="Read a notification channel", responses={200: ChannelSerializer, **errors(400, 401, 403, 404)})
     def get(self, request, makerspace_id, channel):
         space = contract_space(request.user, makerspace_id, manager=True)
@@ -43,7 +50,7 @@ class ChannelSettingsView(APIView):
 
     @extend_schema(tags=["Notification contract"], summary="Update a notification channel", request=ChannelPatchSerializer,
                    description="Space Manager configuration. Credentials, provider, integration identity and addressed platform sender writes require recent session reauthentication. WhatsApp variables must use the reviewed event/audience projection, including feature-less legacy bindings; invalid keys return 400 unreviewed_projection on templates.variables. Approval is provider-owned; generation advances on credential, provider or identity replacement.",
-                   responses={200: ChannelSerializer, **errors(400, 401, 403, 404, 409, 423, 503, e403=REAUTH_403)})
+                   responses={200: ChannelSerializer, **errors(400, 401, 403, 404, 409, 423, 429, 503, e403=REAUTH_403)})
     def patch(self, request, makerspace_id, channel):
         space = contract_space(request.user, makerspace_id, manager=True)
         if channel not in NotificationChannel.values:
@@ -53,5 +60,16 @@ class ChannelSettingsView(APIView):
             require_recent_reauth(request)
         serializer = ChannelPatchSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        row = configure(space, request.user, channel, serializer.validated_data)
+        data = dict(serializer.validated_data)
+        if data.pop("install", False):
+            # line-web-03-r2 F9: verify with the provider before any write, then save settings, credentials
+            # and identity below in configure's one transaction with one audit entry.
+            from .notification_slack_http import ProviderFailure
+            from .notification_slack_installation import verify_installation
+            from .notification_slack_views import provider_error
+            try:
+                verify_installation(space, channel, data)
+            except (ProviderFailure, KeyError, TypeError, ValueError, AttributeError):
+                return provider_error()
+        row = configure(space, request.user, channel, data)
         return Response(ChannelSerializer(row).data)

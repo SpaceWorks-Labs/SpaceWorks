@@ -68,16 +68,12 @@ export function useChannels(makerspaceId: number, enabled = true) {
 export function useSaveChannel(makerspaceId: number, channel: ChannelKey) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (body: ChannelWrite) => {
-      const saved = await staffRequest<Channel>(`${base(makerspaceId)}/channels/${channel}`,
-        { method: "PATCH", body: JSON.stringify(body) });
-      if (body.credentials && (channel === "mattermost" || channel === "discord")) {
-        const installed = await staffRequest<{ generation: number }>(`${base(makerspaceId)}/${channel}/installation`,
-          { method: "POST", body: JSON.stringify(body.credentials) });
-        return { ...saved, generation: installed.generation };
-      }
-      return saved;
-    },
+    // line-web-03-r2 F9: a Mattermost/Discord save with credentials is one call (`install: true`): the server
+    // checks the bot with the provider first, then saves settings, credentials and installation together.
+    mutationFn: (body: ChannelWrite) => staffRequest<Channel>(`${base(makerspaceId)}/channels/${channel}`, {
+      method: "PATCH",
+      body: JSON.stringify(body.credentials && (channel === "mattermost" || channel === "discord") ? { ...body, install: true } : body),
+    }),
     // Enabling or rotating a channel changes what every person may choose and may revoke
     // their connections, so the personal caches refetch too.
     onSuccess: () => client.invalidateQueries({ queryKey: ["notify-contract", makerspaceId] }),

@@ -103,7 +103,7 @@ export function notificationEventLabel(key: string): string {
     document_issued: t`Payment document issued`, manual_reminder: t`Payment reminder`,
     refund_issued: t`Refund issued`, refund_due_opened: t`Refund due`, refund_request_received: t`Refund request received`,
     refund_request_approved: t`Refund request approved`, refund_request_declined: t`Refund request declined`,
-    refund_approval_failed: t`Refund approval failed`,
+    refund_approval_failed: t`Refund approval failed`, refund_case_opened_member: t`Refund under review`,
     paid_claim_received: t`Payment claim received`, paid_claim_confirmed: t`Payment claim confirmed`,
     paid_claim_rejected: t`Payment claim rejected`, settlement_awaiting_confirmation: t`Settlement awaiting confirmation`,
     capture_flagged: t`Payment capture flagged for review`, dispute_opened: t`Payment dispute opened`,

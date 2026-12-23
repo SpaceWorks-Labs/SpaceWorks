@@ -138,7 +138,7 @@ def _protect_locked(receipt):
     unresolved = ((protection.get("stop") and protection.get("correlation_missing"))
         or (protection.get("stop") and not phone and not protection.get("alias_hash"))
         or (code in {"21610", "21211", "21614", "131050"} and not phone))
-    from .messaging.protections import recipient_hash
+    from .messaging.protections import lookup_hashes, recipient_hash
     from .models_messaging_consent import MessagingSuppression
     hold_hash = recipient_hash("alias", f"unresolved-receipt:{receipt.pk}")
     if unresolved:
@@ -153,8 +153,10 @@ def _protect_locked(receipt):
     if code in {"21610", "21211", "21614", "131050"} and phone:
         suppress_recipient(receipt.channel, receipt.sender_key, phone,
             reason="provider_opt_out" if code in {"21610", "131050"} else "permanent_failure")
+    # A hold made before the hash key was set is keyed by SECRET_KEY (line-messages-01-r4 F3).
     MessagingSuppression.objects.filter(channel=receipt.channel, sender_key=receipt.sender_key,
-        recipient_hash=hold_hash, recipient_kind="sender", lifted_at=None).update(lifted_at=timezone.now())
+        recipient_hash__in=lookup_hashes(hold_hash), recipient_kind="sender",
+        lifted_at=None).update(lifted_at=timezone.now())
     receipt.protection_applied = True
     receipt.save(update_fields=["protection_applied"])
 

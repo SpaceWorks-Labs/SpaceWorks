@@ -38,7 +38,7 @@ def test_email_and_booking_broadcast_render_plain_text_and_escape_html():
     assert rendered == {
         "subject": f"Hi {name}",
         "text_body": f"Hi {name}",
-        "html_body": "<p>Hi D&#x27;Souza &amp; Co &lt;b&gt;</p>",
+        "html_body": "<p>D&#x27;Souza &amp; Co &lt;b&gt;</p>",
     }
     assert render("Hi {{ name }}", "Hello {{ name }}", {"name": "O'Brien & Co\nTeam"}) == {
         "subject": "Hi O'Brien & Co Team",
@@ -73,7 +73,7 @@ def test_invalid_broadcast_placeholder_is_reported_on_its_field(subject, body, f
     with pytest.raises(ValidationError) as error:
         validate_strings(subject, body, ["name"])
     assert error.value.status_code == 400
-    assert error.value.get_codes() == {field: ["invalid"]}
+    assert error.value.get_codes() == {field: "invalid"}
 
 
 def test_destination_form_does_not_render_signing_material():

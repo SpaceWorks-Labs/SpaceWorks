@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { Field } from "../../components/ui";
@@ -59,7 +59,7 @@ export function ConnectChannel({ makerspaceId, channel, member = false, onDone }
     {whatsapp ? <Field label={t`Code`}><input className="desk-input" inputMode="numeric" autoComplete="one-time-code" value={code}
       onChange={event => setCode(event.target.value)} /></Field> : null}
     {verify.error ? <p role="alert" className="text-sm text-danger">{whatsapp ? verify.error.message
-      : t`Not connected yet. Finish in ${label}, then confirm again. (${verify.error.message})`}</p> : null}
+      : t`Not connected yet. Finish in ${label}, then confirm again. (${ph({ errorMessage: verify.error.message })})`}</p> : null}
     <div className="flex flex-wrap gap-2">
       <button className="desk-button" type="button" disabled={verify.isPending || (whatsapp && !code.trim())} onClick={finish}>
         {verify.isPending ? <><BoxArt size={16} mono />{t`Checking…`}</> : whatsapp ? t`Verify code` : t`I've connected`}</button>

@@ -64,13 +64,22 @@ def eligible(envelope):
     try:
         return bool(envelope.revision == broadcast_revision(row)
             and feature_enabled(space, "membership.broadcasts") and module_enabled(space, "membership")
-            and module_enabled(space, "notifications") and row.created_by
-            and rbac.can(row.created_by, rbac.Action.MANAGE_MEMBERS, space.pk)
+            and module_enabled(space, "notifications") and _sender_may_send(envelope, row, segment, space)
             and segment_members(space, segment, actor=row.created_by).filter(user_id=envelope.recipient_id).exists())
     except ValidationError:
         # Removed segments or disabled machines terminate through the delivery skip,
         # rather than leaving an unprocessed envelope to crash on every sweep.
         return False
+
+
+SPACE_AUTHORITY = "space"  # decision 2075: a go-live notice announcement sent by the space, not a person
+
+
+def _sender_may_send(envelope, row, segment, space):
+    """The live creator must still manage members; a space-sent row has no creator and reaches the whole space."""
+    if row.created_by is None:
+        return envelope.context.get("authority") == SPACE_AUTHORITY and segment == {}
+    return rbac.can(row.created_by, rbac.Action.MANAGE_MEMBERS, space.pk)
 
 
 def render(envelope):
@@ -80,7 +89,7 @@ def render(envelope):
 
 # Broadcast creation and all recipient intents must succeed in the same transaction.
 @deferred_fanout()
-def notify_broadcast(row, *, user_id, segment):
+def notify_broadcast(row, *, user_id, segment, space_authority=False):
     # Retained deferred jobs may still carry a legacy context; eligibility maps it
     # at delivery, or rejects it through the normal terminal skip contract.
     if not isinstance(segment, dict) or set(segment) - LEGACY_SEGMENT_KEYS:
@@ -89,7 +98,7 @@ def notify_broadcast(row, *, user_id, segment):
     return fanout(row=row, space=row.makerspace, feature="members", stream="membership", event="broadcast",
         source_kind=SOURCE, revision=broadcast_revision(row), owner=user,
         owner_body=body(row.title, row.body, local_link(row.makerspace, "member")),
-        staff=False, context={"segment": segment})
+        staff=False, context={"segment": segment, **({"authority": SPACE_AUTHORITY} if space_authority else {})})
 
 
 def register():

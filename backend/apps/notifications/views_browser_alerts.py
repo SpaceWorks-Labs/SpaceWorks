@@ -27,7 +27,7 @@ ACTIVE_BROWSER_SUBSCRIPTION_LIMIT = 20
 
 
 def subscription_limits_enabled():
-    return getattr(settings, "WEB_PUSH_BROWSER_SUBSCRIPTION_LIMITS_ENABLED", False)
+    return getattr(settings, "WEB_PUSH_BROWSER_SUBSCRIPTION_LIMITS_ENABLED", True)
 
 
 class BrowserAlertSubscribeThrottle(UserRateThrottle):
@@ -54,6 +54,21 @@ class SubscriptionWriteSerializer(serializers.Serializer):
 
 class SubscriptionStateSerializer(serializers.Serializer):
     subscribed_browsers = serializers.IntegerField(min_value=0)
+
+
+class SubscriptionRemovedSerializer(SubscriptionStateSerializer):
+    endpoint_in_use = serializers.BooleanField(help_text=(
+        "Whether this endpoint is still subscribed in any space for any account. Only when false may the browser "
+        "release its push subscription; while true another space or account still uses it."))
+
+
+def endpoint_in_use(endpoint):
+    """Decision 2097 (line-web-03-r3 F4): one yes/no across spaces and accounts. Presenting the endpoint proves
+    possession of it, and nothing about the other subscriptions crosses the tenant line but this boolean."""
+    from apps.tenant_rls.context import capability_context
+    with capability_context("notification_fanout", label="browser_alerts.endpoint_in_use"):
+        return BrowserAlertSubscription.objects.filter(
+            endpoint_sha256=endpoint_hash(endpoint), revoked_at__isnull=True).exists()
 
 
 class BrowserAlertKeyView(APIView):
@@ -93,7 +108,10 @@ class BrowserAlertSubscriptionView(APIView):
 
     @extend_schema(summary="Subscribe this browser to push alerts", tags=["Personal notifications"], request=SubscriptionWriteSerializer,
                    responses={200: SubscriptionStateSerializer, **errors(400, 401, 403, 404, 429)},
-                   description="Opt this browser in. Only public push services are accepted as endpoints.")
+                   description="Opt this browser in. Only public push services are accepted as endpoints. "
+                               "At most 20 browsers stay subscribed per person and space (a 21st distinct endpoint "
+                               "answers 400 on `endpoint`; re-sending an existing one is allowed) and subscribing "
+                               "is limited to 30 calls an hour (429).")
     def post(self, request, makerspace_id):
         space = self.space(request, makerspace_id)
         payload = SubscriptionWriteSerializer(data=request.data)
@@ -128,8 +146,10 @@ class BrowserAlertSubscriptionView(APIView):
         return self._state(request, space)
 
     @extend_schema(summary="Unsubscribe this browser from push alerts", tags=["Personal notifications"], request=SubscriptionWriteSerializer,
-                   responses={200: SubscriptionStateSerializer, **errors(400, 401, 403, 404)},
-                   description="Opt this browser out (send the same endpoint).")
+                   responses={200: SubscriptionRemovedSerializer, **errors(400, 401, 403, 404)},
+                   description="Opt this browser out (send the same endpoint). `endpoint_in_use` says whether the "
+                               "endpoint is still subscribed elsewhere; the browser releases its push subscription "
+                               "only when it is false.")
     def delete(self, request, makerspace_id):
         space = self.space(request, makerspace_id)
         payload = SubscriptionWriteSerializer(data=request.data)
@@ -140,4 +160,5 @@ class BrowserAlertSubscriptionView(APIView):
                 makerspace=space, user=request.user, endpoint_sha256=endpoint_hash(payload.validated_data["endpoint"]),
                 revoked_at__isnull=True).update(revoked_at=timezone.now())
             audit.record(request.user, "notification.browser_alert_unsubscribed", makerspace=space, target=space)
-        return self._state(request, space)
+            in_use = endpoint_in_use(payload.validated_data["endpoint"])
+        return Response({"subscribed_browsers": self._active_count(request, space), "endpoint_in_use": in_use})

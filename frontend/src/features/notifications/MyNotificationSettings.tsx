@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 
@@ -15,6 +15,7 @@ import { SmsConsent } from "./SmsConsent";
 import { useSmsConsent } from "./smsConsentApi";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /** Return parameters an OAuth provider sign-in (Slack, Discord, Mattermost) lands back with. */
 const RETURN_KEYS = ["notify_challenge", "code", "state", "error", "error_description"] as const;
@@ -59,11 +60,11 @@ export function MyNotificationSettings({ makerspaceId, member = false }: { maker
   const sms = !smsConsent.error ? smsConsent.data?.sms : undefined;
   if (sms?.available && sms.consented && sms.phone_verified && !sms.suppressed) connected.add("sms");
   return <div className="grid min-w-0 gap-6">
-    {returned.error ? <p role="alert">{t`Couldn't validate the connection return: ${returned.error.message}`}</p> : null}
-    {verify.isError ? <p role="alert" className="text-sm text-danger">{t`Couldn't finish connecting: ${verify.error.message}`}</p> : null}
-    {verify.isSuccess ? <p role="status" className="text-sm text-muted">{t`Connected.`}</p> : null}
-    {install.isError ? <p role="alert">{t`Couldn't install Slack: ${install.error.message}`}</p> : null}
-    {install.isSuccess ? <p role="status">{t`Slack app installed. You can now enable personal messages in channel settings.`}</p> : null}
+    {returned.error ? <p role="alert">{t`Couldn't validate the connection return: ${ph({ errorMessage: returned.error.message })}`}</p> : null}
+    {verify.isError ? <p role="alert" className="text-sm text-danger">{t`Couldn't finish connecting: ${ph({ errorMessage: verify.error.message })}`}</p> : null}
+    {verify.isSuccess ? <LiveStatus className="text-sm text-muted">{t`Connected.`}</LiveStatus> : null}
+    {install.isError ? <p role="alert">{t`Couldn't install Slack: ${ph({ errorMessage: install.error.message })}`}</p> : null}
+    {install.isSuccess ? <LiveStatus>{t`Slack app installed. You can now enable personal messages in channel settings.`}</LiveStatus> : null}
     {preferences.data.platform_events?.length ? <PlatformNoticeChoices makerspaceId={makerspaceId} member={member}
       events={preferences.data.platform_events} /> : null}
     <SmsConsent makerspaceId={makerspaceId} member={member} />

@@ -10,8 +10,8 @@ from tests.return_helpers import authenticated_client
 @pytest.mark.django_db
 @pytest.mark.parametrize("enforce_limit", [False, True])
 def test_browser_subscription_cap_is_opt_in_and_allows_renewal(settings, monkeypatch, enforce_limit):
-    if enforce_limit:
-        settings.WEB_PUSH_BROWSER_SUBSCRIPTION_LIMITS_ENABLED = True
+    # On by default since line-messages-02-r2 (P3-F6); False is the operator opt-out.
+    settings.WEB_PUSH_BROWSER_SUBSCRIPTION_LIMITS_ENABLED = enforce_limit
     space, member = space_with_staff("browser-subscription-limit")
     on(space, browser_alerts.FEATURE)
     monkeypatch.setattr("apps.notifications.views_browser_alerts.configured", lambda: True)

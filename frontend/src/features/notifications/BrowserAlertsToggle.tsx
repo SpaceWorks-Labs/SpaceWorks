@@ -3,8 +3,11 @@ import { useEffect, useState } from "react";
 import { BellRing } from "lucide-react";
 import { staffRequest } from "../../lib/api";
 import { BoxArt } from "../../components/BoxSpinner";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Key = { configured: boolean; public_key: string };
+// `endpoint_in_use` is additive on the DELETE response (follow-up in apps/notifications); absent on older servers.
+type Unsubscribed = { subscribed_browsers: number; endpoint_in_use?: boolean };
 const SCOPE = "/browser-alerts/";
 
 function keyBytes(base64url: string) {
@@ -44,7 +47,11 @@ export function BrowserAlertsToggle({ makerspaceId }: { makerspaceId: number }) 
       const registration = await navigator.serviceWorker.register("/browser-alerts-sw.js", { scope: SCOPE, updateViaCache: "none" });
       const existing = await registration.pushManager.getSubscription();
       if (subscribed && existing) {
-        await staffRequest(path, { method: "DELETE", body: JSON.stringify({ endpoint: existing.endpoint }) });
+        const left = await staffRequest<Unsubscribed>(path, { method: "DELETE", body: JSON.stringify({ endpoint: existing.endpoint }) });
+        // line-web-03-r2 F4: release the browser's push subscription only when the server says no space
+        // still uses this endpoint. An absent field (older server) keeps it, as before. The server opt-out
+        // already happened, so a browser that fails to release it does not turn the toggle back on.
+        if (left?.endpoint_in_use === false) await existing.unsubscribe().catch(() => false);
         setSubscribed(false); setMessage(t`Browser notifications are off for this space.`);
       } else {
         if (await Notification.requestPermission() !== "granted") { setMessage(t`Your browser blocked notifications. Allow them in its site settings to turn this on.`); return; }
@@ -60,6 +67,6 @@ export function BrowserAlertsToggle({ makerspaceId }: { makerspaceId: number }) 
     <BellRing aria-hidden="true" className="size-4 text-brand-ink" />
     <span className="grow">{subscribed ? t`Browser notifications: on in this browser` : t`Browser notifications: off`}</span>
     <button type="button" className="desk-button" disabled={busy} onClick={() => void toggle()}>{busy ? <><BoxArt size={16} mono />{t`Working…`}</> : subscribed ? t`Turn off` : t`Turn on`}</button>
-    {message ? <p role="status" className="basis-full text-muted">{message}</p> : null}
+    {message ? <LiveStatus className="basis-full text-muted">{message}</LiveStatus> : null}
   </div>;
 }

@@ -4,18 +4,18 @@ import { i18n } from "@lingui/core";
 import { generateMessageId } from "@lingui/message-utils/generateMessageId";
 import { ReminderMessagingPanel } from "./ReminderMessagingPanel";
 
-const h = vi.hoisted(() => ({ save: vi.fn(), preview: vi.fn() }));
+const h = vi.hoisted(() => ({ save: vi.fn(), preview: vi.fn(), keys: ["lapsed"] }));
 const kind = (key: string, label: string) => ({ key, label, event: "x", custom: null,
   defaults: { email_subject: "Default subject", email_body: "Default body", short_text: "Default short" } });
 vi.mock("./reminderMessagingApi", () => ({
   useReminderSettings: () => ({ isLoading: false, error: null, refetch: vi.fn(), data: {
     routing: { fallback_order: ["whatsapp", "sms"], grace_ending_enabled: true, payment_pending_after_hours: 48, application_waiting_after_days: 3 },
     available_channels: ["whatsapp", "sms"], placeholders: ["first_name", "space_name"], whatsapp_note: "WhatsApp uses approved templates.",
-    kinds: [kind("lapsed", "Membership lapsed")] } }),
+    kinds: h.keys.map(key => kind(key, key === "lapsed" ? "Membership lapsed" : "Grace ending")) } }),
   useSaveReminderSettings: () => ({ mutate: h.save, isPending: false, error: null }),
   previewReminder: h.preview,
 }));
-beforeEach(() => { h.save.mockReset(); h.preview.mockReset(); });
+beforeEach(() => { h.save.mockReset(); h.preview.mockReset(); h.keys = ["lapsed"]; });
 
 describe("ReminderMessagingPanel", () => {
   it("says WhatsApp keeps approved templates and shows a live SMS segment count", () => {
@@ -45,5 +45,14 @@ describe("ReminderMessagingPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Move WhatsApp down" }));
     fireEvent.click(screen.getByRole("button", { name: "Save fallback order" }));
     expect(h.save).toHaveBeenCalledWith({ routing: { fallback_order: ["sms", "whatsapp"] } }, { onSuccess: expect.any(Function) });
+  });
+
+  it("shows each kind's preview as a group, not a repeated landmark (line-web-02-r6 F4)", async () => {
+    h.keys = ["lapsed", "grace_ending"];
+    h.preview.mockResolvedValue({ subject: "Hi", body: "Body", short_text: "Short", sms: { segments: 1, truncated: false } });
+    render(<ReminderMessagingPanel makerspaceId={7} />);
+    for (const button of screen.getAllByRole("button", { name: "Preview" })) fireEvent.click(button);
+    expect(await screen.findAllByRole("group", { name: "Preview" })).toHaveLength(2);
+    expect(screen.queryAllByRole("region", { name: "Preview" })).toHaveLength(0);
   });
 });

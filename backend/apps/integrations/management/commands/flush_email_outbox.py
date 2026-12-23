@@ -29,6 +29,9 @@ from apps.integrations.dispatch_admit import terminal_quota_refusals
 from apps.integrations.services import EmailRetryError, retry_email_log
 
 logger = logging.getLogger(__name__)
+# Rows examined per run, as a multiple of --limit: a window full of refused rows ends the run
+# instead of reading every failed row in it (line-messages-01-r2, R2-F2).
+SCAN_FACTOR = 20
 
 
 class Command(BaseCommand):
@@ -71,10 +74,12 @@ class Command(BaseCommand):
             .order_by("updated_at", "pk")
         )
 
-        retried = skipped = 0
+        retried = skipped = scanned = 0
+        scan_limit = options["limit"] * SCAN_FACTOR
         for log in rows.iterator(chunk_size=100):
-            if retried >= options["limit"]:
+            if retried >= options["limit"] or scanned >= scan_limit:
                 break
+            scanned += 1
             try:
                 retry_email_log(None, log)
             except EmailRetryError:
@@ -86,4 +91,5 @@ class Command(BaseCommand):
                 })
             else:
                 retried += 1
-        self.stdout.write(self.style.SUCCESS(f"retried {retried}, skipped {skipped}"))
+        bounded = f", scan bound {scan_limit} reached" if scanned >= scan_limit else ""
+        self.stdout.write(self.style.SUCCESS(f"retried {retried}, skipped {skipped}{bounded}"))

@@ -41,7 +41,9 @@ def test_web_push_subscription_saves_revokes_or_counts_only_owner(method, key, n
     body = {"endpoint": ENDPOINT, "keys": {"p256dh": "c" * 87, "auth": "d" * 22}}
     def check(response):
         row.refresh_from_db()
-        assert response.data == {"subscribed_browsers": 0 if method == "delete" else 1}
+        # line-web-03-r3 F4: DELETE also says whether the endpoint is still subscribed anywhere (here: nowhere).
+        assert response.data == ({"subscribed_browsers": 0, "endpoint_in_use": False} if method == "delete"
+                                 else {"subscribed_browsers": 1})
         assert row.user_id == actor.pk
         assert row.revoked_at == (now if method == "delete" else None)
         assert BrowserAlertSubscription.objects.count() == 1

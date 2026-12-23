@@ -1,5 +1,5 @@
 import { formatLocale } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { ConfirmDialog, ErrorBlock, StatusPill } from "../../components/ui";
@@ -35,7 +35,7 @@ export function PersonalChannels({ makerspaceId, channels, member = false }: {
             onClick={() => { revoke.reset(); setDisconnecting({ makerspaceId, endpoint }); }}>{t`Disconnect`}</button> : null}
           {!endpoint?.effective_valid && connecting !== channel ? <button type="button" className="desk-button" onClick={() => setConnecting(channel)}>{t`Connect`}</button> : null}
         </div>
-        {endpoint?.verified_at ? <p className="text-xs text-muted">{t`Connected ${new Date(endpoint.verified_at).toLocaleDateString(formatLocale())}.`}</p> : null}
+        {endpoint?.verified_at ? <p className="text-xs text-muted">{t`Connected ${ph({ verifiedAt: new Date(endpoint.verified_at).toLocaleDateString(formatLocale()) })}.`}</p> : null}
         {connecting === channel && !endpoint?.effective_valid ? <ConnectChannel makerspaceId={makerspaceId} channel={channel} member={member}
           onDone={() => setConnecting(null)} /> : null}
       </li>;

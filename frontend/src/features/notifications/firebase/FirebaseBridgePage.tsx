@@ -9,6 +9,7 @@ import { isRetryable } from "../../../lib/api/errors";
 import { beginFirebaseBridge, disableFirebaseForSpace } from "./firebaseBridge";
 import { ErrorBlock } from "../../../components/ui";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 type PublicConfig = { api_key: string; auth_domain: string; project_id: string; app_id: string; messaging_sender_id: string; vapid_public_key: string };
 /** Top-level page controlled only by /firebase-alerts/ worker; no nonce or FID enters the URL. */
@@ -58,7 +59,7 @@ export function FirebaseBridgePage() {
     <p>{t`Allow notifications to receive a generic notice when your inbox changes.`}</p>
     <button type="button" className="desk-button-primary min-h-11 w-fit" disabled={busy} onClick={() => void enable()}>{busy ? <><BoxArt size={16} mono />{t`Working…`}</> : t`Enable notifications`}</button>
     <button type="button" className="desk-button min-h-11 w-fit" disabled={busy} onClick={() => void disable()}>{t`Disable notifications for this space`}</button>
-    {message ? <p role="status">{message}</p> : null}<a className="desk-button-ghost min-h-11 w-fit" href="/member">{t`Return to your account`}</a>
+    {message ? <LiveStatus>{message}</LiveStatus> : null}<a className="desk-button-ghost min-h-11 w-fit" href="/member">{t`Return to your account`}</a>
   </div></LayoutFrame>;
 }
 

@@ -97,7 +97,7 @@ describe("Space Manager channel setup", () => {
     for (const name of ["Email", "Telegram", "Slack", "Mattermost", "Discord", "SMS", "WhatsApp", "App push"]) {
       expect(list.getByRole("button", { name: new RegExp(`^${name}`) })).toBeInTheDocument();
     }
-    expect(list.getByRole("button", { name: /^Telegram/ })).toHaveTextContent("On · rooms");
+    expect(list.getByRole("button", { name: /^Telegram/ })).toHaveTextContent("On for rooms");
     expect(list.getByRole("button", { name: /^Slack/ })).toHaveTextContent("Not set up");
   });
 
@@ -228,10 +228,9 @@ describe("Space Manager channel setup", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: /Personal messages/ }));
     fireEvent.click(screen.getByRole("button", { name: `Save ${label}` }));
     await waitFor(() => expect(patches()).toHaveLength(1));
-    expect(patches()[0][1]).toMatchObject({ credentials, integration_identity: identity, personal_enabled: true });
-    await waitFor(() => expect(staffRequest.mock.calls.some(([path]) => String(path).endsWith(`/${label.toLowerCase()}/installation`))).toBe(true));
-    const installed = staffRequest.mock.calls.find(([path]) => String(path).endsWith(`/${label.toLowerCase()}/installation`))!;
-    expect(JSON.parse(installed[1].body)).toEqual(credentials);
+    // line-web-03-r2 F9: settings, credentials and installation travel in that one PATCH (`install: true`).
+    expect(patches()[0][1]).toMatchObject({ credentials, integration_identity: identity, personal_enabled: true, install: true });
+    expect(staffRequest.mock.calls.some(([path]) => String(path).endsWith("/installation"))).toBe(false);
   });
 
   it("includes Twilio's required HTTPS callback origin", async () => {

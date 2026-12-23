@@ -1,5 +1,5 @@
 import { QueryErrors } from "../../components/ui/QueryErrors";
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useInRouterContext, useSearchParams } from "react-router-dom";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -13,6 +13,7 @@ import { SuppressionAdmin } from "./SuppressionAdmin";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Delivery = {
   id: number; kind: "email" | "channel"; channel: string; feature: string; event: string;
@@ -69,12 +70,12 @@ function DeliveryLogContent({ makerspaceId, search, dialogs }: { makerspaceId: n
   ), onSuccess: refresh });
   const test = useMutation({ mutationFn: () => staffRequest<TestResult>(`${path}/delivery-test`, {
     method: "POST", body: JSON.stringify(testDestination ? { destination_id: Number(testDestination) } : {}),
-  }), onSuccess: result => { setTestOpen(false); toast(t`Test ${result.kind} #${result.id}: ${statusLabel(result.status)}.`, { tone: result.status === "failed" ? "error" : "success" }); return refresh(); } });
+  }), onSuccess: result => { setTestOpen(false); toast(t`Test ${ph({ kind: result.kind })} #${ph({ id: result.id })}: ${ph({ statusLabel: statusLabel(result.status) })}.`, { tone: result.status === "failed" ? "error" : "success" }); return refresh(); } });
   const update = (key: keyof typeof filters, value: string) => { setFilters({ ...filters, [key]: value }); setPage(1); };
   const clearFilters = () => { setFilters({ channel: "", status: "", feature: "", event: "", destination: "" }); setPage(1); };
   const destinationName = destinations.data?.find(row => String(row.id) === filters.destination)?.label ?? filters.destination;
-  const chipText: Record<keyof typeof filters, string> = { status: t`status: ${statusLabel(filters.status)}`, channel: t`channel: ${channelLabel(filters.channel)}`,
-    feature: t`family: ${FAMILIES()[filters.feature] ?? words(filters.feature)}`, event: t`event: ${filters.event}`,
+  const chipText: Record<keyof typeof filters, string> = { status: t`status: ${ph({ statusLabel: statusLabel(filters.status) })}`, channel: t`channel: ${ph({ channelLabel: channelLabel(filters.channel) })}`,
+    feature: t`family: ${ph({ family: FAMILIES()[filters.feature] ?? words(filters.feature) })}`, event: t`event: ${ph({ event: filters.event })}`,
     destination: t`destination: ${destinationName}` };
   const chips = (Object.keys(filters) as (keyof typeof filters)[]).filter(key => filters[key]).map(key => ({ key, label: chipText[key], onRemove: () => update(key, "") }));
   const failed = logs.data?.results.filter(row => row.status === "failed").length ?? 0;
@@ -116,7 +117,7 @@ function DeliveryLogContent({ makerspaceId, search, dialogs }: { makerspaceId: n
     body={{ kind: "rows", rows: suppressed ? <SuppressionAdmin makerspaceId={makerspaceId} embedded dialogOpen={suppressOpen} onDialogClose={() => setSuppressOpen(false)} /> : <>
       {logs.data?.results.map(row => <ListRow key={`${row.kind}:${row.id}`} title={`${FAMILIES()[row.feature] ?? words(row.feature)} · ${words(row.event)}`}
         identity={{ kind: "icon", icon: row.channel === "email" ? "ArrowUpRight" : "Info", tone: "accent" }}
-        meta={<span className="grid gap-1"><span>{channelLabel(row.channel)} · {row.destination_label || t`Personal devices`} {t` · ${row.attempts} attempts · `}<RelativeTime date={row.created_at} /></span>
+        meta={<span className="grid gap-1"><span>{channelLabel(row.channel)} · {row.destination_label || t`Personal devices`} {t` · ${ph({ attempts: row.attempts })} attempts · `}<RelativeTime date={row.created_at} /></span>
           {row.error ? <span className="break-words text-danger">{row.error}</span> : null}</span>}
         right={<div className="flex items-center gap-3"><StatusPill label={statusLabel(row.status)} tone={row.status === "failed" ? "danger" : row.status === "sent" ? "success" : "neutral"} />
           {row.status === "failed" && !(retry.error && !isRetryable(retry.error) && retry.variables?.id === row.id
@@ -124,7 +125,7 @@ function DeliveryLogContent({ makerspaceId, search, dialogs }: { makerspaceId: n
             ? <button className="desk-button" aria-label={t`Retry failed delivery`} disabled={retry.isPending} onClick={() => retry.mutate(row)}>{t`Retry`}</button> : null}</div>} />)}
     </> }} pagination={suppressed ? undefined : { page, pageSize: 24, count: logs.data?.count ?? 0, onChange: setPage }}
     detail={<><div className="mt-4 grid gap-3">
-      {test.data ? <p className="text-sm text-muted" role="status">{t`Test ${test.data.kind} #${test.data.id}: ${statusLabel(test.data.status)}. `}<a className="rounded-control font-semibold text-accent-ink underline underline-offset-4 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" href={viewHref("deliveries")}>{t`View in log`}</a></p> : null}
+      {test.data ? <LiveStatus className="text-sm text-muted">{t`Test ${ph({ kind: test.data.kind })} #${ph({ id: test.data.id })}: ${ph({ statusLabel: statusLabel(test.data.status) })}. `}<a className="rounded-control font-semibold text-accent-ink underline underline-offset-4 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" href={viewHref("deliveries")}>{t`View in log`}</a></LiveStatus> : null}
       {retry.error || (!testOpen && test.error) ? <ErrorBlock error={(retry.error ?? test.error)!} onRetry={() => {
         if (retry.error && retry.variables) retry.mutate(retry.variables);
         else test.mutate();

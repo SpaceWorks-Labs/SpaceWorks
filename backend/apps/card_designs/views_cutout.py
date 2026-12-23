@@ -14,6 +14,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from apps.accounts.pii_presentation import require_pii_access
 from apps.openapi_errors import errors
 
 from . import cutouts
@@ -95,9 +96,13 @@ class _StaffCutoutView(_CutoutBase):
         resolver = {"member_card": MemberCardStaffPhotoView, "event_card": EventCardStaffPhotoView}.get(self.kind)
         if resolver is not None:
             # Hand over the actor, not the request: the resolver only authorises by user.
-            return resolver().card_for(request.user, pk)
-        from .staff_card_access import card_for  # a staff card: the managers of staff cards
-        return card_for(request.user, pk)
+            card = resolver().card_for(request.user, pk)
+        else:
+            from .staff_card_access import card_for  # a staff card: the managers of staff cards
+            card = card_for(request.user, pk)
+        # The status carries a signed link to the person's photograph.
+        require_pii_access(request.user, card.makerspace_id)
+        return card
 
 
 class MemberCardCutoutView(_StaffCutoutView):
@@ -123,7 +128,11 @@ class MyCardCutoutView(_CutoutBase):
         if kind not in KINDS:
             raise NotFound()
         self.kind = kind
-        return own_card(request.user, kind, card_id)[1]
+        spec, card = own_card(request.user, kind, card_id)
+        # POST sends the photo outside; like a photo upload, only a card that is still valid may do that.
+        if request.method == "POST" and spec.standing(card) != "valid":
+            raise NotFound()
+        return card
 
     def get(self, request, kind, card_id):
         return super().get(request, kind=kind, card_id=card_id)

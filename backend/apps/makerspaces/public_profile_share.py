@@ -47,33 +47,27 @@ class PublicProfileShareView(PublicProfileBase):
 
 
 def sitemap_profile_urls(request, *, spaces=None):
-    from .account_profile_minors import is_minor_account
+    """Bulk and live: a fixed number of queries however many members the spaces have, and nothing cached,
+    so a hidden, restricted or underage person is gone from the very next sitemap."""
+    from .account_profile_minors import minor_account_ids
     from .account_profile_read import account_is_listable
-    from .models import MakerspaceMembership
-    from .account_profile_spaces import listed_memberships, _public_space
+    from .account_profile_spaces import listed_person_ids, _public_space
+    from .models import Makerspace
 
     try:
-        scopes = _request_tenant_ids(request)
+        scopes = set(_request_tenant_ids(request))
     except NotFound:
         # An unscoped host or origin publishes no profiles; it must not 404 the shared sitemap.
         return
-    if len(set(scopes)) > 1:
+    if len(scopes) > 1:
         return
-    profiles = AccountProfile.objects.select_related("user")
-    members = MakerspaceMembership.all_tracks.filter(status="active")
-    if scopes:
-        members = members.filter(makerspace_id=scopes[0])
-    elif spaces is not None:
-        members = members.filter(makerspace__in=spaces)
-    profiles = profiles.filter(user_id__in=members.values("user_id"))
-    handles = dict(PublicHandle.objects.filter(user_id__in=profiles.values("user_id"))
-                   .values_list("user_id", "handle"))
-    allowed_ids = set(scopes) if scopes else ({space.pk for space in spaces} if spaces is not None else None)
-    for profile in profiles.iterator(chunk_size=200):
-        # Use the card's live public membership rules on tenant Hosts AND Origins.
-        eligible_ids = {m.makerspace_id for m in listed_memberships(profile.user) if _public_space(m.makerspace)}
-        if not eligible_ids or (allowed_ids is not None and not eligible_ids.intersection(allowed_ids)):
-            continue
-        if (profile.user_id in handles and account_is_listable(profile.user)
-                and not is_minor_account(profile.user)):  # H4: minors are never indexed
-            yield profile_url(handles[profile.user_id])
+    allowed = Makerspace.objects.filter(pk__in=scopes) if scopes else spaces
+    if allowed is None:
+        allowed = Makerspace.objects.all()
+    # The card's live public membership rules, on tenant Hosts AND Origins.
+    people = listed_person_ids([space.pk for space in allowed if _public_space(space)])
+    minors = minor_account_ids(people)  # H4: minors are never indexed
+    for claim in PublicHandle.objects.filter(user_id__in=people, user__account_profile__isnull=False).select_related(
+            "user").order_by("user_id").iterator(chunk_size=2000):
+        if claim.user_id not in minors and account_is_listable(claim.user):
+            yield profile_url(claim.handle)

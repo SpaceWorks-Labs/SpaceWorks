@@ -121,6 +121,8 @@ class WebsiteDiscoverView(WebsitePublicView):
 
 
 class WebsiteSitemapView(WebsitePublicView):
+    throttle_scope = "sitemap"  # The heaviest public read; crawlers need it a few times a day.
+
     @extend_schema(
         summary="Read the website sitemap",
         tags=["Public websites"], auth=[], responses={200: OpenApiResponse(str, description="Origin-scoped XML sitemap of live public subjects."), **ERRORS})

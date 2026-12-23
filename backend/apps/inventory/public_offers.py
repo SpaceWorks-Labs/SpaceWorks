@@ -57,7 +57,7 @@ def _ids(model_qs, spaces):
 
 
 def next_events(spaces):
-    """{makerspace_id: {title, starts_at, public_url}} -- one query, earliest listed event each."""
+    """{makerspace_id: {title, starts_at, timezone_name, public_url}} -- one query, earliest listed event each."""
     from apps.events.models import Event
     from apps.events.website_visibility import listed_q
     from apps.makerspaces.module_registry import module_available
@@ -71,12 +71,12 @@ def next_events(spaces):
         Event.objects.filter(listed_q(), makerspace_id__in=ids, status=Event.Status.PUBLISHED,
                              ends_at__gte=timezone.now())
         .order_by("makerspace_id", "starts_at", "id").distinct("makerspace_id")
-        .values("makerspace_id", "title", "starts_at", "public_token")
+        .values("makerspace_id", "title", "starts_at", "timezone_name", "public_token")
     )
     slugs = {s.pk: s.slug for s in spaces}
     return {
         row["makerspace_id"]: {
-            "title": row["title"], "starts_at": row["starts_at"],
+            "title": row["title"], "starts_at": row["starts_at"], "timezone_name": row["timezone_name"],
             "public_url": f"/m/{slugs[row['makerspace_id']]}/events/{row['public_token']}",
         }
         for row in rows

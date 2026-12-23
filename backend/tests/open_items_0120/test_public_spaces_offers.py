@@ -54,6 +54,7 @@ def test_events_offer_and_next_event_only_when_module_on_and_event_public():
     result = row("evt-on")
     assert "events" in result["offers"]
     assert result["next_event"]["title"] == "Sooner"
+    assert result["next_event"]["timezone_name"] == sooner.timezone_name  # screens-07 F14
     assert result["next_event"]["public_url"] == f"/m/evt-on/events/{sooner.public_token}"
     assert later.public_token != sooner.public_token
 

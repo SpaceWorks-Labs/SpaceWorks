@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { BadgeCheck, Boxes, CalendarClock, CalendarDays, Cog, HandHeart, Store, type LucideIcon } from "lucide-react";
 import { Link } from "react-router-dom";
-import { formatDate, formatTime } from "../../../lib/format";
+import { formatDate, formatDateTime, formatTime } from "../../../lib/format";
 import type { PublicNextEvent, PublicSpaceOffer } from "../../../types/inventory";
 
 // A function, not a constant: the labels follow a language switch.
@@ -32,7 +32,11 @@ export function SpaceOfferChips({ offers }: { offers?: readonly string[] }) {
 export function SpaceNextEvent({ event }: { event?: PublicNextEvent | null }) {
   // Only an in-app path: a protocol-relative `//host` would leave the site.
   if (!event?.title || !/^\/(?!\/)/.test(event.public_url ?? "")) return null;
-  const when = `${formatDate(event.starts_at, { weekday: "short", day: "numeric", month: "short" })} · ${formatTime(event.starts_at)}`;
+  // The event's own clock (decision 2092), and its zone by name when the reader's clock says something else.
+  const timeZone = event.timezone_name || undefined;
+  const clock = (zone?: string) => formatDateTime(event.starts_at, { dateStyle: "short", timeStyle: "short", timeZone: zone });
+  const zoneName = timeZone && clock(timeZone) !== clock() ? { timeZoneName: "short" as const } : {};
+  const when = `${formatDate(event.starts_at, { weekday: "short", day: "numeric", month: "short", timeZone })} · ${formatTime(event.starts_at, { hour: "numeric", minute: "2-digit", timeZone, ...zoneName })}`;
   return <p className="sw-space-event">
     <CalendarDays aria-hidden="true" size={16} className="mt-0.5 shrink-0" />
     <span className="grid min-w-0 gap-0.5">

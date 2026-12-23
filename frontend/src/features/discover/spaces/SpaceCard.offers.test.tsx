@@ -54,3 +54,13 @@ describe("SpaceCard (decision 275 change)", () => {
     await expectNoA11yViolations(container);
   });
 });
+
+it("gives the next event in its own zone and names the zone when the reader's clock differs (screens-07 F14)", () => {
+  const event = { title: "Night class", starts_at: "2026-11-20T18:00:00Z", public_url: "/m/alpha-lab/events/x" };
+  const { unmount } = mount({ ...base, next_event: { ...event, timezone_name: "Pacific/Kiritimati" } });
+  // 18:00 UTC is 08:00 the next day there; the reader is never on that clock.
+  expect(document.querySelector("time")).toHaveTextContent(/21.*8:00.*GMT\+14/);
+  unmount();
+  mount({ ...base, next_event: { ...event, timezone_name: Intl.DateTimeFormat().resolvedOptions().timeZone } });
+  expect(document.querySelector("time")).not.toHaveTextContent(/GMT|UTC/);
+});

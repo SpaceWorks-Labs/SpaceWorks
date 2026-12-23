@@ -79,6 +79,7 @@ class PublicCategorySerializer(serializers.Serializer):
 class PublicNextEventSerializer(serializers.Serializer):
     title = serializers.CharField(read_only=True)
     starts_at = serializers.DateTimeField(read_only=True)
+    timezone_name = serializers.CharField(read_only=True, help_text="The event's own time zone; show `starts_at` in it.")
     public_url = serializers.CharField(read_only=True, help_text="Relative path of the public event page.")
 
 

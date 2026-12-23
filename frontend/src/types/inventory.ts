@@ -51,7 +51,7 @@ export type Makerspace = {
 /** What a public space offers, in the server's order (inventory/public_offers.py). */
 export type PublicSpaceOffer = "inventory" | "machines" | "events" | "bookings" | "shop" | "memberships" | "donations";
 /** The space's next public event; `public_url` is a relative app path. */
-export type PublicNextEvent = { title: string; starts_at: string; public_url: string };
+export type PublicNextEvent = { title: string; starts_at: string; timezone_name?: string; public_url: string };
 
 /** The standard DRF page envelope; an alias of the one shared type (P1-F14, decision 2063). */
 export type PaginatedResponse<T> = Paginated<T>;
@@ -74,5 +74,8 @@ export type PublicToolLoan = {
     product_name: string;
     quantity: number;
   }[];
+  /** When the tool is due back, and the space's own time zone to show it in. */
+  due_at?: string | null;
+  time_zone?: string;
 };
 

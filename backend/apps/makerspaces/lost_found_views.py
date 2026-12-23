@@ -26,8 +26,9 @@ FEATURE_KEY = "lost_found"
 
 
 class LostFoundItemWriteSerializer(serializers.Serializer):
-    description = serializers.CharField(max_length=160, trim_whitespace=True)
-    details = serializers.CharField(max_length=500, allow_blank=True, required=False, trim_whitespace=True)
+    description = serializers.CharField(max_length=160, trim_whitespace=True, help_text="Shown to every member.")
+    details = serializers.CharField(max_length=500, allow_blank=True, required=False, trim_whitespace=True,
+                                    help_text="Identifying details an owner should be able to give. Staff only; never sent to members.")
     found_on = serializers.DateField(required=False)
     found_location = serializers.CharField(max_length=120, allow_blank=True, required=False, trim_whitespace=True)
 
@@ -52,11 +53,13 @@ class LostFoundClaimRequestSerializer(serializers.Serializer):
 class LostFoundStaffItemSerializer(serializers.ModelSerializer):
     claim_requested_by_name = serializers.SerializerMethodField()
     claimed_by_label = serializers.SerializerMethodField()
+    claim_pending = serializers.SerializerMethodField(
+        help_text="Somebody has asked for the item, also when the claimant is outside the reader's unit and unnamed.")
 
     class Meta:
         model = LostFoundItem
         fields = ("id", "description", "details", "found_on", "found_location", "status", "claim_requested_by",
-                  "claim_requested_by_name", "claim_requested_at", "claim_note", "claimed_by", "claimed_by_label",
+                  "claim_requested_by_name", "claim_requested_at", "claim_note", "claim_pending", "claimed_by", "claimed_by_label",
                   "claimed_at", "disposed_at", "disposal_note", "created_at")
         read_only_fields = fields
 
@@ -70,6 +73,9 @@ class LostFoundStaffItemSerializer(serializers.ModelSerializer):
                 data.update(claimed_by=None, claimed_by_label="")
         return data
 
+    def get_claim_pending(self, obj) -> bool:
+        return obj.claim_requested_by_id is not None
+
     def get_claim_requested_by_name(self, obj) -> str:
         user = obj.claim_requested_by
         return (user.get_full_name() or user.email) if user else ""
@@ -80,12 +86,13 @@ class LostFoundStaffItemSerializer(serializers.ModelSerializer):
 
 
 class LostFoundMemberItemSerializer(serializers.ModelSerializer):
+    """Never `details`: they are what a claimant must know unprompted (screens-07 F8, decision 2206)."""
     my_claim_pending = serializers.SerializerMethodField()
     claim_pending = serializers.SerializerMethodField()
 
     class Meta:
         model = LostFoundItem
-        fields = ("id", "description", "details", "found_on", "found_location", "claim_pending", "my_claim_pending")
+        fields = ("id", "description", "found_on", "found_location", "claim_pending", "my_claim_pending")
         read_only_fields = fields
 
     def get_my_claim_pending(self, obj) -> bool:

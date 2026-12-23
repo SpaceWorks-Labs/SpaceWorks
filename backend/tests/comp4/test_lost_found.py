@@ -123,7 +123,7 @@ def test_members_never_see_staff_only_fields_and_staff_sees_history(world):
     space, _, client, _, member_client = world
     pk = log(client, space).data["id"]
     row = member_client.get(member_list(space)).data["results"][0]
-    assert set(row) == {"id", "description", "details", "found_on", "found_location", "claim_pending",
+    assert set(row) == {"id", "description", "found_on", "found_location", "claim_pending",
                         "my_claim_pending"}
     client.post(staff("admin-lost-found-dispose", space, pk), {}, format="json")
     history = client.get(staff("admin-lost-found", space), {"status": "disposed"})

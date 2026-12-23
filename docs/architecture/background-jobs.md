@@ -363,6 +363,7 @@ How to read the columns:
 
 | Task | Schedule | Cloud | Switch | Gate | Limits | Purpose |
 |---|---|---|---|---|---|---|
+| `tasks.purge_expired_import_payloads` | cron(hour=4, minute=10) | 1440 min | platform | per tenant | - | Deletes the file and detailed results of a bulk import 30 days after it ended; its counts and status stay. |
 | `tasks.run_space_schedules_task` | cron(minute=23) | 60 min | platform | exempt | - | Scheduled archive and purge run the express lifecycle exclusions; reminders are platform mail. |
 | `tasks.send_announcement_emails_task` | cron(minute=*/5) | 5 min | platform | exempt | - | Platform announcements: platform rows and platform mail only, no tenant writes. |
 
@@ -378,4 +379,5 @@ How to read the columns:
 | `tasks.run_migration_export_job_task` | on demand | - | platform | per tenant | - | The source export claims and holds source_archive_write for its full lifecycle. |
 | `tasks.run_selfhost_move_export_task` | on demand | - | - | exempt | - | Release 2 L11: the superadmin-run PORTABLE export of a self-host move (#128 C-23). |
 | `tasks.stage_import_job_task` | on demand | - | platform | exempt | - | Target-side import staging does not mutate the frozen source. |
+| `tasks.sweep_tenant_migration_artifacts_task` | cron(hour=4, minute=20) | - | platform | exempt | - | Clears what an interrupted space move or tenant dump left behind: staging files, temporary databases, stopped exports and unused freezes. |
 

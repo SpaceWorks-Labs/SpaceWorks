@@ -4,11 +4,12 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { LogoLoader } from "../../../components/LogoLoader";
-import { ConfirmDialog, EmptyState, ErrorText, PagePager, StatusPill } from "../../../components/ui";
+import { ConfirmDialog, EmptyState, ErrorText, Modal, PagePager, StatusPill } from "../../../components/ui";
 import { RouteLink } from "../../../components/ui/RouteLink";
 import { QueryErrors } from "../../../components/ui/QueryErrors";
 import { isRetryable } from "../../../lib/api/errors";
 import { formatDateTime } from "../../../lib/format";
+import { useStepBackPage } from "../../../lib/useStepBackPage";
 import { guestErrorText } from "../../guestPasses/api";
 import { noticeKeys, noticeStaffApi, type NoticeInput, type NoticeStatus, type StaffNotice } from "./api";
 import { NoticeForm } from "./NoticeForm";
@@ -31,6 +32,7 @@ export function NoticeDesk({ makerspaceId, publicHref }: { makerspaceId: number;
   const [page, setPage] = useState(1);
   const [formVersion, setFormVersion] = useState(0);
   const list = useQuery({ queryKey: noticeKeys.staff(makerspaceId, page), queryFn: () => noticeStaffApi.list(makerspaceId, page) });
+  const leaving = useStepBackPage(list, page, setPage);
   const refresh = () => Promise.all([
     client.invalidateQueries({ queryKey: noticeKeys.staff(makerspaceId).slice(0, 3) }),
     client.invalidateQueries({ queryKey: noticeKeys.member(makerspaceId) }),
@@ -39,21 +41,25 @@ export function NoticeDesk({ makerspaceId, publicHref }: { makerspaceId: number;
   const done = () => { setEditing(null); return refresh(); };
   const save = useMutation({
     mutationFn: (input: NoticeInput) => editing ? noticeStaffApi.edit(makerspaceId, editing.id, input) : noticeStaffApi.post(makerspaceId, input),
-    onSuccess: () => { setFormVersion((value) => value + 1); return done(); },
+    onSuccess: () => { if (!editing) setFormVersion((value) => value + 1); return done(); },
   });
   const remove = useMutation({ mutationFn: (notice: StaffNotice) => noticeStaffApi.remove(makerspaceId, notice.id),
     onSuccess: () => { setRemoving(null); return done(); } });
+  const form = { busy: save.isPending, error: isRetryable(save.error) ? null : save.error, onSubmit: (input: NoticeInput) => { if (!save.isPending) save.mutate(input); },
+    onCancel: () => { if (!save.isPending) { setEditing(null); save.reset(); } } };
+  const outage = save.error && save.variables && isRetryable(save.error) ? <ErrorText message={guestErrorText(save.error)} onRetry={() => save.mutate(save.variables!)} /> : null;
   const rows = list.isError ? [] : list.data?.results ?? [];
   return <div className="grid gap-5">
-    {list.isSuccess ? <NoticeForm key={editing?.id ?? `new-${formVersion}`} editing={editing} busy={save.isPending} error={isRetryable(save.error) ? null : save.error}
-      onSubmit={(input) => { if (!save.isPending) save.mutate(input); }} onCancel={() => { if (!save.isPending) { setEditing(null); save.reset(); } }} /> : null}
-    {list.isSuccess && save.error && save.variables && isRetryable(save.error) ? <ErrorText message={guestErrorText(save.error)}
-      onRetry={() => save.mutate(save.variables!)} /> : null}
+    {list.isSuccess ? <NoticeForm key={`new-${formVersion}`} editing={null} {...form} {...(editing ? { busy: false, error: null } : {})} /> : null}
+    {list.isSuccess && !editing ? outage : null}
+    {/* screens-07 F4: editing opens over the row, never in a form far above it. */}
+    {editing ? <Modal open size="xl" title={t`Edit notice`} busy={save.isPending} onClose={form.onCancel}>
+      <div className="grid gap-3"><NoticeForm key={editing.id} editing={editing} {...form} />{outage}</div></Modal> : null}
     <section aria-label={t`Notice history`} className="grid gap-3">
       <h2 className="title-panel">{t`Notice history`}</h2>
       {publicHref ? <p className="text-sm text-muted"><Trans>Notices for everyone also show on <RouteLink href={publicHref} className="font-semibold text-accent-ink underline-offset-2 hover:underline">your public page</RouteLink>.</Trans></p> : null}
       {list.isLoading ? <LogoLoader label={t`Loading notices…`} size={48} className="min-h-16 py-3" /> : null}
-      <QueryErrors queries={[list]} />
+      {leaving ? null : <QueryErrors queries={[list]} />}
       {list.isSuccess && !rows.length ? <EmptyState message={t`No notices yet.`} /> : null}
       <ul className="grid gap-3">
         {rows.map((notice) => <li key={notice.id} className="flex flex-wrap items-start gap-3 rounded-2xl border border-line bg-panel p-4">

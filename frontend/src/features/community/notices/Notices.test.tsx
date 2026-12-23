@@ -115,9 +115,11 @@ describe("NoticeDesk (staff)", () => {
     wrap(<NoticeDesk makerspaceId={3} />);
     await screen.findByText("Old news");
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
-    expect(screen.getByRole("form", { name: "Edit notice" })).toBeVisible();
-    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Laser back" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    // screens-07 F4: the form opens over the row, and the empty "post" form stays where it was.
+    const dialog = within(screen.getByRole("dialog", { name: "Edit notice" }));
+    expect(dialog.getByRole("form", { name: "Edit notice" })).toBeVisible();
+    fireEvent.change(dialog.getByLabelText("Title"), { target: { value: "Laser back" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(vi.mocked(staffRequest)).toHaveBeenCalledWith("/admin/makerspaces/3/space-notices/1", expect.objectContaining({ method: "PATCH" })));
     fireEvent.click(await screen.findByRole("button", { name: "Remove notice: Laser down" }));
     fireEvent.click(within(await screen.findByRole("dialog", { name: "Laser down" })).getByRole("button", { name: "Remove" }));

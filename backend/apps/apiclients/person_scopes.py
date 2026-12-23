@@ -16,6 +16,7 @@ superadmin/platform routes, and the security and credential routes of the consol
 from django.utils.translation import gettext
 from rest_framework.exceptions import PermissionDenied
 from apps.accounts.constants import STAFF_API_PATH_PREFIXES
+from apps.apiclients import person_credential_routes
 
 ACCOUNT_READ, ACCOUNT_WRITE = "account:read", "account:write"
 STAFF_READ, STAFF_WRITE = "staff:read", "staff:write"
@@ -24,14 +25,6 @@ STAFF_SCOPES = frozenset({STAFF_READ, STAFF_WRITE})
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 ACCOUNT_PREFIXES = ("/api/v1/member", "/api/v1/me", "/api/v1/memberships", "/api/v1/notifications")
-# Console routes that manage credentials or security: a session-only act, even for a
-# Space Manager whose token holds staff:write.
-CREDENTIAL_NAME_PARTS = ("api-client", "api-key", "api-settings", "access-token", "oauth", "security-settings",
-                         "pii-access", "mfa", "passkey", "reauth", "staff-invitation", "staff-role",
-                         "backup", "tenant-migration", "payment-settings", "integration-credential",
-                         "account-session")
-
-
 def person_scope_vocabulary():
     from .scope_registry import AREA_SCOPES
     return frozenset({ACCOUNT_READ, ACCOUNT_WRITE, PUBLIC_READ, PUBLIC_WRITE, STAFF_READ, STAFF_WRITE}) | AREA_SCOPES
@@ -71,11 +64,11 @@ def validate(scopes, *, makerspace, staff_space_ids):
     return values
 
 
-def _credential_route(request, name):
+def _credential_route(request, name, *, write):
     from apps.accounts.surface_policy import PLATFORM_ROUTES
-    lowered = (name or "").lower()
     return (request.path.startswith(("/api/v1/auth/", "/control/", "/api/v1/admin/platform/"))
-            or name in PLATFORM_ROUTES or any(part in lowered for part in CREDENTIAL_NAME_PARTS))
+            or name in PLATFORM_ROUTES or person_credential_routes.named(request.path, name, write=write)
+            or write and person_credential_routes.sends_secret(request))
 
 
 def admit(request, scopes, makerspace_id):
@@ -85,7 +78,7 @@ def admit(request, scopes, makerspace_id):
     method = request.method.upper()
     access = "read" if method in SAFE_METHODS else "write"
     name = getattr(getattr(request, "resolver_match", None), "url_name", None)
-    if _credential_route(request, name):
+    if _credential_route(request, name, write=access == "write"):
         raise PermissionDenied(gettext("Tokens cannot reach sign-in, security or credential routes."))
     path = request.path
     if path.startswith(tuple("/" + prefix for prefix in scope_registry._protected_prefixes())):

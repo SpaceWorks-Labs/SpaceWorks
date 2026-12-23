@@ -72,7 +72,7 @@ class AttendanceStaffView(ProgrammeView):
                                    released=Count("pk", filter=Q(effect__in=("released", "due_case"))),
                                    left_to_staff=Count("pk", filter=Q(effect="left_to_staff")))
         rounds = EventAttendanceRound.objects.filter(event=event).order_by("-created_at")[:10]
-        last = rounds[0] if rounds else None
+        last = attendance_confirmation.last_counting_round(event)
         return {**counts, "next_send_at": last.created_at + attendance_confirmation.INTERVAL if last else None,
                 "free_on_no": EventParticipationSettings.for_event(event).attendance_free_on_no,
                 "rounds": AttendanceRoundSerializer(rounds, many=True).data}
@@ -117,7 +117,7 @@ class AttendanceMemberView(ProgrammeView):
     def project_admitted(self, reply):
         event = reply.event
         return {"event_id": event.pk, "event_title": event.title, "starts_at": event.starts_at,
-                "registration_id": reply.registration_id, "answer": reply.answer or None, "note": reply.note,
+                "timezone_name": event.timezone_name, "registration_id": reply.registration_id, "answer": reply.answer or None, "note": reply.note,
                 "replied_at": reply.replied_at, "effect": reply.effect,
                 "free_on_no": EventParticipationSettings.for_event(event).attendance_free_on_no}
 

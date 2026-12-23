@@ -40,13 +40,19 @@ def _targets(event):
                                             member__isnull=False, is_crew=False)
 
 
+def last_counting_round(event):
+    """The send that starts the 12 hour wait. One that had nobody to e-mail does not (decision 2226)."""
+    return (EventAttendanceRound.objects.filter(event=event).exclude(recipients=0)
+            .exclude(state=EventAttendanceRound.State.SENT, sent=0).order_by("-created_at").first())
+
+
 @event_write(permission="manage_registrations")
 def send(event, *, actor, kind):
     require_feature(event)
     now = timezone.now()
     if event.status != event.Status.PUBLISHED or now >= event.ends_at:
         fail("event_closed", gettext("Attendance can only be confirmed for an upcoming published event."))
-    last = EventAttendanceRound.objects.filter(event=event).order_by("-created_at").first()
+    last = last_counting_round(event)
     if last and now - last.created_at < INTERVAL:
         wait = int((last.created_at + INTERVAL - now).total_seconds())
         fail("attendance_too_soon", gettext("Wait 12 hours between attendance emails."), status=429,

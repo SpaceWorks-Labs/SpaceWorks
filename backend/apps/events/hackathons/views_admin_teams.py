@@ -1,7 +1,7 @@
 """Organizer team reads expose operational roster state, never member answers."""
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
 from rest_framework.response import Response
 from apps.events import unit_scope
@@ -40,13 +40,23 @@ def project(row, *, member_count=None):
         "eligibility_issue": row.eligibility_issue, "roster_hash": row.roster_hash, "allowed_actions": []}
 
 
+def _named(rows, params):
+    """The team pickers search the whole event, not the page on screen."""
+    term, state = (params.get("q") or "").strip()[:100], (params.get("state") or "").strip()[:32]
+    if term:
+        rows = rows.filter(name__icontains=term)
+    return rows.filter(state=state) if state else rows
+
+
 class OrganizerTeamListView(AdminView):
     permission = "manage_team"
 
-    @extend_schema(summary="List event teams", tags=["Event programme teams"], responses={200: OrganizerTeamPageSerializer, **ERRORS})
+    @extend_schema(summary="List event teams", tags=["Event programme teams"], responses={200: OrganizerTeamPageSerializer, **ERRORS},
+                   parameters=[OpenApiParameter("q", str, description="Part of the team name."),
+                               OpenApiParameter("state", str, description="Only teams in this state, such as `forming`.")])
     def get(self, request, pk):
         event, _ = self.team_admin_target(request, pk)
-        rows = HackathonTeam.objects.filter(event=event).annotate(
+        rows = _named(HackathonTeam.objects.filter(event=event), request.query_params).annotate(
             active_member_count=Count("memberships", filter=Q(memberships__state="active")),
         ).order_by("pk")
         return paginated(request, rows, lambda row: project(row, member_count=row.active_member_count))

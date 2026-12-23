@@ -2,9 +2,11 @@
 from types import SimpleNamespace
 
 import pytest
+from django.db import transaction
 from django.urls import reverse
 
 from apps.events.certificates import notifications as certificates
+from apps.makerspaces.models import MakerspaceMembership
 from apps.organizations import audience
 from apps.organizations.models import OrganizationMakerspace
 from apps.tenant_rls.context import bind, capability_context, current, tenant_context, widen
@@ -82,11 +84,12 @@ def test_a_partner_member_reaches_the_joint_registration_and_charge_but_no_other
         rows.append((row.pk, Payment.objects.create(
             makerspace=space, via_makerspace=via, member=person, subject_type="event_registration",
             subject_id=row.pk, amount="10.00", currency="INR").pk))
-    with tenant_context(partner.pk):
+    with tenant_context(partner.pk), transaction.atomic():
         assert not EventRegistration.objects.exists()  # the gap: the host owns the row
         assert list(registrations_for_space(partner, member).values_list("pk", flat=True)) == [rows[0][0]]
         assert current().scope == {partner.pk, host.pk}
-    with tenant_context(partner.pk):
+    with tenant_context(partner.pk), transaction.atomic():
+        assert not Payment.objects.exists()
         assert list(member_payment_queryset(member, partner.pk).values_list("pk", flat=True)) == [rows[0][1]]
         assert not Payment.objects.filter(pk=rows[1][1]).exists()
 
@@ -108,8 +111,12 @@ def test_a_sibling_space_member_is_eligible_under_enforced_rls(probe):
     type(event).objects.filter(pk=event.pk).update(registration_audience="participating_organizations")
     url = reverse("public-event-organization-eligibility",
                   kwargs={"makerspace_slug": host.slug, "public_token": event.public_token})
-    answers = [client_for(make_member(space)).get(url).json()["eligible"] for space in (sibling, stranger)]
-    assert answers == [True, False]
+    people = [make_member(space) for space in (sibling, stranger)]
+    assert [client_for(person).get(url).json()["eligible"] for person in people] == [True, False]
+    with tenant_context(host.pk), transaction.atomic():
+        assert not MakerspaceMembership.objects.filter(user__in=people).exists()
+        eligible = audience.eligible_accounts([organization.pk]).values_list("pk", flat=True)
+        assert set(eligible) & {person.pk for person in people} == {people[0].pk}
 
 
 @pytest.mark.django_db(transaction=True)
@@ -126,6 +133,7 @@ def test_a_sibling_space_card_uses_the_organisation_default(probe):
     design = CardDesign.objects.create(makerspace=anchor, domain="member_cards", name="Shared",
                                        organization=organization, status="published",
                                        published_document=default_document("member_cards"))
-    with tenant_context(sibling.pk):
+    with tenant_context(sibling.pk), transaction.atomic():
+        assert not CardDesign.objects.exists()
         assert resolve(sibling.pk, "member_cards")[1].pk == design.pk
         assert current().scope == {anchor.pk, sibling.pk}

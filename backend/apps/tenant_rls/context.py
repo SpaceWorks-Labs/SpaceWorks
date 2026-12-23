@@ -10,7 +10,7 @@ The innermost binding wins, and leaving a binding always releases the connection
 it left behind (``wrapper.release_connections``).
 """
 
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from dataclasses import dataclass
 
@@ -40,13 +40,20 @@ def current():
 
 @contextmanager
 def bind(binding):
-    """Run the block under ``binding`` (``None`` = open), restoring the outer one after."""
+    """Run the block under ``binding`` (``None`` = open), restoring the outer one after.
+
+    An open statement carries no settings of its own, so inside a transaction it would still
+    run under the outer binding's: opening clears them first. Keep an open block to the lookup
+    that answers the question, and never write in it.
+    """
+    from .wrapper import release_connections
     token = _binding.set(binding)
     try:
+        if binding is None:
+            release_connections()
         yield binding
     finally:
         _binding.reset(token)
-        from .wrapper import release_connections
         release_connections()
 
 
@@ -81,6 +88,14 @@ def tenant_context(makerspace_ids, *, label=""):
     if isinstance(makerspace_ids, int):
         makerspace_ids = (makerspace_ids,)
     return bind(tenant_binding(makerspace_ids, label=label))
+
+
+def reach_context(makerspace_ids, *, label=""):
+    """The current tenants plus named ones, for one question whose rows span them. No-op when open or a capability."""
+    binding = _binding.get()
+    if binding is None or binding.capability:
+        return nullcontext()
+    return tenant_context({*binding.scope, *makerspace_ids}, label=label)
 
 
 def capability_context(name, *, label="", actor_kind="system"):

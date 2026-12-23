@@ -73,7 +73,7 @@ def file_stage(world, actor, store, data):
 
     question = file_question(SCHEMA, "doc")
     with boundary_tenant_write(world.space.pk):
-        upload = create_upload(actor, world.space, question, size=len(data), content_type="image/png", by_staff=True)
+        upload = create_upload(actor, world.space, question, size=len(data), content_type="image/png")
     file_key = upload["file_key"]
     store.objects[staging_key(f"application-files/{world.space.pk}/{file_key}")] = data
     return file_key

@@ -115,7 +115,7 @@ def test_presign_signs_only_the_staging_key_creates_no_row_and_binds_size_and_ty
     assert payload["file_key"].startswith(f"{applicant.pk}-") and store.presigned == [(key, "image/png", len(data))]
     assert payload["url"].endswith("staging/" + key)
     assert not File.objects.exists() and store.objects == {}  # a presign writes no row and no final object
-    assert AuditLog.objects.filter(action="membership.application_file_uploaded", makerspace=space).count() == 1
+    assert AuditLog.objects.filter(action="membership.application_file_uploaded", makerspace=space).count() == 0  # audited when the upload completes, not at presign
 
 
 @pytest.mark.parametrize("size, mime", [(60_000, "image/png"), (100, "image/jpeg"), (0, "image/png"), (100, "text/html")])
@@ -156,6 +156,7 @@ def test_complete_decodes_hashes_and_promotes_once_then_replays(store):
     again = files.complete(applicant, space, files.file_question(SCHEMA, "doc"), file_key=row.object_key.rsplit("/", 1)[1],
                            size=len(data), content_type="image/png")
     assert again["sha256"] == row.sha256 and store.objects == {row.object_key: data}
+    assert AuditLog.objects.filter(action="membership.application_file_uploaded", makerspace=space).count() == 1  # once; a replay adds none
 
 
 def test_complete_refuses_wrong_size_bytes_that_are_not_the_declared_type_and_unstaged_keys(store):

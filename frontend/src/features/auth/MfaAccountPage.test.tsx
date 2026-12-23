@@ -3,13 +3,13 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MfaAccountPage } from "./MfaAccountPage";
-const { request, clear, copy } = vi.hoisted(() => ({ request: vi.fn(), clear: vi.fn(), copy: vi.fn() }));
-vi.mock("../../lib/api", () => ({ staffRequest: request, clearAccessToken: clear, setAccessToken: vi.fn(), refreshAccessToken: () => Promise.resolve(true), getAccessToken: () => null }));
+const { request, clear, copy, refresh } = vi.hoisted(() => ({ request: vi.fn(), clear: vi.fn(), copy: vi.fn(), refresh: vi.fn() }));
+vi.mock("../../lib/api", () => ({ staffRequest: request, clearAccessToken: clear, setAccessToken: vi.fn(), refreshAccessToken: refresh, getAccessToken: () => null }));
 // S-D: the page also lists passkeys and remembered devices; give those routes their real shapes.
 const respond = (status: object) => (url: string) => Promise.resolve(url === "/auth/mfa" ? status
   : url === "/auth/passkeys" ? { passkeys: [], passkeys_allowed: true, rp_id: "localhost" } : url === "/auth/devices" || url === "/auth/social/providers" ? [] : { recovery_codes: ["ABCD-EFGH", "IJKL-MNOP"] });
 beforeEach(() => {
-  request.mockReset(); clear.mockReset(); copy.mockReset(); copy.mockResolvedValue(undefined);
+  refresh.mockReset().mockResolvedValue(true); request.mockReset(); clear.mockReset(); copy.mockReset(); copy.mockResolvedValue(undefined);
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: copy } });
   request.mockImplementation(respond({ enabled: true, required: false }));
 });
@@ -39,6 +39,17 @@ it("regenerates, copies and acknowledges existing recovery codes without another
   expect(screen.getByText("Your recovery codes are saved. Sign in again to continue.")).toBeInTheDocument();
   expect(request.mock.calls.filter(call => call[1]?.method === "POST")).toHaveLength(1);
   expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+});
+
+it("shows a loader, not Sign in, while the session is being restored (screens-08 F14)", async () => {
+  let restored!: (value: boolean) => void;
+  refresh.mockReturnValue(new Promise<boolean>(resolve => { restored = resolve; }));
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><MfaAccountPage /></MemoryRouter></QueryClientProvider>);
+  expect(screen.queryByText("Sign in to manage your authenticator.")).toBeNull();
+  expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
+  restored(false);
+  expect(await screen.findByText("Sign in to manage your authenticator.")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Sign in" })).toBeInTheDocument();
 });
 
 it("keeps disabling unavailable when two-step sign-in is required", async () => {

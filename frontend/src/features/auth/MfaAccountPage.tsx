@@ -39,15 +39,16 @@ export function MfaAccountPage() {
   const returnHref = safeReturnPath(back) ?? null;
   const signInHref = context === "platform" ? "/admin?context=platform"
     : returnHref ?? (tenant?.mode === "single" ? "/member/account" : "/member");
-  const [ready, setReady] = useState(false);
+  // undefined while the session is being restored: that is not the same as signed out.
+  const [ready, setReady] = useState<boolean>();
   const [password, setPassword] = useState("");
   const [challenge, setChallenge] = useState<MfaChallenge>();
   const [codes, setCodes] = useState<string[]>();
   const [notice, setNotice] = useState("");
-  useEffect(() => { void refreshAccessToken().then(setReady); }, []);
-  const status = useQuery({ queryKey: [...reauthenticationSessionKey(), "mfa-status"], enabled: ready,
+  useEffect(() => { void refreshAccessToken().then(setReady).catch(() => setReady(false)); }, []);
+  const status = useQuery({ queryKey: [...reauthenticationSessionKey(), "mfa-status"], enabled: Boolean(ready),
     queryFn: () => staffRequest<MfaStatus>("/auth/mfa"), retry: false });
-  const passkeys = useQuery({ queryKey: passkeysKey, queryFn: listPasskeys, enabled: ready && person, retry: false });
+  const passkeys = useQuery({ queryKey: passkeysKey, queryFn: listPasskeys, enabled: Boolean(ready) && person, retry: false });
   const signedOut = (message: string) => { clearAccessToken(); setReady(false); setNotice(message); };
   const enroll = useMutation({ mutationFn: () => staffRequest<MfaChallenge>("/auth/mfa", {
     method: "POST", body: JSON.stringify({ password }),
@@ -59,6 +60,8 @@ export function MfaAccountPage() {
     onComplete={result => { setAccessToken(result.access); setChallenge(undefined); setReady(true); void status.refetch(); }} />;
   const links = <div className="flex flex-wrap gap-4"><Link to={signInHref} className={linkClass}>{ready && returnHref ? t`Back to where you were` : t`Return to sign-in`}</Link>
     <Link to="/member" className={linkClass}>{t`Member sign-in`}</Link></div>;
+  if (ready === undefined) return <CenteredCardLayout title={t`Two-step sign-in`} state={{ status: "loading" }} body={null}
+    primary={{ label: t`Sign in`, href: signInHref }} />;
   if (codes || !ready || status.error) {
     return <CenteredCardLayout title={codes ? t`Save your recovery codes` : t`Two-step sign-in`} media={{ icon: "ShieldCheck", tone: "accent" }}
       state={{ status: "ready" }}

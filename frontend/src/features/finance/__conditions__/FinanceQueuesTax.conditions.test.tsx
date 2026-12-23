@@ -31,11 +31,12 @@ describe("payers' claims and second-person settlements (MoneyQueues)", () => {
       : Promise.resolve({ count: path.includes("paid-claims") ? 1 : 0, results: path.includes("paid-claims") ? [claim] : [], next: null, previous: null }));
     wrap(<MoneyQueues makerspaceId={1} claimsOn />);
     fireEvent.click(await screen.findByRole("button", { name: "Confirm payment" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Confirm payment" })).toBeDisabled());
+    fireEvent.click(await screen.findByRole("button", { name: "Yes, money received" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Yes, money received" })).toBeDisabled());
     expect(writes()).toHaveLength(1);
     const before = staffRequest.mock.calls.filter(([, init]) => !init?.method).length;
     act(() => resolve({ ...claim, status: "confirmed" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Claim confirmed.");
+    expect((await screen.findAllByText("Claim confirmed."))[0]).toBeVisible();
     await waitFor(() => expect(staffRequest.mock.calls.filter(([, init]) => !init?.method).length).toBeGreaterThan(before));
   });
 });

@@ -50,6 +50,8 @@ describe("MoneyQueues", () => {
     expect(await screen.findByText("You recorded this")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Confirm" })).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(api.staffRequest.mock.calls.some(([path]) => String(path).endsWith("/confirm"))).toBe(false);
+    fireEvent.click(await screen.findByRole("button", { name: "Yes, confirm settlement" }));
     await waitFor(() => expect(api.staffRequest.mock.calls.some(([path]) => String(path).endsWith("/settlements/9/confirm"))).toBe(true));
     expect(await screen.findByText("Settlement confirmed.")).toBeInTheDocument();
   });
@@ -58,8 +60,9 @@ describe("MoneyQueues", () => {
     serve([claim], [], () => { throw new StructuredApiError(403, { detail: "no" }); });
     show();
     fireEvent.click(await screen.findByRole("button", { name: "Confirm payment" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Yes, money received" }));
     expect(await screen.findByText("You don't have access to this money.")).toBeInTheDocument();
-    expect(screen.getByText(/UTR123/)).toBeInTheDocument();
+    expect(screen.getAllByText(/UTR123/).length).toBeGreaterThan(1);
   });
 
   it("'Not received' asks for a note first, then posts the rejection with that note", async () => {
@@ -74,5 +77,26 @@ describe("MoneyQueues", () => {
       expect(JSON.parse(String(call![1].body))).toEqual({ note: "No transfer seen" });
     });
     expect(await screen.findByText("Claim rejected.")).toBeInTheDocument();
+  });
+
+  it("names the money before a payment is confirmed (screens-09 F16)", async () => {
+    serve([claim], []);
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm payment" }));
+    const dialog = await screen.findByRole("dialog", { name: "Confirm this payment?" });
+    expect(dialog).toHaveTextContent(/Laser hour.*250/);
+    expect(dialog).toHaveTextContent("Reference UTR123");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(api.staffRequest.mock.calls.some(([path]) => String(path).endsWith("/confirm"))).toBe(false);
+  });
+
+  it("a refused rejection keeps the typed note in its dialog (screens-09 F16)", async () => {
+    serve([claim], [], () => { throw new StructuredApiError(403, { detail: "no" }); });
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Not received" }));
+    fireEvent.change(await screen.findByRole("textbox"), { target: { value: "No transfer seen" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Reject" }).pop()!);
+    expect(await screen.findByText("You don't have access to this money.")).toBeInTheDocument();
+    expect(screen.getByRole("textbox")).toHaveValue("No transfer seen");
   });
 });

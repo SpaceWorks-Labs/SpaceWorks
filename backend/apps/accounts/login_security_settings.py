@@ -34,7 +34,8 @@ CAPTCHA_CHOICES = ("off", "after_failures", "always")
 
 def normalize_cidr(value):
     """One allow-list entry as a canonical network (``ValueError`` when it is not one)."""
-    return str(ipaddress.ip_network(value.strip(), strict=False))
+    from apps.accounts.ip_rules import canonical_cidr
+    return canonical_cidr(value)
 
 
 def _networks(values):

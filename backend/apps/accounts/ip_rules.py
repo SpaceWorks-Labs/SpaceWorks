@@ -34,8 +34,16 @@ def parse_address(value):
 
 
 def canonical_cidr(value):
-    """The canonical network text of a rule, e.g. ``203.0.113.0/24`` (``ValueError``)."""
-    return str(ipaddress.ip_network(str(value).strip(), strict=False))
+    """The canonical network text of a rule, e.g. ``203.0.113.0/24`` (``ValueError``).
+
+    An IPv4-mapped network becomes the IPv4 network it covers, as ``parse_address`` does for addresses; kept as
+    IPv6 it would be stored and then never match anyone (aud-security P2-F21).
+    """
+    network = ipaddress.ip_network(str(value).strip(), strict=False)
+    mapped = getattr(network.network_address, "ipv4_mapped", None)
+    if mapped is not None and network.prefixlen >= 96:
+        network = ipaddress.ip_network(f"{mapped}/{network.prefixlen - 96}")
+    return str(network)
 
 
 def _load_from_database():

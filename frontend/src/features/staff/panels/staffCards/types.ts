@@ -14,7 +14,7 @@ export type StaffCardPage = { count: number; next: string | null; previous: stri
 
 export type StaffCardFilter = "all" | "none" | "live";
 
-export type SkipReason = "not_found" | "quota" | "already_issued" | "not_eligible";
+export type SkipReason = "not_found" | "quota" | "already_issued" | "not_eligible" | "card_number_exhausted";
 export type BulkIssueResult = { issued: StaffCardSummary[]; skipped: { membership_id: number; reason: SkipReason }[] };
 
 export type StaffCardSettings = { prefix: string; pattern: string; preview: string[]; auto_issue: boolean; desk_print: boolean };

@@ -1,8 +1,8 @@
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
 import { Field } from "../../../components/ui";
 import { useSaveBillingSettings } from "./plansApi";
-import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { useServerDraft } from "../../../lib/useServerDraft";
+import { toast } from "../../../components/ui/toastStore";
 
 type Wording = { subject?: string; body?: string };
 export type BillingNoticeTemplates = Partial<Record<"tenant" | "operator", Record<string, Wording>>>;
@@ -11,15 +11,14 @@ const labels = () => ({ issued: t`Invoice issued`, paid: t`Payment receipt`, voi
   due_soon: t`Due soon`, overdue: t`Overdue` });
 
 export function BillingNoticeTemplatesEditor({ templates }: { templates: BillingNoticeTemplates }) {
-  const [draft, setDraft] = useState(templates);
+  const { value: draft, set: setDraft, reset, edited: dirty } = useServerDraft(templates);
   const save = useSaveBillingSettings();
-  const [dirty, setDirty] = useState(false);
   return <form className="grid gap-3" aria-label={t`Hosting notice wording`} onSubmit={event => {
     event.preventDefault();
     const notice_templates = Object.fromEntries(Object.entries(draft).map(([audience, entries]) => [audience,
       Object.fromEntries(Object.entries(entries).map(([kind, fields]) => [kind,
         Object.fromEntries(Object.entries(fields).filter(([, value]) => value?.trim()))]))]));
-    save.mutate({ notice_templates }, { onSuccess: () => setDirty(false) });
+    save.mutate({ notice_templates }, { onSuccess: () => { reset(); toast(t`Hosting notice wording saved.`); } });
   }}>
     <h3 className="title-section">{t`Hosting notice wording`}</h3>
     <p className="text-sm text-muted">{t`Platform wording for space billing contacts and platform operators. Leave a field empty to use the built-in wording.`}</p>
@@ -33,14 +32,13 @@ export function BillingNoticeTemplatesEditor({ templates }: { templates: Billing
           return <Field key={field} label={`${labels()[kind]}: ${label}`}>
             <textarea className="desk-input" rows={field === "subject" ? 1 : 3}
               maxLength={field === "subject" ? 200 : 10000} value={draft[audience]?.[kind]?.[field] ?? ""}
-              onChange={event => { setDirty(true); setDraft(current => ({ ...current, [audience]: { ...current[audience],
+              onChange={event => { setDraft(current => ({ ...current, [audience]: { ...current[audience],
                 [kind]: { ...current[audience]?.[kind], [field]: event.target.value } } })); }} />
           </Field>;
         })}
       </details>)}
     </fieldset>)}
     {save.error ? <p role="alert">{save.error.message}</p> : null}
-    {save.isSuccess && !dirty ? <LiveStatus>{t`Saved.`}</LiveStatus> : null}
     <button type="submit" className="desk-button w-fit" disabled={!dirty || save.isPending}>{t`Save hosting notice wording`}</button>
   </form>;
 }

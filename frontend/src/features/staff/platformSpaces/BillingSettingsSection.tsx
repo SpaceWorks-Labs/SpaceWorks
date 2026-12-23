@@ -3,23 +3,24 @@ import { useState, type FormEvent } from "react";
 import { ErrorText, Field, StatusPill } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
 import { actionErrorText } from "./ActionDialog";
+import { useServerDraft } from "../../../lib/useServerDraft";
 import { useBillingSettings, useSaveBillingSettings, type BillingSettings } from "./plansApi";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { isRetryable } from "../../../lib/api/errors";
 import { BillingNoticeTemplatesEditor } from "./BillingNoticeTemplates";
 
-const SECRETS = [
-  ["stripe_secret_key", "Stripe secret key", "stripe"], ["stripe_webhook_secret", "Stripe webhook secret", "stripe"],
-  ["razorpay_key_secret", "Razorpay key secret", "razorpay"], ["razorpay_webhook_secret", "Razorpay webhook secret", "razorpay"],
+const SECRETS = () => [
+  ["stripe_secret_key", t`Stripe secret key`, "stripe"], ["stripe_webhook_secret", t`Stripe webhook secret`, "stripe"],
+  ["razorpay_key_secret", t`Razorpay key secret`, "razorpay"], ["razorpay_webhook_secret", t`Razorpay webhook secret`, "razorpay"],
 ] as const;
 
 function BillingForm({ data }: { data: BillingSettings }) {
   const save = useSaveBillingSettings();
-  const [auto, setAuto] = useState(data.auto_enforce_enabled);
-  const [grace, setGrace] = useState(String(data.grace_days));
-  const [provider, setProvider] = useState(data.provider);
-  const [keyId, setKeyId] = useState(data.razorpay_key_id);
+  const { value: auto, set: setAuto, reset: resetAuto } = useServerDraft(data.auto_enforce_enabled);
+  const { value: grace, set: setGrace, reset: resetGrace } = useServerDraft(String(data.grace_days));
+  const { value: provider, set: setProvider, reset: resetProvider } = useServerDraft(data.provider);
+  const { value: keyId, set: setKeyId, reset: resetKeyId } = useServerDraft(data.razorpay_key_id);
   // Write-only: a secret is sent only when typed here ("" would clear it, so blank fields are left out).
   const [secrets, setSecrets] = useState<Record<string, string>>({});
   const valid = Number.isInteger(Number(grace)) && Number(grace) >= 0;
@@ -28,7 +29,7 @@ function BillingForm({ data }: { data: BillingSettings }) {
     if (!valid || save.isPending) return;
     const typed = Object.fromEntries(Object.entries(secrets).filter(([, value]) => value.trim() !== ""));
     save.mutate({ auto_enforce_enabled: auto, grace_days: Number(grace), provider, razorpay_key_id: keyId.trim(), ...typed },
-      { onSuccess: () => { setSecrets({}); toast(t`Billing settings saved.`); } });
+      { onSuccess: () => { setSecrets({}); resetAuto(); resetGrace(); resetProvider(); resetKeyId(); toast(t`Billing settings saved.`); } });
   };
   return <form className="grid gap-4" aria-label={t`Billing settings`} onSubmit={submit} noValidate>
     <p className="flex flex-wrap items-center gap-2 text-sm text-ink">{t`Online billing switch (set on the server):`}<StatusPill label={data.online_billing_switch ? t`On` : t`Off`} tone={data.online_billing_switch ? "success" : "neutral"} /></p>
@@ -46,7 +47,7 @@ function BillingForm({ data }: { data: BillingSettings }) {
     {provider === "razorpay" ? <Field label={t`Razorpay key ID`} className="max-w-md">
       <input className="desk-input" autoComplete="off" value={keyId} onChange={event => setKeyId(event.target.value)} />
     </Field> : null}
-    {SECRETS.filter(([, , owner]) => owner === provider).map(([key, label]) => <Field key={key} label={label} className="max-w-md"
+    {SECRETS().filter(([, , owner]) => owner === provider).map(([key, label]) => <Field key={key} label={label} className="max-w-md"
       hint={data[`${key}_set` as keyof BillingSettings] ? t`Saved. Type a new value to replace it.` : t`Not set.`}>
       <input className="desk-input" type="password" autoComplete="new-password" value={secrets[key] ?? ""}
         onChange={event => setSecrets(current => ({ ...current, [key]: event.target.value }))} />
@@ -56,12 +57,14 @@ function BillingForm({ data }: { data: BillingSettings }) {
   </form>;
 }
 
+const NO_TEMPLATES = {};
+
 export function BillingSettingsSection() {
   const settings = useBillingSettings();
   if (settings.isLoading) return <LogoLoader size={48} className="min-h-24 py-3" />;
   if (settings.isError || !settings.data) return <ErrorText resource={t`billing settings`} onRetry={isRetryable(settings.error) ? () => { void settings.refetch(); } : undefined} />;
   return <div className="grid gap-6">
-    <BillingForm key={settings.data.updated_at} data={settings.data} />
-    <BillingNoticeTemplatesEditor key={`notices:${settings.data.updated_at}`} templates={settings.data.notice_templates ?? {}} />
+    <BillingForm data={settings.data} />
+    <BillingNoticeTemplatesEditor templates={settings.data.notice_templates ?? NO_TEMPLATES} />
   </div>;
 }

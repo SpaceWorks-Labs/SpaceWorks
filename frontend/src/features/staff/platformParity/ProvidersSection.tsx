@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { ErrorText, KeyValueCard, RelativeTime, SegmentedControl } from "../../../components/ui";
@@ -20,7 +20,7 @@ export function Provider({ spec }: { spec: ProviderSpec }) {
   const settings = useProviderSettings(spec.key);
   const data = settings.data;
   if (settings.isLoading) return <LogoLoader size={48} className="min-h-64 py-3" />;
-  if (settings.isError || !data) return <ErrorText resource={t`${spec.title} settings`} onRetry={isRetryable(settings.error) ? () => { void settings.refetch(); } : undefined} />;
+  if (settings.isError || !data) return <ErrorText resource={t`${ph({ title: spec.title })} settings`} onRetry={isRetryable(settings.error) ? () => { void settings.refetch(); } : undefined} />;
   const info = Object.entries(data.info);
   return <div className="grid gap-4">
     <p className="text-sm text-muted">{spec.summary}</p>

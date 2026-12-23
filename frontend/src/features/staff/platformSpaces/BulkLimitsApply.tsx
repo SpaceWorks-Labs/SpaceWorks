@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useMemo, useState } from "react";
 import { Field } from "../../../components/ui";
 import { StructuredApiError } from "../../../lib/api/errors";
@@ -8,6 +8,7 @@ import { fromInput, groupLimits, unifyLimits, validInput } from "./limitsModel";
 import { useBulkSpaceLimits, useSpaceLimits } from "./limitsApi";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 const LIMIT = 50;
 type Space = { id: number; name: string };
@@ -44,7 +45,7 @@ export function BulkLimitsApply({ spaces }: { spaces: Space[] }) {
   };
   const error = apply.error;
   const failed = error instanceof StructuredApiError && error.status === 409 && typeof error.body.failed_id === "number"
-    ? t`No limits changed. ${offered.find(space => space.id === error.body.failed_id)?.name ?? t`Space #${String(error.body.failed_id)}`} was refused: ${typeof error.body.cause === "string" ? error.body.cause : error.message}`
+    ? t`No limits changed. ${ph({ offeredName: offered.find(space => space.id === error.body.failed_id)?.name ?? t`Space #${ph({ failedId: String(error.body.failed_id) })}` })} was refused: ${ph({ cause: typeof error.body.cause === "string" ? error.body.cause : error.message })}`
     : error ? actionErrorText(error) : "";
   const edit = (index: number, patch: Partial<Change>) => setChanges(current => current.map((item, at) => at === index ? { ...item, ...patch } : item));
   return <div className="grid gap-2">
@@ -54,7 +55,7 @@ export function BulkLimitsApply({ spaces }: { spaces: Space[] }) {
       <legend className="title-section px-1">{t`Spaces on this page`}</legend>
       <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
         <input type="checkbox" className="h-4 w-4" checked={selected.length === offered.length}
-          onChange={event => setPicked(event.target.checked ? offered.map(space => space.id) : [])} />{t`Select all ${offered.length}`}
+          onChange={event => setPicked(event.target.checked ? offered.map(space => space.id) : [])} />{t`Select all ${ph({ offeredCount: offered.length })}`}
       </label>
       <ul className="grid gap-1 sm:grid-cols-2">{offered.map(space => <li key={space.id}><label className="flex min-h-11 items-center gap-2 text-sm">
         <input type="checkbox" className="h-4 w-4" checked={selected.includes(space.id)}
@@ -65,12 +66,12 @@ export function BulkLimitsApply({ spaces }: { spaces: Space[] }) {
         <p className="text-xs text-muted">{t`Leave a value empty to reset that limit to none. Storage is in MB; money in whole currency units, per currency.`}</p>
         {catalogue.isLoading ? <LogoLoader label={t`Loading limits…`} size={48} className="min-h-16 py-3" /> : null}
         {changes.map((change, index) => <div key={index} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_10rem_auto] sm:items-end">
-          <Field label={t`Limit ${index + 1}`}><select className="desk-input w-full" value={change.key} onChange={event => edit(index, { key: event.target.value })}>
+          <Field label={t`Limit ${ph({ number: index + 1 })}`}><select className="desk-input w-full" value={change.key} onChange={event => edit(index, { key: event.target.value })}>
             <option value="">{t`Choose a limit`}</option>
             {groups.map(group => <optgroup key={group.key} label={group.label}>
               {group.rows.map(row => <option key={row.key} value={row.key}>{limitLabel(row.key, row.label)}</option>)}</optgroup>)}
           </select></Field>
-          <Field label={t`New value ${index + 1}`}><input className="desk-input w-full tabular-nums" inputMode="numeric" placeholder={t`No limit`}
+          <Field label={t`New value ${ph({ number: index + 1 })}`}><input className="desk-input w-full tabular-nums" inputMode="numeric" placeholder={t`No limit`}
             value={change.value} onChange={event => edit(index, { value: event.target.value })} /></Field>
           <button type="button" className="desk-button-ghost min-h-11" disabled={changes.length === 1}
             onClick={() => setChanges(current => current.filter((_, at) => at !== index))}>{t`Remove`}</button>
@@ -78,8 +79,8 @@ export function BulkLimitsApply({ spaces }: { spaces: Space[] }) {
         <button type="button" className="desk-button-ghost min-h-11 w-fit" onClick={() => setChanges(current => [...current, { key: "", value: "" }])}>{t`Add another limit`}</button>
       </div>
       <button type="button" className="desk-button-primary min-h-11 w-fit" disabled={!selected.length || !valid || apply.isPending} onClick={submit}>
-        {apply.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : plural(selected.length, { one: "Apply to # space", other: "Apply to # spaces" })}</button>
-      {apply.isSuccess ? <p role="status" className="text-sm text-muted">{plural(apply.data.updated, { one: "Limits changed on # space.", other: "Limits changed on # spaces." })}</p> : null}
+        {apply.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : plural(ph({ count: selected.length }), { one: "Apply to # space", other: "Apply to # spaces" })}</button>
+      {apply.isSuccess ? <LiveStatus className="text-sm text-muted">{plural(ph({ updated: apply.data.updated }), { one: "Limits changed on # space.", other: "Limits changed on # spaces." })}</LiveStatus> : null}
       {failed ? <p role="alert" className="text-sm text-danger">{failed}</p> : null}
     </fieldset> : null}
   </div>;

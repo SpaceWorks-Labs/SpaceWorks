@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { DeploymentPanel } from "./DeploymentPanel";
 import { dateLabel, formatUsage, QuotaCard, quotaState } from "./QuotaCard";
-import type { DeploymentSummary, FreeUsage, TenantDeploymentSummary, UsageSample } from "./types";
+import type { DeploymentSummary, TenantDeploymentSummary, UsageSample } from "./types";
 
 vi.mock("./FreeQuotaPanel", () => ({ FreeQuotaPanel: ({ usage }: { usage: { visibility: string } }) => <p>free quota panel {usage.visibility}</p> }));
 
@@ -10,7 +10,8 @@ const sample = (over: Partial<UsageSample> = {}): UsageSample => ({ used: 100_00
   cap_verified_on: "2026-10-01T00:00:00Z", scope: "tenant", sampled_at: "2026-11-01T00:00:00Z", uncertain: 0, reason_code: "", ...over });
 const host = (over: Partial<DeploymentSummary> = {}): DeploymentSummary => ({ scope: "deployment", mode: "host", profile: "full", scanner: "clamav", media_validation_available: true,
   topology: "host", database_transport: "direct", database_major: 16, storage: [{ label: "evidence", upload: "post", versioned: true, object_lock: true }],
-  last_worker_success_at: "2026-11-01T10:00:00Z", last_scheduler_success_at: null, portable_dump_available: true, ...over });
+  last_worker_success_at: "2026-11-01T10:00:00Z", last_scheduler_success_at: null, portable_dump_available: true,
+  worker_heartbeat: { state: "unknown", last_seen_at: null }, ...over });
 const tenant = (over: Partial<TenantDeploymentSummary> = {}): TenantDeploymentSummary => ({ scope: "tenant", mode: "managed", profile: "free", scanner: "none", media_validation_available: false,
   deployment_warning: false, ...over });
 
@@ -93,7 +94,7 @@ describe("deployment scope", () => {
     }
   });
   it("shows the free quota panel only for the free profile with usage", () => {
-    const usage = { profile: "free", visibility: "deployment" } as unknown as FreeUsage;
+    const usage = { profile: "free", visibility: "deployment" } as unknown as NonNullable<DeploymentSummary["free_usage"]>;
     const { unmount } = render(<DeploymentPanel data={host({ profile: "free", free_usage: usage })} />);
     expect(screen.getByText("free quota panel deployment")).toBeInTheDocument();
     unmount();

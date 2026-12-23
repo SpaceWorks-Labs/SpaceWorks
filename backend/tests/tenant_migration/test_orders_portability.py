@@ -9,11 +9,13 @@ from apps.tenant_migration.money_digest_r2_l6 import l6_money_rows
 from apps.tenant_migration.omitted_fields import FRESH, OMITTED_FIELD_RECONSTRUCTIONS
 from apps.tenant_migration.tenant_dump_model_catalog import PROJECTED_MODEL_LABELS
 from apps.tenant_migration.unique_values import DEPLOYMENT_GLOBAL_UNIQUE_RULES
+from tests.events.orders_helpers import events_rail  # noqa: F401  (opt-in live rail fixture)
 from tests.events.orders_helpers import order_payment, place, settle_offline, ticketed_event, verified
 
 pytestmark = pytest.mark.django_db
 
 
+@pytest.mark.usefixtures("events_rail")  # decision 2144: the hold needs a live rail
 def test_orders_and_holds_move_the_money_fingerprint(django_capture_on_commit_callbacks):
     space, event, staff, ticket = ticketed_event(amount=9)
     assert l6_money_rows(space.pk) == {}

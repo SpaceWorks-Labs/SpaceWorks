@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { OverflowMenu, ProgressBar, RelativeTime, StatusPill, type Tone } from "../../../components/ui";
@@ -47,8 +47,8 @@ export function HealthCardView({ card, managedPlans, onOpen, onDetails }: {
         <StatusPill label={STATE_LABELS()[card.state] ?? card.state} tone={STATE_TONES[card.state] ?? "neutral"} />
       </div>
     </header>
-    {card.suspended ? <p className="text-sm text-danger">{t`Suspended: ${card.suspended.reason}`}</p> : null}
-    {card.read_only ? <p className="text-sm text-ink">{card.read_only.source === "trial_expired" ? t`Read-only (trial ended): ${card.read_only.reason}` : card.read_only.source === "payment_overdue" ? t`Read-only (payment overdue): ${card.read_only.reason}` : t`Read-only: ${card.read_only.reason}`}</p> : null}
+    {card.suspended ? <p className="text-sm text-danger">{t`Suspended: ${ph({ suspendedReason: card.suspended.reason })}`}</p> : null}
+    {card.read_only ? <p className="text-sm text-ink">{card.read_only.source === "trial_expired" ? t`Read-only (trial ended): ${ph({ readOnlyReason: card.read_only.reason })}` : card.read_only.source === "payment_overdue" ? t`Read-only (payment overdue): ${ph({ readOnlyReason: card.read_only.reason })}` : t`Read-only: ${ph({ readOnlyReason: card.read_only.reason })}`}</p> : null}
     {card.schedule ? <p className="text-sm text-ink">
       {card.schedule.archive_on ? <><Trans>Archives <RelativeTime date={card.schedule.archive_on} exact />.</Trans>{" "}</> : null}
       {card.schedule.purge_due_at ? <Trans>Purge due <RelativeTime date={card.schedule.purge_due_at} exact />.</Trans> : null}
@@ -57,20 +57,20 @@ export function HealthCardView({ card, managedPlans, onOpen, onDetails }: {
       <Trans>The last scheduled archive or purge attempt failed <RelativeTime date={card.schedule.last_schedule_error_at} exact />.</Trans>
     </p> : null}
     {own ? <p className="text-sm text-muted">{t`Unlimited (own space)`}</p> : <div className="grid gap-1">
-      <div className="flex items-center justify-between gap-2 text-sm"><span className="text-muted">{top && peak !== null ? t`Highest usage: ${limitLabel(top.key, top.label)}` : t`Highest usage`}</span>
+      <div className="flex items-center justify-between gap-2 text-sm"><span className="text-muted">{top && peak !== null ? t`Highest usage: ${ph({ limitLabel: limitLabel(top.key, top.label) })}` : t`Highest usage`}</span>
         <span className="tabular-nums text-ink">{usage}</span></div>
-      {peak !== null ? <ProgressBar value={peak / 100} label={t`${card.name} highest usage`} tone={level === "limit" ? "danger" : level === "warning" ? "warn" : "accent"} /> : null}
+      {peak !== null ? <ProgressBar value={peak / 100} label={t`${ph({ cardName: card.name })} highest usage`} tone={level === "limit" ? "danger" : level === "warning" ? "warn" : "accent"} /> : null}
     </div>}
     <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       <Fact label={t`Last activity`}>{card.last_activity_at ? <RelativeTime date={card.last_activity_at} /> : t`None yet`}</Fact>
       <Fact label={t`Last backup`}>{card.backups.last_backed_up_at ? <RelativeTime date={card.backups.last_backed_up_at} /> : t`Never`}</Fact>
       <Fact label={t`Restore drill`}>{drill ? (drill.outcome === "passed" ? t`Passed` : t`Failed`) : t`Never run`}</Fact>
-      <Fact label={t`Security`}>{t`${card.security.blocked_accounts} blocked · ${card.security.locked_settings} locked`}</Fact>
+      <Fact label={t`Security`}>{t`${ph({ blockedAccounts: card.security.blocked_accounts })} blocked · ${ph({ lockedSettings: card.security.locked_settings })} locked`}</Fact>
       <Fact label={t`Open issues`}>{card.open_issues}</Fact>
       <Fact label={t`Modules`}>{card.modules.length}</Fact>
       <Fact label={t`Managers`}>{card.managers.length ? card.managers.map(row => row.name || row.email).join(", ") : t`None`}</Fact>
       {card.plan ? <Fact label={t`Plan`}>{card.plan.trial_ends_at
-        ? <Trans>{card.plan.name} · trial ends <RelativeTime date={card.plan.trial_ends_at} exact /></Trans> : card.plan.name}</Fact> : null}
+        ? <Trans>{ph({ name: card.plan.name })} · trial ends <RelativeTime date={card.plan.trial_ends_at} exact /></Trans> : card.plan.name}</Fact> : null}
     </dl>
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" className="desk-button" onClick={onDetails}>{t`Details`}</button>

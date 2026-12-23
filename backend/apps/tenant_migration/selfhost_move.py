@@ -18,6 +18,7 @@ status change and the superadmins of a new request.
 import hashlib
 from datetime import timedelta
 from pathlib import Path
+import uuid
 
 from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -39,6 +40,7 @@ class MoveConflict(APIException):
 
     def __init__(self, code, detail):
         super().__init__({"detail": detail, "code": code}, code)
+        self.code = code  # run_export records it as the move's failure_code
 
 
 def latest_request(makerspace):
@@ -91,6 +93,27 @@ def decide(actor, move, *, approve, note=""):
     return locked
 
 
+def platform_move_recipient():
+    """The platform key a move export encrypts to; a key rotated out is never used again (decision 2056)."""
+    from apps.backup.age_recipients import canonical_recipient, platform_recipient
+    from apps.backup.build_errors import BackupBuildError
+    from apps.backup.platform_key_rotation import assert_not_retired
+    try:
+        selected = platform_recipient()
+    except BackupBuildError:
+        raise MoveConflict("platform_key_missing", gettext("BACKUP_AGE_RECIPIENT must be configured before a move export.")) from None
+    try:
+        assert_not_retired([selected])
+    except BackupBuildError:
+        raise MoveConflict("platform_key_retired", gettext(
+            "BACKUP_AGE_RECIPIENT names a key that was rotated out; configure the new platform key before a move export."
+        )) from None
+    try:
+        return canonical_recipient(selected["public_recipient"])
+    except DjangoValidationError:
+        return str(selected["public_recipient"]).strip().lower()
+
+
 def canonical_one_shot_recipient(raw):
     from apps.backup.age_recipients import canonical_recipient, fingerprint_for
     try:
@@ -98,9 +121,7 @@ def canonical_one_shot_recipient(raw):
     except DjangoValidationError:
         raise ValidationError({"recipient": gettext("Paste the target server's age public key (age1...).")},
                               code="recipient_key_invalid") from None
-    if not settings.BACKUP_AGE_RECIPIENT:
-        raise MoveConflict("platform_key_missing", gettext("BACKUP_AGE_RECIPIENT must be configured before a move export."))
-    if value == str(settings.BACKUP_AGE_RECIPIENT).strip().lower():
+    if value == platform_move_recipient():
         raise ValidationError({"recipient": gettext("Use the target server's own key, not the platform key.")},
                               code="recipient_key_invalid")
     return value, fingerprint_for(value)
@@ -115,21 +136,32 @@ def start_export(actor, move, recipient):
             # A failed export may be run again with a (possibly new) target key.
             locked = _locked(move, Status.APPROVED, Status.FAILED)
             locked.status, locked.recipient_fingerprint, locked.failure_code = Status.EXPORTING, fingerprint, ""
-            locked.save(update_fields=["status", "recipient_fingerprint", "failure_code", "updated_at"])
+            locked.export_attempt = attempt = uuid.uuid4()
+            locked.save(update_fields=["status", "recipient_fingerprint", "failure_code", "export_attempt",
+                                       "updated_at"])
             audit.record(actor, "selfhost_move.export_started", makerspace=locked.makerspace, target=locked,
                          meta={"status": locked.status, "recipient_fingerprint": fingerprint})
-            transaction.on_commit(lambda: _dispatch(locked.pk, value, actor.pk))
+            transaction.on_commit(lambda: _dispatch(locked.pk, value, actor.pk, attempt))
     except IntegrityError:
         raise MoveConflict("move_request_exists", gettext("This space already has another open move request.")) from None
     return locked
 
 
-def _dispatch(move_id, recipient, actor_id):
+def _dispatch(move_id, recipient, actor_id, attempt):
     from .tasks import run_selfhost_move_export_task
-    run_selfhost_move_export_task.delay(str(move_id), recipient, actor_id)
+    run_selfhost_move_export_task.delay(str(move_id), recipient, actor_id, attempt=str(attempt))
 
 
-def run_export(move_id, recipient, actor_id):
+def export_output_path(move_id, attempt):
+    """Each attempt writes its own file, so a slow earlier attempt cannot replace or delete a later one's.
+
+    The interrupted-export sweep removes the same path, so both must name it here."""
+    name = f"{move_id}-{attempt}.tar.age" if attempt else f"{move_id}.tar.age"
+    return Path(settings.BACKUP_OPS_DIR, "selfhost-moves", name)
+
+
+def run_export(move_id, recipient, actor_id, attempt=None):
+    """Run one export attempt; a superseded or swept attempt changes nothing (decision P6-F6)."""
     from apps.accounts.models import User
     from .admission import approve_closure, compute_pending_closure
     from .archive_envelope import build_tenant_migration_archive
@@ -137,13 +169,16 @@ def run_export(move_id, recipient, actor_id):
     move = SelfHostMoveRequest.objects.select_related("makerspace").filter(pk=move_id).first()
     if move is None:
         return None
-    if move.status != Status.EXPORTING:
+    attempt = uuid.UUID(str(attempt)) if attempt else None
+    if move.status != Status.EXPORTING or move.export_attempt != attempt:
         return move
     actor = None
-    output = Path(settings.BACKUP_OPS_DIR, "selfhost-moves", f"{move.pk}.tar.age")
+    output = export_output_path(move.pk, attempt)
     try:
         actor = User.objects.get(pk=actor_id)
         _require_superadmin(actor)
+        # Refuse a retired platform key before approving the closure or writing anything.
+        platform = platform_move_recipient()
         output.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         output.unlink(missing_ok=True)
         closure = compute_pending_closure(move.makerspace)
@@ -151,26 +186,31 @@ def run_export(move_id, recipient, actor_id):
             {"user_id": item["id"], "approved": True} for item in closure["identities"]])
         _path, _manifest, digest = build_tenant_migration_archive(
             move.makerspace, output, actor=actor, disclosure_approval=approval,
-            recipient=[recipient, settings.BACKUP_AGE_RECIPIENT])
+            recipient=[recipient, platform])
     except User.DoesNotExist:
         output.unlink(missing_ok=True)
-        return _finish(move.pk, None, failure="actor_missing")
+        return _finish(move.pk, None, failure="actor_missing", attempt=attempt)
     except Exception as exc:
         output.unlink(missing_ok=True)
-        return _finish(move.pk, actor, failure=getattr(exc, "code", None) or "export_failed")
+        return _finish(move.pk, actor, failure=getattr(exc, "code", None) or "export_failed", attempt=attempt)
     try:
-        return _finish(move.pk, actor, path=str(output), digest=digest)
+        return _finish(move.pk, actor, path=str(output), digest=digest, attempt=attempt)
     except SelfHostMoveRequest.DoesNotExist:
         output.unlink(missing_ok=True)
         return None
 
 
-def _finish(move_id, actor, *, path="", digest="", failure=""):
+def _finish(move_id, actor, *, path="", digest="", failure="", attempt=None):
     with transaction.atomic():
         move = lock_related_makerspaces(
             SelfHostMoveRequest.objects.select_related('makerspace')
             .filter(pk=move_id), role="lock_only",
         ).select_for_update(of=('self',)).get()
+        if move.status != Status.EXPORTING or move.export_attempt != attempt:
+            # Swept as interrupted, or superseded by a newer attempt: keep its state, drop this file.
+            if path:
+                Path(path).unlink(missing_ok=True)
+            return move
         move.status = Status.FAILED if failure else Status.EXPORTED
         move.artifact_path, move.artifact_sha256 = path, digest
         move.failure_code, move.exported_at = str(failure)[:48], None if failure else timezone.now()

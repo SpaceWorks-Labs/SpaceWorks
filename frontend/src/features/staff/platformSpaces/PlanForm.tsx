@@ -1,10 +1,10 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState, type FormEvent } from "react";
 import { Field } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
 import { actionFieldErrors } from "./ActionDialog";
 import { limitHint } from "./limitCopy";
-import { BYTE_LIMIT_KEYS, LIMIT_KEYS, limitLabels, useDryRunPlan, useSavePlan, lowersPlan, type HostingPlan, type LimitKey, type OverLimitSpace, type PlanBody } from "./plansApi";
+import { BYTE_LIMIT_KEYS, LIMIT_KEYS, limitLabels, useDryRunPlan, useSavePlan, lowersPlan, type HostingPlan, type LimitKey, type OverLimitSpace, type PlanBody, type PlanSaveResult } from "./plansApi";
 import { OverLimitSummary } from "./OverLimitSummary";
 import { currencyExponent, minorToDecimal } from "../../../lib/money";
 import { moduleKeys, moduleLabel, moduleList } from "../../../lib/moduleLabels";
@@ -27,12 +27,15 @@ function draftOf(plan?: HostingPlan): Draft {
 }
 
 /** Create or edit one hosting plan. Empty limits are unlimited; storage is entered in MiB and stored in bytes. */
+/** line-platform-02-r2: `over_limit` lists at most 50 spaces; `over_limit_total` counts every one ("nothing is over" is 0). */
+const overCount = (result: PlanSaveResult) => result.over_limit_total ?? result.over_limit?.length ?? 0;
+
 export function PlanForm({ plan, onDone }: { plan?: HostingPlan; onDone: () => void }) {
   const save = useSavePlan(plan?.id ?? null);
   const dry = useDryRunPlan(plan?.id ?? 0);
-  const [preview, setPreview] = useState<{ body: PlanBody; spaces: OverLimitSpace[] } | null>(null);
+  const [preview, setPreview] = useState<{ body: PlanBody; spaces: OverLimitSpace[]; total?: number } | null>(null);
   const [draft, setDraft] = useState(() => draftOf(plan));
-  const [over, setOver] = useState<OverLimitSpace[] | null>(null);
+  const [over, setOver] = useState<{ spaces: OverLimitSpace[]; total?: number } | null>(null);
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft(current => ({ ...current, [key]: value }));
   const badLimit = LIMIT_KEYS.some(key => draft.limits[key].trim() !== "" && !(Number(draft.limits[key]) >= 0));
   const valid = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(draft.key) && draft.name.trim() && Number(draft.trial_days) >= 0
@@ -50,20 +53,20 @@ export function PlanForm({ plan, onDone }: { plan?: HostingPlan; onDone: () => v
     // Decision 1132(c): an edit that lowers a limit or removes a feature is tried first, so the operator sees who it
     // would leave over before anything is saved. The post-save list below stays as the fallback.
     if (plan && lowersPlan(plan, body)) {
-      dry.mutate(body, { onSuccess: result => { if (result.over_limit?.length) setPreview({ body, spaces: result.over_limit }); else commit(body); } });
+      dry.mutate(body, { onSuccess: result => { if (overCount(result)) setPreview({ body, spaces: result.over_limit ?? [], total: result.over_limit_total }); else commit(body); } });
     } else commit(body);
   };
   const commit = (body: PlanBody) => save.mutate(body, { onError: () => setPreview(null), onSuccess: (saved) => {
     toast(plan ? t`Plan saved.` : t`Plan created.`);
     setPreview(null);
     // A saved plan that leaves spaces over it stays on screen until the operator has read who (decision 1132c).
-    if (saved.over_limit?.length) setOver(saved.over_limit); else onDone();
+    if (overCount(saved)) setOver({ spaces: saved.over_limit ?? [], total: saved.over_limit_total }); else onDone();
   } });
   // UX-D (decision 1100): a 400 sits on the field it names; anything else stays in the alert below.
   const errors = actionFieldErrors(save.error ?? dry.error, PLAN_FIELDS);
-  if (preview) return <OverLimitSummary spaces={preview.spaces} onDone={() => setPreview(null)} confirm={{ onConfirm: () => commit(preview.body), pending: save.isPending }} />;
-  if (over) return <OverLimitSummary spaces={over} onDone={onDone} />;
-  return <form className="grid gap-4" aria-label={plan ? t`Edit ${plan.name}` : t`New plan`} onSubmit={submit} noValidate>
+  if (preview) return <OverLimitSummary spaces={preview.spaces} total={preview.total} onDone={() => setPreview(null)} confirm={{ onConfirm: () => commit(preview.body), pending: save.isPending }} />;
+  if (over) return <OverLimitSummary spaces={over.spaces} total={over.total} onDone={onDone} />;
+  return <form className="grid gap-4" aria-label={plan ? t`Edit ${ph({ name: plan.name })}` : t`New plan`} onSubmit={submit} noValidate>
     <div className="grid gap-4 sm:grid-cols-2">
       <Field label={t`Name`} error={errors.on("name")}><input className="desk-input" value={draft.name} onChange={event => set("name", event.target.value)} /></Field>
       <Field label={t`Short name`} error={errors.on("key")} hint={t`Used in links and exports: lowercase letters, numbers and hyphens, for example community-basic.`}><input className="desk-input" value={draft.key} autoCapitalize="none" onChange={event => set("key", event.target.value)} /></Field>

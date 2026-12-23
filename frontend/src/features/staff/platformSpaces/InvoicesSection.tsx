@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { EmptyState, ErrorText, Field, ListRow, Pagination } from "../../../components/ui";
 import { InvoiceStatus } from "./InvoiceStatus";
@@ -13,7 +13,7 @@ import { formatDate } from "../../../lib/format";
 function invoiceMeta(invoice: HostingInvoice) {
   const amount = formatMoney(invoice.amount_minor, invoice.currency);
   const due = formatDate(`${invoice.due_on}T00:00:00`);
-  return invoice.description ? t`${amount} · due ${due} · ${invoice.description}` : t`${amount} · due ${due}`;
+  return invoice.description ? t`${amount} · due ${due} · ${ph({ description: invoice.description })}` : t`${amount} · due ${due}`;
 }
 
 /** Hosting invoices across every space: raise one, record an offline payment, or void it. */
@@ -39,8 +39,8 @@ export function InvoicesSection() {
         meta={invoiceMeta(invoice)}
         right={<div className="flex flex-wrap items-center gap-2"><InvoiceStatus invoice={invoice} />
           {invoice.status === "open" ? <>
-            <button type="button" className="desk-button" aria-label={t`Record payment for ${invoice.number}`} onClick={() => setDialog({ kind: "pay", invoice })}>{t`Record payment…`}</button>
-            <button type="button" className="desk-button-danger-outline" aria-label={t`Void ${invoice.number}`} onClick={() => setDialog({ kind: "void", invoice })}>{t`Void…`}</button>
+            <button type="button" className="desk-button" aria-label={t`Record payment for ${ph({ invoiceNumber: invoice.number })}`} onClick={() => setDialog({ kind: "pay", invoice })}>{t`Record payment…`}</button>
+            <button type="button" className="desk-button-danger-outline" aria-label={t`Void ${ph({ invoiceNumber: invoice.number })}`} onClick={() => setDialog({ kind: "void", invoice })}>{t`Void…`}</button>
           </> : null}</div>} />)}</div>}
     <Pagination page={page} totalPages={Math.max(1, Math.ceil((list.data?.count ?? 0) / PAGE_SIZE))} onChange={setPage}
       count={list.data?.count} pageSize={PAGE_SIZE} disabled={list.isFetching} />

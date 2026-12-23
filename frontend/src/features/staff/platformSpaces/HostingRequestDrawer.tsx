@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { DetailDrawer, ErrorText, KeyValueCard, RelativeTime, StatusPill } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
@@ -35,8 +35,8 @@ function NoteDialog({ request, kind, onClose }: { request: HostingRequestRow; ki
   return <ActionDialog title={changes ? t`Request changes` : t`Reject this request`} confirmLabel={changes ? t`Send request` : t`Reject`}
     tone={changes ? "default" : "danger"} pending={decision.isPending} error={decision.error} onCancel={onClose}
     reason={{ label: changes ? t`What should the applicant change?` : t`Reason`, min: 10, max: 2000 }}
-    message={changes ? t`${request.applicant_name} gets an email with your note and a link to update the request.`
-      : t`${request.applicant_name} is told the request was declined, with your reason.`}
+    message={changes ? t`${ph({ applicantName: request.applicant_name })} gets an email with your note and a link to update the request.`
+      : t`${ph({ applicantName: request.applicant_name })} is told the request was declined, with your reason.`}
     onSubmit={text => decision.mutate(changes ? { note: text } : { reason: text }, {
       onSuccess: () => { toast(changes ? t`Changes requested.` : t`Request rejected.`); onClose(); } })} />;
 }
@@ -83,7 +83,7 @@ export function HostingRequestDrawer({ id, onClose }: { id: number; onClose: () 
         {data.revisions.length ? <ol className="grid gap-3">{data.revisions.map((row, index) => <li key={index} className="rounded-xl border border-line p-3 text-sm">
           <p className="font-semibold text-ink">{revisionLabel(row.kind)} · <RelativeTime date={row.created_at} /></p>
           {row.note ? <p className="mt-1 whitespace-pre-wrap text-ink">{row.note}</p> : null}
-          {row.changed_fields.length ? <p className="mt-1 text-muted">{t`Changed: ${row.changed_fields.map(changedFieldLabel).join(", ")}`}</p> : null}
+          {row.changed_fields.length ? <p className="mt-1 text-muted">{t`Changed: ${ph({ changedFields: row.changed_fields.map(changedFieldLabel).join(", ") })}`}</p> : null}
         </li>)}</ol> : <p className="text-sm text-muted">{t`No revisions yet.`}</p>}
       </section>
     </div> : null}

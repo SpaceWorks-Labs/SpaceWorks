@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Field } from "../../../components/ui";
@@ -36,7 +36,7 @@ export function CreateInvoiceDialog({ onClose }: { onClose: () => void }) {
   const canSubmit = Boolean(form.space) && validAmount && /^[A-Z]{3}$/.test(currency) && form.description.trim() !== "" && Boolean(form.due);
   const fieldError = actionFieldErrors(action.error, CREATE_FIELDS).on;
   const amountError = form.amount && !validAmount
-    ? overMaximum ? t`Enter an amount up to ${formatMoney(MAX_AMOUNT_MINOR, currency)}.` : t`Enter a positive invoice amount.`
+    ? overMaximum ? t`Enter an amount up to ${ph({ maxAmountMinor: formatMoney(MAX_AMOUNT_MINOR, currency) })}.` : t`Enter a positive invoice amount.`
     : fieldError("amount_minor");
   return <ActionDialog title={t`New invoice`} confirmLabel={t`Create invoice`} pending={action.isPending} error={action.error} canSubmit={canSubmit}
     fields={CREATE_FIELDS}
@@ -52,7 +52,7 @@ export function CreateInvoiceDialog({ onClose }: { onClose: () => void }) {
       action.mutate({ path: "", body, operationKey: operation.current.key },
       { onSuccess: () => { toast(t`Invoice created.`); onClose(); }, onSettled: () => { submitting.current = false; } });
     }}>
-    <Field label={t`Find a space`} hint={total > shown.length ? t`Showing ${shown.length} of ${total} spaces. Type part of a name to find the others.` : undefined}>
+    <Field label={t`Find a space`} hint={total > shown.length ? t`Showing ${ph({ shownCount: shown.length })} of ${total} spaces. Type part of a name to find the others.` : undefined}>
       <SearchField className="desk-input" value={search} onChange={event => setSearch(event.target.value)} />
     </Field>
     <Field label={t`Space`} error={fieldError("makerspace_id") ?? (spaces.isError ? t`Couldn't load spaces. Close this and try again.` : undefined)}>
@@ -78,9 +78,9 @@ export function RecordPaymentDialog({ invoice, onClose }: { invoice: HostingInvo
   const action = useInvoiceAction();
   const [form, setForm] = useState({ method: "bank_transfer", reference: "", received: today(), note: "" });
   const set = (key: keyof typeof form, value: string) => setForm(current => ({ ...current, [key]: value }));
-  return <ActionDialog title={t`Record payment for ${invoice.number}`} confirmLabel={t`Record payment`} pending={action.isPending} error={action.error}
+  return <ActionDialog title={t`Record payment for ${ph({ invoiceNumber: invoice.number })}`} confirmLabel={t`Record payment`} pending={action.isPending} error={action.error}
     canSubmit={form.reference.trim() !== "" && Boolean(form.received)} onCancel={onClose}
-    message={t`${formatMoney(invoice.amount_minor, invoice.currency)} from ${invoice.makerspace_name}, received outside the online rail. The receipt cannot be edited later.`}
+    message={t`${ph({ amountMinor: formatMoney(invoice.amount_minor, invoice.currency) })} from ${ph({ makerspaceName: invoice.makerspace_name })}, received outside the online rail. The receipt cannot be edited later.`}
     onSubmit={() => action.mutate({ path: `${invoice.id}/record-payment`, body: { method: form.method, reference: form.reference.trim(),
       received_on: form.received, ...(form.note.trim() ? { note: form.note.trim() } : {}) } }, { onSuccess: () => { toast(t`Payment recorded.`); onClose(); } })}>
     <Field label={t`Method`}>
@@ -96,8 +96,8 @@ export function RecordPaymentDialog({ invoice, onClose }: { invoice: HostingInvo
 
 export function VoidInvoiceDialog({ invoice, onClose }: { invoice: HostingInvoice; onClose: () => void }) {
   const action = useInvoiceAction();
-  return <ActionDialog title={t`Void ${invoice.number}`} confirmLabel={t`Void invoice`} tone="danger" pending={action.isPending} error={action.error}
+  return <ActionDialog title={t`Void ${ph({ invoiceNumber: invoice.number })}`} confirmLabel={t`Void invoice`} tone="danger" pending={action.isPending} error={action.error}
     reason={{ label: t`Reason`, min: 3, max: 300 }} onCancel={onClose}
-    message={t`${invoice.makerspace_name} no longer owes ${formatMoney(invoice.amount_minor, invoice.currency)} for this invoice.`}
+    message={t`${ph({ makerspaceName: invoice.makerspace_name })} no longer owes ${ph({ amountMinor: formatMoney(invoice.amount_minor, invoice.currency) })} for this invoice.`}
     onSubmit={reason => action.mutate({ path: `${invoice.id}/void`, body: { reason } }, { onSuccess: () => { toast(t`Invoice voided.`); onClose(); } })} />;
 }

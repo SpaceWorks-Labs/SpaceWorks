@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { CollapsibleSection, EmptyState, ErrorText, ListRow, Pagination, RelativeTime, StatusPill } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
@@ -16,8 +16,8 @@ function ToggleDialog({ provider, onClose }: { provider: OidcProvider; onClose: 
     confirmLabel={turningOff ? t`Turn off` : t`Turn on`} tone={turningOff ? "danger" : "default"}
     pending={update.isPending} error={update.error} onCancel={onClose}
     message={turningOff
-      ? t`Nobody can sign in with ${provider.display_name} until it is turned on again. Linked sign-ins are kept.`
-      : t`People can sign in with ${provider.display_name} again, including everyone already linked to it.`}
+      ? t`Nobody can sign in with ${ph({ providerDisplayName: provider.display_name })} until it is turned on again. Linked sign-ins are kept.`
+      : t`People can sign in with ${ph({ providerDisplayName: provider.display_name })} again, including everyone already linked to it.`}
     onSubmit={() => update.mutate({ is_enabled: !turningOff },
       { onSuccess: () => { toast(turningOff ? t`Provider turned off.` : t`Provider turned on.`); onClose(); } })} />;
 }
@@ -27,7 +27,7 @@ function ClearSecretDialog({ provider, onClose }: { provider: OidcProvider; onCl
   const update = useUpdateOidcProvider(provider.id);
   return <ActionDialog title={t`Clear the stored secret`} confirmLabel={t`Clear secret`} tone="danger"
     pending={update.isPending} error={update.error} onCancel={onClose}
-    message={t`${provider.display_name} will be treated as a public application until you add a new secret. The old secret cannot be shown again.`}
+    message={t`${ph({ providerDisplayName: provider.display_name })} will be treated as a public application until you add a new secret. The old secret cannot be shown again.`}
     onSubmit={() => update.mutate({ clear_client_secret: true },
       { onSuccess: () => { toast(t`Secret cleared.`); onClose(); } })} />;
 }
@@ -48,16 +48,16 @@ export function SsoSection() {
       : list.isError ? <ErrorText resource={t`sign-on providers`} onRetry={isRetryable(list.error) ? () => { void list.refetch(); } : undefined} />
       : !rows.length ? <EmptyState message={t`No single sign-on providers yet.`} />
       : <div className="grid gap-3">{rows.map(provider => <ListRow key={provider.id} title={provider.display_name}
-        meta={<>{t`${provider.slug} · ${provider.issuer} · client ${provider.client_id}`}
+        meta={<>{t`${ph({ providerSlug: provider.slug })} · ${ph({ issuer: provider.issuer })} · client ${ph({ clientId: provider.client_id })}`}
           {provider.allow_auto_link ? t` · links verified emails` : t` · never links by email`}
           {t` · changed `}<RelativeTime date={provider.updated_at} exact /></>}
         right={<div className="flex flex-wrap items-center gap-2">
           {provider.kind === "clerk" && provider.client_secret_set
-            ? <button type="button" className="desk-button" aria-label={t`Clear the secret of ${provider.display_name}`}
+            ? <button type="button" className="desk-button" aria-label={t`Clear the secret of ${ph({ providerDisplayName: provider.display_name })}`}
               onClick={() => setClearing(provider)}>{t`Clear secret…`}</button> : null}
           <StatusPill label={provider.is_enabled ? t`On` : t`Off`} tone={provider.is_enabled ? "success" : "neutral"} />
           <button type="button" className={provider.is_enabled ? "desk-button-danger-outline" : "desk-button"}
-            aria-label={provider.is_enabled ? t`Turn off ${provider.display_name}` : t`Turn on ${provider.display_name}`}
+            aria-label={provider.is_enabled ? t`Turn off ${ph({ providerDisplayName: provider.display_name })}` : t`Turn on ${ph({ providerDisplayName: provider.display_name })}`}
             onClick={() => setToggling(provider)}>{provider.is_enabled ? t`Turn off…` : t`Turn on…`}</button>
         </div>} />)}</div>}
     <Pagination page={page} totalPages={Math.max(1, Math.ceil((list.data?.count ?? 0) / PAGE_SIZE))} onChange={setPage}

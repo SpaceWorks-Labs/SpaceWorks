@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { ListRow, RelativeTime, StatusPill } from "../../../components/ui";
@@ -46,21 +46,21 @@ function ActingDialog({ acting, onClose }: { acting: Acting; onClose: () => void
     return acting.decision === "approve"
       ? <QueueDecisionDialog kind="archive-requests" id={acting.row.id} decision="approve" title={t`Approve this archive request`} confirm={t`Archive space`}
         danger note="optional" done={t`Space archived.`} onClose={onClose}
-        message={t`Approving archives ${acting.row.makerspace_name} now. Members and staff lose access; its data is kept.`} />
+        message={t`Approving archives ${ph({ makerspaceName: acting.row.makerspace_name })} now. Members and staff lose access; its data is kept.`} />
       : <QueueDecisionDialog kind="archive-requests" id={acting.row.id} decision="decline" title={t`Decline this archive request`} confirm={t`Decline request`}
         note="required" done={t`Archive request declined.`} onClose={onClose}
-        message={t`${acting.row.makerspace_name} stays as it is. The note is recorded with the decision.`} />;
+        message={t`${ph({ makerspaceName: acting.row.makerspace_name })} stays as it is. The note is recorded with the decision.`} />;
   }
   if (acting.kind === "api-key") {
     return <QueueDecisionDialog kind="api-key-requests" id={acting.row.id} decision="reject" title={t`Reject this API key request`} confirm={t`Reject request`}
-      danger done={t`API key request rejected.`} onClose={onClose} message={t`No API client is issued to ${acting.row.makerspace_name} for "${acting.row.label}".`} />;
+      danger done={t`API key request rejected.`} onClose={onClose} message={t`No API client is issued to ${ph({ makerspaceName: acting.row.makerspace_name })} for "${ph({ label: acting.row.label })}".`} />;
   }
   return acting.decision === "approve"
     ? <QueueDecisionDialog kind="subdomain-requests" id={acting.row.id} decision="approve" title={t`Approve this web address`} confirm={t`Approve address`}
       done={t`Web address approved.`} onClose={onClose}
-      message={t`Gives ${acting.row.makerspace_name} the address "${acting.row.requested_label}" now, with its certificate.`} />
+      message={t`Gives ${ph({ makerspaceName: acting.row.makerspace_name })} the address "${ph({ requestedLabel: acting.row.requested_label })}" now, with its certificate.`} />
     : <QueueDecisionDialog kind="subdomain-requests" id={acting.row.id} decision="reject" title={t`Reject this web address`} confirm={t`Reject address`}
-      danger done={t`Web address rejected.`} onClose={onClose} message={t`${acting.row.makerspace_name} keeps its current address.`} />;
+      danger done={t`Web address rejected.`} onClose={onClose} message={t`${ph({ makerspaceName: acting.row.makerspace_name })} keeps its current address.`} />;
 }
 
 /** The three platform request queues that used to be decided only in /control/. */
@@ -69,25 +69,25 @@ export function RequestsSection() {
   return <div className="grid gap-6">
     <QueueList<ArchiveRequest> kind="archive-requests" title={t`Archive requests`} resource={t`archive requests`} statuses={archiveStatuses()}
       renderRow={row => <ListRow title={row.makerspace_name}
-        meta={<><Asked at={row.requested_at} />{row.reason ? t` · "${row.reason}"` : ""}
+        meta={<><Asked at={row.requested_at} />{row.reason ? t` · "${ph({ reason: row.reason })}"` : ""}
           <Decided at={row.resolved_at} />
-          {row.resolution_note ? t` · note: "${row.resolution_note}"` : ""}</>}
-        right={<Decide status={row.status} approveLabel={t`Approve the archive request of ${row.makerspace_name}`}
-          refuseLabel={t`Decline the archive request of ${row.makerspace_name}`} refuse={t`Decline…`}
+          {row.resolution_note ? t` · note: "${ph({ resolutionNote: row.resolution_note })}"` : ""}</>}
+        right={<Decide status={row.status} approveLabel={t`Approve the archive request of ${ph({ makerspaceName: row.makerspace_name })}`}
+          refuseLabel={t`Decline the archive request of ${ph({ makerspaceName: row.makerspace_name })}`} refuse={t`Decline…`}
           onApprove={() => setActing({ kind: "archive", row, decision: "approve" })} onRefuse={() => setActing({ kind: "archive", row, decision: "decline" })} />} />} />
     <QueueList<ApiKeyRequest> kind="api-key-requests" title={t`API key requests`} resource={t`API key requests`} statuses={decidedStatuses()}
       renderRow={row => <ListRow title={row.label}
-        meta={<><Asked at={row.created_at} space={row.makerspace_name} />{row.reason ? t` · "${row.reason}"` : ""}
-          {row.allowed_origins.length ? t` · origins: ${row.allowed_origins.join(", ")}` : t` · no origins`}
+        meta={<><Asked at={row.created_at} space={row.makerspace_name} />{row.reason ? t` · "${ph({ reason: row.reason })}"` : ""}
+          {row.allowed_origins.length ? t` · origins: ${ph({ allowedOrigins: row.allowed_origins.join(", ") })}` : t` · no origins`}
           <Decided at={row.resolved_at} /></>}
-        right={<Decide status={row.status} approveLabel={t`Approve the API key "${row.label}" for ${row.makerspace_name}`}
-          refuseLabel={t`Reject the API key "${row.label}" for ${row.makerspace_name}`}
+        right={<Decide status={row.status} approveLabel={t`Approve the API key "${ph({ label: row.label })}" for ${ph({ makerspaceName: row.makerspace_name })}`}
+          refuseLabel={t`Reject the API key "${ph({ label: row.label })}" for ${ph({ makerspaceName: row.makerspace_name })}`}
           onApprove={() => setActing({ kind: "api-key", row, decision: "approve" })} onRefuse={() => setActing({ kind: "api-key", row, decision: "reject" })} />} />} />
     <QueueList<SubdomainRequest> kind="subdomain-requests" title={t`Web address requests`} resource={t`web address requests`} statuses={decidedStatuses()}
       renderRow={row => <ListRow title={row.requested_label}
         meta={<><Asked at={row.created_at} space={row.makerspace_name} /><Decided at={row.decided_at} /></>}
-        right={<Decide status={row.status} approveLabel={t`Approve the address ${row.requested_label} for ${row.makerspace_name}`}
-          refuseLabel={t`Reject the address ${row.requested_label} for ${row.makerspace_name}`}
+        right={<Decide status={row.status} approveLabel={t`Approve the address ${ph({ requestedLabel: row.requested_label })} for ${ph({ makerspaceName: row.makerspace_name })}`}
+          refuseLabel={t`Reject the address ${ph({ requestedLabel: row.requested_label })} for ${ph({ makerspaceName: row.makerspace_name })}`}
           onApprove={() => setActing({ kind: "subdomain", row, decision: "approve" })} onRefuse={() => setActing({ kind: "subdomain", row, decision: "reject" })} />} />} />
     {acting ? <ActingDialog acting={acting} onClose={() => setActing(null)} /> : null}
   </div>;

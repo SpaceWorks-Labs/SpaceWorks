@@ -78,7 +78,9 @@ FIELD_NAMES = {label: frozenset(names.split()) for label, names in FIELD_NAMES.i
 MEMBER_CARD_FIELDS = ("revoked_note last_emailed_at verify_show_name verify_show_photo verify_consent_at "
                       "verify_consent_version email_format number_text "
                       "photo_review_state photo_review_note photo_reviewed_at photo_reprint_needed photo_reprint_marked_at")
-EXTRA_FIELDS = {"makerspaces.MemberCard": frozenset(MEMBER_CARD_FIELDS.split())}
+# Decision 2099: the consent language travels exactly like the photo it records consent for.
+MEMBER_CARD_PHOTO_FIELDS = "photo_consent_locale"
+EXTRA_FIELDS = {"makerspaces.MemberCard": frozenset(f"{MEMBER_CARD_FIELDS} {MEMBER_CARD_PHOTO_FIELDS}".split())}
 _OMITTED = {"card_designs.CardPhotoCutout", "card_designs.CardPhotoBatch", "card_designs.CardPhotoBatchItem",
             "card_designs.MakerspaceImageAdapter", "card_designs.PlatformImageAdapter", "card_designs.CardJob", "card_designs.CardFont", "card_designs.CardVerifyToken",
             "card_designs.CardHolderExtras", "card_designs.WalletPass", "card_designs.WalletDeviceRegistration",
@@ -95,6 +97,8 @@ def authority_entries(authority, disposition):
     return (
         *same("makerspaces.MemberCard", MEMBER_CARD_FIELDS, keep,
               "Card opt-ins, the revocation note, the email stamp and the printed number are the card's own record."),
+        *same("makerspaces.MemberCard", MEMBER_CARD_PHOTO_FIELDS, holder,
+              "Full-user card identity travels; stub-linked identity content does not."),
         *same("id_programmes.IdProgrammeCard", f"name email answers status_reason {_PHOTO}", holder,
               "Full-user holder identity travels; stub-linked identity content does not."),
         *same("id_programmes.IdProgrammeCard", "invite_digest email_digest", disposition.RESET,

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { EmptyState, ErrorText, ListRow, RelativeTime, StatusPill } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
@@ -30,7 +30,7 @@ export function ModuleDefaultsSection() {
         right={<div className="grid justify-items-end gap-1 text-right">
           <StatusPill label={row.always_on ? t`Always on` : row.on_for_new_spaces ? t`On for new spaces` : t`Off for new spaces`}
             tone={row.always_on || row.on_for_new_spaces ? "success" : "neutral"} />
-          <span className="text-xs tabular-nums text-muted">{t`${row.spaces_on} of ${data.spaces_total} spaces`}</span>
+          <span className="text-xs tabular-nums text-muted">{t`${ph({ spacesOn: row.spaces_on })} of ${ph({ spacesTotal: data.spaces_total })} spaces`}</span>
         </div>} /></li>)}
     </ul>
   </div>;

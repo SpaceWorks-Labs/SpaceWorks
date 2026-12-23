@@ -12,7 +12,7 @@ Every function returns its "not set" answer first when ``plans_enabled()`` is fa
 the self-host and switch-off paths run exactly the code they ran before.
 """
 
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_noop
 from datetime import UTC, datetime
 
 from rest_framework import serializers
@@ -32,13 +32,24 @@ MONTHLY_KEYS = frozenset({"email_monthly", "sms_monthly", "whatsapp_monthly", "e
 # keys too); each family's resolver falls back to the plan when the space has no override of its own.
 PLAN_LIMIT_KEYS = (SHARED_KEYS | MONTHLY_KEYS | SPACE_QUOTA_LIMIT_KEYS | PLATFORM_CREDENTIAL_LIMIT_KEYS
                    | EXTRA_QUOTA_LIMIT_KEYS)
-MONTHLY_LABELS = {"email_monthly": "emails this month", "sms_monthly": "SMS messages this month",
-                  "whatsapp_monthly": "WhatsApp messages this month", "events_monthly": "new events this month"}
+# Source strings; show them through ``monthly_label`` so they are translated (line-platform-02-r2, P2-F5).
+MONTHLY_LABELS = {"email_monthly": gettext_noop("emails this month"),
+                  "sms_monthly": gettext_noop("SMS messages this month"),
+                  "whatsapp_monthly": gettext_noop("WhatsApp messages this month"),
+                  "events_monthly": gettext_noop("new events this month")}
+
+
+def monthly_label(key):
+    return gettext(MONTHLY_LABELS[key])
 
 
 def _assignment(makerspace):
+    from .availability import MISS, memo_row
     from .models import SpacePlanAssignment
 
+    row = memo_row("plan", makerspace.pk)
+    if row is not MISS:
+        return row
     return SpacePlanAssignment.objects.select_related("plan").filter(makerspace_id=makerspace.pk).first()
 
 
@@ -102,14 +113,15 @@ def monthly_refusal(makerspace, key, adding=1):
     if limit is NOT_SET or limit is None:
         return None
     if monthly_used(makerspace, key) + adding > limit:
-        return f"This space has used the {MONTHLY_LABELS[key]} included in its plan ({limit})."
+        return gettext("This space has used the {what} included in its plan ({limit}).").format(
+            what=monthly_label(key), limit=limit)
     return None
 
 
 def check_monthly(makerspace, key, *, adding=1):
     """Raise the typed plan error when a monthly allowance would be exceeded."""
     if monthly_refusal(makerspace, key, adding) is not None:
-        raise plan_limit_error(_assignment(makerspace).plan.name, MONTHLY_LABELS[key], plan_limit(makerspace, key))
+        raise plan_limit_error(_assignment(makerspace).plan.name, monthly_label(key), plan_limit(makerspace, key))
 
 
 def disallowed_modules(makerspace, keys):

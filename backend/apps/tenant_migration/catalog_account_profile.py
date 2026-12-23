@@ -7,7 +7,7 @@ their fields so the catalog guard can prove the model universe is fully reviewed
 
 FIELD_NAMES = {
     "accounts.AccountProfilePhoto": frozenset((
-        "consent_at consent_version content_type created_at crop_height crop_width crop_x crop_y height_px id "
+        "consent_at consent_locale consent_version content_type created_at crop_height crop_width crop_x crop_y height_px id "
         "object_key size_bytes updated_at user width_px").split()),
     "makerspaces.AccountProfile": frozenset((
         "avatar_key bio created_at domains education github_contributions github_synced_at github_username "

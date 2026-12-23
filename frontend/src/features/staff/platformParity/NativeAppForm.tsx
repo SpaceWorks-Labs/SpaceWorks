@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState, type FormEvent } from "react";
 import { Field } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
@@ -34,7 +34,7 @@ export function NativeAppForm({ row, onDone }: { row?: NativeApp; onDone?: () =>
   const select = (name: "platform" | "environment" | "status", options: [string, string][]) =>
     <select className="desk-input" value={form[name]} onChange={event => set(name, event.target.value as never)}>
       {options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>;
-  return <form className="grid gap-4 p-3" aria-label={row ? t`Edit ${row.app_id}` : t`Register an app`} onSubmit={submit} noValidate>
+  return <form className="grid gap-4 p-3" aria-label={row ? t`Edit ${ph({ appId: row.app_id })}` : t`Register an app`} onSubmit={submit} noValidate>
     <div className="grid gap-4 sm:grid-cols-2">
       <Field label={t`Package or bundle ID`} error={fieldError(save.error, "app_id")}>
         <input className="desk-input" value={form.app_id} spellCheck={false} autoComplete="off" onChange={event => set("app_id", event.target.value)} />

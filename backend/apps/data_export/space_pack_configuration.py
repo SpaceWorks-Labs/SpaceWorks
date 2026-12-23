@@ -32,7 +32,7 @@ SECTIONS = {
     "active_waiver": section("makerspaces.MakerspaceWaiver", "version body"),
     "loan_policy": section("makerspaces.MakerspaceLoanPolicy", """default_loan_days
         loan_renewal_mode loan_max_renewals loan_renewal_days loan_max_active loan_max_items
-        loan_reminder_offsets_hours loan_escalate_overdue_days account_self_renewal""", module="request_workflow"),
+        loan_reminder_offsets_hours loan_escalate_overdue_days block_new_loans_after_overdue_days account_self_renewal""", module="request_workflow"),
     "membership_plans": section("makerspaces.MembershipPlan", """name interval custom_days
         amount currency is_active loan_max_active loan_max_items included_booking_hours
         included_machine_hours""", "name", "membership"),

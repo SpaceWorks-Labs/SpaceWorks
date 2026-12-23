@@ -8,6 +8,7 @@ import { useState } from "react";
 import { HostingResubmitFlow } from "./HostingResubmitFlow";
 import { useFragmentToken, useTokenCall } from "./useFragmentToken";
 import { isRetryable } from "../../lib/api/errors";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 // A function, not a constant: `t` must run once the locale is active (UX-D: this page is the applicant's).
 const STATUS = (): Record<HostingRequestStatus, { label: string; tone: Tone; copy: string }> => ({
@@ -32,7 +33,7 @@ export function HostingRequestStatusPage() {
     return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "Compass", tone: "warn" }} title={t`Request unavailable`}
       body={<div className="grid gap-3">
         <p role="alert">{token ? t`This link has expired or is no longer available.` : t`Open the link from your email again.`}</p>
-        {resend.isSuccess ? <p role="status">{resend.data.detail}</p> : token ? <button type="button"
+        {resend.isSuccess ? <LiveStatus>{resend.data.detail}</LiveStatus> : token ? <button type="button"
           className="desk-button justify-self-center" disabled={resend.isPending} onClick={() => resend.mutate(token)}>
           {resend.isPending ? t`Sending…` : t`Resend confirmation email`}
         </button> : null}
@@ -42,7 +43,7 @@ export function HostingRequestStatusPage() {
   const request = open.data;
   if (!request) {
     return <CenteredCardLayout width={480} title={t`Opening your request`} body="" primary={home()}
-      state={open.error ? { status: "error", error: t`Couldn't open this request. Try again.`, onRetry: isRetryable(open.error) ? open.retry : undefined } : { status: "loading" }} />;
+      state={open.error ? { status: "error", error: isRetryable(open.error) ? t`Couldn't open this request. Try again.` : t`This content is no longer available for your access.`, onRetry: isRetryable(open.error) ? open.retry : undefined } : { status: "loading" }} />;
   }
   const statuses = STATUS();
   const status = statuses[request.status] ?? statuses.invited;

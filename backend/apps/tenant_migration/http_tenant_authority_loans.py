@@ -40,7 +40,7 @@ def _direct_issue(view, makerspace_id):
 
 
 def _direct_return(view, makerspace_id):
-    from apps.hardware_requests.direct_loan_views import _require
+    from apps.hardware_requests.direct_loan_views import STAFF_RETURNABLE_SOURCES, _require
     from apps.hardware_requests.models import PublicToolLoan
     from apps.makerspaces.origin_scope import origin_scoped_makerspace_id
 
@@ -51,7 +51,7 @@ def _direct_return(view, makerspace_id):
     _require(request.user, rbac.Action.RETURN_REQUEST, makerspace_id)
     loan = get_object_or_404(
         PublicToolLoan.objects.select_related("makerspace"),
-        pk=view.kwargs["pk"], makerspace_id=makerspace_id, source=PublicToolLoan.Source.ADMIN_DIRECT,
+        pk=view.kwargs["pk"], makerspace_id=makerspace_id, source__in=STAFF_RETURNABLE_SOURCES,  # decision 2177
     )
     if loan.status != PublicToolLoan.Status.CHECKED_OUT:
         require_feature(loan.makerspace, "inventory.self_checkout")
@@ -100,12 +100,21 @@ def _reservation_policy(view, makerspace_id):
             assert_setting_write(request.user, space, "inventory", key)
 
 
+def _send_reminders(view, makerspace_id):
+    from apps.hardware_requests.manual_reminder_views import reminder_scope
+
+    space, rows, ids = reminder_scope(view.request, makerspace_id)
+    if rows.filter(makerspace=space, pk__in=ids).count() != len(set(ids)):
+        raise NotFound()
+
+
 WRITE_AUTHORITIES = {
     ("admin-reorder-draft", "POST"): WriteAuthority(rbac.Action.EDIT_INVENTORY, _reorder_draft),
     ("hardware_requests:direct-loans", "POST"): WriteAuthority(rbac.Action.ISSUE_DIRECT_LOAN, _direct_issue),
     ("hardware_requests:direct-loan-return", "POST"): WriteAuthority(rbac.Action.RETURN_REQUEST, _direct_return),
     ("hardware_requests:member-loan-waitlist", "POST"): WriteAuthority("require_waitlist_member", _waitlist_join),
     ("hardware_requests:member-loan-waitlist-leave", "POST"): WriteAuthority("rbac.scope_by_borrower", _waitlist_leave),
+    ("hardware_requests:staff-send-reminders", "POST"): WriteAuthority(rbac.Action.RETURN_REQUEST, _send_reminders),
     ("hardware_requests:admin-loan-reservation-policy", "PUT"): WriteAuthority(
         (rbac.Action.EDIT_INVENTORY, "assert_setting_write"), _reservation_policy,
     ),

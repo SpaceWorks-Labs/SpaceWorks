@@ -137,7 +137,11 @@ OMITTED_MODELS = {
     "bookings.BookingSubmission": "Deployment-local booking replay receipt whose result contains source object IDs.",
     "makerspaces.TenantPurgeObjectReceipt": "A source storage deletion journal that continues independently of tenant portability.",
     "operations.ReportFileCleanup": "Source deployment journal for removing private report objects.",
-    "operations.ReportRollupCursor": "Rebuildable report rollup coordination and retention-fence state.",
+    "operations.ReportRollupCursor": (
+        "Source-deployment rollup coordination, bucket-zone history and retention-fence state stay behind; "
+        "the destination re-derives local-day buckets from the imported evidence photos, and the report reader "
+        "ignores imported revisions that are not on the destination cursor's bucket grid."
+    ),
     "events.EventOrganizer": (
         "It references a deployment-global organization that does not travel with "
         "a tenant export."

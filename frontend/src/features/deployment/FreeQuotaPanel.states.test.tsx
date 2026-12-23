@@ -96,8 +96,18 @@ describe("scheduler tick status", () => {
     const { unmount } = render(<FreeQuotaPanel usage={usage({}, { age_seconds: -5 })} />);
     expect(screen.getByText("Unknown completion")).toBeInTheDocument();
     unmount();
-    render(<FreeQuotaPanel usage={usage({}, { last_completed_at: null, age_seconds: 30, state: "failed" })} />);
+    render(<FreeQuotaPanel usage={usage({}, { last_completed_at: null, age_seconds: 30, state: "ok" })} />);
     expect(screen.getByText("Unknown completion")).toBeInTheDocument();
+  });
+  it("trusts the server's failed and late states over a recent age, and asks the operator to check", () => {
+    const { unmount } = render(<FreeQuotaPanel usage={usage({}, { last_completed_at: null, age_seconds: 30, state: "failed" })} />);
+    expect(screen.getByText("Task failure")).toBeInTheDocument();
+    expect(screen.queryByText("Recent completion")).toBeNull();
+    expect(screen.getByText(/Ask the operator to check the trigger, provider pause status and job failures/)).toBeInTheDocument();
+    unmount();
+    render(<FreeQuotaPanel usage={usage({}, { state: "late" })} />);
+    expect(screen.getByText("Overdue")).toBeInTheDocument();
+    expect(screen.queryByText("Recent completion")).toBeNull();
   });
   it("an invalid interval reads Unknown and marks the tick stale", () => {
     render(<FreeQuotaPanel usage={usage({}, { interval_seconds: 0 })} />);

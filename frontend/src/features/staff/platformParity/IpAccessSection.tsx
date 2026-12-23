@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { CollapsibleSection, EmptyState, ErrorText, ListRow, Pagination, RelativeTime, StatusPill } from "../../../components/ui";
@@ -23,7 +23,7 @@ function DeleteRuleDialog({ rule, onClose }: { rule: IpRule; onClose: () => void
 function UnblockDialog({ block, onClose }: { block: IpBlock; onClose: () => void }) {
   const unblock = useUnblock();
   return <ActionDialog title={t`Lift this block`} confirmLabel={t`Lift block`} pending={unblock.isPending} error={unblock.error}
-    onCancel={onClose} message={t`Requests from ${block.network} are accepted again right away. Failed sign-ins against many accounts can block it again.`}
+    onCancel={onClose} message={t`Requests from ${ph({ network: block.network })} are accepted again right away. Failed sign-ins against many accounts can block it again.`}
     onSubmit={() => unblock.mutate(block.id, { onSuccess: () => { toast(t`Block lifted.`); onClose(); } })} />;
 }
 
@@ -59,7 +59,7 @@ function RulesList() {
         right={<div className="flex flex-wrap items-center gap-2">
           <StatusPill label={rule.action === "allow" ? t`Allow` : t`Deny`} tone={rule.action === "allow" ? "success" : "danger"} />
           {rule.active ? null : <StatusPill label={t`Not in force`} />}
-          <button type="button" className="desk-button-danger-outline" aria-label={t`Delete the rule for ${rule.cidr}`}
+          <button type="button" className="desk-button-danger-outline" aria-label={t`Delete the rule for ${ph({ cidr: rule.cidr })}`}
             onClick={() => setDeleting(rule)}>{t`Delete…`}</button>
         </div>} />)}</div>}
     <Pagination page={page} totalPages={pages(list.data?.count)} onChange={setPage} count={list.data?.count} pageSize={PAGE_SIZE} disabled={list.isFetching} />

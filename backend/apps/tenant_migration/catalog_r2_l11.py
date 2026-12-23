@@ -13,7 +13,7 @@ FIELD_NAMES = {
         "error_code error_detail checks".split()),
     "tenant_migration.SelfHostMoveRequest": frozenset(
         "id makerspace status note requested_by requested_at decided_by decided_at decision_note "
-        "recipient_fingerprint artifact_path artifact_sha256 exported_at failure_code updated_at".split()),
+        "recipient_fingerprint artifact_path artifact_sha256 exported_at failure_code export_attempt updated_at".split()),
 }
 EXTRA_FIELDS = {
     "backup.PlatformBackupSettings": frozenset(

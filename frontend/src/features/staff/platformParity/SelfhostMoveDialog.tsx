@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Field } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
@@ -32,7 +32,7 @@ export function SelfhostMoveDialog({ move, action, onClose }: { move: SelfhostMo
     message={copy.message(move.makerspace_name)} pending={mutation.isPending} error={mutation.error} onCancel={onClose}
     canSubmit={action !== "export" || Boolean(key && !keyError)}
     onSubmit={() => mutation.mutate(body, { onSuccess: () => { toast(copy.done); onClose(); } })}>
-    {action === "approve" || action === "reject" ? <Field label={t`Note (optional)`} hint={t`${note.length}/${NOTE_MAX} characters.`}>
+    {action === "approve" || action === "reject" ? <Field label={t`Note (optional)`} hint={t`${ph({ noteCount: note.length })}/${NOTE_MAX} characters.`}>
       <textarea className="desk-input min-h-20" value={note} maxLength={NOTE_MAX} onChange={event => setNote(event.target.value)} />
     </Field> : null}
     {action === "export" ? <Field label={t`The new server's encryption key (starts with age1)`} error={keyError}

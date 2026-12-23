@@ -49,7 +49,8 @@ def state_filter(wanted):
     if wanted == "active":
         return active & ~archived & ~scheduled & ~read_only
     if wanted == "archived":
-        return active & archived
+        # Like has_state: any space carrying archived_at, whatever its headline (the card flags it).
+        return archived
     if wanted == "scheduled":
         return scheduled
     if wanted == "read_only":

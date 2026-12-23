@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { EmptyState, ErrorText, ListRow, Pagination, RelativeTime, StatusPill, type Tone } from "../../../../components/ui";
@@ -38,7 +38,7 @@ function UploadMeta({ upload }: { upload: Upload }) {
   const verified = upload.verified_at ? <RelativeTime date={upload.verified_at} exact /> : null;
   const uploaded = upload.uploaded_at ? <RelativeTime date={upload.uploaded_at} exact /> : null;
   return <>{verified ? <Trans>verified {verified}</Trans> : uploaded ? <Trans>uploaded {uploaded}</Trans>
-    : plural(upload.attempts, { one: "# attempt", other: "# attempts" })}
+    : plural(ph({ attempts: upload.attempts }), { one: "# attempt", other: "# attempts" })}
     {expires ? <Trans> · expires {expires}</Trans> : null}
     {upload.last_error_code ? ` · ${offsiteErrorLabel(upload.last_error_code)}` : ""}</>;
 }
@@ -64,7 +64,7 @@ export function OffsiteUploads({ destination }: { destination: Destination }) {
     {!rows.length ? <EmptyState message={t`Nothing has been copied here yet. New backups are pushed on the schedule, or press Push now.`} />
       : rows.map(upload => {
         const [label, tone] = STATES()[upload.state] ?? [upload.state, "neutral"];
-        const scope = upload.scope_snapshot === "makerspace" && upload.makerspace_id_snapshot ? t`Space #${upload.makerspace_id_snapshot}` : t`Whole platform`;
+        const scope = upload.scope_snapshot === "makerspace" && upload.makerspace_id_snapshot ? t`Space #${ph({ makerspaceIdSnapshot: upload.makerspace_id_snapshot })}` : t`Whole platform`;
         return <ListRow key={upload.id} title={`${scope} · ${upload.archive_id_snapshot.slice(0, 8)}`}
           meta={<UploadMeta upload={upload} />}
           right={<div className="flex flex-wrap items-center gap-2"><StatusPill label={label} tone={tone} />

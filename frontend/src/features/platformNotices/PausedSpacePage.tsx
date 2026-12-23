@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { CenteredCardLayout } from "../../components/layouts";
 import type { Action } from "../../components/ui";
+import { PatchHero } from "../../components/delight/PatchHero";
 
 /** English source text, kept for tests and the server's generic reason; render through `t`, never these constants. */
 export const PAUSED_TITLE = "This space is paused";
@@ -16,5 +17,5 @@ export function PausedSpacePage({ name, reason, primary, escape }: { name?: stri
       {/* UX-D: members see this page, so the generic copy is translated; an operator-written reason shows as written. */}
       <p>{reason && reason !== GENERIC_PAUSE_REASON ? reason : t`This space is paused by the platform operator.`}</p>
       <p className="mt-2">{t`Nothing here is deleted. Check back later, or contact the space if you need something urgently.`}</p>
-    </>} primary={primary} escape={escape} />;
+    </>} primary={primary} escape={escape} mascot={<PatchHero />} />;
 }

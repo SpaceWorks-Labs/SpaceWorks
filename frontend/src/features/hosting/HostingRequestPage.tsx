@@ -11,6 +11,7 @@ import { EMPTY_HOSTING_FORM, hostingErrorText, hostingFieldErrors, hostingReques
 import { HostingRequestFields } from "./HostingRequestFields";
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 const STEPS = () => [
   t`Confirm your email.`,
@@ -45,9 +46,9 @@ export function HostingRequestPage() {
     state={config.isError ? { status: "error", error: isRetryable(config.error) ? (t`Couldn't load this page. Try again.`) : t`This content is no longer available for your access.`, onRetry: isRetryable(config.error) ? () => { void config.refetch(); } : undefined }
       : config.isLoading ? { status: "loading" } : { status: "ready" }}
     footer={{ credit: "Space Works · Made for shared workshops", links: [{ label: t`About`, href: "/about" }, { label: t`License`, href: LICENSE_URL, external: true }] }}>
-    {config.data?.applications_open === false ? <p role="status" className="rounded-xl border border-line bg-panel p-5">
+    {config.data?.applications_open === false ? <LiveStatus className="rounded-xl border border-line bg-panel p-5">
       {t`Applications are closed right now.`}
-    </p> : <div className="grid gap-8">
+    </LiveStatus> : <div className="grid gap-8">
       <section aria-labelledby="hosting-next" className="rounded-2xl border border-line bg-panel p-5">
         <h2 id="hosting-next" className="title-section">{t`What happens next`}</h2>
         <ol className="mt-3 grid list-decimal gap-2 pl-5 text-sm text-ink">
@@ -55,9 +56,9 @@ export function HostingRequestPage() {
         </ol>
         <p className="mt-4 text-sm text-muted">{t`Details from declined requests are deleted after 90 days.`}</p>
       </section>
-      {submit.isSuccess ? <p role="status" className="rounded-xl border border-success bg-success-soft p-4 text-base font-semibold text-success-ink">
+      {submit.isSuccess ? <LiveStatus className="rounded-xl border border-success bg-success-soft p-4 text-base font-semibold text-success-ink">
         {t`Check your email to confirm your request.`}
-      </p> : <form className="grid gap-5" aria-labelledby="hosting-form-title" onSubmit={(event) => {
+      </LiveStatus> : <form className="grid gap-5" aria-labelledby="hosting-form-title" onSubmit={(event) => {
         event.preventDefault();
         if (!submit.isPending) submit.mutate(hostingRequestBody(form), { onSuccess: () => setForm(EMPTY_HOSTING_FORM) });
       }}>

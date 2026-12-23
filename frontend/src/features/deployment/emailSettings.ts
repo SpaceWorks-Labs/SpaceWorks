@@ -1,23 +1,20 @@
 import { t } from "@lingui/core/macro";
 
-export const EMAIL_PROVIDERS = ["inherit", "smtp", "resend", "postmark", "ses", "brevo", "mailgun", "sendgrid"] as const;
+import type {
+  ApiIntegrationSettings, EmailProviderEnum, OperationalNoticeSettings, PlatformEmailSettings,
+} from "../../generated/api";
+
+export const EMAIL_PROVIDERS = ["inherit", "smtp", "resend", "postmark", "ses", "brevo", "mailgun", "sendgrid"] as const satisfies readonly EmailProviderEnum[];
 export type EmailProvider = typeof EMAIL_PROVIDERS[number];
-export type OperationalNotices = { cooldown_seconds?: number; escalation_seconds?: number;
-  space_summaries?: Record<string, number[]>;
-  templates?: Record<string, { subject?: string; body?: string }> };
-export type EmailSettings = {
-  email_provider?: EmailProvider | "";
-  email_provider_configured?: boolean;
-  smtp_host: string;
-  smtp_port: number;
-  smtp_username: string;
-  smtp_password_set: boolean;
-  smtp_use_tls: boolean;
-  smtp_use_ssl: boolean;
-  smtp_from_email?: string;
-  from_email?: string;
-  operational_notices?: OperationalNotices;
-};
+export type OperationalNotices = OperationalNoticeSettings;
+type SharedEmailFields = "email_provider" | "email_provider_configured" | "smtp_host" | "smtp_port" | "smtp_username"
+  | "smtp_password_set" | "smtp_use_tls" | "smtp_use_ssl";
+/** One editor reads two serializers: a space's `ApiIntegrationSettings` and the deployment's `PlatformEmailSettings`.
+ *  Picked from the generated schema, so a renamed field breaks the build instead of the screen. */
+export type EmailSettings = Pick<ApiIntegrationSettings, SharedEmailFields>
+  & Pick<PlatformEmailSettings, SharedEmailFields>
+  & Partial<Pick<ApiIntegrationSettings, "smtp_from_email">>
+  & Partial<Pick<PlatformEmailSettings, "from_email" | "operational_notices">>;
 export type EmailForm = {
   provider: EmailProvider;
   host: string;

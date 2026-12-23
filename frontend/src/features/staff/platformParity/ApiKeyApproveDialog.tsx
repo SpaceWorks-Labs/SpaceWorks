@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Modal } from "../../../components/ui";
 import { ActionDialog } from "../platformSpaces/ActionDialog";
 import { useQueueDecision, type ApiKeyRequest, type IssuedClient } from "./requestsApi";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /**
  * Approving issues an API client; its secret comes back once, in this mutation's result, and is
@@ -36,7 +37,7 @@ export function ApiKeyApproveDialog({ row, onClose }: { row: ApiKeyRequest; onCl
       <p className="code-text break-all rounded-control border border-line bg-bg p-2 text-xs text-ink">{issued.client_id}</p>
       <p className="text-muted">{t`Client secret`}</p>
       <p className="code-text break-all rounded-control border border-line bg-bg p-2 text-xs text-ink">{issued.client_secret}</p>
-      {copied ? <p role="status" className="text-muted">{copied}</p> : null}
+      {copied ? <LiveStatus className="text-muted">{copied}</LiveStatus> : null}
     </div>
   </Modal>;
 }

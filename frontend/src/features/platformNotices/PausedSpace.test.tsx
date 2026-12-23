@@ -8,7 +8,8 @@ import { MemberPortalTabs } from "../members/MemberPortalTabs";
 import { StaffShell } from "../staff/StaffShell";
 import type { Makerspace } from "../staff/panels/shared";
 import { PausedTenantGate, publicTenantSlug } from "./PausedTenantGate";
-import { GENERIC_PAUSE_REASON, PAUSED_TITLE } from "./PausedSpacePage";
+import { GENERIC_PAUSE_REASON, PAUSED_TITLE, PausedSpacePage } from "./PausedSpacePage";
+import { DelightProvider } from "../../components/delight/DelightProvider";
 import { READ_ONLY_LEAD } from "./platformNoticesApi";
 
 const { staffRequest, publicV1Request } = vi.hoisted(() => ({ staffRequest: vi.fn(), publicV1Request: vi.fn() }));
@@ -124,5 +125,20 @@ describe("paused spaces", () => {
     expect(publicTenantSlug("/m/north-lab")).toBe("north-lab");
     expect(publicTenantSlug("/m/north-lab/admin/dashboard")).toBe("");
     expect(publicTenantSlug("/about")).toBe("");
+  });
+});
+
+describe("Patch on the paused page", () => {
+  it("shows the hero for members and visitors, never in the staff console or with delight off", () => {
+    const paused = (path: string, enabled = true) => {
+      window.history.pushState({}, "", path);
+      return render(<DelightProvider enabled={enabled}><PausedSpacePage primary={{ label: "Find another space", href: "/" }} /></DelightProvider>);
+    };
+    const page = paused("/m/north-lab/member");
+    expect(page.container.querySelector("[data-patch='hero']")).toHaveAttribute("aria-hidden", "true");
+    page.unmount();
+    expect(paused("/m/north-lab/admin").container.querySelector("[data-patch]")).toBeNull();
+    expect(paused("/m/north-lab", false).container.querySelector("[data-patch]")).toBeNull();
+    window.history.pushState({}, "", "/");
   });
 });

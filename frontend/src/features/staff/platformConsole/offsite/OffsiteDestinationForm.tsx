@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState, type FormEvent } from "react";
 import { Field } from "../../../../components/ui";
 import { toast } from "../../../../components/ui/toastStore";
@@ -35,7 +35,7 @@ export function OffsiteDestinationForm({ destination, onDone }: { destination?: 
     save.mutate(body, { onSuccess: () => { toast(destination ? t`Destination saved.` : t`Destination added.`); onDone(); } });
   };
   const other = errors.general;
-  return <form className="grid gap-4 p-3" aria-label={destination ? t`Edit ${destination.name}` : t`New offsite destination`} onSubmit={submit} noValidate>
+  return <form className="grid gap-4 p-3" aria-label={destination ? t`Edit ${ph({ destinationName: destination.name })}` : t`New offsite destination`} onSubmit={submit} noValidate>
     <div className="grid gap-4 sm:grid-cols-2">
       <Field label={t`Name`} hint={t`Lowercase letters, digits and hyphens, e.g. r2-offsite.`} error={error("name")}>
         <input className="desk-input" value={form.name} maxLength={64} spellCheck={false} onChange={event => set("name", event.target.value)} />

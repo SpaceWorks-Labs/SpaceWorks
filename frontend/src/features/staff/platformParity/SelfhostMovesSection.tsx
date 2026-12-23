@@ -16,7 +16,12 @@ const TONES: Record<MoveStatus, Tone> = {
 
 /** Export failure codes the server records; unknown codes show raw. */
 function failureLabel(code: string): string {
-  const labels: Record<string, string> = { export_failed: t`export failed`, not_superadmin: t`superadmin only` };
+  const labels: Record<string, string> = {
+    export_failed: t`export failed`, not_superadmin: t`superadmin only`,
+    export_interrupted: t`export interrupted; run it again`,
+    platform_key_retired: t`platform key rotated out; configure the new key`,
+    platform_key_missing: t`platform key not configured`,
+  };
   return labels[code] ?? code;
 }
 

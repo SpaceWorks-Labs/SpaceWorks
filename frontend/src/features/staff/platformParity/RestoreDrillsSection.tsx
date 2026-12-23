@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { EmptyState, ErrorText, ListRow, Pagination, RelativeTime, StatusPill } from "../../../components/ui";
@@ -57,7 +57,7 @@ function Reports() {
       : list.isError ? <ErrorText resource={t`drill reports`} onRetry={isRetryable(list.error) ? () => { void list.refetch(); } : undefined} />
       : !rows.length ? <EmptyState message={t`No drills have run yet.`} />
       : <div className="grid gap-3">{rows.map(report => <ListRow key={report.id}
-        title={report.makerspace_name ?? t`Space #${report.makerspace_id} (deleted)`}
+        title={report.makerspace_name ?? t`Space #${ph({ makerspaceId: report.makerspace_id })} (deleted)`}
         meta={<><DrillTimes report={report} />{checksText(report)}</>}
         right={<StatusPill label={report.outcome === "passed" ? t`Passed` : t`Failed`} tone={report.outcome === "passed" ? "success" : "danger"} />} />)}
       </div>}

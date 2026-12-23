@@ -16,8 +16,9 @@ from types import SimpleNamespace
 from django.conf import settings
 from django.utils import timezone
 
-from apps.backup.age_recipients import PLATFORM_RECIPIENT_LABEL
+from apps.backup.age_recipients import PLATFORM_RECIPIENT_LABEL, platform_recipient
 from apps.backup.archive_builder import _build_info, _require_binary
+from apps.backup.build_errors import BackupBuildError
 from apps.backup.platform_key_rotation import assert_not_retired
 from apps.backup.digests import build_content_ledger, sha256_bytes, sha256_file
 from apps.data_export.runner import build_archive
@@ -55,11 +56,13 @@ def build_tenant_migration_archive(
         disclosure_approval = _current_approval(makerspace)
     if output.exists():
         raise MigrationArchiveError(f"Output path already exists: {output}")
-    recipient = recipient or settings.BACKUP_AGE_RECIPIENT
     if not recipient:
-        raise MigrationArchiveError(
-            "BACKUP_AGE_RECIPIENT is required before tenant migration export can run."
-        )
+        try:
+            recipient = platform_recipient()["public_recipient"]
+        except BackupBuildError:
+            raise MigrationArchiveError(
+                "BACKUP_AGE_RECIPIENT is required before tenant migration export can run."
+            ) from None
     recipients = [recipient] if isinstance(recipient, str) else list(recipient)
     if any(not value for value in recipients):
         raise MigrationArchiveError("Tenant migration export requires a recipient for every key slot.")

@@ -45,7 +45,9 @@ it("uses the original fragment token only when the applicant requests a fresh em
     { method: "POST", body: JSON.stringify({ token: "expired-token" }) });
   expect(window.location.hash).toBe("");
   fireEvent.click(resend);
-  expect(await screen.findByRole("status")).toHaveTextContent("check your email for a fresh confirmation link");
+  // The layout also keeps an empty polite announcer (role="status"), so find the reply by its text.
+  const sent = await screen.findByText("If this link can be renewed, check your email for a fresh confirmation link.");
+  expect(sent).toHaveAttribute("role", "status");
   expect(publicV1Request).toHaveBeenLastCalledWith("/public/hosting/requests/resend-confirmation",
     { method: "POST", body: JSON.stringify({ token: "expired-token" }) });
   expect(window.location.hash).toBe("");

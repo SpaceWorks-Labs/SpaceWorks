@@ -10,6 +10,7 @@ import { HostingRequestFields } from "./HostingRequestFields";
 import { useFragmentToken, useTokenCall } from "./useFragmentToken";
 import { isRetryable } from "../../lib/api/errors";
 import { formatDate } from "../../lib/format";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 const expired = () => t`This invitation link has expired or was already used.`;
 const FORM_ID = "hosting-invite-form";
@@ -24,7 +25,7 @@ export function HostingInvitePage() {
   }
   if (!resolve.data) {
     return <CenteredCardLayout width={480} title={t`Opening your invitation`} body="" primary={home()}
-      state={resolve.error ? { status: "error", error: t`Couldn't open this invitation. Try again.`, onRetry: isRetryable(resolve.error) ? resolve.retry : undefined } : { status: "loading" }} />;
+      state={resolve.error ? { status: "error", error: isRetryable(resolve.error) ? t`Couldn't open this invitation. Try again.` : t`This content is no longer available for your access.`, onRetry: isRetryable(resolve.error) ? resolve.retry : undefined } : { status: "loading" }} />;
   }
   return <HostingInviteForm token={token} invite={resolve.data} />;
 }
@@ -36,7 +37,7 @@ function HostingInviteForm({ token, invite }: { token: string; invite: HostingIn
   const [choice, setChoice] = useState<"own" | "join">(invite.join_organization_name ? "join" : "own");
   if (submit.isSuccess) {
     return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "Mail", tone: "success" }} title={t`Almost there`}
-      body={<p role="status">{t`Check your email to confirm your request.`}</p>} primary={home()} />;
+      body={<LiveStatus>{t`Check your email to confirm your request.`}</LiveStatus>} primary={home()} />;
   }
 
   const org = invite.join_organization_name;

@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { EmptyState, ErrorText, Field, ListRow, Pagination, RelativeTime, SearchField, StatusPill } from "../../../components/ui";
 import { HostingRequestDrawer } from "./HostingRequestDrawer";
@@ -47,7 +47,7 @@ export function OnboardingSection() {
       : !rows.length ? <EmptyState message={term ? t`No hosting requests match your search.` : t`No hosting requests with this status.`} />
       : <div className="grid gap-3">{rows.map(row => <ListRow key={row.id} title={row.space_name} onClick={() => setOpenId(row.id)}
         meta={<>{[spaceNounTitle(requestedKind(row)), row.applicant_name, row.location,
-          row.expected_members ? plural(row.expected_members, { one: "# expected member", other: "# expected members" }) : ""]
+          row.expected_members ? plural(ph({ expectedMembers: row.expected_members }), { one: "# expected member", other: "# expected members" }) : ""]
           .filter(Boolean).join(" · ")} · <RelativeTime date={row.created_at} /></>}
         right={<StatusPill label={hostingStatusLabels()[row.status] ?? row.status} tone={row.status === "rejected" ? "danger" : row.status === "accepted" ? "success" : "warn"} />} />)}</div>}
     <Pagination page={page} totalPages={Math.max(1, Math.ceil((list.data?.count ?? 0) / PAGE_SIZE))} onChange={setPage}

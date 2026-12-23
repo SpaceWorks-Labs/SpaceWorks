@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { DataTable, EmptyState, ErrorText } from "../../../components/ui";
@@ -33,7 +33,7 @@ export function PlatformQueuesTable() {
       ...QUEUE_COLUMNS.map(column => ({ key: column.key, header: column.label(),
         render: (row: QueueRow) => <Count value={sumKeys(row.counts, column.keys)} urgent={column.urgent} /> })),
       { key: "actions", header: t`Open`, render: row => <button type="button" className="desk-button min-h-11"
-        onClick={() => openSpaceTab(row.id, "/admin/dashboard")}>{t`Open ${row.name}`}</button> },
+        onClick={() => openSpaceTab(row.id, "/admin/dashboard")}>{t`Open ${ph({ name: row.name })}`}</button> },
     ]} /> : <EmptyState message={busyOnly && all.length ? t`Nothing is waiting in any space right now.` : t`No live spaces yet.`} />}
   </div>;
 }

@@ -17,7 +17,7 @@ describe("provider choice", () => {
   it("labels inherit differently for the platform and a makerspace, and names each provider", () => {
     const { unmount } = show({}, { platform: true });
     const options = within(screen.getByLabelText("Email provider")).getAllByRole("option").map((option) => option.textContent);
-    expect(options).toEqual(["Use deployment environment", "SMTP", "Resend (HTTP)", "Postmark (HTTP)", "Amazon SES (HTTP)", "Brevo (HTTP)", "Mailgun (HTTP)", "Sendgrid (HTTP)"]);
+    expect(options).toEqual(["Use deployment environment", "SMTP", "Resend (HTTP)", "Postmark (HTTP)", "Amazon SES (HTTP)", "Brevo (HTTP)", "Mailgun (HTTP)", "SendGrid (HTTP)"]);
     expect(screen.getByText(/Password resets and authentication mail always use platform configuration\./)).toBeInTheDocument();
     unmount();
     show();

@@ -21,7 +21,7 @@ FIELD_NAMES = {
 EXTRA_FIELDS = {
     "events.Event": frozenset({"listing", "page_state", "delivery_mode", "join_url_encrypted"}),
     "events.EventSeries": frozenset({"listing"}),
-    "makerspaces.Makerspace": frozenset({"public_closed_notice", "public_reopens_on"}),
+    "makerspaces.Makerspace": frozenset({"public_closed_notice", "public_reopens_on", "accessibility_notes"}),
 }
 
 
@@ -40,6 +40,8 @@ def authority_entries(authority, disposition):
               "Target staff establish framing trust, as for the makerspace framing origins."),
         *same("makerspaces.Makerspace", "public_closed_notice public_reopens_on", disposition.PRESERVE,
               "The closed-for-now banner is public page text; no lifecycle state."),
+        *same("makerspaces.Makerspace", "accessibility_notes", disposition.PRESERVE,
+              "Accessibility notes are public venue text (persona-fx-public F7)."),
     )
 
 

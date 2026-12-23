@@ -1,5 +1,5 @@
 import { QueryErrors } from "../../../components/ui/QueryErrors";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "../../../components/ui/toastStore";
@@ -33,9 +33,9 @@ export function useCreateSpace() {
     onSuccess: async result => {
       setOpen(false); setForm(emptyMakerspaceForm);
       // A new space is "own" unless chosen otherwise; a failed second step leaves it own (the safe side).
-      let created = t`${result.name} created.`;
+      let created = t`${ph({ name: result.name })} created.`;
       if (hostingOn && hostingType === "hosted") {
-        try { await setSpaceHostingType(result.id, "hosted"); } catch { created = t`${result.name} was created as an own space. Set it to hosted in its details.`; }
+        try { await setSpaceHostingType(result.id, "hosted"); } catch { created = t`${ph({ name: result.name })} was created as an own space. Set it to hosted in its details.`; }
       }
       setHostingType("own");
       toast(created);

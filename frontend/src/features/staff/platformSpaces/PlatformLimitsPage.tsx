@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -40,9 +40,9 @@ function SpaceLimitsRow({ card }: { card: HealthCard }) {
     </div>
     <div className="grid gap-1">
       {peak === null ? <p className="text-xs text-muted">{t`No limits in use`}</p> : <>
-        <p className="flex items-center gap-2 text-xs tabular-nums text-muted">{t`Highest use ${Math.round(peak)}%`}
+        <p className="flex items-center gap-2 text-xs tabular-nums text-muted">{t`Highest use ${ph({ peak: Math.round(peak) })}%`}
           {level !== "ok" ? <StatusPill label={level === "limit" ? t`At limit` : t`Near limit`} tone={level === "limit" ? "danger" : "warn"} /> : null}</p>
-        <ProgressBar value={peak / 100} label={t`${card.name}: highest limit use`} tone={level === "limit" ? "danger" : level === "warning" ? "warn" : "accent"} />
+        <ProgressBar value={peak / 100} label={t`${ph({ cardName: card.name })}: highest limit use`} tone={level === "limit" ? "danger" : level === "warning" ? "warn" : "accent"} />
       </>}
     </div>
     <Link className="desk-button min-h-11 justify-self-start" to={spaceLimitsHref(card.id)}>{t`Edit limits`}<span className="sr-only">: {card.name}</span></Link>
@@ -70,7 +70,7 @@ function SpacesLimitsList() {
 
 function OneSpaceLimits({ id }: { id: number }) {
   const detail = useQuery({ queryKey: [...healthKey, "detail", id], queryFn: () => getSpaceHealth(id), retry: false });
-  const name = detail.data?.name ?? t`Space #${String(id)}`;
+  const name = detail.data?.name ?? t`Space #${ph({ id: String(id) })}`;
   return <SettingsLayout header={{ title: t`Limits: ${name}`, subtitle: t`Every limit starts as no limit. Usage resets with each limit's period.` }}
     state={{ status: "ready" }} sections={[{ id: "space-limits", rows: <div className="grid gap-4 py-2">
       <Link className="desk-button-ghost min-h-11 w-fit gap-2" to={consoleSessionHref("/admin/platform-limits", "platform")}>

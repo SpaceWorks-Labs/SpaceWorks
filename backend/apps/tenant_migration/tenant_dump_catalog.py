@@ -103,12 +103,12 @@ class TenantDumpCatalogError(AssertionError):
 # data_export + catalog_application_files.py) and the SECFIX/INTERCONNECT/TEAMMATE model fields; field coverage passes.
 # CLERK-AUTH (2026-11-25): re-pinned once for accounts.OidcProvider.client_secret (the encrypted Clerk OAuth secret) and
 # accounts.PlatformLoginMethods.clerk_enabled (accounts 0068); both declared in tenant_dump_field_snapshot_core, field coverage passes.
-# Return, submission, quiz, maintenance and capture-refund fields.
-# Added the omitted asset-generation receipt, retry schedule and transfer/pledge replay fields.
+# Return/submission/quiz/maintenance/capture-refund fields; omitted asset-generation receipt, retry and transfer/pledge replay.
 # Fork parity and PR38: the prior 834-model pin reproduced before applying the reviewed field additions.
 # Report export tickets: both the ticket map and the previous image's compatibility slot are deployment-local.
 # Check-in intent: events 0106 EventCheckInEvent.intent_sha256 (classified, in the field snapshot); re-pinned.
-CATALOG_SCHEMA_SHA256 = "b69b8105c3cb129215f51d3711239171fd60eeac94d1ebef288fd8d8333020da"
+# Audit round 2: +consent_locale (and MemberCard.photo_consent_locale, makerspaces 0172), next_attempt_at, export_attempt, PlatformAnnouncementEmailClaim (old pin reproduced without them).
+CATALOG_SCHEMA_SHA256 = "b26119899141b288b875b0727758720e7c2a5617c246fdfc9514c0180d54a0d6"
 
 
 def catalog_models(apps_registry=apps):

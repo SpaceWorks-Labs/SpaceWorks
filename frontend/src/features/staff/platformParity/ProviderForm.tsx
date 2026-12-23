@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState, type FormEvent } from "react";
 import { ConfirmDialog, Field } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
@@ -29,13 +29,13 @@ export function ProviderForm({ spec, saved }: { spec: ProviderSpec; saved: Provi
   // UX-D: switching a way in OFF changes who can sign in, so it is confirmed with its consequence first.
   const switchedOff = spec.key === "login_methods" ? spec.fields.filter(field => field.kind === "toggle" && saved.values[field.name] === true && draft[field.name] === false) : [];
   const [confirming, setConfirming] = useState(false);
-  const send = () => save.mutate(body, { onSuccess: () => { setConfirming(false); toast(t`${spec.title} settings saved.`); } });
+  const send = () => save.mutate(body, { onSuccess: () => { setConfirming(false); toast(t`${ph({ title: spec.title })} settings saved.`); } });
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!dirty || save.isPending) return;
     if (switchedOff.length) setConfirming(true); else send();
   };
-  return <form className="grid gap-4" aria-label={t`${spec.title} settings`} onSubmit={submit} noValidate>
+  return <form className="grid gap-4" aria-label={t`${ph({ title: spec.title })} settings`} onSubmit={submit} noValidate>
     <div className="grid gap-4 sm:grid-cols-2">
       {spec.fields.map(field => field.kind === "toggle"
         ? <div key={field.name} className="grid gap-1 sm:col-span-2"><label className="flex min-h-11 items-center gap-3 text-sm text-ink">
@@ -61,7 +61,7 @@ export function ProviderForm({ spec, saved }: { spec: ProviderSpec; saved: Provi
       {save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save`}
     </button>
     <ConfirmDialog open={confirming} tone="danger" title={t`Turn off these ways to sign in?`} confirmLabel={t`Turn off and save`}
-      message={t`Turning off: ${switchedOff.map(field => field.label).join(", ")}. People who sign in only that way can't sign in until it is turned back on; their accounts are kept. A change that would leave an account with no way in is refused.`}
+      message={t`Turning off: ${ph({ switchedOff: switchedOff.map(field => field.label).join(", ") })}. People who sign in only that way can't sign in until it is turned back on; their accounts are kept. A change that would leave an account with no way in is refused.`}
       pending={save.isPending} error={save.error} onConfirm={send} onCancel={() => setConfirming(false)} />
   </form>;
 }

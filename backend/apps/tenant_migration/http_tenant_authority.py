@@ -118,6 +118,7 @@ _HANDOVER_ACTIONS = {
     "request-issue": rbac.Action.ISSUE_REQUEST,
     "request-return-due": rbac.Action.ACCEPT_REQUEST,
     "request-return": rbac.Action.RETURN_REQUEST,
+    "request-declare-lost": rbac.Action.RETURN_REQUEST,
     "guest-admin-request-return": rbac.Action.RETURN_REQUEST,
 }
 

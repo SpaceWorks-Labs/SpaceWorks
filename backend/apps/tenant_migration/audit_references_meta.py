@@ -109,3 +109,10 @@ _add_references(AUDIT_META_REFERENCES, _reference(
 _add_references(AUDIT_META_REFERENCES, _reference(
     R, "makerspaces.MakerspaceMembership", ("staff_card.roles_sync_failed", "membership_id"),
 ))
+
+# line-migration-01-r2 F1: id paths of the audit calls pinned in audit_reference_unresolved.json.
+from .audit_references_unresolved_core import EDGES as UNRESOLVED_CORE_AUDIT_EDGES  # noqa: E402
+from .audit_references_unresolved_events import EDGES as UNRESOLVED_EVENT_AUDIT_EDGES  # noqa: E402
+
+_add_references(AUDIT_META_REFERENCES, UNRESOLVED_CORE_AUDIT_EDGES)
+_add_references(AUDIT_META_REFERENCES, UNRESOLVED_EVENT_AUDIT_EDGES)

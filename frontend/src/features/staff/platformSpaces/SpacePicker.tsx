@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Field } from "../../../components/ui";
@@ -22,7 +22,7 @@ export function SpacePicker({ value, onChange }: { value: PickedSpaces; onChange
   const picked = Object.entries(value);
   return <fieldset className="grid gap-2 rounded-xl border border-line p-3">
     <legend className="px-1 text-sm font-semibold text-ink">{t`Spaces`}</legend>
-    <p className="text-sm text-muted">{picked.length ? t`Selected: ${picked.map(([, name]) => name).join(", ")}` : t`No spaces selected yet.`}</p>
+    <p className="text-sm text-muted">{picked.length ? t`Selected: ${ph({ picked: picked.map(([, name]) => name).join(", ") })}` : t`No spaces selected yet.`}</p>
     <Field label={t`Find a space`}>
       <SearchField className="desk-input" value={search} onChange={event => setSearch(event.target.value)} />
     </Field>

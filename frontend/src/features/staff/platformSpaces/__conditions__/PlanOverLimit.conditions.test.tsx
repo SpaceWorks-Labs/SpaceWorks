@@ -27,6 +27,21 @@ describe("hosting plan edit that leaves spaces over it (decision 1132c)", () => 
     fireEvent.click(within(summary).getByRole("button", { name: "Done" }));
     expect(done).toHaveBeenCalledTimes(1);
   });
+  it("counts every affected space and says only the first ones are listed (line-platform-02-r2)", async () => {
+    const listed = [8, 9].map(id => ({ makerspace_id: id, name: `Lab ${id}`, resources: [{ key: "members", label: "Members", used: 40, limit: 10 }], disallowed_modules: [] }));
+    staffRequest.mockResolvedValue({ ...plan, over_limit: listed, over_limit_total: 80, checked: 120 });
+    wrap();
+    fireEvent.click(screen.getByRole("button", { name: "Save plan" }));
+    const summary = await screen.findByRole("region", { name: "Spaces over the new plan" });
+    expect(within(summary).getByText(/^80 spaces on this plan/)).toBeInTheDocument();
+    expect(within(summary).getByText("Showing the first 2 of 80 spaces, by space number.")).toBeInTheDocument();
+  });
+  it("closes when the server counts no space over the plan", async () => {
+    staffRequest.mockResolvedValue({ ...plan, over_limit: [], over_limit_total: 0, checked: 3 });
+    const done = wrap();
+    fireEvent.click(screen.getByRole("button", { name: "Save plan" }));
+    await vi.waitFor(() => expect(done).toHaveBeenCalledTimes(1));
+  });
   it("closes straight away when no space is over", async () => {
     staffRequest.mockResolvedValue({ ...plan, over_limit: [] });
     const done = wrap();

@@ -1,5 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { Field } from "../../components/ui";
+import { providerLabel } from "./FreeQuotaPanel";
 import { EMAIL_PROVIDERS, PROVIDER_FIELDS, optionalProviderFields, type EmailForm, type EmailProvider } from "./emailSettings";
 
 /** Built per call so a language switch relabels the fields; an unknown key shows as sent. */
@@ -12,6 +13,12 @@ function fieldLabel(key: string) {
     webhook_signing_key: t`Webhook signing key (optional)`,
   } as Record<string, string>)[key] ?? key;
 }
+/** The provider's own brand casing ("SendGrid"), shared with the quota panel, inside one message (line-web-02-r2 F7, P2-F21). */
+function httpProviderLabel(provider: string) {
+  const name = providerLabel(provider);
+  return t`${name} (HTTP)`;
+}
+
 export function EmailTransportFields({ form, onChange, platform, disabled, configured, passwordSet, passwordError }: {
   form: EmailForm; onChange: (form: EmailForm) => void; platform: boolean; disabled: boolean;
   configured?: boolean; passwordSet?: boolean; passwordError?: string;
@@ -25,10 +32,10 @@ export function EmailTransportFields({ form, onChange, platform, disabled, confi
     <Field label={t`Email provider`}><select className="desk-input" value={form.provider}
       onChange={event => onChange({ ...form, provider: event.target.value as EmailProvider, credentials: {}, password: "" })}>
       {EMAIL_PROVIDERS.map(provider => <option key={provider} value={provider}>
-        {provider === "inherit" ? platform ? t`Use deployment environment` : t`Inherit platform email` : provider === "smtp" ? "SMTP" : provider === "ses" ? t`Amazon SES (HTTP)` : t`${provider[0].toUpperCase() + provider.slice(1)} (HTTP)`}
+        {provider === "inherit" ? platform ? t`Use deployment environment` : t`Inherit platform email` : provider === "smtp" ? "SMTP" : provider === "ses" ? t`Amazon SES (HTTP)` : httpProviderLabel(provider)}
       </option>)}
     </select></Field>
-    <p className="text-sm text-muted">{platform ? t`Password resets and authentication mail always use platform configuration.` : t`Makerspace notifications use this sender. Platform authentication mail remains separate.`} {t` A broken explicit transport fails without switching provider.`}</p>
+    <p className="text-sm text-muted">{platform ? t`Password resets and authentication mail always use platform configuration.` : t`Makerspace notifications use this sender. Platform authentication mail remains separate.`} {t`A broken explicit transport fails without switching provider.`}</p>
     {form.provider !== "inherit" ? <Field label={t`From email`} hint={t`Use a sender verified with the selected provider.`}>
       <input className="desk-input" value={form.sender} onChange={event => onChange({ ...form, sender: event.target.value })} />
     </Field> : null}
@@ -44,7 +51,7 @@ export function EmailTransportFields({ form, onChange, platform, disabled, confi
       <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={form.ssl}
         onChange={event => onChange({ ...form, ssl: event.target.checked, tls: event.target.checked ? false : form.tls })} />{t`Use implicit SSL (465)`}</label>
     </> : form.provider !== "inherit" ? <>
-      <p className="text-sm text-muted">{configured ? t`Provider configuration saved. Leave fields blank to keep it; enter all required fields to replace it. Re-enter any account alias and webhook settings too.` : t`Enter the provider configuration.`} {t` Secrets are write-only. Your platform operator sets the free-account sending budget.`}</p>
+      <p className="text-sm text-muted">{configured ? t`Provider configuration saved. Leave fields blank to keep it; enter all required fields to replace it. Re-enter any account alias and webhook settings too.` : t`Enter the provider configuration.`} {t`Secrets are write-only. Your platform operator sets the free-account sending budget.`}</p>
       {platform && form.provider === "ses" ? <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox"
         checked={form.credentials.workload_identity === true} onChange={event => onChange({ ...form, credentials: { ...form.credentials, workload_identity: event.target.checked } })} />{t`Use dedicated workload identity for SES`}</label> : null}
       {[...PROVIDER_FIELDS[form.provider], ...optionalProviderFields(form.provider)].filter(key => !(platform && form.provider === "ses" && form.credentials.workload_identity

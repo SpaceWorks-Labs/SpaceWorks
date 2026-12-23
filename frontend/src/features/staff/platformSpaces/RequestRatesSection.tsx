@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { ErrorText } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
@@ -16,11 +16,11 @@ function RateRow({ row }: { row: RequestRate }) {
     <div>
       <p className="text-sm font-medium text-ink">{rateLabel(row.scope)}</p>
       <p className="text-xs text-muted">{rateHint(row.scope)}</p>
-      <p className="text-xs text-muted">{t`Write it as a count per sec, min, hour or day, for example 30/min. Standard: ${row.default} (server setting ${row.env_key}); you can choose ${row.min_rate} to ${row.max_rate}.`}</p>
+      <p className="text-xs text-muted">{t`Write it as a count per sec, min, hour or day, for example 30/min. Standard: ${ph({ defaultValue: row.default })} (server setting ${ph({ envKey: row.env_key })}); you can choose ${ph({ minRate: row.min_rate })} to ${ph({ maxRate: row.max_rate })}.`}</p>
       {save.error ? <p role="alert" className="text-sm text-danger">{actionErrorText(save.error)}</p> : null}
     </div>
     <div className="flex flex-wrap items-center gap-2">
-      <input className="desk-input w-28" aria-label={t`Rate for ${rateLabel(row.scope)}`} value={value} onChange={event => setValue(event.target.value)} />
+      <input className="desk-input w-28" aria-label={t`Rate for ${ph({ rateLabel: rateLabel(row.scope) })}`} value={value} onChange={event => setValue(event.target.value)} />
       <button type="button" className="desk-button" disabled={save.isPending || value.trim() === row.rate}
         onClick={() => save.mutate({ scope: row.scope, rate: value.trim() }, { onSuccess: done })}>{t`Save`}</button>
       {row.overridden ? <button type="button" className="desk-button" disabled={save.isPending}

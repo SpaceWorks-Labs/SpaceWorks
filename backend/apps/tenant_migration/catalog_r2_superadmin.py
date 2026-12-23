@@ -13,6 +13,8 @@ FIELD_NAMES = {
         "id title body severity audience starts_at ends_at send_email show_to_members email_sent_at "
         "email_recipient_count cancelled_at cancelled_by created_by created_at".split()),
     "space_controls.PlatformAnnouncementTarget": frozenset("id announcement makerspace".split()),
+    "space_controls.PlatformAnnouncementEmailClaim": frozenset(
+        "id announcement recipient_id claimed_at sent_at result retried".split()),
     "managed_hosting.HostingPlan": frozenset(
         "id key name description is_active trial_days price_minor currency billing_period limits allowed_modules "
         "created_by created_at updated_at".split()),

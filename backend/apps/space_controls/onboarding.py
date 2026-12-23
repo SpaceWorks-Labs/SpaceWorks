@@ -131,6 +131,11 @@ def approve(actor, request_id, *, name="", slug="", organization_id=None, new_or
         invitation_requested = bool(invite_manager and row.applicant_email)
         if invitation_requested:
             invitation = _invite(actor, space, row.applicant_email)
+            if invitation is None and from_control:
+                # /control/ approval is all or nothing (line-platform-02-r2): no space without its manager's invitation.
+                raise ValidationError({"detail": gettext(
+                    "The Space Manager invitation could not be issued (Email could not be turned on for the "
+                    "space). Nothing was created.")})
             _invite_organization(actor, row, owner.organization, new_owner=owner_id is None, from_control=from_control)
         audit.record(actor, "space_control.space_onboarded", makerspace=space, target=space, meta={
             "hosting_request_id": row.pk, "manager_invited": invitation is not None,

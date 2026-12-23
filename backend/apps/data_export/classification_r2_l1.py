@@ -7,7 +7,8 @@
 * New `Event` columns: `listing`, `page_state`, `delivery_mode` are plain settings;
   `join_url_encrypted` is deployment-key ciphertext and is always omitted (the join link
   is re-entered on the target, like every encrypted integration credential).
-* `EventSeries.listing` and the Makerspace closed-for-now banner are plain settings.
+* `EventSeries.listing`, the Makerspace closed-for-now banner and its accessibility notes
+  (persona-fx-public F7, public venue text with no person in it) are plain settings.
 """
 
 from .types import TenantPredicate
@@ -20,7 +21,7 @@ EXPORTED_FIELDS = {
 EXTRA_FIELDS = {
     "events.Event": "listing page_state delivery_mode join_url_encrypted",
     "events.EventSeries": "listing",
-    "makerspaces.Makerspace": "public_closed_notice public_reopens_on",
+    "makerspaces.Makerspace": "public_closed_notice public_reopens_on accessibility_notes",
 }
 DATASET_SPECS = {
     "events.EventShortLink": ("events/short_links.csv", TenantPredicate(("makerspace",))),

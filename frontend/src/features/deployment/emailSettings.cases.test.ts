@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { emailForm, emailPayload, emailValidation, optionalProviderFields, PROVIDER_FIELDS, type EmailForm, type EmailSettings } from "./emailSettings";
 
 const form = (over: Partial<EmailForm> = {}): EmailForm => ({ ...emailForm(), ...over });
-const saved = (over: Partial<EmailSettings> = {}): EmailSettings => ({ smtp_host: "", smtp_port: 587, smtp_username: "", smtp_password_set: false,
+const saved = (over: Partial<EmailSettings> = {}): EmailSettings => ({ email_provider_configured: false, smtp_host: "", smtp_port: 587, smtp_username: "", smtp_password_set: false,
   smtp_use_tls: true, smtp_use_ssl: false, ...over });
 
 describe("emailForm", () => {

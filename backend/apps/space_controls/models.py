@@ -141,3 +141,25 @@ class PlatformAnnouncementTarget(models.Model):
         constraints = [
             models.UniqueConstraint(fields=("announcement", "makerspace"), name="uniq_announcement_target"),
         ]
+
+
+class PlatformAnnouncementEmailClaim(models.Model):
+    """At-most-once announcement mail (owner decision O5): one row per recipient, committed before the send.
+
+    A claim with no ``sent_at`` means the send may or may not have happened (the worker died
+    between claiming and recording). The sweep leaves it alone for an hour, then sends once more
+    (``retried``); a second stuck claim is recorded as failed. ``recipient_id`` is the user id the
+    announcement's ``email_deliveries`` is keyed by, not an identity link.
+    """
+
+    announcement = models.ForeignKey(PlatformAnnouncement, on_delete=models.CASCADE, related_name="email_claims")
+    recipient_id = models.PositiveBigIntegerField()
+    claimed_at = models.DateTimeField()
+    sent_at = models.DateTimeField(null=True, blank=True)
+    result = models.CharField(max_length=32, blank=True, default="")
+    retried = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("announcement", "recipient_id"), name="uniq_announcement_email_claim"),
+        ]

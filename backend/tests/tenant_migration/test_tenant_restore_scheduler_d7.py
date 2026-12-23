@@ -28,7 +28,7 @@ def adapter(monkeypatch, responses):
         value = responses.pop(0)
         if isinstance(value, Exception):
             raise value
-        return subprocess.CompletedProcess(argv, 0, json.dumps(value), "")
+        return subprocess.CompletedProcess(argv, 0, json.dumps(value).encode("utf-8"), b"")  # bytes mode
 
     monkeypatch.setattr(subprocess, "run", run)
     return ExternalSchedulerCallbacks("/provider/control", required_jobs=JOBS), calls

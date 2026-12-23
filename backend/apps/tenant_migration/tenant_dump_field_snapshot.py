@@ -289,7 +289,7 @@ FIRST_PARTY_FIELD_NAMES["makerspaces.Makerspace"] |= {"loan_context_generations"
 from .catalog_booking_decision import FIELD_NAMES as BOOKING_DECISION_FIELDS
 FIRST_PARTY_FIELD_NAMES.update(BOOKING_DECISION_FIELDS)
 FIRST_PARTY_FIELD_NAMES["makerspaces.StorageQuotaReservation"] = frozenset(
-    "id makerspace object_key final_key staging_key bucket final_bucket storage_endpoint kind size_bytes converted cleaning released expires_at created_at".split())
+    "id makerspace object_key final_key staging_key bucket final_bucket storage_endpoint kind size_bytes converted cleaning released expires_at next_attempt_at created_at".split())
 from .catalog_account_profile import FIELD_NAMES as ACCOUNT_PROFILE_FIELDS, EXTRA_FIELDS as ACCOUNT_PROFILE_EXTRA  # noqa: E402
 FIRST_PARTY_FIELD_NAMES.update(ACCOUNT_PROFILE_FIELDS)
 for _label, _names in ACCOUNT_PROFILE_EXTRA.items():

@@ -127,7 +127,7 @@ CORE_AUDIT_META_REFERENCES = _merge_references(
     _reference(
         R, "evidence.EvidencePhoto", ("evidence.attached", "evidence_id"),
         ("problem_report.triaged", "evidence_id"),
-        (REQUEST_ISSUED_ACTION, "evidence_id"),
+        (REQUEST_ISSUED_ACTION, "evidence_id"), ("public_tool.checked_out", "evidence_id"),
     ),
     # The cleanup audit names a photo that no longer exists: inert source provenance.
     _reference(
@@ -186,6 +186,7 @@ CORE_AUDIT_META_REFERENCES = _merge_references(
         ("event.series_organizer_deleted", "series_id"),
         ("event.series_collaboration_accepted", "series_id"),
         ("event.series_collaboration_declined", "series_id"),
+        ("event.series_collaboration_left", "series_id"),
     ),
     _reference(
         R, "makerspaces.MakerspaceWaiver",

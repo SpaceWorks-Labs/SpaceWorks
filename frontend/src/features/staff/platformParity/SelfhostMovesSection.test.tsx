@@ -35,6 +35,20 @@ describe("SelfhostMovesSection", () => {
     expect(screen.getByText("Delete file…", { selector: "button", exact: true })).toHaveAccessibleName(/^Delete file… West Lab$/);
   });
 
+  it("explains the interrupted-export and platform-key failure codes instead of showing them raw", async () => {
+    const labels = {
+      export_interrupted: "export interrupted; run it again",
+      platform_key_retired: "platform key rotated out; configure the new key",
+      platform_key_missing: "platform key not configured",
+    };
+    const failed = Object.keys(labels).map((code, index) => ({
+      ...base, id: `f${index}`, makerspace_name: `Lab ${index}`, status: "failed", status_label: "Failed", failure_code: code }));
+    request.mockResolvedValue({ count: failed.length, next: null, previous: null, results: failed } as never);
+    const { container } = renderSection();
+    for (const label of Object.values(labels)) expect(await screen.findByText(label, { exact: false })).toBeInTheDocument();
+    for (const code of Object.keys(labels)) expect(container).not.toHaveTextContent(code);
+  });
+
   it("keeps the visible preparing action named while its one-use link loads", async () => {
     request.mockImplementation(async (_path, init) => (init?.method ? new Promise(() => {}) : { count: 3, next: null, previous: null, results: moves }) as never);
     renderSection();

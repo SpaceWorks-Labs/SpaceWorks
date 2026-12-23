@@ -43,6 +43,7 @@ def account_profile_records(user):
     photo_rows = [] if photo is None else [{
         "content_type": photo.content_type, "size_bytes": photo.size_bytes, "width_px": photo.width_px,
         "height_px": photo.height_px, "consent_at": photo.consent_at, "consent_version": photo.consent_version,
+        "consent_locale": photo.consent_locale,
         "crop": None if photo.crop_x is None else {
             "x": photo.crop_x, "y": photo.crop_y, "width": photo.crop_width, "height": photo.crop_height},
         "created_at": photo.created_at, "updated_at": photo.updated_at,

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { actionFieldErrors } from "./ActionDialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -32,7 +32,7 @@ export function SubdomainProvisionSection({ makerspaceId }: { makerspaceId: numb
       client.setQueryData(spaceDomainKey(makerspaceId), row);
       void client.invalidateQueries({ queryKey: healthKey });
       setLabel("");
-      toast(t`Subdomain provisioned: ${row.frontend_domain ?? ""}`);
+      toast(t`Subdomain provisioned: ${ph({ frontendDomain: row.frontend_domain ?? "" })}`);
     },
   });
   if (space.isLoading) return null;
@@ -62,7 +62,7 @@ export function SubdomainProvisionSection({ makerspaceId }: { makerspaceId: numb
         {provision.isPending ? <><BoxArt size={16} mono />{t`Provisioning…`}</> : t`Provision subdomain`}
       </button>
     </form>
-    {replacesCustom ? <p className="text-sm text-warn-ink">{t`This replaces the custom domain ${domain ?? ""}.`}</p> : null}
+    {replacesCustom ? <p className="text-sm text-warn-ink">{t`This replaces the custom domain ${ph({ domain: domain ?? "" })}.`}</p> : null}
     {subdomainErrors.general ? <ErrorText message={subdomainErrors.general} /> : null}
   </section>;
 }

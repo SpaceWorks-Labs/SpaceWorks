@@ -1,7 +1,6 @@
 """Superadmin managed-hosting screens (#187A, #190 web parity). Every route 404s while
 MANAGED_PLANS_ENABLED is off; writes need recent re-authentication and are audited."""
 
-from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.shortcuts import get_object_or_404
@@ -64,10 +63,10 @@ class PlanDetailView(_Platform):
     @extend_schema(tags=TAGS, summary="Change a hosting plan", request=s.HostingPlanSerializer,
                    parameters=[OpenApiParameter("dry_run", bool, description="Preview: run the full save, return the "
                                                 "same `over_limit` summary, then roll everything back (no plan change, no audit row).")],
-                   description="Lists affected spaces among the first 50 checked by ID. When "
-                               "`HOSTING_PLAN_FULL_OVER_LIMIT_PREVIEW` is enabled, it checks all assignments and "
-                               "returns totals and the first 50 affected spaces. New writes over a limit are "
-                               "refused with `plan_limit_reached`.",
+                   description="Checks every space on the plan (decision 2035): `over_limit` lists the first 50 "
+                               "affected spaces by ID, `over_limit_total` counts all of them and `checked` is the "
+                               "number of assignments scanned (both 0 when no limit, module or active flag changed). "
+                               "New writes over a limit are refused with `plan_limit_reached`.",
                    responses={200: s.HostingPlanPatchResultSerializer, **errors(400, 401, 403, 404)})
     def patch(self, request, pk):
         plan = get_object_or_404(HostingPlan, pk=pk)
@@ -81,10 +80,10 @@ class PlanDetailView(_Platform):
             data = dict(s.HostingPlanSerializer(saved).data)
             touched = {"limits", "allowed_modules", "is_active"} & set(body.validated_data)
             if touched:
-                full_scan = getattr(settings, "HOSTING_PLAN_FULL_OVER_LIMIT_PREVIEW", False)
-                data.update(over_limit_summary(saved, full_scan=full_scan))
+                # Decision 2035 / line-platform-02-r2 P2-F6: always scan every assignment, never stop at 50.
+                data.update(over_limit_summary(saved, full_scan=True))
             else:
-                data["over_limit"] = []
+                data.update(over_limit=[], over_limit_total=0, checked=0)
             data["dry_run"] = dry_run
             if dry_run:
                 transaction.set_rollback(True)

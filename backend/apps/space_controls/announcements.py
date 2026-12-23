@@ -25,6 +25,7 @@ from apps.makerspaces.lifecycle_authority import require_platform_superadmin
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.servability import servable_queryset
 
+from . import announcement_claims as claims
 from .errors import SpaceControlConflict
 from .models import PlatformAnnouncement, PlatformAnnouncementTarget
 
@@ -153,7 +154,8 @@ def _resolve_pending(deliveries, now):
 
 
 def _save_delivery_state(row, deliveries, now):
-    pending = any(isinstance(value, int) for value in deliveries.values())
+    # An outbox log id or an in-flight claim keeps the row on the pending sweep.
+    pending = any(isinstance(value, int) or value == claims.IN_FLIGHT for value in deliveries.values())
     row.email_deliveries = deliveries
     row.email_pending = pending
     row.email_recipient_count = sum(value == "sent" for value in deliveries.values())
@@ -173,31 +175,51 @@ def _save_delivery_state(row, deliveries, now):
     })
 
 
-@transaction.atomic
 def _send_due_row(pk, now):
-    row = A.objects.select_for_update(skip_locked=True).filter(pk=pk).first()
+    """Claim (committed), send outside any transaction, then record. At most once per recipient (O5)."""
+    row, sends, attempted = _claim_sends(pk, now)
     if row is None:
         return False
+    for user_id, address in sends:
+        claims.mark(pk, user_id, _deliver(row, user_id, address), now)
+    _record_deliveries(pk, now, attempted)
+    return attempted
+
+
+@transaction.atomic
+def _claim_sends(pk, now):
+    row = A.objects.select_for_update(skip_locked=True).filter(pk=pk).first()
+    if row is None:
+        return None, [], False
     first_attempt = not (row.email_sent_at or row.email_skipped_at or row.email_failed_count or row.email_pending)
-    deliveries = dict(row.email_deliveries)
-    _resolve_pending(deliveries, now)
     if not (first_attempt or row.email_retry_requested):
-        if deliveries != row.email_deliveries:
-            _save_delivery_state(row, deliveries, now)
-        return False
+        # Only a still-live announcement resends a stuck claim; otherwise it is recorded as failed.
+        addresses = (lambda: _recipients(row)) if status(row, now) == "live" else dict
+        sends = claims.stuck(row, now, addresses) if claims.has_stuck(row, now) else []
+        return row, sends, False
     if status(row, now) != "live":
         row.email_skipped_at, row.email_retry_requested = now, False
         row.save(update_fields=["email_skipped_at", "email_retry_requested"])
         audit.record(None, "space_control.announcement_email_skipped", makerspace=None, target=row,
                      meta={"reason": status(row, now)})
-        return False
-    recipients = _recipients(row)
+        return None, [], False
+    everyone = recipients = _recipients(row)
     if row.email_retry_requested:
-        recipients = {user_id: recipients.get(user_id) for user_id, state in deliveries.items() if state == "failed"}
-    for user_id, address in recipients.items():
-        deliveries[user_id] = _deliver(row, user_id, address) if address else "skipped"
-    _save_delivery_state(row, deliveries, now)
-    return True
+        deliveries = claims.overlay(row, dict(row.email_deliveries))
+        _resolve_pending(deliveries, now)
+        recipients = {user_id: everyone.get(user_id) for user_id, state in deliveries.items() if state == "failed"}
+    sends = claims.claim(row, recipients, now, reset=row.email_retry_requested)
+    return row, sends + claims.stuck(row, now, lambda: everyone), True
+
+
+@transaction.atomic
+def _record_deliveries(pk, now, attempted):
+    row = A.objects.select_for_update().get(pk=pk)
+    deliveries = claims.overlay(row, dict(row.email_deliveries))
+    _resolve_pending(deliveries, now)
+    claims.write_back(row, deliveries)
+    if attempted or deliveries != row.email_deliveries:
+        _save_delivery_state(row, deliveries, now)
 
 
 def send_due_emails(now=None):

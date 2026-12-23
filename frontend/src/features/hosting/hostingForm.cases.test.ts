@@ -36,14 +36,18 @@ describe("hostingFieldErrors", () => {
 describe("hostingErrorText", () => {
   it("explains a rate limit", () => expect(hostingErrorText(new StructuredApiError(429, {}), "nf")).toBe("Too many requests from this connection. Please try again later."));
   it("uses the caller's not-found copy for a 404", () => expect(hostingErrorText(new StructuredApiError(404, {}), "This invite is gone.")).toBe("This invite is gone."));
-  it("prefers the non-field error on a 400, then the detail, then the generic prompt", () => {
+  it("prefers the non-field error on a 400, then the generic prompt, never the raw detail", () => {
     expect(hostingErrorText(new StructuredApiError(400, { non_field_errors: ["Pick one"] } as never), "nf")).toBe("Pick one");
-    expect(hostingErrorText(new StructuredApiError(400, { detail: "Detail text" }), "nf")).toBe("Detail text");
+    expect(hostingErrorText(new StructuredApiError(400, { detail: "Detail text" }), "nf")).toBe("Check the highlighted fields and try again.");
     expect(hostingErrorText(new StructuredApiError(400, { space_name: ["x"] } as never), "nf")).toBe("Check the highlighted fields and try again.");
   });
-  it("passes any other status through as the error message", () => expect(hostingErrorText(new StructuredApiError(503, { detail: "Down for work" }), "nf")).toBe(new StructuredApiError(503, { detail: "Down for work" }).message));
-  it("uses a plain Error's message and a generic line for anything else", () => {
-    expect(hostingErrorText(new Error("offline"), "nf")).toBe("offline");
+  it("shows the generic line for any other status, never the server's detail", () => {
+    const text = hostingErrorText(new StructuredApiError(503, { detail: "Down for work" }), "nf");
+    expect(text).toBe("Could not send your request.");
+    expect(text).not.toContain("Down for work");
+  });
+  it("shows the generic line for a plain Error and anything else, never the raw message", () => {
+    expect(hostingErrorText(new Error("offline"), "nf")).toBe("Could not send your request.");
     expect(hostingErrorText("weird", "nf")).toBe("Could not send your request.");
   });
 });

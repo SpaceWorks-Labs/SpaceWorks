@@ -167,6 +167,10 @@ def test_platform_limit_copy_is_in_the_english_catalogue():
     assert set(platform_limits.LABELS.values()) | set(space_quotas.LABELS.values()) <= msgids
     assert "This space has used the {what} allowed by the platform ({limit})." in msgids
     assert "{label}: {percent} of the plan is used." in msgids
+    # line-platform-02-r2 P2-F5: the monthly plan allowances and their refusal.
+    from apps.managed_hosting import enforcement
+    assert set(enforcement.MONTHLY_LABELS.values()) <= msgids
+    assert "This space has used the {what} included in its plan ({limit})." in msgids
 
 
 @pytest.mark.django_db

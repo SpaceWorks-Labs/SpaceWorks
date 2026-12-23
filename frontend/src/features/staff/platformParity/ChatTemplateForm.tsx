@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState, type FormEvent } from "react";
 import { Field } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
@@ -28,7 +28,7 @@ export function ChatTemplateForm({ spaceId, surface = "platform", row, onDone }:
       onDone?.();
     } });
   };
-  return <form className="grid gap-4 p-3" aria-label={row ? t`Edit the ${row.event} template` : t`New chat template`} onSubmit={submit} noValidate>
+  return <form className="grid gap-4 p-3" aria-label={row ? t`Edit the ${ph({ event: row.event })} template` : t`New chat template`} onSubmit={submit} noValidate>
     <div className="grid gap-4 sm:grid-cols-2">
       <Field label={t`Feature`} hint={t`For example hardware_requests.`} error={fieldError(save.error, "feature")}>
         <input className="desk-input" value={form.feature} maxLength={32} spellCheck={false} onChange={event => set("feature", event.target.value)} />
@@ -37,7 +37,7 @@ export function ChatTemplateForm({ spaceId, surface = "platform", row, onDone }:
         <input className="desk-input" value={form.event} maxLength={64} spellCheck={false} onChange={event => set("event", event.target.value)} />
       </Field>
     </div>
-    <Field label={t`Message`} hint={t`Django template syntax: {{ variable }} and {% if %} tags.`} error={fieldError(save.error, "text_body")}>
+    <Field label={t`Message`} hint={t`Django template syntax: ${ph({ variableToken: "{{ variable }}" })} and ${ph({ ifToken: "{% if %}" })} tags.`} error={fieldError(save.error, "text_body")}>
       <textarea className="desk-input min-h-32 code-text" value={form.text_body} onChange={event => set("text_body", event.target.value)} />
     </Field>
     <label className="flex min-h-11 items-center gap-3 text-sm text-ink">

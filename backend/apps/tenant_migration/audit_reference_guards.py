@@ -19,6 +19,10 @@ from .audit_references import (
 
 APPS_DIR = Path(apps.__file__).resolve().parent
 UNRESOLVED_ALLOWLIST = Path(__file__).with_name("audit_reference_unresolved.json")
+# What the detector reports. An allow-list reason must say why the import is safe, never repeat these.
+DETECTOR_CATEGORIES = frozenset({
+    "dynamic action", "non-literal meta", "non-literal meta key", "dynamic context action",
+})
 
 
 @dataclass(frozen=True)
@@ -155,10 +159,7 @@ def validate_audit_meta_references(declarations=AUDIT_META_REFERENCES, *, discov
         raise ReferenceRegistryError(
             f"audit meta ID paths drifted; missing={sorted(missing)}"
         )
-    allowed = Counter({
-        (entry["path"], entry["reason"], entry["fingerprint"]): entry["count"]
-        for entry in json.loads(UNRESOLVED_ALLOWLIST.read_text(encoding="utf-8"))
-    })
+    allowed = unresolved_allowlist()
     unexpected = []
     for item in discovery.unresolvable:
         key = (item.path, item.reason, item.fingerprint)
@@ -168,6 +169,9 @@ def validate_audit_meta_references(declarations=AUDIT_META_REFERENCES, *, discov
             allowed[key] -= 1
     if unexpected:
         raise ReferenceRegistryError(f"Unresolved audit meta calls: {', '.join(unexpected)}")
+    stale = sorted(f"{path} ({category})" for (path, category, _), left in allowed.items() if left)
+    if stale:
+        raise ReferenceRegistryError(f"Stale unresolved audit allow-list entries: {', '.join(stale)}")
     for edge, declaration in declarations.items():
         if declaration.disposition is AuditReferenceDisposition.REMAP:
             if declaration.target_model_label not in EXPORTED_MODELS:
@@ -176,6 +180,21 @@ def validate_audit_meta_references(declarations=AUDIT_META_REFERENCES, *, discov
                     f"{declaration.target_model_label}"
                 )
     return discovery
+
+
+def unresolved_allowlist(path=UNRESOLVED_ALLOWLIST):
+    """Allowed (path, category, fingerprint) counts; every entry carries a reviewed reason (decision 2074)."""
+    from .reference_guards import ReferenceRegistryError
+
+    allowed = Counter()
+    for entry in json.loads(Path(path).read_text(encoding="utf-8")):
+        reason = str(entry.get("reason") or "").strip()
+        if entry.get("category") not in DETECTOR_CATEGORIES or not reason or reason in DETECTOR_CATEGORIES:
+            raise ReferenceRegistryError(
+                f"Unresolved audit allow-list entry needs a category and a reviewed reason: {entry.get('path')}"
+            )
+        allowed[(entry["path"], entry["category"], entry["fingerprint"])] += entry["count"]
+    return allowed
 
 
 def _discover_dict(action, mapping, prefix, meta_paths, id_paths, unresolved, path, call):

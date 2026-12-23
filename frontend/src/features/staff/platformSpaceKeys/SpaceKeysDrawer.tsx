@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { Callout, DetailDrawer, ErrorText, KeyValueCard, RelativeTime } from "../../../components/ui";
@@ -24,7 +24,7 @@ export function SpaceKeysDrawer({ card, onClose }: { card: HealthCard; onClose: 
   const [action, setAction] = useState<KeyAction | null>(null);
   const data = keys.data;
   const chosen = keyActions().find(row => row.action === action);
-  return <DetailDrawer open title={t`Keys of ${card.name}`} onClose={onClose}>
+  return <DetailDrawer open title={t`Keys of ${ph({ cardName: card.name })}`} onClose={onClose}>
     {keys.isLoading ? <LogoLoader size={48} className="min-h-40 py-3" /> : keys.isError || !data
       ? <ErrorText resource={t`this space's keys`} onRetry={isRetryable(keys.error) ? () => { void keys.refetch(); } : undefined} /> : <div className="grid gap-6">
       {data.rls_mode !== "enforce" ? <Callout size="inline" tone="warn" lead={rlsLead(data.rls_mode)}
@@ -39,7 +39,7 @@ export function SpaceKeysDrawer({ card, onClose }: { card: HealthCard; onClose: 
       ]} />
       <section aria-labelledby="space-key-actions" className="grid gap-3">
         <h3 id="space-key-actions" className="title-panel">{t`Rotate`}</h3>
-        <p className="text-sm text-muted"><Trans>Each one asks you to type <code>{card.slug}</code> and confirm your sign-in. It is recorded in this space's audit log.</Trans></p>
+        <p className="text-sm text-muted"><Trans>Each one asks you to type <code>{ph({ cardSlug: card.slug })}</code> and confirm your sign-in. It is recorded in this space's audit log.</Trans></p>
         <div className="flex flex-wrap gap-2">{keyActions().map(row => {
           const blocked = Boolean(data.running) && row.action !== "rotate_publishable_key";
           const off = Boolean(row.needsPii) && !data.pii_encryption_enabled;
@@ -60,6 +60,6 @@ export function SpaceKeysDrawer({ card, onClose }: { card: HealthCard; onClose: 
     {chosen ? <TypedConfirmDialog title={chosen.label} confirmLabel={chosen.label} expected={card.slug} what={t`space's web address name`}
       message={chosen.message} pending={rotate.isPending} error={rotate.error} onCancel={() => setAction(null)}
       onConfirm={typed => rotate.mutate({ action: chosen.action, confirm_slug: typed },
-        { onSuccess: () => { toast(t`${chosen.label}: started.`); setAction(null); } })} /> : null}
+        { onSuccess: () => { toast(t`${ph({ chosenLabel: chosen.label })}: started.`); setAction(null); } })} /> : null}
   </DetailDrawer>;
 }

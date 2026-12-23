@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect } from "react";
 import { Icon } from "../../components/ui";
 import { toneSurfaceClasses } from "../../components/ui/tones";
@@ -21,7 +21,7 @@ export function superadminWriteGuard(notice: NoticeSpace, confirm: (message: str
     if (path.startsWith("/admin/platform/")) return true;
     const at = acknowledged.get(notice.id);
     if (at !== undefined && Date.now() - at < ACKNOWLEDGED_FOR_MS) return true;
-    const ok = confirm(t`${superadminWarning(notice)}
+    const ok = confirm(t`${ph({ superadminWarning: superadminWarning(notice) })}
 
 Continue with this change?`);
     if (ok) acknowledged.set(notice.id, Date.now());

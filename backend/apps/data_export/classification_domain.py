@@ -10,7 +10,7 @@ EXPORTED_MODEL_FIELDS = {
     "machines.MembershipMachineScope": "id membership machine created_at",
     "notifications.MemberNotificationPreference": "id makerspace user feature channel enabled updated_at",
     "operations.SavedView": "id makerspace owner name entity state shared created_at updated_at",
-    "makerspaces.MakerspaceLoanPolicy": "id makerspace default_loan_days loan_renewal_mode loan_max_renewals loan_renewal_days loan_max_active loan_max_items loan_reminder_offsets_hours loan_escalate_overdue_days account_self_renewal updated_at",
+    "makerspaces.MakerspaceLoanPolicy": "id makerspace default_loan_days loan_renewal_mode loan_max_renewals loan_renewal_days loan_max_active loan_max_items loan_reminder_offsets_hours loan_escalate_overdue_days block_new_loans_after_overdue_days account_self_renewal updated_at",
     "apiclients.ApiClient": "id label client_id secret_encrypted previous_secret_encrypted previous_secret_valid_until client_type scopes rate_limit_tier makerspace allowed_origins is_active last_seen_at last_seen_ip import_provenance_digest credential_delivered_at created_by created_at updated_at",
     "apiclients.ApiKeyRequest": "id makerspace requester label reason allowed_origins status resolution_note resolved_by resolved_at created_at updated_at",
     "audit.AuditLog": "id actor action target_type target_id makerspace meta event_uuid row_mac created_at",

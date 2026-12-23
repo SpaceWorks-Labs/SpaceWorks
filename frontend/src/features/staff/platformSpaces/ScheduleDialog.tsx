@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Field } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
@@ -24,8 +24,8 @@ export function ScheduleDialog({ card, onClose }: { card: HealthCard; onClose: (
   return <ActionDialog title={archived ? t`Schedule the purge` : t`Schedule archive & purge`} tone="danger"
     confirmLabel={archived ? t`Schedule purge` : t`Schedule`} pending={mutation.isPending} error={mutation.error} canSubmit={canSubmit}
     message={archived
-      ? t`${card.name} is archived. Its data is deleted for good when the grace period ends. You can cancel the schedule until then.`
-      : t`${card.name} is archived on the date you choose and its data is deleted for good when the grace period after that ends. Space Managers get reminders.`}
+      ? t`${ph({ cardName: card.name })} is archived. Its data is deleted for good when the grace period ends. You can cancel the schedule until then.`
+      : t`${ph({ cardName: card.name })} is archived on the date you choose and its data is deleted for good when the grace period after that ends. Space Managers get reminders.`}
     onCancel={onClose}
     onSubmit={() => mutation.mutate({ archive_on: archived || !when ? null : when.toISOString(), purge_grace_days: graceDays, note: note.trim(), confirm_slug: slug.trim() } satisfies ScheduleBody)}>
     {!archived ? <Field label={t`Archive on`} hint={t`Your local time. It must be in the future.`}>
@@ -37,7 +37,7 @@ export function ScheduleDialog({ card, onClose }: { card: HealthCard; onClose: (
     <Field label={t`Note (optional)`} hint={t`Shown to other platform operators, not to the space.`}>
       <textarea className="desk-input min-h-20" maxLength={500} value={note} onChange={event => setNote(event.target.value)} />
     </Field>
-    <Field label={t`Type ${card.slug} to confirm`}>
+    <Field label={t`Type ${ph({ cardSlug: card.slug })} to confirm`}>
       <input className="desk-input" autoComplete="off" autoCapitalize="none" spellCheck={false} value={slug} onChange={event => setSlug(event.target.value)} />
     </Field>
   </ActionDialog>;

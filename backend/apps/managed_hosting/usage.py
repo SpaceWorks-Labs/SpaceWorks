@@ -9,7 +9,7 @@ from django.utils.translation import gettext
 from apps.makerspaces import limits
 from apps.makerspaces.limits_core import RESOURCE_LABELS
 
-from .enforcement import MONTHLY_KEYS, MONTHLY_LABELS, NOT_SET, _assignment, monthly_used, plan_limit
+from .enforcement import MONTHLY_KEYS, NOT_SET, _assignment, monthly_label, monthly_used, plan_limit
 from .limit_catalogue import AMOUNT_KEYS, amount_usage, NEW_KEYS, effective_limit, label_of, registry_keys, unit_of, used_of
 
 WARNING_AT = 80
@@ -99,7 +99,7 @@ def plan_usage(makerspace):
     for key in keys:
         if key in MONTHLY_KEYS and key not in NEW_KEYS:
             limit = plan_limit(makerspace, key)
-            resources.append(_row(key, MONTHLY_LABELS[key], monthly_used(makerspace, key),
+            resources.append(_row(key, monthly_label(key), monthly_used(makerspace, key),
                                   None if limit is NOT_SET else limit, "count"))
             continue
         if key in NEW_KEYS:

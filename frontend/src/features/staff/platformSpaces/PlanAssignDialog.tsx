@@ -1,5 +1,5 @@
 import { formatDate } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { ErrorBlock, Field } from "../../../components/ui";
 import { LogoLoader } from "../../../components/LogoLoader";
@@ -18,13 +18,17 @@ export function PlanAssignDialog({ card, onClose }: { card: HealthCard; onClose:
   const [removing, setRemoving] = useState(false);
   const chosen = planId || (current.data ? String(current.data.plan.id) : "");
   const trialDays = trial.trim() === "" ? null : Number(trial);
-  const canSubmit = current.isSuccess && (removing ? Boolean(current.data)
+  // Decision 2200: the plan a space already has, with no trial length typed, is not a change to save.
+  const samePlan = Boolean(current.data) && chosen === String(current.data?.plan.id);
+  const unchanged = !removing && samePlan && trialDays === null;
+  const canSubmit = current.isSuccess && !unchanged && (removing ? Boolean(current.data)
     : plans.isSuccess && Boolean(chosen) && (trialDays === null || (Number.isInteger(trialDays) && trialDays >= 0)));
   const done = (message: string) => { toast(message); onClose(); };
   const plan = current.isSuccess ? current.data : null;
-  return <ActionDialog title={t`Plan for ${card.name}`} confirmLabel={removing ? t`Remove plan` : t`Save plan`} tone={removing ? "danger" : "default"}
+  return <ActionDialog title={t`Plan for ${ph({ cardName: card.name })}`} confirmLabel={removing ? t`Remove plan` : t`Save plan`} tone={removing ? "danger" : "default"}
     pending={assign.isPending} error={assign.error} canSubmit={canSubmit} onCancel={onClose}
-    message={plan ? (plan.trial_ends_at ? t`Current plan: ${plan.plan.name}, trial until ${formatDate(plan.trial_ends_at)}.` : t`Current plan: ${plan.plan.name}.`)
+    blockedReason={current.isSuccess && unchanged ? t`Nothing has changed yet. Choose another plan or type a trial length.` : undefined}
+    message={plan ? (plan.trial_ends_at ? t`Current plan: ${ph({ name: plan.plan.name })}, trial until ${ph({ trialEndsAt: formatDate(plan.trial_ends_at) })}.` : t`Current plan: ${ph({ name: plan.plan.name })}.`)
       : current.isSuccess ? t`No plan assigned: the fair-use defaults apply.` : current.isLoading ? t`Loading the current plan…` : null}
     onSubmit={() => removing ? assign.mutate(null, { onSuccess: () => done(t`Plan removed.`) })
       : assign.mutate({ plan_id: Number(chosen), trial_days: trialDays }, { onSuccess: () => done(t`Plan saved.`) })}>
@@ -38,7 +42,8 @@ export function PlanAssignDialog({ card, onClose }: { card: HealthCard; onClose:
       </Field>
       {plans.isLoading ? <LogoLoader label={t`Loading plans…`} size={48} className="min-h-16 py-3" /> : null}
       <ErrorBlock error={plans.error} resource={t`hosting plans`} onRetry={() => { void plans.refetch(); }} />
-      <Field label={t`Trial days (optional)`} hint={t`Leave empty to use the plan's own trial length. 0 means no trial.`}>
+      <Field label={t`Trial days (optional)`} hint={samePlan ? t`Leave empty to keep the current trial as it is. A number starts a new trial from today; 0 means no trial.`
+        : t`Leave empty to use the plan's own trial length. 0 means no trial.`}>
         <input className="desk-input" type="number" min={0} inputMode="numeric" value={trial} onChange={event => setTrial(event.target.value)} />
       </Field>
     </> : <p className="text-sm text-ink">{t`The space falls back to the fair-use defaults.`}</p>}

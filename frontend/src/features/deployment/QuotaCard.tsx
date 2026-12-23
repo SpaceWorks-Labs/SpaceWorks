@@ -1,5 +1,5 @@
 import { formatDate, formatDateTime, formatNumber } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
 import { StatusPill } from "../../components/ui";
 import type { UsageSample } from "./types";
 
@@ -8,8 +8,13 @@ function valid(value: number | null): value is number {
 }
 export function formatUsage(value: number | null, unit: UsageSample["unit"]) {
   if (!valid(value)) return t`Unknown`;
-  if (unit === "recipients") return t`${formatNumber(value)} recipients`;
-  return t`${formatNumber(value / 1_000_000, { maximumFractionDigits: 1 })} MB`;
+  // Named placeholders and a CLDR plural (line-web-02-r2 F7, P2-F21).
+  if (unit === "recipients") {
+    const count = formatNumber(value);
+    return plural(value, { one: `${count} recipient`, other: `${count} recipients` });
+  }
+  const megabytes = formatNumber(value / 1_000_000, { maximumFractionDigits: 1 });
+  return t`${megabytes} MB`;
 }
 type QuotaLevel = "unknown" | "stale" | "reached" | "near" | "watch" | "within";
 function quotaLevel(sample: UsageSample): QuotaLevel {
@@ -45,14 +50,21 @@ export function QuotaCard({ label, sample }: { label: string; sample: UsageSampl
   const level = quotaLevel(sample);
   const state = quotaState(sample);
   const warning = level !== "within";
+  const used = formatUsage(sample.used, sample.unit);
+  const cap = formatUsage(sample.cap, sample.unit);
+  const uncertain = formatUsage(sample.uncertain, sample.unit);
+  const usageSource = quotaSourceLabel(sample.source);
+  const capSource = quotaSourceLabel(sample.cap_source);
+  const capChecked = dateLabel(sample.cap_verified_on, "date");
+  const sampled = dateLabel(sample.sampled_at);
   return <section className="min-w-0 rounded-xl border border-line bg-panel p-4" aria-label={label}>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="font-semibold text-ink">{label}</h3>
       <StatusPill tone={level === "reached" ? "danger" : warning ? "warn" : "neutral"} label={state} />
     </div>
-    <p className="mt-3 text-ink">{formatUsage(sample.used, sample.unit)} / {formatUsage(sample.cap, sample.unit)}</p>
-    <p className="mt-1 text-sm text-muted">{t`Uncertain or reserved: ${formatUsage(sample.uncertain, sample.unit)}. Included when evaluating the cap.`}</p>
-    <p className="mt-2 text-xs text-muted">{t`Usage source: ${quotaSourceLabel(sample.source)}. Cap source: ${quotaSourceLabel(sample.cap_source)}. Cap checked: ${dateLabel(sample.cap_verified_on, "date")}. Sampled: ${dateLabel(sample.sampled_at)}.`}</p>
+    <p className="mt-3 text-ink">{t`${used} / ${cap}`}</p>
+    <p className="mt-1 text-sm text-muted">{t`Uncertain or reserved: ${uncertain}. Included when evaluating the cap.`}</p>
+    <p className="mt-2 text-xs text-muted">{t`Usage source: ${usageSource}. Cap source: ${capSource}. Cap checked: ${capChecked}. Sampled: ${sampled}.`}</p>
     {warning ? <p className="mt-2 text-sm text-ink">{level === "unknown" || level === "stale"
       ? t`Ask the operator to refresh usage and verify the provider account allowance.`
       : t`Review the provider account and pending work. Export, migrate or upgrade before reaching the limit; retain immutable history.`}</p> : null}

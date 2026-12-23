@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState, type FormEvent } from "react";
 import { toast } from "../../../components/ui/toastStore";
 import { ActionDialog } from "../platformSpaces/ActionDialog";
@@ -19,7 +19,7 @@ export function RunDrillForm({ configured }: { configured: boolean }) {
     <SingleSpaceSelect value={picked} onChange={setPicked} />
     <button type="submit" className="desk-button-primary w-full sm:w-fit" disabled={!picked || !configured}>{t`Run a drill now`}</button>
     {confirming && picked ? <ActionDialog title={t`Run a restore drill`} confirmLabel={t`Run drill`} pending={run.isPending} error={run.error}
-      onCancel={close} message={t`The newest backup of ${picked.name} is restored into an isolated database and checked. The live space is not changed.`}
+      onCancel={close} message={t`The newest backup of ${ph({ pickedName: picked.name })} is restored into an isolated database and checked. The live space is not changed.`}
       onSubmit={() => run.mutate(picked.id, { onSuccess: () => {
         toast(t`Drill queued. Its report appears below when it finishes.`);
         close();

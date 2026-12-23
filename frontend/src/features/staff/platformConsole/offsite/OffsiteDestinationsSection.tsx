@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { CollapsibleSection, EmptyState, ErrorText, ListRow, Pagination, RelativeTime, StatusPill } from "../../../../components/ui";
@@ -15,7 +15,7 @@ import { isRetryable } from "../../../../lib/api/errors";
 
 function RetireDialog({ destination, onClose }: { destination: Destination; onClose: () => void }) {
   const retire = useRetireDestination();
-  return <TypedConfirmDialog title={t`Retire ${destination.name}`} confirmLabel={t`Retire destination`} expected={destination.name}
+  return <TypedConfirmDialog title={t`Retire ${ph({ destinationName: destination.name })}`} confirmLabel={t`Retire destination`} expected={destination.name}
     what={t`destination name`} pending={retire.isPending} error={retire.error} onCancel={onClose}
     message={t`Pushing stops and the stored keys are wiped. Copies already in the bucket stay there; the journal is kept. This cannot be undone: register a new destination to resume.`}
     onConfirm={() => retire.mutate(destination.id, { onSuccess: () => { toast(t`Destination retired.`); onClose(); } })} />;
@@ -24,7 +24,7 @@ function RetireDialog({ destination, onClose }: { destination: Destination; onCl
 /** " · keeps N days · last copy <when>": each clause one message, the relative time kept as an element. */
 function DestinationMeta({ destination, where }: { destination: Destination; where: string }) {
   const lastCopy = destination.last_success_at ? <RelativeTime date={destination.last_success_at} exact /> : null;
-  return <>{where}{plural(destination.retention_days, { one: " · keeps # day", other: " · keeps # days" })}
+  return <>{where}{plural(ph({ retentionDays: destination.retention_days }), { one: " · keeps # day", other: " · keeps # days" })}
     {lastCopy ? <Trans> · last copy {lastCopy}</Trans> : t` · no copy yet`}</>;
 }
 

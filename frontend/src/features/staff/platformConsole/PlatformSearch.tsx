@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ListRow } from "../../../components/ui";
@@ -29,9 +29,9 @@ export function PlatformSearch({ spaceNames }: { spaceNames: Record<number, stri
       aria-describedby={`${id}-hint`} />
     <p id={`${id}-hint`} className="text-xs text-muted">{t`Type at least 3 characters. Results show which space a match belongs to, never its records.`}</p>
     <div role="status" aria-live="polite" className="text-sm text-muted">
-      {ready && search.isFetching ? t`Searching…` : ready && search.isSuccess ? t`${hits.length} matches` : ""}
+      {ready && search.isFetching ? t`Searching…` : ready && search.isSuccess ? t`${ph({ hitsCount: hits.length })} matches` : ""}
     </div>
-    {ready && search.isError ? <p role="alert" className="text-sm text-danger">{t`Search didn't work: ${search.error.message}`}</p> : null}
+    {ready && search.isError ? <p role="alert" className="text-sm text-danger">{t`Search didn't work: ${ph({ errorMessage: search.error.message })}`}</p> : null}
     {ready && search.isSuccess && !hits.length ? <p className="text-sm text-muted">{t`No space, person or receipt matches that.`}</p> : null}
     {hits.length ? <ul className="grid gap-2">{hits.map((hit, index) => {
       const spaces = hit.kind === "person" ? hit.space_ids ?? [] : hit.space_id ? [hit.space_id] : [];
@@ -40,7 +40,7 @@ export function PlatformSearch({ spaceNames }: { spaceNames: Record<number, stri
         meta={`${KIND()[hit.kind]}${where ? ` · ${where}` : hit.kind === "person" ? ` · ${t`No staff or member role in a live space`}` : ""}`}
         right={spaces.length ? <div className="flex flex-wrap gap-2">{spaces.slice(0, 3).map(space => <button key={space} type="button" className="desk-button min-h-11"
           onClick={() => open(space, hit.kind === "receipt" ? `/admin/payments?search=${encodeURIComponent(hit.label)}` : hit.kind === "person" ? "/admin/members" : "/admin/dashboard")}>
-          {t`Open in ${spaceNames[space] ?? t`space #${space}`}`}</button>)}</div> : undefined} /></li>;
+          {t`Open in ${ph({ spaceName: spaceNames[space] ?? t`space #${space}` })}`}</button>)}</div> : undefined} /></li>;
     })}</ul> : null}
   </div>;
 }

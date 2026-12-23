@@ -195,6 +195,7 @@ def test_external_pointer_refuses_invalid_static_config(failed_fact):
         validate_static_preflight(replace(facts, topology=topology))
 
 
+@pytest.mark.filterwarnings("error::pytest.PytestUnhandledThreadExceptionWarning")
 def test_external_scheduler_refuses_invalid_utf8_stdout(monkeypatch):
     run = subprocess.run
 

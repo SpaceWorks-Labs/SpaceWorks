@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Field } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
@@ -34,7 +34,7 @@ export function TransferOwnershipDialog({ card, onClose }: { card: HealthCard; o
   const toggle = (slug: string) => setRoles(current => current.includes(slug) ? current.filter(item => item !== slug) : [...current, slug]);
   return <ActionDialog title={t`Transfer ownership`} confirmLabel={t`Transfer ownership`} pending={mutation.isPending} error={mutation.error}
     canSubmit={canSubmit} onCancel={onClose}
-    message={t`The new Space Manager takes over ${card.name}. If the email has no account here yet, they are invited first.`}
+    message={t`The new Space Manager takes over ${ph({ cardName: card.name })}. If the email has no account here yet, they are invited first.`}
     onSubmit={() => mutation.mutate({ email: email.trim(), previous_membership_id: previous,
       previous_outcome: outcome, previous_roles: needsRoles ? roles : [] } satisfies TransferBody)}>
     <Field label={t`New manager's email`}>

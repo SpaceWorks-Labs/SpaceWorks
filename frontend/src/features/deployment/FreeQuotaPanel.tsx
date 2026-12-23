@@ -1,10 +1,10 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { Callout, StatusPill } from "../../components/ui";
 import { dateLabel, QuotaCard } from "./QuotaCard";
 import type { FreeUsage } from "./types";
 
-function providerLabel(provider: string) {
+export function providerLabel(provider: string) {
   switch (provider) {
     case "smtp": return t`SMTP`;
     case "resend": return t`Resend`;
@@ -15,6 +15,19 @@ function providerLabel(provider: string) {
     case "sendgrid": return t`SendGrid`;
     default: return t`Unknown`;
   }
+}
+
+type EmailAccount = NonNullable<FreeUsage["email_accounts"]>[number];
+
+// Named placeholders only (line-web-02-r2 F7, P2-F21): the catalogue carries `{accepted}`, never `{0}`.
+function accountTotalsText({ accepted, reserved, uncertain }: EmailAccount) {
+  return t`Accepted today: ${accepted}. Reserved: ${reserved}. Uncertain: ${uncertain}.`;
+}
+
+function accountCapsText({ daily_cap, monthly_charged: charged, monthly_cap, reset_timezone: zone }: EmailAccount, unknown: string) {
+  const daily = daily_cap ?? unknown;
+  const monthly = monthly_cap ?? unknown;
+  return t`Daily cap: ${daily}. Month charged: ${charged} / ${monthly}. Reset timezone: ${zone}.`;
 }
 
 export function FreeQuotaPanel({ usage }: { usage: FreeUsage }) {
@@ -39,6 +52,9 @@ export function FreeQuotaPanel({ usage }: { usage: FreeUsage }) {
     : usage.tick.state === "never" && !usage.tick.last_completed_at ? t`Never run`
     : age === null || usage.tick.state === "unknown" ? t`Unknown completion` : stale ? t`Overdue` : t`Recent completion`;
   const unknown = t`Unknown`;
+  const minutes = age ?? unknown;
+  const contact = dateLabel(usage.tick.last_contact_at);
+  const failed = usage.tick.failed_tasks ?? unknown;
   const intervalMinutes = Math.round(interval / 60);
   const intervalText = Number.isFinite(interval) && intervalMinutes > 0
     ? plural(intervalMinutes, { one: "# minute", other: "# minutes" }) : unknown;
@@ -54,17 +70,20 @@ export function FreeQuotaPanel({ usage }: { usage: FreeUsage }) {
     <p className="text-sm text-muted">{t`Application totals may omit other workloads on a shared provider account. Pending email: ${pendingEmail}. Uncertain email: ${uncertainEmail}. Check the provider account for its reset timezone and monthly allowance. Accepted sends are distinct from inbox delivery; uncertain sends remain reserved.`}</p>
     {usage.email_accounts?.map((account) => <div key={account.label} className="rounded-xl border border-line bg-panel p-4 text-sm">
       <h3 className="font-semibold">{account.label} ({providerLabel(account.provider)})</h3>
-      <p>{t`Accepted today: ${account.accepted}. Reserved: ${account.reserved}. Uncertain: ${account.uncertain}.`}</p>
-      <p>{t`Daily cap: ${account.daily_cap ?? unknown}. Month charged: ${account.monthly_charged} / ${account.monthly_cap ?? unknown}. Reset timezone: ${account.reset_timezone}.`}</p>
+      <p>{accountTotalsText(account)}</p>
+      <p>{accountCapsText(account, unknown)}</p>
       <p className="text-muted">{account.provider_usage_known ? t`Other provider workloads: Included.` : t`Other provider workloads: Unknown; check the provider account.`}</p>
     </div>)}
     {(usage.notification_uncertain ?? 0) > 0 ? <Callout size="inline" tone="warn" lead={t`Some notification outcomes are uncertain.`}
-      body={t`${String(usage.notification_uncertain)} delivery claims need operator review with provider evidence. Elapsed time cannot prove they were not accepted.`} /> : null}
+      body={plural(ph({ notificationUncertain: usage.notification_uncertain ?? 0 }), {
+        one: "# delivery claim needs operator review with provider evidence. Elapsed time cannot prove it was not accepted.",
+        other: "# delivery claims need operator review with provider evidence. Elapsed time cannot prove they were not accepted.",
+      })} /> : null}
     <div className="rounded-xl border border-line bg-panel p-4">
       <div className="flex flex-wrap items-center gap-3"><h3 className="font-semibold text-ink">{t`Scheduled work`}</h3>
         <StatusPill tone={stale ? "warn" : "neutral"} label={tickLabel} /></div>
-      <p className="mt-2 text-sm text-ink">{t`Minutes since last successful tick: ${age ?? unknown}. Configured interval: ${intervalText}.`}</p>
-      <p className="mt-1 text-sm text-muted">{t`Last trigger contact: ${dateLabel(usage.tick.last_contact_at)}. Failed tasks: ${usage.tick.failed_tasks ?? unknown}.`}</p>
+      <p className="mt-2 text-sm text-ink">{t`Minutes since last successful tick: ${minutes}. Configured interval: ${intervalText}.`}</p>
+      <p className="mt-1 text-sm text-muted">{t`Last trigger contact: ${contact}. Failed tasks: ${failed}.`}</p>
       {stale ? <p className="mt-2 text-sm text-ink">{t`Ask the operator to check the trigger, provider pause status and job failures. Contact alone does not prove successful progress.`}</p> : null}
     </div>
     {(usage.tick.failed_tasks ?? 0) > 0 ? <Callout size="inline" tone="danger" lead={t`Some scheduled work failed.`}

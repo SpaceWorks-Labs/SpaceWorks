@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useRef, useState, type FormEvent } from "react";
 import { ConfirmDialog, Field } from "../../../components/ui";
 import { placeFieldErrors } from "../../../lib/api/errors";
@@ -29,7 +29,7 @@ export function AnnouncementForm() {
   // UX-D (decision 1100): an email to staff cannot be recalled, so publishing with it asks first; 400s sit on their fields.
   const [confirmEmail, setConfirmEmail] = useState(false);
   const errors = placeFieldErrors(create.error, ["title", "body", "starts_at", "ends_at", "makerspace_ids"], actionErrorText(create.error));
-  const audience = form.audience === "all_spaces" ? t`every space` : t`${selectedIds.length} selected spaces`;
+  const audience = form.audience === "all_spaces" ? t`every space` : t`${ph({ selectedIdsCount: selectedIds.length })} selected spaces`;
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!valid || create.isPending) return;
@@ -46,7 +46,7 @@ export function AnnouncementForm() {
   };
   return <form className="grid gap-4" aria-label={t`New announcement`} onSubmit={submit} noValidate>
     <Field label={t`Title`} error={errors.on("title")}><input className="desk-input" value={form.title} maxLength={120} onChange={event => set("title", event.target.value)} /></Field>
-    <Field label={t`Message`} hint={t`${form.body.length}/4000 characters.`} error={errors.on("body")}>
+    <Field label={t`Message`} hint={t`${ph({ count: form.body.length })}/4000 characters.`} error={errors.on("body")}>
       <textarea className="desk-input min-h-28" value={form.body} maxLength={4000} onChange={event => set("body", event.target.value)} />
     </Field>
     <div className="grid gap-4 sm:grid-cols-2">

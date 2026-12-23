@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Field } from "../../../components/ui";
@@ -6,6 +6,7 @@ import { StructuredApiError, staffRequest } from "../../../lib/api";
 import { usePlans } from "./plansApi";
 import { healthKey, type HealthCard } from "./spacesApi";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 const LIMIT = 50;
 
@@ -34,7 +35,7 @@ export function BulkPlanAssign({ cards }: { cards: HealthCard[] }) {
   if (!hosted.length) return null;
   const error = assign.error;
   const failed = error instanceof StructuredApiError && error.status === 409 && typeof error.body.failed_id === "number"
-    ? t`No plans changed. ${hosted.find(card => card.id === error.body.failed_id)?.name ?? t`Space #${String(error.body.failed_id)}`} could not take this plan: ${typeof error.body.cause === "string" ? error.body.cause : error.message}`
+    ? t`No plans changed. ${ph({ hostedName: hosted.find(card => card.id === error.body.failed_id)?.name ?? t`Space #${ph({ failedId: String(error.body.failed_id) })}` })} could not take this plan: ${ph({ cause: typeof error.body.cause === "string" ? error.body.cause : error.message })}`
     : error ? error.message : "";
   const validTrial = trialDays === undefined || (Number.isInteger(trialDays) && trialDays >= 0);
   return <div className="grid gap-2">
@@ -56,8 +57,8 @@ export function BulkPlanAssign({ cards }: { cards: HealthCard[] }) {
         </Field>
       </div>
       <button type="button" className="desk-button-primary min-h-11 w-fit" disabled={!selected.length || !planId || !validTrial || assign.isPending}
-        onClick={() => assign.mutate()}>{assign.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : plural(selected.length, { one: "Assign to # space", other: "Assign to # spaces" })}</button>
-      {assign.isSuccess ? <p role="status" className="text-sm text-muted">{plural(assign.data.assigned, { one: "Plan assigned to # space.", other: "Plan assigned to # spaces." })}</p> : null}
+        onClick={() => assign.mutate()}>{assign.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : plural(ph({ count: selected.length }), { one: "Assign to # space", other: "Assign to # spaces" })}</button>
+      {assign.isSuccess ? <LiveStatus className="text-sm text-muted">{plural(ph({ assigned: assign.data.assigned }), { one: "Plan assigned to # space.", other: "Plan assigned to # spaces." })}</LiveStatus> : null}
       {failed ? <p role="alert" className="text-sm text-danger">{failed}</p> : null}
     </fieldset> : null}
   </div>;

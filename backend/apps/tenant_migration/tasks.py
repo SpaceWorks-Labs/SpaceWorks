@@ -24,11 +24,13 @@ logger = logging.getLogger(__name__)
 @shared_task(name="apps.tenant_migration.tasks.sweep_tenant_migration_artifacts_task")
 def sweep_tenant_migration_artifacts_task():
     from .selfhost_move import sweep_selfhost_move_artifacts
+    from .selfhost_move_recovery import fail_interrupted_selfhost_move_exports
     from .tenant_dump_database_cleanup import sweep_stale_databases
     from .tenant_dump_staging import sweep_stale_staging
 
     removed = 0
-    for sweep in (sweep_stale_staging, sweep_stale_databases, sweep_selfhost_move_artifacts):
+    for sweep in (sweep_stale_staging, sweep_stale_databases, fail_interrupted_selfhost_move_exports,
+                  sweep_selfhost_move_artifacts):
         try:
             removed += sweep()
         except Exception as exc:
@@ -78,9 +80,9 @@ def stage_import_job_task(job_id, actor_id):
 
 
 @shared_task(name="apps.tenant_migration.tasks.run_selfhost_move_export_task")
-def run_selfhost_move_export_task(move_id, recipient, actor_id):
+def run_selfhost_move_export_task(move_id, recipient, actor_id, attempt=None):
     """Release 2 L11: the superadmin-run PORTABLE export of a self-host move (#128 C-23)."""
     from apps.tenant_migration.selfhost_move import run_export
 
-    move = run_export(move_id, recipient, actor_id)
+    move = run_export(move_id, recipient, actor_id, attempt)
     return str(move.status) if move is not None else None

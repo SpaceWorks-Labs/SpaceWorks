@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { ListRow, RelativeTime, StatusPill } from "../../../components/ui";
@@ -27,7 +27,7 @@ export function StaleArchivesList({ card, rows }: { card: HealthCard; rows: Stal
   return <div className="grid gap-2">
     {rows.map(row => {
       const working = row.job?.state === "queued" || row.job?.state === "running";
-      return <ListRow key={row.id} title={t`Archive ${row.id.slice(0, 8)}`}
+      return <ListRow key={row.id} title={t`Archive ${ph({ id: row.id.slice(0, 8) })}`}
         meta={<>{row.completed_at ? <Trans>made <RelativeTime date={row.completed_at} exact /></Trans> : t`not finished`}
           {row.job?.error_code ? ` · ${errorLabel(row.job.error_code)}` : ""}</>}
         right={<div className="flex flex-wrap items-center gap-2">

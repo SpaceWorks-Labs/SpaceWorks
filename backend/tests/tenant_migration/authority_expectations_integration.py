@@ -55,7 +55,8 @@ INTEGRATION_EXPECTED = dict([
              "bill_prefix next_bill_number payment_instructions", D.PRESERVE),
     *_fields("makerspaces.MakerspaceLoanPolicy",
              "makerspace default_loan_days loan_renewal_mode loan_max_renewals loan_renewal_days "
-             "loan_max_active loan_max_items loan_reminder_offsets_hours loan_escalate_overdue_days", D.PRESERVE),
+             "loan_max_active loan_max_items loan_reminder_offsets_hours loan_escalate_overdue_days "
+             "block_new_loans_after_overdue_days", D.PRESERVE),
     *_fields("makerspaces.MembershipPlan", "loan_max_active loan_max_items", D.PRESERVE),
     *_fields("inventory.Category", "loan_days max_renewals", D.PRESERVE),
     *_fields("inventory.InventoryProduct", "loan_days max_renewals", D.PRESERVE),

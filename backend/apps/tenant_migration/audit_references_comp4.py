@@ -8,6 +8,7 @@ MEMBERSHIP, TERM = "makerspaces.MakerspaceMembership", "makerspaces.MembershipTe
 EDGES = {
     **{(action, "notice_id"): AuditReference(R, NOTICE)
        for action in ("notice.posted", "notice.updated", "notice.removed", "notice.dismissed", "notice.announced",
+                      "notice.announce_skipped",
                       "notice.image_set", "notice.image_cleared")},
     **{(action, "asset_id"): AuditReference(R, "makerspaces.MakerspacePublicPageAsset")
        for action in ("notice.image_set", "notice.image_cleared")},

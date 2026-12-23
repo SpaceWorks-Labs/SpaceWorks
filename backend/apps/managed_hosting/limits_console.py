@@ -15,7 +15,7 @@ from django.utils.translation import gettext
 from apps.makerspaces.limit_modules import group_of, groups_payload, module_of
 from apps.makerspaces.limit_registry import AREA_LABELS, area_of
 
-from .enforcement import MONTHLY_KEYS, MONTHLY_LABELS, NOT_SET, _assignment, monthly_used, plan_limit
+from .enforcement import MONTHLY_KEYS, NOT_SET, _assignment, monthly_label, monthly_used, plan_limit
 from .hosting_type import hosting_active, is_hosted, stored_type
 from .limit_defaults import platform_default
 
@@ -87,7 +87,7 @@ def limit_rows(makerspace, keys=None, *, limited_only=False):
             if not wanted(key) or (limited_only and limit in (NOT_SET, None)):
                 continue
             rows.append({
-                "key": key, "label": MONTHLY_LABELS[key], "unit": "count", "area": area_of(key),
+                "key": key, "label": monthly_label(key), "unit": "count", "area": area_of(key),
                 "group": group_of(key), "module": module_of(key), "platform_default": platform_default(key),
                 "effective": None if limit is NOT_SET else limit,
                 "source": "own" if not hosted else "unlimited" if limit is NOT_SET else "plan",

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { CollapsibleSection, EmptyState, ErrorText, ListRow, Pagination, RelativeTime, StatusPill } from "../../../components/ui";
@@ -16,7 +16,7 @@ type Scope = { spaceId: number; surface: ChatTemplateSurface };
 function DeleteDialog({ spaceId, surface, row, onClose }: Scope & { row: ChatTemplate; onClose: () => void }) {
   const remove = useDeleteChatTemplate(spaceId, surface);
   return <ActionDialog title={t`Delete this template`} confirmLabel={t`Delete template`} tone="danger" pending={remove.isPending}
-    error={remove.error} onCancel={onClose} message={t`${row.feature} · ${row.event}: this event goes back to the built-in text.`}
+    error={remove.error} onCancel={onClose} message={t`${ph({ feature: row.feature })} · ${ph({ event: row.event })}: this event goes back to the built-in text.`}
     onSubmit={() => remove.mutate(row.id, { onSuccess: () => { toast(t`Template deleted.`); onClose(); } })} />;
 }
 
@@ -45,9 +45,9 @@ export function ChatTemplateList({ space, surface = "platform" }: { space: Picke
           meta={<><ChangedAt at={row.updated_at} /> · {row.text_body.length > 120 ? `${row.text_body.slice(0, 120)}…` : row.text_body}</>}
           right={<div className="flex flex-wrap items-center gap-2">
             <StatusPill label={row.is_active ? t`In use` : t`Not in use`} tone={row.is_active ? "success" : "neutral"} />
-            <button type="button" className="desk-button" aria-label={t`Edit the ${row.event} template`} aria-expanded={editing === row.id}
+            <button type="button" className="desk-button" aria-label={t`Edit the ${ph({ event: row.event })} template`} aria-expanded={editing === row.id}
               onClick={() => setEditing(editing === row.id ? null : row.id)}>{t`Edit`}</button>
-            <button type="button" className="desk-button-danger-outline" aria-label={t`Delete the ${row.event} template`}
+            <button type="button" className="desk-button-danger-outline" aria-label={t`Delete the ${ph({ event: row.event })} template`}
               onClick={() => setDeleting(row)}>{t`Delete…`}</button>
           </div>} />
         {editing === row.id ? <div className="rounded-xl border border-line bg-panel">

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { Field, RelativeTime, StatusPill } from "../../../components/ui";
 import type { SecretState } from "./providersApi";
@@ -28,7 +28,7 @@ export function ProviderSecretInput({ field, state, value, clear, error, onValue
       {field.multiline ? <textarea {...common} className="desk-input min-h-28 code-text" /> : <input {...common} type="password" />}
     </Field>
     {state?.set ? <label className="flex min-h-11 items-center gap-3 text-sm text-ink">
-      <input type="checkbox" checked={clear} onChange={event => onClear(event.target.checked)} />{t`Remove the saved ${field.label.toLowerCase()}`}
+      <input type="checkbox" checked={clear} onChange={event => onClear(event.target.checked)} />{t`Remove the saved ${ph({ fieldLabel: field.label.toLowerCase() })}`}
     </label> : null}
   </div>;
 }

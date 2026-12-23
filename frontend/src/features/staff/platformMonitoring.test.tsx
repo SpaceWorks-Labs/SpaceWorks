@@ -104,5 +104,6 @@ describe("platform monitoring", () => {
     render(<TenantUsagePanel makerspace={space} />, { wrapper });
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load usage. Try again.");
     expect(screen.getByRole("button", { name: "Refresh usage" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Refresh usage" })).not.toHaveAttribute("aria-disabled");
   });
 });

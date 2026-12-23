@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Field, SearchField } from "../../../components/ui";
@@ -37,12 +37,12 @@ export function ApproveRequestDialog({ request, onClose }: { request: HostingReq
       ...(requestedKind(request) === "organization" ? { kind: "organization" as const } : {}),
       ...(owner === "new" ? { new_organization_name: orgName.trim() } : {}),
       ...(owner === "existing" ? { organization_id: Number(orgId) } : {}) };
-    approve.mutate(body, { onSuccess: (result) => { toast(t`${result.makerspace.name} was created. ${INVITATION()[result.invitation] ?? ""}`); onClose(); } });
+    approve.mutate(body, { onSuccess: (result) => { toast(t`${ph({ makerspaceName: result.makerspace.name })} was created. ${ph({ invitation: INVITATION()[result.invitation] ?? "" })}`); onClose(); } });
   };
   const errors = actionFieldErrors(approve.error, fields);
   return <ActionDialog title={t`Approve and create the space`} confirmLabel={t`Approve`} pending={approve.isPending} error={approve.error}
     fields={fields} canSubmit={canSubmit} onCancel={onClose} onSubmit={submit}
-    message={t`Creates the space for ${request.applicant_name} (${request.applicant_email}).`}>
+    message={t`Creates the space for ${ph({ applicantName: request.applicant_name })} (${ph({ applicantEmail: request.applicant_email })}).`}>
     <Field label={t`Space name`} error={errors.on("name")}><input className="desk-input" value={name} maxLength={200} onChange={event => setName(event.target.value)} /></Field>
     <Field label={t`Web address`} hint={t`Lowercase letters, numbers and hyphens. Leave empty to derive it from the name.`} error={errors.on("slug")}>
       <input className="desk-input" value={slug} maxLength={50} autoCapitalize="none" spellCheck={false} onChange={event => setSlug(event.target.value)} />

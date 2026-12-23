@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { ListRow, RelativeTime, StatusPill } from "../../../components/ui";
 import { jobLabels } from "./keyCopy";
@@ -10,9 +10,9 @@ const LABELS = (): Record<KeyJob["status"], string> => ({ running: t`Running`, c
 /** "40 records done, 2 skipped" plus the failure's diagnostic code (an exception name, shown as-is). */
 function progress(job: KeyJob) {
   const done = job.rows_skipped
-    ? t`${job.rows_done} records done, ${job.rows_skipped} skipped`
-    : plural(job.rows_done, { one: "# record done", other: "# records done" });
-  return job.error_code ? t`${done} · error ${job.error_code}` : done;
+    ? t`${ph({ rowsDone: job.rows_done })} records done, ${ph({ rowsSkipped: job.rows_skipped })} skipped`
+    : plural(ph({ rowsDone: job.rows_done }), { one: "# record done", other: "# records done" });
+  return job.error_code ? t`${done} · error ${ph({ errorCode: job.error_code })}` : done;
 }
 
 /** Rotations, re-keys and re-indexes of this space, newest first; a running one shows its progress live. */
@@ -22,7 +22,7 @@ export function KeyJobsList({ jobs }: { jobs: KeyJob[] }) {
   return <div className="grid gap-2">{jobs.map(job => {
     const detail = progress(job);
     return <ListRow key={job.id}
-      title={t`${jobLabels()[job.kind]} · version ${job.from_version ?? "–"} → ${job.to_version}`}
+      title={t`${ph({ jobLabel: jobLabels()[job.kind] })} · version ${ph({ fromVersion: job.from_version ?? "–" })} → ${ph({ toVersion: job.to_version })}`}
       meta={<Trans>started <RelativeTime date={job.started_at} exact /> · {detail}</Trans>}
       right={<StatusPill label={labels[job.status]} tone={TONES[job.status]} />} />;
   })}

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { CollapsibleSection, EmptyState, ErrorText, ListRow, Pagination, RelativeTime, StatusPill } from "../../../components/ui";
@@ -17,7 +17,7 @@ const statusLabel = (value: string) => ({ pending: t`Pending`, approved: t`Appro
 function AppMeta({ row }: { row: NativeApp }) {
   const when = <RelativeTime date={row.updated_at} exact />;
   const approver = row.approved_by;
-  return <>{row.platform === "apple" ? t`Apple` : t`Android`} · {environmentLabel(row.environment)} · {row.makerspace ? t`space #${row.makerspace}` : t`whole deployment`}
+  return <>{row.platform === "apple" ? t`Apple` : t`Android`} · {environmentLabel(row.environment)} · {row.makerspace ? t`space #${ph({ makerspace: row.makerspace })}` : t`whole deployment`}
     <Trans> · changed {when}</Trans>{approver ? t` · approved by ${approver}` : ""}</>;
 }
 
@@ -39,7 +39,7 @@ export function MobileAppsSection() {
           meta={<AppMeta row={row} />}
           right={<div className="flex flex-wrap items-center gap-2">
             <StatusPill label={statusLabel(row.status)} tone={TONES[row.status]} />
-            <button type="button" className="desk-button" aria-expanded={editing === row.id} aria-label={t`Edit ${row.app_id}`}
+            <button type="button" className="desk-button" aria-expanded={editing === row.id} aria-label={t`Edit ${ph({ appId: row.app_id })}`}
               onClick={() => setEditing(editing === row.id ? null : row.id)}>{t`Edit`}</button>
           </div>} />
         {editing === row.id ? <div className="rounded-xl border border-line bg-panel"><NativeAppForm row={row} onDone={() => setEditing(null)} /></div> : null}

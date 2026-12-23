@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { DetailDrawer, ErrorText, ListRow, StatusPill } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
@@ -25,7 +25,7 @@ const COUNT_NAMES = (): Record<string, string> => ({
 });
 const counts = (plan: CapabilityPlan) => {
   const names = COUNT_NAMES();
-  return Object.entries(plan.counts).map(([name, count]) => t`${names[name] ?? name.replace(/_/g, " ")}: ${count}`).join(" · ");
+  return Object.entries(plan.counts).map(([name, count]) => t`${ph({ name: names[name] ?? name.replace(/_/g, " ") })}: ${count}`).join(" · ");
 };
 
 /** Delete a switched-off capability's data for good: a preview of every row first, the key typed back, then a fresh sign-in. */
@@ -33,7 +33,7 @@ export function CapabilityPurgeDrawer({ card, onClose }: { card: Pick<HealthCard
   const plans = useCapabilityPlans(card.id);
   const purge = usePurgeCapability(card.id);
   const [chosen, setChosen] = useState<CapabilityPlan | null>(null);
-  return <DetailDrawer open title={t`Feature data of ${card.name}`} onClose={onClose}>
+  return <DetailDrawer open title={t`Feature data of ${ph({ cardName: card.name })}`} onClose={onClose}>
     <div className="grid gap-4">
       <p className="text-sm text-muted">{t`Switching a feature off keeps its data, and switching it back on restores everything. Purging deletes that data for good. It is recorded in this space's audit log, which its managers can read.`}</p>
       {plans.isLoading ? <LogoLoader size={48} className="min-h-40 py-3" /> : plans.isError || !plans.data
@@ -42,13 +42,13 @@ export function CapabilityPurgeDrawer({ card, onClose }: { card: Pick<HealthCard
           meta={<>{plan.summary}<br />{counts(plan) || t`Nothing stored.`}</>}
           right={plan.switched_on ? <StatusPill label={t`Switched on`} tone="neutral" />
             : <button type="button" className="desk-button-danger-outline" disabled={!total(plan)}
-              aria-label={t`Purge ${capabilityLabel(plan.key)} data`} onClick={() => { purge.reset(); setChosen(plan); }}>{t`Purge…`}</button>} />)}
+              aria-label={t`Purge ${ph({ capabilityLabel: capabilityLabel(plan.key) })} data`} onClick={() => { purge.reset(); setChosen(plan); }}>{t`Purge…`}</button>} />)}
         </div>}
     </div>
-    {chosen ? <TypedConfirmDialog title={t`Purge ${capabilityLabel(chosen.key)} data`} confirmLabel={t`Purge for good`} expected={chosen.key}
+    {chosen ? <TypedConfirmDialog title={t`Purge ${ph({ capabilityLabel: capabilityLabel(chosen.key) })} data`} confirmLabel={t`Purge for good`} expected={chosen.key}
       what={t`capability key`} pending={purge.isPending} error={purge.error} onCancel={() => setChosen(null)}
-      message={<>{t`This deletes, at ${card.name}: ${counts(chosen)}. It cannot be undone.`}</>}
+      message={<>{t`This deletes, at ${ph({ cardName: card.name })}: ${ph({ counts: counts(chosen) })}. It cannot be undone.`}</>}
       onConfirm={typed => purge.mutate({ key: chosen.key, confirm: typed },
-        { onSuccess: () => { toast(t`${capabilityLabel(chosen.key)} data purged.`); setChosen(null); } })} /> : null}
+        { onSuccess: () => { toast(t`${ph({ capabilityLabel: capabilityLabel(chosen.key) })} data purged.`); setChosen(null); } })} /> : null}
   </DetailDrawer>;
 }

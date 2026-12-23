@@ -29,9 +29,15 @@ it("validates the slug and reviews and resubmits both editable names", async () 
   expect(slug).toHaveValue("old-name");
   expect(owner).toHaveValue("Original collective");
   fireEvent.change(slug, { target: { value: "New--name" } });
-  expect(screen.getByRole("button", { name: "Review changes" })).toBeDisabled();
+  // ActionControl keeps a blocked action focusable (aria-disabled) and names the reason.
+  const review = screen.getByRole("button", { name: "Review changes" });
+  expect(review).toHaveAttribute("aria-disabled", "true");
+  expect(review).toHaveAccessibleDescription("Lowercase letters, numbers and hyphens, like north-lab.");
+  fireEvent.click(review);
+  expect(screen.queryByRole("button", { name: "Send for review" })).toBeNull();
   fireEvent.change(slug, { target: { value: "new-name" } });
   fireEvent.change(owner, { target: { value: "New collective" } });
+  expect(screen.getByRole("button", { name: "Review changes" })).not.toHaveAttribute("aria-disabled");
   fireEvent.click(screen.getByRole("button", { name: "Review changes" }));
   expect(screen.getByText("New name")).toBeVisible();
   expect(screen.getByText("new-name")).toBeVisible();

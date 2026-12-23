@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { ErrorText, StatusPill } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
@@ -31,7 +31,7 @@ export function MobileReadinessPanel() {
           <Pill key={field} ok={Boolean(platform[field])} label={label} />)}</div>
       <p className="text-xs text-muted">{platform.hint}</p>
       {platform.registrations.length ? <ul className="grid gap-2">{platform.registrations.map((row, index) => <li key={index} className="grid gap-1 text-sm">
-        <span className="font-medium">{row.production ? t`Production registration ${index + 1}` : t`Development registration ${index + 1}`}</span>
+        <span className="font-medium">{row.production ? t`Production registration ${ph({ number: index + 1 })}` : t`Development registration ${ph({ number: index + 1 })}`}</span>
         <ul className="grid gap-1">{Object.entries({ ...row.login, ...row.optional }).filter(([, check]) => !check.ready).map(([name, check]) =>
           <li key={name} className="text-muted"><span className="font-medium text-ink">{name}</span>: {check.hint}</li>)}</ul>
         {row.login_ready ? <span className="text-success-ink">{t`Sign-in checks pass.`}</span> : null}

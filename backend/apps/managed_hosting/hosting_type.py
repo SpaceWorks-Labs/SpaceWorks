@@ -28,8 +28,12 @@ def _space_id(makerspace):
 
 
 def stored_type(makerspace) -> str:
-    value = (SpaceHostingType.objects.filter(makerspace_id=_space_id(makerspace))
-             .values_list("hosting_type", flat=True).first())
+    from .availability import MISS, memo_row
+
+    value = memo_row("type", _space_id(makerspace))
+    if value is MISS:
+        value = (SpaceHostingType.objects.filter(makerspace_id=_space_id(makerspace))
+                 .values_list("hosting_type", flat=True).first())
     return value or ABSENT_TYPE
 
 

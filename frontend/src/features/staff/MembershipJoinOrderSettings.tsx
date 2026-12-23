@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { NumberInput } from "../../components/ui/NumberInput";
 import type { AdmissionSettings, AutoApprovalCondition, JoinOrder } from "../members/membershipAdmissionApi";
 import { AutoApprovalTargetConditions } from "./AutoApprovalTargetConditions";
 
@@ -43,8 +44,8 @@ export function MembershipJoinOrderSettings({ value, features, onChange, makersp
           {ORDERS.map((item) => <option key={item.value} value={item.value}>{item.label()}</option>)}</select>
         <span className="text-muted">{ORDERS.find((item) => item.value === order)?.help()}</span></label>
       {order === "request_first" ? <label className="grid gap-1 text-sm text-ink">{t`Days to complete the form after acceptance`}
-        <input className="desk-input" type="number" min={1} max={90} step={1} value={value.form_due_days ?? 7}
-          onChange={(event) => onChange({ ...value, form_due_days: Number(event.target.value) })} /></label> : null}
+        <NumberInput min={1} max={90} step={1} value={value.form_due_days ?? 7}
+          onChange={(days) => onChange({ ...value, form_due_days: days })} /></label> : null}
       <p className="text-sm text-muted">{t`Who may join (open, approval, invite only, vouch) is the join mode above and works with every order. Each plan can override the order.`}</p>
     </fieldset> : null}
     {features.includes("membership.auto_approval") ? <fieldset className="grid gap-3 rounded border border-line p-3">

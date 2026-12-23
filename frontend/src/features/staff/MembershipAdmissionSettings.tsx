@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { SettingsQueryState } from "./SettingsQueryState";
 import { SettingsEditorActions } from "./SettingsEditorActions";
+import { NumberInput } from "../../components/ui/NumberInput";
 import { SettingsRow } from "../../components/ui";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -16,11 +17,13 @@ import { formatMoney } from "../../lib/money";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export const ADMISSION_RECIPES: [AdmissionRecipe, string][] = [
-  ["free_open", "Free + open"], ["free_vouch", "Free + vouch"], ["paid_approval", "Paid + approval"], ["paid_invite_only", "Paid + invite-only"], ["closed", "Closed"],
+  ["free_open", t`Free + open`], ["free_vouch", t`Free + vouch`], ["paid_approval", t`Paid + approval`], ["paid_invite_only", t`Paid + invite-only`], ["closed", t`Closed`],
 ];
 
 export function admissionRecipeDraft(settings: AdmissionSettings, recipe: AdmissionRecipe): AdmissionSettings {
-  const defaults = { ...settings, application_schema: null, vouches_required: 1, voucher_min_tenure_days: 30, voucher_pending_limit: 3, vouch_expiry_days: 30, vouch_replaces_approval: false };
+  // The application questions are kept: a recipe is about who joins and what they pay (screens-01b F15). They are sent
+  // with the recipe, so the server keeps them too.
+  const defaults = { ...settings, vouches_required: 1, voucher_min_tenure_days: 30, voucher_pending_limit: 3, vouch_expiry_days: 30, vouch_replaces_approval: false };
   if (recipe === "closed") return { ...defaults, join_mode: "closed", default_plan: null, joining_fee: "0.00", payment_timing: "after_activation" };
   if (recipe === "free_open" || recipe === "free_vouch") return { ...defaults, join_mode: recipe === "free_open" ? "open" : "vouch", default_plan: null, joining_fee: "0.00", payment_timing: "after_activation" };
   return { ...defaults, join_mode: recipe === "paid_approval" ? "approval" : "invite_only", payment_timing: "before_activation" };
@@ -65,6 +68,9 @@ export function MembershipAdmissionSettings({ makerspaceId, features = [] }: { m
         <label className="grid gap-1 text-sm text-ink">{t`Re-join dues`}<select className="desk-input max-w-full" value={value.rejoin_dues_rule} onChange={(event) => { const rule = event.target.value as AdmissionSettings["rejoin_dues_rule"]; setDraft({ ...value, rejoin_dues_rule: rule, rejoin_after_days: rule === "after_lapse" ? value.rejoin_after_days ?? 365 : null }); save.reset(); }}><option value="once">{t`Once per person`}</option><option value="each_join">{t`On every re-join`}</option>{features.includes("membership.plan_rules") || ["never", "after_lapse"].includes(value.rejoin_dues_rule) ? <><option value="never">{t`Never`}</option><option value="after_lapse">{t`Again after a lapse`}</option></> : null}</select></label></> : null}
         <NumberField label={t`Application expiry (days)`} value={value.request_expiry_days} min={1} onChange={(next) => update("request_expiry_days", next)} />
       </div>
+      {recipe ? <p className="text-sm text-muted">{value.application_schema
+        ? t`This recipe replaces the join mode, plan, fee, payment timing and vouch rules below. Your application questions are kept.`
+        : t`This recipe replaces the join mode, plan, fee, payment timing and vouch rules below.`}</p> : null}
       <SettingsQueryState query={plans} resource={t`admission plans`} />
       {chargesOn ? null : <p className="text-sm text-muted">{t`Membership charges are off in this space, so membership is free.`}</p>}
       {chargesOn && recipe.startsWith("paid_") && !Number(value.joining_fee) && !activePlans.some((plan) => plan.id === value.default_plan && Number(plan.amount) > 0) ? <p className="text-sm text-warn-ink">{t`Choose a priced default plan or joining fee for this paid recipe.`}</p> : null}
@@ -97,5 +103,5 @@ export function MembershipAdmissionSettings({ makerspaceId, features = [] }: { m
 }
 
 function NumberField({ label, value, min, onChange }: { label: string; value: number; min: number; onChange: (value: number) => void }) {
-  return <label className="grid gap-1 text-sm text-ink">{label}<input className="desk-input" type="number" required min={min} step="1" value={value} onChange={(event) => onChange(Number(event.target.value))} /></label>;
+  return <label className="grid gap-1 text-sm text-ink">{label}<NumberInput min={min} step="1" value={value} onChange={onChange} /></label>;
 }

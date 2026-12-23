@@ -27,6 +27,22 @@ describe("admission settings recipes", () => {
     expect(result.default_plan).toBe(2); expect(result.payment_timing).toBe("before_activation");
     expect(result.join_mode).toBe(recipe === "paid_approval" ? "approval" : "invite_only");
   });
+  it("keeps the application questions when a recipe is picked, and says so (screens-01b F15)", async () => {
+    const schema = { schema_version: 2, form_id: "join", revision: 1, questions: [] } as unknown as AdmissionSettings["application_schema"];
+    expect(admissionRecipeDraft({ ...settings, application_schema: schema }, "paid_approval").application_schema).toEqual(schema);
+    vi.mocked(staffRequest).mockImplementation((path) => Promise.resolve(path.endsWith("/membership-admission") ? { ...settings, application_schema: schema } : []));
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MembershipAdmissionSettings makerspaceId={7} /></QueryClientProvider>);
+    fireEvent.change(await screen.findByLabelText("Admission recipe"), { target: { value: "paid_approval" } });
+    expect(screen.getByText(/Your application questions are kept/)).toBeVisible();
+  });
+  it("leaves an emptied number empty instead of saving 0 (screens-01b F13)", async () => {
+    vi.mocked(staffRequest).mockImplementation((path) => Promise.resolve(path.endsWith("/membership-admission") ? { ...settings, join_mode: "vouch" } : []));
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MembershipAdmissionSettings makerspaceId={7} /></QueryClientProvider>);
+    const box = await screen.findByLabelText("Vouches required");
+    fireEvent.change(box, { target: { value: "" } });
+    expect(box).toHaveValue(null);
+    expect(box).toBeInvalid();
+  });
   it("lets a manager edit a recipe before saving and refreshes member state", async () => {
     vi.mocked(staffRequest).mockImplementation((path, options) => Promise.resolve(options?.method === "PATCH" ? { ...settings, ...JSON.parse(String(options.body)) } : path.endsWith("/membership-admission") ? settings : [{ id: 2, name: "Maker", amount: "25.00", currency: "usd", is_active: true }]) as ReturnType<typeof staffRequest>);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

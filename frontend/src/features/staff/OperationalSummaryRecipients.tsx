@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { staffRequest } from "../../lib/api";
@@ -36,7 +36,7 @@ export function OperationalSummaryRecipients({ value, disabled, onChange }: {
     <legend>{t`Optional quota summary recipients`}</legend>
     <p className="text-sm text-muted">{t`This list only narrows optional summaries. Required quota email still reaches every current space manager. Access is checked again before delivery.`}</p>
     {spaces.isPending ? <LiveStatus>{t`Loading spaces…`}</LiveStatus> : null}
-    {spaces.error ? <p role="alert">{spaces.error.message}<button type="button" onClick={() => { void spaces.refetch(); }}>{t`Try again`}</button></p> : null}
+    {spaces.error ? <p role="alert">{spaces.error.message} <button type="button" className="desk-button" onClick={() => { void spaces.refetch(); }}>{t`Try again`}</button></p> : null}
     <label className="grid gap-1">{t`Space`}
       <select className="desk-input" value={space} onChange={event => setSpace(Number(event.target.value))}>
         <option value={0}>{t`Choose a space`}</option>
@@ -44,17 +44,17 @@ export function OperationalSummaryRecipients({ value, disabled, onChange }: {
       </select>
     </label>
     {space > 0 ? <>
-      <label><input type="checkbox" checked={selected === undefined}
+      <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={selected === undefined}
         onChange={event => set(event.target.checked ? undefined : [])} /> {t`All current space managers`}</label>
       {contacts.isPending ? <LiveStatus>{t`Loading managers…`}</LiveStatus> : null}
-      {contacts.error ? <p role="alert">{contacts.error.message}<button type="button" onClick={() => { void contacts.refetch(); }}>{t`Try again`}</button></p> : null}
+      {contacts.error ? <p role="alert">{contacts.error.message} <button type="button" className="desk-button" onClick={() => { void contacts.refetch(); }}>{t`Try again`}</button></p> : null}
       {contacts.isSuccess && selected !== undefined ? <>
         <p className="text-sm text-muted">{t`Select up to 50 managers. An empty selection turns off optional summaries for this space.`}</p>
-        {contacts.data.map(row => <label key={row.user_id}><input type="checkbox" checked={selected.includes(row.user_id)}
+        {contacts.data.map(row => <label className="flex min-h-11 items-center gap-2" key={row.user_id}><input type="checkbox" checked={selected.includes(row.user_id)}
           disabled={!selected.includes(row.user_id) && selected.length >= 50}
           onChange={event => set(event.target.checked ? [...selected, row.user_id] : selected.filter(id => id !== row.user_id))} /> {row.display_name || row.username}</label>)}
-        {stale.map(id => <button type="button" key={id} onClick={() => set(selected.filter(value => value !== id))}>
-          {t`Remove unavailable account`} {formatNumber(id)}
+        {stale.map(id => <button type="button" className="desk-button justify-self-start" key={id} onClick={() => set(selected.filter(value => value !== id))}>
+          {t`Remove unavailable account ${ph({ accountId: formatNumber(id) })}`}
         </button>)}
       </> : null}
     </> : null}

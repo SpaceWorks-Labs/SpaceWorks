@@ -28,3 +28,10 @@ describe("operational notice controls", () => {
     expect(onChange).toHaveBeenLastCalledWith({});
   });
 });
+
+it("tells the form an emptied number is empty, and the form refuses to save it (screens-01b F13)", async () => {
+  const onChange = vi.fn();
+  render(<OperationalNoticeSettings disabled={false} onChange={onChange} />);
+  fireEvent.change(screen.getByLabelText("Failure alert cooldown in hours"), { target: { value: "" } });
+  expect(onChange.mock.lastCall?.[0].cooldown_seconds).toBeNaN();
+});

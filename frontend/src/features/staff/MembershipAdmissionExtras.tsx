@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import { NumberInput } from "../../components/ui/NumberInput";
 import type { AdmissionSettings } from "../members/membershipAdmissionApi";
 
 // `fresh` marks a purpose added in this edit: its key follows its name until saved; a
@@ -16,11 +17,11 @@ export function MembershipAdmissionExtras({ value, features, onChange }: {
   const purposes = value.consent_purposes ?? [];
   const setPurposes = (next: Purpose[]) => onChange({ ...value, consent_purposes: next });
   return <>
-    {value.rejoin_dues_rule === "after_lapse" ? <label className="grid gap-1 text-sm text-ink">{t`Days away that count as a lapse`}<input className="desk-input" type="number" min={1} max={3650} value={value.rejoin_after_days ?? 365}
-        onChange={(event) => onChange({ ...value, rejoin_after_days: Number(event.target.value) })} /></label> : null}
+    {value.rejoin_dues_rule === "after_lapse" ? <label className="grid gap-1 text-sm text-ink">{t`Days away that count as a lapse`}<NumberInput min={1} max={3650} value={value.rejoin_after_days ?? 365}
+        onChange={(days) => onChange({ ...value, rejoin_after_days: days })} /></label> : null}
     {on("member_numbers") ? <label className="grid gap-1 text-sm text-ink">{t`Member number pattern`}<input className="desk-input" maxLength={40} placeholder="{number:4}" value={value.member_number_pattern ?? ""}
         onChange={(event) => onChange({ ...value, member_number_pattern: event.target.value })} />
-      <span className="text-muted">{t`Use ${ph({ numberToken: "{number}" })} or ${ph({ numberToken2: "{number:4}" })} once, and optionally ${ph({ yearToken: "{year}" })}, e.g. TNK-${ph({ numberToken2: "{number:4}" })}. Numbers never change.`}</span>
+      <span className="text-muted">{t`Use ${ph({ numberToken: "{number}" })} or ${ph({ paddedNumberToken: "{number:4}" })} once, and optionally ${ph({ yearToken: "{year}" })}, e.g. TNK-${ph({ paddedNumberToken: "{number:4}" })}. Numbers never change.`}</span>
     </label> : null}
     {on("consent") ? <fieldset className="grid gap-3 rounded border border-line p-3">
       <legend className="text-sm font-semibold text-ink">{t`Consents members can give`}</legend>

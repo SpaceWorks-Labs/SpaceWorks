@@ -1,5 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
+import { NumberInput } from "../../components/ui/NumberInput";
 import type { OperationalNotices } from "../deployment/emailSettings";
 import { notificationEventLabel } from "../notifications/notificationEventLabels";
 import { OperationalSummaryRecipients } from "./OperationalSummaryRecipients";
@@ -28,12 +29,12 @@ export function OperationalNoticeSettings({ value = {}, disabled, onChange }: {
     <legend className="px-1 font-semibold">{t`Operational failure alerts`}</legend>
     <p className="text-sm text-muted">{t`The first failure alerts immediately. Tenant failures alert space managers by independent email and inbox. Platform failures and escalations alert platform administrators. Required account security wording is managed separately.`}</p>
     <label className="grid gap-1 text-sm">{t`Failure alert cooldown in hours`}
-      <input className="desk-input" type="number" min={1} max={24} step={1} value={(value.cooldown_seconds ?? 21600) / 3600}
-        onChange={change => onChange({ ...value, cooldown_seconds: Number(change.target.value) * 3600 })} />
+      <NumberInput min={1} max={24} step={1} value={(value.cooldown_seconds ?? 21600) / 3600}
+        onChange={hours => onChange({ ...value, cooldown_seconds: hours * 3600 })} />
     </label>
     <label className="grid gap-1 text-sm">{t`Escalate continuous failures after hours`}
-      <input className="desk-input" type="number" min={24} max={168} step={1} value={(value.escalation_seconds ?? 86400) / 3600}
-        onChange={change => onChange({ ...value, escalation_seconds: Number(change.target.value) * 3600 })} />
+      <NumberInput min={24} max={168} step={1} value={(value.escalation_seconds ?? 86400) / 3600}
+        onChange={hours => onChange({ ...value, escalation_seconds: hours * 3600 })} />
     </label>
     <label className="grid gap-1 text-sm">{t`Operational notice`}
       <select className="desk-input" value={event} onChange={change => setEvent(change.target.value)}>
@@ -50,7 +51,7 @@ export function OperationalNoticeSettings({ value = {}, disabled, onChange }: {
     <p className="text-xs text-muted">{t`Safe placeholders:`} <code>{"{makerspace_name}, {threshold}, {quota_key}, {period}"}</code></p>
     <p className="text-xs text-muted">{t`Keep the original governance notice with this placeholder:`} <code>{"{message}"}</code></p>
     <p className="text-xs text-muted">{t`Quota mail stays immediate, once at 80% and 100% per key and period.`}</p>
-    <button type="button" aria-expanded={showRecipients} onClick={() => setShowRecipients(!showRecipients)}>{t`Choose summary recipients`}</button>
+    <button type="button" className="desk-button justify-self-start" aria-expanded={showRecipients} onClick={() => setShowRecipients(!showRecipients)}>{t`Choose summary recipients`}</button>
     {showRecipients ? <OperationalSummaryRecipients value={value} disabled={disabled}
       onChange={next => onChange({ ...value, space_summaries: next.space_summaries })} /> : null}
   </fieldset>;

@@ -54,7 +54,7 @@ export function MakerspaceGeofenceSettings({ makerspace, settings, loading }: Pr
     <div className="grid gap-3 @lg:grid-cols-3">
       <Field label={t`Latitude`} error={errors.on("geofence_latitude")}><input className="desk-input" inputMode="decimal" disabled={disabled} value={latitude} onChange={(event) => setLatitude(event.target.value)} placeholder="12.971599" /></Field>
       <Field label={t`Longitude`} error={errors.on("geofence_longitude")}><input className="desk-input" inputMode="decimal" disabled={disabled} value={longitude} onChange={(event) => setLongitude(event.target.value)} placeholder="77.594566" /></Field>
-      <Field label={t`Radius (metres)`} error={errors.on("geofence_radius_m")}><input className="desk-input" type="number" min="1" disabled={disabled} value={radius} onChange={(event) => setRadius(event.target.value)} /></Field>
+      <Field label={t`Radius (metres)`} error={errors.on("geofence_radius_m")}><input className="desk-input" type="number" min="1" required disabled={disabled} value={radius} onChange={(event) => setRadius(event.target.value)} /></Field>
     </div>
     {errors.general ? <ErrorText message={errors.general} onRetry={isRetryable(save.error) && changed && !disabled ? submit : undefined} /> : null}
     <SettingsEditorActions dirty={changed} onDiscard={() => { setEnabled(current.geofence_enabled ?? false); setLatitude(String(current.geofence_latitude ?? "")); setLongitude(String(current.geofence_longitude ?? "")); setRadius(String(current.geofence_radius_m ?? 25)); }} pending={save.isPending} disabled={disabled || !changed} />

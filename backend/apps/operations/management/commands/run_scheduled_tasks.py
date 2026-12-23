@@ -24,7 +24,9 @@ never exposes this command or arbitrary task selection through HTTP.
 """
 
 from django.conf import settings
+import logging
 import time
+import traceback
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
@@ -33,6 +35,8 @@ from apps.operations.cloud_jobs.catalog import legacy_schedule, periodic_catalog
 from apps.operations.cloud_jobs.full_scheduler import leader
 from apps.operations.cloud_jobs import full_progress
 from apps.operations.cloud_jobs.outcomes import require_success
+
+logger = logging.getLogger(__name__)
 
 SCHEDULED_TASKS = legacy_schedule()
 # A tombstoned app's tasks never run from this command, exactly as before the catalog
@@ -48,6 +52,10 @@ for _tombstoned in ("tenant_migration", "events", "event_reimbursements", "devic
         SCHEDULED_TASKS = tuple(task for task in SCHEDULED_TASKS if f".{_tombstoned}." not in task[1]
                                 or task[0] in _TOMBSTONE_RETAINED.get(_tombstoned, ()))
 EVIDENCE_OPTION_TASKS = frozenset({"evidence-object-expiry", "evidence-abandoned-upload-cleanup"})
+
+
+def _elapsed_ms(started):
+    return int((time.monotonic() - started) * 1000)
 
 
 def _import_task(dotted_path):
@@ -157,6 +165,7 @@ class Command(BaseCommand):
 
             attempt = None
             task = catalog[name]
+            started = time.monotonic()
             try:
                 # Called directly, not via .delay(): under eager mode they are the
                 # same thing, and with a broker configured this command should still
@@ -177,6 +186,11 @@ class Command(BaseCommand):
                 full_progress.end(attempt, task, lock)
                 scheduler_completed()
             except Exception as exc:  # noqa: BLE001 - one failing task must not stop the rest
+                # Frames only: an exception message can carry an address, a name or a provider's answer.
+                logger.error("scheduled_task_failed", extra={
+                    "task_name": name, "duration_ms": _elapsed_ms(started), "error_type": type(exc).__name__,
+                    "trace": "".join(traceback.format_tb(exc.__traceback__)),
+                })
                 scheduler_completed(failed=True)
                 full_progress.end(attempt, task, lock, failed=True, guard_lost=bool(lock and lock.lost))
                 with transaction.atomic():
@@ -193,6 +207,7 @@ class Command(BaseCommand):
                 row = PeriodicTaskRun.objects.select_for_update().get(name=name)
                 row.last_error = ""
                 row.save(update_fields=["last_error"])
+            logger.info("scheduled_task_ran", extra={"task_name": name, "duration_ms": _elapsed_ms(started)})
             self.stdout.write(self.style.SUCCESS(f"ran {name}"))
 
         # Host deployments keep their original contract: failures are recorded per task

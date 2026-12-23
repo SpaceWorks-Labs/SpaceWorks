@@ -42,6 +42,19 @@ def test_payment_ledger_narrows_to_one_member_and_searches():
     assert bad.status_code == 400 and b"member" in bad.content
 
 
+def test_one_charge_is_found_by_id_on_both_lists_and_never_outside_the_viewers_scope():
+    """screens-01b F6: a link to one payment reaches it wherever it falls in the pages."""
+    space, staff, mine = pending_charge("s01b-id")
+    other_space, _staff, foreign = pending_charge("s01b-id-other")
+    _other_charge(space, staff, "s01b-id-zed", "Laser deposit")
+    client = authenticated_client(staff_account(space, "s01b-id-sm", "space_manager"))
+    for name in ("payment-reconciliation-list", "payment-area-queue"):
+        assert _ids(client, name, space, id=mine.pk, status="all" if name.endswith("queue") else "") == {mine.pk}
+        assert _ids(client, name, space, id=foreign.pk) == set()
+        bad = client.get(reverse(name, args=[space.pk]), {"id": "abc"})
+        assert bad.status_code == 400 and b"id" in bad.content
+
+
 def test_area_queue_person_filter_never_widens_the_owner_scope():
     space, staff, loan = pending_charge("dux3-aq")
     event_charge = Payment.objects.bulk_create([Payment(

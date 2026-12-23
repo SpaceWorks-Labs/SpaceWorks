@@ -2,7 +2,7 @@ import { ph, t } from "@lingui/core/macro";
 import { actionFieldErrors } from "./ActionDialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ErrorText, KeyValueCard } from "../../../components/ui";
+import { ConfirmDialog, ErrorText, KeyValueCard } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
 import { staffRequest, StructuredApiError } from "../../../lib/api";
 import type { Makerspace } from "../panels/shared";
@@ -24,6 +24,7 @@ export const spaceDomainKey = (id: number) => ["platform-space-domain", id] as c
 export function SubdomainProvisionSection({ makerspaceId }: { makerspaceId: number }) {
   const client = useQueryClient();
   const [label, setLabel] = useState("");
+  const [confirming, setConfirming] = useState(false);
   const space = useQuery({ queryKey: spaceDomainKey(makerspaceId),
     queryFn: () => staffRequest<SpaceDomain>(`/admin/makerspaces/${makerspaceId}`, {}, "platform") });
   const provision = useMutation({
@@ -49,7 +50,8 @@ export function SubdomainProvisionSection({ makerspaceId }: { makerspaceId: numb
     <KeyValueCard title={t`Web address`} items={[{ label: t`Current domain`, value: domain ? `${domain}${space.data.is_platform_subdomain ? t` (platform subdomain)` : ""}` : t`None — the space uses its /m/ path` }]} />
     <form className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end" onSubmit={event => {
       event.preventDefault();
-      if (label.trim() && !provision.isPending) provision.mutate(label.trim());
+      if (!label.trim() || provision.isPending) return;
+      if (replacesCustom) setConfirming(true); else provision.mutate(label.trim());
     }}>
       <label className="grid gap-2 text-sm font-semibold text-ink" htmlFor={`provision-subdomain-${makerspaceId}`}>
         {space.data.is_platform_subdomain ? t`New subdomain label` : t`Subdomain label`}
@@ -64,5 +66,8 @@ export function SubdomainProvisionSection({ makerspaceId }: { makerspaceId: numb
     </form>
     {replacesCustom ? <p className="text-sm text-warn-ink">{t`This replaces the custom domain ${ph({ domain: domain ?? "" })}.`}</p> : null}
     {subdomainErrors.general ? <ErrorText message={subdomainErrors.general} /> : null}
+    <ConfirmDialog open={confirming} tone="danger" title={t`Replace ${ph({ domain: domain ?? "" })}?`} confirmLabel={t`Replace the domain`}
+      message={t`The space stops answering at ${ph({ domain: domain ?? "" })}. Links and QR codes that use it stop working.`}
+      onCancel={() => setConfirming(false)} onConfirm={() => { setConfirming(false); provision.mutate(label.trim()); }} />
   </section>;
 }

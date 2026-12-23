@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HealthCardView } from "./HealthCardView";
 import { HostingTypeControl } from "./HostingTypeControl";
@@ -30,6 +30,13 @@ describe("hosting type (decision 236)", () => {
     mount(<HostingTypeControl makerspaceId={7} />);
     expect(await screen.findByText(/no plan, no limits, no hosting bills/)).toBeVisible();
     fireEvent.click(screen.getByRole("radio", { name: /Hosted space/ }));
+    // screens-04 F23: the change switches limits and bills on or off, so nothing is sent before the answer.
+    const puts = () => staffRequest.mock.calls.filter(([, init]) => init?.method === "PUT");
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Make this a hosted space?" })).getByRole("button", { name: "Cancel" }));
+    expect(puts()).toHaveLength(0);
+    fireEvent.click(screen.getByRole("radio", { name: /Hosted space/ }));
+    expect(puts()).toHaveLength(0);
+    fireEvent.click(await screen.findByRole("button", { name: "Make it a hosted space" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/platform/spaces/7/hosting-type",
       { method: "PUT", body: JSON.stringify({ hosting_type: "hosted" }) }, "platform"));
   });

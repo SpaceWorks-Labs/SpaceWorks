@@ -47,6 +47,10 @@ describe("SubdomainProvisionSection (1.0.0 row 24)", () => {
     expect(await screen.findByText("This replaces the custom domain lab.example.org.")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Subdomain label"), { target: { value: "admin" } });
     fireEvent.click(screen.getByRole("button", { name: "Provision subdomain" }));
+    // screens-04 F23: replacing a live domain is asked first; nothing is sent before the answer.
+    expect(await screen.findByRole("dialog", { name: "Replace lab.example.org?" })).toBeVisible();
+    expect(staffRequest.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Replace the domain" }));
     expect(await screen.findByRole("alert")).toBeInTheDocument();
   });
 

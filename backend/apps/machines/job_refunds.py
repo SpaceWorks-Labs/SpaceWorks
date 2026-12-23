@@ -37,6 +37,25 @@ def _item(payment):
     return f"machine_job:{payment.subject_id}"
 
 
+def owe_whole_charge(payment, actor):
+    """The space will not finish the job, so all of the charge is owed back, also past a smaller case
+    (a price drop) that already stands."""
+    from apps.payments.refund_policy import refundable_balance
+    from apps.payments.services_refund_cases import open_due_case
+    from apps.payments.services_refund_partial import add_due_share
+    reason = RefundCase.ReasonCode.STAFF_CANCELLED
+    case = open_due_case(payment, reason_code=reason, actor=actor)
+    if case is not None:
+        return case
+    balance = refundable_balance(payment)
+    cases = RefundCase.objects.filter(payment=payment, separate_capture=False)
+    if not cases.filter(kind=RefundCase.Kind.DUE).exists() or cases.filter(
+            status__in=RefundCase.ACTIVE_STATUSES, due_amount__gte=balance).exists():
+        return None
+    return add_due_share(payment, amount=balance, reason_code=reason, actor=actor,
+                         snapshot={"source": "job_not_run", "item": _item(payment)})
+
+
 def on_cancel_before_start(job, actor, *, by_owner):
     """A prepaid job cancelled before it ran: void its pending charge, or open its case."""
     from apps.machines.job_charges import payment_for, prepaid_payment
@@ -49,14 +68,15 @@ def on_cancel_before_start(job, actor, *, by_owner):
                 own = payment_for(job)
                 if own is not None and own.pk == payment.pk:
                     from apps.payments.reconciliation import cancel_pending
-                    cancel_pending(makerspace=job.makerspace, subject_type=payment.subject_type,
-                                   subject_id=payment.subject_id, actor=actor)
-                return None
-            if payment.status not in PAID_PAYMENT_STATUSES:
+                    # It answers the paid row when a checkout settled while we waited for the lock.
+                    payment = cancel_pending(makerspace=job.makerspace, subject_type=payment.subject_type,
+                                             subject_id=payment.subject_id, actor=actor)
+                else:
+                    return None
+            if payment is None or payment.status not in PAID_PAYMENT_STATUSES:
                 return None
             if not by_owner:
-                from apps.payments.services_refund_cases import open_due_case
-                return open_due_case(payment, reason_code=RefundCase.ReasonCode.STAFF_CANCELLED, actor=actor)
+                return owe_whole_charge(payment, actor)
             if not _tracking(job):
                 return None
             from apps.payments.refund_policy import refundable_balance

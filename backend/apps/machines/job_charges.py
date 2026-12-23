@@ -116,9 +116,9 @@ def open_refund_due(job, actor):
     if payment is None or not settled(payment) or payment.status == Payment.Status.WAIVED:
         return None
     try:
-        from apps.payments.models import RefundCase
-        from apps.payments.services_refund_cases import open_due_case
-        return open_due_case(payment, reason_code=RefundCase.ReasonCode.STAFF_CANCELLED, actor=actor)
+        from apps.machines.job_refunds import owe_whole_charge
+        with transaction.atomic():
+            return owe_whole_charge(payment, actor)
     except Exception:
         logger.exception("machine_job_refund_case_not_opened", extra={"service_request_id": job.pk})
         return None

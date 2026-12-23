@@ -6,7 +6,7 @@ import logging
 from tempfile import TemporaryFile
 from types import SimpleNamespace
 
-from django.db import transaction
+from django.db import connection, transaction
 from django.http import Http404
 from django.utils import timezone
 from django.utils.module_loading import import_string
@@ -29,6 +29,7 @@ from config.locale_resolution import override_for
 from . import reports
 from .cloud_jobs import bounded
 from .models_report_exports import ReportExportJob
+from .models_report_schedules import ReportFileCleanup
 from .report_definitions_machines import MACHINE_REPORT_KEYS
 from .report_delivery_retention import queue_report_file, report_file_write
 from .report_delivery_storage import CONTENT_TYPES, report_object_key, store_report_stream
@@ -203,13 +204,22 @@ def run_export_job(job_id):
         return
 
 
+def _claim_export(job_id):
+    """One worker per job, with no row lock (decision 2219): the claim ends with its transaction,
+    so a dead worker never leaves a job claimed."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_try_advisory_xact_lock(hashtextextended(%s, 0))", [f"report_export:{job_id}"])
+        return cursor.fetchone()[0]
+
+
 def _run_locked_export(job_id, space_id):
-    lock_makerspaces((space_id,), role="write")
-    job = ReportExportJob.objects.select_for_update(skip_locked=True).filter(
-        pk=job_id, makerspace_id=space_id, status="queued", expires_at__gt=timezone.now(),
-    ).first()
+    if not _claim_export(job_id):
+        return
+    queued = ReportExportJob.objects.filter(pk=job_id, makerspace_id=space_id, status="queued")
+    job = queued.filter(expires_at__gt=timezone.now()).first()
     if job is None:
         return
+    # The file is built and uploaded before any row is locked, so other writers of this space never wait for it.
     try:
         with transaction.atomic():
             job.size_bytes = _render(job)
@@ -218,6 +228,11 @@ def _run_locked_export(job_id, space_id):
     except Exception:
         logger.exception("report_export_failed", extra={"job_id": str(job.pk), "makerspace_id": space_id})
         job.failure_code = "report_export_failed"
+    lock_makerspaces((space_id,), role="write")
+    if not queued.select_for_update().filter(expires_at__gt=timezone.now()).exists():
+        # Cancelled or expired while it was built: drop the upload now instead of at its cleanup date.
+        ReportFileCleanup.objects.filter(object_key=job.object_key).update(next_attempt_at=timezone.now())
+        return
     job.status = "failed" if job.failure_code else "ready"
     job.save(update_fields=["status", "size_bytes", "failure_code", "disclosure_signature"])
     record(None, "report.export_failed" if job.failure_code else "report.export_ready",

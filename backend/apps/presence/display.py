@@ -30,7 +30,9 @@ def _project_title(row, space):
     # projects section switched on, and the project itself shown (decisions 303/304).
     project = row.account_project
     if (project and row.status == "working" and project.public_visible and project.profile.show_projects
-            and project.profile.user_id == row.account_id and account_is_open_web(row.account)):
+            and project.profile.user_id == row.account_id
+            # The venue TV keeps its own rule for minors (owner's design); the public web does not.
+            and account_is_open_web(row.account, minors_need_guardian=False)):
         return project.title
     return None
 

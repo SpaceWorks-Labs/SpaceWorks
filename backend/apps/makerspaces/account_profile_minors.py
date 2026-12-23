@@ -11,7 +11,10 @@ child an adult, so the check fails closed.
 role titles and vouches; everyone else sees only what is public about the person.
 """
 
+from django.db.models import Exists, OuterRef
+
 from .models import MakerspaceMembership
+from .models_account_profile import AccountProfile
 
 
 def minor_rows(user):
@@ -27,11 +30,34 @@ def is_minor_account(user):
     return bool(minor_rows(user))
 
 
+def minor_account_ids(user_ids):
+    """The batch form of `is_minor_account`: which of these accounts any space still records as a minor."""
+    from .community_policy import policy_for
+    from .minors import is_minor
+    from .models import MinorProfile
+
+    policies, found = {}, set()
+    for row in MinorProfile.objects.filter(user_id__in=user_ids, cleared_at__isnull=True).select_related("makerspace"):
+        if row.makerspace_id not in policies:
+            policies[row.makerspace_id] = policy_for(row.makerspace)
+        if is_minor(row, policies[row.makerspace_id]):
+            found.add(row.user_id)
+    return found
+
+
 def guardian_consented(user):
     """True when every space that recorded the person as a minor holds a current guardian consent."""
     from .minors import current_consent
 
     return all(current_consent(row) is not None for row in minor_rows(user))
+
+
+def open_web_profiles():
+    """Account profiles flagged with ``recorded_minor``, so an adult costs no extra query."""
+    from .models import MinorProfile
+
+    return AccountProfile.objects.annotate(recorded_minor=Exists(
+        MinorProfile.objects.filter(user_id=OuterRef("user_id"), cleared_at__isnull=True)))
 
 
 def active_space_ids(user):

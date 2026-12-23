@@ -72,3 +72,35 @@ describe('tenant public pages may embed privacy-mode video (decision 960)', () =
     expect(isPublicPagePath(path)).toBe(false);
   });
 });
+
+describe('sign-in providers and the sign-in check on the static edge (aud-security P2-F12)', () => {
+  it('admits nothing while no provider is switched on', () => {
+    expect(csp({})).not.toMatch(/google|apple|cloudflare/);
+  });
+  it('admits exactly what the switched-on ones need', () => {
+    const policy = csp({ SOCIAL_SIGNIN_PROVIDERS: 'google, apple', TURNSTILE_ENABLED: 'true' });
+    expect(directive(policy, 'script-src')).toBe("script-src 'self' 'wasm-unsafe-eval'  https://accounts.google.com https://appleid.cdn-apple.com https://challenges.cloudflare.com");
+    expect(directive(policy, 'frame-src')).toBe("frame-src 'self'  https://accounts.google.com https://appleid.apple.com https://challenges.cloudflare.com");
+    expect(directive(policy, 'connect-src')).toContain('https://oauth2.googleapis.com');
+  });
+  it('admits the Firebase SDK hosts only for Firebase', () => {
+    expect(directive(csp({ IDENTITY_PROVIDER: 'firebase' }), 'connect-src')).toContain('https://identitytoolkit.googleapis.com');
+    expect(directive(csp({ IDENTITY_PROVIDER: 'supabase' }), 'connect-src')).not.toContain('googleapis');
+  });
+  it('fails closed on an unknown provider name', () => {
+    expect(() => csp({ SOCIAL_SIGNIN_PROVIDERS: 'gogle' })).toThrow('invalid_social_signin_providers');
+  });
+});
+
+describe('policies the backend already set (aud-security P2-F25)', () => {
+  const own = { 'Content-Security-Policy': "sandbox; default-src 'none'", 'X-Frame-Options': 'SAMEORIGIN' };
+  it('keeps the policy of a proxied private download', () => {
+    const headers = securityHeaders({}, new Headers(own), { upstream: true });
+    expect(headers.get('Content-Security-Policy')).toBe(own['Content-Security-Policy']);
+    expect(headers.get('X-Frame-Options')).toBe('SAMEORIGIN');
+  });
+  it('fills in a missing one, and never trusts the static host for it', () => {
+    expect(securityHeaders({}, new Headers(), { upstream: true }).get('Content-Security-Policy')).toContain("object-src 'none'");
+    expect(securityHeaders({}, new Headers(own)).get('Content-Security-Policy')).toContain("frame-ancestors 'none'");
+  });
+});

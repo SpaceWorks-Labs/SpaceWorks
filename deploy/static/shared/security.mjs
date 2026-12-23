@@ -40,23 +40,47 @@ export function publicConfig(env) {
 // (the server accepts just youtube-nocookie and Vimeo dnt=1 URLs). Never the console or /control/.
 export const PAGE_FRAME_ORIGINS = 'https://www.youtube-nocookie.com https://player.vimeo.com';
 
-export function securityHeaders(env, headers = new Headers(), { embed = false, privateResponse = true, publicPage = false } = {}) {
+// Sign-in scripts, frames and calls, only for what this deployment switched on; the same origins as the Docker
+// image (frontend/docker-entrypoint.d/40-web-analytics.sh) and Django (accounts/social_csp.py).
+const SIGN_IN = {
+  google: { script: ['https://accounts.google.com'], frame: ['https://accounts.google.com'],
+    style: ['https://accounts.google.com'], connect: ['https://accounts.google.com', 'https://oauth2.googleapis.com'] },
+  apple: { script: ['https://appleid.cdn-apple.com'], frame: ['https://appleid.apple.com'], style: [],
+    connect: ['https://appleid.apple.com'] },
+  // The project's own auth domain (its sign-in frame) differs per project: list it in FRAME_ORIGINS.
+  firebase: { script: ['https://apis.google.com'], frame: [], style: [],
+    connect: ['https://identitytoolkit.googleapis.com', 'https://securetoken.googleapis.com'] },
+  turnstile: { script: ['https://challenges.cloudflare.com'], frame: ['https://challenges.cloudflare.com'], style: [],
+    connect: ['https://challenges.cloudflare.com'] },
+};
+
+function signInOrigins(env) {
+  const names = (env.SOCIAL_SIGNIN_PROVIDERS || '').split(/[\s,]+/).filter(Boolean);
+  if (names.some(name => !['google', 'apple'].includes(name))) throw new Error('invalid_social_signin_providers');
+  if (env.IDENTITY_PROVIDER === 'firebase') names.push('firebase');
+  if (env.TURNSTILE_ENABLED === 'true') names.push('turnstile');
+  return kind => names.flatMap(name => SIGN_IN[name][kind]).map(origin => ` ${origin}`).join('');
+}
+
+export function securityHeaders(env, headers = new Headers(), { embed = false, privateResponse = true, publicPage = false, upstream = false } = {}) {
   headers.set('X-Content-Type-Options', 'nosniff');
   headers.set('Referrer-Policy', 'no-referrer');
   headers.set('Strict-Transport-Security', 'max-age=31536000');
   headers.set('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(self)');
   if (!embed) {
-    headers.set('X-Frame-Options', 'DENY');
+    // The backend's own policy (a sandboxed private download, say) is stricter than the page policy: keep it.
+    if (!upstream || !headers.has('X-Frame-Options')) headers.set('X-Frame-Options', 'DENY');
+    const signIn = signInOrigins(env);
     // Explicit origin lists only; no wildcard storage, preview or analytics trust.
-    headers.set('Content-Security-Policy', [
-      "default-src 'self'", `script-src 'self' 'wasm-unsafe-eval' ${origins(env.ANALYTICS_SCRIPT_ORIGINS)}`,
-      "style-src 'self' 'unsafe-inline'", "font-src 'self'", "worker-src 'self' blob:",
+    if (!upstream || !headers.has('Content-Security-Policy')) headers.set('Content-Security-Policy', [
+      "default-src 'self'", `script-src 'self' 'wasm-unsafe-eval' ${origins(env.ANALYTICS_SCRIPT_ORIGINS)}${signIn('script')}`,
+      `style-src 'self' 'unsafe-inline'${signIn('style')}`, "font-src 'self'", "worker-src 'self' blob:",
       // Presigned uploads go to the published storage origins, so connect-src always admits them.
-      `connect-src 'self' ${[...new Set([...origins(env.CONNECT_ORIGINS).split(' '), ...storageOrigins(env.STORAGE_ORIGINS)])].filter(Boolean).join(' ')}`,
+      `connect-src 'self' ${[...new Set([...origins(env.CONNECT_ORIGINS).split(' '), ...storageOrigins(env.STORAGE_ORIGINS)])].filter(Boolean).join(' ')}${signIn('connect')}`,
       `img-src 'self' data: blob: ${origins(env.IMAGE_ORIGINS)}`,
       `media-src 'self' blob: ${origins(env.MEDIA_ORIGINS)}`,
       // Decision 263: embedded Metabase/Grafana dashboards; same as default-src while unset.
-      `frame-src 'self' ${origins(env.FRAME_ORIGINS)}${publicPage ? ` ${PAGE_FRAME_ORIGINS}` : ''}`, "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
+      `frame-src 'self' ${origins(env.FRAME_ORIGINS)}${publicPage ? ` ${PAGE_FRAME_ORIGINS}` : ''}${signIn('frame')}`, "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
     ].join('; '));
   }
   if (privateResponse) {

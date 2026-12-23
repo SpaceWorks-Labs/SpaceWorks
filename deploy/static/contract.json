@@ -24,6 +24,9 @@
     "LIVE_ORIGIN": "optional exact HTTPS gthread streaming upstream in full only; absent => polling, never pin a sync web worker",
     "MEDIA_ORIGINS": "space-separated exact signed media storage HTTPS origins",
     "FRAME_ORIGINS": "optional space-separated exact HTTPS origins of embedded analytics dashboards (Metabase, Grafana); absent => only same-origin frames",
+    "SOCIAL_SIGNIN_PROVIDERS": "optional comma- or space-separated google, apple: admits exactly the origins those sign-in buttons need; an unknown name fails closed",
+    "IDENTITY_PROVIDER": "optional firebase when Firebase sign-in is on; also list the project's auth domain in FRAME_ORIGINS",
+    "TURNSTILE_ENABLED": "true when the backend has Turnstile keys, so the sign-in check can load",
     "PUBLIC_API_URL": "optional explicit cross-site HTTPS URL ending /api; default /api, never /api/v1; add its exact origin to CONNECT_ORIGINS",
     "PUBLIC_TENANT_TOKEN": "optional publishable tenant bootstrap token; not an account credential, exposed in config.js"
   },

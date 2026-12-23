@@ -102,7 +102,7 @@ async function assertScreen(page: Page, screen: Screen, path: string, alternate?
     await expect(page.locator(`[data-app-shell="member"] a[aria-current=page][href="${href}"]`).first())
       .toBeAttached({ timeout: 30_000 });
   }
-  const missing = page.getByRole("heading", { name: /^(We couldn't find that page|Loan slip not found)$/ });
+  const missing = page.getByRole("heading", { name: "We couldn't find that page" });
   if (screen.state === "missing") await expect(missing).toBeVisible();
   else if (screen.state !== "utility") await expect(missing).toHaveCount(0);
   const ready = screen.readyFromSeed ? SEED[screen.readyFromSeed] : screen.ready;

@@ -56,12 +56,12 @@ describe("PublicHandlePage with global member handles", () => {
     vi.mocked(publicV1Request).mockImplementation(async () => { throw missing(); });
     vi.mocked(publicAnonymousRequest).mockImplementation(async () => { throw missing(); });
     show("/nobody");
-    expect(await screen.findByRole("heading", { name: "Loan slip not found" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "We couldn't find that page" })).toBeVisible();
   });
 
   it("never asks the server about a handle that breaks the grammar", () => {
     show("/-bad-");
-    expect(screen.getByRole("heading", { name: "Loan slip not found" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "We couldn't find that page" })).toBeVisible();
     expect(publicV1Request).not.toHaveBeenCalled();
     expect(publicAnonymousRequest).not.toHaveBeenCalled();
   });

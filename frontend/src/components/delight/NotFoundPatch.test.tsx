@@ -102,7 +102,7 @@ describe("NotFoundPage", () => {
     expect(container.querySelector("[data-patch-pet]")).not.toBeNull();
     expect(container.querySelector('img[src="/tag.svg"]')).toBeNull();
     expect(screen.queryByRole("button", { name: /workshop companion/i })).toBeNull();
-    expect(screen.getByRole("heading", { name: "Loan slip not found" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "We couldn't find that page" })).toBeInTheDocument();
   });
 
   it("stays plain with delight off and on kiosk or payment paths", () => {

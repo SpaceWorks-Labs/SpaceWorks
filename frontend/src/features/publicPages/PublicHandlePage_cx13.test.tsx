@@ -34,7 +34,7 @@ describe("/@<handle> route (decision 549)", () => {
 
   it("rejects malformed @ handles before either public lookup", () => {
     show("/@bad!");
-    expect(screen.getByRole("heading", { name: "Loan slip not found" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "We couldn't find that page" })).toBeVisible();
     expect(usePageHandle).toHaveBeenCalledExactlyOnceWith("bad!", false);
   });
 });

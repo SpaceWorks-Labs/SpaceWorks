@@ -128,13 +128,13 @@ describe("always-on public profile (549 / CX13)", () => {
   it("shows not-found for the exact missing-handle error", async () => {
     vi.mocked(publicAnonymousRequest).mockRejectedValue(new StructuredApiError(404, { code: "not_found", detail: "Not found." }));
     show();
-    expect(await screen.findByRole("heading", { name: "Loan slip not found" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "We couldn't find that page" })).toBeVisible();
     expect(publicAnonymousRequest).toHaveBeenCalledTimes(1);
   });
 
   it("does not send an invalid handle to the API", () => {
     show("/@bad!");
-    expect(screen.getByRole("heading", { name: "Loan slip not found" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "We couldn't find that page" })).toBeVisible();
     expect(publicAnonymousRequest).not.toHaveBeenCalled();
   });
 

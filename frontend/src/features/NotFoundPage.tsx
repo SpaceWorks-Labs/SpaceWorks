@@ -4,6 +4,7 @@ import { CenteredCardLayout } from "../components/layouts";
 import { useRef, useState } from "react";
 import { NotFoundPatch } from "../components/delight/NotFoundPatch";
 import { eggsAllowed, useDelight, useReducedMotion } from "../components/delight/DelightProvider";
+import { PageMetadata } from "../components/PageMetadata";
 import { LiveStatus } from "../components/ui/LiveStatus";
 
 /** The one not-found page. Unknown routes and unpublished profiles render it identically. */
@@ -17,8 +18,9 @@ export function NotFoundPage() {
   const home = match ? `/m/${match[1]}` : "/";
   // Patch is the 404's one bold moment; kiosk, scanner and payment paths stay plain.
   const patch = enabled && eggsAllowed(pathname);
-  return <><CenteredCardLayout state={{ status: "ready" }} media={{ icon: "Compass", tone: "accent" }}
-    eyebrow="404" title={enabled ? t`Loan slip not found` : t`We couldn't find that page`} body={t`The link may be old, or the page moved.`}
+  return <><PageMetadata title={t`Page not found`} description={t`The link may be old, or the page moved.`} path={pathname} noindex />
+  <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "Compass", tone: "accent" }}
+    eyebrow="404" title={t`We couldn't find that page`} body={t`The link may be old, or the page moved.`}
     content={enabled ? <div className="grid gap-4">
       {!torn ? <div className="rounded-2xl border border-dashed border-line bg-panel p-5"
         onPointerDown={event => { dragStart.current = event.clientY; }}

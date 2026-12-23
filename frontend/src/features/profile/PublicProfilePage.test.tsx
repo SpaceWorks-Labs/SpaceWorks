@@ -185,12 +185,12 @@ describe.skip("retired in decision 549: rich PublicProfilePage", () => {
   // Delight is on by default, so the shared not-found page shows its loan-slip title.
   it("renders the shared not-found page for an unknown or unpublished handle", async () => {
     serve(missing()); show("/nobody");
-    expect(await screen.findByRole("heading", { name: "Loan slip not found" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "We couldn't find that page" })).toBeVisible();
   });
 
   it("never requests a handle that breaks the grammar", () => {
     serve(base); show("/-bad-");
-    expect(screen.getByRole("heading", { name: "Loan slip not found" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "We couldn't find that page" })).toBeVisible();
     expect(publicV1Request).not.toHaveBeenCalled();
   });
 

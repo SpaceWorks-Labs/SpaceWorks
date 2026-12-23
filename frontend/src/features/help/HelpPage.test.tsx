@@ -148,3 +148,18 @@ it("keeps the role name and sign-in link with the restricted-article explanation
   expect(note).toHaveTextContent("If you hold that role, sign in and open this link again.");
   expect(screen.getByText(/This article is written for/)).toHaveTextContent("This article is written for Finance, or for a feature this space has not switched on.");
 });
+
+it("says a section does not exist instead of asking the reader to sign in (screens-07 F23)", async () => {
+  open("/help/no-such-section");
+  expect(await screen.findByRole("heading", { name: "We couldn't find that section" })).toBeInTheDocument();
+  expect(await screen.findByRole("link", { name: "Browse the guide" })).toHaveAttribute("href", "/help");
+  expect(screen.queryByText(/Sign in with the right account/)).toBeNull();
+});
+
+it("offers a way back when a search finds nothing (screens-07 F23)", async () => {
+  open("/help");
+  const box = await screen.findByRole("searchbox", { name: "Search the guide" });
+  fireEvent.change(box, { target: { value: "zzqqxx" } });
+  fireEvent.click(screen.getByRole("button", { name: "Show all sections" }));
+  expect(box).toHaveValue("");
+});

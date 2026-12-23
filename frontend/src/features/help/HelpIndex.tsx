@@ -2,7 +2,7 @@ import { ph, plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useId, useMemo, useState } from "react";
 import { PublicLayout, type PublicLayoutProps } from "../../components/layouts";
-import { ListRow } from "../../components/ui";
+import { EmptyState, ListRow } from "../../components/ui";
 import { RouteLink } from "../../components/ui/RouteLink";
 import { HELP_SECTIONS, SECTION_BY_ID } from "./helpSections";
 import { indexHelp, searchIndexedHelp } from "./helpSearch";
@@ -30,7 +30,8 @@ export function HelpIndex({ chrome, articles, sectionId, loading, signedIn, memb
   const results = useMemo(() => searchIndexedHelp(index, query), [index, query]);
   const section = sectionId ? SECTION_BY_ID.get(sectionId) : undefined;
   const sections = HELP_SECTIONS.filter(item => (!sectionId || item.id === sectionId) && articles.some(article => article.section === item.id));
-  const header = section
+  const unknown = Boolean(sectionId) && !section;
+  const header = unknown ? { eyebrow: t`Help`, title: t`We couldn't find that section` } : section
     ? { eyebrow: t`Help`, title: section.title, subtitle: section.summary }
     : { eyebrow: spaceName ? t`${spaceName} · Help` : t`Help`, title: t`How can we help?`, subtitle: t`Step-by-step guides for what you can do here.` };
   const searching = query.trim().length > 0;
@@ -38,7 +39,8 @@ export function HelpIndex({ chrome, articles, sectionId, loading, signedIn, memb
 
   return <PublicLayout {...chrome} header={header} state={{ status: loading ? "loading" : "ready" }}
     breadcrumb={section ? [{ label: t`Help`, href: hrefFor("") }, { label: section.title }] : undefined}
-    isEmpty={empty} empty={{ message: t`There are no articles here for you. Sign in with the right account, or go back to the help front page.` }}>
+    isEmpty={empty} empty={unknown ? { message: t`The link may be old or mistyped.`, action: { label: t`Browse the guide`, href: hrefFor("") } }
+      : { message: t`There are no articles here for you. Sign in with the right account, or go back to the help front page.`, action: { label: t`Browse the guide`, href: hrefFor("") } }}>
     <div className="grid gap-8">
       <div role="search" className="grid gap-2">
         <label htmlFor={searchId} className="text-sm font-semibold text-ink">{t`Search the guide`}</label>
@@ -46,7 +48,8 @@ export function HelpIndex({ chrome, articles, sectionId, loading, signedIn, memb
           placeholder={t`Try “return a tool” or “refund”`} onChange={event => setQuery(event.target.value)} />
         <p className="text-sm text-muted" aria-live="polite">{searching ? plural(ph({ count: results.length }), { one: "# article matches", other: "# articles match" }) : ""}</p>
       </div>
-      {searching ? <ul className="grid gap-3" aria-label={t`Search results`}>
+      {searching && !results.length ? <EmptyState message={t`No article matches. Try other words, or look through all sections.`}
+        action={{ label: t`Show all sections`, onClick: () => setQuery(""), href: section ? hrefFor("") : undefined }} /> : searching ? <ul className="grid gap-3" aria-label={t`Search results`}>
         {results.map(article => <li key={article.id}>
           <ListRow title={article.title} href={hrefFor(article.id)} meta={`${SECTION_BY_ID.get(article.section)?.title ?? ""} · ${article.summary}`} />
         </li>)}

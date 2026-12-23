@@ -105,6 +105,7 @@ def revoke_access(actor, grant, *, reason=""):
            meta={"member_id": row.member_id, "reason": str(reason)[:500]})
     notify_access(row, "revoked")
     _stop_unadmitted_sessions(actor, row)
+    _close_unled_supervised_sessions(actor, row)
     return row
 
 
@@ -121,6 +122,16 @@ def _stop_unadmitted_sessions(actor, row):
     for machine in machines.order_by("pk"):
         if not can_use(row.member, machine)[0]:
             stop_open_sessions(machine, actor, cause="access_revoked", member=row.member_id)
+
+
+def _close_unled_supervised_sessions(actor, row):
+    """Decision 2193: a revoked instructor's open session closes now, unless a use is still running
+    (then it closes when that use ends; no new person or use is accepted meanwhile)."""
+    from .models import SupervisedSession
+    from .supervised_close import close_if_instructor_lost
+    for session in SupervisedSession.objects.filter(
+            makerspace_id=row.makerspace_id, instructor_id=row.member_id, closed_at__isnull=True).order_by("pk"):
+        close_if_instructor_lost(session, actor=actor)
 
 
 def bulk_grant(actor, makerspace, members, *, machine=None, machine_type=None, expires_at=None, note=""):

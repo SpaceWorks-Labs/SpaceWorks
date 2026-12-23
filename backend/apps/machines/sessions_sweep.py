@@ -11,7 +11,8 @@ A live member/staff session stops itself at the EARLIEST of:
 The session ends at that moment (not when the sweep happens to run), so the time billed
 is the time the machine could have been in use. Auto-stopped sessions are FLAGGED and
 held for staff to check and confirm. Device sessions are closed by the machine's own
-reports, never here. Bounded per tick; every row runs in its own tenant boundary.
+reports, never here. Open supervised sessions end at closing time, or once their
+instructor lost the right and no use is running (`supervised_close`). Bounded per tick; every row runs in its own tenant boundary.
 """
 
 import logging
@@ -109,6 +110,17 @@ def run_session_sweep(*, now=None):
             except Exception:
                 counts["skipped"] += 1
                 logger.exception("machine_session_sweep_failed", extra={"session_id": row.pk})
+    from apps.machines import supervised_close
+    for row in bounded.page(supervised_close.open_rows(LIMIT), "machine-supervised-sessions"):
+        with fanout_tenant_write(row.makerspace_id, operation="supervised_close", counts=counts) as go:
+            if not go:
+                continue
+            try:
+                counts["supervised_closed"] = (counts.get("supervised_closed", 0)
+                                               + int(supervised_close.settle(row, now=now)))
+            except Exception:
+                counts["skipped"] += 1
+                logger.exception("supervised_session_sweep_failed", extra={"session_id": row.pk})
     for row in bounded.page(_failed_charges(now), "machine-session-charges"):
         with fanout_tenant_write(row.makerspace_id, operation="machine_session_charge_recovery", counts=counts) as go:
             if go and sessions_state.sessions_on(row.makerspace) and not sessions_state.needs_review(row):

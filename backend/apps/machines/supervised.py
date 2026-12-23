@@ -103,6 +103,16 @@ def _open(session):
         raise SessionRefused("supervised_session_closed", gettext("This supervised session has closed."))
 
 
+def _require_still_instructs(session):
+    from .supervised_close import require_still_instructs  # it imports this module
+    require_still_instructs(session)
+
+
+def _close_if_instructor_lost(session, actor):
+    from .supervised_close import close_if_instructor_lost
+    close_if_instructor_lost(session, actor=actor)
+
+
 def _require_machine_usable(machine):
     """Down, under maintenance or locked out blocks THIS machine for supervised use, at open AND on
     every use, so a session opened earlier stops recording uses once the machine goes down (audit 0.12.0)."""
@@ -171,6 +181,7 @@ def add_supervisee(session, user, *, actor):
     require_supervised(session.makerspace)
     _lead(actor, session)
     _open(session)
+    _require_still_instructs(session)
     if user.pk == session.instructor_id:
         raise ValidationError({"user_id": gettext("The instructor cannot supervise themselves.")})
     now = timezone.now()
@@ -225,6 +236,7 @@ def remove_supervisee(session, user, *, actor):
     _end_uses(session, user, now=now)
     record(actor, "machine_session.supervisee_removed", makerspace=session.makerspace, target=session,
            meta=_meta(session, user_id=user.pk))
+    _close_if_instructor_lost(session, actor)
     return row
 
 
@@ -235,6 +247,7 @@ def start_use(session, user, *, actor, note=""):
     require_supervised(session.makerspace)
     _lead(actor, session)
     _open(session)
+    _require_still_instructs(session)
     if not SupervisedParticipant.objects.filter(session=session, user=user, removed_at__isnull=True).exists():
         raise SessionRefused("not_supervised", gettext("Add this person to the session first."), status_code=403)
     _require_supervisee_rules(user, session.makerspace, timezone.now())
@@ -263,6 +276,7 @@ def end_use(use, *, actor):
     use.save(update_fields=["ended_at"])
     record(actor, "machine_session.supervised_use_ended", makerspace=session.makerspace, target=use,
            meta=_meta(session, use_id=use.pk, user_id=use.user_id))
+    _close_if_instructor_lost(session, actor)
     return use
 
 

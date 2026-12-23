@@ -30,7 +30,9 @@ def charge_for(link):
     subject = linked_subject(link)
     kind = (Payment.SubjectType.MACHINE_SESSION if link.session_id else Payment.SubjectType.BOOKING if link.booking_id
             else Payment.SubjectType.MACHINE_SERVICE_REQUEST)
-    return Payment.objects.filter(makerspace_id=link.makerspace_id, subject_type=kind, subject_id=subject.pk).first()
+    # A moved booking replaces its charge (decision 2186): the cancelled one is not what it costs.
+    return Payment.objects.filter(makerspace_id=link.makerspace_id, subject_type=kind, subject_id=subject.pk
+                                  ).exclude(status="canceled").order_by("-programme_generation", "-pk").first()
 
 
 def latest_decision(link):
@@ -44,7 +46,8 @@ def finance_on(space):
 
 @transaction.atomic
 def decide(actor, event, link_id, decision, note=""):
-    """Append the organiser's decision for one link of `event`. Idempotent: repeating the latest changes nothing."""
+    """Append the organiser's decision for one link of `event`. Idempotent: repeating the latest changes nothing,
+    unless the approval names a charge that has since been replaced."""
     if not event_authority.can(actor, event, event_permissions.EDIT_DETAILS):
         raise NotFound()
     from apps.core.lock_order import lock_makerspaces
@@ -56,9 +59,10 @@ def decide(actor, event, link_id, decision, note=""):
         raise ValidationError({"detail": gettext("Event charges are not tracked in this makerspace."),
                                "code": "event_finance_off"})
     latest = latest_decision(link)
-    if (latest.decision if latest else Approval.Decision.WITHDRAWN) == decision:
-        return latest
     payment = charge_for(link) if decision == Approval.Decision.APPROVED else (latest.payment if latest else None)
+    if (latest.decision if latest else Approval.Decision.WITHDRAWN) == decision and (
+            decision != Approval.Decision.APPROVED or latest.payment_id == (payment.pk if payment else None)):
+        return latest
     row = Approval.objects.create(
         makerspace_id=link.makerspace_id, link=link, decision=decision, note=note[:300], payment=payment,
         amount=payment.amount if payment else None, currency=payment.currency if payment else "")

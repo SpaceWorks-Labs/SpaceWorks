@@ -75,6 +75,9 @@ def rows_for(event):
                            for entry in entries if _consumed(entry) > 0] + profile.get(item.pk, [])
         pay = charges.get((PAYMENT_KIND[kind], item.pk))
         decision = latest_decision(link)
+        if (pay and decision and decision.decision == MachineEventCostApproval.Decision.APPROVED
+                and decision.payment_id != pay.pk):
+            decision = None  # approved for a charge that has since been replaced: ask again
         rows.append({
             "link_id": link.pk, "kind": kind, "subject_id": item.pk, "title": title,
             "machine_type": link.machine_type.name, "person_id": getattr(who, "pk", None), "person": getattr(who, "display_name", "") or "",

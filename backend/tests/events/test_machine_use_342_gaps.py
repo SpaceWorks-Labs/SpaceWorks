@@ -158,3 +158,32 @@ def test_staff_options_route_lists_open_events_only_for_machine_or_booking_staff
     assert event.title in titles and "Gone" not in titles
     client.force_authenticate(member)
     assert client.get(url).status_code in (403, 404)
+
+
+def test_an_approval_of_a_replaced_charge_is_not_counted_and_can_be_given_again():
+    """Audit backend-B20-r2 F2: a moved booking replaces its charge (decision 2186)."""
+    from decimal import Decimal
+
+    from apps.events import machine_use_costs
+    from apps.events.machine_use_summary import rows_for, totals_for
+    from apps.payments.models import Payment
+    from apps.payments.services import create_payment
+
+    maker, staff, member, event, _kinds, times = booking_world("mb-moved-cost")
+    maker.enabled_features = sorted(set(maker.enabled_features) | {"charges.enabled", "charges.events"})
+    maker.save(update_fields=["enabled_features"])
+    booking = book(times[0], member, event)
+    services.manage(staff, booking, event.pk)
+    link = MachineEventLink.objects.get()
+    subject = {"makerspace": maker, "subject_type": Payment.SubjectType.BOOKING, "subject_id": booking.pk}
+    charge = {**subject, "member": member, "currency": "INR", "created_by": staff}
+    old = Payment.objects.get(**subject)  # raised when the booking was made
+    machine_use_costs.decide(staff, event, link.pk, "approved")
+    Payment.objects.filter(pk=old.pk).update(status=Payment.Status.CANCELED)
+    create_payment(amount=Decimal("40.00"), programme_generation=1, **charge)
+    row, = rows_for(event)
+    assert row["approved_cost"] is None and row["cost_decision"] is None
+    assert totals_for([row])["approved_to_event"] == {}
+    again = machine_use_costs.decide(staff, event, link.pk, "approved")
+    assert again.amount == Decimal("40.00")
+    assert rows_for(event)[0]["approved_cost"]["amount"] == Decimal("40.00")

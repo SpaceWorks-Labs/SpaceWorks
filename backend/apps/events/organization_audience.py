@@ -166,21 +166,21 @@ def require_organization_audience(event, member):
         raise OrganizationAudienceRefused()
     if not member or not getattr(member, "is_authenticated", False) or not member.pk:
         raise OrganizationAudienceRefused()
-    if not eligible_accounts(candidate_ids(event)).filter(pk=member.pk).exists():
+    if not eligible_accounts(candidate_ids(event), User.objects.filter(pk=member.pk)).exists():
         raise OrganizationAudienceRefused()
 
 
-def eligible_event_accounts(event):
+def eligible_event_accounts(event, queryset=None):
     if (event.organization_admission_blocked or not feature_enabled(event.makerspace, FEATURE)
             or not usable_spaces().filter(pk=event.makerspace_id).exists()):
         return User.objects.none()
-    return eligible_accounts(candidate_ids(event))
+    return eligible_accounts(candidate_ids(event), queryset)
 
 
 def annotate_roster_eligibility(event, rows):
     """One account query for the entire page; never persist a changing proof."""
     ids = {row.member_id for row in rows}
-    eligible = set(eligible_event_accounts(event).filter(pk__in=ids).values_list("pk", flat=True)) if event.registration_audience == AUDIENCE else ids
+    eligible = set(eligible_event_accounts(event, User.objects.filter(pk__in=ids)).values_list("pk", flat=True)) if event.registration_audience == AUDIENCE else ids
     for row in rows:
         row.no_longer_eligible = row.member_id not in eligible
 

@@ -33,7 +33,7 @@ def _copy(event, space):
 @deferred_fanout()
 def send_survey_open(event, survey_id, stamp):
     from django.db import transaction
-    from .notice_admission import run_admitted
+    from .notice_admission import home_space_binding, run_admitted
     from apps.accounts.models import User
     from apps.integrations.recipients_owners import eligible_owner
     from .models import EventRegistration
@@ -48,13 +48,14 @@ def send_survey_open(event, survey_id, stamp):
             seen.add(registration.member_id)
             space = registration.registered_via_makerspace or event.makerspace
             user = User.objects.filter(pk=registration.member_id).first()
-            if user is None or not eligible_owner(space, user.pk):
-                continue
-            emit(makerspace=space, recipient=user, feature="events", stream="events", event=EVENT,
-                 audience="requester", dedup_key=f"ev:{SOURCE}:{survey_id}:{stamp}:{user.pk}",
-                 source_kind=SOURCE, source_id=str(survey_id), revision=stamp, subject=event,
-                 context={"event_id": event.pk, "survey_id": survey_id},
-                 rendered=_copy(event, space))
+            with home_space_binding(event, space):
+                if user is None or not eligible_owner(space, user.pk):
+                    continue
+                emit(makerspace=space, recipient=user, feature="events", stream="events", event=EVENT,
+                     audience="requester", dedup_key=f"ev:{SOURCE}:{survey_id}:{stamp}:{user.pk}",
+                     source_kind=SOURCE, source_id=str(survey_id), revision=stamp, subject=event,
+                     context={"event_id": event.pk, "survey_id": survey_id},
+                     rendered=_copy(event, space))
     transaction.on_commit(lambda: run_admitted(event, send))
 
 

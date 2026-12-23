@@ -37,9 +37,11 @@ def owned(actor, space):
     from apps.makerspaces.servability import servable_q
     from apps.presence.guard import require_active_account
     from .models import EventCertificatePublicationPolicy
+    from apps.events.member_history import reach_hosts
     from .owner_queries import certificate_origin
 
     require_active_account(actor, space)
+    reach_hosts(space.pk, member=actor)
     policy = EventCertificatePublicationPolicy.objects.filter(event_id=OuterRef("event_id"), enabled=True)
     rows = EventAttendanceCertificate.objects.select_related("event", "registration").filter(
         certificate_origin(space.pk), servable_q("event__makerspace"),

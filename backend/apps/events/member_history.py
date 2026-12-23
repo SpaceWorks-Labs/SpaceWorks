@@ -20,6 +20,25 @@ Three rules, each of which had a wrong alternative:
 """
 
 
+def reach_hosts(makerspace_id, **owner):
+    """Bind the hosts of the registrations made through this space, next to the space itself.
+
+    A joint event's registration, ticket and certificate live in the host space, so a request
+    or sweep bound to the member's own space cannot see them. Only hosts of the registrations
+    ``owner`` names (one member's, or one space's upcoming ones) are added, never every space.
+    """
+    from apps.events.models import EventRegistration
+    from apps.tenant_rls.context import bind, current, widen
+    binding = current()
+    if binding is None or binding.capability:
+        return
+    with bind(None):
+        hosts = set(EventRegistration.objects.filter(
+            registered_via_makerspace_id=makerspace_id, **owner,
+        ).values_list("event__makerspace_id", flat=True))
+    widen(hosts)
+
+
 def registrations_for_space(makerspace, user, *, include_disabled_hosts=False):
     """This member's registrations made via `makerspace`, while its host still exposes them.
 
@@ -33,6 +52,7 @@ def registrations_for_space(makerspace, user, *, include_disabled_hosts=False):
     from apps.makerspaces.platform import module_enabled
     from apps.makerspaces.servability import servable_queryset
 
+    reach_hosts(makerspace.pk, member=user)
     registrations = servable_queryset(EventRegistration.objects.filter(
         # A NULL provenance falls back to the host, which is what every row meant before
         # provenance existed. This read fails OPEN to the previous behaviour on purpose: the

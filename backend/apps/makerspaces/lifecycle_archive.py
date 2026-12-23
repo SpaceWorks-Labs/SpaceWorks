@@ -12,8 +12,10 @@ from .lifecycle_authority import require_platform_superadmin
 
 def archive_impact(makerspace):
     """Unsettled money that archiving this makerspace would make harder to reach."""
+    from apps.payments.member_scope import reach_payment_hosts
     from apps.payments.models import Payment
 
+    reach_payment_hosts(makerspace.pk, status=Payment.Status.PENDING)
     owned_pending = Payment.objects.filter(
         makerspace=makerspace,
         status=Payment.Status.PENDING,

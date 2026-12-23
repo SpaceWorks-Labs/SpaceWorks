@@ -194,14 +194,7 @@ def _submit_anonymous_locked(event, answers):
     return response, None
 
 
-def submit_identified_feedback(
-    event,
-    *,
-    actor,
-    email,
-    answers,
-    registration=None,
-):
+def submit_identified_feedback(event, *, actor, email, answers, registration=None):
     # Discover the authorized recipient and unwrap issuance keys before Event locks.
     from .certificates.preparation import prepare_issuance
     from .certificates.issuance import create_pending_locked
@@ -218,6 +211,9 @@ def submit_identified_feedback(
     if not event_authority._active(User.objects.filter(pk=actor.pk).first()):
         raise FeedbackIneligible()
     require_module(event.makerspace, "events")
+    from apps.tenant_rls.context import widen
+    # The person's membership row is in the space they came through.
+    widen((event.makerspace_id, subject.registered_via_makerspace_id or event.makerspace_id))
     require_active_member(actor, subject.registered_via_makerspace or event.makerspace)
     from apps.events.services_capabilities import admit_capabilities
     def revalidate(fresh):

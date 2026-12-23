@@ -123,15 +123,17 @@ def lock_event(*, event_id, account_ids=()):
 
 def lock_membership_sources(organization_ids, user_ids, space_ids):
     """Programme variant: account fences replace locks on User/key rows."""
+    from apps.organizations.audience import sibling_binding
     from apps.organizations.models import OrganizationMakerspace
     for user_id in user_ids:
         assert_account_fence_held(user_id)
-    list(Organization.objects.select_for_update().filter(pk__in=organization_ids).order_by("pk"))
-    list(OrganizationMakerspace.objects.select_for_update().filter(makerspace_id__in=space_ids).order_by("pk"))
-    list(OrganizationMembership.objects.select_for_update().filter(
-        organization_id__in=organization_ids, user_id__in=user_ids).order_by("pk"))
-    list(MakerspaceMembership.objects.select_for_update().filter(
-        makerspace_id__in=space_ids, user_id__in=user_ids).order_by("pk"))
+    with sibling_binding(organization_ids):
+        list(Organization.objects.select_for_update().filter(pk__in=organization_ids).order_by("pk"))
+        list(OrganizationMakerspace.objects.select_for_update().filter(makerspace_id__in=space_ids).order_by("pk"))
+        list(OrganizationMembership.objects.select_for_update().filter(
+            organization_id__in=organization_ids, user_id__in=user_ids).order_by("pk"))
+        list(MakerspaceMembership.objects.select_for_update().filter(
+            makerspace_id__in=space_ids, user_id__in=user_ids).order_by("pk"))
 
 
 def lock_admission_sources(event, user_ids=(), *, extra_space_ids=(), include_authority=False):

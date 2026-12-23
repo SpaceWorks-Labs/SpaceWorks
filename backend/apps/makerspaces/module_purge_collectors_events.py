@@ -7,6 +7,9 @@ def events_delete(makerspace, cursor):
     from .public_page_lifecycle import enqueue_tenant_pages
     if not previewing():
         enqueue_tenant_pages(makerspace, events_only=True)
+        # The provenance cleared below sits on rows of the events' host spaces.
+        from apps.events.member_history import reach_hosts
+        reach_hosts(makerspace.pk)
     # Reimbursement and stage rows go first: the domain purge detaches core obligations
     # while their claims still exist, and stage history points at registrations.
     from .module_purge_collectors_reimbursements import events_reimbursement_and_stage_delete

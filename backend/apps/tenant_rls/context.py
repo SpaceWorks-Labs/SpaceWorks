@@ -55,6 +55,20 @@ def activate(binding):
     _binding.set(binding)
 
 
+def widen(makerspace_ids):
+    """Add named tenants to the current tenant scope until its enclosing ``bind()`` block ends.
+
+    For a person's own rows that another space holds (a joint event's host). The caller proves
+    the link row by row first. Does nothing when open or under a capability.
+    """
+    binding = _binding.get()
+    if binding is None or binding.capability:
+        return
+    wider = binding.scope | tenant_binding({*binding.scope, *makerspace_ids}).scope
+    if wider != binding.scope:
+        activate(Binding(scope=wider, label=binding.label))
+
+
 def tenant_binding(makerspace_ids, *, label=""):
     ids = frozenset(makerspace_ids)
     if not ids or any(type(value) is not int or value < 1 for value in ids):

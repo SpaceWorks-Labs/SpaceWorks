@@ -32,6 +32,9 @@ def fresh_signup(row, offset_seconds, now):
 def _registrations(makerspace):
     # Durable registration provenance, rather than today's collaboration, chooses
     # the member's tenant. Legacy rows without provenance belong to the venue.
+    from .member_history import reach_hosts
+    reach_hosts(makerspace.pk, status=EventRegistration.Status.REGISTERED,
+                event__status=Event.Status.PUBLISHED, event__starts_at__gt=timezone.now())
     rows = rbac.scope_for_scheduled_work(
         EventRegistration.objects.all(), field="event__makerspace_id",
     ).filter(

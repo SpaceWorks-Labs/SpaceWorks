@@ -17,6 +17,20 @@ from apps.payments.models import Payment
 from apps.payments.admission_access import restrict_revoked_debts
 
 
+def reach_payment_hosts(makerspace_id, **owner):
+    """Bind the hosts of the event charges routed through this space: the row lives in the host space."""
+    from apps.tenant_rls.context import bind, current, widen
+    binding = current()
+    if binding is None or binding.capability or not isinstance(makerspace_id, int):
+        return
+    with bind(None):
+        hosts = set(Payment.objects.filter(
+            subject_type__in=Payment.EVENT_SUBJECT_TYPES, via_makerspace_id=makerspace_id,
+            **owner,
+        ).values_list("makerspace_id", flat=True))
+    widen(hosts)
+
+
 def member_payment_queryset(user, makerspace_id):
     """Payments this member may act on from `makerspace_id`'s member area.
 
@@ -50,6 +64,7 @@ def member_payment_queryset(user, makerspace_id):
     # their own charges together with those of every account merged into theirs.
     from apps.accounts.staff_identity import actor_ids_for
 
+    reach_payment_hosts(makerspace_id, member_id__in=actor_ids_for(user))
     payments = Payment.objects.filter(
         Q(makerspace_id=makerspace_id)
         | Q(

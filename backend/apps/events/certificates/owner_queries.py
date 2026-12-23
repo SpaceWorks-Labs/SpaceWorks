@@ -29,6 +29,8 @@ def certificate_origin(makerspace_id):
 
 
 def owner_certificate(actor, makerspace_id, certificate_id):
+    from apps.events.member_history import reach_hosts
+    reach_hosts(makerspace_id, member_id=actor.pk)
     row = get_object_or_404(EventAttendanceCertificate.objects.select_related(
         "event__makerspace", "registration",
     ), certificate_origin(makerspace_id), pk=certificate_id, recipient_member_id=actor.pk)

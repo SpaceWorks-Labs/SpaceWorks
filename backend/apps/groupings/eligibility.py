@@ -96,6 +96,7 @@ def _is_staff(actor, space):
 
 
 def _organisation_ok(actor, space, rule):
+    from apps.accounts.models import User
     from apps.organizations.audience import eligible_accounts
     from apps.organizations.models import OrganizationMakerspace
     configured = tuple(rule.get("organisation_ids") or ())
@@ -103,7 +104,8 @@ def _organisation_ok(actor, space, rule):
     def check_links():
         links = OrganizationMakerspace.objects.filter(makerspace=space)
         links = links.filter(organization_id__in=configured) if configured else links.filter(relationship="owner")
-        return eligible_accounts(links.values("organization_id")).filter(pk=actor.pk).exists()
+        organization_ids = set(links.values_list("organization_id", flat=True))
+        return eligible_accounts(organization_ids, User.objects.filter(pk=actor.pk)).exists()
 
     return _remember(("org", actor.pk, space.pk, configured), check_links)
 

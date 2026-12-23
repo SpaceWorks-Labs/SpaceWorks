@@ -65,6 +65,8 @@ def submit_member_feedback_admitted(event, *, actor, answers, registration=None)
     if subject is None:
         raise FeedbackIneligible()
     tenants = tuple(v for v in (subject.registered_via_makerspace_id, subject.payment_via_makerspace_id) if v)
+    from apps.tenant_rls.context import widen
+    widen((event.makerspace_id, *tenants))  # the person's membership row is in the space they came through
 
     def revalidate(fresh):
         if not EventRegistration.objects.filter(pk=subject.pk, event=fresh, member=actor,

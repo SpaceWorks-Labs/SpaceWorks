@@ -157,8 +157,10 @@ def restore_registration(registration, *, actor):
     if event.registration_audience == "invite":
         raise RestoreRefused("invite_required", gettext("Current admission requires an invitation."))
     via = locked.registered_via_makerspace or event.makerspace
-    require_registration_access(event, locked.member, staff=True,
-                                collaborative=via.pk != event.makerspace_id, via=via)
+    from .notice_admission import home_space_binding
+    with home_space_binding(event, via):  # the partner's membership row is not the host's
+        require_registration_access(event, locked.member, staff=True,
+                                    collaborative=via.pk != event.makerspace_id, via=via)
     from .organization_audience import require_queued_admission
     require_queued_admission(event, locked)
     select_ticket(event, locked.ticket_type_id, locked.member)

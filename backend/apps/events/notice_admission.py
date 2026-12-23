@@ -26,6 +26,12 @@ from apps.tenant_migration.models_source_gate import SourceMigrationGate
 logger = logging.getLogger(__name__)
 
 
+def home_space_binding(event, space):
+    """Bind the host and the space a member registered through: their membership and notices are there."""
+    from apps.tenant_rls.context import tenant_context
+    return tenant_context({event.makerspace_id, space.pk}, label="events.home_space")
+
+
 def run_admitted(event, function):
     """Run ``function`` under a live system admission for ``event``; refuse quietly if it is gone.
 

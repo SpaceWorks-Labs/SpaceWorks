@@ -49,8 +49,15 @@ def _resolve(makerspace_id, domain, *, plan_id=None, title_id=None, programme_id
         from .org_default import owner_organization_id
         organization_id = owner_organization_id(makerspace_id)
         if organization_id:
-            chain.append(CardDesign.objects.filter(organization_id=organization_id, domain=domain,
-                                                   event__isnull=True, archived_at__isnull=True))
+            defaults = CardDesign.objects.filter(organization_id=organization_id, domain=domain,
+                                                 event__isnull=True, archived_at__isnull=True)
+            # The default is stored in the organisation's first owned space, which a request bound to a
+            # sibling space cannot see: add exactly the space that holds it.
+            from apps.tenant_rls.context import bind, widen
+            with bind(None):
+                holders = set(defaults.values_list("makerspace_id", flat=True))
+            widen(holders)
+            chain.append(defaults)
     elif domain == CardDesign.Domain.ID_PROGRAMME:
         chain.append(rows.filter(programme_id=programme_id))
     elif domain != CardDesign.Domain.STAFF_CARDS:  # staff cards: the space default only (appended below)

@@ -14,6 +14,7 @@ however many of those paths apply.
 """
 from django.db.models import Exists, OuterRef
 
+from apps.accounts.models import User
 from apps.organizations.audience import eligible_accounts, owned_space_ids
 from apps.organizations.models import OrganizationMembership
 
@@ -28,7 +29,7 @@ def org_member_accounts(organization_ids, queryset=None):
 def is_org_member(user, organization) -> bool:
     if user is None or not getattr(user, "pk", None):
         return False
-    return org_member_accounts([organization.pk]).filter(pk=user.pk).exists()
+    return org_member_accounts([organization.pk], User.objects.filter(pk=user.pk)).exists()
 
 
 def org_member_count(organization) -> int:

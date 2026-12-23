@@ -80,6 +80,8 @@ def authorize(reference, *, makerspace_id, recipient_id):
             or not re.fullmatch(r"[1-9][0-9]{0,9}", reference.revision)
             or int(reference.revision) > 2147483647 or app_is_tombstoned("events")):
         raise DocumentDeliveryError("document_not_authorized")
+    from apps.events.member_history import reach_hosts
+    reach_hosts(makerspace_id, member_id=recipient_id)
     result = (_resolver or _legacy_resolver)(reference.document_id, makerspace_id=makerspace_id,
         recipient_id=recipient_id, revision=reference.revision)
     if (not isinstance(result, CertificateDocument) or result.certificate_id != reference.document_id

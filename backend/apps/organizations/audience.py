@@ -1,11 +1,14 @@
 """Account eligibility for explicit organizations; no domain or RBAC dependency."""
 
+from contextlib import nullcontext
+
 from django.db.models import Exists, OuterRef, Q
 
 from apps.accounts.staff_identity import person_q
 from apps.accounts.models import User
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
 from apps.makerspaces.servability import servable_q
+from apps.tenant_rls.context import bind, current, tenant_context
 from .models import Organization, OrganizationMakerspace, OrganizationMembership
 
 
@@ -20,7 +23,35 @@ def active_accounts(queryset=None):
 
 
 def eligible_accounts(organization_ids, queryset=None):
-    """Batch SQL predicate, independent of action grants and profile publication."""
+    """Batch SQL predicate, independent of action grants and profile publication.
+
+    Inside a request bound to one space the links and memberships of the organization's other
+    spaces are invisible, so the answer is computed under exactly those spaces and returned as ids.
+    """
+    scope = _sibling_scope(organization_ids)
+    if scope:
+        with tenant_context(scope, label="organizations.audience"):
+            ids = list(_eligible(organization_ids, queryset).values_list("pk", flat=True))
+        return (queryset if queryset is not None else User.objects.all()).filter(pk__in=ids)
+    return _eligible(organization_ids, queryset)
+
+
+def _sibling_scope(organization_ids):
+    """The bound spaces plus the organizations' owned ones, or None when nothing is hidden."""
+    binding = current()
+    if binding is None or binding.capability:
+        return None
+    owned = owned_space_ids(organization_ids)
+    return None if owned <= binding.scope else binding.scope | owned
+
+
+def sibling_binding(organization_ids):
+    """Let a source lock reach the membership rows it names in the organizations' other spaces."""
+    scope = _sibling_scope(organization_ids)
+    return tenant_context(scope, label="organizations.audience") if scope else nullcontext()
+
+
+def _eligible(organization_ids, queryset):
     organizations = Organization.objects.filter(
         pk__in=organization_ids, is_active=True, review_status="approved")
     direct = OrganizationMembership.objects.filter(
@@ -41,9 +72,11 @@ def eligible_accounts(organization_ids, queryset=None):
 
 def owned_space_ids(organization_ids):
     # Include unavailable rows in the fence: reactivation must also serialize.
-    return set(OrganizationMakerspace.objects.filter(
-        organization_id__in=organization_ids, relationship="owner",
-    ).values_list("makerspace_id", flat=True))
+    # Only the ids are read outside the tenant binding, which hides links of other spaces.
+    with bind(None):
+        return set(OrganizationMakerspace.objects.filter(
+            organization_id__in=organization_ids, relationship="owner",
+        ).values_list("makerspace_id", flat=True))
 
 
 def lock_membership_sources(organization_ids, user_ids, space_ids):
@@ -53,6 +86,11 @@ def lock_membership_sources(organization_ids, user_ids, space_ids):
     NO KEY UPDATE accounts allow concurrent foreign-key inserts, preventing reciprocal
     registrations from deadlocking on otherwise unrelated account identities.
     """
+    with sibling_binding(organization_ids):
+        _lock_sources(organization_ids, user_ids, space_ids)
+
+
+def _lock_sources(organization_ids, user_ids, space_ids):
     list(Organization.objects.select_for_update().filter(pk__in=organization_ids).order_by("pk"))
     list(User.objects.select_for_update(no_key=True).filter(pk__in=user_ids).order_by("pk"))
     list(OrganizationMakerspace.objects.select_for_update().filter(

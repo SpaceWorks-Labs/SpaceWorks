@@ -97,7 +97,8 @@ def _loans(card, request, params):
     if "late" in wanted:
         late_items = items if items is not None else build_loans.items_of(request)
         due_at = params.get("due_at", getattr(request, "return_due_at", None))
-        lines += build_loans.late_lines(card, late_items, due_at=due_at, now=params.get("now"))
+        lines += build_loans.late_lines(card, late_items, due_at=due_at, now=params.get("now"),
+                                        overdue_periods=params.get("overdue_periods", ()))
     return lines
 
 

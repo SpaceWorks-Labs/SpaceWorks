@@ -3,7 +3,7 @@ type Version = { expected_version: number };
 type Reason = { reason_code: string };
 type PayeeReview = Version & { payee_revision_id: string; expected_payee_version: number };
 type Recording = Version & { amount_minor: number; currency: string; method: string; reference: string;
-  paid_at: string; payee_revision: string | null; expected_payee_version: number; eligibility_revision: number; reason_code?: string };
+  paid_at: string; payee_revision: string | null; expected_payee_version: number | null; eligibility_revision: number; reason_code?: string };
 type Hold = Version & Reason & { eligibility_revision: number; kind: "eligibility" | "retention";
   note: string; evidence_refs: number[]; hold_until: string | null };
 type Commands = {

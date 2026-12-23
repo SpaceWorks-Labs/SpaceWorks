@@ -24,7 +24,18 @@ describe("AmountPicker", () => {
     expect(screen.getByText(/smallest gift here is/)).toBeInTheDocument();
     const input = screen.getByRole("textbox");
     expect(input).toBeRequired();
-    expect(input).toHaveAttribute("pattern", "[0-9]+(\\.[0-9]{1,3})?"); // up to three decimals, never a fourth
+    // P2-F12: no native pattern bubble; the field accepts a comma and checks decimals against the currency.
+    expect(input).not.toHaveAttribute("pattern");
+    expect(input).not.toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("accepts a comma decimal and flags more decimals than the currency allows with a field error", () => {
+    const { rerender } = render(<AmountPicker page={page} amount="12,50" onAmount={() => {}} />);
+    expect(screen.getByRole("textbox")).not.toHaveAttribute("aria-invalid", "true");
+    expect(screen.queryByText("Enter a valid amount for this currency.")).toBeNull();
+    rerender(<AmountPicker page={page} amount="12.505" onAmount={() => {}} />);
+    expect(screen.getByRole("textbox")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("textbox")).toHaveAccessibleDescription(/Enter a valid amount for this currency\./);
   });
 });
 

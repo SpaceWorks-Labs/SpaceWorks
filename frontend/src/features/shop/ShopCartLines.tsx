@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Minus, Plus, Trash2 } from "lucide-react";
 
 import { shopMoney, type ShopQuote } from "./shopApi";
@@ -17,16 +17,16 @@ export function ShopCartLines({ lines, currency, prices, onQuantity, onRemove, d
       return <li key={line.variantId} className="flex min-w-0 flex-wrap items-center gap-3 rounded-xl border border-line p-3">
         <span className="grid min-w-0 flex-1 basis-40 gap-0.5">
           <span className="break-words font-semibold text-ink">{line.label}</span>
-          {price !== undefined ? <span className="text-sm tabular-nums text-muted">{t`${shopMoney(price, currency)} each`}</span> : null}
+          {price !== undefined ? <span className="text-sm tabular-nums text-muted">{t`${ph({ shopMoney: shopMoney(price, currency) })} each`}</span> : null}
         </span>
         <span className="flex items-center gap-1">
-          <button type="button" className="desk-button min-h-11 min-w-11 px-0" aria-label={t`One fewer ${line.label}`} disabled={disabled}
+          <button type="button" className="desk-button min-h-11 min-w-11 px-0" aria-label={t`One fewer ${ph({ label: line.label })}`} disabled={disabled}
             onClick={() => onQuantity(line.variantId, line.quantity - 1)}><Minus aria-hidden="true" size={18} /></button>
-          <output className="min-w-8 text-center font-semibold tabular-nums" aria-label={t`${line.quantity} of ${line.label}`}>{line.quantity}</output>
-          <button type="button" className="desk-button min-h-11 min-w-11 px-0" aria-label={t`One more ${line.label}`}
+          <output className="min-w-8 text-center font-semibold tabular-nums" aria-label={t`${ph({ quantity: line.quantity })} of ${ph({ label: line.label })}`}>{line.quantity}</output>
+          <button type="button" className="desk-button min-h-11 min-w-11 px-0" aria-label={t`One more ${ph({ label: line.label })}`}
             disabled={disabled || line.quantity >= max} title={line.quantity >= max ? t`At most ${max} per order` : undefined}
             onClick={() => onQuantity(line.variantId, line.quantity + 1)}><Plus aria-hidden="true" size={18} /></button>
-          <button type="button" className="desk-button-danger-outline min-h-11 min-w-11 px-0" aria-label={t`Remove ${line.label}`} disabled={disabled}
+          <button type="button" className="desk-button-danger-outline min-h-11 min-w-11 px-0" aria-label={t`Remove ${ph({ label: line.label })}`} disabled={disabled}
             onClick={() => onRemove(line.variantId)}><Trash2 aria-hidden="true" size={18} /></button>
         </span>
       </li>;

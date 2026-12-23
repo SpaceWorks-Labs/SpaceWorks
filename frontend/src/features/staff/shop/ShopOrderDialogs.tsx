@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { Field, Modal, SegmentedControl } from "../../../components/ui";
@@ -48,7 +48,7 @@ export function PaymentDialog({ open, onClose, pending, error, order, onSubmit }
   const [reference, setReference] = useState("");
   const [handOver, setHandOver] = useState(true);
   const needsReference = method !== "cash";
-  return <Modal open={open} onClose={onClose} title={t`Take ${shopMoney(order.amount_due, order.currency)}`}
+  return <Modal open={open} onClose={onClose} title={t`Take ${ph({ shopMoney: shopMoney(order.amount_due, order.currency) })}`}
     footer={<Footer onClose={onClose} pending={pending} label={t`Record payment`} disabled={needsReference && !reference.trim()} form="shop-pay" />}>
     <form id="shop-pay" className="grid gap-4" onSubmit={event => { event.preventDefault(); onSubmit({ method, reference: reference.trim(), hand_over: handOver }); }}>
       <SegmentedControl label={t`Payment method`} value={method} options={METHOD_OPTIONS} onChange={value => setMethod(value as PayMethod)} fullWidth />

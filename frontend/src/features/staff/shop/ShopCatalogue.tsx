@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -42,7 +42,7 @@ export function ShopCatalogue({ makerspaceId, access }: { makerspaceId: number; 
     onTabChange={key => { setView(key as typeof view); setPage(1); }}
     filters={{ search: { label: t`Search products`, placeholder: t`Product name`, value: search, onChange: next => { setSearch(next); setPage(1); } } }}
     filtered={Boolean(search.trim())}
-    filteredEmpty={{ message: t`No products match “${search.trim()}”.`, action: { label: t`Clear search`, onClick: () => setSearch("") } }}
+    filteredEmpty={{ message: t`No products match “${ph({ search: search.trim() })}”.`, action: { label: t`Clear search`, onClick: () => setSearch("") } }}
     callout={archive.error ? { size: "inline", tone: "danger", lead: staffShopError(archive.error) } : undefined}
     state={query.isPending ? { status: "loading" } : query.error ? { status: "error", error: staffShopError(query.error),
       onRetry: isRetryable(query.error) ? () => { void query.refetch(); } : undefined } : { status: "ready" }}
@@ -58,11 +58,11 @@ export function ShopCatalogue({ makerspaceId, access }: { makerspaceId: number; 
           {!product.is_public ? <StatusPill label={t`Desk only`} tone="neutral" /> : null}
           {product.is_active === false && !archived ? <StatusPill label={t`Not on sale`} tone="warn" /> : null}
           {!archived ? <button type="button" className="desk-button-danger-outline min-h-11" disabled={archive.isPending}
-            aria-label={t`Archive ${product.name}`} onClick={() => setConfirming(product)}>{t`Archive`}</button> : null}
+            aria-label={t`Archive ${ph({ productName: product.name })}`} onClick={() => setConfirming(product)}>{t`Archive`}</button> : null}
         </span>}
         onClick={archived ? undefined : () => setEditing(product.id)} />;
     }) }} />
-    <ConfirmDialog open={confirming !== null} tone="danger" title={confirming?.name ? t`Archive ${confirming.name}?` : t`Archive this product?`} pending={archive.isPending}
+    <ConfirmDialog open={confirming !== null} tone="danger" title={confirming?.name ? t`Archive ${ph({ confirmingName: confirming.name })}?` : t`Archive this product?`} pending={archive.isPending}
       message={t`It leaves the shop and the till. Past orders, receipts and stock history keep it.`} confirmLabel={t`Archive product`}
       onCancel={() => setConfirming(null)} onConfirm={() => { if (confirming) archive.mutate(confirming.id); }} />
   </>;

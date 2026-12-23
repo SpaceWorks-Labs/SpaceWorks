@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { Card, ConfirmDialog, Field, StatusPill } from "../../../components/ui";
@@ -77,7 +77,7 @@ export function RefundPolicyCard({ title, policy, canEdit, saving, removing, sav
           {input("partial", t`Partial refund if cancelled at least (hours before)`)}
           {input("percent", t`Partial refund (%)`)}
         </>}
-        {input("fee", t`Cancellation fee kept (${policy.currency.toUpperCase()})`, "decimal")}
+        {input("fee", t`Cancellation fee kept (${ph({ policyCurrency: policy.currency.toUpperCase() })})`, "decimal")}
         <div className="flex flex-wrap gap-2">
           <button className="desk-button-brand" type="submit" disabled={saving}>{saving ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save policy`}</button>
           <button className="desk-button" type="button" onClick={() => { setEditing(false); onCancel?.(); }}>{t`Cancel`}</button>
@@ -107,13 +107,13 @@ function PolicySummary({ policy }: { policy: RefundPolicy }) {
     const days = policy.full_within_days ?? 0;
     return <ul className="grid gap-1 text-sm text-muted">
       <li><span className="text-ink">{t`Full refund`}</span> {days > 0 ? plural(days, { one: "within # day of the term start", other: "within # days of the term start" }) : t`before the term starts`}</li>
-      <li><span className="text-ink">{policy.partial_mode === "pro_rata" ? t`The unused part of the term` : t`${String(policy.partial_percent)}% refund`}</span> {t` after that, until the term ends`}</li>
+      <li><span className="text-ink">{policy.partial_mode === "pro_rata" ? t`The unused part of the term` : t`${ph({ partialPercent: String(policy.partial_percent) })}% refund`}</span> {t` after that, until the term ends`}</li>
       <li>{keepsFee ? t`After the term ends: no refund. A ${amount} fee is kept.` : t`After the term ends: no refund.`}</li>
     </ul>;
   }
   return <ul className="grid gap-1 text-sm text-muted">
     <li><span className="text-ink">{t`Full refund`}</span> {formatWindow(policy.full_before_minutes ?? 0)}</li>
-    <li><span className="text-ink">{t`${String(policy.partial_percent ?? 0)}% refund`}</span> {formatWindow(policy.partial_before_minutes ?? 0)}</li>
+    <li><span className="text-ink">{t`${ph({ partialPercent: String(policy.partial_percent ?? 0) })}% refund`}</span> {formatWindow(policy.partial_before_minutes ?? 0)}</li>
     <li>{keepsFee ? t`Later than that: no refund. A ${amount} fee is kept.` : t`Later than that: no refund.`}</li>
     {policy.area === "events" ? <li>{t`An event the space cancels is always refunded in full.`}</li> : null}
   </ul>;

@@ -1,5 +1,5 @@
 import { QueryErrors } from "../../components/ui/QueryErrors";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -8,6 +8,14 @@ import { formatCalendarDate, formatDate } from "../../lib/format";
 import { formatMoney } from "../staff/paymentsApi";
 import { NoteDialog } from "./NoteDialog";
 import { financeApi, financeError, financeKeys, invalidateFinance, words, type Claim, type Confirmation } from "./financeApi";
+import { LiveStatus } from "../../components/ui/LiveStatus";
+
+/** A payer's claim as one message with named parts (line-web-02-r2 F7). */
+function claimText({ method, reference, paid_on, via_pay_link }: Claim) {
+  const how = words(method);
+  const paid = formatCalendarDate(paid_on);
+  return via_pay_link ? t`${how} reference ${reference}, paid ${paid} · through a pay link` : t`${how} reference ${reference}, paid ${paid}`;
+}
 
 /**
  * Offline income waiting on staff: payers' "I've paid" claims, and settlements a colleague
@@ -43,16 +51,15 @@ export function MoneyQueues({ makerspaceId, claimsOn }: { makerspaceId: number; 
   const reject = (apply: (note: string) => void) => setRejecting(() => apply);
   const error = decideClaim.error ?? decideRow.error;
   return <><QueryErrors queries={[claims, confirmations]} />{<div className="grid min-w-0 gap-6">
-    {message ? <p role="status" className="text-sm">{message}</p> : null}
+    {message ? <LiveStatus className="text-sm">{message}</LiveStatus> : null}
     {error ? <p role="alert" className="text-sm text-danger">{financeError(error)}</p> : null}
     {claimsOn ? <section className="grid gap-2" aria-labelledby="claims-heading">
       <h3 id="claims-heading" className="title-section">{t`Payers say they paid`}</h3>
       <p className="text-sm text-muted">{t`Check the transfer reached your account before confirming. Confirming records the receipt.`}</p>
       {claims.data?.count === 0 ? <p className="text-sm text-muted">{t`No claims waiting.`}</p> : null}
       <ul className="grid gap-2">{(claims.data?.results ?? []).map(row => <li key={row.id} className="grid gap-2 rounded-lg border border-line bg-panel p-3">
-        <p className="font-semibold">{row.subject_label || t`Charge ${row.payment_id}`} · {formatMoney(row.amount, row.currency)}</p>
-        <p className="text-sm text-muted">{t`${words(row.method)} reference ${row.reference}, paid ${formatCalendarDate(row.paid_on)}`}
-          {row.via_pay_link ? t` · through a pay link` : ""}</p>
+        <p className="font-semibold">{row.subject_label || t`Charge ${ph({ paymentId: row.payment_id })}`} · {formatMoney(row.amount, row.currency)}</p>
+        <p className="text-sm text-muted">{claimText(row)}</p>
         <div className="flex flex-wrap gap-2">
           <button type="button" className="desk-button" disabled={decideClaim.isPending} onClick={() => decideClaim.mutate({ row, decision: "confirm" })}>{t`Confirm payment`}</button>
           <button type="button" className="desk-button-ghost" disabled={decideClaim.isPending} onClick={() => reject(note => decideClaim.mutate({ row, decision: "reject", note }))}>{t`Not received`}</button>
@@ -66,8 +73,8 @@ export function MoneyQueues({ makerspaceId, claimsOn }: { makerspaceId: number; 
       {confirmations.error ? <p role="alert" className="text-sm text-danger">{financeError(confirmations.error)}</p> : null}
       {confirmations.data?.count === 0 ? <p className="text-sm text-muted">{t`Nothing waiting.`}</p> : null}
       <ul className="grid gap-2">{(confirmations.data?.results ?? []).map(row => <li key={row.id} className="grid gap-2 rounded-lg border border-line bg-panel p-3">
-        <p className="font-semibold">{row.subject_label || t`Charge ${row.payment_id}`} · {formatMoney(row.amount, row.currency)}</p>
-        <p className="text-sm text-muted">{t`${words(row.method)}${row.reference ? ` · ${row.reference}` : ""} · received ${formatDate(row.received_at)}`}</p>
+        <p className="font-semibold">{row.subject_label || t`Charge ${ph({ paymentId: row.payment_id })}`} · {formatMoney(row.amount, row.currency)}</p>
+        <p className="text-sm text-muted">{row.reference ? t`${ph({ method: words(row.method) })} · ${ph({ reference: row.reference })} · received ${ph({ date: formatDate(row.received_at) })}` : t`${ph({ method: words(row.method) })} · received ${ph({ date: formatDate(row.received_at) })}`}</p>
         {row.proposed_by_me ? <StatusPill label={t`You recorded this`} tone="info" /> : <div className="flex flex-wrap gap-2">
           <button type="button" className="desk-button" disabled={decideRow.isPending} onClick={() => decideRow.mutate({ row, decision: "confirm" })}>{t`Confirm`}</button>
           <button type="button" className="desk-button-ghost" disabled={decideRow.isPending} onClick={() => reject(note => decideRow.mutate({ row, decision: "reject", note }))}>{t`Reject`}</button>

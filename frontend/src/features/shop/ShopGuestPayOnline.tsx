@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { StructuredApiError } from "../../lib/api";
 import { isUnpaid, restartGuestCheckout, shopErrorMessage, shopKeys, type ShopBuyerOrder } from "./shopApi";
+import { requireUrl, safeExternalUrl } from "../../lib/urlSafety";
 
 /**
  * DEFECTS-UXA B1 (closes UX-A P1 M2): a guest who left the hosted checkout pays online again from the order link.
@@ -16,7 +17,7 @@ export function ShopGuestPayOnline({ slug, token, order, payOnline }: {
   const queryClient = useQueryClient();
   const restart = useMutation({
     mutationFn: () => restartGuestCheckout(slug, token),
-    onSuccess: result => { window.location.assign(result.checkout_url); },
+    onSuccess: result => { window.location.assign(requireUrl(safeExternalUrl(result.checkout_url), t`The checkout address is invalid.`)); },
     onError: error => {
       if (error instanceof StructuredApiError && error.code === "order_not_payable") {
         void queryClient.invalidateQueries({ queryKey: shopKeys.status(slug, token) });

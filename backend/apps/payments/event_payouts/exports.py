@@ -58,7 +58,8 @@ def create(*, request, makerspace_id, data):
         if prior:
             require(prior.makerspace_id == space.pk and prior.created_by_id == request.user.pk
                     and prior.command_digest == digest, "idempotency_conflict")
-            return {"id": str(prior.pk), "expires_at": prior.expires_at.isoformat()}
+            return {"id": str(prior.pk), "expires_at": prior.expires_at.isoformat(),
+                    "allowed_actions": ["masked_export"]}
         require(data["expected_version"] == 0, "stale_version")
         rows = list(EventPayoutObligation.objects.select_for_update().filter(pk__in=ids, makerspace=space).order_by("pk"))
         require([(row.pk, row.owner_member_id) for row in rows] == [(row.pk, row.owner_member_id) for row in seed], "scope_changed")
@@ -75,7 +76,8 @@ def create(*, request, makerspace_id, data):
             preview.append(checklist_row(batch, row, payee, remaining))
         record(request.user, "finance.event_payout.export_created", makerspace=space, target=batch,
                meta={"batch_id": str(batch.pk), "count": len(rows), "mask_policy_version": 1})
-        return {"id": str(batch.pk), "expires_at": batch.expires_at.isoformat(), "preview": preview}
+        return {"id": str(batch.pk), "expires_at": batch.expires_at.isoformat(), "preview": preview,
+                "allowed_actions": ["masked_export"]}
 
 
 def download(*, request, makerspace_id, batch_id):

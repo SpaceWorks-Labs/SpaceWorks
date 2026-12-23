@@ -8,7 +8,12 @@ import { expectNoA11yViolations } from "../../../test/axe";
 import { templateFields } from "./payeeTemplates";
 
 vi.mock("../../../lib/api", () => ({ memberRequest: vi.fn(), staffRequest: vi.fn() }));
-afterEach(() => vi.clearAllMocks());
+afterEach(() => { vi.clearAllMocks(); Reflect.deleteProperty(document, "visibilityState"); });
+/** Decision 2092: typed details and in-flight writes clear when the page is hidden, not on a window blur. */
+const hide = () => {
+  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+  fireEvent(document, new Event("visibilitychange"));
+};
 function mount() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const view = render(<QueryClientProvider client={client}><PayeeCollection actorId={73} payout={payout} /></QueryClientProvider>);
@@ -41,14 +46,15 @@ describe("owner payment routing", () => {
     expect(client.getMutationCache().getAll()).toHaveLength(0);
     expect(storage).not.toHaveBeenCalled(); storage.mockRestore();
   });
-  it("clears secrets on method change and window blur without revealing raw errors", async () => {
+  it("clears secrets on method change and when the page is hidden, not on a window blur, without revealing raw errors", async () => {
     vi.mocked(memberRequest).mockResolvedValue(payeeContext);
     mount(); await enterBank();
     fireEvent.change(screen.getByLabelText("Country and payment method"), { target: { value: "IN:upi:in_upi:1" } });
     expect(screen.queryByDisplayValue("001234567890")).toBeNull();
     expect(screen.getByLabelText("Account holder name")).toHaveValue("");
     fireEvent.change(screen.getByLabelText("UPI ID"), { target: { value: "private@bank" } });
-    fireEvent.blur(window); expect(screen.getByLabelText("UPI ID")).toHaveValue("");
+    fireEvent.blur(window); expect(screen.getByLabelText("UPI ID")).toHaveValue("private@bank");
+    hide(); expect(screen.getByLabelText("UPI ID")).toHaveValue("");
   });
   it("fails closed when no action is returned and rejects unrecognized/future templates", async () => {
     vi.mocked(memberRequest).mockResolvedValue({ ...payeeContext, allowed_actions: [] });
@@ -72,7 +78,7 @@ describe("owner payment routing", () => {
     const writes = vi.mocked(memberRequest).mock.calls.filter(([, opts]) => opts?.method === "PUT");
     expect(JSON.parse(writes[0][1]!.body as string).operation_id).toBe(JSON.parse(writes[1][1]!.body as string).operation_id);
   });
-  it("does not send values when focus is lost during digest preparation", async () => {
+  it("does not send values when the page is hidden during digest preparation", async () => {
     vi.mocked(memberRequest).mockResolvedValue(payeeContext);
     const original = crypto.subtle.digest.bind(crypto.subtle);
     let complete!: () => void;
@@ -80,7 +86,7 @@ describe("owner payment routing", () => {
       await new Promise<void>(resolve => { complete = resolve; }); return original(...args);
     });
     mount(); await enterBank(); fireEvent.click(screen.getByRole("button", { name: "Submit payment routing" }));
-    fireEvent.blur(window); await act(async () => complete());
+    hide(); await act(async () => complete());
     expect(vi.mocked(memberRequest).mock.calls.some(([, opts]) => opts?.method === "PUT")).toBe(false);
     digest.mockRestore();
   });

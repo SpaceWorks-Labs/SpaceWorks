@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { HandCoins } from "lucide-react";
@@ -12,6 +12,7 @@ import { localToday } from "./collectionSheetRows";
 import { invalidateFinance } from "./financeApi";
 import { QueryErrors } from "../../components/ui/QueryErrors";
 import { isRetryable } from "../../lib/api/errors";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 const KEY = "cash-in-hand";
 const money = (row: Record<string, unknown>, field: string) => formatMoney(String(row[field] ?? 0), String(row.currency ?? ""));
@@ -40,6 +41,9 @@ export function CashInHand({ makerspaceId, canHandover, self, timeZone }: {
   const failed = Boolean(catalog.error || query.error);
   const rows = failed ? [] : analyticsRows(query.data);
   const ownOnly = Boolean(canHandover && self && catalog.error && !isRetryable(catalog.error));
+  const ownCurrencyValid = /^[A-Za-z]{3}$/.test(ownCurrency.trim());
+  // Line-web-02-r2 F13 (P6-F14): a disabled hand-over says why in visible text, not only in a hover title.
+  const handoverBlocked = !asOf || asOf !== today;
   return <section className="grid min-w-0 gap-4" aria-labelledby="cash-in-hand-heading">
     <header className="grid gap-1">
       <h3 id="cash-in-hand-heading" className="title-section">{t`Cash in hand`}</h3>
@@ -47,8 +51,8 @@ export function CashInHand({ makerspaceId, canHandover, self, timeZone }: {
     </header>
     <Field label={t`As of`} className="max-w-48"><input type="date" className="desk-input" max={today} value={asOf}
       onChange={(event) => setAsOf(event.target.value)} /></Field>
-    {message ? <p role="status" className="text-sm">{message}</p> : null}
-    {catalog.isLoading || query.isLoading ? <p role="status" className="text-sm text-muted">{t`Adding up the cash…`}</p> : null}
+    {message ? <LiveStatus className="text-sm">{message}</LiveStatus> : null}
+    {catalog.isLoading || query.isLoading ? <LiveStatus className="text-sm text-muted">{t`Adding up the cash…`}</LiveStatus> : null}
     {catalog.isSuccess && !available && !(canHandover && self) ? <p className="text-sm text-muted">{report?.unavailable_reason
       || t`This report needs the Reports area switched on and finance access in this space.`}</p> : null}
     {(catalog.isSuccess && !available) || ownOnly ? canHandover && self
@@ -57,15 +61,18 @@ export function CashInHand({ makerspaceId, canHandover, self, timeZone }: {
           setHolder({ collector_id: self.id, collector: self.name, currency: ownCurrency.trim().toLowerCase(), cash_in_hand: "" }); }}>
         <p className="text-sm text-muted">{t`The cash-in-hand totals need finance access. You can still record cash you handed over yourself.`}</p>
         <div className="flex flex-wrap items-end gap-2">
-          <Field label={t`Currency`} className="max-w-32"><input className="desk-input uppercase" required pattern="[A-Za-z]{3}" maxLength={3}
+          <Field label={t`Currency`} className="max-w-32" hint={ownCurrencyValid ? undefined : t`Enter a three-letter currency code to record a hand-over.`}>
+            <input className="desk-input uppercase" required pattern="[A-Za-z]{3}" maxLength={3}
             placeholder={t`e.g. INR`} value={ownCurrency} onChange={(event) => setOwnCurrency(event.target.value)} /></Field>
-          <button type="submit" className="desk-button" disabled={!/^[A-Za-z]{3}$/.test(ownCurrency.trim())}>
+          <button type="submit" className="desk-button" disabled={!ownCurrencyValid}>
             <HandCoins aria-hidden="true" size={16} />{t`Record my hand-over`}</button>
         </div>
       </form> : null : null}
     {/* A refused catalogue is expected for a cash desk; it gets the own hand-over form instead of an error. */}
     <QueryErrors queries={ownOnly ? [query] : [catalog, query]} />
     {!failed && query.isSuccess && !rows.length ? <EmptyState message={t`Nobody has recorded a cash payment in this space up to this date.`} /> : null}
+    {rows.length && canHandover && handoverBlocked ? <p id="cash-handover-blocked" className="text-sm text-muted">
+      {t`Switch "As of" back to today to record a hand-over.`}</p> : null}
     {rows.length ? <div role="region" aria-label={t`Cash in hand per collector`} tabIndex={0}
       className="overflow-x-auto rounded-xl border border-line bg-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
       <table className="w-full min-w-[40rem] text-sm">
@@ -86,8 +93,8 @@ export function CashInHand({ makerspaceId, canHandover, self, timeZone }: {
             <td className="p-2 text-right tabular-nums">{money(row, "refunded_cash")}</td>
             <td className="p-2 text-right tabular-nums">{money(row, "handed_over")}</td>
             <td className={`p-2 text-right font-semibold tabular-nums ${inHand < 0 ? "text-danger" : ""}`}>{money(row, "cash_in_hand")}</td>
-            {canHandover ? <td className="p-2 text-right"><button type="button" className="desk-button" disabled={!asOf || asOf !== today}
-              title={asOf !== today ? t`Switch "As of" back to today to record a hand-over.` : undefined}
+            {canHandover ? <td className="p-2 text-right"><button type="button" className="desk-button" disabled={handoverBlocked}
+              aria-describedby={handoverBlocked ? "cash-handover-blocked" : undefined}
               onClick={() => { setMessage(""); setHolder({ collector_id: Number(row.collector_id), collector: String(row.collector || ""),
                 currency: String(row.currency), cash_in_hand: String(row.cash_in_hand ?? "0") }); }}>
               <HandCoins aria-hidden="true" size={16} />{t`Record hand-over`}</button></td> : null}
@@ -97,7 +104,7 @@ export function CashInHand({ makerspaceId, canHandover, self, timeZone }: {
     </div> : null}
     {rows.length > 1 && report?.chart_spec ? <CatalogChartPanel title={report.title} spec={report.chart_spec} hint={report.chart_hint} rows={rows} /> : null}
     {holder && (!failed || holder.collector_id === self?.id) ? <CashHandoverDialog makerspaceId={makerspaceId} timeZone={timeZone} holder={holder} onClose={() => setHolder(null)} onDone={() => {
-      setMessage(t`Hand-over from ${holder.collector} recorded.`); setHolder(null);
+      setMessage(t`Hand-over from ${ph({ collector: holder.collector })} recorded.`); setHolder(null);
       void client.invalidateQueries({ queryKey: ["operations-report"] }); invalidateFinance(client, makerspaceId);
     }} /> : null}
   </section>;

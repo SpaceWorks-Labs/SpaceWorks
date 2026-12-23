@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Plus, X } from "lucide-react";
 
 /** A variant's options as key/value pairs (size: M, colour: red). Empty keys are dropped on save. */
@@ -12,7 +12,7 @@ export function ShopOptionsEditor({ label, value, onChange }: {
     {value.map(([key, text], index) => <div key={index} className="flex flex-wrap items-end gap-2">
       <label className="grid gap-1 text-xs text-muted">{t`Option`}<input className="desk-input min-h-11 w-32 text-sm" value={key} placeholder="size" onChange={event => set(index, 0, event.target.value)} /></label>
       <label className="grid gap-1 text-xs text-muted">{t`Value`}<input className="desk-input min-h-11 w-32 text-sm" value={text} placeholder={t`M`} onChange={event => set(index, 1, event.target.value)} /></label>
-      <button type="button" className="desk-button-ghost min-h-11 min-w-11 px-0" aria-label={t`Remove option ${key || index + 1} from ${label}`}
+      <button type="button" className="desk-button-ghost min-h-11 min-w-11 px-0" aria-label={t`Remove option ${ph({ key: key || index + 1 })} from ${label}`}
         onClick={() => onChange(value.filter((_, at) => at !== index))}><X aria-hidden="true" size={18} /></button>
     </div>)}
     <button type="button" className="desk-button min-h-11 justify-self-start" onClick={() => onChange([...value, ["", ""]])}>

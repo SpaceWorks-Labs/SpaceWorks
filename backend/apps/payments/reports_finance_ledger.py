@@ -108,7 +108,9 @@ def event_finance(space, date_range=None, actor=None, event_id=None):
     from apps.payments.models_event_budget import effective_budgets
 
     groups = defaultdict(lambda: dict.fromkeys(COLUMNS, ZERO))
-    for row in visible_rows(space, date_range, actor, ("events",)):
+    from apps.payments.event_pass_attribution import attribute_pass_rows
+
+    for row in attribute_pass_rows(space, visible_rows(space, date_range, actor, ("events",))):
         if row.event_id is None or (event_id is not None and row.event_id != event_id):
             continue
         groups[(row.event_id, row.currency)][row.column] += row.amount

@@ -64,7 +64,8 @@ def test_restore_decision_is_immutable_and_the_same_decision_is_idempotent():
     restore = _restore(_archive(), stage="preflight", requested_by=actor)
     enter_quiescence(restore.pk)
     record_restore_diff(restore.pk, {"tables": 19})
-    client = client_for(actor)
+    client = APIClient()
+    force_recent_authenticate(client, user=actor)  # proceed/reset are behind the recovery step-up
     path = reverse("admin-restore-decision", args=[restore.pk])
 
     for _ in range(2):
@@ -84,7 +85,8 @@ def test_restore_decision_is_immutable_and_the_same_decision_is_idempotent():
 
 def test_backup_settings_audit_contains_the_serialized_delta_and_omits_noop():
     actor = make_actor()
-    client = client_for(actor)
+    client = APIClient()
+    force_recent_authenticate(client, actor)  # a settings change needs a fresh proof (decision 2159)
     path = reverse("admin-platform-backup-settings")
     response = client.get(path)
     assert response.status_code == 200

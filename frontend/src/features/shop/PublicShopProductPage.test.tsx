@@ -88,6 +88,7 @@ it("starts a new product with a fresh quantity and the space's saved basket", as
 it("allows a purchase when charges are on without requiring an online rail", async () => {
   show();
   expect(await screen.findByRole("button", { name: "Add to basket" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Add to basket" })).not.toHaveAttribute("aria-disabled");
   expect(screen.getByText(/and pay at the desk\./)).toBeVisible();
 });
 
@@ -104,4 +105,5 @@ it.each(["shop", "shop.online"])("%s off hides the public product deep link", as
   mocks.features = ["shop.online"];
   show();
   expect(await screen.findByRole("button", { name: "Add to basket" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Add to basket" })).not.toHaveAttribute("aria-disabled");
 });

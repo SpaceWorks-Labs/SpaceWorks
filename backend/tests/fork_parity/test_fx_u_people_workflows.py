@@ -47,7 +47,7 @@ def test_profile_finalize_replays_without_replacing_or_deleting_the_promoted_obj
     key = stage(person, objects)
     client = authenticated_client(person)
     url = reverse("member-profile-photo")
-    body = {"object_key": key, "consent": True}
+    body = {"object_key": key, "consent": True, "consent_version": "2026-12", "consent_locale": "en"}
     with django_capture_on_commit_callbacks(execute=True):
         assert client.put(url, body, format="json").status_code == 200
     original = objects[key]
@@ -644,15 +644,20 @@ def test_duplicate_host_invitation_is_redacted_and_not_resent(monkeypatch):
 
 
 def test_hosting_slug_allocation_recovers_from_a_unique_collision(monkeypatch):
-    from apps.hosting_requests import provision
     from apps.hosting_requests.models import HostingRequest
+    from apps.space_controls import onboarding
 
     Makerspace.objects.create(name="First slug", slug="fx-u-collision")
     row = HostingRequest.objects.create(space_name="Another space", proposed_slug="fx-u-collision")
-    free_slug = provision._free_slug
-    calls = iter(["fx-u-collision", free_slug(row)])
-    monkeypatch.setattr(provision, "_free_slug", lambda _: next(calls))
-    created = provision._create_space(_operator(), row)
+    real_filter, calls = Makerspace.objects.filter, []
+
+    def racing_filter(*args, **kwargs):  # the first free-slug check races a concurrent create
+        calls.append(kwargs)
+        queryset = real_filter(*args, **kwargs)
+        return queryset.none() if len(calls) == 1 else queryset
+
+    monkeypatch.setattr(Makerspace.objects, "filter", racing_filter)
+    created = onboarding._create_space(_operator(), row, "Another space", "fx-u-collision", allocate_slug=True)
     assert created.slug == "fx-u-collision-2"
 
 

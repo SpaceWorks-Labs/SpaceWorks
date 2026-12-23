@@ -6,10 +6,11 @@ import { Receipt } from "lucide-react";
 import { ErrorBlock, Field, SettingsRow } from "../../components/ui";
 import { downloadStaffFile, staffRequest } from "../../lib/api";
 import { useDebouncedValue } from "../../lib/useDebouncedValue";
-import { localDateIn } from "../../lib/format";
+import { formatPercent, localDateIn } from "../../lib/format";
 import { formatMoney } from "../staff/paymentsApi";
 import { financeError } from "./financeApi";
 import { GstinCheck } from "./GstinCheck";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Tax = {
   enabled: boolean; mode: "none" | "single" | "gst_india"; tax_name: string; rate_bps: number; prices_include_tax: boolean;
@@ -18,6 +19,24 @@ type Tax = {
 };
 type Preview = { title: string; currency: string; taxable: string; tax: string; gross: string; supply_type: string;
   components: { code: string; label: string; rate_bps: number; amount: string }[]; notes: string[]; sample_number: string };
+
+// Each preview line one message with named parts and a locale percent, not " @ x%:" glued in English (line-web-02-r2 F7, P6-F10).
+function sampleText({ title, sample_number: number }: Preview) {
+  return t`Sample: ${title} ${number}`;
+}
+function taxableText({ taxable, currency }: Preview) {
+  const value = formatMoney(taxable, currency);
+  return t`Taxable value ${value}`;
+}
+function componentText({ label, rate_bps, amount }: Preview["components"][number], currency: string) {
+  const rate = formatPercent(rate_bps / 10_000, { maximumFractionDigits: 2 });
+  const value = formatMoney(amount, currency);
+  return t`${label} @ ${rate}: ${value}`;
+}
+function totalText({ gross, currency }: Preview) {
+  const value = formatMoney(gross, currency);
+  return t`Total ${value}`;
+}
 type Editable = Omit<Tax, "enabled">;
 
 const modes = () => [["none", t`No tax`], ["single", t`One named tax (VAT, sales tax)`], ["gst_india", t`India GST`]] as const;
@@ -49,7 +68,7 @@ export function TaxSettings({ makerspaceId }: { makerspaceId: number }) {
     onSuccess: data => client.setQueryData(["billing-tax", makerspaceId], data),
   });
   if (policy.error) return <ErrorBlock error={policy.error} onRetry={() => { void policy.refetch(); }} />;
-  if (!policy.data || !draft) return <p role="status" className="text-sm text-muted">{t`Loading tax settings…`}</p>;
+  if (!policy.data || !draft) return <LiveStatus className="text-sm text-muted">{t`Loading tax settings…`}</LiveStatus>;
   if (!policy.data.enabled) {
     return <SettingsRow label={t`Tax`} helper={t`Turn on “Tax on charges” under Features to charge VAT or India GST. Until then no tax is charged and documents stay exactly as they are.`} >{null}</SettingsRow>;
   }
@@ -86,15 +105,15 @@ export function TaxSettings({ makerspaceId }: { makerspaceId: number }) {
         <Field label={t`Credit-note prefix (max 4)`}><input className="desk-input uppercase" maxLength={4} value={draft.credit_note_prefix} onChange={event => set({ credit_note_prefix: event.target.value.toUpperCase() })} /></Field>
       </div> : null}
       {preview.data ? <aside aria-live="polite" className="grid gap-1 rounded-xl border border-line bg-panel p-4 text-sm">
-        <p className="flex items-center gap-2 font-semibold"><Receipt aria-hidden="true" size={16} />{t`Sample: ${preview.data.title} ${preview.data.sample_number}`}</p>
-        <p>{t`Taxable value ${formatMoney(preview.data.taxable, preview.data.currency)}`}</p>
-        {preview.data.components.map(item => <p key={item.code}>{item.label} @ {item.rate_bps / 100}%: {formatMoney(item.amount, preview.data!.currency)}</p>)}
-        <p className="font-semibold">{t`Total ${formatMoney(preview.data.gross, preview.data.currency)}`}</p>
+        <p className="flex items-center gap-2 font-semibold"><Receipt aria-hidden="true" size={16} />{sampleText(preview.data)}</p>
+        <p>{taxableText(preview.data)}</p>
+        {preview.data.components.map(item => <p key={item.code}>{componentText(item, preview.data!.currency)}</p>)}
+        <p className="font-semibold">{totalText(preview.data)}</p>
         {preview.data.notes.map(note => <p key={note} className="text-muted">{note}</p>)}
       </aside> : null}
       {preview.error ? <p role="alert" className="text-sm text-danger">{financeError(preview.error)}</p> : null}
       {save.error ? <p role="alert" className="text-sm text-danger">{financeError(save.error)}</p> : null}
-      {save.isSuccess ? <p role="status" className="text-sm">{t`Tax settings saved.`}</p> : null}
+      {save.isSuccess ? <LiveStatus className="text-sm">{t`Tax settings saved.`}</LiveStatus> : null}
       <button type="submit" className="desk-button justify-self-start" disabled={save.isPending}>{t`Save tax settings`}</button>
     </form>
     {gst ? <div className="mt-4 flex flex-wrap items-end gap-2">

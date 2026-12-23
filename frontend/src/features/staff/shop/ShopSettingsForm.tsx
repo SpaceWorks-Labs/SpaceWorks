@@ -11,6 +11,7 @@ import { fetchSettings, saveSettings, staffShopError, staffShopKeys } from "./st
 import { SHOP_NUMBER_FIELDS, SHOP_SETTING_DEFAULTS, shopSettingsPatch, shopSettingsProblem, type ShopSettingValues } from "./shopSettingsFields";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /** Shop policy and switches reuse the same per-key authority as every other module. */
 export function ShopSettingsForm({ makerspaceId }: { makerspaceId: number }) {
@@ -42,9 +43,9 @@ export function ShopSettingsForm({ makerspaceId }: { makerspaceId: number }) {
       <SettingsSection title={t`Shop features`}><DomainSettingsSection makerspaceId={makerspaceId} domain="shop" /></SettingsSection>
       {authority.isPending ? <LogoLoader label={t`Checking settings access…`} size={48} className="min-h-16 py-3" /> : null}
       {authority.error ? <ErrorBlock error={authority.error} onRetry={isRetryable(authority.error) ? () => { void authority.refetch(); } : undefined} /> : null}
-      {!authority.error && !policy ? <p role="status" className="text-sm text-muted">{t`Your role cannot change shop settings.`}</p> : null}
+      {!authority.error && !policy ? <LiveStatus className="text-sm text-muted">{t`Your role cannot change shop settings.`}</LiveStatus> : null}
       {save.error ? <p role="alert" className="text-sm text-danger">{staffShopError(save.error)}</p> : null}
-      {save.isSuccess ? <p role="status" className="text-sm text-muted">{t`Settings saved.`}</p> : null}
+      {save.isSuccess ? <LiveStatus className="text-sm text-muted">{t`Settings saved.`}</LiveStatus> : null}
       {problem ? <p role="alert" className="text-sm text-danger">{problem}</p> : null}
       <fieldset className="grid gap-5">
         <legend className="sr-only">{t`Shop policy settings`}</legend>

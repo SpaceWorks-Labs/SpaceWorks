@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Wallet } from "lucide-react";
 import { DashboardLayout } from "../../../components/layouts";
 import { usePayoutDashboard } from "./api";
@@ -21,11 +21,11 @@ export function PayoutDashboard({ scope }: { scope: FinanceScope }) {
               [t`Approved`, row.approved_minor], [t`Recorded paid`, row.paid_minor], [t`Awaiting payout`, row.awaiting_payout_minor]].map(([label, value]) =>
               <div key={String(label)}><dt className="text-sm text-muted">{label}</dt><dd className="text-lg font-semibold tabular-nums">{money(value as number | null, row.currency)}</dd></div>)}
           </dl>
-          <p>{row.awaiting_payout_count == null ? t`Obligations awaiting payout: unavailable` : t`${row.awaiting_payout_count} obligations awaiting payout`}</p>
+          <p>{row.awaiting_payout_count == null ? t`Obligations awaiting payout: unavailable` : t`${ph({ awaitingPayoutCount: row.awaiting_payout_count })} obligations awaiting payout`}</p>
           <h4 className="font-semibold">{t`Claim ageing`}</h4>
           {row.claim_ageing == null ? <p className="text-sm text-muted">{t`Claim ageing is unavailable.`}</p> : <ul className="grid gap-2">
             {row.claim_ageing.map(bucket => <li key={bucket.label} className="flex flex-wrap justify-between gap-2 border-t border-line pt-2">
-              <span>{bucket.label}</span><span>{t`${bucket.count} claims · ${money(bucket.amount_minor, row.currency)}`}</span>
+              <span>{bucket.label}</span><span>{t`${ph({ count: bucket.count })} claims · ${ph({ amount: money(bucket.amount_minor, row.currency) })}`}</span>
             </li>)}</ul>}
         </article>)}
       </div> }]} />;

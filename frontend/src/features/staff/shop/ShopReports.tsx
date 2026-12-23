@@ -9,6 +9,8 @@ import { shopMoney } from "../../shop/shopApi";
 import { staffShopError, staffShopKeys } from "./staffShopApi";
 import { CHANNEL_LABELS, fetchReport, METHOD_LABELS, type ShopCurrencyReport } from "./staffShopOrdersApi";
 import { isRetryable } from "../../../lib/api/errors";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { ScrollRegion } from "../../../components/ui/ScrollRegion";
 
 const iso = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 const monthName = (month: string) => {
@@ -17,13 +19,13 @@ const monthName = (month: string) => {
 };
 
 function Table({ caption, head, rows }: { caption: string; head: string[]; rows: ReactNode[][] }) {
-  return <div className="overflow-x-auto rounded-xl border border-line bg-panel p-4"><table className="w-full text-sm">
+  return <ScrollRegion label={caption} className="rounded-xl border border-line bg-panel p-4"><table className="w-full text-sm">
     <caption className="sr-only">{caption}</caption>
     <thead><tr className="border-b border-line text-left text-muted">{head.map((cell, index) =>
       <th key={cell} scope="col" className={`py-2 ${index ? "text-right" : ""}`}>{cell}</th>)}</tr></thead>
     <tbody>{rows.map((row, index) => <tr key={index} className="border-b border-line last:border-0">{row.map((cell, at) =>
       <td key={at} className={`py-2 ${at ? "text-right tabular-nums" : ""}`}>{cell}</td>)}</tr>)}</tbody>
-  </table></div>;
+  </table></ScrollRegion>;
 }
 
 function CurrencyReport({ report }: { report: ShopCurrencyReport }) {
@@ -76,7 +78,7 @@ export function ShopReports({ makerspaceId }: { makerspaceId: number }) {
         onChange={event => setFrom(event.target.value)} /></label>
       <label className="grid gap-1 text-sm font-semibold">{t`To`}<input className="desk-input min-h-11 font-normal" type="date" value={to}
         onChange={event => setTo(event.target.value)} /></label>
-      {query.isFetching && reports ? <span role="status" className="min-h-11 py-3 text-sm text-muted">{t`Updating…`}</span> : null}
+      {query.isFetching && reports ? <LiveStatus as="span" className="min-h-11 py-3 text-sm text-muted">{t`Updating…`}</LiveStatus> : null}
       {reports?.length === 0 ? <EmptyState {...empty} /> : null}
     </div>}
     stats={[]}

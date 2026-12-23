@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -48,8 +48,8 @@ export function OpeningBalances({ makerspaceId, access, timeZone }: {
     <ul className="grid gap-2">
       {(rows.data ?? []).map(row => <li key={row.currency} className="grid gap-1 rounded-lg border border-line bg-panel p-3 sm:grid-cols-[1fr_auto] sm:items-center">
         <div className="grid gap-1"><p className="font-semibold uppercase">{row.currency}</p>
-          <p className="text-sm text-muted">{t`Year from ${formatDate(`${row.fy_start}T00:00:00`)} · set ${formatDate(row.set_at)}`}</p></div>
-        <p className="tabular-nums">{t`Cash ${formatMoney(row.cash_amount, row.currency)} · Bank ${formatMoney(row.bank_amount, row.currency)}`}</p>
+          <p className="text-sm text-muted">{t`Year from ${ph({ start: formatDate(`${row.fy_start}T00:00:00`) })} · set ${ph({ set: formatDate(row.set_at) })}`}</p></div>
+        <p className="tabular-nums">{t`Cash ${ph({ cash: formatMoney(row.cash_amount, row.currency) })} · Bank ${ph({ bank: formatMoney(row.bank_amount, row.currency) })}`}</p>
       </li>)}
     </ul>
     {access.record_everything ? <form className="grid gap-3 rounded-lg border border-line p-3" onSubmit={event => { event.preventDefault(); if (ready) save.mutate(); }}>

@@ -12,6 +12,15 @@ function pledgeStatusLabel(status: PledgeStatus["status"]) {
   return status === "active" ? t`Active` : status === "paused" ? t`Paused` : t`Cancelled`;
 }
 
+function pledgeTargetText({ makerspace, campaign }: PledgeStatus) {
+  return campaign ? t`To ${makerspace} · ${campaign}.` : t`To ${makerspace}.`;
+}
+
+function nextReminderText(nextDueOn: PledgeStatus["next_due_on"]) {
+  const due = formatDate(nextDueOn);
+  return t`Next reminder to pay on ${due}.`;
+}
+
 /** One pledge with its own controls: pause, resume, change the amount or period, cancel. */
 export function PledgeCard({ pledge, onAction, pending, error }: {
   pledge: PledgeStatus; onAction: (action: PledgeAction) => void; pending: boolean; error: unknown;
@@ -20,12 +29,15 @@ export function PledgeCard({ pledge, onAction, pending, error }: {
   const [interval, setPeriod] = useState<Interval>(pledge.interval);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const live = pledge.status !== "cancelled";
+  // Named placeholders, one message per sentence (line-web-02-r2 F7, P3-F1).
+  const pledged = formatMoney(pledge.amount, pledge.currency);
+  const period = INTERVAL_LABELS[pledge.interval];
   return <Card><div className="grid gap-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <p className="text-lg font-semibold tabular-nums text-ink">{t`${formatMoney(pledge.amount, pledge.currency)} · ${INTERVAL_LABELS[pledge.interval]}`}</p>
+      <p className="text-lg font-semibold tabular-nums text-ink">{t`${pledged} · ${period}`}</p>
       <StatusPill label={pledgeStatusLabel(pledge.status)} tone={TONES[pledge.status]} />
     </div>
-    <p className="text-sm text-muted">{t`To ${pledge.makerspace}${pledge.campaign ? ` · ${pledge.campaign}` : ""}.`}{pledge.status === "active" ? t` Next reminder to pay on ${formatDate(pledge.next_due_on)}.` : ""}</p>
+    <p className="text-sm text-muted">{pledgeTargetText(pledge)}{pledge.status === "active" ? <>{" "}{nextReminderText(pledge.next_due_on)}</> : null}</p>
     {live ? <form className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end" aria-label={t`Change this pledge`}
       onSubmit={event => { event.preventDefault(); onAction({ action: "update", amount, interval }); }}>
       <label className="grid gap-1 text-sm font-semibold text-ink">{t`Amount`}<input className="desk-input tabular-nums"

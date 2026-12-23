@@ -39,7 +39,7 @@ describe("the till (ShopPos)", () => {
     await waitFor(() => expect(input).toBeEnabled());
     fireEvent.change(input, { target: { value: "PEN-1" } });
     fireEvent.keyDown(input, { key: "Enter" });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Sell" })).toBeEnabled());
+    await waitFor(() => { expect(screen.getByRole("button", { name: "Sell" })).toBeEnabled(); expect(screen.getByRole("button", { name: "Sell" })).not.toHaveAttribute("aria-disabled"); });
     fireEvent.click(screen.getByRole("button", { name: "Sell" }));
   };
   it("the empty basket says so and cannot be sold", async () => {
@@ -148,7 +148,7 @@ describe("shop settings (ShopSettingsForm)", () => {
   const edit = async () => {
     wrap(<ShopSettingsForm makerspaceId={7} />);
     fireEvent.change(await screen.findByLabelText("Pickup note"), { target: { value: "Desk by the door" } });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Save settings" })).toBeEnabled());
+    await waitFor(() => { expect(screen.getByRole("button", { name: "Save settings" })).toBeEnabled(); expect(screen.getByRole("button", { name: "Save settings" })).not.toHaveAttribute("aria-disabled"); });
     fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
   };
   it("a refused save names the rule in words, keeps the typed note, and re-reads who may edit", async () => {

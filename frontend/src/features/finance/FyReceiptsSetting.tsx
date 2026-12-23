@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { SettingsRow } from "../../components/ui";
@@ -43,6 +44,7 @@ export function FyReceiptsSetting({ makerspace }: { makerspace: Space }) {
       void client.invalidateQueries({ queryKey: ["staff", "makerspaces"] });
     },
   });
+  const fyLabel = year.data?.current_label ?? "";
   return <SettingsRow label={t`Receipt numbers per financial year`}
     helper={t`For spaces that charge no tax: receipts are numbered per financial year and start again at 0001 each year. With tax on, tax documents already follow their own yearly series.`}>
     <div className="grid min-w-0 gap-3">
@@ -52,8 +54,9 @@ export function FyReceiptsSetting({ makerspace }: { makerspace: Space }) {
         {on ? t`On: new receipts are numbered per financial year` : t`Off: receipts use one running number`}
       </label>
       <QueryErrors queries={[year, policy]} />
-      {year.data && !year.error && !policy.error && (!documentsOn || policy.data) ? <p className="text-sm text-ink">{on ? t`This year's receipts read ` : t`Once on, this year's receipts read `}
-        <strong className="tabular-nums">{sample}</strong>{t`, then 0002 and so on (FY ${year.data.current_label}).`}</p> : null}
+      {year.data && !year.error && !policy.error && (!documentsOn || policy.data) ? <p className="text-sm text-ink">{on
+        ? <Trans>This year's receipts read <strong className="tabular-nums">{sample}</strong>, then 0002 and so on (FY {fyLabel}).</Trans>
+        : <Trans>Once on, this year's receipts read <strong className="tabular-nums">{sample}</strong>, then 0002 and so on (FY {fyLabel}).</Trans>}</p> : null}
       <p className="text-sm text-muted">{t`The day you turn this on is the cut-over: receipts already issued keep their numbers, and nothing is ever renumbered. The prefix is your receipt prefix when it is up to four capital letters, digits, "-" or "/", otherwise R.`}</p>
       {!documentsOn ? <p className="text-sm text-muted">{t`Turn on “Receipt documents” under Features first; this numbering applies to the receipts it issues.`}</p> : null}
       {toggle.error ? <p role="alert" className="text-sm text-danger">{financeError(toggle.error)}</p> : null}

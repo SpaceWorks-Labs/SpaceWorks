@@ -88,7 +88,7 @@ def deposit_lines(card, items):
     return lines
 
 
-def late_lines(card, items, *, due_at, now):
+def late_lines(card, items, *, due_at, now, overdue_periods=()):
     entry = component("loans", "late_per_day")
     if due_at is None or now is None:
         return []
@@ -103,8 +103,11 @@ def late_lines(card, items, *, due_at, now):
     winner = winner or default
     if winner.amount <= 0:
         return []
-    deadline = add_local_days(card.makerspace, due_at, default.grace) if default.grace else due_at
-    days_late = local_days(card.makerspace, deadline, now)
+    def deadline(due):
+        return add_local_days(card.makerspace, due, default.grace) if default.grace else due
+    # persona-fx-lending F14: days already overdue when the loan was renewed still count.
+    days_late = local_days(card.makerspace, deadline(due_at), now) + sum(
+        local_days(card.makerspace, deadline(old), renewed_at) for old, renewed_at in overdue_periods)
     if not days_late:
         return []
     return [line(entry, currency=card.currency, quantity=days_late, unit_amount=winner.amount,

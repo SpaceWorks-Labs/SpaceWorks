@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Plus, X } from "lucide-react";
 
 export type BundlePart = { variant_id: number; quantity: number };
@@ -20,7 +20,7 @@ export function ShopBundleParts({ parts, choices, bundleMode, onBundleMode, onCh
             {choices.map(choice => <option key={choice.id} value={choice.id}>{choice.label}</option>)}</select></label>
         <label className="grid gap-1 text-sm font-semibold">{t`Quantity`}<input className="desk-input min-h-11 w-24 font-normal" type="number" min={1}
           value={part.quantity} onChange={event => set(index, { quantity: Math.max(1, Number(event.target.value) || 1) })} /></label>
-        <button type="button" className="desk-button-ghost min-h-11 min-w-11 px-0" aria-label={t`Remove part ${index + 1}`}
+        <button type="button" className="desk-button-ghost min-h-11 min-w-11 px-0" aria-label={t`Remove part ${ph({ number: index + 1 })}`}
           onClick={() => onChange(parts.filter((_, at) => at !== index))}><X aria-hidden="true" size={18} /></button>
       </div>)}
       <button type="button" className="desk-button min-h-11 justify-self-start" onClick={() => onChange([...parts, { variant_id: 0, quantity: 1 }])}>

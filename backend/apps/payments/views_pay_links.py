@@ -18,6 +18,7 @@ from apps.admin_api.permissions import IsActiveStaff
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.platform import feature_enabled
 from apps.payments import pay_links
+from apps.payments.constants import PAID_OR_WAIVED_PAYMENT_STATUSES
 from apps.payments.l5_gates import action_space
 from apps.payments.serializers_l5 import ClaimSubmitSerializer, OwnClaimSerializer, UpiDetailsSerializer
 from apps.payments.throttles_l5 import PayLinkThrottle
@@ -49,6 +50,9 @@ class PublicPayLinkSerializer(serializers.Serializer):
     upi = UpiDetailsSerializer(allow_null=True)
     instructions = serializers.CharField(allow_blank=True)
     claimable = serializers.BooleanField()
+    # persona-fx-public F10: where to go afterwards, and the number staff find the charge by once it is settled.
+    makerspace_slug = serializers.CharField()
+    reference = serializers.CharField(allow_null=True)
 
 
 class StaffPayLinkView(APIView):
@@ -103,7 +107,9 @@ class PublicPayLinkView(APIView):
             "amount": f"{payment.amount:.2f}", "currency": payment.currency, "status": payment.status,
             "expires_at": link.expires_at,
             "online_available": payment.status == "pending" and online_payments_enabled_for(payment),
-            "upi": offline["upi"], "instructions": offline["instructions"], "claimable": offline["claimable"]})
+            "upi": offline["upi"], "instructions": offline["instructions"], "claimable": offline["claimable"],
+            "makerspace_slug": payment.makerspace.slug,
+            "reference": f"#{payment.pk}" if payment.status in PAID_OR_WAIVED_PAYMENT_STATUSES else None})
 
 
 class PublicPayLinkClaimView(APIView):

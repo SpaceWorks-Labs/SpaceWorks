@@ -116,7 +116,8 @@ def cancel_pending(*, makerspace, subject_type, subject_id, actor, pending_only=
         charges = charges.filter(pk=payment_id)
     if pending_only or subject_type == Payment.SubjectType.MAKERSPACE_MEMBERSHIP:
         charges = charges.filter(status=Payment.Status.PENDING)
-    if subject_type in (Payment.SubjectType.TEAM_REGISTRATION, Payment.SubjectType.EVENT_DEPOSIT):
+    if subject_type in (Payment.SubjectType.TEAM_REGISTRATION, Payment.SubjectType.EVENT_DEPOSIT,
+                        Payment.SubjectType.BOOKING):
         charges = charges.order_by("-programme_generation", "-pk")
     payment = charges.first()
     if payment is not None and may_cancel is not None and not may_cancel():

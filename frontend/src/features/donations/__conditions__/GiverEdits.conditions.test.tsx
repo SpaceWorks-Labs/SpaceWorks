@@ -36,7 +36,8 @@ const wrap = (node: ReactNode, path = "/x/tok", route = "/x/:token") => render(<
 const posts = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
 
 const donationPage: DonationPage = { makerspace: "The Lab", intro: "", currency: "inr", minimum_amount: "10.00", suggested_amounts: ["500"],
-  campaigns: [], online_available: true, recurring_available: true, tax_receipts_available: false, tax_registration_number: "", guest_allowed: true };
+  campaigns: [], online_available: true, recurring_available: true, tax_receipts_available: false, tax_registration_number: "", guest_allowed: true,
+  tax_schemes: [], tax_receipt_needs_pan: true, receipt_note: "", nonprofit: { is_nonprofit: false, legal_name: "", registration_number: "", exemptions: [] } };
 const pledge = (over: Partial<PledgeStatus> = {}) => ({ id: 5, makerspace: "The Lab", campaign: "", amount: "100.00", currency: "inr", interval: "monthly",
   status: "active", starts_on: "2026-11-01", next_due_on: "2026-12-01", donor_pan_masked: "", manage_token: "tk", ...over }) as PledgeStatus;
 const gift = (over: Partial<GiftStatus> = {}) => ({ id: 7, amount: "750.00", currency: "inr", makerspace: "The Lab", campaign: "", status: "pending",
@@ -200,6 +201,8 @@ describe("a member's own gifts and pledges (MemberGifts)", () => {
     memberRequestBlob.mockRejectedValue(new Error("Receipt not ready."));
     show();
     fireEvent.click(await screen.findByRole("button", { name: "Tax receipt" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Receipt not ready.");
+    // Decision 2084: a failure the API did not describe reads as our own sentence, not the raw error text.
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong. Try again.");
+    expect(screen.queryByText(/Receipt not ready/)).toBeNull();
   });
 });

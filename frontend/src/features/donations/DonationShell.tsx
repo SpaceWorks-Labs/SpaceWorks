@@ -16,8 +16,9 @@ export function useDonationSpace() {
   const space = tenant.mode === "single" ? tenant.slug : slug ?? "";
   const bootstrapQuery = useTenantBootstrap(space, tenant.mode === "central");
   const bootstrap = tenant.mode === "single" ? tenant.bootstrap : bootstrapQuery.data;
-  // A central `/m/:slug` bootstrap can fail; single mode resolved its bootstrap before any route (App.tsx).
-  return { slug: space, bootstrap, path: useTenantPath(space), error: tenant.mode === "central" ? bootstrapQuery.error : null,
+  // One query per mode: central `/m/:slug` fetches its own; single mode returns the tenant's
+  // query, which the App gate resolved before any route rendered (decision 2101).
+  return { slug: space, bootstrap, path: useTenantPath(space), error: bootstrapQuery.error,
     refetch: bootstrapQuery.refetch };
 }
 

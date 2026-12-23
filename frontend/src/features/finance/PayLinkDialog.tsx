@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { formatDate } from "../../lib/format";
 import { useMutation } from "@tanstack/react-query";
@@ -6,6 +6,7 @@ import { Copy } from "lucide-react";
 
 import { Field, Modal } from "../../components/ui";
 import { financeApi, financeError } from "./financeApi";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /** Create a pay link for an account-less charge staff raised; optionally email it once. */
 export function PayLinkDialog({ makerspaceId, paymentId, label, onClose, createLink }: {
@@ -27,7 +28,7 @@ export function PayLinkDialog({ makerspaceId, paymentId, label, onClose, createL
   }
   return <Modal open busy={create.isPending} onClose={onClose} title={t`Pay link`}>
     {create.data ? <div className="grid gap-3">
-      <p className="text-sm">{t`Anyone with this link can pay ${label} until ${formatDate(create.data.expires_at)}. It shows the amount, never who owes it. A new link replaces this one.`}</p>
+      <p className="text-sm">{t`Anyone with this link can pay ${label} until ${ph({ date: formatDate(create.data.expires_at) })}. It shows the amount, never who owes it. A new link replaces this one.`}</p>
       <p className="break-all rounded-md border border-line bg-panel p-2 code-text text-sm">{create.data.url}</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="desk-button" onClick={() => { void copy(create.data!.url); }}>
@@ -35,7 +36,7 @@ export function PayLinkDialog({ makerspaceId, paymentId, label, onClose, createL
         <button type="button" className="desk-button-ghost" onClick={onClose}>{t`Done`}</button>
       </div>
       {copied === false ? <p role="alert" className="text-sm text-danger">{t`Copy failed. Select the link and copy it manually.`}</p> : null}
-      {create.data.emailed ? <p role="status" className="text-sm">{t`The link was emailed.`}</p> : null}
+      {create.data.emailed ? <LiveStatus className="text-sm">{t`The link was emailed.`}</LiveStatus> : null}
     </div> : <form className="grid gap-3" onSubmit={event => { event.preventDefault(); if (!create.isPending) create.mutate(); }}>
       <p className="text-sm">{t`For a charge with no account behind it. The payer can pay online or tell you they paid.`}</p>
       <Field label={t`Email it to (optional)`} hint={t`Sent once; the address is not stored.`}><input type="email" className="desk-input"

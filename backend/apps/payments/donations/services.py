@@ -87,11 +87,33 @@ def open_campaign(space, campaign_id, *, staff=False):
     return campaign
 
 
+def prior_gift(space, key):
+    """The `(donation, payment)` a give with this Idempotency-Key already created here, or None (P2-F11).
+
+    The key lives in the `donation.created` audit row (`hardware_requests.submission_idempotency`
+    fingerprints, like volunteer hours), so no new column is needed. The same key with a different
+    intent is a 409 `idempotency_key_reused`, never a second gift.
+    """
+    from apps.audit.models import AuditLog
+    from apps.hardware_requests.submission_idempotency import IdempotencyKeyReused
+    from apps.payments.models import Payment
+
+    row = AuditLog.objects.filter(makerspace=space, action="donation.created",
+                                  meta__idempotency_key_fingerprint=key.key).first()
+    if row is None:
+        return None
+    if row.meta.get("idempotency_payload_fingerprint") != key.payload:
+        raise IdempotencyKeyReused()
+    donation = Donation.objects.filter(pk=row.meta.get("donation_id"), makerspace=space).first()
+    payment = Payment.objects.filter(makerspace=space, pk=row.meta.get("payment_id")).first()
+    return (donation, payment) if donation is not None and payment is not None else None
+
+
 @transaction.atomic
 def create_gift(space, donor, *, amount, campaign=None, note="", tax=(False, "", ""),
                 source=Donation.Source.ONLINE, pledge=None, period_start=None, actor=None, tax_detail=None,
-                recognize=False):
-    """One gift and its charge. Returns `(donation, payment)`."""
+                recognize=False, key=None):
+    """One gift and its charge. Returns `(donation, payment)`; `key` replays an earlier keyed give."""
     from apps.payments.models import Payment
     from apps.payments.services import create_payment
     from apps.tenant_migration.gate_runtime import assert_write_allowed
@@ -101,6 +123,11 @@ def create_gift(space, donor, *, amount, campaign=None, note="", tax=(False, "",
     # their individual double-submit locks. Keep it through Payment creation.
     space = require_fundraising_locked(space, PLEDGES if pledge is not None else DONATIONS,
                                        money=True, tax=tax if source != Donation.Source.PLEDGE or tax_detail is None else None)
+    if key is not None:
+        # Re-checked under the space lock: a concurrent retry gets the first gift back.
+        prior = prior_gift(space, key)
+        if prior is not None:
+            return prior
     wants, pan, address = tax
     if source == Donation.Source.ONLINE and pledge is None and donor.account is not None:
         twin = _pending_twin(space, donor, amount, campaign, wants)
@@ -121,10 +148,14 @@ def create_gift(space, donor, *, amount, campaign=None, note="", tax=(False, "",
     payment = create_payment(
         makerspace=space, subject_type=Payment.SubjectType.DONATION, subject_id=donation.pk, member=donor.account,
         amount=amount, currency=donation.currency, created_by=actor or donor.actor, subject_label=label[:255])
+    # A literal meta, so the audit presentation catalogue can check every key; the two fingerprints
+    # are None for an unkeyed gift (desk gifts, pledge periods) and for every row written before them.
     audit.record(actor or donor.account, "donation.created", makerspace=space, target=donation, meta={
         "donation_id": donation.pk, "payment_id": payment.pk, "amount": str(amount), "currency": donation.currency,
         "source": source, "campaign_id": getattr(campaign, "pk", None), "pledge_id": getattr(pledge, "pk", None),
-        "guest": donor.is_guest, "tax_receipt_requested": wants})
+        "guest": donor.is_guest, "tax_receipt_requested": wants,
+        "idempotency_key_fingerprint": key.key if key is not None else None,
+        "idempotency_payload_fingerprint": key.payload if key is not None else None})
     return donation, payment
 
 

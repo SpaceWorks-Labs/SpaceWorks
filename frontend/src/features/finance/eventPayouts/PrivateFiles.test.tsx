@@ -7,19 +7,34 @@ import { scope } from "./testData";
 import type { Receipt } from "./types";
 vi.mock("../../../lib/api", () => ({ staffRequest: vi.fn(), memberRequest: vi.fn(), staffRequestBlob: vi.fn() }));
 afterEach(() => vi.restoreAllMocks());
-const receipt: Receipt = { id: "receipt", generation: 1, bytes: 30, sha256: "safe-hash", state: "ready", mime: "image/png", allowed_actions: ["download"] };
+const receipt: Receipt = { id: 7, generation: 1, bytes: 30, sha256: "safe-hash", state: "ready", mime: "image/png", allowed_actions: ["download"] };
 function urls() {
   Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:private-file") });
   Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
 }
 describe("private finance files", () => {
-  it("fetches receipts through authenticated no-store requests and revokes URLs on blur", async () => {
+  it("fetches receipts through authenticated no-store requests and keeps the preview on a window blur (2092, 2161)", async () => {
     urls(); vi.mocked(staffRequestBlob).mockResolvedValue(new Blob(["png"], { type: "image/png" }));
     render(<ReceiptViewer scope={scope} receipt={receipt} />);
     fireEvent.click(screen.getByRole("button", { name: "Open finance receipt" }));
     await screen.findByRole("img");
-    expect(staffRequestBlob).toHaveBeenCalledWith("/admin/makerspaces/2/event-payouts/attachments/receipt/download/", expect.objectContaining({ cache: "no-store" }));
-    fireEvent.blur(window); expect(screen.queryByRole("img")).toBeNull();
+    expect(staffRequestBlob).toHaveBeenCalledWith("/admin/makerspaces/2/event-payouts/attachments/7/download/", expect.objectContaining({ cache: "no-store" }));
+    fireEvent.blur(window);
+    await act(async () => { await new Promise(done => setTimeout(done, 20)); });
+    expect(screen.getByRole("img")).toBeInTheDocument();
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+  });
+  it("clears the preview and revokes its URL when the page is hidden (line-web-02-r3 F14)", async () => {
+    urls(); vi.mocked(staffRequestBlob).mockResolvedValue(new Blob(["%PDF"], { type: "application/pdf" }));
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    render(<ReceiptViewer scope={scope} receipt={{ ...receipt, mime: "application/pdf" }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open finance receipt" }));
+    await screen.findByTitle("Receipt 7 preview");
+    fireEvent.blur(window);
+    expect(screen.getByTitle("Receipt 7 preview")).toBeInTheDocument();
+    visibility.mockReturnValue("hidden");
+    act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+    await waitFor(() => expect(screen.queryByTitle("Receipt 7 preview")).toBeNull());
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:private-file");
   });
   it("discards late receipt responses after unmount", async () => {
@@ -40,7 +55,7 @@ describe("private finance files", () => {
   });
   it("previews a server batch and downloads masked CSV without recording a payment", async () => {
     urls(); const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
-    vi.mocked(staffRequest).mockResolvedValue({ id: "batch", expires_at: "2099-01-01T00:00:00Z", allowed_actions: ["export"],
+    vi.mocked(staffRequest).mockResolvedValue({ id: "batch", expires_at: "2099-01-01T00:00:00Z", allowed_actions: ["masked_export"],
       preview: [{ obligation_id: "obligation", currency: "INR", remaining_minor: 1000, masked_payee: "••••7890" }] });
     vi.mocked(staffRequestBlob).mockResolvedValue(new Blob(["masked,csv"], { type: "text/csv" }));
     render(<MaskedPayoutExport scope={scope} ids={["obligation"]} allowed />);
@@ -53,7 +68,7 @@ describe("private finance files", () => {
   });
   it("blocks expired downloads and creates a new UUID for a replacement batch", async () => {
     vi.mocked(staffRequest).mockClear();
-    vi.mocked(staffRequest).mockResolvedValue({ id: "batch", expires_at: "2000-01-01T00:00:00Z", allowed_actions: ["export"],
+    vi.mocked(staffRequest).mockResolvedValue({ id: "batch", expires_at: "2000-01-01T00:00:00Z", allowed_actions: ["masked_export"],
       preview: [{ obligation_id: "obligation", currency: "INR", remaining_minor: 1000, masked_payee: "••••7890" }] });
     render(<MaskedPayoutExport scope={scope} ids={["obligation"]} allowed />);
     fireEvent.click(screen.getByRole("button", { name: "Preview masked CSV" })); await screen.findByText(/This batch expired/);

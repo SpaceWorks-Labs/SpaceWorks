@@ -69,7 +69,7 @@ describe("GuestGiftPage states", () => {
   });
 
   it("pending offline gift: shows the claim form and the keep-private warning, with Pay online reachable by keyboard", async () => {
-    gift.mockResolvedValue(row({ offline: { instructions: "Pay at the desk", upi: null, claimable: true } }));
+    gift.mockResolvedValue(row({ offline: { instructions: "Pay at the desk", upi: null, claimable: true, claim: null } }));
     show();
     expect(await screen.findByText("Waiting for payment")).toBeInTheDocument();
     expect(screen.getByText("claim-form")).toBeInTheDocument();
@@ -104,5 +104,16 @@ describe("GuestGiftPage states", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Online payment isn't available right now");
     expect(assign).not.toHaveBeenCalled();
     expect(screen.getByText("₹750.00")).toBeInTheDocument();
+  });
+
+  it("an unsafe checkout address is refused with the page's own message, not the generic line (decision 2158)", async () => {
+    gift.mockResolvedValue(row());
+    checkout.mockResolvedValue(row({ checkout_url: "javascript:alert(1)" }));
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Pay online" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Online payment isn't available right now. Pay offline, or try again later. (The checkout address is invalid.)");
+    expect(alert).not.toHaveTextContent("Something went wrong");
+    expect(assign).not.toHaveBeenCalled();
   });
 });

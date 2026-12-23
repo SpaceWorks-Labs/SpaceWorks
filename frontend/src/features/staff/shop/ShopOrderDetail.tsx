@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -68,7 +68,7 @@ export function ShopOrderDetail({ makerspaceId, orderId, access, onBack, onBuyer
   const buyer = order ? order.buyer_name || order.guest_name || t`Walk-in` : "";
   const error = movePickup.error ?? ready.error;
   return <>
-    <DetailLayout back={{ label: t`All orders`, onClick: onBack }} title={order ? t`Order #${order.id}` : t`Order`}
+    <DetailLayout back={{ label: t`All orders`, onClick: onBack }} title={order ? t`Order #${ph({ orderId: order.id })}` : t`Order`}
       status={order ? <StatusPill label={label.label} tone={label.tone} /> : undefined}
       meta={order ? [buyer, CHANNEL_LABELS()[order.channel ?? ""] ?? order.channel ?? ""] : undefined}
       state={query.isPending ? { status: "loading" } : query.error ? { status: "error", error: staffShopError(query.error),
@@ -85,7 +85,7 @@ export function ShopOrderDetail({ makerspaceId, orderId, access, onBack, onBuyer
           <ul className="grid gap-2">{order.returns.map(row => <li key={row.id} className="rounded-xl border border-line p-3 text-sm">
             {row.quantity} × {order.lines.find(line => line.id === row.line_id)?.label ?? t`Item`} · {row.disposition === "restock" ? t`back to stock` : t`written off`}
             {" · "}{shopMoney(row.amount, order.currency)}
-            {row.refund_case_id ? <span className="block text-muted">{t`Refund case #${row.refund_case_id}: approve it in the Refunds tab.`}</span> : null}
+            {row.refund_case_id ? <span className="block text-muted">{t`Refund case #${ph({ refundCaseId: row.refund_case_id })}: approve it in the Refunds tab.`}</span> : null}
           </li>)}</ul></section> : null}
       </div> : null}
       aside={order ? <KeyValueCard items={[

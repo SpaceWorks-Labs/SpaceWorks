@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 
 import { formatLocale } from "../../lib/format";
 import { orderStatus, shopMoney, type ShopBuyerOrder } from "./shopApi";
@@ -27,7 +27,7 @@ export function ShopOrderHistory({ order }: { order: ShopBuyerOrder }) {
       <ul className="grid gap-2">{returns.map((row, index) => {
         const label = order.lines.find(line => line.id === row.line_id)?.label ?? t`Item`;
         return <li key={`${row.line_id}-${row.created_at}-${index}`} className="grid gap-1 text-sm">
-          <span>{t`${label} · ${row.quantity} returned · ${shopMoney(row.amount, order.currency)}`}</span>
+          <span>{t`${label} · ${ph({ quantity: row.quantity })} returned · ${ph({ shopMoney: shopMoney(row.amount, order.currency) })}`}</span>
           <time className="text-muted" dateTime={row.created_at}>{when(row.created_at)}</time>
         </li>;
       })}</ul>

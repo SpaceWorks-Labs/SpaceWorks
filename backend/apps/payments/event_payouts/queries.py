@@ -26,17 +26,28 @@ def summary(obligation, *, request=None, owner=False):
         "allowed_actions": allowed_actions(obligation, request=request, owner=owner, effective_paid=amount)}
 
 
+# Every name `allowed_actions` can return: the published vocabulary the web and native apps read
+# (decision 2157). Shared with the web through frontend/src/features/finance/eventPayouts/payoutActions.json.
+PAYOUT_ACTIONS = ("read", "payee_submit", "payee_reveal", "payee_delete", "hold", "release_hold",
+                  "acknowledge_eligibility", "payee_verify", "payee_request_correction", "cancel_unpaid",
+                  "close_remainder", "masked_export", "record", "amend")
+
+
 def allowed_actions(obligation, *, request, owner=False, effective_paid=None):
     if request is None:
         return []
     from .payee_workflow import current
     payee = current(obligation)
     if owner:
+        from django.utils import timezone
+        from .payee_workflow import purge_refusal
         actions = ["read"]
         if obligation.state == "open" and obligation.approved_minor > 0:
             actions.append("payee_submit")
         if payee is not None:
             actions.append("payee_reveal")
+            if purge_refusal(obligation, row=payee, now=timezone.now(), effective_paid=effective_paid) is None:
+                actions.append("payee_delete")
         return actions
     from apps.accounts import rbac
     from .eligibility_workflow import active_holds

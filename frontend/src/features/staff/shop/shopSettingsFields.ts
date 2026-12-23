@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import type { ShopSettings } from "./staffShopApi";
 
 // `currency` is read-only (the space's payment currency), like `updated_at`: never an editable value.
@@ -19,7 +19,7 @@ export const SHOP_SETTING_DEFAULTS: ShopSettingValues = { online_hold_minutes: 1
 export function shopSettingsProblem(values: ShopSettingValues) {
   for (const field of SHOP_NUMBER_FIELDS) {
     if (!Number.isInteger(values[field.key]) || values[field.key] < field.min || values[field.key] > field.max) {
-      return t`${field.label} must be a whole number between ${field.min} and ${field.max}.`;
+      return t`${ph({ fieldLabel: field.label })} must be a whole number between ${ph({ fieldMin: field.min })} and ${ph({ fieldMax: field.max })}.`;
     }
   }
   if (values.second_reminder_days <= values.first_reminder_days) return t`The second reminder comes after the first.`;

@@ -325,7 +325,7 @@ def test_profile_photo_signs_alias_as_canonical_jpeg_and_finalizes(monkeypatch):
     url = reverse("member-profile-photo")
     created = exact(client.post(url, {"content_type": "image/pjpeg", "size": len(jpeg)}, format="json"), 201)
     assert (created["content_type"], created["headers"]["Content-Type"]) == ("image/jpeg", "image/jpeg")
-    assert exact(client.put(url, {"object_key": created["object_key"], "consent": True}, format="json"), 200)["has_photo"]
+    assert exact(client.put(url, {"object_key": created["object_key"], "consent": True, "consent_version": "2026-12", "consent_locale": "en"}, format="json"), 200)["has_photo"]
     assert list(objects) == [created["object_key"]] and objects[created["object_key"]].startswith(b"\x89PNG")
 
 

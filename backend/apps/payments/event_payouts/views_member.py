@@ -9,7 +9,8 @@ from . import serializers as s
 from . import serializers_responses as r
 from . import payee_workflow
 from .obligation_models import EventPayoutObligation
-from .queries import summary
+from .queries import allowed_actions, summary
+from .reason_codes import reason_codes
 from .retention_policy import payee_purge_days
 
 
@@ -27,7 +28,8 @@ class MemberPayoutDetailView(PrivateView):
     def get(self, request, obligation_id):
         row = obligation(request, obligation_id, owner=True)
         return Response({**summary(row, request=request, owner=True), "payee": payee_workflow.projection(payee_workflow.current(row)),
-            "entries": list(row.entries.values("id", "amount_minor", "currency", "method", "reference", "paid_at", "amends_id", "is_void"))})
+            "entries": list(row.entries.values("id", "amount_minor", "currency", "method", "reference", "paid_at", "amends_id", "is_void")),
+            "reason_codes": reason_codes()})
 
 
 class MemberPayeeView(PrivateView):
@@ -42,7 +44,9 @@ class MemberPayeeView(PrivateView):
             "template_definitions": template_descriptors(row.makerspace_id) if row.state == "open" else [],
             "disclosure_version": 1, "disclosure": "Routing details are used for this obligation and are visible to finance. "
                 f"Details and routing documents are purged {payee_purge_days()} days after full payment or finance cancellation, unless a finance hold applies. "
-                "They are not saved to Saved details."})
+                "They are not saved to Saved details.",
+            # The owner's actions on this obligation, so the form can gate on the published names (F13).
+            "allowed_actions": allowed_actions(row, request=request, owner=True)})
 
     @extend_schema(tags=["Event payouts"], summary="Submit my payee details",
                    request=s.OwnerPayeeCommand, responses={200: s.PayoutResultSerializer, **s.ERRORS})

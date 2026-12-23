@@ -1,10 +1,11 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { Field, Modal, SegmentedControl } from "../../../components/ui";
 import { staffShopError, type StockMove } from "./staffShopApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { useOperationId } from "../eventProgramme/useOperationId";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 export type StockTarget = { variantId: number; label: string; onHand: number };
 type Mode = "restock" | "adjust";
@@ -43,7 +44,7 @@ export function ShopStockDialog({ target, mode, pending, error, onClose, onSubmi
       {mode === "adjust" ? <SegmentedControl label={t`Why the count changes`} value={kind} options={ADJUST_KINDS} onChange={next => setKind(next as StockMove["kind"])} /> : null}
       <Field label={label}><input className="desk-input min-h-11 w-32 tabular-nums" type="number" min={0} step={1} value={value}
         onChange={event => setValue(event.target.value)} /></Field>
-      {kind === "count" && valid ? <p role="status" className="text-sm">{quantity === 0 ? t`No change.` : t`${quantity > 0 ? "+" : ""}${quantity} against the record.`}</p> : null}
+      {kind === "count" && valid ? <LiveStatus className="text-sm">{quantity === 0 ? t`No change.` : t`${ph({ sign: quantity > 0 ? "+" : "" })}${quantity} against the record.`}</LiveStatus> : null}
       <Field label={kind === "restock" ? t`Note (optional)` : t`Reason`}><input className="desk-input min-h-11" value={reason}
         onChange={event => setReason(event.target.value)} /></Field>
       {error ? <p role="alert" className="text-sm text-danger">{staffShopError(error)}</p> : null}

@@ -81,6 +81,8 @@ class RefundCaseFilterSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=RefundCase.Status.choices, required=False)
     area = serializers.ChoiceField(choices=RefundCase.Area.choices, required=False)
     kind = serializers.ChoiceField(choices=RefundCase.Kind.choices, required=False)
+    # persona-fx-events F10: one event's cases, through each case's subject (registration or order).
+    event_id = serializers.IntegerField(min_value=1, required=False)
 
 
 class RefundCaseApproveSerializer(serializers.Serializer):

@@ -1,3 +1,5 @@
 """Shared event reimbursement policy values."""
 
-TRAVEL_REIMBURSEMENT_CATEGORIES = ('rail', 'air', 'bus', 'ground_transport', 'lodging')
+from apps.payments.event_payouts.categories import TRAVEL_REIMBURSEMENT_CATEGORIES
+
+__all__ = ("TRAVEL_REIMBURSEMENT_CATEGORIES",)

@@ -85,7 +85,14 @@ def shop_summary(space):
         "pickup_note": row.pickup_note, "returns_days": row.returns_window_days if feature_enabled(
             space, "shop.returns") else 0, "pickup_events": pickup_events(space),
         "hold_minutes": row.online_hold_minutes if feature_enabled(space, "shop.holds") else None,
+        "categories": public_categories(space),
     }
+
+
+def public_categories(space):
+    """Every category a buyer can filter by, so the chips never depend on which page was read (line-web-04a)."""
+    rows = public_products(space).prefetch_related(None).exclude(category="").order_by()
+    return sorted(set(rows.values_list("category", flat=True)))
 
 
 def pickup_events(space):

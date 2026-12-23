@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import type {
   ShopMovement, ShopProduct, ShopSettings, ShopStaffVariant, ShopStockMoveKindEnum,
 } from "../../../generated/api";
@@ -105,7 +105,7 @@ export function staffShopError(error: unknown) {
   if (!(error instanceof StructuredApiError)) return error instanceof Error ? error.message : t`Something went wrong. Try again.`;
   if (error.code === "out_of_stock") {
     const available = Number(error.body.available ?? 0);
-    return available > 0 ? (error.detail ? t`${error.detail} Only ${available} left.` : t`Not enough stock. Only ${available} left.`) : error.detail ?? t`Out of stock.`;
+    return available > 0 ? (error.detail ? t`${ph({ errorDetail: error.detail })} Only ${available} left.` : t`Not enough stock. Only ${available} left.`) : error.detail ?? t`Out of stock.`;
   }
   // FLOW-MONEY (decision 1121): edits refused while open orders depend on the current shape; name the blocker and the next step.
   if (error.code === "link_held") {

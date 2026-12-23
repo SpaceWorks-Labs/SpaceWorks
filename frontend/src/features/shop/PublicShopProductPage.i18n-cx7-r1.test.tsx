@@ -1,6 +1,6 @@
 import { i18n } from "@lingui/core";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -53,7 +53,10 @@ it("sends the unavailable-option explanation through Lingui", async () => {
   const translate = vi.spyOn(i18n, "_");
   show();
   const action = await screen.findByRole("button", { name: "Add to basket" });
-  expect(action).toBeDisabled();
+  // ActionControl keeps a blocked action focusable (aria-disabled) and ignores its click.
+  expect(action).toHaveAttribute("aria-disabled", "true");
   expect(action).toHaveAccessibleDescription("Choose an option that is in stock.");
+  fireEvent.click(action);
+  expect(window.localStorage.length).toBe(0);
   expect(translate).toHaveBeenCalledWith(expect.objectContaining({ message: "Choose an option that is in stock." }));
 });

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { ScanBarcode } from "lucide-react";
 import { forwardRef, useState } from "react";
 
@@ -22,7 +22,7 @@ export const PosScanInput = forwardRef<HTMLInputElement, { items: TillItem[]; on
     const [text, setText] = useState("");
     const [message, setMessage] = useState("");
     const matches = matchTillItems(items, text);
-    const add = (item: TillItem) => { onAdd(item); setText(""); setMessage(t`Added ${item.label}.`); };
+    const add = (item: TillItem) => { onAdd(item); setText(""); setMessage(t`Added ${ph({ label: item.label })}.`); };
     return <div className="grid gap-2">
       <label className="grid gap-1 text-sm font-semibold text-ink" htmlFor="till-scan">{t`Scan or type an item`}</label>
       <div className="flex items-center gap-2">
@@ -34,7 +34,7 @@ export const PosScanInput = forwardRef<HTMLInputElement, { items: TillItem[]; on
             if (event.key !== "Enter") return;
             event.preventDefault();
             if (matches.length === 1) add(matches[0]);
-            else setMessage(matches.length ? t`${matches.length} items match. Choose one below.` : t`Nothing matches “${text.trim()}”.`);
+            else setMessage(matches.length ? t`${ph({ matchesCount: matches.length })} items match. Choose one below.` : t`Nothing matches “${ph({ search: text.trim() })}”.`);
           }} />
       </div>
       <p id="till-scan-status" role="status" className="min-h-5 text-sm text-muted">{message}</p>

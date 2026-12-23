@@ -2,6 +2,7 @@
 from rest_framework import serializers
 from .serializers import Integer, PayoutSummarySerializer, PayoutResultSerializer
 from .serializers_snapshot import DecisionSummarySerializer
+from .reason_codes import ReasonCodesSerializer
 
 
 class PayeeProjection(serializers.Serializer):
@@ -52,12 +53,31 @@ class ObligationRevisionSerializer(serializers.Serializer):
 class MemberPayoutDetail(PayoutSummarySerializer):
     payee = PayeeProjection()
     entries = PayoutEntrySerializer(many=True)
+    reason_codes = ReasonCodesSerializer(
+        help_text="The reason codes the screens offer per command (decision 2092); any code of the documented "
+                  "shape is still accepted.")
+
+
+class FinanceAttachmentSummary(serializers.Serializer):
+    id = Integer()
+    generation = Integer()
+    mime = serializers.CharField(help_text="The canonical MIME type once validated, else the declared one.")
+    bytes = Integer(allow_null=True)
+    sha256 = serializers.CharField(allow_blank=True)
+    state = serializers.CharField()
+    allowed_actions = serializers.ListField(child=serializers.ChoiceField(choices=["download"]),
+        help_text="`download` only while the finance download route would serve these bytes.")
 
 
 class FinancePayoutDetail(MemberPayoutDetail):
     revisions = ObligationRevisionSerializer(many=True)
     holds = serializers.ListField(child=serializers.DictField())
     eligibility_history = serializers.ListField(child=serializers.DictField())
+    # line-web-02-r4 F6: finance only; the member detail carries none of these.
+    attachments = FinanceAttachmentSummary(many=True, help_text="Receipts and routing documents bound to the obligation.")
+    eligibility_evidence = serializers.DictField(help_text="The obligation's current eligibility evidence.")
+    expected_pool_version = Integer(allow_null=True,
+        help_text="The budget-pool version a cancel must echo; null when the obligation is detached.")
 
 
 class TemplateField(serializers.Serializer):
@@ -83,6 +103,8 @@ class OwnerPayeeContext(serializers.Serializer):
     template_definitions = PayeeTemplate(many=True)
     disclosure_version = Integer()
     disclosure = serializers.CharField()
+    allowed_actions = serializers.ListField(child=serializers.CharField(), required=False,
+        help_text="The owner's actions on this obligation, the same names as the obligation's allowed_actions.")
 
 
 class ExportPreviewRow(serializers.Serializer):
@@ -108,6 +130,8 @@ class MaskedPayoutBatchDetail(serializers.Serializer):
     id = serializers.UUIDField()
     expires_at = serializers.DateTimeField()
     preview = ExportPreviewRow(many=True, required=False)
+    allowed_actions = serializers.ListField(child=serializers.CharField(), required=False,
+        help_text="`masked_export` while the creator may download this batch.")
 
 
 class CurrencyDashboard(serializers.Serializer):

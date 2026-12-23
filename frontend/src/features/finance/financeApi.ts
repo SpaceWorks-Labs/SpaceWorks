@@ -3,6 +3,8 @@ import { t } from "@lingui/core/macro";
 
 import { API_V1_URL, StructuredApiError, staffRequest } from "../../lib/api";
 import { paymentMethodLabel } from "../../lib/money";
+import { uploadToStorage } from "../../lib/storageUpload";
+import type { Paginated } from "../../lib/usePaginatedQuery";
 
 /** Shapes of the lane L5 finance routes (kept local until the generated client catches up). */
 export type FinanceAccess = {
@@ -21,7 +23,7 @@ export type LedgerEntry = {
   source_kind: string; source_id: string; has_receipt: boolean; receipt_kind?: "pdf" | "image" | ""; created_at: string; voided_at: string | null;
   void_reason: string;
 };
-export type Page<T> = { count: number; next: string | null; previous: string | null; results: T[] };
+export type Page<T> = Paginated<T>;
 export type Claim = {
   id: number; payment_id: number; subject_label: string; method: string; reference: string; paid_on: string;
   amount: string; currency: string; status: string; decision_note: string; decided_at: string | null;
@@ -125,12 +127,12 @@ export async function uploadReceipt(makerspaceId: number, file: File) {
   const grant = await financeApi.receiptUpload(makerspaceId, file.type, file.size);
   let response: Response;
   if (grant.method === "PUT") {
-    response = await fetch(grant.upload_url, { method: "PUT", headers: grant.headers, body: file });
+    response = await uploadToStorage(grant.upload_url, { method: "PUT", headers: grant.headers, body: file });
   } else {
     const form = new FormData();
     Object.entries(grant.fields).forEach(([key, value]) => form.append(key, value));
     form.append("file", file);
-    response = await fetch(grant.upload_url, { method: "POST", body: form });
+    response = await uploadToStorage(grant.upload_url, { method: "POST", body: form });
   }
   if (!response.ok) throw new Error(t`The receipt upload failed. Try again.`);
   return grant.evidence_id;

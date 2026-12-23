@@ -66,7 +66,7 @@ describe("a guest's pay link (PayLinkPage)", () => {
   it("a settled charge shows no claim form", async () => {
     fetchMock.mockImplementation(() => reply(200, { ...link, status: "paid_offline" }));
     show();
-    expect(await screen.findByText("This charge is already settled. Nothing more to pay.")).toBeVisible();
+    expect(await screen.findByText(/^Paid .+\. Nothing more to pay\.$/)).toBeVisible();
     expect(screen.queryByLabelText("Transaction reference (UTR)")).toBeNull();
   });
 });

@@ -6,10 +6,13 @@ import { PayeeFilesSection } from "./PayeeFiles";
 import { payout } from "./testData";
 import type { PayoutDetail } from "./types";
 
+// Presigned transfers follow only this deployment's storage origins (lib/storageUpload.ts, lib/urlSafety.ts).
+beforeEach(() => { vi.stubEnv("VITE_EVENT_UPLOAD_ORIGINS", "https://s3.test"); });
+
 vi.mock("../../../lib/api", () => ({ memberRequest: vi.fn(), staffRequest: vi.fn() }));
 const payee = { id: "payee-1", version: 2, state: "current", country: "IN", method: "bank_transfer", masked_details: "••7890", verified: false };
-const row: PayoutDetail = { ...payout, payee, allowed_actions: ["view", "submit_payee"] };
-const context = { payee, allowed_actions: ["submit_payee"], templates: [], routing_document_methods: [["IN", "bank_transfer"]],
+const row: PayoutDetail = { ...payout, payee, allowed_actions: ["read", "payee_submit"] };
+const context = { payee, allowed_actions: ["payee_submit"], templates: [], routing_document_methods: [["IN", "bank_transfer"]],
   disclosure_version: 1, disclosure: "" };
 const base = "/member/event-payouts/obligation/payee-files/";
 const fetchMock = vi.fn();
@@ -63,7 +66,7 @@ it("uploads a routing document to the presigned form and completes it against cu
 
 it("stays hidden once routing is verified, and never asks for context without the owner's submit action", () => {
   mount({ ...row, payee: { ...payee, verified: true } });
-  mount({ ...row, allowed_actions: ["view"] });
+  mount({ ...row, allowed_actions: ["read"] });
   expect(screen.queryByLabelText("Upload a routing document")).toBeNull();
   expect(memberRequest).not.toHaveBeenCalled();
 });

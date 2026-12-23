@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 
 import { ErrorBlock } from "../../../components/ui";
@@ -24,8 +24,8 @@ export function MembershipRefundExtras({ makerspaceId, caseId, keepMembership, o
   return <div className="grid gap-2">
     {suggestion.isError ? <ErrorBlock error={suggestion.error} resource={t`the refund suggestion`} onRetry={isRetryable(suggestion.error) ? () => void suggestion.refetch() : undefined} /> : null}
     {data?.applies && data.suggested_amount != null ? <p className="text-sm text-ink">{data.band
-      ? t`If cancelled today the membership policy suggests ${formatMoney(data.suggested_amount, data.currency)} (${bandWords(data.band)}).`
-      : t`If cancelled today the membership policy suggests ${formatMoney(data.suggested_amount, data.currency)}.`}</p> : null}
+      ? t`If cancelled today the membership policy suggests ${ph({ suggestedAmount: formatMoney(data.suggested_amount, data.currency) })} (${ph({ bandWords: bandWords(data.band) })}).`
+      : t`If cancelled today the membership policy suggests ${ph({ suggestedAmount: formatMoney(data.suggested_amount, data.currency) })}.`}</p> : null}
     <label className="flex min-h-11 items-center gap-2 text-sm">
       <input className="h-4 w-4" type="checkbox" checked={keepMembership} onChange={(event) => onKeepMembership(event.target.checked)} />
       {t`Keep the membership (do not end the term this payment bought)`}</label>

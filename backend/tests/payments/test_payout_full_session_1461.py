@@ -10,6 +10,7 @@ from apps.accounts import rbac
 from apps.apiclients.models import ApiClient
 from apps.apiclients.models_tokens import PersonalAccessToken
 from apps.payments.event_payouts import payout_workflow
+from apps.payments.event_payouts.reason_codes import reason_codes
 from tests.accounts.mfa_helpers import enrolled
 from tests.accounts.reauth_helpers import session_token
 from tests.api_r2.test_person_credentials import _bearer
@@ -117,6 +118,7 @@ def test_finance_browser_retains_exact_payout_list_and_detail(finance_bundle):
                      "reference": "CASH-RECEIPT-1", "paid_at": entry.paid_at, "recorded_at": entry.recorded_at,
                      "recorded_by_id": bundle.actor.pk, "amends_id": None, "is_void": False,
                      "payee_revision_id": payee.pk}],
+        "reason_codes": reason_codes(),  # line-web-02-r2 F13: the codes the screens offer
     }
     listed = client.get(_finance_url(bundle, "list"))
     assert (listed.status_code, listed.json()) == (200, {"count": 1, "next": None, "previous": None, "results": [summary]})

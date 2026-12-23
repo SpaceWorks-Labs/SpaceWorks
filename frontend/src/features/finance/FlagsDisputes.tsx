@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Scale } from "lucide-react";
@@ -6,9 +6,11 @@ import { Scale } from "lucide-react";
 import { ConfirmDialog, Field, Pagination, StatusPill } from "../../components/ui";
 import type { Tone } from "../../components/ui/types";
 import { formatMoney } from "../staff/paymentsApi";
+import { formatDate } from "../../lib/format";
 import { invalidateRefundViews } from "../staff/refunds/refundsApi";
 import { NoteDialog } from "./NoteDialog";
 import { financeApi, financeError, financeKeys, invalidateFinance, type CaptureFlag, type Dispute } from "./financeApi";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 const FLAG_TEXT: Record<CaptureFlag["kind"], string> = {
   late: t`Paid after the charge was cancelled`, duplicate: t`Paid a second time`, mismatch: t`Paid a different amount`,
@@ -19,6 +21,24 @@ const DISPUTE_TONE: Record<Dispute["status"], Tone> = {
 const DISPUTE_TEXT: Record<Dispute["status"], string> = {
   open: t`Needs response`, under_review: t`Under review`, won: t`Won`, lost: t`Lost`, closed: t`Closed`,
 };
+
+// Named placeholders, no case change inside a message, and the evidence deadline as a date, not ISO text
+// (line-web-02-r2 F7, P6-F10).
+function flagText(flag: CaptureFlag) {
+  const kind = FLAG_TEXT[flag.kind];
+  const received = flag.captured_amount ? formatMoney(flag.captured_amount, flag.captured_currency || flag.charge_currency)
+    : flag.captured_currency.toUpperCase();
+  const charged = formatMoney(flag.charge_amount, flag.charge_currency);
+  const provider = flag.provider;
+  return t`${kind}: ${received} received for a ${charged} charge (${provider}).`;
+}
+
+function disputeText({ amount, currency, provider, reason, evidence_due_at }: Dispute) {
+  const money = formatMoney(amount, currency);
+  const due = evidence_due_at ? formatDate(evidence_due_at) : "";
+  if (reason) return due ? t`${money} · ${provider} · ${reason} · respond by ${due}` : t`${money} · ${provider} · ${reason}`;
+  return due ? t`${money} · ${provider} · respond by ${due}` : t`${money} · ${provider}`;
+}
 
 /** Online money that arrived unexpectedly. Its receipt waits for a decision; nothing is refunded here. */
 export function FlagsSection({ makerspaceId }: { makerspaceId: number }) {
@@ -40,18 +60,18 @@ export function FlagsSection({ makerspaceId }: { makerspaceId: number }) {
   const [acknowledging, setAcknowledging] = useState<CaptureFlag | null>(null);
   const acknowledge = (flag: CaptureFlag) => { resolve.reset(); setAcknowledging(flag); };
   const confirmCurrency = (confirm?.flag.captured_currency || confirm?.flag.charge_currency || "").toUpperCase();
-  const confirmAmount = confirm?.flag.captured_amount
-    ? t`${formatMoney(confirm.flag.captured_amount, confirmCurrency)} (${confirmCurrency})`
+  const captured = confirm?.flag.captured_amount ? formatMoney(confirm.flag.captured_amount, confirmCurrency) : "";
+  const confirmAmount = captured
+    ? t`${captured} (${confirmCurrency})`
     : t`the amount the provider received`;
   return <div className="grid min-w-0 gap-3">
     <p className="text-sm text-muted">{t`The money is already with the provider. Issue the receipt on what arrived, open a refund case for someone to approve, or note what happened.`}</p>
-    {done ? <p role="status" className="text-sm">{done}</p> : null}
+    {done ? <LiveStatus className="text-sm">{done}</LiveStatus> : null}
     {flags.error || (resolve.error && !acknowledging && !confirm) ? <p role="alert" className="text-sm text-danger">{financeError(flags.error ?? resolve.error)}</p> : null}
     {flags.data?.count === 0 ? <p className="text-sm text-muted">{t`No unexpected payments to decide.`}</p> : null}
     <ul className="grid gap-2">{(flags.data?.results ?? []).map(flag => <li key={flag.id} className="grid gap-2 rounded-lg border border-line bg-panel p-3">
-      <p className="font-semibold">{flag.subject_label || t`Charge ${flag.payment_id}`}</p>
-      <p className="text-sm">{t`${FLAG_TEXT[flag.kind]}: ${flag.captured_amount ? formatMoney(flag.captured_amount, flag.captured_currency || flag.charge_currency)
-        : flag.captured_currency.toUpperCase()} received for a ${formatMoney(flag.charge_amount, flag.charge_currency)} charge (${flag.provider}).`}</p>
+      <p className="font-semibold">{flag.subject_label || t`Charge ${ph({ paymentId: flag.payment_id })}`}</p>
+      <p className="text-sm">{flagText(flag)}</p>
       <div className="flex flex-wrap gap-2">
         {flag.kind !== "duplicate" && flag.captured_amount ? <button type="button" className="desk-button" disabled={resolve.isPending}
           onClick={() => { resolve.reset(); setConfirm({ flag, resolution: "issue_received" }); }}>{t`Issue receipt on what arrived`}</button> : null}
@@ -90,9 +110,8 @@ export function DisputesSection({ makerspaceId }: { makerspaceId: number }) {
     {disputes.data?.count === 0 ? <p className="text-sm text-muted">{t`No disputes.`}</p> : null}
     <ul className="grid gap-2">{(disputes.data?.results ?? []).map(row => <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-panel p-3">
       <div className="grid gap-1">
-        <p className="flex items-center gap-2 font-semibold"><Scale aria-hidden="true" size={16} />{row.subject_label || t`Charge ${row.payment_id}`}</p>
-        <p className="text-sm text-muted">{formatMoney(row.amount, row.currency)} · {row.provider}{row.reason ? ` · ${row.reason}` : ""}
-          {row.evidence_due_at ? t` · respond by ${row.evidence_due_at.slice(0, 10)}` : ""}</p>
+        <p className="flex items-center gap-2 font-semibold"><Scale aria-hidden="true" size={16} />{row.subject_label || t`Charge ${ph({ paymentId: row.payment_id })}`}</p>
+        <p className="text-sm text-muted">{disputeText(row)}</p>
       </div>
       <StatusPill label={DISPUTE_TEXT[row.status]} tone={DISPUTE_TONE[row.status]} />
     </li>)}</ul>

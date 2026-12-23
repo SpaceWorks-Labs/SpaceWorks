@@ -3,8 +3,10 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
 import { Field } from "../../components/ui";
+import { formatList } from "../../lib/format";
 import { donationsApi, giveError, type GiverFields } from "./donationsApi";
 import { BoxArt } from "../../components/BoxSpinner";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Change = (patch: Partial<GiverFields>) => void;
 
@@ -24,7 +26,7 @@ export function GuestIdentity({ slug, value, onChange }: { slug: string; value: 
       value={value.donor_email ?? ""} onChange={event => onChange({ donor_email: event.target.value })} /></Field>
     <button type="button" className="desk-button justify-self-start" disabled={!value.donor_email || send.isPending}
       onClick={() => send.mutate()}>{send.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : sentTo ? t`Send a new code` : t`Email me a code`}</button>
-    {sentTo ? <p role="status" className="text-sm text-muted">{t`If ${sentTo} can receive mail, a code is on its way.`}</p> : null}
+    {sentTo ? <LiveStatus className="text-sm text-muted">{t`If ${sentTo} can receive mail, a code is on its way.`}</LiveStatus> : null}
     {send.error ? <p role="alert" className="text-sm text-danger">{giveError(send.error)}</p> : null}
     {sentTo ? <Field label={t`Code from the email`}><input className="desk-input tabular-nums" required inputMode="numeric"
       autoComplete="one-time-code" maxLength={12} value={value.email_code ?? ""}
@@ -39,13 +41,16 @@ export function GuestIdentity({ slug, value, onChange }: { slug: string; value: 
 export function TaxReceiptFields({ registration, schemes = [], needsPan = true, value, onChange }: {
   registration: string; schemes?: string[]; needsPan?: boolean; value: GiverFields; onChange: Change;
 }) {
-  const under = [schemes.join(", "), registration ? t`registration ${registration}` : ""].filter(Boolean).join(", ");
+  // One message per case with named parts; schemes as a locale list (line-web-02-r2 F7, P2-F21).
+  const schemeList = formatList(schemes, "unit");
+  const under = schemes.length && registration ? t`${schemeList}, registration ${registration}`
+    : registration ? t`registration ${registration}` : schemeList;
   return <fieldset className="grid gap-3">
     <legend className="text-sm font-semibold text-ink">{t`Tax receipt`}</legend>
     <label className="flex min-h-11 items-center gap-2 text-sm">
       <input type="checkbox" checked={Boolean(value.wants_tax_receipt)}
         onChange={event => onChange({ wants_tax_receipt: event.target.checked })} />
-      {t`I'd like a tax receipt`}{under ? ` (${under})` : ""}
+      {under ? t`I'd like a tax receipt (${under})` : t`I'd like a tax receipt`}
     </label>
     {value.wants_tax_receipt && needsPan ? <>
       <Field label="PAN" hint={t`Stored encrypted. Only the last four characters are ever shown back.`}>

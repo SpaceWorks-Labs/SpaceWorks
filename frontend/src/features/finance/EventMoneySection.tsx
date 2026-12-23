@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -7,6 +7,16 @@ import { downloadStaffFile } from "../../lib/api";
 import { currencyExponent } from "../../lib/money";
 import { formatMoney } from "../staff/paymentsApi";
 import { financeApi, financeError, type FinanceAccess } from "./financeApi";
+import { LiveStatus } from "../../components/ui/LiveStatus";
+
+/** The budget line as one message with named amounts, not "Budget " glued to a value (line-web-02-r2 F7). */
+function budgetText(budget: string | null, budgetLeft: string | null, currency: string) {
+  if (budget === null) return t`Budget not set`;
+  const amount = formatMoney(budget, currency);
+  if (budgetLeft === null) return t`Budget ${amount}`;
+  const left = formatMoney(budgetLeft, currency);
+  return t`Budget ${amount} · ${left} left`;
+}
 
 /** One event's money: income less refunds and what was spent on it, against its budget (X55). */
 export function EventMoneySection({ makerspaceId, access }: { makerspaceId: number; access: FinanceAccess }) {
@@ -29,17 +39,16 @@ export function EventMoneySection({ makerspaceId, access }: { makerspaceId: numb
   return <div className="grid min-w-0 gap-4">
     <Field label={t`Event number`} hint={t`Shown on the event's page in the console.`}><input className="desk-input" inputMode="numeric"
       value={eventId} onChange={event => setEventId(event.target.value.replace(/\D/g, ""))} /></Field>
-    {money.isLoading ? <p role="status" className="text-sm text-muted">{t`Loading event finances…`}</p> : null}
+    {money.isLoading ? <LiveStatus className="text-sm text-muted">{t`Loading event finances…`}</LiveStatus> : null}
     {download.error ? <p role="alert" className="text-sm text-danger">{t`The money report could not be downloaded.`}</p> : null}
     {money.error ? <p role="alert" className="text-sm text-danger">{financeError(money.error)}</p> : null}
     {money.data && !money.data.length ? <p className="text-sm text-muted">{t`No money recorded for this event yet.`}</p> : null}
     {(money.data ?? []).map(row => <article key={row.currency} className="grid gap-1 rounded-xl border border-line bg-panel p-4 text-sm">
-      <h3 className="title-section">{row.event || t`Event ${row.event_id}`} · {row.currency.toUpperCase()}</h3>
-      <p>{t`Income ${formatMoney(row.income, row.currency)} · refunds ${formatMoney(row.refunds, row.currency)}`}</p>
-      <p>{t`Spent ${formatMoney(row.spent, row.currency)} (expenses and payouts)`}</p>
-      <p>{t`Budget `}{row.budget === null ? t`not set` : formatMoney(row.budget, row.currency)}
-        {row.budget_left === null ? "" : t` · ${formatMoney(row.budget_left, row.currency)} left`}</p>
-      <p className="font-semibold">{t`Net ${formatMoney(row.net, row.currency)}`}</p>
+      <h3 className="title-section">{row.event || t`Event ${ph({ eventId: row.event_id })}`} · {row.currency.toUpperCase()}</h3>
+      <p>{t`Income ${ph({ income: formatMoney(row.income, row.currency) })} · refunds ${ph({ refunds: formatMoney(row.refunds, row.currency) })}`}</p>
+      <p>{t`Spent ${ph({ spent: formatMoney(row.spent, row.currency) })} (expenses and payouts)`}</p>
+      <p>{budgetText(row.budget, row.budget_left, row.currency)}</p>
+      <p className="font-semibold">{t`Net ${ph({ net: formatMoney(row.net, row.currency) })}`}</p>
     </article>)}
     {money.data ? <button type="button" className="desk-button-ghost justify-self-start"
       disabled={download.isPending} onClick={() => download.mutate(id)}>

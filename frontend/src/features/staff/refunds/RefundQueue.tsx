@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -8,6 +8,7 @@ import { useQueueParams } from "../useQueueParams";
 import { RefundCaseRow } from "./RefundCaseRow";
 import { RefundDecisionDialog } from "./RefundDecisionDialog";
 import { RefundPolicyPanel } from "./RefundPolicyPanel";
+import { RefundBulkMatching } from "./RefundBulkMatching";
 import { BulkDecisionBar } from "../bulk/BulkDecisionBar";
 import { formatMoney } from "../paymentsApi";
 import { currencyExponent } from "../../../lib/money";
@@ -26,7 +27,7 @@ function approvalSummary(rows: RefundCase[]) {
   }
   const amounts = [...totals].map(([currency, minor]) =>
     `${currency} ${formatMoney(minor / 10 ** currencyExponent(currency), currency)}`).join(", ");
-  return t`Approve ${rows.length} refunds totaling up to ${amounts}? The money goes back through the payment providers.`;
+  return t`Approve ${ph({ rowsCount: rows.length })} refunds totaling up to ${amounts}? The money goes back through the payment providers.`;
 }
 
 /**
@@ -38,14 +39,18 @@ export function RefundQueue({ makerspaceId, makerspaceName, canDecide, canEditPo
   makerspaceId: number; makerspaceName?: string; canDecide: boolean; canEditPolicy: boolean; enabledFeatures?: readonly string[];
 }) {
   // DEEP-UX-3: tab and page live in the URL (`refund_status`, `refund_page`), so a queue view is a stable link.
-  const [queue, setQueue] = useQueueParams({ refund_status: "open", refund_page: "1" });
+  // F10: `refund_event` narrows the queue to one event's cases (the event drawer links here).
+  const [queue, setQueue] = useQueueParams({ refund_status: "open", refund_page: "1", refund_event: "" });
+  const eventId = Number(queue.refund_event) > 0 ? Number(queue.refund_event) : undefined;
   const status = queue.refund_status === "all" ? "" : queue.refund_status;
   const page = Math.max(1, Number(queue.refund_page) || 1);
   const setPage = (next: number) => setQueue({ refund_page: String(next) });
   const [deciding, setDeciding] = useState<RefundCase | null>(null);
   const [policyOpen, setPolicyOpen] = useState(false);
   const queryClient = useQueryClient();
-  const cases = useRefundCases(makerspaceId, { status, page });
+  const cases = useRefundCases(makerspaceId, { status, page, eventId });
+  const pageRows = cases.data?.results.length ?? 0;
+  const matching = cases.data?.count ?? 0;
   const bulkKeepsMembership = cases.data?.bulk_keep_membership === true;
   const openCases = (cases.data?.results ?? []).filter(row => row.status === "open");
   const selectedCases = (ids: number[]) => openCases.filter(row => ids.includes(row.id));
@@ -58,10 +63,16 @@ export function RefundQueue({ makerspaceId, makerspaceName, canDecide, canEditPo
     state={cases.isLoading ? { status: "loading" } : cases.error && !cases.data
       ? { status: "error", error: isRetryable(cases.error) ? (t`Couldn't load refunds. Try again.`) : (cases.error instanceof Error ? cases.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(cases.error) ? () => { void cases.refetch(); } : undefined } : { status: "ready" }}
     isEmpty={cases.data?.count === 0}
-    empty={{ message: status === "open" ? t`Nothing to decide. New refund requests and cancellations that owe money appear here.` : t`No refunds in this view yet.` }}
+    empty={eventId ? { message: t`No refunds for this event in this view.`,
+      action: { label: t`Show all refunds`, onClick: () => setQueue({ refund_event: "", refund_page: "1" }) } }
+      : { message: status === "open" ? t`Nothing to decide. New refund requests and cancellations that owe money appear here.` : t`No refunds in this view yet.` }}
     tabs={tabs} activeTab={status || "all"} onTabChange={(key) => setQueue({ refund_status: key, refund_page: "1" })}
     pagination={{ page, count: cases.data?.count ?? 0, pageSize: 24, onChange: setPage }}
     body={{ kind: "rows", rows: <>
+      {eventId ? <p className="mb-3 flex flex-wrap items-center gap-2 text-sm text-muted">{t`Showing the refunds for one event.`}
+        <button type="button" className="desk-button min-h-11" onClick={() => setQueue({ refund_event: "", refund_page: "1" })}>{t`Show all refunds`}</button></p> : null}
+      {canDecide && status === "open" && matching >= 2 && (eventId || matching > pageRows) ? <RefundBulkMatching
+        makerspaceId={makerspaceId} eventId={eventId} count={matching} onDone={() => invalidateRefundViews(queryClient, makerspaceId)} /> : null}
       {/* Decision 242 / U5: decide several open cases together; an offline-paid case needs its own receipt, so it stops the batch. */}
       {canDecide && status === "open" ? <BulkDecisionBar title={t`Decide several refunds`}
         rows={openCases.map(row => ({ id: row.id, label: `${row.payment.member_name || t`Member`} · ${row.payment.subject_label} · ${formatMoney(row.due_amount, refundCaseCurrency(row))}` }))}

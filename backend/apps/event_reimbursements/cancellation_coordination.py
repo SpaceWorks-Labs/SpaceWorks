@@ -61,3 +61,9 @@ class RetainedCancellationProvider:
         claim = ReimbursementClaim.objects.select_related("award__request", "event").get(uuid=obligation.source_uuid)
         return CancellationPrefix(claim.event_id, claim.award.pool_id, claim.award.request_id,
                                   claim.award_id, claim.pk, claim.event.series_id)
+
+    @staticmethod
+    def pool_version(*, obligation):
+        # The version `recheck_locked` compares, read without locks for the finance detail (line-web-02-r4 F6).
+        return ReimbursementClaim.objects.filter(uuid=obligation.source_uuid).values_list(
+            "award__pool__version", flat=True).first()

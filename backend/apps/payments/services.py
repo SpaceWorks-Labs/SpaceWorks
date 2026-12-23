@@ -123,7 +123,8 @@ def create_payment(
         charges = Payment.objects.filter(makerspace=makerspace, subject_type=subject_type, subject_id=subject_id)
         if subject_type == Payment.SubjectType.MAKERSPACE_MEMBERSHIP:
             charges = charges.filter(status=Payment.Status.PENDING)
-        elif subject_type in (Payment.SubjectType.TEAM_REGISTRATION, Payment.SubjectType.EVENT_DEPOSIT):
+        elif subject_type in (Payment.SubjectType.TEAM_REGISTRATION, Payment.SubjectType.EVENT_DEPOSIT,
+                              Payment.SubjectType.BOOKING):
             charges = charges.filter(Q(programme_generation=programme_generation) | Q(status=Payment.Status.PENDING))
         if charges.exists():
             raise IntegrityError("payment_one_per_subject") from exc

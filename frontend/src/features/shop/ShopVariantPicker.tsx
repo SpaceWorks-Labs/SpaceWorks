@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { SHOP_MAX_VARIANT_QUANTITY } from "./useShopCart";
 import { StatusPill } from "../../components/ui";
 import { shopMoney, stockLabel, type ShopPublicProduct } from "./shopApi";
@@ -33,6 +33,6 @@ export function ShopVariantPicker({ product, currency, variantId, quantity, onVa
     <label className="grid gap-1 text-sm font-semibold text-ink">{t`Quantity`}<input className="desk-input min-h-11 w-28 font-normal tabular-nums" type="number" min={1} max={max}
         value={quantity} onChange={event => onQuantity(Math.max(1, Math.min(Math.floor(Number(event.target.value)) || 1, max)))} />
     </label>
-    {product.max_per_order ? <p className="text-sm text-muted">{t`At most ${product.max_per_order} per order.`}</p> : null}
+    {product.max_per_order ? <p className="text-sm text-muted">{t`At most ${ph({ maxPerOrder: product.max_per_order })} per order.`}</p> : null}
   </div>;
 }

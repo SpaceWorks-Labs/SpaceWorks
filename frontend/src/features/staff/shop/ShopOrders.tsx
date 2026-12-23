@@ -1,6 +1,6 @@
 import { formatDateTime } from "../../../lib/format";
 import { SearchField } from "../../../components/ui/SearchField";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useSearchParams } from "react-router-dom";
 
 import { ListLayout } from "../../../components/layouts";
@@ -52,7 +52,7 @@ export function ShopOrders({ makerspaceId, access }: { makerspaceId: number; acc
   const rows = query.data?.results ?? [];
   const chips = [
     ...(values.channel ? [{ key: "channel", label: CHANNEL_LABELS()[values.channel] ?? values.channel, onRemove: () => list.setFilter("channel", "") }] : []),
-    ...(values.q.trim() ? [{ key: "q", label: t`Buyer or number: ${values.q.trim()}`, onRemove: () => list.setFilter("q", "") }] : []),
+    ...(values.q.trim() ? [{ key: "q", label: t`Buyer or number: ${ph({ q: values.q.trim() })}`, onRemove: () => list.setFilter("q", "") }] : []),
     ...(buyer ? [{ key: "buyer", label: t`One buyer`, onRemove: () => list.setFilter("buyer", "") }] : []),
     ...(product ? [{ key: "product", label: t`One product`, onRemove: () => list.setFilter("product", "") }] : []),
   ];

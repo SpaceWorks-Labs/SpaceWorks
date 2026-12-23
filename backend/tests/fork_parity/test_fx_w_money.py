@@ -12,6 +12,7 @@ from apps.audit.models import AuditLog
 from apps.payments.models import ManualSettlement, Payment, PaymentDocument, Refund, RefundCase
 from apps.shop.models import ShopOrder, ShopStockMovement
 from tests.event_reimbursements.conftest import cmd, make_world, world  # noqa: F401
+from tests.events.orders_helpers import events_rail  # noqa: F401  decision 2144: holds need a real rail
 from tests.makerspaces.test_membership_renewal_automation import renewal_setup  # noqa: F401
 from tests.payments.event_payouts.conftest import finance_bundle  # noqa: F401
 from tests.return_helpers import authenticated_client, settlement_details
@@ -66,6 +67,7 @@ def test_paid_shop_order_shortage_releases_hold_and_opens_one_case(close, monkey
     ]
 
 
+@pytest.mark.usefixtures("events_rail")
 @pytest.mark.parametrize("close", ["cancel", "expire"])
 def test_paid_ticket_order_checks_the_locked_charge_before_releasing_the_seat(close, monkeypatch):
     from apps.events.models import EventOrder

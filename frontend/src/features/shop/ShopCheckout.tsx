@@ -1,6 +1,6 @@
 import { LogoLoader } from "../../components/LogoLoader";
 import { formatLocale } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
@@ -17,6 +17,8 @@ import { ShopQuoteSummary } from "./ShopQuoteSummary";
 import { cartRequest, type CartLine } from "./useShopCart";
 import type { MemberSession } from "./useShopSpace";
 import { BoxArt } from "../../components/BoxSpinner";
+import { safeExternalUrl } from "../../lib/urlSafety";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /** Review and place: policy first, the server's quote, who is buying, then pay online or at the desk. No effects here. */
 export function ShopCheckout({ slug, shop, lines, session, onSession, onPlaced, onRemoveUnavailable, path }: {
@@ -61,7 +63,8 @@ export function ShopCheckout({ slug, shop, lines, session, onSession, onPlaced, 
       attempt.current = null;
       forgetPickupEvent(slug);
       onPlaced();
-      if (result.checkout_url) window.location.assign(result.checkout_url);
+      const checkoutUrl = safeExternalUrl(result.checkout_url);
+      if (checkoutUrl) window.location.assign(checkoutUrl);
       else setPlaced({ ...result, signedIn });
     },
     onSettled: () => { inFlight.current = false; },
@@ -87,14 +90,14 @@ export function ShopCheckout({ slug, shop, lines, session, onSession, onPlaced, 
     {pickupEvents.length ? <label className="grid gap-1 text-sm font-semibold text-ink">{t`Where will you collect it?`}<select className="desk-input min-h-11 font-normal" value={String(pickup)} onChange={event => {
         setPickup(event.target.value === "space" ? "space" : Number(event.target.value));
       }}>
-        <option value="space">{t`At ${shop.name}`}</option>
+        <option value="space">{t`At ${ph({ shopName: shop.name })}`}</option>
         {pickupEvents.map(event => <option key={event.id} value={event.id}>
-          {t`At ${event.title} (${new Date(event.starts_at).toLocaleString(formatLocale(), { dateStyle: "medium", timeStyle: "short" })})`}</option>)}
+          {t`At ${ph({ title: event.title })} (${ph({ startsAt: new Date(event.starts_at).toLocaleString(formatLocale(), { dateStyle: "medium", timeStyle: "short" }) })})`}</option>)}
       </select></label> : null}
-    {quoteQuery.isLoading ? <p role="status" className="text-sm text-muted">{t`Pricing your basket…`}</p> : null}
+    {quoteQuery.isLoading ? <LiveStatus className="text-sm text-muted">{t`Pricing your basket…`}</LiveStatus> : null}
     {quoteQuery.error ? <p role="alert" className="text-sm text-danger">{shopErrorMessage(quoteQuery.error, labelFor)}</p> : null}
     {unavailable.length ? <div className="grid justify-items-start gap-2">
-      <ul className="grid gap-1 text-sm text-danger">{unavailable.map(id => <li key={id}>{t`${labelFor(id)} · No longer on sale`}</li>)}</ul>
+      <ul className="grid gap-1 text-sm text-danger">{unavailable.map(id => <li key={id}>{t`${ph({ labelFor: labelFor(id) })} · No longer on sale`}</li>)}</ul>
       {onRemoveUnavailable ? <button type="button" className="desk-button" disabled={place.isPending}
         onClick={() => { place.reset(); onRemoveUnavailable(unavailable); }}>{t`Remove unavailable items`}</button> : null}
     </div> : null}

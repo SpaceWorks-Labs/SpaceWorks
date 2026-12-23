@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 
 import type {
@@ -59,15 +59,17 @@ export function caseTone(status: RefundCaseStatusEnum): "success" | "warn" | "da
   return "neutral";
 }
 
-export function refundCaseKey(makerspaceId: number, status: string, page: number) {
-  return ["refund-cases", makerspaceId, status, page] as const;
+export function refundCaseKey(makerspaceId: number, status: string, page: number, eventId?: number) {
+  // F10: an event-filtered view is its own cache entry; the unfiltered key keeps its old shape.
+  return eventId ? ["refund-cases", makerspaceId, status, page, eventId] as const : ["refund-cases", makerspaceId, status, page] as const;
 }
 
 type StaffRefundCaseList = RefundCaseListResponse & { bulk_keep_membership?: boolean };
 
-export function listRefundCases(makerspaceId: number, status: string, page: number) {
+export function listRefundCases(makerspaceId: number, status: string, page: number, eventId?: number) {
   const query = new URLSearchParams({ page: String(page) });
   if (status) query.set("status", status);
+  if (eventId) query.set("event_id", String(eventId));
   return staffRequest<StaffRefundCaseList>(`/admin/makerspace/${makerspaceId}/refund-cases?${query}`);
 }
 
@@ -75,12 +77,13 @@ export function listRefundCases(makerspaceId: number, status: string, page: numb
  * DEEP-UX-3: the refund queue as a reusable hook (the Requests hub lists "refunds to decide" with it).
  * `status` "" is every case; the key starts with the space id, so `invalidateRefundViews` refreshes it.
  */
-export function useRefundCases(makerspaceId: number, { status = "open", page = 1, enabled = true }: { status?: string; page?: number; enabled?: boolean } = {}) {
-  return useQuery({ queryKey: refundCaseKey(makerspaceId, status, page), queryFn: () => listRefundCases(makerspaceId, status, page), enabled });
+export function useRefundCases(makerspaceId: number, { status = "open", page = 1, enabled = true, eventId }: { status?: string; page?: number; enabled?: boolean; eventId?: number } = {}) {
+  return useQuery({ queryKey: refundCaseKey(makerspaceId, status, page, eventId), queryFn: () => listRefundCases(makerspaceId, status, page, eventId), enabled });
 }
 
 /** The staff console URL of the refund queue on one status tab (a stable link for hubs and notices). */
-export const refundQueueQuery = (status = "open") => ({ refund_status: status || "all" });
+export const refundQueueQuery = (status = "open", eventId?: number) =>
+  ({ refund_status: status || "all", ...(eventId ? { refund_event: String(eventId) } : {}) });
 
 export type ApproveBody = { amount?: string; reason?: string; note?: string; receipt?: RefundReceipt; keep_membership?: boolean;
   /** Parity C18 (`events.refund_cancels_tickets`): also cancel the tickets an event charge paid for. */
@@ -157,12 +160,12 @@ export function caseErrorMessage(error: unknown) {
 
 /** "2 days", "6 hours", "30 minutes": a whole unit wherever the figure allows one. */
 export function formatDuration(minutes: number) {
-  if (minutes >= 1440 && minutes % 1440 === 0) return plural(minutes / 1440, { one: "# day", other: "# days" });
-  if (minutes >= 60 && minutes % 60 === 0) return plural(minutes / 60, { one: "# hour", other: "# hours" });
+  if (minutes >= 1440 && minutes % 1440 === 0) return plural(ph({ days: minutes / 1440 }), { one: "# day", other: "# days" });
+  if (minutes >= 60 && minutes % 60 === 0) return plural(ph({ hours: minutes / 60 }), { one: "# hour", other: "# hours" });
   return plural(minutes, { one: "# minute", other: "# minutes" });
 }
 
 /** How a policy window reads back to staff: "2 days before", or "until the start". */
 export function formatWindow(minutes: number) {
-  return minutes <= 0 ? t`until the start` : t`${formatDuration(minutes)} before`;
+  return minutes <= 0 ? t`until the start` : t`${ph({ minutes: formatDuration(minutes) })} before`;
 }

@@ -6,6 +6,7 @@ import { useTenant, useTenantPath } from "../../lib/tenant";
 import { useTenantBranding } from "../../lib/useTenantBranding";
 import { publicPageChrome } from "../inventory/PublicPageChrome";
 import { formatSlug } from "../inventory/PublicInventoryParts";
+import { publicErrorState } from "../inventory/publicErrorState";
 import { useTenantBootstrap } from "../inventory/usePublicInventory";
 
 export type MemberSession = "restoring" | "authenticated" | "anonymous";
@@ -36,6 +37,10 @@ export function useShopSpace() {
   const name = bootstrap?.branding.display_name || bootstrap?.makerspace.name || formatSlug(tenantSlug) || "Makerspace";
   // A tenant-prefixed link on a single-site install must name this site.
   const valid = tenant.mode !== "single" || !slug || slug === tenant.slug;
-  return { slug: valid ? tenantSlug : "", path, bootstrap, brandStyle, name,
+  // line-web-03-r3 F7: a central `/m/:slug` bootstrap that failed is the page's error, with Retry (single mode's
+  // query is resolved by the App gate before any route renders, so it never errors here).
+  const refetch = () => { void bootstrapQuery.refetch(); };
+  const failure = bootstrapQuery.error && !bootstrap ? publicErrorState(bootstrapQuery.error, { surface: "makerspace" }, refetch) : null;
+  return { slug: valid ? tenantSlug : "", path, bootstrap, brandStyle, name, error: bootstrapQuery.error, refetch, failure,
     chrome: publicPageChrome(tenantSlug, name, path, bootstrap) };
 }

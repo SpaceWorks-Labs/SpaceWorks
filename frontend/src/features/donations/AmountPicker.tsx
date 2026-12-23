@@ -1,4 +1,5 @@
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
+import { formatList } from "../../lib/format";
 import { normalizeDecimalAmount } from "../../lib/decimalAmount";
 import { currencyExponent, formatMoney } from "../../lib/money";
 import { Card, Field, ProgressBar } from "../../components/ui";
@@ -29,9 +30,14 @@ export function AmountPicker({ page, amount, onAmount }: {
 function CampaignProgress({ campaign }: { campaign: Campaign }) {
   if (!campaign.goal_amount) return null;
   const share = Number(campaign.raised_amount) / Number(campaign.goal_amount);
+  // Named placeholders only (line-web-02-r2 F7, P2-F21): the catalogue carries `{raised}`, never `{0}`.
+  const name = campaign.name;
+  const percent = Math.round(share * 100);
+  const raised = formatMoney(campaign.raised_amount, campaign.currency);
+  const goal = formatMoney(campaign.goal_amount, campaign.currency);
   return <div className="grid gap-1">
-    <ProgressBar value={Math.min(share, 1)} label={t`${campaign.name}: ${Math.round(share * 100)} percent of the goal raised`} />
-    <p className="text-xs text-muted tabular-nums">{t`${formatMoney(campaign.raised_amount, campaign.currency)} of ${formatMoney(campaign.goal_amount, campaign.currency)}`}</p>
+    <ProgressBar value={Math.min(share, 1)} label={t`${name}: ${percent} percent of the goal raised`} />
+    <p className="text-xs text-muted tabular-nums">{t`${raised} of ${goal}`}</p>
   </div>;
 }
 
@@ -39,13 +45,16 @@ function CampaignProgress({ campaign }: { campaign: Campaign }) {
 export function CampaignHero({ campaign }: { campaign: Campaign }) {
   const count = campaign.supporter_count ?? 0;
   const named = campaign.supporters ?? [];
+  const raised = formatMoney(campaign.raised_amount, campaign.currency);
+  // A locale list ("A, B, C"), not an English ", " join, inside one message.
+  const supporters = formatList(named, "unit");
   return <Card><div className="grid gap-3">
     <h2 className="title-section">{campaign.name}</h2>
     {campaign.description ? <p className="whitespace-pre-wrap text-sm">{campaign.description}</p> : null}
     <CampaignProgress campaign={campaign} />
-    {!campaign.goal_amount ? <p className="text-sm text-muted tabular-nums">{t`${formatMoney(campaign.raised_amount, campaign.currency)} raised so far`}</p> : null}
-    {count ? <p className="text-sm text-muted">{count === 1 ? t`1 supporter so far.` : t`${count} supporters so far.`}</p> : null}
-    {named.length ? <p className="text-sm">{t`Thank you to ${named.join(", ")}, and everyone who gave anonymously.`}</p> : null}
+    {!campaign.goal_amount ? <p className="text-sm text-muted tabular-nums">{t`${raised} raised so far`}</p> : null}
+    {count ? <p className="text-sm text-muted">{plural(count, { one: "# supporter so far.", other: "# supporters so far." })}</p> : null}
+    {named.length ? <p className="text-sm">{t`Thank you to ${supporters}, and everyone who gave anonymously.`}</p> : null}
   </div></Card>;
 }
 

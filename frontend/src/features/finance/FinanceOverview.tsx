@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Landmark } from "lucide-react";
@@ -7,6 +8,7 @@ import { Field } from "../../components/ui";
 import { localDateIn } from "../../lib/format";
 import { currencyExponent, formatMinorMoney, formatMoney, moneyToMilli } from "../../lib/money";
 import { DOMAIN_LABELS, financeApi, financeError, financeKeys, type SummaryRow } from "./financeApi";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 const MONEY = ["income", "other_income", "refunds", "expenses", "payouts"] as const;
 const TOTAL_COLUMNS = [...MONEY, "net"] as const;
@@ -65,15 +67,22 @@ export function FinanceOverview({ makerspaceId, timeZone }: { makerspaceId: numb
       <Field label={t`To`}><input type="date" className="desk-input" value={to} min={from} onChange={event => setTo(event.target.value)} /></Field>
     </div>
     {!validRange ? <p className="text-sm text-muted">{t`Choose a start date and an end date on or after it.`}</p> : null}
-    {summary.isLoading ? <p role="status" className="text-sm text-muted">{t`Adding up the money…`}</p> : null}
+    {summary.isLoading ? <LiveStatus className="text-sm text-muted">{t`Adding up the money…`}</LiveStatus> : null}
     {summary.error ? <p role="alert" className="text-sm text-danger">{financeError(summary.error)}</p> : null}
     <div className="grid gap-3 sm:grid-cols-2">
-      {totals(rows).map(([currency, value]) => <article key={currency} className="grid gap-1 rounded-xl border border-line bg-panel p-4">
-        <h3 className="flex items-center gap-2 text-sm font-semibold"><Landmark aria-hidden="true" size={16} />{t`${currency.toUpperCase()} in this range`}</h3>
-        <p className="text-sm">{t`In: `}<strong>{formatTotal(sumAmounts(value.income, value.other_income), currency)}</strong></p>
-        <p className="text-sm">{t`Out: `}<strong>{formatTotal(sumAmounts(value.refunds, value.expenses, value.payouts), currency)}</strong></p>
-        <p className="text-sm">{t`Net: `}<strong className={value.net !== null && value.net < 0n ? "text-danger" : ""}>{formatTotal(value.net, currency)}</strong></p>
-      </article>)}
+      {totals(rows).map(([currency, value]) => {
+        // Each line one message with a named amount, the label and value inside it (line-web-02-r2 F7).
+        const code = currency.toUpperCase();
+        const incoming = formatTotal(sumAmounts(value.income, value.other_income), currency);
+        const outgoing = formatTotal(sumAmounts(value.refunds, value.expenses, value.payouts), currency);
+        const net = formatTotal(value.net, currency);
+        return <article key={currency} className="grid gap-1 rounded-xl border border-line bg-panel p-4">
+          <h3 className="flex items-center gap-2 text-sm font-semibold"><Landmark aria-hidden="true" size={16} />{t`${code} in this range`}</h3>
+          <p className="text-sm"><Trans>In: <strong>{incoming}</strong></Trans></p>
+          <p className="text-sm"><Trans>Out: <strong>{outgoing}</strong></Trans></p>
+          <p className="text-sm"><Trans>Net: <strong className={value.net !== null && value.net < 0n ? "text-danger" : ""}>{net}</strong></Trans></p>
+        </article>;
+      })}
     </div>
     {summary.data && !rows.length ? <p className="text-sm text-muted">{t`No money moved in this range for the areas you see.`}</p> : null}
     {rows.length ? <div role="region" aria-label={t`Income and spending by month and area`} tabIndex={0}

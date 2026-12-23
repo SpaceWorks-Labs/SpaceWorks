@@ -10,6 +10,7 @@ from apps.admin_api.permissions import IsActiveStaff
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.payments.models import RefundCase
 from apps.payments.refund_case_access import get_visible_case, require_queue, visible_cases, with_case_rows
+from apps.payments.refund_case_filters import filter_cases
 from apps.payments.serializers_refund_cases import (
     RefundCaseApproveSerializer,
     RefundCaseDeclineSerializer,
@@ -52,14 +53,18 @@ class RefundCaseListView(APIView):
         parameters=[OpenApiParameter("page", OpenApiTypes.INT),
                     OpenApiParameter("status", OpenApiTypes.STR, enum=RefundCase.Status.values),
                     OpenApiParameter("area", OpenApiTypes.STR, enum=RefundCase.Area.values),
-                    OpenApiParameter("kind", OpenApiTypes.STR, enum=RefundCase.Kind.values)],
+                    OpenApiParameter("kind", OpenApiTypes.STR, enum=RefundCase.Kind.values),
+                    OpenApiParameter("event_id", OpenApiTypes.INT, description=(
+                        "Only cases whose charge is a registration of, or a ticket order for, this event "
+                        "(an unknown or foreign event lists nothing)."))],
         request=None, responses={200: RefundCaseListResponseSerializer, **ERRORS},
     )
     def get(self, request, makerspace_id):
         filters = RefundCaseFilterSerializer(data=request.query_params)
         filters.is_valid(raise_exception=True)
         require_queue(request.user, makerspace_id)
-        rows = with_case_rows(visible_cases(request.user, makerspace_id).filter(**filters.validated_data))
+        rows = with_case_rows(filter_cases(visible_cases(request.user, makerspace_id), makerspace_id,
+                                           filters.validated_data))
         pager = StaffListPagination()
         page = pager.paginate_queryset(rows.order_by("-created_at", "-pk"), request, view=self)
         labels = resolve_subject_labels([case.payment for case in page])

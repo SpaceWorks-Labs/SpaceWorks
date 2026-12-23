@@ -26,7 +26,10 @@ describe("cash-up", () => {
     show();
     const field = await screen.findByLabelText("Opening float");
     const next = screen.getByRole("button", { name: "Open the drawer" });
-    expect(next).toBeDisabled();
+    // Blocked with its reason: focusable (aria-disabled), and a click opens no drawer.
+    expect(next).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(next);
+    expect(posted("/cash-sessions/")).toHaveLength(0);
     fireEvent.change(field, { target: { value: "500" } });
     fireEvent.click(next);
     await waitFor(() => expect(posted("/cash-sessions/")).toHaveLength(1));

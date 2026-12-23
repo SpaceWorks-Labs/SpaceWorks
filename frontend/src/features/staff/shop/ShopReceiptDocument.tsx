@@ -1,5 +1,5 @@
 import { formatDateTime } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { shopMoney } from "../../shop/shopApi";
 import type { ShopReceipt } from "./staffShopOrdersApi";
 import { METHOD_LABELS } from "./staffShopOrdersApi";
@@ -16,13 +16,13 @@ export function ShopReceiptDocument({ receipt, format }: { receipt: ShopReceipt;
     className={`shop-receipt bg-panel text-ink ${slip ? "shop-receipt-80" : "shop-receipt-a4"} grid gap-3 rounded-xl border border-line p-4`}>
     <header className={slip ? "grid gap-0.5 text-center" : "flex flex-wrap justify-between gap-4"}>
       <div><p className="text-base font-semibold">{receipt.space_name}</p>
-        {receipt.supplier_gstin ? <p>{t`GSTIN ${receipt.supplier_gstin}`}</p> : null}</div>
+        {receipt.supplier_gstin ? <p>{t`GSTIN ${ph({ supplierGstin: receipt.supplier_gstin })}`}</p> : null}</div>
       <div className={slip ? "" : "text-right"}><p className="font-semibold">{receipt.document_title || t`Receipt`}</p>
-        {receipt.document_number ? <p>{t`No. ${receipt.document_number}`}</p> : null}
+        {receipt.document_number ? <p>{t`No. ${ph({ documentNumber: receipt.document_number })}`}</p> : null}
         {receipt.issued_at ? <p>{formatDateTime(receipt.issued_at)}</p> : null}
-        <p>{t`Order #${receipt.order_id}${receipt.pickup_code ? ` · ${receipt.pickup_code}` : ""}`}</p></div>
+        <p>{t`Order #${ph({ orderId: receipt.order_id })}${ph({ pickupCode: receipt.pickup_code ? ` · ${receipt.pickup_code}` : "" })}`}</p></div>
     </header>
-    {receipt.buyer_name ? <p>{t`Buyer: ${receipt.buyer_name}`}</p> : null}
+    {receipt.buyer_name ? <p>{t`Buyer: ${ph({ buyerName: receipt.buyer_name })}`}</p> : null}
     <table>
       <caption className="sr-only">{t`Items`}</caption>
       <thead><tr className="border-b border-line text-left">
@@ -31,8 +31,8 @@ export function ShopReceiptDocument({ receipt, format }: { receipt: ShopReceipt;
         <th scope="col" className="text-right">{t`Amount`}</th></tr></thead>
       <tbody>{receipt.lines.map((line, index) => <tr key={`${line.label}-${index}`} className="border-b border-line">
         <td>{line.label}{line.sku && !slip ? <span className="block text-xs">SKU {line.sku}</span> : null}
-          {Number(line.discount_amount) > 0 ? <span className="block text-xs">{t`Discount −${money(line.discount_amount)}`}</span> : null}
-          {slip && hasTax && line.tax_rate_bps !== null ? <span className="block text-xs">{t`Tax ${percent(line.tax_rate_bps)} ${money(line.tax_amount)}`}</span> : null}</td>
+          {Number(line.discount_amount) > 0 ? <span className="block text-xs">{t`Discount −${ph({ discountAmount: money(line.discount_amount) })}`}</span> : null}
+          {slip && hasTax && line.tax_rate_bps !== null ? <span className="block text-xs">{t`Tax ${ph({ taxRateBps: percent(line.tax_rate_bps) })} ${ph({ taxAmount: money(line.tax_amount) })}`}</span> : null}</td>
         {slip ? null : <><td>{line.hsn_code}</td><td className="text-right tabular-nums">{money(line.unit_amount)}</td></>}
         <td className="text-right tabular-nums">{line.quantity}</td>
         {slip || !hasTax ? null : <td className="text-right tabular-nums">{percent(line.tax_rate_bps)} {money(line.tax_amount)}</td>}
@@ -44,7 +44,7 @@ export function ShopReceiptDocument({ receipt, format }: { receipt: ShopReceipt;
       {hasTax ? <div className="flex justify-between gap-2"><dt>{t`Tax included`}</dt><dd className="tabular-nums">{money(receipt.tax_total)}</dd></div> : null}
       <div className="flex justify-between gap-2 font-semibold"><dt>{t`Total`}</dt><dd className="tabular-nums">{money(receipt.total)}</dd></div>
     </dl>
-    <p className="font-semibold">{receipt.paid ? t`Paid${receipt.method ? ` · ${METHOD_LABELS[receipt.method] ?? receipt.method}` : ""}` : t`Not paid yet`}</p>
+    <p className="font-semibold">{receipt.paid ? t`Paid${ph({ method: receipt.method ? ` · ${METHOD_LABELS[receipt.method] ?? receipt.method}` : "" })}` : t`Not paid yet`}</p>
     {receipt.notes.map(note => <p key={note} className="text-xs">{note}</p>)}
   </article>;
 }

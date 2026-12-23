@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { Download } from "lucide-react";
 import { staffRequest, staffRequestBlob } from "../../../lib/api";
@@ -7,6 +7,23 @@ import { money, scopeIdentity } from "./format";
 import { usePrivateRequest } from "./usePrivateRequest";
 import { permits } from "./types";
 import type { FinanceScope, Preview } from "./types";
+import { formatDateTime } from "../../../lib/format";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
+
+// The server's preview row already carries `event_title` (ExportPreviewRow); the hand type omits it.
+type PreviewRow = Preview["preview"][number] & { event_title?: string };
+
+// The event's title rather than the obligation UUID, and the expiry as a time, not ISO text (line-web-02-r2 F7, P6-F10).
+function previewRowText({ event_title, obligation_id, remaining_minor, currency, masked_payee: payee }: PreviewRow) {
+  const event = event_title || obligation_id;
+  const remaining = money(remaining_minor, currency);
+  return t`${event} · ${remaining} · ${payee}`;
+}
+
+function batchText({ id, expires_at }: Preview) {
+  const expires = formatDateTime(expires_at);
+  return t`Batch ${id} · expires ${expires}`;
+}
 
 export function MaskedPayoutExport(props: { scope: FinanceScope; ids: string[]; allowed: boolean }) {
   return <ExportContent key={`${scopeIdentity(props.scope.actorId, props.scope.makerspaceId)}:${props.ids.join()}:${props.allowed}`} {...props} />;
@@ -21,7 +38,7 @@ function ExportContent({ scope, ids, allowed }: { scope: FinanceScope; ids: stri
   const expired = batch ? !Number.isFinite(Date.parse(batch.expires_at)) || now >= Date.parse(batch.expires_at) : false;
   if (!allowed) return null;
   return <section className="grid gap-3 rounded-2xl border border-line bg-panel p-5" aria-label={t`Masked payout CSV`}>
-    <h2 className="font-semibold">{t`Masked payout checklist`}</h2><p>{t`Selected: ${ids.length}. Preview and CSV contain masked routing only. Exporting never records a payout or sends money. Batches expire after 24 hours and are rechecked before download.`}</p>
+    <h2 className="font-semibold">{t`Masked payout checklist`}</h2><p>{t`Selected: ${ph({ count: ids.length })}. Preview and CSV contain masked routing only. Exporting never records a payout or sends money. Batches expire after 24 hours and are rechecked before download.`}</p>
     <button className="desk-button min-h-11" type="button" disabled={!ids.length || ids.length > 500 || request.pending}
       onClick={() => {
         download.clear();
@@ -34,12 +51,12 @@ function ExportContent({ scope, ids, allowed }: { scope: FinanceScope; ids: stri
         }));
       }}>{t`Preview masked CSV`}</button>
     {request.failed ? <p role="alert">{t`The batch could not be prepared. Reload selection, payee verification and current eligibility, then reauthenticate.`}</p> : null}
-    {batch ? <><p>{t`Batch ${batch.id} · expires ${batch.expires_at}`}</p>
+    {batch ? <><p>{batchText(batch)}</p>
       {batch.preview?.length ? <ul className="grid gap-2">{batch.preview.map(row => <li key={row.obligation_id} className="rounded-xl border border-line p-3">
-        <span>{row.obligation_id} · {money(row.remaining_minor, row.currency)} · {row.masked_payee}</span>
+        <span>{previewRowText(row)}</span>
       </li>)}</ul> : <p role="alert">{t`This response has no preview. Create a new reviewed batch before downloading.`}</p>}
-      {expired ? <p role="status">{t`This batch expired. Prepare a new preview.`}</p> : null}
-      <button className="desk-button min-h-11" type="button" disabled={expired || !batch.preview?.length || !permits(batch, "export") || download.pending}
+      {expired ? <LiveStatus>{t`This batch expired. Prepare a new preview.`}</LiveStatus> : null}
+      <button className="desk-button min-h-11" type="button" disabled={expired || !batch.preview?.length || !permits(batch, "masked_export") || download.pending}
         onClick={() => { void download.run(async signal => {
           let blob: Blob;
           try { blob = await staffRequestBlob(`${payoutPath(scope)}/exports/${encodeURIComponent(batch.id)}/download/`, { cache: "no-store", signal }); }
@@ -52,7 +69,7 @@ function ExportContent({ scope, ids, allowed }: { scope: FinanceScope; ids: stri
           return true;
         }); }}><Download aria-hidden="true" size={18} />{t`Download masked CSV`}</button>
       {download.failed ? <p role="alert">{t`Download refused. The batch may have expired or a selected obligation changed. Prepare a new preview.`}</p> : null}
-      {download.data ? <p role="status">{t`Masked checklist downloaded. No payout was recorded.`}</p> : null}
+      {download.data ? <LiveStatus>{t`Masked checklist downloaded. No payout was recorded.`}</LiveStatus> : null}
     </> : null}
   </section>;
 }

@@ -27,8 +27,9 @@ vi.mock("./DonationShell", () => ({
 const page: DonationPage = {
   makerspace: "The Lab", intro: "Keep the lights on.", currency: "inr", minimum_amount: "10.00", suggested_amounts: ["500", "1000"],
   campaigns: [{ id: 4, kind: "campaign", name: "New laser", slug: "laser", description: "", goal_amount: "10000.00",
-    raised_amount: "2500.00", currency: "inr", starts_at: null, ends_at: null }],
+    raised_amount: "2500.00", currency: "inr", starts_at: null, ends_at: null, supporter_count: 0, supporters: [] }],
   online_available: true, recurring_available: false, tax_receipts_available: false, tax_registration_number: "", guest_allowed: true,
+  tax_schemes: [], tax_receipt_needs_pan: true, receipt_note: "", nonprofit: { is_nonprofit: false, legal_name: "", registration_number: "", exemptions: [] },
 };
 const fetchMock = vi.fn();
 const assign = vi.fn();
@@ -73,8 +74,9 @@ describe("DonatePage", () => {
   it("explains a refused bootstrap (404) with its message and no Retry", async () => {
     space.error = new StructuredApiError(404, { code: "not_found", detail: "No such makerspace." });
     show();
-    // Decision 1103 (F-12): a 404 `not_found` is the concealed-missing sentence (lib/api/errors.ts:67), not the raw detail.
-    expect(await screen.findByText("This item doesn't exist or you can't access it.")).toBeVisible();
+    // Decision 2084 (P2-F10): a refused bootstrap reads as our own sentence, never the server's detail.
+    expect(await screen.findByText("Couldn't load this makerspace.")).toBeVisible();
+    expect(screen.queryByText("No such makerspace.")).toBeNull();
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
     expect(screen.queryByRole("form", { name: "Give to this space" })).toBeNull();
     expect(screen.queryByText(/isn't taking donations/)).toBeNull();

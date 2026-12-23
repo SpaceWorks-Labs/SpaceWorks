@@ -16,6 +16,7 @@ import {
   type ProductDraft, type ShopProduct,
 } from "./staffShopApi";
 import { isRetryable } from "../../../lib/api/errors";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 /** Create or edit one product: its fields, variants and options, kit parts and photo. */
 export function ShopProductForm({ makerspaceId, productId, access, onDone }: {
@@ -72,7 +73,7 @@ function ProductEditor({ makerspaceId, product, access, onDone, onSaved, currenc
       form={<div className="grid grid-cols-1 gap-8 [&>*]:min-w-0 [&_.desk-input]:min-w-0 [&_.desk-input]:max-w-full">
         {tried && problem ? <p role="alert" className="text-sm text-danger">{problem}</p> : null}
         {save.error ? <p role="alert" className="text-sm text-danger">{staffShopError(save.error)}</p> : null}
-        {save.isSuccess && product ? <p role="status" className="text-sm text-muted">{t`Saved.`}</p> : null}
+        {save.isSuccess && product ? <LiveStatus className="text-sm text-muted">{t`Saved.`}</LiveStatus> : null}
         <ShopProductFields form={form} onChange={patch} access={access} />
         {product ? <ItemEligibility makerspaceId={makerspaceId} area="shop" itemKey={`product:${product.id}`} /> : null}
         {product ? <ImageUploader endpoint={productImageEndpoint(product.id)} currentUrl={product.image_url || null} label={t`Product photo`}

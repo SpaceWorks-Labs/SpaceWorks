@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { ListRow, RelativeTime, StatusPill } from "../../../components/ui";
 import { formatMoney } from "../paymentsApi";
 import { CASE_STATUS_LABELS, REASON_LABELS, caseTone, formatDuration, refundCaseCurrency, type RefundCase } from "./refundsApi";
@@ -8,7 +8,7 @@ export function policySentence(snapshot: unknown): string | null {
   if (!snapshot || typeof snapshot !== "object") return null;
   const difference = differenceSentence(snapshot as { shares?: unknown });
   if (difference) return difference;
-  const value = snapshot as Record<string, string | number | undefined>;
+  const value = policyFacts(snapshot as Record<string, unknown>);
   switch (value.rule) {
     case "event_cancelled_full": return t`The space cancelled the event, so the full amount is owed.`;
     case "staff_cancelled_full": return t`Staff cancelled this booking, so the full amount is owed.`;
@@ -19,8 +19,10 @@ export function policySentence(snapshot: unknown): string | null {
     case "policy": {
       const percent = value.partial_percent;
       const feeAmount = value.fee_applied;
+      // Ticket-order shares record the percentage since r2 F8; an older snapshot without it names the band only.
+      const partial = percent != null ? `${percent}%` : t`part of the amount`;
       const band = value.band === "full" || value.band === "never_started" ? t`the full amount` : value.band === "partial"
-        ? `${percent}%` : value.band === "pro_rata" ? t`the unused part of the term` : t`nothing`;
+        ? partial : value.band === "pro_rata" ? t`the unused part of the term` : t`nothing`;
       const fee = feeAmount != null && Number(feeAmount) > 0 ? t`, minus a ${feeAmount} cancellation fee` : "";
       if (value.area === "membership") {
         if (value.band === "never_started") return t`The renewal paid for a term that never started: the policy refunds the full amount${fee}.`;
@@ -33,6 +35,17 @@ export function policySentence(snapshot: unknown): string | null {
     }
     default: return null;
   }
+}
+
+/**
+ * F12: a share-based case (a ticket order, a pass: `{"shares": [facts, ...]}`) keeps its policy facts per
+ * share, not at the top level. Without a top-level rule, the latest share explains the figure.
+ */
+function policyFacts(snapshot: Record<string, unknown>): Record<string, string | number | undefined> {
+  const shares = Array.isArray(snapshot.shares) ? snapshot.shares : [];
+  const last = shares[shares.length - 1];
+  const facts = snapshot.rule === undefined && last && typeof last === "object" ? last : snapshot;
+  return facts as Record<string, string | number | undefined>;
 }
 
 /** Lane L24: the shares a price drop, a cheaper prepaid job or a cancelled prepaid job added. */
@@ -57,7 +70,7 @@ export function RefundCaseRow({ row, onOpen }: { row: RefundCase; onOpen?: () =>
     meta={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <span>{REASON_LABELS[row.reason_code]}</span>
       {row.needs_finance_approval && row.status === "open" ? <span>{t`Space Manager or finance approves`}</span> : null}
-      <span>{t`Paid ${formatMoney(row.payment.amount, row.payment.currency)}`}</span>
+      <span>{t`Paid ${ph({ paymentAmount: formatMoney(row.payment.amount, row.payment.currency) })}`}</span>
       {row.refund?.status === "failed" ? <span className="text-danger">{t`Provider refused the last attempt`}</span> : null}
       <RelativeTime date={row.created_at} />
     </span>}

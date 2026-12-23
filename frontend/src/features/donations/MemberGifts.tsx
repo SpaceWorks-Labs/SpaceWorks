@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { formatMoney } from "../../lib/money";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -21,7 +21,7 @@ function GiftRow({ makerspaceId, gift }: { makerspaceId: number; gift: GiftStatu
   } });
   const [label, tone] = STATUS()[gift.status];
   return <ListRow title={formatMoney(gift.amount, gift.currency)} identity={{ kind: "date", date: gift.created_at }}
-    meta={[gift.campaign, gift.receipt_number ? t`Receipt ${gift.receipt_number}` : "",
+    meta={[gift.campaign, gift.receipt_number ? t`Receipt ${ph({ receiptNumber: gift.receipt_number })}` : "",
       gift.status === "pending" ? t`Pay it from your payments` : ""].filter(Boolean).join(" · ")}
     right={<div className="grid justify-items-end gap-2"><StatusPill label={label} tone={tone} />
       {gift.tax_receipt_number ? <button type="button" className="desk-button-ghost" disabled={pdf.isPending}

@@ -140,15 +140,25 @@ def close_locked(obligation, *, terminal_at, reason_code):
                 meta={"payee_revision_id": str(row.pk), "reason_code": reason_code})
 
 
-def purge_locked(obligation, *, row, now, actor=None):
+def purge_refusal(obligation, *, row, now, effective_paid=None):
+    """The 423 code that refuses purging this revision now, or None. One rule for the command and
+    for the owner's `payee_delete` in `queries.allowed_actions` (line-web-02-r3 F13)."""
     from .eligibility_workflow import retention_held
     from .queries import paid
-    require(row.obligation_id == obligation.pk, "invalid_payee_binding")
-    liability = obligation.state != "cancelled" and paid(obligation) < obligation.approved_minor
+    amount = paid(obligation) if effective_paid is None else effective_paid
+    liability = obligation.state != "cancelled" and amount < obligation.approved_minor
     used = row.state == "current" or row.entries.exists()
-    require(not (liability and used), "payee_retained_for_unpaid_obligation", status=423)
-    require(not retention_held(obligation) and row.purge_due_at is not None and row.purge_due_at <= now,
-            "payee_retention_active", status=423)
+    if liability and used:
+        return "payee_retained_for_unpaid_obligation"
+    if retention_held(obligation) or row.purge_due_at is None or row.purge_due_at > now:
+        return "payee_retention_active"
+    return None
+
+
+def purge_locked(obligation, *, row, now, actor=None):
+    require(row.obligation_id == obligation.pk, "invalid_payee_binding")
+    refusal = purge_refusal(obligation, row=row, now=now)
+    require(refusal is None, refusal, status=423)
     row.details, row.state, row.purged_at, row.version = "", "purged", now, row.version + 1
     row.save()
     record(actor, "finance.event_payout.payee_purged", makerspace=obligation.makerspace, target=row,

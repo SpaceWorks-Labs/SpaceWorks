@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
@@ -14,6 +14,8 @@ import { PolicySnapshotLine } from "./RefundCaseRow";
 import { MembershipRefundExtras } from "./MembershipRefundExtras";
 
 type Mode = "approve" | "decline";
+/** Reasons whose ticket is already gone, so "the ticket stays valid" would not be true. */
+const TICKET_ALREADY_CANCELLED: ReadonlySet<string> = new Set(["event_cancelled", "registration_cancelled", "pass_occurrence_cancelled"]);
 
 /** Mount with `key={case.id}` so each case starts with a blank decision. */
 export function RefundDecisionDialog({ makerspaceId, refundCase, onClose, cancelTicketsAvailable = false }: {
@@ -29,7 +31,8 @@ export function RefundDecisionDialog({ makerspaceId, refundCase, onClose, cancel
   const [note, setNote] = useState("");
   const [keepMembership, setKeepMembership] = useState(false);
   const [cancelTickets, setCancelTickets] = useState(false);
-  const ticketCharge = cancelTicketsAvailable && EVENT_TICKET_SUBJECTS.has(refundCase.payment.subject_type);
+  const ticketSubject = EVENT_TICKET_SUBJECTS.has(refundCase.payment.subject_type);
+  const ticketCharge = cancelTicketsAvailable && ticketSubject;
   // A price-difference refund never ends the term (lane L24), so it has no keep-membership choice.
   const membership = refundCase.area === "membership" && refundCase.reason_code !== "price_drop";
   const receipt = useRefundReceipt();
@@ -62,7 +65,7 @@ export function RefundDecisionDialog({ makerspaceId, refundCase, onClose, cancel
   const error = problem ?? (mutation.error ? caseErrorMessage(mutation.error) : null);
 
   return <FlowLayout presentation="dialog" open onCancel={() => { if (!mutation.isPending) onClose(); }}
-    state={{ status: "ready" }} title={refundCase.payment.member_name ? t`Refund for ${refundCase.payment.member_name}` : t`Refund for a member`}
+    state={{ status: "ready" }} title={refundCase.payment.member_name ? t`Refund for ${ph({ memberName: refundCase.payment.member_name })}` : t`Refund for a member`}
     steps={[{ key: "decide", label: t`Decision`, state: "current" }]} current="decide"
     footer={{ next: { label, pending: mutation.isPending, pendingLabel: t`Saving decision…`, onClick: submit,
       disabled: !mode || (mode === "approve" && (!amount.trim() || balance <= 0)) } }}
@@ -102,7 +105,10 @@ export function RefundDecisionDialog({ makerspaceId, refundCase, onClose, cancel
           <p className="text-sm text-muted">{cancelTickets
             ? t`The places are freed and the waitlist moves up. If cancelling fails, the refund still stands and you can cancel the tickets from the event.`
             : t`Unticked, the money goes back and the tickets stay valid.`}</p>
-        </div> : null}
+        </div> : ticketSubject && !TICKET_ALREADY_CANCELLED.has(refundCase.reason_code) ? <p className="text-sm text-muted">
+          {/* Decision 2145: with events.refund_cancels_tickets off, approving never touches the ticket. Say so. */}
+          {t`The ticket stays valid after this refund. To free the place, cancel the ticket from the event.`}
+        </p> : null}
         {offline ? <>
           <p className="text-sm text-muted">{t`This charge was paid in person, so the money goes back the same way. Record how it was returned; the receipt is permanent.`}</p>
           <RefundReceiptFields state={receipt} onEdit={() => setProblem(null)} />

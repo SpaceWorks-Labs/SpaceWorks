@@ -38,8 +38,11 @@ def record_case(actor, action, case, **meta):
 
 
 def _notify(case, event):
-    from apps.payments.notifications_refund_cases import notify_refund_case
+    from apps.payments.notifications_refund_cases import notify_member_case_opened, notify_refund_case
     notify_refund_case(case, event)
+    if event == "refund_due_opened":
+        # F9: a cancellation that opens (or grows) a case also tells the payer; reason-filtered there.
+        notify_member_case_opened(case)
 
 
 @transaction.atomic

@@ -22,8 +22,11 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from django.contrib.auth.models import AnonymousUser
+
 from apps.apiclients.throttling import ClientTierRateThrottle
 from apps.hardware_requests.exceptions import ErrorSerializer
+from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER, SubmissionKey
 from apps.makerspaces.platform import feature_enabled
 from apps.tenant_migration.gate_runtime import tenant_write
 
@@ -144,29 +147,46 @@ class DonationCreateView(_Give, APIView):
                                "email_code. Returns the hosted checkout URL when online payment is on, else the "
                                "offline instructions. 400 `donor_identity_required`, `amount_below_minimum`, "
                                "`campaign_closed`, `charges_off`, `tax_receipts_unavailable`, `pan_invalid`. Audited "
-                               "`donation.created`.",
-                   request=s.DonationCreateSerializer, responses={201: s.GiftStatusSerializer, **ERRORS})
+                               "`donation.created`. A repeat with the same Idempotency-Key, identity and payload "
+                               "answers 200 with the first gift; a changed intent is 409 `idempotency_key_reused`.",
+                   parameters=[IDEMPOTENCY_HEADER], request=s.DonationCreateSerializer,
+                   responses={200: s.GiftStatusSerializer, 201: s.GiftStatusSerializer,
+                              409: OpenApiResponse(ErrorSerializer), **ERRORS})
     def post(self, request, makerspace_slug):
-        from .services import checkout_url, clean_amount, create_gift, open_campaign
+        from .services import clean_amount, create_gift, open_campaign, prior_gift
         from .tax_receipts import clean_request
 
         space = public_space(makerspace_slug)
         payload = s.DonationCreateSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         data = payload.validated_data
+        raw = request.headers.get("Idempotency-Key", "").strip()
+        # P2-F11: the guest's code is part of the keyed intent, so a replay proves it without consuming it again.
+        key = SubmissionKey.parse(raw, actor=_person(request.user) or AnonymousUser(), operation="donation_give",
+                                  payload=_pledge_fingerprint(request, data, salt="donation-gift-intent") if raw else "")
+        prior = prior_gift(space, key) if key is not None else None
+        if prior is not None:
+            return _gift_response(*prior, status=200)
         amount = clean_amount(space, data["amount"])
         campaign = open_campaign(space, data["campaign"])
         tax = clean_request(space, data)
         donor = _locked_donor(request, space, data, DONATIONS)
         with tax_key(space, tax), tenant_write(space.pk):
             donation, payment = create_gift(space, donor, amount=amount, campaign=campaign, note=data["note"],
-                                            tax=tax, recognize=data["recognize_publicly"])
-        # The gift is committed first: a provider failure never loses it (the debt stays payable).
-        with tenant_write(space.pk):
-            checkout = checkout_url(payment)
-        token = link_token(donation, "access_secret", STATUS_SALT) if donor.is_guest else ""
-        return Response(s.GiftStatusSerializer(s.gift_status(donation, token=token, checkout=checkout)).data,
-                        status=201, headers=PRIVATE_NO_STORE_HEADERS)
+                                            tax=tax, recognize=data["recognize_publicly"], key=key)
+        return _gift_response(donation, payment, status=201)
+
+
+def _gift_response(donation, payment, *, status):
+    from .services import checkout_url
+
+    # The gift is committed first: a provider failure never loses it (the debt stays payable). A replay gets the
+    # same persisted checkout URL back (`create_checkout_url` creates it exactly once).
+    with tenant_write(donation.makerspace_id):
+        checkout = checkout_url(payment)
+    token = link_token(donation, "access_secret", STATUS_SALT) if donation.donor_id is None else ""
+    return Response(s.GiftStatusSerializer(s.gift_status(donation, token=token, checkout=checkout)).data,
+                    status=status, headers=PRIVATE_NO_STORE_HEADERS)
 
 
 class PledgeCreateView(_Give, APIView):
@@ -237,7 +257,7 @@ def _pledge_response(pledge, *, replay):
                     status=200 if replay else 201, headers=PRIVATE_NO_STORE_HEADERS)
 
 
-def _pledge_fingerprint(request, data):
+def _pledge_fingerprint(request, data, *, salt="donation-pledge-intent"):
     # A replay by a guest must prove knowledge of the original code as well as the key.
     # A keyed digest keeps that code and the tax details out of stored replay metadata.
     person = _person(request.user)
@@ -246,7 +266,7 @@ def _pledge_fingerprint(request, data):
         for field in ("donor_name", "donor_email", "email_code"):
             values.pop(field, None)
     intent = json.dumps([getattr(person, "pk", None), values], cls=DjangoJSONEncoder, sort_keys=True)
-    return salted_hmac("donation-pledge-intent", intent, algorithm="sha256").hexdigest()
+    return salted_hmac(salt, intent, algorithm="sha256").hexdigest()
 
 
 class SponsorWallView(_Read, APIView):

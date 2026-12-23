@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation } from "@tanstack/react-query";
 
 import { Field } from "../../components/ui";
@@ -24,7 +24,7 @@ export function GuestIdentityFields({ slug, value, onChange, onSignIn }: {
       autoComplete="email" value={value.email} onChange={event => { set({ email: event.target.value, code: "" }); send.reset(); }} /></Field>
     <button type="button" className="desk-button min-h-11 justify-self-start" disabled={!value.email.includes("@") || send.isPending}
       onClick={() => send.mutate()}>{send.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : send.isSuccess ? t`Send the code again` : t`Email me a code`}</button>
-    <p role="status" className="text-sm text-muted">{send.isSuccess ? t`Code sent to ${value.email.trim()}. It may take a minute.` : ""}</p>
+    <p role="status" className="text-sm text-muted">{send.isSuccess ? t`Code sent to ${ph({ email: value.email.trim() })}. It may take a minute.` : ""}</p>
     {send.error ? <p role="alert" className="text-sm text-danger">{shopErrorMessage(send.error)}</p> : null}
     {send.isSuccess ? <Field label={t`Code from the email`}><input className="desk-input min-h-11 tracking-widest" inputMode="numeric"
       autoComplete="one-time-code" value={value.code} onChange={event => set({ code: event.target.value.trim() })} /></Field> : null}

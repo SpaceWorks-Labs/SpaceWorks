@@ -1,20 +1,24 @@
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { usePayoutCommand } from "./api";
-import type { FinanceScope, Payout } from "./types";
+import type { FinanceScope, Payout, PayoutDetail } from "./types";
 import { permits } from "./types";
 import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
-import { money } from "./format";
+import { money, reasonIsValid } from "./format";
 import { StructuredApiError } from "../../../lib/api/errors";
+import { ReasonCodeField } from "./ReasonCodeField";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
-export function CancelObligation({ scope, payout, poolVersion }: { scope: FinanceScope; payout: Payout; poolVersion?: number }) {
+export function CancelObligation({ scope, payout, poolVersion }: {
+  scope: FinanceScope; payout: Payout & Pick<PayoutDetail, "reason_codes">; poolVersion?: number;
+}) {
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [review, setReview] = useState(false);
   const mutation = usePayoutCommand(scope, payout.id, "cancel");
   const closeRemainder = payout.effective_paid_minor > 0 && permits(payout, "close_remainder");
-  const canCancel = permits(payout, "cancel");
+  const canCancel = permits(payout, "cancel_unpaid");
   const eligible = payout.state === "open" && payout.remaining_minor > 0 &&
     (payout.effective_paid_minor === 0 ? canCancel : closeRemainder) && payout.current_revision_sequence !== null &&
     (payout.coordination_state === "detached" || Number.isSafeInteger(poolVersion) && poolVersion! > 0);
@@ -25,11 +29,11 @@ export function CancelObligation({ scope, payout, poolVersion }: { scope: Financ
     <h2 className="font-semibold">{label}</h2><p>{closeRemainder
       ? t`This closes the remaining ${remainder} and keeps the recorded payouts and receipts.`
       : t`This closes the liability and preserves its decision and receipt history. Any retention hold remains in effect.`}</p>
-    <label className="grid gap-1">{t`Reason code`}<input className="desk-input" value={reason} onChange={event => setReason(event.target.value)} /></label>
+    <ReasonCodeField label={t`Reason code`} value={reason} onChange={setReason} codes={payout.reason_codes?.cancel} />
     <label className="grid gap-1">{t`Finance explanation`}<textarea className="desk-input" maxLength={5000} value={note} onChange={event => setNote(event.target.value)} /></label>
     <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />{closeRemainder
       ? t`I confirm the unpaid remainder should be closed.` : t`I confirm this unpaid obligation should be cancelled.`}</label>
-    <button className="desk-button-danger-outline min-h-11" type="button" disabled={!eligible || !confirmed || !note.trim() || !/^[a-z][a-z0-9_]{0,63}$/.test(reason) || mutation.isPending}
+    <button className="desk-button-danger-outline min-h-11" type="button" disabled={!eligible || !confirmed || !note.trim() || !reasonIsValid(reason) || mutation.isPending}
       onClick={() => setReview(true)}>{label}</button>
     <ConfirmDialog open={review} title={closeRemainder ? t`Close the unpaid remainder?` : t`Cancel this unpaid obligation?`}
       confirmLabel={closeRemainder ? t`Confirm closure` : t`Confirm cancellation`} cancelLabel={t`Keep obligation`}
@@ -46,6 +50,6 @@ export function CancelObligation({ scope, payout, poolVersion }: { scope: Financ
       : t`Cancellation requires an unpaid open obligation and its current budget version when attached.`}</p> : null}
     {mutation.error ? <p role="alert">{mutation.error instanceof StructuredApiError && mutation.error.detail ? mutation.error.detail
       : t`Cancellation failed. Reload current versions and confirm your recent finance authentication.`}</p> : null}
-    {mutation.isSuccess ? <p role="status">{closeRemainder ? t`The unpaid remainder was closed.` : t`The unpaid obligation was cancelled.`}</p> : null}
+    {mutation.isSuccess ? <LiveStatus>{closeRemainder ? t`The unpaid remainder was closed.` : t`The unpaid obligation was cancelled.`}</LiveStatus> : null}
   </section>;
 }

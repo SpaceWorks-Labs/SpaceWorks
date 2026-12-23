@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { PayoutRecording } from "./PayoutRecording";
 import { entry, payout, scope } from "./testData";
+import type { Payee } from "./types";
+const current = payout.payee as Payee;
 const mutate = vi.hoisted(() => vi.fn());
 vi.mock("./api", () => ({ usePayoutCommand: () => ({ mutate, isPending: false, isSuccess: false, error: null }) }));
 afterEach(() => { mutate.mockReset(); });
@@ -50,7 +52,7 @@ describe("record-only payout form", () => {
   it("fails closed without server actions, including on amendment tips", () => {
     const view = render(<PayoutRecording scope={scope} payout={{ ...payout, allowed_actions: undefined }} />);
     expect(screen.queryByRole("button")).toBeNull();
-    view.rerender(<PayoutRecording scope={scope} payout={payout} amends={{ ...entry, allowed_actions: [] }} />);
+    view.rerender(<PayoutRecording scope={scope} payout={{ ...payout, entries: [entry, { ...entry, id: "fix", amends_id: entry.id }] }} amends={entry} />);
     expect(screen.queryByRole("button")).toBeNull();
   });
   it("preserves microseconds for a reference-only correction", () => {
@@ -58,5 +60,41 @@ describe("record-only payout form", () => {
     fireEvent.change(screen.getByLabelText("Correction reason code"), { target: { value: "reference_typo" } }); confirm();
     fireEvent.click(screen.getByRole("button", { name: "Append correction" }));
     expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ paid_at: "2026-01-18T10:00:01.123456Z" }));
+  });
+  // Line-web-02-r2 F13 (decision 2092): the real payee version, never a made-up 1, and reasons chosen from the server.
+  it("sends the current payee's real version and refuses to record when it is unknown", () => {
+    const view = render(<PayoutRecording scope={scope} payout={{ ...payout, payee: { ...current, version: 7 } }} />); fill(); confirm();
+    fireEvent.click(screen.getByRole("button", { name: "Record completed payout" }));
+    expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ expected_payee_version: 7, payee_revision: "payee" }));
+    view.unmount(); mutate.mockReset();
+    const unknown = { ...payout, payee: { ...current, version: undefined as unknown as number } };
+    render(<PayoutRecording scope={scope} payout={unknown} />); fill(); confirm();
+    expect(screen.getByText("The payee's current version is unknown. Reload this obligation before recording.")).toBeVisible();
+    const button = screen.getByRole("button", { name: "Record completed payout" });
+    expect(button).toBeDisabled();
+    fireEvent.submit(button.closest("form")!);
+    expect(mutate).not.toHaveBeenCalled();
+  });
+  it("sends a correction's payee version only when the current payee is the corrected revision", () => {
+    const view = render(<PayoutRecording scope={scope} payout={payout} amends={entry} />);
+    fireEvent.change(screen.getByLabelText("Correction reason code"), { target: { value: "reference_typo" } }); confirm();
+    fireEvent.click(screen.getByRole("button", { name: "Append correction" }));
+    expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ expected_payee_version: null }));
+    view.unmount(); mutate.mockReset();
+    render(<PayoutRecording scope={scope} payout={{ ...payout, payee: { ...current, version: 4 } }} amends={{ ...entry, payee_revision_id: "payee" }} />);
+    fireEvent.change(screen.getByLabelText("Correction reason code"), { target: { value: "reference_typo" } }); confirm();
+    fireEvent.click(screen.getByRole("button", { name: "Append correction" }));
+    expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ expected_payee_version: 4 }));
+  });
+  it("offers the server's correction reasons as a choice", () => {
+    render(<PayoutRecording scope={scope} payout={{ ...payout, reason_codes: { amend: ["amount_typo", "reference_typo"] } }} amends={entry} />);
+    const field = screen.getByLabelText("Correction reason code");
+    expect(field.tagName).toBe("SELECT");
+    expect(screen.getByRole("option", { name: "Reference typed wrongly" })).toBeInTheDocument();
+    confirm();
+    expect(screen.getByRole("button", { name: "Append correction" })).toBeDisabled();
+    fireEvent.change(field, { target: { value: "reference_typo" } });
+    fireEvent.click(screen.getByRole("button", { name: "Append correction" }));
+    expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ reason_code: "reference_typo" }));
   });
 });

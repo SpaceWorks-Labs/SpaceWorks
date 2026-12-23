@@ -62,7 +62,7 @@ describe("server-driven finance actions", () => {
   });
   it("binds acknowledgement and hold release to current eligibility", async () => {
     const { container } = render(<PayoutHolds scope={scope} payout={{ ...payout, holds: [{ id: "hold", kind: "eligibility",
-      reason_code: "attendance_changed", hold_until: null, allowed_actions: ["release_hold"] }] }} />);
+      reason_code: "attendance_changed", hold_until: null, action: "hold" }] }} />);
     const ack = within(screen.getByRole("form", { name: "Acknowledge eligibility correction" }));
     fireEvent.change(ack.getByLabelText("Acknowledgement reason code"), { target: { value: "evidence_reviewed" } });
     fireEvent.click(ack.getByLabelText("I reviewed the corrected evidence."));
@@ -74,6 +74,18 @@ describe("server-driven finance actions", () => {
     fireEvent.click(release.getByRole("button", { name: "Release hold" }));
     expect(mutate).toHaveBeenLastCalledWith(expect.objectContaining({ hold_id: "hold", kind: "eligibility", eligibility_revision: 2 }));
     await expectNoA11yViolations(container);
+  });
+  // Line-web-02-r2 F13 (decision 2092): reasons are chosen from the server's codes for each command.
+  it("offers the server's reason codes per command as choices", () => {
+    const row = { ...payout, reason_codes: { cancel: ["duplicate_obligation"], verify_payee: ["routing_confirmed"],
+      request_payee_correction: ["routing_mismatch"], acknowledge_eligibility: ["evidence_reviewed"], hold: ["evidence_missing"] } };
+    render(<><CancelObligation scope={scope} payout={row} /><PayeeReview scope={scope} payout={row} /><PayoutHolds scope={scope} payout={row} /></>);
+    const cancel = screen.getByLabelText("Reason code");
+    expect(cancel.tagName).toBe("SELECT");
+    expect(within(cancel).getAllByRole("option").map(option => option.textContent)).toEqual(["Choose a reason", "Duplicate obligation"]);
+    expect(within(screen.getByLabelText("Payee review reason code")).getAllByRole("option").map(option => option.getAttribute("value")))
+      .toEqual(["", "routing_confirmed", "routing_mismatch"]);
+    expect(within(screen.getByLabelText("Acknowledgement reason code")).getByRole("option", { name: "Evidence reviewed" })).toBeInTheDocument();
   });
   it("keeps currencies separate and unavailable pool data distinct from zero", async () => {
     dashboard.mockReturnValue({ isPending: false, error: null, data: { pool_provider_available: false, currencies: [

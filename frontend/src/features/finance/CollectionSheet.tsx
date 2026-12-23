@@ -1,4 +1,4 @@
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ClipboardPaste, Plus } from "lucide-react";
@@ -10,6 +10,7 @@ import { MAX_SHEET_ROWS, collectionApi, sheetErrorText, type CollectionSheetResp
 import { localToday, parsePasted, sheetProblems, toInput, type SheetRow } from "./collectionSheetRows";
 import { invalidateFinance } from "./financeApi";
 import { BoxArt } from "../../components/BoxSpinner";
+import { LiveStatus } from "../../components/ui/LiveStatus";
 
 const open = (row: SheetRow) => !row.result || row.result.outcome === "failed";
 
@@ -80,7 +81,7 @@ export function CollectionSheet({ makerspaceId, makerChecker, timeZone }: { make
         }}>{t`Add pasted rows`}</button></div>
       </div>
     </details>
-    {notice ? <p role="status" className="text-sm text-muted">{notice}</p> : null}
+    {notice ? <LiveStatus className="text-sm text-muted">{notice}</LiveStatus> : null}
     <CollectionSheetGrid rows={rows} problems={problems} today={today} disabled={record.isPending} onChange={change}
       onRemove={(key) => setRows((current) => current.filter((row) => row.key !== key))} />
     <div className="flex flex-wrap items-center gap-2">
@@ -89,19 +90,19 @@ export function CollectionSheet({ makerspaceId, makerChecker, timeZone }: { make
       {rows.some((row) => !open(row)) ? <button type="button" className="desk-button-ghost"
         onClick={() => setRows((current) => current.filter(open))}>{t`Clear recorded rows`}</button> : null}
       <span className="grow" />
-      <span className="text-sm text-muted tabular-nums">{t`${pending.length} to record`}</span>
+      <span className="text-sm text-muted tabular-nums">{t`${ph({ count: pending.length })} to record`}</span>
       <button type="button" className="desk-button-primary" disabled={!pending.length || blocked || record.isPending}
         onClick={() => record.mutate(pending)}>
         {record.isPending ? <><BoxArt size={16} mono />{t`Recording…`}</> : makerChecker
-          ? plural(pending.length, { one: "File # payment for confirmation", other: "File # payments for confirmation" })
-          : plural(pending.length, { one: "Record # payment", other: "Record # payments" })}
+          ? plural(ph({ pendingCount: pending.length }), { one: "File # payment for confirmation", other: "File # payments for confirmation" })
+          : plural(ph({ pendingCount: pending.length }), { one: "Record # payment", other: "Record # payments" })}
       </button>
     </div>
     {blocked ? <p className="text-sm text-danger">{t`Fix the rows marked above before recording.`}</p> : null}
     {record.error ? <p role="alert" className="text-sm text-danger">{sheetErrorText(record.error)}</p> : null}
-    {summary ? <p role="status" className="text-sm text-ink">
-      {t`Last sheet: ${summary.recorded} recorded, ${summary.awaiting_confirmation} waiting for a second person, ${summary.failed} not recorded.`}
+    {summary ? <LiveStatus className="text-sm text-ink">
+      {t`Last sheet: ${ph({ recorded: summary.recorded })} recorded, ${ph({ awaitingConfirmation: summary.awaiting_confirmation })} waiting for a second person, ${ph({ failed: summary.failed })} not recorded.`}
       {summary.failed ? ` ${t`Fix or remove the rows marked "Not recorded" and record again.`}` : ""}
-    </p> : null}
+    </LiveStatus> : null}
   </section>;
 }

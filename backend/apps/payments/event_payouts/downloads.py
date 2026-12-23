@@ -25,18 +25,48 @@ def authorized(request, *, makerspace_id, asset_id):
     authorize(request, space)
     assert_write_allowed(space.pk)
     row = get_object_or_404(FinanceAttachment, pk=asset_id, makerspace=space)
-    require(row.purpose in PURPOSES, "not_found", status=404)
-    require(row.state not in ("expired", "deleting", "deleted") and row.expired_at is None,
-            "asset_expired", status=410)
-    held = bool(row.legal_hold_reason_code or row.legal_hold_until)
-    if row.obligation_id:
-        from .eligibility_workflow import retention_held
-        held = held or retention_held(row.obligation)
-    require(held or row.expires_at is None or timezone.now() < row.expires_at, "asset_expired", status=410)
-    require(row.state in ("ready", "attached") and row.scan_status in ("clean", "skipped")
-        and row.actual_bytes == row.expected_bytes and row.sha256, "asset_not_ready")
+    held = held_for(row)
+    refused = refusal(row, held=held, now=timezone.now())
+    if refused:
+        require(False, refused[0], status=refused[1])
     return row, held
 
+
+def held_for(row, *, obligation_held=None):
+    held = bool(row.legal_hold_reason_code or row.legal_hold_until)
+    if row.obligation_id and not held:
+        if obligation_held is None:
+            from .eligibility_workflow import retention_held
+            obligation_held = retention_held(row.obligation)
+        held = obligation_held
+    return held
+
+
+def refusal(row, *, held, now):
+    """The row half of the download rule, shared by the stream and the finance detail's `allowed_actions`
+    (line-web-02-r4 F6). None when the bytes may be served, else `(code, status)`."""
+    if row.purpose not in PURPOSES:
+        return "not_found", 404
+    if row.state in ("expired", "deleting", "deleted") or row.expired_at is not None:
+        return "asset_expired", 410
+    if not (held or row.expires_at is None or now < row.expires_at):
+        return "asset_expired", 410
+    if not (row.state in ("ready", "attached") and row.scan_status in ("clean", "skipped")
+            and row.actual_bytes == row.expected_bytes and row.sha256):
+        return "asset_not_ready", 409
+    return None
+
+
+
+def projection(obligation):
+    """The obligation's bound files for the finance detail. `download` is offered only when the stream would
+    serve the row; the caller already passed the same `authorize(request, space)` the stream runs."""
+    from .eligibility_workflow import retention_held
+    now, obligation_held = timezone.now(), retention_held(obligation)
+    return [{"id": row.pk, "generation": row.generation, "mime": row.canonical_mime or row.declared_mime,
+             "bytes": row.actual_bytes, "sha256": row.sha256, "state": row.state,
+             "allowed_actions": [] if refusal(row, held=held_for(row, obligation_held=obligation_held), now=now) else ["download"]}
+            for row in obligation.attachments.order_by("pk")]
 
 def response(*, request, makerspace_id, asset_id, storage=None):
     row, held = authorized(request, makerspace_id=makerspace_id, asset_id=asset_id)

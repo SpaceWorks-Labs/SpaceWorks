@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useContext } from "react";
 
@@ -62,7 +62,7 @@ export function FinancePanel({ makerspace, canViewFinance, canRecordPayment }: {
   return <section className="grid min-w-0 gap-4" aria-labelledby="finance-heading">
     <header className="grid gap-1">
       <h2 id="finance-heading" className="title-page">{t`Finance`}</h2>
-      <p className="text-sm text-muted">{makerspace.name ? t`Every amount ${makerspace.name} took in or paid out, by month and area. Nothing here moves money by itself.`
+      <p className="text-sm text-muted">{makerspace.name ? t`Every amount ${ph({ name: makerspace.name })} took in or paid out, by month and area. Nothing here moves money by itself.`
         : t`Every amount your makerspace took in or paid out, by month and area. Nothing here moves money by itself.`}</p>
     </header>
     {access.isLoading && ledgerOn ? <LogoLoader label={t`Loading finance…`} size={48} className="min-h-16 py-3" /> : null}

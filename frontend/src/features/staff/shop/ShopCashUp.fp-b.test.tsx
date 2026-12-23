@@ -7,6 +7,9 @@ import { formFromProduct, formProblem } from "./productDraft";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
 vi.mock("../../../lib/api", async importOriginal => ({ ...await importOriginal<object>(), staffRequest }));
+// A blocked money action with a reason stays focusable (aria-disabled); clicking it sends nothing (checked by `writes`).
+const blocked = (button: HTMLElement) => { expect(button).toHaveAttribute("aria-disabled", "true"); fireEvent.click(button); };
+const ready = (button: HTMLElement) => { expect(button).toBeEnabled(); expect(button).not.toHaveAttribute("aria-disabled"); };
 
 it.each([["jpy", "100.50", "100"], ["kwd", "1.2501", "1.251"]])(
   "uses %s precision when opening and closing the cash drawer",
@@ -29,17 +32,17 @@ it.each([["jpy", "100.50", "100"], ["kwd", "1.2501", "1.251"]])(
     await waitFor(() => expect(client.getQueryData(["staff-shop", 4, "settings"])).toEqual({ currency }));
     const open = screen.getByRole("button", { name: "Open the drawer" });
     fireEvent.change(float, { target: { value: invalid } });
-    expect(open).toBeDisabled();
+    blocked(open);
     fireEvent.change(float, { target: { value: valid } });
-    expect(open).toBeEnabled();
+    ready(open);
     fireEvent.click(open);
 
     const count = await screen.findByLabelText("Counted cash");
     const close = screen.getByRole("button", { name: "Close and record the count" });
     fireEvent.change(count, { target: { value: invalid } });
-    expect(close).toBeDisabled();
+    blocked(close);
     fireEvent.change(count, { target: { value: valid } });
-    expect(close).toBeEnabled();
+    ready(close);
     fireEvent.click(close);
     await screen.findByText("Drawer closed");
     expect(writes).toEqual([{ opening_float: valid }, { counted_cash: valid, note: "" }]);

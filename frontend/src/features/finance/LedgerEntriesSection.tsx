@@ -1,9 +1,9 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, FileText, Receipt } from "lucide-react";
 
-import { safeExternalUrl } from "../../lib/urlSafety";
+import { safeStorageUrl } from "../../lib/urlSafety";
 import { Field, Modal, Pagination, StatusPill } from "../../components/ui";
 import { formatMoney } from "../staff/paymentsApi";
 import { LedgerEntryForm } from "./LedgerEntryForm";
@@ -34,7 +34,7 @@ export function LedgerEntriesSection({ makerspaceId, access, timeZone }: { maker
     tab.opener = null;
     try {
       const result = await financeApi.receiptUrl(makerspaceId, entry.id);
-      const url = safeExternalUrl(result.url);
+      const url = safeStorageUrl(result.url);
       if (!url) throw new Error();
       tab.location.replace(url);
     } catch {
@@ -63,7 +63,7 @@ export function LedgerEntriesSection({ makerspaceId, access, timeZone }: { maker
           <p className="text-sm text-muted">{entry.entry_date} · {DOMAIN_LABELS[entry.domain] ?? entry.domain}
             {entry.machine_type_label ? ` · ${entry.machine_type_label}` : ""} · {words(entry.category)} · {words(entry.method)}
             {entry.counterparty ? ` · ${entry.counterparty}` : ""}</p>
-          {entry.voided_at ? <p className="text-sm text-muted">{t`Void: ${entry.void_reason}`}</p> : null}
+          {entry.voided_at ? <p className="text-sm text-muted">{t`Void: ${ph({ voidReason: entry.void_reason })}`}</p> : null}
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:justify-end">
           <strong className={entry.voided_at ? "tabular-nums line-through" : "tabular-nums"}>

@@ -77,10 +77,17 @@ describe("RefundQueue", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Asha Rao · Laser basics/ }));
     expect(screen.getByRole("radio", { name: "Approve" })).not.toBeChecked();
     expect(screen.getByRole("radio", { name: "Decline" })).not.toBeChecked();
-    expect(screen.getByRole("button", { name: "Save decision" })).toBeDisabled();
+    // Blocked with a reason: focusable (aria-disabled), and a click records nothing.
+    const writes = () => staffRequest.mock.calls.filter(([, init]) => init?.method && init.method !== "GET");
+    const save = screen.getByRole("button", { name: "Save decision" });
+    expect(save).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(save);
     fireEvent.click(screen.getByRole("radio", { name: "Approve" }));
     expect(screen.getByLabelText("Amount to refund")).toHaveValue("");
-    expect(screen.getByRole("button", { name: /Record .* returned/ })).toBeDisabled();
+    const record = screen.getByRole("button", { name: /Record .* returned/ });
+    expect(record).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(record);
+    expect(writes()).toHaveLength(0);
   });
 
   it("shows counts and totals per currency before approving a bulk refund", async () => {

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -41,10 +41,10 @@ export function AccountingExport({ makerspaceId, timeZone }: { makerspaceId: num
     {preview.isLoading ? <LogoLoader label={t`Building the journal…`} size={48} className="min-h-16 py-3" /> : null}
     {preview.error ? <p role="alert" className="text-sm text-danger">{financeError(preview.error)}</p> : null}
     {preview.data ? <div className="grid gap-2 rounded-lg border border-line bg-panel p-3">
-      <p className="text-sm">{preview.data.line_count ? t`${preview.data.line_count} journal lines.` : t`Nothing was recorded in these dates.`}</p>
+      <p className="text-sm">{preview.data.line_count ? t`${ph({ lineCount: preview.data.line_count })} journal lines.` : t`Nothing was recorded in these dates.`}</p>
       <ul className="grid gap-1 text-sm tabular-nums">
         {Object.entries(preview.data.totals).map(([code, sum]) => <li key={code}>
-          {t`${code}: debits ${formatMoney(sum.debit, code.toLowerCase())}, credits ${formatMoney(sum.credit, code.toLowerCase())}`}</li>)}
+          {t`${code}: debits ${ph({ debits: formatMoney(sum.debit, code.toLowerCase()) })}, credits ${ph({ credits: formatMoney(sum.credit, code.toLowerCase()) })}`}</li>)}
       </ul>
     </div> : null}
     {download.error ? <p role="alert" className="text-sm text-danger">{t`The download failed. Try again.`}</p> : null}

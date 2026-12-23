@@ -36,7 +36,10 @@ describe("cash-up (ShopCashUp)", () => {
     show();
     const field = await screen.findByLabelText("Opening float");
     fireEvent.change(field, { target: { value: "5x" } });
-    expect(screen.getByRole("button", { name: "Open the drawer" })).toBeDisabled();
+    // Blocked with its reason: focusable (aria-disabled), and a click sends no bad float.
+    expect(screen.getByRole("button", { name: "Open the drawer" })).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Open the drawer" }));
+    expect(posts("/cash-sessions/")).toHaveLength(0);
     fireEvent.change(field, { target: { value: "500" } });
     fireEvent.click(screen.getByRole("button", { name: "Open the drawer" }));
     await waitFor(() => expect(posts("/cash-sessions/")).toHaveLength(1));
@@ -47,7 +50,9 @@ describe("cash-up (ShopCashUp)", () => {
     staffRequest.mockResolvedValue(page([session()]));
     const view = show();
     await screen.findByLabelText("Counted cash");
-    expect(screen.getByRole("button", { name: "Close and record the count" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Close and record the count" })).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Close and record the count" }));
+    expect(staffRequest.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
     view.unmount();
     staffRequest.mockResolvedValue(page([session({ status: "closing", counted_cash: "735.00", expected_cash: "740.00", variance: "-5.00" })]));
     show(false);

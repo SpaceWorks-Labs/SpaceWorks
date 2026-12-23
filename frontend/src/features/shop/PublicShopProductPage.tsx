@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
@@ -46,9 +46,9 @@ function ProductDetails({ space, productSlug }: { space: ReturnType<typeof useSh
   const variant = product?.variants.find(row => row.id === (chosen ?? firstOpen?.id)) ?? null;
   const price = variant?.price;
   const error = !space.slug ? new Error(t`This shop is not available.`) : shop.error ?? query.error;
-  const state: QueryState = error ? { status: "error", error: shopErrorMessage(error) || t`This item is not available.`,
+  const state: QueryState = space.failure ?? (error ? { status: "error", error: shopErrorMessage(error) || t`This item is not available.`,
     onRetry: [shop.error, query.error].filter(Boolean).some(isRetryable) ? () => { void shop.refetch(); void query.refetch(); } : undefined }
-    : shop.isLoading || query.isLoading ? { status: "loading" } : { status: "ready" };
+    : shop.isLoading || query.isLoading ? { status: "loading" } : { status: "ready" });
   const stock = variant ? stockLabel(variant) : product?.sold_out ? { label: t`Sold out`, tone: "danger" as const } : null;
   const chips: StatusPillProps[] = [...(stock ? [stock] : []), ...(product?.members_only ? [{ label: t`Members only`, tone: "info" as const }] : [])];
   const add = () => {
@@ -67,7 +67,7 @@ function ProductDetails({ space, productSlug }: { space: ReturnType<typeof useSh
         tagline={selling && product ? priceRange(product, currency) : undefined}
         sections={product ? [
           { id: "about", label: t`About this item`, content: <p className="whitespace-pre-wrap leading-7">{product.description || t`No description yet.`}</p> },
-          ...(selling ? [{ id: "pickup", label: t`Pickup`, content: <p className="leading-7">{t`Order online, then collect it at ${space.name}`}{shop.data?.pay_online ? "." : t` and pay at the desk.`}</p> }] : []),
+          ...(selling ? [{ id: "pickup", label: t`Pickup`, content: <p className="leading-7">{t`Order online, then collect it at ${ph({ spaceName: space.name })}`}{shop.data?.pay_online ? "." : t` and pay at the desk.`}</p> }] : []),
         ] : []}
         actionCard={{ title: selling ? t`Buy` : t`Shop`, state: !selling || product?.sold_out ? "closed" : "open",
           note: !selling ? t`This shop is not taking orders right now.` : product?.sold_out ? t`This item is sold out.` : undefined,
@@ -77,7 +77,7 @@ function ProductDetails({ space, productSlug }: { space: ReturnType<typeof useSh
             onVariant={setChosen} onQuantity={setQuantity} /> : null,
           primary: selling ? { label: t`Add to basket`, onClick: add, disabled: !variant || variant.sold_out || price == null,
             disabledReason: !variant || variant.sold_out || price == null ? t`Choose an option that is in stock.` : undefined } : undefined,
-          secondary: selling && cart.count ? [{ label: t`View basket (${cart.count})`, onClick: () => setOpen(true) }] : undefined,
+          secondary: selling && cart.count ? [{ label: t`View basket (${ph({ cartCount: cart.count })})`, onClick: () => setOpen(true) }] : undefined,
           mobileBar: { summary: product?.name ?? t`Item`, label: selling ? t`Buy` : t`View item` } }} />
     </PublicLayout>
     {selling && shop.data ? <ShopCartDrawer open={open} onClose={() => setOpen(false)} slug={space.slug} shop={shop.data} cart={cart} path={space.path} /> : null}

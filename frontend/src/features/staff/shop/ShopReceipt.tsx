@@ -11,6 +11,7 @@ import { staffShopError } from "./staffShopApi";
 import { emailReceipt, fetchReceipt } from "./staffShopOrdersApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { isRetryable } from "../../../lib/api/errors";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 const FORMAT_KEY = "spaceworks.shop.receiptFormat";
 /** One explicit @page rule per format: a continuous 80 mm roll, or an A4 sheet with normal margins. */
@@ -44,7 +45,7 @@ export function ShopReceipt({ orderId, onBack }: { orderId: number; onBack: () =
       <Field label={t`Email`} hint={t`Leave empty to send it to the buyer's email on the order.`}>
         <input className="desk-input min-h-11" type="email" value={email} onChange={event => { setEmail(event.target.value); send.reset(); }} /></Field>
       <button type="submit" className="desk-button min-h-11 justify-self-start" disabled={send.isPending}>{send.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send receipt`}</button>
-      <p role="status" className="text-sm text-muted">{send.isSuccess ? t`Receipt sent.` : ""}</p>
+      <LiveStatus className="text-sm text-muted">{send.isSuccess ? t`Receipt sent.` : ""}</LiveStatus>
       {send.error ? <p role="alert" className="text-sm text-danger">{staffShopError(send.error)}</p> : null}
     </form> : undefined} />;
 }

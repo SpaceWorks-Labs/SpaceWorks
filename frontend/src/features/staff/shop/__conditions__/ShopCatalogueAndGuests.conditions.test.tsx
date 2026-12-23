@@ -106,7 +106,8 @@ describe("guest says they paid (GuestPaidClaim)", () => {
     wrap(<GuestPaidClaim token="tok" onClaimed={onClaimed} />);
     fireEvent.change(screen.getByLabelText("Transaction reference (UTR)"), { target: { value: "UTR99" } });
     fireEvent.click(screen.getByRole("button", { name: "Tell the space" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("The space will confirm your payment");
+    // line-web-02-r7 F1: the status node is mounted (empty) before the claim, so wait for its text, not for the node.
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("The space will confirm your payment"));
     expect(onClaimed).toHaveBeenCalled();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     vi.unstubAllGlobals();

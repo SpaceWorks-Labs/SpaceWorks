@@ -58,6 +58,8 @@ class ShopSummarySerializer(serializers.Serializer):
     returns_days = serializers.IntegerField()
     hold_minutes = serializers.IntegerField(allow_null=True)
     pickup_events = ShopPickupEventSerializer(many=True)
+    # Additive (line-web-04a): every public category, for the filter chips. Older servers omit it.
+    categories = serializers.ListField(child=serializers.CharField(), required=False)
 
 
 class ShopLineInputSerializer(serializers.Serializer):

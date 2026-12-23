@@ -22,7 +22,7 @@ vi.mock("./DonationShell", () => ({ DonationShell: ({ children, state }: { child
 const row: GiftStatus = { id: 7, amount: "750.00", currency: "inr", makerspace: "Lab", campaign: "",
   status: "pending", payment_status: "pending", created_at: "2026-11-01T10:00:00Z", paid_at: null,
   receipt_number: "", tax_receipt_number: "", donor_pan_masked: "", checkout_url: "", status_token: "",
-  online_available: true, offline: null };
+  online_available: true, offline: null, receipt_note: "" };
 
 function show(path = "/gift/signed") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -45,7 +45,9 @@ describe("guest gift absent data, refusal and settlement refresh", () => {
   it("an initial permission refusal shows no gift details and no Retry", async () => {
     gift.mockRejectedValueOnce(new StructuredApiError(403, { code: "permission_denied", detail: "Private" }));
     const client = show();
-    expect(await screen.findByRole("alert")).toHaveTextContent("Private");
+    // Decision 2084: the refusal reads as our own sentence, never the server's detail.
+    expect(await screen.findByRole("alert")).toHaveTextContent("This content is no longer available for your access.");
+    expect(screen.queryByText(/Private/)).toBeNull();
     const error = client.getQueryState(donationKeys.gift("signed"))!.error as StructuredApiError;
     expect({ status: error.status, code: error.code }).toEqual({ status: 403, code: "permission_denied" });
     expect(screen.queryByText("₹750.00")).not.toBeInTheDocument();
@@ -74,7 +76,9 @@ describe("guest gift absent data, refusal and settlement refresh", () => {
     expect(client.getQueryState(donationKeys.gift("signed"))?.error).toBe(refused);
     expect(client.getQueryData(donationKeys.gift("signed"))).toEqual(row);
     expect({ status: refused.status, code: refused.code }).toEqual({ status: 403, code: "permission_denied" });
-    expect(await screen.findByRole("alert")).toHaveTextContent("Private");
+    // Decision 2084: the refusal reads as our own sentence, never the server's detail.
+    expect(await screen.findByRole("alert")).toHaveTextContent("This content is no longer available for your access.");
+    expect(screen.queryByText(/Private/)).toBeNull();
     expect(screen.queryByText("₹750.00")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Pay online" })).not.toBeInTheDocument();
     expect(checkout).not.toHaveBeenCalled();

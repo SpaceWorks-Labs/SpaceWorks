@@ -72,11 +72,14 @@ it("prevents invalid hold bounds and reminder ordering before a save", async () 
   const online = await screen.findByLabelText("Online hold (minutes)");
   expect(online).toHaveAttribute("min", "5"); expect(online).toHaveAttribute("max", "120");
   fireEvent.change(online, { target: { value: "4" } });
-  expect(screen.getByRole("button", { name: "Save settings" })).toBeDisabled();
+  // Blocked with its reason: focusable (aria-disabled), and a click saves nothing (checked below).
+  expect(screen.getByRole("button", { name: "Save settings" })).toHaveAttribute("aria-disabled", "true");
+  fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
   expect(screen.getByRole("alert")).toHaveTextContent("between 5 and 120");
   fireEvent.change(online, { target: { value: "15" } });
   fireEvent.change(screen.getByLabelText("Second pickup reminder (days)"), { target: { value: "3" } });
-  expect(screen.getByRole("button", { name: "Save settings" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Save settings" })).toHaveAttribute("aria-disabled", "true");
+  fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
   expect(screen.getByRole("alert")).toHaveTextContent("second reminder comes after the first");
   expect(request.mock.calls.filter(([path, init]) => path === settingsPath && init?.method === "PATCH")).toHaveLength(0);
 });
@@ -85,5 +88,7 @@ it("keeps numeric settings read-only when effective authority cannot be read", a
   unavailable = true; show();
   await waitFor(() => expect(screen.getByText("Authority unavailable")).toBeVisible());
   expect(screen.getByLabelText("Pickup note")).toBeDisabled();
-  expect(screen.getByRole("button", { name: "Save settings" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Save settings" })).toHaveAttribute("aria-disabled", "true");
+  fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+  expect(request.mock.calls.filter(([path, init]) => path === settingsPath && init?.method === "PATCH")).toHaveLength(0);
 });

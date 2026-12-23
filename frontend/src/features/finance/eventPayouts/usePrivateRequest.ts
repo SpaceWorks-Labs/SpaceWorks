@@ -11,9 +11,11 @@ export function usePrivateRequest<T>(identity: string) {
     setResult(null); setPending(false); setFailed(false);
   }, []);
   useEffect(() => {
+    // Decision 2092: leaving the page (tab hidden, app switched, screen locked) clears; a window blur does not, so
+    // moving focus into a dialog, a frame or the browser chrome no longer wipes what is being read.
     const hidden = () => { if (document.visibilityState !== "visible") clear(); };
-    window.addEventListener("blur", clear); document.addEventListener("visibilitychange", hidden);
-    return () => { clear(); window.removeEventListener("blur", clear); document.removeEventListener("visibilitychange", hidden); };
+    document.addEventListener("visibilitychange", hidden);
+    return () => { clear(); document.removeEventListener("visibilitychange", hidden); };
   }, [identity, clear]);
   const run = async (request: (signal: AbortSignal) => Promise<T>) => {
     clear();

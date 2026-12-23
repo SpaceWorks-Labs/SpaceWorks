@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { formatDateTime } from "../../../lib/format";
 import { decisionKindLabel, evidenceFieldLabel, reasonCodeText } from "./labels";
 import { money } from "./format";
@@ -16,7 +16,7 @@ export function EvidenceDetails({ value }: { value: unknown }) {
 export function DecisionHistory({ revisions, currency }: { revisions: DecisionRevision[]; currency: string }) {
   return <section aria-label={t`Financial decisions`} className="grid gap-3"><h2 className="font-semibold">{t`Financial decisions`}</h2>
     {revisions.map(revision => <details key={revision.id} className="rounded-2xl border border-line p-4">
-      <summary className="min-h-11 cursor-pointer font-semibold">{t`Revision ${revision.sequence} · ${decisionKindLabel(revision.kind)} · ${money(revision.approved_minor, currency)}`}</summary>
+      <summary className="min-h-11 cursor-pointer font-semibold">{t`Revision ${ph({ sequence: revision.sequence })} · ${ph({ kind: decisionKindLabel(revision.kind) })} · ${ph({ approved: money(revision.approved_minor, currency) })}`}</summary>
       <p className="mb-3 text-sm text-muted">{formatDateTime(revision.created_at)} · {reasonCodeText(revision.reason_code)}</p>
       <EvidenceDetails value={revision.decision_summary} />
     </details>)}

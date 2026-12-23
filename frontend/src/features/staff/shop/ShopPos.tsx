@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -16,6 +16,7 @@ import { ShopReceipt } from "./ShopReceipt";
 import { errorCode, listAllProducts, staffShopError, staffShopKeys } from "./staffShopApi";
 import { posQuote, posSale, type SaleBody, type ShopStaffOrder } from "./staffShopOrdersApi";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 const fresh: TillPayment = { method: "cash", reference: "", email: "" };
 
@@ -67,10 +68,10 @@ export function ShopPos({ makerspaceId, access }: { makerspaceId: number; access
   });
   const reset = () => { changeLines(() => []); setMember(null); setPayment(fresh); setSold(null); sell.reset(); };
   if (sold) return access.features.receipts ? <div className="grid gap-4">
-    <p role="status" className="title-section">{t`Sale recorded: order #${sold.id}.`}</p>
+    <LiveStatus className="title-section">{t`Sale recorded: order #${ph({ soldId: sold.id })}.`}</LiveStatus>
     <button type="button" className="desk-button-primary min-h-14 justify-self-start px-6 text-lg" onClick={reset}>{t`Start a new sale`}</button>
     <ShopReceipt orderId={sold.id} onBack={reset} />
-  </div> : <div className="grid gap-4"><p role="status" className="title-section">{t`Sale recorded: order #${sold.id}.`}</p>
+  </div> : <div className="grid gap-4"><LiveStatus className="title-section">{t`Sale recorded: order #${ph({ soldId: sold.id })}.`}</LiveStatus>
     <button type="button" className="desk-button-primary min-h-14 justify-self-start px-6 text-lg" onClick={reset}>{t`Start a new sale`}</button></div>;
   const retrying = attempt.current?.signature === signature;
   const canSell = lines.length > 0 && (retrying || Boolean(quote.data) && !quote.isFetching) && paymentReady(payment);
@@ -96,7 +97,7 @@ export function ShopPos({ makerspaceId, access }: { makerspaceId: number; access
         </fieldset> : null}
       </div>
       <aside aria-label={t`Payment`} className="grid min-w-0 content-start gap-4 rounded-xl border border-line bg-panel p-4">
-        {quote.isFetching && !quote.data ? <p role="status" className="text-sm text-muted">{t`Pricing…`}</p> : null}
+        {quote.isFetching && !quote.data ? <LiveStatus className="text-sm text-muted">{t`Pricing…`}</LiveStatus> : null}
         {quote.error ? <p role="alert" className="text-sm text-danger">{staffShopError(quote.error)}</p> : null}
         {quote.data && lines.length ? <ShopQuoteSummary quote={quote.data} title={t`Sale`} /> : <p className="text-sm text-muted">{t`The basket is empty.`}</p>}
         <fieldset disabled={sell.isPending}><PosPayment value={payment}

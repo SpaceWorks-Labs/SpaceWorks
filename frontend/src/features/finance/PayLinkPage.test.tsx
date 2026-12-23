@@ -58,3 +58,21 @@ describe("PayLinkPage", () => {
     expect(await screen.findByText("This charge no longer needs paying.")).toBeVisible();
   });
 });
+
+describe("persona-fx-public F10", () => {
+  it("says when an open link must be paid by", async () => {
+    finance.payLinkRequest.mockResolvedValue(link);
+    mount("/pay/tok");
+    const due = await screen.findByText(/^Pay by /);
+    expect(due.closest("time")).toHaveAttribute("dateTime", "2026-12-01T00:00:00Z");
+  });
+
+  it("a settled charge shows what was paid, a reference, and a way back to the space", async () => {
+    finance.payLinkRequest.mockResolvedValue({ ...link, status: "paid_online", makerspace_slug: "lab", reference: "#42" });
+    mount("/pay/tok");
+    expect(await screen.findByText(/^Paid .+ for Shop order\. Nothing more to pay\.$/)).toBeVisible();
+    expect(screen.getByText("Reference #42")).toBeVisible();
+    expect(screen.queryByText(/^Pay by /)).toBeNull();
+    expect(screen.getByRole("link", { name: "Go to Lab" })).toHaveAttribute("href", "/m/lab");
+  });
+});

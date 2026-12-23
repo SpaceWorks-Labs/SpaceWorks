@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 
@@ -25,15 +25,15 @@ export function ShopOrderStatusPage() {
   // link copy, never the server's sentence. Only a switched-off shop says so; only an outage offers Retry (588).
   // `missing`: no space, or a link the server refuses (a not-found or other refusal) - one answer for both.
   const missing = !space.slug || Boolean(query.error && !isRetryable(query.error) && !isSurfaceOff(query.error));
-  const state: QueryState = missing ? { status: "error", error: t`This order link is not valid. Check the link in your email.` }
+  const state: QueryState = space.failure ?? (missing ? { status: "error", error: t`This order link is not valid. Check the link in your email.` }
     : isSurfaceOff(query.error) ? { status: "error", error: t`This shop isn't open right now.` }
     : query.error ? { status: "error", error: t`Couldn't load your order. Try again.`, onRetry: () => { void query.refetch(); if (shop.isError) void shop.refetch(); } }
-    : query.isPending ? { status: "loading" } : { status: "ready" };
+    : query.isPending ? { status: "loading" } : { status: "ready" });
   return <div style={space.brandStyle}>
-    <PageMetadata title={t`Your order · ${space.name}`} description={t`Your shop order.`} path={space.path("shop")} noindex />
+    <PageMetadata title={t`Your order · ${ph({ spaceName: space.name })}`} description={t`Your shop order.`} path={space.path("shop")} noindex />
     <PublicLayout {...space.chrome} state={state} width="narrow"
       breadcrumb={[{ label: t`Shop`, href: space.path("shop") }, { label: t`Your order` }]}
-      header={{ title: t`Your order`, subtitle: query.data ? t`From ${query.data.space_name}` : undefined }}>
+      header={{ title: t`Your order`, subtitle: query.data ? t`From ${ph({ spaceName: query.data.space_name })}` : undefined }}>
       {query.data ? <div className="grid gap-5"><ShopGuestPayOnline slug={space.slug} token={token} order={query.data} payOnline={payOnline} />
         <ShopBuyerOrderView order={query.data} payOnline={payOnline} /></div> : <span />}
     </PublicLayout>

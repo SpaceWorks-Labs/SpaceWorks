@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { payoutEligibilityLabel, payoutStateLabel } from "./labels";
 import { DetailLayout } from "../../../components/layouts";
 import { StructuredApiError } from "../../../lib/api";
@@ -22,12 +22,13 @@ export function MemberPayoutDetail({ actorId, id, backHref }: { actorId: number;
       ? t`We couldn't find this reimbursement in your account.` : isRetryable(query.error) ? t`Your reimbursement could not be loaded.` : query.error?.message,
       onRetry: query.error && isRetryable(query.error) ? () => { void query.refetch(); } : undefined }}
     main={row ? <div className="grid gap-6"><div key={`${scopeIdentity(actorId)}:${id}:${row.version}`} className="grid gap-6">
-      <p>{t`${money(row.approved_minor, row.currency)} approved · ${money(row.effective_paid_minor, row.currency)} recorded paid · ${money(row.remaining_minor, row.currency)} remaining`}</p>
-      <p>{t`Eligibility: ${payoutEligibilityLabel(row.eligibility_status)}`}</p>
+      <p>{t`${ph({ approved: money(row.approved_minor, row.currency) })} approved · ${ph({ paid: money(row.effective_paid_minor, row.currency) })} recorded paid · ${ph({ remaining: money(row.remaining_minor, row.currency) })} remaining`}</p>
+      <p>{t`Eligibility: ${ph({ eligibility: payoutEligibilityLabel(row.eligibility_status) })}`}</p>
       {payee ? <p>{payee.masked_details} · {payee.verified ? t`Routing verified` : t`Routing awaiting review`}</p> : null}
-      {permits(row, "submit_payee") || permits(row, "delete_payee") ? <PayeeCollection actorId={actorId} payout={row} />
+      {permits(row, "payee_submit") || permits(row, "payee_delete") ? <PayeeCollection actorId={actorId} payout={row} />
         : <p>{t`Payment routing is not currently requested.`}</p>}
-      <PayeeReveal actorId={actorId} obligationId={id} version={row.version} allowed={permits(row, "reveal_payee")} />
+      <PayeeReveal actorId={actorId} obligationId={id} version={row.version} allowed={permits(row, "payee_reveal")}
+        reasonCodes={row.reason_codes?.reveal_payee} />
       <PayoutHistory entries={row.entries} />
     </div>
       {/* Outside the version-keyed block: each file command bumps the obligation version, and the

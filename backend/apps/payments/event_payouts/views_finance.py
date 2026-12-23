@@ -12,8 +12,10 @@ from .authority import authorize
 from . import serializers as s, serializers_finance as f
 from . import serializers_responses as r
 from . import payout_workflow, payee_workflow, obligation_workflow, eligibility_workflow, exports
+from . import coordination, downloads
 from .obligation_models import EventPayoutObligation
 from .queries import summary
+from .reason_codes import reason_codes
 
 
 class FinancePayoutListView(PrivateView):
@@ -40,7 +42,11 @@ class FinancePayoutDetailView(PrivateView):
             "eligibility_history": list(row.eligibility_history.values("id", "evidence_revision", "evidence", "status", "reason_code",
                 "acknowledged_by_id", "acknowledged_at")),
             "revisions": revisions, "entries": list(row.entries.values("id", "amount_minor", "currency", "method",
-                "reference", "paid_at", "recorded_at", "recorded_by_id", "amends_id", "is_void", "payee_revision_id"))})
+                "reference", "paid_at", "recorded_at", "recorded_by_id", "amends_id", "is_void", "payee_revision_id")),
+            "reason_codes": reason_codes(),
+            # line-web-02-r4 F6: the three fields the finance screen reads (receipts, acknowledgement, cancel).
+            "attachments": downloads.projection(row), "eligibility_evidence": row.eligibility_evidence,
+            "expected_pool_version": coordination.pool_version(row)})
 
 
 class RecordPayoutView(PrivateView):

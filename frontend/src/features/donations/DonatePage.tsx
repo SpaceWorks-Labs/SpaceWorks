@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
@@ -12,7 +12,7 @@ import { chargesOn } from "../../lib/charges";
 import { AmountPicker, CampaignHero, CampaignPicker } from "./AmountPicker";
 import { DonationShell, useDonationSpace } from "./DonationShell";
 import {
-  INTERVAL_LABELS, donationKeys, donationsApi, giveError, signedIn, type GiftStatus, type GiverFields, type Interval,
+  DonationClientError, INTERVAL_LABELS, donationKeys, donationsApi, giveError, signedIn, type GiftStatus, type GiverFields, type Interval,
   type PledgeStatus,
 } from "./donationsApi";
 import { GiftStatusView } from "./GiftStatusView";
@@ -54,10 +54,17 @@ export function DonatePage() {
   const inFlight = useRef(false);
   const [badCheckout, setBadCheckout] = useState(false);
   const pledgeAttempt = useRef<{ signature: string; key: string } | null>(null);
+  // P2-F11: one Idempotency-Key per giving intent; a retry of the same gift replays the first one server-side.
+  const giftAttempt = useRef<{ signature: string; key: string } | null>(null);
   const give = useMutation({
     mutationFn: async (): Promise<GiftStatus | PledgeStatus> => {
-      if (normalizedAmount === null) throw new Error(t`Enter a valid amount for this currency.`);
-      if (frequency === "once") return donationsApi.give(slug, { amount: normalizedAmount, campaign, note, ...identity, ...tax, ...(recognize && campaign ? { recognize_publicly: true } : {}) });
+      if (normalizedAmount === null) throw new DonationClientError(t`Enter a valid amount for this currency.`);
+      if (frequency === "once") {
+        const body = { amount: normalizedAmount, campaign, note, ...identity, ...tax, ...(recognize && campaign ? { recognize_publicly: true } : {}) };
+        const signature = JSON.stringify([slug, member, body]);
+        if (giftAttempt.current?.signature !== signature) giftAttempt.current = { signature, key: crypto.randomUUID() };
+        return donationsApi.give(slug, body, giftAttempt.current.key);
+      }
       const body = { amount: normalizedAmount, interval: frequency, campaign, ...identity, ...tax };
       const signature = JSON.stringify([slug, member, body]);
       if (pledgeAttempt.current?.signature !== signature) {
@@ -105,7 +112,7 @@ export function DonatePage() {
   const data = page.data;
   const state = page.isLoading ? { status: "loading" as const } : page.error ? { status: "error" as const,
     error: isRetryable(page.error) ? (t`Couldn't load the donation page.`) : t`This content is no longer available for your access.`, onRetry: isRetryable(page.error) ? () => { void page.refetch(); } : undefined } : { status: "ready" as const };
-  return <DonationShell title={data ? t`Support ${data.makerspace}` : t`Support this space`} subtitle={data?.intro || undefined}
+  return <DonationShell title={data ? t`Support ${ph({ makerspace: data.makerspace })}` : t`Support this space`} subtitle={data?.intro || undefined}
     state={state}>
     {badCheckout ? <p role="alert" className="text-sm text-danger">{t`The payment page could not be opened.`}</p> : null}
     {!done && featured ? <CampaignHero campaign={featured} /> : null}

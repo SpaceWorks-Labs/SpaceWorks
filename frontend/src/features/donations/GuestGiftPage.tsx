@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 
@@ -7,7 +7,7 @@ import { Card } from "../../components/ui";
 import { safeExternalUrl } from "../../lib/urlSafety";
 import { StructuredApiError } from "../../lib/api";
 import { DonationShell } from "./DonationShell";
-import { claimIsOpen, donationKeys, donationsApi, giveError } from "./donationsApi";
+import { DonationClientError, claimIsOpen, donationKeys, donationsApi, giveError } from "./donationsApi";
 import { GuestClaimNotice } from "./GuestClaimNotice";
 import { GiftStatusView } from "./GiftStatusView";
 import { GuestPaidClaim } from "./GuestPaidClaim";
@@ -23,7 +23,7 @@ export function GuestGiftPage() {
   const pay = useMutation({
     mutationFn: async () => {
       const result = await donationsApi.checkout(token);
-      if (result.checkout_url && !safeExternalUrl(result.checkout_url)) throw new Error(t`The checkout address is invalid.`);
+      if (result.checkout_url && !safeExternalUrl(result.checkout_url)) throw new DonationClientError(t`The checkout address is invalid.`);
       return result;
     },
     onSuccess: result => {
@@ -48,8 +48,9 @@ export function GuestGiftPage() {
       <GiftStatusView gift={gift.data} taxReceiptHref={donationsApi.taxReceiptUrl(token)} onPayOnline={claimOpen ? undefined : () => pay.mutate()}
         paying={pay.isPending || pay.isSuccess && Boolean(pay.data?.checkout_url)} />
       {gift.data.status === "pending" && ownClaim && !claimed ? <GuestClaimNotice claim={ownClaim} /> : null}
-      {gift.data.status === "pending" && gift.data.offline?.claimable && !claimIsOpen(ownClaim) ? <GuestPaidClaim token={token} onClaimed={() => setClaimed(true)} /> : null}
-      {pay.error ? <p role="alert" className="text-sm text-danger">{t`Online payment isn't available right now. Pay offline, or try again later. (${giveError(pay.error)})`}</p> : null}
+      {/* line-web-02-r8 F2: a refetch after the claim says `claimable: false`; keep this instance so the thanks stays. */}
+      {gift.data.status === "pending" && (claimed || gift.data.offline?.claimable && !claimIsOpen(ownClaim)) ? <GuestPaidClaim token={token} onClaimed={() => setClaimed(true)} /> : null}
+      {pay.error ? <p role="alert" className="text-sm text-danger">{t`Online payment isn't available right now. Pay offline, or try again later. (${ph({ giveError: giveError(pay.error) })})`}</p> : null}
       <p className="text-xs text-muted">{t`Keep this link private: anyone with it can see this gift.`}</p>
     </div> : null}
   </DonationShell>;

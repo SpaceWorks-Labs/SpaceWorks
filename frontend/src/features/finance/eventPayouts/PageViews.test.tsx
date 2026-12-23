@@ -22,14 +22,14 @@ describe("finance and owner page entrypoints", () => {
     expect(screen.getByText(/Routing details hidden/)).toBeVisible();
   });
   it("uses server list controls and never selects an ineligible CSV row", () => {
-    data.mockReturnValue({ ...payout, allowed_actions: ["view"] }); const open = vi.fn();
+    data.mockReturnValue({ ...payout, allowed_actions: ["read"] }); const open = vi.fn();
     render(<PayoutQueue scope={scope} onOpen={open} />);
     fireEvent.click(screen.getByRole("button", { name: "Review obligation" })); expect(open).toHaveBeenCalledWith("obligation");
     expect(screen.queryByRole("checkbox")).toBeNull();
     expect(screen.queryByRole("button", { name: "Preview masked CSV" })).toBeNull();
   });
   it("mounts owner history without an Events or membership gate", () => {
-    data.mockReturnValue({ ...payout, allowed_actions: ["view"] }); const open = vi.fn();
+    data.mockReturnValue({ ...payout, allowed_actions: ["read"] }); const open = vi.fn();
     render(<MemberPayoutHistory actorId={73} onOpen={open} />);
     fireEvent.click(screen.getByRole("button", { name: "View reimbursement" })); expect(open).toHaveBeenCalledWith("obligation");
   });

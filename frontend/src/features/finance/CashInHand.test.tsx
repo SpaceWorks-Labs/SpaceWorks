@@ -57,6 +57,35 @@ describe("CashInHand", () => {
     expect(await screen.findByText("Hand-over from asha recorded.")).toBeInTheDocument();
   });
 
+  // Line-web-02-r2 F13 (P6-F14): a disabled action states why in visible text.
+  it("says in visible text why a past date blocks the hand-over", async () => {
+    respond([asha]);
+    wrap(<CashInHand makerspaceId={3} canHandover />);
+    await screen.findByRole("table", { name: "Cash in hand per collector" });
+    expect(screen.queryByText('Switch "As of" back to today to record a hand-over.')).toBeNull();
+    fireEvent.change(screen.getByLabelText("As of"), { target: { value: "2020-01-01" } });
+    const hint = await screen.findByText('Switch "As of" back to today to record a hand-over.');
+    expect(hint).toBeVisible();
+    // The new date is a new report read, so the table is re-rendered: look it up again.
+    const table = await screen.findByRole("table", { name: "Cash in hand per collector" });
+    const button = within(table).getByRole("button", { name: "Record hand-over" });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription('Switch "As of" back to today to record a hand-over.');
+  });
+
+  it("names what the own hand-over form still needs", async () => {
+    staffRequest.mockImplementation((path: string) => path.endsWith("/reports/catalog")
+      ? Promise.resolve({ results: [reportItem("cash-in-hand", { available: false, unavailable_reason: "Needs finance access." })] })
+      : Promise.reject(new Error(`unexpected ${path}`)));
+    wrap(<CashInHand makerspaceId={3} canHandover self={{ id: 4, name: "asha" }} />);
+    const field = await screen.findByLabelText("Currency");
+    expect(screen.getByText("Enter a three-letter currency code to record a hand-over.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Record my hand-over" })).toBeDisabled();
+    fireEvent.change(field, { target: { value: "inr" } });
+    expect(screen.queryByText("Enter a three-letter currency code to record a hand-over.")).toBeNull();
+    expect(screen.getByRole("button", { name: "Record my hand-over" })).toBeEnabled();
+  });
+
   it("offers no hand-over without the switch or record-payment access", async () => {
     respond([asha]);
     wrap(<CashInHand makerspaceId={3} canHandover={false} />);

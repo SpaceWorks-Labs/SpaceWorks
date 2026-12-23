@@ -19,7 +19,8 @@ def charge_row(payment):
 
 def loan_charges_payload(loan, actor):
     from apps.hardware_requests.loan_charges_common import loans_enabled
-    from apps.hardware_requests.loan_payments import return_evidence_id, suggestion
+    from apps.hardware_requests.loan_charges_damage import charge_evidence_id
+    from apps.hardware_requests.loan_payments import suggestion
     from apps.hardware_requests.models import RequesterAccountability
     from apps.payments.pricing.resolver import rate_card
 
@@ -39,7 +40,8 @@ def loan_charges_payload(loan, actor):
         payment = by_row.get((subject, item.pk))
         rows.append({"id": item.pk, "issue_type": item.issue_type, "quantity": item.quantity,
                      "item_label": item.request_item.product.name if item.request_item_id else None,
-                     "has_return_photo": return_evidence_id(item) is not None,
+                     # A declared-lost row's issue photo counts too (decision 2129).
+                     "has_return_photo": charge_evidence_id(item) is not None,
                      "suggested_amount": amount, "suggested_source": source,
                      "charge": charge_row(payment) if payment else None,
                      "no_charge_decided": payment is None and item.pk in declined})

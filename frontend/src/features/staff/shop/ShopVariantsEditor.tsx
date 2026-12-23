@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Plus } from "lucide-react";
 
 import { ShopOptionsEditor } from "./ShopOptionsEditor";
@@ -39,7 +39,7 @@ export function ShopVariantsEditor({ rows, onChange, onArchive, linkConsumables,
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={row.is_active}
             onChange={event => set(row.key, { is_active: event.target.checked })} />{t`On sale`}</label>
-          {row.id !== undefined ? <span className="text-sm text-muted tabular-nums">{t`${row.on_hand ?? 0} on hand · ${row.available ?? 0} available`}</span> : null}
+          {row.id !== undefined ? <span className="text-sm text-muted tabular-nums">{t`${ph({ onHand: row.on_hand ?? 0 })} on hand · ${ph({ available: row.available ?? 0 })} available`}</span> : null}
           {rows.length > 1 ? <button type="button" className="desk-button-danger-outline min-h-11 ml-auto" onClick={() => onArchive(row)}>
             {row.id !== undefined ? t`Archive ${name}` : t`Remove ${name}`}</button> : null}
         </div>

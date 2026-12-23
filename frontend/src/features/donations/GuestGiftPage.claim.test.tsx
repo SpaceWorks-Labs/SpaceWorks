@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -29,6 +29,7 @@ function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(<MemoryRouter initialEntries={["/gift/tok"]}><QueryClientProvider client={client}>
     <Routes><Route path="/gift/:token" element={<GuestGiftPage />} /></Routes></QueryClientProvider></MemoryRouter>);
+  return client;
 }
 afterEach(() => { gift.mockReset(); checkout.mockReset(); claim.mockReset(); });
 
@@ -46,6 +47,27 @@ describe("guest gift paid offline", () => {
     expect(await screen.findByText("Thanks. The space will confirm your payment and send your receipt.")).toBeVisible();
     await waitFor(() => expect(screen.queryByRole("button", { name: "Pay online" })).toBeNull());
     expect(checkout).not.toHaveBeenCalled();
+  });
+
+  // line-web-02-r8 F2: the server answers a refetch with `claimable: false` and the open claim. The thanks must stay in
+  // the same status node, not unmount with GuestPaidClaim while GuestClaimNotice stays hidden by `claimed`.
+  it("keeps the thanks after the gift is refetched with the open claim", async () => {
+    gift.mockResolvedValue(pending);
+    claim.mockResolvedValue({ id: 1, status: "submitted" });
+    const client = show();
+    fireEvent.change(await screen.findByLabelText("Transaction reference (UTR)"), { target: { value: "UTR123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Tell the space" }));
+    const thanks = "Thanks. The space will confirm your payment and send your receipt.";
+    const node = await screen.findByText(thanks);
+    gift.mockResolvedValue({ ...pending, offline: { ...pending.offline, claimable: false, claim: { id: 1, status: "submitted",
+      method: "upi", reference: "UTR123", paid_on: "2026-11-02", decision_note: "", created_at: "2026-11-02T10:00:00Z" } } });
+    await act(() => client.refetchQueries({ queryKey: ["donation-link", "tok"] }));
+    // TanStack notifies observers on a 0 ms timer, so let that render land before asserting.
+    await act(() => new Promise(resolve => setTimeout(resolve, 0)));
+    expect(gift).toHaveBeenCalledTimes(2);
+    expect(screen.getByText(thanks)).toBe(node);
+    expect(node).toHaveAttribute("role", "status");
+    expect(screen.queryByRole("button", { name: "Pay online" })).toBeNull();
   });
 
   it("keeps the claim form and its input when the claim is refused", async () => {

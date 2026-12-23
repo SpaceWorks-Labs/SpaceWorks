@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -55,7 +55,7 @@ function PlanCard({ makerspaceId, policy, canEdit, startEditing, onCancel, onSav
   const planId = policy.plan as number;
   const save = useMutation({ mutationFn: (body: PolicyBody) => savePlanPolicy(makerspaceId, planId, body) });
   const remove = useMutation({ mutationFn: () => removePlanPolicy(makerspaceId, planId), onSuccess: refresh });
-  return <RefundPolicyCard title={t`Plan: ${policy.plan_name}`} policy={policy} canEdit={canEdit}
+  return <RefundPolicyCard title={t`Plan: ${ph({ planName: policy.plan_name })}`} policy={policy} canEdit={canEdit}
     startEditing={startEditing} onCancel={onCancel}
     saving={save.isPending} removing={remove.isPending} saveError={save.error ?? remove.error}
     onSave={(body, done) => save.mutate(body, { onSuccess: () => { done(); onSaved?.(); void refresh(); } })}

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams, useSearchParams } from "react-router-dom";
@@ -7,6 +7,8 @@ import { CenteredCardLayout } from "../../components/layouts";
 import { StructuredApiError } from "../../lib/api";
 import { safeExternalUrl } from "../../lib/urlSafety";
 import { formatMoney } from "../../lib/money";
+import { formatDateTime } from "../../lib/format";
+import { tenantPath, useOptionalTenant } from "../../lib/tenant";
 import { memberPaymentErrorText } from "../members/memberPaymentErrors";
 import { OfflinePayment, type OfflineCollection } from "../members/MemberPaymentOffline";
 import { payLinkRequest } from "./financeApi";
@@ -15,11 +17,14 @@ import { isRetryable } from "../../lib/api/errors";
 type PayLink = OfflineCollection & {
   makerspace: string; label: string; amount: string; currency: string; status: string; expires_at: string;
   online_available: boolean;
+  /** persona-fx-public F10: the space's home, and the number staff find a settled charge by. */
+  makerspace_slug?: string; reference?: string | null;
 };
 
 /** A pay link: what is owed and to whom, never who owes it. Pay online or tell the space you paid. */
 export function PayLinkPage() {
   const { token = "" } = useParams();
+  const mode = useOptionalTenant()?.mode ?? "central";
   const [search] = useSearchParams();
   const link = useQuery({ queryKey: ["pay-link", token], queryFn: () => payLinkRequest<PayLink>(encodeURIComponent(token)),
     retry: false, enabled: token !== "complete" });
@@ -64,15 +69,21 @@ export function PayLinkPage() {
   const data = link.data;
   const paid = data && data.status !== "pending";
   const settled = data?.status === "paid_online" || data?.status === "paid_offline";
-  return <CenteredCardLayout eyebrow={data?.makerspace} title={data ? t`Pay ${formatMoney(data.amount, data.currency)}` : t`Payment`}
+  const amount = data ? formatMoney(data.amount, data.currency) : "";
+  const home = data?.makerspace_slug ? { label: t`Go to ${ph({ makerspace: data.makerspace })}`, href: tenantPath(mode, data.makerspace_slug) } : { label: t`Done`, href: "/" };
+  return <CenteredCardLayout eyebrow={data?.makerspace} title={data ? t`Pay ${ph({ amount: formatMoney(data.amount, data.currency) })}` : t`Payment`}
     state={link.isLoading ? { status: "loading" } : link.error ? { status: "error", error: t`Couldn't open this link.`,
       onRetry: isRetryable(link.error) ? () => { void link.refetch(); } : undefined } : { status: "ready" }}
-    body={data ? <p>{settled ? t`This charge is already settled. Nothing more to pay.` : paid ? t`This charge no longer needs paying.` : t`For ${data.label}.`}</p> : null}
+    body={data ? <div className="grid gap-1">
+      <p>{settled ? t`Paid ${ph({ amount })} for ${ph({ label: data.label })}. Nothing more to pay.` : paid ? t`This charge no longer needs paying.` : t`For ${ph({ label: data.label })}.`}</p>
+      {!paid ? <p><time dateTime={data.expires_at}>{t`Pay by ${ph({ payBy: formatDateTime(data.expires_at, { dateStyle: "medium", timeStyle: "short" }) })}`}</time></p> : null}
+      {paid && data.reference ? <p className="text-sm text-muted">{t`Reference ${ph({ reference: data.reference })}`}</p> : null}
+    </div> : null}
     content={data && !paid ? <OfflinePayment offline={data} onClaim={body => claim.mutate(body)} pending={claim.isPending}
       error={claim.error} /> : null}
     primary={data?.online_available && !paid
       ? { label: t`Pay online`, onClick: () => checkout.mutate(), pending: checkout.isPending || leaving, pendingLabel: t`Opening checkout…` }
-      : { label: t`Done`, href: "/" }}
+      : home}
     footer={checkout.error ? <p role="alert" className="text-sm text-danger">{memberPaymentErrorText(checkout.error)}</p> : null}
   />;
 }

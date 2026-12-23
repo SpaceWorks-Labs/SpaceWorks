@@ -11,18 +11,21 @@ export function GuestPaidClaim({ token, onClaimed }: { token: string; onClaimed?
   // The giver's own calendar date: a UTC date is tomorrow west of UTC in the evening, which the server refuses.
   const [paidOn, setPaidOn] = useState(() => localDateIn());
   const claim = useMutation({ mutationFn: () => donationsApi.claim(token, { reference, paid_on: paidOn }), onSuccess: () => onClaimed?.() });
-  if (claim.isSuccess) {
-    return <p role="status" className="text-sm">{t`Thanks. The space will confirm your payment and send your receipt.`}</p>;
-  }
-  return <form className="grid gap-3" aria-label={t`Tell the space you paid`} onSubmit={event => { event.preventDefault(); claim.mutate(); }}>
-    <h3 className="title-section">{t`Already paid?`}</h3>
-    <div className="flex flex-wrap items-end gap-2">
-      <label className="grid gap-1 text-sm font-semibold text-ink">{t`Transaction reference (UTR)`}<input className="desk-input min-h-11" required maxLength={64} value={reference}
-          onChange={event => setReference(event.target.value)} /></label>
-      <label className="grid gap-1 text-sm font-semibold text-ink">{t`Paid on`}<input className="desk-input min-h-11" type="date" required value={paidOn}
-          onChange={event => setPaidOn(event.target.value)} /></label>
-      <button type="submit" className="desk-button min-h-11" disabled={claim.isPending}>{t`Tell the space`}</button>
-    </div>
-    {claim.error ? <p role="alert" className="text-sm text-danger">{giveError(claim.error)}</p> : null}
-  </form>;
+  // line-web-02-r7 F1 (WCAG 2.2 SC 4.1.3): the status node is child 0 and exists, empty and sr-only, before "Tell the
+  // space". The thanks that replaces the form is then a change inside a live region, so it is announced once.
+  return <>
+    <p role="status" className={claim.isSuccess ? "text-sm" : "sr-only"}>
+      {claim.isSuccess ? t`Thanks. The space will confirm your payment and send your receipt.` : null}</p>
+    {claim.isSuccess ? null : <form className="grid gap-3" aria-label={t`Tell the space you paid`} onSubmit={event => { event.preventDefault(); claim.mutate(); }}>
+      <h3 className="title-section">{t`Already paid?`}</h3>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="grid gap-1 text-sm font-semibold text-ink">{t`Transaction reference (UTR)`}<input className="desk-input min-h-11" required maxLength={64} value={reference}
+            onChange={event => setReference(event.target.value)} /></label>
+        <label className="grid gap-1 text-sm font-semibold text-ink">{t`Paid on`}<input className="desk-input min-h-11" type="date" required value={paidOn}
+            onChange={event => setPaidOn(event.target.value)} /></label>
+        <button type="submit" className="desk-button min-h-11" disabled={claim.isPending}>{t`Tell the space`}</button>
+      </div>
+      {claim.error ? <p role="alert" className="text-sm text-danger">{giveError(claim.error)}</p> : null}
+    </form>}
+  </>;
 }

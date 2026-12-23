@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { formatMoney } from "../../lib/money";
 import { Card, StatusPill } from "../../components/ui";
 import { useUpiQr } from "../members/MemberPaymentOffline";
@@ -16,15 +17,23 @@ export function OfflineGiftInstructions({ gift }: { gift: GiftStatus }) {
   if (!gift.offline || (!gift.offline.instructions && !gift.offline.upi)) {
     return <p className="text-sm text-muted">{t`The space will tell you how to pay. Keep this page to check on your gift.`}</p>;
   }
+  // Named placeholders, and the UPI ID inside its own sentence (line-web-02-r2 F7, P2-F21).
+  const total = formatMoney(gift.amount, gift.currency);
+  const vpa = gift.offline.upi?.vpa;
   return <div className="grid gap-3">
     <h3 className="title-section">{t`Pay offline`}</h3>
     {gift.offline.instructions ? <p className="whitespace-pre-wrap text-sm">{gift.offline.instructions}</p> : null}
     {gift.offline.upi ? <div className="grid gap-2">
-      {qr ? <img src={qr} alt={t`UPI QR code to pay ${formatMoney(gift.amount, gift.currency)}`} width={180} height={180}
+      {qr ? <img src={qr} alt={t`UPI QR code to pay ${total}`} width={180} height={180}
         className="rounded-md border border-line bg-white p-2" /> : null}
-      {gift.offline.upi.vpa ? <p className="text-sm">{t`UPI ID `}<span className="code-text">{gift.offline.upi.vpa}</span></p> : null}
+      {vpa ? <p className="text-sm"><Trans>UPI ID <span className="code-text">{vpa}</span></Trans></p> : null}
     </div> : null}
   </div>;
+}
+
+/** "Space · Campaign" as one message with named parts, not glued in English. */
+function destinationText({ makerspace, campaign }: GiftStatus) {
+  return campaign ? t`${makerspace} · ${campaign}` : makerspace;
 }
 
 /** One gift as its giver sees it: amount, where it went, status, receipts and how to pay. */
@@ -38,7 +47,7 @@ export function GiftStatusView({ gift, taxReceiptHref, onPayOnline, paying = fal
       <StatusPill label={status.label} tone={status.tone} />
     </div>
     <dl className="grid gap-2 text-sm sm:grid-cols-2">
-      <div><dt className="text-muted">{t`To`}</dt><dd>{gift.makerspace}{gift.campaign ? ` · ${gift.campaign}` : ""}</dd></div>
+      <div><dt className="text-muted">{t`To`}</dt><dd>{destinationText(gift)}</dd></div>
       {gift.receipt_number ? <div><dt className="text-muted">{t`Receipt`}</dt><dd className="tabular-nums">{gift.receipt_number}</dd></div> : null}
       {gift.donor_pan_masked ? <div><dt className="text-muted">PAN</dt><dd className="tabular-nums">{gift.donor_pan_masked}</dd></div> : null}
       {gift.tax_receipt_number ? <div><dt className="text-muted">{t`Tax receipt`}</dt><dd className="tabular-nums">{gift.tax_receipt_number}</dd></div> : null}

@@ -78,6 +78,7 @@ ENTRIES = (
     P("membership.referred", gettext_noop("Membership referred"), ("role_id",)),
     P("membership.renewal_raised", gettext_noop("Membership renewal raised"),
       ("membership_id", "payment_id", "term_id")),
+    P("membership.request_address_released", gettext_noop("Membership request address released")),
     P("membership.requested", gettext_noop("Membership requested")),
     P("membership.revoked", gettext_noop("Membership revoked")),
     P("membership.role_changed", gettext_noop("Membership role changed"), ("role_id",)),

@@ -13,6 +13,7 @@ from apps.accounts.models import User
 from apps.audit import services as audit
 from apps.makerspaces import role_services
 from apps.makerspaces.guards import require_module
+from apps.makerspaces.membership_address_release import release_moved_address
 from apps.makerspaces.membership_activation import _activate_membership
 from apps.makerspaces.membership_revocation import (  # noqa: F401 - re-export barrel
     revoke_membership,
@@ -55,6 +56,7 @@ def legacy_request_membership(user, makerspace):
             makerspace=makerspace, user=user, status="active"
         ).exists():
             raise ValidationError({"detail": gettext("You are already an active member.")})
+        release_moved_address(user, makerspace, normalized_email(user.email), user)
         try:
             request = MembershipRequest.objects.create(
                 makerspace=makerspace, user=user, invite_email=normalized_email(user.email),
@@ -93,6 +95,7 @@ def invite_membership(actor, makerspace, invite_email, assigned_role):
             makerspace=makerspace, user=user, status="active"
         ).exists():
             raise ValidationError({"detail": gettext("This person is already an active member.")})
+        release_moved_address(actor, makerspace, email, user)
         try:
             request = MembershipRequest.objects.create(
                 makerspace=makerspace, user=user, invite_email=email,
@@ -130,6 +133,7 @@ def refer_membership(actor, makerspace, invite_email):
         ).exists():
             raise ValidationError({"detail": gettext("This person is already an active member.")})
         role = _member_role(makerspace)
+        release_moved_address(actor, makerspace, email, target)
         try:
             request = MembershipRequest.objects.create(
                 makerspace=makerspace, user=target, invite_email=email,

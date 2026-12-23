@@ -89,6 +89,8 @@ def request_membership(user, makerspace, application_answers=None, *, plan_id=No
         chosen_groupings = clean_join_values(makerspace, grouping_values)  # decision 960; None while groupings are off
         chosen_groupings = join_order.apply_link_groupings(makerspace, chosen_groupings,
                                                            join_order.link_for(makerspace, invite_code))  # decision 975
+        from apps.makerspaces.membership_address_release import release_moved_address
+        release_moved_address(user, makerspace, normalized_email(user.email), user)
         try:
             with transaction.atomic():
                 row = MembershipRequest.objects.create(

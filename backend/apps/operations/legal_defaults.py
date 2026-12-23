@@ -24,15 +24,31 @@ def privacy_default() -> str:
           "events, to keep accurate accounts and to keep an audit trail that protects members and the space "
           "alike. We do not sell your information and do not use it for advertising."),
         "## " + _("Who can see it"),
-        _("Staff of the space you deal with, only as far as their role needs. Other spaces on the same "
-          "installation cannot see your records. Evidence photos are private and never shown publicly."),
+        _("Staff of the space you deal with, only as far as their role needs. Another space on this installation "
+          "cannot see your requests, loans, bookings or payments here. Evidence photos are private and never "
+          "shown publicly."),
+        _("Your profile (name, picture, headline, skills, projects and the public events you attended) is visible "
+          "to signed-in people on this installation unless you turn it off in your account. The operator of this "
+          "installation can open your details to investigate a problem; each time is recorded."),
+        _("When you check in, your name can appear on the space's own screen and its public page of who is here "
+          "now. You can hide yourself from both, and a space can turn names off."),
         "## " + _("Email and notifications"),
         _("We send the messages needed to run your membership, requests and events. Optional messages follow "
           "your notification preferences, and you can change them in your account."),
+        "## " + _("Signing in safely"),
+        _("To notice unusual sign-ins we remember a fingerprint of the devices and networks you use, never the "
+          "network address itself. Networks are forgotten after 90 days and devices after 180 days without use. A "
+          "new password may be checked against a public list of leaked passwords; only a short part of its "
+          "scrambled form is sent. If the operator turned on a CAPTCHA, its provider sees your address and browser."),
+        "## " + _("Statistics and error reports"),
+        _("If the operator turned them on, outside services may measure how the site is used, record how pages "
+          "behave or receive error reports. Each purpose is off until you agree to it, and you can change your "
+          "choice at any time."),
         "## " + _("How long we keep it"),
         _("Account and membership records are kept while you are a member and as long as the space needs them "
           "for its accounts. Evidence photo files expire after the space's retention period; the record that "
-          "a handover happened is kept. You can ask to export or delete your account from your account page."),
+          "a handover happened is kept. You can ask to export or delete your account from your account page. After "
+          "a deletion, records of money, handovers and signed consents stay without your contact details."),
         "## " + _("Contact"),
         _("Ask the space you use, or the operator of this installation, about any of this."),
     ])

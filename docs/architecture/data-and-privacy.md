@@ -24,6 +24,23 @@ Every state-changing action records an entry through one service. The log is **a
 
 Public inventory never exposes storage locations, box IDs, QR codes, scan history, evidence photos, requester history or hidden counts. Each item chooses whether it is public and how availability is shown: exact count, status only (Available, Limited, Unavailable) or hidden. An exact count is shown only if the item also allows it.
 
+## What we collect and why
+
+The shipped privacy page (`apps/operations/legal_defaults.py`) says the same in plain words. Change both together.
+
+| What | Why | Who can see it | How long |
+|---|---|---|---|
+| Name, e-mail, phone | To sign in, to reach the person, to know who holds what | Staff of a space they deal with, by role. The operator after opening a recorded access window | Until the account is deleted, then 90 days (configurable) |
+| Profile: picture, headline, skills, projects, public events attended | So members can find each other | Signed-in people on the installation, unless the person turns it off | Until removed or the account is deleted |
+| Requests, loans, bookings, registrations, machine jobs | To run the space | Staff of that space | Contacts and free text go when the account is deleted; the rows stay |
+| Handover evidence: scans, remarks, photos | To prove who had an item and in what state | Staff allowed to handle evidence | Photo files 365 days by default; the record stays |
+| Check-ins | Safety, opening the door, counting visits | The space's screen and its public "now" page show names, unless the space or the person hides them | With the membership's records |
+| Payments, tax details, receipts | Accounts and tax law | Staff who handle money | Kept, also after an account is deleted |
+| A minor's birth date, a guardian's contacts and signed consent | To know when a guardian must agree | Staff who manage members | Birth date and contacts go with the account; the signed consent stays as proof |
+| Device and network fingerprints | To notice unusual sign-ins | The person; never as raw addresses | Devices 180 days, networks 90 days after last use |
+| Statistics, session replay, error reports from outside services | To see what is used and what breaks | The chosen provider and the operator | Off unless the operator sets it up **and** the visitor agrees to that purpose |
+| CAPTCHA and leaked-password check, when on | To stop bots and stolen passwords | Cloudflare sees the address and browser; Have I Been Pwned gets five characters of a hash | Not kept by Space Works |
+
 ## Personal data
 
 - **Scoped encryption.** Selected personal fields (such as phone and email in some flows) can be encrypted per space with keys held outside the database, plus a keyed index so search still works. It is opt-in and must be enabled deliberately; read the [operator runbook](../scoped-pii-encryption.md) before turning it on, because switching it off is not a rollback.

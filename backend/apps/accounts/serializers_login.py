@@ -38,7 +38,8 @@ class LoginSerializer(TokenObtainPairSerializer):
             except AuthenticationFailed as exc:
                 failure = exc
         if failure is not None:
-            raise failure
+            from apps.accounts.login_context import closed_refusal
+            raise (closed_refusal() if failure.get_codes() == "no_active_account" else None) or failure
         return data
 
     def _validate_credentials(self, attrs):

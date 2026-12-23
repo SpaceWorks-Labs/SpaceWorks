@@ -41,18 +41,26 @@ def resolve_identifier(identifier, request):
     return live.filter(platform_q(), by_email).first() if platform_origin else None
 
 
+def closed_refusal():
+    """What EVERY failed password says while the member switch is off, or None while it is on: a staff
+    member's wrong password must read like an unknown name (aud-security P2-F14)."""
+    from apps.accounts.login_methods import password_login_enabled
+    if password_login_enabled():
+        return None
+    return PermissionDenied(gettext("Password sign-in is not available on this deployment."))
+
+
 def resolve_login(attrs, request):
     identifier = attrs.get("username", "")
     user = resolve_identifier(identifier, request)
     from apps.accounts.login_methods import password_login_enabled
     # The member password switch never locks out staff: they keep password + their
-    # authenticator (#62). Unknown identities get the same refusal as members.
+    # authenticator (#62). Everyone the door does not know, or does not serve while it is closed, gets the
+    # same refusal (`closed_refusal`): a different one would tell a guesser who is staff.
     closed = not password_login_enabled()
     if user is None or (closed and not is_platform(user) and not has_staff_role(user)):
         # Keep Django's password hashing work on unknown identities.
         User().set_password(attrs.get("password", ""))
-        if closed:
-            raise PermissionDenied(gettext("Password sign-in is not available on this deployment."))
         from django.contrib.auth.signals import user_login_failed
         user_login_failed.send(sender=__name__, credentials={"username": identifier}, request=request)
         raise AuthenticationFailed(_REFUSED, code="no_active_account")

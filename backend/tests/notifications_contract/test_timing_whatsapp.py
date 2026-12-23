@@ -97,3 +97,23 @@ def test_reconnected_endpoint_does_not_receive_old_intent(contract):
     c.endpoint.save()
     assert c.endpoint.pk != old_pk
     assert not resolve(envelope)
+
+
+def test_another_features_binding_is_never_used_and_the_exact_one_wins(contract):
+    c = contract
+    c.config.channel, c.config.provider = "whatsapp", "twilio"
+    c.config.save()
+    envelope = c.envelope()
+
+    def bind(feature, name):
+        return WhatsAppTemplate.objects.create(configuration=c.config, event="accepted", audience="requester",
+            feature=feature, template_name=name, variables=["tool"], approved=True)
+
+    bind("printing", "approved_print")
+    from types import SimpleNamespace
+    row = SimpleNamespace(endpoint=c.endpoint, envelope=envelope)
+    assert whatsapp_template(row) is None
+    generic = bind("", "approved_generic")
+    assert whatsapp_template(row).pk == generic.pk
+    exact = bind(envelope.feature, "approved_loan")
+    assert whatsapp_template(row).pk == exact.pk

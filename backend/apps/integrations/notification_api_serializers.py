@@ -114,7 +114,7 @@ class ChannelPatchSerializer(StrictSerializer):
     def validate_templates(self, value):
         if len(value) > 100:
             raise serializers.ValidationError(gettext("At most 100 template bindings."))
-        identities = [(v["event"], v["audience"], v.get("locale", "en")) for v in value]
+        identities = [(v["event"], v["audience"], v.get("locale", "en"), v.get("feature", "")) for v in value]
         if len(set(identities)) != len(identities):
             raise serializers.ValidationError(gettext("Duplicate template binding."))
         return value

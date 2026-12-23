@@ -88,6 +88,13 @@ class NotificationEndpointChallenge(ScopedPiiModelMixin, models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
 
+def binding_for_feature(rows, feature):
+    """This feature's binding, else the feature-less one. ``None`` (no source feature) takes any."""
+    if feature is None:
+        return rows.first()
+    return rows.filter(feature__in=(feature, "")).order_by("-feature").first()
+
+
 class WhatsAppTemplate(models.Model):
     configuration = models.ForeignKey(ChannelConfiguration, null=True, on_delete=models.CASCADE, related_name="templates")
     event = models.CharField(max_length=64)
@@ -103,7 +110,8 @@ class WhatsAppTemplate(models.Model):
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=["configuration", "event", "audience", "locale"], name="uniq_whatsapp_template_binding"),
+            models.UniqueConstraint(fields=["configuration", "event", "audience", "locale", "feature"],
+                name="uniq_whatsapp_template_binding"),
             models.UniqueConstraint(fields=["provider_identity", "template_name", "locale", "feature", "event", "audience"],
                 condition=models.Q(configuration=None), name="uniq_platform_wa_template"),
         ]

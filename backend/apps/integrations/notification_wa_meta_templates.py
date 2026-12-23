@@ -12,7 +12,7 @@ from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.tenant_migration.gate_runtime import tenant_write
 from .messaging.legacy_probe import assert_before_cutoff
-from .models_endpoints import ChannelConfiguration, WhatsAppTemplate
+from .models_endpoints import ChannelConfiguration, WhatsAppTemplate, binding_for_feature
 from .notification_wa_meta_http import credentials, failure, graph
 from .notification_cutover import guarded
 
@@ -86,10 +86,10 @@ def document_header_approved(binding, provider_template):
     return not headers and len(components) == 1
 
 
-def bound_template(configuration, event, audience, locale="en"):
-    return rbac.scope_notification_policy(WhatsAppTemplate.objects.all(),
+def bound_template(configuration, event, audience, locale="en", *, feature=None):
+    return binding_for_feature(rbac.scope_notification_policy(WhatsAppTemplate.objects.all(),
         makerspace_id=configuration.makerspace_id, field="configuration__makerspace_id").filter(configuration=configuration,
-        event=event, audience=audience, locale=locale, approved=True, needs_review=False).first()
+        event=event, audience=audience, locale=locale, approved=True, needs_review=False), feature)
 
 
 def refresh_templates_for_send(configuration, *, cutoff=None, force=False):

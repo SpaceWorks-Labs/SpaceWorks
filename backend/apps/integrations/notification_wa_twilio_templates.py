@@ -12,7 +12,7 @@ from rest_framework.exceptions import ValidationError
 from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.tenant_migration.gate_runtime import tenant_write
-from .models_endpoints import ChannelConfiguration, WhatsAppTemplate
+from .models_endpoints import ChannelConfiguration, WhatsAppTemplate, binding_for_feature
 from .notification_wa_twilio_config import sid
 from .notification_wa_twilio_http import CONTENT_ROOT, call
 from .notification_cutover import guarded
@@ -20,9 +20,9 @@ from .notification_cutover import guarded
 DOCUMENT_MEDIA = "__document_media__"
 
 
-def template_payload(config, event, audience, locale, context, *, document_url=None):
-    binding = WhatsAppTemplate.objects.filter(configuration=config, event=event,
-        audience=audience, locale=locale, approved=True, needs_review=False).first()
+def template_payload(config, event, audience, locale, context, *, document_url=None, feature=None):
+    binding = binding_for_feature(WhatsAppTemplate.objects.filter(configuration=config, event=event,
+        audience=audience, locale=locale, approved=True, needs_review=False), feature)
     if binding is None or not sid(binding.template_name, "HX"):
         return None
     from .security_purpose import security_template, template_body_allowed

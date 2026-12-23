@@ -279,10 +279,11 @@ def resolve(envelope, *, fallback=False):
 def whatsapp_template(delivery, now=None):
     """Only authenticated inbound messages open the customer service window."""
     from .notification_wa_window import in_session_window
-    from .models_endpoints import WhatsAppTemplate
+    from .models_endpoints import WhatsAppTemplate, binding_for_feature
     endpoint = delivery.endpoint
     if in_session_window(endpoint, now=now):
         return None
-    return WhatsAppTemplate.objects.filter(configuration=endpoint.configuration,
+    return binding_for_feature(WhatsAppTemplate.objects.filter(configuration=endpoint.configuration,
         event=delivery.envelope.event, audience=delivery.envelope.audience,
-        locale=delivery.envelope.context.get("locale", "en"), approved=True, needs_review=False).first()
+        locale=delivery.envelope.context.get("locale", "en"), approved=True, needs_review=False),
+        delivery.envelope.feature)

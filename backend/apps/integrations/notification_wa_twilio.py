@@ -112,7 +112,7 @@ class TwilioWhatsAppProvider:
             if context is None:
                 return ProviderResult(False, error_code="template_required", dispatched=False)
             payload = template_payload(config, envelope.event, envelope.audience,
-                envelope.context.get("locale", "en"), context)
+                envelope.context.get("locale", "en"), context, feature=envelope.feature)
             if payload is None:
                 return ProviderResult(False, error_code="template_required", dispatched=False)
         return self._send(endpoint.destination, payload, delivery)

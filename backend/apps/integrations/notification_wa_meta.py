@@ -54,9 +54,9 @@ class MetaWhatsAppProvider:
             return failure("template_required")
         return self._send(endpoint, envelope.event, envelope.audience, context,
                           whatsapp_text(envelope), reference=client_reference(config, delivery),
-                          locale=envelope.context.get("locale", "en"), cutoff=cutoff)
+                          locale=envelope.context.get("locale", "en"), cutoff=cutoff, feature=envelope.feature)
 
-    def _send(self, endpoint, event, audience, context, text, *, reference="", locale="en", cutoff=None):
+    def _send(self, endpoint, event, audience, context, text, *, reference="", locale="en", cutoff=None, feature=None):
         if not self._live_target(endpoint):
             return failure("invalid_endpoint")
         use_template = not in_session_window(endpoint)
@@ -74,7 +74,7 @@ class MetaWhatsAppProvider:
                 # Approval I/O can take seconds: a withdrawal/rotation during it wins.
                 if not self._live_target(endpoint):
                     return rejected if rejected is not None else failure("invalid_endpoint")
-                binding = bound_template(self.configuration, event, audience, locale)
+                binding = bound_template(self.configuration, event, audience, locale, feature=feature)
                 content = template_content(binding, context)
                 if content is None:
                     return rejected if rejected is not None else failure("template_required")

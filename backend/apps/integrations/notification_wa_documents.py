@@ -52,7 +52,8 @@ def meta_document(provider, delivery, *, filename, pdf_bytes, caption):
             approval = refresh_templates_for_send(config, cutoff=cutoff)
             if not approval.accepted:
                 return replace(approval, dispatched=False)
-            binding = bound_template(config, template_event, envelope.audience, locale)
+            binding = bound_template(config, template_event, envelope.audience, locale,
+                feature=envelope.feature)
             if binding is None or DOCUMENT_HEADER not in binding.variables:
                 return failure("unsupported")
         # Template approval performs external I/O: withdrawal or rotation wins
@@ -94,7 +95,8 @@ def meta_document(provider, delivery, *, filename, pdf_bytes, caption):
                 return result
             if not approval.accepted or not provider._live_target(endpoint):
                 return result
-            refreshed = bound_template(config, template_event, envelope.audience, locale)
+            refreshed = bound_template(config, template_event, envelope.audience, locale,
+                feature=envelope.feature)
             if refreshed is None or DOCUMENT_HEADER not in refreshed.variables:
                 return result
             retry = template_content(refreshed, envelope.context, media_id=media_id, filename=filename)
@@ -125,7 +127,7 @@ def twilio_document(provider, delivery, *, filename, pdf_bytes, caption):
         payload = None
         if not in_session_window(endpoint):
             payload = template_payload(config, envelope.event + ".document", envelope.audience,
-                context.get("locale", "en"), context, document_url="placeholder.pdf")
+                context.get("locale", "en"), context, document_url="placeholder.pdf", feature=envelope.feature)
             if payload is None:
                 return ProviderResult(False, error_code="unsupported", dispatched=False)
         grant_url = issue_grant(delivery)
@@ -135,7 +137,7 @@ def twilio_document(provider, delivery, *, filename, pdf_bytes, caption):
         if payload:
             payload = template_payload(config, envelope.event + ".document", envelope.audience,
                 context.get("locale", "en"), context,
-                document_url=grant_url[len(credentials.public_base_url) + 1:])
+                document_url=grant_url[len(credentials.public_base_url) + 1:], feature=envelope.feature)
             if payload is None:
                 return ProviderResult(False, error_code="unsupported", dispatched=False)
         elif in_session_window(endpoint):

@@ -44,5 +44,5 @@ BOOKING_REPORT_DEFINITIONS = (
                 chart_spec=RESERVATIONS_CHART, version=2, identity_bearing=True),  # v2: organization column (decision 223 (k))
     _definition("booking-answers", "reports_booking_exports.build_answers",
                 ANSWER_FIELDS, "Resource reservation answers", "exports",
-                chart_spec=RESERVATIONS_CHART),
+                chart_spec=RESERVATIONS_CHART, identity_bearing=True),
 )

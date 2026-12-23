@@ -27,7 +27,7 @@ EVENT_REPORT_DEFINITIONS = (
     ReportDefinition("event-feedback", "apps.operations.reports_event_exports.build_feedback",
                      FEEDBACK_FIELDS, ("events",), required_action=rbac.Action.MANAGE_EVENTS, title=gettext_noop("Event feedback export"), subject_kind="event",
                      required_feature="reports.event_exports", schedulable=False, deployment_aggregate=False,
-                     chart_spec=FEEDBACK_CHART),
+                     chart_spec=FEEDBACK_CHART, identity_bearing=True),
     # Parity C24: one row per ticket order; the staff order list's authority, plus `events.orders`.
     ReportDefinition("event-orders", "apps.operations.reports_event_orders.build_event_orders",
                      ORDER_FIELDS, ("events",), required_action=rbac.Action.MANAGE_EVENTS, title=gettext_noop("Event orders export"), subject_kind="event",

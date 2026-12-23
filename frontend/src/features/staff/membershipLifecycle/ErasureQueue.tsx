@@ -31,6 +31,8 @@ export function ErasureQueue({ makerspaceId }: { makerspaceId: number }) {
     // Someone else may have decided it first (409): reload the queue so the row shows its real state.
     onError: () => { void client.invalidateQueries({ queryKey: lifecycleKeys.erasure(makerspaceId) }); },
   });
+  // Each opening starts empty: a note written about one person must never reach another.
+  const open = (row: ErasureRow, decision: "approve" | "reject") => { setNote(""); decide.reset(); setDeciding({ row, decision }); };
   const rejecting = deciding?.decision === "reject";
   return <Panel title={t`Erasure requests`}>
     <p className="mb-3 text-sm text-muted">{t`Approving anonymises what this space holds about the membership and ends it. Payment records and the audit log are kept; the account is never deleted.`}</p>
@@ -40,8 +42,8 @@ export function ErasureQueue({ makerspaceId }: { makerspaceId: number }) {
     {rows.data?.results?.map((row) => <ListRow key={row.id} title={row.member_name || row.member_email} identity={{ kind: "icon", icon: "ShieldAlert", tone: "warn" }}
       meta={<>{formatDate(row.created_at)}{row.member_note ? ` · “${row.member_note}”` : ""}</>}
       right={row.status === "requested" ? <div className="flex flex-wrap gap-2">
-        <button className="desk-button" type="button" onClick={() => setDeciding({ row, decision: "reject" })}>{t`Reject`}</button>
-        <button className="desk-button-primary" type="button" onClick={() => setDeciding({ row, decision: "approve" })}>{t`Approve`}</button>
+        <button className="desk-button" type="button" onClick={() => open(row, "reject")}>{t`Reject`}</button>
+        <button className="desk-button-primary" type="button" onClick={() => open(row, "approve")}>{t`Approve`}</button>
       </div> : <StatusPill tone={row.status === "approved" ? "success" : "neutral"} label={erasureStatusLabel(row.status)} />} />)}
     <Pagination page={page} pageSize={24} count={count} totalPages={Math.ceil(count / 24)} onChange={setPage} />
     <Modal open={Boolean(deciding)} onClose={() => { if (!decide.isPending) setDeciding(null); }}

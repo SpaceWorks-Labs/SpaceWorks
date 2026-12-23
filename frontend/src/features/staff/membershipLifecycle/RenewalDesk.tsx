@@ -52,7 +52,7 @@ export function RenewalDesk({ makerspaceId }: { makerspaceId: number }) {
             onChange={() => toggle(row.id)} aria-label={t`Select ${ph({ name: row.name || row.email })} for a reminder`} />{t`Remind`}</label>
         {row.desk.renewal_approval_pending ? <button className="desk-button" type="button" disabled={approve.isPending}
           aria-label={t`Approve the renewal of ${ph({ name: row.name || row.email })}`} onClick={() => approve.mutate(row)}>{t`Approve renewal`}</button> : null}
-        <button className="desk-button" type="button" onClick={() => { extend.reset(); setExtending(row); }}>{t`Extend`}</button>
+        <button className="desk-button" type="button" onClick={() => { extend.reset(); setReason(""); setDays("30"); setExtending(row); }}>{t`Extend`}</button>
       </div>} />)}
     {approve.error ? <p role="alert" className="text-sm text-danger">{errorText(approve.error)}</p> : null}
     {remind.error ? <p role="alert" className="text-sm text-danger">{errorText(remind.error)}</p> : null}

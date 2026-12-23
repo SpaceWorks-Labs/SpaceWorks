@@ -14,6 +14,8 @@ export type UnitPickerProps = {
   hint?: string;
   /** Shown as the empty choice; omit it to make a unit required. */
   noneLabel?: string;
+  /** Nothing has been chosen yet: shows "Choose a unit" even where "no unit" is a real choice (decision 2200). */
+  undecided?: boolean;
   disabled?: boolean;
   /** Units that may not be chosen (for a move: the unit's own subtree and levels too deep). */
   isDisabled?: (unit: MemberUnit) => boolean;
@@ -22,6 +24,7 @@ export type UnitPickerProps = {
 };
 
 const INDENT = "\u2003";
+const UNDECIDED = "undecided";
 
 /**
  * The one unit picker every screen uses (member unit, staff scope, invite links, import, move). It
@@ -29,7 +32,7 @@ const INDENT = "\u2003";
  * their own subtree. Archived units are never offered, except the current value so it still reads.
  * While `membership.units` is off the server answers a typed 404 and the picker renders nothing.
  */
-export function UnitPicker({ makerspaceId, value, onChange, label = t`Unit`, hint, noneLabel, disabled = false, isDisabled, units }: UnitPickerProps) {
+export function UnitPicker({ makerspaceId, value, onChange, label = t`Unit`, hint, noneLabel, undecided = false, disabled = false, isDisabled, units }: UnitPickerProps) {
   const query = useMemberUnits(makerspaceId, { enabled: !units });
   if (!units && isSurfaceOff(query.error)) return null;
   const source = units ?? query.data?.units ?? [];
@@ -37,10 +40,11 @@ export function UnitPicker({ makerspaceId, value, onChange, label = t`Unit`, hin
   const loading = !units && query.isPending;
   return <div className="grid gap-1">
     <Field label={label} hint={hint}>
-      <select className="desk-input max-w-full" value={value ?? ""} disabled={disabled || loading}
-        onChange={event => onChange(event.target.value ? Number(event.target.value) : null)}>
-        {loading ? <option value="">{t`Loading units…`}</option> : null}
-        {!loading && (noneLabel !== undefined || value === null) ? <option value="">{noneLabel ?? t`Choose a unit`}</option> : null}
+      <select className="desk-input max-w-full" value={undecided ? UNDECIDED : value ?? ""} disabled={disabled || loading}
+        onChange={event => { if (event.target.value !== UNDECIDED) onChange(event.target.value ? Number(event.target.value) : null); }}>
+        {undecided ? <option value={UNDECIDED}>{loading ? t`Loading units…` : t`Choose a unit`}</option> : null}
+        {loading && !undecided ? <option value="">{t`Loading units…`}</option> : null}
+        {!loading && (noneLabel !== undefined || (value === null && !undecided)) ? <option value="">{noneLabel ?? t`Choose a unit`}</option> : null}
         {rows.map(unit => <option key={unit.id} value={unit.id} disabled={unit.archived || isDisabled?.(unit)}>
           {`${INDENT.repeat(unit.depth)}${unit.name} · ${unit.code}${unit.archived ? ` (${t`archived`})` : ""}`}
         </option>)}

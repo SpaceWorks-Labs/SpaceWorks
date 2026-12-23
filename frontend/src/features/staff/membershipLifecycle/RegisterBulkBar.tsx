@@ -1,8 +1,8 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { BulkActionToolbar, StatusPill } from "../../../components/ui";
+import { BulkActionToolbar, ConfirmDialog, StatusPill } from "../../../components/ui";
 import { StructuredApiError } from "../../../lib/api";
 import { lifecycleApi, lifecycleKeys, type RegisterBulkAction, type RegisterRow, type RowResult } from "../membershipLifecycleApi";
 import { UnitPicker } from "../units/UnitPicker";
@@ -21,6 +21,11 @@ function actionChoices(can: BulkAbilities): [RegisterBulkAction, string][] {
   ];
 }
 
+const takenOutText = (count: number) => plural(count, {
+  one: "# member will have no unit. The unit they leave is not listed afterwards, so note it first if you may need to put them back.",
+  other: "# members will have no unit. The units they leave are not listed afterwards, so note them first if you may need to put people back.",
+});
+
 /**
  * Parity O-B2: one action for up to 200 chosen members. Each member runs the same single-member service
  * the member page uses, so one refusal never blocks the rest; the outcome for every row comes back and is
@@ -36,7 +41,9 @@ export function RegisterBulkBar({ makerspaceId, selected, can, onClear, onResult
   const [action, setAction] = useState<RegisterBulkAction | "">("");
   const [titleId, setTitleId] = useState("");
   const [primary, setPrimary] = useState(false);
-  const [unitId, setUnitId] = useState<number | null>(null);
+  // Decision 2200: undefined = nothing chosen yet. "No unit" is a choice of its own, never the default.
+  const [unitId, setUnitId] = useState<number | null | undefined>(undefined);
+  const [confirmNoUnit, setConfirmNoUnit] = useState(false);
   const titles = useQuery({ queryKey: lifecycleKeys.titles(makerspaceId), queryFn: () => lifecycleApi.titles(makerspaceId), enabled: action === "assign_title" });
   const [confirmAll, setConfirmAll] = useState(false);
   const apply = useMutation({
@@ -47,18 +54,22 @@ export function RegisterBulkBar({ makerspaceId, selected, can, onClear, onResult
     }),
     onSuccess: (results) => {
       setConfirmAll(false);
+      setConfirmNoUnit(false);
+      setUnitId(undefined);
       onResults(results);
       void client.invalidateQueries({ queryKey: ["membership-l4", makerspaceId, "register"] });
     },
   });
   if (!choices.length) return null;
   const tooMany = selected.length > MAX_BULK;
-  const ready = Boolean(action) && !tooMany && (action !== "assign_title" || Boolean(titleId));
-  const canApplyAll = Boolean(action) && (action !== "assign_title" || Boolean(titleId)) && matchCount > selected.length && matchCount <= MAX_BULK;
+  const complete = Boolean(action) && (action !== "assign_title" || Boolean(titleId)) && (action !== "move_unit" || unitId !== undefined);
+  const ready = complete && !tooMany;
+  const removesUnit = action === "move_unit" && unitId === null;
+  const canApplyAll = complete && matchCount > selected.length && matchCount <= MAX_BULK;
   return <div className="grid gap-2">
     <BulkActionToolbar selectedCount={selected.length} onClear={onClear} actions={<>
       <label className="flex min-w-0 items-center gap-2"><span className="sr-only">{t`Bulk action`}</span>
-        <select className="desk-input max-w-full" value={action} onChange={(event) => { setAction(event.target.value as RegisterBulkAction | ""); setConfirmAll(false); apply.reset(); }}>
+        <select className="desk-input max-w-full" value={action} onChange={(event) => { setAction(event.target.value as RegisterBulkAction | ""); setUnitId(undefined); setConfirmAll(false); apply.reset(); }}>
           <option value="">{t`Choose an action`}</option>
           {choices.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></label>
@@ -70,19 +81,22 @@ export function RegisterBulkBar({ makerspaceId, selected, can, onClear, onResult
           </select></label>
         <label className="flex min-h-11 items-center gap-2"><input className="h-4 w-4" type="checkbox" checked={primary} onChange={(event) => setPrimary(event.target.checked)} />{t`Make it their main title`}</label>
       </> : null}
-      {action === "move_unit" ? <UnitPicker makerspaceId={makerspaceId} label={t`Move to`} noneLabel={t`No unit (take them out)`} value={unitId} onChange={setUnitId} /> : null}
-      <button className="desk-button-primary" type="button" disabled={!ready || apply.isPending} onClick={() => apply.mutate(false)}>
+      {action === "move_unit" ? <UnitPicker makerspaceId={makerspaceId} label={t`Move to`} noneLabel={t`No unit (take them out)`}
+        value={unitId ?? null} undecided={unitId === undefined} onChange={(next) => { setUnitId(next); setConfirmAll(false); }} /> : null}
+      <button className="desk-button-primary" type="button" disabled={!ready || apply.isPending} onClick={() => { if (removesUnit) { apply.reset(); setConfirmNoUnit(true); } else apply.mutate(false); }}>
         {apply.isPending ? <><BoxArt size={16} mono />{t`Applying…`}</> : t`Apply to ${ph({ maxBulk: Math.min(selected.length, MAX_BULK) })}`}</button>
       {canApplyAll ? <button className="desk-button" type="button" disabled={apply.isPending} onClick={() => setConfirmAll(true)}>
         {t`Apply to all ${matchCount} matching`}</button> : null}
     </>} />
     {confirmAll && canApplyAll ? <div role="alertdialog" aria-label={t`Confirm the action for every match`} className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-panel p-3">
-      <p className="text-sm text-ink">{t`This will run the action for all ${matchCount} members matching the current filters.`}</p>
+      <p className="text-sm text-ink">{removesUnit ? takenOutText(matchCount) : plural(matchCount, { one: "This will run the action for the # member matching the current filters.", other: "This will run the action for all # members matching the current filters." })}</p>
       <button className="desk-button-primary" type="button" disabled={apply.isPending} onClick={() => apply.mutate(true)}>{apply.isPending ? <><BoxArt size={16} mono />{t`Applying…`}</> : t`Yes, apply to ${matchCount}`}</button>
       <button className="desk-button" type="button" onClick={() => setConfirmAll(false)}>{t`Cancel`}</button>
     </div> : null}
+    <ConfirmDialog open={confirmNoUnit} tone="danger" title={t`Take these members out of their unit?`} message={takenOutText(selected.length)}
+      confirmLabel={t`Take them out`} pending={apply.isPending} error={apply.error} onCancel={() => { setConfirmNoUnit(false); apply.reset(); }} onConfirm={() => apply.mutate(false)} />
     {tooMany ? <p role="alert" className="text-sm text-warn-ink">{t`Choose at most ${MAX_BULK} members for one action. Narrow the list or clear some rows.`}</p> : null}
-    {apply.error ? <p role="alert" className="text-sm text-danger">{apply.error instanceof StructuredApiError ? apply.error.message : t`That did not work. Try again.`}</p> : null}
+    {apply.error && !confirmNoUnit ? <p role="alert" className="text-sm text-danger">{apply.error instanceof StructuredApiError ? apply.error.message : t`That did not work. Try again.`}</p> : null}
   </div>;
 }
 

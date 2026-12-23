@@ -70,7 +70,8 @@ function TitleChips({ membershipId, makerspaceId }: { membershipId: number; make
       <StatusPill tone={row.is_primary ? "accent" : "neutral"} label={row.is_primary ? t`${ph({ titleName: row.title.name })} (on card)` : row.title.name} />
       <button className="desk-button" type="button" aria-label={t`Remove ${ph({ titleName: row.title.name })}`} disabled={remove.isPending} onClick={() => remove.mutate(row.title.id)}>{t`Remove`}</button>
     </span>)}</div>
-    {free.length ? <div className="flex flex-wrap items-end gap-2">
+    {assigned.isError ? <ErrorBlock error={assigned.error} resource={t`titles`} onRetry={() => { void assigned.refetch(); }} /> : null}
+    {assigned.isSuccess && free.length ? <div className="flex flex-wrap items-end gap-2">
       <Field label={t`Add title`}><select className="desk-input max-w-full" value={titleId} onChange={(event) => setTitleId(event.target.value)}>
         <option value="">{t`Choose…`}</option>{free.map((title) => <option key={title.id} value={title.id}>{title.name}</option>)}</select></Field>
       <button className="desk-button" type="button" disabled={!titleId || assign.isPending} onClick={() => assign.mutate()}>{t`Add`}</button>

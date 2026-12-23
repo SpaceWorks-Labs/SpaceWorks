@@ -102,14 +102,19 @@ def _response(id_key, id_value, events, limit):
     return {id_key: id_value, "limit": limit, "truncated": truncated, "events": ordered}
 
 
-def _ordered(events, limit, *, newest=False):
+def _ordered(events, limit, *, newest=False, keep=None):
+    """One page of events, oldest first. ``newest`` keeps the latest ones, and always those ``keep`` names."""
     rows = [event for event in events if event["at"] is not None]
     rows.sort(key=lambda event: (event["at"], _KIND_ORDER.get(event["kind"], 999), event["_sort_id"]))
     truncated = len(rows) > limit
     for event in rows:
         event.pop("_sort_id", None)
     if newest:
-        rows = rows[-limit:] if limit else []
+        pinned = {id(event) for event in rows if keep and keep(event)}
+        others = [event for event in rows if id(event) not in pinned]
+        room = max(limit - len(pinned), 0)
+        chosen = pinned | {id(event) for event in (others[-room:] if room else [])}
+        return [event for event in rows if id(event) in chosen], truncated
     return rows[:limit], truncated
 
 
@@ -168,9 +173,12 @@ def _asset_link_event(item, link):
     )
 
 
-def _accountability_events(request_ids, *, limit=None):
-    rows = (RequesterAccountability.objects.filter(request_id__in=_ids(request_ids))
-            .select_related("created_by", "request_item__product").order_by("created_at", "pk")[:limit])
+def _accountability_events(request_ids, *, limit=None, newest=False, matching=None):
+    order = ("-created_at", "-pk") if newest else ("created_at", "pk")
+    rows = RequesterAccountability.objects.filter(request_id__in=_ids(request_ids))
+    if matching is not None:
+        rows = rows.filter(matching)
+    rows = rows.select_related("created_by", "request_item__product").order_by(*order)[:limit]
     return [
         _event(
             "accountability",

@@ -1,6 +1,6 @@
 from collections import defaultdict
 
-from django.db.models import CharField, Exists, OuterRef, Q
+from django.db.models import CharField, Exists, F, OuterRef, Q
 from django.db.models.fields.json import DataContains
 from django.db.models.functions import Cast, Coalesce, JSONArray
 
@@ -9,6 +9,7 @@ from apps.hardware_requests.display import requester_label
 from apps.hardware_requests.models import HardwareRequestItem, HardwareRequestItemAsset, PublicToolLoan
 from apps.hardware_requests.timeline_service_requests import (
     DEFAULT_LIMIT,
+    _accountability_events,
     _asset_link_event,
     _event,
     _ordered,
@@ -19,11 +20,16 @@ from apps.inventory.models import InventoryAsset, TrackingMode
 
 
 def build_inventory_chain_of_custody(product, *, limit=DEFAULT_LIMIT, actor=None):
-    items = list(
+    lines = (
         HardwareRequestItem.objects.filter(product=product, request__makerspace_id=product.makerspace_id).filter(Q(request__accepted_at__isnull=False) | Q(issued_quantity__gt=0))
         .select_related("request", "request__requester", "request__accepted_by", "request__issued_by", "request__issue_evidence", "request__public_tool_loan", "product")
-        .order_by("-request__issued_at", "-request__created_at", "-pk")[:limit]
     )
+    # A line never issued has no issue date: it goes last, so it cannot push a real handover off the page.
+    items = list(lines.order_by(F("request__issued_at").desc(nulls_last=True), "-request__created_at", "-pk")[:limit])
+    # Whoever holds it now is named however long ago they took it.
+    held = list(lines.filter(issued_quantity__gt=F("returned_quantity") + F("damaged_quantity") + F("missing_quantity")))
+    shown = {item.pk for item in items}
+    items += [item for item in held if item.pk not in shown]
     requests = {item.request_id: item.request for item in items}
     loans = _product_public_loans(product, requests, limit)
     requests.update({loan.request_id: loan.request for loan in loans})
@@ -36,15 +42,28 @@ def build_inventory_chain_of_custody(product, *, limit=DEFAULT_LIMIT, actor=None
         request_item_id__in=items_by_id, asset__product_id=product.pk, asset__makerspace_id=product.makerspace_id,
     ).select_related("asset")
     links = links.order_by(Coalesce("returned_at", "issued_at").desc(nulls_last=True), "-pk")[:limit + 1]
-    events.extend(_asset_link_event(items_by_id[link.request_item_id], link) for link in links)
+    links = list(links)
+    still_out = HardwareRequestItemAsset.objects.filter(
+        request_item_id__in=items_by_id, asset__product_id=product.pk, asset__makerspace_id=product.makerspace_id,
+        outcome=HardwareRequestItemAsset.Outcome.ISSUED,
+    ).exclude(pk__in=[link.pk for link in links]).select_related("asset")
+    events.extend(_asset_link_event(items_by_id[link.request_item_id], link) for link in [*links, *still_out])
     for loan in loans:
         events.extend(_direct_loan_events(loan, actor))
     if request_ids:
         events.extend(_return_events(request_ids, limit=limit + 1, newest=True))
+        events.extend(_accountability_events(
+            request_ids, limit=limit + 1, newest=True,
+            matching=Q(request_item__product=product, makerspace_id=product.makerspace_id),
+        ))
     events.extend(_product_qr_scan_events(product, limit=limit + 1))
     events.extend(_evidence_events_for_requests(requests.values()))
     # Custody asks who has it now: a long history keeps its newest events, still oldest first.
-    ordered, truncated = _ordered(events, limit, newest=True)
+    on_loan = {item.request_id for item in held}
+    on_loan |= {loan.request_id for loan in loans if loan.status == PublicToolLoan.Status.CHECKED_OUT}
+    ordered, truncated = _ordered(events, limit, newest=True, keep=lambda event: (
+        event["detail"].get("request_id") in on_loan
+        and (event["kind"] in ("request_accepted", "direct_loan") or event["detail"].get("outcome") == "issued")))
     return {
         "product_id": product.pk,
         "product_name": product.name,
@@ -89,13 +108,15 @@ def _product_public_loans(product, requests, limit):
         Q(DataContains(OuterRef("asset_ids"), JSONArray("pk")))
         | Q(DataContains(OuterRef("asset_ids"), JSONArray(Cast("pk", CharField())))),
     )
-    return list(PublicToolLoan.objects.filter(
+    loans = PublicToolLoan.objects.filter(
         makerspace_id=product.makerspace_id, request__makerspace_id=product.makerspace_id,
     ).filter(
         Q(request_id__in=requests) | Q(Exists(matching_item)) | Q(Exists(matching_asset))
         | Q(target_type="product", target_id=product.pk) | Q(target_type="asset", target_id__in=assets.values("pk")),
     ).select_related("request", "request__issued_by", "request__issue_evidence", "request__requester")
-        .order_by("-checked_out_at", "-pk")[:limit])
+    newest = list(loans.order_by("-checked_out_at", "-pk")[:limit])
+    still_out = loans.filter(status=PublicToolLoan.Status.CHECKED_OUT).exclude(pk__in=[loan.pk for loan in newest])
+    return newest + list(still_out)
 
 
 def _product_qr_scan_events(product, *, limit=None):

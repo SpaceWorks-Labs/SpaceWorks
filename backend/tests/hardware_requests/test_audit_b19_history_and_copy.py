@@ -7,8 +7,9 @@ import pytest
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
-from apps.boxes.models import QrCode
+from apps.boxes.models import QrCode, QrScanEvent
 from apps.hardware_requests import notifications_loans, pickup_windows
+from apps.hardware_requests.lost_workflow import declare_lost
 from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.self_checkout_issue import checkout_tool
 from apps.hardware_requests.timeline_service_inventory import build_inventory_chain_of_custody
@@ -24,16 +25,54 @@ def test_a_truncated_chain_of_custody_still_names_the_newest_loan():
     space = make_space("b19-chain")
     staff = make_member("b19-chain-manager", space)
     product = make_product(space)
-    loans = []
-    for days in (3, 2, 1):
-        loan = make_issued_request(space, staff, [(product, 1)])
-        HardwareRequest.objects.filter(pk=loan.pk).update(issued_at=timezone.now() - timedelta(days=days))
-        loans.append(loan)
+    loan = make_issued_request(space, staff, [(product, 1)])
+    loan.items.update(returned_quantity=1)  # closed, so only its date can keep it on the page
+    qr = QrCode.objects.create(makerspace=space, target_type="product", target_id=product.pk)
+    for _ in range(2):  # scan rows are immutable, so the loan is dated after them instead
+        QrScanEvent.objects.create(makerspace=space, qr_code=qr, actor=staff, context=QrScanEvent.Context.ISSUE)
+    HardwareRequest.objects.filter(pk=loan.pk).update(issued_at=timezone.now() + timedelta(days=1))
 
-    data = build_inventory_chain_of_custody(product, limit=1)
+    data = build_inventory_chain_of_custody(product, limit=2)
 
     assert data["truncated"] is True
-    assert [event["detail"]["request_id"] for event in data["events"]] == [loans[-1].pk]
+    assert [event["kind"] for event in data["events"]] == ["qr_scan", "request_accepted"]
+    assert data["events"][-1]["detail"]["request_id"] == loan.pk
+
+
+def test_the_current_holder_is_shown_however_old_the_loan_is():
+    space = make_space("b19-holder")
+    staff = make_member("b19-holder-manager", space)
+    product = make_product(space)
+    now = timezone.now()
+    holder = make_issued_request(space, staff, [(product, 1)])
+    HardwareRequest.objects.filter(pk=holder.pk).update(issued_at=now - timedelta(days=400))
+    for days in (3, 2, 1):
+        closed = make_issued_request(space, staff, [(product, 1)])
+        closed.items.update(returned_quantity=1)
+        HardwareRequest.objects.filter(pk=closed.pk).update(issued_at=now - timedelta(days=days))
+    never_issued = make_accepted_request(space, product, 1)
+    HardwareRequest.objects.filter(pk=never_issued.pk).update(status="rejected")
+
+    data = build_inventory_chain_of_custody(product, limit=2)
+
+    named = [event["detail"]["request_id"] for event in data["events"]]
+    assert holder.pk in named and closed.pk in named and never_issued.pk not in named
+    assert data["quantity_summary"]["active_quantity"] == 1
+
+
+def test_the_custody_history_shows_that_the_item_was_declared_lost():
+    space = make_space("b19-lost")
+    staff = make_member("b19-lost-manager", space)
+    product = make_product(space)
+    loan = make_issued_request(space, staff, [(product, 1)])
+    declare_lost(staff, loan, reason="not_returned", remark="Three calls, no answer.")
+
+    events = build_inventory_chain_of_custody(product)["events"]
+
+    kinds = [event["kind"] for event in events]
+    assert kinds.index("request_accepted") < kinds.index("accountability")
+    lost = events[kinds.index("accountability")]
+    assert lost["actor"]["username"] == staff.username and lost["detail"]["issue_type"] == "missing"
 
 
 def test_the_self_checkout_audit_row_names_the_issue_photo(monkeypatch):

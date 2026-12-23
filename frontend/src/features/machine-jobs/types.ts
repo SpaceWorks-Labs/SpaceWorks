@@ -28,11 +28,15 @@ export type MemberJob = {
   copies: number; needed_by: string | null; created_at: string; event?: { id: number; title: string } | null;
   /** Decision 341: consumables the member may report on this job, with what is already recorded. */
   report_consumables?: ReportableConsumable[];
+  /** Decision 2193: on a re-run, whether the original payment covers it or it is charged when it completes. */
+  reprint_charge?: "" | "covered" | "at_completion";
 };
 
 export type ReportableConsumable = {
   key: string; name: string; kind: string; unit: string; required: boolean;
   attributes: Partial<Record<"material" | "colour" | "thickness" | "size", string[]>>; recorded_quantity: string | null;
+  /** The amount is only the member's own report; staff have not confirmed it (decision 2193). */
+  awaiting_confirmation?: boolean;
 };
 
 export type JobSubmitBody = {

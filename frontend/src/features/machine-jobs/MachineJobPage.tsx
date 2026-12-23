@@ -58,6 +58,9 @@ function JobDetail({ id, context }: { id: number; context: MemberJobsContext }) 
     meta={job ? [job.machine_type_name, plural(ph({ copies: job.copies }), { one: "# copy", other: "# copies" }), ...(job.needed_by ? [t`Needed by ${ph({ day: day(job.needed_by) })}`] : [])] : undefined}
     banner={job ? outcomeBanner(job) : undefined}
     main={job ? <div className="grid gap-5">
+      {job.reprint_charge ? <p className="text-sm text-muted">{job.reprint_charge === "covered"
+        ? t({ id: "machines.memberJob.reprintCovered", message: "This is a re-run. Your original payment covers it." })
+        : t({ id: "machines.memberJob.reprintCharged", message: "This is a re-run. It is charged when it completes." })}</p> : null}
       <JobPickupCard job={job} />
       <JobQuoteCard job={job} paymentsHref={context.path("member/payments")} onUpdated={updated} />
       <JobChangesPanel job={job} slug={context.slug} onUpdated={updated} />

@@ -94,11 +94,11 @@ describe("A22 registrations waiting on staff", () => {
     wrap(<EventRegistrationQueue makerspaceId={7} onOpenEvent={open} />);
     expect(await screen.findByText("Ana")).toBeInTheDocument();
     expect(request).toHaveBeenCalledWith("/admin/makerspace/7/event-registration-queue?page=1");
-    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    fireEvent.click(screen.getByRole("button", { name: "Approve Ana" }));
     await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/event-registrations/11/approve/", { method: "POST", body: "{}" }));
-    fireEvent.click(screen.getByRole("button", { name: "Give a place" }));
+    fireEvent.click(screen.getByRole("button", { name: "Give a place to Ben" }));
     await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/event-registrations/12/promote/", { method: "POST", body: "{}" }));
-    fireEvent.click(screen.getAllByRole("button", { name: "Open event" })[1]);
+    fireEvent.click(screen.getByRole("button", { name: "Open event Laser basics" }));
     expect(open).toHaveBeenCalledWith(5);
   });
 

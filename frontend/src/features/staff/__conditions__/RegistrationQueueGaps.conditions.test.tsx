@@ -27,7 +27,7 @@ beforeEach(() => { api.staffRequest.mockReset(); });
 describe("registration queue decisions", () => {
   it("a decision reloads the queue, the event's roster and detail, the event list and the dashboard", async () => {
     const invalidate = show(() => Promise.resolve(page([queued()])));
-    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Approve / }));
     await waitFor(() => expect(posts()).toHaveLength(1));
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["dashboard", 2] }));
     const keys = invalidate.mock.calls.map(call => JSON.stringify((call[0] as { queryKey: unknown[] }).queryKey));
@@ -37,20 +37,20 @@ describe("registration queue decisions", () => {
   });
   it("a waitlisted row says Give a place and cannot be turned down from here", async () => {
     show(() => Promise.resolve(page([queued({ status: "waitlisted" })])));
-    expect(await screen.findByRole("button", { name: "Give a place" })).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Turn down" })).toBeNull();
+    expect(await screen.findByRole("button", { name: /^Give a place / })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Turn down / })).toBeNull();
   });
   it("the row being decided is locked while its decision is in flight, so it cannot be sent twice", async () => {
     show(() => Promise.resolve(page([queued()])), () => new Promise(() => undefined));
-    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Approve / }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Approving…" })).toBeDisabled());
-    expect(screen.getByRole("button", { name: "Turn down" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Turn down / })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Approving…" }));
     expect(posts()).toHaveLength(1);
   });
   it("a refused decision on a turn-down closes the confirm and shows the refusal in an alert", async () => {
     show(() => Promise.resolve(page([queued()])), () => Promise.reject(new StructuredApiError(409, { detail: "Someone already decided this registration." })));
-    fireEvent.click(await screen.findByRole("button", { name: "Turn down" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Turn down / }));
     fireEvent.click(within_dialog("Turn down registration"));
     expect(await screen.findByRole("alert")).toHaveTextContent("Someone already decided this registration.");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

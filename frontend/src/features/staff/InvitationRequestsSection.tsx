@@ -1,5 +1,5 @@
 import { ph, plural, t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ConfirmDialog, EmptyState, ListRow, Pagination, RelativeTime, StatusPill } from "../../components/ui";
@@ -29,6 +29,7 @@ export function sortInvitationRequests(rows: InvitationRequest[]) {
 
 export function InvitationRequestsSection({ makerspaceId, roles }: { makerspaceId: number; roles: Role[] }) {
   const client = useQueryClient();
+  const reasonId = useId();
   const [page, setPage] = useState(1);
   const requests = useQuery({
     queryKey: [...membershipPlanKeys.invitationRequests(makerspaceId), page],
@@ -60,6 +61,7 @@ export function InvitationRequestsSection({ makerspaceId, roles }: { makerspaceI
       {requests.isLoading ? <LogoLoader label={t`Loading invitation requests…`} size={48} className="min-h-16 py-3" /> : null}
       {requests.isError ? <p className="text-sm text-danger" role="alert">{planErrorText(requests.error, t`Could not load invitation requests.`)}</p> : null}
       {requests.data && count === 0 ? <EmptyState message={t`No invitation requests yet. New requests appear here.`} /> : null}
+      {!roleId && pendingCount > 0 ? <p id={reasonId} className="mb-2 text-sm text-muted">{t`No role to invite with is available yet, so Invite is off.`}</p> : null}
       {rows.map((row) => {
         return (
           <ListRow key={row.id} title={row.name || row.email} identity={{ kind: "avatar", name: row.name || row.email, seed: row.email }}
@@ -74,11 +76,13 @@ export function InvitationRequestsSection({ makerspaceId, roles }: { makerspaceI
                   <button
                     className="desk-button-primary"
                     type="button"
+                    aria-label={t`Invite ${ph({ name: row.name || row.email })}`}
+                    aria-describedby={!roleId ? reasonId : undefined}
                     disabled={!roleId || invite.isPending || decline.isPending}
                     onClick={() => roleId && invite.mutate({ id: row.id, roleId })}
                   >
                     {t`Invite`}</button>
-                  <button className="desk-button" type="button" disabled={decline.isPending} onClick={() => { decline.reset(); setDeclining(row); }}>
+                  <button className="desk-button" type="button" disabled={decline.isPending} aria-label={t`Decline ${ph({ name: row.name || row.email })}`} onClick={() => { decline.reset(); setDeclining(row); }}>
                     {t`Decline`}</button>
                 </>
               ) : null}

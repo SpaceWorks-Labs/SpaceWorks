@@ -15,6 +15,7 @@ from apps.admin_api.serializers_machine_service import (
     ServiceCompleteSerializer,
     ServiceFailSerializer,
     ServiceRejectSerializer,
+    ServiceReprintSerializer,
     ServiceStartSerializer,
 )
 from apps.admin_api.views_machine_service_common import (
@@ -72,8 +73,8 @@ class _MachineServiceActionView(APIView):
             row = service_workflow.collect(row, request.user, **data)
         elif self.operation == "reprint":
             key = SubmissionKey.parse(request.headers.get("Idempotency-Key"), actor=request.user,
-                                      operation="machine_job_reprint", payload={"job_id": row.pk})
-            row = service_workflow.create_reprint(row, request.user, key=key)
+                                      operation="machine_job_reprint", payload={"job_id": row.pk, **data})
+            row = service_workflow.create_reprint(row, request.user, key=key, fault=data.get("fault", ""))
             row = _manageable_request(request.user, row.pk)
         elif self.operation == "close_failed":
             row = service_workflow_failure.close_failed(row, request.user)
@@ -152,9 +153,9 @@ class MachineServiceCollectView(_MachineServiceActionView):
 
 
 class MachineServiceReprintView(_MachineServiceActionView):
-    operation = "reprint"
+    input_serializer, operation = ServiceReprintSerializer, "reprint"
 
-    @extend_schema(tags=["Admin machine service"], summary="Create a printer reprint", request=EmptyServiceActionSerializer,
+    @extend_schema(tags=["Admin machine service"], summary="Create a printer reprint", request=ServiceReprintSerializer,
                    parameters=[IDEMPOTENCY_HEADER], responses={200: MachineServiceRequestSerializer, **SERVICE_ERRORS})
     def post(self, request, pk, *args, **kwargs):
         return super().post(request, pk, *args, **kwargs)

@@ -13,6 +13,7 @@ from apps.machines.service_consumption import debit_consumptions
 from apps.machines.service_workflow_measure import measure_unpooled as _measure_unpooled, record_profile as _record_profile
 from apps.machines.service_errors import ServiceConsumptionInvalid, ServiceInvalidTransition, ServiceMachineUnavailable
 from apps.machines.service_queue_notices import initiator_for, reevaluate_head, reserve_milestone
+from apps.machines.service_reprint_money import approved_quote, covers_rerun, record_late_fault
 from apps.machines.service_workflow_helpers import (
     _assert_request_write_allowed,
     _assert_submission_write_allowed,
@@ -102,6 +103,9 @@ def accept(service_request, actor, *, estimated_minutes=None, planned_grams=None
         _lock_scope(locked)
         if estimated_minutes is not None:
             locked.estimated_minutes = _minutes(estimated_minutes, "estimated_minutes")
+        if locked.prepay and not locked.reprint_of_id:
+            from apps.machines.service_workflow_review import release_sent_back_prepay
+            release_sent_back_prepay(locked)
         from apps.machines.job_rules import require_acceptable
         require_acceptable(locked, planned_grams=planned_grams, override_length=override_length)
         if planned_grams is not None:
@@ -118,7 +122,7 @@ def accept(service_request, actor, *, estimated_minutes=None, planned_grams=None
         if note:
             locked.reason = str(note).strip()
         locked.status, locked.handled_by, locked.accepted_by, locked.accepted_at = MachineServiceRequest.Status.ACCEPTED, actor, actor, timezone.now()
-        locked.save(update_fields=["status", "handled_by", "accepted_by", "accepted_at", "estimated_minutes", "planned_grams", "capability_payload", "reason", "updated_at"])
+        locked.save(update_fields=["status", "handled_by", "accepted_by", "accepted_at", "estimated_minutes", "planned_grams", "capability_payload", "reason", "prepay", "updated_at"])
         _audit_transition(actor, locked, "accepted")
         reevaluate_head(locked, initiator=initiator_for(actor))
         _notify_after_commit(locked, "accepted")
@@ -229,7 +233,7 @@ def fail(service_request, actor, *, reason, percent_complete, actual_minutes, co
         return locked
 
 
-def create_reprint(service_request, actor, *, key=None):
+def create_reprint(service_request, actor, *, key=None, fault=""):
     with transaction.atomic():
         _assert_request_write_allowed(service_request)
         assert_write_allowed(service_request.makerspace_id)
@@ -254,9 +258,8 @@ def create_reprint(service_request, actor, *, key=None):
         from apps.managed_hosting.extra_quotas import check_extra_quota
         check_extra_quota(original.makerspace, "machine_jobs_monthly")
         _check_printer_capacity(original.makerspace, target.machine_type)
-        # Decision 2193: only a re-run after the space's own fault is covered by the original's charge;
-        # every other reprint is new work, charged when it completes.
-        covered = original.status == MachineServiceRequest.Status.FAILED and original.fail_fault == "space"
+        record_late_fault(original, actor, fault)
+        covered = covers_rerun(original)  # decision 2232; anything else is charged when it completes
         child = MachineServiceRequest.objects.create(
             bucket=original.bucket, queue=original.queue, makerspace=original.makerspace, requester=original.requester, member=original.member,
             requester_name=original.requester_name, contact_email=original.contact_email, contact_phone=original.contact_phone,
@@ -268,7 +271,7 @@ def create_reprint(service_request, actor, *, key=None):
             submission_key_fingerprint=key.key if key else "", submission_payload_fingerprint=key.payload if key else "",
             # A re-run keeps the original's place (#142: reprints keep their place).
             queued_at=original.queued_at or original.created_at, urgent=original.urgent,
-            prepay=covered and original.prepay,
+            prepay=covered, **approved_quote(original),
             copies=original.copies, own_material=original.own_material, material_note=original.material_note,
         )
         _audit_transition(actor, child, "reprint_created", extra={"reprint_of_id": root.pk})

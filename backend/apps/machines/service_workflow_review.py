@@ -65,6 +65,23 @@ def _require_unsettled(locked):
             "refund is raised for staff to decide) and ask the member to send it again."))
 
 
+def release_sent_back_prepay(locked):
+    """Decision 2232: a prepaid job sent back for changes needs a new quote and payment before it can be
+    accepted. Only a charge still paid and untouched carries over; with charges off the job is free."""
+    from apps.machines import job_charges
+    from apps.machines.service_reprint_money import money_still_held
+    if job_policy.charges_tracked(locked.makerspace):
+        payment = job_charges.payment_for(locked)
+        if job_charges.settled(payment) and money_still_held(payment):
+            return
+        # A job that now prices at nothing cannot be quoted, so it must not be refused either.
+        if quote_preview(locked, minutes=locked.estimated_minutes or 0).total > 0:
+            raise ServiceInvalidTransition(gettext(
+                "This job is paid in advance and was sent back for changes. Send a new quote; it joins the queue "
+                "once the member approves it and pays."))
+    locked.prepay = False
+
+
 def request_changes(service_request, actor, *, code, message):
     if code not in CHANGE_CODES or not str(message or "").strip():
         raise ServiceConsumptionInvalid("Choose a reason and write what the member should change.")

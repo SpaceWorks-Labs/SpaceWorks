@@ -1,6 +1,6 @@
 import { setRouteSessionContext } from "../../lib/api/sessionContext";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, act } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { SetupChecklist } from "./SetupChecklist";
@@ -79,4 +79,13 @@ it("does not open the guided setup by itself once something is set up", async ()
   mount();
   expect(await screen.findByRole("button", { name: "Start guided setup" })).toBeVisible();
   expect(screen.queryByRole("dialog", { name: "Guided setup" })).not.toBeInTheDocument();
+});
+it("can bring back a checklist hidden by mistake (screens-01b F34)", async () => {
+  const { toastStore, undoToast } = await import("../../components/ui/toastStore");
+  mount();
+  fireEvent.click(await screen.findByRole("button", { name: "Hide setup checklist" }));
+  expect(screen.queryByRole("heading", { name: /Next steps for Forge/ })).toBeNull();
+  const last = toastStore.snapshot().at(-1)!;
+  await act(async () => { await undoToast(last.id); });
+  expect(await screen.findByRole("heading", { name: /Next steps for Forge/ })).toBeVisible();
 });

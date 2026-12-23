@@ -2,6 +2,8 @@ import { t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useContext, useId, useState, type ReactNode } from "react";
 
+import { ErrorBlock } from "../../components/ui";
+import { isRetryable } from "../../lib/api/errors";
 import { staffRequest } from "../../lib/api";
 import { formatDateTime } from "../../lib/format";
 import { opsStatusLabel } from "./opsPresentation";
@@ -36,7 +38,9 @@ function RelatedFacts({ tenant, kind, id, actorId }: Subject & { actorId: number
       onClick={() => setOpen(value => !value)}>{open ? t`Hide related activity` : t`View related activity`}</button>
     <div id={panelId} className="grid gap-2" hidden={!open}>{open ? <>
       {facts.isPending ? <LogoLoader label={t`Loading related activity…`} size={48} className="min-h-16 py-3" /> : null}
-      {facts.isError ? <p role="alert">{t`Related activity is unavailable for your access.`}</p> : null}
+      {facts.isError ? isRetryable(facts.error)
+        ? <ErrorBlock error={facts.error} resource={t`related activity`} onRetry={() => { void facts.refetch(); }} />
+        : <p role="alert">{t`Related activity is unavailable for your access.`}</p> : null}
       {facts.data ? <div className="grid gap-3 sm:grid-cols-2">
         {facts.data.registrations ? <Card title={t`Registrations`} source={facts.data.registrations.source}>
           {Object.entries(facts.data.registrations.by_status as Counts).map(([status, n]) => <Row key={status} label={opsStatusLabel(status)} value={n} />)}

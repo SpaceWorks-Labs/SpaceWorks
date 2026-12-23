@@ -1,3 +1,4 @@
+import { StructuredApiError } from "../../lib/api/errors";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -38,7 +39,7 @@ it("shows each booking fact with its own source and the privacy-withheld booker"
 });
 
 it("reports an unavailable view without inventing sections", async () => {
-  api.staffRequest.mockRejectedValue(new Error("404"));
+  api.staffRequest.mockRejectedValue(new StructuredApiError(404, { detail: "Not found." }));
   render(view("event"));
   fireEvent.click(screen.getByRole("button", { name: "View related activity" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("unavailable for your access");
@@ -51,4 +52,12 @@ it.each(["event", "booking"] as const)("hides the %s panel for another tenant or
     expect(screen.queryByRole("button", { name: "View related activity" })).toBeNull();
     result.unmount();
   }
+});
+
+it("calls a server fault a fault and offers Retry (screens-01b F22)", async () => {
+  api.staffRequest.mockRejectedValue(new StructuredApiError(500, { detail: "down" }));
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{view("event").props.children}</QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "View related activity" }));
+  expect(await screen.findByRole("button", { name: /Retry|Try again/ })).toBeVisible();
+  expect(screen.queryByText(/unavailable for your access/)).toBeNull();
 });

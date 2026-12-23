@@ -1,3 +1,4 @@
+import { StructuredApiError } from '../../lib/api/errors';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,7 +13,7 @@ beforeEach(() => { vi.mocked(staffRequest).mockReset(); });
 
 describe('OrganizationEmailSender (OR-11)', () => {
   it('renders nothing until the sender loads, and nothing when the load fails', async () => {
-    vi.mocked(staffRequest).mockImplementation(async () => { throw new Error('forbidden') });
+    vi.mocked(staffRequest).mockImplementation(async () => { throw new StructuredApiError(403, { detail: 'forbidden' }); });
     const qc = client();
     const { container } = mount(qc);
     await waitFor(() => expect(qc.getQueryState(['organization-email-sender', 12])?.status).toBe('error'));
@@ -44,4 +45,17 @@ describe('OrganizationEmailSender (OR-11)', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('Co-host senders are off');
     expect(screen.queryByText('Sender saved.')).toBeNull();
   });
+});
+
+it('offers Retry on an outage, and drops the saved note on the next edit (screens-01b F22 F24)', async () => {
+  vi.mocked(staffRequest).mockRejectedValueOnce(new StructuredApiError(500, { detail: 'down' }));
+  mount();
+  const retry = await screen.findByRole('button', { name: /Retry|Try again/ });
+  vi.mocked(staffRequest).mockImplementation(async (_p: string, o?: RequestInit) =>
+    (o?.method === 'PUT' ? { ...JSON.parse(String(o.body)), updated_at: 'now' } : { sender_name: 'Club', reply_to: '', updated_at: null }) as never);
+  fireEvent.click(retry);
+  fireEvent.click(await screen.findByRole('button', { name: 'Save sender' }));
+  expect(await screen.findByText('Sender saved.')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Sender name'), { target: { value: 'New' } });
+  expect(screen.queryByText('Sender saved.')).toBeNull();
 });

@@ -3,6 +3,7 @@ import { consoleSessionHref } from "../../lib/api/sessionContext";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Icon, ProgressBar } from "../../components/ui";
+import { toast } from "../../components/ui/toastStore";
 import { readStorage, writeStorage } from "../../lib/safeStorage";
 import { staffTabPath } from "./staffTabs";
 import { setupSteps, type SetupState } from "./setupChecklistState";
@@ -47,7 +48,8 @@ export function SetupChecklist({ makerspace, owner, allowedTabs, guestOnly, sing
         <h2 id="setup-heading" className="text-sm font-semibold">{t`Next steps for ${ph({ makerspaceName: makerspace.name })}`}{steps.length ? t` — ${done} of ${ph({ stepsCount: steps.length })} done` : ""}</h2>
         <p className="mt-1 text-sm">{t`Ticks appear as you set things up; this card goes away when everything is done.`}</p>
       </div>
-      <button className="desk-button-ghost" type="button" aria-label={t`Hide setup checklist`} onClick={() => { writeStorage(key, "true"); setDismissed(true); }}>{t`Hide`}</button>
+      <button className="desk-button-ghost" type="button" aria-label={t`Hide setup checklist`} onClick={() => { writeStorage(key, "true"); setDismissed(true);
+        toast(t`Setup checklist hidden in this browser.`, { undo: async () => { writeStorage(key, "false"); setDismissed(false); } }); }}>{t`Hide`}</button>
     </div>
     {query.isLoading ? <LogoLoader label={t`Checking setup…`} size={48} className="min-h-16 py-3" /> : null}
     {query.error ? <p role="alert" className="mt-3 text-sm text-danger">{t`Could not check setup: ${ph({ errorMessage: query.error.message })}`}</p> : null}

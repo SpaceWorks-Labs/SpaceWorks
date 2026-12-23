@@ -97,8 +97,8 @@ describe("editing", () => {
   it("a host with no warranty yet offers Save immediately and says documents need a saved record", async () => {
     api.getWarranty.mockResolvedValue(null);
     mount();
-    expect(await screen.findByText("Save warranty details first to attach documents.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save changes" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Save changes" })).toBeInTheDocument();
+    expect(screen.getByText("Save warranty details first to attach documents.")).toBeInTheDocument();
     expect(screen.queryByLabelText("Add warranty documents")).toBeNull();
   });
   it("read-only mode disables fields and hides save, remove and upload", async () => {
@@ -201,4 +201,28 @@ describe("fallback messages for non-Error failures", () => {
     fireEvent.change(await screen.findByLabelText("Add warranty documents"), { target: { files: [new File(["a"], "a.pdf")] } });
     expect(await screen.findByText("Could not upload a.pdf. Upload failed.")).toBeInTheDocument();
   });
+});
+
+it("keeps typed details when an upload reloads the warranty (screens-01b F23)", async () => {
+  mount();
+  fireEvent.change(await screen.findByDisplayValue("Hakko"), { target: { value: "Weller" } });
+  api.getWarranty.mockResolvedValue(warranty({ vendor_contact: "new@hakko.test" }));
+  const calls = api.getWarranty.mock.calls.length;
+  fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(["x"], "a.pdf", { type: "application/pdf" })] } });
+  await waitFor(() => expect(api.getWarranty.mock.calls.length).toBeGreaterThan(calls));
+  expect(screen.getByDisplayValue("Weller")).toBeInTheDocument();
+});
+
+it("cannot be typed in before it has loaded, and a refused removal speaks inside its dialog (screens-01b F21 F23)", async () => {
+  let answer!: (value: Warranty) => void;
+  api.getWarranty.mockImplementationOnce(() => new Promise(resolve => { answer = resolve; }));
+  mount();
+  expect(dateInput("Purchased")).toBeDisabled();
+  answer(warranty());
+  await screen.findByDisplayValue("Hakko");
+  api.deleteWarrantyDocument.mockRejectedValue(new Error("Document is locked"));
+  fireEvent.click(screen.getAllByRole("button", { name: /Delete|Remove/ })[0]);
+  const dialog = screen.getByRole("dialog");
+  fireEvent.click(within(dialog).getByRole("button", { name: /Delete|Remove/ }));
+  expect(await within(dialog).findByRole("alert")).toHaveTextContent("Document is locked");
 });

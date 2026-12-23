@@ -1,6 +1,6 @@
 import { ph, t } from "@lingui/core/macro";
 import { ConfirmDialog, ErrorBlock, SettingsActions, SettingsRow } from "../../components/ui";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { WarrantyStatusBadge } from "./WarrantyStatusBadge";
@@ -15,6 +15,7 @@ import {
   type WarrantyPayload,
 } from "./warrantyApi";
 import { LogoLoader } from "../../components/LogoLoader";
+import { useServerDraft } from "../../lib/useServerDraft";
 import { isRetryable } from "../../lib/api/errors";
 import { requireUrl, safeStorageUrl } from "../../lib/urlSafety";
 
@@ -49,13 +50,12 @@ export function WarrantySection({ hostKind, hostId, disabled = false }: Warranty
     queryKey,
     queryFn: () => getWarranty(hostKind, hostId),
   });
-  const [form, setForm] = useState<WarrantyForm>(emptyForm);
+  // F23: typed details survive the refetch an upload or removal starts, and nothing can be typed before they load.
+  const draft = useServerDraft(formFromWarranty(warranty.data ?? null));
+  const { value: form, set: setForm } = draft;
+  const locked = disabled || !warranty.isSuccess;
   const [documentError, setDocumentError] = useState("");
   const [deleteId, setDeleteId] = useState<number | null>(null);
-
-  useEffect(() => {
-    setForm(formFromWarranty(warranty.data ?? null));
-  }, [warranty.data]);
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey });
@@ -66,6 +66,7 @@ export function WarrantySection({ hostKind, hostId, disabled = false }: Warranty
     mutationFn: () => saveWarranty(hostKind, hostId, payloadFromForm(form)),
     onSuccess: (updated) => {
       queryClient.setQueryData(queryKey, updated);
+      draft.reset();
       queryClient.invalidateQueries({ queryKey: ["warranties"] });
     },
   });
@@ -126,32 +127,32 @@ export function WarrantySection({ hostKind, hostId, disabled = false }: Warranty
           label={t`Purchased`}
           type="date"
           value={form.purchased_on}
-          disabled={disabled || save.isPending}
+          disabled={locked || save.isPending}
           onChange={(value) => setForm((currentForm) => ({ ...currentForm, purchased_on: value }))}
         />
         <WarrantyInput
           label={t`Expires`}
           type="date"
           value={form.warranty_expires_on}
-          disabled={disabled || save.isPending}
+          disabled={locked || save.isPending}
           onChange={(value) => setForm((currentForm) => ({ ...currentForm, warranty_expires_on: value }))}
         />
         <WarrantyInput
           label={t`Vendor`}
           value={form.vendor_name}
-          disabled={disabled || save.isPending}
+          disabled={locked || save.isPending}
           onChange={(value) => setForm((currentForm) => ({ ...currentForm, vendor_name: value }))}
         />
         <WarrantyInput
           label={t`Contact`}
           value={form.vendor_contact}
-          disabled={disabled || save.isPending}
+          disabled={locked || save.isPending}
           onChange={(value) => setForm((currentForm) => ({ ...currentForm, vendor_contact: value }))}
         />
       </div>
 
-      {!disabled && (!current || JSON.stringify(form) !== JSON.stringify(formFromWarranty(current))) ? <SettingsActions pending={save.isPending}
-        onDiscard={() => setForm(formFromWarranty(current ?? null))} onSave={() => save.mutate()} /> : null}
+      {!locked && (!current || JSON.stringify(form) !== JSON.stringify(formFromWarranty(current))) ? <SettingsActions pending={save.isPending}
+        onDiscard={() => { draft.reset(); save.reset(); }} onSave={() => save.mutate()} /> : null}
       {save.error ? <ErrorBlock error={save.error} /> : null}
 
       <div className="mt-3 border-t border-line pt-3">
@@ -204,9 +205,8 @@ export function WarrantySection({ hostKind, hostId, disabled = false }: Warranty
           )
         ) : null}
         {documentError ? <p className="mt-2 text-xs text-danger" role="alert">{documentError}</p> : null}
-        {remove.error instanceof Error ? <p className="mt-2 text-xs text-danger">{remove.error.message}</p> : null}
       </div>
-      <ConfirmDialog open={deleteId !== null} title={t`Remove warranty document?`} message={t`The file will no longer be attached to this warranty.`} confirmLabel={t`Remove`} tone="danger" pending={remove.isPending} onCancel={() => setDeleteId(null)} onConfirm={() => { if (deleteId !== null) remove.mutate(deleteId); }} />
+      <ConfirmDialog open={deleteId !== null} title={t`Remove warranty document?`} message={t`The file will no longer be attached to this warranty.`} confirmLabel={t`Remove`} tone="danger" pending={remove.isPending} error={remove.error} onCancel={() => { setDeleteId(null); remove.reset(); }} onConfirm={() => { if (deleteId !== null) remove.mutate(deleteId); }} />
     </section>
   );
 }

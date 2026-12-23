@@ -160,6 +160,14 @@ def pending_claims(service_request):
     return [row for row in latest(service_request, CLAIM) if row.definition_id not in settled]
 
 
+def awaits_staff_price(service_request):
+    """A member reported a priced material nobody confirmed; only staff can put it on the charge."""
+    from .job_policy import charges_tracked
+    return (not service_request.prepay and charges_tracked(service_request.makerspace)
+            and any(row.definition.is_active and (row.definition.unit_price or 0) > 0
+                    for row in pending_claims(service_request)))
+
+
 def _already_recorded(definition):
     return ValidationError({"consumables": gettext("{name} was already recorded for this job.").format(
         name=definition.name), "code": "consumable_already_recorded"})

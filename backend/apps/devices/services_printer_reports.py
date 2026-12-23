@@ -17,6 +17,7 @@ from apps.devices.report_replay import (
 )
 from apps.devices.serializers_printers import ResultSerializer, TelemetrySerializer
 from apps.devices.services_printer_events import record
+from apps.machines.consumable_usage import awaits_staff_price
 from apps.machines.models import MachineConsumable
 
 
@@ -172,6 +173,7 @@ def _write_claim(job, command, device, binding, payload, consumables, *, hold, p
     job.reported_at = timezone.now()
     for field in ("outcome", "actual_minutes", "failure_reason", "percent_complete", "actual_grams", "actual_quantity"):
         setattr(job, field, payload[field])
+    hold = hold or (job.outcome == "completed" and awaits_staff_price(job.service_request))
     job.state = "reported" if auto_applies(binding) and not hold else "needs_review"
     job.save(update_fields=["terminal_operation_id", "report_sha256", "reported_at", "outcome", "actual_minutes",
                            "failure_reason", "percent_complete", "actual_grams", "actual_quantity", "state"])

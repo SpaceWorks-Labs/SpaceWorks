@@ -70,6 +70,8 @@ To read the script before running it, download it first (`curl -fsSLo install.sh
   `external` at the file scanning question. See [Events operator setup](../events/operations.md).
 - `curl`, `tar`, `bash` and Python 3.10 or newer. The installer offers to install Python on Debian, Ubuntu
   and Fedora.
+- **On a Mac, a newer Bash.** The Bash that comes with macOS is too old; the installer needs 4.4 or newer. With
+  [Homebrew](https://brew.sh), run `brew install bash` first.
 - Outbound access to `github.com`, `api.github.com` and `ghcr.io`.
 - Ports 80 and 443 free (the installer warns if not).
 

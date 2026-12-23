@@ -47,7 +47,7 @@ The longer comparison table lives in [Choose your hosting](../choose-your-hostin
 
 | Profile | Memory | Disk | CPU | Notes |
 | --- | --- | --- | --- | --- |
-| Full server (installer) | 2 GB is the floor (with swap), 4 GB recommended; the installer warns below that | 10 GB free, plus room for backups and uploaded files | Not checked by the installer; any modern 64-bit x86_64 or arm64 CPU | Linux with root or `sudo`, or macOS with Docker Desktop. Ports 80 and 443 free for automatic HTTPS. |
+| Full server (installer) | 2 GB is the floor (with swap), 4 GB recommended; the installer warns below that. 3 GB more with [Events on a public domain](../events/operations.md), for the virus scanner | 10 GB free, plus room for backups and uploaded files | Not checked by the installer; any modern 64-bit x86_64 or arm64 CPU | Linux with root or `sudo`, or macOS with Docker Desktop. Ports 80 and 443 free for automatic HTTPS. |
 | API-only | Slightly less (no website container) | Same | Same | Mobile apps and integrations, or a website hosted elsewhere. |
 | Cloud provider recipe | Set by your provider plan | Provider database and buckets | Provider plan | You supply PostgreSQL 16 or 17, two buckets and a mail provider. |
 | Free profile | One small web container (the recipe targets a 512 MB free instance) | External database and storage free tiers | Shared | Hard caps; reminders may be late; no scheduled database dump. |

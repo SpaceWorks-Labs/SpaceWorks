@@ -31,7 +31,7 @@ case "$kernel" in
     ;;
   MINGW*|MSYS*|CYGWIN*) HOST_KIND=windows ;;
   Darwin) HOST_KIND=macos ;;
-  *) die "Unsupported host '$kernel'. Use Linux, Windows Git Bash, or macOS with Docker Desktop." ;;
+  *) die "Unsupported host '$kernel'. Use Linux, macOS with Docker Desktop, or WSL2 (Ubuntu) on Windows." ;;
 esac
 say "Architecture: $ARCH; host: $HOST_KIND${PACKAGE_FAMILY:+/$PACKAGE_FAMILY}."
 # Host privilege and install-directory privilege are independent decisions.

@@ -179,6 +179,7 @@ flowchart TD
 | --- | --- |
 | `No terminal is available to answer the installer questions` | Run it from an interactive SSH/terminal session, or use `--non-interactive --answers-file`. |
 | `Windows is not supported directly` | You started a new install outside Linux. See where it can run in [Quick install](hosting/quick-install.md). |
+| `SpaceWorks requires Bash 4.4+` | On a Mac, run `brew install bash`, open a new terminal and try again. |
 | `Could not download` / `Could not reach` | The server cannot reach `github.com`, or a proxy rewrites TLS. Check `curl -I https://github.com` and retry. |
 | `Checksum mismatch` | The download was corrupted or altered. Nothing was installed; retry, and report it if it repeats. |
 | `No published release ... was found` | Check `--version` and `--repo`; a fork must run its **Continuous Release** workflow once. |
@@ -187,7 +188,7 @@ flowchart TD
 | `rollback_backup_unverified` | Check that the verified backup and matching host snapshot from the latest update are present and intact. |
 | `TCP port N is already in use` | Stop the program holding it (`sudo ss -ltnp 'sport = :N'`), or choose the own-reverse-proxy HTTPS option (port 8080). |
 | `At least 10 GB of free disk is needed` / `Insufficient host capacity` | Free disk on the install directory and Docker's data root (`docker info --format '{{.DockerRootDir}}'`). |
-| `Warning: ... MiB RAM detected` | Add RAM or swap; the stack can be slow or restart under memory pressure. |
+| `Warning: ... MiB RAM detected` | Add RAM or swap; the stack can be slow or restart under memory pressure. To change what each container may use, see [memory limits](environment-operations.md#memory-limits-for-containers). |
 | `Docker is inaccessible` / `Docker Desktop is installed but not running` | Start Docker (`sudo systemctl start docker`, or Docker Desktop), then rerun. If you were just added to the `docker` group, sign out and back in. |
 | `... contains state without a completed version marker` | A previous install stopped part-way: rerun with `--resume`, or move that directory aside. |
 | `This install already has a frontend mode` | Full/API-only is chosen at first install; see [API-only and external storage](self-hosting.md). |

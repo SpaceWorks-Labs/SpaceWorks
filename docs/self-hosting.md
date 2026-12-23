@@ -16,9 +16,9 @@ It resolves the latest published, non-draft, non-prerelease GitHub release built
 from `SPACEWORKS_REPOSITORY` (default `SpaceWorks-Labs/SpaceWorks`), downloads that release's deploy bundle (verified against its `SHA256SUMS`, and its cosign signature when `cosign` is installed), and pins the published backend/frontend images to its immutable version.
 The accepted version format is `X.Y.Z-main.<run>.<12-hex sha>`; there is no release channel choice;
 `--version` pins one published release (1.0.0 or newer) and an older one is refused over an existing
-install (forward-only). New installs run on Linux or macOS; on Windows use WSL2 or a Linux VM.
+install (forward-only). Where new installs can run is in [Quick install](hosting/quick-install.md).
 Before mutating the host it checks x86_64/aarch64 support, distribution/dependency handling, Docker,
-8 GiB of free disk (and warns below about 4 GiB RAM), release availability, and existing state;
+10 GB of free disk (and warns below about 4 GB RAM), release availability, and existing state;
 `--dry-run` runs those checks and prints the plan without changing anything. Options and the
 troubleshooting table are in [Install and update](install-and-update.md#install-in-one-line). Linux dependency
 installation supports apt, dnf/yum, pacman and zypper families identified from `/etc/os-release`.
@@ -264,10 +264,8 @@ The published release image uses the default. The trade-offs and how to verify a
 For a guided first run that generates secrets, the atomic pointer and `.env`, use the curl installer or
 `setup.sh` at the repo root (see [setup-for-makerspaces.md](setup-for-makerspaces.md)).
 
-Windows has two explicit support tiers. Install, normal Compose operation, upgrades and module changes
-work natively with Docker Desktop plus Git Bash. In-place restore, backup import and compound recovery
-must run under WSL2: their security boundary depends on Linux AF_UNIX sockets and root-owned-file trust
-semantics and is deliberately not emulated on Windows.
+Older installs that already run natively on Windows can still be updated. What works there, and what does not, is in
+the [Windows support boundary](install-and-update.md#windows-support-boundary).
 
 > The frontend container's nginx proxies `/api/`, `/static/`, and the docs routes to the backend.
 > The **single published port (80)** serves the public app, the React staff console at `/admin`,
@@ -1067,6 +1065,10 @@ authenticator and recovery codes (passkeys only when this server answers on the 
 devices never travel, so everyone signs in again. If an email already exists here, the import refuses: pass a
 `--decisions` file that links that person instead. Re-issue kiosk station URLs and PINs afterwards. Archive
 the space on the source once the move is confirmed.
+
+If the import stops part way, run the same command again with `--retry <import number>` (printed when it
+starts). See [If the import stops](how-to/move-a-space.md#if-the-import-stops). If the source space was reopened
+after the export, the file misses every later change: ask for a new export.
 
 The source deletes self-host move exports after `SELFHOST_MOVE_ARTIFACT_RETENTION_DAYS`
 (7 days by default). Set it to 0 to disable time-based cleanup. Purging the source space

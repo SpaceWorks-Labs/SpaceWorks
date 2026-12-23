@@ -14,6 +14,7 @@ ENTRIES = (
     P("card_design.submitted", gettext_noop("Card design submitted for approval"), (*_DESIGN, "approval_id")),
     P("card_design.approved", gettext_noop("Card design approved"), (*_DESIGN, "approval_id")),
     P("card_design.rejected", gettext_noop("Card design sent back"), (*_DESIGN, "approval_id")),
+    P("card_design.approval_withdrawn", gettext_noop("Card design approval request withdrawn"), (*_DESIGN, "approval_id")),
     P("card_design.reset", gettext_noop("Card design reset to a template"), ("design_id", "domain", "revision")),
     P("card_design.deleted", gettext_noop("Card design override deleted"), ("design_id", "domain")),
     P("card_design.archived", gettext_noop("Card design override archived"), ("design_id", "domain")),
@@ -32,6 +33,7 @@ ENTRIES = (
     P("card_job.failed", gettext_noop("Card job failed"), ("job_id", "kind", "done", "failed")),
     P("card_job.cancelled", gettext_noop("Card job cancelled"), ("job_id", "kind", "done", "failed")),
     P("card_job.result_downloaded", gettext_noop("Card job file downloaded"), ("job_id",)),
+    P("card.holder_erased", gettext_noop("Card holder details erased"), ("card_id", "holder_kind")),
     P("card.extras_optin_changed", gettext_noop("Card extras opt-in changed"), ("card_id", "holder_kind", "opted_in")),
     P("card.photo_requested", gettext_noop("New card photo requested"), ("card_id", "holder_kind", "request_id")),
     P("card.photo_cleanup_accepted", gettext_noop("Cleaned card photo accepted"), ("card_id", "job_id")),
@@ -91,5 +93,6 @@ ENTRIES = (
     P("wallet_pass.guest_issued", gettext_noop("Guest pass added to a wallet"), ("pass_id", "platform")),
     # Apple's pass web service: a device asked for (or stopped) updates to a pass. No device id is kept here.
     P("wallet_pass.device_registered", gettext_noop("Wallet pass device registered"), ("pass_id", "platform", "created")),
-    P("wallet_pass.device_unregistered", gettext_noop("Wallet pass device unregistered"), ("pass_id", "platform")),
+    P("wallet_pass.device_unregistered", gettext_noop("Wallet pass device unregistered"),
+      ("pass_id", "platform", "reason", "count")),
 )

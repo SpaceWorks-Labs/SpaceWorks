@@ -121,6 +121,21 @@ def test_rejecting_keeps_published_and_editing_withdraws_a_pending_request():
     designs.save(editor, CardDesign.objects.get(pk=design.pk), build("bold", "event_card"),
                  expected_revision=design.revision)
     assert not design.approvals.filter(decision="pending").exists()
+    withdrawn = design.approvals.get(decision="withdrawn")
+    row = AuditLog.objects.get(action="card_design.approval_withdrawn", target_id=str(design.pk))
+    assert (row.actor_id, row.meta["approval_id"], row.meta["revision"]) == (editor.pk, withdrawn.pk, withdrawn.revision)
+
+
+def test_publishing_over_a_pending_request_records_the_withdrawal():
+    space = card_space("cd-publish-over", features=("events.id_cards",))
+    sm = manager(space)
+    editor = custom_staff(space, ["event_manager"], "cardeditor4")
+    approval.set_level(sm, space, "event", True)
+    _event, design = _event_design(space, sm)
+    waiting = designs.submit(editor, design)
+    designs.publish(sm, CardDesign.objects.get(pk=design.pk))
+    row = AuditLog.objects.get(action="card_design.approval_withdrawn", target_id=str(design.pk))
+    assert (row.actor_id, row.meta["approval_id"]) == (sm.pk, waiting.pk)
 
 
 def test_api_list_save_publish_and_export_import():

@@ -58,6 +58,18 @@ def validated(makerspace_id, document, *, check_contrast=True, domain=None):
 
 
 
+def _withdraw_pending(actor, design):
+    """Close the requests waiting on this design, each with its own audit row: the requester sees who and when."""
+    pending = list(design.approvals.filter(decision=CardDesignApproval.Decision.PENDING))
+    for row in pending:
+        row.decision, row.decided_at, row.decided_by = CardDesignApproval.Decision.WITHDRAWN, timezone.now(), actor
+        row.save(update_fields=["decision", "decided_at", "decided_by"])
+        audit.record(actor, "card_design.approval_withdrawn", makerspace=design.makerspace, target=design,
+                     meta={"design_id": design.pk, "domain": design.domain, "revision": row.revision,
+                           "event_id": design.event_id, "programme_id": design.programme_id, "approval_id": row.pk})
+    return pending
+
+
 @transaction.atomic
 def save(actor, design, document, *, expected_revision, acted_for=None, unlock=False, name=None, force_revision=False):
     design = _locked_editable(design)
@@ -75,10 +87,7 @@ def save(actor, design, document, *, expected_revision, acted_for=None, unlock=F
     design.document = clean
     design.revision += 1
     design.updated_by = actor
-    pending = design.approvals.filter(decision=CardDesignApproval.Decision.PENDING).first()
-    if pending:
-        pending.decision, pending.decided_at = CardDesignApproval.Decision.WITHDRAWN, timezone.now()
-        pending.save(update_fields=["decision", "decided_at"])
+    pending = _withdraw_pending(actor, design)
     if design.status != CardDesign.Status.PUBLISHED or pending:
         design.status = CardDesign.Status.DRAFT
     design.save()
@@ -121,8 +130,7 @@ def publish(actor, design, *, acted_for=None):
     if approval.needs_approval(actor, design):
         raise PermissionDenied(gettext("This design needs approval. Submit it for approval instead."))
     document = validated(design.makerspace_id, design.document, domain=design.domain)
-    design.approvals.filter(decision=CardDesignApproval.Decision.PENDING).update(
-        decision=CardDesignApproval.Decision.WITHDRAWN, decided_at=timezone.now(), decided_by=actor)
+    _withdraw_pending(actor, design)
     if design.revision != design.published_revision or design.status != CardDesign.Status.PUBLISHED:
         _publish(actor, design, document, acted_for=acted_for)
     else:

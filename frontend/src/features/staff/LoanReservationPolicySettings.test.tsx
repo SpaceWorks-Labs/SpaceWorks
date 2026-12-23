@@ -40,3 +40,15 @@ it("shows a settings-authority refusal", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("locked by the Space Manager");
 });
+
+it("P7-F2: an emptied box is refused with a field error and never saved as 0 (never expire)", async () => {
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
+    <LoanReservationPolicySettings makerspaceId={7} /></QueryClientProvider>);
+  const pickup = await screen.findByLabelText(/Hours to collect an accepted request/);
+  fireEvent.change(pickup, { target: { value: "" } });
+  expect(pickup).toHaveValue(null);
+  expect(pickup).toHaveAttribute("aria-invalid", "true");
+  expect(screen.getByText("Enter a number.")).toBeInTheDocument();
+  fireEvent.submit(pickup.closest("form")!);
+  expect(request.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
+});

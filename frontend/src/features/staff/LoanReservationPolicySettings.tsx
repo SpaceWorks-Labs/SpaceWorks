@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { ErrorText, Field, SettingsRow } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
+import { parseIntegerDraft } from "../../lib/integerDraft";
 import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { useStaffGet } from "./panels/shared";
 import { SettingsEditorActions } from "./SettingsEditorActions";
@@ -12,11 +13,17 @@ import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export type ReservationPolicy = { pickup_window_hours: number; reservation_max_days_ahead: number; waitlist_offer_hours: number };
 
-const FIELDS = [
-  ["pickup_window_hours", "Hours to collect an accepted request", "0 = accepted requests never expire."],
-  ["reservation_max_days_ahead", "How far ahead members may book a collection (days)", undefined],
-  ["waitlist_offer_hours", "Hours a waitlist offer is held", "After this the items go to the next person waiting."],
-] as const;
+type PolicyField = keyof ReservationPolicy;
+// P7-F4: labels and hints are Lingui messages, built per render so a locale switch applies.
+const FIELDS = (): readonly (readonly [PolicyField, string, string | undefined])[] => [
+  ["pickup_window_hours", t`Hours to collect an accepted request`, t`0 = accepted requests never expire.`],
+  ["reservation_max_days_ahead", t`How far ahead members may book a collection (days)`, undefined],
+  ["waitlist_offer_hours", t`Hours a waitlist offer is held`, t`After this the items go to the next person waiting.`],
+];
+const FIELD_KEYS: PolicyField[] = ["pickup_window_hours", "reservation_max_days_ahead", "waitlist_offer_hours"];
+type PolicyDraft = Record<PolicyField, string>;
+const toDraft = (policy: ReservationPolicy): PolicyDraft =>
+  ({ pickup_window_hours: String(policy.pickup_window_hours), reservation_max_days_ahead: String(policy.reservation_max_days_ahead), waitlist_offer_hours: String(policy.waitlist_offer_hours) });
 
 export const reservationPolicyKey = (makerspaceId: number) => ["staff", "loan-reservation-policy", makerspaceId];
 
@@ -25,25 +32,32 @@ export function LoanReservationPolicySettings({ makerspaceId }: { makerspaceId: 
   const client = useQueryClient();
   const path = `/admin/makerspace/${makerspaceId}/loan-reservation-policy`;
   const query = useStaffGet<ReservationPolicy>(reservationPolicyKey(makerspaceId), path);
-  const [form, setForm] = useState<ReservationPolicy | null>(null);
-  useEffect(() => { if (query.data) setForm(query.data); }, [query.data]);
+  // P7-F2: the boxes hold text, so an emptied box stays empty and is refused, never saved as 0
+  // (0 hours means "never expire" here, a permissive policy that needs a typed 0).
+  const [form, setForm] = useState<PolicyDraft | null>(null);
+  useEffect(() => { if (query.data) setForm(toDraft(query.data)); }, [query.data]);
   const save = useMutation({
     mutationFn: (value: ReservationPolicy) => staffRequest<ReservationPolicy>(path, { method: "PUT", body: JSON.stringify(value) }),
-    onSuccess: data => { client.setQueryData(reservationPolicyKey(makerspaceId), data); setForm(data); },
+    onSuccess: data => { client.setQueryData(reservationPolicyKey(makerspaceId), data); setForm(toDraft(data)); },
   });
-  const dirty = Boolean(form && query.data && JSON.stringify(form) !== JSON.stringify(query.data));
-  const submit = () => { if (form && dirty && !save.isPending) save.mutate(form); };
-  const errors = placeFieldErrors(save.error, FIELDS.map(([field]) => field));
+  const parsed = form ? Object.fromEntries(FIELD_KEYS.map(field => [field, parseIntegerDraft(form[field], 0)])) as Record<PolicyField, ReturnType<typeof parseIntegerDraft>> : null;
+  const invalid = Boolean(parsed && FIELD_KEYS.some(field => parsed[field].error));
+  const dirty = Boolean(form && query.data && JSON.stringify(form) !== JSON.stringify(toDraft(query.data)));
+  const submit = () => {
+    if (!parsed || invalid || !dirty || save.isPending) return;
+    save.mutate(Object.fromEntries(FIELD_KEYS.map(field => [field, parsed[field].value])) as ReservationPolicy);
+  };
+  const errors = placeFieldErrors(save.error, FIELD_KEYS);
   return <SettingsQueryState query={query} resource={t`pickup and waitlist timing`}>{form ? <SettingsRow label={t`Pickup and waitlist timing`}
     helper={t`Applies when Pickup windows, Loan reservations or the Loan waitlist are switched on in Features.`}>
     <form className="@container grid gap-3 rounded-md border border-line p-4" onSubmit={event => { event.preventDefault(); submit(); }}>
       <div className="grid gap-3 @md:grid-cols-3">
-        {FIELDS.map(([field, label, hint]) => <Field key={field} label={label} hint={hint} error={errors.on(field)}>
+        {FIELDS().map(([field, label, hint]) => <Field key={field} label={label} hint={hint} error={parsed?.[field].error ?? errors.on(field)}>
           <input className="desk-input" type="number" required min={0} step={1} value={form[field]} disabled={save.isPending}
-            onChange={event => setForm({ ...form, [field]: Number(event.target.value) })} />
+            onChange={event => setForm({ ...form, [field]: event.target.value })} />
         </Field>)}
       </div>
-      <div><SettingsEditorActions dirty={dirty} onDiscard={() => setForm(query.data ?? null)} pending={save.isPending} disabled={save.isPending} /></div>
+      <div><SettingsEditorActions dirty={dirty} onDiscard={() => setForm(query.data ? toDraft(query.data) : null)} pending={save.isPending} disabled={save.isPending || invalid} /></div>
       {errors.general ? <ErrorText message={errors.general} onRetry={dirty && isRetryable(save.error) ? submit : undefined} /> : null}
       {save.isSuccess && !dirty ? <LiveStatus className="text-sm text-muted">{t`Pickup and waitlist timing saved.`}</LiveStatus> : null}
     </form></SettingsRow> : null}</SettingsQueryState>;

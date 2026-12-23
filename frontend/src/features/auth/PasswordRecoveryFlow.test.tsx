@@ -50,6 +50,21 @@ describe("password recovery", () => {
 
   afterEach(() => vi.useRealTimers());
 
+  it("lets a member correct a mistyped email without saying whether it has an account (screens-08 F2)", async () => {
+    await reachConfirmation();
+    expect(screen.getByText(`Email you entered: ${EMAIL}`)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Six-digit code"), { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: "Use a different email" }));
+    expect(screen.getByLabelText("Email")).toHaveValue(EMAIL);
+    expect(screen.getByLabelText("Email")).toBeEnabled();
+    publicV1Request.mockResolvedValueOnce({ detail: ACKNOWLEDGEMENT });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "right@example.test" } });
+    fireEvent.click(screen.getByRole("button", { name: "Request recovery code" }));
+    expect(await screen.findByText("Email you entered: right@example.test")).toBeInTheDocument();
+    expect(screen.getByText(ACKNOWLEDGEMENT)).toBeInTheDocument();
+    expect(screen.getByLabelText("Six-digit code")).toHaveValue("");
+  });
+
   it("advances through all three steps while carrying email outside the URL", async () => {
     publicV1Request
       .mockResolvedValueOnce({ detail: ACKNOWLEDGEMENT })

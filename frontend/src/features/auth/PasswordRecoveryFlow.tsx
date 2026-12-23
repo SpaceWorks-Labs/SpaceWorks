@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
 import { tokenHeaders } from "../../components/auth/useTurnstileGate";
 import { useRefusalCaptcha } from "./useRefusalCaptcha";
@@ -84,6 +84,13 @@ export function PasswordRecoveryFlow({ recoveryContext, signInHref = "/admin", i
       setPending(false);
     }
   };
+  const changeEmail = () => {
+    setStep("request");
+    setCode(""); setNewPassword(""); setConfirmPassword("");
+    setAcknowledgement(""); setError(""); setPasswordError("");
+    setCooldown(0);
+    captcha.reset();
+  };
   const canConfirm = /^\d{6}$/.test(code)
     && Boolean(email.trim())
     && newPassword.length >= 8
@@ -114,6 +121,10 @@ export function PasswordRecoveryFlow({ recoveryContext, signInHref = "/admin", i
           value={email} onChange={(event) => setEmail(event.target.value)} />
       </label> : null}
       {step === "confirm" ? <>
+        {recoveryContext ? null : <div className="grid justify-items-start gap-1">
+          {email.trim() ? <p className="break-words text-sm">{t`Email you entered: ${ph({ email: email.trim() })}`}</p> : null}
+          <button type="button" className="desk-button-ghost min-h-11" disabled={pending} onClick={changeEmail}>{t`Use a different email`}</button>
+        </div>}
         <p className="text-sm text-muted">{t`Email delivery runs on a schedule and may take a few minutes.`}</p>
         <label className="mt-3 grid gap-2 text-sm font-semibold" htmlFor="recovery-code">{t`Six-digit code`}<input id="recovery-code" className="desk-input w-full" autoComplete="one-time-code" inputMode="numeric"
             pattern="[0-9]{6}" maxLength={6} required value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} />

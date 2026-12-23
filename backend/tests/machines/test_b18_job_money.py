@@ -34,7 +34,7 @@ def test_rejecting_a_prepaid_job_voids_the_unpaid_charge():
     w, _, row, payment = prepaid("b18-reject-pending", paid=False)
     reject(row, w.staff, reason="Not safe to cut")
     payment.refresh_from_db()
-    assert payment.status == Payment.Status.CANCELLED
+    assert payment.status == Payment.Status.CANCELED
 
 
 def test_rejecting_a_paid_prepaid_job_opens_the_refund_case():
@@ -43,7 +43,7 @@ def test_rejecting_a_paid_prepaid_job_opens_the_refund_case():
     case = RefundCase.objects.get(payment=payment)
     assert case.reason_code == RefundCase.ReasonCode.STAFF_CANCELLED
     payment.refresh_from_db()
-    assert payment.status != Payment.Status.CANCELLED
+    assert payment.status != Payment.Status.CANCELED
 
 
 @pytest.mark.parametrize("command", ["request_changes", "send_quote"])

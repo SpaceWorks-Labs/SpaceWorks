@@ -24,14 +24,17 @@ def cleanup_refused_tenant_dump_artifacts(*, limit=100):
     )
     removed = 0
     for capture_id, key in bounded.items(rows):
-        if not storage.delete_archive(key):
-            continue
-        removed += TenantDumpCapture.objects.filter(
+        capture = TenantDumpCapture.objects.filter(
             pk=capture_id,
             unpublished_object_key=key,
             status__in=(
                 TenantDumpCapture.Status.REFUSED,
                 TenantDumpCapture.Status.FAILED,
             ),
-        ).update(unpublished_object_key="", updated_at=timezone.now())
+        )
+        if not storage.delete_archive(key):
+            # To the back of the queue: files that cannot be deleted must not hide the others.
+            capture.update(updated_at=timezone.now())
+            continue
+        removed += capture.update(unpublished_object_key="", updated_at=timezone.now())
     return removed

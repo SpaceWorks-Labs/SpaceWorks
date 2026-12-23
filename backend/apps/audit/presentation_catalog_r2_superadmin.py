@@ -10,6 +10,8 @@ ENTRIES = (
     P("space_control.unsuspended", gettext_noop("Space unblocked by the platform operator"), ("read_only",)),
     P("space_control.read_only_enabled", gettext_noop("Space put in read-only mode"), ("source",)),
     P("space_control.read_only_lifted", gettext_noop("Read-only mode ended"), ("source",)),
+    P("space_control.held_mail_cancelled", gettext_noop("Unsent mail cancelled because the space was archived"),
+      ("count", "reason_code")),
     P("space_control.schedule_set", gettext_noop("Archive and purge scheduled"), ("archive_on", "purge_due_at", "purge_grace_days")),
     P("space_control.schedule_cancelled", gettext_noop("Scheduled archive or purge cancelled")),
     P("space_control.schedule_blocked", gettext_noop("Scheduled archive or purge held"), ("reason_code",)),

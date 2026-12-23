@@ -62,6 +62,8 @@ def _archive_locked(makerspace, actor, *, archived_at):
         target=makerspace,
         meta=impact,
     )
+    from apps.space_controls.held_mail import cancel_held_mail
+    cancel_held_mail(makerspace, actor)
     return makerspace
 
 
@@ -82,4 +84,6 @@ def unarchive(makerspace, actor):
         locked.archived_by = None
         locked.save(update_fields=["archived_at", "archived_by"])
         audit.record(actor, "makerspace.unarchived", makerspace=locked, target=locked)
+        from apps.space_controls.held_mail import cancel_held_mail
+        cancel_held_mail(locked, actor)
         return locked

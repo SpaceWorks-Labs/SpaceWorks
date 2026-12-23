@@ -20,7 +20,7 @@ flowchart LR
 
 ## 1. Install
 
-You need one always-on computer or server (any spare PC, mini-PC or small VPS) with Docker. On Linux the installer can install Docker for you; on a Mac, install and start Docker Desktop first. For Windows and for memory needs, see [Quick install](../hosting/quick-install.md).
+You need one always-on computer or server (any spare PC, mini-PC or small VPS) with 64-bit Linux. The installer can install Docker for you. A Mac cannot be the server. For Windows and for memory needs, see [Quick install](../hosting/quick-install.md).
 
 ```bash
 curl -fsSL https://github.com/SpaceWorks-Labs/SpaceWorks/releases/latest/download/install.sh | sh

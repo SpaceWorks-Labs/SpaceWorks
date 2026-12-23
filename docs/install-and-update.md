@@ -17,8 +17,8 @@ The shared policy lives in the [design-system product rules, rule 8.3](https://g
 
 ## Install in one line
 
-On a 64-bit Linux server (Ubuntu 24.04 is the tested target) as a user with `sudo`, or on macOS with
-Docker Desktop running:
+On a 64-bit Linux server (Ubuntu 24.04 is the tested target) as a user with `sudo` (a Mac cannot
+run a SpaceWorks server):
 
 ```sh
 curl -fsSL https://github.com/SpaceWorks-Labs/SpaceWorks/releases/latest/download/install.sh | sh
@@ -86,12 +86,11 @@ sha256sum --check --ignore-missing SHA256SUMS      # on macOS: shasum -a 256 -c
 
 ### Step by step
 
-1. **Check the machine.** 64-bit (x86_64 or arm64) Linux with root or `sudo`, or macOS with Docker
-   Desktop running; at least 2 GB RAM (4 GB recommended; the installer warns), and 3 GB more if you run
+1. **Check the machine.** 64-bit (x86_64 or arm64) Linux with root or `sudo`; at least 2 GB RAM (4 GB recommended; the installer warns), and 3 GB more if you run
    [Events on a public domain](events/operations.md), because setup then adds a virus scanner; 10 GB free disk;
    `curl`, `tar`, `bash` and Python 3.10+ (the installer offers to install Python on
    Debian/Ubuntu/Fedora); outbound access to `github.com`, `api.github.com` and `ghcr.io`. Docker and
-   Docker Compose are installed for you on Linux. Ports 80 and 443 should be free (the installer warns).
+   Docker Compose are installed for you once you agree. Ports 80 and 443 should be free (the installer warns).
 2. **Optionally rehearse it.** Add `--dry-run`: it downloads and verifies the release, checks the
    architecture, distribution, dependencies, Docker, disk, RAM and (after the questions) the ports,
    prints the plan and exits. Nothing is installed, written or started.
@@ -118,6 +117,7 @@ inside that bundle. Images are then pulled at that exact release tag.
 | `--repo owner/name` | Installs and updates from a fork (`SPACEWORKS_REPOSITORY`). |
 | `--non-interactive --answers-file private.json` | Unattended install from a private (mode 0600) answers file. |
 | `--resume` | Continues a verified incomplete install of the same release after a failure. |
+| `--yes` | Installs missing system packages, such as Docker or Python, without asking. An unattended update that needs a package stops and names it without this option. |
 | `--bootstrap-python` | Lets the installer add Python with `apt` or `dnf` without asking. An unattended install on a server without Python 3.10+ stops without it. |
 | `--profile free` | Opt-in free single-process profile ([cloud-free](deploy/cloud-free.md)). |
 | `--uninstall` [`--purge`] | Removes the services and managed files; data and backups are kept. `--purge` also deletes local volumes after you type a confirmation phrase. |
@@ -179,7 +179,8 @@ flowchart TD
 | --- | --- |
 | `No terminal is available to answer the installer questions` | Run it from an interactive SSH/terminal session, or use `--non-interactive --answers-file`. |
 | `Windows is not supported directly` | You started a new install outside Linux. See where it can run in [Quick install](hosting/quick-install.md). |
-| `SpaceWorks requires Bash 4.4+` | On a Mac, run `brew install bash`, open a new terminal and try again. |
+| `macOS cannot run a SpaceWorks server` | Use a Linux server. See where it can run in [Quick install](hosting/quick-install.md). |
+| `SpaceWorks requires Bash 4.4+` | Update the system, or use a newer Linux release. |
 | `Could not download` / `Could not reach` | The server cannot reach `github.com`, or a proxy rewrites TLS. Check `curl -I https://github.com` and retry. |
 | `Checksum mismatch` | The download was corrupted or altered. Nothing was installed; retry, and report it if it repeats. |
 | `No published release ... was found` | Check `--version` and `--repo`; a fork must run its **Continuous Release** workflow once. |
@@ -236,11 +237,11 @@ generates all secrets, pulls its published images, and creates your first admin 
 
 **Before you start, you need:**
 
-- a 64-bit (x86_64 or arm64) Linux server (Debian/Ubuntu, Fedora/RHEL/Alma/Rocky, Arch or openSUSE)
-  or macOS; for Windows see [Quick install](hosting/quick-install.md);
-- on Linux, root or a user with `sudo`. The installer installs Docker, Docker Compose and tar after
+- a 64-bit (x86_64 or arm64) Linux server (Debian/Ubuntu, Fedora/RHEL/Alma/Rocky, Arch or openSUSE);
+  for Windows see [Quick install](hosting/quick-install.md);
+- root or a user with `sudo`. The installer installs Docker, Docker Compose and tar after
   confirmation; curl, CA certificates and Python 3.10+ must exist to verify the release (Python is
-  offered on Debian/Ubuntu/Fedora). On macOS, Docker Desktop installed and running;
+  offered on Debian/Ubuntu/Fedora);
 - internet access to `github.com`, `api.github.com` and `ghcr.io`, about 4 GB RAM (3 GB more with the
   Events virus scanner) and at least 10 GB free disk;
 - a terminal, or an answers file for an unattended install. Prepare the answers below; required

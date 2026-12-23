@@ -14,8 +14,8 @@ shows a summary and changes nothing until you confirm.
 curl -fsSL https://github.com/SpaceWorks-Labs/SpaceWorks/releases/latest/download/install.sh | sh
 ```
 
-Run it on a 64-bit Linux server (Ubuntu 24.04 is the tested target) as a user with `sudo`, or on macOS with
-Docker Desktop running. On Windows, open an Ubuntu terminal in WSL2 or use a Linux VM and run the same
+Run it on a 64-bit Linux server (Ubuntu 24.04 is the tested target) as a user with `sudo`. A Mac
+cannot run a SpaceWorks server: the installer refuses it. On Windows, open an Ubuntu terminal in WSL2 or use a Linux VM and run the same
 command there; the installer refuses a new native Windows install.
 
 ```mermaid
@@ -63,15 +63,13 @@ To read the script before running it, download it first (`curl -fsSLo install.sh
 
 ## Before you start
 
-- 64-bit (x86_64 or arm64) Linux with root or `sudo`, or macOS with Docker Desktop running.
+- 64-bit (x86_64 or arm64) Linux with root or `sudo`.
 - At least 2 GB RAM (4 GB recommended) and 10 GB free disk.
 - **3 GB more RAM if you run Events on a public domain.** Setup then adds a virus scanner (ClamAV) for uploaded
   files. Quick setup adds it without asking. On a small server, answer **n** to quick setup and choose `none` or
   `external` at the file scanning question. See [Events operator setup](../events/operations.md).
-- `curl`, `tar`, `bash` and Python 3.10 or newer. The installer offers to install Python on Debian, Ubuntu
+- `curl`, `tar`, `bash` 4.4 or newer and Python 3.10 or newer. The installer offers to install Python on Debian, Ubuntu
   and Fedora.
-- **On a Mac, a newer Bash.** The Bash that comes with macOS is too old; the installer needs 4.4 or newer. With
-  [Homebrew](https://brew.sh), run `brew install bash` first.
 - Outbound access to `github.com`, `api.github.com` and `ghcr.io`.
 - Ports 80 and 443 free (the installer warns if not).
 
@@ -129,6 +127,7 @@ Pass options after `sh -s --`, or use the matching environment variable.
 | `--repo owner/name` | Install and update from a fork (`SPACEWORKS_REPOSITORY`). |
 | `--non-interactive --answers-file private.json` | Unattended install from a private (mode 0600) answers file. |
 | `--resume` | Continue a verified incomplete install of the same release after a failure. |
+| `--yes` | Install missing system packages, such as Docker or Python, without asking. An unattended update that needs a package stops and names it without this option. |
 | `--bootstrap-python` | Let the installer add Python with `apt` or `dnf` without asking. An unattended install on a server without Python 3.10+ stops without it. |
 | `--profile free` | Prepare the opt-in free single-process profile. See [Cloud and providers](cloud.md#free-profile). |
 | `--uninstall` [`--purge`] | Remove the services and managed files; data and backups are kept. `--purge` also deletes local volumes after a confirmation phrase. |

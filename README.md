@@ -57,8 +57,7 @@ Light on the left, dark on the right, whatever your browser's theme.
 
 About five minutes from a fresh server to a working staff console.
 
-1. **Run one command** on a 64-bit Linux server (Ubuntu 24.04 is the tested target) or on a Mac with
-   Docker Desktop running:
+1. **Run one command** on a 64-bit Linux server (Ubuntu 24.04 is the tested target):
 
    ```sh
    curl -fsSL https://github.com/SpaceWorks-Labs/SpaceWorks/releases/latest/download/install.sh | sh
@@ -80,7 +79,7 @@ The install log is `/opt/spaceworks/install.log`. Run the same command again to 
 
 ### What you need to run it
 
-- A **64-bit Linux server or Mac with Docker**; the Linux installer can install Docker, while a Mac needs Docker Desktop running. It needs at least 2 GB of RAM (4 GB recommended), and 3 GB more if you run [Events on a public domain](docs/events/operations.md), because setup then adds a virus scanner. See [Quick install](docs/hosting/quick-install.md#before-you-start).
+- A **64-bit Linux server**; the installer can install Docker for you. A Mac cannot be the server. It needs at least 2 GB of RAM (4 GB recommended), and 3 GB more if you run [Events on a public domain](docs/events/operations.md), because setup then adds a virus scanner. See [Quick install](docs/hosting/quick-install.md#before-you-start).
 - A **domain for HTTPS** on a public site; a local trial can use localhost. See [hosting](docs/choose-your-hosting.md).
 - An **email provider** for sign-in codes, invitations and mail, configured through SMTP or a supported provider. See [email setup](docs/install-and-update.md#hybrid-setup-outside-database-redis-storage-and-email).
 - **Optional external object storage**: use your S3-compatible provider, or keep the bundled Silo storage for uploads and evidence. See [storage choices](docs/self-hosting.md#api-only-and-external-storage).
@@ -323,7 +322,7 @@ providers may have their own operating costs. [Full feature list](docs/FEATURES.
 
 ### The one-line installer
 
-On a 64-bit Linux server (Ubuntu 24.04 is the tested target) as a user with `sudo`, or on macOS with Docker Desktop running:
+On a 64-bit Linux server (Ubuntu 24.04 is the tested target) as a user with `sudo`:
 
 ```sh
 curl -fsSL https://github.com/SpaceWorks-Labs/SpaceWorks/releases/latest/download/install.sh | sh

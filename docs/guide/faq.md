@@ -32,7 +32,7 @@ summary: Short answers to common questions and first checks when something does 
 
 ## Install and updates
 
-**The installer stops on a dependency.** It prints a dependency plan first. On Linux it can install Docker Engine and Compose V2 after confirmation. For Windows and Mac, see [Quick install](../hosting/quick-install.md). Messages and their fixes are in [install and update](../install-and-update.md#troubleshooting).
+**The installer stops on a dependency.** It prints a dependency plan first. It can install Docker Engine and Compose V2 after you agree. For Windows and Mac, see [Quick install](../hosting/quick-install.md). Messages and their fixes are in [install and update](../install-and-update.md#troubleshooting).
 
 **Can I go back after an update?** Yes, if nothing has been recorded since. Run the installer command again and choose **8**. See [rolling back](../install-and-update.md#rolling-back).
 

@@ -21,7 +21,7 @@ Every guide in this repository, grouped by what you are trying to do. New here? 
 
 ## Quickstart (about five minutes)
 
-1. On a 64-bit Linux server (Ubuntu 24.04 is the tested target) or a Mac with Docker Desktop, run:
+1. On a 64-bit Linux server (Ubuntu 24.04 is the tested target), run:
 
    ```sh
    curl -fsSL https://github.com/SpaceWorks-Labs/SpaceWorks/releases/latest/download/install.sh | sh

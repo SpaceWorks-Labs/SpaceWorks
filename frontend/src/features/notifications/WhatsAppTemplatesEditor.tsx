@@ -1,4 +1,6 @@
 import { ph, t } from "@lingui/core/macro";
+import { useState } from "react";
+
 import { StatusPill } from "../../components/ui";
 import type { WhatsAppTemplate } from "./channelsApi";
 
@@ -10,6 +12,15 @@ const CONNECTION_TEMPLATES = [
   { event: "notification_opt_in", label: t`Add opt-in template`, variables: ["code"] },
   { event: "notification_test", label: t`Add test template`, variables: [] },
 ];
+
+const parseVariables = (text: string) => text.split(",").map(part => part.trim()).filter(Boolean);
+
+/** Keeps what is being typed as it is ("name," stays "name,") and hands the parsed list up; leaving the box tidies it. */
+function VariablesInput({ value, disabled, onChange }: { value: string[]; disabled: boolean; onChange: (next: string[]) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return <input className="desk-input" value={draft ?? value.join(", ")} disabled={disabled} onBlur={() => setDraft(null)}
+    onChange={event => { setDraft(event.target.value); onChange(parseVariables(event.target.value)); }} />;
+}
 
 /**
  * Event -> approved template bindings, shared by the Twilio and Meta providers. Outside the
@@ -39,8 +50,8 @@ export function WhatsAppTemplatesEditor({ templates, disabled, onChange }: {
         onChange={event => update(index, { template_name: event.target.value })} /></label>
       <label className="grid gap-1 text-sm">{t`Language`}<input className="desk-input" value={row.locale} maxLength={16} disabled={disabled}
         onChange={event => update(index, { locale: event.target.value })} /></label>
-      <label className="grid gap-1 text-sm sm:col-span-2">{t`Variables (comma separated)`}<input className="desk-input" value={row.variables.join(", ")} disabled={disabled}
-        onChange={event => update(index, { variables: event.target.value.split(",").map(part => part.trim()).filter(Boolean) })} /></label>
+      <label className="grid gap-1 text-sm sm:col-span-2">{t`Variables (comma separated)`}<VariablesInput value={row.variables} disabled={disabled}
+        onChange={variables => update(index, { variables })} /></label>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
         <StatusPill label={row.approved && !row.needs_review ? t`Approved` : t`Needs provider review`} tone={row.approved && !row.needs_review ? "success" : "neutral"} />
         <button type="button" className="desk-button" disabled={disabled}

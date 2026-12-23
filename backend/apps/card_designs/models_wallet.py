@@ -8,6 +8,7 @@ from django.utils.translation import gettext_noop
 from django.db import models
 from django.db.models import Q
 
+from .wallet_fields import EncryptedTextField
 from .models_holders import HolderCardMixin, exactly_one_holder
 
 
@@ -28,6 +29,8 @@ class WalletPass(HolderCardMixin):
     last_updated_at = models.DateTimeField(auto_now_add=True)
     voided_at = models.DateTimeField(null=True, blank=True)
     last_push_failed_at = models.DateTimeField(null=True, blank=True)
+    # Failed delivery rounds of the current version; the sweep stops after a bounded number.
+    push_attempts = models.PositiveSmallIntegerField(default=0, db_default=0)
 
     class Meta:
         constraints = [
@@ -42,7 +45,8 @@ class WalletDeviceRegistration(models.Model):
     """An Apple device that asked to receive updates for one pass."""
     wallet_pass = models.ForeignKey(WalletPass, on_delete=models.CASCADE, related_name="devices")
     device_digest = models.CharField(max_length=64)
-    push_token = models.TextField(blank=True, default="")
+    push_token = EncryptedTextField(blank=True, default="")
+    push_pending = models.BooleanField(default=False, db_default=False)  # not yet told of the current version
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -57,9 +57,9 @@ class ApplePassRegistrationView(_Base):
         row = _pass(request, pass_type, serial)
         if row is None:
             return Response(status=401)
-        from .devices import PUSH_TOKEN_MAX
+        from .devices import PUSH_TOKEN_MAX, PUSH_TOKEN_SHAPE
         push = request.data.get("pushToken") if isinstance(request.data, dict) else None
-        if not isinstance(push, str) or not push.strip() or len(push) > PUSH_TOKEN_MAX:
+        if not isinstance(push, str) or len(push) > PUSH_TOKEN_MAX or not PUSH_TOKEN_SHAPE.fullmatch(push):
             raise ValidationError({"detail": gettext("Send a valid push token.")})
         created = register_device(row, device, push)
         return Response(status=201 if created else 200)

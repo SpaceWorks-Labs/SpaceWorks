@@ -15,7 +15,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from apps.core.lock_order import lock_makerspace, lock_makerspaces
+from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 
 from ..models import CardJob, WalletPass
@@ -138,36 +138,13 @@ def refresh(kind, card):
     return sum(_refresh_pass(kind, card, row, content) for row in WalletPass.objects.filter(**{kind: card}))
 
 
-def _refresh_pass(kind, card, row, content):
+def _refresh_pass(kind, card, row, content, *, republish=True):
+    """``republish`` False retries the devices still waiting for the version already published."""
+    from .push import deliver, publish
     if not update_allowed(kind, card, row, content):
         return False
-    try:
-        if row.platform == "apple":
-            from .apple_push import notify
-            delivered = notify(row) is not False
-        else:
-            from .google import push_update
-            delivered = push_update(row, content)
-    except Exception:
-        delivered = False
-    with transaction.atomic():
-        rows = WalletPass.objects.filter(pk=row.pk)
-        lock_makerspaces((row.makerspace_id,), role="write")
-        if not delivered:
-            logger.warning("wallet_pass_update_failed", extra={"pass_id": row.pk})
-            rows.update(last_push_failed_at=timezone.now())
-            audit.record(None, "wallet_pass.push_failed", makerspace=row.makerspace, target=row,
-                         meta={"pass_id": row.pk, "platform": row.platform})
-            return False
-        rows.update(generation=F("generation") + 1, last_updated_at=timezone.now(),
-                    content_digest=content_digest(content), last_push_failed_at=None)
-        if row.voided_at:
-            audit.record(None, "wallet_pass.voided", makerspace=row.makerspace, target=row,
-                         meta={"pass_id": row.pk, "platform": row.platform})
-        else:
-            audit.record(None, "wallet_pass.updated", makerspace=row.makerspace, target=row,
-                         meta={"pass_id": row.pk, "platform": row.platform})
-    return True
+    generation = publish(row, content) if republish else row.generation
+    return deliver(row, content, generation)
 
 
 def enqueue_update(kind, card_id):
@@ -188,7 +165,8 @@ def sweep_changed(*, limit=100):
     # A pass is refreshed only while its card kind is on (#183B); with the wallet switch off only an
     # ending (revoked/expired) reaches it (decision 329).
     pending_void = Q(last_updated_at__lt=F("voided_at"))
-    rows = WalletPass.objects.filter(live_holder_q(), Q(voided_at__isnull=True) | pending_void).order_by(
+    retry = Q(last_push_failed_at__isnull=False)
+    rows = WalletPass.objects.filter(live_holder_q(), Q(voided_at__isnull=True) | pending_void | retry).order_by(
         Coalesce("last_push_failed_at", "last_updated_at"), "pk")[:limit]
     refreshed = 0
     for row in rows:
@@ -196,12 +174,14 @@ def sweep_changed(*, limit=100):
         card = getattr(row, kind)
         content = pass_content(kind, card)
         current = content_digest(content)
+        changed = bool(row.content_digest) and row.content_digest != current
         if row.voided_at:
-            refreshed += _refresh_pass(kind, card, row, content)
+            unpublished = row.last_updated_at < row.voided_at
+            refreshed += _refresh_pass(kind, card, row, content, republish=unpublished or changed)
         elif not update_allowed(kind, card, row, content):
             WalletPass.objects.filter(pk=row.pk).update(last_updated_at=timezone.now())  # rotate the bounded batch
-        elif row.last_push_failed_at or (row.content_digest and row.content_digest != current):
-            refreshed += _refresh_pass(kind, card, row, content)
+        elif changed or row.last_push_failed_at:
+            refreshed += _refresh_pass(kind, card, row, content, republish=changed)
         elif not row.content_digest:
             WalletPass.objects.filter(pk=row.pk).update(content_digest=current, last_updated_at=timezone.now())
         else:

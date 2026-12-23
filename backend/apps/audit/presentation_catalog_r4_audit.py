@@ -89,6 +89,7 @@ ENTRIES = (
     P("space_control.schedule_failed", gettext_noop("Scheduled space control failed")),
     P("staff_card.revoke_failed", gettext_noop("Staff card revocation failed")),
     P("staff_card.roles_sync_failed", gettext_noop("Staff card role sync failed")),
-    P("wallet_pass.push_failed", gettext_noop("Wallet pass update push failed")),
+    P("wallet_pass.push_failed", gettext_noop("Wallet pass update push failed"),
+      ("pass_id", "platform", "attempts", "gave_up")),
     P("warranty.document_delete_failed", gettext_noop("Warranty document deletion failed")),
 )

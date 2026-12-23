@@ -1,5 +1,6 @@
 """FIX-874: wallet refresh bumps generation in SQL, so a concurrent refresh's increment is never lost."""
 import pytest
+from django.db.models import F
 
 from apps.card_designs.models import WalletPass
 from apps.card_designs.wallet import service
@@ -20,7 +21,7 @@ def test_a_concurrent_generation_bump_is_not_overwritten(monkeypatch):
     monkeypatch.setattr(service, "pass_content", lambda *a, **k: {"k": "v"})
 
     def push_while_another_refresh_commits(_row):
-        WalletPass.objects.filter(pk=row.pk).update(generation=6)  # the other worker's increment
+        WalletPass.objects.filter(pk=row.pk).update(generation=F("generation") + 1)  # the other worker's increment
 
     monkeypatch.setattr("apps.card_designs.wallet.apple_push.notify", push_while_another_refresh_commits)
 

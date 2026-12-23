@@ -84,6 +84,13 @@ def vouch_for_request(actor, row):
                 return row
             transition(actor, row, "requested", event="membership.vouches_satisfied")
             if policy.vouch_replaces_approval and not row.approved_at and not staff_revoked(makerspace, row.user_id):
+                from apps.makerspaces import membership_join_order as join_order
+                from apps.makerspaces.membership_plan_policy import plan_policy
+                effective = plan_policy(makerspace, row.selected_plan, policy)
+                if (join_order.effective_order(makerspace, effective) == "request_first"
+                        and join_order.in_profile_stage(row)):
+                    # Request-first: the vouches accept the person; the form is still owed before admission.
+                    return join_order.accept_for_form(actor, row, effective)
                 row.approved_at = now
                 # This is the approving person, not the applicant or a device.
                 row.approved_by = actor

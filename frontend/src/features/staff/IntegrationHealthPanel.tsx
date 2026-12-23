@@ -1,5 +1,5 @@
 import { formatLocale } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { consoleSessionHref } from "../../lib/api/sessionContext";
 import { ModuleAnalytics } from "./panels/ModuleAnalytics";
 import { SettingsQueryState } from "./SettingsQueryState";
@@ -123,7 +123,7 @@ export function IntegrationHealthPanel({ makerspace, isSuperadmin = false }: { m
                 <>
                   <p className="font-semibold text-ink">{data.email.last_failure.subject || t`Last failure`}</p>
                   <p className="mt-1 text-xs text-muted">
-                    {data.email.last_failure.stream || "email"} - {relativeTime(data.email.last_failure.created_at)}
+                    {t`${ph({ stream: data.email.last_failure.stream || t`email` })} - ${ph({ when: relativeTime(data.email.last_failure.created_at) })}`}
                   </p>
                   <p className="mt-2 break-words text-muted">{data.email.last_failure.error || t`No error detail.`}</p>
                 </>
@@ -156,8 +156,7 @@ export function IntegrationHealthPanel({ makerspace, isSuperadmin = false }: { m
             <ConfiguredBadge configured={data.native_push?.configured} />
             <p className="mt-2 text-sm text-muted">{data.native_push?.enabled ? t`Enabled` : t`Disabled for this makerspace`}</p>
             {data.native_push?.last_failure ? <p className="mt-2 break-words text-sm text-danger">
-              {t`Last delivery failed: `}{data.native_push.last_failure.error || t`No error detail.`}
-              {" - "}{relativeTime(data.native_push.last_failure.at)}
+              {t`Last delivery failed: ${ph({ error: data.native_push.last_failure.error || t`No error detail.` })} - ${ph({ when: relativeTime(data.native_push.last_failure.at) })}`}
             </p> : null}
           </HealthBlock>
 
@@ -253,14 +252,17 @@ function statusTone(status?: HealthStatus) {
   return "neutral";
 }
 
+// P7-F3: the API enum is shown through translated words, never a capitalised code.
 function statusLabel(status?: HealthStatus) {
-  if (!status) return t`Unknown`;
-  return status.charAt(0).toUpperCase() + status.slice(1);
+  if (status === "ok") return t`OK`;
+  if (status === "warn") return t`Warning`;
+  if (status === "error") return t`Error`;
+  return t`Unknown`;
 }
 
 function relativeTime(value: string) {
   const timestamp = new Date(value).getTime();
-  if (!Number.isFinite(timestamp)) return "Unknown";
+  if (!Number.isFinite(timestamp)) return t`Unknown`;
   const diffMs = timestamp - Date.now();
   const absMs = Math.abs(diffMs);
   const minute = 60_000;

@@ -1,4 +1,4 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { StatusPill as Badge } from "../../components/ui";
 import { channelLabel } from "../notifications/channelCatalog";
 
@@ -93,7 +93,7 @@ function RoomRow({
         ) : inactive ? (
           <Badge label="" tone="neutral">{t`Inactive`}</Badge>
         ) : health.failed > 0 ? (
-          <Badge label="" tone="danger">{`${health.failed} failed`}</Badge>
+          <Badge label="" tone="danger">{plural(ph({ failedCount: health.failed }), { one: "# failed", other: "# failed" })}</Badge>
         ) : (
           <Badge label="" tone="success">{t`Healthy`}</Badge>
         )}
@@ -103,7 +103,7 @@ function RoomRow({
       </p>
       {health.last_failure ? (
         <p className="mt-2 break-words text-danger">
-          {t`Last delivery failed ${ph({ lastFailureAt: formatTime(health.last_failure.at) })}: ${ph({ error: health.last_failure.error || "no detail" })}`}
+          {t`Last delivery failed ${ph({ lastFailureAt: formatTime(health.last_failure.at) })}: ${ph({ error: health.last_failure.error || t`no detail` })}`}
         </p>
       ) : null}
     </li>

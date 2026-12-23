@@ -16,4 +16,4 @@ Makes no server call of its own; the screen that uses it passes the data in.
 
 ## Who can see it
 
-No route of its own.
+Whoever can open the screen that uses it.

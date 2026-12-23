@@ -11,7 +11,7 @@ recovery.
 
 ## Routes
 
-- `/kiosk/:kioskId`: `KioskPathPage`
+- `/kiosk/:kioskId`: `KioskStationPage` for a station's id, otherwise `PublicDeskKioskPage` for a space's slug
 - `/kiosk/:stationToken`: `KioskStationPage`
 - `/scanner`: `ScannerPage`
 

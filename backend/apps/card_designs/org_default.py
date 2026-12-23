@@ -20,9 +20,12 @@ from .models import CardDesign
 
 
 def owned_space_ids(organization_id):
+    """EVERY owned space, in order: a request bound to one of them would only see its own link."""
     from apps.organizations.models import OrganizationMakerspace
-    return list(OrganizationMakerspace.objects.filter(organization_id=organization_id, relationship="owner")
-                .order_by("makerspace_id").values_list("makerspace_id", flat=True))
+    from apps.tenant_rls.context import bind
+    with bind(None):
+        return list(OrganizationMakerspace.objects.filter(organization_id=organization_id, relationship="owner")
+                    .order_by("makerspace_id").values_list("makerspace_id", flat=True))
 
 
 def owner_organization_id(makerspace_id):
@@ -34,11 +37,14 @@ def owner_organization_id(makerspace_id):
 def can_manage(actor, organization_id):
     """MANAGE_MEMBER_CARDS in every owned space (and at least one is owned)."""
     from apps.makerspaces.models import Makerspace
+    from apps.tenant_rls.context import reach_context
     ids = owned_space_ids(organization_id)
     if not ids:
         return False
-    reachable = rbac.scope_by_action(actor, rbac.Action.MANAGE_MEMBER_CARDS,
-                                     Makerspace.objects.filter(pk__in=ids), field="id").count()
+    # The actor's roles in the other owned spaces are invisible from a request bound to one of them.
+    with reach_context(ids, label="card_designs.org_default"):
+        reachable = rbac.scope_by_action(actor, rbac.Action.MANAGE_MEMBER_CARDS,
+                                         Makerspace.objects.filter(pk__in=ids), field="id").count()
     return reachable == len(ids)
 
 

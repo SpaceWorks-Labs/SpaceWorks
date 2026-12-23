@@ -44,6 +44,7 @@ class DataExportJob(models.Model):
         INTEGRITY_ERROR = "integrity_error", gettext_noop("Integrity error")
         STORAGE_ERROR = "storage_error", gettext_noop("Storage error")
         QUOTA_EXCEEDED = "quota_exceeded", gettext_noop("Quota exceeded")
+        PII_ACCESS_REQUIRED = "pii_access_required", gettext_noop("Personal-data window required")
         INTERNAL_ERROR = "internal_error", gettext_noop("Internal error")
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)

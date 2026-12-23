@@ -13,9 +13,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.accounts.pii_presentation import require_pii_access
 from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.data_export import services, storage
 from apps.data_export.models import DataExportJob
+from apps.data_export.pii_window import require_export_window
 from apps.data_export.serializers import (
     DataExportCreateSerializer,
     DataExportDownloadUrlSerializer,
@@ -25,6 +27,9 @@ from apps.data_export.tasks import run_data_export_task
 from apps.data_export.throttles import DataExportCreateThrottle
 from apps.makerspaces.models import Makerspace
 from apps.constants import PRIVATE_NO_STORE
+
+WINDOW_403 = ("MANAGE_MAKERSPACE is required, and a platform superadmin needs an open PII window on this "
+              "makerspace (`pii_access_required`).")
 
 
 def _authorized_makerspace(actor, makerspace_id):
@@ -57,12 +62,13 @@ class DataExportListCreateView(APIView):
         summary="List makerspace data-export jobs",
         responses={
             200: DataExportJobSerializer(many=True),
-            403: OpenApiResponse(description="MANAGE_MAKERSPACE is required."),
+            403: OpenApiResponse(description=WINDOW_403),
             404: OpenApiResponse(description="Makerspace not found or concealed."),
         },
     )
     def get(self, request, makerspace_id):
-        _authorized_makerspace(request.user, makerspace_id)
+        makerspace = _authorized_makerspace(request.user, makerspace_id)
+        require_pii_access(request.user, makerspace.pk)
         jobs = _staff_jobs(request.user).filter(makerspace_id=makerspace_id)
         if not _is_superadmin(request.user):
             jobs = jobs.filter(fidelity="REDACTED")
@@ -77,7 +83,7 @@ class DataExportListCreateView(APIView):
             201: DataExportJobSerializer,
             400: OpenApiResponse(description="Invalid fidelity or quota/module policy failure."),
             404: OpenApiResponse(description="Makerspace not found or concealed."),
-            403: OpenApiResponse(description="MANAGE_MAKERSPACE is required."),
+            403: OpenApiResponse(description=WINDOW_403),
             429: OpenApiResponse(description="Export creation rate limit exceeded."),
             503: inline_serializer(
                 name="ExportDispatchUnavailable",
@@ -90,6 +96,7 @@ class DataExportListCreateView(APIView):
         makerspace = _authorized_makerspace(request.user, makerspace_id)
         serializer = DataExportCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        require_export_window(request.user, makerspace, "request")
         job = services.create_export_job(request.user, makerspace)
         try:
             dispatch(run_data_export_task, str(job.pk))
@@ -115,12 +122,13 @@ class DataExportDetailView(APIView):
         summary="Poll a makerspace data-export job",
         responses={
             200: DataExportJobSerializer,
-            403: OpenApiResponse(description="MANAGE_MAKERSPACE is required."),
+            403: OpenApiResponse(description=WINDOW_403),
             404: OpenApiResponse(description="Export job not found in this makerspace."),
         },
     )
     def get(self, request, makerspace_id, job_id):
-        _authorized_makerspace(request.user, makerspace_id)
+        makerspace = _authorized_makerspace(request.user, makerspace_id)
+        require_pii_access(request.user, makerspace.pk)
         job = get_object_or_404(
             _staff_jobs(request.user), pk=job_id, makerspace_id=makerspace_id
         )
@@ -142,12 +150,12 @@ class DataExportDownloadUrlView(APIView):
         responses={
             200: DataExportDownloadUrlSerializer,
             400: OpenApiResponse(description="Export is not available."),
-            403: OpenApiResponse(description="MANAGE_MAKERSPACE is required; PORTABLE additionally requires source superadmin."),
+            403: OpenApiResponse(description=WINDOW_403 + " PORTABLE additionally requires source superadmin."),
             404: OpenApiResponse(description="Export job not found in this makerspace."),
         },
     )
     def post(self, request, makerspace_id, job_id):
-        _authorized_makerspace(request.user, makerspace_id)
+        makerspace = _authorized_makerspace(request.user, makerspace_id)
         job = get_object_or_404(
             _staff_jobs(request.user), pk=job_id, makerspace_id=makerspace_id
         )
@@ -156,6 +164,7 @@ class DataExportDownloadUrlView(APIView):
                 {"detail": gettext("Source superadmin access is required."), "code": "forbidden"},
                 status=status.HTTP_403_FORBIDDEN,
             )
+        require_export_window(request.user, makerspace, "download_url", job)
         raw, expires_at = services.issue_download_token(job, request.user)
         path = reverse(
             "data-export-download",

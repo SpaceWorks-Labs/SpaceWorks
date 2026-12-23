@@ -55,6 +55,7 @@ ENTRIES = (
     P("data_export.downloaded", gettext_noop("Data export downloaded")),
     P("data_export.download_open_failed", gettext_noop("Data export download could not be opened")),
     P("data_export.expired", gettext_noop("Expired data export removed")),
+    P("data_export.refused", gettext_noop("Data export refused"), ("stage", "code")),
     P("data_export.requested", gettext_noop("Data export requested")),
     P("data_export.started", gettext_noop("Data export started")),
     P("email.notification_rules_updated", gettext_noop("Email notification rules updated")),

@@ -18,11 +18,8 @@ from apps.core.lock_order import lock_audited_rows, lock_makerspace, lock_makers
 from apps.audit import services as audit
 from apps.data_export import storage
 from apps.data_export.models import DataExportJob
-from apps.data_export.runner import (
-    ExportDeadlineExceeded,
-    ExportIntegrityError,
-    build_archive,
-)
+from apps.data_export.pii_window import ExportWindowClosed, download_refused, require_requester_window
+from apps.data_export.runner import ExportDeadlineExceeded, ExportIntegrityError, build_archive
 from apps.data_export.types import Fidelity
 from apps.makerspaces import limits
 from apps.tenant_migration.gate_runtime import http_boundary_tenant_write
@@ -72,6 +69,7 @@ def run_export_job(job_id):
         return None
     tempdir = None
     try:
+        require_requester_window(job)
         zip_path, manifest, tempdir = build_archive(job)
         size = os.path.getsize(zip_path)
         storage.upload_archive(job.object_key, zip_path)
@@ -87,6 +85,8 @@ def run_export_job(job_id):
                 "rows_completed": exc.rows_completed,
             },
         )
+    except ExportWindowClosed as exc:
+        _fail_job(job, DataExportJob.FailureCode.PII_ACCESS_REQUIRED, str(exc))
     except ExportIntegrityError as exc:
         _fail_job(job, DataExportJob.FailureCode.INTEGRITY_ERROR, str(exc))
     except ValidationError as exc:
@@ -248,6 +248,8 @@ def _claim_download(job_id, raw_token, opener):
     digest = _token_digest(raw_token)
     job = query.first()
     _validate_download(job, digest, timezone.now())
+    if download_refused(job):
+        raise DownloadTokenError("The download link is invalid, expired, or already used.")
     with http_boundary_tenant_write(job.makerspace_id), transaction.atomic():
         lock_makerspaces((job.makerspace_id,), role="write")
         job = query.filter(makerspace_id=job.makerspace_id).select_for_update(of=("self",)).first()

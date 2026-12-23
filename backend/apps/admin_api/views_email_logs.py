@@ -16,6 +16,7 @@ from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.integrations.models import EmailLog
 from apps.integrations.services import EmailRetryError, retry_email_log
 from apps.makerspaces.servability import servable_queryset
+from apps.makerspaces.member_unit_scope import require_space_wide
 
 
 class EmailLogPagination(PageNumberPagination):
@@ -67,6 +68,8 @@ class EmailLogListView(APIView):
             raise NotFound()
         require_action(request.user, rbac.Action.MANAGE_MAKERSPACE, makerspace_id)
         makerspace = get_object_or_404(servable_queryset(), pk=makerspace_id)
+        # Recipient addresses of the whole space, with no unit on a row (decision 2188).
+        require_space_wide(request.user, makerspace.pk, rbac.Action.MANAGE_MAKERSPACE)
         queryset = rbac.scope_by_action(request.user, rbac.Action.MANAGE_MAKERSPACE, EmailLog.objects.all()).filter(makerspace=makerspace).order_by("-created_at")
         filters = EmailLogQuerySerializer(data=request.query_params)
         filters.is_valid(raise_exception=True)
@@ -112,6 +115,7 @@ class EmailLogRetryView(APIView):
         # The makerspace_id path segment gives the origin-scope guard tenant context
         # (so tenant-domain admins aren't 403'd); also pins the log to that makerspace.
         log = get_object_or_404(queryset, pk=pk, makerspace_id=makerspace_id)
+        require_space_wide(request.user, log.makerspace_id, rbac.Action.MANAGE_MAKERSPACE)
         try:
             retry_email_log(request.user, log)
         except EmailRetryError as exc:

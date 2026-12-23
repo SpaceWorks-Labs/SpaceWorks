@@ -29,7 +29,7 @@ from apps.audit import services as audit
 from apps.makerspaces import role_services
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.models_member_cards import MemberCard
-from apps.makerspaces.member_unit_scope import narrow_memberships
+from apps.makerspaces.member_unit_scope import narrow_memberships, require_member_in_scope
 from apps.makerspaces.models import MakerspaceMembership
 from apps.payments.models import Payment
 
@@ -159,6 +159,7 @@ class MembershipRoleAssignView(RecentReauthenticationMixin, APIView):
         membership = get_object_or_404(
             MakerspaceMembership.both_tracks().filter(makerspace=makerspace), pk=membership_id
         )
+        require_member_in_scope(request.user, membership, rbac.Action.MANAGE_MEMBERS)  # decision 2188
         serializer = MembershipRoleAssignSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         if membership.status != "active":

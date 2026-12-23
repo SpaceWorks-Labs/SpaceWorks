@@ -6,6 +6,7 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.accounts import pii_access
 from apps.accounts.models import User
 from apps.data_export import storage
 from apps.data_export.models import DataExportJob
@@ -38,6 +39,8 @@ def world():
     redacted = _job(space, manager, "red")
     portable = _job(space, manager, "port", fidelity="PORTABLE")
     subject = _job(space, manager, "subj", fidelity="SUBJECT")
+    # A superadmin reads an export only inside an open personal-data window (backend-B21 F1).
+    pii_access.open_grant(superadmin, space, "Coverage of the export screens")
     return space, manager, superadmin, redacted, portable, subject
 
 

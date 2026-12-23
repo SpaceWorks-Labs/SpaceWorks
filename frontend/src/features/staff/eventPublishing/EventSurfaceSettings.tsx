@@ -67,7 +67,7 @@ export function EventEmbedPolicyCard({ makerspaceId }: { makerspaceId: number })
       <div className="grid gap-2"><p className="flex items-center gap-2 text-sm font-semibold"><Code2 aria-hidden="true" size={16} />{t`Snippet`}</p>
         <pre className="overflow-x-auto rounded-control bg-surface p-3 text-xs"><code>{snippet}</code></pre>
         <p className="text-xs text-muted">{t`Replace EVENT-LINK-CODE with the event's link code (the part after /events/ in its address).`}</p>
-        <button type="button" className="desk-button justify-self-start" onClick={() => { void Promise.resolve().then(() => navigator.clipboard.writeText(snippet)).then(() => setCopied("Snippet copied.")).catch(() => setCopied("Couldn't copy. Select the snippet to copy it.")); }}><Copy aria-hidden="true" size={20} />{t`Copy snippet`}</button>
+        <button type="button" className="desk-button justify-self-start" onClick={() => { void Promise.resolve().then(() => navigator.clipboard.writeText(snippet)).then(() => setCopied(t`Snippet copied.`)).catch(() => setCopied(t`Couldn't copy. Select the snippet to copy it.`)); }}><Copy aria-hidden="true" size={20} />{t`Copy snippet`}</button>
         <LiveStatus className="text-sm text-muted">{copied}</LiveStatus>
       </div>
       <div className="flex flex-wrap gap-2">

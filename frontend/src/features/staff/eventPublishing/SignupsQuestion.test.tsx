@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { PublishingQuestions, publishingSummary, type PublishingAnswers } from "./PublishingQuestions";
+import { EventTimeZone } from "../../events/EventTimeInput";
 import { signupPatch, signupSummary, type SignupAnswers } from "./SignupsQuestion";
 
 const base: PublishingAnswers = { is_public: true, listing: "listed", page_state: "live", registration_audience: "members" };
@@ -33,5 +34,14 @@ describe("the sign-ups question (B2)", () => {
     expect(signupPatch(signups, signups)).toEqual({});
     expect(signupPatch(signups, { ...signups, capacity: 60 })).toEqual({ capacity: 60 });
     expect(signupPatch(signups, { ...signups, close: "open" })).toEqual({ registration_cutoff_at: null, registration_cutoff_lead_minutes: null });
+  });
+  it("reads the closing time on the event's clock and sends the instant (screens-03 F17)", () => {
+    const onSignups = vi.fn();
+    render(<EventTimeZone.Provider value="Asia/Kolkata"><PublishingQuestions answers={base} published onChange={vi.fn()}
+      signups={{ ...signups, close: "at", closes_at: "2026-12-20T12:30:00Z" }} onSignupsChange={onSignups} /></EventTimeZone.Provider>);
+    expect(screen.getByLabelText("Sign-ups close at")).toHaveValue("2026-12-20T18:00");
+    fireEvent.change(screen.getByLabelText("Sign-ups close at"), { target: { value: "2026-12-20T19:00" } });
+    const patch = onSignups.mock.calls[0][0];
+    expect(signupPatch(signups, { ...signups, close: "at", ...patch })).toMatchObject({ registration_cutoff_at: "2026-12-20T13:30:00.000Z" });
   });
 });

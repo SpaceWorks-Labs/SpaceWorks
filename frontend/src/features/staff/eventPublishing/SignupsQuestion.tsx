@@ -1,6 +1,8 @@
 import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
+import { CommitNumberBox } from "../../../components/ui/CommitNumber";
 import { formatDateTime } from "../../../lib/format";
+import { EventTimeInput } from "../../events/EventTimeInput";
 import type { StaffEvent } from "../eventsApiTypes";
 
 export type CloseRule = "open" | "before" | "at";
@@ -10,13 +12,11 @@ export type SignupAnswers = {
   show_registration_count: boolean; registration_requires_approval: boolean;
 };
 
-const localInput = (value: string) => { const date = new Date(value); return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); };
-
 export function signupAnswersFor(event: StaffEvent): SignupAnswers {
   return { capacity: event.capacity, show_registration_count: event.show_registration_count ?? true,
     registration_requires_approval: event.registration_requires_approval,
     close: event.registration_cutoff_at ? "at" : event.registration_cutoff_lead_minutes !== null ? "before" : "open",
-    lead_minutes: event.registration_cutoff_lead_minutes ?? 120, closes_at: event.registration_cutoff_at ? localInput(event.registration_cutoff_at) : "" };
+    lead_minutes: event.registration_cutoff_lead_minutes ?? 120, closes_at: event.registration_cutoff_at ?? "" };
 }
 
 /** Only the event fields that changed, ready for the event PATCH (no change answers an empty object). */
@@ -60,8 +60,7 @@ export function SignupsQuestion({ answers, onChange, approvalLocked, idPrefix }:
         <label className="flex min-h-11 items-center gap-3 text-sm font-semibold"><input type="checkbox" className="h-5 w-5 accent-accent" checked={answers.capacity > 0}
           onChange={event => onChange({ capacity: event.target.checked ? 50 : 0 })} />{t`Limit the number of spots`}</label>
         {answers.capacity > 0 ? <label className="flex flex-wrap items-center gap-2 text-sm"><span className="sr-only">{t`Number of spots`}</span>
-          <input className="desk-input w-28 tabular-nums" type="number" min={1} inputMode="numeric" value={answers.capacity}
-            onChange={event => onChange({ capacity: Math.max(1, Number(event.target.value) || 1) })} />
+          <CommitNumberBox live className="desk-input w-28 tabular-nums" min={1} value={answers.capacity} onCommit={capacity => onChange({ capacity })} />
           <span className="text-muted">{t`spots. When it is full, new sign-ups join the waitlist.`}</span></label>
           : <p className="text-sm text-muted">{t`Unlimited: everyone who signs up gets a place.`}</p>}
       </div>
@@ -71,13 +70,12 @@ export function SignupsQuestion({ answers, onChange, approvalLocked, idPrefix }:
           <label key={value} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-control border border-line px-3 text-sm has-checked:border-brand-boundary has-checked:bg-brand-soft">
             <input type="radio" name={`${idPrefix}-close-rule`} checked={answers.close === value} onChange={() => onChange({ close: value })} />{label}</label>)}</div>
         {answers.close === "before" ? <div className="flex flex-wrap items-center gap-2 text-sm">
-          <input className="desk-input w-24 tabular-nums" type="number" min={0} aria-label={t`How long before the start`} value={answers.lead_minutes / unit}
-            onChange={event => onChange({ lead_minutes: Math.max(0, Math.round(Number(event.target.value) || 0)) * unit })} />
+          <CommitNumberBox live className="desk-input w-24 tabular-nums" min={0} aria-label={t`How long before the start`} value={answers.lead_minutes / unit}
+            onCommit={count => onChange({ lead_minutes: count * unit })} />
           <select className="desk-input" aria-label={t`Unit`} value={unit} onChange={event => { const next = Number(event.target.value); onChange({ lead_minutes: Math.round(answers.lead_minutes / unit) * next }); setUnit(next as typeof unit); }}>
             {UNITS.map(([size, label]) => <option key={size} value={size}>{label()}</option>)}</select>
           <span className="text-muted">{t`before the start. Moves with the start time.`}</span></div> : null}
-        {answers.close === "at" ? <input className="desk-input sm:max-w-xs" type="datetime-local" aria-label={t`Sign-ups close at`} required value={answers.closes_at}
-          onChange={event => onChange({ closes_at: event.target.value })} /> : null}
+        {answers.close === "at" ? <EventTimeInput label={t`Sign-ups close at`} required value={answers.closes_at || null} onChange={iso => onChange({ closes_at: iso ?? "" })} /> : null}
       </div>
       <label className={`${row} flex min-h-11 items-center gap-3 text-sm`}><input type="checkbox" className="h-5 w-5 accent-accent" checked={answers.show_registration_count}
         onChange={event => onChange({ show_registration_count: event.target.checked })} />

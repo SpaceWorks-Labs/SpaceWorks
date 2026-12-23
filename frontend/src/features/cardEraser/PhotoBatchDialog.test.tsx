@@ -32,6 +32,19 @@ describe("PhotoBatchDialog", () => {
     expect(screen.getByRole("button", { name: "Choose photos or a zip" })).toBeEnabled();
   });
 
+  it("says what a half-finished upload means and how to start again (screens-08 S2)", async () => {
+    let posts = 0;
+    vi.mocked(staffRequest).mockImplementation(async (path) => {
+      if (String(path).endsWith("/files") && ++posts > 1) throw new Error("offline");
+      return batch();
+    });
+    show();
+    fireEvent.click(screen.getByRole("checkbox", { name: /agreed to them being stored privately/ }));
+    upload(25);
+    expect(await screen.findByText(/Not every photo was uploaded, so nothing can be applied/)).toBeVisible();
+    expect(screen.getByRole("button", { name: /Apply/ })).toBeDisabled();
+  });
+
   it("creates the batch with consent, uploads in chunks of 20 and shows the review table", async () => {
     vi.mocked(staffRequest).mockResolvedValueOnce(batch({ items: [], file_count: 0 })).mockResolvedValue(batch());
     show();
@@ -84,6 +97,21 @@ describe("PhotoBatchDialog", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: /agreed to them being stored privately/ }));
     upload(2);
     expect(await screen.findByRole("button", { name: "Apply 2 photos" })).toBeEnabled();
+  });
+
+  it("says a running batch goes on, and refreshes the list on close (screens-08 F6)", async () => {
+    vi.mocked(staffRequest).mockResolvedValueOnce(batch({ items: [], file_count: 0 })).mockResolvedValue(batch({ state: "applying", applied_count: 1 }));
+    const onClose = vi.fn(), onDone = vi.fn();
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <PhotoBatchDialog open makerspaceId={3} kind="member_card" onClose={onClose} onDone={onDone} /></QueryClientProvider>);
+    fireEvent.click(screen.getByRole("checkbox", { name: /agreed to them being stored privately/ }));
+    upload();
+    expect(await screen.findByText("You can close this. Photos keep being added in the background.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    fireEvent.click(screen.getAllByRole("button", { name: "Close" }).at(-1)!);
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onDone).toHaveBeenCalledExactlyOnceWith(1);
+    expect(vi.mocked(staffRequest).mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
   });
 
   it("shows progress while applying and the totals when done", async () => {

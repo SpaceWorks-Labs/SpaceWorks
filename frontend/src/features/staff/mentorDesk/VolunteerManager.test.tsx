@@ -36,6 +36,19 @@ describe('VolunteerManager shift signups (EV-30)', () => {
   })
 })
 
+describe('VolunteerManager no-show (backend-B01 F3)', () => {
+  it('asks before recording a no-show, then posts it', async () => {
+    show([signup({ id: 3, member_name: 'Asha Rao', attendance: 'scheduled', allowed_actions: ['no-show'] })])
+    fireEvent.click(await screen.findByRole('button', { name: 'View signups and hours' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Record no-show' }))
+    expect(screen.getByRole('heading', { name: 'Record a no-show?' })).toBeTruthy()
+    const posted = () => request.mock.calls.filter(call => String(call[0]).includes('/shift-signups/3/no-show/'))
+    expect(posted()).toHaveLength(0)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Record no-show' }).at(-1)!)
+    await vi.waitFor(() => expect(posted()).toHaveLength(1))
+  })
+})
+
 describe('VolunteerManager application queues (DEEP-UX-2)', () => {
   const role = (over: object) => ({ ...envelope, role: 'volunteer', posting_id: 1, state: 'applied', submitted_at: null, decision: null,
     grant: null, save_intent: null, ...over })
@@ -50,5 +63,17 @@ describe('VolunteerManager application queues (DEEP-UX-2)', () => {
     expect(screen.getByRole('radio', { name: 'All (7)' })).toBeTruthy()
     fireEvent.click(screen.getByRole('radio', { name: 'Approved (4)' }))
     await vi.waitFor(() => expect(request.mock.calls.at(-1)?.[0]).toContain('state=approved'))
+  })
+})
+
+describe('VolunteerManager corrected hours (screens-03 F35)', () => {
+  it('keeps the minutes and the reason with the person they were typed for', async () => {
+    show([signup({ id: 3, member_name: 'Asha Rao', attendance: 'verified', allowed_actions: ['adjust-hours'] }),
+      signup({ id: 4, member_name: 'Ravi Iyer', member_id: 32, attendance: 'verified', allowed_actions: ['adjust-hours'] })])
+    fireEvent.click(await screen.findByRole('button', { name: 'View signups and hours' }))
+    const minutes = await screen.findAllByLabelText('Corrected minutes')
+    expect(minutes).toHaveLength(2)
+    fireEvent.change(minutes[0], { target: { value: '90' } })
+    expect(minutes[1]).toHaveValue(null)
   })
 })

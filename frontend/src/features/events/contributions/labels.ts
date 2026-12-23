@@ -76,6 +76,7 @@ export function shiftActionLabel(action: string): string {
     case "check-in": return t`Check in`;
     case "check-out": return t`Check out`;
     case "approve": return t`Approve`;
+    case "no-show": return t`Record no-show`;
     case "verify-hours": return t`Verify hours`;
     case "adjust-hours": return t`Adjust hours`;
     default: return t`Shift action`;

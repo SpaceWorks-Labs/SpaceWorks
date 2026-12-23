@@ -16,6 +16,7 @@ urlpatterns = [
     path(B + "shift-signups/<int:signup_id>/withdraw/", v.SignupWithdrawView.as_view(), name=N + "shift-signup-withdraw"),
     path(B + "shift-signups/<int:signup_id>/check-in/", v.SignupAttendanceView.as_view(), name=N + "shift-signup-check-in"),
     path(B + "shift-signups/<int:signup_id>/check-out/", v.SignupCheckOutView.as_view(), name=N + "shift-signup-check-out"),
+    path(B + "shift-signups/<int:signup_id>/no-show/", v.SignupNoShowView.as_view(), name=N + "shift-signup-no-show"),
     path(B + "shift-signups/<int:signup_id>/verify-hours/", v.SignupVerifyHoursView.as_view(), name=N + "shift-signup-verify-hours"),
     path(B + "shift-signups/<int:signup_id>/adjust-hours/", v.SignupAdjustHoursView.as_view(), name=N + "shift-signup-adjust-hours"),
 ]

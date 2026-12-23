@@ -107,6 +107,8 @@ def admin_shift(row, actor):
         data = signup(item, owner=False)
         if item.state in ("applied", "waitlisted"):
             data["allowed_actions"].extend(["approve", "withdraw"])
+        if item.state == "approved" and data["attendance"] == "scheduled" and timezone.now() >= row.ends_at:
+            data["allowed_actions"].append("no-show")
         if item.state == "approved" and data["attendance"] == "checked_out" and item.member_id != actor.pk:
             data["allowed_actions"].append("verify-hours" if data["verified_minutes"] is None else "adjust-hours")
         items.append(data)

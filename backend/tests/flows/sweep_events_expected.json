@@ -1123,6 +1123,10 @@ null
 401,
 "not_authenticated"
 ],
+"anon|events-programme-admin-shift-signup-no-show|POST": [
+401,
+"not_authenticated"
+],
 "anon|events-programme-admin-shift-signup-verify-hours|POST": [
 401,
 "not_authenticated"
@@ -2723,6 +2727,10 @@ null
 404,
 "not_found"
 ],
+"foreign|events-programme-admin-shift-signup-no-show|POST": [
+404,
+"not_found"
+],
 "foreign|events-programme-admin-shift-signup-verify-hours|POST": [
 404,
 "not_found"
@@ -3956,6 +3964,10 @@ null
 "permission_denied"
 ],
 "machine|events-programme-admin-shift-signup-check-out|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-shift-signup-no-show|POST": [
 403,
 "permission_denied"
 ],
@@ -5195,6 +5207,10 @@ null
 404,
 "not_found"
 ],
+"member|events-programme-admin-shift-signup-no-show|POST": [
+404,
+"not_found"
+],
 "member|events-programme-admin-shift-signup-verify-hours|POST": [
 404,
 "not_found"
@@ -6427,6 +6443,10 @@ null
 404,
 "not_found"
 ],
+"missing|events-programme-admin-shift-signup-no-show|POST": [
+404,
+"not_found"
+],
 "missing|events-programme-admin-shift-signup-verify-hours|POST": [
 404,
 "not_found"
@@ -7656,6 +7676,10 @@ null
 "invalid_input"
 ],
 "own|events-programme-admin-shift-signup-check-out|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-shift-signup-no-show|POST": [
 400,
 "invalid_input"
 ],

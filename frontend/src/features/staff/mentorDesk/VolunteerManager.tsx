@@ -19,22 +19,30 @@ interface AdminShift extends Shift { signups: AdminSignup[] }
 function ShiftSignups({ scope, shiftId }: { scope: EventScope; shiftId: number }) {
   const query = useProgrammeDetail<AdminShift>(scope, 'admin', `/shifts/${shiftId}/`)
   const command = useProgrammeCommand(scope, 'admin')
-  const [minutes, setMinutes] = useState('')
-  const [reason, setReason] = useState('')
   return <section className="mt-4 grid gap-3" aria-label={t`Shift signups`}>
     {query.isPending ? <LogoLoader label={t`Loading signups…`} size={48} className="min-h-16 py-3" /> : null}
     {query.error || command.error ? <p role="alert" className="text-danger">{errorText(query.error ?? command.error)}</p> : null}
-    <Field label={t`Corrected minutes`} hint={t`For an already verified shift. Another organizer must verify your own hours.`}><input className="desk-input" type="number" min={0} max={1440} value={minutes} onChange={event => setMinutes(event.target.value)} /></Field>
-    <Field label={t`Correction reason`}><textarea className="desk-input" maxLength={2000} value={reason} onChange={event => setReason(event.target.value)} /></Field>
-    {query.data?.signups.map(row => <Card key={row.id}><div className="flex flex-wrap items-center justify-between gap-3"><div>
+    {query.data?.signups.map(row => <SignupCard key={row.id} row={row} command={command} />)}
+  </section>
+}
+
+/** One person's shift. The corrected minutes and the reason belong to this person only. */
+function SignupCard({ row, command }: { row: AdminSignup; command: ReturnType<typeof useProgrammeCommand> }) {
+  const [minutes, setMinutes] = useState('')
+  const [reason, setReason] = useState('')
+  return <Card><div className="flex flex-wrap items-center justify-between gap-3"><div>
       <h3 className="title-section">{row.member_name ? t`${ph({ memberName: row.member_name })} · Application ${ph({ assignmentId: row.assignment_id })}` : t`Member ${ph({ memberId: row.member_id })} · Application ${ph({ assignmentId: row.assignment_id })}`}</h3>
       <p className="text-sm text-muted">{row.attendance ? shiftAttendanceLabel(row.attendance) : contributionStateLabel(row.state)}{row.verified_minutes !== null ? t` · ${ph({ verifiedMinutes: row.verified_minutes })} verified minutes` : ''}</p></div>
       <div className="flex flex-wrap gap-2">{row.allowed_actions.map(action => <ActionControl key={action} action={{ label: shiftActionLabel(action), pending: command.isPending,
         disabled: action === 'adjust-hours' && (!reason.trim() || minutes === ''),
         disabledReason: action === 'adjust-hours' && (!reason.trim() || minutes === '') ? t`Enter corrected minutes and a reason.` : undefined,
+        confirm: action === 'no-show' ? { title: t`Record a no-show?`, message: t`This person is marked as not having attended this shift and no hours are counted. It cannot be undone here.` } : undefined,
         onClick: () => command.mutate({ path: `/shift-signups/${row.id}/${action}/`, version: row.version,
-          fields: action === 'adjust-hours' ? { minutes: Number(minutes), reason } : {} }) }} />)}</div></div></Card>)}
-  </section>
+          fields: action === 'adjust-hours' ? { minutes: Number(minutes), reason } : {} }) }} />)}</div></div>
+    {row.allowed_actions.includes('adjust-hours') ? <div className="mt-3 grid gap-3">
+      <Field label={t`Corrected minutes`} hint={t`For an already verified shift. Another organizer must verify your own hours.`}><input className="desk-input" type="number" min={0} max={1440} value={minutes} onChange={event => setMinutes(event.target.value)} /></Field>
+      <Field label={t`Correction reason`}><textarea className="desk-input" maxLength={2000} value={reason} onChange={event => setReason(event.target.value)} /></Field>
+    </div> : null}</Card>
 }
 
 export function VolunteerManager({ scope, setupTools, renderRoleTools }: {
@@ -71,7 +79,7 @@ export function VolunteerManager({ scope, setupTools, renderRoleTools }: {
             onClick: () => command.mutate({ path: `/roles/${row.id}/revoke/`, version: row.version }) }} /> : null}</div>
       </div>{renderRoleTools?.(row)}</Card>) : shifts.data?.results.map(row => <Card key={row.id}><div className="flex flex-wrap items-center justify-between gap-3"><div>
         <h2 className="title-section">{row.task}</h2><p className="text-sm text-muted">{formatDateTime(row.starts_at)} · {row.kind === 'office_hours' ? t`Office hours` : t`Volunteer shift`}</p>
-        {row.available !== null ? <StatusPill label={row.available === 0 ? t`Full · ${ph({ capacity: row.capacity })} places` : t`${ph({ capacity: row.capacity - row.available })} of ${ph({ rowCapacity: row.capacity })} places taken`} tone={row.available === 0 ? 'success' : 'neutral'} /> : null}</div>
+        {row.available !== null ? <StatusPill label={row.available === 0 ? t`Full · ${ph({ capacity: row.capacity })} places` : t`${ph({ taken: row.capacity - row.available })} of ${ph({ capacity: row.capacity })} places taken`} tone={row.available === 0 ? 'success' : 'neutral'} /> : null}</div>
         <ActionControl action={{ label: t`View signups and hours`, onClick: () => setSelectedShift(selectedShift === row.id ? null : row.id) }} /></div>
         {selectedShift === row.id ? <ShiftSignups scope={scope} shiftId={row.id} /> : null}</Card>)}
     </> }} />

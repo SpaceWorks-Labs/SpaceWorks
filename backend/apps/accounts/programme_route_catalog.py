@@ -92,6 +92,7 @@ ROUTES = (
     ('events-programme-admin-shift-signup-withdraw', ('POST',), 'event'),
     ('events-programme-admin-shift-signup-check-in', ('POST',), 'event'),
     ('events-programme-admin-shift-signup-check-out', ('POST',), 'event'),
+    ('events-programme-admin-shift-signup-no-show', ('POST',), 'event'),
     ('events-programme-admin-shift-signup-verify-hours', ('POST',), 'event'),
     ('events-programme-admin-shift-signup-adjust-hours', ('POST',), 'event'),
     ('events-programme-public-volunteer-postings', ('GET', 'HEAD'), 'public_event'),

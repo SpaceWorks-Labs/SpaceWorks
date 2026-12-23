@@ -54,6 +54,15 @@ describe("CutoutPanel", () => {
       { method: "POST", body: JSON.stringify({ consent: true }) }));
   });
 
+  it("lets a member agree and run it again after a finished cut-out (screens-08 F11)", async () => {
+    vi.mocked(memberRequest).mockResolvedValue({ ...base, state: "done", image_url: "https://files.test/c.png", width: 40, height: 60 });
+    show(member);
+    const again = await screen.findByRole("button", { name: "Run again" });
+    expect(again).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox", { name: /I agree my photo is sent/ }));
+    expect(again).toBeEnabled();
+  });
+
   it("offers Use cut-out, then Use original, and discarding", async () => {
     const done: Cutout = { ...base, state: "done", image_url: "https://files.test/c.png", width: 40, height: 60 };
     vi.mocked(staffRequest).mockResolvedValueOnce(done).mockResolvedValueOnce({ ...done, use: "cutout" })

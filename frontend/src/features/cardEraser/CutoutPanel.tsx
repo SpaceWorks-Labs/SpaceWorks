@@ -61,7 +61,7 @@ export function CutoutPanel({ target, photoSet = true, onChanged }: { target: Cu
     <p className="text-sm text-muted">{member
       ? t`Your photo is sent to this space's eraser service to cut you out of the background. Your original photo is kept.`
       : t`The holder's photo is sent to the space's eraser service to cut them out of the background. The original is kept.`}</p>
-    {member && data.state !== "done" ? <label className="flex min-h-11 items-start gap-2 text-sm text-ink">
+    {member ? <label className="flex min-h-11 items-start gap-2 text-sm text-ink">
       <input type="checkbox" className="mt-0.5 h-5 w-5" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
       <span>{t`I agree my photo is sent to the eraser service this space has set up.`}</span></label> : null}
     <LiveStatus aria-live="polite" className="text-sm text-muted">

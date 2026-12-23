@@ -113,3 +113,32 @@ def test_connected_app_revoke_conceals_apps_without_a_grant(connection_rows):
     assert owner_client.delete(path).status_code == 204
     replay = owner_client.delete(path)
     assert (replay.status_code, replay.data["code"]) == (404, "not_found")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("state", ["archived", "suspended", "retired-app"])
+def test_code_exchange_and_refresh_stop_with_the_space_and_resume_with_it(connection_rows, monkeypatch, state):
+    """aud-security P2-F9."""
+    from oauth2_provider.oauth2_validators import OAuth2Validator
+
+    from apps.apiclients.oauth_provider import SpaceWorksOAuth2Validator
+    space, _user, app, registration = connection_rows
+    for name in ("validate_code", "validate_refresh_token"):
+        monkeypatch.setattr(OAuth2Validator, name, lambda *args, **kwargs: True)
+
+    def answers():
+        client = get_application_model().objects.get(pk=app.pk)
+        validator = SpaceWorksOAuth2Validator()
+        return (validator.validate_code(app.client_id, "code", client, None),
+                validator.validate_refresh_token("refresh", client, None))
+
+    assert answers() == (True, True)
+    if state == "retired-app":
+        OAuthAppRegistration.objects.filter(pk=registration.pk).update(is_active=False)
+    else:
+        Makerspace.objects.filter(pk=space.pk).update(
+            **({"archived_at": timezone.now()} if state == "archived" else {"lifecycle_state": state}))
+    assert answers() == (False, False)
+    OAuthAppRegistration.objects.filter(pk=registration.pk).update(is_active=True)
+    Makerspace.objects.filter(pk=space.pk).update(archived_at=None, lifecycle_state=space.lifecycle_state)
+    assert answers() == (True, True)

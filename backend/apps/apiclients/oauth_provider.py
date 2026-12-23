@@ -33,12 +33,22 @@ class SpaceWorksScopes(BaseScopes):
         return [ACCOUNT_READ] if ACCOUNT_READ in self.get_available_scopes(application) else []
 
 
+def _app_is_live(client):
+    """The app's registration is on and its space still serves people."""
+    from apps.makerspaces.servability import servable_queryset
+    registration = getattr(client, "spaceworks_registration", None)
+    return (registration is not None and registration.is_active
+            and servable_queryset().filter(pk=registration.makerspace_id).exists())
+
+
 class SpaceWorksOAuth2Validator(OAuth2Validator):
+    # Refused, never deleted: when the space is live again its connections work again (aud-security P2-F9). The check
+    # comes first, so a refused refresh token is not treated as a replayed one.
+    def validate_code(self, client_id, code, client, request, *args, **kwargs):
+        return _app_is_live(client) and super().validate_code(client_id, code, client, request, *args, **kwargs)
+
+    def validate_refresh_token(self, refresh_token, client, request, *args, **kwargs):
+        return _app_is_live(client) and super().validate_refresh_token(refresh_token, client, request, *args, **kwargs)
+
     def validate_scopes(self, client_id, scopes, client, request, *args, **kwargs):
-        registration = getattr(client, "spaceworks_registration", None)
-        if registration is None or not registration.is_active:
-            return False
-        from apps.makerspaces.servability import servable_queryset
-        if not servable_queryset().filter(pk=registration.makerspace_id).exists():
-            return False
-        return set(scopes) <= set(registration.allowed_scopes)
+        return _app_is_live(client) and set(scopes) <= set(client.spaceworks_registration.allowed_scopes)

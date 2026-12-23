@@ -67,7 +67,7 @@ def machines_now(space, *, now=None):
     if not module_enabled(space, "machines"):
         return None
     rows = list(Machine.objects.filter(makerspace=space, is_public=True, is_active=True).select_related(
-        "machine_type", "makerspace").order_by("name", "pk")[:MAX_MACHINES])
+        "machine_type", "makerspace").order_by("name", "pk"))
     held, busy = _held_ids(space, rows), _busy_ids(space, rows, now or timezone.now())
 
     def state(m):
@@ -77,6 +77,9 @@ def machines_now(space, *, now=None):
         return "in_use" if status == "free" and m.pk in busy else status
     items = [{"name": m.name, "type": m.machine_type.name, "status": state(m)} for m in rows]
     counts = {key: sum(1 for i in items if i["status"] == key) for key in ("in_use", "free", "out_of_service")}
+    if len(items) > MAX_MACHINES:  # every machine is counted; the list keeps the free ones first, still by name
+        keep = sorted(range(len(items)), key=lambda i: (items[i]["status"] != "free", i))[:MAX_MACHINES]
+        items = [items[i] for i in sorted(keep)]
     return {**counts, "items": items}
 
 

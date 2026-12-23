@@ -38,6 +38,14 @@ describe("PresenceNowBoard", () => {
     expect(screen.getByRole("heading", { name: "Who's in at Lab" })).toBeInTheDocument();
   });
 
+  it("stops at what a wall screen can hold, says how many more, and still totals everyone (screens-09 F5)", async () => {
+    api.tenantPublicRequest.mockResolvedValue(Array.from({ length: 15 }, (_, i) => ({ display_name: `Person ${i}`, status: "visiting", since })));
+    renderBoard();
+    expect(within(await screen.findByRole("list", { name: "People here now" })).getAllByRole("listitem")).toHaveLength(12);
+    expect(screen.getByText("and 3 more here now")).toBeInTheDocument();
+    expect(screen.getAllByText("15").length).toBeGreaterThan(0);
+  });
+
   it("renders only the projected fields, never an unexpected identifier or contact", async () => {
     api.tenantPublicRequest.mockResolvedValue([{ ...rows[1], account_id: 991, email: "leak@example.com", project_title: "Hidden" }]);
     renderBoard();

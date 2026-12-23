@@ -1,6 +1,6 @@
 import { QueryErrors } from "../../components/ui/QueryErrors";
 import { isRetryable } from "../../lib/api/errors";
-import { t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { MakerspaceSection } from "../public/MakerspaceSection";
 import { useMachinesNow, type MachineNowStatus } from "./api";
 
@@ -22,6 +22,7 @@ export function MachinesNowSection({ slug, enabled, refreshMs }: { slug: string;
   if (enabled && query.error && isRetryable(query.error)) return <QueryErrors queries={[query]} />;
   if (!enabled || !query.data || query.data.items.length === 0) return null;
   const { in_use: inUse, free, out_of_service: out, items } = query.data;
+  const hidden = inUse + free + out - items.length; // the server lists the first 60 but counts them all
   return <MakerspaceSection id="machines-now" title={t`Machines now`}
     subtitle={t`${free} free · ${inUse} in use · ${out} out of service`}>
     <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -30,5 +31,6 @@ export function MachinesNowSection({ slug, enabled, refreshMs }: { slug: string;
         <MachineChip status={item.status} />
       </li>)}
     </ul>
+    {hidden > 0 ? <p className="mt-3 text-sm text-muted">{plural(ph({ hidden }), { one: "and # more machine", other: "and # more machines" })}</p> : null}
   </MakerspaceSection>;
 }

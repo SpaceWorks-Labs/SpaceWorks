@@ -38,6 +38,15 @@ def test_machines_module_off_is_404_and_none(lane):
     assert lane.client().get("/api/v1/public/makerspaces/display-lane/machines/now/").status_code == 404
 
 
+def test_machines_now_is_closed_with_the_public_site(lane):
+    """aud-security-3 PS-F3: the same switch as the public machine list, whatever the module says."""
+    url = "/api/v1/public/makerspaces/display-lane/machines/now/"
+    assert lane.client().get(url).status_code == 200
+    lane.space.public_site_enabled = False
+    lane.space.save(update_fields=["public_site_enabled"])
+    assert lane.client().get(url).status_code == 404
+
+
 def test_calendar_lists_only_public_listed_published_events(lane):
     _event(lane, "Open night")
     _event(lane, "Private", is_public=False)
@@ -75,3 +84,15 @@ def test_display_state_matches_logged_out_view(lane):
     state = lane.client().get(f"/api/v1/space-displays/{token['token']}/state/").json()
     assert state["here_now"]["people"] == [] and state["here_now"]["others_count"] == 1
     assert state["here_now"]["audience"] == "public"
+
+
+def test_every_machine_is_counted_and_a_free_one_is_never_the_one_left_out(lane):
+    """screens-09 F5: only the first 60 rows were counted, so a bigger space showed wrong totals."""
+    seed = lane.machine("A000", Machine.Status.RUNNING)
+    Machine.objects.bulk_create([Machine(makerspace=lane.space, machine_type=seed.machine_type, name=f"A{i:03d}",
+                                         status=Machine.Status.RUNNING, is_public=True) for i in range(1, 64)])
+    lane.machine("Zed", Machine.Status.IDLE)
+    result = machines_now(lane.space)
+    assert (result["in_use"], result["free"], len(result["items"])) == (64, 1, 60)
+    names = [item["name"] for item in result["items"]]
+    assert "Zed" in names and names == sorted(names)

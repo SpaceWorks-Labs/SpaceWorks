@@ -66,7 +66,7 @@ export function SpaceDisplayPage() {
         <time className="tabular-nums" dateTime={new Date(now).toISOString()}>{clock}</time>
       </p>
     </header>
-    {paired ? <DisplayCanvas state={paired} now={now} />
+    {paired ? <DisplayCanvas state={paired} now={now} fit />
       : state?.state === "unclaimed" ? <section className="grid max-w-3xl gap-6" aria-labelledby="tv-pair">
         <h1 id="tv-pair" className="text-4xl font-semibold">{t`Pair this screen`}</h1>
         <p className="text-2xl text-muted">{t`In the staff console, open Settings, then Display screens, and enter this code.`}</p>

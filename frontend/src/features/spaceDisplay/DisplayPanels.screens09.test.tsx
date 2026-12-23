@@ -1,0 +1,42 @@
+import { render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { CalendarPanel, MachinesPanel } from "./DisplayPanels";
+import { DisplayCanvas } from "./DisplayCanvas";
+import { sampleState } from "./previewState";
+import type { DisplayEvent, MachinesNow } from "./api";
+
+// Screens-09 F5: nobody can scroll a TV, so a long list stops and says how many are left out.
+const machines: MachinesNow = { in_use: 29, free: 1, out_of_service: 40,
+  items: Array.from({ length: 30 }, (_, i) => ({ name: `M${String(i).padStart(2, "0")}`, type: "Laser", status: i === 29 ? "free" : "in_use" })) };
+const event = (i: number, live: boolean): DisplayEvent => ({ token: `${live}${i}`, title: `Event ${live ? "live" : "next"} ${i}`, location: "", delivery_mode: "in_person", live,
+  starts_at: "2999-01-01T10:00:00Z", ends_at: "2999-01-01T12:00:00Z" });
+afterEach(() => { vi.restoreAllMocks(); });
+
+it("caps the machines, puts free ones first and counts every one left out", () => {
+  render(<MachinesPanel data={machines} />);
+  const rows = screen.getAllByRole("listitem");
+  expect(rows).toHaveLength(18);
+  expect(rows[0]).toHaveTextContent("M29");
+  expect(screen.getByText("and 52 more machines")).toBeVisible();
+});
+
+it("caps live and coming events with their own counts", () => {
+  const live = Array.from({ length: 5 }, (_, i) => event(i, true));
+  render(<CalendarPanel now={0} timeZone="UTC" data={{ month: "2999-01", live, events: [...live, ...Array.from({ length: 9 }, (_, i) => event(i, false))] }} />);
+  expect(screen.getAllByText(/Event live/)).toHaveLength(3);
+  expect(screen.getByText("and 2 more live now")).toBeVisible();
+  expect(screen.getAllByRole("listitem")).toHaveLength(6);
+  expect(screen.getByText("and 3 more events this month")).toBeVisible();
+});
+
+it("gives up rows on the real screen until the page fits, but not in the scrolling preview", () => {
+  // Each row of three cards is 300 px here, on an 768 px screen: two rows fit.
+  vi.spyOn(document.documentElement, "scrollHeight", "get").mockImplementation(() => 100 + Math.ceil(document.querySelectorAll("li").length / 3) * 300);
+  const state = { ...sampleState({ panels: ["machines"], layout: "single" } as Parameters<typeof sampleState>[0], "Lab"), machines };
+  const view = render(<DisplayCanvas state={state} now={0} fit />);
+  expect(screen.getAllByRole("listitem")).toHaveLength(6);
+  expect(screen.getByText("and 64 more machines")).toBeVisible();
+  view.unmount();
+  render(<DisplayCanvas state={state} now={0} />);
+  expect(screen.getAllByRole("listitem")).toHaveLength(18);
+});

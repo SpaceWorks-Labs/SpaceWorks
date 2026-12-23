@@ -12,7 +12,7 @@ vi.mock("../../components/photo-crop/PhotoPicker", () => ({
   PhotoPicker: ({ onPhoto, disabled, busy }: { onPhoto: (blob: Blob) => void; disabled: boolean; busy: boolean }) =>
     <button type="button" disabled={disabled || busy} onClick={() => onPhoto(new Blob(["photo"], { type: "image/jpeg" }))}>Choose a photo</button>,
 }));
-vi.mock("../cardEraser/CutoutPanel", () => ({ CutoutPanel: () => null }));
+vi.mock("../cardEraser/CutoutPanel", () => ({ CutoutPanel: ({ photoSet }: { photoSet?: boolean }) => photoSet === false ? null : <p>Eraser</p> }));
 const request = vi.mocked(staffRequest);
 beforeEach(() => { request.mockReset(); });
 
@@ -55,4 +55,12 @@ it("locks the staff photo dialog until its upload finishes", async () => {
   rejectUpload(new StructuredApiError(503, { code: "service_unavailable", detail: "The private upload is unavailable." }));
   expect(await within(dialog).findByText("The private upload is unavailable.")).toBeVisible();
   expect(within(dialog).getByRole("button", { name: "Close" })).toBeEnabled();
+});
+
+it("offers the background eraser only for a card that has a photo (screens-08 F17)", () => {
+  const first = mount(<StaffPhotoDialog holderName="Priya" photoPath="/photo" photoSet={false} onClose={vi.fn()} onSaved={vi.fn()} />);
+  expect(screen.queryByText("Eraser")).toBeNull();
+  first.unmount();
+  mount(<StaffPhotoDialog holderName="Priya" photoPath="/photo" photoSet onClose={vi.fn()} onSaved={vi.fn()} />);
+  expect(screen.getByText("Eraser")).toBeVisible();
 });

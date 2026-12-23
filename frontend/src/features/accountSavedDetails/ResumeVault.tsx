@@ -7,6 +7,7 @@ import { isRetryable, isVersionConflict, StructuredApiError } from "../../lib/ap
 import { completeResume, createResume, deleteResume, downloadResume, resumeStatus, saveBlob, saveDetail, uploadResume } from "./api";
 import { savedDetailsKey, type ResumeAsset, type SavedCommand, type SavedField } from "./types";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { formatBytes } from "../platformOverview/overviewFormat";
 
 type Attempt = { file: File; epoch: number; session: number; createId: string; completeId: string; uploaded: boolean; asset?: ResumeAsset; abort: AbortController };
 type PreviousUpload = ResumeAsset & { filename: string };
@@ -132,6 +133,7 @@ function OwnerResumeVault({ actorId, saved }: { actorId: number; saved?: SavedFi
         chooseFile(picked);
       }} />
     </Field>
+    {file ? <p className="break-words text-sm text-ink">{t`Chosen file: ${ph({ name: file.name })} (${ph({ size: formatBytes(file.size) })})`}</p> : null}
     <button className="desk-button" disabled={!file || changing || uploadStale} onClick={() => upload.mutate()}>{work.current?.uploaded ? t`Check or finish PDF upload` : t`Upload PDF`}</button>
     {status.error && isRetryable(status.error) ? <button type="button" className="desk-button" disabled={status.isFetching} onClick={() => void status.refetch()}>{t`Retry`}</button> : null}
     {current ? <LiveStatus className="flex flex-wrap gap-x-2">

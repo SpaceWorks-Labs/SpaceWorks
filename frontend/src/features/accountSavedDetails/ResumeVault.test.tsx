@@ -135,3 +135,10 @@ it("retires a finished upload under its own filename when a second file is chose
   expect(await screen.findByText("Previous unsaved PDF: first.pdf")).toBeVisible();
   expect(screen.getByRole("button", { name: "Delete previous PDF first.pdf…" })).toBeVisible();
 });
+
+it("names the chosen file before it is uploaded (screens-08 F12)", () => {
+  fixture();
+  expect(screen.queryByText(/Chosen file/)).toBeNull();
+  select("asha-resume.pdf");
+  expect(screen.getByText("Chosen file: asha-resume.pdf (9 B)")).toBeVisible();
+});

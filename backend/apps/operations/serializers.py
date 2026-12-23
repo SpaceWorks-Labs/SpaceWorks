@@ -123,6 +123,9 @@ class StockTransferLineInputSerializer(serializers.Serializer):
     def validate(self, attrs):
         if bool(attrs.get("product_id")) == bool(attrs.get("asset_id")):
             raise serializers.ValidationError(gettext("Provide exactly one of product_id or asset_id."))
+        if attrs.get("asset_id") and attrs.get("quantity", 1) != 1:
+            raise serializers.ValidationError(
+                {"quantity": gettext("Transfer quantity is out of range.")}, code="quantity_out_of_range")
         return attrs
 
 

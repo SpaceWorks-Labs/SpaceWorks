@@ -137,6 +137,9 @@ def _apply_intra_makerspace_line(actor, transfer, makerspace, source, destinatio
     split_created = False
     quantity = _transfer_quantity(line_data)
     if line_data.get("asset_id"):
+        if quantity != 1:  # a unit line moves exactly one unit, and the movement report sums this column
+            raise ValidationError({"detail": gettext("Transfer quantity is out of range."),
+                                   "code": "quantity_out_of_range"})
         asset = _line_target(
             InventoryAsset.objects.select_for_update().select_related("product"),
             "asset_id", line_data["asset_id"], makerspace,

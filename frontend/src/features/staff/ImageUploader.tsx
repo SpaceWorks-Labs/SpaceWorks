@@ -30,7 +30,11 @@ async function getPublicImageMaxBytes() {
         }
         return cap;
       },
-    );
+    ).catch((error: unknown) => {
+      // P7-F1: a failed read is not cached, so the next upload asks again once the network is back.
+      publicImageMaxBytesPromise = null;
+      throw error;
+    });
   }
   return publicImageMaxBytesPromise;
 }

@@ -1,5 +1,6 @@
 import { ph, t } from "@lingui/core/macro";
-import { ChartFrame, ChartLegend, type ChartProps } from "./ChartFrame";
+import { ChartFrame, ChartLegend, chartTimeText, type ChartProps } from "./ChartFrame";
+import { formatNumber } from "../../../../lib/format";
 import { CasedLine } from "./CasedLine";
 import { edge, ink, seriesColor, seriesDash, seriesIndex } from "./chartStyle";
 
@@ -17,8 +18,8 @@ export function MultiLineChart({ title, data }: ChartProps) {
   return <ChartFrame title={title} data={data}>
     <svg viewBox="0 0 720 280" className="w-full min-w-[45rem]" role="img" aria-label={t`${title}: time on horizontal axis; values on vertical axis. ${ph({ summary: data.summary })}`}>
       <path d={`M72 30 V220 M72 ${y(0)} H632`} stroke={ink} fill="none" />
-      {[low, high].map((value, index) => <text key={index} x="64" y={y(value)} textAnchor="end" fill={ink} fontSize="12">{value}</text>)}
-      {labelledTicks.map((time) => <text key={time} x={x(time)} y="244" textAnchor="middle" fill={ink} fontSize="12">{new Date(time).toISOString().slice(0, maxTime - minTime < 172800000 ? 16 : 10).replace("T", " ")}</text>)}
+      {[low, high].map((value, index) => <text key={index} x="64" y={y(value)} textAnchor="end" fill={ink} fontSize="12">{formatNumber(value, { maximumFractionDigits: 3 })}</text>)}
+      {labelledTicks.map((time) => <text key={time} x={x(time)} y="244" textAnchor="middle" fill={ink} fontSize="12">{chartTimeText(time, maxTime - minTime < 172800000)}</text>)}
       <text x="360" y="272" textAnchor="middle" fill={ink} fontSize="12">{data.xLabel}</text>
       {data.series.map((series, seriesNumber) => <g key={series.id}>
         <CasedLine points={series.points.map((point) => `${x(point.x)},${y(point.value)}`).join(" ")} color={seriesColor(series.id)} dash={seriesDash(series.id)} />

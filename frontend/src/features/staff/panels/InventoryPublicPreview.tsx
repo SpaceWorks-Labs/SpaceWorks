@@ -11,6 +11,6 @@ export function publicPreviewAvailability(form: ItemForm): Availability {
 }
 export function InventoryPublicPreview({ form, category }: { form: ItemForm; category?: string }) {
  if (!form.is_public) return <p className="rounded-xl border border-dashed border-line p-6 text-sm text-muted">{t`Private item. This won't appear in the public catalogue.`}</p>;
- return <div inert><ProductCard product={{ id: 0, name: form.name || "Item name", description: form.description, category_name: category, borrowing_terms: form.borrowing_terms, availability: publicPreviewAvailability(form) }} quantity={0}
+ return <div inert><ProductCard product={{ id: 0, name: form.name || t`Item name`, description: form.description, category_name: category, borrowing_terms: form.borrowing_terms, availability: publicPreviewAvailability(form) }} quantity={0}
    onIncrement={() => {}} onDecrement={() => {}} onOpenDetails={() => {}} /></div>;
 }

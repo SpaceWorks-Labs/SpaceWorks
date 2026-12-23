@@ -40,6 +40,13 @@ export function auditFilterParams(filters: AuditFilters): Record<string, string>
   return params;
 }
 
+/** The filter's own field label, for its removable chip. */
+export function auditFilterLabel(key: string): string {
+  const labels: Record<string, string> = { makerspace: t`Makerspace ID`, area: t`Area`, action: t`Action`, actor: t`Actor ID`,
+    targetType: t`Target type`, targetId: t`Target ID`, start: t`From`, end: t`To` };
+  return labels[key] ?? key;
+}
+
 export function AuditLogFilters({
   filters,
   onChange,

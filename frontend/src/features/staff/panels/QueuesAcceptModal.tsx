@@ -52,7 +52,7 @@ export function AcceptRequestModal({
             <label key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line p-3 text-sm">
               <span className="min-w-0 flex-1 basis-40 break-words">
                 <span className="font-medium text-ink">{item.product_name}</span>
-                <span className="ml-1 text-xs text-muted">(requested {item.requested_quantity})</span>
+                <span className="ml-1 text-xs text-muted">{t`(requested ${ph({ requested: item.requested_quantity })})`}</span>
               </span>
               <QuantityStepper
                 label={item.product_name}

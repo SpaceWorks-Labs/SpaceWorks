@@ -42,7 +42,7 @@ export function ServerReportViews({ makerspaceId, state, fields, onColumns, onAp
     </fieldset>
     {views.isLoading ? <LogoLoader label={t`Loading saved views...`} size={48} className="min-h-16 py-3" /> : null}
     <div className="flex flex-wrap gap-2">{views.data?.results?.map((view) => <div key={view.id} className="flex min-w-0 max-w-full flex-wrap items-center gap-2 rounded border border-line p-2">
-      <button className="desk-button-ghost min-w-0 break-words text-left" disabled={open.isPending} onClick={() => open.mutate(view.id)}>{view.name}{view.shared ? " (shared)" : ""}</button>
+      <button className="desk-button-ghost min-w-0 break-words text-left" disabled={open.isPending} onClick={() => open.mutate(view.id)}>{view.shared ? t`${ph({ name: view.name })} (shared)` : view.name}</button>
       <button className="desk-button-ghost" disabled={remove.isPending} aria-label={t`Delete ${ph({ name: view.name })}`} onClick={() => { remove.reset(); setDeleting({ id: view.id, name: view.name }); }}>{t`Delete`}</button>
     </div>)}</div>
     <PagePager page={page} setPage={setPage} next={views.data?.next} />

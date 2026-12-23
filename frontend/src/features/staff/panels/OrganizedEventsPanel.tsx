@@ -1,4 +1,4 @@
-import { formatLocale } from "../../../lib/format";
+import { formatDateTime } from "../../../lib/format";
 import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { ListLayout } from "../../../components/layouts";
@@ -38,7 +38,7 @@ export function OrganizedEventsPanel() {
     empty={{ message: dated ? (tabs.active === "past" ? t`No past organized events.` : t`No upcoming organized events.`) : t`No organized events. Events your organization runs will appear here.` }}
     body={{ kind: "rows", rows: rows.map(row => <ListRow key={row.id} title={row.title} identity={{ kind: "date", date: row.starts_at }} draft={row.status === "draft"}
       onClick={() => setSelected({ id: row.id, makerspace_id: row.makerspace_id, makerspace_slug: (row as SelectedEvent).makerspace_slug })}
-      meta={<><span>{new Date(row.starts_at).toLocaleString(formatLocale())} · {new Date(row.ends_at).toLocaleString(formatLocale())} · {row.location || t`Location to be confirmed`}</span><span className="block">{row.organizers.map(organizer => <span className="block" key={organizer.slug}><span>{organizer.name}</span> <span>({organizer.slug})</span></span>)}</span></>}
+      meta={<><span>{formatDateTime(row.starts_at)} · {formatDateTime(row.ends_at)} · {row.location || t`Location to be confirmed`}</span><span className="block">{row.organizers.map(organizer => <span className="block" key={organizer.slug}><span>{organizer.name}</span> <span>({organizer.slug})</span></span>)}</span></>}
       right={<div className="grid justify-items-end gap-2"><StatusBadge domain="event" status={row.status} label={opsStatusLabel(row.status)} /><RegistrationTotals event={row} />{row.capacity ? <progress className="h-1 w-28 accent-accent" value={row.registration_counts.registered + row.registration_counts.attended} max={row.capacity} aria-label={t`${ph({ title: row.title })} places filled`} /> : null}</div>} />) }}
     pagination={events.data ? { page, pageSize: PAGE_SIZE, count, onChange: setPage } : undefined} /></div>;
 }

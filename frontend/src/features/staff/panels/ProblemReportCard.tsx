@@ -36,14 +36,15 @@ export function ProblemReportCard({ row, makerspace, onTriaged }: { row: Problem
         meta={<>{row.requester_username} · <RelativeTime date={row.created_at} /><span className="mt-1 block line-clamp-2">{row.note}</span></>} />
       <button className="desk-button-ghost w-fit" aria-expanded={detailsOpen} onClick={() => setDetailsOpen(!detailsOpen)}>{t`Problem details`}</button>
       {detailsOpen ? <p className="whitespace-pre-wrap break-words">{row.note}</p> : null}
-      <div className="flex flex-wrap gap-2">
+      <fieldset className="flex flex-wrap gap-2">
+        <legend className="eyebrow mb-1">{t`Outcome`}</legend>
         {OUTCOME_OPTIONS.map((option) => (
           <label key={option.value} className="flex min-h-11 items-center gap-2 rounded-md border border-line bg-bg px-2 py-1 text-xs text-ink">
             <input type="radio" name={`problem-outcome-${row.id}`} value={option.value} checked={outcome === option.value} onChange={() => setOutcome(option.value)} />
             {option.label}
           </label>
         ))}
-      </div>
+      </fieldset>
       {actionable ? (
         <div className="grid gap-2 sm:grid-cols-2">
           {row.items.map((item) => (

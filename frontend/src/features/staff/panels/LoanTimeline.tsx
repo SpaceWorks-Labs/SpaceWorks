@@ -130,7 +130,7 @@ function DetailText({ detail }: { detail: Record<string, unknown> }) {
 function AuditDetail({ detail }: { detail: Record<string, unknown> }) {
   const meta = (detail.meta ?? {}) as Record<string, unknown>;
   const parts = Object.entries(meta).map(([key, value]) => `${key}: ${String(value)}`);
-  if (detail.meta_redacted) parts.push("some details withheld");
+  if (detail.meta_redacted) parts.push(t`some details withheld`);
   return parts.length ? <span className="[overflow-wrap:anywhere]"> | {parts.join(" | ")}</span> : null;
 }
 

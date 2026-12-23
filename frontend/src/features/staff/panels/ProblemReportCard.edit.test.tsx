@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { StructuredApiError } from "../../../lib/api/errors";
 import { ProblemReportCard } from "./ProblemReportCard";
@@ -18,6 +18,11 @@ function mount(onTriaged = vi.fn()) {
 beforeEach(() => { request.mockReset(); });
 
 describe("problem report triage by state", () => {
+  it("names the outcome choices as one group (screens-02a F22)", () => {
+    mount();
+    expect(within(screen.getByRole("group", { name: "Outcome" })).getAllByRole("radio").length).toBeGreaterThan(1);
+  });
+
   it("starts without an outcome and cannot save", () => {
     mount();
     for (const radio of screen.getAllByRole("radio")) expect(radio).not.toBeChecked();

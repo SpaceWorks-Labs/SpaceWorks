@@ -113,7 +113,8 @@ export function AuditVerificationStatus({
     queryFn: () => staffRequest<VerificationRun>(accepted!.status_url.replace(/^\/api\/v1(?=\/)/, "")),
     enabled: runId !== null,
     // Poll only while non-terminal; unmounting the panel stops it with the query.
-    refetchInterval: (query) => (query.state.data?.terminal ? false : POLL_MS),
+    // A refusal (no access, run gone) will not change by asking again; an outage may.
+    refetchInterval: (query) => (query.state.data?.terminal || (query.state.error && !isRetryable(query.state.error)) ? false : POLL_MS),
   });
   const run = status.data;
   const finished = run?.terminal ?? false;
@@ -129,7 +130,7 @@ export function AuditVerificationStatus({
         <button
           className="desk-button"
           type="button"
-          disabled={!makerspaceId || start.isPending || (accepted !== null && !run?.terminal)}
+          disabled={!makerspaceId || start.isPending || (accepted !== null && !run?.terminal && !(status.error && !isRetryable(status.error)))}
           onClick={() => start.mutate()}
         >
           {start.isPending ? <><BoxArt size={16} mono />{t`Starting verification…`}</> : t`Verify these entries`}

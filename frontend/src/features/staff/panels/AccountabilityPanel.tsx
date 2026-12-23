@@ -2,7 +2,7 @@ import { ph, plural, t } from "@lingui/core/macro";
 import { useId, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { ErrorBlock, ListRow, Modal, StatusPill } from "../../../components/ui";
+import { ConfirmDialog, ErrorBlock, ListRow, Modal, StatusPill } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
 import { invalidateInventoryViews } from "../queryInvalidation";
 import { type Makerspace, useStaffGet } from "./shared";
@@ -26,6 +26,7 @@ export function AccountabilityPanel({ makerspace, isSuperadmin, inventoryView = 
     return href ? <RouteLink className="desk-button" href={href} aria-label={t`Open ${name}'s activity`}>{t`View person`}</RouteLink> : null;
   };
   const [restrictionTarget, setRestrictionTarget] = useState<Pick<Offender, "requester_id" | "username"> | null>(null);
+  const [restoreTarget, setRestoreTarget] = useState<Pick<Offender, "requester_id" | "username"> | null>(null);
   const [restrictionReason, setRestrictionReason] = useState("");
   const report = useStaffGet<AccountabilityResponse>(["accountability", makerspace.id], `/admin/makerspace/${makerspace.id}/accountability`);
   const data = report.data;
@@ -121,16 +122,18 @@ export function AccountabilityPanel({ makerspace, isSuperadmin, inventoryView = 
             right={<div className="flex flex-wrap items-center gap-3">{status(row.access_status)}{personLink(row.requester_id, row.username)}
               {isSuperadmin ? row.access_status === "active"
                 ? <button className="desk-button" type="button" disabled={restrict.isPending} onClick={() => setRestrictionTarget({ requester_id: row.requester_id, username: row.username })}>{t`Restrict…`}</button>
-                : <button className="desk-button" type="button" disabled={restore.isPending} onClick={() => restore.mutate(row.requester_id)}>{restore.isPending && restore.variables === row.requester_id ? t`Restoring…` : t`Restore access`}</button> : null}</div>} />)}
+                : <button className="desk-button" type="button" disabled={restore.isPending} onClick={() => { restore.reset(); setRestoreTarget({ requester_id: row.requester_id, username: row.username }); }}>{restore.isPending && restore.variables === row.requester_id ? t`Restoring…` : t`Restore access…`}</button> : null}</div>} />)}
           {!data?.repeat_offenders.length ? <p className="text-sm text-muted">{empty}</p> : null}
           {data?.truncated.repeat_offenders ? <p className="text-sm text-muted">{t`Showing the top offenders only.`}</p> : null}
         </> : null}
         {on("restricted") ? <>{heading(t`Restricted`)}{section === "restricted" ? restoreHint : null}{data?.restrictions.map(row => <ListRow key={row.requester_id} title={row.username}
           identity={{ kind: "avatar", name: row.username, seed: String(row.requester_id) }}
           meta={row.restriction_reason ? t`Reason: ${ph({ restrictionReason: row.restriction_reason })}` : t`No reason recorded`} right={<div className="flex flex-wrap items-center gap-3">{status(row.access_status)}{personLink(row.requester_id, row.username)}
-            {isSuperadmin ? <button className="desk-button" type="button" disabled={restore.isPending} onClick={() => restore.mutate(row.requester_id)}>{restore.isPending && restore.variables === row.requester_id ? t`Restoring…` : t`Restore access`}</button> : null}</div>} />)}</> : null}
+            {isSuperadmin ? <button className="desk-button" type="button" disabled={restore.isPending} onClick={() => { restore.reset(); setRestoreTarget({ requester_id: row.requester_id, username: row.username }); }}>{restore.isPending && restore.variables === row.requester_id ? t`Restoring…` : t`Restore access…`}</button> : null}</div>} />)}</> : null}
       </> }} detail={<>
-        {restore.error ? <ErrorBlock error={restore.error} /> : null}
+        <ConfirmDialog open={restoreTarget !== null} title={t`Restore access for ${ph({ name: restoreTarget?.username ?? "" })}?`} message={t`They will be able to make requests again in every space.`}
+          confirmLabel={t`Restore access`} pending={restore.isPending} error={restore.error} onCancel={() => { restore.reset(); setRestoreTarget(null); }}
+          onConfirm={() => { if (restoreTarget) restore.mutate(restoreTarget.requester_id, { onSuccess: () => setRestoreTarget(null) }); }} />
       <Modal
         open={restrictionTarget !== null}
         onClose={() => { if (!restrict.isPending) { closeRestrictionDialog(); restrict.reset(); } }}
@@ -148,7 +151,7 @@ export function AccountabilityPanel({ makerspace, isSuperadmin, inventoryView = 
         )}
       >
         <form id={restrictionFormId} className="grid gap-3" onSubmit={submitRestriction}>
-          <p className="text-sm text-muted">{restrictionTarget ? t`Restrict ${ph({ restrictionTargetUsername: restrictionTarget.username })} from making new requests.` : t`Restrict this requester from making new requests.`}</p>
+          <p className="text-sm text-muted">{restrictionTarget ? t`${ph({ restrictionTargetUsername: restrictionTarget.username })} will not be able to make new requests in any space.` : t`This person will not be able to make new requests in any space.`}</p>
           <p className="text-sm text-muted">{t`Add a reason to continue.`}</p>
           <label className="grid gap-2 text-sm font-semibold">
             <span>{t`Reason for restriction`}</span>

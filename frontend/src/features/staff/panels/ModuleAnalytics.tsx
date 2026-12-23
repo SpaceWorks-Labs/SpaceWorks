@@ -51,7 +51,7 @@ export function ModuleAnalytics({ makerspace, tab, singleTenantLocked = false, g
       <ReportChartResult report={report} base={`/admin/makerspace/${makerspace.id}/analytics`} makerspaceId={makerspace.id}
         period={{ start: "", end: "", grain: report.grains[0] ?? "day" }} />
       <a className="desk-button mt-3" href={consoleSessionHref(`${staffTabPath("reports", guestOnly, makerspace.slug, singleTenantLocked)}?report=${encodeURIComponent(report.key)}`)}>{t`Open in reports`}</a>
-      <a className="desk-button mt-3 ml-2" href={consoleSessionHref(`${staffTabPath("reports", guestOnly, makerspace.slug, singleTenantLocked)}?group=${HUB_GROUPS[tab] ?? ""}`)}>{t`All reports for this module`}</a>
+      <a className="desk-button mt-3 ms-2" href={consoleSessionHref(`${staffTabPath("reports", guestOnly, makerspace.slug, singleTenantLocked)}?group=${HUB_GROUPS[tab] ?? ""}`)}>{t`All reports for this module`}</a>
     </> : null}
   </section>;
 }

@@ -34,7 +34,7 @@ export function useReorderSuggestions({ makerspaceId, canProcure }: { makerspace
       state={inventoryQueryState(suggestions, "reorder suggestions")} isEmpty={!suggestions.data?.results.length}
       empty={{ message: t`No products are at their reorder points. Check back as stock changes.` }}
       main={<div className="grid gap-3">{suggestions.data?.results.map(row => <ListRow key={row.id} title={row.name}
-        meta={`${row.available_quantity} available · reorder at ${row.reorder_point}${row.supplier ? ` · ${row.supplier}` : ""}`}
+        meta={[t`${ph({ available: row.available_quantity })} available · reorder at ${ph({ reorderPoint: row.reorder_point })}`, row.supplier].filter(Boolean).join(" · ")}
         right={canProcure ? <button className="desk-button-ghost" disabled={create.isPending || row.reorder_quantity < 1} onClick={() => create.mutate(row.id)}>
           {create.isPending ? <><BoxArt size={16} mono />{t`Drafting…`}</> : t`Draft order for ${ph({ reorderQuantity: row.reorder_quantity })}`}</button> : null} />)}
         <LiveStatus className="text-sm text-muted">{message}</LiveStatus><ErrorText message={create.error?.message} />

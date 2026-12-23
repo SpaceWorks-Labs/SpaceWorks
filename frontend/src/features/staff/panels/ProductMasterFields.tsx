@@ -5,8 +5,8 @@ import type { ItemForm } from "./InventoryPanelShared";
 export function ProductMasterFields({ form, setForm }: {
   form: ItemForm; setForm: (update: (current: ItemForm) => ItemForm) => void;
 }) {
-  const fields = [["manufacturer", "Manufacturer"], ["model", "Model"], ["sku", "SKU"],
-    ["barcode", "Barcode"], ["supplier", "Supplier company"]] as const;
+  const fields = [["manufacturer", t`Manufacturer`], ["model", t`Model`], ["sku", t`SKU`],
+    ["barcode", t`Barcode`], ["supplier", t`Supplier company`]] as const;
   return <fieldset className="grid gap-3 rounded-md border border-line p-3">
     <legend className="text-sm font-medium text-ink">{t`Product master data`}</legend>
     <div className="grid gap-2 sm:grid-cols-2">{fields.map(([key, label]) => <Field key={key} label={label}>

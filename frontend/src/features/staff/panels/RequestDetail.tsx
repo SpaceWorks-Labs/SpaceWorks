@@ -1,4 +1,4 @@
-import { formatLocale, formatNumber } from "../../../lib/format";
+import { formatDateTime, formatNumber } from "../../../lib/format";
 import { ph, t } from "@lingui/core/macro";
 import { useContext, type ReactNode } from "react";
 import { DetailLayout } from "../../../components/layouts";
@@ -18,7 +18,9 @@ import { useCrossLink } from "../crossLinks/staffHref";
 const HISTORY_ACTIONS = ["view_inventory", "accept_request", "manage_members"];
 
 type Actor = { username: string; role: string };
-export function RequestDetail({ row, canViewAudit, primary, secondary, menu, extra, view, onView, onClose }: {
+export function RequestDetail({ row, timeZone, canViewAudit, primary, secondary, menu, extra, view, onView, onClose }: {
+  /** The space's zone: the pickup times read as the member was told them. */
+  timeZone?: string;
   row: HardwareRequest; canViewAudit: boolean; primary?: Action; secondary?: Action; menu?: Action[]; extra?: ReactNode;
   view: string; onView: (view: string) => void; onClose: () => void;
 }) {
@@ -33,6 +35,7 @@ export function RequestDetail({ row, canViewAudit, primary, secondary, menu, ext
     return { key, label: labels[key], href: url.pathname + url.search };
   });
   const next = nextStep(row);
+  const pickupTime = (at: string) => formatDateTime(at, { dateStyle: "medium", timeStyle: "short", timeZone });
   return <div onClickCapture={event => {
     const anchor = (event.target as HTMLElement).closest('nav[aria-label="Page sections"] a');
     if (!anchor || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -69,8 +72,8 @@ export function RequestDetail({ row, canViewAudit, primary, secondary, menu, ext
       ...(actors.accepted_by ? [{ label: t`Accepted by`, value: formatActor(actors.accepted_by) }] : []),
       ...(actors.issued_by ? [{ label: t`Issued by`, value: formatActor(actors.issued_by) }] : []),
       ...(row.return_reminder_sent_at ? [{ label: t`Reminder sent`, value: <RelativeTime date={row.return_reminder_sent_at} /> }] : []),
-      ...(row.pickup_from ? [{ label: t`Collect from`, value: new Date(row.pickup_from).toLocaleString(formatLocale()) }] : []),
-      ...(row.pickup_until ? [{ label: t`Pickup deadline`, value: new Date(row.pickup_until).toLocaleString(formatLocale()) }] : []),
+      ...(row.pickup_from ? [{ label: t`Collect from`, value: pickupTime(row.pickup_from) }] : []),
+      ...(row.pickup_until ? [{ label: t`Pickup deadline`, value: pickupTime(row.pickup_until) }] : []),
     ]} /> : undefined}
     footer={{ primary, secondary: secondary ? [secondary] : [] }} />
   </div>;

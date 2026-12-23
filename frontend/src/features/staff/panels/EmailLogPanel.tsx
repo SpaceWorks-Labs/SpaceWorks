@@ -1,4 +1,4 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { ListLayout } from "../../../components/layouts";
 import { emailLogStatusLabel } from "../lifecycleLabels";
 import { ErrorBlock, ListRow, RelativeTime, StatusPill } from "../../../components/ui";
@@ -61,13 +61,13 @@ export function EmailLogPanel({ makerspace }: { makerspace: Makerspace }) {
     empty={{ message: t`No email logs yet. Sent emails will appear here.` }}
     filteredEmpty={{ message: t`No email logs match. Try another status or date range.` }}
     filters={{ controls: <div className="grid gap-3">
-      {list.values.recent_days ? <button className="desk-button" onClick={() => list.setFilter("recent_days", "")}>{t`Show all dates (currently last ${ph({ recentDays: list.values.recent_days })} days)`}</button> : null}
+      {list.values.recent_days ? <button className="desk-button" onClick={() => list.setFilter("recent_days", "")}>{plural(ph({ recentDays: Number(list.values.recent_days) || 0 }), { one: "Show all dates (currently the last day)", other: "Show all dates (currently the last # days)" })}</button> : null}
       <select aria-label={t`Delivery log status`} className="desk-input w-full" value={status} onChange={event => updateStatus(event.target.value as EmailLogStatus)}>
-        <option value="">{t`All`}</option>{["sent", "failed", "pending", "sending", "skipped"].map(value => <option key={value} value={value}>{value[0].toUpperCase() + value.slice(1)}</option>)}
+        <option value="">{t`All`}</option>{["sent", "failed", "pending", "sending", "skipped"].map(value => <option key={value} value={value}>{emailLogStatusLabel(value)}</option>)}
       </select></div> }}
     body={{ kind: "rows", rows: <>{retry.error ? <ErrorBlock error={retry.error} /> : null}{logs.data?.results.map(log => <ListRow key={log.id}
       title={log.subject || log.event || t`Email`} identity={{ kind: "date", date: log.created_at }}
-      meta={<span className="grid gap-1"><span className="[overflow-wrap:anywhere]">{log.to_email} · {log.event || "email"} · {log.stream || "general"}</span>
+      meta={<span className="grid gap-1"><span className="[overflow-wrap:anywhere]">{log.to_email} · {log.event || t`Email`} · {log.stream || t`General`}</span>
         <RelativeTime date={log.created_at} />{log.status === "failed" || log.status === "skipped" ? <span>{truncate(log.error)}</span> : null}</span>}
       right={<div className="flex flex-wrap items-center gap-3"><StatusPill label={emailLogStatusLabel(log.status)} tone={log.status === "failed" ? "danger" : log.status === "sent" ? "success" : "neutral"} />
         {(log.status === "failed" || log.status === "sending") && !(retry.variables === log.id && retry.error && !isRetryable(retry.error))

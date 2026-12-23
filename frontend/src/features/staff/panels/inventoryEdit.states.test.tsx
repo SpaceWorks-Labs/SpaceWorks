@@ -28,7 +28,7 @@ describe("AssetEditForm", () => {
 
   it.each(["issued", "reserved"])("a %s unit cannot be edited and says to finish the loan", status => {
     mount(<AssetEditForm asset={{ ...asset, status }} makerspaceId={7} onSaved={vi.fn()} onCancel={vi.fn()} />);
-    expect(screen.getByText(new RegExp(`currently ${status}; finish its loan`))).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`currently ${status === "issued" ? "Issued" : "Reserved"}; finish its loan`))).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   });
 

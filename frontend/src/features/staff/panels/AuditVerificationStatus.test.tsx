@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { StructuredApiError } from "../../../lib/api/errors";
 import { AuditVerificationStatus, verificationTones, verificationVerdict, type VerificationRun } from "./AuditVerificationStatus";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
@@ -99,6 +100,18 @@ describe("AuditVerificationStatus", () => {
     await advance(9000);
     expect(statusCalls()).toHaveLength(1);
     expect(screen.getByRole("button", { name: "Verify these entries" })).toBeEnabled();
+  });
+
+  it.each([[403, 1, true], [503, 4, false]])("after a %s status answer it asks %s times (screens-02a F22)", async (code, times, free) => {
+    staffRequest.mockImplementation((_path: string, options?: RequestInit) =>
+      options?.method === "POST" ? Promise.resolve(accepted) : Promise.reject(new StructuredApiError(code, { detail: "No" })));
+    mount();
+    fireEvent.click(screen.getByRole("button", { name: "Verify these entries" }));
+    await advance();
+    for (let i = 0; i < 3; i++) await advance(3000);
+    expect(statusCalls()).toHaveLength(times);
+    const button = screen.getByRole("button", { name: "Verify these entries" });
+    if (free) expect(button).toBeEnabled(); else expect(button).toBeDisabled();
   });
 
   it("stops polling when unmounted", async () => {

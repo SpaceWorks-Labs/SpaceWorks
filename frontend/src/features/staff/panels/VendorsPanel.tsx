@@ -33,7 +33,7 @@ export function VendorsPanel({ makerspaceId, onBack }: { makerspaceId: number; o
     filteredEmpty={{ message: t`No archived vendors.`, action: { label: t`Show active`, onClick: () => setShowArchived(false) } }}
     body={{ kind: "rows", rows: <>{rows.map(vendor => <ListRow key={vendor.id} title={vendor.name}
       identity={{ kind: "avatar", name: vendor.name, seed: `vendor-${vendor.id}` }}
-      meta={[vendor.contact_name, vendor.email, vendor.phone].filter(Boolean).join(" · ") || "No contact details"}
+      meta={[vendor.contact_name, vendor.email, vendor.phone].filter(Boolean).join(" · ") || t`No contact details`}
       right={<div className="flex flex-wrap items-center gap-2">
         {vendor.is_archived ? <StatusPill label={t`Archived`} /> : null}
         <OverflowMenu label={t`Actions for ${ph({ vendorName: vendor.name })}`} actions={[

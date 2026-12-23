@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import { assetStatusLabel } from "./InventoryPanelShared";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
@@ -56,7 +57,7 @@ export function AssetEditForm({
   if (locked) {
     return (
       <p className="mt-2 text-xs text-warn-ink">
-        {t`This asset is currently ${ph({ assetStatus: asset.status })}; finish its loan before editing its details.`}</p>
+        {t`This asset is currently ${ph({ assetStatus: assetStatusLabel(asset.status) })}; finish its loan before editing its details.`}</p>
     );
   }
 

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { staffRequest } from "../../../lib/api";
 
 /** One row of the merged consumables list (MI-40): an item, a per-machine consumable or a material pool. */
@@ -44,7 +44,7 @@ export const SOURCE_LABELS: Record<ConsumableRow["source"], string> = { item: t`
 export const SOURCE_TONES = { item: "accent", machine: "info", pool: "neutral" } as const;
 
 export function unitLabel(unit: string) {
-  if (unit === "count") return "left";
+  if (unit === "count") return t`left`;
   if (unit === "grams") return t`g left`;
-  return `${unit} left`;
+  return t`${ph({ unit })} left`;
 }

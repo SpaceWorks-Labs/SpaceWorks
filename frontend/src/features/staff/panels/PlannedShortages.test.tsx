@@ -3,8 +3,10 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { StaffHelpContext } from "../../help/staffHelpContext";
 import { StaffListContext } from "../StaffListContext";
 import { ConsumablesPanel } from "./ConsumablesPanel";
+import { PlannedShortages } from "./PlannedShortages";
 import type { Makerspace } from "./shared";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
@@ -60,4 +62,13 @@ it("is not requested while events and bookings are both off", async () => {
   await screen.findByText("Solder wire");
   expect(screen.queryByText("Needed for upcoming activities")).toBeNull();
   expect(request).not.toHaveBeenCalledWith("/admin/makerspace/7/consumables/planned-shortages");
+});
+
+it("links without the space's slug in a single-space setup (screens-02a F22)", async () => {
+  request.mockResolvedValue([shortage({})]);
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <MemoryRouter><StaffHelpContext.Provider value={{ singleTenant: true }}>
+      <PlannedShortages makerspaceId={7} slug="forge" enabledModules={["events"]} />
+    </StaffHelpContext.Provider></MemoryRouter></QueryClientProvider>);
+  expect(await screen.findByRole("link", { name: "Soldering night" })).toHaveAttribute("href", "/admin/events?event=5");
 });

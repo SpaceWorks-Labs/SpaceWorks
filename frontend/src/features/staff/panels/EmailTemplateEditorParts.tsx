@@ -32,13 +32,16 @@ export function MergeFields({ detail, onInsert }: { detail: TemplateDetail; onIn
   return (
     <div className="grid gap-2">
       <h3 className="title-section">{t`Merge fields`}</h3>
-      <div className="flex flex-wrap gap-2">
+      <ul className="grid gap-2 sm:grid-cols-2">
         {detail.fields.map((field) => (
-          <button key={field.name} className="desk-button-ghost code-text text-xs" title={field.description} type="button" onClick={() => onInsert(field.name)}>
-            {field.name}
-          </button>
+          <li key={field.name} className="flex min-w-0 flex-wrap items-center gap-2">
+            <button className="desk-button-ghost code-text text-xs" aria-describedby={field.description ? `merge-field-${field.name}` : undefined} type="button" onClick={() => onInsert(field.name)}>
+              {field.name}
+            </button>
+            {field.description ? <span id={`merge-field-${field.name}`} className="min-w-0 break-words text-xs text-muted">{field.description}</span> : null}
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   );
 }

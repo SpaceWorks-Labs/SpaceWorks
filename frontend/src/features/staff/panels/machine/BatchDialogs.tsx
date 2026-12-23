@@ -39,8 +39,8 @@ export function BatchStartDialog({ jobs, makerspaceId, typeId, machines, pools, 
       <label className="eyebrow grid gap-1">{t`Machine`}<select className="desk-input" value={machineId} onChange={event => setMachineId(event.target.value)}>
         <option value="">{t`Choose a machine`}</option>{machines.map(machine => <option key={machine.id} value={machine.id}>{machine.name}</option>)}</select></label>
       <ul className="grid gap-3" aria-label={t`Jobs in this batch`}>{jobs.map(job => { const plan = plans[job.id]; return <li key={job.id} className="grid gap-2 rounded-xl border border-line p-3 sm:grid-cols-3">
-        <p className="title-section sm:col-span-3">{job.title} <span className="text-sm font-normal text-muted">{t`· ${ph({ estimatedMinutes: percent(Number(plan.estimated_minutes || 0), total) })}% of the run`}</span></p>
-        <label className="eyebrow grid gap-1">{t`Estimated minutes`}<input className="desk-input" inputMode="numeric" value={plan.estimated_minutes} onChange={event => update(job.id, { estimated_minutes: event.target.value })} /></label>
+        <p className="title-section sm:col-span-3">{job.title} <span className="text-sm font-normal text-muted">{t`· ${ph({ runPercent: percent(Number(plan.estimated_minutes || 0), total) })}% of the run`}</span></p>
+        <label className="eyebrow grid gap-1">{t`Estimated minutes`}<input className="desk-input" type="number" inputMode="numeric" min={0} step={1} value={plan.estimated_minutes} onChange={event => update(job.id, { estimated_minutes: event.target.value })} /></label>
         {hasPool ? <><label className="eyebrow grid gap-1">{t`Pool`}<select className="desk-input" value={plan.consumable_pool_id} onChange={event => update(job.id, { consumable_pool_id: event.target.value })}>
           <option value="">{t`No pool`}</option>{pools(machineId).map(pool => <option key={pool.id} value={pool.id}>{poolLabel(pool)}</option>)}</select></label>
           <label className="eyebrow grid gap-1">{t`Planned ${unitLabel}`}<input className="desk-input" inputMode="decimal" value={plan.quantity} onChange={event => update(job.id, { quantity: event.target.value })} /></label></> : null}
@@ -77,14 +77,14 @@ export function BatchCompleteDialog({ batchId, jobs, makerspaceId, typeId, unitL
   return <Modal open size="xl" title={t`Complete batch ${batchId}`} onClose={onClose}>
     <form className="grid gap-4" onSubmit={event => { event.preventDefault(); submit(); }}>
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="eyebrow grid gap-1">{t`Total minutes`}<input className="desk-input" inputMode="numeric" value={minutes} onChange={event => setMinutes(event.target.value)} /></label>
+        <label className="eyebrow grid gap-1">{t`Total minutes`}<input className="desk-input" type="number" inputMode="numeric" min={0} step={1} value={minutes} onChange={event => setMinutes(event.target.value)} /></label>
         {hasPool ? <label className="eyebrow grid gap-1">{t`Total ${unitLabel} used`}<input className="desk-input" inputMode="decimal" value={quantity} onChange={event => setQuantity(event.target.value)} /></label> : null}
         <label className="eyebrow grid gap-1">{t`Pickup place`}<input className="desk-input" value={pickup} onChange={event => setPickup(event.target.value)} /></label>
       </div>
       <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={adjust} onChange={event => setAdjust(event.target.checked)} />{t`Adjust the split by hand`}</label>
       <ul className="grid gap-2" aria-label={t`Split per job`}>{jobs.map(job => <li key={job.id} className="grid gap-2 rounded-xl border border-line p-3 sm:grid-cols-3 sm:items-center">
         <span className="title-section">{job.title}</span>
-        {adjust ? <label className="eyebrow grid gap-1">{t`Minutes`}<input className="desk-input" inputMode="decimal" value={value(job.id, "minutes")}
+        {adjust ? <label className="eyebrow grid gap-1">{t`Minutes`}<input className="desk-input" type="number" inputMode="decimal" min={0} step="any" value={value(job.id, "minutes")}
           onChange={event => setManual(current => ({ ...current, [job.id]: { minutes: event.target.value, quantity: value(job.id, "quantity") } }))} /></label>
           : <span className="text-sm">{t`${ph({ minuteSplit: minuteSplit[job.id] })} min`}</span>}
         {hasPool && quantity ? adjust ? <label className="eyebrow grid gap-1">{unitLabel}<input className="desk-input" inputMode="decimal" value={value(job.id, "quantity")}

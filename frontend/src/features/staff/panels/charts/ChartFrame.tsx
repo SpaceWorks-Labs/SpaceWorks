@@ -1,4 +1,4 @@
-import { formatLocale } from "../../../../lib/format";
+import { formatDate, formatDateTime, formatLocale, formatNumber } from "../../../../lib/format";
 import { t } from "@lingui/core/macro";
 import { useId, useState, type ReactNode } from "react";
 import type { ChartData, ChartSeries } from "./chartSpec";
@@ -7,6 +7,11 @@ import { focusClass, seriesColor, seriesDash } from "./chartStyle";
 
 export type ChartProps = { title: string; data: ChartData };
 export const valueText = (value: number, series: ChartSeries) => `${new Intl.NumberFormat(formatLocale(), { maximumFractionDigits: 3 }).format(value)} ${series.currency ?? ""} ${series.unit}`.trim();
+
+/** A report's time bucket in the reader's format. Buckets are UTC, so they are read in UTC: a day never shifts. */
+export function chartTimeText(at: string | number, withTime = new Date(at).getTime() % 86_400_000 !== 0): string {
+  return withTime ? formatDateTime(at, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }) : formatDate(at, { dateStyle: "medium", timeZone: "UTC" });
+}
 
 /** Keyboard users can scroll the chart or open its data without individual SVG tab stops. */
 export function ChartFrame({ title, data, children }: ChartProps & { children: ReactNode }) {
@@ -25,8 +30,8 @@ export function ChartFrame({ title, data, children }: ChartProps & { children: R
           <caption>{t`${title} data`}</caption>
           <thead><tr>{[t`Series`, data.xLabel, t`Value`, t`Unit`, t`Currency`, t`Partition`].map((header) => <th key={header} scope="col" className="p-2">{header}</th>)}</tr></thead>
           <tbody>{data.series.flatMap((series) => series.points.map((point, index) => <tr key={`${series.id}-${index}`}>
-            <th scope="row" className="p-2">{series.label}</th><td className="p-2">{point.label}</td>
-            <td className="p-2 tabular-nums">{point.value}</td><td className="p-2">{series.unit}</td>
+            <th scope="row" className="p-2">{series.label}</th><td className="p-2">{data.xKind === "time" && !point.other ? chartTimeText(point.x) : point.label}</td>
+            <td className="p-2 tabular-nums">{formatNumber(point.value, { maximumFractionDigits: 3 })}</td><td className="p-2">{series.unit}</td>
             <td className="p-2">{series.currency ?? "—"}</td><td className="p-2">{series.partition ?? "—"}</td>
           </tr>))}</tbody>
         </table>

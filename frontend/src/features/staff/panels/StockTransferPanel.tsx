@@ -23,9 +23,9 @@ export function StockTransferPanel({ makerspace, makerspaces, isSuperadmin, canE
  } = useStockTransfer({ makerspace, makerspaces, isSuperadmin, canEditInventory });
   return <><QueryErrors queries={[products, sourceContainers, destinationContainers]} />{<ListLayout header={{ title: t`Transfers`, subtitle: t`Stock moved between boxes and spaces.`, primary: canCreate ? { label: t`New transfer`, onClick: () => { setStep("from"); setOpen(true); } } : undefined }}
     callout={!canCreate ? { size: "inline", tone: "warn", lead: t`Transfers are managed by inventory staff.`, body: t`This view is read-only.` } : undefined}
-    filters={isSuperadmin && spaceOptions.length > 1 ? { views: <label className="relative flex h-11 min-w-0 items-center">
-      <span aria-hidden="true" className="pointer-events-none absolute left-3 text-sm text-muted">{t`Makerspace:`}</span><span className="sr-only">{t`Show transfers for makerspace`}</span>
-      <select className="desk-input h-11 w-full min-w-0 pl-28" value={sourceMakerspaceId} onChange={event => changeSource(Number(event.target.value))}>
+    filters={isSuperadmin && spaceOptions.length > 1 ? { views: <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+      {t`Show transfers for makerspace`}
+      <select className="desk-input h-11 min-w-0 max-w-full" value={sourceMakerspaceId} onChange={event => changeSource(Number(event.target.value))}>
         {spaceOptions.map(space => <option key={space.id} value={space.id}>{space.name}</option>)}</select></label> } : undefined}
     state={inventoryQueryState(transfers, "transfers")} isEmpty={!transfers.results.length}
     empty={{ message: t`No transfers yet. Move stock between boxes or spaces with New transfer.`, action: canCreate ? { label: t`New transfer`, onClick: () => setOpen(true) } : undefined }}
@@ -83,9 +83,9 @@ export function StockTransferPanel({ makerspace, makerspaces, isSuperadmin, canE
                   <div key={line.key} className="grid gap-2 @xl:grid-cols-[minmax(0,1fr)_auto_auto] @xl:items-end">
                     <Field label={t`Product for transfer line ${ph({ number: index + 1 })}`}><select className="desk-input" value={line.productId} disabled={products.isLoading} onChange={(event) => updateLine(line.key, { productId: event.target.value })}>
                       <option value="">{t`Product`}</option>
-                      {products.data?.results?.map((product) => <option key={product.id} value={product.id}>{product.name} ({product.available_quantity} available)</option>)}
+                      {products.data?.results?.map((product) => <option key={product.id} value={product.id}>{t`${ph({ name: product.name })} (${ph({ available: product.available_quantity })} available)`}</option>)}
                     </select></Field>
-                    <Field label={t`Quantity for transfer line ${ph({ number: index + 1 })}`}><QuantityStepper label="quantity" min={1} value={line.quantity} onValueChange={(value) => updateLine(line.key, { quantity: value })} /></Field>
+                    <Field label={t`Quantity for transfer line ${ph({ number: index + 1 })}`}><QuantityStepper label={t`quantity`} min={1} value={line.quantity} onValueChange={(value) => updateLine(line.key, { quantity: value })} /></Field>
                     <OverflowMenu label={t`Actions for line ${ph({ number: index + 1 })}`} actions={[{ label: t`Remove line`, onClick: () => removeLine(line.key) }]} />
                   </div>
                 ))}

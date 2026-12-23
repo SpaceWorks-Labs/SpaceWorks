@@ -1,4 +1,4 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useContext, useEffect, useMemo, useState } from "react";
 
 import { ListRow, StatusPill, RelativeTime, ErrorText } from "../../../components/ui";
@@ -35,7 +35,10 @@ export function Ledger({ makerspace, isSuperadmin, canExport = true }: { makersp
   const [page, setPage] = useState(1);
   const [params, setParams] = useSearchParams();
   // `?q=` arrives from an item's lending history ("What they have out") and other cross-links.
-  const [filter, setFilter] = useState(() => params.get("q") ?? "");
+  const filter = params.get("q") ?? "";
+  // The filters live in the address, so a reload or a shared link keeps them (screens-02a F22). Typing replaces the entry.
+  const setParam = (key: string, value: string, replace = false) => setParams(current => { const next = new URLSearchParams(current); if (value) next.set(key, value); else next.delete(key); return next; }, { replace });
+  const setFilter = (value: string) => setParam("q", value, true);
   const [grouping, setGrouping] = useState<LedgerGrouping>("");
   const link = useCrossLink();
   // A26: the borrower drawer (member 360) for reviewers; the handover desk is refused it by the server.
@@ -44,7 +47,7 @@ export function Ledger({ makerspace, isSuperadmin, canExport = true }: { makersp
   const openHistory = (userId: number) => setParams(current => { const next = new URLSearchParams(current); next.set("member", String(userId)); return next; });
   const sourceFilter = (params.get("source") ?? "") as LedgerSourceFilter;
   // The dashboard's overdue-loans tile links here with ?overdue=true (the lending area's own list).
-  const [overdueOnly, setOverdueOnly] = useState(() => params.get("overdue") === "true");
+  const overdueOnly = params.get("overdue") === "true";
   // The dashboard's due-today / due-soon tiles link here with ?due=today|soon.
   const dueParam = params.get("due");
   const dueWindow = dueParam === "today" || dueParam === "soon" ? dueParam : "";
@@ -114,22 +117,22 @@ export function Ledger({ makerspace, isSuperadmin, canExport = true }: { makersp
     return <ListRow key={`${row.source}-${row.reference_id}-${index}`} title={`${row.item_name} ×${row.quantity}`}
       identity={{ kind: "avatar", name: row.holder, seed: row.holder }}
       href={!aggregate && row.request_id ? link("requests", { id: row.request_id }) : undefined}
-      meta={<>{row.holder} · {row.container ? t`Box: ${ph({ container: row.container })} · ` : ""}{t`${ph({ sourceLabel: sourceLabels[row.source] })} · Out since `}{row.since ? <RelativeTime date={row.since} exact /> : "unknown"}<UnitLines row={row} />{aggregate ? t` · Makerspace ${ph({ makerspaceId: row.makerspace_id })}` : null}</>}
+      meta={<>{row.holder} · {row.container ? t`Box: ${ph({ container: row.container })} · ` : ""}{t`${ph({ sourceLabel: sourceLabels[row.source] })} · Out since `}{row.since ? <RelativeTime date={row.since} exact /> : t`unknown`}<UnitLines row={row} />{aggregate ? t` · Makerspace ${ph({ makerspaceId: row.makerspace_id })}` : null}</>}
       right={<span className="flex flex-wrap items-center justify-end gap-2">
-        <StatusPill tone={isOverdue(row.due, now) ? "danger" : "neutral"} label={isOverdue(row.due, now) ? t`Overdue ${ph({ now: Math.max(1, Math.ceil((now - new Date(row.due!).getTime()) / 86400000)) })} days` : row.due ? t`Due ${ph({ due: formatDate(row.due) })}` : t`No due date`} />
+        <StatusPill tone={isOverdue(row.due, now) ? "danger" : "neutral"} label={isOverdue(row.due, now) ? plural(ph({ days: Math.max(1, Math.ceil((now - new Date(row.due!).getTime()) / 86400000)) }), { one: "Overdue # day", other: "Overdue # days" }) : row.due ? t`Due ${ph({ due: formatDate(row.due) })}` : t`No due date`} />
         {itemHref ? <RouteLink className="text-sm font-semibold underline" href={itemHref}>{t`Item`}</RouteLink> : null}
         {!aggregate && canSeeHistory && row.holder_id ? <button type="button" className="desk-button-ghost text-sm" onClick={() => openHistory(row.holder_id!)}>{t`Borrower history`}</button> : null}
-        {filter !== row.holder ? <button type="button" className="desk-button-ghost text-sm" onClick={() => setFilter(row.holder)}>{t`All from ${ph({ holder: row.holder })}`}</button> : null}
+        {filter !== row.holder ? <button type="button" className="desk-button-ghost text-sm" onClick={() => setParam("q", row.holder)}>{t`All from ${ph({ holder: row.holder })}`}</button> : null}
       </span>} />;
   };
 
   const tabHref = (value: string) => { const next = new URLSearchParams(params); next.set("source", value); return `?${next}`; };
-  return <ListLayout header={{ title: t`Ledger`, subtitle: t`Everything that's out right now.`, meta: aggregate ? "Across all makerspaces" : makerspace.name,
+  return <ListLayout header={{ title: t`Ledger`, subtitle: t`Everything that's out right now.`, meta: aggregate ? t`Across all makerspaces` : makerspace.name,
     secondary: isSuperadmin ? { label: aggregate ? t`This makerspace only` : t`All makerspaces`, icon: "Building2", onClick: () => { if (aggregate && sort.key === "makerspace_id") setSort({ key: "due", direction: "asc" }); setAllMakerspaces(value => !value); } } : undefined,
     overflow: canExport ? [{ label: t`Export CSV`, onClick: () => exportLedger("csv") }, { label: t`Export Excel`, onClick: () => exportLedger("xlsx") }] : [] }}
     state={inventoryQueryState(ledger, "the ledger")} isEmpty={!rows.length} filtered={Boolean(filter || overdueOnly || sourceFilter || dueWindow)}
     empty={{ message: t`Nothing is out right now. Loans appear here the moment they're handed over.` }}
-    filteredEmpty={{ message: t`Nothing matches these filters.`, action: { label: t`Clear filters`, onClick: () => { setFilter(""); setOverdueOnly(false); setParams(current => { current.delete("source"); current.delete("due"); return current; }); } } }}
+    filteredEmpty={{ message: t`Nothing matches these filters.`, action: { label: t`Clear filters`, onClick: () => { setParams(current => { const next = new URLSearchParams(current); for (const key of ["q", "overdue", "source", "due"]) next.delete(key); return next; }); } } }}
     stats={[{ label: t`Items out on this page`, value: itemCount }, { label: t`Records`, value: totalRows }]}
     tabs={[{ key: "", label: t`All`, href: tabHref("") }, { key: "reviewed", label: t`Reviewed`, href: tabHref("reviewed") }, { key: "self_checkout", label: t`Self-checkout`, href: tabHref("self_checkout") }, { key: "direct", label: t`Direct`, href: tabHref("direct") }]} activeTab={sourceFilter}
     filters={{ search: { label: t`Search ledger`, value: filter, onChange: setFilter },
@@ -143,7 +146,7 @@ export function Ledger({ makerspace, isSuperadmin, canExport = true }: { makersp
       </div>,
       views: <span className="flex flex-wrap items-center gap-2"><label className="flex items-center gap-2 text-sm">{t`Due`}
         <select className="desk-input" value={dueWindow} onChange={event => setParams(current => { const next = new URLSearchParams(current); if (event.target.value) next.set("due", event.target.value); else next.delete("due"); return next; }, { replace: true })}>
-          <option value="">{t`Any time`}</option><option value="today">{t`Due today`}</option><option value="soon">{t`Due soon`}</option></select></label><button type="button" className={overdueOnly ? "desk-button-primary" : "desk-button"} aria-pressed={overdueOnly} onClick={() => setOverdueOnly(value => !value)}>{t`Overdue only`}</button></span> }}
+          <option value="">{t`Any time`}</option><option value="today">{t`Due today`}</option><option value="soon">{t`Due soon`}</option></select></label><button type="button" className={overdueOnly ? "desk-button-primary" : "desk-button"} aria-pressed={overdueOnly} onClick={() => setParam("overdue", overdueOnly ? "" : "true")}>{t`Overdue only`}</button></span> }}
     body={{ kind: "rows", rows: grouping && !aggregate ? <LedgerGroupedRows rows={rows} grouping={grouping} renderRow={renderRow} /> : rows.map(renderRow) }}
     pagination={{ page, pageSize: LEDGER_PAGE_SIZE, count: totalRows, onChange: setPage }} detail={<><ErrorText message={exportError} />{!aggregate && canSeeHistory ? <MemberActivityDrawer makerspaceId={makerspace.id} title={t`Borrower history`} /> : null}</>} />;
 }

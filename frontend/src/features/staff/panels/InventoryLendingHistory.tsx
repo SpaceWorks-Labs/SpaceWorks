@@ -1,4 +1,4 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { EmptyState, ErrorBlock, ListRow, Pagination, RelativeTime } from "../../../components/ui";
@@ -32,7 +32,7 @@ export function LendingHistory({ productId }: { productId: number }) {
       return <ListRow key={entry.id} title={entry.username} identity={{ kind: "avatar", name: entry.username, seed: entry.username }}
         href={entry.request_id ? link("requests", { id: entry.request_id }) : undefined}
         meta={<><RelativeTime date={entry.issued_at} exact /><AttributionLine acceptedBy={entry.accepted_by} issuedBy={entry.issued_by} /></>}
-        right={<span className="flex flex-wrap items-center gap-3"><span className="tabular-nums">{t`${ph({ quantity: entry.quantity })} units`}</span>
+        right={<span className="flex flex-wrap items-center gap-3"><span className="tabular-nums">{plural(ph({ quantity: entry.quantity }), { one: "# unit", other: "# units" })}</span>
           {borrower ? <RouteLink className="text-sm font-semibold underline" href={borrower}>{t`What they have out`}</RouteLink> : null}</span>} />;
     })}
     {count > PAGE_SIZE ? <Pagination page={page} totalPages={Math.ceil(count / PAGE_SIZE)} onChange={setPage} /> : null}

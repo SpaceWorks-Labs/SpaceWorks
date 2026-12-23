@@ -1,4 +1,4 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { RouteLink } from "../../../components/ui/RouteLink";
 import { useCrossLink } from "../crossLinks/staffHref";
 import { ListLayout } from "../../../components/layouts";
@@ -155,7 +155,7 @@ export function Categories({ makerspace }: { makerspace: Makerspace }) {
     // IN9: the count opens the stock list narrowed to this category.
     { key: "product_count", header: t`Products`, sortable: true, render: (category) => {
       const href = link("inventory", { category: category.id });
-      return href ? <RouteLink className="font-semibold underline" href={href} aria-label={t`${ph({ productCount: category.product_count })} items in ${ph({ categoryName: category.name })}`}>{category.product_count}</RouteLink> : category.product_count;
+      return href ? <RouteLink className="font-semibold underline" href={href} aria-label={plural(ph({ productCount: category.product_count }), { one: `# item in ${ph({ categoryName: category.name })}`, other: `# items in ${ph({ categoryName: category.name })}` })}>{category.product_count}</RouteLink> : category.product_count;
     } },
     {
       key: "actions",
@@ -201,7 +201,7 @@ export function Categories({ makerspace }: { makerspace: Makerspace }) {
         title={t`Delete category`}
         message={
           deleteTarget
-            ? t`Delete ${ph({ deleteTargetName: deleteTarget.name })}? This will detach ${ph({ productCount: deleteTarget.product_count })} products.`
+            ? plural(ph({ productCount: deleteTarget.product_count }), { one: `Delete ${ph({ deleteTargetName: deleteTarget.name })}? This will detach # product.`, other: `Delete ${ph({ deleteTargetName: deleteTarget.name })}? This will detach # products.` })
             : ""
         }
         confirmLabel={t`Delete`}

@@ -1,4 +1,4 @@
-import { formatDateTime } from "../../../lib/format";
+import { formatDate, formatDateTime } from "../../../lib/format";
 import { ph, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { ListLayout } from "../../../components/layouts";
@@ -6,7 +6,7 @@ import { DataTable, RelativeTime } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
 import { useUrlListState } from "../../../lib/useUrlListState";
 import { ListViewControls } from "../ListViewControls";
-import { AuditLogFilters, auditFilterParams, emptyAuditFilters, type AuditFilters } from "./AuditLogFilters";
+import { AuditLogFilters, auditFilterLabel, auditFilterParams, emptyAuditFilters, type AuditFilters } from "./AuditLogFilters";
 import { AuditLogDetails } from "./AuditLogDetails";
 import { auditAreaLabel, auditAreasFor } from "./auditAreas";
 import { AuditVerificationStatus } from "./AuditVerificationStatus";
@@ -43,7 +43,7 @@ export function AuditLog({ makerspaceId, platform = false, actions }: { makerspa
   const logs = platform ? platformLogs : spaceLogs;
   const clear = () => list.update({ ...emptyAuditFilters, makerspace: makerspaceId ? String(makerspaceId) : "", platform_only: "" });
   const chips = Object.entries(filters).filter(([key, value]) => key in emptyAuditFilters && value && !(key === "makerspace" && value === String(makerspaceId)))
-    .map(([key, value]) => ({ key, label: key === "area" ? t`Area: ${ph({ auditAreaLabel: auditAreaLabel(value) })}` : `${key.replace(/_/g, " ")}: ${value}`, onRemove: () => list.update({ [key]: "" }) }))
+    .map(([key, value]) => ({ key, label: key === "area" ? t`Area: ${ph({ auditAreaLabel: auditAreaLabel(value) })}` : `${auditFilterLabel(key)}: ${key === "start" || key === "end" ? formatDate(value) : value}`, onRemove: () => list.update({ [key]: "" }) }))
     .concat(platform && list.values.platform_only ? [{ key: "platform_only", label: t`Platform-level only`, onRemove: () => list.update({ platform_only: "" }) }] : []);
 
   return <ListLayout width="wide"

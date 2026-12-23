@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { EmptyState } from "../../../components/ui/EmptyState";
 import { formatNumber, type ChartRow } from "./OperationsReportState";
 import { ChartFrame } from "./charts/ChartFrame";
@@ -56,9 +56,9 @@ export function StackedBarChart({ rows, valueLabel, title, chartData }: { rows: 
   const max = positive + negative || 1;
   const labels = [...new Set(rows.flatMap((row) => row.segments.map((segment) => segment.label)))].sort();
   const data = legacyChartData([], valueLabel);
-  data.series = labels.map((label) => ({ id: label, label, unit: valueLabel ?? "values", panelKey: "stacked",
+  data.series = labels.map((label) => ({ id: label, label, unit: valueLabel ?? t`values`, panelKey: "stacked",
     points: rows.flatMap((row) => row.segments.filter((segment) => segment.label === label).map((segment) => ({ x: row.label, label: row.label, value: segment.value }))) }));
-  data.summary = `${rows.length} categories with ${labels.length} segments.`;
+  data.summary = t`Categories: ${ph({ categories: rows.length })}. Segments: ${ph({ segments: labels.length })}.`;
   return <ChartFrame title={title ?? (valueLabel ? t`Stacked bar chart of ${valueLabel}` : t`Stacked bar chart of values`)} data={chartData ?? data}>
     <div className="space-y-3">{rows.map((row) => <div key={row.label} className="space-y-1 text-sm">
       <p>{row.label}</p>

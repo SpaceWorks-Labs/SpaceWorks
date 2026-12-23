@@ -40,7 +40,7 @@ function AnalyticsWidget({ widget, reportsHref, makerspaceId, analyticsBase }: {
     <DataState loading={deferred && query.isLoading} error={deferred ? query.error : undefined}
       onRetry={isRetryable(query.error) ? () => void query.refetch() : undefined} empty={false}>
       {widget.kind === "count" && spec ? <div className="grid gap-3 sm:grid-cols-2">{rows.flatMap((row, index) => spec.value_fields.map(field =>
-        <StatCard key={`${index}:${field.field}`} label={`${String(row[spec.x.field] ?? "")} ${field.label ?? field.field}`} value={`${row[field.field] ?? "Unknown"} ${field.unit_field ? row[field.unit_field] ?? "" : field.unit}`} />))}</div> : null}
+        <StatCard key={`${index}:${field.field}`} label={`${String(row[spec.x.field] ?? "")} ${field.label ?? field.field}`} value={`${row[field.field] ?? t`Unknown`} ${field.unit_field ? row[field.unit_field] ?? "" : field.unit}`} />))}</div> : null}
       <AnalyticsData title={widget.title} rows={rows} spec={spec} meta={analyticsMeta(data)} />
     </DataState>
     {reportsHref && widget.report_keys[0] ? <a className="desk-button mt-3" href={reportHref(reportsHref, widget.report_keys[0])}>{t`Open in reports`}</a> : null}

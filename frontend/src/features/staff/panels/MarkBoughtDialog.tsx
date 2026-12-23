@@ -48,12 +48,13 @@ export function MarkBoughtDialog({ item, makerspaceId, timeZone, vendorsEnabled,
     onSuccess: onDone,
   });
   const set = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm({ ...form, [key]: event.target.value });
-  const ready = /^\d+(\.\d{1,3})?$/.test(form.amount.trim()) && Number(form.amount) > 0 && (!needsRefill || Number(form.refill_amount) > 0);
+  const amountValid = /^\d+(\.\d{1,3})?$/.test(form.amount.trim());
+  const ready = amountValid && Number(form.amount) > 0 && (!needsRefill || Number(form.refill_amount) > 0);
   return <Modal open onClose={onClose} title={t`Mark ${ph({ name: item.name })} bought`}>
     <form className="grid gap-4" onSubmit={event => { event.preventDefault(); if (ready && !save.isPending) save.mutate(); }}>
       <p className="text-sm text-muted">{t`This records what was paid in the finance ledger and moves the item to Received. Nothing is paid out.`}</p>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={t`Amount paid`}><input className="desk-input" inputMode="decimal" required pattern="[0-9]+(\.[0-9]{1,3})?" value={form.amount} onChange={set("amount")} /></Field>
+        <Field label={t`Amount paid`} error={form.amount.trim() && !amountValid ? t`Use digits and a point for decimals, for example 12.50.` : undefined}><input className="desk-input" inputMode="decimal" required pattern="[0-9]+(\.[0-9]{1,3})?" value={form.amount} onChange={set("amount")} /></Field>
         <Field label={t`Currency`} hint={t`Leave blank for the space's currency.`}><input className="desk-input" maxLength={3} placeholder={t`e.g. INR`} value={form.currency} onChange={set("currency")} /></Field>
         <Field label={t`Paid by`}><select className="desk-input" value={form.method} onChange={set("method")}>
           {METHODS.map(method => <option key={method} value={method}>{words(method)}</option>)}</select></Field>

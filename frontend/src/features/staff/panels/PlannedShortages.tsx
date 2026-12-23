@@ -1,8 +1,10 @@
 import { ph, t } from "@lingui/core/macro";
+import { useContext } from "react";
 
 import { RouteLink } from "../../../components/ui/RouteLink";
 import { formatDateTime } from "../../../lib/format";
 import { staffTabPath } from "../staffTabs";
+import { StaffHelpContext } from "../../help/staffHelpContext";
 import { useStaffGet } from "./shared";
 import { LogoLoader } from "../../../components/LogoLoader";
 
@@ -18,9 +20,10 @@ export function PlannedShortages({ makerspaceId, slug, enabledModules }: {
 }) {
   const shortages = useStaffGet<PlannedShortage[]>(["consumables", makerspaceId, "planned-shortages"],
     `/admin/makerspace/${makerspaceId}/consumables/planned-shortages`);
+  const singleTenant = useContext(StaffHelpContext)?.singleTenant;
   const href = (row: PlannedShortage) => row.subject_kind === "event"
-    ? `${staffTabPath("events", false, slug)}?event=${row.subject_id}`
-    : `${staffTabPath("bookings", false, slug)}?booking=${row.subject_id}`;
+    ? `${staffTabPath("events", false, slug, singleTenant)}?event=${row.subject_id}`
+    : `${staffTabPath("bookings", false, slug, singleTenant)}?booking=${row.subject_id}`;
   return <section className="desk-panel grid gap-3 p-4" aria-labelledby="planned-shortages-title">
     <div>
       <h2 id="planned-shortages-title" className="title-panel">{t`Needed for upcoming activities`}</h2>

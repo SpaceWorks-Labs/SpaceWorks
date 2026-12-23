@@ -159,7 +159,7 @@ export function ReportScheduleForm({
           {reports.map((report) => <option key={report.key} value={report.key}>{report.title}</option>)}
         </select>
       </Field>
-      <Field label={t`Grain`}>
+      <Field label={t`Group by`}>
         <select className="desk-input max-w-full" value={form.grain} onChange={(event) => set("grain", event.target.value)}>
           {(grains.length ? grains : ["day"]).map((grain) => <option key={grain} value={grain}>{reportFieldLabel(grain)}</option>)}
         </select>

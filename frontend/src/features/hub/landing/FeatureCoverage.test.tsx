@@ -25,13 +25,15 @@ describe.each(["light", "dark"])("landing feature coverage in %s mode", theme =>
       const item = within(region).getByRole("heading", { level: 4, name: area }).closest("li")!;
       expect(within(item).getByText(/^Works free\./)).toBeVisible();
     }
-    expect(within(region).getByText(/Turn off charges.enabled/)).toHaveTextContent(
+    expect(within(region).getByText(/Turn off “Track money owed”/)).toHaveTextContent(
       "Online payments are optional: Stripe or Razorpay can be added, and offline payments are recorded with a receipt.");
-    for (const domain of ["loans", "machines", "events", "bookings", "membership", "shop", "donations"]) {
-      expect(within(region).getAllByText(new RegExp(`charges\\.${domain}`)).length).toBeGreaterThan(0);
+    for (const setting of ["loan charges", "machine charges", "event charges", "booking charges", "membership charges", "shop sales", "donation and sponsor money"]) {
+      expect(within(region).getAllByText(new RegExp(`“Track ${setting}”`)).length).toBeGreaterThan(0);
     }
+    // A visitor reads the setting's name, never its internal key (screens-08 F26).
+    expect(region.textContent).not.toMatch(/\b(charges|payments|billing)\.[a-z_]+/);
     const shop = within(region).getByRole("heading", { level: 4, name: "Shop" }).closest("li")!;
-    expect(within(shop).getByText("Works free. Catalogue and stock need no fee. Selling requires charges.shop; offline cash with a receipt works, online payments are optional.")).toBeVisible();
+    expect(within(shop).getByText("Works free. Catalogue and stock need no fee. Selling needs “Track shop sales” switched on; offline cash with a receipt works, online payments are optional.")).toBeVisible();
     expect(within(shop).queryByText(/given away/)).not.toBeInTheDocument();
     expect(document.documentElement).toHaveAttribute("data-theme", theme);
     expect(region).not.toHaveAttribute("style");

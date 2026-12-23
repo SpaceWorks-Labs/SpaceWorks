@@ -10,7 +10,7 @@ describe("product catalogue shared by landing and Features", () => {
     expect(screen.getByText(/^Membership and mobile apps require member accounts\./)).toHaveTextContent(
       "Event reimbursements require events. These are installation requirements.");
     expect(screen.getByText(/^Every module can run free\./)).toHaveTextContent(
-      "Shop catalogue and stock work free; selling requires charges.shop.");
+      "Shop catalogue and stock work free; selling needs “Track shop sales” switched on.");
     expect(screen.getByText(/^The payments module adds Stripe/)).toHaveTextContent(
       "Turning off charging never erases a debt, receipt or refund case.");
     expect(screen.getByText(/^Open \/display on the TV/)).toHaveTextContent(

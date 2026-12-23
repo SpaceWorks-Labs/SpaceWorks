@@ -43,19 +43,19 @@ export function moduleWithout(): Record<ModuleKey, string> {
 /** Money belongs to the ledger even when the online payment module is absent. */
 export function moduleMoney(key: ModuleKey): string {
   const money: Partial<Record<ModuleKey, string>> = {
-    request_workflow: t`charges.loans records rental, deposits, late, damage and lost fees. Online checkout additionally needs payments.loans.`,
+    request_workflow: t`“Track loan charges” records rental, deposits, late, damage and lost fees. Online checkout also needs “Loan deposits and late fees”.`,
     guest_handover: t`Handover raises no charge itself; it checks any deposit required before issue.`,
-    machines: t`charges.machines records a priced metered session when it stops. Online checkout additionally needs payments.machines, machine service and payments.`,
-    machine_service: t`charges.machines records priced jobs at completion. Online checkout additionally needs payments.machines and payments.`,
-    events: t`charges.events records ticket orders, paid registrations, add-ons, venue fees, team entry and refundable deposits. Online checkout additionally needs payments.events.`,
+    machines: t`“Track machine charges” records a priced metered session when it stops. Online checkout also needs “Machine payments”, machine service and payments.`,
+    machine_service: t`“Track machine charges” records priced jobs at completion. Online checkout also needs “Machine payments” and payments.`,
+    events: t`“Track event charges” records ticket orders, paid registrations, add-ons, venue fees, team entry and refundable deposits. Online checkout also needs “Event payments”.`,
     event_reimbursements: t`Reimbursements record money out: support requests, budgets, awards and expense claims. They raise no incoming charge and use no charges switch.`,
-    bookings: t`charges.bookings records resource and booked-time fees after included hours. Online checkout additionally needs payments.bookings.`,
-    membership: t`charges.membership records dues, admission, terms opened by staff, renewals and guest passes. Online checkout additionally needs payments.membership.`,
-    notifications: t`billing.reminders sends due-charge reminders to payers, including those who pay offline.`,
+    bookings: t`“Track booking charges” records resource and booked-time fees after included hours. Online checkout also needs “Booking payments”.`,
+    membership: t`“Track membership charges” records dues, admission, terms opened by staff, renewals and guest passes. Online checkout also needs “Membership payments”.`,
+    notifications: t`“Payment reminders” sends due-charge reminders to payers, including those who pay offline.`,
     reports: t`Reports read the ledger and raise no charges.`,
     payments: t`Online checkout only. The permanent ledger records money owed without this module; a debt without a provider is unclaimed and can be settled offline with a receipt.`,
     mobile: t`Native apps use the same area charge switches as the web. The native payment sheet needs the online rail.`,
-    shop: t`charges.shop records every sale in one ledger payment. Catalogue and stock work free; sales require charging on. Cash sales need a receipt; online checkout additionally needs payments.shop.`,
+    shop: t`“Track shop sales” records every sale in one ledger payment. Catalogue and stock work free; sales require charging on. Cash sales need a receipt; online checkout also needs “Online shop payments”.`,
   };
   return money[key] ?? t`This module raises no charge of its own.`;
 }

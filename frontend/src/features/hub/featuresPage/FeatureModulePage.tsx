@@ -69,7 +69,7 @@ export function FeatureModulePage() {
         <Panel kind="without" title={t`Without this module`} note={t`Switching a module off keeps its data. Deleting module data is a separate superadmin action.`}>
           <p className="text-muted">{moduleWithout()[key]}</p>
         </Panel>
-        <Panel kind="money" title={t`Money and charges`} note={t`New charges require charges.enabled and the relevant area switch. Existing debts and receipts stay when charging is off; online checkout also needs configured provider credentials.`}>
+        <Panel kind="money" title={t`Money and charges`} note={t`New charges need “Track money owed” and the area's own switch. Existing debts and receipts stay when charging is off; online checkout also needs configured provider credentials.`}>
           <p className="text-muted">{moduleMoney(key)}</p>
         </Panel>
         <Panel kind="who" title={t`Who uses it`}><Lines items={entry.roles} empty={t`Everyone who signs in.`} /></Panel>

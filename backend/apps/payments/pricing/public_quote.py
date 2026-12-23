@@ -2,7 +2,7 @@
 
 Anyone may ask (anonymous allowed, throttled) for things the space shows publicly: a
 public catalogue item, a public room, a public machine (or a type one of them has), a
-public event, an active plan. A signed-in member of the space also gets their own price
+public event, a plan the space lists. A signed-in member of the space also gets their own price
 (best automatic discount) and, for their OWN loan request, any waiver. It never returns
 hidden counts, storage, box, QR or requester data -- only prices.
 
@@ -71,6 +71,16 @@ def _machines(space, data):
     return None, params
 
 
+def _quotable_plans(space, viewer):
+    """The listed plans, the default plan (the join page already shows it) and the viewer's own current plans."""
+    from apps.makerspaces.membership_admission_settings import settings_for
+    from apps.makerspaces.membership_plan_policy import listed_plans
+    from apps.makerspaces.models import MembershipPlan
+    shown = Q(pk__in=listed_plans(space).order_by().values("pk")) | Q(pk__in=member_plan_ids(space, viewer) or ())
+    shown |= Q(pk=settings_for(space).default_plan_id, archived_at__isnull=True)
+    return MembershipPlan.objects.filter(shown, makerspace=space, is_active=True)
+
+
 def _target(space, domain, viewer, data):
     if domain == "loans":
         return _loans(space, viewer, data)
@@ -97,9 +107,7 @@ def _target(space, domain, viewer, data):
         ticket = _get(available_ticket_types(event, viewer), data["ticket_type_id"]) \
             if data.get("ticket_type_id") else None
         return event, {"ticket": ticket}
-    from apps.makerspaces.models import MembershipPlan
-    plan = _get(MembershipPlan.objects.filter(makerspace=space, is_active=True), data["plan_id"]) \
-        if data.get("plan_id") else None
+    plan = _get(_quotable_plans(space, viewer), data["plan_id"]) if data.get("plan_id") else None
     return plan, {"joining": bool(data.get("joining"))}
 
 

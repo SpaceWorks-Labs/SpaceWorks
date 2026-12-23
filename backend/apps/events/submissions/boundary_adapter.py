@@ -71,8 +71,8 @@ class SubmissionBoundaryAdapter(ProgrammeReceipts):
                 late_policy=config.late_policy, managed=config.managed, budget_bytes=config.storage_budget_bytes,
                 file_caps=getattr(config, "file_caps", {}), group_caps=getattr(config, "group_caps", {}))
 
-    def lock_roster(self, *, context):
-        self.teams.lock_roster_locked(event_id=context.event.pk, team_id=context.team_id)
+    def lock_roster(self, *, context, actor=None):
+        self.teams.lock_roster_locked(event_id=context.event.pk, team_id=context.team_id, actor=actor)
 
     def validate_project(self, *, context, project, final):
         return self.projects.validate_locked(event_id=context.event.pk, team_id=context.team_id, project=project, final=final)

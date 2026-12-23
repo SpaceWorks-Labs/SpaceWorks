@@ -135,7 +135,7 @@ def lock(*, event_id, team_id, actor, data):
             team.save()
         else:
             from .team_workflow import lock_roster_locked
-            lock_roster_locked(team_id=team.pk, locks=ctx.locks)
+            lock_roster_locked(team_id=team.pk, locks=ctx.locks, actor=ctx.actor)
             team.refresh_from_db()
         ctx.finish("team", team.pk)
         return team

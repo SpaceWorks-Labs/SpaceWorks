@@ -109,14 +109,12 @@ def test_team_command_retains_effect_and_replay_is_refused_before_receipts_off(o
             assert (response.data["id"], response.data["leader_member_id"], response.data["name"]) == (team.pk, leader.pk, team.name)
             assert [m["member_id"] for m in response.data["members"]] == [leader.pk]
         else:
-            assert team.version == 2
+            assert team.version == (1 if operation == "comments-post" else 2)  # a message is not a team change (screens-05 F6)
             action = {"edit": "team_updated", "invite": "team_invite_created", "join-request": "team_join_requested",
                 "accept": "team_member_joined", "decline-request": "team_join_declined", "leave": "team_member_left",
                 "lock": "team_locked", "cancel": "team_disbanded", "handover": "team_leadership_transferred",
                 "remove-member": "team_member_removed", "comments-post": "team_comment_added"}[operation]
-            logs = audit(rows, "event.hackathon." + action, actor=actor) if operation != "lock" else (
-                apps.get_model("audit", "AuditLog").objects.filter(
-                    makerspace=space, action="event.hackathon.team_locked", target_id=str(team.pk), actor=None))
+            logs = audit(rows, "event.hackathon." + action, actor=actor)  # the leader is named on their own lock too
             assert logs.count() == 1
             if operation == "edit":
                 assert (team.name, team.skills) == ("A3 renamed team", ["pcb"])

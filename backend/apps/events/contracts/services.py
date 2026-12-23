@@ -40,7 +40,7 @@ class AdmissionProvider(Protocol):
 
 
 class TeamProvider(Protocol):
-    def lock_roster_locked(self, *, team_id: int, locks: LockedContext) -> str: ...
+    def lock_roster_locked(self, *, team_id: int, locks: LockedContext, actor=None) -> str: ...
 
 
 class SnapshotAssets(Protocol):

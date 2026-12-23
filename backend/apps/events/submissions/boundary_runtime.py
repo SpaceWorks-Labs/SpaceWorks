@@ -146,9 +146,9 @@ class ProgrammeBoundary(ProgrammeReceipts):
                     state__in=("applied", "approved"), imported_inert=False).exists()):
             raise SubmissionError("not_found", 404)
 
-    def lock_roster(self, *, context):
+    def lock_roster(self, *, context, actor=None):
         from apps.events.hackathons.team_workflow import lock_roster_locked
-        lock_roster_locked(team_id=context.team_id, locks=current_locks(context.event.pk))
+        lock_roster_locked(team_id=context.team_id, locks=current_locks(context.event.pk), actor=actor)
 
     def validate_project(self, *, context, project, final):
         from .project_adapter import validate_project

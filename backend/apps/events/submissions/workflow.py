@@ -146,7 +146,7 @@ def _snapshot(actor, project, context, port, now, late, reason, *, stage, extens
                            "public_requested": l.public_requested} for l in links]
     document["stage"] = frozen_stage(stage, answers)
     # A locks roster in the same transaction; superseded D scores cannot survive.
-    port.lock_roster(context=context)
+    port.lock_roster(context=context, actor=actor)
     from django.db.models import Max
     sequence = (project.snapshots.aggregate(value=Max("sequence"))["value"] or 0) + 1
     snapshot = SubmissionSnapshot.objects.create(

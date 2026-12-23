@@ -13,6 +13,7 @@ import { BookableSpaceFields } from "./BookableSpaceFields";
 import { useStaffChargesOn } from "./useStaffChargesOn";
 import { BookableSpaceMachine, useMachineTimeBookingOn } from "./BookableSpaceMachine";
 import { BoxArt } from "../../components/BoxSpinner";
+import { ChangedElsewhereNote, useServerDraft } from "./useServerDraft";
 
 type FormValues = BookableSpacePayload;
 
@@ -49,7 +50,7 @@ export function valuesForSpace(space: BookableSpace): FormValues {
   };
 }
 
-export function BookableSpaceForm({ makerspaceId, initialValues = EMPTY_SPACE_FORM, onSubmit, pending, error, submitLabel, disabled = false, mode = "form", onCancel }: {
+export function BookableSpaceForm({ makerspaceId, initialValues = EMPTY_SPACE_FORM, onSubmit, pending, error, submitLabel, disabled = false, mode = "form", onCancel, version }: {
   makerspaceId: number;
   initialValues?: FormValues;
   onSubmit: (payload: BookableSpacePayload) => void;
@@ -59,9 +60,11 @@ export function BookableSpaceForm({ makerspaceId, initialValues = EMPTY_SPACE_FO
   disabled?: boolean;
   mode?: "form" | "create" | "settings";
   onCancel?: () => void;
+  /** The record's `updated_at`: when it changes, untouched fields follow the server and typed ones are kept. */
+  version?: string;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
-  const [values, setValues] = useState<FormValues>(initialValues);
+  const { values, setValues, changedElsewhere } = useServerDraft<FormValues>(initialValues, version, initialValues);
   const [typePage, setTypePage] = useState(1);
   const types = useQuery({
     queryKey: ["booking-machine-types", makerspaceId, typePage],
@@ -111,6 +114,7 @@ export function BookableSpaceForm({ makerspaceId, initialValues = EMPTY_SPACE_FO
     cancel={onCancel ? { label: t`Cancel`, onClick: onCancel } : undefined} />;
   return <form ref={formRef} className="grid gap-6" onSubmit={submit}>
     {fields}
+    <ChangedElsewhereNote show={changedElsewhere && !pending} />
     {!disabled ? mode === "settings" ? dirty || pending ? <SettingsActions pending={pending}
       onDiscard={() => setValues(initialValues)} onSave={() => formRef.current?.requestSubmit()} /> : null
       : <button className="desk-button-primary w-fit" type="submit" disabled={pending}>{pending ? <><BoxArt size={16} mono />{t`Saving…`}</> : submitLabel}</button> : null}

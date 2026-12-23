@@ -6,7 +6,7 @@ import type { MemberPayment as GeneratedMemberPayment } from "../../generated/ap
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { memberRequest, StructuredApiError } from "../../lib/api";
-import { DUE_OPTIONS, PaymentDueBadge } from "../staff/PaymentDueBadge";
+import { PaymentDueBadge, dueOptions } from "../staff/PaymentDueBadge";
 import { formatMoney, paymentStatusLabel, settlementMethodLabel } from "../staff/paymentsApi";
 import { PaymentDocuments } from "../payments/PaymentDocuments";
 import { MemberRefundControl } from "./MemberRefundRequest";
@@ -89,6 +89,7 @@ export function MemberPaymentRows({
   timeZone,
   refunds = false,
   offlineClaims = refunds,
+  morePages = false,
 }: {
   payments: MemberPayment[];
   checkoutPaymentId?: number;
@@ -99,6 +100,8 @@ export function MemberPaymentRows({
   refunds?: boolean;
   /** Show the UPI / "I paid" block. Archived spaces keep it: the server still takes claims there. */
   offlineClaims?: boolean;
+  /** These rows are one page of several, so an unpaid charge may be on another page. */
+  morePages?: boolean;
 }) {
   const [dueFilter, setDueFilter] = useState("");
   const [view, setView] = useState("");
@@ -115,7 +118,7 @@ export function MemberPaymentRows({
     </div>
     <label className="grid gap-1 text-xs text-muted sm:max-w-xs"><span>{t`Payment due dates`}</span>
       <select className="desk-input" value={dueFilter} onChange={(event) => setDueFilter(event.target.value)}>
-        <option value="">{t`All due dates`}</option>{DUE_OPTIONS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        <option value="">{t`All due dates`}</option>{dueOptions().map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select>
     </label>
     <ul className="mt-3 space-y-2 text-sm text-muted [&>li>div>:first-child]:basis-48">
@@ -168,7 +171,7 @@ export function MemberPaymentRows({
         </>} /></li>
       ))}
     </ul>
-    {payments.length > 0 && !shown.length ? <EmptyState message={view === "to_pay" && !dueFilter ? t`Nothing to pay. You are all settled.` : t`No payments match these filters. Choose another view.`} /> : null}
+    {payments.length > 0 && !shown.length ? <EmptyState message={view === "to_pay" && !dueFilter ? morePages ? t`Nothing to pay on this page. Check your other pages too.` : t`Nothing to pay. You are all settled.` : t`No payments match these filters. Choose another view.`} /> : null}
     {makerspaceId ? <PaymentDocuments key={makerspaceId} makerspaceId={makerspaceId} audience="member" /> : null}
     </>
   );

@@ -1,6 +1,6 @@
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AllowedTabsContext } from "./areaOverview/allowedTabsContext";
@@ -48,5 +48,18 @@ describe("Payments row selection (line-web-01-r2 F5)", () => {
   it("names each row checkbox after the charge it selects", async () => {
     renderAt("/m/lab/admin/payments");
     expect(await screen.findByRole("checkbox", { name: "Select Laser cutter booking, charge 41" })).toBeInTheDocument();
+  });
+});
+
+describe("A link to one payment (screens-01b F6)", () => {
+  const payments = () => staffRequest.mock.calls.map(([path]) => String(path)).filter(path => /\/payments\?/.test(path));
+
+  it("asks the server for that charge, says so in a chip, and lets the reader go back to every charge", async () => {
+    renderAt("/m/lab/admin/payments?payment=41");
+    await screen.findByText("Laser cutter booking");
+    expect(payments().every(path => path.includes("id=41"))).toBe(true);
+    expect(screen.getByRole("link", { name: "Paid online" }).getAttribute("href")).not.toContain("payment=");
+    fireEvent.click(screen.getByRole("button", { name: "Remove Showing charge 41" }));
+    await waitFor(() => expect(payments().at(-1)).not.toContain("id="));
   });
 });

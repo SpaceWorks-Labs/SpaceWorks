@@ -2,7 +2,7 @@ import { plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { FlowLayout } from "../../components/layouts";
 
-import { SETTLEMENT_METHODS, type Settlement } from "./paymentsApi";
+import { SETTLEMENT_METHODS, type Settlement, type StaffSettlement } from "./paymentsApi";
 
 /** Collects the receipt the API requires before a charge can be marked paid offline.
  *
@@ -18,19 +18,22 @@ export function SettlementDialog({
   onConfirm,
   title,
   error,
+  initial,
 }: {
   count: number;
   pending: boolean;
   /** Overrides the heading, e.g. when correcting an existing receipt. */
   title?: string;
   error?: string;
+  /** The standing receipt being corrected: every field starts as it was recorded, so only what is changed changes. */
+  initial?: Pick<StaffSettlement, "method" | "reference" | "received_at">;
   onCancel: () => void;
   onConfirm: (settlement: Settlement) => void;
 }) {
-  const [method, setMethod] = useState<string>(SETTLEMENT_METHODS[0][0]);
-  const [reference, setReference] = useState("");
+  const [method, setMethod] = useState<string>(initial?.method ?? SETTLEMENT_METHODS[0][0]);
+  const [reference, setReference] = useState(initial?.reference ?? "");
   // Defaults to now, which is the common case: staff record the money as they take it.
-  const [receivedAt, setReceivedAt] = useState(() => localNow());
+  const [receivedAt, setReceivedAt] = useState(() => localInput(initial ? new Date(initial.received_at) : new Date()));
   // The input can be cleared. Confirming with an empty value would throw a RangeError
   // out of toISOString() before the mutation ran, leaving the operator with a blank
   // screen and no explanation.
@@ -41,10 +44,12 @@ export function SettlementDialog({
       title={title ?? (count > 1 ? plural(count, { one: "Record payment for # charge", other: "Record payment for # charges" }) : t`Record payment`)}
       steps={[{ key: "receipt", label: t`Payment receipt`, state: "current" }]} current="receipt"
       footer={{ next: { label: title ? t`Save correction` : t`Save receipt`, pending,
-        disabled: !receivedValid, onClick: () => onConfirm({ method, reference, received_at: new Date(receivedAt).toISOString() }) } }}
+        disabled: !receivedValid, onClick: () => onConfirm({ method, reference,
+          // The box holds minutes; an untouched date is sent back exactly as recorded.
+          received_at: initial && receivedAt === localInput(new Date(initial.received_at)) ? initial.received_at : new Date(receivedAt).toISOString() }) } }}
       work={<>
       <p className="mt-1 text-sm text-muted">
-        {title ? t`Corrections never overwrite: the original receipt is kept and this correction is added after it.`
+        {title ? t`Corrections never overwrite: the original receipt is kept and this correction is added after it. The amount stays the same; to fix a wrong amount, record a refund.`
           : t`How and when the money arrived. This is kept as a permanent receipt.`}</p>
       <div className="@container mt-3"><div className="grid gap-3 @2xl:grid-cols-3">
         <label className="block text-sm">
@@ -89,8 +94,8 @@ export function SettlementDialog({
   );
 }
 
-function localNow() {
-  const now = new Date();
-  now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
-  return now.toISOString().slice(0, 16);
+function localInput(date: Date) {
+  const local = new Date(date);
+  local.setMinutes(local.getMinutes() - local.getTimezoneOffset());
+  return local.toISOString().slice(0, 16);
 }

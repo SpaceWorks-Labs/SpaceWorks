@@ -78,7 +78,7 @@ export function PaymentsPanel({ makerspaceId, makerspaceName, actorActions = [],
   // UX-PRO-FIX-2 (DEEP-UX-3 A11): a Refunded view on the finance ledger, across every status.
   const showRefunded = !useQueue && !forRecording && !linkedPayment && list.values.view === "refunded";
   const status = linkedPayment || showRefunded ? "" : list.values.status;
-  const person = { member: list.values.payer, q: search, ...(showRefunded ? { refunded: "true" } : {}) };
+  const person = { member: list.values.payer, q: search, ...(showRefunded ? { refunded: "true" } : {}), ...(linkedPayment ? { id: String(linkedPayment) } : {}) };
   const claimsOn = capabilityOn(makerspace, "billing.offline_claims");
   const makerChecker = capabilityOn(makerspace, "billing.maker_checker");
   const paymentSettings = usePaymentTestModeQuery(makerspaceId);
@@ -148,6 +148,7 @@ export function PaymentsPanel({ makerspaceId, makerspaceName, actorActions = [],
   });
   const run = (action: PaymentAction, ids: number[], bulk: boolean) => {
     setConflict("");
+    mutation.reset();
     if (action === "mark-offline") {
       setSettling({ ids, bulk });
       return;
@@ -162,11 +163,17 @@ export function PaymentsPanel({ makerspaceId, makerspaceName, actorActions = [],
     payerHref: memberId => crossLink("members", { member: memberId }) });
   const payerName = list.values.payer ? payments.data?.results.find(row => String(row.member_id) === list.values.payer)?.member_name : undefined;
   const statuses = [["pending", t`To collect`], ["paid_online", t`Paid online`], ["paid_offline", t`Paid in person`], ["waived", t`Waived`], ["canceled", t`Cancelled`], ["", t`All`]];
+  const showEveryCharge = () => {
+    const params = new URLSearchParams(location.search);
+    params.delete(`${prefix}payment`);
+    navigate(`${location.pathname}?${params}`);
+  };
   const tab = (key: string, label: string, patch: Record<string, string | null>, count?: number) => {
     const params = new URLSearchParams(location.search);
     // `null` drops a key; "" is kept, because `status=` is how the All tab says "every status".
     for (const [name, value] of Object.entries(patch)) { if (value === null) params.delete(prefix + name); else params.set(prefix + name, value); }
     params.delete(`${prefix}page`);
+    params.delete(`${prefix}payment`);
     return { key, label, href: `${location.pathname}?${params}`, count };
   };
   const statusTabs = statuses.filter(([value]) => !forRecording || ["pending", "paid_offline", ""].includes(value))
@@ -197,12 +204,13 @@ export function PaymentsPanel({ makerspaceId, makerspaceName, actorActions = [],
       ? { status: "error", error: isRetryable(payments.error) ? (t`Couldn't load payments. Try again.`) : (payments.error instanceof Error ? payments.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(payments.error) ? () => { void payments.refetch(); } : undefined } : { status: "ready" }}
     isEmpty={!showClaims && payments.data?.count === 0}
     empty={{ message: showRefunded ? t`No refunded charges yet. Charges with money sent back appear here.` : status === "pending" ? t`Nothing to collect. Every charge here is paid or waived.` : t`No payments yet. Charges appear here when someone books, registers or borrows.` }}
-    filtered={Boolean(list.values.subject_type || dueState || list.values.area || list.values.payer || search)} filteredEmpty={{ message: list.values.payer && !search ? t`This person has no charges in this view. Try the All tab.` : t`No matching payments. Try another filter.`, action: { label: t`Clear filters`, onClick: () => list.update({ subject_type: "", due_state: "", area: "", payer: "", q: "" }) } }}
+    filtered={Boolean(linkedPayment || list.values.subject_type || dueState || list.values.area || list.values.payer || search)} filteredEmpty={linkedPayment ? { message: t`This charge is not in your list. It may belong to another area.`, action: { label: t`Show every charge`, onClick: showEveryCharge } } : { message: list.values.payer && !search ? t`This person has no charges in this view. Try the All tab.` : t`No matching payments. Try another filter.`, action: { label: t`Clear filters`, onClick: () => list.update({ subject_type: "", due_state: "", area: "", payer: "", q: "" }) } }}
     tabs={tabs} activeTab={cashView ?? (showClaims ? "claims" : showRefunded ? "refunded" : status || "all")}
     filters={showClaims ? undefined : { toolbar: <div className="grid min-w-0 gap-3">
       {forRecording ? null : <AreaPaymentGroups makerspaceId={makerspaceId} pinned={area} active={areaFilter}
         onSelect={value => list.update({ area: value })} />}
       <PaymentsFilters list={list} makerspaceId={makerspaceId} eventOnly={areaMode} payerName={payerName}
+        linkedPayment={linkedPayment ? { id: linkedPayment, onRemove: showEveryCharge } : undefined}
         areas={area || forRecording ? undefined : ownedAreas(actorActions, finance)} />
     </div> }}
     bulkBar={{ count: selected.length, actions: bulkActions, onClear: () => setSelected([]) }}
@@ -210,7 +218,7 @@ export function PaymentsPanel({ makerspaceId, makerspaceName, actorActions = [],
     body={cashView ? { kind: "rows", rows: <CashDeskSection view={cashView} makerspaceId={makerspaceId} space={makerspace}
         self={actorId ? { id: actorId, name: ownerName } : undefined} /> }
       : showClaims ? { kind: "rows", rows: <AreaClaimsList makerspaceId={makerspaceId} area={areaFilter || undefined} /> }
-      : { kind: "table", table: <DataTable listState={list} columns={columns} data={(payments.data?.results ?? []).filter(row => !linkedPayment || row.id === linkedPayment)}
+      : { kind: "table", table: <DataTable listState={list} columns={columns} data={payments.data?.results ?? []}
       getRowLabel={row => t`${ph({ subjectLabel: row.subject_label })}, charge ${ph({ id: row.id })}`} selectedIds={selected} onSelectionChange={ids => setSelected(ids.map(Number))} emptyTitle={t`No matching payments`} /> }}
     detail={<>
       {notice ? <LiveStatus className="mb-3 text-sm text-ink">{notice}</LiveStatus> : null}

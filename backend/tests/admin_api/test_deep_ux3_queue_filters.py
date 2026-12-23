@@ -49,7 +49,7 @@ def test_one_charge_is_found_by_id_on_both_lists_and_never_outside_the_viewers_s
     _other_charge(space, staff, "s01b-id-zed", "Laser deposit")
     client = authenticated_client(staff_account(space, "s01b-id-sm", "space_manager"))
     for name in ("payment-reconciliation-list", "payment-area-queue"):
-        assert _ids(client, name, space, id=mine.pk, status="all" if name.endswith("queue") else "") == {mine.pk}
+        assert _ids(client, name, space, id=mine.pk) == {mine.pk}
         assert _ids(client, name, space, id=foreign.pk) == set()
         bad = client.get(reverse(name, args=[space.pk]), {"id": "abc"})
         assert bad.status_code == 400 and b"id" in bad.content

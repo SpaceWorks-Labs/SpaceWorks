@@ -196,7 +196,44 @@ describe("PaymentsPanel", () => {
     const call = staffRequest.mock.calls.find(
       ([path]) => path === "/admin/makerspace/7/payments/41/amend-settlement",
     )!;
-    expect(JSON.parse((call[1] as { body: string }).body).settlement.method).toBe("cash");
+    // persona-manager F19: what was recorded stays, because nothing was changed.
+    expect(JSON.parse((call[1] as { body: string }).body).settlement)
+      .toEqual({ method: "upi", reference: "UPI-9", received_at: "2026-07-20T10:00:00Z" });
+  });
+
+  it("corrects only the reference and keeps the recorded method and date (persona-manager F19)", async () => {
+    const settled: PaymentRow = { ...payment, status: "paid_offline", settlement: { id: 3, method: "bank_transfer", reference: "OLD",
+      received_at: "2026-07-20T10:00:37Z", recorded_at: "2026-07-20T10:05:00Z", corrected: false } };
+    staffRequest.mockImplementation(async (_path: string, options?: RequestInit) =>
+      options?.method === "POST" ? settled : { count: 1, next: null, previous: null, results: [settled] });
+    renderPanel();
+    await waitForPayment();
+    fireEvent.click(screen.getByRole("button", { name: "Actions for Laser cutter booking" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Correct receipt" }));
+    expect(screen.getByLabelText("Method")).toHaveValue("bank_transfer");
+    expect(screen.getByText(/to fix a wrong amount, record a refund/)).toBeVisible();
+    fireEvent.change(screen.getByLabelText("Reference"), { target: { value: "NEW" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save correction" }));
+    await waitFor(() => expect(staffRequest.mock.calls.some(([path]) => String(path).endsWith("/amend-settlement"))).toBe(true));
+    const call = staffRequest.mock.calls.find(([path]) => String(path).endsWith("/amend-settlement"))!;
+    expect(JSON.parse((call[1] as { body: string }).body).settlement)
+      .toEqual({ method: "bank_transfer", reference: "NEW", received_at: "2026-07-20T10:00:37Z" });
+  });
+
+  it("does not show an old failed waive inside the next Record payment dialog (screens-01b F20)", async () => {
+    staffRequest.mockImplementation(async (_path: string, options?: RequestInit) => {
+      if (options?.method === "POST") throw new StructuredApiError(400, { detail: "Waive refused" });
+      return { count: 1, next: null, previous: null, results: [payment] };
+    });
+    renderPanel();
+    await waitForPayment();
+    fireEvent.click(screen.getByRole("button", { name: "Actions for Laser cutter booking" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Waive" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: /^Waive/ })).getByRole("button", { name: "Waive" }));
+    expect(await screen.findByText("Waive refused")).toBeVisible();
+    fireEvent.click(screen.getAllByRole("button", { name: "Mark paid" })[0]);
+    expect(await screen.findByLabelText("Method")).toBeVisible();
+    expect(screen.queryByText("Waive refused")).toBeNull();
   });
   it("keeps status deep links and opens receipts only on demand", async () => {
     renderPanel();

@@ -55,14 +55,16 @@ export type AreaClaim = {
 export type AreaPayLink = { url: string; expires_at: string; emailed: boolean };
 export type QueueFilters = { area?: string; status?: string; subject_type?: string; due_state?: string; ordering?: string; page?: number;
   /** DEEP-UX-3: one payer (user id) or a payer/charge search. */
-  member?: string; q?: string };
+  member?: string; q?: string;
+  /** One charge, from a `?payment=` link. */
+  id?: string };
 
 const base = (makerspaceId: number) => `/admin/makerspace/${makerspaceId}/payments`;
 const post = (body?: unknown): RequestInit => ({ method: "POST", ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 
 export function areaQueuePath(makerspaceId: number, filters: QueueFilters) {
   const query = new URLSearchParams();
-  for (const key of ["area", "status", "subject_type", "due_state", "ordering", "member", "q"] as const) {
+  for (const key of ["area", "status", "subject_type", "due_state", "ordering", "member", "q", "id"] as const) {
     if (filters[key]) query.set(key, filters[key]!);
   }
   if (filters.page && filters.page > 1) query.set("page", String(filters.page));

@@ -95,10 +95,10 @@ export type StaffSettlement = {
 
 /** DEEP-UX-3: `member` (a payer's user id, from the member 360) and `q` (payer or charge search) narrow the list. */
 /** `refunded: "true"` (UX-PRO-FIX-2) keeps charges with a succeeded refund. */
-export type PaymentPersonFilter = { member?: string; q?: string; refunded?: string };
+export type PaymentPersonFilter = { member?: string; q?: string; refunded?: string; /** One charge, from a `?payment=` link. */ id?: string };
 
 export function paymentListKey(makerspaceId: number, status: string, subject: string, forRecording = false, dueState = "", person: PaymentPersonFilter = {}) {
-  return ["payments", makerspaceId, status, subject, forRecording, dueState, person.member ?? "", person.q ?? "", person.refunded ?? ""] as const;
+  return ["payments", makerspaceId, status, subject, forRecording, dueState, person.member ?? "", person.q ?? "", person.refunded ?? "", person.id ?? ""] as const;
 }
 
 export function paymentListPath(makerspaceId: number, status: string, subject: string, forRecording = false, dueState = "", person: PaymentPersonFilter = {}) {
@@ -110,6 +110,7 @@ export function paymentListPath(makerspaceId: number, status: string, subject: s
   if (person.member) query.set("member", person.member);
   if (person.q) query.set("q", person.q);
   if (person.refunded) query.set("refunded", person.refunded);
+  if (person.id) query.set("id", person.id);
   const suffix = query.toString();
   return `/admin/makerspace/${makerspaceId}/payments${suffix ? `?${suffix}` : ""}`;
 }

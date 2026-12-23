@@ -33,7 +33,10 @@ beforeEach(() => {
     if (path.includes("area-queue/summary")) return { groups };
     if (path.includes("area-queue/claims")) return { count: 1, next: null, previous: null, results: [claim] };
     if (path.includes("saved-views")) return { count: 0, next: null, previous: null, results: [] };
-    return { count: rows.length, next: null, previous: null, results: rows };
+    // Like the server: `id` narrows the list to one charge (screens-01b F6).
+    const id = new URL(path, "http://x").searchParams.get("id");
+    const found = id ? rows.filter(item => String(item.id) === id) : rows;
+    return { count: found.length, next: null, previous: null, results: found };
   });
 });
 

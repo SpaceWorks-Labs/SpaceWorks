@@ -28,6 +28,7 @@ export function PaymentsPanelDialogs({ makerspaceId, documentsOpen, onCloseDocum
     {settling ? <SettlementDialog count={settling.ids.length} pending={settle.pending} error={settle.error}
       onCancel={settle.cancel} onConfirm={settle.confirm} /> : null}
     {amending ? <SettlementDialog count={1} pending={amend.pending} error={amend.error} title={t`Correct the receipt`}
+      key={amending.id} initial={amending.settlement ?? undefined}
       onCancel={amend.cancel} onConfirm={amend.confirm} /> : null}
     {refundRow ? <PaymentRefundDialog key={refundRow.id} makerspaceId={makerspaceId} payment={refundRow}
       releaseDeposit={refundRow.subject_type === "loan_deposit" && refundRow.status === "paid_offline"}

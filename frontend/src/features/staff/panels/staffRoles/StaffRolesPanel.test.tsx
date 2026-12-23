@@ -187,3 +187,13 @@ it("never shows password controls", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Add staff" }));
   expect(document.body.textContent?.toLowerCase()).not.toContain("password");
 });
+
+it("filters by role on the server, across every page (screens-02b F18)", async () => {
+  mount();
+  await screen.findByText("Operator");
+  fireEvent.change(screen.getByLabelText("Role"), { target: { value: "machine_manager" } });
+  await waitFor(() => expect(calls.some(call => call.path === "/admin/makerspaces/7/staff-roles/?page=1&include_revoked=0&role=machine_manager")).toBe(true));
+  expect(await screen.findByText("Nobody here holds that role.")).toBeVisible();
+  expect(screen.getByRole("option", { name: "Inventory Manager" })).toBeInTheDocument();
+  expect(screen.queryByText(/Applies to the people on this page/)).toBeNull();
+});

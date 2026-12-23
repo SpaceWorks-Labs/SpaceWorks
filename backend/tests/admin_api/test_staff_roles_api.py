@@ -79,6 +79,21 @@ def test_list_carries_rows_and_policy(space):
     assert response["Cache-Control"] == "private, no-store"
 
 
+def test_list_filters_by_role_across_pages(space, monkeypatch):
+    """screens-02b F18: "Show holders" must find a holder on page 2, so the server filters, not the page."""
+    from apps.admin_api.views_staff_roles import StaffRoleListCreateView
+
+    monkeypatch.setattr(StaffRoleListCreateView.pagination_class, "page_size", 1)
+    manager = make_staff(space, username="aa-manager", password=PASSWORD)
+    make_staff(space, username="zz-tech", password=PASSWORD, role_slug="inventory_manager")
+    api = client_for(manager)
+    found = api.get(url(space), {"role": "inventory_manager"})
+    assert found.status_code == 200, found.data
+    assert [row["username"] for row in found.data["results"]] == ["zz-tech"]
+    assert found.data["count"] == 1
+    assert api.get(url(space), {"role": "nobody"}).data["count"] == 0
+
+
 @pytest.mark.parametrize("actor_kind", ["manager", "platform"])
 def test_policy_machine_picker_includes_local_and_builtin_but_not_foreign_types(space, actor_kind):
     from apps.machines.models import MachineType

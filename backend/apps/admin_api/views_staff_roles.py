@@ -5,6 +5,7 @@ Every route needs recent re-authentication (reads included) and is in
 The superadmin reaches the same routes for any space through Lane D's surface.
 """
 
+from django.db.models import Q
 from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.exceptions import ValidationError
@@ -25,6 +26,7 @@ from apps.admin_api.serializers_staff_roles import (
 )
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.models import MakerspaceMembership
+from apps.makerspaces.models_additional_roles import MembershipAdditionalRole
 from apps.makerspaces.platform import module_enabled
 from apps.makerspaces.role_catalog import ROLE_BY_SLUG
 from apps.constants import PRIVATE_NO_STORE
@@ -83,7 +85,8 @@ class StaffRoleListCreateView(StaffRoleBase):
     @extend_schema(tags=TAGS, summary="List a makerspace's staff roles",
                    description="One row per person holding staff roles here, with the viewer's policy "
                                "(grantable roles, machine types, whether email invitations are on).",
-                   parameters=[OpenApiParameter("include_revoked", str, enum=["0", "1"])],
+                   parameters=[OpenApiParameter("include_revoked", str, enum=["0", "1"]),
+                               OpenApiParameter("role", str, description="Only people holding this role slug, across every page.")],
                    responses={200: StaffRoleListSerializer, **ERRORS})
     def get(self, request, makerspace_id):
         from apps.accounts.platform_authority import is_platform_superadmin
@@ -95,6 +98,11 @@ class StaffRoleListCreateView(StaffRoleBase):
         rows = MakerspaceMembership.staff_tracks.filter(makerspace=context["space"]).select_related("user")
         if include != "1":
             rows = rows.filter(status="active")
+        role = request.query_params.get("role", "").strip()
+        if role:
+            # The same people `role_keys` names: the primary role or an additional one of this space.
+            extra = MembershipAdditionalRole.objects.filter(role__slug=role, role__makerspace=context["space"])
+            rows = rows.filter(Q(assigned_role__slug=role) | Q(pk__in=extra.values("membership_id")))
         page = self.paginate_queryset(rows.order_by("user__username", "pk"))
         response = self.get_paginated_response(StaffRoleSerializer(page, many=True, context=context).data)
         response.data["policy"] = policy(context["space"], is_platform_superadmin(context["actor"]))

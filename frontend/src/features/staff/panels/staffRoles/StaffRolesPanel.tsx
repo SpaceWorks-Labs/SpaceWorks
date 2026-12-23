@@ -18,6 +18,7 @@ import {
   spaceRolesKey, staffRoleErrorText, staffRolesKey, type StaffRoleRow,
 } from "./staffRolesApi";
 import { isRetryable } from "../../../../lib/api/errors";
+import { useStepBackPage } from "../../../../lib/useStepBackPage";
 import { LiveStatus } from "../../../../components/ui/LiveStatus";
 
 /** Staff roles are rows on people's own accounts: one account per person, never a separate staff login. */
@@ -40,7 +41,12 @@ export function StaffRolesPanel({ space, toolbar, onAuthRefresh, secondary, canM
   const [reason, setReason] = useState("");
   const [notice, setNotice] = useState("");
   const [filter, setFilter] = useState<StaffRoleFilter>({ role: "", grouped: false });
-  const list = useQuery({ queryKey: [...staffRolesKey(space), page, includeRevoked], queryFn: () => listStaffRoles(space, page, includeRevoked), enabled: space > 0 });
+  const list = useQuery({ queryKey: [...staffRolesKey(space), page, includeRevoked, filter.role], queryFn: () => listStaffRoles(space, page, includeRevoked, filter.role),
+    // The policy decides which tabs and buttons exist, so it must not vanish while another page or role loads.
+    placeholderData: (previous, query) => query?.queryKey[1] === space ? previous : undefined, enabled: space > 0 });
+  const leaving = useStepBackPage(list, page, setPage);
+  // The server filters by role, so every choice starts at page 1 (screens-02b F18).
+  const changeFilter = (next: StaffRoleFilter) => { if (next.role !== filter.role) setPage(1); setFilter(next); };
   const policy = list.data?.policy;
   const tabs = [{ key: "staff", label: t`Staff` },
     ...(policy?.email_invites_available ? [{ key: "invitations", label: t`Invitations` }] : []),
@@ -62,14 +68,14 @@ export function StaffRolesPanel({ space, toolbar, onAuthRefresh, secondary, canM
   // An invitation request can see the switch turn off before the roles policy refreshes.
   const invitesOff = isSurfaceOff(invites.error);
   const active = activeTab === "staff" ? list : activeTab === "invitations" ? invites : roles;
-  const state: QueryState = active.isPending ? { status: "loading" }
+  const state: QueryState = active.isPending || (activeTab === "staff" && leaving) ? { status: "loading" }
     : active.isError && !(activeTab === "invitations" && invitesOff)
       ? { status: "error", error: staffRoleErrorText(active.error), onRetry: isRetryable(active.error) ? () => void active.refetch() : undefined } : { status: "ready" };
   const empty = activeTab === "invitations"
     ? { message: invitesOff ? t`Staff invitations are turned off for this makerspace.` : t`No staff invitations yet.` }
     : activeTab === "roles" ? { message: t`No roles to show.` }
       : { message: includeRevoked ? t`No staff here yet.` : t`No active staff here. Grant a role to a member of this space, or invite someone by email.` };
-  const isEmpty = activeTab === "staff" ? list.data?.count === 0
+  const isEmpty = activeTab === "staff" ? list.data?.count === 0 && !filter.role
     : activeTab === "invitations" ? invitesOff || invites.data?.count === 0 : roles.data?.length === 0;
   const actionError = activeTab === "staff" ? restore.error : null;
   const shownStaff = filterStaffRows(list.data?.results ?? [], filter.role);
@@ -83,12 +89,12 @@ export function StaffRolesPanel({ space, toolbar, onAuthRefresh, secondary, canM
     filters={{ toolbar: <div className="grid gap-3">{toolbar}
       {activeTab === "staff" ? <label className="flex min-h-11 items-center gap-3 text-sm">
         <input type="checkbox" className="h-5 w-5 accent-accent" checked={includeRevoked} onChange={e => { setIncludeRevoked(e.target.checked); setPage(1); }} />{t`Show revoked`}</label> : null}
-      {activeTab === "staff" ? <StaffRoleFilterBar policy={policy} rows={list.data?.results ?? []} value={filter} onChange={setFilter}
+      {activeTab === "staff" ? <StaffRoleFilterBar policy={policy} rows={list.data?.results ?? []} value={filter} onChange={changeFilter}
         partial={Boolean(list.data?.next || list.data?.previous)} /> : null}
       {notice ? <LiveStatus className="text-sm text-ink">{notice}</LiveStatus> : null}
       {actionError ? <ErrorText message={staffRoleErrorText(actionError)} /> : null}
     </div> }}
-    body={{ kind: "rows", rows: activeTab === "roles" ? <RolesReference roles={roles.data ?? []} onShowHolders={slug => { setFilter({ role: slug, grouped: false }); setTab("staff"); }} />
+    body={{ kind: "rows", rows: activeTab === "roles" ? <RolesReference roles={roles.data ?? []} onShowHolders={slug => { changeFilter({ role: slug, grouped: false }); setTab("staff"); }} />
       : activeTab === "invitations" ? invites.data ? <StaffRoleInvitations space={space} data={invites.data} page={invitePage}
         onPage={setInvitePage} onChanged={refresh} onNotice={setNotice} /> : null
         : <>
@@ -98,7 +104,7 @@ export function StaffRolesPanel({ space, toolbar, onAuthRefresh, secondary, canM
               onEdit={setEditing} onRestore={row => restore.mutate(row)} onResetMfa={setResetting}
               onRevoke={row => { revoke.reset(); setReason(""); setRevoking(row); }} />
           </section>)}
-          {filter.role && !shownStaff.length ? <p className="text-sm text-muted">{t`Nobody here holds that role.`}</p> : null}
+          {filter.role && !shownStaff.length && !list.isPlaceholderData ? <p className="text-sm text-muted">{t`Nobody here holds that role.`}</p> : null}
           <PagePager page={page} setPage={setPage} next={list.data?.next} />
         </> }}
     detail={<>

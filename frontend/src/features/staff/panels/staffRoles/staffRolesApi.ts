@@ -39,8 +39,8 @@ const base = (space: number) => `/admin/makerspaces/${space}/staff-roles/`;
 const invitations = (space: number) => `/admin/makerspaces/${space}/staff-invitations`;
 const post = <T>(path: string, body: object = {}) => staffRequest<T>(path, { method: "POST", body: JSON.stringify(body) });
 
-export const listStaffRoles = (space: number, page: number, includeRevoked: boolean) =>
-  staffRequest<StaffRolesPage>(`${base(space)}?page=${page}&include_revoked=${includeRevoked ? 1 : 0}`);
+export const listStaffRoles = (space: number, page: number, includeRevoked: boolean, role = "") =>
+  staffRequest<StaffRolesPage>(`${base(space)}?page=${page}&include_revoked=${includeRevoked ? 1 : 0}${role ? `&role=${encodeURIComponent(role)}` : ""}`);
 export const grantStaffRole = (space: number, body: GrantBody) => post<GrantResult>(base(space), body);
 export const changeStaffRole = (space: number, id: number, body: { roles?: string[]; machine_type_ids?: number[]; machine_ids?: number[] }) =>
   staffRequest<StaffRoleRow>(`${base(space)}${id}/`, { method: "PATCH", body: JSON.stringify(body) });

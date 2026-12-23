@@ -19,6 +19,7 @@ from apps.payments.providers.base import (
     WebhookVerificationError,
 )
 from apps.payments.constants import STRIPE
+from apps.payments.provider_values import provider_value as _value
 
 # Stripe refund statuses, normalised to the three the Refund row knows.
 REFUND_STATUSES = {
@@ -28,11 +29,6 @@ REFUND_STATUSES = {
     "failed": "failed",
     "canceled": "failed",
 }
-
-
-def _value(value, key):
-    """Stripe objects are attribute-accessed; the test doubles are plain dicts."""
-    return value.get(key) if isinstance(value, dict) else getattr(value, key, None)
 
 
 class StripeProvider:

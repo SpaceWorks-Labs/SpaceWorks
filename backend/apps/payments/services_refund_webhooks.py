@@ -18,6 +18,7 @@ from apps.core.lock_order import lock_makerspace
 from apps.space_controls.write_policy import ARCHIVED_SETTLEMENT, BOTH, permitted
 from apps.payments.models import Payment, ProcessedStripeEvent, Refund
 from apps.payments.money import to_minor_units
+from apps.payments.provider_values import provider_value as _value
 from apps.payments.refund_policy import capture_payment_key, original_capture_id
 from apps.payments.services_refunds import settle_refund
 
@@ -31,10 +32,6 @@ _STRIPE_STATUSES = {
     "failed": Refund.Status.FAILED,
     "canceled": Refund.Status.FAILED,
 }
-
-
-def _value(value, key):
-    return value.get(key) if isinstance(value, dict) else getattr(value, key, None)
 
 
 def _record_once(makerspace, event_id, provider=Payment.Provider.STRIPE):

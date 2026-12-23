@@ -5,6 +5,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from apps.payments.money import (
     AmountNotCapturable, minor_unit_exponent, to_minor_units, to_provider_minor_units,
 )
+from apps.payments.provider_values import provider_value as _value
 
 
 def _create_checkout_via_provider(payment, source, label, member_url):
@@ -47,10 +48,6 @@ def _create_checkout_via_provider(payment, source, label, member_url):
         ]
     )
     return result.checkout_url
-
-
-def _value(value, key):
-    return value.get(key) if isinstance(value, dict) else getattr(value, key, None)
 
 
 def _application_fee_amount(amount, basis_points, currency):

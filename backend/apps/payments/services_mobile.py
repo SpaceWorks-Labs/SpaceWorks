@@ -15,6 +15,7 @@ from apps.payments.resolution import source_for_payment
 from apps.payments.services import PaymentRailConflict
 from apps.payments.services_checkout import _claim_provider
 from apps.payments.checkout_coordination import PaymentSettlementPending, settlement_in_progress
+from apps.payments.provider_values import provider_value as _value
 from apps.payments.services_mobile_razorpay import create_mobile_order
 
 
@@ -176,7 +177,3 @@ def _intent_params(payment):
     if payment.stripe_application_fee_amount:
         params['application_fee_amount'] = payment.stripe_application_fee_amount
     return params
-
-
-def _value(value, key):
-    return value.get(key) if isinstance(value, dict) else getattr(value, key, None)

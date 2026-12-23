@@ -79,7 +79,7 @@ The effective limit is the first that applies: the **space override**, then the 
 
 Limits cover products, assets, machines, events, bookings, staff, members, storage, monthly print requests, daily email and each notification channel, signed webhooks, API clients, machine-service requests, data exports and guest and day passes per day. A person who hits a limit sees which one. Modules a limit gates, such as events or email, are installed by you until the limit is lifted.
 
-> **Note** Overdue hosting invoices restrict a space (read-only after the grace period) only while **Auto-enforce** is on. Trials end read-only.
+> **Note** Overdue hosting invoices restrict a space (read-only after the grace period) only while **Make a space read-only when an invoice is overdue past its grace period** is ticked. Trials end read-only.
 
 ### Requests to host
 

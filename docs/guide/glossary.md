@@ -12,10 +12,11 @@ summary: The terms used across Space Works and its documentation.
 | **Organization** | A network, university or company that owns or reaches across makerspaces. Every new makerspace has an owner organization. |
 | **Deployment** | One running installation of Space Works. It can host one space or many. |
 | **Super Admin / superadmin** | The platform operator. Global across all spaces and always sees every space. Uses the `/control/` control plane. |
-| **Role** | A bundle of actions. There are ten built-in roles per space. |
+| **Role** | A bundle of actions. There are ten built-in roles per space: Space Manager, Inventory Manager, Machine Manager, Event Manager, Booking Manager, Handover, Technician, Shop Manager, Fundraising and Member. |
 | **Action** | A single permission such as issuing a request. Authority comes from actions, not role names. |
-| **Area manager** | A role that manages one area (inventory, machines, events, bookings, shop) and sees only that area's data. |
+| **Area manager** | A role that manages one area (inventory, machines, events, bookings, shop, fundraising) and sees only that area's data. |
 | **Handover** | The role and console used to issue and take back equipment at the front desk. |
+| **Machine access** | Permission, given by staff, for one member to use a machine or every machine of a type. It can have an end date. |
 | **Module** | An installable feature set with a registry key. Some are core and cannot be switched off. |
 | **Feature / capability** | A switch inside a module, for example self-checkout or loan renewals. |
 | **Request** | A borrow proposal. Staff acceptance reserves stock. |

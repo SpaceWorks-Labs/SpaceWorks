@@ -1,8 +1,8 @@
 # User manuals
 
-Every role has a manual in the in-app **Help** guide (`/help`). The guide shows the sections that match your role and hides articles for modules and features your space has switched off. The **Help** link beside a staff screen opens the article for that screen. A custom role can cover several areas; read each area's section. The articles below are the same English source files the app renders.
+Every role has a manual in the in-app **Help** guide (`/help`). The guide shows the sections that match your role and hides articles for modules and features your space has switched off. The **Help** link beside a staff screen opens the article for that screen. A person can hold several staff roles; read the section for each one. Help is in English and German; the articles below are the English source files the app renders.
 
-Built-in roles: Space Manager, Inventory Manager, Machine Manager, Event Manager, Booking Manager, Handover, Technician, Shop Manager and Member. Finance, organisation, platform superadmin and host-operator sections cover work done through actions, organisation seats or platform access rather than one built-in role.
+Built-in roles: Space Manager, Inventory Manager, Machine Manager, Event Manager, Booking Manager, Handover, Technician, Shop Manager, Fundraising and Member. Finance, organisation, platform superadmin and host-operator sections cover work done through actions, organisation seats or platform access rather than one built-in role.
 
 ## What changed for users in 1.0.0
 
@@ -170,6 +170,11 @@ These changes were first prepared for the unpublished 0.11.0 candidate and ship 
 - [Products, prices and stock](../frontend/src/help-content/en/shop-manager/products-and-stock.md)
 - [Sell at the front desk and cash up](../frontend/src/help-content/en/shop-manager/front-desk-sales.md)
 - [Orders, pickups and returns](../frontend/src/help-content/en/shop-manager/orders-and-returns.md)
+
+### Fundraising
+
+- [Donations and sponsors](../frontend/src/help-content/en/finance/donations-and-sponsors.md)
+- [Fundraising guide](user-guides/fundraising.md)
 
 ### Platform superadmin
 

@@ -40,7 +40,7 @@ Open the staff console's **Organizations** tab and pick your organization. Tabs:
 2. Optionally add an email to tie the link to one person, and choose how many days it lasts.
 3. **Create invitation**, **Copy link**, send it.
 
-The person opens the link (**Join an organization**), signs in and presses **Sign in and continue**. Each link works once; revoking stops it at once.
+The person opens the link (**Join an organization**), signs in or creates an account, and the page then says **You're in**. **Open organizations** takes them to it. Each link works once; revoking stops it at once.
 
 Under **People** use **Suspend** or **Reactivate** and grant or revoke governor seats.
 

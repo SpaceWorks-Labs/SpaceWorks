@@ -103,6 +103,8 @@ def send_details_reminders(*, now=None):
                 continue
             try:
                 counts["notified"] += remind_space(space, now)
+            except (BudgetExpired, GuardLost):
+                raise  # the run lost its budget or guard: stop for operator reconciliation
             except Exception:
                 counts["failed"] += 1
                 logger.exception("member_details_reminders_failed", extra={"makerspace_id": space.pk})

@@ -161,7 +161,7 @@ class PaymentSettingsErrorSerializer(serializers.Serializer):
 
 
 class PaymentProviderConflictSerializer(PaymentSettingsErrorSerializer):
-    code = serializers.ChoiceField(choices=["payment_provider_conflict"])
+    code = serializers.ChoiceField(choices=["payment_provider_conflict", "currency_change_confirmation_required"])
 
 
 class StripeConnectOnboardingSerializer(serializers.Serializer):

@@ -20,6 +20,7 @@ from apps.audit import services as audit
 from apps.core.lock_order import lock_makerspaces
 from apps.makerspaces.domain_verification import hosts_other_spaces
 from apps.makerspaces.guards import module_off, require_module
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.platform import module_enabled
 from apps.makerspaces.servability import servable_queryset
 from apps.payments.connect import create_onboarding
@@ -72,12 +73,15 @@ class MakerspacePaymentSettingsView(APIView):
             404: PaymentSettingsErrorSerializer,
             409: OpenApiResponse(
                 PaymentProviderConflictSerializer,
-                description="payment_provider_conflict: settle or close pending collections on the other provider first.",
+                description="payment_provider_conflict: settle or close pending collections on the other provider first. "
+                            "currency_change_confirmation_required: prices are stored; send confirm_reprice.",
             ),
         },
     )
     def patch(self, request, makerspace_id):
         makerspace = self._makerspace(request, makerspace_id)
+        # Decision 2242: prices, deposits, late fees and the currency belong to the whole space.
+        require_space_wide(request.user, makerspace.pk, rbac.Action.MANAGE_MAKERSPACE)
         if any(field in request.data for field in ("provider", *MAKERSPACE_CREDENTIAL_FIELDS)):
             # The provider and its credentials are the online rail; loan rules and the
             # currency on this row stay editable while `payments` is off (#95).
@@ -132,6 +136,7 @@ class StripeConnectOnboardingView(APIView):
             before=lambda space_id: require_module(space_id, "payments"),
         )
         require_module(makerspace, "payments")
+        require_space_wide(request.user, makerspace.pk, rbac.Action.MANAGE_MAKERSPACE)
         try:
             authorize_url = create_onboarding(makerspace, request.user)
         except PaymentsUnavailable:

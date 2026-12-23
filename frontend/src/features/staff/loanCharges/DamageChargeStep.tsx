@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { Coins } from "lucide-react";
 
@@ -37,7 +37,7 @@ function useStepRows(makerspaceId: number, requestId: number) {
   }, [data, ids, fresh]);
   const rows = (data?.accountability ?? []).filter(row => ids?.includes(row.id));
   const record = (row: LoanAccountabilityRow, result: LoanAccountabilityChargeResult) => setOutcomes(current => ({
-    ...current, [row.id]: result.charge ? `Charged ${formatMoney(result.charge.amount, result.charge.currency)}.` : freeNotice(result.free_reason),
+    ...current, [row.id]: result.charge ? t`Charged ${ph({ amount: formatMoney(result.charge.amount, result.charge.currency) })}.` : freeNotice(result.free_reason),
   }));
   return { query, ready: ids !== null, rows, outcomes, record, currency: data?.currency ?? "" };
 }

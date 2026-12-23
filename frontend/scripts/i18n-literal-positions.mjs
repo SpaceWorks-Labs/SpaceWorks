@@ -18,7 +18,7 @@ export const DISPLAY_ATTRIBUTE_SUFFIX = /[a-z](Label|Title|Text|Message|Heading|
 export const isDisplayAttribute = (attr) => DISPLAY_ATTRIBUTE.test(attr) || DISPLAY_ATTRIBUTE_SUFFIX.test(attr);
 export const DISPLAY_PROPERTY = /^(label|header|title|description|placeholder|hint|helpText|helperText|heading|subheading|subtitle|caption|eyebrow|message|tooltip|summary|lede|lead|tagline|emptyText|emptyLabel|emptyMessage|emptyTitle|emptyDescription|confirmLabel|cancelLabel|submitLabel|actionLabel|pendingLabel|searchLabel|ariaLabel|successMessage|errorMessage|disabledReason|consequence|doneContent|body|text|blurb|note|detail|reason|question|answer|cta|helper|error|intro|prompt)$/;
 export const COPY_MAP = /(LABELS?|COPY|TEXTS?|MESSAGES?|TITLES?|DESCRIPTIONS?|HINTS?|NAMES|HEADINGS?|BLURBS?|CAPTIONS?|Labels|Copy|Messages|Titles|Descriptions|Hints|Names)$/;
-export const LABEL_FUNCTION = /(Label|Text|Message|Title|Description|Copy|Hint|Caption|Summary|Heading|Error|Reason|Notice|Blurb|Sentence|Phrase|Explanation|Status|Wording)$/;
+export const LABEL_FUNCTION = /(Label|Text|Message|Title|Description|Copy|Hint|Caption|Summary|Heading|Error|Reason|Notice|Blurb|Sentence|Phrase|Explanation|Status|Wording|Problem|Note)$/;
 export const MESSAGE_SETTER = /^set\w*(Error|Message|Notice|Status|Feedback|Hint|Toast|Copy|Warning|Info|Problem|Text)$/;
 export const TOAST_CALL = /^(toast|showToast|pushToast|notify|confirm|alert)$/;
 const MARKER_TAGS = new Set(["t", "msg", "defineMessage"]);
@@ -157,6 +157,33 @@ export function visitPositions(sourceFile, { onText, onLiteral }) {
   visit(sourceFile);
 }
 
+/** A braced token (`{number}`, `{{ name }}`) shown as it is typed, which is why it goes in as a value. */
+const isToken = (text) => /^\{[^}]*\}+$/.test(text.trim());
+
+/**
+ * line-web-placeholders-r2 F4: words written straight into a `ph()` value reach every language in English. The
+ * enclosing `t` marks the sentence, not the value. Text in a nested message, a comparison or a lookup is not shown.
+ */
+export function placeholderWords(sourceFile) {
+  const found = [];
+  const words = (text) => !isToken(text) && (isProse(text) || /[A-Za-z]{2,}[^A-Za-z]*\s[^A-Za-z]*[A-Za-z]{2,}/.test(text) || /\s[A-Za-z]{2,}/.test(text));
+  const value = (node) => {
+    if (ts.isTaggedTemplateExpression(node) && MARKER_TAGS.has(name(node.tag))) return;
+    if (ts.isCallExpression(node) && MARKER_CALLS.has(name(node.expression)) && node.arguments.some(ts.isObjectLiteralExpression)) return;
+    if (ts.isBinaryExpression(node) && /^[!=]==?$/.test(node.operatorToken.getText(sourceFile))) return;
+    if (ts.isElementAccessExpression(node)) { value(node.expression); return; }
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) { if (words(node.text)) found.push(node); return; }
+    if (ts.isTemplateExpression(node) && words([node.head.text, ...node.templateSpans.map((span) => span.literal.text)].join("0"))) found.push(node);
+    ts.forEachChild(node, value);
+  };
+  const visit = (node) => {
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "ph" && node.arguments[0]) value(node.arguments[0]);
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return found;
+}
+
 /** Findings for one file: `[{ line, category }]` of unmarked, unignored copy. */
 export function findUnmarked(sourceFile) {
   const findings = [];
@@ -165,5 +192,8 @@ export function findUnmarked(sourceFile) {
     findings.push({ line: sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1, category });
   };
   visitPositions(sourceFile, { onText: (node) => add(node, "jsx-text"), onLiteral: add });
+  for (const node of placeholderWords(sourceFile)) {
+    if (!isIgnored(sourceFile, node)) findings.push({ line: sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1, category: "placeholder" });
+  }
   return findings;
 }

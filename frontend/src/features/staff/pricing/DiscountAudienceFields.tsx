@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -43,7 +43,7 @@ export function DiscountAudienceFields({ makerspaceId, form, problems, membershi
       <select className="desk-input" value={form.plan ?? ""} disabled={plans.isLoading}
         onChange={event => onChange({ plan: event.target.value ? Number(event.target.value) : null })}>
         <option value="">{plans.isLoading ? t`Loading plans…` : t`Choose a plan`}</option>
-        {(plans.data ?? []).map(plan => <option key={plan.id} value={plan.id}>{plan.name}{plan.is_active ? "" : " (inactive)"}</option>)}
+        {(plans.data ?? []).map(plan => <option key={plan.id} value={plan.id}>{plan.is_active ? plan.name : t`${ph({ planName: plan.name })} (inactive)`}</option>)}
       </select>
     </Field> : null}
     {plans.error ? <p role="alert" className="text-sm text-danger">{plans.error.message}</p> : null}

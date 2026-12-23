@@ -75,7 +75,7 @@ export function TechnicianForm({ makerspaceId, technician, canSetCoverage, onClo
       </fieldset> : null}
       {!technician && kind === "in_house" ? <label className="eyebrow grid gap-1">{t`Person`}<select className="desk-input" value={person}
         onChange={event => setPerson(event.target.value)} {...wire("person_id").control}><option value="">{t`Choose`}</option>
-        {(candidates.data ?? []).map(row => <option key={row.person_id} value={row.person_id}>{row.name}{row.is_technician ? " (Technician)" : ""}</option>)}
+        {(candidates.data ?? []).map(row => <option key={row.person_id} value={row.person_id}>{row.is_technician ? t`${ph({ name: row.name })} (Technician)` : row.name}</option>)}
       </select>{wire("person_id").message}</label> : field("name", t`Name`)}
       <div className="grid gap-3 sm:grid-cols-2">{field("email", t`Email`, "email")}{field("phone", t`Phone (for WhatsApp or SMS)`, "tel")}</div>
       {field("telegram_handle", t`Telegram handle (optional)`)}

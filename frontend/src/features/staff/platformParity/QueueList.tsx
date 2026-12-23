@@ -27,7 +27,7 @@ export function QueueList<T extends { id: number }>({ kind, title, resource, sta
   return <section className="grid gap-3" aria-labelledby={headingId}>
     <h3 id={headingId} className="title-section">{title}</h3>
     <Field label={t`Status`} className="sm:max-w-64">
-      <select className="desk-input" aria-label={`${title} status`} value={status} onChange={event => { setStatus(event.target.value); setPage(1); }}>
+      <select className="desk-input" aria-label={t`${title} status`} value={status} onChange={event => { setStatus(event.target.value); setPage(1); }}>
         {Object.entries(statuses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         <option value="">{t`Every status`}</option>
       </select>

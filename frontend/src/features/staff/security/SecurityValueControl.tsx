@@ -2,7 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { X } from "lucide-react";
 import type { SecuritySetting } from "../../../lib/api/securitySettings";
-import { INT_RULES, asList, choiceLabel, strictnessProblem } from "./securityRules";
+import { INT_RULES, asList, choiceLabel, rangeHint, strictnessProblem } from "./securityRules";
 
 type Props = { setting: SecuritySetting; id: string; disabled: boolean; onChange: (value: unknown) => void };
 
@@ -39,7 +39,7 @@ function IntControl({ setting, id, disabled, onChange }: Props) {
       <input id={id} className="desk-input w-28" type="number" inputMode="numeric" step={1} min={rule?.min} max={rule?.max}
         value={draft} disabled={disabled} aria-invalid={Boolean(problem) || undefined} aria-describedby={rule ? `${id}-problem ${id}-range` : `${id}-problem`}
         onChange={event => setDraft(event.target.value)} />
-      {rule ? <span id={`${id}-range`} className="text-sm text-muted">{rule.unit}, {rule.min}–{rule.max}{rule.zeroOff ? t` (0 turns it off)` : ""}</span> : null}
+      {rule ? <span id={`${id}-range`} className="text-sm text-muted">{rangeHint(rule)}</span> : null}
       <button type="submit" className="desk-button min-h-11" disabled={disabled || !dirty || Boolean(problem)}>{t`Save`}</button>
     </div>
     <Problem id={`${id}-problem`} message={problem} />

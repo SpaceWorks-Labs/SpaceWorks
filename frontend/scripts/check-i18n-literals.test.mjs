@@ -30,6 +30,12 @@ test("a table column header is display copy", () => {
   assert.deepEqual(found.map((f) => f.category), ["property"]);
 });
 
+test("a function that returns a problem or a note returns display copy (screens-04 F7)", () => {
+  const found = scan(`function valueProblem(v) { if (!v) return "Enter a value."; return ""; }
+    const stockNote = (n) => { return n ? \`Only \${n} left\` : t\`Sold out\`; };`);
+  assert.deepEqual(found.map((f) => f.category), ["label-function", "label-function"]);
+});
+
 for (const [prop, copy] of [
   ["pendingLabel", "Saving changes…"],
   ["disabledReason", "Choose a space first."],
@@ -59,6 +65,14 @@ test("copy-named props and `+` joined sentences are display copy (line-web-02-r6
     <img alt={"Photo of " + name} />;
     <X trueLabel={t\`On\`} cameraLabel={t\`Hold the code inside the frame\`} className={"flex " + gap} />;`);
   assert.deepEqual(found, [{ line: 1, category: "attribute" }, { line: 2, category: "attribute" }]);
+});
+
+test("English words handed in as a placeholder value are found (line-web-placeholders-r2 F4)", () => {
+  const found = scan(`const a = t\`Fingerprint: ${"${ph({ print: key ? key.slice(0, 12) : \"Not enrolled\" })}"}\`;
+    const b = t\`${"${ph({ n: quantity })}"} expected${"${ph({ issued: seen ? `, ${count} at issue` : \"\" })}"}\`;
+    const c = t\`${"${ph({ charges: words(count, \"pending charge\", \"pending charges\") })}"} to waive\`;
+    const d = t\`Use ${"${ph({ numberToken: \"{number:4}\" })}"} by ${"${ph({ who: name ?? t`a staff member` })}"}, ${"${ph({ total: kind === \"Space Fee\" ? 1 : 2 })}"}\`;`);
+  assert.deepEqual(found, [1, 2, 3, 3].map(line => ({ line, category: "placeholder" })));
 });
 
 test("marked, code-like and reasoned literals pass", () => {

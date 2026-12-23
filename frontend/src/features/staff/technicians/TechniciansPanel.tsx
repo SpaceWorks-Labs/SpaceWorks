@@ -21,7 +21,7 @@ export function TechniciansPanel({ makerspace, canSetCoverage }: { makerspace: M
   return <>
     <ListLayout header={{ title: t`Technicians`, subtitle: t`Who you send repairs to. Email always works; chat needs their opt-in.`,
       primary: { label: t`Add technician`, icon: "Plus", onClick: () => setEditing("new") } }}
-      state={opsQueryState(list, "technicians")} isEmpty={!rows.length}
+      state={opsQueryState(list, t`technicians`)} isEmpty={!rows.length}
       empty={{ message: t`No technicians yet. Add an in-house Technician or an outside contractor.` }}
       body={{ kind: "rows", rows: rows.map(row => <ListRow key={row.id} title={row.name} onClick={() => setEditing(row.id)}
         identity={{ kind: "icon", icon: "HardHat", tone: row.kind === "in_house" ? "accent" : "neutral" }}

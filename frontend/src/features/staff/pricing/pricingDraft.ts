@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro";
 import type { PricingDefault, PricingDefaultWrite } from "./pricingApi";
 
 /** The editable copy of a rate card: every number is the string the input holds. */
@@ -34,22 +35,24 @@ function whole(value: string, max: number) {
 /** Field problems keyed `line.<component>.<field>` or `lending.<field>`; empty means valid. */
 export function validateDraft(card: PricingDefault, draft: PricingDraft): DraftProblems {
   const problems: DraftProblems = {};
-  const money = "Enter an amount of 0 or more, with no more decimals than the currency has.";
+  const money = t`Enter an amount of 0 or more, with no more decimals than the currency has.`;
+  const days = t`Enter whole days from 0 to 365.`;
+  const minutes = t`Enter whole minutes from 0 to 1440.`;
   for (const line of draft.lines) {
     const spec = card.lines.find(row => row.component === line.component);
     if (!spec || spec.read_only) continue;
     const key = `line.${line.component}`;
     if (!MONEY.test(line.amount.trim())) problems[`${key}.amount`] = money;
-    if (spec.has_cap && line.cap.trim() && !MONEY.test(line.cap.trim())) problems[`${key}.cap`] = `${money} Leave empty for no cap.`;
-    if (spec.has_grace && !whole(line.grace_units, 365)) problems[`${key}.grace_units`] = "Enter whole days from 0 to 365.";
-    if (spec.has_increment && !whole(line.billing_increment, 1440)) problems[`${key}.billing_increment`] = "Enter whole minutes from 0 to 1440.";
-    if (spec.has_minimum && !whole(line.minimum, 1440)) problems[`${key}.minimum`] = "Enter whole minutes from 0 to 1440.";
+    if (spec.has_cap && line.cap.trim() && !MONEY.test(line.cap.trim())) problems[`${key}.cap`] = t`Enter an amount of 0 or more, with no more decimals than the currency has. Leave empty for no cap.`;
+    if (spec.has_grace && !whole(line.grace_units, 365)) problems[`${key}.grace_units`] = days;
+    if (spec.has_increment && !whole(line.billing_increment, 1440)) problems[`${key}.billing_increment`] = minutes;
+    if (spec.has_minimum && !whole(line.minimum, 1440)) problems[`${key}.minimum`] = minutes;
   }
   if (draft.lending) {
     for (const field of ["deposit_amount", "late_per_day", "late_cap"] as const) {
       if (!MONEY.test(draft.lending[field].trim())) problems[`lending.${field}`] = money;
     }
-    if (!whole(draft.lending.grace_days, 365)) problems["lending.grace_days"] = "Enter whole days from 0 to 365.";
+    if (!whole(draft.lending.grace_days, 365)) problems["lending.grace_days"] = days;
   }
   return problems;
 }

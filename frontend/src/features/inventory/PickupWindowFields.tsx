@@ -5,8 +5,8 @@ export type PickupWindow = { from: string; until: string };
 export function pickupWindowProblem(window: PickupWindow, now = Date.now()) {
   const from = window.from ? new Date(window.from).getTime() : null;
   const until = window.until ? new Date(window.until).getTime() : null;
-  if (from !== null && from < now - 5 * 60_000) return "Pick a collection time that hasn't passed.";
-  if (until !== null && until <= (from ?? now)) return "The window must end after it starts.";
+  if (from !== null && from < now - 5 * 60_000) return t`Pick a collection time that hasn't passed.`;
+  if (until !== null && until <= (from ?? now)) return t`The window must end after it starts.`;
   return "";
 }
 

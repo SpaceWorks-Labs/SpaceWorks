@@ -13,15 +13,15 @@ type Props = {
 };
 
 function lineNote(spec: PricingDefault["lines"][number]) {
-  if (spec.staff_set) return "Suggested default; staff set the actual charge at return.";
-  if (spec.prefill_only) return "Prefills new events only; published events keep their own price.";
-  if (!spec.discountable) return "Member discounts never touch this unless a discount names it.";
+  if (spec.staff_set) return t`Suggested default; staff set the actual charge at return.`;
+  if (spec.prefill_only) return t`Prefills new events only; published events keep their own price.`;
+  if (!spec.discountable) return t`Member discounts never touch this unless a discount names it.`;
   return undefined;
 }
 
 /** One block per price component: the amount, plus cap / grace / increment / minimum when it takes them. */
 export function PricingRateRows({ card, lines, problems, disabled, onChange }: Props) {
-  return <ul className="grid gap-3" aria-label={`${card.label} rates`}>
+  return <ul className="grid gap-3" aria-label={t`${ph({ label: card.label })} rates`}>
     {card.lines.map(spec => {
       const line = lines.find(row => row.component === spec.component);
       if (!line) return null;
@@ -45,7 +45,7 @@ export function PricingRateRows({ card, lines, problems, disabled, onChange }: P
             <input className="desk-input" inputMode="decimal" value={line.amount} disabled={disabled}
               onChange={event => onChange(spec.component, { amount: event.target.value })} />
           </Field>
-          {spec.has_cap ? <Field label={`${spec.label} cap`} hint={t`The most this can add up to. Empty means no cap.`}
+          {spec.has_cap ? <Field label={t`${ph({ label: spec.label })} cap`} hint={t`The most this can add up to. Empty means no cap.`}
             error={problems[`${key}.cap`]}>
             <input className="desk-input" inputMode="decimal" value={line.cap} disabled={disabled}
               onChange={event => onChange(spec.component, { cap: event.target.value })} />

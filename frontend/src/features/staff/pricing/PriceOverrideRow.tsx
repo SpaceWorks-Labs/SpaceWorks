@@ -41,8 +41,8 @@ export function PriceOverrideRow({ row, currency, editable, pending, onSave }: {
     <legend className="float-left mb-1 w-full text-sm font-semibold text-ink">
       {row.label}{unit ? <span className="font-normal text-muted"> · {unit}</span> : null}
     </legend>
-    {editable ? <SegmentedControl label={`${row.label} price`} value={mode} options={MODES} onChange={value => setMode(value as Mode)} />
-      : <p className="text-sm text-ink">{mode === "custom" ? t`Custom: ${code} ${ph({ amount: row.amount ?? "0.00" })}${ph({ cap: row.cap ? ` (cap ${code} ${row.cap})` : "" })}`
+    {editable ? <SegmentedControl label={t`${ph({ label: row.label })} price`} value={mode} options={MODES} onChange={value => setMode(value as Mode)} />
+      : <p className="text-sm text-ink">{mode === "custom" ? row.cap ? t`Custom: ${code} ${ph({ amount: row.amount ?? "0.00" })} (cap ${code} ${ph({ cap: row.cap })})` : t`Custom: ${code} ${ph({ amount: row.amount ?? "0.00" })}`
         : MODES.find(option => option.value === mode)?.label}</p>}
     {editable && mode === "custom" ? <div className="grid gap-3 sm:grid-cols-2">
       <div className="grid gap-1">

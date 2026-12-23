@@ -2,8 +2,8 @@ import { t } from "@lingui/core/macro";
 import { Field } from "../../../components/ui";
 import type { DraftProblems, LendingDraft } from "./pricingDraft";
 
-const DEPOSIT_MODES: [LendingDraft["deposit_mode"], string][] = [
-  ["none", "No deposit"], ["fixed", "Fixed amount per loan"], ["per_product", "Each item's own deposit"],
+const DEPOSIT_MODES = (): [LendingDraft["deposit_mode"], string][] => [
+  ["none", t`No deposit`], ["fixed", t`Fixed amount per loan`], ["per_product", t`Each item's own deposit`],
 ];
 
 /** The lending block: deposit and late fee (stored on the same columns the old loan settings edited). */
@@ -19,7 +19,7 @@ export function PricingLendingFields({ lending, currency, problems, disabled, on
       <Field label={t`Deposit`}>
         <select className="desk-input" value={lending.deposit_mode} disabled={disabled}
           onChange={event => onChange({ deposit_mode: event.target.value as LendingDraft["deposit_mode"] })}>
-          {DEPOSIT_MODES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          {DEPOSIT_MODES().map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
       </Field>
       {lending.deposit_mode === "fixed" ? <Field label={t`Deposit amount (${code})`} error={problems["lending.deposit_amount"]}>

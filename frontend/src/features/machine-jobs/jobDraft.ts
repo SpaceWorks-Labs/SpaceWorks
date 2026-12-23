@@ -1,3 +1,4 @@
+import { ph, t } from "@lingui/core/macro";
 import { intakePayload, type IntakeValues, type TypeIntake } from "../inventory/MachineIntakeForm";
 import { entriesPayload, entriesProblem, type EntryValues } from "../machine-consumables/entries";
 import type { PublicFilamentPool } from "../printing/publicApi";
@@ -23,19 +24,19 @@ export function todayIso(now = new Date()) {
 
 /** What still blocks the details step, in words; empty when it is complete. */
 export function detailsProblem(draft: JobDraft, type: JobType | undefined, intake: TypeIntake | undefined, now = new Date()) {
-  if (!draft.title.trim()) return "Give your job a title.";
+  if (!draft.title.trim()) return t`Give your job a title.`;
   const copies = Number(draft.copies);
-  if (!Number.isInteger(copies) || copies < 1 || copies > 999) return "Copies must be between 1 and 999.";
-  if (draft.neededBy && draft.neededBy < todayIso(now)) return "The needed-by date can't be in the past.";
-  if (draft.sourceLink.trim() && !/^https?:\/\/\S+$/i.test(draft.sourceLink.trim())) return "The source link must start with http:// or https://.";
+  if (!Number.isInteger(copies) || copies < 1 || copies > 999) return t`Copies must be between 1 and 999.`;
+  if (draft.neededBy && draft.neededBy < todayIso(now)) return t`The needed-by date can't be in the past.`;
+  if (draft.sourceLink.trim() && !/^https?:\/\/\S+$/i.test(draft.sourceLink.trim())) return t`The source link must start with http:// or https://.`;
   if (type && !type.is_printer) {
     const missing = (intake?.intake_schema.fields ?? []).find(field => field.required && field.type !== "boolean"
       && (draft.intake[field.key] === undefined || draft.intake[field.key] === ""));
-    if (missing) return `Fill in "${missing.label}".`;
+    if (missing) return t`Fill in "${ph({ fieldLabel: missing.label })}".`;
   }
   const consumable = entriesProblem(type?.consumables ?? [], draft.consumables);
   if (consumable) return consumable;
-  if (type?.is_printer && draft.material && !draft.ownMaterial && !draft.poolId && !draft.color) return "Choose a colour for that material.";
+  if (type?.is_printer && draft.material && !draft.ownMaterial && !draft.poolId && !draft.color) return t`Choose a colour for that material.`;
   return "";
 }
 

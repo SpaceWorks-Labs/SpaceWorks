@@ -2,20 +2,20 @@ import { QueryErrors } from "../../components/ui/QueryErrors";
 import { LogoLoader } from "../../components/LogoLoader";
 import { ph, t } from "@lingui/core/macro";
 import { consoleSessionHref } from "../../lib/api/sessionContext";
-import { useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { SettingsLayout, type SettingsLayoutSection } from "../../components/layouts";
 import { useQuery } from "@tanstack/react-query";
 import type { MakerspaceArchiveRequest } from "../../generated/api";
 
-import { ConfirmDialog, ErrorBlock, Modal } from "../../components/ui";
-import { useTransitionNavigate } from "../../lib/motion";
+import { ErrorBlock, Modal } from "../../components/ui";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { staffRequest } from "../../lib/api";
 import { MakerspaceArchiveRequestPanel } from "./MakerspaceArchiveRequestPanel";
 import { type Makerspace, useStaffGet } from "./StaffPanels";
 import { SettingsHub } from "./SettingsHub";
 import { SettingsSectionNav } from "./SettingsSectionNav";
+import { useUnsavedSettingsGuard } from "./useUnsavedSettingsGuard";
 import { AreaConsoleLink } from "./SettingsAreaConsoleLink";
 import { settingsLinkEntry, settingsSectionHelp } from "./settingsHubCatalog";
 import { useMakerspaceSettingsSections } from "./makerspaceSettingsSections";
@@ -43,10 +43,9 @@ type Props = {
  */
 export function MakerspaceSettingsPanel({ makerspace, isSuperadmin, canManageMakerspace, allowedTabs = [], singleTenantLocked = false }: Props) {
   const location = useLocation();
-  const content = useRef<HTMLDivElement>(null);
   const [archiveOpen, setArchiveOpen] = useState(false);
-  const [leaveTo, setLeaveTo] = useState<string | null>(null);
-  const navigate = useTransitionNavigate();
+  // Every editor keeps its own unsaved draft; leaving the page would drop it silently, so it asks first (UX-PRO N3).
+  const { content, canLeave, dialog: leaveDialog } = useUnsavedSettingsGuard();
   const settings = useStaffGet<Makerspace>(
     ["makerspace-settings", makerspace.id],
     `/admin/makerspaces/${makerspace.id}`,
@@ -82,13 +81,6 @@ export function MakerspaceSettingsPanel({ makerspace, isSuperadmin, canManageMak
   }
   const section = sections.find(item => item.id === requested);
   const titles = Object.fromEntries(ids.map(id => [id, sections.find(item => item.id === id)?.title ?? id]));
-  // Every editor keeps its own unsaved draft; leaving the page would drop it silently.
-  // UX-PRO N3: ask in an in-app dialog (themed, translated, works in installed apps), not window.confirm.
-  const canLeave = (to: string) => {
-    if (!content.current?.querySelector("[data-settings-unsaved]")) return true;
-    setLeaveTo(to);
-    return false;
-  };
   const shown: SettingsLayoutSection = section
     ? { ...section, description: section.description ?? settingsSectionHelp(section.id), rows: <div ref={content} className="min-w-0">
       <AreaConsoleLink section={section.id} allowedTabs={allowedTabs} tabHref={tabHref} />{section.rows as ReactNode}</div> }
@@ -113,8 +105,6 @@ export function MakerspaceSettingsPanel({ makerspace, isSuperadmin, canManageMak
     <Modal open={archiveOpen} onClose={() => setArchiveOpen(false)} title={t`Archive this ${noun}`} size="xl">
       <MakerspaceArchiveRequestPanel makerspaceId={makerspace.id} canManageMakerspace={canManageMakerspace} />
     </Modal>
-    <ConfirmDialog open={leaveTo !== null} tone="danger" title={t`Leave without saving?`}
-      message={t`You have unsaved changes on this page. They will be lost.`} confirmLabel={t`Leave page`} cancelLabel={t`Keep editing`}
-      onCancel={() => setLeaveTo(null)} onConfirm={() => { const to = leaveTo; setLeaveTo(null); if (to) navigate(to); }} />
+    {leaveDialog}
   </>}</>;
 }

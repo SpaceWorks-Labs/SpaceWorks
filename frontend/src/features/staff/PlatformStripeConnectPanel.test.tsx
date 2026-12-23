@@ -65,6 +65,24 @@ describe("PlatformStripeConnectPanel", () => {
     expect(clearBody.stripe_publishable_key).toBe("");
   });
 
+  it("never saves an emptied application fee as 0 (screens-01b F12)", async () => {
+    query.mockReturnValue({ data: { id: 1, stripe_publishable_key_set: true, stripe_secret_key_set: true, stripe_webhook_secret_set: true,
+      stripe_connect_client_id: "ca_platform", application_fee_bps: 125, updated_at: "2026-07-22T00:00:00Z" }, isLoading: false, error: null });
+    staffRequest.mockResolvedValue({});
+    render(<QueryClientProvider client={new QueryClient()}><PlatformStripeConnectPanel /></QueryClientProvider>);
+    const fee = screen.getByRole("spinbutton", { name: "Application fee (basis points, 100 = 1%)" });
+    for (const wrong of ["", "10001"]) {
+      fireEvent.change(fee, { target: { value: wrong } });
+      expect(fee).toHaveAccessibleDescription(/.+/);
+      fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+    }
+    expect(staffRequest).not.toHaveBeenCalled();
+    fireEvent.change(fee, { target: { value: "250" } });
+    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+    await waitFor(() => expect(staffRequest).toHaveBeenCalledOnce());
+    expect(JSON.parse(staffRequest.mock.calls[0][1].body).application_fee_bps).toBe(250);
+  });
+
   it("revokes secret credentials explicitly without rendering returned secret-shaped fields", async () => {
     query.mockReturnValue({
       data: {

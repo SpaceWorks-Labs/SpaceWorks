@@ -90,3 +90,19 @@ describe("PlatformSettingsPanel", () => {
     expect(screen.getByTestId("where").textContent).toContain(target);
   });
 });
+
+it("asks before any link leaves unsaved platform settings (screens-01b F7)", async () => {
+  const { staffRequest } = await import("../../lib/api");
+  vi.mocked(staffRequest).mockResolvedValue({ stripe_publishable_key_set: false, stripe_secret_key_set: false, stripe_webhook_secret_set: false,
+    stripe_connect_client_id: "", application_fee_bps: 0 } as never);
+  renderPanel("/admin/platform?section=stripe", true);
+  const fee = await screen.findByRole("spinbutton", { name: "Application fee (basis points, 100 = 1%)" });
+  fireEvent.change(fee, { target: { value: "50" } });
+  const nav = within(screen.getByRole("navigation", { name: "Settings pages" }));
+  fireEvent.click(nav.getByRole("link", { name: "Email" }));
+  fireEvent.click(within(screen.getByRole("dialog", { name: "Leave without saving?" })).getByRole("button", { name: "Keep editing" }));
+  expect(screen.getByRole("spinbutton", { name: "Application fee (basis points, 100 = 1%)" })).toHaveValue(50);
+  fireEvent.click(nav.getByRole("link", { name: /Data & recovery.*opens its own page/ }));
+  fireEvent.click(within(screen.getByRole("dialog", { name: "Leave without saving?" })).getByRole("button", { name: "Leave page" }));
+  expect(await screen.findByTestId("where")).toHaveTextContent("/admin/platform-data");
+});

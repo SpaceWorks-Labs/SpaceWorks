@@ -15,6 +15,7 @@ import { SsoSection } from "./platformParity/SsoSection";
 import { InstallTimeSignIn } from "./platformParity/InstallTimeSignIn";
 import { sectionHref } from "./platformConsole/PlatformSectionPage";
 import { ModuleDefaultsSection } from "./platformConsole/PlatformDefaultsSections";
+import { useUnsavedSettingsGuard } from "./useUnsavedSettingsGuard";
 import { SettingsSectionNav } from "./SettingsSectionNav";
 import { useManagedPlans } from "./platformSpaces/plansApi";
 import { platformSettingsGroups, platformSettingsLinks } from "./platformSettingsGroups";
@@ -44,6 +45,7 @@ const MOVED: Record<string, string> = {
 export function PlatformSettingsPanel({ platformHosting, unavailableApps = [] }: Props) {
   const [search] = useSearchParams();
   const managedPlans = useManagedPlans();
+  const { content, canLeave, dialog } = useUnsavedSettingsGuard();
   const moved = MOVED[search.get("section") ?? ""];
   if (moved) return <Navigate replace to={consoleSessionHref(moved, "platform")} />;
   const sections: Section[] = [
@@ -69,9 +71,9 @@ export function PlatformSettingsPanel({ platformHosting, unavailableApps = [] }:
   const links = platformSettingsLinks(Boolean(managedPlans));
   const help = { ...Object.fromEntries(sections.map(section => [section.key, section.description])),
     ...Object.fromEntries(Object.entries(links).map(([key, link]) => [key, link.help])) };
-  return <SettingsLayout header={{ title: t`Platform settings`, subtitle: t`Sign-in, email and messaging, apps, payments and deployment for every space on this server.` }}
+  return <><SettingsLayout header={{ title: t`Platform settings`, subtitle: t`Sign-in, email and messaging, apps, payments and deployment for every space on this server.` }}
     state={{ status: "ready" }}
     nav={<SettingsSectionNav groups={platformSettingsGroups()} titles={titles} links={links} help={help} active={active.key}
-      href={key => sectionHref(search, key)} canLeave={() => true} />}
-    sections={[{ id: active.key, title: active.label, description: active.description, rows: active.rows }]} />;
+      href={key => sectionHref(search, key)} canLeave={canLeave} />}
+    sections={[{ id: active.key, title: active.label, description: active.description, rows: <div ref={content} className="min-w-0">{active.rows}</div> }]} />{dialog}</>;
 }

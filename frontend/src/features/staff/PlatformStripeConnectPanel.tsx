@@ -1,10 +1,12 @@
-import { ph, t } from "@lingui/core/macro";
+import { t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ConfirmDialog, SettingsRow, StatusPill } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
 import { PlatformConfigurationSection } from "./PlatformConfigurationSection";
 import { useStaffGet } from "./StaffPanels";
+import { toast } from "../../components/ui/toastStore";
+import { parseIntegerDraft } from "../../lib/integerDraft";
 import { isRetryable } from "../../lib/api/errors";
 type PlatformPaymentSettings = {
   id: number;
@@ -43,7 +45,7 @@ export function PlatformStripeConnectPanel({ embedded = false }: { embedded?: bo
         method: "PATCH",
         body: JSON.stringify({
           stripe_connect_client_id: clientId,
-          application_fee_bps: Number(feeBps) || 0,
+          application_fee_bps: Number(feeBps),
           ...(publishableKey ? { stripe_publishable_key: publishableKey } : {}),
           ...(secretKey ? { stripe_secret_key: secretKey } : {}),
           ...(webhookSecret ? { stripe_webhook_secret: webhookSecret } : {}),
@@ -53,6 +55,7 @@ export function PlatformStripeConnectPanel({ embedded = false }: { embedded?: bo
       setPublishableKey("");
       setSecretKey("");
       setWebhookSecret("");
+      toast(t`Stripe Connect settings saved.`);
       queryClient.invalidateQueries({ queryKey: ["platform-payment-settings"] });
     },
   });
@@ -67,6 +70,7 @@ export function PlatformStripeConnectPanel({ embedded = false }: { embedded?: bo
   });
   const busy = settings.isLoading || save.isPending || clearCredential.isPending;
   const dirty = Boolean(publishableKey || secretKey || webhookSecret || clientId !== (settings.data?.stripe_connect_client_id ?? "") || feeBps !== String(settings.data?.application_fee_bps ?? 0));
+  const fee = parseIntegerDraft(feeBps, 0, 10000);
   const credentials: { key: RevocableCredential; label: string; saved: boolean }[] = [
     { key: "stripe_publishable_key", label: t`Clear publishable key`, saved: Boolean(settings.data?.stripe_publishable_key_set) },
     { key: "stripe_secret_key", label: t`Clear secret key`, saved: Boolean(settings.data?.stripe_secret_key_set) },
@@ -74,7 +78,7 @@ export function PlatformStripeConnectPanel({ embedded = false }: { embedded?: bo
   ];
   return <><PlatformConfigurationSection title={t`Platform Stripe Connect`} subtitle={t`Platform credentials authorize direct charges into each space’s connected account.`} embedded={embedded}
     state={{ status: settings.isLoading ? "loading" : settings.error ? "error" : "ready", error: isRetryable(settings.error) ? (t`Couldn't load Stripe Connect settings. Try again.`) : (settings.error instanceof Error ? settings.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(settings.error) ? () => { void settings.refetch(); } : undefined }}
-    save={{ dirty, pending: save.isPending, disabled: busy, error: (save.error ?? clearCredential.error)?.message,
+    save={{ dirty, pending: save.isPending, disabled: busy || fee.error !== null, error: (save.error ?? clearCredential.error)?.message,
       onSave: () => save.mutate(), onDiscard: () => { save.reset(); clearCredential.reset(); setPublishableKey(""); setSecretKey(""); setWebhookSecret(""); setClientId(settings.data?.stripe_connect_client_id ?? ""); setFeeBps(String(settings.data?.application_fee_bps ?? 0)); } }}
     danger={credentials.map(item => ({ title: item.label, consequence: t`Removes the saved credential. Connected payment services may stop working.`,
       action: { label: item.label, disabled: !item.saved || busy, disabledReason: !item.saved ? t`No saved credential.` : undefined, onClick: () => setConfirm(item.key) } }))}>
@@ -84,18 +88,12 @@ export function PlatformStripeConnectPanel({ embedded = false }: { embedded?: bo
           <SettingsRow label={t`Platform secret key`}><input aria-label={t`Platform secret key`} className="desk-input w-full" type="password" autoComplete="new-password" placeholder={settings.data?.stripe_secret_key_set ? t`Platform secret key set` : undefined} value={secretKey} onChange={(event) => setSecretKey(event.target.value)} /></SettingsRow>
           <SettingsRow label={t`Platform webhook secret`}><input aria-label={t`Platform webhook secret`} className="desk-input w-full" type="password" autoComplete="new-password" placeholder={settings.data?.stripe_webhook_secret_set ? t`Platform webhook secret set` : undefined} value={webhookSecret} onChange={(event) => setWebhookSecret(event.target.value)} /></SettingsRow>
           <SettingsRow label={t`Stripe Connect client ID`}><input aria-label={t`Stripe Connect client ID`} className="desk-input w-full" value={clientId} onChange={(event) => setClientId(event.target.value)} /></SettingsRow>
-          <input
-            aria-label={t`Application fee basis points`}
-            className="desk-input"
-            inputMode="numeric"
-            min={0}
-            max={10000}
-            type="number"
-            value={feeBps}
-            onChange={(event) => setFeeBps(event.target.value)}
-          />
+          <SettingsRow label={t`Application fee (basis points, 100 = 1%)`}><input aria-label={t`Application fee (basis points, 100 = 1%)`} className="desk-input w-full"
+            inputMode="numeric" min={0} max={10000} type="number" value={feeBps} aria-invalid={fee.error ? true : undefined} aria-describedby={fee.error ? "platform-fee-error" : undefined}
+            onChange={(event) => { setFeeBps(event.target.value); save.reset(); }} />
+            {fee.error ? <p id="platform-fee-error" role="alert" className="mt-1 text-sm text-danger">{fee.error}</p> : null}</SettingsRow>
     </div>
-    <p className="text-sm text-muted">{t`Application fee: ${ph({ applicationFeeBps: settings.data?.application_fee_bps ?? 0 })} basis points. 100 = 1%. Saved keys are never returned.`}</p>
+    <p className="text-sm text-muted">{t`Saved keys are never returned.`}</p>
   </PlatformConfigurationSection>
   <ConfirmDialog open={confirm !== null} title={t`Clear platform credential?`} message={t`Connected payment services using this credential may stop working.`}
     confirmLabel={t`Clear credential`} tone="danger" pending={clearCredential.isPending} onCancel={() => setConfirm(null)}

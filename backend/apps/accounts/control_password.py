@@ -1,0 +1,53 @@
+"""A platform account changes its own password in `/control/` (aud-security P2-F10).
+
+Django's stock view only saves the hash. This one ends every other session, token and device grant, writes the audit
+row and sends the "password changed" alert, exactly like the API route; the session making the change stays open.
+"""
+
+from django.contrib import admin
+from django.contrib.auth.views import PasswordChangeView
+from django.db import transaction
+from django.http import HttpResponse
+from django.urls import reverse
+from django.utils.translation import gettext
+from unfold.forms import AdminOwnPasswordChangeForm
+
+from apps.accounts import device_memory, secret_guess, security_alerts
+from apps.accounts.credential_revocation import revoke_sessions_only
+from apps.audit import services as audit
+
+
+class ControlPasswordChangeView(PasswordChangeView):
+    form_class = AdminOwnPasswordChangeForm
+
+    def post(self, request, *args, **kwargs):
+        if secret_guess.exhausted(secret_guess.SESSION, request.user.username):
+            return HttpResponse(gettext("Too many attempts. Try again later."), status=429)
+        return super().post(request, *args, **kwargs)
+
+    def form_invalid(self, form):
+        if "old_password" in form.errors:
+            secret_guess.step_up_failed(self.request, self.request.user)
+        return super().form_invalid(form)
+
+    def form_valid(self, form):
+        user = self.request.user
+        device = device_memory.lookup(self.request, user)
+        with transaction.atomic():
+            revoke_sessions_only(user, reason="account.password_changed", actor=user)
+            response = super().form_valid(form)  # saves the password and keeps this Django session signed in
+            audit.record(user, "user.password_changed", target=user, meta={"via": "control"})
+            device_memory.restore(device)
+            security_alerts.password_changed(user)
+        self.request.session["credential_generation"] = user.credential_generation
+        return response
+
+
+def password_change(request, extra_context=None):
+    site = admin.site
+    request.current_app = site.name
+    options = {"success_url": reverse("admin:password_change_done", current_app=site.name),
+               "extra_context": {**site.each_context(request), **(extra_context or {})}}
+    if site.password_change_template is not None:
+        options["template_name"] = site.password_change_template
+    return ControlPasswordChangeView.as_view(**options)(request)

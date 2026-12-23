@@ -14,6 +14,7 @@ from django.urls import reverse
 from django.utils.translation import gettext
 from unfold.admin import ModelAdmin
 from unfold.forms import AdminPasswordChangeForm
+from . import control_password
 from .admin_account_forms import AccountUserChangeForm, PlatformUserCreationForm
 from .admin_membership_inlines import MakerspaceMembershipInline, StaffTrackMembershipInline, SecurityAlertInline
 from .admin_staff_lifecycle import StaffLifecycleAdminMixin
@@ -281,6 +282,7 @@ class UserAdmin(PersonPiiRevealAdminMixin, PiiMaskingAdminMixin, StaffLifecycleA
 
 
 admin.site.unregister(Group)
+admin.site.password_change = control_password.password_change  # revokes, audits and alerts (aud-security P2-F10)
 
 from apps.accounts import admin_claim, admin_social, admin_tokens, admin_axes  # noqa: E402,F401
 from apps.accounts import admin_password_reset, admin_attestation, admin_invitations  # noqa: E402,F401

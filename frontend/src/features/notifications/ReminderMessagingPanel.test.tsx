@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@lingui/core";
 import { generateMessageId } from "@lingui/message-utils/generateMessageId";
@@ -45,6 +45,30 @@ describe("ReminderMessagingPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Move WhatsApp down" }));
     fireEvent.click(screen.getByRole("button", { name: "Save fallback order" }));
     expect(h.save).toHaveBeenCalledWith({ routing: { fallback_order: ["sms", "whatsapp"] } }, { onSuccess: expect.any(Function) });
+  });
+
+  it("asks before own wording is replaced by the default (screens-08 S4)", () => {
+    render(<ReminderMessagingPanel makerspaceId={7} />);
+    fireEvent.change(screen.getByLabelText("Email subject"), { target: { value: "Our own subject" } });
+    fireEvent.click(screen.getByRole("button", { name: "Use default wording" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Use the default wording?" }));
+    expect(h.save).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole("button", { name: "Use default wording" }));
+    expect(h.save).toHaveBeenCalledWith({ wording: { lapsed: { email_subject: "", email_body: "", short_text: "" } } });
+  });
+
+  it("never switches a reminder off because its box was left empty (screens-08 F5)", () => {
+    render(<ReminderMessagingPanel makerspaceId={7} />);
+    const hours = screen.getByLabelText("Remind about a pending payment after (hours, 0 = never)");
+    fireEvent.change(hours, { target: { value: "" } });
+    expect(screen.getByRole("button", { name: "Save reminder times" })).toBeDisabled();
+    fireEvent.blur(hours);
+    expect(hours).toHaveValue(48);
+    fireEvent.change(hours, { target: { value: "24" } });
+    fireEvent.blur(hours);
+    expect(h.save).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Save reminder times" }));
+    expect(h.save).toHaveBeenCalledExactlyOnceWith({ routing: { payment_pending_after_hours: 24 } });
   });
 
   it("shows each kind's preview as a group, not a repeated landmark (line-web-02-r6 F4)", async () => {

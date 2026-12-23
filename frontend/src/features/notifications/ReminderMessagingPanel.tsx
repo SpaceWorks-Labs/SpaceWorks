@@ -1,7 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 
-import { ErrorBlock } from "../../components/ui";
+import { ConfirmDialog, ErrorBlock } from "../../components/ui";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
 import { previewReminder, useReminderSettings, useSaveReminderSettings, type ReminderKind, type ReminderPreview,
@@ -18,6 +18,8 @@ function WordingEditor({ makerspaceId, kind, placeholders, onSave, saving }: {
   const [draft, setDraft] = useState<ReminderWording>(kind.custom ?? BLANK);
   const [preview, setPreview] = useState<ReminderPreview | null>(null);
   const [problem, setProblem] = useState("");
+  const [restoring, setRestoring] = useState(false);
+  const restoreDefault = () => { setRestoring(false); setDraft(BLANK); setPreview(null); onSave(kind.key, BLANK); };
   // Live count of what members would actually receive: the typed text, or the default when blank.
   const shown = draft.short_text || kind.defaults.short_text;
   const count = countSms(shown);
@@ -41,6 +43,7 @@ function WordingEditor({ makerspaceId, kind, placeholders, onSave, saving }: {
       <textarea id={`${id}-short`} className="desk-input" rows={2} maxLength={480} value={draft.short_text}
         placeholder={kind.defaults.short_text} onChange={event => set({ short_text: event.target.value })} /></label>
     <p className="text-sm text-muted" aria-live="polite">
+      {/* i18n-ignore: GSM-7 and Unicode are the names of the encodings in every language */}
       {t`${length} characters, ${ph({ segments: count.segments })} SMS segment(s), ${ph({ encoding: count.encoding === "gsm7" ? "GSM-7" : "Unicode" })} encoding`}</p>
     <p className="text-sm text-muted">{t`Placeholders: ${ph({ placeholders: placeholders.map(name => `{${name}}`).join(" ") })}`}</p>
     {problem ? <p role="alert" className="text-sm text-danger">{problem}</p> : null}
@@ -55,9 +58,31 @@ function WordingEditor({ makerspaceId, kind, placeholders, onSave, saving }: {
       <button type="button" className="desk-button" disabled={saving}
         onClick={() => onSave(kind.key, draft)}>{t`Save wording`}</button>
       <button type="button" className="desk-button" disabled={saving}
-        onClick={() => { setDraft(BLANK); setPreview(null); onSave(kind.key, BLANK); }}>{t`Use default wording`}</button>
+        onClick={() => { if (draft.email_subject || draft.email_body || draft.short_text) setRestoring(true); else restoreDefault(); }}>{t`Use default wording`}</button>
     </div>
+    {restoring ? <ConfirmDialog open tone="danger" title={t`Use the default wording?`} confirmLabel={t`Use default wording`}
+      message={t`Your own subject, email and short text for this reminder are deleted. This can't be undone.`}
+      onCancel={() => setRestoring(false)} onConfirm={restoreDefault} /> : null}
   </fieldset>;
+}
+
+/** Both waits are saved together with a button: leaving a half-typed box never changes, or switches off, a reminder. */
+function ReminderTimes({ hours, days, saving, onSave }: { hours: number; days: number; saving: boolean; onSave: (routing: ReminderSettingsWrite["routing"]) => void }) {
+  const [draft, setDraft] = useState<{ hours?: string; days?: string }>({});
+  // A blank box is "no change": it goes back to the saved number when the person leaves it.
+  const restoreBlank = (key: "hours" | "days") => { if (!draft[key]?.trim()) setDraft(current => ({ ...current, [key]: undefined })); };
+  const next = { hours: draft.hours?.trim() ? Number(draft.hours) : hours, days: draft.days?.trim() ? Number(draft.days) : days };
+  const changed = next.hours !== hours || next.days !== days;
+  return <form className="grid gap-2" onSubmit={event => { event.preventDefault(); if (changed && !saving) onSave({
+    ...(next.hours !== hours ? { payment_pending_after_hours: next.hours } : {}), ...(next.days !== days ? { application_waiting_after_days: next.days } : {}) }); }}>
+    <label className="grid gap-1 text-sm">{t`Remind about a pending payment after (hours, 0 = never)`}
+      <input className="desk-input" type="number" min={0} max={720} value={draft.hours ?? hours}
+        onChange={event => setDraft({ ...draft, hours: event.target.value })} onBlur={() => restoreBlank("hours")} /></label>
+    <label className="grid gap-1 text-sm">{t`Remind applicants their application is waiting after (days, 0 = never)`}
+      <input className="desk-input" type="number" min={0} max={60} value={draft.days ?? days}
+        onChange={event => setDraft({ ...draft, days: event.target.value })} onBlur={() => restoreBlank("days")} /></label>
+    <div><button type="submit" className="desk-button" disabled={!changed || saving}>{t`Save reminder times`}</button></div>
+  </form>;
 }
 
 /**
@@ -92,7 +117,7 @@ export function ReminderMessagingPanel({ makerspaceId }: { makerspaceId: number 
   return <div className="grid min-w-0 gap-4 py-4">
     <p className="text-sm text-muted">{t`Each reminder is sent once per member: on the channel they prefer, then the order below, then email. Quiet hours delay a reminder, never drop it, and a member who replies STOP is skipped on that channel.`}</p>
     <p className="text-sm text-muted">{data.whatsapp_note}</p>
-    <fieldset disabled={save.isPending} className="grid gap-2 rounded-lg border border-line p-3">
+    <fieldset aria-busy={save.isPending || undefined} className="grid gap-2 rounded-lg border border-line p-3">
       <legend className="px-1 text-sm font-semibold text-ink">{t`Fallback order`}</legend>
       <ol className="grid gap-1">{current.map((channel, index) => <li key={channel} className="flex items-center gap-2 text-sm">
         <span className="w-28">{name(channel)}</span>
@@ -102,19 +127,9 @@ export function ReminderMessagingPanel({ makerspaceId }: { makerspaceId: number 
       <p className="text-sm text-muted">{t`Email is always tried last.`}</p>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={data.routing.grace_ending_enabled}
         onChange={event => submit({ routing: { grace_ending_enabled: event.target.checked } })} />{t`Remind members the day before their grace period ends`}</label>
-      <label className="grid gap-1 text-sm">{t`Remind about a pending payment after (hours, 0 = never)`}
-        <input className="desk-input" type="number" min={0} max={720} defaultValue={data.routing.payment_pending_after_hours}
-          onBlur={event => {
-            const hours = Number(event.target.value);
-            if (hours !== data.routing.payment_pending_after_hours) submit({ routing: { payment_pending_after_hours: hours } });
-          }} /></label>
-      <label className="grid gap-1 text-sm">{t`Remind applicants their application is waiting after (days, 0 = never)`}
-        <input className="desk-input" type="number" min={0} max={60} defaultValue={data.routing.application_waiting_after_days}
-          onBlur={event => {
-            const days = Number(event.target.value);
-            if (days !== data.routing.application_waiting_after_days) submit({ routing: { application_waiting_after_days: days } });
-          }} /></label>
-      <div><button type="button" className="desk-button" disabled={order === null}
+      <ReminderTimes hours={data.routing.payment_pending_after_hours} days={data.routing.application_waiting_after_days}
+        saving={save.isPending} onSave={routing => submit({ routing })} />
+      <div><button type="button" className="desk-button" disabled={order === null || save.isPending}
         onClick={() => submit({ routing: { fallback_order: current } })}>{t`Save fallback order`}</button></div>
     </fieldset>
     <ErrorBlock error={save.error} onRetry={attempted && !save.isPending ? () => submit(attempted) : undefined} />

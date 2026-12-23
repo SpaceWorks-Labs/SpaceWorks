@@ -34,6 +34,8 @@ export function SecuritySettingsPanel({ makerspace }: { makerspace: Makerspace }
   const unlock = useMutation({ mutationFn: (setting: string) => unlockSecuritySetting(makerspace.id, setting),
     onSuccess: settle });
   const data = query.data;
+  // F20: a refusal belongs to the change that caused it, so the next change starts without the old message.
+  const fresh = () => { update.reset(); lock.reset(); unlock.reset(); };
   const pending = update.isPending || lock.isPending || unlock.isPending;
   const error = update.error ?? lock.error ?? unlock.error;
   const route = useRoutedSubTab();
@@ -47,9 +49,9 @@ export function SecuritySettingsPanel({ makerspace }: { makerspace: Makerspace }
           <p className="text-sm text-ink">{t`Required for every space staff role (platform rule)`}</p>
         </SettingsRow>
         {data.settings.map(setting => <SecurityRow key={setting.key} setting={setting} data={data} pending={pending}
-          onChange={value => update.mutate({ setting: setting.key, value })}
-          onLock={(floor, note) => lock.mutate({ setting: setting.key, floor, note })}
-          onUnlock={() => unlock.mutate(setting.key)} />)}
+          onChange={value => { fresh(); update.mutate({ setting: setting.key, value }); }}
+          onLock={(floor, note) => { fresh(); lock.mutate({ setting: setting.key, floor, note }); }}
+          onUnlock={() => { fresh(); unlock.mutate(setting.key); }} />)}
         {error ? <ErrorText message={error.message} /> : null}
       </> : null },
     { id: "pii", title: t`Platform access to personal data`,
@@ -63,5 +65,5 @@ export function SecuritySettingsPanel({ makerspace }: { makerspace: Makerspace }
   return <SettingsLayout
     header={{ title: t`Security`, subtitle: t`Sign-in rules for staff at ${ph({ makerspaceName: makerspace.name })}. Changes need a fresh identity check and are recorded in the audit log.` }}
     tabs={sections.map(section => ({ key: section.id, label: section.title, href: route.href(section.id) }))}
-    activeTab={active.id} state={adminQueryState(query, "security settings")} sections={[active]} />;
+    activeTab={active.id} state={adminQueryState(query, t`security settings`)} sections={[active]} />;
 }

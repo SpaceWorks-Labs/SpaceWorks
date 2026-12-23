@@ -62,6 +62,19 @@ describe("SpacePacksPanel", () => {
     expect(staffRequest.mock.calls).toHaveLength(calls);
   });
 
+  it("drops an old failure when another action starts, and words the section (screens-01b F20 F29)", async () => {
+    mount();
+    fireEvent.change(screen.getByRole("textbox", { name: "Space pack JSON" }), { target: { value: "broken" } });
+    fireEvent.click(screen.getByRole("button", { name: "Preview import" }));
+    await screen.findByRole("alert");
+    fireEvent.click(screen.getByRole("button", { name: "Export configuration" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Space pack JSON" })).toHaveValue(JSON.stringify(pack, null, 2)));
+    fireEvent.click(screen.getByRole("button", { name: "Preview import" }));
+    expect(await screen.findByText("1 change. Entries that are not in the pack are kept.")).toBeVisible();
+    expect(screen.queryByText("settings: settings")).toBeNull();
+  });
+
   it("shows saved profiles only to a superadmin and saves a named snapshot", async () => {
     mount(true);
     fireEvent.change(screen.getByRole("textbox", { name: "Space pack JSON" }), { target: { value: JSON.stringify(pack) } });

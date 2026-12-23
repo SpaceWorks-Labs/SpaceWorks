@@ -1,10 +1,10 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { SettingsRow } from "../../components/ui";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Field } from "../../components/ui";
 import { SpacePackProfilePicker } from "./SpacePackProfilePicker";
-import { exportSpacePack, importSpacePack, savePackProfile, type PackPreview, type SpacePack } from "./spacePacksApi";
+import { exportSpacePack, importSpacePack, packSectionLabel, savePackProfile, type PackPreview, type SpacePack } from "./spacePacksApi";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
 export function SpacePacksPanel({ makerspaceId, isSuperadmin }: { makerspaceId: number; isSuperadmin: boolean }) {
@@ -36,18 +36,21 @@ export function SpacePacksPanel({ makerspaceId, isSuperadmin }: { makerspaceId: 
   });
   const saveProfile = useMutation({ mutationFn: () => savePackProfile(profileName.trim(), parse()),
     onSuccess: () => { setMessage(t`Install profile saved.`); void queries.invalidateQueries({ queryKey: ["space-pack-profiles"] }); } });
+  // F20: each press answers for itself; the last failure does not stand beside a new action.
+  const fresh = () => { exportPack.reset(); previewPack.reset(); applyPack.reset(); saveProfile.reset(); setInputError(""); setMessage(""); };
   const pending = exportPack.isPending || previewPack.isPending || applyPack.isPending || saveProfile.isPending;
   const error = inputError || exportPack.error?.message || previewPack.error?.message || applyPack.error?.message || saveProfile.error?.message;
   return <SettingsRow label={t`Space packs`} helper={t`Copy configuration between spaces. Packs contain policies, templates and catalogue definitions. Item templates start with zero stock. Review template text before sharing a pack.`}><div className="@container grid min-w-0 gap-4">
-    <button type="button" className="desk-button justify-self-start" disabled={pending} onClick={() => exportPack.mutate()}>{t`Export configuration`}</button>
+    <button type="button" className="desk-button justify-self-start" disabled={pending} onClick={() => { fresh(); exportPack.mutate(); }}>{t`Export configuration`}</button>
     <Field label={t`Space pack JSON`}>
       <textarea className="desk-input min-h-48 w-full code-text text-base md:text-xs" value={source} disabled={pending}
-        onChange={(event) => setPack(event.target.value)} />
+        onChange={(event) => { fresh(); setPack(event.target.value); }} />
     </Field>
     <div className="flex flex-wrap gap-2">
-      <button type="button" className="desk-button" disabled={pending || !source.trim()} onClick={() => { setPreview(null); previewPack.mutate(); }}>{t`Preview import`}</button>
-      <button type="button" className="desk-button-primary" disabled={pending || !preview || !preview.changes.length} onClick={() => applyPack.mutate()}>{t`Apply reviewed pack`}</button>
+      <button type="button" className="desk-button" disabled={pending || !source.trim()} onClick={() => { fresh(); setPreview(null); previewPack.mutate(); }}>{t`Preview import`}</button>
+      <button type="button" className="desk-button-primary" disabled={pending || !preview || !preview.changes.length} onClick={() => { fresh(); applyPack.mutate(); }}>{t`Apply reviewed pack`}</button>
       <button type="button" className="desk-button" disabled={pending || !source.trim()} onClick={() => {
+        fresh();
         try {
           const url = URL.createObjectURL(new Blob([JSON.stringify(parse(), null, 2)], { type: "application/json" }));
           const anchor = document.createElement("a"); anchor.href = url; anchor.download = "space-pack.json"; anchor.click(); URL.revokeObjectURL(url);
@@ -57,12 +60,12 @@ export function SpacePacksPanel({ makerspaceId, isSuperadmin }: { makerspaceId: 
     {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
     {message ? <LiveStatus className="text-sm text-ink">{message}</LiveStatus> : null}
     {preview ? <div className="grid gap-2">
-      <p className="text-sm">{t`${ph({ changesCount: preview.changes.length })} changes. Entries absent from the pack are retained.`}</p>
+      <p className="text-sm">{plural(ph({ changesCount: preview.changes.length }), { one: "# change. Entries that are not in the pack are kept.", other: "# changes. Entries that are not in the pack are kept." })}</p>
       {preview.changes.map((change) => <details key={`${change.section}/${change.key}`} className="min-w-0 text-sm">
-        <summary>{change.section}: {change.key}</summary>
+        <summary>{packSectionLabel(change.section)}: {change.key}</summary>
         <div className="grid gap-2 @md:grid-cols-2">
-          <pre className="overflow-auto whitespace-pre-wrap break-all rounded border border-line p-2">{t`Before: ${ph({ stringify: JSON.stringify(change.before, null, 2) })}`}</pre>
-          <pre className="overflow-auto whitespace-pre-wrap break-all rounded border border-line p-2">{t`After: ${ph({ stringify: JSON.stringify(change.after, null, 2) })}`}</pre>
+          <pre className="overflow-auto whitespace-pre-wrap break-all rounded border border-line p-2">{t`Before: ${ph({ previousValue: JSON.stringify(change.before, null, 2) })}`}</pre>
+          <pre className="overflow-auto whitespace-pre-wrap break-all rounded border border-line p-2">{t`After: ${ph({ newValue: JSON.stringify(change.after, null, 2) })}`}</pre>
         </div>
       </details>)}
     </div> : null}
@@ -73,7 +76,7 @@ export function SpacePacksPanel({ makerspaceId, isSuperadmin }: { makerspaceId: 
       <Field label={t`New install profile name`}><input className="desk-input w-full" value={profileName} maxLength={120}
         disabled={pending} onChange={(event) => setProfileName(event.target.value)} /></Field>
       <button type="button" className="desk-button justify-self-start" disabled={pending || !profileName.trim() || !source.trim()}
-        onClick={() => saveProfile.mutate()}>{t`Save platform profile`}</button>
+        onClick={() => { fresh(); saveProfile.mutate(); }}>{t`Save platform profile`}</button>
     </div> : null}
   </div></SettingsRow>;
 }

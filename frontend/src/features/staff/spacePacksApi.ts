@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro";
 import { staffRequest } from "../../lib/api";
 
 export type SpacePack = {
@@ -23,3 +24,11 @@ export const listPackProfiles = (page = 1) => staffRequest<ProfilePage>(`/admin/
 export const savePackProfile = (name: string, pack: SpacePack) => staffRequest<PackProfile>("/admin/space-pack-profiles", {
   method: "POST", body: JSON.stringify({ name, pack }),
 });
+
+/** What a pack section is called on the settings screens; an unknown one stays readable. */
+export const packSectionLabel = (section: string) => ({
+  modules: t`Modules`, features: t`Features`, settings: t`Space settings`, opening_hours: t`Opening hours`, active_waiver: t`Waiver`,
+  loan_policy: t`Loan policy`, membership_plans: t`Membership plans`, admission_policy: t`Joining rules`, booking_rules: t`Booking rules`,
+  notification_defaults: t`Notification defaults`, email_mutes: t`Muted emails`, email_templates: t`Email templates`,
+  chat_templates: t`Chat templates`, categories: t`Categories`, item_templates: t`Item templates`,
+} as Record<string, string>)[section] ?? section.replace(/_/g, " ");

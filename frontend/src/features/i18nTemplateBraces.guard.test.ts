@@ -11,6 +11,9 @@ import { describe, expect, it } from "vitest";
 const SRC = join(__dirname, "..");
 const MACROS = new Set(["t", "msg", "defineMessage"]);
 const BARE = /\{\{|\{%/;
+/** line-web-placeholders-r2 F6: a literal `{delivery_id}` in a tagged template is a placeholder without a value and
+ *  prints nothing. A descriptor's `message` may name its own `values`, so only templates get this rule. */
+const UNBOUND = /\{\s*\w+\s*[,}]/;
 
 type Finding = { file: string; line: number };
 
@@ -25,18 +28,17 @@ function sources(directory: string, out: string[] = []): string[] {
 
 /** The literal text of each message: a macro's template parts (never its placeholders) or its `message` string. */
 function bareBraceFindings(file: string, text: string): Finding[] {
-  if (!BARE.test(text)) return [];
   const kind = file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
   const findings: Finding[] = [];
-  const check = (node: ts.Node, parts: string[]) => {
-    if (parts.some(part => BARE.test(part))) findings.push({ file, line: source.getLineAndCharacterOfPosition(node.getStart()).line + 1 });
+  const check = (node: ts.Node, parts: string[], template = false) => {
+    if (parts.some(part => BARE.test(part) || (template && UNBOUND.test(part)))) findings.push({ file, line: source.getLineAndCharacterOfPosition(node.getStart()).line + 1 });
   };
   const visit = (node: ts.Node) => {
     if (ts.isTaggedTemplateExpression(node) && ts.isIdentifier(node.tag) && MACROS.has(node.tag.text)) {
       const template = node.template;
       check(node, ts.isTemplateExpression(template)
-        ? [template.head.text, ...template.templateSpans.map(span => span.literal.text)] : [template.text]);
+        ? [template.head.text, ...template.templateSpans.map(span => span.literal.text)] : [template.text], true);
     }
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && MACROS.has(node.expression.text)) {
       const [descriptor] = node.arguments;
@@ -60,8 +62,10 @@ describe("Lingui messages carry no bare template braces (line-web-01-r2 F4)", ()
       "const b = t`Use ${\"{{ name }}\"} here.`;",
       "const c = msg({ message: \"Tags: {% if %}\" });",
       "const d = t`Plain ${count} words.`;",
+      "const e = t`Replaces {delivery_id} itself.`;",
+      "const f = t({ message: \"Hello {name}\", values: { name } });",
     ].join("\n");
-    expect(bareBraceFindings("sample.ts", sample).map(({ line }) => line)).toEqual([1, 3]);
+    expect(bareBraceFindings("sample.ts", sample).map(({ line }) => line)).toEqual([1, 3, 5]);
   });
 
   it("no message source in src has a bare {{ or {%", () => {

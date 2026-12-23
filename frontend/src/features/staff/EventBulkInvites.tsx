@@ -36,7 +36,7 @@ export function EventBulkInvites({ eventId, disabled }: { eventId: number; disab
     <label className="grid gap-1 text-sm font-semibold text-ink">{t`Invite by email (up to 200)`}<textarea className="desk-input min-h-28 w-full min-w-0 font-normal"
       aria-describedby={problem ? `${problemId} ${helpId}` : helpId} aria-invalid={Boolean(problem)} value={text} disabled={disabled} onChange={(e) => setText(e.target.value)} />
     </label>
-    <p className="text-xs text-muted">{plural(emails.length, { one: "# address", other: "# addresses" })}</p>
+    <p className="text-xs text-muted">{plural(ph({ addressCount: emails.length }), { one: "# address", other: "# addresses" })}</p>
     {problem ? <p id={problemId} className="text-sm text-danger">{problem}</p> : null}
     <p id={helpId} className="text-sm text-muted">{t`Invitation emails link to the event. Participants sign in and verify their email; no admission code is emailed.`}</p>
     <button className="desk-button justify-self-start" type="submit" disabled={disabled || invite.isPending || !emails.length || Boolean(problem)}>{invite.isPending ? <><BoxArt size={16} mono />{t`Adding invitations…`}</> : t`Add and email invitations`}</button>

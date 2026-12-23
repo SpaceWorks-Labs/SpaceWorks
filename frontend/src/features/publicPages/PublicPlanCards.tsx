@@ -14,7 +14,7 @@ function cadence(plan: Api.PublicPlanCard) {
   // A date-only end is a calendar day: formatDate reads and prints it in UTC, so no viewer sees the day before.
   if (plan.plan_type === "fixed_end" && plan.fixed_end_date) return t`until ${ph({ endDate: formatDate(plan.fixed_end_date) })}`;
   if (plan.interval === "custom_days") {
-    return plan.custom_days ? plural(plan.custom_days, { one: "every day", other: "every # days" }) : "";
+    return plan.custom_days ? plural(ph({ days: plan.custom_days }), { one: "every day", other: "every # days" }) : "";
   }
   return PERIOD()[plan.interval] ?? "";
 }

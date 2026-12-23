@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
+import { extractMessages, transform } from "@lingui/native-tools";
 import { describe, expect, it } from "vitest";
 
 /** line-web-placeholders (decision 2174, line-web-02-r4 F10): a translator sees `{0}` and cannot tell a name from
@@ -9,6 +10,50 @@ import { describe, expect, it } from "vitest";
 const LOCALES = join(__dirname, "..", "locales");
 /** An ICU argument whose name is only digits: `{0}` or the value of `{0, plural, …}`. */
 const POSITIONAL = /\{\s*\d+\s*[,}]/;
+
+/** line-web-placeholders-r2 F2, F3: the catalogue is refreshed by hand, so the source is checked too, with the native
+ *  extractor and transform that `vite.config.ts` uses. Both together take well under a minute for all of `src/`. */
+const SRC = join(__dirname, "..");
+const MACRO_IMPORT = /from ["']@lingui\/(?:core|react)\/macro["']/;
+/** Names of the call that made the value; they tell a translator nothing about it. */
+const EMPTY_NAMES = new Set(["ceil", "data", "finite", "floor", "now", "num", "round", "show", "stringify", "sum"]);
+/** A trailing digit means "the second one of these" unless the digit belongs to the word. */
+const DIGIT_NAMES = new Set(["sha256"]);
+
+function sources(directory: string, out: string[] = []): string[] {
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const full = join(directory, entry.name);
+    if (entry.isDirectory()) { if (!/^(generated|locales|test|__tests__|__conditions__|node_modules)$/.test(entry.name)) sources(full, out); }
+    else if (/\.tsx?$/.test(entry.name) && !/\.(test|spec)\.tsx?$|\.d\.ts$/.test(entry.name)) out.push(full);
+  }
+  return out;
+}
+
+/** What is wrong with one message as the translator will see it. `values` maps each placeholder to its source text. */
+function messageProblems(message: string, values: Record<string, string>): string[] {
+  const problems: string[] = [];
+  if (POSITIONAL.test(message)) problems.push("positional");
+  for (const name of new Set([...message.matchAll(/\{\s*([A-Za-z_]\w*)\s*[,}]/g)].map(match => match[1]))) {
+    if (EMPTY_NAMES.has(name) || (/[A-Za-z]\d+$/.test(name) && !DIGIT_NAMES.has(name))) problems.push(`name says nothing: ${name}`);
+    // Basis points and bytes are never shown; the value was converted, so the name states the wrong unit.
+    if (/Bps$/.test(name) || (/(?:^bytes|Bytes)$/.test(name) && new RegExp(`\\{${name}\\}\\s*(?:[KMGT]i?B|%)`).test(message))) problems.push(`wrong unit: ${name}`);
+  }
+  for (const [name, value] of Object.entries(values)) if (/^(["'`])\s*\1$/.test(value)) problems.push(`white space as a value: ${name}`);
+  return problems;
+}
+
+async function sourceProblems(file: string, code: string): Promise<string[]> {
+  const [{ messages }, output] = await Promise.all([
+    // The generated binding types `options` as a Buffer; the wrapper takes the same plain object as `transform`.
+    (extractMessages as (code: string, file: string, options: object) => Promise<{ messages: { message?: string; placeholders: Record<string, string>; origin?: { line: number } }[] }>)(code, file, {}),
+    transform(code, file, { macro: { descriptorFields: "message" }, sourceMaps: false }),
+  ]);
+  const problems = messages.flatMap(({ message = "", placeholders, origin }) =>
+    messageProblems(message, placeholders).map(problem => `${file}:${origin?.line}: ${problem}`));
+  // A `ph()` the transform did not reach (brackets, a condition) stays in the output without its import and crashes.
+  if (/(?<![\w.])ph\(/.test(output.code)) problems.push(`${file}: ph() left in the compiled file`);
+  return problems;
+}
 
 /** Each entry's msgid and msgstr, with wrapped continuation lines joined. */
 function poEntries(po: string): { msgid: string; msgstr: string }[] {
@@ -55,4 +100,47 @@ describe("Lingui catalogue carries no positional placeholders (line-web-placehol
       expect(positionalMsgstrs(readFileSync(join(LOCALES, locale, "messages.po"), "utf8"))).toEqual([]);
     },
   );
+});
+
+describe("message sources carry named, truthful placeholders (line-web-placeholders-r2 F2, F3, F5)", () => {
+  it("catches each way a placeholder goes wrong, in every macro", async () => {
+    const sample = [
+      "import { msg, ph, plural, t } from \"@lingui/core/macro\";",
+      "import { Plural, Trans } from \"@lingui/react/macro\";",
+      "export const all = () => [",
+      "  t`a ${row.x}`,",
+      "  msg`b ${row.x}`,",
+      "  plural(row.x, { one: \"# c\", other: \"# cs\" }),",
+      "  t({ id: \"d\", message: `d ${row.x}` }),",
+      "  <Trans>e <b>{row.x}</b></Trans>,",
+      "  <Plural value={row.x} one=\"# f\" other=\"# fs\" />,",
+      "  t`g ${ph({ floor: row.x })}`,",
+      "  t`h ${ph({ money2: row.x })}`,",
+      "  t`i ${ph({ maxBytes: row.x })} MB`,",
+      "  t`j ${ph({ taxBps: row.x })}`,",
+      "  t`k${ph({ space: \" \" })}`,",
+      "  t`fine ${ph({ megabytes: row.x })} MB ${name} ${ph({ sha256: row.x })}`,",
+      "];",
+    ].join("\n");
+    expect(await sourceProblems("sample.tsx", sample)).toEqual([
+      "sample.tsx:4: positional", "sample.tsx:5: positional", "sample.tsx:6: positional", "sample.tsx:7: positional",
+      "sample.tsx:8: positional", "sample.tsx:9: positional", "sample.tsx:10: name says nothing: floor",
+      "sample.tsx:11: name says nothing: money2", "sample.tsx:12: wrong unit: maxBytes", "sample.tsx:13: wrong unit: taxBps",
+      "sample.tsx:14: white space as a value: space",
+    ]);
+  });
+
+  it.each(["(ph({ count: row.x }))", "row.y ? ph({ count: row.x }) : 0"])("catches a ph() the transform cannot see: %s", async value => {
+    expect(await sourceProblems("sample.ts", `import { ph, t } from "@lingui/core/macro";\nexport const a = () => t\`a \${${value}}\`;`))
+      .toEqual(["sample.ts:2: positional", "sample.ts: ph() left in the compiled file"]);
+  });
+
+  it("every message in src passes", async () => {
+    const problems: string[] = [];
+    for (const file of sources(SRC)) {
+      const code = readFileSync(file, "utf8");
+      if (MACRO_IMPORT.test(code)) problems.push(...await sourceProblems(relative(SRC, file).split("\\").join("/"), code));
+    }
+    expect(problems).toEqual([]);
+  }, 60_000);
 });

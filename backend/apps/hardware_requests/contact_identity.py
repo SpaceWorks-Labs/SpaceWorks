@@ -7,7 +7,7 @@ contact yields:
 * ``key``    -- a per-makerspace fingerprint of the email; it is the person for borrow
   limits and for matching a self-checkout return to its checkout, stored on the request
   as ``anonymous_payload_fingerprint`` (no address in a lookup column);
-* ``marker`` -- one value per consumed code, stored as
+* ``marker`` -- one value per spent code, stored as
   ``anonymous_idempotency_key_fingerprint``, which marks the row as account-less for every
   owner/contact-mail path and satisfies the per-makerspace uniqueness constraint.
 
@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from django.core import signing
 
 from apps.accounts.audit_events import fingerprint
-from apps.hardware_requests.contact_verification import consume_code, email_key, normalize_email
+from apps.hardware_requests.contact_verification import check_code, email_key, normalize_email, spend_code
 from apps.makerspaces.anonymous_requesters import get_or_create_anonymous_requester
 
 EVIDENCE_GRANT_SALT = "spaceworks.public-tool.contact-evidence"
@@ -35,11 +35,19 @@ class ContactIdentity:
     phone: str
     key: str
     marker: str
+    challenge_id: int
+
+    def spend(self):
+        """Call inside the loan or request transaction: a refused action leaves the code valid."""
+        spend_code(self.challenge_id)
 
 
 def confirm_contact(makerspace, data):
-    """Consume the email code and return the confirmed identity (raises 400 otherwise)."""
-    challenge = consume_code(makerspace, data["contact_email"], data["email_code"])
+    """Check the email code and return the confirmed identity (raises 400 otherwise).
+
+    The caller spends it with ``identity.spend()`` once the action goes through.
+    """
+    challenge = check_code(makerspace, data["contact_email"], data["email_code"])
     return ContactIdentity(
         principal=get_or_create_anonymous_requester(makerspace),
         name=data["contact_name"].strip(),
@@ -47,6 +55,7 @@ def confirm_contact(makerspace, data):
         phone=data["contact_phone"].strip(),
         key=email_key(makerspace, data["contact_email"]),
         marker=fingerprint(f"contact-code:{challenge.pk}"),
+        challenge_id=challenge.pk,
     )
 
 

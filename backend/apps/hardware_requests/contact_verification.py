@@ -132,6 +132,20 @@ def spent_code_matches(makerspace, email, code, *, spent_at):
     return challenge is not None and hmac.compare_digest(challenge.code_digest, _digest(str(code or "").strip()))
 
 
+def spend_code(challenge_pk):
+    """Use up a checked code inside the transaction that writes the loan or request (decision 2220).
+
+    One conditional update, so two uses of one code cannot both pass; the loser's work rolls back.
+    """
+    now = timezone.now()
+    spent = EmailVerificationChallenge.objects.filter(
+        pk=challenge_pk, consumed_at__isnull=True, expires_at__gt=now,
+        failed_attempts__lt=VERIFICATION_CHALLENGE_MAX_ATTEMPTS,
+    ).update(consumed_at=now)
+    if spent != 1:
+        raise ValidationError({"email_code": INVALID_VERIFICATION_CODE})
+
+
 def consume_code(makerspace, email, code, *, spend=True):
     """Consume the newest usable code for this address, or refuse with one generic error.
 

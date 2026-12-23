@@ -141,6 +141,8 @@ def checkout_tool(makerspace, requester, payload, *, evidence_id, remark="", kit
             transaction.on_commit(lambda: loan_payments.on_request_issued(request_id, requester))
         from .notification_loan_lifecycle import notify
         notify(loan, "issued", actor=None if contact else requester, verified_contact=bool(contact))
+        if contact:
+            contact.spend()
         return loan
 
 

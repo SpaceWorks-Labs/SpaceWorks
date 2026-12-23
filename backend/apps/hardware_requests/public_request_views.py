@@ -2,6 +2,7 @@ from django.utils.translation import gettext
 import uuid
 from types import SimpleNamespace
 
+from django.db import transaction
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import NotAuthenticated, ValidationError
@@ -145,26 +146,29 @@ class RequestSubmitView(APIView):
                 username=request.user.username, name=request.user.display_name,
                 email=request.user.email, phone=request.user.phone,
             )
-        hardware_request = workflow.submit_request(
-            makerspace,
-            [
-                {
-                    "product": products[item["product_id"]],
-                    "quantity": item["quantity"],
-                }
-                for item in data["items"]
-            ],
-            data["requested_for"],
-            requester_principal=principal,
-            contact_snapshot=snapshot,
-            audit_actor=actor,
-            account_less_marker=marker,
-            contact_key=key,
-            pickup_from=data.get("pickup_from"),
-            pickup_until=data.get("pickup_until"),
-            waitlist_entry_id=None if contact else data.get("waitlist_entry_id"),
-            submission_key=submission_key,
-        )
+        with transaction.atomic():
+            hardware_request = workflow.submit_request(
+                makerspace,
+                [
+                    {
+                        "product": products[item["product_id"]],
+                        "quantity": item["quantity"],
+                    }
+                    for item in data["items"]
+                ],
+                data["requested_for"],
+                requester_principal=principal,
+                contact_snapshot=snapshot,
+                audit_actor=actor,
+                account_less_marker=marker,
+                contact_key=key,
+                pickup_from=data.get("pickup_from"),
+                pickup_until=data.get("pickup_until"),
+                waitlist_entry_id=None if contact else data.get("waitlist_entry_id"),
+                submission_key=submission_key,
+            )
+            if contact:
+                identity.spend()
         return _created_response(hardware_request)
 
 

@@ -119,11 +119,16 @@ def test_real_confirmed_contact_gets_same_loan_mail_and_no_principal_envelope(mo
     email = "confirmed-borrower@example.test"
     EmailVerificationChallenge.objects.create(user=principal, email=email_key(space, email), code_digest=_digest("123456"),
         expires_at=timezone.now() + timedelta(minutes=5), last_sent_at=timezone.now())
-    identity = confirm_contact(space, {"contact_email": email, "email_code": "123456", "contact_name": "Borrower", "contact_phone": "+15550101010"})
+    proof = {"contact_email": email, "email_code": "123456", "contact_name": "Borrower", "contact_phone": "+15550101010"}
+    identity = confirm_contact(space, proof)
     issue, returned = make_issue_evidence(space, principal), make_return_evidence(space, principal)
     qr = QrCode.objects.create(makerspace=space, target_type="product", target_id=product.pk)
     loan = checkout_tool(space, principal, qr.payload, evidence_id=issue.pk, contact=identity)
-    loan = return_tool(space, principal, qr.payload, evidence_id=returned.pk, remark="Returned", contact=identity)
+    # The checkout used its code up (decision 2220), so the return is proven with a new one.
+    EmailVerificationChallenge.objects.create(user=principal, email=email_key(space, email), code_digest=_digest("123456"),
+        expires_at=timezone.now() + timedelta(minutes=5), last_sent_at=timezone.now())
+    loan = return_tool(space, principal, qr.payload, evidence_id=returned.pk, remark="Returned",
+                       contact=confirm_contact(space, proof))
     assert loan.request.requester_contact_verified is True
     assert loan.request.status == "returned"
     logs = EmailLog.objects.filter(source_kind="hardware.verified_contact", source_id=loan.request_id)

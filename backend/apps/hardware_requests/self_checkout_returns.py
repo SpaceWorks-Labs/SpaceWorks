@@ -155,6 +155,8 @@ def return_tool(
                 title=gettext("Tool problem reported"),
                 body=gettext('Problem report #{pk} filed for loan #{pk2}.').format(pk=report.pk, pk2=loan.pk),
             )
+        if contact:
+            contact.spend()
         from .notification_loan_lifecycle import notify
         notify(loan, loan.request.status, actor=None if contact else requester)
         return loan

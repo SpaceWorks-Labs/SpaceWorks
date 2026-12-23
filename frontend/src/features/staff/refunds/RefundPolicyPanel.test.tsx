@@ -49,6 +49,21 @@ describe("RefundPolicyPanel", () => {
     expect(screen.queryByRole("button", { name: /Set a policy|Edit policy/ })).not.toBeInTheDocument();
   });
 
+  it("starts every edit from the saved policy and can save a window of hours and minutes again (screens-04 F18)", async () => {
+    staffRequest.mockImplementation((path: string) => Promise.resolve(path.includes("membership-plans") ? plans
+      : [{ ...policies[0], full_before_minutes: 2890, partial_before_minutes: 90 }, ...policies.slice(1)]));
+    renderPanel(true);
+    const edit = async () => { fireEvent.click((await screen.findAllByRole("button", { name: "Edit policy" }))[0]); return screen.getByLabelText(/Full refund if cancelled at least/); };
+    fireEvent.change(await edit(), { target: { value: "999" } });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(await edit()).toHaveValue("48.167");
+    expect(screen.getByLabelText(/Partial refund if cancelled at least/)).toHaveValue("1.5");
+    fireEvent.click(screen.getByRole("button", { name: "Save policy" }));
+    await waitFor(() => expect(staffRequest.mock.calls.some(([, init]) => init?.method)).toBe(true));
+    const body = JSON.parse(staffRequest.mock.calls.find(([, init]) => init?.method)![1].body);
+    expect(body).toMatchObject({ full_before_minutes: 2890, partial_before_minutes: 90 });
+  });
+
   it("saves hours as minutes and refuses a partial window wider than the full one", async () => {
     renderPanel(true);
     fireEvent.click(await screen.findByRole("button", { name: "Set a policy" }));

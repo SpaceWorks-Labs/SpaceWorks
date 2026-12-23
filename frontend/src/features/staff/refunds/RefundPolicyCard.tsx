@@ -17,14 +17,16 @@ const TERM_START = { full_before_minutes: 0, partial_before_minutes: 0, partial_
 export function policyBody(membership: boolean, form: Record<"full" | "partial" | "percent" | "days" | "fee", string>,
   mode: "percent" | "pro_rata"): [PolicyBody | null, string | null] {
   const whole = (value: string) => (/^\d+$/.test(value.trim()) ? Number(value) : NaN);
+  // A saved window need not be a whole number of hours (90 minutes shows as 1.5), so it can be saved again as it is.
+  const hours = (value: string) => (/^\d+([.,]\d+)?$/.test(value.trim()) ? Number(value.trim().replace(",", ".")) : NaN);
   const body: PolicyBody = {
-    full_before_minutes: membership ? 0 : Math.round(whole(form.full) * HOURS),
-    partial_before_minutes: membership ? 0 : Math.round(whole(form.partial) * HOURS),
+    full_before_minutes: membership ? 0 : Math.round(hours(form.full) * HOURS),
+    partial_before_minutes: membership ? 0 : Math.round(hours(form.partial) * HOURS),
     full_within_days: membership ? whole(form.days) : 0, partial_mode: membership ? mode : "percent",
     partial_percent: membership && mode === "pro_rata" ? 0 : whole(form.percent), cancellation_fee: form.fee.trim() || "0",
   };
   const numbers = [body.full_before_minutes, body.partial_before_minutes, body.full_within_days, body.partial_percent];
-  if (numbers.some((value) => !Number.isFinite(value))) return [null, t`Use whole, non-negative numbers.`];
+  if (numbers.some((value) => !Number.isFinite(value))) return [null, t`Use numbers of 0 or more. Days and percentages must be whole.`];
   if ((body.partial_before_minutes ?? 0) > (body.full_before_minutes ?? 0)) {
     return [null, t`The partial window must end before the full-refund window starts.`];
   }
@@ -40,13 +42,17 @@ export function RefundPolicyCard({ title, policy, canEdit, saving, removing, sav
   const membership = policy.area === "membership";
   const start = policy.configured ? policy : membership ? TERM_START : TIMED_START;
   const [editing, setEditing] = useState(startEditing);
-  const [form, setForm] = useState({
-    full: String((start.full_before_minutes ?? 0) / HOURS), partial: String((start.partial_before_minutes ?? 0) / HOURS),
+  const asHours = (minutes?: number) => String(Number(((minutes ?? 0) / HOURS).toFixed(3)));
+  const fromPolicy = () => ({
+    full: asHours(start.full_before_minutes), partial: asHours(start.partial_before_minutes),
     percent: String(start.partial_percent ?? 0), days: String(start.full_within_days ?? 0), fee: start.cancellation_fee ?? "0.00",
   });
+  const [form, setForm] = useState(fromPolicy);
   const [mode, setMode] = useState<"percent" | "pro_rata">(start.partial_mode ?? "percent");
   const [problem, setProblem] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  // Every opening starts from what is saved; figures someone abandoned with Cancel must not look saved.
+  const edit = () => { setForm(fromPolicy()); setMode(start.partial_mode ?? "percent"); setProblem(null); setEditing(true); };
   const input = (key: keyof typeof form, label: string, inputMode: "numeric" | "decimal" = "numeric") =>
     <Field label={label}><input className="desk-input" inputMode={inputMode} value={form[key]}
       onChange={(event) => setForm({ ...form, [key]: event.target.value })} /></Field>;
@@ -73,19 +79,19 @@ export function RefundPolicyCard({ title, policy, canEdit, saving, removing, sav
           </Field>
           {mode === "percent" ? input("percent", t`Partial refund (%)`) : null}
         </> : <>
-          {input("full", t`Full refund if cancelled at least (hours before)`)}
-          {input("partial", t`Partial refund if cancelled at least (hours before)`)}
+          {input("full", t`Full refund if cancelled at least (hours before)`, "decimal")}
+          {input("partial", t`Partial refund if cancelled at least (hours before)`, "decimal")}
           {input("percent", t`Partial refund (%)`)}
         </>}
         {input("fee", t`Cancellation fee kept (${ph({ policyCurrency: policy.currency.toUpperCase() })})`, "decimal")}
         <div className="flex flex-wrap gap-2">
           <button className="desk-button-brand" type="submit" disabled={saving}>{saving ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save policy`}</button>
-          <button className="desk-button" type="button" onClick={() => { setEditing(false); onCancel?.(); }}>{t`Cancel`}</button>
+          <button className="desk-button" type="button" onClick={() => { setEditing(false); setProblem(null); onCancel?.(); }}>{t`Cancel`}</button>
         </div>
       </form> : <PolicySummary policy={policy} />}
       {error ? <p className="text-sm text-danger" role="alert">{error}</p> : null}
       {canEdit && !editing ? <div className="flex flex-wrap gap-2">
-        <button className="desk-button" type="button" onClick={() => setEditing(true)}>{policy.configured ? t`Edit policy` : t`Set a policy`}</button>
+        <button className="desk-button" type="button" onClick={edit}>{policy.configured ? t`Edit policy` : t`Set a policy`}</button>
         {policy.configured && onRemove ? <button className="desk-button" type="button" disabled={removing} onClick={() => setConfirmRemove(true)}>{t`Remove`}</button> : null}
         <ConfirmDialog open={confirmRemove} tone="danger" pending={removing} title={t`Remove this refund policy?`} confirmLabel={t`Remove policy`}
           message={t`Cancellations will owe nothing automatically; staff decide each refund instead. Refunds already decided are not changed.`}

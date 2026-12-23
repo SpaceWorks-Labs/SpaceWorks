@@ -5,6 +5,7 @@ import { useParams } from "react-router-dom";
 import { PageMetadata } from "../../components/PageMetadata";
 import { AnimatedLogoMark } from "../../components/brand/AnimatedLogoMark";
 import { LayoutFrame, QueryContent } from "../../components/layouts/LayoutFrame";
+import { blockingError } from "../../components/layouts/refreshFailure";
 import { useTenantBranding } from "../../lib/useTenantBranding";
 import { useTenant } from "../../lib/tenant";
 import { formatSlug } from "../inventory/PublicInventoryParts";
@@ -50,7 +51,7 @@ export function PublicStatsTvPage() {
         {query.dataUpdatedAt ? <p className="text-xl tabular-nums text-muted">
           {t`Updated ${ph({ dataUpdatedAt: new Date(query.dataUpdatedAt).toLocaleTimeString(formatLocale(), { hour: "2-digit", minute: "2-digit" }) })}`}</p> : null}
       </header>
-      <QueryContent state={query.isLoading ? { status: "loading" } : query.isError
+      <QueryContent state={query.isLoading ? { status: "loading" } : blockingError(query)
         ? publicErrorState(query.error, { surface: "stats", missing: t`Stats are not available for this makerspace.` }, () => { void query.refetch(); })
         : { status: "ready" }}
         isEmpty={Boolean(stats && !stats.tv.enabled)}

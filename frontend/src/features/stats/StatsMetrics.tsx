@@ -1,15 +1,19 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import type { PublicCount, PublicStatsMetric, StatsSectionKey } from "./api";
 import { StatTile, formatNumber } from "./StatsParts";
 
 /** #170: a suppressed count is never shown as a number, only as "fewer than 3". */
 export function formatCount(count: PublicCount | null | undefined) {
-  if (!count) return "Not tracked";
-  return count.suppressed || count.value === null ? "Fewer than 3" : formatNumber(count.value);
+  if (!count) return t`Not tracked`;
+  return count.suppressed || count.value === null ? t`Fewer than 3` : formatNumber(count.value);
 }
 
+export const formatHours = (hours: number) => t`${ph({ hours: formatNumber(hours) })} h`;
+/** A figure that covers the space's fixed period, e.g. "Bookings, last 30 days". */
+export const periodLabel = (label: string, period: string) => t`${label}, ${period}`;
+
 export function formatMetric(metric: PublicStatsMetric) {
-  if (metric.kind === "hours") return `${formatNumber(metric.value ?? 0)} h`;
+  if (metric.kind === "hours") return formatHours(metric.value ?? 0);
   return formatCount(metric);
 }
 
@@ -21,7 +25,7 @@ export function metricsFor(metrics: PublicStatsMetric[], section: StatsSectionKe
 export function PeriodTiles({ metrics, period }: { metrics: PublicStatsMetric[]; period: string }) {
   if (!metrics.length) return null;
   return <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-    {metrics.map(metric => <StatTile key={metric.key} label={isSnapshot(metric.key) ? `${metric.label} now` : `${metric.label}, ${period}`}
+    {metrics.map(metric => <StatTile key={metric.key} label={isSnapshot(metric.key) ? t`${ph({ label: metric.label })} now` : periodLabel(metric.label, period)}
       value={formatMetric(metric)} />)}
   </div>;
 }

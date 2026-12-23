@@ -1,8 +1,8 @@
 import { t } from "@lingui/core/macro";
 import { publicWidgetVisible, type PublicStatsCommunity, type PublicStatsEvents, type PublicStatsMetric, type PublicStatsVisibility } from "./api";
 import { EmptyState, ListRow, StatCard } from "../../components/ui";
-import { Section, StatTile, formatDate, formatNumber } from "./StatsParts";
-import { formatCount } from "./StatsMetrics";
+import { Section, StatTile, formatDate } from "./StatsParts";
+import { formatCount, formatHours, periodLabel } from "./StatsMetrics";
 
 /** #170 sections beyond the original printing and lending blocks: machines, events and community. */
 export function MachinesSection({ machines, metrics, period, visibility }: {
@@ -11,9 +11,9 @@ export function MachinesSection({ machines, metrics, period, visibility }: {
   return <Section title={t`Machines`}>
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {publicWidgetVisible(visibility, "machines.hours_all_time") && machines.usage_hours !== null
-        ? <StatTile label={t`Machine hours all time`} value={`${formatNumber(machines.usage_hours)} h`} /> : null}
-      {metrics.map(metric => <StatTile key={metric.key} label={`${metric.label}, ${period}`}
-        value={`${formatNumber(metric.value ?? 0)} h`} />)}
+        ? <StatTile label={t`Machine hours all time`} value={formatHours(machines.usage_hours)} /> : null}
+      {metrics.map(metric => <StatTile key={metric.key} label={periodLabel(metric.label, period)}
+        value={formatHours(metric.value ?? 0)} />)}
     </div>
   </Section>;
 }
@@ -37,16 +37,16 @@ export function EventsSection({ events, period, eventHref, visibility }: {
   </Section>;
 }
 
-const COMMUNITY_LABELS: [keyof PublicStatsCommunity, string, boolean][] = [
-  ["active_members", "Active members", false], ["new_members", "New members", true],
-  ["bookings", "Bookings", true], ["checkins", "Check-ins", true],
+const communityLabels = (): [keyof PublicStatsCommunity, string, boolean][] => [
+  ["active_members", t`Active members`, false], ["new_members", t`New members`, true],
+  ["bookings", t`Bookings`, true], ["checkins", t`Check-ins`, true],
 ];
 
 export function CommunitySection({ community, period, visibility }: { community: PublicStatsCommunity; period: string; visibility?: PublicStatsVisibility }) {
-  const shown = COMMUNITY_LABELS.filter(([key]) => publicWidgetVisible(visibility, `community.${key}`) && community[key] !== null);
+  const shown = communityLabels().filter(([key]) => publicWidgetVisible(visibility, `community.${key}`) && community[key] !== null);
   return <Section title={t`Community`}>
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {shown.map(([key, label, periodic]) => <StatCard key={key} label={periodic ? `${label}, ${period}` : label}
+      {shown.map(([key, label, periodic]) => <StatCard key={key} label={periodic ? periodLabel(label, period) : label}
         value={formatCount(community[key])} />)}
     </div>
     <p className="text-sm text-muted">{t`Community counts below 3 show as “fewer than 3”.`}</p>

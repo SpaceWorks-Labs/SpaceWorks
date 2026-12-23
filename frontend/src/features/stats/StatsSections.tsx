@@ -4,6 +4,8 @@ import { DataTable, EmptyState, ListRow, RelativeTime, StatusPill } from "../../
 import { ImageThumbnail } from "../../components/ui/ImageThumbnail";
 import { BarChart, CompactList, Section, StatTile, formatDate, formatNumber } from "./StatsParts";
 
+const grams = (value: number) => t`${ph({ grams: formatNumber(value) })} g`;
+
 export function PrintingSection({ printing, visibility }: { printing: PublicStatsPrinting; visibility?: PublicStatsVisibility }) {
   const shown = (key: string) => publicWidgetVisible(visibility, `printing.${key}`);
   const queue = printing.jobs.queue;
@@ -12,7 +14,7 @@ export function PrintingSection({ printing, visibility }: { printing: PublicStat
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {shown("hours_all_time") && printing.hours_all_time !== null ? <StatTile label={t`Print hours all time`} value={formatNumber(printing.hours_all_time)} /> : null}
       {shown("hours_this_month") && printing.hours_this_month !== null ? <StatTile label={t`Print hours this month`} value={formatNumber(printing.hours_this_month)} /> : null}
-      {shown("grams_all_time") && printing.grams_all_time !== null ? <StatTile label={t`Filament used`} value={`${formatNumber(printing.grams_all_time)} g`} /> : null}
+      {shown("grams_all_time") && printing.grams_all_time !== null ? <StatTile label={t`Filament used`} value={grams(printing.grams_all_time)} /> : null}
       {shown("completed_jobs") && printing.jobs.completed !== null ? <StatTile label={t`Completed jobs`} value={printing.jobs.completed} /> : null}
     </div>
     <div className="grid gap-5 lg:grid-cols-3">
@@ -21,10 +23,10 @@ export function PrintingSection({ printing, visibility }: { printing: PublicStat
         meta={<>{printing.busiest_printer.model}<span className="block tabular-nums">{t`${ph({ busiestPrinterHours: formatNumber(printing.busiest_printer.hours) })} hours / ${ph({ completed: printing.busiest_printer.completed })} completed`}</span></>} />
         : <EmptyState message={t`No printer activity yet. Completed jobs will appear here.`} />}</div> : null}
       {shown("queue") && queue ? <div><h3 className="title-section mb-3">{t`Queue`}</h3><div className="flex flex-wrap gap-2">
-        <StatusPill label={`${queue.pending} pending`} tone="warn" /><StatusPill label={`${queue.accepted} accepted`} tone="info" />
-        <StatusPill label={`${queue.printing} printing`} tone="accent" /><StatusPill label={`${queueTotal} active`} tone="neutral" />
+        <StatusPill label={t`${ph({ count: formatNumber(queue.pending) })} pending`} tone="warn" /><StatusPill label={t`${ph({ count: formatNumber(queue.accepted) })} accepted`} tone="info" />
+        <StatusPill label={t`${ph({ count: formatNumber(queue.printing) })} printing`} tone="accent" /><StatusPill label={t`${ph({ count: formatNumber(queueTotal) })} active`} tone="neutral" />
       </div></div> : null}
-      {shown("by_brand") ? <div><h3 className="title-section">{t`By brand`}</h3><CompactList empty="No filament records yet. Recorded usage will appear here." rows={printing.by_brand.map(row => ({ label: row.brand, value: `${formatNumber(row.grams)} g` }))} /></div> : null}
+      {shown("by_brand") ? <div><h3 className="title-section">{t`By brand`}</h3><CompactList empty={t`No filament records yet. Recorded usage will appear here.`} rows={printing.by_brand.map(row => ({ label: row.brand, value: grams(row.grams) }))} /></div> : null}
     </div>
     {shown("filament_trend") ? <div><h3 className="title-section mb-4">{t`Filament trend`}</h3><BarChart rows={printing.filament_trend.map(row => ({ label: row.period, value: row.grams }))} valueLabel="g" /></div> : null}
     {shown("per_printer") ? <div><h3 className="title-section mb-4">{t`Per printer`}</h3><DataTable data={printing.per_printer.map((row, rowId) => ({ ...row, rowId }))} getRowId={row => row.rowId}
@@ -47,7 +49,7 @@ export function HardwareSection({ hardware, visibility }: { hardware: PublicStat
       {shown("currently_out") && hardware.library.currently_out_count !== null ? <StatTile label={t`Currently out`} value={hardware.library.currently_out_count} /> : null}</div>
     <div className="grid gap-6 lg:grid-cols-3">
       {shown("most_popular") ? <div><h3 className="title-section">{t`Most popular`}</h3><CompactList empty={t`No loan history yet. Loans will appear here as tools are borrowed.`} rows={hardware.most_popular.map(row => ({ label: row.name, value: plural(ph({ timesLent: row.times_lent }), { one: `# loan / ${ph({ totalQuantityLent: row.total_quantity_lent })} total`, other: `# loans / ${ph({ totalQuantityLent: row.total_quantity_lent })} total` }) }))} /></div> : null}
-      {shown("tools_out") ? <div><h3 className="title-section">{t`Tools out`}</h3><CompactList empty="No tools are out. Browse inventory to find your next tool." rows={hardware.tools_out.map(row => ({ label: row.name, value: `${row.quantity_out} out` }))} /></div> : null}
+      {shown("tools_out") ? <div><h3 className="title-section">{t`Tools out`}</h3><CompactList empty={t`No tools are out. Browse inventory to find your next tool.`} rows={hardware.tools_out.map(row => ({ label: row.name, value: t`${ph({ count: formatNumber(row.quantity_out) })} out` }))} /></div> : null}
       {shown("recently_added") ? <div><h3 className="title-section">{t`Recently added`}</h3><div className="mt-3 grid gap-3">{hardware.recently_added.length ? hardware.recently_added.map((row, index) => <ListRow key={`${row.name}-${index}`} title={row.name} right={<RelativeTime date={row.created_at} />} />) : <EmptyState message={t`No new public gear this month. Check back for new tools.`} />}</div></div> : null}
     </div>
   </Section>;

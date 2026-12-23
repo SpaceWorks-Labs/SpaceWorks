@@ -201,7 +201,7 @@ def people(actor, space, now):
 
 
 def money(actor, space, now):
-    from apps.payments import area_queue
+    from apps.payments import area_queue, refund_case_access
     from apps.payments.models import RefundCase
 
     owned = area_queue.owned_subject_types(actor, space.pk)
@@ -211,9 +211,8 @@ def money(actor, space, now):
     out = [item("payments_pending", sum(g["pending"] for g in groups), "payments", status="pending"),
            item("payments_overdue", sum(g["overdue"] for g in groups), "payments", due_state="overdue"),
            item("paid_claims_waiting", sum(g["claims"] for g in groups), "payments", view="claims")]
-    cases = RefundCase.objects.filter(payment__makerspace=space, status__in=RefundCase.ACTIVE_STATUSES)
-    if owned is not None:
-        cases = cases.filter(payment__subject_type__in=owned)
+    # The Refunds tab's own query, so the badge never counts a case that tab hides.
+    cases = refund_case_access.visible_cases(actor, space.pk).filter(status__in=RefundCase.ACTIVE_STATUSES)
     out.append(item("refund_cases_open", cases.count(), "refunds"))
     return out
 
